@@ -1,7 +1,7 @@
 ---
 id: backlog-approval
 title: Ver no board todas as specs do backlog e aprovar pelo painel
-status: approved
+status: in-progress
 value: alto
 effort: M
 audience: time
@@ -9,8 +9,8 @@ phase: 2
 area: [packages/kanban-contract, packages/sdk, apps/api, apps/app, kit, .claude]
 depends_on: [card-backlog, spec-authoring]
 contends_on: ["apps/api/(shared)/lib/card-sync.ts", "apps/api/(shared)/lib/spec-draft.ts", packages/kanban-contract/src/boardLanes.ts]
-feature: null
-updated: 2026-11-27
+feature: backlog-approval
+updated: 2026-11-28
 ---
 
 # Ver no board todas as specs do backlog e aprovar pelo painel
@@ -18,8 +18,8 @@ updated: 2026-11-27
 > **Resumo**
 > - **O quê:** toda spec que o índice do backlog lista vira card, com o motivo do bloqueio quando houver, e uma spec `proposed` sem bloqueio pode ser aprovada pelo painel.
 > - **Por quê:** hoje, para saber o que está no backlog e por que algo não anda, é preciso abrir o repositório; para aprovar, editar o arquivo, mergear e sincronizar.
-> - **Status:** `approved` · valor alto · esforço M · time
-> - **Próximo passo:** `/analyze backlog-approval`
+> - **Status:** `in-progress` · valor alto · esforço M · time
+> - **Próximo passo:** `/develop backlog-approval`
 
 ## Problema
 
