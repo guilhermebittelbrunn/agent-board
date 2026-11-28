@@ -1,7 +1,7 @@
 ---
 id: melhorar-a-organizacao-de-status
 title: Status traduzidos, specs entregues em Concluído e modo lista no board
-status: proposed
+status: in-progress
 value: médio
 effort: M
 audience: time
@@ -9,7 +9,7 @@ phase: 2
 area: [packages/kanban-contract, apps/api, apps/app, packages/internationalization, kit]
 depends_on: []
 contends_on: ["apps/api/(shared)/lib/card-sync.ts", "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/NotReadyCards.tsx", "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(pages)/[id]/BoardClient.tsx"]
-feature: null
+feature: melhorar-a-organizacao-de-status
 updated: 2026-11-28
 ---
 
@@ -18,8 +18,8 @@ updated: 2026-11-28
 > **Resumo**
 > - **O quê:** o board mostra o status de cada spec traduzido e com cor própria, põe em Concluído a spec que o repositório já marca como entregue e ganha um modo lista, alternativo ao kanban, que o navegador lembra.
 > - **Por quê:** hoje o status aparece cru (`done`, `deferred`), uma spec entregue fica perdida em "Não prontas" e, com muitas colunas, o kanban obriga a rolar de lado para ver o board inteiro.
-> - **Status:** `proposed` · valor médio · esforço M · time
-> - **Próximo passo:** aprovar e rodar `/analyze melhorar-a-organizacao-de-status`
+> - **Status:** `in-progress` · valor médio · esforço M · time
+> - **Próximo passo:** `/develop melhorar-a-organizacao-de-status` (plano em `docs/features/melhorar-a-organizacao-de-status/analyze/plan.md`)
 
 ## Problema
 
