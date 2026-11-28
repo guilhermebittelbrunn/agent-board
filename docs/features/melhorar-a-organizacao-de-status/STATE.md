@@ -1,0 +1,24 @@
+---
+slug: melhorar-a-organizacao-de-status
+title: Status traduzidos, specs entregues em Concluído e modo lista no board
+task: -
+spec: melhorar-a-organizacao-de-status
+branch: feat/melhorar-a-organizacao-de-status
+epic: -
+updated: 2026-11-28 20:54
+---
+
+# Pipeline: status traduzidos, specs entregues em Concluído e modo lista
+
+| etapa   | status  | quando           | artefato        | resumo (1 linha) |
+|---------|---------|------------------|-----------------|------------------|
+| analyze | done    | 2026-11-28 20:54 | analyze/plan.md | `backlog.deliveredStatus` e `backlogPlacement` no contrato; sync move spec entregue para Concluído com `doneBySync` e escrita em transação; selo de status com tokens `--spec-*`; "Não prontas" por grupo; modo lista com cookie lido no servidor |
+| develop | pending | -                | -               | -                |
+| review  | pending | -                | -               | -                |
+| test    | pending | -                | -               | -                |
+| observe | pending | -                | -               | - (opcional)     |
+
+## Notas
+
+- Card disparado pelo board dentro de um ciclo: as decisões foram tomadas pela escada da política e estão em "Decisões tomadas sem você" no plano; nenhuma pergunta em aberto.
+- Contende com `backlog-approval`, que deve reusar `deliveredStatus`, `isSpecDelivered` e `SPEC_STATUSES` e tirar do próprio corte o grupo de entregues em "Não prontas".
