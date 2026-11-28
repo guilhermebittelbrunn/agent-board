@@ -19,7 +19,7 @@ updated: 2026-11-28
 > - **O quê:** o board mostra o status de cada spec traduzido e com cor própria, põe em Concluído a spec que o repositório já marca como entregue e ganha um modo lista, alternativo ao kanban, que o navegador lembra.
 > - **Por quê:** hoje o status aparece cru (`done`, `deferred`), uma spec entregue fica perdida em "Não prontas" e, com muitas colunas, o kanban obriga a rolar de lado para ver o board inteiro.
 > - **Status:** `proposed` · valor médio · esforço M · time
-> - **Próximo passo:** aguardando as respostas das perguntas em aberto
+> - **Próximo passo:** aprovar e rodar `/analyze melhorar-a-organizacao-de-status`
 
 ## Problema
 
@@ -84,7 +84,10 @@ não cabe no notebook e é preciso rolar de lado para achar um card. Não existe
 
 - [ ] O bloco `backlog` do `board.yml` ganha o status de entregue, com padrão `done`.
 - [ ] A sincronização põe em Concluído o card cuja spec tem o status de entregue, tanto o card novo quanto
-      o que ainda está em Tarefas. Card numa coluna de etapa não muda de lugar (ver perguntas em aberto).
+      o que ainda está em Tarefas. Card numa coluna de etapa fica onde está: quem move card em etapa é o
+      orquestrador.
+- [ ] Só o status de entregue leva a Concluído. `rejected` e `superseded` continuam em "Não prontas", no
+      grupo de cada um.
 - [ ] O card que entrou em Concluído pela sincronização mostra que veio do repositório, sem etapa nem
       execução, e não tem botão de rodar.
 - [ ] "Não prontas" deixa de listar spec entregue.
@@ -100,14 +103,18 @@ não cabe no notebook e é preciso rolar de lado para achar um card. Não existe
 - [ ] No modo lista, cada coluna do board vira uma seção empilhada de cima para baixo, na mesma ordem do
       kanban (Rascunhos, Tarefas, etapas do `board.yml`, Concluído), com título e contagem. Cada card é
       uma linha com título, status da spec, estado de execução e o menu do card.
+- [ ] Cada seção pode ser recolhida e expandida pelo título. Concluído começa recolhida; as outras,
+      abertas. A seção recolhida continua mostrando título e contagem.
 - [ ] Mover, reordenar e disparar etapa no modo lista usam o menu do card que já existe; não há arrastar.
-- [ ] A escolha fica salva no navegador e vale na próxima visita. Sem escolha salva, o board abre em
-      Kanban.
+- [ ] A escolha fica salva no navegador e vale na próxima visita, para todos os boards abertos naquele
+      navegador. Sem escolha salva, o board abre em Kanban.
 
 ### Fora do corte
 
 - Filtro e busca no modo lista: o board pessoal tem dezenas de cards, não centenas.
 - Guardar a escolha de modo na conta, para valer em outro navegador: o pedido é salvar no navegador.
+- Escolha de modo diferente por board.
+- Lembrar quais seções da lista a pessoa recolheu: o estado inicial é sempre o mesmo.
 - Status configurável por board além do pronto e do entregue (rótulos e cores próprios por repositório).
 - Aprovar spec pelo painel e mostrar o bloqueio de cada card: é a [`backlog-approval`](backlog-approval.md).
 
@@ -125,8 +132,8 @@ não cabe no notebook e é preciso rolar de lado para achar um card. Não existe
 
 ## Riscos e trade-offs
 
-- Repositório com muitas specs entregues no índice enche a coluna Concluído. O modo lista ajuda, mas a
-  coluna pode precisar de corte por quantidade ou de começar recolhida.
+- Repositório com muitas specs entregues no índice enche a coluna Concluído. No modo lista ela já começa
+  recolhida; no kanban, a coluna pode precisar de corte por quantidade.
 - A `backlog-approval` também planeja o status de entregue e um grupo de entregues em "Não prontas". Quem
   for analisada depois deve reaproveitar o campo desta spec e tirar o grupo de entregues do próprio corte,
   porque elas passam a ficar em Concluído.
@@ -143,18 +150,16 @@ não cabe no notebook e é preciso rolar de lado para achar um card. Não existe
 - "Não prontas" mostra os grupos Proposta e Adiada com rótulo em português e cores diferentes; nenhum
   status aparece em fonte monoespaçada crua.
 - Escolher Lista, recarregar a página e abrir outro board mantém o modo lista.
-- No modo lista, as seções aparecem na ordem das colunas do kanban, e mover um card de Tarefas para a
-  primeira etapa pelo menu dispara a etapa.
+- No modo lista, as seções aparecem na ordem das colunas do kanban, Concluído aparece recolhida, e mover
+  um card de Tarefas para a primeira etapa pelo menu dispara a etapa.
+- Um card em Review cuja spec passa a `done` no repositório continua em Review depois de sincronizar.
 
 ## Perguntas em aberto
 
-- **Card numa coluna de etapa cuja spec vira entregue no repositório**: move para Concluído ou fica onde
-  está? — **recomendação:** fica; quem move card em etapa é o orquestrador. Só card novo ou em Tarefas vai
-  para Concluído. Afeta "Spec entregue vai para Concluído".
-- **A escolha de modo vale para todos os boards ou para cada board?** — **recomendação:** uma escolha para
-  todos os boards deste navegador. Afeta "Modo lista".
-- **No modo lista, as seções podem ser recolhidas, e Concluído começa recolhida?** — **recomendação:** sim
-  para as duas; Concluído é a seção que mais cresce e a que menos se consulta. Afeta "Modo lista".
-- **`rejected` e `superseded` ficam em "Não prontas" ou vão para Concluído?** — **recomendação:** ficam
-  em "Não prontas", num grupo próprio; Concluído é só para spec entregue. Afeta "Não prontas organizada por
-  status" e "Spec entregue vai para Concluído".
+Nenhuma. Respondidas em 2026-11-28:
+
+- Card numa coluna de etapa cuja spec vira entregue no repositório fica onde está; só card novo ou em
+  Tarefas vai para Concluído.
+- A escolha entre Kanban e Lista vale para todos os boards do navegador.
+- As seções do modo lista são recolhíveis, e Concluído começa recolhida.
+- `rejected` e `superseded` ficam em "Não prontas", cada um no seu grupo.
