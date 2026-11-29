@@ -1,17 +1,12 @@
 "use client";
 
 import type { CardDTO } from "@repo/sdk/src/types";
-import {
-    type DragEvent,
-    type ReactNode,
-    useEffect,
-    useRef,
-    useState,
-} from "react";
+import { type DragEvent, type ReactNode, useState } from "react";
 import { BoardCardItem } from "./BoardCardItem";
 import { BoardColumn } from "./BoardColumn";
 import type { BoardsDictionary } from "./boardConfigIssueMessage";
 import { CardMoveMenu, type MoveDestination } from "./CardMoveMenu";
+import { emptyHintOf } from "./emptyHintOf";
 import {
     type BoardScreenColumn,
     type GroupedColumn,
@@ -19,6 +14,7 @@ import {
     moveTargetOf,
     reorderedSlugs,
 } from "./groupCardsByColumn";
+import { useMovedCardMenuFocus } from "./useMovedCardMenuFocus";
 
 type BoardColumnsProps = {
     columns: GroupedColumn[];
@@ -36,27 +32,6 @@ type BoardColumnsProps = {
 };
 
 const DRAG_TYPE = "text/plain";
-
-/** Where the card moved by its menu should be once the board shows the move. */
-type FocusTarget = { cardId: string; columnId: string; index: number | null };
-
-function emptyHintOf(
-    column: BoardScreenColumn,
-    isFirstStage: boolean,
-    canPrioritize: boolean,
-    boardsDictionary: BoardsDictionary
-): string {
-    const emptyCopy = boardsDictionary.board.columns.empty;
-    if (column.lane === "drafts") {
-        return emptyCopy.drafts;
-    }
-    if (column.lane === "tasks") {
-        return emptyCopy.tasks;
-    }
-    return isFirstStage && canPrioritize
-        ? emptyCopy.firstStage
-        : emptyCopy.other;
-}
 
 type ColumnCardProps = {
     card: CardDTO;
@@ -170,40 +145,13 @@ export function BoardColumns({
 }: BoardColumnsProps) {
     const [dragging, setDragging] = useState<CardDTO | null>(null);
     const [dropColumnId, setDropColumnId] = useState<string | null>(null);
-    const [focusTarget, setFocusTarget] = useState<FocusTarget | null>(null);
-    const containerRef = useRef<HTMLDivElement>(null);
+    const { containerRef, setFocusTarget } = useMovedCardMenuFocus(columns);
     const screenColumns = columns.map(({ column }) => column);
     const tasksQueue =
         columns.find(({ column }) => column.lane === "tasks")?.cards ?? [];
     const firstStageId = screenColumns.find(
         (column) => column.lane === "stage"
     )?.id;
-
-    // The moved card is unmounted and mounted again in its new list, which drops the
-    // keyboard focus on the body; it goes back to the card's menu once the card is there.
-    useEffect(() => {
-        if (!focusTarget) {
-            return;
-        }
-        const position =
-            columns
-                .find(({ column }) => column.id === focusTarget.columnId)
-                ?.cards.findIndex((item) => item.id === focusTarget.cardId) ??
-            -1;
-        if (
-            position === -1 ||
-            (focusTarget.index !== null && position !== focusTarget.index)
-        ) {
-            return;
-        }
-        setFocusTarget(null);
-        const menu = Array.from(
-            containerRef.current?.querySelectorAll<HTMLElement>(
-                "[data-card-menu]"
-            ) ?? []
-        ).find((element) => element.dataset.cardMenu === focusTarget.cardId);
-        menu?.querySelector<HTMLElement>("button")?.focus();
-    }, [focusTarget, columns]);
 
     const endDrag = () => {
         setDragging(null);

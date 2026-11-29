@@ -4,6 +4,7 @@ import {
     QueryClient,
 } from "@tanstack/react-query";
 import { getServerApiClient } from "@/lib/server/apiServerClient";
+import { resolvePreferredBoardView } from "@/lib/server/boardViewMode";
 import { panelPageMetadata } from "@/lib/server/panelMetadata";
 import { queryKeys } from "@/shared/lib/queryKeys";
 import { BoardClient } from "./BoardClient";
@@ -17,6 +18,7 @@ type BoardPageProps = {
 export default async function BoardPage({ params }: BoardPageProps) {
     const { id } = await params;
     const queryClient = new QueryClient();
+    const initialView = await resolvePreferredBoardView();
 
     if (id) {
         const client = await getServerApiClient();
@@ -36,7 +38,7 @@ export default async function BoardPage({ params }: BoardPageProps) {
 
     return (
         <HydrationBoundary state={dehydrate(queryClient)}>
-            <BoardClient />
+            <BoardClient initialView={initialView} />
         </HydrationBoundary>
     );
 }
