@@ -1,11 +1,16 @@
 "use client";
 
 import { Button } from "@repo/design-system/components/ui/button";
+import { cn } from "@repo/design-system/lib/utils";
 import type { CycleDTO } from "@repo/sdk/src/types";
+import { CircleStopIcon } from "lucide-react";
+import type { ReactNode } from "react";
 import { useFormatDisplayDateTime } from "@/shared/lib/formatDisplayDateTime";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import { CycleStatusBadge } from "./CycleStatusBadge";
 import { type CycleCounters, splitElapsed } from "./cycleCounters";
+
+const FULL_PERCENT = 100;
 
 type CycleSummaryProps = {
     cycle: CycleDTO;
@@ -44,11 +49,24 @@ function endReasonLine(cycle: CycleDTO, boardsDictionary: BoardsDictionary) {
     });
 }
 
-function Counter({ value, label }: { value: string; label: string }) {
+function Counter({
+    value,
+    label,
+    children,
+}: {
+    value: string;
+    label: string;
+    children?: ReactNode;
+}) {
     return (
-        <div className="flex flex-col gap-1 rounded-lg border bg-card p-3">
-            <span className="font-semibold text-2xl tabular-nums">{value}</span>
-            <span className="text-muted-foreground text-xs">{label}</span>
+        <div className="flex min-w-0 flex-col gap-1 bg-card px-4 py-3">
+            <span className="font-semibold text-xl tabular-nums tracking-tight">
+                {value}
+            </span>
+            <span className="text-pretty text-muted-foreground text-xs">
+                {label}
+            </span>
+            {children}
         </div>
     );
 }
@@ -61,19 +79,37 @@ function CycleCounterGrid({
     const detailCopy = boardsDictionary.cycles.detail;
     const untilPullRequest = cycle.options.until === "pull_request";
     const reached = untilPullRequest ? counters.pullRequests : counters.done;
+    const total = cycle.items.length;
+    const reachedLabel = untilPullRequest
+        ? detailCopy.counters.pullRequests
+        : detailCopy.counters.done;
     const elapsed =
         counters.elapsedMs === null ? null : splitElapsed(counters.elapsedMs);
+    const percent =
+        total === 0 ? 0 : Math.round((reached / total) * FULL_PERCENT);
 
     return (
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            <Counter
-                label={
-                    untilPullRequest
-                        ? detailCopy.counters.pullRequests
-                        : detailCopy.counters.done
-                }
-                value={`${reached} / ${cycle.items.length}`}
-            />
+        <div
+            className={cn(
+                "grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border",
+                elapsed === null ? "md:grid-cols-3" : "md:grid-cols-4"
+            )}
+        >
+            <Counter label={reachedLabel} value={`${reached} / ${total}`}>
+                <div
+                    aria-label={reachedLabel}
+                    aria-valuemax={total}
+                    aria-valuemin={0}
+                    aria-valuenow={reached}
+                    className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-muted"
+                    role="progressbar"
+                >
+                    <div
+                        className="h-full rounded-full bg-success transition-[width] duration-300 ease-(--ease-out)"
+                        style={{ width: `${percent}%` }}
+                    />
+                </div>
+            </Counter>
             <Counter
                 label={detailCopy.counters.decisions}
                 value={String(counters.decisions)}
@@ -121,17 +157,19 @@ export function CycleSummary({
     const endReason = endReasonLine(cycle, boardsDictionary);
 
     return (
-        <section className="flex flex-col gap-4">
+        <section className="flex flex-col gap-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="flex min-w-0 flex-col gap-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                        <h2 className="font-semibold text-lg">{title}</h2>
+                    <div className="flex flex-wrap items-center gap-2.5">
+                        <h1 className="text-balance font-semibold text-2xl tabular-nums tracking-tight">
+                            {title}
+                        </h1>
                         <CycleStatusBadge
                             boardsDictionary={boardsDictionary}
                             status={cycle.status}
                         />
                     </div>
-                    <p className="text-muted-foreground text-sm">
+                    <p className="text-muted-foreground text-sm tabular-nums">
                         {summaryLine(cycle, boardsDictionary)}
                     </p>
                     {endReason ? (
@@ -141,7 +179,13 @@ export function CycleSummary({
                     ) : null}
                 </div>
                 {canStop && isLive(cycle) ? (
-                    <Button onClick={onStop} type="button" variant="outline">
+                    <Button
+                        className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                        icon={<CircleStopIcon aria-hidden />}
+                        onClick={onStop}
+                        type="button"
+                        variant="ghost"
+                    >
                         {detailCopy.stop.button}
                     </Button>
                 ) : null}
