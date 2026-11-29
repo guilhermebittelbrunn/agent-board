@@ -19,7 +19,7 @@ updated: 2026-11-29
 > - **O quê:** as specs do backlog que ainda não entram na fila passam a ter uma coluna própria no kanban e uma seção própria no modo lista, em vez de uma seção recolhida embaixo do board.
 > - **Por quê:** com muitos cards, as colunas crescem e "Não prontas" vai parar no fim da página, onde ninguém rola até ver. Quem precisa aprovar uma spec não sabe que ela está esperando.
 > - **Status:** `proposed` · valor médio · esforço P · time
-> - **Próximo passo:** aguardando as respostas das perguntas em aberto
+> - **Próximo passo:** aguardando aprovação no board; depois, `/analyze melhoras-na-visualizacao-do-board`
 
 ## Problema
 
@@ -69,20 +69,20 @@ O resto do board é organizado por coluna: cada etapa tem a sua, com título e c
 ## Proposta — corte de MVP
 
 - [ ] No kanban, "Não prontas" é uma coluna entre Rascunhos e Tarefas, com título e contagem no topo, como as
-      outras. *(posição depende da pergunta 1)*
+      outras.
 - [ ] A seção recolhida embaixo do board deixa de existir.
 - [ ] Dentro da coluna, os cards seguem agrupados por motivo, na ordem de hoje, com o grupo Entregues
-      recolhido. *(depende da pergunta 4)*
+      recolhido.
 - [ ] Cada card da coluna mostra título, selo do status da spec, o motivo do bloqueio e, quando a spec pode
       ser aprovada e a pessoa tem permissão, o botão Aprovar. Aprovar leva o card para o fim de Tarefas, como
       hoje.
 - [ ] Ninguém arrasta card para dentro ou para fora da coluna, e o menu do card não oferece mover nem
       reordenar. A saída é aprovar a spec ou corrigir o arquivo no repositório e sincronizar.
-- [ ] Sem card não pronto, a coluna não aparece. *(depende da pergunta 2)*
+- [ ] Sem card não pronto, a coluna não aparece, nem vazia nem com dica.
 - [ ] No modo lista, "Não prontas" vira uma seção na mesma posição da coluna, aberta, com os mesmos grupos.
 - [ ] A página do card mostra "Não prontas" como coluna do card não pronto, como já faz.
 - [ ] No kanban, cada coluna tem altura máxima e rola por dentro, para o título e a contagem de todas
-      ficarem à vista com o board cheio. *(depende da pergunta 3)*
+      ficarem à vista com o board cheio. Vale para todas as colunas, não só para "Não prontas".
 
 ### Fora do corte
 
@@ -99,8 +99,8 @@ O resto do board é organizado por coluna: cada etapa tem a sua, com título e c
 | `packages/kanban-contract` | Nenhum. A prontidão (`isCardReady`) e as raias ficam como estão |
 | `packages/sdk` | Nenhum. O `CardDTO` já traz `lane`, `ready`, `blockers` e `spec.status` |
 | `apps/api` | Nenhum. O `409 CARD_NOT_READY` continua barrando mover card não pronto |
-| `apps/app` | Coluna "Não prontas" no kanban e seção no modo lista; fim da seção recolhida embaixo; altura máxima das colunas, se a pergunta 3 confirmar |
-| `packages/internationalization` | Dica de coluna vazia, se a pergunta 2 escolher mostrar; o resto reaproveita o bloco `board.notReady` |
+| `apps/app` | Coluna "Não prontas" no kanban e seção no modo lista; fim da seção recolhida embaixo; altura máxima com rolagem em todas as colunas |
+| `packages/internationalization` | Nenhuma chave nova prevista: título, contagem, grupos e Aprovar já estão no bloco `board.notReady`. Só muda se o texto da dica (`hint`) não couber no topo da coluna |
 | Infra/env | Nenhuma |
 
 ## Riscos e trade-offs
@@ -123,17 +123,19 @@ O resto do board é organizado por coluna: cada etapa tem a sua, com título e c
 - No modo lista, a seção "Não prontas" aparece entre Rascunhos e Tarefas.
 - Não há mais nenhuma seção "Não prontas" embaixo do board.
 
+## Decisões
+
+Respondidas no board em 2026-11-29.
+
+1. **Posição:** entre Rascunhos e Tarefas, no kanban e no modo lista. É o caminho da spec: rascunho,
+   aguardando, na fila.
+2. **Coluna vazia:** escondida. Não gasta largura quando o backlog está todo pronto, e por isso não precisa de
+   chave de tradução nova.
+3. **Altura das colunas:** entra no corte. Toda coluna do kanban tem altura máxima e rola por dentro, o que
+   traz o risco de arrastar descrito acima.
+4. **Organização na coluna:** os grupos por motivo continuam, com Entregues recolhido, porque separam o que dá
+   para aprovar do que está bloqueado.
+
 ## Perguntas em aberto
 
-Enviadas ao board em 2026-11-29. Cada item diz a parte do corte que depende da resposta.
-
-1. Onde fica a coluna? **Recomendação:** entre Rascunhos e Tarefas, porque é o caminho da spec (rascunho,
-   aguardando, na fila). Afeta a posição no kanban e no modo lista.
-2. Coluna sem card: esconder ou mostrar vazia com uma dica? **Recomendação:** esconder, para não gastar
-   largura quando o backlog está todo pronto. Afeta a regra de visibilidade e a chave de tradução nova.
-3. Entra no corte a altura máxima das colunas com rolagem por dentro? **Recomendação:** sim. É o que mantém
-   título e contagem de todas as colunas à vista com o board cheio, que é a queixa do pedido. Afeta o último
-   item do corte e o risco de arrastar.
-4. Dentro da coluna, manter os grupos por motivo ou uma lista única com o motivo em cada card?
-   **Recomendação:** manter os grupos, com Entregues recolhido, porque já existem e separam o que dá para
-   aprovar do que está bloqueado. Afeta o terceiro item do corte.
+Nenhuma.
