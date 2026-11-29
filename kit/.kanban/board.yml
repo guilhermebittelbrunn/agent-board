@@ -15,6 +15,8 @@ backlog:
   readyStatus: approved
   # approvableStatus: proposed # status que o painel aprova (a aprovação fica no card)
   # doneStatus: done # status de spec entregue; dependência só conta como entregue com ele
+  # Spec com este status entra direto em Concluído na sincronização.
+  # deliveredStatus: done
 
 featuresDir: docs/features
 

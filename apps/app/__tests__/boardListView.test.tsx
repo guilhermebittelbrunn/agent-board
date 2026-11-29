@@ -1,0 +1,200 @@
+import { globalTranslations } from "@repo/internationalization/translations/global";
+import { parseBoardConfig } from "@repo/kanban-contract";
+import type { CardDTO } from "@repo/sdk/src/types";
+import {
+    cleanup,
+    fireEvent,
+    render,
+    screen,
+    within,
+} from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { BoardListView } from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/BoardListView";
+import { groupCardsByColumn } from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/groupCardsByColumn";
+
+const boardsDictionary =
+    globalTranslations["pt-br"].apps.app.pages.common.boards;
+
+const config = parseBoardConfig({
+    version: 1,
+    name: "sample",
+    stages: [
+        { key: "analyze", column: "Análise", command: "/analyze" },
+        { key: "develop", column: "Executando", command: "/develop" },
+    ],
+}).data;
+if (!config) {
+    throw new Error("invalid config");
+}
+
+const card = (slug: string, overrides: Partial<CardDTO> = {}): CardDTO => ({
+    id: `b__${slug}`,
+    boardId: "b",
+    slug,
+    title: `Título ${slug}`,
+    spec: { path: `specs/${slug}.md`, sha: "x", status: "approved", ref: null },
+    ready: true,
+    orphan: false,
+    lane: "tasks",
+    origin: "repository",
+    request: null,
+    specApproval: null,
+    blockers: [],
+    stageKey: null,
+    state: "idle",
+    pendingAsk: null,
+    activeRunId: null,
+    lastRun: null,
+    pullRequest: null,
+    pullRequestError: null,
+    doneBySync: false,
+    cycleId: null,
+    reworkLoops: 0,
+    order: 0,
+    branch: null,
+    movedAt: null,
+    syncedAt: "2026-11-26T10:00:00.000Z",
+    createdAt: "2026-11-26T10:00:00.000Z",
+    updatedAt: "2026-11-26T10:00:00.000Z",
+    deletedAt: null,
+    ...overrides,
+});
+
+const CARDS = [
+    card("search", { order: 0 }),
+    card("shortcuts", { order: 1 }),
+    card("dark", { order: 2 }),
+    card("running", {
+        lane: "stage",
+        stageKey: "analyze",
+        branch: "feat/running",
+    }),
+    card("shipped", {
+        lane: "done",
+        ready: false,
+        doneBySync: true,
+        spec: { path: "specs/shipped.md", sha: "x", status: "done", ref: null },
+    }),
+];
+
+const draw = (canPrioritize = true, canTrigger = true, cards = CARDS) => {
+    const onMove = vi.fn();
+    const onReorder = vi.fn();
+    render(
+        <BoardListView
+            boardsDictionary={boardsDictionary}
+            canPrioritize={canPrioritize}
+            canTrigger={canTrigger}
+            cardHref={(slug) => `/boards/b/cards/${slug}`}
+            columns={groupCardsByColumn(cards, config).columns}
+            onMove={onMove}
+            onReorder={onReorder}
+        />
+    );
+    return { onMove, onReorder };
+};
+
+const LEADING_TEXT = /^[^\d]+/;
+const TASKS_TITLE = /^Tarefas/;
+const DONE_TITLE = /^Concluído/;
+const CARD_MENU_TRIGGER = /^Ações de/;
+
+afterEach(cleanup);
+
+const openMenuOf = async (title: string) => {
+    fireEvent.click(screen.getByRole("button", { name: `Ações de ${title}` }));
+    return await screen.findByRole("menu");
+};
+
+describe("BoardListView", () => {
+    it("draws one section per column, in the order of the board", () => {
+        draw();
+
+        expect(
+            screen
+                .getAllByRole("heading", { level: 2 })
+                .map((heading) => heading.textContent?.match(LEADING_TEXT)?.[0])
+        ).toEqual([
+            "Rascunhos",
+            "Tarefas",
+            "Análise",
+            "Executando",
+            "Concluído",
+        ]);
+    });
+
+    it("starts every section open except Done, whose title still shows the count", () => {
+        draw();
+
+        expect(
+            screen
+                .getByRole("button", { name: TASKS_TITLE })
+                .getAttribute("aria-expanded")
+        ).toBe("true");
+        const done = screen.getByRole("button", { name: DONE_TITLE });
+        expect(done.getAttribute("aria-expanded")).toBe("false");
+        expect(done.textContent).toContain("1");
+        expect(screen.queryByText("Título shipped")).toBeNull();
+
+        fireEvent.click(done);
+        expect(screen.getByText("Título shipped")).toBeTruthy();
+        expect(screen.getByText("Entregue no repositório")).toBeTruthy();
+    });
+
+    it("shows the translated spec status of each row", () => {
+        draw();
+
+        expect(screen.getAllByText("Aprovada").length).toBeGreaterThan(0);
+    });
+
+    it("offers the move menu to who can prioritize and reorders the queue", async () => {
+        const { onReorder, onMove } = draw();
+        const menu = await openMenuOf("Título dark");
+
+        expect(
+            within(menu)
+                .getAllByRole("menuitem")
+                .map((item) => item.textContent)
+        ).toEqual([
+            "Mover para o topo",
+            "Subir",
+            "Mover para Análise",
+            "Mover para Executando",
+            "Mover para Concluído",
+        ]);
+
+        fireEvent.click(within(menu).getByText("Mover para o topo"));
+        expect(onReorder.mock.calls[0]?.[0].slug).toBe("dark");
+        expect(onReorder.mock.calls[0]?.slice(1)).toEqual([
+            ["dark", "search", "shortcuts"],
+            0,
+        ]);
+        expect(onMove).not.toHaveBeenCalled();
+    });
+
+    it("moves a card to a stage from the menu", async () => {
+        const { onMove } = draw();
+        const menu = await openMenuOf("Título search");
+
+        fireEvent.click(within(menu).getByText("Mover para Executando"));
+
+        expect(onMove.mock.calls[0]?.[0].slug).toBe("search");
+        expect(onMove.mock.calls[0]?.[1].target).toEqual({
+            lane: "stage",
+            stageKey: "develop",
+        });
+    });
+
+    it("hides the menu for a role that cannot prioritize and for a card with a live run", () => {
+        draw(false);
+        expect(
+            screen.queryByRole("button", { name: CARD_MENU_TRIGGER })
+        ).toBeNull();
+        cleanup();
+
+        draw(true, true, [card("busy", { activeRunId: "run-1", order: 0 })]);
+        expect(
+            screen.queryByRole("button", { name: CARD_MENU_TRIGGER })
+        ).toBeNull();
+    });
+});

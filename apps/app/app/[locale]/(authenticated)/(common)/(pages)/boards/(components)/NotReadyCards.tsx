@@ -15,6 +15,7 @@ import { BacklogApproveButton } from "./BacklogApproveButton";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import { blockerMessage } from "./cardBlockerMessage";
 import { groupNotReadyCards, type NotReadyGroup } from "./notReadyGroups";
+import { SpecStatusBadge, specStatusLabel } from "./SpecStatusBadge";
 
 type NotReadyCardsProps = {
     cards: CardDTO[];
@@ -63,9 +64,10 @@ function NotReadyRow({
                     </Badge>
                 ) : null}
                 {!card.orphan && card.spec.status ? (
-                    <Badge className="font-mono" variant="secondary">
-                        {card.spec.status}
-                    </Badge>
+                    <SpecStatusBadge
+                        boardsDictionary={boardsDictionary}
+                        status={card.spec.status}
+                    />
                 ) : null}
                 <BacklogApproveButton
                     backlog={backlog}
@@ -140,7 +142,10 @@ export function NotReadyCards({
             <CollapsibleContent className="flex flex-col gap-4">
                 <p className="text-muted-foreground text-sm">
                     {fillMessage(notReadyCopy.hint, {
-                        approvableStatus: backlog.approvableStatus,
+                        approvableStatus: specStatusLabel(
+                            backlog.approvableStatus,
+                            boardsDictionary
+                        ),
                     })}
                 </p>
                 {groups.map((group) =>

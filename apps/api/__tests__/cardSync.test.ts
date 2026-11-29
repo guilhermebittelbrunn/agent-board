@@ -250,7 +250,7 @@ describe("planBacklogSync", () => {
         });
     });
 
-    it("never writes state, lane or stage key of an existing card", () => {
+    it("never writes state, lane or stage key of a card in a stage", () => {
         const result = plan(
             [
                 card("a", {
@@ -610,5 +610,158 @@ describe("planBacklogSync", () => {
                 patch: { ready: true, blockers: [] },
             });
         });
+    });
+});
+
+describe("planBacklogSync with a delivered spec", () => {
+    const done = (slug: string) => spec(slug, { status: "done" });
+
+    it("creates a delivered spec in Done, outside the Tasks queue", () => {
+        const result = plan(
+            [card("queued", { order: 3 })],
+            [spec("queued"), done("shipped"), spec("next")]
+        );
+
+        expect(created(result)).toHaveLength(2);
+        expect(created(result)[0]).toMatchObject({
+            slug: "shipped",
+            lane: "done",
+            doneBySync: true,
+            movedAt: NOW,
+            movedByUserId: null,
+        });
+        expect(created(result)[1]).toMatchObject({
+            slug: "next",
+            lane: "tasks",
+            doneBySync: false,
+            order: 4,
+            movedAt: null,
+        });
+    });
+
+    it("moves a card from Tasks to Done", () => {
+        const result = plan([card("a")], [done("a")]);
+
+        expect(result.writes).toHaveLength(1);
+        expect(result.writes[0]).toMatchObject({
+            kind: "relocate",
+            expectedLane: "tasks",
+            patch: {
+                lane: "done",
+                doneBySync: true,
+                stageKey: null,
+                state: "idle",
+                ready: false,
+            },
+        });
+        expect(result.summary.updated).toBe(1);
+    });
+
+    it("leaves a card in a stage where it is, whatever the status", () => {
+        const result = plan(
+            [
+                card("a", {
+                    lane: "stage",
+                    stageKey: "develop",
+                    state: "running",
+                }),
+            ],
+            [done("a")]
+        );
+
+        expect(result.writes[0]?.kind).toBe("update");
+        expect(result.writes[0]).not.toHaveProperty("patch.lane");
+        expect(result.writes[0]).toMatchObject({ patch: { ready: false } });
+    });
+
+    it("leaves a card in a cycle in Tasks", () => {
+        const result = plan([card("a", { cycleId: "c1" })], [done("a")]);
+
+        expect(result.writes[0]?.kind).toBe("update");
+        expect(result.writes[0]).not.toHaveProperty("patch.lane");
+    });
+
+    it("returns a card the sync delivered to the end of Tasks when the status changes", () => {
+        const result = plan(
+            [
+                card("a", { order: 1 }),
+                card("b", {
+                    lane: "done",
+                    doneBySync: true,
+                    spec: {
+                        path: "specs/features/b.md",
+                        sha: "sha-b",
+                        status: "done",
+                    },
+                    ready: false,
+                }),
+            ],
+            [spec("a"), spec("b", { status: "approved" })]
+        );
+        const relocate = result.writes.find(
+            (write) => write.kind === "relocate"
+        );
+
+        expect(relocate).toMatchObject({
+            id: `${BOARD_ID}__b`,
+            expectedLane: "done",
+            patch: { lane: "tasks", doneBySync: false, order: 2, ready: true },
+        });
+    });
+
+    it("never returns a card that reached Done by the pipeline or a person", () => {
+        const result = plan(
+            [card("a", { lane: "done", doneBySync: false })],
+            [spec("a", { status: "approved" })]
+        );
+
+        expect(result.writes.some((write) => write.kind === "relocate")).toBe(
+            false
+        );
+    });
+
+    it("keeps an orphan in Done", () => {
+        const result = plan(
+            [card("a", { lane: "done", doneBySync: true })],
+            []
+        );
+
+        expect(result.writes[0]).toMatchObject({
+            kind: "update",
+            patch: { orphan: true },
+        });
+        expect(result.writes[0]).not.toHaveProperty("patch.lane");
+    });
+
+    it("keeps rejected and superseded specs in Tasks", () => {
+        const result = plan(
+            [],
+            [
+                spec("a", { status: "rejected" }),
+                spec("b", { status: "superseded" }),
+            ]
+        );
+
+        expect(created(result).map((document) => document.lane)).toEqual([
+            "tasks",
+            "tasks",
+        ]);
+    });
+
+    it("follows a custom delivered status", () => {
+        const custom = {
+            ...config,
+            backlog: { ...config.backlog, deliveredStatus: "shipped" },
+        };
+        const result = plan(
+            [],
+            [spec("a", { status: "shipped" }), done("b")],
+            custom
+        );
+
+        expect(created(result).map((document) => document.lane)).toEqual([
+            "done",
+            "tasks",
+        ]);
     });
 });

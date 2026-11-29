@@ -73,6 +73,8 @@ export type CardDTO = {
     ready: boolean;
     /** The spec left the backlog index or its file is gone; the card is kept. */
     orphan: boolean;
+    /** The sync put the card in Done because its spec already had the delivered status. */
+    doneBySync: boolean;
     lane: CardLane;
     /** `board` for a card born as a spec draft on the board. */
     origin: CardOrigin;

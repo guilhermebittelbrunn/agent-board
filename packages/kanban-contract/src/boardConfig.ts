@@ -116,6 +116,7 @@ export const boardConfigSchema = z
                 readyStatus: z.string().min(1).default("approved"),
                 approvableStatus: z.string().min(1).default("proposed"),
                 doneStatus: z.string().min(1).default("done"),
+                deliveredStatus: z.string().min(1).default("done"),
             })
             .prefault({}),
         featuresDir: z.string().min(1).default("docs/features"),

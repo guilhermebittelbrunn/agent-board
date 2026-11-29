@@ -192,6 +192,7 @@ export function planTrigger(
         card: {
             lane: decision.stage.key === SPEC_STAGE_KEY ? "drafts" : "stage",
             stageKey: decision.stage.key,
+            doneBySync: false,
             state: "queued",
             branch: decision.branch,
             pendingAsk: null,

@@ -79,6 +79,12 @@ export function createFakeCardRepository() {
             },
             applySync(writes: CardSyncWrite[]) {
                 for (const write of writes) {
+                    if (
+                        write.kind === "relocate" &&
+                        documents.get(write.id)?.lane !== write.expectedLane
+                    ) {
+                        continue;
+                    }
                     documents.set(
                         write.id,
                         write.kind === "create"

@@ -113,6 +113,7 @@ Contract and frontmatter: [README](README.md).
 | 8 | [\`cycle-alerts\`](features/cycle-alerts.md) | Alerts that wait for Slack alerts |
 | 9 | [\`ghost-dependent\`](features/ghost-dependent.md) | A spec that depends on one outside the index |
 | 10 | [\`legacy-sync\`](features/legacy-sync.md) | A deferred spec |
+| 11 | [\`offline-mode\`](features/offline-mode.md) | Offline mode |
 
 ## Delivered
 
@@ -236,6 +237,17 @@ status: deferred
 Adiada.
 `;
 
+const OFFLINE_MODE_SPEC = `---
+id: offline-mode
+title: Modo offline
+status: deferred
+---
+
+# Modo offline
+
+Adiada até o board ter uso fora da rede local.
+`;
+
 const SPECS_README = `# Specs
 
 Cada spec é um arquivo em \`features/\` com frontmatter \`id\`, \`title\` e \`status\`.
@@ -253,10 +265,10 @@ Entregue.
 `;
 
 /**
- * The backlog of \`sample-app\`: three ready specs, one still proposed, one delivered, a
+ * The backlog of `sample-app`: three ready specs, one still proposed, one delivered, a
  * README without frontmatter, a link to a file that does not exist, two specs whose
- * frontmatter does not open, a deferred one and two that wait on a dependency, so a sync
- * exercises every outcome.
+ * frontmatter does not open, two deferred ones and two that wait on a dependency, so a
+ * sync exercises every outcome.
  */
 export const SAMPLE_BACKLOG_FILES: Readonly<Record<string, string>> = {
     [SAMPLE_BACKLOG_INDEX_PATH]: SAMPLE_BACKLOG_INDEX,
@@ -270,6 +282,7 @@ export const SAMPLE_BACKLOG_FILES: Readonly<Record<string, string>> = {
     "specs/features/cycle-alerts.md": CYCLE_ALERTS_SPEC,
     "specs/features/ghost-dependent.md": GHOST_DEPENDENT_SPEC,
     "specs/features/legacy-sync.md": LEGACY_SYNC_SPEC,
+    "specs/features/offline-mode.md": OFFLINE_MODE_SPEC,
     "docs/features/fork-cleanup/spec.md": FORK_CLEANUP_SPEC,
 };
 

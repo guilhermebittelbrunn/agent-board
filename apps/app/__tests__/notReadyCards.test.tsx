@@ -25,6 +25,7 @@ const card = (slug: string, overrides: Partial<CardDTO> = {}): CardDTO => ({
     spec: { path: `specs/${slug}.md`, sha: "x", status: "proposed", ref: null },
     ready: false,
     orphan: false,
+    doneBySync: false,
     lane: "tasks",
     origin: "repository",
     request: null,

@@ -1,9 +1,12 @@
 import {
+    type BacklogPlacement,
     type BoardConfig,
     backlogBlockers,
+    backlogPlacement,
     type CardBlocker,
     extractBacklogLinks,
     isCardReady,
+    isSpecDelivered,
     isValidSlug,
     resolveBranchName,
     specSlugFromPath,
@@ -394,12 +397,14 @@ function newCardDocument({
     boardId,
     slug,
     fields,
+    placement,
     order,
     now,
 }: {
     boardId: string;
     slug: string;
     fields: SyncedFields;
+    placement: BacklogPlacement;
     order: number;
     now: Date;
 }): Record<string, unknown> {
@@ -408,17 +413,177 @@ function newCardDocument({
         slug,
         ...fields,
         specApproval: null,
-        lane: "tasks",
+        lane: placement.lane,
+        doneBySync: placement.doneBySync,
         stageKey: null,
         state: "idle",
         reworkLoops: 0,
-        order,
-        movedAt: null,
+        order: placement.lane === "tasks" ? order : 0,
+        movedAt: placement.lane === "done" ? now : null,
         movedByUserId: null,
         syncedAt: now,
         createdAt: now,
         updatedAt: now,
         deletedAt: null,
+    };
+}
+
+type SpecCardDecision = {
+    writes: CardSyncWrite[];
+    outcome: keyof BacklogSyncSummary;
+    nextOrder: number;
+    replacedSlug: string | null;
+};
+
+/** A spec with no card yet; it takes the place of a card whose broken file it fixes. */
+function planNewSpecCard({
+    boardId,
+    spec,
+    fields,
+    placement,
+    existing,
+    now,
+    nextOrder,
+}: {
+    boardId: string;
+    spec: BacklogSpec;
+    fields: SyncedFields;
+    placement: BacklogPlacement | null;
+    existing: CardRecord[];
+    now: Date;
+    nextOrder: number;
+}): SpecCardDecision {
+    const created = placement ?? { lane: "tasks" as const, doneBySync: false };
+    const fixed = brokenCardFixedBy(spec, existing);
+    const writes: CardSyncWrite[] = [
+        {
+            kind: "create",
+            id: cardIdFor(boardId, spec.id),
+            document: newCardDocument({
+                boardId,
+                slug: spec.id,
+                fields,
+                placement: created,
+                order: fixed?.order ?? nextOrder,
+                now,
+            }),
+        },
+    ];
+    if (fixed) {
+        writes.push({
+            kind: "update",
+            id: fixed.id,
+            patch: { deletedAt: now, updatedAt: now },
+        });
+    }
+    const takesNewOrder = created.lane === "tasks" && !fixed;
+    return {
+        writes,
+        outcome: "created",
+        nextOrder: takesNewOrder ? nextOrder + 1 : nextOrder,
+        replacedSlug: fixed?.slug ?? null,
+    };
+}
+
+/** The writes for one spec of the index: create it, move it, update its fields or leave it. */
+function planSpecCard({
+    boardId,
+    spec,
+    card,
+    existing,
+    config,
+    statusOf,
+    now,
+    nextOrder,
+}: {
+    boardId: string;
+    spec: BacklogSpec;
+    card: CardRecord | undefined;
+    existing: CardRecord[];
+    config: BoardConfig;
+    statusOf: (slug: string) => string | null | undefined;
+    now: Date;
+    nextOrder: number;
+}): SpecCardDecision {
+    const update = syncedFields(spec, card, config, statusOf);
+    const { fields } = update;
+    const approvalPatch = update.clearApproval ? { specApproval: null } : {};
+    const delivered = isSpecDelivered(
+        spec.status,
+        config.backlog.deliveredStatus
+    );
+    const placement =
+        card?.cycleId == null
+            ? backlogPlacement({
+                  lane: card?.lane ?? null,
+                  doneBySync: card?.doneBySync ?? false,
+                  delivered,
+              })
+            : null;
+
+    if (!card) {
+        return planNewSpecCard({
+            boardId,
+            spec,
+            fields,
+            placement,
+            existing,
+            now,
+            nextOrder,
+        });
+    }
+    if (placement && placement.lane !== card.lane) {
+        const backToTasks = placement.lane === "tasks";
+        return {
+            writes: [
+                {
+                    kind: "relocate",
+                    id: card.id,
+                    expectedLane: card.lane as "tasks" | "done",
+                    patch: {
+                        ...fields,
+                        ...approvalPatch,
+                        lane: placement.lane,
+                        doneBySync: placement.doneBySync,
+                        stageKey: null,
+                        state: "idle",
+                        movedAt: now,
+                        movedByUserId: null,
+                        ...(backToTasks ? { order: nextOrder } : {}),
+                        syncedAt: now,
+                        updatedAt: now,
+                    },
+                },
+            ],
+            outcome: "updated",
+            nextOrder: backToTasks ? nextOrder + 1 : nextOrder,
+            replacedSlug: null,
+        };
+    }
+    if (sameFields(card, update)) {
+        return {
+            writes: [],
+            outcome: "unchanged",
+            nextOrder,
+            replacedSlug: null,
+        };
+    }
+    return {
+        writes: [
+            {
+                kind: "update",
+                id: card.id,
+                patch: {
+                    ...fields,
+                    ...approvalPatch,
+                    syncedAt: now,
+                    updatedAt: now,
+                },
+            },
+        ],
+        outcome: "updated",
+        nextOrder,
+        replacedSlug: null,
     };
 }
 
@@ -454,46 +619,22 @@ export function planBacklogSync(input: SyncInput): BacklogSyncPlan {
             summary.unchanged += 1;
             continue;
         }
-        const update = syncedFields(spec, card, config, statusOf);
-        if (!card) {
-            const fixed = brokenCardFixedBy(spec, existing);
-            writes.push({
-                kind: "create",
-                id: cardIdFor(boardId, spec.id),
-                document: newCardDocument({
-                    boardId,
-                    slug: spec.id,
-                    fields: update.fields,
-                    order: fixed?.order ?? nextOrder,
-                    now,
-                }),
-            });
-            if (fixed) {
-                writes.push({
-                    kind: "update",
-                    id: fixed.id,
-                    patch: { deletedAt: now, updatedAt: now },
-                });
-                replaced.add(fixed.slug);
-            } else {
-                nextOrder += 1;
-            }
-            summary.created += 1;
-        } else if (sameFields(card, update)) {
-            summary.unchanged += 1;
-        } else {
-            writes.push({
-                kind: "update",
-                id: card.id,
-                patch: {
-                    ...update.fields,
-                    ...(update.clearApproval ? { specApproval: null } : {}),
-                    syncedAt: now,
-                    updatedAt: now,
-                },
-            });
-            summary.updated += 1;
+        const decision = planSpecCard({
+            boardId,
+            spec,
+            card,
+            existing,
+            config,
+            statusOf,
+            now,
+            nextOrder,
+        });
+        writes.push(...decision.writes);
+        if (decision.replacedSlug) {
+            replaced.add(decision.replacedSlug);
         }
+        summary[decision.outcome] += 1;
+        nextOrder = decision.nextOrder;
     }
 
     writeOrphans({

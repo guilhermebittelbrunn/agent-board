@@ -101,7 +101,7 @@ const { GET: SPEC } = await import(
 
 const BOARD_ID = "agent-board-demo--sample-app";
 /** Specs of the sample backlog that become a card, ready or not. */
-const SAMPLE_SPEC_COUNT = 10;
+const SAMPLE_SPEC_COUNT = 11;
 const VALID_CONFIG = parseBoardConfig(SAMPLE_BOARD_CONFIGS.valid).data;
 const boardWith = (config: unknown = VALID_CONFIG) => ({
     id: BOARD_ID,
@@ -272,6 +272,7 @@ describe("POST /boards/[id]/cards/sync", () => {
             ["cycle-alerts", "proposed", ["dependency_pending"]],
             ["ghost-dependent", "proposed", ["dependency_missing"]],
             ["legacy-sync", "deferred", ["status_blocked"]],
+            ["offline-mode", "deferred", ["status_blocked"]],
             ["fork-cleanup", "done", []],
         ]);
         expect(
@@ -297,6 +298,13 @@ describe("POST /boards/[id]/cards/sync", () => {
                 },
             ],
         });
+        const delivered = data.cards.find(
+            (card) => card.slug === "fork-cleanup"
+        );
+        expect(delivered).toMatchObject({ lane: "done", doneBySync: true });
+        expect(
+            data.cards.find((card) => card.slug === "offline-mode")
+        ).toMatchObject({ lane: "tasks", ready: false, doneBySync: false });
         expect(data.skipped).toEqual([
             { path: "specs/features/legacy-export.md", reason: "not_found" },
         ]);
@@ -544,7 +552,7 @@ describe("POST /boards/[id]/cards/[slug]/move", () => {
         expect(await dataOf<CardDTO>(response)).toMatchObject({
             lane: "tasks",
             stageKey: null,
-            order: SAMPLE_SPEC_COUNT,
+            order: 10,
         });
     });
 

@@ -27,6 +27,7 @@ Schema: `packages/kanban-contract/src/boardConfig.ts`. Modelo comentado: [`kit/.
 | `backlog.readyStatus` | `approved` | Status da spec que vira card pronto |
 | `backlog.approvableStatus` | `proposed` | Status que o painel pode aprovar; a aprovação fica no card e o arquivo não muda |
 | `backlog.doneStatus` | `done` | Status de spec entregue; uma dependência só conta como entregue com ele |
+| `backlog.deliveredStatus` | `done` | Status da spec entregue: o card vai para Concluído na sincronização |
 | `featuresDir` | `docs/features` | Onde ficam os artefatos de cada feature |
 | `stages[].key` | — | Único, kebab-case; `spec` é reservada para a escrita de specs |
 | `stages[].column` | — | Título da coluna |

@@ -49,6 +49,7 @@ const card = (overrides: Partial<CardRecord> = {}): CardRecord => ({
     lastRun: null,
     pullRequest: null,
     pullRequestError: null,
+    doneBySync: false,
     cycleId: null,
     movedAt: null,
     movedByUserId: null,
@@ -213,6 +214,7 @@ describe("planTrigger", () => {
                 state: "queued",
                 reworkLoops: 0,
                 movedByUserId: OCTO.userId,
+                doneBySync: false,
             },
         });
     });
