@@ -5,7 +5,7 @@ task: -
 spec: melhorar-a-organizacao-de-status
 branch: feat/melhorar-a-organizacao-de-status
 epic: -
-updated: 2026-11-28 20:54
+updated: 2026-11-29 13:37
 ---
 
 # Pipeline: status traduzidos, specs entregues em Concluído e modo lista
@@ -13,7 +13,7 @@ updated: 2026-11-28 20:54
 | etapa   | status  | quando           | artefato        | resumo (1 linha) |
 |---------|---------|------------------|-----------------|------------------|
 | analyze | done    | 2026-11-28 20:54 | analyze/plan.md | `backlog.deliveredStatus` e `backlogPlacement` no contrato; sync move spec entregue para Concluído com `doneBySync` e escrita em transação; selo de status com tokens `--spec-*`; "Não prontas" por grupo; modo lista com cookie lido no servidor |
-| develop | pending | -                | -               | -                |
+| develop | done    | 2026-11-29 13:37 | develop/handoff.md | Contrato, sync com `relocate` e `doneBySync`, selo `SpecStatusBadge`, "Não prontas" agrupada e modo lista com cookie; typecheck, `pnpm check` e testes verdes; emulador escrito mas não rodado (JDK 17) |
 | review  | pending | -                | -               | -                |
 | test    | pending | -                | -               | -                |
 | observe | pending | -                | -               | - (opcional)     |
