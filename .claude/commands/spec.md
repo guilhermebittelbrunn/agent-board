@@ -69,7 +69,7 @@ Não pergunte mais que isso aqui: o resto das perguntas nasce do que o agente en
 
 ## Passo 2 — Acione o motor
 
-Invoque o subagent **`estrategista-produto`** (`subagent_type: "estrategista-produto"`) passando o modo, o
+Invoque o subagent **`estrategista-produto`** (Agent tool, `subagent_type: "estrategista-produto"`, `run_in_background: false`) passando o modo, o
 foco e o lote escolhidos, e instruindo a:
 
 - **inventariar o repositório primeiro**, com evidência `arquivo.ts:linha`, disparando `Explore` em

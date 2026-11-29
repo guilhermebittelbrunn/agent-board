@@ -90,7 +90,7 @@ Valem para você tanto quanto para o subagent — a regra é
 
 ## Passo 2 — Acione o motor
 
-Invoque o subagent **`planejador-tarefa`** (Agent tool, `subagent_type: "planejador-tarefa"`), repassando
+Invoque o subagent **`planejador-tarefa`** (Agent tool, `subagent_type: "planejador-tarefa"`, `run_in_background: false`), repassando
 `$ARGUMENTS` (ou o contexto das mudanças) e instruindo a:
 
 - buscar o contexto no ClickUp quando for o caso (**somente leitura**);

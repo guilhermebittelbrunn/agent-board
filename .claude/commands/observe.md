@@ -49,7 +49,7 @@ Regra em [`.claude/rules/writing-skills.md`](../rules/writing-skills.md); as ski
 
 ## Passo 1 — Acionar o motor
 
-Invoque o subagent **`observador-tarefa`** (Agent tool, `subagent_type: "observador-tarefa"`), passando o
+Invoque o subagent **`observador-tarefa`** (Agent tool, `subagent_type: "observador-tarefa"`, `run_in_background: false`), passando o
 caminho da pasta da feature (e o slug). Peça para gerar a observação, salvar em
 `docs/features/<slug>/observacao.md` e atualizar o `STATE.md` (linha `observe`).
 

@@ -7,6 +7,13 @@ const TRAILING_SLASH = /\/$/;
 export const RUNNER_TOKEN_ENV = "AGENT_BOARD_RUNNER_TOKEN";
 
 /**
+ * Without it `claude -p` waits only 10 minutes for background tasks after the last turn and
+ * then kills them. `0` waits for them and wakes the agent when they finish; the stage deadline
+ * still bounds the session.
+ */
+export const BACKGROUND_WAIT_ENV = "CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS";
+
+/**
  * `acceptEdits` plus the repository's own allow list (and what board mode needs) is the
  * default: a command outside the list is refused and the stage tends to stop, which is the
  * safe failure. Skipping every
@@ -42,6 +49,14 @@ export function boardModeTools(job: Pick<RunnerJob, "branch">): string[] {
     ];
 }
 
+/**
+ * Headless `claude -p` ends the session once the main agent ends its turn: a subagent left in
+ * the background is killed and the stage closes without `complete_stage`. The stage can only
+ * commit and report after its subagent returns, so it has to wait for it in the same turn.
+ */
+export const FOREGROUND_SUBAGENTS_PROMPT =
+    "Esta sessão roda sem ninguém no teclado e termina quando você encerra o turno. Ao usar a ferramenta Agent, passe sempre run_in_background: false e espere o resultado no mesmo turno; nunca encerre o turno aguardando um subagent ou um comando em segundo plano.";
+
 export function buildAgentArgs(
     job: RunnerJob,
     mcpConfigPath: string,
@@ -61,6 +76,8 @@ export function buildAgentArgs(
         String(job.maxTurns),
         "--mcp-config",
         mcpConfigPath,
+        "--append-system-prompt",
+        FOREGROUND_SUBAGENTS_PROMPT,
     ];
     if (permissions.mode === "skip") {
         return [...args, "--dangerously-skip-permissions"];
@@ -96,6 +113,7 @@ export function buildAgentEnv(
     }
     return {
         ...withGitConfig(env, "push.default", "simple"),
+        [BACKGROUND_WAIT_ENV]: "0",
         KANBAN_RUN_TOKEN: job.runToken,
         KANBAN_API_URL: apiUrl,
         KANBAN_CARD_ID: job.cardId,

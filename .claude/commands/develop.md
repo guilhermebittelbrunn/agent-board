@@ -54,7 +54,7 @@ sugira rodar `/analyze` primeiro.
 
 ## Passo 1 — Acionar o motor
 
-Invoque o subagent **`desenvolvedor`** (Agent tool, `subagent_type: "desenvolvedor"`), repassando o
+Invoque o subagent **`desenvolvedor`** (Agent tool, `subagent_type: "desenvolvedor"`, `run_in_background: false`), repassando o
 **caminho do plano** e o **caminho da pasta da feature**. Peça para:
 
 - implementar o blueprint na **ordem do slice vertical**: `packages/sdk` (contrato) → `apps/api`
