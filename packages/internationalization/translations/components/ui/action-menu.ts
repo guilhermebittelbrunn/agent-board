@@ -4,9 +4,8 @@ export const actionMenuTranslations = {
         edit: "Editar",
         delete: "Excluir",
         deleteConfirmTitle: "Excluir registro",
-        deleteConfirmDescription:
-            "Uma vez excluído, o registro não poderá ser recuperado.",
-        deleteConfirmOk: "Sim",
-        deleteConfirmCancel: "Não",
+        deleteConfirmDescription: "Não dá para desfazer depois.",
+        deleteConfirmOk: "Excluir",
+        deleteConfirmCancel: "Cancelar",
     },
 };
