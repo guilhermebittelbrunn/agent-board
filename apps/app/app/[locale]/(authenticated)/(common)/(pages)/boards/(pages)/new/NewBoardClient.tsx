@@ -41,14 +41,14 @@ function WizardSteps({ current, boardsDictionary }: WizardStepsProps) {
     const steps = [stepsCopy.repository, stepsCopy.readConfig];
 
     return (
-        <nav aria-label={stepsCopy.label} className="flex flex-col gap-4">
-            <p className="font-medium text-muted-foreground text-sm lg:hidden">
+        <nav aria-label={stepsCopy.label} className="flex flex-col gap-3">
+            <p className="font-medium text-muted-foreground text-xs tabular-nums lg:hidden">
                 {fillMessage(stepsCopy.progress, {
                     current,
                     total: TOTAL_STEPS,
                 })}
             </p>
-            <ol className="hidden flex-col gap-1 lg:flex">
+            <ol className="hidden flex-col gap-0.5 lg:flex">
                 {steps.map((label, index) => {
                     const step = index + 1;
                     const done = step < current;
@@ -57,17 +57,21 @@ function WizardSteps({ current, boardsDictionary }: WizardStepsProps) {
                         <li
                             aria-current={active ? "step" : undefined}
                             className={cn(
-                                "flex items-center gap-3 rounded-lg px-3 py-2 text-sm",
-                                active && "border bg-card font-semibold"
+                                "flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-muted-foreground text-sm",
+                                active &&
+                                    "bg-accent font-medium text-foreground",
+                                done && "text-foreground"
                             )}
                             key={label}
                         >
                             <span
                                 aria-hidden
                                 className={cn(
-                                    "flex size-6 items-center justify-center rounded-full border text-xs",
-                                    (done || active) &&
-                                        "border-primary bg-primary text-primary-foreground"
+                                    "flex size-5 shrink-0 items-center justify-center rounded-full border font-mono text-[11px] tabular-nums",
+                                    active &&
+                                        "border-primary bg-primary text-primary-foreground",
+                                    done &&
+                                        "border-success/30 bg-success/10 text-success"
                                 )}
                             >
                                 {done ? <CheckIcon className="size-3" /> : step}
@@ -77,7 +81,7 @@ function WizardSteps({ current, boardsDictionary }: WizardStepsProps) {
                     );
                 })}
             </ol>
-            <p className="hidden text-muted-foreground text-sm lg:block">
+            <p className="hidden text-pretty px-2.5 text-muted-foreground text-xs lg:block">
                 {boardsDictionary.wizard.kitHint}
             </p>
         </nav>
@@ -160,7 +164,7 @@ export function NewBoardClient() {
                 ) : null}
                 <div className="flex flex-col gap-1">
                     {createHint ? (
-                        <p className="text-right text-muted-foreground text-sm">
+                        <p className="text-right text-muted-foreground text-xs">
                             {createHint}
                         </p>
                     ) : null}
@@ -199,7 +203,7 @@ export function NewBoardClient() {
                 }
                 loading={Boolean(selectedRepository) && preview.isLoading}
             >
-                <div className="grid w-full grid-cols-1 gap-6 lg:grid-cols-[14rem_minmax(0,1fr)]">
+                <div className="grid w-full grid-cols-1 gap-6 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-8">
                     <WizardSteps
                         boardsDictionary={boardsDictionary}
                         current={currentStep}
