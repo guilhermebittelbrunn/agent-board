@@ -1,7 +1,7 @@
 ---
 id: fluxo-de-criacao-de-pr
 title: PR do card sincronizada com o GitHub e com ações (atualizar, conflitos, merge)
-status: proposed
+status: in-progress
 value: alto
 effort: G
 audience: time
@@ -9,7 +9,7 @@ phase: 2
 area: [packages/kanban-contract, packages/sdk, apps/api, apps/app, packages/internationalization, kit]
 depends_on: [pr-flow]
 contends_on: ["apps/api/(shared)/lib/orchestrator/orchestrator.ts", packages/kanban-contract/src/pullRequest.ts, packages/kanban-contract/src/boardConfig.ts, "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/CardPullRequest.tsx"]
-feature: null
+feature: fluxo-de-criacao-de-pr
 updated: 2026-11-29
 ---
 
@@ -18,8 +18,8 @@ updated: 2026-11-29
 > **Resumo**
 > - **O quê:** o card em Aguardando PR passa a conferir o estado da PR direto no GitHub, sem depender só do webhook, e ganha ações sobre a PR aberta: marcar como pronta, atualizar com a base, resolver conflitos e fazer o merge.
 > - **Por quê:** a abertura automática da PR rascunho já funciona, mas o card fica parado em Aguardando PR quando o webhook de fechamento não chega, e atualizar a branch, resolver conflito e mergear ainda obrigam a sair do board.
-> - **Status:** `proposed` · valor alto · esforço G (corte único) · time
-> - **Próximo passo:** as quatro perguntas foram respondidas no card em 2026-11-29 (ver "Decisões"); falta aprovar a spec e rodar `/analyze fluxo-de-criacao-de-pr`.
+> - **Status:** `in-progress` · valor alto · esforço G (corte único) · time · feature [`fluxo-de-criacao-de-pr`](../../docs/features/fluxo-de-criacao-de-pr/STATE.md)
+> - **Próximo passo:** `/develop fluxo-de-criacao-de-pr`. O plano está em `docs/features/fluxo-de-criacao-de-pr/analyze/plan.md`.
 
 ## Problema
 
