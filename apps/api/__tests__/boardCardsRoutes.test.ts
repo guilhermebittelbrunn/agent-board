@@ -101,7 +101,7 @@ const { GET: SPEC } = await import(
 
 const BOARD_ID = "agent-board-demo--sample-app";
 /** Specs with a valid frontmatter in the sample backlog, ready or not. */
-const SAMPLE_SPEC_COUNT = 5;
+const SAMPLE_SPEC_COUNT = 6;
 const VALID_CONFIG = parseBoardConfig(SAMPLE_BOARD_CONFIGS.valid).data;
 const boardWith = (config: unknown = VALID_CONFIG) => ({
     id: BOARD_ID,
@@ -263,8 +263,16 @@ describe("POST /boards/[id]/cards/sync", () => {
                 .map((card) => [card.slug, card.spec.status])
         ).toEqual([
             ["slack-alerts", "proposed"],
+            ["offline-mode", "deferred"],
             ["fork-cleanup", "done"],
         ]);
+        const delivered = data.cards.find(
+            (card) => card.slug === "fork-cleanup"
+        );
+        expect(delivered).toMatchObject({ lane: "done", doneBySync: true });
+        expect(
+            data.cards.find((card) => card.slug === "offline-mode")
+        ).toMatchObject({ lane: "tasks", ready: false, doneBySync: false });
         expect(data.skipped).toEqual([
             { path: "specs/features/legacy-export.md", reason: "not_found" },
             {
@@ -282,11 +290,14 @@ describe("POST /boards/[id]/cards/sync", () => {
         ).toBe("Atalhos de teclado no quadro");
         expect(data.backlogSync).toMatchObject({
             indexPath: "specs/BACKLOG.md",
-            specCount: 5,
+            specCount: SAMPLE_SPEC_COUNT,
         });
         expect(recordBacklogSyncMock).toHaveBeenCalledWith(
             BOARD_ID,
-            expect.objectContaining({ ref: "main", specCount: 5 })
+            expect.objectContaining({
+                ref: "main",
+                specCount: SAMPLE_SPEC_COUNT,
+            })
         );
     });
 

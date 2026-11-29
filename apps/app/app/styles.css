@@ -4,3 +4,32 @@
 
 @import "tailwindcss";
 @import "@repo/design-system/styles/globals.css";
+
+/* Tons dos status de spec. Valores do tema claro e escuro; o texto do selo fica em
+ * foreground, então o contraste do rótulo não depende destes tons. */
+:root {
+    --spec-proposed: oklch(0.56 0.19 295);
+    --spec-approved: oklch(0.55 0.18 255);
+    --spec-in-progress: oklch(0.6 0.11 200);
+    --spec-done: var(--success);
+    --spec-deferred: var(--warning);
+    --spec-rejected: var(--destructive);
+    --spec-superseded: var(--muted-foreground);
+}
+
+.dark {
+    --spec-proposed: oklch(0.72 0.15 295);
+    --spec-approved: oklch(0.72 0.14 255);
+    --spec-in-progress: oklch(0.75 0.11 200);
+    --spec-done: oklch(0.72 0.14 160);
+}
+
+@theme inline {
+    --color-spec-proposed: var(--spec-proposed);
+    --color-spec-approved: var(--spec-approved);
+    --color-spec-in-progress: var(--spec-in-progress);
+    --color-spec-done: var(--spec-done);
+    --color-spec-deferred: var(--spec-deferred);
+    --color-spec-rejected: var(--spec-rejected);
+    --color-spec-superseded: var(--spec-superseded);
+}

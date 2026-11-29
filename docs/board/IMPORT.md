@@ -25,6 +25,7 @@ Schema: `packages/kanban-contract/src/boardConfig.ts`. Modelo comentado: [`kit/.
 | `backlog.source` | `specs` | `specs` ou `manual` |
 | `backlog.index` | `specs/BACKLOG.md` | Fonte da ordem |
 | `backlog.readyStatus` | `approved` | Status da spec que vira card pronto |
+| `backlog.deliveredStatus` | `done` | Status da spec entregue: o card vai para Concluído na sincronização |
 | `featuresDir` | `docs/features` | Onde ficam os artefatos de cada feature |
 | `stages[].key` | — | Único, kebab-case; `spec` é reservada para a escrita de specs |
 | `stages[].column` | — | Título da coluna |

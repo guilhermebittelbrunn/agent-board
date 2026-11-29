@@ -109,6 +109,7 @@ Contract and frontmatter: [README](README.md).
 | 4 | [\`legacy-export\`](features/legacy-export.md) | Legacy export |
 | 5 | [\`broken-frontmatter\`](features/broken-frontmatter.md) | A spec missing its status |
 | 6 | [\`dark-theme\`](features/dark-theme.md) | Dark theme |
+| 7 | [\`offline-mode\`](features/offline-mode.md) | Offline mode |
 
 ## Delivered
 
@@ -190,6 +191,17 @@ status: approved
 O quadro segue o tema do sistema.
 `;
 
+const OFFLINE_MODE_SPEC = `---
+id: offline-mode
+title: Modo offline
+status: deferred
+---
+
+# Modo offline
+
+Adiada até o board ter uso fora da rede local.
+`;
+
 const SPECS_README = `# Specs
 
 Cada spec é um arquivo em \`features/\` com frontmatter \`id\`, \`title\` e \`status\`.
@@ -207,7 +219,7 @@ Entregue.
 `;
 
 /**
- * The backlog of \`sample-app\`: three ready specs, one still proposed, one delivered, a
+ * The backlog of \`sample-app\`: three ready specs, one still proposed, one deferred, one delivered, a
  * README without frontmatter, a link to a file that does not exist and a spec without a
  * status, so a sync exercises every outcome.
  */
@@ -219,6 +231,7 @@ export const SAMPLE_BACKLOG_FILES: Readonly<Record<string, string>> = {
     "specs/features/keyboard-shortcuts.md": KEYBOARD_SHORTCUTS_SPEC,
     "specs/features/broken-frontmatter.md": BROKEN_FRONTMATTER_SPEC,
     "specs/features/dark-theme.md": DARK_THEME_SPEC,
+    "specs/features/offline-mode.md": OFFLINE_MODE_SPEC,
     "docs/features/fork-cleanup/spec.md": FORK_CLEANUP_SPEC,
 };
 

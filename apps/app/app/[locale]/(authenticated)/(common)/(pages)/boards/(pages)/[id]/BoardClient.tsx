@@ -17,9 +17,12 @@ import { type ReactNode, useMemo, useState } from "react";
 import { Container } from "@/shared/components/ui/Container";
 import { Header } from "@/shared/components/ui/Header";
 import { PageHeader } from "@/shared/components/ui/PageHeader";
+import type { BoardViewMode } from "@/shared/lib/boardViewMode";
+import { storeBoardViewMode } from "@/shared/lib/boardViewPreference";
 import { COMMON_ROUTES } from "../../../../paths";
 import { BoardBacklogEmpty } from "../../(components)/BoardBacklogEmpty";
 import { BoardColumns } from "../../(components)/BoardColumns";
+import { BoardListView } from "../../(components)/BoardListView";
 import {
     type BoardSection,
     BoardSectionNav,
@@ -27,6 +30,7 @@ import {
 import { BoardSummaryLine } from "../../(components)/BoardSummaryLine";
 import { BoardSyncButton } from "../../(components)/BoardSyncButton";
 import { BoardSyncSkipped } from "../../(components)/BoardSyncSkipped";
+import { BoardViewToggle } from "../../(components)/BoardViewToggle";
 import { boardColumnTitle } from "../../(components)/boardColumnTitle";
 import {
     type BoardsDictionary,
@@ -52,6 +56,7 @@ import { useListBoardCards } from "../../(hooks)/useListBoardCards";
 import { useSpecDraftCrud } from "../../(hooks)/useSpecDraftCrud";
 
 type BoardScreenProps = {
+    view: BoardViewMode;
     board: BoardViewDTO;
     grouped: GroupedBoard;
     canPrioritize: boolean;
@@ -73,6 +78,7 @@ type BoardScreenProps = {
 };
 
 function BoardScreen({
+    view,
     board,
     grouped,
     canPrioritize,
@@ -128,42 +134,56 @@ function BoardScreen({
                 />
             )}
             <section aria-label={boardsDictionary.board.columnsLabel}>
-                <BoardColumns
-                    boardsDictionary={boardsDictionary}
-                    canPrioritize={canPrioritize}
-                    canTrigger={canTrigger && board.executor !== null}
-                    cardHref={cardHref}
-                    columns={grouped.columns}
-                    onMove={onMove}
-                    onNewDraft={onNewDraft}
-                    onReorder={onReorder}
-                    renderRunControls={(card) => {
-                        if (card.lane === "done") {
-                            return null;
-                        }
-                        if (card.lane === "drafts") {
+                {view === "list" ? (
+                    <BoardListView
+                        boardsDictionary={boardsDictionary}
+                        canPrioritize={canPrioritize}
+                        canTrigger={canTrigger && board.executor !== null}
+                        cardHref={cardHref}
+                        columns={grouped.columns}
+                        onMove={onMove}
+                        onReorder={onReorder}
+                    />
+                ) : (
+                    <BoardColumns
+                        boardsDictionary={boardsDictionary}
+                        canPrioritize={canPrioritize}
+                        canTrigger={canTrigger && board.executor !== null}
+                        cardHref={cardHref}
+                        columns={grouped.columns}
+                        onMove={onMove}
+                        onNewDraft={onNewDraft}
+                        onReorder={onReorder}
+                        renderRunControls={(card) => {
+                            if (card.lane === "done") {
+                                return null;
+                            }
+                            if (card.lane === "drafts") {
+                                return (
+                                    <DraftCardControls
+                                        boardsDictionary={boardsDictionary}
+                                        canApprove={canPrioritize}
+                                        card={card}
+                                        href={cardHref(card.slug)}
+                                        isApproving={
+                                            approvingSlug === card.slug
+                                        }
+                                        onApprove={onApproveSpec}
+                                    />
+                                );
+                            }
                             return (
-                                <DraftCardControls
+                                <CardRunControls
+                                    board={board}
                                     boardsDictionary={boardsDictionary}
-                                    canApprove={canPrioritize}
+                                    canTrigger={canTrigger}
                                     card={card}
-                                    href={cardHref(card.slug)}
-                                    isApproving={approvingSlug === card.slug}
-                                    onApprove={onApproveSpec}
+                                    onCommand={onRunCommand}
                                 />
                             );
-                        }
-                        return (
-                            <CardRunControls
-                                board={board}
-                                boardsDictionary={boardsDictionary}
-                                canTrigger={canTrigger}
-                                card={card}
-                                onCommand={onRunCommand}
-                            />
-                        );
-                    }}
-                />
+                        }}
+                    />
+                )}
             </section>
             {hasCardOnBoard && grouped.notReady.length > 0 ? (
                 <NotReadyCards
@@ -272,23 +292,25 @@ function useSpecDrafts({
 }
 
 function headerActions(
+    viewToggle: ReactNode,
     newSpecButton: ReactNode,
     syncButton: ReactNode,
     hasCardOnBoard: boolean
 ): ReactNode {
     const sync = hasCardOnBoard ? syncButton : null;
-    if (!(newSpecButton || sync)) {
+    if (!(viewToggle || newSpecButton || sync)) {
         return null;
     }
     return (
         <div className="flex flex-wrap gap-2">
+            {viewToggle}
             {newSpecButton}
             {sync}
         </div>
     );
 }
 
-export function BoardClient() {
+export function BoardClient({ initialView }: { initialView: BoardViewMode }) {
     const params = useParams<{ id: string }>();
     const id = typeof params.id === "string" ? params.id : "";
     const {
@@ -305,6 +327,7 @@ export function BoardClient() {
         useBoardCardCrud(id);
     const [skipped, setSkipped] = useState<CardSyncSkipDTO[]>([]);
     const [announcement, setAnnouncement] = useState("");
+    const [view, setView] = useState(initialView);
     const { dictionary, locale } = getDictionary();
     const routes = COMMON_ROUTES(dictionary, locale);
     const boardsDictionary = dictionary.apps.app.pages.common.boards;
@@ -338,6 +361,11 @@ export function BoardClient() {
         boardsDictionary,
         cardHref,
     });
+
+    const changeView = (next: BoardViewMode) => {
+        setView(next);
+        storeBoardViewMode(next);
+    };
 
     const syncButton = canPrioritize ? (
         <BoardSyncButton
@@ -396,6 +424,13 @@ export function BoardClient() {
                 header={
                     <BoardPageHeader
                         actions={headerActions(
+                            hasCardOnBoard ? (
+                                <BoardViewToggle
+                                    boardsDictionary={boardsDictionary}
+                                    onChange={changeView}
+                                    value={view}
+                                />
+                            ) : null,
                             specDrafts.button,
                             syncButton,
                             hasCardOnBoard
@@ -437,6 +472,7 @@ export function BoardClient() {
                         onRunCommand={onCommand}
                         skipped={skipped}
                         syncButton={syncButton}
+                        view={view}
                     />
                 ) : null}
             </Container>

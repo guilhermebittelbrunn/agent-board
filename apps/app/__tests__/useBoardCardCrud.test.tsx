@@ -74,6 +74,7 @@ const card = (slug: string, overrides: Partial<CardDTO> = {}): CardDTO => ({
     lastRun: null,
     pullRequest: null,
     pullRequestError: null,
+    doneBySync: false,
     cycleId: null,
     reworkLoops: 0,
     order: 0,
@@ -388,6 +389,7 @@ describe("useBoardCardCrud", () => {
         const opened = {
             ...target,
             pullRequestError: null,
+            doneBySync: false,
             cycleId: null,
             pullRequest: { number: PR_NUMBER } as CardDTO["pullRequest"],
         };

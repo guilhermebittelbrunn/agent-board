@@ -54,6 +54,7 @@ import { githubFileUrl } from "../../../../(components)/githubFileUrl";
 import { groupCardsByColumn } from "../../../../(components)/groupCardsByColumn";
 import { SpecDraftDetail } from "../../../../(components)/SpecDraftDetail";
 import { SpecMarkdown } from "../../../../(components)/SpecMarkdown";
+import { SpecStatusBadge } from "../../../../(components)/SpecStatusBadge";
 import { shortSha } from "../../../../(components)/shortSha";
 import { useStageRunDialogs } from "../../../../(components)/useStageRunDialogs";
 import { useCardEventCrud } from "../../../../(hooks)/useCardEventCrud";
@@ -104,6 +105,11 @@ function CardSummary({
                     <Badge variant="outline">
                         {columnTitleOf(board, card, boardsDictionary)}
                     </Badge>
+                    {card.doneBySync ? (
+                        <Badge variant="outline">
+                            {boardsDictionary.board.card.doneBySync}
+                        </Badge>
+                    ) : null}
                     {card.orphan ? (
                         <Badge variant="outline">
                             {boardsDictionary.board.card.orphan}
@@ -112,16 +118,20 @@ function CardSummary({
                 </dd>
                 <dt className="text-muted-foreground">{detailCopy.state}</dt>
                 <dd>
-                    <CardRunControls
-                        board={board}
-                        boardsDictionary={boardsDictionary}
-                        canTrigger={canTriggerStages(
-                            board.access.effectiveRole
-                        )}
-                        card={card}
-                        onCommand={onRunCommand}
-                        showOrphan={false}
-                    />
+                    {card.doneBySync ? (
+                        detailCopy.doneBySync
+                    ) : (
+                        <CardRunControls
+                            board={board}
+                            boardsDictionary={boardsDictionary}
+                            canTrigger={canTriggerStages(
+                                board.access.effectiveRole
+                            )}
+                            card={card}
+                            onCommand={onRunCommand}
+                            showOrphan={false}
+                        />
+                    )}
                 </dd>
                 <dt className="text-muted-foreground">{detailCopy.branch}</dt>
                 <dd className="break-all font-mono">
@@ -138,8 +148,11 @@ function CardSummary({
                         {card.spec.path}
                     </a>
                     {card.orphan ? null : (
-                        <span className="text-muted-foreground text-xs">
-                            {card.spec.status}
+                        <span>
+                            <SpecStatusBadge
+                                boardsDictionary={boardsDictionary}
+                                status={card.spec.status}
+                            />
                         </span>
                     )}
                 </dd>

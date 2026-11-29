@@ -16,3 +16,4 @@ export * from "./run";
 export * from "./runner";
 export * from "./specAuthoring";
 export * from "./specBacklog";
+export * from "./specStatus";

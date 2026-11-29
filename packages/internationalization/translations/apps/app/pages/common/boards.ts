@@ -165,19 +165,37 @@ export const commonBoardsPageTranslations = {
             },
             emptyBacklog: {
                 title: "Nenhuma spec pronta ainda",
-                body: "O board lê {index} e cria um card para cada spec {readyStatus}.",
+                body: "O board lê {index} e cria um card para cada spec com o status {readyStatus}.",
                 foundNone: "Não encontrou nenhuma spec.",
                 foundOne: "Encontrou 1 spec, nenhuma pronta.",
                 foundOther: "Encontrou {count} specs, nenhuma pronta.",
                 more: "e mais {count}",
                 neverSyncedTitle: "Backlog ainda não sincronizado",
                 neverSyncedBody:
-                    "Sincronize para trazer as specs de {index}. Cada spec {readyStatus} vira um card em Tarefas.",
+                    "Sincronize para trazer as specs de {index}. Cada spec com o status {readyStatus} vira um card em Tarefas.",
             },
             notReady: {
                 title: "Não prontas",
                 count: "{count} specs",
                 hint: "Specs do backlog que ainda não têm o status {readyStatus}. Elas entram em Tarefas quando o status mudar no repositório e o backlog for sincronizado.",
+                groups: {
+                    other: "Outros status",
+                    orphan: "Spec removida",
+                },
+            },
+            specStatus: {
+                proposed: "Proposta",
+                approved: "Aprovada",
+                "in-progress": "Em andamento",
+                done: "Concluída",
+                deferred: "Adiada",
+                rejected: "Rejeitada",
+                superseded: "Substituída",
+            },
+            view: {
+                label: "Modo de exibição do quadro",
+                kanban: "Kanban",
+                list: "Lista",
             },
             card: {
                 actions: "Ações de {title}",
@@ -189,6 +207,7 @@ export const commonBoardsPageTranslations = {
                 moved: "{title} movido para {column}.",
                 reordered: "{title} agora está na posição {position}.",
                 orphan: "Spec removida",
+                doneBySync: "Entregue no repositório",
                 cycleBadge: "Ciclo",
                 reworkLoop: "Volta {loop} de {max}",
                 triggered: "{title}: {column} disparada.",
@@ -496,6 +515,8 @@ export const commonBoardsPageTranslations = {
             confirm: "Parar",
         },
         cardDetail: {
+            doneBySync:
+                "A spec já estava entregue no repositório quando o backlog foi sincronizado. Nenhuma etapa rodou no board.",
             pullRequest: {
                 title: "Pull request",
                 openOnGithub: "Abrir PR no GitHub",
