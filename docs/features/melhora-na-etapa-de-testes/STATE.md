@@ -1,0 +1,26 @@
+---
+slug: melhora-na-etapa-de-testes
+title: Etapa de testes com portas próprias e nova tentativa automática
+task: -
+spec: melhora-na-etapa-de-testes
+branch: feat/melhora-na-etapa-de-testes
+epic: -
+updated: 2026-11-29 19:14
+---
+
+# Pipeline — Etapa de testes com portas próprias e nova tentativa automática
+
+| etapa   | status  | quando           | artefato        | resumo (1 linha) |
+|---------|---------|------------------|-----------------|------------------|
+| analyze | done    | 2026-11-29 19:14 | analyze/plan.md | `pnpm stack:up`/`stack:down`/`stack:run` em `apps/e2e/scripts/stack.ts` com reserva atômica de porta e `firebase.test-stack.json` por worktree; `limits.maxStageRetries` (padrão 1) com `retries` no card, `isRetryableFailure` e trigger `retry` no orquestrador; `runnerExit` no `complete_stage` para não repetir limite de turnos; selo "Tentativa N de M"; regra nova no `kit` |
+| develop | pending | -                | -               | -                |
+| review  | pending | -                | -               | -                |
+| test    | pending | -                | -               | -                |
+| observe | pending | -                | -               | - (opcional)     |
+
+## Notas
+
+- Análise feita em modo board dentro de um ciclo, sem perguntas. As 13 decisões adotadas estão em "Decisões
+  tomadas sem você" do plano; D1, D6, D7 e D8 mexem em nome ou texto visível.
+- Pendência fora do corte: nada derruba a pilha de um worktree que o runner removeu sem `stack:down`. Vale
+  uma spec para o runner derrubar a pilha antes de apagar o worktree.
