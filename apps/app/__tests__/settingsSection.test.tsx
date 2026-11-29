@@ -14,7 +14,7 @@ describe("SettingsSection", () => {
 
         const region = screen.getByRole("region", { name: "Dados pessoais" });
         expect(
-            screen.getByRole("heading", { level: 3, name: "Dados pessoais" })
+            screen.getByRole("heading", { level: 2, name: "Dados pessoais" })
         ).toBeTruthy();
         expect(region.textContent).toContain("Nome e foto");
         expect(region.querySelector("button")?.textContent).toBe("Salvar");

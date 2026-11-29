@@ -11,6 +11,7 @@ vi.mock("@repo/internationalization/client", () => ({
             components: {
                 footer: { back: "Voltar", confirm: "Confirmar" },
                 spinner: { loading: "Carregando" },
+                breadcrumb: { label: "Trilha", more: "Mais" },
             },
         },
         locale: "pt-br",
@@ -26,6 +27,9 @@ vi.mock("@/shared/components/ui/LoadErrorState", () => ({
 const { PageHeader } = await import("@/shared/components/ui/PageHeader");
 const { Container } = await import("@/shared/components/ui/Container");
 const { PageSkeleton } = await import("@/shared/components/ui/PageSkeleton");
+const { Header } = await import("@/shared/components/ui/Header");
+
+const HEIGHT_CLASS = /(?:^|\s)(h-\d+)(?:\s|$)/;
 
 afterEach(cleanup);
 
@@ -108,9 +112,16 @@ describe("PageSkeleton", () => {
         container.children.item(1) as HTMLElement | null;
 
     it("reserva a barra do breadcrumb com a mesma altura do Header", () => {
-        const { container } = render(<PageSkeleton />);
+        const heightOf = (element: Element | null) =>
+            element?.className.match(HEIGHT_CLASS)?.[1];
 
-        expect(container.firstElementChild?.className).toContain("h-16");
+        const { container: skeleton } = render(<PageSkeleton />);
+        const skeletonHeight = heightOf(skeleton.firstElementChild);
+        cleanup();
+        const { container: page } = render(<Header page="Conta" />);
+
+        expect(skeletonHeight).toBeDefined();
+        expect(skeletonHeight).toBe(heightOf(page.firstElementChild));
     });
 
     it("usa a mesma classe de corpo e de largura que o Container", () => {
