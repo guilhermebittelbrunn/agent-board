@@ -95,6 +95,36 @@ function CycleBadge({
     );
 }
 
+/** The state and flags of a card that has no run controls; nothing for a plain card in Done. */
+function CardStatusBadges({
+    card,
+    boardsDictionary,
+}: {
+    card: CardDTO;
+    boardsDictionary: BoardsDictionary;
+}) {
+    const cardCopy = boardsDictionary.board.card;
+    if (card.lane === "done" && !card.orphan && !card.doneBySync) {
+        return null;
+    }
+    return (
+        <div className="flex flex-wrap items-center gap-1">
+            {card.lane === "done" ? null : (
+                <CardStateBadge
+                    boardsDictionary={boardsDictionary}
+                    state={displayCardState(card)}
+                />
+            )}
+            {card.doneBySync ? (
+                <Badge variant="outline">{cardCopy.doneBySync}</Badge>
+            ) : null}
+            {card.orphan ? (
+                <Badge variant="outline">{cardCopy.orphan}</Badge>
+            ) : null}
+        </div>
+    );
+}
+
 export function BoardCardItem({
     card,
     href,
@@ -146,20 +176,11 @@ export function BoardCardItem({
                 </Link>
                 {menu}
             </div>
-            {position === null &&
-            !runControls &&
-            (card.lane !== "done" || card.orphan) ? (
-                <div className="flex flex-wrap items-center gap-1">
-                    {card.lane === "done" ? null : (
-                        <CardStateBadge
-                            boardsDictionary={boardsDictionary}
-                            state={shownState}
-                        />
-                    )}
-                    {card.orphan ? (
-                        <Badge variant="outline">{cardCopy.orphan}</Badge>
-                    ) : null}
-                </div>
+            {position === null && !runControls ? (
+                <CardStatusBadges
+                    boardsDictionary={boardsDictionary}
+                    card={card}
+                />
             ) : null}
             {position === null ? runControls : null}
             <CycleBadge boardsDictionary={boardsDictionary} card={card} />

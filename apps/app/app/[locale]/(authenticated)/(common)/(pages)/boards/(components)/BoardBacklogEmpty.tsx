@@ -1,10 +1,10 @@
-import { Badge } from "@repo/design-system/components/ui/badge";
 import { Card } from "@repo/design-system/components/ui/card";
 import type { BoardViewDTO, CardDTO } from "@repo/sdk/src/types";
 import { FileTextIcon } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
+import { SpecStatusBadge, specStatusLabel } from "./SpecStatusBadge";
 
 type BoardBacklogEmptyProps = {
     board: BoardViewDTO;
@@ -55,7 +55,13 @@ export function BoardBacklogEmpty({
                     <p className="text-muted-foreground text-sm">
                         {fillMessage(
                             synced ? emptyCopy.body : emptyCopy.neverSyncedBody,
-                            { index, readyStatus }
+                            {
+                                index,
+                                readyStatus: specStatusLabel(
+                                    readyStatus,
+                                    boardsDictionary
+                                ),
+                            }
                         )}
                         {synced
                             ? ` ${foundMessage(board.backlogSync?.specCount ?? 0, emptyCopy)}`
@@ -76,9 +82,10 @@ export function BoardBacklogEmpty({
                             >
                                 {card.title}
                             </Link>
-                            <Badge className="font-mono" variant="secondary">
-                                {card.spec.status}
-                            </Badge>
+                            <SpecStatusBadge
+                                boardsDictionary={boardsDictionary}
+                                status={card.spec.status}
+                            />
                         </li>
                     ))}
                     {hidden > 0 ? (
