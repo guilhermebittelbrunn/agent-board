@@ -360,4 +360,36 @@ e `react-toastify` do app).
 
 ## Commits realizados
 
-_(preenchido pelo `/review` depois dos commits)_
+Vinte e oito commits na branch `feat/design-overhaul`, na ordem do plano, cada um conferido com
+`git show --stat` contra a lista de arquivos. O registro desta seção entra num commit à parte, logo depois.
+
+- `afbfb4a` feat(internationalization): table empty state and direct delete confirmation copy
+- `20d43e1` feat(internationalization): copy for the redesigned app screens
+- `59a32c3` feat(design-system): warm neutral tokens, signal accent and motion curves
+- `19dab21` feat(design-system): restyle button, badge and card
+- `f6819b9` style(design-system): restyle form controls
+- `6aa6411` style(design-system): overlays open from their trigger with shorter motion
+- `072b2d0` style(design-system): restyle skeleton, empty state, tabs and theme toggle
+- `4a2d7a4` refactor(design-system): rebuild Table on a native table
+- `b93174e` refactor(design-system): rebuild ActionsMenu on the Radix dropdown and alert dialog
+- `c59f377` refactor(design-system): send alerts through sonner and drop antd and react-toastify
+- `1f672c6` chore(security): update the inline style rationale without antd
+- `b2d2a53` feat(app): restyle the page shell and navbar
+- `90e8ba3` feat(app): restyle sign-in, landing and not-found pages
+- `7a590ed` chore(app): mount sonner toasts, set theme-color and drop react-toastify and react-icons
+- `4e6a5bb` style(app): restyle account settings
+- `9e3a878` feat(app): map card, cycle, draft and spec states to semantic badges
+- `d687b06` feat(app): restyle the board columns and cards
+- `0ee9d90` feat(app): lay the card page out as a document with a details sidebar
+- `c8f16b9` style(app): restyle the boards list, first access and new board wizard
+- `3b68360` style(app): restyle members, credentials, runners and scheduled tasks
+- `59e23f9` style(app): restyle board settings
+- `e2890f5` style(app): restyle cycle list, detail and new cycle screens
+- `7758bea` chore(claude): vendor design, motion and brand skills
+- `82e0018` chore(claude): pin web-design-guidelines rules to a bundled snapshot
+- `a66e849` docs(claude): document the design skills and the new page shell
+- `d9cbc2c` docs(specs): add the design-overhaul spec
+- `95a14f1` docs: point design docs to the new tokens and drop antd references
+- `66478a4` docs(features): design-overhaul
+
+Push: enviado para `origin/feat/design-overhaul` com a confirmação do usuário, junto com o commit deste registro. Nenhuma PR foi aberta.
