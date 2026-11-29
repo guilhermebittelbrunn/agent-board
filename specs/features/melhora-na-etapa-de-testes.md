@@ -1,7 +1,7 @@
 ---
 id: melhora-na-etapa-de-testes
 title: Etapa de testes com portas próprias e nova tentativa automática
-status: proposed
+status: in-progress
 value: alto
 effort: M
 audience: time
@@ -9,7 +9,7 @@ phase: 2
 area: [.claude, apps/e2e, apps/api, apps/app, packages/kanban-contract, kit]
 depends_on: []
 contends_on: [.claude/agents/analista-qa.md, .claude/commands/test.md, packages/kanban-contract/src/cardState.ts]
-feature: null
+feature: melhora-na-etapa-de-testes
 updated: 2026-11-29
 ---
 
@@ -18,8 +18,8 @@ updated: 2026-11-29
 > **Resumo**
 > - **O quê:** cada execução do `/test` sobe app, API e emuladores em portas livres escolhidas na hora, só fala com o que ela mesma subiu, e uma falha de ambiente ganha nova tentativa antes de o card parar.
 > - **Por quê:** com duas tarefas ao mesmo tempo na mesma máquina, o segundo `analista-qa` encontra as portas 3000/3002/8080 ocupadas pelo primeiro, falha ou testa o código da outra branch, e o card fica em `failed` até alguém clicar em "Rodar de novo".
-> - **Status:** `proposed` · valor alto · esforço M · time
-> - **Próximo passo:** aprovar a spec e rodar `/analyze melhora-na-etapa-de-testes`
+> - **Status:** `in-progress` · valor alto · esforço M · time
+> - **Próximo passo:** `/develop melhora-na-etapa-de-testes` (plano em `docs/features/melhora-na-etapa-de-testes/analyze/plan.md`)
 
 ## Problema
 
