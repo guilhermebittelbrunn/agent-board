@@ -109,7 +109,11 @@ Contract and frontmatter: [README](README.md).
 | 4 | [\`legacy-export\`](features/legacy-export.md) | Legacy export |
 | 5 | [\`broken-frontmatter\`](features/broken-frontmatter.md) | A spec missing its status |
 | 6 | [\`dark-theme\`](features/dark-theme.md) | Dark theme |
-| 7 | [\`offline-mode\`](features/offline-mode.md) | Offline mode |
+| 7 | [\`yaml-broken\`](features/yaml-broken.md) | A spec whose YAML does not open |
+| 8 | [\`cycle-alerts\`](features/cycle-alerts.md) | Alerts that wait for Slack alerts |
+| 9 | [\`ghost-dependent\`](features/ghost-dependent.md) | A spec that depends on one outside the index |
+| 10 | [\`legacy-sync\`](features/legacy-sync.md) | A deferred spec |
+| 11 | [\`offline-mode\`](features/offline-mode.md) | Offline mode |
 
 ## Delivered
 
@@ -191,6 +195,48 @@ status: approved
 O quadro segue o tema do sistema.
 `;
 
+const YAML_BROKEN_SPEC = `---
+id: yaml-broken
+status: proposed
+title: "Spec com YAML quebrado
+---
+
+# Spec com YAML quebrado
+`;
+
+const CYCLE_ALERTS_SPEC = `---
+id: cycle-alerts
+title: Avisos de ciclo
+status: proposed
+depends_on: [slack-alerts]
+---
+
+# Avisos de ciclo
+
+Espera os avisos no Slack.
+`;
+
+const GHOST_DEPENDENT_SPEC = `---
+id: ghost-dependent
+title: Depende de uma spec fora do índice
+status: proposed
+depends_on: [ghost-spec]
+---
+
+# Depende de uma spec fora do índice
+`;
+
+const LEGACY_SYNC_SPEC = `---
+id: legacy-sync
+title: Sincronização legada
+status: deferred
+---
+
+# Sincronização legada
+
+Adiada.
+`;
+
 const OFFLINE_MODE_SPEC = `---
 id: offline-mode
 title: Modo offline
@@ -219,9 +265,10 @@ Entregue.
 `;
 
 /**
- * The backlog of \`sample-app\`: three ready specs, one still proposed, one deferred, one delivered, a
- * README without frontmatter, a link to a file that does not exist and a spec without a
- * status, so a sync exercises every outcome.
+ * The backlog of `sample-app`: three ready specs, one still proposed, one delivered, a
+ * README without frontmatter, a link to a file that does not exist, two specs whose
+ * frontmatter does not open, two deferred ones and two that wait on a dependency, so a
+ * sync exercises every outcome.
  */
 export const SAMPLE_BACKLOG_FILES: Readonly<Record<string, string>> = {
     [SAMPLE_BACKLOG_INDEX_PATH]: SAMPLE_BACKLOG_INDEX,
@@ -231,6 +278,10 @@ export const SAMPLE_BACKLOG_FILES: Readonly<Record<string, string>> = {
     "specs/features/keyboard-shortcuts.md": KEYBOARD_SHORTCUTS_SPEC,
     "specs/features/broken-frontmatter.md": BROKEN_FRONTMATTER_SPEC,
     "specs/features/dark-theme.md": DARK_THEME_SPEC,
+    "specs/features/yaml-broken.md": YAML_BROKEN_SPEC,
+    "specs/features/cycle-alerts.md": CYCLE_ALERTS_SPEC,
+    "specs/features/ghost-dependent.md": GHOST_DEPENDENT_SPEC,
+    "specs/features/legacy-sync.md": LEGACY_SYNC_SPEC,
     "specs/features/offline-mode.md": OFFLINE_MODE_SPEC,
     "docs/features/fork-cleanup/spec.md": FORK_CLEANUP_SPEC,
 };

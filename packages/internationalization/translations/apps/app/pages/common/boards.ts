@@ -134,11 +134,10 @@ export const commonBoardsPageTranslations = {
                 "Nenhum runner seu está online, então as etapas não podem ser disparadas.",
             noExecutorLink: "Registre ou inicie um runner",
             skipped: {
-                title: "Alguns arquivos do backlog não viraram card",
-                dismiss: "Fechar",
+                title: "Arquivos do backlog que não viraram card",
+                more: "e mais {count}",
                 reasons: {
                     notFound: "arquivo não encontrado",
-                    frontmatterInvalid: "frontmatter sem id ou status",
                     slugInvalid: "id inválido",
                     slugDuplicated: "id repetido",
                     limit: "acima do limite de arquivos",
@@ -177,11 +176,33 @@ export const commonBoardsPageTranslations = {
             notReady: {
                 title: "Não prontas",
                 count: "{count} specs",
-                hint: "Specs do backlog que ainda não têm o status {readyStatus}. Elas entram em Tarefas quando o status mudar no repositório e o backlog for sincronizado.",
+                hint: "Specs do backlog fora da fila de Tarefas. Uma spec {approvableStatus} sem bloqueio pode ser aprovada aqui e entra no fim da fila.",
                 groups: {
-                    other: "Outros status",
-                    orphan: "Spec removida",
+                    approvable: "Aguardando aprovação",
+                    dependency: "Dependências não entregues",
+                    frontmatter: "Frontmatter inválido",
+                    status: "Status fora do fluxo",
+                    orphan: "Fora do índice",
+                    delivered: "Entregues",
                 },
+                approve: "Aprovar",
+                approveAria: "Aprovar {title}",
+            },
+            blockers: {
+                frontmatterInvalid: "Frontmatter inválido na linha {line}",
+                frontmatterInvalidNoLine: "Frontmatter inválido",
+                frontmatterReason: "{message}: {reason}",
+                frontmatterErrors: {
+                    yamlInvalid: "o YAML não pôde ser lido",
+                    notAMapping: "o cabeçalho não é uma lista de campos",
+                    idMissing: "falta o campo id",
+                    statusMissing: "falta o campo status",
+                },
+                statusBlocked: "Bloqueada: status {status}",
+                dependencyPending: "Depende de {slug} ({status})",
+                dependencyUnreadable:
+                    "Depende de {slug} (frontmatter inválido)",
+                dependencyMissing: "Depende de {slug}, que não está no backlog",
             },
             specStatus: {
                 proposed: "Proposta",
@@ -570,6 +591,8 @@ export const commonBoardsPageTranslations = {
                 mergeNote:
                     "O merge é sempre seu. Quando a PR for mergeada, o card vai para Concluído.",
             },
+            blockers: "Bloqueio",
+            approval: "Aprovação",
             loadError: "Não foi possível carregar o card.",
             specLoadError: "Não foi possível ler a spec no GitHub.",
             column: "Coluna",

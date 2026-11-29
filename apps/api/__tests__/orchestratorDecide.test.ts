@@ -38,6 +38,7 @@ const card = (overrides: Partial<CardRecord> = {}): CardRecord => ({
     origin: "repository",
     request: null,
     specApproval: null,
+    blockers: [],
     stageKey: null,
     state: "idle",
     pendingAsk: null,

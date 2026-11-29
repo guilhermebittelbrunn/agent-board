@@ -5,6 +5,8 @@ import type {
     BoardDTO,
     BoardRepositoryDTO,
     BoardStageSettingsDTO,
+    CardSyncSkipDTO,
+    CardSyncSkipReason,
 } from "@repo/sdk/src/types";
 import type { AllOptional } from "@repo/shared/utils";
 import { normalizeFirestoreInstant } from "@repo/shared/utils";
@@ -74,6 +76,28 @@ function toBoardConfig(value: unknown): BoardConfig {
     return parsed.success ? parsed.data : (value as BoardConfig);
 }
 
+const SYNC_SKIP_REASONS: readonly CardSyncSkipReason[] = [
+    "not_found",
+    "slug_invalid",
+    "slug_duplicated",
+    "limit",
+];
+
+function toSyncSkipped(value: unknown): CardSyncSkipDTO[] {
+    if (!Array.isArray(value)) {
+        return [];
+    }
+    return value.flatMap((item) => {
+        const skip = asRecord(item);
+        const reason = SYNC_SKIP_REASONS.find(
+            (candidate) => candidate === skip.reason
+        );
+        return typeof skip.path === "string" && reason
+            ? [{ path: skip.path, reason }]
+            : [];
+    });
+}
+
 function toBacklogSync(value: unknown): BoardBacklogSyncDTO | null {
     if (value === null || typeof value !== "object") {
         return null;
@@ -85,6 +109,9 @@ function toBacklogSync(value: unknown): BoardBacklogSyncDTO | null {
         ref: String(sync.ref ?? ""),
         syncedAt: normalizeFirestoreInstant(sync.syncedAt),
         specCount: typeof sync.specCount === "number" ? sync.specCount : 0,
+        skipped: toSyncSkipped(sync.skipped),
+        skippedTotal:
+            typeof sync.skippedTotal === "number" ? sync.skippedTotal : 0,
     };
 }
 

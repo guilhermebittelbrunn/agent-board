@@ -114,6 +114,8 @@ export const boardConfigSchema = z
                 source: z.enum(["specs", "manual"]).default("specs"),
                 index: z.string().min(1).default("specs/BACKLOG.md"),
                 readyStatus: z.string().min(1).default("approved"),
+                approvableStatus: z.string().min(1).default("proposed"),
+                doneStatus: z.string().min(1).default("done"),
                 deliveredStatus: z.string().min(1).default("done"),
             })
             .prefault({}),

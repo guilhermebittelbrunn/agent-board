@@ -5,6 +5,8 @@ import {
     pullRequestDocument,
 } from "@/(shared)/mappers/card.mapper";
 import type {
+    BacklogApprovalDecision,
+    BacklogApprovalResult,
     CardMovePatch,
     CardMoveResult,
     CardPullRequestPatch,
@@ -228,6 +230,30 @@ export function createFakeCardRepository() {
                     approved
                         ? { ok: true, card: approved }
                         : { ok: false, code: "CARD_NOT_FOUND" }
+                );
+            },
+            approveBacklogSpec(
+                id: string,
+                decide: (card: CardRecord) => BacklogApprovalDecision
+            ): Promise<BacklogApprovalResult> {
+                const current = read(id);
+                if (current === null) {
+                    return Promise.resolve({
+                        ok: false,
+                        code: "CARD_NOT_FOUND",
+                        status: 404,
+                    });
+                }
+                const decision = decide(current);
+                if (!decision.ok) {
+                    return Promise.resolve(decision);
+                }
+                documents.set(id, { ...documents.get(id), ...decision.patch });
+                const approved = read(id);
+                return Promise.resolve(
+                    approved
+                        ? { ok: true, card: approved }
+                        : { ok: false, code: "CARD_NOT_FOUND", status: 404 }
                 );
             },
             discardDraft(

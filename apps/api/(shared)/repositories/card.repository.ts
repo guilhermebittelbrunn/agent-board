@@ -1,4 +1,5 @@
 import type { CardPullRequest } from "@repo/kanban-contract";
+import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import { isUsableDocumentId } from "@/(shared)/lib/pagination";
 import db from "../infra/database";
 import {
@@ -51,6 +52,14 @@ export type DraftWriteRefusal =
     | "CARD_NOT_DRAFT"
     | "CARD_RUN_ACTIVE"
     | "CARD_SPEC_NOT_READY";
+
+export type BacklogApprovalDecision =
+    | { ok: true; patch: Record<string, unknown> }
+    | { ok: false; code: string; status: number };
+
+export type BacklogApprovalResult =
+    | { ok: true; card: CardRecord }
+    | { ok: false; code: string; status: number };
 
 const isLiveRun = (value: unknown): boolean =>
     typeof value === "string" && value.length > 0;
@@ -320,6 +329,41 @@ class CardRepository extends BaseRepository<CardRecord> {
         return card
             ? { ok: true, card }
             : { ok: false, code: "CARD_NOT_FOUND" };
+    }
+
+    /** Approves a backlog card only if `decide`, run on the card read inside the transaction, still accepts it. */
+    async approveBacklogSpec(
+        id: string,
+        decide: (card: CardRecord) => BacklogApprovalDecision
+    ): Promise<BacklogApprovalResult> {
+        const ref = this.db.collection(this.table).doc(id);
+        const decision = await this.db.runTransaction(async (transaction) => {
+            const snapshot = await transaction.get(ref);
+            const data = snapshot.data();
+            if (!(snapshot.exists && data) || data.deletedAt != null) {
+                return {
+                    ok: false,
+                    code: "CARD_NOT_FOUND",
+                    status: HTTP_STATUS.NOT_FOUND,
+                } as const;
+            }
+            const result = decide(this.toDTO(snapshot.id, data));
+            if (result.ok) {
+                transaction.update(ref, result.patch);
+            }
+            return result;
+        });
+        if (!decision.ok) {
+            return decision;
+        }
+        const card = await this.findById(id);
+        return card
+            ? { ok: true, card }
+            : {
+                  ok: false,
+                  code: "CARD_NOT_FOUND",
+                  status: HTTP_STATUS.NOT_FOUND,
+              };
     }
 
     async discardDraft(

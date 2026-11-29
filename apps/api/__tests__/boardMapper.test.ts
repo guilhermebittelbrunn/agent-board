@@ -114,6 +114,31 @@ describe("boardMapper.toDTO backlogSync", () => {
             ref: "main",
             syncedAt: CREATED,
             specCount: 5,
+            skipped: [],
+            skippedTotal: 0,
+        });
+    });
+
+    it("reads the files left out of the sync and drops an unknown reason", () => {
+        const dto = boardMapper.toDTO({
+            id: "b",
+            backlogSync: {
+                syncedAt: Timestamp.fromDate(new Date(CREATED)),
+                skipped: [
+                    { path: "specs/features/a.md", reason: "not_found" },
+                    {
+                        path: "specs/features/b.md",
+                        reason: "frontmatter_invalid",
+                    },
+                    { reason: "limit" },
+                ],
+                skippedTotal: 250,
+            },
+        });
+
+        expect(dto.backlogSync).toMatchObject({
+            skipped: [{ path: "specs/features/a.md", reason: "not_found" }],
+            skippedTotal: 250,
         });
     });
 

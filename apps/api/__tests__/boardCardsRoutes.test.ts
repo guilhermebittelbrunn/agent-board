@@ -100,8 +100,8 @@ const { GET: SPEC } = await import(
 );
 
 const BOARD_ID = "agent-board-demo--sample-app";
-/** Specs with a valid frontmatter in the sample backlog, ready or not. */
-const SAMPLE_SPEC_COUNT = 6;
+/** Specs of the sample backlog that become a card, ready or not. */
+const SAMPLE_SPEC_COUNT = 11;
 const VALID_CONFIG = parseBoardConfig(SAMPLE_BOARD_CONFIGS.valid).data;
 const boardWith = (config: unknown = VALID_CONFIG) => ({
     id: BOARD_ID,
@@ -260,12 +260,44 @@ describe("POST /boards/[id]/cards/sync", () => {
         expect(
             data.cards
                 .filter((card) => !card.ready)
-                .map((card) => [card.slug, card.spec.status])
+                .map((card) => [
+                    card.slug,
+                    card.spec.status,
+                    card.blockers.map((blocker) => blocker.reason),
+                ])
         ).toEqual([
-            ["slack-alerts", "proposed"],
-            ["offline-mode", "deferred"],
-            ["fork-cleanup", "done"],
+            ["slack-alerts", "proposed", []],
+            ["broken-frontmatter", "", ["frontmatter_invalid"]],
+            ["yaml-broken", "", ["frontmatter_invalid"]],
+            ["cycle-alerts", "proposed", ["dependency_pending"]],
+            ["ghost-dependent", "proposed", ["dependency_missing"]],
+            ["legacy-sync", "deferred", ["status_blocked"]],
+            ["offline-mode", "deferred", ["status_blocked"]],
+            ["fork-cleanup", "done", []],
         ]);
+        expect(
+            data.cards.find((card) => card.slug === "yaml-broken")?.blockers
+        ).toEqual([
+            {
+                reason: "frontmatter_invalid",
+                error: {
+                    code: "yaml_invalid",
+                    message: expect.any(String),
+                    line: expect.any(Number),
+                },
+            },
+        ]);
+        expect(
+            data.cards.find((card) => card.slug === "broken-frontmatter")
+        ).toMatchObject({
+            title: "Spec sem status",
+            blockers: [
+                {
+                    reason: "frontmatter_invalid",
+                    error: { code: "status_missing", line: null },
+                },
+            ],
+        });
         const delivered = data.cards.find(
             (card) => card.slug === "fork-cleanup"
         );
@@ -275,10 +307,6 @@ describe("POST /boards/[id]/cards/sync", () => {
         ).toMatchObject({ lane: "tasks", ready: false, doneBySync: false });
         expect(data.skipped).toEqual([
             { path: "specs/features/legacy-export.md", reason: "not_found" },
-            {
-                path: "specs/features/broken-frontmatter.md",
-                reason: "frontmatter_invalid",
-            },
         ]);
         expect(data.cards[0]).toMatchObject({
             title: "Busca por texto nos cards",
@@ -297,6 +325,13 @@ describe("POST /boards/[id]/cards/sync", () => {
             expect.objectContaining({
                 ref: "main",
                 specCount: SAMPLE_SPEC_COUNT,
+                skipped: [
+                    {
+                        path: "specs/features/legacy-export.md",
+                        reason: "not_found",
+                    },
+                ],
+                skippedTotal: 1,
             })
         );
     });
@@ -517,7 +552,7 @@ describe("POST /boards/[id]/cards/[slug]/move", () => {
         expect(await dataOf<CardDTO>(response)).toMatchObject({
             lane: "tasks",
             stageKey: null,
-            order: 5,
+            order: 10,
         });
     });
 

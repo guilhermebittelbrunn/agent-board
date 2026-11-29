@@ -3,15 +3,16 @@ import {
     AlertDescription,
     AlertTitle,
 } from "@repo/design-system/components/ui/alert";
-import { Button } from "@repo/design-system/components/ui/button";
-import type { CardSyncSkipDTO, CardSyncSkipReason } from "@repo/sdk/src/types";
-import { TriangleAlertIcon, XIcon } from "lucide-react";
-import type { BoardsDictionary } from "./boardConfigIssueMessage";
+import type {
+    BoardBacklogSyncDTO,
+    CardSyncSkipReason,
+} from "@repo/sdk/src/types";
+import { TriangleAlertIcon } from "lucide-react";
+import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 
 type BoardSyncSkippedProps = {
-    skipped: CardSyncSkipDTO[];
+    backlogSync: BoardBacklogSyncDTO;
     boardsDictionary: BoardsDictionary;
-    onDismiss: () => void;
 };
 
 const REASON_KEY: Record<
@@ -19,38 +20,26 @@ const REASON_KEY: Record<
     keyof BoardsDictionary["board"]["skipped"]["reasons"]
 > = {
     not_found: "notFound",
-    frontmatter_invalid: "frontmatterInvalid",
     slug_invalid: "slugInvalid",
     slug_duplicated: "slugDuplicated",
     limit: "limit",
 };
 
+/** The files the last sync left out; they stay until the next sync replaces them. */
 export function BoardSyncSkipped({
-    skipped,
+    backlogSync,
     boardsDictionary,
-    onDismiss,
 }: BoardSyncSkippedProps) {
     const skippedCopy = boardsDictionary.board.skipped;
+    const hidden = backlogSync.skippedTotal - backlogSync.skipped.length;
 
     return (
         <Alert>
             <TriangleAlertIcon aria-hidden />
-            <AlertTitle className="flex items-start justify-between gap-2">
-                {skippedCopy.title}
-                <Button
-                    aria-label={skippedCopy.dismiss}
-                    className="-mt-1 size-7"
-                    onClick={onDismiss}
-                    size="icon"
-                    type="button"
-                    variant="ghost"
-                >
-                    <XIcon aria-hidden />
-                </Button>
-            </AlertTitle>
+            <AlertTitle>{skippedCopy.title}</AlertTitle>
             <AlertDescription>
                 <ul className="flex flex-col gap-1">
-                    {skipped.map((skip) => (
+                    {backlogSync.skipped.map((skip) => (
                         <li key={`${skip.path}-${skip.reason}`}>
                             <span className="break-all font-mono">
                                 {skip.path}
@@ -59,6 +48,11 @@ export function BoardSyncSkipped({
                             {skippedCopy.reasons[REASON_KEY[skip.reason]]}
                         </li>
                     ))}
+                    {hidden > 0 ? (
+                        <li>
+                            {fillMessage(skippedCopy.more, { count: hidden })}
+                        </li>
+                    ) : null}
                 </ul>
             </AlertDescription>
         </Alert>

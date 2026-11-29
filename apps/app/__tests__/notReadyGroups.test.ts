@@ -1,65 +1,105 @@
 import type { CardDTO } from "@repo/sdk/src/types";
 import { describe, expect, it } from "vitest";
-import { groupNotReadyByStatus } from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/notReadyGroups";
+import { groupNotReadyCards } from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/notReadyGroups";
 
-const card = (slug: string, status: string, overrides: Partial<CardDTO> = {}) =>
-    ({
-        id: `b__${slug}`,
-        slug,
-        orphan: false,
-        spec: { status },
-        ...overrides,
-    }) as CardDTO;
+const card = (slug: string, overrides: Partial<CardDTO> = {}): CardDTO => ({
+    id: `b__${slug}`,
+    boardId: "b",
+    slug,
+    title: `Título ${slug}`,
+    spec: { path: `specs/${slug}.md`, sha: "x", status: "proposed", ref: null },
+    ready: false,
+    orphan: false,
+    doneBySync: false,
+    lane: "tasks",
+    origin: "repository",
+    request: null,
+    specApproval: null,
+    blockers: [],
+    stageKey: null,
+    state: "idle",
+    pendingAsk: null,
+    activeRunId: null,
+    lastRun: null,
+    pullRequest: null,
+    pullRequestError: null,
+    cycleId: null,
+    reworkLoops: 0,
+    order: 0,
+    branch: null,
+    movedAt: null,
+    syncedAt: "2026-11-26T10:00:00.000Z",
+    createdAt: "2026-11-26T10:00:00.000Z",
+    updatedAt: "2026-11-26T10:00:00.000Z",
+    deletedAt: null,
+    ...overrides,
+});
 
-describe("groupNotReadyByStatus", () => {
-    it("orders the groups by the life of a spec", () => {
-        const groups = groupNotReadyByStatus([
-            card("a", "superseded"),
-            card("b", "deferred"),
-            card("c", "proposed"),
-        ]);
+const backlog = { doneStatus: "done" };
+const keysOf = (cards: CardDTO[]) =>
+    groupNotReadyCards(cards, backlog).map((group) => [
+        group.key,
+        group.cards.map((item) => item.slug),
+    ]);
 
-        expect(groups.map((group) => group.key)).toEqual([
-            "proposed",
-            "deferred",
-            "superseded",
+describe("groupNotReadyCards", () => {
+    it("splits the cards by what keeps them out, in a fixed group order", () => {
+        const cards = [
+            card("delivered", {
+                spec: { path: "p", sha: "x", status: "done", ref: null },
+            }),
+            card("gone", { orphan: true }),
+            card("deferred", {
+                blockers: [{ reason: "status_blocked", status: "deferred" }],
+            }),
+            card("broken", {
+                blockers: [
+                    {
+                        reason: "frontmatter_invalid",
+                        error: {
+                            code: "id_missing",
+                            message: null,
+                            line: null,
+                        },
+                    },
+                ],
+            }),
+            card("waiting", {
+                blockers: [{ reason: "dependency_missing", slug: "ghost" }],
+            }),
+            card("open"),
+        ];
+
+        expect(keysOf(cards)).toEqual([
+            ["approvable", ["open"]],
+            ["dependency", ["waiting"]],
+            ["frontmatter", ["broken"]],
+            ["status", ["deferred"]],
+            ["orphan", ["gone"]],
+            ["delivered", ["delivered"]],
         ]);
     });
 
-    it("puts a removed spec in its own group whatever its status", () => {
-        const groups = groupNotReadyByStatus([
-            card("a", "proposed", { orphan: true }),
-            card("b", "proposed"),
-        ]);
-
+    it("keeps the queue order inside a group and drops empty groups", () => {
         expect(
-            groups.map((group) => [group.key, group.cards.map((c) => c.slug)])
-        ).toEqual([
-            ["proposed", ["b"]],
-            ["orphan", ["a"]],
-        ]);
+            keysOf([card("b", { order: 2 }), card("a", { order: 1 })])
+        ).toEqual([["approvable", ["a", "b"]]]);
+        expect(keysOf([])).toEqual([]);
     });
 
-    it("gathers unknown statuses in other, before removed specs", () => {
-        const groups = groupNotReadyByStatus([
-            card("a", "weird", { orphan: false }),
-            card("b", "approved", { orphan: true }),
-            card("c", "rejected"),
-        ]);
+    it("puts an approved card with a blocker in the group of the blocker", () => {
+        const approved = card("approved", {
+            specApproval: {
+                userId: "u",
+                login: "octo",
+                at: "2026-11-28T10:00:00.000Z",
+                sha: "x",
+            },
+            blockers: [
+                { reason: "dependency_pending", slug: "a", status: "proposed" },
+            ],
+        });
 
-        expect(groups.map((group) => group.key)).toEqual([
-            "rejected",
-            "other",
-            "orphan",
-        ]);
-    });
-
-    it("leaves empty groups out and keeps the incoming order inside a group", () => {
-        expect(groupNotReadyByStatus([])).toEqual([]);
-        const [group] = groupNotReadyByStatus([
-            card("b", "proposed"),
-            card("a", "proposed"),
-        ]);
-        expect(group?.cards.map((c) => c.slug)).toEqual(["b", "a"]);
+        expect(keysOf([approved])).toEqual([["dependency", ["approved"]]]);
     });
 });

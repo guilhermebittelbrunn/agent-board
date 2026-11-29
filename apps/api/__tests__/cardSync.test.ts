@@ -17,8 +17,24 @@ const spec = (
     id,
     title: id,
     status: "approved",
+    dependsOn: [],
+    frontmatterError: null,
     ...overrides,
 });
+
+const brokenSpec = (
+    id: string,
+    overrides: Partial<BacklogSpec> = {}
+): BacklogSpec =>
+    spec(id, {
+        status: "",
+        frontmatterError: {
+            code: "yaml_invalid",
+            message: "Missing closing quote",
+            line: 3,
+        },
+        ...overrides,
+    });
 
 const card = (
     slug: string,
@@ -336,6 +352,264 @@ describe("planBacklogSync", () => {
         });
 
         expect(created(result)[0]).toMatchObject({ branch: null });
+    });
+
+    describe("blockers", () => {
+        const yamlBlocker = {
+            reason: "frontmatter_invalid",
+            error: {
+                code: "yaml_invalid",
+                message: "Missing closing quote",
+                line: 3,
+            },
+        };
+
+        it("creates a not-ready card for a spec whose frontmatter does not open", () => {
+            const result = plan(
+                [],
+                [brokenSpec("yaml-broken", { title: "Quebrada" })]
+            );
+
+            expect(created(result)).toEqual([
+                expect.objectContaining({
+                    slug: "yaml-broken",
+                    title: "Quebrada",
+                    ready: false,
+                    blockers: [yamlBlocker],
+                    spec: expect.objectContaining({ status: "" }),
+                    specApproval: null,
+                }),
+            ]);
+            expect(result.skipped).toEqual([]);
+        });
+
+        it("puts the blocker on the card that already has the file, keeping its slug", () => {
+            const result = plan(
+                [card("search-cards")],
+                [
+                    brokenSpec("search-cards-fixed", {
+                        path: "specs/features/search-cards.md",
+                    }),
+                ]
+            );
+
+            expect(created(result)).toEqual([]);
+            expect(result.writes).toEqual([
+                {
+                    kind: "update",
+                    id: `${BOARD_ID}__search-cards`,
+                    patch: expect.objectContaining({
+                        ready: false,
+                        blockers: [yamlBlocker],
+                    }),
+                },
+            ]);
+        });
+
+        it("replaces a broken card in Tasks by the card of the corrected id, in the same place", () => {
+            const broken = card("yaml-broken", {
+                order: 4,
+                ready: false,
+                blockers: [yamlBlocker],
+            });
+
+            const result = plan(
+                [broken],
+                [spec("real-id", { path: "specs/features/yaml-broken.md" })]
+            );
+
+            expect(created(result)).toEqual([
+                expect.objectContaining({ slug: "real-id", order: 4 }),
+            ]);
+            expect(result.writes).toContainEqual({
+                kind: "update",
+                id: `${BOARD_ID}__yaml-broken`,
+                patch: { deletedAt: NOW, updatedAt: NOW },
+            });
+            expect(result.summary.orphaned).toBe(0);
+        });
+
+        it("orphans the broken card instead when it already left Tasks", () => {
+            const broken = card("yaml-broken", {
+                lane: "stage",
+                stageKey: "analyze",
+                ready: false,
+                blockers: [yamlBlocker],
+            });
+
+            const result = plan(
+                [broken],
+                [spec("real-id", { path: "specs/features/yaml-broken.md" })]
+            );
+
+            expect(result.summary).toMatchObject({ created: 1, orphaned: 1 });
+            expect(result.writes).not.toContainEqual(
+                expect.objectContaining({
+                    patch: { deletedAt: NOW, updatedAt: NOW },
+                })
+            );
+        });
+
+        it("blocks a spec whose status is outside the flow", () => {
+            const result = plan([], [spec("a", { status: "deferred" })]);
+
+            expect(created(result)[0]).toMatchObject({
+                ready: false,
+                blockers: [{ reason: "status_blocked", status: "deferred" }],
+            });
+        });
+
+        it("blocks on a dependency that is not delivered, even for a ready spec", () => {
+            const result = plan(
+                [card("b")],
+                [
+                    spec("a", { status: "proposed" }),
+                    spec("b", { dependsOn: ["a", "ghost"] }),
+                ]
+            );
+
+            expect(result.writes).toContainEqual({
+                kind: "update",
+                id: `${BOARD_ID}__b`,
+                patch: expect.objectContaining({
+                    ready: false,
+                    blockers: [
+                        {
+                            reason: "dependency_pending",
+                            slug: "a",
+                            status: "proposed",
+                        },
+                        { reason: "dependency_missing", slug: "ghost" },
+                    ],
+                }),
+            });
+        });
+
+        it("does not block on a delivered dependency", () => {
+            const result = plan(
+                [],
+                [spec("a", { status: "done" }), spec("b", { dependsOn: ["a"] })]
+            );
+
+            expect(created(result).map((doc) => [doc.slug, doc.ready])).toEqual(
+                [
+                    ["a", false],
+                    ["b", true],
+                ]
+            );
+        });
+    });
+
+    describe("panel approval", () => {
+        const approval = {
+            userId: "p-owner",
+            login: "octo",
+            at: "2026-11-26T09:00:00.000Z",
+            sha: "sha-a",
+        };
+        const approved = (overrides: Record<string, unknown> = {}) =>
+            card("a", {
+                ready: true,
+                spec: {
+                    path: "specs/features/a.md",
+                    sha: "sha-a",
+                    status: "proposed",
+                },
+                specApproval: approval,
+                ...overrides,
+            });
+
+        it("keeps the approval and the ready flag while the file stays proposed", () => {
+            const result = plan(
+                [approved()],
+                [spec("a", { status: "proposed", sha: "sha-a" })]
+            );
+
+            expect(result.writes).toEqual([]);
+            expect(result.summary.unchanged).toBe(1);
+        });
+
+        it("keeps the approval when the file moves to the ready status, without rewriting it", () => {
+            const result = plan(
+                [approved()],
+                [spec("a", { status: "approved", sha: "sha-b" })]
+            );
+            const write = result.writes[0];
+
+            expect(write).toMatchObject({
+                kind: "update",
+                patch: { ready: true },
+            });
+            expect(
+                write?.kind === "update" && "specApproval" in write.patch
+            ).toBe(false);
+        });
+
+        it("clears the approval when a card in Tasks changes to another status", () => {
+            const result = plan(
+                [approved()],
+                [spec("a", { status: "deferred" })]
+            );
+
+            expect(result.writes[0]).toMatchObject({
+                kind: "update",
+                patch: {
+                    specApproval: null,
+                    ready: false,
+                    blockers: [
+                        { reason: "status_blocked", status: "deferred" },
+                    ],
+                },
+            });
+        });
+
+        it("keeps the approval but drops the ready flag while a dependency is pending", () => {
+            const result = plan(
+                [approved()],
+                [
+                    spec("a", {
+                        status: "proposed",
+                        sha: "sha-a",
+                        dependsOn: ["b"],
+                    }),
+                    spec("b", { status: "proposed" }),
+                ]
+            );
+            const write = result.writes.find((item) => item.kind === "update");
+
+            expect(write).toMatchObject({ patch: { ready: false } });
+            expect(
+                write?.kind === "update" && "specApproval" in write.patch
+            ).toBe(false);
+        });
+
+        it("never clears the approval of a card that left Tasks", () => {
+            const result = plan(
+                [approved({ lane: "stage", stageKey: "analyze" })],
+                [spec("a", { status: "in-progress" })]
+            );
+            const write = result.writes[0];
+
+            expect(
+                write?.kind === "update" && "specApproval" in write.patch
+            ).toBe(false);
+        });
+
+        it("makes an approved proposed card ready again once the blocker is gone", () => {
+            const result = plan(
+                [
+                    approved({
+                        ready: false,
+                        blockers: [{ reason: "dependency_missing", slug: "b" }],
+                    }),
+                ],
+                [spec("a", { status: "proposed", sha: "sha-a" })]
+            );
+
+            expect(result.writes[0]).toMatchObject({
+                patch: { ready: true, blockers: [] },
+            });
+        });
     });
 });
 

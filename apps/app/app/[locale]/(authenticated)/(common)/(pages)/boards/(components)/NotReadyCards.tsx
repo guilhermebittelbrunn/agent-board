@@ -7,98 +7,119 @@ import {
     CollapsibleContent,
     CollapsibleTrigger,
 } from "@repo/design-system/components/ui/collapsible";
+import type { BoardConfig } from "@repo/kanban-contract";
 import type { CardDTO } from "@repo/sdk/src/types";
 import { ChevronDownIcon } from "lucide-react";
 import Link from "next/link";
-import { useId } from "react";
+import { BacklogApproveButton } from "./BacklogApproveButton";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
-import { groupNotReadyByStatus, type NotReadyGroup } from "./notReadyGroups";
+import { blockerMessage } from "./cardBlockerMessage";
+import { groupNotReadyCards, type NotReadyGroup } from "./notReadyGroups";
 import { SpecStatusBadge, specStatusLabel } from "./SpecStatusBadge";
 
 type NotReadyCardsProps = {
     cards: CardDTO[];
-    readyStatus: string;
+    backlog: Pick<BoardConfig["backlog"], "approvableStatus" | "doneStatus">;
     boardsDictionary: BoardsDictionary;
+    canApprove: boolean;
+    approvingSlug: string | null;
     cardHref: (slug: string) => string;
+    onApprove: (card: CardDTO) => void;
 };
 
-function NotReadyGroupList({
-    group,
+type RowProps = Omit<NotReadyCardsProps, "cards">;
+
+function NotReadyRow({
+    card,
+    backlog,
     boardsDictionary,
+    canApprove,
+    approvingSlug,
     cardHref,
-}: {
-    group: NotReadyGroup;
-    boardsDictionary: BoardsDictionary;
-    cardHref: (slug: string) => string;
-}) {
-    const titleId = useId();
-    const { key, cards } = group;
-    const groupsCopy = boardsDictionary.board.notReady.groups;
-    const title =
-        key === "other" || key === "orphan"
-            ? groupsCopy[key]
-            : specStatusLabel(key, boardsDictionary);
-    const columnsCopy = boardsDictionary.board.columns;
+    onApprove,
+}: RowProps & { card: CardDTO }) {
+    const [blocker] = card.blockers;
+    const reasonId = `not-ready-reason-${card.slug}`;
 
     return (
-        <section aria-labelledby={titleId} className="flex flex-col gap-2">
-            <h3
-                className="flex items-baseline gap-2 font-medium text-sm"
-                id={titleId}
+        <li className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
+            <Link
+                className="min-w-0 break-words hover:underline"
+                href={cardHref(card.slug)}
             >
-                {title}
-                <span
-                    aria-hidden
-                    className="font-normal text-muted-foreground text-xs"
-                >
-                    {cards.length}
-                </span>
-                <span className="sr-only">
-                    {cards.length === 1
-                        ? columnsCopy.countOne
-                        : fillMessage(columnsCopy.countOther, {
-                              count: cards.length,
-                          })}
-                </span>
-            </h3>
-            <ul className="flex flex-col divide-y divide-border rounded-lg border border-border">
-                {cards.map((card) => (
-                    <li
-                        className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm"
-                        key={card.id}
+                {card.title}
+            </Link>
+            <span className="flex flex-wrap items-center gap-2">
+                {blocker ? (
+                    <span
+                        className="text-muted-foreground text-xs"
+                        id={reasonId}
                     >
-                        <Link
-                            className="min-w-0 break-words hover:underline"
-                            href={cardHref(card.slug)}
-                        >
-                            {card.title}
-                        </Link>
-                        <span className="flex items-center gap-1">
-                            {card.orphan ? (
-                                <Badge variant="outline">
-                                    {boardsDictionary.board.card.orphan}
-                                </Badge>
-                            ) : (
-                                <SpecStatusBadge
-                                    boardsDictionary={boardsDictionary}
-                                    status={card.spec.status}
-                                />
-                            )}
-                        </span>
-                    </li>
-                ))}
-            </ul>
-        </section>
+                        {blockerMessage(blocker, boardsDictionary)}
+                    </span>
+                ) : null}
+                {card.orphan ? (
+                    <Badge variant="outline">
+                        {boardsDictionary.board.card.orphan}
+                    </Badge>
+                ) : null}
+                {!card.orphan && card.spec.status ? (
+                    <SpecStatusBadge
+                        boardsDictionary={boardsDictionary}
+                        status={card.spec.status}
+                    />
+                ) : null}
+                <BacklogApproveButton
+                    backlog={backlog}
+                    boardsDictionary={boardsDictionary}
+                    canApprove={canApprove}
+                    card={card}
+                    isApproving={approvingSlug === card.slug}
+                    onApprove={onApprove}
+                    reasonId={reasonId}
+                />
+            </span>
+        </li>
+    );
+}
+
+function GroupList({ group, ...row }: RowProps & { group: NotReadyGroup }) {
+    return (
+        <ul className="flex flex-col divide-y divide-border rounded-lg border border-border">
+            {group.cards.map((card) => (
+                <NotReadyRow card={card} key={card.id} {...row} />
+            ))}
+        </ul>
+    );
+}
+
+function GroupTitle({
+    boardsDictionary,
+    group,
+}: {
+    boardsDictionary: BoardsDictionary;
+    group: NotReadyGroup;
+}) {
+    const notReadyCopy = boardsDictionary.board.notReady;
+    return (
+        <>
+            {notReadyCopy.groups[group.key]}
+            <span className="font-normal text-muted-foreground text-xs">
+                {fillMessage(notReadyCopy.count, { count: group.cards.length })}
+            </span>
+        </>
     );
 }
 
 export function NotReadyCards({
     cards,
-    readyStatus,
+    backlog,
     boardsDictionary,
-    cardHref,
+    ...row
 }: NotReadyCardsProps) {
     const notReadyCopy = boardsDictionary.board.notReady;
+    const groups = groupNotReadyCards(cards, backlog);
+    const rowProps = { backlog, boardsDictionary, ...row };
 
     return (
         <Collapsible className="flex flex-col gap-3">
@@ -118,23 +139,56 @@ export function NotReadyCards({
                     className="size-4 transition-transform"
                 />
             </CollapsibleTrigger>
-            <CollapsibleContent className="flex flex-col gap-3">
+            <CollapsibleContent className="flex flex-col gap-4">
                 <p className="text-muted-foreground text-sm">
                     {fillMessage(notReadyCopy.hint, {
-                        readyStatus: specStatusLabel(
-                            readyStatus,
+                        approvableStatus: specStatusLabel(
+                            backlog.approvableStatus,
                             boardsDictionary
                         ),
                     })}
                 </p>
-                {groupNotReadyByStatus(cards).map((group) => (
-                    <NotReadyGroupList
-                        boardsDictionary={boardsDictionary}
-                        cardHref={cardHref}
-                        group={group}
-                        key={group.key}
-                    />
-                ))}
+                {groups.map((group) =>
+                    group.key === "delivered" ? (
+                        <Collapsible
+                            className="flex flex-col gap-2"
+                            key={group.key}
+                        >
+                            <CollapsibleTrigger
+                                className={buttonVariants({
+                                    variant: "ghost",
+                                    className:
+                                        "group w-fit gap-2 px-2 font-medium text-sm [&[data-state=open]>svg]:rotate-180",
+                                })}
+                            >
+                                <GroupTitle
+                                    boardsDictionary={boardsDictionary}
+                                    group={group}
+                                />
+                                <ChevronDownIcon
+                                    aria-hidden
+                                    className="size-4 transition-transform"
+                                />
+                            </CollapsibleTrigger>
+                            <CollapsibleContent>
+                                <GroupList group={group} {...rowProps} />
+                            </CollapsibleContent>
+                        </Collapsible>
+                    ) : (
+                        <section
+                            className="flex flex-col gap-2"
+                            key={group.key}
+                        >
+                            <h3 className="flex items-center gap-2 px-2 font-medium text-sm">
+                                <GroupTitle
+                                    boardsDictionary={boardsDictionary}
+                                    group={group}
+                                />
+                            </h3>
+                            <GroupList group={group} {...rowProps} />
+                        </section>
+                    )
+                )}
             </CollapsibleContent>
         </Collapsible>
     );

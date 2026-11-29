@@ -4,6 +4,25 @@ export type SpecFrontmatter = {
     id: string;
     title: string | null;
     status: string;
+    dependsOn: string[];
+};
+
+export const SPEC_FRONTMATTER_ERROR_CODES = [
+    "yaml_invalid",
+    "not_a_mapping",
+    "id_missing",
+    "status_missing",
+] as const;
+export type SpecFrontmatterErrorCode =
+    (typeof SPEC_FRONTMATTER_ERROR_CODES)[number];
+
+export const SPEC_FRONTMATTER_MESSAGE_MAX = 200;
+
+/** `line` counts from the first line of the file; `message` is the YAML parser's, capped. */
+export type SpecFrontmatterError = {
+    code: SpecFrontmatterErrorCode;
+    message: string | null;
+    line: number | null;
 };
 
 /**
@@ -13,7 +32,7 @@ export type SpecFrontmatter = {
  */
 export type SpecFrontmatterResult =
     | null
-    | { ok: false }
+    | { ok: false; error: SpecFrontmatterError }
     | { ok: true; spec: SpecFrontmatter };
 
 const OPENING = /^﻿?---[ \t]*\r?\n/;
@@ -22,6 +41,42 @@ const HEADING = /^#[ \t]+(.+?)[ \t#]*$/m;
 
 const textOf = (value: unknown): string | null =>
     typeof value === "string" && value.trim().length > 0 ? value.trim() : null;
+
+const failure = (code: SpecFrontmatterErrorCode): SpecFrontmatterResult => ({
+    ok: false,
+    error: { code, message: null, line: null },
+});
+
+const cappedMessage = (message: string): string | null => {
+    const first = message.trim();
+    return first.length === 0
+        ? null
+        : first.slice(0, SPEC_FRONTMATTER_MESSAGE_MAX);
+};
+
+const OPENING_LINES = 1;
+
+function lineOf(block: string, offset: number | undefined): number | null {
+    if (offset === undefined) {
+        return null;
+    }
+    let breaks = 0;
+    for (let index = 0; index < offset && index < block.length; index++) {
+        if (block[index] === "\n") {
+            breaks++;
+        }
+    }
+    return 1 + OPENING_LINES + breaks;
+}
+
+function dependsOnOf(value: unknown): string[] {
+    if (!Array.isArray(value)) {
+        return [];
+    }
+    return value.every((item) => textOf(item) !== null)
+        ? value.map((item) => textOf(item) as string)
+        : [];
+}
 
 function splitFrontmatter(
     text: string
@@ -56,27 +111,55 @@ export function parseSpecFrontmatter(text: string): SpecFrontmatterResult {
         prettyErrors: false,
         uniqueKeys: true,
     });
-    if (document.errors.length > 0 || document.warnings.length > 0) {
-        return { ok: false };
+    const problem = document.errors[0] ?? document.warnings[0];
+    if (problem) {
+        return {
+            ok: false,
+            error: {
+                code: "yaml_invalid",
+                message: cappedMessage(problem.message),
+                line: lineOf(parts.block, problem.pos[0]),
+            },
+        };
     }
 
     let raw: unknown;
     try {
         raw = document.toJS();
-    } catch {
-        return { ok: false };
+    } catch (error) {
+        return {
+            ok: false,
+            error: {
+                code: "yaml_invalid",
+                message: cappedMessage(
+                    error instanceof Error ? error.message : ""
+                ),
+                line: null,
+            },
+        };
     }
     if (raw === null || typeof raw !== "object" || Array.isArray(raw)) {
-        return { ok: false };
+        return failure("not_a_mapping");
     }
 
     const record = raw as Record<string, unknown>;
     const id = textOf(record.id);
-    const status = textOf(record.status);
-    if (!(id && status)) {
-        return { ok: false };
+    if (!id) {
+        return failure("id_missing");
     }
-    return { ok: true, spec: { id, title: textOf(record.title), status } };
+    const status = textOf(record.status);
+    if (!status) {
+        return failure("status_missing");
+    }
+    return {
+        ok: true,
+        spec: {
+            id,
+            title: textOf(record.title),
+            status,
+            dependsOn: dependsOnOf(record.depends_on),
+        },
+    };
 }
 
 /** The text of the first `# ` heading after the frontmatter, the fallback for a spec title. */

@@ -1,7 +1,9 @@
 import {
     type AttachmentType,
+    CARD_BLOCKER_REASONS,
     CARD_LANES,
     CARD_STATES,
+    type CardBlocker,
     type CardLane,
     type CardLastRun,
     type CardOrigin,
@@ -24,6 +26,11 @@ import {
     summarizeChecks,
     summarizeReviews,
 } from "@repo/kanban-contract";
+import {
+    SPEC_FRONTMATTER_ERROR_CODES,
+    SPEC_FRONTMATTER_MESSAGE_MAX,
+    type SpecFrontmatterError,
+} from "@repo/kanban-contract/spec-frontmatter";
 import type {
     CardAttachmentDTO,
     CardDTO,
@@ -72,6 +79,7 @@ const PERSISTED_KEYS = [
     "origin",
     "request",
     "specApproval",
+    "blockers",
     "stageKey",
     "state",
     "reworkLoops",
@@ -171,7 +179,50 @@ function toSpecApproval(value: unknown): CardSpecApprovalDTO | null {
         userId: String(approval.userId ?? ""),
         login: String(approval.login ?? ""),
         at: normalizeFirestoreInstant(approval.at),
+        sha: String(approval.sha ?? ""),
     };
+}
+
+function toFrontmatterError(value: unknown): SpecFrontmatterError | null {
+    const error = asRecord(value);
+    const code = SPEC_FRONTMATTER_ERROR_CODES.find(
+        (candidate) => candidate === error.code
+    );
+    if (code === undefined) {
+        return null;
+    }
+    const message = textOrNull(error.message);
+    return {
+        code,
+        message: message?.slice(0, SPEC_FRONTMATTER_MESSAGE_MAX) ?? null,
+        line:
+            typeof error.line === "number" && Number.isInteger(error.line)
+                ? error.line
+                : null,
+    };
+}
+
+function toBlocker(value: unknown): CardBlocker | null {
+    const blocker = asRecord(value);
+    const reason = CARD_BLOCKER_REASONS.find(
+        (candidate) => candidate === blocker.reason
+    );
+    const slug = textOrNull(blocker.slug);
+    const status = textOrNull(blocker.status);
+    switch (reason) {
+        case "frontmatter_invalid": {
+            const error = toFrontmatterError(blocker.error);
+            return error === null ? null : { reason, error };
+        }
+        case "status_blocked":
+            return status === null ? null : { reason, status };
+        case "dependency_pending":
+            return slug === null ? null : { reason, slug, status };
+        case "dependency_missing":
+            return slug === null ? null : { reason, slug };
+        default:
+            return null;
+    }
 }
 
 function toLastRun(value: unknown): CardLastRun | null {
@@ -336,6 +387,7 @@ class CardMapper extends Mapper<CardFirestoreRow, CardRecord> {
             origin: asOrigin(record.origin),
             request: toRequest(record.request),
             specApproval: toSpecApproval(record.specApproval),
+            blockers: listOf(record.blockers, toBlocker),
             stageKey: keepsStageKey ? stageKey : null,
             state: asState(record.state),
             pendingAsk: toPendingAsk(record.pendingAsk),

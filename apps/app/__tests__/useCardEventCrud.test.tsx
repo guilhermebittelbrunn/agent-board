@@ -52,6 +52,7 @@ const card = (overrides: Partial<CardDTO> = {}): CardDTO => ({
     origin: "repository",
     request: null,
     specApproval: null,
+    blockers: [],
     stageKey: "analyze",
     state: "idle",
     pendingAsk: PENDING,

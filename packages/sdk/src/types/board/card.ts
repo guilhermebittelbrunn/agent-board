@@ -1,5 +1,6 @@
 import type {
     AttachmentType,
+    CardBlocker,
     CardLane,
     CardOrigin,
     CardPendingAsk,
@@ -10,7 +11,12 @@ import type {
 } from "@repo/kanban-contract";
 import type { CardLastRunDTO, RunDTO } from "./run";
 
-export type { AttachmentType, CardOrigin } from "@repo/kanban-contract";
+export type {
+    AttachmentType,
+    CardBlocker,
+    CardOrigin,
+} from "@repo/kanban-contract";
+export type { SpecFrontmatterError } from "@repo/kanban-contract/spec-frontmatter";
 
 /** `ref: null` reads the spec on the base branch; a draft points to the card branch. */
 export type CardSpecDTO = {
@@ -35,7 +41,13 @@ export type CardRequestDTO = {
     requestedAt: string;
 };
 
-export type CardSpecApprovalDTO = { userId: string; login: string; at: string };
+/** `sha` is the spec version the person approved; empty for approvals saved before it was recorded. */
+export type CardSpecApprovalDTO = {
+    userId: string;
+    login: string;
+    at: string;
+    sha: string;
+};
 
 /** The card's pull request as the screen sees it; who runs the comment command stays in the API. */
 export type CardPullRequestDTO = Omit<
@@ -68,6 +80,8 @@ export type CardDTO = {
     origin: CardOrigin;
     request: CardRequestDTO | null;
     specApproval: CardSpecApprovalDTO | null;
+    /** What keeps the spec out of the Tasks queue, from the last sync; empty when nothing does. */
+    blockers: CardBlocker[];
     /** Set when `lane` is `"stage"`, and `"spec"` while the card is a draft. */
     stageKey: string | null;
     state: CardState;
@@ -93,7 +107,6 @@ export type CardDTO = {
 
 export type CardSyncSkipReason =
     | "not_found"
-    | "frontmatter_invalid"
     | "slug_invalid"
     | "slug_duplicated"
     | "limit";
@@ -107,6 +120,9 @@ export type BoardBacklogSyncDTO = {
     syncedAt: string;
     /** Specs found in the index on the last sync, ready or not. */
     specCount: number;
+    /** Files of the index that did not become a card, at most 200. */
+    skipped: CardSyncSkipDTO[];
+    skippedTotal: number;
 };
 
 export type CardSyncResultDTO = {

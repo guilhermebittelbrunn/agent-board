@@ -189,7 +189,13 @@ describe("planSpecApproval", () => {
                     status: "approved",
                     ref: "feat/slack-alerts",
                 },
-                specApproval: { userId: "u1", login: "octo", at: NOW },
+                specApproval: {
+                    userId: "u1",
+                    login: "octo",
+                    at: NOW,
+                    sha: "abc",
+                },
+                blockers: [],
             }),
         });
     });

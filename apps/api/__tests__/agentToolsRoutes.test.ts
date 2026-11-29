@@ -626,6 +626,32 @@ describe("get_card", () => {
         expect(JSON.stringify(view)).not.toContain(RUN_SECRET);
     });
 
+    it("shows the board approval on get_card, without the person's id", async () => {
+        const without = await dataOf<{ card: { specApproval: unknown } }>(
+            await call("get_card", { cardId: CARD_ID })
+        );
+        cards.documents.set(CARD_ID, {
+            ...cards.documents.get(CARD_ID),
+            specApproval: {
+                userId: "p-owner",
+                login: "octo",
+                at: new Date("2026-11-28T20:40:00.000Z"),
+                sha: "a1b2c3",
+            },
+        });
+
+        const approved = await dataOf<{ card: { specApproval: unknown } }>(
+            await call("get_card", { cardId: CARD_ID })
+        );
+
+        expect(without.card.specApproval).toBeNull();
+        expect(approved.card.specApproval).toEqual({
+            login: "octo",
+            at: "2026-11-28T20:40:00.000Z",
+            sha: "a1b2c3",
+        });
+    });
+
     it("shows the card's pull request on get_card, without who runs the comments", async () => {
         cards.documents.set(CARD_ID, {
             ...cards.documents.get(CARD_ID),

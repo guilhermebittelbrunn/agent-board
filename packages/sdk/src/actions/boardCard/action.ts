@@ -198,6 +198,7 @@ export default class BoardCardActions {
         return data.data;
     }
 
+    /** Approves a draft, or a backlog spec in Tasks with the approvable status. */
     async approveSpec(boardId: string, slug: string): Promise<CardDTO> {
         const { data } = await this.client.request<Response<CardDTO>>({
             url: `${cardPath(boardId, slug)}/spec/approve`,
