@@ -8,11 +8,11 @@ const VARIANT_OF: Record<
     SpecDraftStatus,
     ComponentProps<typeof Badge>["variant"]
 > = {
-    writing: "secondary",
-    waiting: "outline",
-    ready: "default",
+    writing: "info",
+    waiting: "warning",
+    ready: "success",
     failed: "destructive",
-    idle: "secondary",
+    idle: "neutral",
 };
 
 export function draftStatusBadge(
