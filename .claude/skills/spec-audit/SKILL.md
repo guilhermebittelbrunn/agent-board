@@ -167,6 +167,10 @@ Deriva não é erro — é informação. Para cada caso, diga qual das duas ocor
 Verifique também **regressão**: spec `done` cuja capacidade não está mais no código (removida num refactor).
 Isso é achado bloqueante — reporte, não rebaixe o status em silêncio.
 
+**Aprovação pelo painel.** Uma spec `proposed` pode estar aprovada no board: a aprovação fica no card
+(`specApproval`), não no arquivo. A auditoria lê o repositório e não vê o board, então não acuse essa spec de
+parada nem a rebaixe por continuar `proposed`. Quando rodar em modo board, use o `get_card` para saber.
+
 ## 6. Compute os lotes paralelos
 
 Depois que os status estão reconciliados — e **só depois**, porque o cálculo lê o `status` corrigido, não o
@@ -223,7 +227,9 @@ São dois arquivos com leitores diferentes, e a separação é o que mantém o b
 3. **Tarefas diretas**: as poucas que vêm a seguir, em uma linha cada, com link para o achado no `AUDIT.md`.
 4. **Precisam de decisão**: só as abertas, com a recomendação.
 5. **Entregues**: uma linha por spec arquivada (id, data, link para `docs/features/<slug>/spec.md`). O índice é a
-   única visão que mostra entregue e pendente lado a lado.
+   única visão que mostra entregue e pendente lado a lado. Liste **todas** as arquivadas: o board usa esse
+   índice para decidir se uma dependência foi entregue, e uma spec entregue que falta aqui aparece como
+   "Depende de `<id>`, que não está no backlog".
 6. Contadores por `status` e a data da última auditoria, numa linha, com link para o `AUDIT.md`.
 
 **`specs/reference/AUDIT.md` é a evidência.** Regrave o cabeçalho "Última rodada" e as seções que a rodada

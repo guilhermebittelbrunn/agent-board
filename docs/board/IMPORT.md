@@ -9,7 +9,7 @@ Importar um repositório = aplicar o [kit](../../kit/README.md) nele, instalar o
 3. **Instalar o GitHub App** do board no repositório.
 4. **Criar o board** no agent-board: escolher o repositório; o board busca `.kanban/board.yml` na branch base, valida com `parseBoardConfig` e mostra os erros, se houver.
 5. **Configurar executores:** registrar o runner local (token emitido pelo board) e, para a nuvem, uma tarefa agendada por etapa com gatilho de API (URL + token de disparo) — ver [ARCHITECTURE.md](ARCHITECTURE.md#executores).
-6. **Puxar o backlog:** as specs com status `readyStatus` (padrão `approved`) do `backlog.index` viram cards em Tarefas, na ordem do `BACKLOG.md`.
+6. **Puxar o backlog:** toda spec que o `backlog.index` lista vira card em Tarefas, na ordem do `BACKLOG.md`. As com status `readyStatus` (padrão `approved`) e sem bloqueio ficam prontas; as demais aparecem em "Não prontas" com o motivo (frontmatter inválido, status fora do fluxo, dependência não entregue). Uma spec `approvableStatus` sem bloqueio pode ser aprovada pelo painel.
 
 ## `.kanban/board.yml`
 
@@ -25,6 +25,8 @@ Schema: `packages/kanban-contract/src/boardConfig.ts`. Modelo comentado: [`kit/.
 | `backlog.source` | `specs` | `specs` ou `manual` |
 | `backlog.index` | `specs/BACKLOG.md` | Fonte da ordem |
 | `backlog.readyStatus` | `approved` | Status da spec que vira card pronto |
+| `backlog.approvableStatus` | `proposed` | Status que o painel pode aprovar; a aprovação fica no card e o arquivo não muda |
+| `backlog.doneStatus` | `done` | Status de spec entregue; uma dependência só conta como entregue com ele |
 | `featuresDir` | `docs/features` | Onde ficam os artefatos de cada feature |
 | `stages[].key` | — | Único, kebab-case; `spec` é reservada para a escrita de specs |
 | `stages[].column` | — | Título da coluna |

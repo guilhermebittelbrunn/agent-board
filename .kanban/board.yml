@@ -13,6 +13,8 @@ backlog:
   source: specs # specs | manual
   index: specs/BACKLOG.md
   readyStatus: approved
+  # approvableStatus: proposed # status que o painel aprova (a aprovação fica no card)
+  # doneStatus: done # status de spec entregue; dependência só conta como entregue com ele
 
 featuresDir: docs/features
 
