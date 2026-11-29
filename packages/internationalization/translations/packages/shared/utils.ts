@@ -121,6 +121,21 @@ export const sharedUtilsTranslations = {
                 "O rascunho da spec não está na branch do card. Rode a escrita de novo.",
             CARD_SPEC_DRAFT_INVALID:
                 "O rascunho da spec não tem um cabeçalho válido com o id deste card. Rode a escrita de novo.",
+            CARD_NOT_IN_TASKS:
+                "Este card já saiu de Tarefas; não há o que aprovar.",
+            CARD_SPEC_ORPHAN:
+                "A spec saiu do índice do backlog. Sincronize depois de devolvê-la ao índice.",
+            CARD_SPEC_ALREADY_APPROVED: "Esta spec já foi aprovada.",
+            CARD_SPEC_FRONTMATTER_INVALID:
+                "O frontmatter da spec não abre. Corrija o arquivo no repositório e sincronize.",
+            CARD_SPEC_STATUS_BLOCKED:
+                "O status desta spec não pode ser aprovado pelo painel. Mude o status no repositório.",
+            CARD_SPEC_DEPENDENCY_PENDING:
+                "Uma dependência desta spec ainda não foi entregue.",
+            CARD_SPEC_DEPENDENCY_MISSING:
+                "Uma dependência desta spec não está no índice do backlog.",
+            CARD_SPEC_STATUS_NOT_APPROVABLE:
+                "Só specs com o status aprovável do board podem ser aprovadas pelo painel.",
             SPEC_DRAFT_ATTACHMENT_INVALID:
                 "Um dos anexos não foi encontrado ou não é seu. Remova e envie de novo.",
             SPEC_DRAFT_ATTACHMENT_TYPE_NOT_ALLOWED:
