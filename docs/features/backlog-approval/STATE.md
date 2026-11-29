@@ -5,7 +5,7 @@ task: -
 spec: backlog-approval
 branch: feat/backlog-approval
 epic: -
-updated: 2026-11-28 20:34
+updated: 2026-11-29 13:45
 ---
 
 # Pipeline: ver no board todas as specs do backlog e aprovar pelo painel
@@ -13,7 +13,7 @@ updated: 2026-11-28 20:34
 | etapa   | status  | quando           | artefato        | resumo (1 linha) |
 |---------|---------|------------------|-----------------|------------------|
 | analyze | done    | 2026-11-28 20:34 | analyze/plan.md | Bloqueios do card no contrato (`frontmatter_invalid`, `status_blocked`, `dependency_*`), `approvableStatus`/`doneStatus` no `board.yml`, card para frontmatter quebrado casado pelo caminho, aprovação de backlog na rota existente com 8 `error.code`, arquivos fora do board em `board.backlogSync`, lista de não prontas agrupada |
-| develop | pending | -                | -               | -                |
+| develop | done    | 2026-11-29 13:45 | develop/handoff.md | Bloqueios, aprovação de backlog pela rota existente (8 `error.code`), `skipped` persistido e lista agrupada implementados; typecheck, `pnpm check` e testes passam |
 | review  | pending | -                | -               | -                |
 | test    | pending | -                | -               | -                |
 | observe | pending | -                | -               | - (opcional)     |
