@@ -55,6 +55,18 @@ export type DraftWriteRefusal =
 const isLiveRun = (value: unknown): boolean =>
     typeof value === "string" && value.length > 0;
 
+/** The card is still where the sync read it: same lane, idle, outside a cycle and, in Done, put there by the sync. */
+const canRelocate = (
+    data: Record<string, unknown> | undefined,
+    expectedLane: "tasks" | "done"
+): boolean =>
+    data !== undefined &&
+    data.deletedAt == null &&
+    data.lane === expectedLane &&
+    !isLiveRun(data.activeRunId) &&
+    data.cycleId == null &&
+    (expectedLane === "tasks" || data.doneBySync === true);
+
 /** Firestore refuses a batch with more than 500 writes. */
 const BATCH_SIZE = 500;
 
@@ -164,16 +176,9 @@ class CardRepository extends BaseRepository<CardRecord> {
             const ref = this.db.collection(this.table).doc(write.id);
             await this.db.runTransaction(async (transaction) => {
                 const data = (await transaction.get(ref)).data();
-                if (
-                    !data ||
-                    data.deletedAt != null ||
-                    data.lane !== write.expectedLane ||
-                    isLiveRun(data.activeRunId) ||
-                    data.cycleId != null
-                ) {
-                    return;
+                if (canRelocate(data, write.expectedLane)) {
+                    transaction.update(ref, write.patch);
                 }
-                transaction.update(ref, write.patch);
             });
         }
     }
