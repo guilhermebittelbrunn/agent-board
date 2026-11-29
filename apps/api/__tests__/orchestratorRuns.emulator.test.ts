@@ -303,6 +303,7 @@ describe("orchestrator against the Firestore emulator", () => {
             state: "idle",
             lastRun: { stageKey: "pr", outcome: "success" },
             pullRequestError: null,
+            doneBySync: false,
             pullRequest: {
                 state: "open",
                 draft: true,

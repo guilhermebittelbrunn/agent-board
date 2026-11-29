@@ -54,6 +54,7 @@ describe("cardMapper", () => {
             title: "x",
             ready: false,
             orphan: false,
+            doneBySync: false,
             lane: "tasks",
             stageKey: null,
             state: "idle",
@@ -66,6 +67,16 @@ describe("cardMapper", () => {
             movedAt: null,
             movedByUserId: null,
         });
+    });
+
+    it("reads doneBySync and persists it", () => {
+        expect(
+            cardMapper.toDTO({ id: "b__x", boardId: "b", doneBySync: true })
+                .doneBySync
+        ).toBe(true);
+        expect(
+            cardMapper.toPersistence({ doneBySync: true } as never)
+        ).toMatchObject({ doneBySync: true });
     });
 
     it("reads the cycle a card runs in and persists it", () => {

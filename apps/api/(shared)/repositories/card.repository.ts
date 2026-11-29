@@ -13,7 +13,13 @@ import { BaseRepository } from "./base.repository";
 /** One write of a backlog sync: a new card, or the fields that changed on an existing one. */
 export type CardSyncWrite =
     | { kind: "create"; id: string; document: Record<string, unknown> }
-    | { kind: "update"; id: string; patch: Record<string, unknown> };
+    | { kind: "update"; id: string; patch: Record<string, unknown> }
+    | {
+          kind: "relocate";
+          id: string;
+          expectedLane: "tasks" | "done";
+          patch: Record<string, unknown>;
+      };
 
 export type CardMovePatch = {
     lane: "tasks" | "done";
@@ -132,18 +138,43 @@ class CardRepository extends BaseRepository<CardRecord> {
         return written ? this.findById(id) : null;
     }
 
+    /**
+     * Creates and updates go in batches. A relocation changes the lane, so it rereads the card
+     * in a transaction and is skipped when the card was triggered, moved or put in a cycle
+     * since the sync read it; the next sync decides again.
+     */
     async applySync(writes: CardSyncWrite[]): Promise<void> {
-        for (let start = 0; start < writes.length; start += BATCH_SIZE) {
+        const batched = writes.filter((write) => write.kind !== "relocate");
+        for (let start = 0; start < batched.length; start += BATCH_SIZE) {
             const batch = this.db.batch();
-            for (const write of writes.slice(start, start + BATCH_SIZE)) {
+            for (const write of batched.slice(start, start + BATCH_SIZE)) {
                 const ref = this.db.collection(this.table).doc(write.id);
                 if (write.kind === "create") {
                     batch.set(ref, write.document);
-                } else {
+                } else if (write.kind === "update") {
                     batch.update(ref, write.patch);
                 }
             }
             await batch.commit();
+        }
+        for (const write of writes) {
+            if (write.kind !== "relocate") {
+                continue;
+            }
+            const ref = this.db.collection(this.table).doc(write.id);
+            await this.db.runTransaction(async (transaction) => {
+                const data = (await transaction.get(ref)).data();
+                if (
+                    !data ||
+                    data.deletedAt != null ||
+                    data.lane !== write.expectedLane ||
+                    isLiveRun(data.activeRunId) ||
+                    data.cycleId != null
+                ) {
+                    return;
+                }
+                transaction.update(ref, write.patch);
+            });
         }
     }
 
@@ -188,6 +219,7 @@ class CardRepository extends BaseRepository<CardRecord> {
                 lane: patch.lane,
                 stageKey: null,
                 state: "idle",
+                doneBySync: false,
                 ...(patch.order === undefined ? {} : { order: patch.order }),
                 movedAt: at,
                 movedByUserId: patch.movedByUserId,
