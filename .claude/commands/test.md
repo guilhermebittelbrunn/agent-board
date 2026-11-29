@@ -60,7 +60,7 @@ Regra em [`.claude/rules/writing-skills.md`](../rules/writing-skills.md); as ski
 
 ## Passo 1 — Acionar o motor (critérios + testes)
 
-Invoque o subagent **`analista-qa`** (Agent tool, `subagent_type: "analista-qa"`), repassando a **lista de
+Invoque o subagent **`analista-qa`** (Agent tool, `subagent_type: "analista-qa"`, `run_in_background: false`), repassando a **lista de
 arquivos alterados**, os **caminhos** do `develop/handoff.md`, do `review/review.md` e do plano, o caminho
 da pasta da feature, e o foco. Instrua-o a **ler ele mesmo o diff, o handoff e o review** — não cole esse
 conteúdo no prompt. Peça para, **na mesma execução**:

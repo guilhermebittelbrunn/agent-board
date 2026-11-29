@@ -76,7 +76,7 @@ dela, para que o merge aconteça via **Pull Request**. Na prática, **antes de q
 
 ## Passo 1 — Acionar o motor
 
-Invoque o subagent **`revisor-codigo`** (Agent tool, `subagent_type: "revisor-codigo"`), repassando: a
+Invoque o subagent **`revisor-codigo`** (Agent tool, `subagent_type: "revisor-codigo"`, `run_in_background: false`), repassando: a
 **lista de arquivos alterados** (`git status -s`), os **caminhos** do `develop/handoff.md` e do plano, o
 caminho da pasta da feature, e o foco de `$ARGUMENTS` (se houver). Instrua-o a **ler ele mesmo o diff
 completo** (`git diff`/`git diff --staged`) e o **handoff** (e o plano só se precisar de intenção mais
