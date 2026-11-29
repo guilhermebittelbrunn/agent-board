@@ -2,6 +2,7 @@
 
 import { Badge } from "@repo/design-system/components/ui/badge";
 import { Button } from "@repo/design-system/components/ui/button";
+import { cn } from "@repo/design-system/lib/utils";
 import { type StageConfig, stageAcceptsRunner } from "@repo/kanban-contract";
 import type {
     BoardCredentialsDTO,
@@ -41,6 +42,16 @@ function CellLabel({ children }: { children: string }) {
             {children}
         </span>
     );
+}
+
+function statusVariant(
+    acceptsCloud: boolean,
+    task: ScheduledTaskCredentialDTO | undefined
+) {
+    if (!acceptsCloud) {
+        return "outline" as const;
+    }
+    return task ? ("success" as const) : ("neutral" as const);
 }
 
 function rowText(
@@ -84,26 +95,42 @@ function ScheduledTaskRow({
     const columnsCopy = cloudCopy.columns;
 
     return (
-        <li className={`flex flex-col gap-2 p-4 ${ROW_GRID}`}>
+        <li className={`flex flex-col gap-2 px-4 py-3 ${ROW_GRID}`}>
             <span className="min-w-0 truncate font-medium text-sm">
                 {stage.column}
             </span>
             <span className="flex flex-col gap-1">
                 <CellLabel>{columnsCopy.status}</CellLabel>
-                <Badge className="w-fit" variant={task ? "default" : "outline"}>
+                <Badge
+                    className="w-fit"
+                    dot={acceptsCloud}
+                    variant={statusVariant(acceptsCloud, task)}
+                >
                     {text.status}
                 </Badge>
             </span>
             <span className="flex min-w-0 flex-col gap-1">
                 <CellLabel>{columnsCopy.url}</CellLabel>
-                <span className="truncate font-mono text-xs">{text.url}</span>
+                <span
+                    className={cn(
+                        "truncate text-xs",
+                        acceptsCloud
+                            ? "font-mono"
+                            : "font-sans text-muted-foreground"
+                    )}
+                    translate={acceptsCloud ? "no" : undefined}
+                >
+                    {text.url}
+                </span>
             </span>
             <span className="flex min-w-0 flex-col gap-1">
                 <CellLabel>{columnsCopy.token}</CellLabel>
-                <span className="truncate font-mono text-xs">{text.token}</span>
+                <span className="truncate font-mono text-muted-foreground text-xs">
+                    {text.token}
+                </span>
             </span>
             {acceptsCloud && canEdit ? (
-                <span className="flex flex-wrap gap-2">
+                <span className="flex flex-wrap gap-1 md:justify-end">
                     <Button
                         aria-label={fillMessage(
                             task ? cloudCopy.replaceAria : cloudCopy.addAria,
@@ -159,28 +186,31 @@ export function ScheduledTaskTable({
             className="flex min-w-0 flex-col gap-4"
         >
             <div className="flex flex-col gap-1">
-                <h2 className="font-semibold" id="cloud-title">
+                <h2
+                    className="font-semibold text-base tracking-tight"
+                    id="cloud-title"
+                >
                     {cloudCopy.title}
                 </h2>
-                <p className="text-muted-foreground text-sm">
+                <p className="text-pretty text-muted-foreground text-sm">
                     {cloudCopy.description}
                 </p>
                 {credentials.cloudCredentialsEnabled ? null : (
-                    <p className="rounded-md border border-dashed p-3 text-sm">
+                    <p className="mt-2 rounded-md bg-muted px-3 py-2 text-muted-foreground text-sm">
                         {cloudCopy.disabled}
                     </p>
                 )}
             </div>
-            <ul className="flex flex-col divide-y rounded-md border">
+            <ul className="flex flex-col divide-y rounded-lg border bg-card">
                 <li
                     aria-hidden
-                    className={`hidden px-4 py-2 font-medium text-muted-foreground text-xs ${ROW_GRID}`}
+                    className={`hidden rounded-t-lg bg-muted/50 px-4 py-2 font-medium text-muted-foreground text-xs ${ROW_GRID}`}
                 >
                     <span>{columnsCopy.stage}</span>
                     <span>{columnsCopy.status}</span>
                     <span>{columnsCopy.url}</span>
                     <span>{columnsCopy.token}</span>
-                    <span>{columnsCopy.action}</span>
+                    <span className="text-right">{columnsCopy.action}</span>
                 </li>
                 {board.config.stages.map((stage) => (
                     <ScheduledTaskRow
