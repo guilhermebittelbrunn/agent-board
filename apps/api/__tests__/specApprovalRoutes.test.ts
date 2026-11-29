@@ -346,6 +346,18 @@ describe("POST /boards/[id]/cards/[slug]/spec/approve for a backlog card", () =>
         expect(await errorCode(missing)).toBe("CARD_NOT_FOUND");
     });
 
+    it("answers CARD_NOT_FOUND for a card that belongs to another board", async () => {
+        cards.seed("another-board", "slack-alerts", PROPOSED);
+
+        const response = await approve();
+
+        expect(response.status).toBe(HTTP_STATUS.NOT_FOUND);
+        expect(await errorCode(response)).toBe("CARD_NOT_FOUND");
+        expect(
+            cards.documents.get(cardIdFor("another-board", "slack-alerts"))
+        ).not.toHaveProperty("specApproval.userId");
+    });
+
     it("lets the owner approve", async () => {
         cards.seed(BOARD_ID, "slack-alerts", PROPOSED);
 
