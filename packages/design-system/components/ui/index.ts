@@ -63,3 +63,4 @@ export * from './sidebar';
 export * from './responsive-image';
 export * from './action-menu';
 export * from './cookie-consent';
+export * from './github-icon';
