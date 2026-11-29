@@ -8,7 +8,7 @@ audience: time
 phase: 2
 area: [packages/kanban-contract, packages/sdk, apps/api, apps/app, packages/internationalization, kit]
 depends_on: [pr-flow]
-contends_on: ["apps/api/(shared)/lib/orchestrator/orchestrator.ts", packages/kanban-contract/src/pullRequest.ts, "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/CardPullRequest.tsx"]
+contends_on: ["apps/api/(shared)/lib/orchestrator/orchestrator.ts", packages/kanban-contract/src/pullRequest.ts, packages/kanban-contract/src/boardConfig.ts, "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/CardPullRequest.tsx"]
 feature: null
 updated: 2026-11-29
 ---
@@ -18,8 +18,8 @@ updated: 2026-11-29
 > **Resumo**
 > - **O quê:** o card em Aguardando PR passa a conferir o estado da PR direto no GitHub, sem depender só do webhook, e ganha ações sobre a PR aberta: marcar como pronta, atualizar com a base, resolver conflitos e fazer o merge.
 > - **Por quê:** a abertura automática da PR rascunho já funciona, mas o card fica parado em Aguardando PR quando o webhook de fechamento não chega, e atualizar a branch, resolver conflito e mergear ainda obrigam a sair do board.
-> - **Status:** `proposed` · valor alto · esforço G (fatia 1: M) · time
-> - **Próximo passo:** aguardando as decisões em "Perguntas em aberto" (forma da sincronização, como atualizar e resolver conflitos, regras do merge e fatiamento); depois, `/analyze fluxo-de-criacao-de-pr`.
+> - **Status:** `proposed` · valor alto · esforço G (corte único) · time
+> - **Próximo passo:** as quatro perguntas foram respondidas no card em 2026-11-29 (ver "Decisões"); falta aprovar a spec e rodar `/analyze fluxo-de-criacao-de-pr`.
 
 ## Problema
 
@@ -138,78 +138,101 @@ Coletadas em 2026-11-29.
 
 ## Proposta — corte de MVP
 
-A abertura automática (pedido 1) não entra no corte porque já funciona. O corte é a fatia 1; a fatia 2 está
-em "Fora do corte". A divisão depende da pergunta 4.
+A abertura automática (pedido 1) já funciona e fica fora do corte. Pela resposta no card, sincronização,
+ações pela API do GitHub e o agente de conflitos entram num corte só. O `/analyze` pode ordenar a entrega por
+dentro, com a sincronização primeiro porque é ela que trava cards hoje, mas a spec só fecha com tudo.
 
-### Fatia 1: sincronização e ações pela API do GitHub
+### Sincronização
 
-Sincronização:
-
-- [ ] Card na etapa de PR com a PR aberta confere o estado no GitHub sozinho, sem depender do webhook: uma
-      PR mergeada leva o card a Concluído e uma fechada sem merge o devolve a Tarefas, com a mesma entrada
-      na linha do tempo que o webhook escreve hoje. A frequência depende da pergunta 1.
+- [ ] Ao ler o board ou o card, cada card na etapa de PR confere a PR no GitHub, com intervalo mínimo por
+      card: uma PR mergeada leva o card a Concluído e uma fechada sem merge o devolve ao fim de Tarefas, com
+      a mesma entrada na linha do tempo que o webhook escreve hoje. O webhook continua sendo o caminho
+      principal; a conferência cobre a entrega que não chegou.
 - [ ] Card na etapa de PR sem PR gravada, cuja branch tem PR mergeada ou fechada no GitHub (aberta fora do
       board, ou fechada antes de o card chegar), é reconhecido e fechado da mesma forma, em vez de ficar com
       erro de abertura.
-- [ ] O bloco da PR mostra quando o estado foi conferido pela última vez e tem a ação "Sincronizar agora"
-      (papel `viewer` basta: só lê o GitHub).
-- [ ] O bloco mostra se a PR está atrás da base ou em conflito, além de checks e reviews.
+- [ ] O bloco da PR mostra quando o estado foi conferido pela última vez e tem a ação "Sincronizar agora",
+      que ignora o intervalo mínimo (papel `viewer` basta: só lê o GitHub).
+- [ ] O bloco mostra se a PR está atrás da base, em conflito ou com a mergeabilidade ainda em cálculo, além
+      de checks e reviews.
 
-Ações (papel mínimo `operator`, sempre conferido na API pelo papel efetivo):
+### Ações pela API do GitHub
+
+Papel mínimo `operator`, sempre conferido na API pelo papel efetivo.
 
 - [ ] "Marcar como pronta para review" numa PR rascunho.
-- [ ] "Atualizar com `<base>`" numa PR atrás da base e sem conflito: a branch recebe o merge da base e o
-      card mostra o novo commit. O executor depende da pergunta 2.
-- [ ] "Fazer merge" numa PR pronta, sem conflito e com checks passando: a PR é mergeada com o método do
-      board e o card vai para Concluído. Regras, método e papel dependem da pergunta 3.
+- [ ] "Atualizar com `<base>`" numa PR atrás da base e sem conflito: o GitHub faz o merge da base na branch
+      (`update-branch`, com a cabeça esperada) e o card mostra o novo commit. Não gasta tokens nem precisa de
+      runner online.
+- [ ] "Fazer merge" só numa PR fora do rascunho, sem conflito e com checks passando, depois de confirmação na
+      tela. O método vem de uma chave nova na etapa de PR do `board.yml` (`merge`, `squash` ou `rebase`;
+      padrão `merge`, o que este repositório usa hoje). A chamada manda o `sha` esperado e o card vai para
+      Concluído.
 - [ ] Toda ação recusa com código traduzível quando há execução ativa no card, quando a PR mudou desde a
-      última leitura, ou quando falta permissão ao App, e registra na linha do tempo quem fez o quê.
+      última leitura, quando a condição da ação não vale mais (PR em conflito, checks pendentes ou falhando)
+      ou quando falta permissão ao App, e registra na linha do tempo quem fez o quê.
+
+### Resolver conflitos com um agente
+
+- [ ] Numa PR em conflito, a ação "Resolver conflitos" (papel `operator`) dispara uma execução na etapa de
+      PR, no runner, no mesmo molde do `onPrComment`: o agente faz o merge da base na branch do card, resolve
+      os conflitos, roda os gates do repositório e dá push. Nunca rebase.
+- [ ] O comando vem de uma chave nova e opcional na etapa de PR do `board.yml`, como o `onPrComment`. Sem
+      ela, o botão não aparece e o card mostra "em conflito" com o link para o GitHub.
+- [ ] O contrato ganha um gatilho próprio para essa execução, para a linha do tempo distinguir de um
+      disparo por comentário. O runner não olha o gatilho (`apps/runner/src/job.ts` e `run-job.ts` não o
+      leem), então a execução chega a ele como uma etapa comum.
+- [ ] O `kit/` ganha o comando de resolução de conflitos e o trecho do `board.yml`, e o `.kanban/board.yml`
+      deste repositório passa a declarar a chave.
+- [ ] Quando o agente não consegue resolver (conflito que pede decisão de produto, gate que não passa), ele
+      não dá push parcial: encerra com `needs_input` ou `failed` e a PR fica como estava.
 
 ### Fora do corte
 
-- **Fatia 2, resolver conflitos com um agente:** uma ação "Resolver conflitos" que dispara uma execução na
-  etapa de PR, no runner, com a credencial de quem clicou: merge da base na branch, resolução, gates do
-  repositório e push, no mesmo molde do `onPrComment`. Exige comando novo no `kit/`, chave nova na etapa de
-  PR do `board.yml` e um gatilho novo no contrato. Fica para a fatia 2 porque é a única ação que gasta tokens
-  e mexe no contrato com os repositórios importados. Até lá, o card só mostra "em conflito" e o link.
-- Merge automático quando os checks passam: continua proibido (`DECISIONS.md:114`).
+- Merge automático quando os checks passam: continua proibido (`DECISIONS.md:114`). O merge é sempre um
+  clique de alguém.
+- Atualizar com a base por agente quando não há conflito: o `update-branch` resolve sem tokens.
 - Merge por fila (merge queue) e PR empilhada (`merge-async`): uso pessoal, um repositório por board.
 - Rebase da branch: o `board-mode` proíbe reescrever histórico; atualizar é sempre por merge da base.
+- Agir no GitHub em nome da pessoa (merge e atualização com token de usuário): o board não guarda token de
+  usuário, e isso pede outra spec.
 - Apagar a branch depois do merge: o GitHub já oferece isso nas configurações do repositório.
 
 ## Impacto por camada
 
 | Camada | Impacto |
 |--------|---------|
-| `packages/kanban-contract` | Estado de atualização da PR (atrás da base, em conflito, última conferência), método de merge configurável na etapa de PR do `board.yml`, regras de quando cada ação é permitida e o papel mínimo de cada uma. Fatia 2: gatilho e comando de conflito. |
-| `packages/sdk` | Ações novas sobre a PR do card (sincronizar, marcar pronta, atualizar, mergear). |
-| `apps/api` | Leitura da PR por número e por branch em qualquer estado, reconciliação que reaproveita o fechamento do webhook, rotas das ações com guard de papel efetivo, novos `error.code` (PR mudou, não mergeável, permissão do App). |
+| `packages/kanban-contract` | Estado de atualização da PR (atrás da base, em conflito, em cálculo, última conferência); método de merge e comando de conflitos na etapa de PR do `board.yml`; regras de quando cada ação é permitida e o papel mínimo de cada uma; gatilho da execução de conflitos. |
+| `packages/sdk` | Ações novas sobre a PR do card: sincronizar, marcar pronta, atualizar, mergear e resolver conflitos. |
+| `apps/api` | Leitura da PR por número e por branch em qualquer estado; reconciliação com intervalo mínimo no `tick`, reaproveitando o fechamento do webhook; rotas das ações com guard de papel efetivo; disparo da execução de conflitos pelo orquestrador; `error.code` novos (PR mudou, não mergeável, checks pendentes, permissão do App, execução ativa). Marcar pronta só existe em GraphQL. |
 | `apps/app` | Bloco da PR com estado de atualização, horário da conferência e os botões, com confirmação no merge. |
 | `packages/internationalization` | Textos dos botões, estados, confirmações e `apiErrors` novos. |
-| `kit/` | Fatia 2: comando de resolução de conflitos e trecho do `board.yml`. |
-| Infra/env | GitHub App com **Contents: read & write** se as perguntas 2 e 3 ficarem com a API do GitHub; cada instalação precisa aceitar a permissão nova. Assinar os eventos do item 5 do `docs/PRE-PRODUCTION.md` continua recomendado, porque a reconciliação é a rede, não o caminho principal. Sem variável nova. |
+| `kit/` | Comando de resolução de conflitos e trecho do `board.yml`. |
+| Infra/env | GitHub App com **Contents: read & write** (merge e `update-branch`); cada instalação precisa aceitar a permissão nova, e `docs/board/ACCESS.md` e `docs/PRE-PRODUCTION.md` registram isso. Assinar os eventos do item 5 do `docs/PRE-PRODUCTION.md` continua recomendado. Sem variável nova. |
 
 ## Riscos e trade-offs
 
 - **Permissão do App maior.** Merge e update-branch pela API exigem Contents: write. Com isso, quem tiver a
   chave privada do App (variável da `apps/api` na Vercel) pode escrever em qualquer branch não protegida dos
   repositórios instalados. Hoje ela só abre PR. Mitigação: instalação repositório a repositório (já é o
-  caso, `PRE-PRODUCTION.md:125`), regra de proteção na base e, se o risco não valer, a opção da pergunta 3
-  que deixa o merge no GitHub.
-- **Autoria.** Merge e atualização pela API aparecem no GitHub como `<app>[bot]`, não como a pessoa. O board
-  não guarda token de usuário do GitHub (o único token que a `apps/api` obtém é o de instalação do App,
-  `github-rest-client.ts:247`), então agir em nome da pessoa exigiria outra spec. A linha do tempo do card registra quem clicou.
+  caso, `PRE-PRODUCTION.md:125`) e regra de proteção na base.
+- **Autoria.** Merge e atualização pela API aparecem no GitHub como `<app>[bot]`, não como a pessoa. O único
+  token que a `apps/api` obtém é o de instalação do App (`github-rest-client.ts:247`). A linha do tempo do
+  card registra quem clicou.
 - **Custo de API.** A reconciliação gasta uma leitura por card em Aguardando PR a cada conferência. Com o
-  limite de 5.000 por hora por instalação, 10 cards na coluna conferidos uma vez por minuto somam 600 leituras por
-  hora e cabem no limite, mas a conferência precisa de intervalo mínimo por card para não crescer com cada refresh
-  da tela. Número exato do intervalo é do `/analyze`.
+  limite de 5.000 por hora por instalação, 10 cards na coluna conferidos uma vez por minuto somam 600
+  leituras por hora e cabem no limite, mas sem intervalo mínimo por card o gasto cresce a cada refresh da
+  tela. O número exato do intervalo é do `/analyze`.
 - **`mergeable` nulo.** O GitHub calcula a mergeabilidade em segundo plano; logo depois de um push o estado
-  vem desconhecido. O card precisa mostrar "calculando" em vez de liberar ou bloquear o merge com dado velho.
-- **Corrida com o agente.** Atualizar ou mergear enquanto o `/observe` ou o `/mediate` estão rodando muda a
-  branch por baixo deles. As ações recusam com execução ativa, e o merge e a atualização mandam o `sha`
-  esperado para o GitHub recusar se a cabeça mudou.
-- **Fatia 2 gasta tokens.** Resolver conflito é uma execução de agente; o custo depende do modelo da etapa
-  de PR e não foi medido.
+  vem desconhecido. O card mostra "calculando" em vez de liberar ou bloquear o merge com dado velho.
+- **Corrida com o agente.** Atualizar ou mergear enquanto o `/observe`, o `/mediate` ou a resolução de
+  conflitos estão rodando muda a branch por baixo deles. As ações recusam com execução ativa, e o merge e a
+  atualização mandam o `sha` esperado para o GitHub recusar se a cabeça mudou.
+- **Resolução errada de conflito.** O agente pode escolher o lado errado de um conflito e os gates passarem
+  mesmo assim. A PR volta a mostrar o novo commit e o merge continua dependendo de alguém clicar, então a
+  resolução passa por olho humano antes de chegar à base.
+- **Resolver conflito gasta tokens.** É uma execução de agente; o custo depende do modelo da etapa de PR e
+  não foi medido.
 
 ## Sinais de pronto
 
@@ -219,39 +242,25 @@ Ações (papel mínimo `operator`, sempre conferido na API pelo papel efetivo):
   "Não foi possível abrir a PR".
 - Um card com PR atrás de `main` mostra "atrás da base"; "Atualizar com main" cria o commit de merge na
   branch e o CI roda de novo.
+- Um card com PR em conflito mostra "Resolver conflitos"; a execução termina com um commit de merge na
+  branch, o card deixa de mostrar o conflito e o merge fica liberado quando os checks passam.
 - Um card com PR rascunho, checks verdes e sem conflito vai de "Marcar como pronta" a "Fazer merge" e termina
   em Concluído sem abrir o GitHub.
+- "Fazer merge" com um check falhando fica indisponível na tela, e a API recusa com código próprio se for
+  chamada.
 - Um `viewer` não vê os botões de ação, e a API responde 403 se ele chamar a rota.
+
+## Decisões
+
+Respondidas no card em 2026-11-29, todas pela opção recomendada, menos o fatiamento.
+
+1. **Conferência da PR:** ao ler o board ou o card, com intervalo mínimo por card, mais o botão
+   "Sincronizar agora". Reaproveita o `tick`, que já roda a cada leitura, e não exige agendador.
+2. **Atualizar com a base:** pela API do GitHub (`update-branch`); conflito é resolvido pelo agente.
+3. **Merge pelo board:** botão pela API, só com PR pronta, sem conflito e com checks passando; método no
+   `board.yml` com padrão `merge`; papel `operator`.
+4. **Fatiamento:** tudo num corte só (G), com o agente de conflitos dentro.
 
 ## Perguntas em aberto
 
-1. **Como o card confere a PR no GitHub?** Afeta os itens de sincronização da fatia 1 e o risco "Custo de
-   API".
-   - Ao ler o board ou o card, com intervalo mínimo por card, mais o botão "Sincronizar agora".
-     **Recomendação:** esta. Reaproveita o `tick`, que já roda a cada leitura, e não exige agendador.
-   - Só pelo botão "Sincronizar agora".
-   - Agendamento periódico no servidor (cron), independente de alguém abrir o board. Exige infra que o
-     plano atual não tem (`orchestrator.ts:486-490`).
-2. **Como "Atualizar com a base" roda?** Afeta o item "Atualizar com `<base>`", a linha Infra/env e a fatia 2.
-   - Pela API do GitHub (`update-branch`), instantâneo e sem tokens; conflito vira a fatia 2 com agente.
-     **Recomendação:** esta, desde que a pergunta 3 fique com o merge pelo board, que já exige a mesma
-     permissão.
-   - Sempre por um agente no runner, que faz o merge da base, resolve conflito se houver, roda os gates e dá
-     push com a credencial de quem clicou. Não muda a permissão do App, mas toda atualização gasta uma
-     execução e precisa de runner online.
-   - Pela API do GitHub, e conflito fica manual (sem fatia 2).
-3. **Merge pelo board: com quais regras?** Afeta o item "Fazer merge", o papel mínimo e o risco "Permissão do
-   App maior".
-   - Botão pela API do GitHub, só com PR pronta, sem conflito e checks passando; método configurável no
-     `board.yml` com padrão `merge` (o que este repositório usa hoje); papel `operator`, que já exige `write`
-     no GitHub. **Recomendação:** esta.
-   - Igual à anterior, mas só `maintainer` ou acima pode mergear.
-   - Sem merge no board: o botão abre a PR no GitHub e o App fica sem Contents: write.
-   - Botão pela API, liberado mesmo com checks pendentes ou falhando; quem barra é a proteção de branch do
-     GitHub.
-4. **Fatiamento.** Afeta o corte inteiro e o `effort`.
-   - Fatia 1 com sincronização, marcar pronta, atualizar e merge pela API do GitHub (M); fatia 2 com o agente
-     de conflitos (M), que mexe no `kit/` e no contrato. **Recomendação:** esta. A sincronização é o defeito
-     que trava cards hoje e não deve esperar o agente.
-   - Tudo num corte só (G).
-   - Fatia 1 só com a sincronização (P a M); todas as ações na fatia 2.
+Nenhuma.
