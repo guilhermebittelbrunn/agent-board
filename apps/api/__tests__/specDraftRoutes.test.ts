@@ -561,15 +561,6 @@ describe("POST /boards/[id]/cards/[slug]/spec/approve", () => {
         expect(await errorCode(await approve())).toBe("CARD_SPEC_NOT_READY");
     });
 
-    it("refuses a card that is not a draft", async () => {
-        cards.seed(BOARD_ID, DRAFT);
-
-        const response = await approve();
-
-        expect(response.status).toBe(HTTP_STATUS.CONFLICT);
-        expect(await errorCode(response)).toBe("CARD_NOT_DRAFT");
-    });
-
     it("refuses when the file is missing on the card branch", async () => {
         seedDraft();
         client = { ...client, readFile: () => Promise.resolve(null) };

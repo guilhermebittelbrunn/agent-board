@@ -1,4 +1,5 @@
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
+import { planBacklogApproval } from "@/(shared)/lib/backlog-approval";
 import { nextTasksOrder } from "@/(shared)/lib/card-order";
 import {
     type GithubFile,
@@ -12,9 +13,9 @@ import {
     checkDraftApprovable,
     planSpecApproval,
 } from "@/(shared)/lib/spec-draft";
-import { toCardDTO } from "@/(shared)/mappers/card.mapper";
+import { type CardRecord, toCardDTO } from "@/(shared)/mappers/card.mapper";
 import { cardRepository } from "@/(shared)/repositories/card.repository";
-import { requireBoardApi } from "@/app/(guards)/board";
+import { type BoardAuthContext, requireBoardApi } from "@/app/(guards)/board";
 
 type CardRouteParams = { id: string; slug: string };
 
@@ -28,7 +29,37 @@ const APPROVAL_REFUSAL_STATUS = {
     CARD_SPEC_NOT_READY: HTTP_STATUS.CONFLICT,
 } as const;
 
-/** Approves the spec written on the card branch and sends the draft to the end of Tasks. */
+async function approveBacklogCard(card: CardRecord, ctx: BoardAuthContext) {
+    const by = { userId: ctx.profile.id, login: ctx.member.login };
+    const tasks = (await cardRepository.listByBoard(ctx.board.id)).filter(
+        (candidate) => candidate.lane === "tasks"
+    );
+    const order = nextTasksOrder(tasks);
+    const now = new Date();
+    const decide = (current: CardRecord) =>
+        planBacklogApproval({
+            card: current,
+            config: ctx.board.config,
+            by,
+            order,
+            now,
+        });
+
+    const first = decide(card);
+    if (!first.ok) {
+        return errorResponse(first.code, first.status);
+    }
+    const approved = await cardRepository.approveBacklogSpec(card.id, decide);
+    if (!approved.ok) {
+        return errorResponse(approved.code, approved.status);
+    }
+    return Response.json({ data: toCardDTO(approved.card) });
+}
+
+/**
+ * Approves the spec written on the card branch and sends the draft to the end of Tasks, or
+ * approves a backlog spec already in Tasks.
+ */
 export const POST = requireBoardApi<CardRouteParams>(
     "prioritize",
     async (_req, ctx) => {
@@ -38,6 +69,9 @@ export const POST = requireBoardApi<CardRouteParams>(
         );
         if (!card) {
             return errorResponse("CARD_NOT_FOUND", HTTP_STATUS.NOT_FOUND);
+        }
+        if (card.lane !== "drafts") {
+            return await approveBacklogCard(card, ctx);
         }
         const refusal = checkDraftApprovable(card);
         if (refusal) {

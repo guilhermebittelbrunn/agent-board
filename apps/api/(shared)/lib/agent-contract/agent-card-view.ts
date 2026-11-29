@@ -124,6 +124,14 @@ export async function buildAgentCardView(input: {
             reworkLoops: card.reworkLoops,
             branch: card.branch,
             origin: card.origin,
+            specApproval:
+                card.specApproval === null
+                    ? null
+                    : {
+                          login: card.specApproval.login,
+                          at: card.specApproval.at,
+                          sha: card.specApproval.sha,
+                      },
             cycleId: run.cycleId,
         },
         run: {

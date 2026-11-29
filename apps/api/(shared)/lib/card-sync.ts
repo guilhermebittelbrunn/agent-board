@@ -1,13 +1,17 @@
 import {
     type BoardConfig,
+    backlogBlockers,
+    type CardBlocker,
     extractBacklogLinks,
     isCardReady,
     isValidSlug,
     resolveBranchName,
+    specSlugFromPath,
 } from "@repo/kanban-contract";
 import {
     firstHeading,
     parseSpecFrontmatter,
+    type SpecFrontmatterError,
 } from "@repo/kanban-contract/spec-frontmatter";
 import type { BoardDTO, CardSyncSkipDTO } from "@repo/sdk/src/types";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
@@ -33,9 +37,13 @@ export const RESERVED_CARD_SLUGS: ReadonlySet<string> = new Set([
 export type BacklogSpec = {
     path: string;
     sha: string;
+    /** The frontmatter `id`, or the slug from the path when the frontmatter does not open. */
     id: string;
     title: string;
+    /** `""` when the frontmatter does not open. */
     status: string;
+    dependsOn: string[];
+    frontmatterError: SpecFrontmatterError | null;
 };
 
 export type BacklogRead =
@@ -75,12 +83,21 @@ async function readSpecFile(
         return { kind: "ignored" };
     }
     if (!parsed.ok) {
+        const slug = specSlugFromPath(path, board.config.featuresDir);
         return {
-            kind: "skipped",
-            skip: { path, reason: "frontmatter_invalid" },
+            kind: "spec",
+            spec: {
+                path,
+                sha: file.sha,
+                id: slug,
+                title: firstHeading(file.content) ?? slug,
+                status: "",
+                dependsOn: [],
+                frontmatterError: parsed.error,
+            },
         };
     }
-    const { id, title, status } = parsed.spec;
+    const { id, title, status, dependsOn } = parsed.spec;
     return {
         kind: "spec",
         spec: {
@@ -89,6 +106,8 @@ async function readSpecFile(
             id,
             title: title ?? firstHeading(file.content) ?? id,
             status,
+            dependsOn,
+            frontmatterError: null,
         },
     };
 }
@@ -180,10 +199,21 @@ export type BacklogSyncPlan = {
 
 type SyncedFields = Pick<
     CardRecord,
-    "title" | "spec" | "ready" | "orphan" | "branch"
+    "title" | "spec" | "ready" | "orphan" | "branch" | "blockers"
 >;
 
-const sameFields = (card: CardRecord, fields: SyncedFields): boolean =>
+type SyncedUpdate = { fields: SyncedFields; clearApproval: boolean };
+
+const sameFields = (card: CardRecord, update: SyncedUpdate): boolean => {
+    const { fields } = update;
+    return (
+        !update.clearApproval &&
+        JSON.stringify(card.blockers) === JSON.stringify(fields.blockers) &&
+        sameScalarFields(card, fields)
+    );
+};
+
+const sameScalarFields = (card: CardRecord, fields: SyncedFields): boolean =>
     card.title === fields.title &&
     card.spec.path === fields.spec.path &&
     card.spec.sha === fields.spec.sha &&
@@ -222,23 +252,141 @@ function acceptSpecs(specs: BacklogSpec[]): {
     return { accepted, skipped };
 }
 
+/** A spec whose frontmatter does not open keeps the slug of the card already on its file. */
+function withCardSlugOfPath(
+    spec: BacklogSpec,
+    existing: CardRecord[]
+): BacklogSpec {
+    if (spec.frontmatterError === null) {
+        return spec;
+    }
+    const card = existing.find(
+        (candidate) =>
+            candidate.origin !== "board" && candidate.spec.path === spec.path
+    );
+    return card ? { ...spec, id: card.slug } : spec;
+}
+
+/** `null` is a spec whose frontmatter does not open; an absent slug is not in the index. */
+function backlogStatusOf(
+    accepted: BacklogSpec[]
+): (slug: string) => string | null | undefined {
+    const statuses = new Map(
+        accepted.map((spec) => [
+            spec.id,
+            spec.frontmatterError ? null : spec.status,
+        ])
+    );
+    return (slug) => statuses.get(slug);
+}
+
+const hasFrontmatterBlocker = (blockers: CardBlocker[]): boolean =>
+    blockers[0]?.reason === "frontmatter_invalid";
+
+/**
+ * The card that was created while the file of `spec` did not open, when the fixed file
+ * brought a new `id`. Only a card still in Tasks with no run is replaced; any other keeps
+ * existing and the sync marks it orphan.
+ */
+function brokenCardFixedBy(
+    spec: BacklogSpec,
+    existing: CardRecord[]
+): CardRecord | undefined {
+    if (spec.frontmatterError !== null) {
+        return;
+    }
+    return existing.find(
+        (card) =>
+            card.slug !== spec.id &&
+            card.spec.path === spec.path &&
+            card.lane === "tasks" &&
+            card.activeRunId === null &&
+            hasFrontmatterBlocker(card.blockers)
+    );
+}
+
+function writeOrphans({
+    existing,
+    keep,
+    now,
+    writes,
+    summary,
+}: {
+    existing: CardRecord[];
+    keep: ReadonlySet<string>;
+    now: Date;
+    writes: CardSyncWrite[];
+    summary: BacklogSyncSummary;
+}): void {
+    for (const card of existing) {
+        if (keep.has(card.slug)) {
+            continue;
+        }
+        if (card.orphan || card.origin === "board") {
+            summary.unchanged += 1;
+            continue;
+        }
+        writes.push({
+            kind: "update",
+            id: card.id,
+            patch: {
+                orphan: true,
+                ready: false,
+                syncedAt: now,
+                updatedAt: now,
+            },
+        });
+        summary.orphaned += 1;
+    }
+}
+
 function syncedFields(
     spec: BacklogSpec,
     card: CardRecord | undefined,
-    config: BoardConfig
-): SyncedFields {
-    const inTasks = (card?.lane ?? "tasks") === "tasks";
+    config: BoardConfig,
+    statusOf: (slug: string) => string | null | undefined
+): SyncedUpdate {
+    const lane = card?.lane ?? "tasks";
+    const blockers = backlogBlockers({
+        slug: spec.id,
+        frontmatter: spec.frontmatterError
+            ? { ok: false, error: spec.frontmatterError }
+            : { ok: true, status: spec.status, dependsOn: spec.dependsOn },
+        backlog: config.backlog,
+        statusOf,
+    });
+    const { approvableStatus, readyStatus } = config.backlog;
+    const statusKeepsApproval =
+        spec.frontmatterError !== null ||
+        spec.status === approvableStatus ||
+        spec.status === readyStatus;
+    const hasApproval = card?.specApproval != null;
+    const clearApproval =
+        hasApproval && lane === "tasks" && !statusKeepsApproval;
     return {
-        title: spec.title,
-        spec: {
-            path: spec.path,
-            sha: spec.sha,
-            status: spec.status,
-            ref: null,
+        clearApproval,
+        fields: {
+            title: spec.title,
+            spec: {
+                path: spec.path,
+                sha: spec.sha,
+                status: spec.status,
+                ref: null,
+            },
+            blockers,
+            ready: isCardReady({
+                status: spec.status,
+                backlog: config.backlog,
+                approved: hasApproval && !clearApproval,
+                blockers,
+                orphan: false,
+            }),
+            orphan: false,
+            branch:
+                lane === "tasks"
+                    ? branchFor(config, spec.id)
+                    : (card?.branch ?? null),
         },
-        ready: isCardReady(spec.status, config.backlog.readyStatus, false),
-        orphan: false,
-        branch: inTasks ? branchFor(config, spec.id) : (card?.branch ?? null),
     };
 }
 
@@ -259,6 +407,7 @@ function newCardDocument({
         boardId,
         slug,
         ...fields,
+        specApproval: null,
         lane: "tasks",
         stageKey: null,
         state: "idle",
@@ -285,8 +434,11 @@ function newCardDocument({
  */
 export function planBacklogSync(input: SyncInput): BacklogSyncPlan {
     const { boardId, existing, config, now } = input;
-    const { accepted, skipped } = acceptSpecs(input.specs);
+    const specs = input.specs.map((spec) => withCardSlugOfPath(spec, existing));
+    const { accepted, skipped } = acceptSpecs(specs);
     const bySlug = new Map(existing.map((card) => [card.slug, card]));
+    const statusOf = backlogStatusOf(accepted);
+    const replaced = new Set<string>();
     const writes: CardSyncWrite[] = [];
     const summary: BacklogSyncSummary = {
         created: 0,
@@ -302,54 +454,55 @@ export function planBacklogSync(input: SyncInput): BacklogSyncPlan {
             summary.unchanged += 1;
             continue;
         }
-        const fields = syncedFields(spec, card, config);
+        const update = syncedFields(spec, card, config, statusOf);
         if (!card) {
+            const fixed = brokenCardFixedBy(spec, existing);
             writes.push({
                 kind: "create",
                 id: cardIdFor(boardId, spec.id),
                 document: newCardDocument({
                     boardId,
                     slug: spec.id,
-                    fields,
-                    order: nextOrder,
+                    fields: update.fields,
+                    order: fixed?.order ?? nextOrder,
                     now,
                 }),
             });
-            nextOrder += 1;
+            if (fixed) {
+                writes.push({
+                    kind: "update",
+                    id: fixed.id,
+                    patch: { deletedAt: now, updatedAt: now },
+                });
+                replaced.add(fixed.slug);
+            } else {
+                nextOrder += 1;
+            }
             summary.created += 1;
-        } else if (sameFields(card, fields)) {
+        } else if (sameFields(card, update)) {
             summary.unchanged += 1;
         } else {
             writes.push({
                 kind: "update",
                 id: card.id,
-                patch: { ...fields, syncedAt: now, updatedAt: now },
+                patch: {
+                    ...update.fields,
+                    ...(update.clearApproval ? { specApproval: null } : {}),
+                    syncedAt: now,
+                    updatedAt: now,
+                },
             });
             summary.updated += 1;
         }
     }
 
-    const acceptedSlugs = new Set(accepted.map((spec) => spec.id));
-    for (const card of existing) {
-        if (acceptedSlugs.has(card.slug)) {
-            continue;
-        }
-        if (card.orphan || card.origin === "board") {
-            summary.unchanged += 1;
-            continue;
-        }
-        writes.push({
-            kind: "update",
-            id: card.id,
-            patch: {
-                orphan: true,
-                ready: false,
-                syncedAt: now,
-                updatedAt: now,
-            },
-        });
-        summary.orphaned += 1;
-    }
+    writeOrphans({
+        existing,
+        keep: new Set([...accepted.map((spec) => spec.id), ...replaced]),
+        now,
+        writes,
+        summary,
+    });
 
     return { writes, summary, skipped, specCount: accepted.length };
 }

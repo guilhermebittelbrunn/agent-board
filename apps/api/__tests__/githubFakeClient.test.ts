@@ -107,7 +107,25 @@ describe("githubFakeClient", () => {
         ).toMatchObject({ ok: true, spec: { status: "done" } });
         expect(
             await frontmatterOf("specs/features/broken-frontmatter.md")
-        ).toEqual({ ok: false });
+        ).toMatchObject({
+            ok: false,
+            error: { code: "status_missing" },
+        });
+        expect(
+            await frontmatterOf("specs/features/yaml-broken.md")
+        ).toMatchObject({
+            ok: false,
+            error: { code: "yaml_invalid", line: expect.any(Number) },
+        });
+        expect(
+            await frontmatterOf("specs/features/cycle-alerts.md")
+        ).toMatchObject({ ok: true, spec: { dependsOn: ["slack-alerts"] } });
+        expect(
+            await frontmatterOf("specs/features/ghost-dependent.md")
+        ).toMatchObject({ ok: true, spec: { dependsOn: ["ghost-spec"] } });
+        expect(
+            await frontmatterOf("specs/features/legacy-sync.md")
+        ).toMatchObject({ ok: true, spec: { status: "deferred" } });
         expect(await frontmatterOf("specs/README.md")).toBeNull();
         expect(await frontmatterOf("specs/features/legacy-export.md")).toBe(
             "missing"

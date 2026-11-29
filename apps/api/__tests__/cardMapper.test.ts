@@ -89,6 +89,66 @@ describe("cardMapper", () => {
         });
     });
 
+    it("reads the blockers and drops an entry it does not know", () => {
+        const card = cardMapper.toDTO({
+            id: "b__x",
+            boardId: "b",
+            blockers: [
+                {
+                    reason: "frontmatter_invalid",
+                    error: { code: "yaml_invalid", message: "bad", line: 3 },
+                },
+                { reason: "frontmatter_invalid", error: { code: "other" } },
+                { reason: "status_blocked", status: "deferred" },
+                { reason: "dependency_pending", slug: "a", status: "proposed" },
+                { reason: "dependency_pending", slug: "b" },
+                { reason: "dependency_missing", slug: "ghost" },
+                { reason: "dependency_missing" },
+                { reason: "made_up" },
+                "text",
+            ],
+        });
+
+        expect(card.blockers).toEqual([
+            {
+                reason: "frontmatter_invalid",
+                error: { code: "yaml_invalid", message: "bad", line: 3 },
+            },
+            { reason: "status_blocked", status: "deferred" },
+            { reason: "dependency_pending", slug: "a", status: "proposed" },
+            { reason: "dependency_pending", slug: "b", status: null },
+            { reason: "dependency_missing", slug: "ghost" },
+        ]);
+    });
+
+    it("reads a document without blockers as an empty list and persists the key", () => {
+        expect(cardMapper.toDTO({ id: "b__x", boardId: "b" }).blockers).toEqual(
+            []
+        );
+        expect(cardMapper.toPersistence({ blockers: [] })).toEqual({
+            blockers: [],
+        });
+    });
+
+    it("reads the sha of the approval, empty for an approval saved before it", () => {
+        const at = Timestamp.fromDate(new Date(AT));
+
+        expect(
+            cardMapper.toDTO({
+                id: "b__x",
+                boardId: "b",
+                specApproval: { userId: "u", login: "octo", at, sha: "s1" },
+            }).specApproval
+        ).toEqual({ userId: "u", login: "octo", at: AT, sha: "s1" });
+        expect(
+            cardMapper.toDTO({
+                id: "b__x",
+                boardId: "b",
+                specApproval: { userId: "u", login: "octo", at },
+            }).specApproval?.sha
+        ).toBe("");
+    });
+
     it("keeps a draft's stage key and hides the bucket path of its attachments", () => {
         const record = cardMapper.toDTO({
             id: "b__slack-alerts",
