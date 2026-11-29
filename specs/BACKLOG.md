@@ -25,6 +25,7 @@ Implementada na branch da noite, na PR #12 aberta. Não está em `main`.
 | spec | o quê | situação |
 |------|-------|----------|
 | [`cycle-runs`](features/cycle-runs.md) | Várias specs da Análise à PR sem parar | Fatia 1 de 2; spec inteira aprovada em 2026-11-27 |
+| [`design-overhaul`](features/design-overhaul.md) | Sistema visual próprio e passada em todas as telas; sai antd e react-toastify | Em implementação na branch `feat/design-overhaul` |
 
 ## Aguardando triagem
 
