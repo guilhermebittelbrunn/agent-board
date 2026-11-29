@@ -103,6 +103,42 @@ describe("card repository sync relocation (emulator)", () => {
         expect((await read(cycling))?.lane).toBe("tasks");
     });
 
+    it("keeps in done a card the sync did not put there", async () => {
+        const id = await seedCard({ lane: "done", doneBySync: false });
+
+        await cardRepository.applySync([
+            {
+                kind: "relocate",
+                id,
+                expectedLane: "done",
+                patch: { lane: "tasks", doneBySync: false, updatedAt: AT },
+            },
+        ]);
+
+        expect(await read(id)).toMatchObject({
+            lane: "done",
+            doneBySync: false,
+        });
+    });
+
+    it("returns to tasks a card the sync put in done", async () => {
+        const id = await seedCard({ lane: "done", doneBySync: true });
+
+        await cardRepository.applySync([
+            {
+                kind: "relocate",
+                id,
+                expectedLane: "done",
+                patch: { lane: "tasks", doneBySync: false, updatedAt: AT },
+            },
+        ]);
+
+        expect(await read(id)).toMatchObject({
+            lane: "tasks",
+            doneBySync: false,
+        });
+    });
+
     it("clears doneBySync when a person moves the card", async () => {
         const id = await seedCard({ lane: "done", doneBySync: true });
 
