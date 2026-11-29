@@ -5,7 +5,7 @@ task: -
 spec: backlog-approval
 branch: feat/backlog-approval
 epic: -
-updated: 2026-11-29 14:05
+updated: 2026-11-29 14:46
 ---
 
 # Pipeline: ver no board todas as specs do backlog e aprovar pelo painel
@@ -16,7 +16,7 @@ updated: 2026-11-29 14:05
 | develop | done    | 2026-11-29 13:45 | develop/handoff.md | Bloqueios, aprovação de backlog pela rota existente (8 `error.code`), `skipped` persistido e lista agrupada implementados; typecheck, `pnpm check` e testes passam |
 | review  | done    | 2026-11-29 13:54 | review/review.md | Sem bloqueante e sem correção de código; D3 confere com a spec; duas janelas transitórias (card sem `blockers` antes do primeiro sync, aprovação concorrente com o sync) vão para o `/test` |
 | test    | done    | 2026-11-29 14:45 | test/report.md | Suítes passam; validação no app feita (light, dark, 375 px): criterios de tela aprovados; 🔒 só concorrência com o sync e `/analyze` real; 2 defeitos menores (plural "1 specs", linha do YAML +1) |
-| observe | pending | -                | -               | - (opcional)     |
+| observe | done    | 2026-11-29 14:46 | observacao.md   | Observação para o card: specs com erro no cabeçalho e bloqueios visíveis, aprovação pelo painel e lista de ignoradas persistente; aviso de sincronizar antes de aprovar |
 
 ## Notas
 
