@@ -5,19 +5,12 @@ import { HookFormTextarea } from "@repo/design-system/components/form/hookform";
 import { ActionsMenu } from "@repo/design-system/components/ui/action-menu";
 import { Badge } from "@repo/design-system/components/ui/badge";
 import { Button } from "@repo/design-system/components/ui/button";
-import { Card } from "@repo/design-system/components/ui/card";
 import { Form } from "@repo/design-system/components/ui/form";
+import { cn } from "@repo/design-system/lib/utils";
 import { getDictionary } from "@repo/internationalization/client";
 import type { StageOutcome } from "@repo/kanban-contract";
 import type { CardEventViewDTO } from "@repo/sdk/src/types";
-import {
-    Bot,
-    CircleHelp,
-    ClipboardCheck,
-    FileText,
-    MessageSquare,
-    Reply,
-} from "lucide-react";
+import { FileText } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useFormatDisplayDateTime } from "@/shared/lib/formatDisplayDateTime";
@@ -47,24 +40,42 @@ type CardEventItemProps = {
 
 type TimelineCopy = BoardsDictionary["cardDetail"]["timeline"];
 
-const ICONS: Record<CardEventViewDTO["type"], typeof Bot> = {
-    update: Bot,
-    question: CircleHelp,
-    answer: Reply,
-    artifact: FileText,
-    report: ClipboardCheck,
-    comment: MessageSquare,
-};
-
 const OUTCOME_VARIANT: Record<
     StageOutcome,
-    "secondary" | "outline" | "destructive"
+    "success" | "warning" | "destructive"
 > = {
-    success: "secondary",
-    needs_input: "outline",
-    needs_rework: "outline",
+    success: "success",
+    needs_input: "warning",
+    needs_rework: "warning",
     failed: "destructive",
 };
+
+const AGENT_DOT = "bg-signal";
+const PERSON_DOT = "border border-muted-foreground/60 bg-background";
+
+const OUTCOME_DOT: Record<StageOutcome, string> = {
+    success: "bg-success",
+    needs_input: "bg-warning",
+    needs_rework: "bg-warning",
+    failed: "bg-destructive",
+};
+
+function dotTone(event: CardEventViewDTO, pendingEventId: string | null) {
+    switch (event.type) {
+        case "report":
+            return OUTCOME_DOT[event.outcome];
+        case "question":
+            return event.answeredByEventId === null &&
+                pendingEventId === event.id
+                ? "bg-warning"
+                : AGENT_DOT;
+        case "comment":
+        case "answer":
+            return PERSON_DOT;
+        default:
+            return AGENT_DOT;
+    }
+}
 
 export const eventAnchorId = (eventId: string) => `card-event-${eventId}`;
 
@@ -97,7 +108,7 @@ function QuestionStatus({
     if (event.answeredByEventId) {
         return (
             <a
-                className="text-primary text-sm underline-offset-4 hover:underline"
+                className="w-fit text-signal text-xs underline-offset-2 hover:underline"
                 href={`#${eventAnchorId(event.answeredByEventId)}`}
             >
                 {timelineCopy.questionAnswered}
@@ -105,7 +116,14 @@ function QuestionStatus({
         );
     }
     return (
-        <span className="text-muted-foreground text-sm">
+        <span
+            className={cn(
+                "text-xs",
+                pendingEventId === event.id
+                    ? "text-warning"
+                    : "text-muted-foreground"
+            )}
+        >
             {pendingEventId === event.id
                 ? timelineCopy.questionPending
                 : timelineCopy.questionUnanswered}
@@ -157,10 +175,19 @@ function CommentEditor({
                     required
                 />
                 <div className="flex justify-end gap-2">
-                    <Button onClick={onCancel} type="button" variant="outline">
+                    <Button
+                        onClick={onCancel}
+                        size="sm"
+                        type="button"
+                        variant="ghost"
+                    >
                         {timelineCopy.cancel}
                     </Button>
-                    <Button loading={form.formState.isSubmitting} type="submit">
+                    <Button
+                        loading={form.formState.isSubmitting}
+                        size="sm"
+                        type="submit"
+                    >
                         {timelineCopy.save}
                     </Button>
                 </div>
@@ -183,25 +210,22 @@ function EventBody({
             return <SpecMarkdown content={event.markdown} links={links} />;
         case "comment":
             return (
-                <div className="rounded-md border border-border bg-muted/40 p-3">
+                <div className="max-w-[calc(70ch+1.5rem)] rounded-md border border-border bg-card px-3 py-2">
                     <SpecMarkdown content={event.markdown} links={links} />
                 </div>
             );
         case "report":
             return (
-                <Card className="gap-3 p-4">
-                    <Badge
-                        className="w-fit"
-                        variant={OUTCOME_VARIANT[event.outcome]}
-                    >
+                <div className="flex flex-col gap-3 rounded-md border border-border bg-card p-4">
+                    <Badge dot variant={OUTCOME_VARIANT[event.outcome]}>
                         {timelineCopy.outcomes[event.outcome]}
                     </Badge>
                     <SpecMarkdown content={event.markdown} links={links} />
-                </Card>
+                </div>
             );
         case "question":
             return (
-                <div className="flex flex-col gap-4">
+                <div className="flex flex-col gap-3">
                     {event.questions.map((question, index) => (
                         <ReadOnlyQuestion
                             index={index}
@@ -219,7 +243,7 @@ function EventBody({
             );
         case "answer":
             return (
-                <dl className="flex flex-col gap-2 text-sm">
+                <dl className="flex max-w-[70ch] flex-col gap-2 text-sm">
                     {event.answers.map((answer, index) => (
                         <div
                             className="flex flex-col gap-0.5"
@@ -244,7 +268,7 @@ function EventBody({
                     aria-label={fillMessage(detailCopy.artifacts.openOnGithub, {
                         path,
                     })}
-                    className="flex w-fit max-w-full items-center gap-2 rounded-md border border-border px-2 py-1 text-sm hover:bg-accent"
+                    className="flex w-fit max-w-full items-center gap-2 rounded-md border border-border bg-card px-2 py-1 text-sm transition-colors hover:bg-accent"
                     href={githubFileUrl(
                         links.owner,
                         links.name,
@@ -254,8 +278,20 @@ function EventBody({
                     rel="noreferrer noopener"
                     target="_blank"
                 >
-                    <span className="break-all font-mono">{path}</span>
-                    <span className="font-mono text-muted-foreground text-xs">
+                    <FileText
+                        aria-hidden
+                        className="size-3.5 shrink-0 text-muted-foreground"
+                    />
+                    <span
+                        className="break-all font-mono text-xs"
+                        translate="no"
+                    >
+                        {path}
+                    </span>
+                    <span
+                        className="font-mono text-muted-foreground text-xs tabular-nums"
+                        translate="no"
+                    >
                         {shortSha(commitSha)}
                     </span>
                 </a>
@@ -274,39 +310,44 @@ export function CardEventItem({
     const formatDateTime = useFormatDisplayDateTime();
     const [isEditing, setIsEditing] = useState(false);
     const timelineCopy = boardsDictionary.cardDetail.timeline;
-    const Icon = ICONS[event.type];
     const canEdit =
         event.type === "comment" && event.isOwn && actions.canEditComments;
 
     return (
         <li
-            className="flex min-w-0 scroll-mt-24 gap-3"
+            className="relative grid min-w-0 scroll-mt-24 grid-cols-[0.6875rem_minmax(0,1fr)] gap-x-3"
             id={eventAnchorId(event.id)}
         >
-            <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full border border-border bg-background text-muted-foreground">
-                <Icon aria-hidden className="size-4" />
-                <span className="sr-only">
-                    {timelineCopy.types[event.type]}
-                </span>
-            </span>
-            <div className="flex min-w-0 flex-1 flex-col gap-2">
-                <div className="flex min-w-0 items-start gap-2">
-                    <p className="min-w-0 flex-1 break-words text-sm">
-                        <span className="font-medium">
+            <span
+                aria-hidden
+                className={cn(
+                    "mt-[0.3125rem] size-2.5 justify-self-center rounded-full ring-4 ring-background",
+                    dotTone(event, pendingEventId)
+                )}
+            />
+            <div className="flex min-w-0 flex-col gap-1.5">
+                <div className="flex min-h-5 min-w-0 items-center gap-2">
+                    <p className="min-w-0 flex-1 break-words text-muted-foreground text-xs">
+                        <span className="sr-only">
+                            {timelineCopy.types[event.type]}:{" "}
+                        </span>
+                        <span className="font-medium text-foreground">
                             {headline(event, timelineCopy)}
                         </span>
-                        <span className="text-muted-foreground">
-                            {" · "}
-                            <time dateTime={event.createdAt}>
-                                {formatDateTime(event.createdAt)}
-                            </time>
-                            {event.type === "comment" && event.editedAt
-                                ? ` ${timelineCopy.edited}`
-                                : null}
-                        </span>
+                        {" · "}
+                        <time
+                            className="tabular-nums"
+                            dateTime={event.createdAt}
+                        >
+                            {formatDateTime(event.createdAt)}
+                        </time>
+                        {event.type === "comment" && event.editedAt
+                            ? ` ${timelineCopy.edited}`
+                            : null}
                     </p>
                     {canEdit && !isEditing ? (
                         <ActionsMenu
+                            className="-my-1"
                             deleteLabels={{
                                 action: timelineCopy.delete,
                                 confirmTitle: timelineCopy.deleteTitle,
