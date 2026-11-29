@@ -6,7 +6,7 @@ import { canPrioritizeCards, canTriggerStages } from "@repo/kanban-contract";
 import type { BoardViewDTO, CardDTO } from "@repo/sdk/src/types";
 import FormattedError from "@repo/shared/utils/helpers/formattedError";
 import { handleClientError } from "@repo/shared/utils/helpers/handleClientError";
-import { PlusIcon } from "lucide-react";
+import { PlusIcon, TriangleAlertIcon } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { type ReactNode, useMemo, useState } from "react";
@@ -99,10 +99,16 @@ function BoardScreen({
                 {announcement}
             </p>
             {canTrigger && board.executor === null ? (
-                <p className="rounded-md border border-dashed p-3 text-muted-foreground text-sm">
-                    {boardsDictionary.board.noExecutor}{" "}
+                <p className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-sm">
+                    <TriangleAlertIcon
+                        aria-hidden
+                        className="size-4 shrink-0 text-warning"
+                    />
+                    <span className="min-w-0 text-pretty">
+                        {boardsDictionary.board.noExecutor}
+                    </span>
                     <Link
-                        className="font-medium text-foreground underline underline-offset-4"
+                        className="rounded-xs font-medium text-signal underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
                         href={credentialsHref}
                     >
                         {boardsDictionary.board.noExecutorLink}
@@ -207,7 +213,7 @@ function BoardPageHeader({
     boardsDictionary,
 }: BoardPageHeaderProps) {
     return (
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-5">
             <BoardSectionNav
                 active="board"
                 boardsDictionary={boardsDictionary}
@@ -260,8 +266,11 @@ function useSpecDrafts({
     return {
         open,
         button: open ? (
-            <Button onClick={open} type="button" variant="outline">
-                <PlusIcon aria-hidden />
+            <Button
+                icon={<PlusIcon aria-hidden />}
+                onClick={open}
+                type="button"
+            >
                 {boardsDictionary.drafts.newSpec.open}
             </Button>
         ) : null,
@@ -296,10 +305,10 @@ function headerActions(
         return null;
     }
     return (
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
             {viewToggle}
-            {newSpecButton}
             {sync}
+            {newSpecButton}
         </div>
     );
 }

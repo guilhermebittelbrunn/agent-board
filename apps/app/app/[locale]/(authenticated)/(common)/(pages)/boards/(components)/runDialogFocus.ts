@@ -26,8 +26,8 @@ export function restoreRunDialogFocus(
         opener !== opener.ownerDocument.body
     ) {
         opener.focus();
-        // A closed antd dropdown keeps its items in the page, hidden, so focusing the
-        // item that opened the dialog can silently do nothing.
+        // The menu item that opened the dialog can be hidden or on its way out of the
+        // page once the menu closes, so focusing it can silently do nothing.
         if (opener.ownerDocument.activeElement === opener) {
             return;
         }

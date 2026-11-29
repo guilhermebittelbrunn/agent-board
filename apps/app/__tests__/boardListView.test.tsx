@@ -102,7 +102,11 @@ const CARD_MENU_TRIGGER = /^Ações de/;
 afterEach(cleanup);
 
 const openMenuOf = async (title: string) => {
-    fireEvent.click(screen.getByRole("button", { name: `Ações de ${title}` }));
+    // Radix opens the menu on a left-button pointerdown, not on click.
+    fireEvent.pointerDown(
+        screen.getByRole("button", { name: `Ações de ${title}` }),
+        { button: 0, ctrlKey: false }
+    );
     return await screen.findByRole("menu");
 };
 
