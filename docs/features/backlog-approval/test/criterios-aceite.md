@@ -21,7 +21,7 @@ Status de cada item no [`report.md`](report.md). Ao lado do título: meio de ver
   `CARD_NOT_IN_TASKS`, `CARD_SPEC_ORPHAN`, `CARD_SPEC_ALREADY_APPROVED`, `CARD_SPEC_FRONTMATTER_INVALID`, `CARD_SPEC_STATUS_BLOCKED`, `CARD_SPEC_DEPENDENCY_PENDING`, `CARD_SPEC_DEPENDENCY_MISSING` e `CARD_SPEC_STATUS_NOT_APPROVABLE`, cada um com copy em `apiErrors`. A transação repete a regra, então um sync que entra no meio e acrescenta bloqueio faz a aprovação falhar com o código dele.
 
 - [ ] **Autorização e escopo**
-  `POST .../spec/approve` exige `prioritize`: viewer recebe 403 (`BOARD_FORBIDDEN`), operator e owner passam. Slug inexistente ou card de outro board responde 404 `CARD_NOT_FOUND`, sem alterar o card do outro board. Bloqueios e arquivos pulados ficam visíveis para qualquer papel.
+  `POST .../spec/approve` exige `prioritize`: viewer recebe 403 (`BOARD_ROLE_INSUFFICIENT`), operator e owner passam. Slug inexistente ou card de outro board responde 404 `CARD_NOT_FOUND`, sem alterar o card do outro board. Bloqueios e arquivos pulados ficam visíveis para qualquer papel.
 
 - [ ] **Re-sync preserva ou derruba a aprovação**
   Enquanto o arquivo estiver em `proposed` ou `approved`, a aprovação fica. Se surgir bloqueio (dependência pendente, frontmatter quebrado, status fora do fluxo), o card sai da fila de Tarefas e mostra o motivo. Card sem mudança não é reescrito a cada sync. Card antigo sem `blockers` lê `[]` até o primeiro sync depois do deploy.
@@ -32,7 +32,7 @@ Status de cada item no [`report.md`](report.md). Ao lado do título: meio de ver
 - [ ] **Arquivos pulados persistem**
   `board.backlogSync.skipped` guarda até 200 entradas mais `skippedTotal`; a lista sobrevive a recarregar a página, não tem botão de fechar e é trocada no sync seguinte. Acima do que foi guardado aparece "e mais N".
 
-- [ ] **Tema e responsivo**
+- [x] **Tema e responsivo** (medido: light, dark e 375 px sem overflow; contraste 4,62 e 5,86)
   A lista agrupada, o motivo ao lado do botão desabilitado e as linhas "Bloqueio" e "Aprovação" da página do card ficam legíveis em light, dark e 375 px, com contraste suficiente no texto `text-muted-foreground text-xs`.
 
 ## Roteiro manual

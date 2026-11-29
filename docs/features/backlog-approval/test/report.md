@@ -84,3 +84,29 @@ Subi nada. Reutilizei nada, pois o que estava de pé não é desta branch. O `pn
 Nenhum dado criado ou apagado. Nenhuma conta de QA criada.
 
 Depois do `pnpm test`, as quatro portas apareceram livres: os processos do outro worktree terminaram. A passada visual (roteiro em `criterios-aceite.md`) fica para uma nova rodada.
+
+## Validação no app (segunda passada)
+
+Na primeira passada as portas estavam ocupadas por outro worktree. Na segunda estavam livres (3000, 3002, 8080, 9099, 9199, 4001, 4400), e a validação foi feita com emuladores do Firebase, GitHub fake do emulador e `agent-browser`, em light, dark e 375 px. Screenshots `00` a `14` em `test/e2e/` (descartados pelo `.gitignore`; a evidência que fica é este texto).
+
+| Item | Veredito | O que foi medido |
+|---|---|---|
+| 1 e 4: fluxos F1 a F9, grupos, tema, mobile | ✅ | Ordem dos grupos: Aguardando aprovação, Dependências não entregues, Frontmatter inválido, Status fora do fluxo, Entregues (recolhido). Textos "Depende de slack-alerts (proposed)", "Depende de ghost-spec, que não está no backlog", "Bloqueada: status deferred" sem botão. Sem overflow horizontal em 375 px. Contraste do motivo: 4,62 em light e 5,86 em dark. |
+| 2: linha do erro de YAML | ✅ com ressalva | A tela mostra "linha 5" para `yaml-broken`; o `title:` quebrado está na linha 4 e a 5 é o `---`. Uma linha acima do esperado, já avisado no handoff. |
+| 5: viewer | ✅ | Com o papel Leitor: 0 botões "Aprovar" na lista e na página do card. `POST .../spec/approve` e `POST .../cards/sync` respondem 403 `BOARD_ROLE_INSUFFICIENT`. |
+| 6: `specApproval.at` | ✅ (emulador) | API devolve ISO (`2026-11-29T17:39:27.665Z`), a página mostra "Aprovada por ... em 29 de nov. de 2026, 14:39", com `sha` e `blockers` vazio. Firestore em nuvem não foi usado. |
+| 7: aprovar `proposed` sem bloqueio | ✅ | `slack-alerts` saiu de Não prontas (7 para 6) e entrou em Tarefas no fim (`order` 10, maior anterior 9, `ready: true`). Duplo clique gerou um único `POST`; segundo `POST` direto: 409 `CARD_SPEC_ALREADY_APPROVED`. Toast "Spec aprovada. O card está em Tarefas." visto pela página do card. |
+| 8: frontmatter corrigido com outro `id` | ✅ | Fixture trocada para `id: yaml-fixed` e sincronizada: `created: 1, orphaned: 0, unchanged: 9`, `yaml-fixed` na mesma `order` do card quebrado. Fixture revertida. |
+| Arquivos pulados persistem | ✅ | Aviso presente após recarregar, sem botão de fechar; só `legacy-export.md`. "e mais N" segue só em teste unitário. |
+| `error.code` ao vivo | 6 de 8 | Vistos `DEPENDENCY_PENDING`, `FRONTMATTER_INVALID`, `STATUS_BLOCKED`, `DEPENDENCY_MISSING`, `STATUS_NOT_APPROVABLE`, `ALREADY_APPROVED`, mais 404 `CARD_NOT_FOUND`. `CARD_NOT_IN_TASKS` e `CARD_SPEC_ORPHAN` ficam só em teste de rota. |
+| 3: aprovação concorrente com o sync | 🔒 | O fake não força um bloqueio novo no meio da transação. |
+| 9: `/analyze` real em modo board | 🔒 | Exige runner. |
+
+### Defeitos (🟢, nada corrigido)
+
+- Plural "1 specs" no cabeçalho de grupo: a chave `count` de `board.notReady` não tem singular.
+- Linha do erro de YAML uma acima do esperado (item 2).
+
+### Ambiente
+
+Subi emuladores (com o JDK 21 do Homebrew), seed e `pnpm dev`; copiei `.env.example` para `.env` em app e api e removi no fim, junto com os `AGENTS.md` que o `next dev` gerou. Derrubei por PID só o que subi; as portas voltaram a ficar livres. O estado criado (board `sample-app`, contas de QA, specs aprovadas) vive no emulador e some com ele. Os dois processos `firebase mcp` que seguem de pé não são desta etapa.
