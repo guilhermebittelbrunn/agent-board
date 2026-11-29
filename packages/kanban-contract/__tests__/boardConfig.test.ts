@@ -26,6 +26,14 @@ const minimalConfig = {
 };
 
 describe("parseBoardConfig", () => {
+    it("reads backlog.deliveredStatus from the config", () => {
+        const result = parseBoardConfig({
+            ...minimalConfig,
+            backlog: { deliveredStatus: "shipped" },
+        });
+        expect(result.data?.backlog.deliveredStatus).toBe("shipped");
+    });
+
     it("fills the defaults of a minimal config", () => {
         const result = parseBoardConfig(minimalConfig);
 
@@ -33,6 +41,7 @@ describe("parseBoardConfig", () => {
         expect(result.data?.baseBranch).toBe("main");
         expect(result.data?.branchPattern).toBe("feat/{slug}");
         expect(result.data?.backlog.index).toBe("specs/BACKLOG.md");
+        expect(result.data?.backlog.deliveredStatus).toBe("done");
         expect(result.data?.limits.maxReworkLoops).toBe(2);
         expect(result.data?.limits.stageTimeoutMinutes).toBe(
             DEFAULT_STAGE_TIMEOUT_MINUTES

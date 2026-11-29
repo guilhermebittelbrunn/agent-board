@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseBoardConfig } from "../src/boardConfig";
-import { boardColumns, isCardReady } from "../src/boardLanes";
+import { backlogPlacement, boardColumns, isCardReady } from "../src/boardLanes";
 
 const config = parseBoardConfig({
     version: 1,
@@ -56,5 +56,69 @@ describe("isCardReady", () => {
 
     it("never treats an orphan card as ready", () => {
         expect(isCardReady("approved", "approved", true)).toBe(false);
+    });
+});
+
+describe("backlogPlacement", () => {
+    it("creates a delivered spec in Done and any other in Tasks", () => {
+        expect(
+            backlogPlacement({ lane: null, doneBySync: false, delivered: true })
+        ).toEqual({ lane: "done", doneBySync: true });
+        expect(
+            backlogPlacement({
+                lane: null,
+                doneBySync: false,
+                delivered: false,
+            })
+        ).toEqual({ lane: "tasks", doneBySync: false });
+    });
+
+    it("moves a card from Tasks to Done when the spec is delivered", () => {
+        expect(
+            backlogPlacement({
+                lane: "tasks",
+                doneBySync: false,
+                delivered: true,
+            })
+        ).toEqual({ lane: "done", doneBySync: true });
+        expect(
+            backlogPlacement({
+                lane: "tasks",
+                doneBySync: false,
+                delivered: false,
+            })
+        ).toBeNull();
+    });
+
+    it("returns a card to Tasks only when the sync put it in Done", () => {
+        expect(
+            backlogPlacement({
+                lane: "done",
+                doneBySync: true,
+                delivered: false,
+            })
+        ).toEqual({ lane: "tasks", doneBySync: false });
+        expect(
+            backlogPlacement({
+                lane: "done",
+                doneBySync: false,
+                delivered: false,
+            })
+        ).toBeNull();
+        expect(
+            backlogPlacement({
+                lane: "done",
+                doneBySync: true,
+                delivered: true,
+            })
+        ).toBeNull();
+    });
+
+    it("never moves a card in a stage or in drafts", () => {
+        for (const lane of ["stage", "drafts"] as const) {
+            expect(
+                backlogPlacement({ lane, doneBySync: false, delivered: true })
+            ).toBeNull();
+        }
     });
 });
