@@ -32,13 +32,16 @@ export function BoardConfigFileCard({
     const errorCount = issues.length;
 
     return (
-        <Card className="gap-4 p-5">
+        <Card className="gap-4 px-4 py-4 sm:px-5">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <span className="font-mono font-semibold">
+                <span
+                    className="break-all font-medium font-mono text-[13px]"
+                    translate="no"
+                >
                     {file?.path ?? BOARD_CONFIG_PATH}
                 </span>
                 {file ? (
-                    <span className="font-mono text-muted-foreground text-xs">
+                    <span className="font-mono text-muted-foreground text-xs tabular-nums">
                         {fillMessage(readConfigCopy.fileAt, {
                             ref,
                             sha: shortSha(file.sha),
@@ -63,24 +66,28 @@ export function BoardConfigFileCard({
                 />
             ) : null}
             {status === "missing" ? (
-                <p className="rounded-lg bg-muted p-3 text-sm">
+                <p className="rounded-md border border-warning/25 bg-warning/10 px-3 py-2.5 text-sm">
                     {fillMessage(readConfigCopy.missing, { ref })}
                 </p>
             ) : null}
 
             <div className="flex flex-wrap gap-2">
                 <Button
+                    icon={<RefreshCwIcon aria-hidden />}
                     loading={isFetching}
                     onClick={onReadAgain}
+                    size="sm"
                     type="button"
                     variant={status === "valid" ? "outline" : "default"}
                 >
-                    {isFetching ? null : <RefreshCwIcon />}
                     {readConfigCopy.readAgain}
                 </Button>
                 {file ? (
                     <a
-                        className={buttonVariants({ variant: "outline" })}
+                        className={buttonVariants({
+                            variant: "ghost",
+                            size: "sm",
+                        })}
                         href={githubFileUrl(
                             repository.owner,
                             repository.name,
@@ -90,7 +97,7 @@ export function BoardConfigFileCard({
                         rel="noopener noreferrer"
                         target="_blank"
                     >
-                        <ExternalLinkIcon />
+                        <ExternalLinkIcon aria-hidden />
                         {readConfigCopy.openOnGithub}
                     </a>
                 ) : null}
