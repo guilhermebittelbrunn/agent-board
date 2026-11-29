@@ -3,11 +3,7 @@
 import { Button } from "@repo/design-system/components/ui/button";
 import { getDictionary } from "@repo/internationalization/client";
 import { canPrioritizeCards, canTriggerStages } from "@repo/kanban-contract";
-import type {
-    BoardViewDTO,
-    CardDTO,
-    CardSyncSkipDTO,
-} from "@repo/sdk/src/types";
+import type { BoardViewDTO, CardDTO } from "@repo/sdk/src/types";
 import FormattedError from "@repo/shared/utils/helpers/formattedError";
 import { handleClientError } from "@repo/shared/utils/helpers/handleClientError";
 import { PlusIcon } from "lucide-react";
@@ -56,13 +52,11 @@ type BoardScreenProps = {
     grouped: GroupedBoard;
     canPrioritize: boolean;
     canTrigger: boolean;
-    skipped: CardSyncSkipDTO[];
     announcement: string;
     syncButton: ReactNode;
     boardsDictionary: BoardsDictionary;
     cardHref: (slug: string) => string;
     credentialsHref: string;
-    onDismissSkipped: () => void;
     onMove: (card: CardDTO, destination: MoveDestination) => void;
     onReorder: (card: CardDTO, slugs: string[], index: number) => void;
     onRunCommand: (card: CardDTO, command: CardRunCommand) => void;
@@ -77,13 +71,11 @@ function BoardScreen({
     grouped,
     canPrioritize,
     canTrigger,
-    skipped,
     announcement,
     syncButton,
     boardsDictionary,
     cardHref,
     credentialsHref,
-    onDismissSkipped,
     onMove,
     onReorder,
     onRunCommand,
@@ -111,11 +103,10 @@ function BoardScreen({
                     </Link>
                 </p>
             ) : null}
-            {skipped.length > 0 ? (
+            {board.backlogSync && board.backlogSync.skippedTotal > 0 ? (
                 <BoardSyncSkipped
+                    backlogSync={board.backlogSync}
                     boardsDictionary={boardsDictionary}
-                    onDismiss={onDismissSkipped}
-                    skipped={skipped}
                 />
             ) : null}
             {hasCardOnBoard ? null : (
@@ -167,10 +158,13 @@ function BoardScreen({
             </section>
             {hasCardOnBoard && grouped.notReady.length > 0 ? (
                 <NotReadyCards
+                    approvingSlug={approvingSlug}
+                    backlog={board.config.backlog}
                     boardsDictionary={boardsDictionary}
+                    canApprove={canPrioritize}
                     cardHref={cardHref}
                     cards={grouped.notReady}
-                    readyStatus={board.config.backlog.readyStatus}
+                    onApprove={onApproveSpec}
                 />
             ) : null}
         </div>
@@ -303,7 +297,6 @@ export function BoardClient() {
     } = useListBoardCards(id);
     const { syncMutation, reorderMutation, moveMutation } =
         useBoardCardCrud(id);
-    const [skipped, setSkipped] = useState<CardSyncSkipDTO[]>([]);
     const [announcement, setAnnouncement] = useState("");
     const { dictionary, locale } = getDictionary();
     const routes = COMMON_ROUTES(dictionary, locale);
@@ -343,11 +336,7 @@ export function BoardClient() {
         <BoardSyncButton
             boardsDictionary={boardsDictionary}
             isPending={syncMutation.isPending}
-            onSync={() =>
-                syncMutation.mutate(undefined, {
-                    onSuccess: (result) => setSkipped(result.skipped),
-                })
-            }
+            onSync={() => syncMutation.mutate()}
         />
     ) : null;
 
@@ -430,12 +419,10 @@ export function BoardClient() {
                         credentialsHref={routes.boards.credentials(id).url}
                         grouped={grouped}
                         onApproveSpec={specDrafts.approve}
-                        onDismissSkipped={() => setSkipped([])}
                         onMove={moveCard}
                         onNewDraft={specDrafts.open}
                         onReorder={reorderCard}
                         onRunCommand={onCommand}
-                        skipped={skipped}
                         syncButton={syncButton}
                     />
                 ) : null}

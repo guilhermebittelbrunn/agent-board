@@ -7,25 +7,117 @@ import {
     CollapsibleContent,
     CollapsibleTrigger,
 } from "@repo/design-system/components/ui/collapsible";
+import type { BoardConfig } from "@repo/kanban-contract";
 import type { CardDTO } from "@repo/sdk/src/types";
 import { ChevronDownIcon } from "lucide-react";
 import Link from "next/link";
+import { BacklogApproveButton } from "./BacklogApproveButton";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
+import { blockerMessage } from "./cardBlockerMessage";
+import { groupNotReadyCards, type NotReadyGroup } from "./notReadyGroups";
 
 type NotReadyCardsProps = {
     cards: CardDTO[];
-    readyStatus: string;
+    backlog: Pick<BoardConfig["backlog"], "approvableStatus" | "doneStatus">;
     boardsDictionary: BoardsDictionary;
+    canApprove: boolean;
+    approvingSlug: string | null;
     cardHref: (slug: string) => string;
+    onApprove: (card: CardDTO) => void;
 };
+
+type RowProps = Omit<NotReadyCardsProps, "cards">;
+
+function NotReadyRow({
+    card,
+    backlog,
+    boardsDictionary,
+    canApprove,
+    approvingSlug,
+    cardHref,
+    onApprove,
+}: RowProps & { card: CardDTO }) {
+    const [blocker] = card.blockers;
+    const reasonId = `not-ready-reason-${card.slug}`;
+
+    return (
+        <li className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
+            <Link
+                className="min-w-0 break-words hover:underline"
+                href={cardHref(card.slug)}
+            >
+                {card.title}
+            </Link>
+            <span className="flex flex-wrap items-center gap-2">
+                {blocker ? (
+                    <span
+                        className="text-muted-foreground text-xs"
+                        id={reasonId}
+                    >
+                        {blockerMessage(blocker, boardsDictionary)}
+                    </span>
+                ) : null}
+                {card.orphan ? (
+                    <Badge variant="outline">
+                        {boardsDictionary.board.card.orphan}
+                    </Badge>
+                ) : null}
+                {!card.orphan && card.spec.status ? (
+                    <Badge className="font-mono" variant="secondary">
+                        {card.spec.status}
+                    </Badge>
+                ) : null}
+                <BacklogApproveButton
+                    backlog={backlog}
+                    boardsDictionary={boardsDictionary}
+                    canApprove={canApprove}
+                    card={card}
+                    isApproving={approvingSlug === card.slug}
+                    onApprove={onApprove}
+                    reasonId={reasonId}
+                />
+            </span>
+        </li>
+    );
+}
+
+function GroupList({ group, ...row }: RowProps & { group: NotReadyGroup }) {
+    return (
+        <ul className="flex flex-col divide-y divide-border rounded-lg border border-border">
+            {group.cards.map((card) => (
+                <NotReadyRow card={card} key={card.id} {...row} />
+            ))}
+        </ul>
+    );
+}
+
+function GroupTitle({
+    boardsDictionary,
+    group,
+}: {
+    boardsDictionary: BoardsDictionary;
+    group: NotReadyGroup;
+}) {
+    const notReadyCopy = boardsDictionary.board.notReady;
+    return (
+        <>
+            {notReadyCopy.groups[group.key]}
+            <span className="font-normal text-muted-foreground text-xs">
+                {fillMessage(notReadyCopy.count, { count: group.cards.length })}
+            </span>
+        </>
+    );
+}
 
 export function NotReadyCards({
     cards,
-    readyStatus,
+    backlog,
     boardsDictionary,
-    cardHref,
+    ...row
 }: NotReadyCardsProps) {
     const notReadyCopy = boardsDictionary.board.notReady;
+    const groups = groupNotReadyCards(cards, backlog);
+    const rowProps = { backlog, boardsDictionary, ...row };
 
     return (
         <Collapsible className="flex flex-col gap-3">
@@ -45,39 +137,53 @@ export function NotReadyCards({
                     className="size-4 transition-transform"
                 />
             </CollapsibleTrigger>
-            <CollapsibleContent className="flex flex-col gap-3">
+            <CollapsibleContent className="flex flex-col gap-4">
                 <p className="text-muted-foreground text-sm">
-                    {fillMessage(notReadyCopy.hint, { readyStatus })}
+                    {fillMessage(notReadyCopy.hint, {
+                        approvableStatus: backlog.approvableStatus,
+                    })}
                 </p>
-                <ul className="flex flex-col divide-y divide-border rounded-lg border border-border">
-                    {cards.map((card) => (
-                        <li
-                            className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm"
-                            key={card.id}
+                {groups.map((group) =>
+                    group.key === "delivered" ? (
+                        <Collapsible
+                            className="flex flex-col gap-2"
+                            key={group.key}
                         >
-                            <Link
-                                className="min-w-0 break-words hover:underline"
-                                href={cardHref(card.slug)}
+                            <CollapsibleTrigger
+                                className={buttonVariants({
+                                    variant: "ghost",
+                                    className:
+                                        "group w-fit gap-2 px-2 font-medium text-sm [&[data-state=open]>svg]:rotate-180",
+                                })}
                             >
-                                {card.title}
-                            </Link>
-                            <span className="flex items-center gap-1">
-                                {card.orphan ? (
-                                    <Badge variant="outline">
-                                        {boardsDictionary.board.card.orphan}
-                                    </Badge>
-                                ) : (
-                                    <Badge
-                                        className="font-mono"
-                                        variant="secondary"
-                                    >
-                                        {card.spec.status}
-                                    </Badge>
-                                )}
-                            </span>
-                        </li>
-                    ))}
-                </ul>
+                                <GroupTitle
+                                    boardsDictionary={boardsDictionary}
+                                    group={group}
+                                />
+                                <ChevronDownIcon
+                                    aria-hidden
+                                    className="size-4 transition-transform"
+                                />
+                            </CollapsibleTrigger>
+                            <CollapsibleContent>
+                                <GroupList group={group} {...rowProps} />
+                            </CollapsibleContent>
+                        </Collapsible>
+                    ) : (
+                        <section
+                            className="flex flex-col gap-2"
+                            key={group.key}
+                        >
+                            <h3 className="flex items-center gap-2 px-2 font-medium text-sm">
+                                <GroupTitle
+                                    boardsDictionary={boardsDictionary}
+                                    group={group}
+                                />
+                            </h3>
+                            <GroupList group={group} {...rowProps} />
+                        </section>
+                    )
+                )}
             </CollapsibleContent>
         </Collapsible>
     );

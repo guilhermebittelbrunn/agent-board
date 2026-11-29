@@ -19,6 +19,7 @@ import { getDictionary } from "@repo/internationalization/client";
 import {
     canAnswerQuestions,
     canCommentOnCards,
+    canPrioritizeCards,
     canTriggerStages,
 } from "@repo/kanban-contract";
 import type {
@@ -35,8 +36,10 @@ import { Container } from "@/shared/components/ui/Container";
 import { Header } from "@/shared/components/ui/Header";
 import { LoadErrorState } from "@/shared/components/ui/LoadErrorState";
 import { PageHeader } from "@/shared/components/ui/PageHeader";
+import { useFormatDisplayDateTime } from "@/shared/lib/formatDisplayDateTime";
 import { queryKeys } from "@/shared/lib/queryKeys";
 import { COMMON_ROUTES } from "../../../../../../paths";
+import { BacklogApproveButton } from "../../../../(components)/BacklogApproveButton";
 import { boardColumnTitle } from "../../../../(components)/boardColumnTitle";
 import {
     type BoardsDictionary,
@@ -50,6 +53,7 @@ import {
     CardRunControls,
 } from "../../../../(components)/CardRunControls";
 import { CardTimeline } from "../../../../(components)/CardTimeline";
+import { blockerMessage } from "../../../../(components)/cardBlockerMessage";
 import { githubFileUrl } from "../../../../(components)/githubFileUrl";
 import { groupCardsByColumn } from "../../../../(components)/groupCardsByColumn";
 import { SpecDraftDetail } from "../../../../(components)/SpecDraftDetail";
@@ -61,6 +65,7 @@ import { useFindBoardById } from "../../../../(hooks)/useFindBoardById";
 import { useFindBoardCardBySlug } from "../../../../(hooks)/useFindBoardCardBySlug";
 import { useFindCardSpecBySlug } from "../../../../(hooks)/useFindCardSpecBySlug";
 import { useListCardEvents } from "../../../../(hooks)/useListCardEvents";
+import { useSpecDraftCrud } from "../../../../(hooks)/useSpecDraftCrud";
 
 type CardSectionProps = {
     board: BoardViewDTO;
@@ -89,6 +94,9 @@ function CardSummary({
     onRunCommand: (card: CardDTO, command: CardRunCommand) => void;
 }) {
     const detailCopy = boardsDictionary.cardDetail;
+    const formatDateTime = useFormatDisplayDateTime();
+    const { approveSpecMutation } = useSpecDraftCrud(board.id);
+    const blockers = card.lane === "tasks" ? card.blockers : [];
     const specUrl = githubFileUrl(
         board.repository.owner,
         board.repository.name,
@@ -143,7 +151,66 @@ function CardSummary({
                         </span>
                     )}
                 </dd>
+                {blockers.length > 0 ? (
+                    <>
+                        <dt className="text-muted-foreground">
+                            {detailCopy.blockers}
+                        </dt>
+                        <dd>
+                            <ul
+                                className="flex flex-col gap-1"
+                                id={`card-blockers-${card.slug}`}
+                            >
+                                {blockers.map((blocker) => (
+                                    <li
+                                        className="flex flex-col gap-0.5"
+                                        key={`${blocker.reason}-${"slug" in blocker ? blocker.slug : ""}`}
+                                    >
+                                        <span>
+                                            {blockerMessage(
+                                                blocker,
+                                                boardsDictionary
+                                            )}
+                                        </span>
+                                        {blocker.reason ===
+                                            "frontmatter_invalid" &&
+                                        blocker.error.message ? (
+                                            <code className="break-words font-mono text-muted-foreground text-xs">
+                                                {blocker.error.message}
+                                            </code>
+                                        ) : null}
+                                    </li>
+                                ))}
+                            </ul>
+                        </dd>
+                    </>
+                ) : null}
+                {card.specApproval ? (
+                    <>
+                        <dt className="text-muted-foreground">
+                            {detailCopy.approval}
+                        </dt>
+                        <dd>
+                            {fillMessage(
+                                boardsDictionary.drafts.detail.approvedBy,
+                                {
+                                    login: card.specApproval.login,
+                                    date: formatDateTime(card.specApproval.at),
+                                }
+                            )}
+                        </dd>
+                    </>
+                ) : null}
             </dl>
+            <BacklogApproveButton
+                backlog={board.config.backlog}
+                boardsDictionary={boardsDictionary}
+                canApprove={canPrioritizeCards(board.access.effectiveRole)}
+                card={card}
+                isApproving={approveSpecMutation.isPending}
+                onApprove={(target) => approveSpecMutation.mutate(target)}
+                reasonId={`card-blockers-${card.slug}`}
+            />
         </Card>
     );
 }
