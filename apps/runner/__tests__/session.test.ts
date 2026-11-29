@@ -8,6 +8,7 @@ import {
     buildAgentArgs,
     buildAgentEnv,
     buildPrompt,
+    FOREGROUND_SUBAGENTS_PROMPT,
     mcpConfig,
     readAllowList,
 } from "../src/session.ts";
@@ -58,6 +59,9 @@ describe("agent session", () => {
         const joined = args.join(" ");
         expect(joined).toContain("--output-format stream-json --verbose");
         expect(joined).toContain("--mcp-config /r/mcp.json");
+        expect(args[args.indexOf("--append-system-prompt") + 1]).toBe(
+            FOREGROUND_SUBAGENTS_PROMPT
+        );
         expect(joined).toContain("--permission-mode acceptEdits");
         expect(args.slice(args.indexOf("--allowedTools"))).toEqual([
             "--allowedTools",
@@ -109,6 +113,7 @@ describe("agent session", () => {
         expect(env.KANBAN_RUN_TOKEN).toBe(job.runToken);
         expect(env.KANBAN_API_URL).toBe("http://localhost:3002");
         expect(env.KANBAN_CARD_ID).toBe(job.cardId);
+        expect(env.CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS).toBe("0");
         expect(
             Object.values(env).some((value) => value?.startsWith("kbl_"))
         ).toBe(false);

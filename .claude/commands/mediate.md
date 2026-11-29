@@ -47,7 +47,7 @@ Regra em [`.claude/rules/writing-skills.md`](../rules/writing-skills.md); as ski
 
 ## Passo 1 — Acionar o motor
 
-Invoque o subagent **`mediador-pr`** (Agent tool, `subagent_type: "mediador-pr"`), passando o número da PR
+Invoque o subagent **`mediador-pr`** (Agent tool, `subagent_type: "mediador-pr"`, `run_in_background: false`), passando o número da PR
 e, se encontrado, o caminho da pasta de feature. Peça para:
 
 - **`git fetch origin`** e validar tudo contra `origin/<headRefName>` (o código que o revisor viu), não
