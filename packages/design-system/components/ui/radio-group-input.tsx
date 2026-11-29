@@ -87,7 +87,7 @@ export function RadioGroupInput({
                   <span className="flex flex-wrap items-center gap-2 text-sm">
                     {option.label}
                     {option.badge ? (
-                      <Badge variant="secondary">{option.badge}</Badge>
+                      <Badge variant="info">{option.badge}</Badge>
                     ) : null}
                   </span>
                   {option.description ? (
