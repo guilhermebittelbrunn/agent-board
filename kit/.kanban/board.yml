@@ -13,6 +13,8 @@ backlog:
   source: specs # specs | manual
   index: specs/BACKLOG.md
   readyStatus: approved
+  # Spec com este status entra direto em Concluído na sincronização.
+  # deliveredStatus: done
 
 featuresDir: docs/features
 
