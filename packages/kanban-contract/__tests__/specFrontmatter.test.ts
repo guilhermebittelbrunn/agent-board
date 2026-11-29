@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
     firstHeading,
     parseSpecFrontmatter,
+    SPEC_FRONTMATTER_MESSAGE_MAX,
     specBody,
 } from "../src/specFrontmatter";
 
@@ -18,6 +19,9 @@ function repositorySpecFiles(): string[] {
         .filter((file) => existsSync(`${REPO_ROOT}${file}`));
     return [...backlog, ...archived, "specs/reference/TEMPLATE.md"];
 }
+
+const ERROR_LINE = 4;
+const LONG_MESSAGE = 400;
 
 describe("parseSpecFrontmatter on this repository", () => {
     it.each(repositorySpecFiles())("reads %s", (file) => {
@@ -38,6 +42,7 @@ describe("parseSpecFrontmatter", () => {
                 id: "search-cards",
                 title: "Busca por texto",
                 status: "approved",
+                dependsOn: [],
             },
         });
     });
@@ -50,9 +55,11 @@ describe("parseSpecFrontmatter", () => {
     it("refuses a block without id or status", () => {
         expect(parseSpecFrontmatter("---\nid: x\n---\n")).toEqual({
             ok: false,
+            error: { code: "status_missing", message: null, line: null },
         });
         expect(parseSpecFrontmatter("---\nstatus: approved\n---\n")).toEqual({
             ok: false,
+            error: { code: "id_missing", message: null, line: null },
         });
     });
 
@@ -61,18 +68,72 @@ describe("parseSpecFrontmatter", () => {
             parseSpecFrontmatter("---\nid: x\nstatus: proposed\n---\n# T\n")
         ).toEqual({
             ok: true,
-            spec: { id: "x", title: null, status: "proposed" },
+            spec: { id: "x", title: null, status: "proposed", dependsOn: [] },
         });
     });
 
-    it("refuses broken YAML, duplicated keys and a non-mapping block", () => {
+    it("refuses broken YAML and duplicated keys with the parser message", () => {
         for (const text of [
             "---\nid: [x\n---\n",
             "---\nid: a\nid: b\nstatus: approved\n---\n",
-            "---\n- id: a\n---\n",
         ]) {
-            expect(parseSpecFrontmatter(text)).toEqual({ ok: false });
+            expect(parseSpecFrontmatter(text)).toMatchObject({
+                ok: false,
+                error: { code: "yaml_invalid" },
+            });
         }
+    });
+
+    it("refuses a block that is not a mapping", () => {
+        expect(parseSpecFrontmatter("---\n- id: a\n---\n")).toEqual({
+            ok: false,
+            error: { code: "not_a_mapping", message: null, line: null },
+        });
+    });
+
+    it("counts the line of a YAML error from the first line of the file", () => {
+        const block = "id: x\nstatus: proposed\nid: y\n";
+        for (const text of [
+            `---\n${block}---\n`,
+            `\uFEFF---\n${block}---\n`,
+            `---\r\n${block.replaceAll("\n", "\r\n")}---\r\n`,
+        ]) {
+            const result = parseSpecFrontmatter(text);
+            expect(result).toMatchObject({
+                ok: false,
+                error: { code: "yaml_invalid" },
+            });
+            if (result?.ok === false) {
+                expect(result.error.line).toBe(ERROR_LINE);
+                expect(result.error.message).toBeTruthy();
+            }
+        }
+    });
+
+    it("caps the parser message", () => {
+        const result = parseSpecFrontmatter(
+            `---\nid: [${"x".repeat(LONG_MESSAGE)}\n---\n`
+        );
+        if (result?.ok !== false) {
+            throw new Error("expected a failure");
+        }
+        expect(result.error.message?.length).toBeLessThanOrEqual(
+            SPEC_FRONTMATTER_MESSAGE_MAX
+        );
+    });
+
+    it("reads depends_on as a list of ids and ignores other shapes", () => {
+        const read = (value: string) => {
+            const result = parseSpecFrontmatter(
+                `---\nid: x\nstatus: proposed\n${value}---\n`
+            );
+            return result?.ok ? result.spec.dependsOn : "failed";
+        };
+
+        expect(read("depends_on: [a, b]\n")).toEqual(["a", "b"]);
+        expect(read("")).toEqual([]);
+        expect(read("depends_on: a\n")).toEqual([]);
+        expect(read("depends_on: [a, 3]\n")).toEqual([]);
     });
 
     it("refuses custom tags instead of running them", () => {
@@ -80,7 +141,7 @@ describe("parseSpecFrontmatter", () => {
             parseSpecFrontmatter(
                 "---\nid: !!js/function 'function () {}'\nstatus: approved\n---\n"
             )
-        ).toEqual({ ok: false });
+        ).toMatchObject({ ok: false, error: { code: "yaml_invalid" } });
     });
 
     it("refuses a block whose aliases expand into a huge object", () => {
@@ -94,7 +155,9 @@ describe("parseSpecFrontmatter", () => {
         }
         lines.push("id: x", "status: approved", "---");
 
-        expect(parseSpecFrontmatter(lines.join("\n"))).toEqual({ ok: false });
+        expect(parseSpecFrontmatter(lines.join("\n"))).toMatchObject({
+            ok: false,
+        });
     });
 
     it("accepts Windows line endings", () => {

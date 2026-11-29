@@ -1,3 +1,4 @@
+import type { CardBlocker } from "./backlogApproval";
 import type { BoardConfig } from "./boardConfig";
 
 export const CARD_LANES = ["drafts", "tasks", "stage", "done"] as const;
@@ -42,11 +43,23 @@ export function boardColumns(config: BoardConfig): BoardColumn[] {
     ];
 }
 
-/** A card only enters Tasks while its spec has the ready status and is still in the backlog. */
-export function isCardReady(
-    specStatus: string,
-    readyStatus: string,
-    orphan: boolean
-): boolean {
-    return !orphan && specStatus === readyStatus;
+/**
+ * A card enters Tasks with the ready status, or with the approvable status once the board
+ * approved it, and only while nothing blocks it and the spec is still in the backlog.
+ */
+export function isCardReady(input: {
+    status: string;
+    backlog: Pick<BoardConfig["backlog"], "readyStatus" | "approvableStatus">;
+    approved: boolean;
+    blockers: readonly CardBlocker[];
+    orphan: boolean;
+}): boolean {
+    const { status, backlog } = input;
+    if (input.orphan || input.blockers.length > 0) {
+        return false;
+    }
+    return (
+        status === backlog.readyStatus ||
+        (input.approved && status === backlog.approvableStatus)
+    );
 }

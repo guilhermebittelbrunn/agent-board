@@ -53,6 +53,8 @@ export type AgentCardView = {
         reworkLoops: number;
         branch: string | null;
         origin: CardOrigin;
+        /** Who approved the spec on the board; the file may still read as the approvable status. */
+        specApproval: { login: string; at: string; sha: string } | null;
         /** Set while the card runs inside a cycle, where `ask` is refused. */
         cycleId: string | null;
     };

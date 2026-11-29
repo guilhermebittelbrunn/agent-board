@@ -33,6 +33,8 @@ describe("parseBoardConfig", () => {
         expect(result.data?.baseBranch).toBe("main");
         expect(result.data?.branchPattern).toBe("feat/{slug}");
         expect(result.data?.backlog.index).toBe("specs/BACKLOG.md");
+        expect(result.data?.backlog.approvableStatus).toBe("proposed");
+        expect(result.data?.backlog.doneStatus).toBe("done");
         expect(result.data?.limits.maxReworkLoops).toBe(2);
         expect(result.data?.limits.stageTimeoutMinutes).toBe(
             DEFAULT_STAGE_TIMEOUT_MINUTES

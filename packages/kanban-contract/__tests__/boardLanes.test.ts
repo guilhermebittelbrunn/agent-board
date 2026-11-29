@@ -49,12 +49,38 @@ describe("boardColumns", () => {
 });
 
 describe("isCardReady", () => {
-    it("is ready only with the ready status", () => {
-        expect(isCardReady("approved", "approved", false)).toBe(true);
-        expect(isCardReady("proposed", "approved", false)).toBe(false);
+    const backlog = { readyStatus: "approved", approvableStatus: "proposed" };
+    const ready = (
+        status: string,
+        overrides: Partial<Parameters<typeof isCardReady>[0]> = {}
+    ) =>
+        isCardReady({
+            status,
+            backlog,
+            approved: false,
+            blockers: [],
+            orphan: false,
+            ...overrides,
+        });
+
+    it("is ready with the ready status and no blocker", () => {
+        expect(ready("approved")).toBe(true);
+        expect(ready("in-progress")).toBe(false);
+    });
+
+    it("treats the approvable status as ready only once approved on the board", () => {
+        expect(ready("proposed")).toBe(false);
+        expect(ready("proposed", { approved: true })).toBe(true);
+    });
+
+    it("loses readiness with any blocker", () => {
+        const blockers = [{ reason: "dependency_missing", slug: "x" } as const];
+
+        expect(ready("approved", { blockers })).toBe(false);
+        expect(ready("proposed", { approved: true, blockers })).toBe(false);
     });
 
     it("never treats an orphan card as ready", () => {
-        expect(isCardReady("approved", "approved", true)).toBe(false);
+        expect(ready("approved", { orphan: true })).toBe(false);
     });
 });
