@@ -68,6 +68,7 @@ export function AccountProfileForm({ account }: AccountProfileFormProps) {
         <>
             <SettingsSection
                 description={accountProfile.details.description}
+                headingLevel={3}
                 title={accountProfile.details.title}
             >
                 <Form {...form}>
@@ -139,6 +140,7 @@ export function AccountProfileForm({ account }: AccountProfileFormProps) {
             </SettingsSection>
             <SettingsSection
                 description={accountProfile.emailDescription}
+                headingLevel={3}
                 title={accountProfile.email}
             >
                 <div className="flex flex-col gap-2">
