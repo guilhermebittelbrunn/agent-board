@@ -1,20 +1,27 @@
 # Plano: PR do card sincronizada com o GitHub e com ações (atualizar, conflitos, merge)
 
 Spec: `specs/features/fluxo-de-criacao-de-pr.md` (aprovada no board). Branch: `feat/fluxo-de-criacao-de-pr`.
-Estende a `pr-flow` (`docs/features/pr-flow/`). Rodada autônoma dentro de um ciclo: as decisões que tomei
-sozinho estão em "Perguntas em aberto", com a regra usada.
+Estende a `pr-flow` (`docs/features/pr-flow/`). Plano feito em modo board; as decisões que tomei sozinho
+estão em "Perguntas em aberto", com a regra usada.
+
+Revalidado em 2026-11-30 contra a `main` depois da `firestore-read-budget` (merge `f492a92`). O que mudou
+por causa dela: a conferência deixou de listar os cards do board a cada leitura e passou a ter uma trava por
+board lida de graça pelo guard (§2.1); as escritas do estado da PR passam pelo repositório que move a
+revisão do board, e o que a tela não mostra é gravado sem mover a revisão; as referências de linha foram
+atualizadas para o código atual (orquestrador, `card.repository.ts`, rotas de cards, guard do board, SDK e
+`CardPullRequest.tsx`, que a `design-overhaul` também reescreveu).
 
 ## Etapa 1: análise
 
 ### 1. Contexto
 
-A abertura automática da PR rascunho já funciona (`orchestrator.ts:87-95`, `:141-149`, `:167-191`). Faltam
+A abertura automática da PR rascunho já funciona (`orchestrator.ts:88-96`, `:142-150`, `:168-192`). Faltam
 duas coisas:
 
 1. O card só sai de Aguardando PR quando o webhook `pull_request.closed` chega
    (`pull-request-webhook.ts:227-268`). Nenhuma leitura do GitHub reconcilia o estado, e o cliente só sabe
    criar PR e achar a PR aberta da branch (`github-rest-client.ts:366-397`, `github-client.ts:43-62`).
-2. Com a PR aberta, o bloco da PR só mostra estado (`CardPullRequest.tsx:180-247`). Marcar pronta,
+2. Com a PR aberta, o bloco da PR só mostra estado (`CardPullRequest.tsx:234-303`). Marcar pronta,
    atualizar com a base, resolver conflito e mergear exigem sair do board.
 
 **Objetivo:** o card confere a PR no GitHub ao ser lido (com intervalo mínimo por card) e pelo botão
@@ -61,23 +68,77 @@ Coleção `cards` (repositório `cardRepository`, mapper `card.mapper.ts`). Nada
 
 | Campo | Tipo | Default | Por quê |
 |-------|------|---------|---------|
-| `pullRequestSyncedAt` | `Timestamp \| null` | `null` | última conferência que deu certo. Vai para o DTO ("Conferido às …") |
-| `pullRequestCheckedAt` | `Timestamp \| null` | `null` | última tentativa. Serve de trava do intervalo mínimo e fica só na API |
+| `pullRequestSyncedAt` | `Timestamp \| null` | `null` | última conferência que mudou o card ou que alguém pediu ("Sincronizar agora", ações). Vai para o DTO ("Conferido às …") |
+| `pullRequestCheckedAt` | `Timestamp \| null` | `null` | última tentativa. Ordena a fila da conferência e é a trava do piso de 5 s; fica só na API |
 
 Os dois ficam no topo, e não dentro de `pullRequest`, porque a conferência também roda em card sem PR
 gravada (o caso da PR mergeada antes de o card chegar).
 
-**Consultas:** a reconciliação usa `cardRepository.listByBoard(boardId)` (`card.repository.ts:88`) e filtra
-em memória, como `findByPullRequest` já faz (`:111-119`). O volume é o dos cards de um board pessoal; não
-precisa de índice.
+**Campo novo no documento do board:**
+
+| Campo | Tipo | Default | Por quê |
+|-------|------|---------|---------|
+| `pullRequestCheckedAt` | `Timestamp \| null` | `null` | última conferência das PRs do board. Trava de 60 s por board, lida junto com `revision` e `activeRunCount` na leitura que o guard já faz (`board.repository.ts:41-56`) |
+
+`BoardSyncState` (`board.mapper.ts:40-43`) ganha `pullRequestCheckedAt: Date | null`, preenchido por
+`toBoardSyncState` (`:50-55`). Não entra em `PERSISTED_KEYS` (`:57`) nem no `BoardDTO`.
+
+**Consultas:** a conferência não lista mais os cards do board. Um método novo
+`cardRepository.listByStage(boardId, stageKey)` faz `where("boardId", "==", …).where("stageKey", "==", …)` e
+filtra `deletedAt` e `lane` em memória. São duas igualdades, como `listByBoard` (`card.repository.ts:97-106`);
+o Firestore atende com os índices de campo único, então não precisa de índice composto. A leitura custa o
+número de cards parados na etapa de PR (no mínimo 1).
 
 **Escrita concorrente:** duas leituras do board ao mesmo tempo não podem gastar duas chamadas ao GitHub
-para o mesmo card. Um método novo `claimPullRequestSync(id, now, minIntervalMs)` grava
-`pullRequestCheckedAt = now` numa transação só se o valor anterior for mais velho que o intervalo, e devolve
-`true`/`false`. O resultado da leitura entra por `updatePullRequest` (transação que já existe, `:125-161`),
-estendido para aceitar `pullRequestSyncedAt`.
+para os mesmos cards. Na conferência automática quem segura isso é a trava do board:
+`boardRepository.claimPullRequestCheck(boardId, now, intervalMs)` grava `pullRequestCheckedAt` no documento
+do board numa transação só se o valor anterior for mais velho que o intervalo, e devolve `true`/`false`. No
+"Sincronizar agora" e nas ações a trava é por card: `cardRepository.claimPullRequestSync(id, now, floorMs)`
+faz o mesmo com o `pullRequestCheckedAt` do card. O resultado da leitura entra por `updatePullRequest`
+(transação que já existe, `card.repository.ts:169-207`), estendido para aceitar `pullRequestSyncedAt`.
 
-**Dados existentes:** documento antigo sem os campos lê os defaults acima no mapper. Sem migração.
+**Dados existentes:** documento antigo sem os campos lê os defaults acima no mapper. Sem migração. Board sem
+`pullRequestCheckedAt` confere na primeira leitura.
+
+#### 2.1 Revisão do board e custo de leitura
+
+A `firestore-read-budget` fez a leitura do board depender de duas regras. A primeira: toda escrita em card
+move a revisão do board na mesma transação (`board-revision.ts:25-65`) e grava `updatedAt`, senão o app não
+vê a mudança. A rota de cards responde `unchanged` sem ler card quando a revisão é a que o app já tem
+(`cards/route.ts:34-37`, `cards/[slug]/route.ts:18-24`) e, quando mudou, lê só os cards com `updatedAt`
+depois do cursor (`card.repository.ts:113-141`). A segunda: uma checagem sem mudança custa no máximo 2
+leituras com o cache do guard quente. Isso vale para o polling de 15 s do app, que para sem foco ou sem
+atividade.
+
+A conferência respeita as duas assim:
+
+| Escrita | Repositório | Move a revisão e `updatedAt`? | Por quê |
+|---------|-------------|-------------------------------|---------|
+| Estado da PR mudou (mergeabilidade, `behindBy`, rascunho, cabeça, checks, título, fechamento) + `pullRequestSyncedAt` | `cardRepository.updatePullRequest` | sim (`bumpBoardInTransaction`, `:201-203`) | a tela mostra |
+| Conferência forçada ("Sincronizar agora" ou ação) sem mudança: só `pullRequestSyncedAt` | `cardRepository.updatePullRequest` | sim | quem clicou recebe o card na resposta; os outros veem "Conferido às" andar |
+| Conferência automática sem mudança | nenhuma escrita no card além do `pullRequestCheckedAt` | não | a tela não mudaria; mover a revisão a cada minuto faria todo cliente reler cards à toa |
+| `pullRequestCheckedAt` do card (`claimPullRequestSync`, `markPullRequestChecked`) | `cardRepository` | não, e não toca `updatedAt` | campo que fica só na API. Precedente: o fim de run num card que já saiu não revisa (`run.repository.ts:308`, `revise: false`) |
+| `pullRequestCheckedAt` do board (`claimPullRequestCheck`) | `boardRepository` | não | campo que fica só na API |
+| Linha do tempo e fechamento (`appendBoardUpdate`, `settlePullRequest` → `cardRepository.move`) | os que já existem | sim, como hoje | nada muda |
+
+Para decidir se o estado mudou, `applyPullRequestSnapshot` devolve a PR nova e a conferência compara os campos
+visíveis com os gravados (`pullRequestSnapshotChanged(before, after)`, no contrato). Sem mudança, a
+conferência automática não abre transação no card.
+
+Custo, com o board aberto e o cache do guard quente:
+
+- Board sem etapa de PR no `board.yml` ou sem GitHub App: zero leitura a mais.
+- Leitura dentro de 60 s da última conferência do board: zero leitura a mais. O guard já leu
+  `pullRequestCheckedAt` com o board. Com polling de 15 s, são 3 de cada 4 leituras.
+- Uma leitura por minuto por board: 1 leitura na transação da trava do board, mais `max(1, N)` na consulta
+  da etapa de PR (N = cards parados lá). Sem mudança, N escritas de `pullRequestCheckedAt` e nenhuma leitura
+  a mais. Com N = 2, são 3 leituras por minuto, 180 por hora com o board aberto, contra as ~1.440 por hora do
+  próprio polling (720 checagens × 2).
+- Com mudança: a transação de `updatePullRequest` (1 leitura), o `findById` que ela já faz depois, e os
+  clientes abertos leem o card alterado na próxima checagem. Acontece quando a PR muda, não a cada minuto.
+
+Sem ninguém olhando o board, não há leitura, então não há conferência. O webhook continua sendo o caminho
+principal; a conferência cobre a entrega perdida na próxima vez que alguém abrir o board ou o card.
 
 ### 3. Contrato (`@repo/kanban-contract` e `@repo/sdk`)
 
@@ -93,6 +154,8 @@ estendido para aceitar `pullRequestSyncedAt`.
 - `applyPullRequestSnapshot(pullRequest, snapshot)`: aplica a leitura fresca (estado, rascunho, título,
   cabeça, commits, mergeabilidade, `behindBy`, checks lidos, fechamento) e devolve a PR nova. Cabeça nova
   zera os checks antigos, como o `synchronize` faz hoje.
+- `pullRequestSnapshotChanged(before, after)`: `true` quando algum campo que a tela mostra mudou. Decide se a
+  conferência automática escreve no card e move a revisão do board (§2.1).
 - `applyPullRequestEvent` no `synchronize` passa a pôr `mergeability: "unknown"` e `behindBy: null`: depois
   de um push o GitHub recalcula.
 - `PULL_REQUEST_ACTIONS = ["ready", "update_branch", "merge", "resolve_conflicts"]` e
@@ -118,8 +181,10 @@ estendido para aceitar `pullRequestSyncedAt`.
   omitindo `dispatchAs`, `commentRunsAt`, `unhandledCommentAt` e passa a omitir também `nodeId`.
 - `CardDTO` ganha `pullRequestSyncedAt: string | null`.
 - `PullRequestActionRequest = { expectedHeadSha: string }`.
-- `boardCard/action.ts`, ao lado de `openPullRequest` (`:192`): `syncPullRequest`, `markPullRequestReady`,
+- `boardCard/action.ts`, ao lado de `openPullRequest` (`:236-244`): `syncPullRequest`, `markPullRequestReady`,
   `updatePullRequestBranch`, `mergePullRequest`, `resolvePullRequestConflicts`. Todas devolvem `CardDTO`.
+  Nenhuma usa o cursor de revisão de `listChanges`/`findBySlugIfChanged` (`:43-80`): são POST e respondem
+  o card inteiro, como `openPullRequest`.
 
 Quem quebra: testes que montam `CardPullRequest` literal (contrato, API, app) precisam dos três campos
 novos; `toPullRequest` do mapper e `toCardPullRequest` de `pull-request-open.ts:127-150` preenchem.
@@ -129,7 +194,21 @@ novos; `toPullRequest` do mapper e `toCardPullRequest` de `pull-request-open.ts:
 #### 4.1 Rotas e guard
 
 Todas sob `app/(routes)/boards/[id]/cards/[slug]/pull-request/`, no molde da rota de "Tentar de novo"
-(`pull-request/route.ts`). `requireBoardApi` resolve o papel efetivo (`board.ts:22-50`).
+(`pull-request/route.ts`). `requireBoardApi` (`board.ts:25-55`) resolve o papel efetivo em
+`resolveBoardAccess` (`board-access.ts:159-231`) e já embrulha o handler em `withFirestoreQuota` pelo
+`requireSessionApi`, então as rotas novas respondem `FIRESTORE_QUOTA_EXCEEDED` 503 sem código próprio e
+passam no `routeQuotaCoverage.test.ts`.
+
+**Cache do guard.** Desde a `firestore-read-budget`, o registro do membro fica em cache por 60 s por
+instância (`guard-cache.ts:9`, `board-access.ts:178-215`), e a sessão e o perfil também
+(`guardCache.session`/`profile`). O papel efetivo continua calculado a cada requisição: `recordMemberCheck`
+cruza o papel no board do registro com o papel no repositório que `getCollaboratorRole` devolve, e a
+capability é conferida depois (`board-access.ts:216-221`). Então `trigger` continua exigindo `operator` e
+`view` continua bastando para o sync. O que o cache muda: um membro rebaixado no board pode manter o papel
+antigo por até 60 s em outra instância. É o mesmo atraso que a `firestore-read-budget` aceitou para todas as
+rotas de board; as ações de PR não pedem exceção, porque merge e `update-branch` ainda passam pela permissão
+do App e pela cabeça esperada. `ctx.member.login`, usado na linha do tempo, vem do mesmo registro, como nas
+rotas `stop`, `runs` e `pull-request` de hoje.
 
 | Método e caminho | Capability | Papel mínimo | Corpo |
 |------------------|-----------|--------------|-------|
@@ -179,33 +258,61 @@ para App instalado que não roda nada, e ela travaria o merge para sempre. Suít
 
 **`lib/pull-request/pull-request-sync.ts` (novo)**
 
-- `syncCardPullRequest({ board, cardId, force, now })`:
-  1. Trava: `claimPullRequestSync` com `PULL_REQUEST_SYNC_INTERVAL_MS` (ou `…_NOW_FLOOR_MS` com `force`).
-     Sem trava, devolve o card como está.
+- `syncCardPullRequest({ board, card, force, now })` recebe o card já lido (a consulta da etapa ou a rota),
+  para não ler de novo:
+  1. Trava por card só com `force`: `claimPullRequestSync` com `PULL_REQUEST_SYNC_NOW_FLOOR_MS`. Sem trava,
+     devolve o card como está. Na conferência automática quem trava é o board (abaixo).
   2. Card com PR gravada: `getPullRequest` → se aberta, `compareBehindBy` (só quando `mergeable !== false`)
-     e `listCheckSuites(headSha)` → `applyPullRequestSnapshot` dentro de `updatePullRequest` com
-     `pullRequestSyncedAt = now`.
+     e `listCheckSuites(headSha)` → `applyPullRequestSnapshot`. Se `pullRequestSnapshotChanged` ou `force`,
+     grava dentro de `updatePullRequest` com `pullRequestSyncedAt = now`; o updater recalcula sobre o card
+     lido na transação e devolve `null` se, ali dentro, não houver mais o que mudar e não for `force`.
+     Senão, não escreve no card (o `pullRequestCheckedAt` sai em lote no fim do `reconcilePullRequests`).
   3. Card na etapa de PR sem PR gravada e com `pullRequestError`: `findLatestPullRequest(branch)`. Aberta →
      grava como adotada (`openedByBoard: false`), limpa o erro e escreve "adotada" na linha do tempo, como
      `pull-request-open.ts:203-210`. Mergeada ou fechada → `getPullRequest` para ter `merged_by`, grava a PR
-     já fechada e segue para o passo 4. Nada → só grava `pullRequestSyncedAt`.
+     já fechada e segue para o passo 4. Nada → com `force`, grava só `pullRequestSyncedAt`; sem `force`, não
+     escreve.
   4. PR que estava aberta e agora está fechada: chama `recordPullRequestClosed` (abaixo).
   5. Erro do GitHub: `logEvent("github", "pull-request-sync-failed")`; com `force`, devolve o código; na
-     leitura do board, engole.
-- `reconcilePullRequests(board, now)`: lista os cards do board, filtra os que estão na etapa de PR
-  (`findPullRequestStage`) com PR aberta, ou sem PR e com `pullRequestError`, e cuja
-  `pullRequestCheckedAt` passou do intervalo. Pega no máximo `MAX_PULL_REQUEST_SYNCS_PER_READ = 5`, os de
-  conferência mais antiga, e roda em paralelo. Cliente GitHub `null` → não faz nada.
+     leitura do board, engole. Erro de cota do Firestore (`isFirestoreQuotaError`) nunca é engolido: sobe
+     para o `withFirestoreQuota` do guard responder 503, como o `tickSafely` já faz (`tick-safely.ts:16-26`).
+- `reconcilePullRequests(board, sync, now)`, na ordem, saindo no primeiro passo que não passa:
+  1. `findPullRequestStage(board.config)` indefinido ou `getGithubClient()` `null` → sai sem ler nada.
+  2. `sync.pullRequestCheckedAt` dentro de `PULL_REQUEST_SYNC_INTERVAL_MS` → sai sem ler nada (o guard já
+     leu o campo com o board).
+  3. `boardRepository.claimPullRequestCheck(board.id, now, PULL_REQUEST_SYNC_INTERVAL_MS)` `false` → outra
+     leitura já está conferindo; sai.
+  4. `cardRepository.listByStage(board.id, stage.key)`, filtra `lane === "stage"` com PR aberta, ou sem PR e
+     com `pullRequestError`. Ordena por `pullRequestCheckedAt` (nulo primeiro) e pega no máximo
+     `MAX_PULL_REQUEST_SYNCS_PER_READ = 5`.
+  5. Roda `syncCardPullRequest({ force: false })` em paralelo e, no fim,
+     `cardRepository.markPullRequestChecked(ids, now)`: um lote que grava só `pullRequestCheckedAt`, sem
+     `updatedAt` e sem mover a revisão (§2.1).
+
+  A trava do board vale 60 s, então cada card continua conferido no máximo uma vez por minuto, como a
+  decisão 1 da spec pede ("intervalo mínimo por card").
 
 **Fechamento reaproveitado.** Extraio de `applyToCard` (`pull-request-webhook.ts:227-268`) a parte do
 fechamento para `recordPullRequestClosed(board, card, { number, merged, byLogin, wasOpen })` em
 `pull-request-events.ts`: escreve `merged`/`closed` na linha do tempo só se `wasOpen` e chama
-`settlePullRequest` (`orchestrator.ts:197-221`). Webhook, sincronização e merge pelo board usam a mesma
-função, então a linha do tempo diz a mesma coisa nos três caminhos e um webhook atrasado não duplica.
+`settlePullRequest` (`orchestrator.ts:198-222`). Webhook, sincronização e merge pelo board usam a mesma
+função, então a linha do tempo diz a mesma coisa nos três caminhos e um webhook atrasado não duplica. As
+escritas do fechamento (`appendBoardUpdate` e `cardRepository.move`, `card.repository.ts:269-306`) já movem
+a revisão. O `settlePullRequest` lê todos os cards do board só quando o card volta para Tarefas
+(`nextTasksOrder`, `orchestrator.ts:213-216`), o que acontece uma vez por PR fechada sem merge.
 
-**`tickSafely`** (`tick-safely.ts`): depois do `tick`, um segundo `try` chama `reconcilePullRequests`. Não
-entra dentro do `tick` porque ele sai cedo quando não há execução ativa (`orchestrator.ts:492-495`), e o
-card parado em Aguardando PR não tem execução.
+**`tickSafely`** (`tick-safely.ts:12-27`): já recebe o `BoardSyncState` do guard e o repassa ao `tick`.
+Depois do `tick`, um segundo `try` chama `reconcilePullRequests(board, sync, now)`, com a mesma regra de
+erro: cota do Firestore sobe, o resto vira log. Não entra dentro do `tick` porque ele sai cedo quando não há
+execução viva, agora sem nem consultar as runs quando `activeRunCount === 0` (`liveRunsOf`,
+`orchestrator.ts:488-500`, e o retorno em `:513-515`), e o card parado em Aguardando PR não tem execução.
+As duas rotas que chamam `tickSafely` (`cards/route.ts:25` e `cards/[slug]/route.ts:17`) não mudam.
+
+Interação com a leitura incremental: a rota pega `at` e a `revision` do guard antes do `tickSafely`. Se a
+conferência escreve um card nessa mesma requisição, a resposta pode sair `unchanged` com a revisão antiga.
+Na checagem seguinte (15 s) a revisão já mudou e a rota lê os cards alterados desde `at` menos a sobra de
+60 s (`CHANGES_OVERLAP_MS`, `cards/route.ts:15`), que inclui o card conferido. Nada se perde; a mudança
+aparece com até uma checagem de atraso.
 
 **`lib/pull-request/pull-request-actions.ts` (novo).** Cada ação segue o mesmo esqueleto:
 
@@ -237,7 +344,9 @@ Particularidades:
 - `decide.ts` `planTrigger` (`:149-208`): `pr_conflict` segue o molde de `pr_comment` com
   `planPrConflictRun` (etapa de PR, PR aberta, `onConflict` definido) e `command = stage.onConflict`. Não
   conta no limite por hora do `/mediate`.
-- `orchestrator.ts:87` e `:141`: `openPullRequestOnEntry` também pula `pr_conflict`.
+- `orchestrator.ts:88` e `:142`: `openPullRequestOnEntry` também pula `pr_conflict`.
+- A execução `pr_conflict` nasce pelo `triggerStage` → `runRepository.enqueueOnCard`, que já soma 1 em
+  `activeRunCount` e move a revisão (`run.repository.ts:225-254`); o `tick` volta a consultar as runs enquanto ela vive. Nada a acrescentar.
 - `newRunFor` (`decide.ts:112-138`) já zera o `agent` quando o comando é outro; nada muda.
 - Fim da execução de conflitos: `resolveTransition` mantém o card na etapa de PR, como depois do
   `/mediate`. O push do agente dispara `synchronize`, que zera a mergeabilidade, e a próxima conferência
@@ -293,11 +402,16 @@ pelo executor falso, que não mexe na PR: o conflito continua depois dela, e o `
 
 Sem rota nova. Tudo no bloco `CardPullRequest.tsx`, que já aparece no detalhe do card.
 
-- **Hook:** `useBoardCardCrud` (`useBoardCardCrud.tsx:194-212`) ganha `syncPullRequestMutation`,
+- **Hook:** `useBoardCardCrud` (`useBoardCardCrud.tsx:194-206`) ganha `syncPullRequestMutation`,
   `markPullRequestReadyMutation`, `updatePullRequestBranchMutation`, `mergePullRequestMutation`,
-  `resolvePullRequestConflictsMutation`, no molde de `openPullRequestMutation`: `onSuccess: storeCard`,
-  `onError: showError`, `onSettled` invalida card, lista e eventos. Um helper local
-  `pullRequestMutation(call)` evita repetir o bloco cinco vezes.
+  `resolvePullRequestConflictsMutation`, no molde de `openPullRequestMutation`: `onSuccess: storeCard`
+  (`:138-146`), `onError: showError`, `onSettled` invalida card, lista e eventos. Um helper local
+  `pullRequestMutation(call)` evita repetir o bloco cinco vezes. O `storeCard` grava o card da resposta na
+  lista e no detalhe; a invalidação refaz a leitura com o cursor de revisão (`listChanges`), que já traz só
+  os cards alterados. Não precisa mexer em `mergeCardChanges.ts` nem no polling.
+- **Cota do Firestore:** um 503 `FIRESTORE_QUOTA_EXCEEDED` nas rotas novas leva à página de serviço
+  indisponível pelo `ServiceUnavailableRedirect` (`apps/app/shared/components/ServiceUnavailableRedirect.tsx:28`,
+  via `apiClient.onErrorCode`), como em qualquer outra rota. Nada específico no bloco da PR.
 - **Estado de atualização:** linha nova abaixo dos badges: `copy.mergeability[pullRequest.mergeability]`
   ("Em dia com main", "Atrás de main por {count} commits", "Em conflito com main", "Calculando se dá para
   mergear…", "Bloqueada pelas regras do repositório"). Só com PR aberta.
@@ -313,7 +427,11 @@ Sem rota nova. Tudo no bloco `CardPullRequest.tsx`, que já aparece no detalhe d
 - **Conflito sem `onConflict`:** o card mostra "Em conflito" e o link para o GitHub, sem botão.
 - `mergeNote` (`boards.ts:591`) muda para "O board nunca mergeia sozinho: o merge só acontece quando alguém
   clica em Fazer merge. Quando a PR for mergeada, o card vai para Concluído."
-- `BoardColumnsPreview.tsx:108-111` mostra `onConflict` como já mostra `onPrComment`.
+- `BoardColumnsPreview.tsx:121-127` mostra `onConflict` como já mostra `onPrComment` (o tipo da prévia,
+  `:20`, e `previewStages`, `:43` e `:50`, ganham o campo).
+- O bloco foi redesenhado pela `design-overhaul`: `Card` com `Alert` para o erro de abertura e `Button`
+  `size="sm"` (`CardPullRequest.tsx:262-302`). A linha de estado, a conferência e as ações entram nesse
+  mesmo `Card`, com os mesmos componentes do design system.
 
 Estados: carregando (botão com rótulo de pendência), erro (toast pelo `showError` com `apiErrors`), PR em
 cálculo (merge desabilitado com "Calculando…"), PR fechada (sem ações), `viewer` (só "Sincronizar agora").
@@ -321,13 +439,16 @@ cálculo (merge desabilitado com "Calculando…"), PR fechada (sem ações), `vi
 ### 6. i18n (pt-br)
 
 Bloco `cardDetail.pullRequest` em `translations/apps/app/pages/common/boards.ts` (árvore na Etapa 2) e os
-oito `apiErrors`. `configPreview` (perto de `:863`) ganha `onConflict: "conflito de PR"`. Texto de linha do
+oito `apiErrors`. `configPreview` (perto de `:869`) ganha `onConflict: "conflito de PR"`. A
+`firestore-read-budget` acrescentou `FIRESTORE_QUOTA_EXCEEDED` ao `apiErrors` e o bloco `serviceUnavailable`;
+nenhuma chave nova deste plano colide com eles. Texto de linha do
 tempo escrito pela API fica em `pullRequestEventText` (`pull-request-events.ts`), como hoje.
 
 ### 7. Autorização e segurança
 
 - Ações com `requireBoardApi("trigger")`: papel efetivo `operator`, conferido na API em toda rota. A UI
-  esconder botões não é a proteção.
+  esconder botões não é a proteção. Com o cache do guard, o papel no board pode estar até 60 s atrasado
+  numa instância (§4.1); a permissão no repositório entra a cada requisição.
 - "Sincronizar agora" com `view`: só lê o GitHub com o token de instalação; o piso de 5 s por card limita o
   gasto de cota de um `viewer` clicando sem parar.
 - O token de instalação nunca sai da API. `nodeId` fica fora do DTO.
@@ -342,12 +463,15 @@ tempo escrito pela API fica em `pullRequestEventText` (`pull-request-events.ts`)
 
 | Teste | Nível | Prova |
 |-------|-------|-------|
-| `kanban-contract/__tests__/pullRequest.test.ts` | unitário | `resolveMergeability` (cada linha da tabela), `applyPullRequestSnapshot` (cabeça nova zera checks, fechamento), `pullRequestActionRefusal` (cada código por ação), `synchronize` zera mergeabilidade |
+| `kanban-contract/__tests__/pullRequest.test.ts` | unitário | `resolveMergeability` (cada linha da tabela), `applyPullRequestSnapshot` (cabeça nova zera checks, fechamento), `pullRequestSnapshotChanged` (mesma leitura → `false`; cada campo visível → `true`), `pullRequestActionRefusal` (cada código por ação), `synchronize` zera mergeabilidade |
 | `kanban-contract/__tests__/boardConfig.test.ts` | unitário | `mergeMethod` default `merge`, valor inválido recusado, `onConflict` aceita só comando |
 | `kanban-contract/__tests__/boardConfigDiff.test.ts` | unitário | mudança de `onConflict` aparece no diff |
 | `api/__tests__/githubRestClient.test.ts` | unitário (`fetch` mockado) | URLs e corpos das 7 chamadas, `expected_head_sha`, `sha` e `merge_method`, 405/409/422/403 classificados, GraphQL `FORBIDDEN` |
 | `api/__tests__/githubFakeClient.test.ts` | unitário | branches reservadas e a sobreposição depois de cada escrita |
-| `api/__tests__/pullRequestSync.test.ts` (novo) | unitário (`vi.mock` do repositório e do cliente) | trava do intervalo, PR fechada fora do board leva a Concluído com o mesmo texto do webhook, card sem PR com PR mergeada vai a Concluído, adoção de PR aberta, limite de 5 por leitura, erro do GitHub engolido sem `force` |
+| `api/__tests__/pullRequestSync.test.ts` (novo) | unitário (`vi.mock` do repositório e do cliente) | sai sem ler nada sem etapa de PR, sem App ou com `sync.pullRequestCheckedAt` dentro de 60 s; sai com a trava do board recusada; PR fechada fora do board leva a Concluído com o mesmo texto do webhook; card sem PR com PR mergeada vai a Concluído; adoção de PR aberta; limite de 5 por leitura, os de conferência mais antiga; sem mudança não chama `updatePullRequest` e só marca `pullRequestCheckedAt`; com `force` grava `pullRequestSyncedAt` mesmo sem mudança; erro do GitHub engolido sem `force`; erro de cota do Firestore sobe |
+| `api/__tests__/cardReadBudget.test.ts` | rota com `fakeFirestore` (existente) | com etapa de PR e o board conferido há menos de 60 s, a resposta `unchanged` continua com só a leitura do board; passado o intervalo, a conferência sem mudança soma a transação da trava e a consulta da etapa, e não move a revisão |
+| `api/__tests__/boardRevisionWrites.test.ts` | `fakeFirestore` (existente) | `updatePullRequest` com `pullRequestSyncedAt` move a revisão; `claimPullRequestSync`, `markPullRequestChecked` e `claimPullRequestCheck` não movem e não tocam `updatedAt` |
+| `api/__tests__/orchestratorTick.test.ts` | unitário (existente) | `tickSafely` chama `reconcilePullRequests` com o `sync` do guard mesmo quando o `tick` sai cedo, e repassa erro de cota |
 | `api/__tests__/pullRequestActions.test.ts` (novo) | unitário | cada ação: cabeça mudou, execução ativa, condição falsa, mapeamento dos erros do GitHub, linha do tempo com `@login`, merge leva a Concluído |
 | `api/__tests__/pullRequestActionRoutes.test.ts` (novo) | rota com guard mockado | `viewer` recebe 403 nas ações e 200 no sync; corpo inválido 400 |
 | `api/__tests__/pullRequestWebhook.test.ts` | unitário | fechamento continua igual depois da extração para `recordPullRequestClosed` |
@@ -357,8 +481,12 @@ tempo escrito pela API fica em `pullRequestEventText` (`pull-request-events.ts`)
 | `app/__tests__/useBoardCardCrud.test.tsx` | hook | as cinco mutations chamam o SDK e guardam o card |
 | `api/__tests__/apiErrorCodesTranslated.test.ts` | existente | cobre os códigos novos |
 
-Nenhum teste novo de emulador: o objeto aqui não é regra do Firestore nem índice. A transação de
-`claimPullRequestSync` segue o padrão de `updatePullRequest`, já coberto pela suíte de emulador.
+Nenhum teste novo de emulador: o objeto aqui não é regra do Firestore nem índice, e a consulta
+`listByStage` usa só igualdades, que o emulador e o projeto real atendem sem índice composto. As transações
+de `claimPullRequestSync` e `claimPullRequestCheck` seguem o padrão de `updatePullRequest`, já coberto pela
+suíte de emulador. Os métodos novos do `cardRepository` entram também no `__tests__/fakeCardRepository.ts`
+(`listByStage`, `claimPullRequestSync`, `markPullRequestChecked`), que as suítes de rota usam. As suítes que
+mockam `tickSafely` (`boardCardsRoutes`, `cardRunsRoutes`, `boardCyclesRoutes`, `runnerRoutes`) não mudam.
 
 ### 8.1 O que o `/test` percorre
 
@@ -377,6 +505,9 @@ No emulador (`pnpm emulators` + `pnpm seed` + `pnpm dev`), light, dark e mobile 
 6. Slug `qa-pr-merged`: o card chega com erro de abertura e, na próxima leitura, vai para Concluído.
 7. Membro `viewer` (logins de `SAMPLE_COLLABORATOR_ROLES`): vê "Sincronizar agora", não vê as ações; POST
    direto nas rotas de ação responde 403.
+8. Duas abas no mesmo board: a ação feita numa aparece na outra na checagem seguinte (até 15 s), sem
+   recarregar. Com a aba sem mudança, o painel de rede mostra as leituras do board respondendo `unchanged`
+   entre uma conferência e outra.
 
 ### 9. Critérios de aceite
 
@@ -401,6 +532,14 @@ No emulador (`pnpm emulators` + `pnpm seed` + `pnpm dev`), light, dark e mobile 
   Leituras seguidas do board dentro de 60 s não chamam o GitHub de novo para o mesmo card, e duas leituras
   simultâneas não duplicam a chamada. Cada leitura confere no máximo 5 cards, os de conferência mais antiga.
   Falha do GitHub na leitura do board não quebra a leitura: o board responde 200 e o card fica como estava.
+  Falta de cota do Firestore durante a conferência responde 503 `FIRESTORE_QUOTA_EXCEEDED`, como no `tick`.
+
+- [ ] **Conferência não gasta a cota de leitura**
+  Board sem etapa de PR, ou lido dentro de 60 s da última conferência, responde `unchanged` com a mesma única
+  leitura do board de antes desta feature. A conferência que não encontra mudança não move a revisão do
+  board, então os outros clientes continuam recebendo `unchanged`. Quando a PR muda (estado, mergeabilidade,
+  checks, fechamento), a revisão sobe e o card alterado aparece nos clientes abertos na checagem seguinte,
+  sem recarregar a página.
 
 - [ ] **Sincronizar agora**
   Qualquer membro, inclusive `viewer`, vê "Sincronizar agora" e "Conferido às …" no bloco da PR. O botão
@@ -526,6 +665,12 @@ export function applyPullRequestSnapshot(
     snapshot: PullRequestSnapshot
 ): CardPullRequest;
 
+/** `false` when nothing the screen shows moved; the automatic check then writes nothing on the card. */
+export function pullRequestSnapshotChanged(
+    before: CardPullRequest | null,
+    after: CardPullRequest | null
+): boolean;
+
 export const PULL_REQUEST_ACTIONS = [
     "ready",
     "update_branch",
@@ -636,7 +781,7 @@ export async function runPullRequestAction(input): Promise<PullRequestActionResu
     const client = getGithubClient();
     if (client === null) return refuse("GITHUB_APP_NOT_CONFIGURED", 503);
 
-    const synced = await syncCardPullRequest({ board: input.board, cardId: card.id, force: true });
+    const synced = await syncCardPullRequest({ board: input.board, card, force: true });
     if (!synced.ok) return synced;
     const fresh = synced.card;
     if (fresh.pullRequest?.state !== "open") return refuse("PULL_REQUEST_NOT_OPEN", 409);
@@ -678,8 +823,14 @@ POST /boards/b1/cards/fluxo-de-criacao-de-pr/pull-request/merge
         mergeability: "behind",
         behindBy: 2,
     },
-    pullRequestSyncedAt: Timestamp,
-    pullRequestCheckedAt: Timestamp,
+    pullRequestSyncedAt: Timestamp,   // move com a revisão do board
+    pullRequestCheckedAt: Timestamp,  // gravado sem updatedAt e sem revisão
+}
+
+// board/{boardId}
+{
+    // ...campos atuais, incluindo revision, revisedAt e activeRunCount
+    pullRequestCheckedAt: Timestamp,  // trava de 60 s da conferência; sem revisão
 }
 ```
 
@@ -718,7 +869,10 @@ apps/api/(shared)/lib/orchestrator/tick-safely.ts      (reconcilePullRequests)
 apps/api/(shared)/lib/orchestrator/orchestrator.ts     (pula abertura em pr_conflict)
 apps/api/(shared)/lib/orchestrator/decide.ts           (planPrConflictRun)
 apps/api/(shared)/mappers/card.mapper.ts               (campos novos, DTO)
-apps/api/(shared)/repositories/card.repository.ts      (claimPullRequestSync, pullRequestSyncedAt)
+apps/api/(shared)/mappers/board.mapper.ts              (pullRequestCheckedAt no BoardSyncState)
+apps/api/(shared)/repositories/card.repository.ts      (listByStage, claimPullRequestSync, markPullRequestChecked, pullRequestSyncedAt)
+apps/api/(shared)/repositories/board.repository.ts     (claimPullRequestCheck)
+apps/api/__tests__/fakeCardRepository.ts               (métodos novos do repositório)
 apps/api/(shared)/validation/pull-request-action.schema.ts   (novo)
 apps/api/app/(routes)/boards/[id]/cards/[slug]/pull-request/{sync,ready,update-branch,merge,resolve-conflicts}/route.ts
 apps/app/.../boards/(hooks)/useBoardCardCrud.tsx       (5 mutations)
@@ -802,16 +956,56 @@ depois encontra a PR já mergeada e não escreve de novo.
 
 ```diff
 // apps/api/(shared)/lib/orchestrator/tick-safely.ts
- export async function tickSafely(board: BoardDTO): Promise<void> {
+ export async function tickSafely(
+     board: BoardDTO,
+     sync: BoardSyncState | null = null
+ ): Promise<void> {
++    const now = new Date();
      try {
-         await tick(board);
-     } catch (error) { ... }
+-        await tick(board, new Date(), sync);
++        await tick(board, now, sync);
+     } catch (error) {
+         if (isFirestoreQuotaError(error)) {
+             throw error;
+         }
+         logEvent("orchestrator", "tick_failed", { ... });
+     }
 +    try {
-+        await reconcilePullRequests(board);
++        await reconcilePullRequests(board, sync, now);
 +    } catch (error) {
-+        logEvent("github", "pull-request-reconcile-failed", { boardId: board.id, name: errorName(error) });
++        if (isFirestoreQuotaError(error)) {
++            throw error;
++        }
++        logEvent("github", "pull-request-reconcile-failed", {
++            boardId: board.id,
++            name: error instanceof Error ? error.name : "unknown",
++        });
 +    }
  }
+```
+
+```diff
+// apps/api/(shared)/mappers/board.mapper.ts
+ export type BoardSyncState = {
+     revision: number | null;
+     activeRunCount: number | null;
++    /** Last pull request check of the board; `null` before the first one. */
++    pullRequestCheckedAt: Date | null;
+ };
+```
+
+```ts
+// apps/api/(shared)/repositories/board.repository.ts
+/** Writes the check instant only if the last one is older than `intervalMs`; never moves the revision. */
+async claimPullRequestCheck(boardId: string, now: Date, intervalMs: number): Promise<boolean>;
+
+// apps/api/(shared)/repositories/card.repository.ts
+/** Two equalities, served without a composite index; deleted cards and other lanes are filtered here. */
+async listByStage(boardId: string, stageKey: string): Promise<CardRecord[]>;
+/** Same claim, per card, for "sync now" and the actions. No `updatedAt`, no revision. */
+async claimPullRequestSync(id: string, now: Date, floorMs: number): Promise<boolean>;
+/** One batch; the screen never shows this field, so neither `updatedAt` nor the revision moves. */
+async markPullRequestChecked(ids: string[], now: Date): Promise<void>;
 ```
 
 ```diff
@@ -901,7 +1095,7 @@ para o kit remendar. Mesmo texto em `kit/.claude/commands/resolve-conflicts.md` 
 2. `feat(kanban-contract): merge method and conflict command on the pull request stage` (boardConfig, diff, testes)
 3. `feat(sdk): pull request sync and actions`
 4. `feat(api): read pull requests by number and branch on the GitHub client` (cliente REST, erros, falso, testes)
-5. `feat(api): reconcile pull requests on board reads` (repositório, mapper, sync, tick-safely, recordPullRequestClosed, webhook, rota sync)
+5. `feat(api): reconcile pull requests on board reads` (repositórios de card e board, mappers, sync, tick-safely, recordPullRequestClosed, webhook, rota sync, testes de orçamento de leitura e de revisão)
 6. `feat(api): ready, update-branch and merge actions on the card pull request` (actions, schema, rotas)
 7. `feat(api): conflict resolution run on the pull request stage` (decide, orchestrator, rota)
 8. `feat(app): pull request state, sync and actions on the card` (hook, CardPullRequest, preview, testes)
@@ -948,6 +1142,28 @@ Nenhuma bloqueia. Decisões que tomei sozinho, com a regra usada:
     (`repo_pattern`: `FAKE_PULL_REQUEST_PERMISSION_BRANCH`)
 12. **Texto do `mergeNote` muda** para dizer que o board só mergeia quando alguém clica. (produto) (`spec`:
     "Um botão que a pessoa clica não é merge automático")
+
+Decisões acrescentadas na revalidação de 2026-11-30, depois da `firestore-read-budget`:
+
+13. **Trava da conferência no documento do board** (`pullRequestCheckedAt`, lida pelo guard junto com a
+    revisão), com consulta só dos cards da etapa de PR. A versão anterior listava todos os cards do board a
+    cada leitura, o que desfaria o `unchanged` de 1 leitura que a `firestore-read-budget` entregou. Cada card
+    continua conferido no máximo uma vez por minuto. (`repo_pattern`: `activeRunCount` no board, que o
+    `tick` usa para pular a consulta de runs)
+14. **A conferência automática só escreve no card, e só move a revisão, quando algo que a tela mostra
+    mudou.** O `pullRequestCheckedAt` do card e do board é gravado sem `updatedAt` e sem revisão.
+    (`repo_pattern`: `revise: false` em `run.repository.ts:308`; `least_impact`)
+15. **"Conferido às" anda quando a conferência mudou o card ou quando alguém pediu** ("Sincronizar agora" ou
+    uma ação), não a cada conferência automática sem mudança. O texto continua verdadeiro (o card foi
+    conferido naquele horário), só não mostra a conferência silenciosa mais recente. Mover a revisão a cada
+    minuto por card faria todo cliente aberto reler cards sem nada novo. (produto, texto visível) (`least_impact`)
+16. **Erro de cota do Firestore na conferência sobe** para o guard responder 503 `FIRESTORE_QUOTA_EXCEEDED`;
+    erro do GitHub continua engolido na leitura do board. (`repo_pattern`: `tick-safely.ts:19-21`)
+17. **As ações e o sync continuam com `requireBoardApi`, sem conferir o papel fora do cache.** O atraso de até
+    60 s para um rebaixamento no board é o mesmo das outras rotas de board; merge e `update-branch` ainda
+    dependem da permissão do App e da cabeça esperada. (`repo_pattern`)
+
+Nenhuma das decisões novas exige resposta antes do `/develop`.
 
 ### Pendências de infra (vão para `docs/PRE-PRODUCTION.md`)
 

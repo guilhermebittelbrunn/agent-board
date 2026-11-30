@@ -5,14 +5,14 @@ task: -
 spec: fluxo-de-criacao-de-pr
 branch: feat/fluxo-de-criacao-de-pr
 epic: -
-updated: 2026-11-29 19:15
+updated: 2026-11-30 09:30
 ---
 
 # Pipeline — PR do card sincronizada com o GitHub e com ações
 
 | etapa   | status  | quando           | artefato        | resumo (1 linha) |
 |---------|---------|------------------|-----------------|------------------|
-| analyze | done    | 2026-11-29 19:15 | analyze/plan.md | Conferência da PR no `tickSafely` (60 s por card, até 5 por leitura) e "Sincronizar agora"; mergeabilidade no contrato; marcar pronta (GraphQL), `update-branch` e merge com `sha` pela API, papel `operator`; gatilho `pr_conflict` com `onConflict` e `/resolve-conflicts` no kit |
+| analyze | done    | 2026-11-30 09:30 | analyze/plan.md | Conferência da PR no `tickSafely` com trava de 60 s no documento do board e consulta só da etapa de PR (até 5 cards), escrevendo e movendo a revisão só quando a PR muda; "Sincronizar agora"; mergeabilidade no contrato; marcar pronta (GraphQL), `update-branch` e merge com `sha` pela API, papel `operator`; gatilho `pr_conflict` com `onConflict` e `/resolve-conflicts` no kit |
 | develop | pending | -                | -               | -                |
 | review  | pending | -                | -               | -                |
 | test    | pending | -                | -               | -                |
@@ -20,7 +20,10 @@ updated: 2026-11-29 19:15
 
 ## Notas
 
-- Rodada autônoma dentro de um ciclo: as 12 decisões adotadas sem pergunta estão em "Perguntas em aberto" do
-  plano, três marcadas como produto.
+- Análise feita em modo board, fora de ciclo. As decisões adotadas sem pergunta estão em "Perguntas em
+  aberto" do plano, com a regra usada; nenhuma bloqueia.
+- 2026-11-30: plano revalidado contra a `main` depois do merge da `firestore-read-budget` (`f492a92`). A
+  conferência passou a respeitar a revisão do board e a leitura incremental de cards (decisões 13 a 17), e
+  as referências de linha foram atualizadas.
 - Pendência de infra que não bloqueia a entrega: GitHub App com Contents read & write. Até cada instalação
   aceitar, merge e atualização respondem `GITHUB_APP_PERMISSION_MISSING`. Vai para o `docs/PRE-PRODUCTION.md`.
