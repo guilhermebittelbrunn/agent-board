@@ -248,4 +248,14 @@ describe("BoardListView not-ready section", () => {
             screen.queryByRole("button", { name: NOT_READY_TITLE })
         ).toBeNull();
     });
+
+    it("approves a spec from its row", () => {
+        draw(true, true, [pending]);
+
+        fireEvent.click(
+            screen.getByRole("button", { name: "Aprovar Spec pendente" })
+        );
+
+        expect(notReady.onApprove).toHaveBeenCalledWith(pending);
+    });
 });

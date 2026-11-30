@@ -85,6 +85,8 @@ const PENDING = card("pending", {
     spec: { path: "specs/pending.md", sha: "x", status: "proposed", ref: null },
 });
 
+const DELIVERED_TITLE = /Entregues/;
+
 const draw = (canPrioritize = true, canTrigger = true, cards = CARDS) => {
     const onMove = vi.fn();
     const onReorder = vi.fn();
@@ -433,6 +435,28 @@ describe("BoardColumns not-ready column", () => {
         const menu = await screen.findByRole("menu");
 
         expect(within(menu).queryByText("Mover para Não prontas")).toBeNull();
+    });
+
+    it("keeps the delivered group closed inside the column", () => {
+        draw(true, true, [
+            ...withPending,
+            card("shipped", {
+                ready: false,
+                title: "Spec entregue",
+                spec: {
+                    path: "specs/shipped.md",
+                    sha: "x",
+                    status: "done",
+                    ref: null,
+                },
+            }),
+        ]);
+
+        const trigger = screen.getByRole("button", { name: DELIVERED_TITLE });
+        expect(trigger.getAttribute("aria-expanded")).toBe("false");
+        expect(
+            screen.queryByRole("link", { name: "Spec entregue" })
+        ).toBeNull();
     });
 
     it("approves a spec from its row", () => {
