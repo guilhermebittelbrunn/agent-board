@@ -1,7 +1,7 @@
 ---
 id: melhoras-na-visualizacao-do-board
 title: '"Não prontas" vira coluna do board'
-status: proposed
+status: in-progress
 value: médio
 effort: P
 audience: time
@@ -9,8 +9,8 @@ phase: 2
 area: [apps/app, packages/internationalization]
 depends_on: []
 contends_on: ["apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/groupCardsByColumn.ts", "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/NotReadyCards.tsx", "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(pages)/[id]/BoardClient.tsx"]
-feature: null
-updated: 2026-11-29
+feature: melhoras-na-visualizacao-do-board
+updated: 2026-11-30
 ---
 
 # "Não prontas" vira coluna do board
@@ -18,8 +18,8 @@ updated: 2026-11-29
 > **Resumo**
 > - **O quê:** as specs do backlog que ainda não entram na fila passam a ter uma coluna própria no kanban e uma seção própria no modo lista, em vez de uma seção recolhida embaixo do board.
 > - **Por quê:** com muitos cards, as colunas crescem e "Não prontas" vai parar no fim da página, onde ninguém rola até ver. Quem precisa aprovar uma spec não sabe que ela está esperando.
-> - **Status:** `proposed` · valor médio · esforço P · time
-> - **Próximo passo:** aguardando aprovação no board; depois, `/analyze melhoras-na-visualizacao-do-board`
+> - **Status:** `in-progress` · valor médio · esforço P · time
+> - **Próximo passo:** `/develop melhoras-na-visualizacao-do-board`
 
 ## Problema
 
