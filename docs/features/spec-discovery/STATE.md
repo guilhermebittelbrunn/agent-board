@@ -16,7 +16,7 @@ updated: 2026-11-30 14:10
 | develop | done    | 2026-11-30 13:50 | develop/handoff.md | Descobertas implementadas de ponta a ponta (contrato, SDK, API, runner, app, i18n, kit e docs); depois do `/test`, o runner guarda a própria cópia de `RUN_KINDS` e o CLI volta a carregar |
 | review  | done    | 2026-11-30 13:47 | review/review.md | Re-revisão do retrabalho: a cópia local de `RUN_KINDS` resolve o `ERR_MODULE_NOT_FOUND` do CLI e o teste compara a cópia com o contrato; sem mudança de código, gates estáticos verdes |
 | test    | done    | 2026-11-30 14:10 | test/report.md | Runner corrigido e remedido: CLI sobe, runner 105/105 e `pnpm test` da raiz verde; itens que exigem `claude` real seguem 🔒 |
-| observe | pending | -                | -               | - (opcional)     |
+| observe | done    | 2026-11-30 14:10 | observacao.md   | Observação para o card: página Descobertas dentro do board, aceitar, refinar, descartar com motivo e pesquisa na web desligável; aviso ao QA para a descoberta real e o layout |
 
 ## Notas
 
