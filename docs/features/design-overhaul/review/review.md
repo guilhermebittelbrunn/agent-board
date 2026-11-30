@@ -393,3 +393,126 @@ Vinte e oito commits na branch `feat/design-overhaul`, na ordem do plano, cada u
 - `66478a4` docs(features): design-overhaul
 
 Push: enviado para `origin/feat/design-overhaul` com a confirmação do usuário, junto com o commit deste registro. Nenhuma PR foi aberta.
+
+## Segunda rodada (depois do `/test`)
+
+Revisão do working tree que o `/test` deixou: cinco correções de produção, seis arquivos de teste e os artefatos
+do QA. Fonte das medidas do QA: `test/report.md`.
+
+### Branch
+
+`feat/design-overhaul`, reutilizada. Já existe no remoto com 29 commits e passou no regex de nome na primeira
+rodada; não foi renomeada nem recriada.
+
+### Achados
+
+| Sev. | Onde | Achado | Ação |
+|------|------|--------|------|
+| ✅ | `packages/design-system/styles/globals.css:31-34` | Só o `:root` mudou (`--destructive`, `--destructive-foreground`, `--success`, `--warning`); o bloco `.dark` é idêntico ao do `HEAD`. Recalculei por fora, com a mesma fórmula do teste: todos os tons passam AA no claro e no escuro, sobre o fundo puro e sobre a tinta de 10% em `background`, `card` e `muted` | nenhuma |
+| 🟢 | `packages/design-system/styles/globals.css:31-34` | A folga no claro é pequena: `success` sobre a tinta em `muted` fica em 4,51:1 e `signal` em 4,55:1. Qualquer clareamento futuro desses tokens derruba o teste, que é o que se quer | registrado |
+| 🟢 | `packages/design-system/styles/globals.css:39-41` | `--chart-2`, `--chart-3` e `--chart-4` do claro eram cópia literal dos tons de estado e ficaram com os valores antigos (0,52, 0,55, 0,55). Nenhum arquivo além do `globals.css` usa `chart-*`, então não há efeito visível | sem correção; alinhar quando houver gráfico |
+| ✅ | `packages/design-system/components/ui/badge.tsx:58-68` | Com `asChild`, o `Slot` recebe só o filho; antes recebia `[null, filho]` e quebrava. Nenhum componente usa `destructive-foreground`; o botão `destructive` usa `text-white`, que ganha contraste com o vermelho mais escuro | nenhuma |
+| 🟢 | `packages/design-system/components/ui/badge.tsx:65` | `asChild` com `dot` descarta o ponto sem aviso. O comportamento está coberto por teste e o comentário explica o motivo | nenhuma |
+| ✅ | `packages/design-system/components/ui/tabs.tsx:66` | `outline-none` com `focus-visible:ring-2 ring-ring` segue o padrão do `button.tsx` | nenhuma |
+| 🟢 | `packages/design-system/components/ui/tabs.tsx:66` | Com `outline-none`, o modo de cores forçadas do Windows não mostra foco, porque o anel é `box-shadow`. Vale para o `Button` e outros componentes do pacote; `outline-hidden` resolveria, mas é decisão para o pacote inteiro | registrado, fora do escopo |
+| ✅ | `apps/app/.../boards/(components)/BoardColumns.tsx:199` | O `relative` não muda o bloco de contenção de mais nada: o único `absolute` dentro da faixa é o `sr-only` da contagem (`BoardColumn.tsx:111`), e o `containerRef` não usa `offsetLeft`/`offsetParent` | nenhuma |
+| ✅ | `apps/app/app/styles.css:32-44` | O seletor (especificidade 0,3,1) vence o do sonner 2.0.7 (0,2,0); `--offset-bottom`, `--mobile-offset-bottom` e o corte de 600 px batem com o CSS do pacote. A barra fixa tem cerca de 57 px (`py-3`, botão `h-8`, borda), abaixo dos 4 rem | nenhuma |
+| 🟢 | `apps/app/.../boards/(components)/CardQuestions.tsx:196-199` | A barra das perguntas é `md:static` mas mantém `data-sticky-action-bar` no desktop, então ali o toast sobe 4 rem sem barra fixa. Só desloca o toast, não cobre nada; o `scroll-pb-20` do `layout.tsx:66` já usa o mesmo atributo do mesmo jeito | registrado |
+| 🟡 | `packages/internationalization/translations/components/ui/action-menu.ts:9` e `BoardMembersTable.tsx:114` | Confirmação de cancelar convite com "Cancelar" (fecha) ao lado de "Cancelar convite" (destrutivo). Em `main` os botões eram "Sim" e "Não"; a ambiguidade veio desta branch | decisão em aberto |
+| ✅ | testes novos e alterados | Imports explícitos de `vitest`, sem `toBeInTheDocument`, textos tirados do dicionário real, nível jsdom. O teste renomeado do `SettingsSection` agora diz o que verifica (`h2` por padrão) | nenhuma |
+
+### Correções aplicadas
+
+Nenhuma. As cinco correções do `/test` estão certas e não encontrei defeito novo que coubesse corrigir sem decidir
+copy.
+
+### Raio de impacto
+
+- Tokens: todo componente com `text-`, `bg-` ou `border-` de `success`, `warning` ou `destructive` no tema claro
+  fica um pouco mais escuro. Texto sobre esses tons (só o `Button` destrutivo, com `text-white`) ganha contraste. O
+  tema escuro não muda.
+- `Badge`: o caminho sem `asChild` rende a mesma árvore de antes. Nenhum chamador usa `asChild` hoje.
+- `TabsTrigger`: todas as abas do app perdem a borda `ring` e o contorno global no foco e ficam só com o anel.
+- Toasts: qualquer página com `[data-sticky-action-bar]` (`Container`, `Footer` com `sticky`, `PageFormFooter`,
+  `CardQuestions`).
+
+### Verificar no `/test`
+
+Nada novo. As três medidas que o jsdom não faz (largura do documento no quadro, toast acima da barra, anel único
+da aba) já foram feitas no navegador pelo `/test`. Se a decisão de copy abaixo for aplicada, vale abrir de novo a
+confirmação de cancelar convite e conferir os dois rótulos.
+
+### Lacunas de teste
+
+| Lacuna | Veredito |
+|--------|----------|
+| `CardDetailClient` sem teste da nova divisão | continua aberta; o `/test` mediu no navegador |
+| Largura do quadro, toast acima da barra e anel da aba sem teste automatizado | continua aberta, por limite do jsdom; o `pnpm e2e` só reprova rolagem lateral em landing e login |
+| As demais da primeira rodada | fechadas pelo `/test` |
+
+### Artefatos do QA
+
+- `test/report.md` e `test/criterios-aceite.md`: só aparecem `user@example.com` e `qa-design-overhaul@example.com`
+  (domínio reservado) e os logins `qa-design` e `qa-writer` do emulador. A senha do seed é citada pelo lugar onde
+  está (`docs/SETUP.md`), sem o valor. Nenhum token, chave ou nome de pessoa real.
+- `test/e2e/` (89 prints): `git check-ignore -v` confirma a regra `docs/features/**/test/e2e/` do `.gitignore`
+  (linha 302); `git status --untracked-files=all` lista só os dois `.md`.
+
+### Decisão
+
+O usuário escolheu "Manter convite" só na confirmação de cancelar convite. O `ActionsMenu` ganhou o campo
+opcional `deleteLabels.cancel`, a tabela de membros passa `members.actions.keepInvite` quando o convite está
+pendente, e as outras confirmações continuam com "Cancelar". Cobertura: um caso novo no `actionMenu.test.tsx` e
+o `boardMembersCancelInvite.test.tsx`, que abre a confirmação de um convite pendente e confere os dois botões.
+Depois da mudança, `pnpm check` (962 arquivos) e `pnpm turbo run lint typecheck test` (27 de 27 tarefas) passaram.
+
+### Gates estáticos
+
+| Comando | Resultado |
+|---------|-----------|
+| `pnpm --filter app typecheck` | sem erro |
+| `pnpm --filter @repo/design-system typecheck` | sem erro |
+| `pnpm check` | 961 arquivos, sem erro |
+| `pnpm --filter api test apiErrorCodes` | não rodado: o delta não toca i18n |
+
+Os testes não foram rodados nesta revisão. Os números são os do `/test`: design system 16 arquivos e 163 testes,
+app 101 e 791, `pnpm test` do root 14 de 14 tarefas.
+
+### Plano de commits
+
+Os textos vêm primeiro, como na primeira rodada, porque a tabela de membros lê a chave nova. O teste de teclado
+do `ActionsMenu` que o QA escreveu vai no mesmo commit do campo novo, porque os dois estão no mesmo arquivo.
+
+1. `feat(internationalization): name the button that keeps a pending invite`
+   - `packages/internationalization/translations/apps/app/pages/common/boards.ts`
+2. `fix(design-system): darken light state tones so badges reach WCAG AA on their tint`
+   - `packages/design-system/styles/globals.css`
+   - `packages/design-system/__tests__/themeContrast.test.ts`
+3. `fix(design-system): render Badge asChild with its child alone`
+   - `packages/design-system/components/ui/badge.tsx`
+   - `packages/design-system/__tests__/badge.test.tsx`
+4. `fix(design-system): draw a single focus ring on tab triggers`
+   - `packages/design-system/components/ui/tabs.tsx`
+5. `feat(design-system): let ActionsMenu label the button that keeps the record`
+   - `packages/design-system/components/ui/action-menu.tsx`
+   - `packages/design-system/__tests__/actionMenu.test.tsx`
+6. `test(design-system): cover Table loading, empty and row key states`
+   - `packages/design-system/__tests__/table.test.tsx`
+7. `fix(app): keep the board column strip from widening the page`
+   - `apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/BoardColumns.tsx`
+8. `fix(app): lift toasts above the sticky action bar`
+   - `apps/app/app/styles.css`
+9. `feat(app): offer Keep invite when cancelling a pending invite`
+   - `apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/BoardMembersTable.tsx`
+   - `apps/app/__tests__/boardMembersCancelInvite.test.tsx`
+10. `test(app): cover RunnerCommandLine labels and SettingsSection heading level`
+   - `apps/app/__tests__/runnerCommandLine.test.tsx`
+   - `apps/app/__tests__/settingsSection.test.tsx`
+11. `docs(features): record design-overhaul QA and second review`
+   - `docs/features/design-overhaul/STATE.md`
+   - `docs/features/design-overhaul/review/review.md`
+   - `docs/features/design-overhaul/test/criterios-aceite.md`
+   - `docs/features/design-overhaul/test/report.md`
+
+### Commits realizados (segunda rodada)
+
