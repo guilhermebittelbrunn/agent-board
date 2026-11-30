@@ -417,6 +417,25 @@ describe("merge", () => {
         ]);
     });
 
+    it("does not write the merge to the timeline again when the webhook recorded it first", async () => {
+        const id = seed();
+        github.mergePullRequest.mockImplementation(async () => {
+            await cards.repository.updatePullRequest(id, (current) => ({
+                pullRequest: {
+                    ...current.pullRequest,
+                    state: "merged",
+                    closedAt: AT,
+                    closedByLogin: "app[bot]",
+                } as CardPullRequest,
+            }));
+        });
+
+        const result = await act("merge");
+
+        expect(result.ok).toBe(true);
+        expect(timeline()).toEqual([]);
+    });
+
     it("refuses a draft", async () => {
         seed(stored({ draft: true }));
         github.getPullRequest.mockResolvedValue(remote({ draft: true }));
