@@ -1,29 +1,26 @@
-import { parseBoardConfig } from "@repo/kanban-contract";
+import { parseBoardConfig, RUNNER_CLAIM_GRACE_MS } from "@repo/kanban-contract";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SAMPLE_BOARD_CONFIGS } from "@/(shared)/lib/github/github-sample-repositories";
 import type { RunRecord } from "@/(shared)/mappers/run.mapper";
-import {
-    isoBefore,
-    NOW,
-    runFixture,
-    TEN_MINUTES_MS,
-    TWO_MINUTES_MS,
-} from "./runnerFixtures";
+import { isoBefore, NOW, runFixture, TEN_MINUTES_MS } from "./runnerFixtures";
 
-const { store, fake, local, executorsMock } = vi.hoisted(() => ({
-    store: {
-        runs: [] as RunRecord[],
-        closed: [] as { id: string; endReason: string }[],
-    },
-    fake: {
-        kind: "fake",
-        dispatch: vi.fn(),
-        cancel: vi.fn(),
-        collect: vi.fn(),
-    },
-    local: { kind: "local", dispatch: vi.fn(), cancel: vi.fn() },
-    executorsMock: vi.fn(),
-}));
+const { store, fake, local, executorsMock, listActiveMock, reconcileMock } =
+    vi.hoisted(() => ({
+        listActiveMock: vi.fn(),
+        reconcileMock: vi.fn(),
+        store: {
+            runs: [] as RunRecord[],
+            closed: [] as { id: string; endReason: string }[],
+        },
+        fake: {
+            kind: "fake",
+            dispatch: vi.fn(),
+            cancel: vi.fn(),
+            collect: vi.fn(),
+        },
+        local: { kind: "local", dispatch: vi.fn(), cancel: vi.fn() },
+        executorsMock: vi.fn(),
+    }));
 
 vi.mock("@/(shared)/lib/orchestrator/cycle", () => ({
     onCycleItemSettled: vi.fn(),
@@ -31,8 +28,11 @@ vi.mock("@/(shared)/lib/orchestrator/cycle", () => ({
 
 vi.mock("@/(shared)/repositories/run.repository", () => ({
     runRepository: {
-        listActiveByBoard: () =>
-            Promise.resolve(store.runs.filter((run) => run.active)),
+        listActiveByBoard: (...args: unknown[]) => {
+            listActiveMock(...args);
+            return Promise.resolve(store.runs.filter((run) => run.active));
+        },
+        reconcileActiveCount: (...args: unknown[]) => reconcileMock(...args),
         finishOnCard: (input: {
             runId: string;
             close: { endReason: string };
@@ -128,6 +128,8 @@ beforeEach(() => {
         fake.collect,
         local.dispatch,
         executorsMock,
+        listActiveMock,
+        reconcileMock,
     ]) {
         mock.mockReset();
     }
@@ -151,9 +153,12 @@ describe("tick with local and fake runs", () => {
         expect(store.closed).toEqual([]);
     });
 
-    it("ends with no_runner a local run nobody claimed in two minutes", async () => {
+    it("ends with no_runner a local run nobody claimed within the claim window", async () => {
         store.runs = [
-            runFixture({ id: "late", startedAt: isoBefore(TWO_MINUTES_MS) }),
+            runFixture({
+                id: "late",
+                startedAt: isoBefore(RUNNER_CLAIM_GRACE_MS),
+            }),
             runFixture({
                 id: "claimed",
                 startedAt: isoBefore(TEN_MINUTES_MS),
@@ -282,5 +287,49 @@ describe("promotion picks the executor of whoever triggered", () => {
             expect.objectContaining({ runId: "q2" })
         );
         expect(store.closed).toEqual([]);
+    });
+});
+
+describe("tick with the board counters", () => {
+    it("does not query the runs of a board with no live run", async () => {
+        store.runs = [runFixture({ id: "stale" })];
+
+        await tick(board, NOW, { revision: 3, activeRunCount: 0 });
+
+        expect(listActiveMock).not.toHaveBeenCalled();
+        expect(reconcileMock).not.toHaveBeenCalled();
+    });
+
+    it("queries the runs when the board has live runs, and leaves a matching count alone", async () => {
+        store.runs = [runFixture({ id: "live" })];
+
+        await tick(board, NOW, { revision: 3, activeRunCount: 1 });
+
+        expect(listActiveMock).toHaveBeenCalledTimes(1);
+        expect(reconcileMock).not.toHaveBeenCalled();
+    });
+
+    it("queries the runs of a board written before the count, and writes it back", async () => {
+        store.runs = [];
+
+        await tick(board, NOW, { revision: null, activeRunCount: null });
+
+        expect(listActiveMock).toHaveBeenCalledTimes(1);
+        expect(reconcileMock).toHaveBeenCalledWith(board.id);
+    });
+
+    it("writes back a count that disagrees with the runs read", async () => {
+        store.runs = [runFixture({ id: "a" }), runFixture({ id: "b" })];
+
+        await tick(board, NOW, { revision: 7, activeRunCount: 1 });
+
+        expect(reconcileMock).toHaveBeenCalledWith(board.id);
+    });
+
+    it("keeps querying when called without the counters", async () => {
+        await tick(board, NOW);
+
+        expect(listActiveMock).toHaveBeenCalledTimes(1);
+        expect(reconcileMock).not.toHaveBeenCalled();
     });
 });
