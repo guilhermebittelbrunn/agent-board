@@ -5,7 +5,7 @@ task: -
 spec: melhora-na-etapa-de-testes
 branch: feat/melhora-na-etapa-de-testes
 epic: -
-updated: 2026-11-30 09:55
+updated: 2026-11-30 10:05
 ---
 
 # Pipeline — Etapa de testes com portas próprias e nova tentativa automática
@@ -14,7 +14,7 @@ updated: 2026-11-30 09:55
 |---------|---------|------------------|-----------------|------------------|
 | analyze | done    | 2026-11-30 09:20 | analyze/plan.md | `pnpm stack:up`/`stack:down`/`stack:run` em `apps/e2e/scripts/stack.ts` com reserva atômica de porta e `firebase.test-stack.json` por worktree; `limits.maxStageRetries` (padrão 1) com `retries` no card, `isRetryableFailure` e trigger `retry` no orquestrador; `runnerExit` no `complete_stage` para não repetir limite de turnos; selo "Tentativa N de M"; regra nova no `kit` |
 | develop | done    | 2026-11-30 09:55 | develop/handoff.md | Contrato, API, runner, app e i18n com nova tentativa automática (`maxStageRetries`, `retries`, trigger `retry`, `runnerExit`); comando `stack:up`/`down`/`run` em `apps/e2e/scripts`; regras do QA e do kit atualizadas; typecheck, lint e testes verdes, boot real a verificar no /test |
-| review  | pending | -                | -               | -                |
+| review  | done    | 2026-11-30 10:03 | review/review.md | Sem bloqueante; 3 correções no orquestrador (nova tentativa fora de ciclo parado, repete o comando que falhou, comentário de PR zera `retries`) e 1 no `stack:run`; gates estáticos verdes; 10 itens para medir no /test |
 | test    | pending | -                | -               | -                |
 | observe | pending | -                | -               | - (opcional)     |
 
