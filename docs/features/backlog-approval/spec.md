@@ -1,7 +1,7 @@
 ---
 id: backlog-approval
 title: Ver no board todas as specs do backlog e aprovar pelo painel
-status: in-progress
+status: done
 value: alto
 effort: M
 audience: time
@@ -10,7 +10,7 @@ area: [packages/kanban-contract, packages/sdk, apps/api, apps/app, kit, .claude]
 depends_on: [card-backlog, spec-authoring]
 contends_on: ["apps/api/(shared)/lib/card-sync.ts", "apps/api/(shared)/lib/spec-draft.ts", packages/kanban-contract/src/boardLanes.ts]
 feature: backlog-approval
-updated: 2026-11-28
+updated: 2026-11-29
 ---
 
 # Ver no board todas as specs do backlog e aprovar pelo painel
@@ -18,8 +18,8 @@ updated: 2026-11-28
 > **Resumo**
 > - **O quê:** toda spec que o índice do backlog lista vira card, com o motivo do bloqueio quando houver, e uma spec `proposed` sem bloqueio pode ser aprovada pelo painel.
 > - **Por quê:** hoje, para saber o que está no backlog e por que algo não anda, é preciso abrir o repositório; para aprovar, editar o arquivo, mergear e sincronizar.
-> - **Status:** `in-progress` · valor alto · esforço M · time
-> - **Próximo passo:** `/develop backlog-approval`
+> - **Status:** `done` · valor alto · esforço M · time · entregue na PR #18, mergeada em 2026-11-29
+> - **Próximo passo:** nenhum. Pendências abertas no `specs/reference/AUDIT.md` (A22, A23 e A24)
 
 ## Problema
 
@@ -51,10 +51,10 @@ o board precisa abrir o código para saber o que tem no backlog e o que impede c
 
 ## Referências
 
-- Aprovação de rascunho: [`docs/features/spec-authoring/spec.md`](../../docs/features/spec-authoring/spec.md).
-- Cards a partir do backlog: [`docs/features/card-backlog/spec.md`](../../docs/features/card-backlog/spec.md).
-- Permissões do GitHub App: [`docs/board/ACCESS.md`](../../docs/board/ACCESS.md).
-- Contrato do frontmatter e as duas armadilhas de YAML: [`specs/README.md`](../README.md#frontmatter).
+- Aprovação de rascunho: [`docs/features/spec-authoring/spec.md`](../spec-authoring/spec.md).
+- Cards a partir do backlog: [`docs/features/card-backlog/spec.md`](../card-backlog/spec.md).
+- Permissões do GitHub App: [`docs/board/ACCESS.md`](../../board/ACCESS.md).
+- Contrato do frontmatter e as duas armadilhas de YAML: [`specs/README.md`](../../../specs/README.md#frontmatter).
 
 ## Proposta — corte de MVP
 
@@ -130,3 +130,39 @@ o board precisa abrir o código para saber o que tem no backlog e o que impede c
   porque não há nada a destravar.
 - O card de spec com frontmatter quebrado casa com o card certo depois da correção pelo `id` ou pelo
   caminho? — **recomendação:** pelo caminho do arquivo, para não deixar card órfão.
+
+## Nota de entrega (2026-11-29)
+
+Entregue pela feature `backlog-approval` (branch `feat/backlog-approval`, PR #18, merge `1044ed8` em `main` em
+2026-11-29). O `/spec --sync` de 2026-11-29 conferiu os oito itens do corte no código de `main`:
+
+- Card para toda spec do índice, inclusive com frontmatter que não abre (slug pelo caminho, título pelo
+  primeiro `#`): `apps/api/(shared)/lib/card-sync.ts:88-101`.
+- Bloqueios `frontmatter_invalid`, `status_blocked`, `dependency_pending` e `dependency_missing`:
+  `packages/kanban-contract/src/backlogApproval.ts:5-18`, `:39-61`; texto do motivo em `cardBlockerMessage.ts`.
+- Botão "Aprovar" na lista de não prontas e na página do card: `BacklogApproveButton.tsx`, usado em
+  `NotReadyCards.tsx` e `CardDetailClient.tsx`.
+- Aprovação no card com quem, quando e sha, e card no fim de Tarefas: `apps/api/(shared)/lib/backlog-approval.ts:26`,
+  rota `boards/[id]/cards/[slug]/spec/approve/route.ts:32-55`.
+- Recusa na API com um `error.code` por motivo (oito códigos, 409): `backlog-approval.ts:11-20`.
+- Aprovação preservada enquanto o arquivo está `proposed` ou no `readyStatus`: `card-sync.ts:362-368`.
+- `get_card` com `specApproval` (`apps/api/(shared)/lib/agent-contract/agent-card-view.ts:127`) e `/analyze`
+  em modo board aceitando a aprovação de qualquer origem (`.claude/commands/analyze.md:25`,
+  `kit/commands/analyze.md:13`).
+- Arquivos que não viram card guardados em `board.backlogSync`: `boards/[id]/cards/sync/route.ts:36`,
+  `board.repository.ts:132`, aviso em `BoardSyncSkipped.tsx`.
+
+O `/test` passou na segunda rodada com emuladores e `agent-browser` (light, dark e 375 px). Ficaram 🔒 a
+aprovação concorrente com o sync e o `/analyze` real em modo board.
+
+Deriva e pendências:
+
+- O bloco `backlog` do `board.yml` ganhou `doneStatus`, e a `melhorar-a-organizacao-de-status` criou
+  `deliveredStatus` para a mesma coisa. Os dois existem em `packages/kanban-contract/src/boardConfig.ts:118-119`,
+  com o mesmo padrão `done`. Um repositório que configure só um deles vê a dependência como entregue e o card
+  fora de Concluído, ou o contrário (A24).
+- A resolução do merge com a `melhorar-a-organizacao-de-status` trocou o agrupamento de "Não prontas" por status
+  pelo agrupamento por motivo desta spec. É o que esta spec pedia; a outra fica com o item em aberto (A25).
+- Dois defeitos 🟢 do `/test` seguem no código: o plural "1 specs" no cabeçalho do grupo (A22) e a linha do erro
+  de YAML uma acima da real (A23).
+
