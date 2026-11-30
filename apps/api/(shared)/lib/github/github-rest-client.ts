@@ -73,7 +73,46 @@ const pullRequestSchema = z.object({
     head: z.object({ ref: z.string(), sha: z.string() }),
     base: z.object({ ref: z.string() }),
     commits: z.number().int().optional(),
+    node_id: z.string().optional(),
+    state: z.enum(["open", "closed"]).optional(),
+    merged: z.boolean().optional(),
+    merged_at: z.string().nullish(),
+    merged_by: z.object({ login: z.string() }).nullish(),
+    closed_at: z.string().nullish(),
+    mergeable: z.boolean().nullish(),
+    mergeable_state: z.string().nullish(),
 });
+
+const compareSchema = z.object({ behind_by: z.number().int() });
+
+const checkSuitesSchema = z.object({
+    check_suites: z.array(
+        z.object({
+            head_sha: z.string(),
+            status: z.string().nullish(),
+            conclusion: z.string().nullish(),
+            updated_at: z.string().nullish(),
+            latest_check_runs_count: z.number().int().optional(),
+            app: z.object({ slug: z.string(), name: z.string().nullish() }),
+        })
+    ),
+});
+
+const graphqlSchema = z.object({
+    errors: z.array(z.object({ type: z.string().nullish() })).nullish(),
+});
+
+const MARK_READY_MUTATION =
+    "mutation($id: ID!) { markPullRequestReadyForReview(input: { pullRequestId: $id }) { pullRequest { id } } }";
+
+function stateOf(
+    body: z.infer<typeof pullRequestSchema>
+): GithubPullRequest["state"] {
+    if (body.merged === true || body.merged_at) {
+        return "merged";
+    }
+    return body.state === "closed" ? "closed" : "open";
+}
 
 const toPullRequest = (
     body: z.infer<typeof pullRequestSchema>
@@ -86,6 +125,12 @@ const toPullRequest = (
     baseRef: body.base.ref,
     headSha: body.head.sha,
     commits: body.commits ?? null,
+    nodeId: body.node_id ?? null,
+    state: stateOf(body),
+    closedAt: body.closed_at ?? null,
+    closedByLogin: body.merged_by?.login ?? null,
+    mergeable: body.mergeable ?? null,
+    mergeableState: body.mergeable_state ?? null,
 });
 
 type Auth = { scheme: "Bearer" | "token"; credential: string };
@@ -131,6 +176,12 @@ function classifyWrite(response: Response): GithubApiError {
     }
     if (response.status === HTTP_STATUS.UNPROCESSABLE_ENTITY) {
         return new GithubApiError("unprocessable", response.status);
+    }
+    if (response.status === HTTP_STATUS.CONFLICT) {
+        return new GithubApiError("head_changed", response.status);
+    }
+    if (response.status === HTTP_STATUS.METHOD_NOT_ALLOWED) {
+        return new GithubApiError("not_mergeable", response.status);
     }
     return classify(response);
 }
@@ -180,7 +231,7 @@ export function createGithubRestClient(
     async function send(
         url: string,
         auth: Auth,
-        method: "GET" | "POST" = "GET",
+        method: "GET" | "POST" | "PUT" = "GET",
         body?: unknown
     ): Promise<Response> {
         let response: Response;
@@ -394,6 +445,117 @@ export function createGithubRestClient(
                 z.array(pullRequestSchema)
             );
             return first === undefined ? null : toPullRequest(first);
+        },
+
+        async getPullRequest(repo, number) {
+            const response = await send(
+                `${GITHUB_API_ORIGIN}${repositoryPath(repo)}/pulls/${number}`,
+                await installationAuth(repo.installationId)
+            );
+            if (!response.ok) {
+                throw classify(response);
+            }
+            return toPullRequest(await readJson(response, pullRequestSchema));
+        },
+
+        async findLatestPullRequest(repo, head) {
+            const query = new URLSearchParams({
+                head: `${repo.owner}:${head}`,
+                state: "all",
+                per_page: "1",
+            });
+            const response = await send(
+                `${GITHUB_API_ORIGIN}${repositoryPath(repo)}/pulls?${query.toString()}`,
+                await installationAuth(repo.installationId)
+            );
+            if (!response.ok) {
+                throw classify(response);
+            }
+            const [first] = await readJson(
+                response,
+                z.array(pullRequestSchema)
+            );
+            return first === undefined ? null : toPullRequest(first);
+        },
+
+        async compareBehindBy(repo, base, headSha) {
+            const response = await send(
+                `${GITHUB_API_ORIGIN}${repositoryPath(repo)}/compare/${encodeURIComponent(base)}...${encodeURIComponent(headSha)}?per_page=1`,
+                await installationAuth(repo.installationId)
+            );
+            if (!response.ok) {
+                throw classify(response);
+            }
+            return (await readJson(response, compareSchema)).behind_by;
+        },
+
+        async listCheckSuites(repo, sha) {
+            const response = await send(
+                `${GITHUB_API_ORIGIN}${repositoryPath(repo)}/commits/${encodeURIComponent(sha)}/check-suites`,
+                await installationAuth(repo.installationId)
+            );
+            if (!response.ok) {
+                throw classify(response);
+            }
+            const body = await readJson(response, checkSuitesSchema);
+            return body.check_suites
+                .filter((suite) => suite.latest_check_runs_count !== 0)
+                .map((suite) => ({
+                    app: suite.app.slug,
+                    name: suite.app.name ?? suite.app.slug,
+                    conclusion:
+                        suite.status === "completed" && suite.conclusion
+                            ? suite.conclusion
+                            : "in_progress",
+                    headSha: suite.head_sha,
+                    at: suite.updated_at ?? new Date(now()).toISOString(),
+                }));
+        },
+
+        async markReadyForReview(repo, nodeId) {
+            const response = await send(
+                `${GITHUB_API_ORIGIN}/graphql`,
+                await installationAuth(repo.installationId),
+                "POST",
+                { query: MARK_READY_MUTATION, variables: { id: nodeId } }
+            );
+            if (!response.ok) {
+                throw classifyWrite(response);
+            }
+            const body = await readJson(response, graphqlSchema);
+            const [first] = body.errors ?? [];
+            if (first !== undefined) {
+                throw new GithubApiError(
+                    first.type === "FORBIDDEN"
+                        ? "permission_denied"
+                        : "unprocessable",
+                    response.status
+                );
+            }
+        },
+
+        async updatePullRequestBranch(repo, number, expectedHeadSha) {
+            const response = await send(
+                `${GITHUB_API_ORIGIN}${repositoryPath(repo)}/pulls/${number}/update-branch`,
+                await installationAuth(repo.installationId),
+                "PUT",
+                { expected_head_sha: expectedHeadSha }
+            );
+            if (!response.ok) {
+                throw classifyWrite(response);
+            }
+        },
+
+        async mergePullRequest(repo, number, input) {
+            const response = await send(
+                `${GITHUB_API_ORIGIN}${repositoryPath(repo)}/pulls/${number}/merge`,
+                await installationAuth(repo.installationId),
+                "PUT",
+                { sha: input.sha, merge_method: input.method }
+            );
+            if (!response.ok) {
+                throw classifyWrite(response);
+            }
         },
     };
 }

@@ -74,6 +74,27 @@ function syntheticDraft(path: string): string | null {
 /** Branches that make the fake refuse the pull request, to exercise the degraded mode. */
 export const FAKE_PULL_REQUEST_PERMISSION_BRANCH = "feat/qa-pr-permission";
 export const FAKE_PULL_REQUEST_REJECTED_BRANCH = "feat/qa-pr-rejected";
+/** Branches that give the pull request a state to exercise the sync and the actions. */
+export const FAKE_PULL_REQUEST_BEHIND_BRANCH = "feat/qa-pr-behind";
+export const FAKE_PULL_REQUEST_CONFLICT_BRANCH = "feat/qa-pr-conflict";
+export const FAKE_PULL_REQUEST_CHECKS_FAILING_BRANCH =
+    "feat/qa-pr-checks-failing";
+export const FAKE_PULL_REQUEST_HEAD_MOVED_BRANCH = "feat/qa-pr-head-moved";
+export const FAKE_PULL_REQUEST_MERGED_BRANCH = "feat/qa-pr-merged";
+export const FAKE_PULL_REQUEST_CLOSED_BRANCH = "feat/qa-pr-closed";
+const RESERVED_BRANCHES = [
+    FAKE_PULL_REQUEST_PERMISSION_BRANCH,
+    FAKE_PULL_REQUEST_REJECTED_BRANCH,
+    FAKE_PULL_REQUEST_BEHIND_BRANCH,
+    FAKE_PULL_REQUEST_CONFLICT_BRANCH,
+    FAKE_PULL_REQUEST_CHECKS_FAILING_BRANCH,
+    FAKE_PULL_REQUEST_HEAD_MOVED_BRANCH,
+    FAKE_PULL_REQUEST_MERGED_BRANCH,
+    FAKE_PULL_REQUEST_CLOSED_BRANCH,
+];
+const FAKE_MERGER_LOGIN = "octo-merger";
+const FAKE_BOT_LOGIN = "agent-board[bot]";
+const FAKE_BEHIND_BY = 2;
 const MAX_FAKE_PULL_REQUEST_NUMBER = 9999;
 const HASH_PREFIX_LENGTH = 8;
 const HEX_RADIX = 16;
@@ -82,31 +103,75 @@ const FAKE_PULL_REQUEST_COMMITS = 3;
 const sha1 = (value: string): string =>
     createHash("sha1").update(value).digest("hex");
 
-/**
- * Derived from the branch alone, so every Next.js instance answers the same pull request
- * without sharing state.
- */
-function fakePullRequest(
-    repo: GithubRepositoryRef,
+const numberFor = (head: string): number =>
+    (Number.parseInt(sha1(head).slice(0, HASH_PREFIX_LENGTH), HEX_RADIX) %
+        MAX_FAKE_PULL_REQUEST_NUMBER) +
+    1;
+
+type FakePullRequestState = {
+    number: number;
+    head: string;
+    base: string;
+    title: string;
+    draft: boolean;
+    state: "open" | "merged" | "closed";
+    headSha: string;
+    behindBy: number;
+    conflict: boolean;
+    closedAt: string | null;
+    closedByLogin: string | null;
+};
+
+const stateKey = (repo: GithubRepositoryRef, number: number): string =>
+    `${repo.owner.toLowerCase()}/${repo.name.toLowerCase()}#${number}`;
+
+function initialStateOf(head: string): FakePullRequestState["state"] {
+    if (head === FAKE_PULL_REQUEST_MERGED_BRANCH) {
+        return "merged";
+    }
+    return head === FAKE_PULL_REQUEST_CLOSED_BRANCH ? "closed" : "open";
+}
+
+function initialState(
     sample: SampleRepository,
     input: { head: string; base?: string; title?: string; draft?: boolean }
-): GithubPullRequest {
-    const number =
-        (Number.parseInt(
-            sha1(input.head).slice(0, HASH_PREFIX_LENGTH),
-            HEX_RADIX
-        ) %
-            MAX_FAKE_PULL_REQUEST_NUMBER) +
-        1;
+): FakePullRequestState {
+    const { head } = input;
+    const closedState = initialStateOf(head);
     return {
-        number,
-        url: `https://github.com/${SAMPLE_OWNER}/${repo.name.toLowerCase()}/pull/${number}`,
-        title: input.title ?? input.head,
-        draft: input.draft ?? false,
-        headRef: input.head,
-        baseRef: input.base ?? sample.defaultBranch,
-        headSha: sha1(`head:${input.head}`),
+        number: numberFor(head),
+        head,
+        base: input.base ?? sample.defaultBranch,
+        title: input.title ?? head,
+        draft: closedState === "open" ? (input.draft ?? false) : false,
+        state: closedState,
+        headSha: sha1(`head:${head}`),
+        behindBy: head === FAKE_PULL_REQUEST_BEHIND_BRANCH ? FAKE_BEHIND_BY : 0,
+        conflict: head === FAKE_PULL_REQUEST_CONFLICT_BRANCH,
+        closedAt: closedState === "open" ? null : new Date().toISOString(),
+        closedByLogin: closedState === "merged" ? FAKE_MERGER_LOGIN : null,
+    };
+}
+
+function toGithubPullRequest(
+    repo: GithubRepositoryRef,
+    entry: FakePullRequestState
+): GithubPullRequest {
+    return {
+        number: entry.number,
+        url: `https://github.com/${SAMPLE_OWNER}/${repo.name.toLowerCase()}/pull/${entry.number}`,
+        title: entry.title,
+        draft: entry.draft,
+        headRef: entry.head,
+        baseRef: entry.base,
+        headSha: entry.headSha,
         commits: FAKE_PULL_REQUEST_COMMITS,
+        nodeId: `fake-node-${entry.number}`,
+        state: entry.state,
+        closedAt: entry.closedAt,
+        closedByLogin: entry.closedByLogin,
+        mergeable: entry.state === "open" ? !entry.conflict : null,
+        mergeableState: entry.conflict ? "dirty" : "clean",
     };
 }
 
@@ -122,6 +187,10 @@ function refuseReservedBranch(head: string): void {
     }
 }
 
+const alreadyExists = (head: string): boolean =>
+    head === FAKE_PULL_REQUEST_MERGED_BRANCH ||
+    head === FAKE_PULL_REQUEST_CLOSED_BRANCH;
+
 /**
  * Stands in for the GitHub App while the API runs against the emulator. The logins in
  * `SAMPLE_COLLABORATOR_ROLES` get their listed permission; everyone else is an admin, so
@@ -130,6 +199,56 @@ function refuseReservedBranch(head: string): void {
 export function createGithubFakeClient(
     permissionCache: GithubPermissionCache = githubPermissionCache
 ): GithubClient {
+    // One process answers in dev and in the e2e run; a second one would keep its own copy.
+    const pullRequests = new Map<string, FakePullRequestState>();
+
+    function remember(
+        repo: GithubRepositoryRef,
+        sample: SampleRepository,
+        input: { head: string; base?: string; title?: string; draft?: boolean }
+    ): FakePullRequestState {
+        const key = stateKey(repo, numberFor(input.head));
+        const known = pullRequests.get(key);
+        if (known !== undefined) {
+            return known;
+        }
+        const created = initialState(sample, input);
+        pullRequests.set(key, created);
+        return created;
+    }
+
+    function recall(
+        repo: GithubRepositoryRef,
+        number: number
+    ): FakePullRequestState {
+        const sample = findSample(repo);
+        const known = pullRequests.get(stateKey(repo, number));
+        if (known !== undefined) {
+            return known;
+        }
+        const head = RESERVED_BRANCHES.find(
+            (branch) => numberFor(branch) === number
+        );
+        if (head === undefined) {
+            throw new GithubApiError("not_found", HTTP_STATUS.NOT_FOUND);
+        }
+        return remember(repo, sample, { head });
+    }
+
+    function writable(
+        repo: GithubRepositoryRef,
+        number: number
+    ): FakePullRequestState {
+        const entry = recall(repo, number);
+        if (entry.head === FAKE_PULL_REQUEST_PERMISSION_BRANCH) {
+            throw new GithubApiError(
+                "permission_denied",
+                HTTP_STATUS.FORBIDDEN
+            );
+        }
+        return entry;
+    }
+
     return {
         listInstallationRepositories() {
             return settle(() =>
@@ -180,7 +299,13 @@ export function createGithubFakeClient(
             return settle(() => {
                 const sample = findSample(repo);
                 refuseReservedBranch(input.head);
-                return fakePullRequest(repo, sample, input);
+                if (alreadyExists(input.head)) {
+                    throw new GithubApiError(
+                        "unprocessable",
+                        HTTP_STATUS.UNPROCESSABLE_ENTITY
+                    );
+                }
+                return toGithubPullRequest(repo, remember(repo, sample, input));
             });
         },
 
@@ -189,11 +314,121 @@ export function createGithubFakeClient(
                 const sample = findSample(repo);
                 if (
                     head === FAKE_PULL_REQUEST_PERMISSION_BRANCH ||
+                    head === FAKE_PULL_REQUEST_REJECTED_BRANCH ||
+                    alreadyExists(head)
+                ) {
+                    return null;
+                }
+                const entry = remember(repo, sample, { head });
+                return entry.state === "open"
+                    ? toGithubPullRequest(repo, entry)
+                    : null;
+            });
+        },
+
+        findLatestPullRequest(repo, head) {
+            return settle(() => {
+                const sample = findSample(repo);
+                if (
+                    head === FAKE_PULL_REQUEST_PERMISSION_BRANCH ||
                     head === FAKE_PULL_REQUEST_REJECTED_BRANCH
                 ) {
                     return null;
                 }
-                return fakePullRequest(repo, sample, { head });
+                const entry = pullRequests.get(stateKey(repo, numberFor(head)));
+                if (entry === undefined && !alreadyExists(head)) {
+                    return null;
+                }
+                return toGithubPullRequest(
+                    repo,
+                    entry ?? remember(repo, sample, { head })
+                );
+            });
+        },
+
+        getPullRequest(repo, number) {
+            return settle(() =>
+                toGithubPullRequest(repo, recall(repo, number))
+            );
+        },
+
+        compareBehindBy(repo, _base, headSha) {
+            return settle(() => {
+                findSample(repo);
+                const entry = [...pullRequests.values()].find(
+                    (candidate) => candidate.headSha === headSha
+                );
+                return entry?.behindBy ?? 0;
+            });
+        },
+
+        listCheckSuites(repo, sha) {
+            return settle(() => {
+                findSample(repo);
+                const entry = [...pullRequests.values()].find(
+                    (candidate) => candidate.headSha === sha
+                );
+                return [
+                    {
+                        app: "fake-ci",
+                        name: "Fake CI",
+                        conclusion:
+                            entry?.head ===
+                            FAKE_PULL_REQUEST_CHECKS_FAILING_BRANCH
+                                ? "failure"
+                                : "success",
+                        headSha: sha,
+                        at: new Date().toISOString(),
+                    },
+                ];
+            });
+        },
+
+        markReadyForReview(repo, nodeId) {
+            return settle(() => {
+                const number = Number.parseInt(
+                    nodeId.replace("fake-node-", ""),
+                    10
+                );
+                writable(repo, number).draft = false;
+            });
+        },
+
+        updatePullRequestBranch(repo, number, expectedHeadSha) {
+            return settle(() => {
+                const entry = writable(repo, number);
+                if (entry.headSha !== expectedHeadSha || entry.conflict) {
+                    throw new GithubApiError(
+                        "unprocessable",
+                        HTTP_STATUS.UNPROCESSABLE_ENTITY
+                    );
+                }
+                entry.behindBy = 0;
+                entry.headSha = sha1(`head:${entry.head}:updated`);
+            });
+        },
+
+        mergePullRequest(repo, number, input) {
+            return settle(() => {
+                const entry = writable(repo, number);
+                if (
+                    entry.head === FAKE_PULL_REQUEST_HEAD_MOVED_BRANCH ||
+                    entry.headSha !== input.sha
+                ) {
+                    throw new GithubApiError(
+                        "head_changed",
+                        HTTP_STATUS.CONFLICT
+                    );
+                }
+                if (entry.draft || entry.conflict || entry.state !== "open") {
+                    throw new GithubApiError(
+                        "not_mergeable",
+                        HTTP_STATUS.METHOD_NOT_ALLOWED
+                    );
+                }
+                entry.state = "merged";
+                entry.closedAt = new Date().toISOString();
+                entry.closedByLogin = FAKE_BOT_LOGIN;
             });
         },
     };

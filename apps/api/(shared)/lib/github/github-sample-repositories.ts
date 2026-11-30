@@ -66,8 +66,10 @@ stages:
     model: haiku
     effort: low
     onPrComment: /mediate
+    onConflict: /resolve-conflicts
     pullRequest:
       draft: true
+      mergeMethod: merge
 
 limits:
   maxReworkLoops: 2
@@ -353,7 +355,8 @@ export const SAMPLE_BOARD_CONFIGS = {
                 model: "haiku",
                 effort: "low",
                 onPrComment: "/mediate",
-                pullRequest: { draft: true },
+                onConflict: "/resolve-conflicts",
+                pullRequest: { draft: true, mergeMethod: "merge" },
             },
         ],
         limits: {

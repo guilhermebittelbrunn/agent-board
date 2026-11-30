@@ -14,6 +14,9 @@ import {
 const client = createGithubFakeClient(createGithubPermissionCache());
 
 const MAX_FAKE_NUMBER = 9999;
+const HEX_SHA_LENGTH = 40;
+const HASH_PREFIX_LENGTH = 8;
+const UNSEEN_NUMBER = 424_242;
 const repo = (name: string) => ({
     installationId: 1,
     owner: "agent-board-demo",
@@ -276,5 +279,198 @@ describe("githubFakeClient pull requests", () => {
         await expect(
             client.createPullRequest(repo("other"), input("feat/x"))
         ).rejects.toMatchObject({ kind: "not_found" });
+    });
+});
+
+describe("githubFakeClient pull request state", () => {
+    const sample = repo("sample-app");
+    const open = async (head: string) => {
+        const created = await client.createPullRequest(sample, {
+            head,
+            base: "main",
+            title: head,
+            body: "",
+            draft: true,
+        });
+        return created;
+    };
+
+    it("starts a branch with no reserved name open, clean and up to date with the base", async () => {
+        const created = await open("feat/plain-state");
+        const read = await client.getPullRequest(sample, created.number);
+
+        expect(read).toMatchObject({
+            state: "open",
+            draft: true,
+            mergeable: true,
+            mergeableState: "clean",
+        });
+        expect(await client.compareBehindBy(sample, "main", read.headSha)).toBe(
+            0
+        );
+        const suites = await client.listCheckSuites(sample, read.headSha);
+        expect(suites.map((suite) => suite.conclusion)).toEqual(["success"]);
+    });
+
+    it("keeps the draft flag off after marking ready", async () => {
+        const created = await open("feat/ready-state");
+
+        await client.markReadyForReview(sample, created.nodeId ?? "");
+
+        expect(
+            (await client.getPullRequest(sample, created.number)).draft
+        ).toBe(false);
+    });
+
+    it("is behind by two commits until the branch is updated, which changes the head", async () => {
+        const created = await open("feat/qa-pr-behind");
+        expect(
+            await client.compareBehindBy(sample, "main", created.headSha)
+        ).toBe(2);
+
+        await client.updatePullRequestBranch(
+            sample,
+            created.number,
+            created.headSha
+        );
+
+        const after = await client.getPullRequest(sample, created.number);
+        expect(after.headSha).not.toBe(created.headSha);
+        expect(
+            await client.compareBehindBy(sample, "main", after.headSha)
+        ).toBe(0);
+    });
+
+    it("refuses to update with a stale head", async () => {
+        const created = await open("feat/stale-head");
+
+        await expect(
+            client.updatePullRequestBranch(
+                sample,
+                created.number,
+                "0".repeat(HEX_SHA_LENGTH)
+            )
+        ).rejects.toMatchObject({ kind: "unprocessable" });
+    });
+
+    it("answers a conflict on the conflict branch", async () => {
+        const created = await open("feat/qa-pr-conflict");
+        const read = await client.getPullRequest(sample, created.number);
+
+        expect(read).toMatchObject({
+            mergeable: false,
+            mergeableState: "dirty",
+        });
+    });
+
+    it("fails the checks of the failing branch", async () => {
+        const created = await open("feat/qa-pr-checks-failing");
+
+        const suites = await client.listCheckSuites(sample, created.headSha);
+
+        expect(suites.map((suite) => suite.conclusion)).toEqual(["failure"]);
+    });
+
+    it("answers 409 on the merge of the head-moved branch", async () => {
+        const created = await open("feat/qa-pr-head-moved");
+
+        await expect(
+            client.mergePullRequest(sample, created.number, {
+                sha: created.headSha,
+                method: "merge",
+            })
+        ).rejects.toMatchObject({ kind: "head_changed" });
+    });
+
+    it("merges and then reports the pull request merged", async () => {
+        const created = await open("feat/merge-state");
+        await client.markReadyForReview(sample, created.nodeId ?? "");
+
+        await client.mergePullRequest(sample, created.number, {
+            sha: created.headSha,
+            method: "squash",
+        });
+
+        expect(
+            await client.getPullRequest(sample, created.number)
+        ).toMatchObject({
+            state: "merged",
+        });
+    });
+
+    it("refuses to merge a draft", async () => {
+        const created = await open("feat/draft-merge");
+
+        await expect(
+            client.mergePullRequest(sample, created.number, {
+                sha: created.headSha,
+                method: "merge",
+            })
+        ).rejects.toMatchObject({ kind: "not_mergeable" });
+    });
+
+    it("refuses creation but finds the merged and the closed pull request of their branches", async () => {
+        await expect(open("feat/qa-pr-merged")).rejects.toMatchObject({
+            kind: "unprocessable",
+        });
+        await expect(open("feat/qa-pr-closed")).rejects.toMatchObject({
+            kind: "unprocessable",
+        });
+        expect(
+            await client.findOpenPullRequest(sample, "feat/qa-pr-merged")
+        ).toBeNull();
+
+        const merged = await client.findLatestPullRequest(
+            sample,
+            "feat/qa-pr-merged"
+        );
+        const closed = await client.findLatestPullRequest(
+            sample,
+            "feat/qa-pr-closed"
+        );
+
+        expect(merged).toMatchObject({
+            state: "merged",
+            closedByLogin: "octo-merger",
+        });
+        expect(closed).toMatchObject({ state: "closed", closedByLogin: null });
+    });
+
+    it("finds nothing for a branch that never had a pull request", async () => {
+        expect(
+            await client.findLatestPullRequest(sample, "feat/never")
+        ).toBeNull();
+    });
+
+    it("answers 403 on the writes of the permission branch", async () => {
+        const number =
+            (Number.parseInt(
+                createHash("sha1")
+                    .update("feat/qa-pr-permission")
+                    .digest("hex")
+                    .slice(0, HASH_PREFIX_LENGTH),
+                16
+            ) %
+                MAX_FAKE_NUMBER) +
+            1;
+        const read = await client.getPullRequest(sample, number);
+
+        await expect(
+            client.mergePullRequest(sample, number, {
+                sha: read.headSha,
+                method: "merge",
+            })
+        ).rejects.toMatchObject({ kind: "permission_denied" });
+        await expect(
+            client.markReadyForReview(sample, read.nodeId ?? "")
+        ).rejects.toMatchObject({ kind: "permission_denied" });
+    });
+
+    it("does not know a number that was never seen", async () => {
+        await expect(
+            client.getPullRequest(sample, UNSEEN_NUMBER)
+        ).rejects.toMatchObject({
+            kind: "not_found",
+        });
     });
 });

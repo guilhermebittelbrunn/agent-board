@@ -451,6 +451,12 @@ describe("pull requests", () => {
             baseRef: "main",
             headSha: "abc",
             commits: 3,
+            nodeId: null,
+            state: "open",
+            closedAt: null,
+            closedByLogin: null,
+            mergeable: null,
+            mergeableState: null,
         });
     });
 
@@ -489,5 +495,190 @@ describe("pull requests", () => {
         expect(
             await client().findOpenPullRequest(REPO, "feat/none")
         ).toBeNull();
+    });
+});
+
+describe("pull request reads and actions", () => {
+    const REPO_PATH = `/repos/${REPO.owner}/${REPO.name}`;
+    const PR_NUMBER = 12;
+    const SHA_LENGTH = 40;
+    const SHA = "a".repeat(SHA_LENGTH);
+    const FULL = {
+        number: 12,
+        html_url: "https://github.com/octo/repo/pull/12",
+        title: "Login",
+        draft: false,
+        head: { ref: "feat/login", sha: SHA },
+        base: { ref: "main" },
+        commits: 3,
+        node_id: "PR_node",
+        state: "closed",
+        merged: true,
+        merged_at: "2026-11-29T10:00:00Z",
+        merged_by: { login: "octocat" },
+        closed_at: "2026-11-29T10:00:00Z",
+        mergeable: false,
+        mergeable_state: "dirty",
+    };
+    const lastCall = () => fetchMock.mock.calls.at(-1) as [string, RequestInit];
+
+    it("reads a pull request by number with the merge fields", async () => {
+        routes.push(on(`${REPO_PATH}/pulls/12`, () => json(FULL)));
+
+        const found = await client().getPullRequest(REPO, PR_NUMBER);
+
+        expect(found).toMatchObject({
+            nodeId: "PR_node",
+            state: "merged",
+            closedByLogin: "octocat",
+            mergeable: false,
+            mergeableState: "dirty",
+        });
+    });
+
+    it("looks up the latest pull request of the branch in any state", async () => {
+        routes.push(on(`${REPO_PATH}/pulls`, () => json([FULL])));
+
+        const found = await client().findLatestPullRequest(REPO, "feat/login");
+
+        const url = new URL(lastCall()[0]);
+        expect(url.searchParams.get("state")).toBe("all");
+        expect(url.searchParams.get("per_page")).toBe("1");
+        expect(found?.state).toBe("merged");
+    });
+
+    it("counts the commits the base has and the branch does not", async () => {
+        routes.push(
+            on(`${REPO_PATH}/compare/main...${SHA}`, () =>
+                json({ behind_by: 2 })
+            )
+        );
+
+        expect(await client().compareBehindBy(REPO, "main", SHA)).toBe(2);
+    });
+
+    it("reads the check suites, skipping the ones without runs and marking the unfinished", async () => {
+        routes.push(
+            on(`${REPO_PATH}/commits/${SHA}/check-suites`, () =>
+                json({
+                    check_suites: [
+                        {
+                            head_sha: SHA,
+                            status: "completed",
+                            conclusion: "success",
+                            updated_at: "2026-11-29T10:00:00Z",
+                            latest_check_runs_count: 2,
+                            app: { slug: "ci", name: "CI" },
+                        },
+                        {
+                            head_sha: SHA,
+                            status: "queued",
+                            conclusion: null,
+                            latest_check_runs_count: 0,
+                            app: { slug: "idle", name: "Idle" },
+                        },
+                        {
+                            head_sha: SHA,
+                            status: "in_progress",
+                            conclusion: null,
+                            updated_at: "2026-11-29T10:01:00Z",
+                            latest_check_runs_count: 1,
+                            app: { slug: "lint", name: "Lint" },
+                        },
+                    ],
+                })
+            )
+        );
+
+        const suites = await client().listCheckSuites(REPO, SHA);
+
+        expect(suites.map((suite) => [suite.app, suite.conclusion])).toEqual([
+            ["ci", "success"],
+            ["lint", "in_progress"],
+        ]);
+    });
+
+    it("marks ready for review through GraphQL", async () => {
+        routes.push(on("/graphql", () => json({ data: {} })));
+
+        await client().markReadyForReview(REPO, "PR_node");
+
+        const [url, init] = lastCall();
+        expect(url).toBe(`${API}/graphql`);
+        expect(init.method).toBe("POST");
+        expect(JSON.parse(String(init.body)).variables).toEqual({
+            id: "PR_node",
+        });
+    });
+
+    it("turns a GraphQL FORBIDDEN into permission_denied and other errors into unprocessable", async () => {
+        routes.push(
+            on("/graphql", () => json({ errors: [{ type: "FORBIDDEN" }] }))
+        );
+        await expect(
+            client().markReadyForReview(REPO, "PR_node")
+        ).rejects.toMatchObject({ kind: "permission_denied" });
+
+        routes.length = 1;
+        routes.push(
+            on("/graphql", () => json({ errors: [{ type: "UNPROCESSABLE" }] }))
+        );
+        await expect(
+            client().markReadyForReview(REPO, "PR_node")
+        ).rejects.toMatchObject({ kind: "unprocessable" });
+    });
+
+    it("updates the branch with the expected head", async () => {
+        routes.push(
+            on(`${REPO_PATH}/pulls/12/update-branch`, () =>
+                json({}, { status: HTTP_STATUS.ACCEPTED })
+            )
+        );
+
+        await client().updatePullRequestBranch(REPO, PR_NUMBER, SHA);
+
+        const [, init] = lastCall();
+        expect(init.method).toBe("PUT");
+        expect(JSON.parse(String(init.body))).toEqual({
+            expected_head_sha: SHA,
+        });
+    });
+
+    it("merges with the sha and the method", async () => {
+        routes.push(
+            on(`${REPO_PATH}/pulls/12/merge`, () => json({ merged: true }))
+        );
+
+        await client().mergePullRequest(REPO, PR_NUMBER, {
+            sha: SHA,
+            method: "squash",
+        });
+
+        const [, init] = lastCall();
+        expect(init.method).toBe("PUT");
+        expect(JSON.parse(String(init.body))).toEqual({
+            sha: SHA,
+            merge_method: "squash",
+        });
+    });
+
+    it.each([
+        [HTTP_STATUS.METHOD_NOT_ALLOWED, "not_mergeable"],
+        [HTTP_STATUS.CONFLICT, "head_changed"],
+        [HTTP_STATUS.UNPROCESSABLE_ENTITY, "unprocessable"],
+        [HTTP_STATUS.FORBIDDEN, "permission_denied"],
+    ])("classifies a %s on the merge as %s", async (status, kind) => {
+        routes.push(
+            on(`${REPO_PATH}/pulls/12/merge`, () =>
+                json({ message: "no" }, { status })
+            )
+        );
+
+        await expect(
+            client().mergePullRequest(REPO, PR_NUMBER, {
+                sha: SHA,
+                method: "merge",
+            })
+        ).rejects.toMatchObject({ kind });
     });
 });
