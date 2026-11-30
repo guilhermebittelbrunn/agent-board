@@ -63,6 +63,19 @@ export const sharedUtilsTranslations = {
                 "O GitHub App do board não tem permissão para abrir pull requests neste repositório. Peça a quem administra o App para conceder Pull requests: Read and write.",
             GITHUB_PULL_REQUEST_REJECTED:
                 "O GitHub recusou a PR. Confira se a branch do card está no repositório e tem commits que a base não tem.",
+            PULL_REQUEST_NOT_OPEN: "A PR do card não está aberta.",
+            PULL_REQUEST_HEAD_CHANGED:
+                "A PR recebeu commits novos desde a última leitura. Confira e tente de novo.",
+            PULL_REQUEST_NOT_MERGEABLE:
+                "O GitHub não aceita o merge desta PR agora.",
+            PULL_REQUEST_CHECKS_NOT_PASSING:
+                "Os checks da PR ainda não passaram.",
+            PULL_REQUEST_NOT_BEHIND: "A PR já está em dia com a branch base.",
+            PULL_REQUEST_UPDATE_REJECTED:
+                "O GitHub recusou atualizar a PR. Sincronize e tente de novo.",
+            PULL_REQUEST_NOT_IN_CONFLICT: "A PR não está em conflito.",
+            PULL_REQUEST_CONFLICT_COMMAND_MISSING:
+                "O board.yml não declara um comando para resolver conflitos.",
             GITHUB_WEBHOOK_PROCESSING_FAILED:
                 "O evento do GitHub chegou, mas o board não conseguiu registrá-lo agora. O GitHub pode reenviá-lo.",
             BOARD_NOT_FOUND: "Board não encontrado.",
