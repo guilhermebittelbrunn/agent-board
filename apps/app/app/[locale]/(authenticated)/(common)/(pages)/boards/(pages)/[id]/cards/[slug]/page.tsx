@@ -29,7 +29,19 @@ export default async function CardDetailPage({ params }: CardDetailPageProps) {
                 }),
                 queryClient.prefetchQuery({
                     queryKey: queryKeys.boards.card(id, slug),
-                    queryFn: () => client.boardCard.findBySlug(id, slug),
+                    queryFn: async () => {
+                        const answer =
+                            await client.boardCard.findBySlugIfChanged(
+                                id,
+                                slug,
+                                null
+                            );
+                        queryClient.setQueryData(
+                            queryKeys.boards.cardCursor(id, slug),
+                            answer.revision
+                        );
+                        return answer.card;
+                    },
                 }),
                 queryClient.prefetchQuery({
                     queryKey: queryKeys.boards.cardEvents(id, slug),
