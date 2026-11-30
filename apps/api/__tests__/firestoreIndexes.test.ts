@@ -35,6 +35,17 @@ describe("firestore.indexes.json", () => {
         });
     });
 
+    it("declares the index the changed-cards read depends on", () => {
+        expect(indexes).toContainEqual({
+            collectionGroup: "card",
+            queryScope: "COLLECTION",
+            fields: [
+                { fieldPath: "boardId", order: "ASCENDING" },
+                { fieldPath: "updatedAt", order: "ASCENDING" },
+            ],
+        });
+    });
+
     it("declares no index for a collection the API no longer reads", () => {
         const collections = new Set(
             indexes.map((index) => index.collectionGroup)
