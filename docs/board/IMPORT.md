@@ -45,6 +45,7 @@ Schema: `packages/kanban-contract/src/boardConfig.ts`. Modelo comentado: [`kit/.
 | `specAuthoring.runners` | `local, cloud` | Executores permitidos para a escrita |
 | `specAuthoring.path` | `specs/features/{slug}.md` | Onde o agente grava a spec na branch do card; precisa conter `{slug}` |
 | `limits.maxReworkLoops` | `2` | 0–5; depois disso o card fica *aguardando você* |
+| `limits.maxStageRetries` | `1` | 0–3; novas tentativas automáticas de uma etapa que falha. 0 desliga |
 | `limits.maxTurnsPerStage` | `200` | Limite de turnos por execução |
 | `environment.install` | — | Comando de instalação |
 | `environment.setupScript` | — | Script de preparo do ambiente de nuvem |
