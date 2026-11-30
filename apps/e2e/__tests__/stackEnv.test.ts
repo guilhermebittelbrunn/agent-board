@@ -103,6 +103,39 @@ describe("buildStackEnv", () => {
     });
 });
 
+describe("buildStackEnv with the emulators of an isolated stack", () => {
+    it("points both apps at the given emulator hosts, storage included", () => {
+        writeEnv("api", ".env.example", ['SENDER_ADDRESS=""']);
+
+        const env = buildStackEnv("api", {
+            appsRoot,
+            urls,
+            emulators: {
+                auth: "127.0.0.1:41231",
+                firestore: "127.0.0.1:41232",
+                storage: "127.0.0.1:41234",
+            },
+        });
+
+        expect(env).toMatchObject({
+            FIRESTORE_EMULATOR_HOST: "127.0.0.1:41232",
+            FIREBASE_AUTH_EMULATOR_HOST: "127.0.0.1:41231",
+            NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_HOST: "127.0.0.1:41231",
+            FIREBASE_STORAGE_EMULATOR_HOST: "127.0.0.1:41234",
+        });
+    });
+
+    it("keeps the hosts of firebase.json without the option", () => {
+        writeEnv("api", ".env.example", ['SENDER_ADDRESS=""']);
+
+        const env = buildStackEnv("api", { appsRoot, urls });
+
+        expect(env.FIRESTORE_EMULATOR_HOST).toBe("127.0.0.1:8080");
+        expect(env.FIREBASE_AUTH_EMULATOR_HOST).toBe("127.0.0.1:9099");
+        expect(env.FIREBASE_STORAGE_EMULATOR_HOST).toBeUndefined();
+    });
+});
+
 describe("assertEmulatorTarget", () => {
     const emulated = {
         FIRESTORE_EMULATOR_HOST: "127.0.0.1:8080",
