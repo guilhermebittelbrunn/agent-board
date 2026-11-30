@@ -34,9 +34,11 @@ Nesta etapa, em resumo:
 ## Passo 2 — Trazer a base
 
 1. `git fetch origin <base>`.
-2. `git merge --no-ff origin/<base>`. **Nunca** `git rebase` e nunca push forçado: a PR já está publicada e
-   o histórico dela não se reescreve.
-3. Se o merge não gerar conflito (a base já entrou por outro caminho), vá direto ao Passo 4.
+2. `git merge --no-ff --no-commit origin/<base>`. O `--no-commit` deixa o commit para o Passo 4 e evita que
+   o git abra um editor sem ninguém no teclado. **Nunca** `git rebase` e nunca push forçado: a PR já está
+   publicada e o histórico dela não se reescreve.
+3. Se o git responder `Already up to date`, a base já está na branch: termine com `success` sem commit e diga
+   isso no `summary`. Se o merge não gerar conflito, vá direto ao Passo 4.
 
 ## Passo 3 — Resolver
 
