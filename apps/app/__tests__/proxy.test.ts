@@ -428,3 +428,26 @@ describe("proxy forwarded headers", () => {
         );
     });
 });
+
+describe("proxy open paths", () => {
+    it("opens the service unavailable page to an anonymous visitor", async () => {
+        const response = await proxy(anonymous("/pt-br/unavailable"));
+
+        expect(locationOf(response)).toBeNull();
+    });
+
+    it("keeps a signed-in visitor on the service unavailable page, with its query", async () => {
+        const response = await proxy(
+            signedIn("/pt-br/unavailable?from=%2Fpt-br%2Fboards%2Fb1")
+        );
+
+        expect(locationOf(response)).toBeNull();
+        expect(sessionCheckMock).not.toHaveBeenCalled();
+    });
+
+    it("does not open a path that merely starts with the same name", async () => {
+        const response = await proxy(anonymous("/pt-br/unavailable-later"));
+
+        expect(locationOf(response)).toContain("/pt-br/sign-in");
+    });
+});

@@ -11,7 +11,9 @@ import { isAlreadyExistsError } from "../infra/firestore-errors";
 import {
     type BoardBacklogSyncInput,
     type BoardRecordInput,
+    type BoardSyncState,
     boardMapper,
+    toBoardSyncState,
 } from "../mappers/board.mapper";
 import {
     BOARD_MEMBER_TABLE,
@@ -33,6 +35,24 @@ class BoardRepository extends BaseRepository<BoardDTO> {
         return this.db
             .collection(this.table)
             .where("ownerUserId", "==", userId);
+    }
+
+    /** The board and its counters, in the single read the guard pays for. */
+    async findWithSync(
+        id: string
+    ): Promise<{ board: BoardDTO; sync: BoardSyncState } | null> {
+        if (!isUsableDocumentId(id)) {
+            return null;
+        }
+        const snapshot = await this.db.collection(this.table).doc(id).get();
+        const data = snapshot.data() as Record<string, unknown> | undefined;
+        if (!(snapshot.exists && data) || data.deletedAt != null) {
+            return null;
+        }
+        return {
+            board: this.toDTO(snapshot.id, data),
+            sync: toBoardSyncState(data),
+        };
     }
 
     /** The boards behind these ids, skipping the ones that are gone. */

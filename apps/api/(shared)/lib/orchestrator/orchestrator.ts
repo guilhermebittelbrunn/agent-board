@@ -21,6 +21,7 @@ import {
 } from "@/(shared)/lib/pull-request/pull-request-events";
 import { ensurePullRequest } from "@/(shared)/lib/pull-request/pull-request-open";
 import { findUnclaimed } from "@/(shared)/lib/runner/runner-claim";
+import type { BoardSyncState } from "@/(shared)/mappers/board.mapper";
 import { type CardRecord, cardIdFor } from "@/(shared)/mappers/card.mapper";
 import type { RunRecord } from "@/(shared)/mappers/run.mapper";
 import { cardRepository } from "@/(shared)/repositories/card.repository";
@@ -483,13 +484,32 @@ async function recordReport(
     }
 }
 
+/** A board counted with no live run costs no query; a count off from the runs is written back. */
+async function liveRunsOf(
+    board: Board,
+    sync: BoardSyncState | null
+): Promise<RunRecord[]> {
+    if (sync?.activeRunCount === 0) {
+        return [];
+    }
+    const runs = await runRepository.listActiveByBoard(board.id);
+    if (sync !== null && sync.activeRunCount !== runs.length) {
+        await runRepository.reconcileActiveCount(board.id);
+    }
+    return runs;
+}
+
 /**
  * What depends on the clock rather than on a request: runs past their deadline, and the
  * results an executor collects by itself. It runs at the start of every board read, which
  * stands in for a scheduler the free plans do not offer.
  */
-export async function tick(board: Board, now = new Date()): Promise<void> {
-    const runs = await runRepository.listActiveByBoard(board.id);
+export async function tick(
+    board: Board,
+    now = new Date(),
+    sync: BoardSyncState | null = null
+): Promise<void> {
+    const runs = await liveRunsOf(board, sync);
     if (runs.length === 0) {
         return;
     }

@@ -30,7 +30,20 @@ export default async function BoardPage({ params }: BoardPageProps) {
                 }),
                 queryClient.prefetchQuery({
                     queryKey: queryKeys.boards.cards(id),
-                    queryFn: () => client.boardCard.list(id),
+                    queryFn: async () => {
+                        const changes = await client.boardCard.listChanges(
+                            id,
+                            null
+                        );
+                        queryClient.setQueryData(
+                            queryKeys.boards.cardsCursor(id),
+                            {
+                                revision: changes.meta.revision,
+                                since: changes.meta.at,
+                            }
+                        );
+                        return changes.cards;
+                    },
                 }),
             ]);
         }

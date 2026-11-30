@@ -1,5 +1,6 @@
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import { logEvent } from "@repo/shared/utils/helpers/log";
+import { withFirestoreQuota } from "@/(shared)/lib/firestore-quota";
 import { githubWebhookSecret } from "@/(shared)/lib/github/github-app-config";
 import { githubAppNotConfiguredResponse } from "@/(shared)/lib/github/github-errors";
 import { applyWebhookEvent } from "@/(shared)/lib/github/github-webhook-events";
@@ -29,7 +30,7 @@ function parseJson(body: Buffer): unknown {
     }
 }
 
-export async function POST(req: Request) {
+export const POST = withFirestoreQuota(async (req: Request) => {
     const secret = githubWebhookSecret(env);
     if (!secret) {
         return githubAppNotConfiguredResponse();
@@ -96,4 +97,4 @@ export async function POST(req: Request) {
         handled,
     });
     return Response.json({ data: { handled } });
-}
+});

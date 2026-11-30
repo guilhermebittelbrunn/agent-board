@@ -18,6 +18,7 @@ import {
     cycleMapper,
 } from "../mappers/cycle.mapper";
 import { BaseRepository } from "./base.repository";
+import { bumpBoardInTransaction } from "./board-revision";
 
 const BOARD_TABLE = "board";
 
@@ -160,11 +161,10 @@ class CycleRepository extends BaseRepository<CycleRecord> {
                     deletedAt: null,
                 };
                 transaction.set(cycleRef, document);
-                if (!lockHeld) {
-                    transaction.update(boardRef, {
-                        runningCycleId: cycleRef.id,
-                    });
-                }
+                bumpBoardInTransaction(transaction, this.db, cycle.boardId, {
+                    now,
+                    extra: lockHeld ? {} : { runningCycleId: cycleRef.id },
+                });
                 return {
                     ok: true,
                     cycle: this.toDTO(cycleRef.id, document),
@@ -204,12 +204,12 @@ class CycleRepository extends BaseRepository<CycleRecord> {
                 updatedAt: now,
             };
             transaction.update(cycleRef, patch);
-            if (
-                decided.ended &&
-                boardSnap.data()?.runningCycleId === stored.id
-            ) {
-                transaction.update(boardRef, { runningCycleId: null });
-            }
+            const releasesLock =
+                decided.ended && boardSnap.data()?.runningCycleId === stored.id;
+            bumpBoardInTransaction(transaction, this.db, stored.boardId, {
+                now,
+                extra: releasesLock ? { runningCycleId: null } : {},
+            });
             return {
                 cycle: {
                     ...stored,
@@ -260,7 +260,10 @@ class CycleRepository extends BaseRepository<CycleRecord> {
                 startedAt: now,
                 updatedAt: now,
             });
-            transaction.update(boardRef, { runningCycleId: next.id });
+            bumpBoardInTransaction(transaction, this.db, boardId, {
+                now,
+                extra: { runningCycleId: next.id },
+            });
             return next.id;
         });
     }
@@ -301,9 +304,13 @@ class CycleRepository extends BaseRepository<CycleRecord> {
                     finishedAt: now,
                     updatedAt: now,
                 });
-                if (boardSnap.data()?.runningCycleId === stored.id) {
-                    transaction.update(boardRef, { runningCycleId: null });
-                }
+                bumpBoardInTransaction(transaction, this.db, input.boardId, {
+                    now,
+                    extra:
+                        boardSnap.data()?.runningCycleId === stored.id
+                            ? { runningCycleId: null }
+                            : {},
+                });
                 return {
                     ok: true,
                     wasRunning: stored.status === "running",

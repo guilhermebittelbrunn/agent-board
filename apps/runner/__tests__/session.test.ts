@@ -250,11 +250,11 @@ describe("parseArgs", () => {
         });
     });
 
-    it("starts with acceptEdits, claude and a 10 s poll by default", () => {
+    it("starts with acceptEdits, claude and a 30 s poll by default", () => {
         expect(parseArgs(["start", "--home", "h"], env, "/w")).toMatchObject({
             command: "start",
             home: "/w/h",
-            pollIntervalMs: 10_000,
+            pollIntervalMs: 30_000,
             repoBase: "https://github.com",
             keepWorktrees: false,
             agent: { command: "claude", args: [] },
