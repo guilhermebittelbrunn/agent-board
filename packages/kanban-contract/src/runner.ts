@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { StageConfig } from "./boardConfig";
+import type { RunKind } from "./run";
 
 export const RUNNER_TOKEN_PREFIX = "kbl_";
 const MINUTE_MS = 60_000;
@@ -85,7 +86,9 @@ export type RunnerFinishInput = z.infer<typeof runnerFinishSchema>;
  */
 export type RunnerJob = {
     runId: string;
+    kind: RunKind;
     boardId: string;
+    /** The `--board` target: the card, or the discovery when `kind` is `discovery`. */
     cardId: string;
     slug: string;
     stageKey: string;
@@ -100,6 +103,7 @@ export type RunnerJob = {
     deadlineAt: string;
     runToken: string;
     cycleId: string | null;
+    discovery: { webSearch: boolean } | null;
 };
 
 export type RunnerRegisterResult = {
