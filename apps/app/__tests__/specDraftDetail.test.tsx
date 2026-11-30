@@ -79,6 +79,7 @@ const draft = (overrides: Partial<CardDTO> = {}): CardDTO =>
             ],
             requestedBy: { userId: "u1", login: "octo" },
             requestedAt: "2026-11-27T08:00:00.000Z",
+            proposal: null,
         },
         lastRun: {
             id: "run-1",

@@ -23,6 +23,9 @@ export const RUN_END_REASONS = [
 ] as const;
 export type RunEndReason = (typeof RUN_END_REASONS)[number];
 
+export const RUN_KINDS = ["card", "discovery"] as const;
+export type RunKind = (typeof RUN_KINDS)[number];
+
 export const RUN_TRIGGERS = [
     "drag",
     "rerun",
@@ -33,6 +36,7 @@ export const RUN_TRIGGERS = [
     "pr_conflict",
     "cycle",
     "retry",
+    "discovery",
 ] as const;
 export type RunTrigger = (typeof RUN_TRIGGERS)[number];
 
@@ -76,6 +80,7 @@ type StageSettings = BoardConfig["stages"][number];
  */
 export type StageDispatch = {
     runId: string;
+    kind: RunKind;
     boardId: string;
     cardId: string;
     slug: string;

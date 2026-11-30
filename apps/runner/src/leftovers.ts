@@ -7,6 +7,7 @@ import {
     writeFile,
 } from "node:fs/promises";
 import path from "node:path";
+import type { RunnerJob } from "@repo/kanban-contract";
 import { runGit } from "./git.ts";
 import type { RunnerIdentity } from "./report.ts";
 
@@ -54,6 +55,8 @@ export type LeftoverRun = {
     stageKey: string;
     command: string;
     slug: string;
+    /** Absent in a run file written before discoveries existed, which means a card run. */
+    kind?: RunnerJob["kind"];
     runToken: string;
     /** The runner that took the run; the one cleaning up may be another runner of the folder. */
     runner?: RunnerIdentity;

@@ -28,9 +28,15 @@ export type AgentPermissions =
  * `--cycle` tells the agent nobody answers before the cycle ends, so it decides on its own.
  */
 export function buildPrompt(job: RunnerJob): string {
-    const prompt = `${job.command} ${job.slug} --board ${job.cardId}`;
+    const prompt =
+        job.kind === "discovery"
+            ? `${job.command} --board ${job.cardId}`
+            : `${job.command} ${job.slug} --board ${job.cardId}`;
     return job.cycleId === null ? prompt : `${prompt} --cycle ${job.cycleId}`;
 }
+
+const GIT_WRITE_TOOLS = ["Bash(git commit:*)", "Bash(git push:*)"];
+const WEB_TOOLS = ["WebSearch", "WebFetch"];
 
 /**
  * What board mode needs whatever the repository allows: the tools of the `kanban` server the
@@ -38,7 +44,14 @@ export function buildPrompt(job: RunnerJob): string {
  * stage. A repository's allow list rarely names either, and without them the session can
  * neither read its card nor close it.
  */
-export function boardModeTools(job: Pick<RunnerJob, "branch">): string[] {
+export function boardModeTools(
+    job: Pick<RunnerJob, "branch" | "kind" | "discovery">
+): string[] {
+    if (job.kind === "discovery") {
+        return job.discovery?.webSearch
+            ? ["mcp__kanban", ...WEB_TOOLS]
+            : ["mcp__kanban"];
+    }
     return [
         "mcp__kanban",
         "Bash(git add:*)",
@@ -47,6 +60,22 @@ export function boardModeTools(job: Pick<RunnerJob, "branch">): string[] {
         `Bash(git push origin ${job.branch})`,
         `Bash(git push -u origin ${job.branch})`,
     ];
+}
+
+/**
+ * A discovery reads the repository and reports through `propose_spec`: it never commits, and
+ * it only searches the web when the person asked for it and the board allows it. A denial
+ * holds in every permission mode, `--dangerously-skip-permissions` included.
+ */
+export function deniedTools(
+    job: Pick<RunnerJob, "kind" | "discovery">
+): string[] {
+    if (job.kind !== "discovery") {
+        return [];
+    }
+    return job.discovery?.webSearch
+        ? GIT_WRITE_TOOLS
+        : [...GIT_WRITE_TOOLS, ...WEB_TOOLS];
 }
 
 /**
@@ -79,8 +108,11 @@ export function buildAgentArgs(
         "--append-system-prompt",
         FOREGROUND_SUBAGENTS_PROMPT,
     ];
+    const denied = deniedTools(job);
+    // `--disallowedTools` takes every argument after it, so it comes before the next flag.
+    const denial = denied.length === 0 ? [] : ["--disallowedTools", ...denied];
     if (permissions.mode === "skip") {
-        return [...args, "--dangerously-skip-permissions"];
+        return [...args, ...denial, "--dangerously-skip-permissions"];
     }
     const allowed = [
         ...new Set([...boardModeTools(job), ...permissions.allow]),
@@ -88,6 +120,7 @@ export function buildAgentArgs(
     // `--allowedTools` takes every argument after it, so it has to come last.
     return [
         ...args,
+        ...denial,
         "--permission-mode",
         "acceptEdits",
         "--allowedTools",

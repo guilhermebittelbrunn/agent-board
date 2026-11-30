@@ -5,14 +5,16 @@ import { describe, expect, it } from "vitest";
 import { parseArgs } from "../src/cli.ts";
 import { isSafeJob } from "../src/job.ts";
 import {
+    boardModeTools,
     buildAgentArgs,
     buildAgentEnv,
     buildPrompt,
+    deniedTools,
     FOREGROUND_SUBAGENTS_PROMPT,
     mcpConfig,
     readAllowList,
 } from "../src/session.ts";
-import { jobFixture, SECRET } from "./fixtures.ts";
+import { discoveryJobFixture, jobFixture, SECRET } from "./fixtures.ts";
 
 const SKIP_FLAG = "--dangerously-skip-permissions";
 const BOARD_MODE_TOOLS = [
@@ -24,6 +26,7 @@ const BOARD_MODE_TOOLS = [
     "Bash(git push -u origin feat/search-cards)",
 ];
 const NOT_A_RULE = 3;
+const DENIAL_WINDOW = 4;
 
 describe("agent session", () => {
     const job = jobFixture();
@@ -312,5 +315,104 @@ describe("parseArgs", () => {
 
     it("refuses an unknown command", () => {
         expect(parseArgs(["deploy"], env, "/w").command).toBe("error");
+    });
+});
+
+describe("discovery session", () => {
+    const job = discoveryJobFixture();
+
+    it("prompts with the command and the discovery, with no slug", () => {
+        expect(buildPrompt(job)).toBe("/spec --board d1");
+        expect(buildPrompt(discoveryJobFixture({ cycleId: "Xc81" }))).toBe(
+            "/spec --board d1 --cycle Xc81"
+        );
+    });
+
+    it("allows the kanban tools and the web search it asked for, with no commit or push of any branch", () => {
+        expect(boardModeTools(job)).toEqual([
+            "mcp__kanban",
+            "WebSearch",
+            "WebFetch",
+        ]);
+        expect(
+            boardModeTools(
+                discoveryJobFixture({ discovery: { webSearch: false } })
+            )
+        ).toEqual(["mcp__kanban"]);
+        const args = buildAgentArgs(job, "/r/mcp.json", {
+            mode: "acceptEdits",
+            allow: ["Bash(pnpm test:*)"],
+        });
+        expect(args.slice(args.indexOf("--allowedTools"))).toEqual([
+            "--allowedTools",
+            "mcp__kanban",
+            "WebSearch",
+            "WebFetch",
+            "Bash(pnpm test:*)",
+        ]);
+    });
+
+    it("denies git commit and push, and lets the web through only when the discovery searches it", () => {
+        expect(deniedTools(job)).toEqual([
+            "Bash(git commit:*)",
+            "Bash(git push:*)",
+        ]);
+        expect(
+            deniedTools(
+                discoveryJobFixture({ discovery: { webSearch: false } })
+            )
+        ).toEqual([
+            "Bash(git commit:*)",
+            "Bash(git push:*)",
+            "WebSearch",
+            "WebFetch",
+        ]);
+        expect(deniedTools(jobFixture())).toEqual([]);
+    });
+
+    it("puts --disallowedTools before the next flag, so it does not swallow it, and before --allowedTools", () => {
+        const args = buildAgentArgs(job, "/r/mcp.json", {
+            mode: "acceptEdits",
+            allow: [],
+        });
+        const denied = args.indexOf("--disallowedTools");
+
+        expect(args.slice(denied, denied + DENIAL_WINDOW)).toEqual([
+            "--disallowedTools",
+            "Bash(git commit:*)",
+            "Bash(git push:*)",
+            "--permission-mode",
+        ]);
+        expect(denied).toBeLessThan(args.indexOf("--allowedTools"));
+    });
+
+    it("keeps the denial when the person skipped the permission checks", () => {
+        const args = buildAgentArgs(job, "/r/mcp.json", { mode: "skip" });
+
+        expect(args.slice(-DENIAL_WINDOW)).toEqual([
+            "--disallowedTools",
+            "Bash(git commit:*)",
+            "Bash(git push:*)",
+            SKIP_FLAG,
+        ]);
+    });
+
+    it("adds no denial to a card session", () => {
+        const args = buildAgentArgs(jobFixture(), "/r/mcp.json", {
+            mode: "skip",
+        });
+
+        expect(args).not.toContain("--disallowedTools");
+    });
+
+    it("accepts an empty slug only in a discovery", () => {
+        expect(isSafeJob(job)).toBe(true);
+        expect(isSafeJob(jobFixture({ slug: "" }))).toBe(false);
+        expect(isSafeJob(discoveryJobFixture({ slug: "search-cards" }))).toBe(
+            false
+        );
+        expect(isSafeJob(discoveryJobFixture({ kind: "other" as never }))).toBe(
+            false
+        );
     });
 });

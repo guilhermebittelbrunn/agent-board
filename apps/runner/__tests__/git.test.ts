@@ -45,6 +45,29 @@ describe("worktreePlan", () => {
         ]);
     });
 
+    it("checks out a discovery on a detached copy of the base, with no branch of its own", () => {
+        expect(
+            worktreePlan({
+                ...base,
+                branch: "discovery/d1",
+                remoteHasBranch: false,
+                detached: true,
+            })
+        ).toEqual([
+            { args: ["worktree", "prune"], cwd: base.repoDir },
+            {
+                args: [
+                    "worktree",
+                    "add",
+                    "--detach",
+                    base.worktreeDir,
+                    "origin/main",
+                ],
+                cwd: base.repoDir,
+            },
+        ]);
+    });
+
     it("removes the worktree and prunes", () => {
         const plan = removeWorktreePlan(base.repoDir, base.worktreeDir);
         expect(plan.map((step) => step.args.slice(0, 2))).toEqual([

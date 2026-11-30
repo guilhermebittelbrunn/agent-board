@@ -1,4 +1,7 @@
+import type { RunKind } from "@repo/kanban-contract";
+
 export type RunnerCurrentRunDTO = {
+    kind: RunKind;
     boardId: string;
     cardId: string;
     slug: string;

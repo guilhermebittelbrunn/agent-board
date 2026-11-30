@@ -27,6 +27,15 @@ const CARD_ID = `${BOARD_ID}__search-cards`;
 const TOKEN = `kbr_run1_${RUN_SECRET}`;
 const config = parseBoardConfig(SAMPLE_BOARD_CONFIGS.valid).data;
 
+vi.mock("@/(shared)/repositories/discovery.repository", () => ({
+    discoveryRepository: {
+        findById: vi.fn(),
+        listByBoard: vi.fn(),
+        addProposal: vi.fn(),
+        updateProposal: vi.fn(),
+    },
+}));
+
 vi.mock("@/(shared)/lib/storage", () => ({
     isStorageConfigured: () => false,
     readObject: vi.fn(),

@@ -1,7 +1,7 @@
 ---
 id: spec-discovery
 title: Descobrir specs novas pelo board
-status: proposed
+status: in-progress
 value: médio
 effort: M
 audience: time
@@ -9,8 +9,8 @@ phase: 3
 area: [packages/kanban-contract, packages/sdk, apps/api, apps/app, kit]
 depends_on: [spec-authoring]
 contends_on: [packages/kanban-contract/src/agentContract.ts]
-feature: null
-updated: 2026-11-29
+feature: spec-discovery
+updated: 2026-11-30
 ---
 
 # Descobrir specs novas pelo board
@@ -18,8 +18,8 @@ updated: 2026-11-29
 > **Resumo**
 > - **O quê:** pedir ao board uma rodada de descoberta: um agente lê o código e o backlog, olha ferramentas parecidas e devolve propostas de spec, cada uma com evidência.
 > - **Por quê:** o `/spec` já faz isso no terminal; no board, as propostas ficam junto do backlog e viram rascunho com um clique.
-> - **Status:** `proposed` · valor médio · esforço M · time
-> - **Próximo passo:** aprovar → `/analyze spec-discovery`; a `spec-authoring` está em `main` desde a PR #12
+> - **Status:** `in-progress` · valor médio · esforço M · time
+> - **Próximo passo:** `/develop spec-discovery` (plano em `docs/features/spec-discovery/analyze/plan.md`)
 
 ## Problema
 

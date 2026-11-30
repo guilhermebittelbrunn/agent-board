@@ -118,6 +118,7 @@ export const commonBoardsPageTranslations = {
             label: "Seções do board",
             board: "Quadro",
             cycles: "Ciclos",
+            discoveries: "Descobertas",
             settings: "Configuração",
             members: "Membros",
             credentials: "Minhas credenciais",
@@ -540,6 +541,150 @@ export const commonBoardsPageTranslations = {
             cancel: "Continuar rodando",
             confirm: "Parar execução",
         },
+        discoveries: {
+            loadError: "Não foi possível carregar as descobertas.",
+            title: "Descobrir specs",
+            subtitle:
+                "Um agente lê o código e o backlog, olha o que ferramentas parecidas oferecem e propõe specs novas, com as fontes. Nada entra no board sem você aceitar.",
+            new: {
+                title: "Nova descoberta",
+                sources: {
+                    label: "Onde procurar",
+                    code: "Código do repositório",
+                    backlog: "Backlog e specs atuais",
+                    web: "Pesquisa na web",
+                    webOff: "A pesquisa na web está desligada na configuração do board.",
+                    required: "Escolha ao menos um lugar para procurar.",
+                },
+                focus: {
+                    label: "Foco",
+                    balanced: "Equilibrado",
+                    product: "Produto",
+                    dx: "Experiência de dev",
+                    trust: "Confiança",
+                },
+                context: {
+                    label: "Contexto",
+                    optional: "(opcional)",
+                    placeholder:
+                        "O que está acontecendo agora? Por exemplo: vamos usar o board com mais 2 pessoas a partir de janeiro.",
+                    tooLong: "O contexto passa de {max} caracteres.",
+                },
+                count: { label: "Quantas propostas" },
+                submit: "Começar descoberta",
+                submitting: "Começando…",
+                runsOn: "Roda {command} no seu runner {runner}",
+                runsOnFake: "Roda no executor de teste, sem agente real.",
+                noRunner:
+                    "Nenhum runner seu está online. Inicie o runner para começar uma descoberta.",
+                alreadyRunning: "Já tem uma descoberta rodando neste board.",
+                started: "Descoberta na fila. As propostas aparecem aqui.",
+            },
+            history: {
+                title: "Descobertas deste board",
+                empty: "Nenhuma descoberta ainda.",
+                now: "Agora",
+                focusLine: "Foco em {focus}",
+                separator: " · ",
+                counts: {
+                    proposals: "{count} propostas",
+                    proposalsOne: "1 proposta",
+                    accepted: "{count} aceitas",
+                    acceptedOne: "1 aceita",
+                    discarded: "{count} descartadas",
+                    discardedOne: "1 descartada",
+                },
+                openAria: "Abrir a descoberta de {when}",
+            },
+            focusInline: {
+                balanced: "equilíbrio",
+                product: "produto",
+                dx: "experiência de dev",
+                trust: "confiança",
+            },
+            sourcesInline: {
+                code: "código",
+                backlog: "backlog",
+                web: "web",
+            },
+            status: {
+                running: "Pesquisando",
+                pending: "{count} para decidir",
+                failed: "Falhou",
+                done: "Concluída",
+            },
+            detail: {
+                back: "Descobertas",
+                title: "Descoberta de {when}",
+                sources: "{list}",
+                listSeparator: ", ",
+                listAnd: " e ",
+                focus: "Foco em {focus}",
+                intro: "{count} propostas. Aceitar manda a spec para Rascunhos, pronta para aprovar; refinar faz o agente perguntar antes.",
+                introOne:
+                    "1 proposta. Aceitar manda a spec para Rascunhos, pronta para aprovar; refinar faz o agente perguntar antes.",
+                waiting:
+                    "O agente está lendo o repositório. As propostas aparecem aqui conforme ficam prontas.",
+                empty: "Esta descoberta não trouxe propostas.",
+                notFound: "Descoberta não encontrada.",
+                failedTitle: "A descoberta não terminou.",
+                failed: {
+                    timeout: "Passou do tempo limite da etapa.",
+                    no_runner:
+                        "Nenhum runner seu pegou a descoberta a tempo. Inicie o runner e comece de novo.",
+                    turn_limit: "A sessão passou do limite de turnos.",
+                    agent: "O agente encerrou sem concluir.",
+                    stopped: "A descoberta foi parada.",
+                    dispatch_failed:
+                        "O board não conseguiu entregar a descoberta ao runner.",
+                    no_credential:
+                        "Nenhuma credencial sua serve a esta etapa. Veja Minhas credenciais.",
+                },
+                decided: "Já decididas",
+            },
+            proposal: {
+                status: {
+                    pending: "Para decidir",
+                    accepted: "Aceita · em Rascunhos",
+                    discarded: "Descartada",
+                },
+                evidence: {
+                    code: "No código",
+                    backlog: "No backlog",
+                    web: "Fora daqui",
+                    sources: "{count} fontes",
+                    sourcesOne: "1 fonte",
+                },
+                value: "Valor {value}",
+                effort: "esforço {effort}",
+                valueEffortSeparator: " · ",
+                values: { high: "alto", medium: "médio", low: "baixo" },
+                efforts: { small: "pequeno", medium: "médio", large: "grande" },
+                dependsOn: "Depende de: {list}",
+                accept: "Aceitar",
+                acceptRefine: "Aceitar e refinar com perguntas",
+                discard: "Descartar",
+                accepting: "Aceitando…",
+                accepted: "Proposta aceita. O rascunho está em Rascunhos.",
+                acceptedNotQueued:
+                    "Proposta aceita. O rascunho está em Rascunhos; rode a escrita de novo pela página do card.",
+                openCard: "Abrir o rascunho {title}",
+                discarded: "Proposta descartada.",
+            },
+            discard: {
+                title: "Descartar proposta",
+                description:
+                    "A proposta não volta nas próximas descobertas deste board.",
+                reason: {
+                    label: "Motivo",
+                    placeholder: "Por que esta proposta não entra?",
+                    required: "Escreva o motivo do descarte.",
+                    tooLong: "O motivo passa de {max} caracteres.",
+                },
+                confirm: "Descartar",
+                cancel: "Cancelar",
+            },
+        },
         cardDetail: {
             doneBySync:
                 "A spec já estava entregue no repositório quando o backlog foi sincronizado. Nenhuma etapa rodou no board.",
@@ -885,6 +1030,16 @@ export const commonBoardsPageTranslations = {
                 wipLimitInvalid: "Use um número inteiro de 1 a 20.",
                 readOnly: "Só o dono do board muda limites e aprovação.",
             },
+            specs: {
+                title: "Specs",
+                path: "A spec é escrita em {path} na branch do card. Ela vai para a mesma PR do código.",
+                webSearch: "Descobertas podem pesquisar na web",
+                webSearchHint:
+                    "Cada proposta traz as fontes que usou. Desligado, a descoberta olha só o código e o backlog.",
+                save: "Salvar",
+                saved: "Configuração das descobertas salva.",
+                readOnly: "Só o dono do board muda esta opção.",
+            },
             reloadResult: {
                 unchanged: "Nada mudou desde a última leitura ({sha}).",
                 updated: "Configuração atualizada para {sha}.",
@@ -924,6 +1079,7 @@ export const commonBoardsPageTranslations = {
                 online: "Online",
                 offline: "Offline",
                 busy: "Ocupado com {slug} · {stage}",
+                busyDiscovery: "Ocupado com a descoberta de specs",
                 idle: "Sem etapa em andamento",
                 offlineSince: "Sem contato desde {date}",
                 registered: "Registrado em {date}",

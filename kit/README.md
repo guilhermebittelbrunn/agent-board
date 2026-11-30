@@ -35,6 +35,14 @@ contrato: ler o pedido no `get_card`, os anexos com `get_attachment`, perguntar 
 em `specAuthoring.path` na branch do card. Sem `.claude/commands/spec.md`, o `apply.mjs` pula a seção e
 avisa.
 
+### Descoberta de specs
+
+Na página Descobertas, o board roda o mesmo comando (`/spec`) sem slug: `/spec --board <id-da-descoberta>`. O
+agente lê o repositório num checkout da base, sem branch própria, e entrega cada proposta pela ferramenta
+`propose_spec`; o runner nega `git commit` e `git push` nessa sessão. A seção "Modo board" do `/spec` deste
+kit já traz o trecho "Descoberta". Atualize o runner antes de usar a feature: um runner antigo ignora o tipo
+da execução e monta o prompt com um slug vazio.
+
 ## Etapa de PR
 
 A etapa com `pullRequest` no `board.yml` (no kit, `pr`) é a de PR: ao entrar nela, o board abre a PR da

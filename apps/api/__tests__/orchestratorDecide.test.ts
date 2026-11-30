@@ -65,6 +65,8 @@ const card = (overrides: Partial<CardRecord> = {}): CardRecord => ({
 
 const run = (overrides: Partial<RunRecord> = {}): RunRecord => ({
     id: "r1",
+    kind: "card",
+    discoveryId: null,
     boardId: "b1",
     cardId: "b1__search-cards",
     slug: "search-cards",
@@ -862,6 +864,7 @@ describe("toStageDispatch", () => {
                 "stageKey",
                 "triggeredBy",
                 "cycleId",
+                "kind",
             ].sort()
         );
     });

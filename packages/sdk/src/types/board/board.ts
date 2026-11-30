@@ -5,6 +5,7 @@ import type {
     GithubRepoRole,
 } from "@repo/kanban-contract";
 import type { BoardBacklogSyncDTO } from "./card";
+import type { BoardDiscoverySettingsDTO } from "./discovery";
 import type { BoardViewDTO } from "./member";
 import type { BoardStageSettingsDTO } from "./run";
 
@@ -36,6 +37,8 @@ export type BoardDTO = {
     backlogSync: BoardBacklogSyncDTO | null;
     /** The board's own choices per stage key; a stage without an entry has no limit nor gate. */
     stageSettings: BoardStageSettingsDTO;
+    /** Whether a discovery may search the web; on until the owner turns it off. */
+    discoverySettings: BoardDiscoverySettingsDTO;
     createdAt: string;
     updatedAt: string;
     deletedAt: string | null;

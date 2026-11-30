@@ -1,0 +1,165 @@
+import { globalTranslations } from "@repo/internationalization/translations/global";
+import type { BoardViewDTO } from "@repo/sdk/src/types";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+    cleanup,
+    fireEvent,
+    render,
+    screen,
+    waitFor,
+} from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { NewDiscoveryForm } from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/NewDiscoveryForm";
+import { runBoard } from "./runCardFixtures";
+
+const { createMock, successAlertMock, errorAlertMock } = vi.hoisted(() => ({
+    createMock: vi.fn(),
+    successAlertMock: vi.fn(),
+    errorAlertMock: vi.fn(),
+}));
+
+vi.mock("@/shared/lib/client", () => ({
+    apiClient: {
+        boardDiscovery: {
+            create: (...args: unknown[]) => createMock(...args),
+        },
+    },
+}));
+vi.mock("next/navigation", () => ({
+    useRouter: () => ({ back: vi.fn(), push: vi.fn() }),
+}));
+vi.mock("@repo/design-system/hooks/useAlert", () => ({
+    default: () => ({
+        successAlert: successAlertMock,
+        errorAlert: errorAlertMock,
+    }),
+}));
+
+const boardsDictionary =
+    globalTranslations["pt-br"].apps.app.pages.common.boards;
+const copy = boardsDictionary.discoveries.new;
+
+const board = (
+    overrides: Partial<BoardViewDTO> = {},
+    webSearch = true
+): BoardViewDTO =>
+    ({
+        ...runBoard(),
+        id: "b1",
+        discoverySettings: { webSearch },
+        ...overrides,
+    }) as BoardViewDTO;
+
+const draw = (
+    target = board(),
+    options: { hasLiveDiscovery?: boolean; runnerName?: string | null } = {}
+) => {
+    const queryClient = new QueryClient({
+        defaultOptions: {
+            queries: { retry: false },
+            mutations: { retry: false },
+        },
+    });
+    render(
+        <QueryClientProvider client={queryClient}>
+            <NewDiscoveryForm
+                board={target}
+                boardsDictionary={boardsDictionary}
+                hasLiveDiscovery={options.hasLiveDiscovery ?? false}
+                runnerName={options.runnerName ?? null}
+            />
+        </QueryClientProvider>
+    );
+};
+
+const submit = () => screen.getByRole("button", { name: copy.submit });
+
+beforeEach(() => {
+    createMock.mockReset();
+    successAlertMock.mockReset();
+    errorAlertMock.mockReset();
+    createMock.mockResolvedValue({ data: {} });
+});
+afterEach(cleanup);
+
+describe("NewDiscoveryForm", () => {
+    it("sends the starting choices: every source, balanced focus and 5 proposals", async () => {
+        draw();
+
+        fireEvent.click(submit());
+
+        await waitFor(() => expect(createMock).toHaveBeenCalledTimes(1));
+        expect(createMock).toHaveBeenCalledWith("b1", {
+            sources: ["code", "backlog", "web"],
+            context: "",
+            focus: "balanced",
+            count: 5,
+        });
+        await waitFor(() =>
+            expect(successAlertMock).toHaveBeenCalledWith(copy.started)
+        );
+    });
+
+    it("shows the required message and sends nothing when no source is left", async () => {
+        draw();
+        for (const source of ["code", "backlog", "web"] as const) {
+            fireEvent.click(
+                screen.getByRole("button", { name: copy.sources[source] })
+            );
+        }
+
+        fireEvent.click(submit());
+
+        await waitFor(() =>
+            expect(screen.getByText(copy.sources.required)).toBeTruthy()
+        );
+        expect(createMock).not.toHaveBeenCalled();
+    });
+
+    it("leaves web search out and disabled when the board turned it off", () => {
+        draw(board({}, false));
+
+        const web = screen.getByRole("button", { name: copy.sources.web });
+
+        expect((web as HTMLButtonElement).disabled).toBe(true);
+        expect(screen.getByText(copy.sources.webOff)).toBeTruthy();
+    });
+
+    it("disables the submit and explains it while another discovery is live", () => {
+        draw(board(), { hasLiveDiscovery: true });
+
+        expect((submit() as HTMLButtonElement).disabled).toBe(true);
+        expect(screen.getByText(copy.alreadyRunning)).toBeTruthy();
+    });
+
+    it("disables the submit and warns when the person has no runner", () => {
+        draw(board({ executor: null }));
+
+        expect((submit() as HTMLButtonElement).disabled).toBe(true);
+        expect(screen.getByText(copy.noRunner)).toBeTruthy();
+    });
+
+    it("keeps the choices and shows the API error when the API refuses", async () => {
+        createMock.mockRejectedValue(
+            Object.assign(new Error("DISCOVERY_ALREADY_RUNNING"), {
+                isAxiosError: true,
+                response: {
+                    status: 409,
+                    data: { error: { code: "DISCOVERY_ALREADY_RUNNING" } },
+                },
+            })
+        );
+        draw();
+        fireEvent.click(screen.getByRole("button", { name: copy.sources.web }));
+
+        fireEvent.click(submit());
+
+        await waitFor(() => expect(errorAlertMock).toHaveBeenCalled());
+        expect(successAlertMock).not.toHaveBeenCalled();
+        expect(
+            screen
+                .getByRole("button", { name: copy.sources.web })
+                .getAttribute("data-state")
+        ).toBe("off");
+    });
+});

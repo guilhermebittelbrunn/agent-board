@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { createRunnerApi } from "../src/api.ts";
 import { runJob } from "../src/run-job.ts";
-import { jobFixture, SECRET } from "./fixtures.ts";
+import { discoveryJobFixture, jobFixture, SECRET } from "./fixtures.ts";
 
 const scripts = path.resolve(
     path.dirname(fileURLToPath(import.meta.url)),
@@ -34,6 +34,9 @@ let root = "";
 function respond(call: Call): unknown {
     if (call.path.endsWith("/get_card")) {
         return { run: { stageKey: "analyze", branch: "feat/search-cards" } };
+    }
+    if (call.path.endsWith("/get_discovery")) {
+        return { discovery: { id: "d1" } };
     }
     if (call.path.endsWith("/complete_stage")) {
         const ignored = completed;
@@ -86,13 +89,13 @@ afterEach(async () => {
     }
 });
 
-async function run() {
+async function run(job = jobFixture()) {
     root = await mkdtemp(path.join(os.tmpdir(), "runner-job-"));
     const repos = path.join(root, "repos");
     execFileSync(process.execPath, [FIXTURE, repos]);
     const home = path.join(root, "home");
     process.env.AGENT_BOARD_RUNNER_TOKEN = RUNNER_TOKEN;
-    const result = await runJob(jobFixture(), {
+    const result = await runJob(job, {
         apiUrl,
         runner: { name: "qa-runner", id: "rnQa01xyz" },
         home,
@@ -157,6 +160,50 @@ describe("runJob with the stub agent and a local bare repository", () => {
         expect(closing?.body.runnerExit).toBe("exited");
         expect(String(closing?.body.summary)).toContain(
             "O agente terminou sem chamar complete_stage."
+        );
+    });
+});
+
+describe("runJob of a discovery", () => {
+    const branches = (repos: string) =>
+        execFileSync("git", ["branch", "--list"], {
+            cwd: path.join(repos, "agent-board-demo", "sample-app.git"),
+            encoding: "utf8",
+        });
+
+    it("works on a detached copy of the base, writes nothing to the repository and posts no card note", async () => {
+        const { result, repos, home } = await run(discoveryJobFixture());
+
+        expect(result).toMatchObject({ exit: "exited", turns: 3 });
+        expect(toolCalls("propose_spec")[0]?.body.summary).toBe(
+            "checkout=HEAD"
+        );
+        expect(toolCalls("post_update")).toEqual([]);
+        expect(toolCalls("get_card")).toEqual([]);
+        expect(branches(repos)).not.toContain("discovery/");
+        expect(toolCalls("complete_stage")[0]?.body).toMatchObject({
+            cardId: "d1",
+            stage: "spec",
+            outcome: "success",
+        });
+        expect(await readdir(path.join(home, "worktrees"))).toEqual([]);
+        expect(existsSync(path.join(home, "runs", "run1"))).toBe(false);
+    });
+
+    it("closes with the discovery id when the agent ends without complete_stage", async () => {
+        process.env.STUB_OUTCOME = "none";
+
+        await run(discoveryJobFixture());
+
+        const [closing] = toolCalls("complete_stage");
+        expect(closing?.body).toMatchObject({
+            cardId: "d1",
+            stage: "spec",
+            outcome: "failed",
+            runnerExit: "exited",
+        });
+        expect(String(closing?.body.summary)).toContain(
+            "começar a descoberta de novo"
         );
     });
 });

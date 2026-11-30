@@ -150,6 +150,16 @@ function toAttachment(value: unknown): CardAttachmentRecord | null {
     };
 }
 
+function toRequestProposal(value: unknown): CardRequestDTO["proposal"] {
+    const proposal = asRecord(value);
+    const discoveryId = textOrNull(proposal.discoveryId);
+    const proposalId = textOrNull(proposal.proposalId);
+    if (discoveryId === null || proposalId === null) {
+        return null;
+    }
+    return { discoveryId, proposalId, refine: proposal.refine === true };
+}
+
 function toRequest(value: unknown): CardRequestRecord | null {
     if (value == null) {
         return null;
@@ -172,6 +182,7 @@ function toRequest(value: unknown): CardRequestRecord | null {
             login: String(requestedBy.login ?? ""),
         },
         requestedAt: normalizeFirestoreInstant(request.requestedAt),
+        proposal: toRequestProposal(request.proposal),
     };
 }
 

@@ -1,5 +1,6 @@
 import type {
     BoardBacklogSyncDTO,
+    BoardDiscoverySettingsDTO,
     BoardDTO,
     BoardStageSettingsDTO,
     RepositoryBoardLink,
@@ -186,6 +187,17 @@ class BoardRepository extends BaseRepository<BoardDTO> {
             .collection(this.table)
             .doc(id)
             .update({ stageSettings, updatedAt: new Date() });
+        return this.findById(id);
+    }
+
+    async updateDiscoverySettings(
+        id: string,
+        discoverySettings: BoardDiscoverySettingsDTO
+    ): Promise<BoardDTO | null> {
+        await this.db
+            .collection(this.table)
+            .doc(id)
+            .update({ discoverySettings, updatedAt: new Date() });
         return this.findById(id);
     }
 

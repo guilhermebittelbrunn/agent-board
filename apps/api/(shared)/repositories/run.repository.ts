@@ -35,6 +35,14 @@ import {
     cycleMapper,
 } from "../mappers/cycle.mapper";
 import {
+    DISCOVERY_TABLE,
+    type DiscoveryRecord,
+    discoveryMapper,
+    type NewDiscovery,
+    newDiscoveryDocument,
+} from "../mappers/discovery.mapper";
+import {
+    type NewRun,
     newRunDocument,
     RUN_TABLE,
     type RunRecord,
@@ -71,6 +79,14 @@ export type FinishResult =
           next: FinishedNextRun | null;
           cycle: FinishedCycleItem | null;
       };
+
+export type EnqueueDiscoveryResult =
+    | OrchestratorRefusal
+    | { ok: true; discovery: DiscoveryRecord; runId: string };
+
+export type FinishDiscoveryResult =
+    | { ignored: true }
+    | { ignored: false; discoveryId: string | null };
 
 export type SetTokenResult = { ok: true; expiresAt: string } | { ok: false };
 
@@ -257,6 +273,130 @@ class RunRepository extends BaseRepository<RunRecord> {
                     { now, activeRuns: 1 }
                 );
                 return { ok: true, cardId, runId: runRef.id };
+            }
+        );
+    }
+
+    /**
+     * Creates a discovery and its run together, unless the board already has one queued or
+     * running. The live run counts for the board's quota but changes no card, so the board
+     * revision stays.
+     */
+    async enqueueDiscovery(input: {
+        discovery: NewDiscovery;
+        run: Omit<NewRun, "discoveryId" | "kind" | "branch">;
+        now: Date;
+    }): Promise<EnqueueDiscoveryResult> {
+        const { now } = input;
+        const discoveryRef = this.db.collection(DISCOVERY_TABLE).doc();
+        const runRef = this.db.collection(this.table).doc();
+        const liveQuery = this.db
+            .collection(DISCOVERY_TABLE)
+            .where("boardId", "==", input.discovery.boardId);
+        return await this.db.runTransaction(
+            async (transaction): Promise<EnqueueDiscoveryResult> => {
+                const existing = await transaction.get(liveQuery);
+                const running = existing.docs.some((docSnap) => {
+                    const data = docSnap.data();
+                    return (
+                        data.deletedAt == null &&
+                        (data.status === "queued" || data.status === "running")
+                    );
+                });
+                if (running) {
+                    return {
+                        ok: false,
+                        code: "DISCOVERY_ALREADY_RUNNING",
+                        status: HTTP_STATUS.CONFLICT,
+                    };
+                }
+                const document = newDiscoveryDocument(
+                    input.discovery,
+                    { runId: runRef.id },
+                    now
+                );
+                transaction.set(
+                    runRef,
+                    newRunDocument(
+                        {
+                            ...input.run,
+                            kind: "discovery",
+                            discoveryId: discoveryRef.id,
+                            branch: `discovery/${discoveryRef.id}`,
+                        },
+                        now
+                    )
+                );
+                transaction.set(discoveryRef, document);
+                bumpBoardInTransaction(
+                    transaction,
+                    this.db,
+                    input.discovery.boardId,
+                    { now, activeRuns: 1, revise: false }
+                );
+                return {
+                    ok: true,
+                    discovery: discoveryMapper.toDTO({
+                        id: discoveryRef.id,
+                        ...document,
+                    }),
+                    runId: runRef.id,
+                };
+            }
+        );
+    }
+
+    /**
+     * Closes a live discovery run and the discovery with it. A run that is no longer live is
+     * left alone, which is what makes a repeated result harmless.
+     */
+    async finishDiscovery(input: {
+        runId: string;
+        close: RunClose;
+        summary: string | null;
+        now: Date;
+    }): Promise<FinishDiscoveryResult> {
+        if (!isUsableDocumentId(input.runId)) {
+            return { ignored: true };
+        }
+        const { now, close } = input;
+        const runRef = this.db.collection(this.table).doc(input.runId);
+        return await this.db.runTransaction(
+            async (transaction): Promise<FinishDiscoveryResult> => {
+                const runSnap = await transaction.get(runRef);
+                const runData = runSnap.data();
+                if (!(runSnap.exists && runData && runData.active === true)) {
+                    return { ignored: true };
+                }
+                const run = this.toDTO(runSnap.id, runData);
+                transaction.update(runRef, {
+                    ...close,
+                    active: false,
+                    finishedAt: now,
+                    updatedAt: now,
+                });
+                if (run.discoveryId !== null) {
+                    transaction.update(
+                        this.db
+                            .collection(DISCOVERY_TABLE)
+                            .doc(run.discoveryId),
+                        {
+                            status:
+                                close.outcome === "success" ? "done" : "failed",
+                            endReason: close.endReason,
+                            summary: input.summary,
+                            activeRunId: null,
+                            finishedAt: now,
+                            updatedAt: now,
+                        }
+                    );
+                }
+                bumpBoardInTransaction(transaction, this.db, run.boardId, {
+                    now,
+                    activeRuns: -1,
+                    revise: false,
+                });
+                return { ignored: false, discoveryId: run.discoveryId };
             }
         );
     }
@@ -534,6 +674,21 @@ class RunRepository extends BaseRepository<RunRecord> {
                     deadlineAt: deadline,
                     updatedAt: now,
                 });
+                if (run.kind === "discovery") {
+                    if (run.discoveryId !== null) {
+                        transaction.update(
+                            this.db
+                                .collection(DISCOVERY_TABLE)
+                                .doc(run.discoveryId),
+                            {
+                                status: "running",
+                                startedAt: now,
+                                updatedAt: now,
+                            }
+                        );
+                    }
+                    continue;
+                }
                 transaction.update(this.cardRef(run.cardId), {
                     state: "running",
                     updatedAt: now,

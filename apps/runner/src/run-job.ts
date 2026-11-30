@@ -26,6 +26,7 @@ import {
 import { withRepoLock } from "./repo-lock.ts";
 import {
     failureSummary,
+    jobLabel,
     type RunnerIdentity,
     redactHome,
     runnerClosesStage,
@@ -127,7 +128,9 @@ async function addWorktree(
             path.dirname(repoDir)
         );
     }
+    const detached = job.kind === "discovery";
     const remoteHasBranch =
+        !detached &&
         (
             await runGit({
                 args: [
@@ -139,12 +142,14 @@ async function addWorktree(
                 cwd: repoDir,
             })
         ).code === 0;
-    await releaseBranchWorktrees({
-        repoDir,
-        worktreesDir: paths.worktrees,
-        runsDir: paths.runs,
-        branch: job.branch,
-    });
+    if (!detached) {
+        await releaseBranchWorktrees({
+            repoDir,
+            worktreesDir: paths.worktrees,
+            runsDir: paths.runs,
+            branch: job.branch,
+        });
+    }
     const added = await runGitSteps(
         worktreePlan({
             repoDir,
@@ -152,6 +157,7 @@ async function addWorktree(
             branch: job.branch,
             baseBranch: job.repository.baseBranch,
             remoteHasBranch,
+            detached,
         })
     );
     if (added.code !== 0) {
@@ -232,7 +238,7 @@ export async function reportLeftovers(
             })
             .then(() =>
                 ctx.log(
-                    `avisou o board: ${run.command} ${run.slug} ficou como falha (interrompida)`
+                    `avisou o board: ${jobLabel(run)} ficou como falha (interrompida)`
                 )
             )
             .catch(tellBoard(ctx));
@@ -261,13 +267,15 @@ async function runSession(
     ctx: JobContext,
     dirs: RunDirs
 ): Promise<SessionOutcome> {
-    const ref = { cardId: job.cardId, stage: job.stageKey };
-    await ctx.api
-        .tool(job.runToken, "post_update", {
-            ...ref,
-            markdown: startNote(job, ctx.runner),
-        })
-        .catch(tellBoard(ctx));
+    if (job.kind === "card") {
+        await ctx.api
+            .tool(job.runToken, "post_update", {
+                cardId: job.cardId,
+                stage: job.stageKey,
+                markdown: startNote(job, ctx.runner),
+            })
+            .catch(tellBoard(ctx));
+    }
 
     const env = buildAgentEnv(process.env, job, ctx.apiUrl);
     if (job.install !== null) {
@@ -305,7 +313,7 @@ async function runSession(
             if (Date.now() - lastProgressAt >= PROGRESS_EVERY_MS) {
                 lastProgressAt = Date.now();
                 ctx.log(
-                    `em andamento: ${job.command} ${job.slug} · ${current}/${job.maxTurns} turnos · ${elapsed(sessionStartedAt)}`
+                    `em andamento: ${jobLabel(job)} · ${current}/${job.maxTurns} turnos · ${elapsed(sessionStartedAt)}`
                 );
             }
             try {
@@ -410,6 +418,7 @@ export async function runJob(
             stageKey: job.stageKey,
             command: job.command,
             slug: job.slug,
+            kind: job.kind,
             runToken: job.runToken,
             runner: ctx.runner,
         });
@@ -457,7 +466,7 @@ export async function runJob(
         await rm(dirs.worktreeDir, { recursive: true, force: true });
     }
     ctx.log(
-        `${job.command} ${job.slug}: ${outcome.exit} · ${outcome.turns} turnos · ${Math.round(durationMs / MS_PER_SECOND)} s`
+        `${jobLabel(job)}: ${outcome.exit} · ${outcome.turns} turnos · ${Math.round(durationMs / MS_PER_SECOND)} s`
     );
     return {
         exit: outcome.exit,

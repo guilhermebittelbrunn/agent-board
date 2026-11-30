@@ -10,6 +10,7 @@ export * from "./cardEvent";
 export * from "./cardState";
 export * from "./credential";
 export * from "./cycle";
+export * from "./discovery";
 export * from "./firestoreQuota";
 export * from "./identity";
 export * from "./pullRequest";

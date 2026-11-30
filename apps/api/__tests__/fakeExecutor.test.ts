@@ -118,6 +118,7 @@ describe("fake stage executor", () => {
 
         const result = await executor.dispatch({
             runId: "r1",
+            kind: "card",
             boardId: "b1",
             cardId: "b1__search-cards",
             slug: "search-cards",

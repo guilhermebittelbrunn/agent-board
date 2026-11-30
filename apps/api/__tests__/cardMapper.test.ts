@@ -175,6 +175,29 @@ describe("cardMapper", () => {
         ).toBe("");
     });
 
+    it("reads the proposal a draft came from, and nothing when it is partial", () => {
+        const withProposal = (proposal: unknown) =>
+            cardMapper.toDTO({
+                id: "b__x",
+                boardId: "b",
+                slug: "x",
+                lane: "drafts",
+                request: {
+                    text: "t",
+                    attachments: [],
+                    requestedBy: { userId: "u1", login: "octo" },
+                    requestedAt: AT,
+                    proposal,
+                },
+            }).request?.proposal;
+
+        expect(
+            withProposal({ discoveryId: "d1", proposalId: "p1", refine: true })
+        ).toEqual({ discoveryId: "d1", proposalId: "p1", refine: true });
+        expect(withProposal({ discoveryId: "d1" })).toBeNull();
+        expect(withProposal(undefined)).toBeNull();
+    });
+
     it("keeps a draft's stage key and hides the bucket path of its attachments", () => {
         const record = cardMapper.toDTO({
             id: "b__slack-alerts",
@@ -233,6 +256,7 @@ describe("cardMapper", () => {
             ],
             requestedBy: { userId: "u1", login: "octo" },
             requestedAt: AT,
+            proposal: null,
         });
     });
 

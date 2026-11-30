@@ -99,7 +99,7 @@ describe("MCP, handshake era (2025-11-25 and earlier)", () => {
         ).toEqual({ status: 202, body: null });
     });
 
-    it("lists the six tools, without create_card, with the contract limits", async () => {
+    it("lists the eight tools, without create_card, with the contract limits", async () => {
         const { body } = await legacy("tools/list");
         const tools = (
             body?.result as { tools: ReturnType<typeof mcpToolList> }
@@ -112,6 +112,8 @@ describe("MCP, handshake era (2025-11-25 and earlier)", () => {
             "attach_artifact",
             "complete_stage",
             "get_attachment",
+            "get_discovery",
+            "propose_spec",
         ]);
         const ask = tools.find((tool) => tool.name === "ask");
         expect(ask?.inputSchema).toMatchObject({
