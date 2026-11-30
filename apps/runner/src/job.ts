@@ -1,4 +1,4 @@
-import { RUN_KINDS, type RunnerJob } from "@repo/kanban-contract";
+import type { RunnerJob } from "@repo/kanban-contract";
 
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const ID = /^[A-Za-z0-9_-]{1,200}$/;
@@ -6,6 +6,8 @@ const COMMAND = /^\/[a-z][a-z0-9-]*$/;
 const STAGE_KEY = /^[a-z][a-z0-9-]*$/;
 const REPO_PART = /^[A-Za-z0-9._-]{1,100}$/;
 const BRANCH = /^[A-Za-z0-9._/-]{1,200}$/;
+/** Copy of `RUN_KINDS` in `@repo/kanban-contract`, which the CLI cannot import at run time. */
+export const RUN_KINDS: readonly string[] = ["card", "discovery"];
 const MODELS = ["opus", "sonnet", "haiku"];
 const EFFORTS = ["low", "medium", "high", "xhigh", "max"];
 
