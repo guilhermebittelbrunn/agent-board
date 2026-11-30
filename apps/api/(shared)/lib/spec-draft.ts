@@ -225,6 +225,7 @@ export function newDraftDocument(input: {
         state: "idle",
         pendingAsk: null,
         reworkLoops: 0,
+        retries: 0,
         order: 0,
         branch: input.branch,
         activeRunId: null,

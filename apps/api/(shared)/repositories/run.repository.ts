@@ -1,4 +1,5 @@
 import type {
+    CardLane,
     CycleItemResult,
     RunPerson,
     RunTrigger,
@@ -64,6 +65,8 @@ export type FinishResult =
     | {
           ignored: false;
           cardId: string;
+          lane: CardLane;
+          retries: number;
           nextRunId: string | null;
           next: FinishedNextRun | null;
           cycle: FinishedCycleItem | null;
@@ -310,6 +313,8 @@ class RunRepository extends BaseRepository<RunRecord> {
                     return {
                         ignored: false,
                         cardId: run.cardId,
+                        lane: card?.lane ?? "stage",
+                        retries: card?.retries ?? 0,
                         nextRunId: null,
                         next: null,
                         cycle: null,
@@ -389,6 +394,8 @@ class RunRepository extends BaseRepository<RunRecord> {
         return {
             ignored: false,
             cardId: run.cardId,
+            lane: position.lane,
+            retries: position.retries,
             nextRunId,
             next: finishedNextRun(next, nextRunId, run),
             cycle:
