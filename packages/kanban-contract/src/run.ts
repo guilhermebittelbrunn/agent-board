@@ -29,6 +29,7 @@ export const RUN_TRIGGERS = [
     "answer",
     "transition",
     "pr_comment",
+    "pr_conflict",
     "cycle",
 ] as const;
 export type RunTrigger = (typeof RUN_TRIGGERS)[number];
