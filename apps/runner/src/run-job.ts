@@ -429,6 +429,7 @@ export async function runJob(
                 cardId: job.cardId,
                 stage: job.stageKey,
                 outcome: "failed",
+                runnerExit: outcome.exit,
                 summary: failureSummary(
                     job,
                     ctx.runner,

@@ -154,6 +154,7 @@ describe("runJob with the stub agent and a local bare repository", () => {
         expect(result.exit).toBe("exited");
         const [closing] = toolCalls("complete_stage");
         expect(closing?.body.outcome).toBe("failed");
+        expect(closing?.body.runnerExit).toBe("exited");
         expect(String(closing?.body.summary)).toContain(
             "O agente terminou sem chamar complete_stage."
         );
