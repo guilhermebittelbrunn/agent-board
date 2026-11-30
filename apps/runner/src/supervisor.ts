@@ -34,7 +34,8 @@ export type SupervisorInput = {
     killGraceMs?: number;
 };
 
-const DEFAULT_HEARTBEAT_MS = 15_000;
+/** Copy of `RUNNER_HEARTBEAT_MS` from `@repo/kanban-contract` (see `config.ts`). */
+export const DEFAULT_HEARTBEAT_MS = 30_000;
 const DEFAULT_KILL_GRACE_MS = 10_000;
 
 const liveGroups = new Set<number>();

@@ -1,6 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 import { ApiError, type RunnerApi } from "../src/api.ts";
-import { pollForWork } from "../src/poll.ts";
+import {
+    failureBackoff,
+    failureMessage,
+    IDLE_AFTER_MS,
+    IDLE_POLL_MS,
+    nextIdleWait,
+    POLL_MS,
+    pollForWork,
+} from "../src/poll.ts";
 
 const UNAUTHORIZED = 401;
 const POLLS_BEFORE_CTRL_C = 3;
@@ -69,5 +77,102 @@ describe("pollForWork", () => {
 
         await pollForWork(options(api, controller.signal));
         expect(polls).toBe(2);
+    });
+});
+
+describe("poll intervals", () => {
+    const THIRTY_SECONDS_MS = 30_000;
+    const TWO_MINUTES_MS = 120_000;
+    const MANY_FAILURES = 5;
+
+    it("polls every 30 s until 5 min without work, then every 120 s", () => {
+        expect(nextIdleWait(0, POLL_MS)).toBe(THIRTY_SECONDS_MS);
+        expect(nextIdleWait(IDLE_AFTER_MS - 1, POLL_MS)).toBe(POLL_MS);
+        expect(nextIdleWait(IDLE_AFTER_MS, POLL_MS)).toBe(TWO_MINUTES_MS);
+    });
+
+    it("keeps a longer interval chosen by the person", () => {
+        const slower = 2 * TWO_MINUTES_MS;
+        expect(nextIdleWait(IDLE_AFTER_MS, slower)).toBe(slower);
+    });
+
+    it("backs off up to 120 s after failures", () => {
+        expect(failureBackoff(1, POLL_MS)).toBe(2 * THIRTY_SECONDS_MS);
+        expect(failureBackoff(MANY_FAILURES, POLL_MS)).toBe(IDLE_POLL_MS);
+    });
+
+    it("says the Firestore quota ran out instead of a generic outage", () => {
+        const QUOTA_STATUS = 503;
+        const SERVER_ERROR = 500;
+        expect(
+            failureMessage(
+                new ApiError(QUOTA_STATUS, "FIRESTORE_QUOTA_EXCEEDED"),
+                IDLE_POLL_MS
+            )
+        ).toBe("cota do Firestore esgotada; nova tentativa em 120 s");
+        expect(failureMessage(new ApiError(SERVER_ERROR, null), POLL_MS)).toBe(
+            "board fora do ar (HTTP 500); nova tentativa em 30 s"
+        );
+        expect(
+            failureMessage(
+                new ApiError(QUOTA_STATUS, "GITHUB_UNAVAILABLE"),
+                POLL_MS
+            )
+        ).toBe("board fora do ar (GITHUB_UNAVAILABLE); nova tentativa em 30 s");
+    });
+
+    it("waits 30 s while idle and 120 s once idle for 5 min, without claiming more often", async () => {
+        const controller = new AbortController();
+        let clock = 0;
+        const waits: number[] = [];
+        const api = apiWith(() => Promise.resolve({ job: null }));
+        const IDLE_POLLS = 14;
+
+        await pollForWork({
+            ...options(api, controller.signal),
+            pollIntervalMs: POLL_MS,
+            now: () => clock,
+            sleep: (ms) => {
+                waits.push(ms);
+                clock += ms;
+                if (waits.length === IDLE_POLLS) {
+                    controller.abort();
+                }
+                return Promise.resolve();
+            },
+        });
+
+        const shortWaits = IDLE_AFTER_MS / POLL_MS;
+        expect(waits.slice(0, shortWaits)).toEqual(
+            Array.from({ length: shortWaits }, () => POLL_MS)
+        );
+        expect(waits.slice(shortWaits)).toEqual(
+            Array.from({ length: IDLE_POLLS - shortWaits }, () => IDLE_POLL_MS)
+        );
+    });
+
+    it("logs the quota error and retries with the backoff", async () => {
+        const controller = new AbortController();
+        const lines: string[] = [];
+        const QUOTA_STATUS = 503;
+        const api = apiWith(() => {
+            controller.abort();
+            return Promise.reject(
+                new ApiError(QUOTA_STATUS, "FIRESTORE_QUOTA_EXCEEDED")
+            );
+        });
+
+        await pollForWork({
+            ...options(api, controller.signal),
+            pollIntervalMs: POLL_MS,
+            log: (line: string) => {
+                lines.push(line);
+            },
+            sleep: () => Promise.resolve(),
+        });
+
+        expect(lines).toEqual([
+            "cota do Firestore esgotada; nova tentativa em 60 s",
+        ]);
     });
 });

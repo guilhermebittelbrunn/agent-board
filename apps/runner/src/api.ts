@@ -9,6 +9,12 @@ import type {
 export const isUnauthorized = (error: unknown): error is ApiError =>
     error instanceof ApiError && error.status === HTTP_UNAUTHORIZED;
 
+/** Copy of `FIRESTORE_QUOTA_EXCEEDED` from `@repo/kanban-contract` (see `config.ts`). */
+export const FIRESTORE_QUOTA_EXCEEDED = "FIRESTORE_QUOTA_EXCEEDED";
+
+export const isFirestoreQuotaExceeded = (error: unknown): boolean =>
+    error instanceof ApiError && error.code === FIRESTORE_QUOTA_EXCEEDED;
+
 export class ApiError extends Error {
     readonly status: number;
     readonly code: string | null;
