@@ -1,6 +1,16 @@
 # Relatório de teste — spec-discovery
 
-**Resultado:** bloqueado. O CLI do runner não sobe por um defeito de código. O restante da feature passou.
+**Resultado:** aprovado (segunda rodada, depois da correção do runner). A primeira rodada bloqueou por um defeito no CLI do runner; ele foi corrigido e remedido. Os itens 🔒 abaixo seguem não verificados por exigirem `claude` real.
+
+## Segunda rodada — remedição depois da correção
+
+- Correção em `6536f45` (cópia local de `RUN_KINDS` em `apps/runner/src/job.ts`) e teste de divergência em `28e0293`.
+- `node --experimental-strip-types src/cli.ts --help` agora imprime o uso, sem `ERR_MODULE_NOT_FOUND`.
+- `pnpm --filter runner test`: 105 de 105 passam (antes 97 de 104). `pnpm --filter runner typecheck` limpo.
+- `pnpm test` na raiz, com JDK 21: 14 de 14 tarefas, incluindo `api:test:emulator` com 151 testes.
+- O diff desde a primeira rodada só tocou o runner, então os resultados de app, API, contrato e o e2e no browser continuam valendo e não foram repetidos. Sem nova sessão de browser.
+
+## Defeito de código (resolvido)
 
 ## Defeito de código
 
