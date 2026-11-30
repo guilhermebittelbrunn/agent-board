@@ -5,7 +5,7 @@ task: -
 spec: design-overhaul
 branch: feat/design-overhaul
 epic: -
-updated: 2026-11-29 21:07
+updated: 2026-11-29 21:19
 ---
 
 # Pipeline: refazer o visual e a experiência do board
@@ -14,7 +14,7 @@ updated: 2026-11-29 21:07
 |---------|---------|------------------|--------------------|------------------|
 | analyze | skipped | -                | -                  | A spec `specs/features/design-overhaul.md` fez o papel do plano (direção, tokens, fases, sinais de pronto) |
 | develop | done    | 2026-11-29 19:37 | develop/handoff.md | Tokens novos, design system sem antd/react-toastify, passada nas telas do app em quatro frentes; lint, typecheck e testes verdes |
-| review  | in-progress | 2026-11-29 21:07 | review/review.md | Segunda rodada sobre as correções do `/test`: nenhuma correção nova, gates verdes, copy de cancelar convite em aberto; plano de 8 commits |
+| review  | done    | 2026-11-29 21:19 | review/review.md | Segunda rodada sobre as correções do `/test`: nenhum defeito novo; "Manter convite" na confirmação de cancelar convite; 11 commits; gates e suíte verdes |
 | test    | done    | 2026-11-29 20:59 | test/report.md | 20 critérios ✅; 5 defeitos corrigidos (contraste dos selos no claro, rolagem lateral do quadro, toast sobre a barra fixa, `Badge asChild`, anel duplo da aba); `pnpm test` 14/14, `pnpm e2e` 20/20; 89 prints locais |
 | observe | pending | -                | -                  | - (opcional) |
 

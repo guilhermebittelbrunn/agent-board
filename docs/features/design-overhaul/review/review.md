@@ -516,3 +516,19 @@ do `ActionsMenu` que o QA escreveu vai no mesmo commit do campo novo, porque os 
 
 ### Commits realizados (segunda rodada)
 
+Onze commits na `feat/design-overhaul`, conferidos um a um com `git show --stat` contra o plano. O registro desta
+seção entra num commit à parte, logo depois.
+
+- `487c296` feat(internationalization): name the button that keeps a pending invite
+- `ed84831` fix(design-system): darken light state tones so badges reach WCAG AA on their tint
+- `a805e44` fix(design-system): render Badge asChild with its child alone
+- `cacbcdb` fix(design-system): draw a single focus ring on tab triggers
+- `8ca8bf8` feat(design-system): let ActionsMenu label the button that keeps the record
+- `405f793` test(design-system): cover Table loading, empty and row key states
+- `1cc05df` fix(app): keep the board column strip from widening the page
+- `41b12e8` fix(app): lift toasts above the sticky action bar
+- `9a0ec45` feat(app): offer Keep invite when cancelling a pending invite
+- `bcb4903` test(app): cover RunnerCommandLine labels and SettingsSection heading level
+- `fe4886d` docs(features): record design-overhaul QA and second review
+
+Push: enviado para `origin/feat/design-overhaul` com a confirmação do usuário, junto com o commit deste registro. Nenhuma PR foi aberta.
