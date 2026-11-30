@@ -1,4 +1,7 @@
-import type { GithubRepoRole } from "@repo/kanban-contract";
+import type {
+    GithubRepoRole,
+    PullRequestMergeMethod,
+} from "@repo/kanban-contract";
 import { env } from "@/env";
 import {
     githubAppCredentials,
@@ -105,7 +108,7 @@ export type GithubClient = {
     mergePullRequest(
         repo: GithubRepositoryRef,
         number: number,
-        input: { sha: string; method: "merge" | "squash" | "rebase" }
+        input: { sha: string; method: PullRequestMergeMethod }
     ): Promise<void>;
 };
 

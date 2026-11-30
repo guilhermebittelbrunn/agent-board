@@ -80,7 +80,7 @@ async function readSnapshot(
         title: remote.title,
         headSha: remote.headSha,
         commits: remote.commits,
-        nodeId: remote.nodeId ?? "",
+        nodeId: remote.nodeId,
         mergeability: resolveMergeability({
             mergeable: remote.mergeable,
             mergeableState: remote.mergeableState,

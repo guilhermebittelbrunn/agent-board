@@ -129,18 +129,24 @@ async function merge(context: ActionContext): Promise<CardRecord> {
         method,
     });
     const now = new Date();
-    const updated = await cardRepository.updatePullRequest(card.id, (stored) =>
-        stored.pullRequest?.number === pullRequest.number
-            ? {
-                  pullRequest: {
-                      ...stored.pullRequest,
-                      state: "merged",
-                      closedAt: now.toISOString(),
-                      closedByLogin: by.login,
-                  },
-                  pullRequestSyncedAt: now,
-              }
-            : null
+    let wasOpen = false;
+    const updated = await cardRepository.updatePullRequest(
+        card.id,
+        (stored) => {
+            if (stored.pullRequest?.number !== pullRequest.number) {
+                return null;
+            }
+            wasOpen = stored.pullRequest.state === "open";
+            return {
+                pullRequest: {
+                    ...stored.pullRequest,
+                    state: "merged",
+                    closedAt: now.toISOString(),
+                    closedByLogin: by.login,
+                },
+                pullRequestSyncedAt: now,
+            };
+        }
     );
     if (updated === null) {
         return card;
@@ -149,7 +155,7 @@ async function merge(context: ActionContext): Promise<CardRecord> {
         number: pullRequest.number,
         merged: true,
         byLogin: by.login,
-        wasOpen: pullRequest.state === "open",
+        wasOpen,
         text: pullRequestEventText.mergedByBoard(
             pullRequest.number,
             by.login,
