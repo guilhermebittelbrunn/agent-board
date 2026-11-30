@@ -10,6 +10,16 @@ import { DisplayTimeZoneProvider } from "@/shared/providers/DisplayTimeZoneProvi
 
 const { onErrorCodeMock } = vi.hoisted(() => ({ onErrorCodeMock: vi.fn() }));
 
+vi.mock(
+    "@repo/shared/utils/helpers/auth-request-headers",
+    async (importOriginal) => ({
+        ...(await importOriginal<
+            typeof import("@repo/shared/utils/helpers/auth-request-headers")
+        >()),
+        resolveBrowserTimeZone: () => "America/Sao_Paulo",
+    })
+);
+
 vi.mock("@/shared/lib/client", () => ({
     apiClient: {
         onErrorCode: (...args: unknown[]) => onErrorCodeMock(...args),
