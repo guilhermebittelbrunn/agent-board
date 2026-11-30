@@ -56,9 +56,16 @@ pessoas diferentes que saem do mesmo endereço não dividem o mesmo balde.
 | `attach_artifact` | `cardId`, `stage`, `path` (relativo à raiz do repositório, até 1.024 caracteres, sem `..`), `commitSha` | Liga um arquivo versionado (plano, handoff, revisão, critérios) ao card |
 | `complete_stage` | `cardId`, `stage`, `outcome`, `summary`, `runnerExit?` (preenchido só pelo runner, para o board distinguir o limite de turnos), `decisions?` (até 20; cada uma com `decision` até 500 caracteres, `rule` ∈ `policy` · `spec` · `repo_pattern` · `least_impact` e `product`) | Encerra a execução; o orquestrador aplica `resolveTransition` com o `outcome`. As decisões ficam no evento `report` e aparecem na tela do ciclo, as de `product: true` em "Para revisar" |
 | `get_attachment` | `cardId`, `stage`, `attachmentId` (UUID) | Devolve um arquivo anexado ao pedido do card (`request.attachments` do `get_card`). Só acha anexos do próprio card |
+| `get_discovery` | `discoveryId` | Só numa execução de descoberta. Devolve as fontes, o foco, o contexto, a quantidade pedida, se a pesquisa na web está ligada, as propostas já enviadas por esta descoberta e as decididas (aceitas ou descartadas, com o motivo) de todo o board |
+| `propose_spec` | `discoveryId`, `slug`, `title` (até 140), `summary` (até 400), `specMarkdown` (até 10.000), `value`, `effort`, `dependsOn?` (até 10), `evidence[]` (1–6; cada uma com `kind` ∈ `code` · `backlog` · `web`, `text` até 500, `ref?` e, em `web`, de 1 a 5 URLs http/https) | Só numa execução de descoberta. Grava a proposta como `pending`. A API recusa a que passa da quantidade pedida, a que repete (pelo slug ou pelo título normalizado) outra da descoberta ou uma já aceita ou descartada no board, e a que cita evidência `web` sem `web` nas fontes |
 | `create_card` | `boardId`, `title`, `specMarkdown`, `parentCardId?` | Ainda não disponível: valida e confere o board, e responde `501 AGENT_TOOL_NOT_AVAILABLE`. Cards nascem da sincronização das specs do repositório, e um card sem arquivo de spec ficaria órfão |
 
 `outcome` ∈ `success` · `needs_input` · `needs_rework` · `failed`.
+
+Numa execução de descoberta (`/spec --board <id>` sem slug) o token alcança só aquela descoberta: valem
+`get_discovery`, `propose_spec` e `complete_stage`, e neste último `cardId` é o id da descoberta e `stage` é
+`spec`. As outras ferramentas respondem `501 AGENT_TOOL_NOT_AVAILABLE`, e o token de um card também recebe
+essa resposta nas duas ferramentas de descoberta.
 
 ### Respostas
 
@@ -68,6 +75,8 @@ Os tipos estão em `packages/kanban-contract/src/agentResults.ts`.
 |------------|--------|
 | `get_card` | `AgentCardView`: `card` (id, slug, título, coluna, etapa, estado, voltas, branch), `run` (id, etapa, comando, modelo, esforço, turnos, branch, prazo), `repository` (dono, nome, branch base), `spec` (caminho, ref, sha e corpo sem frontmatter; `null` nos dois últimos se o GitHub não respondeu), `request` (o pedido escrito no board, com os anexos sem o caminho no bucket; `null` para card do repositório), `pendingAsk`, `answers` (respostas de pessoas com a pergunta que fecham, de todas as etapas), `artifacts` e `pullRequest` (`number`, `url`, `draft`, `state` da PR que o board abriu para o card; `null` antes da etapa de PR). Numa execução disparada pelo botão "Resolver conflitos" (`pr_conflict`), `run.command` é o `onConflict` da etapa de PR. `card.cycleId` vem preenchido quando a etapa roda dentro de um ciclo. `card.specApproval` (`login`, `at`, `sha`; `null` sem aprovação) diz que a spec foi aprovada no board, e o `/analyze` trata `proposed` como `approved` quando ele existe. `card.origin` diz se o card nasceu no board (`board`) ou na sincronização (`repository`), e `spec.ref` é a branch onde a spec está: a do card para um rascunho ou card aprovado ainda não mergeado |
 | `get_attachment` | `AgentAttachmentContent`: id, nome, tipo, tamanho e `base64`. Pelo MCP, imagem volta como conteúdo `image`, texto como `text` e PDF como `resource` com `blob` |
+| `get_discovery` | `AgentDiscoveryView`: `discovery` (id, fontes, foco, contexto, quantidade, `webSearch`), `run`, `repository`, `proposed` (slug e título das propostas desta descoberta) e `decided` (slug, título, `status` e motivo das decididas no board) |
+| `propose_spec` | `{ "proposalId", "remaining" }` |
 | `post_update`, `ask`, `attach_artifact` | `{ "eventId" }` |
 | `complete_stage` | `{ "ignored" }`: `true` quando o `run` já tinha fechado |
 
@@ -82,12 +91,16 @@ Os tipos estão em `packages/kanban-contract/src/agentResults.ts`.
 | `AGENT_STAGE_MISMATCH` | 403 | `stage` diferente da etapa do `run` |
 | `AGENT_RUN_CLOSED` | 409 | Qualquer ferramenta menos `complete_stage` depois de o `run` fechar |
 | `AGENT_ASK_IN_CYCLE` | 409 | `ask` num `run` de ciclo: ninguém responde antes de o ciclo terminar, então o agente decide e registra em `decisions` |
-| `AGENT_TOOL_NOT_AVAILABLE` | 501 | `create_card` |
+| `AGENT_TOOL_NOT_AVAILABLE` | 501 | `create_card`; as ferramentas de card numa execução de descoberta; as de descoberta numa execução de card |
+| `AGENT_DISCOVERY_MISMATCH` | 403 | `discoveryId` de outra execução |
+| `AGENT_PROPOSAL_LIMIT_REACHED` | 409 | `propose_spec` depois de a descoberta ter recebido a quantidade pedida |
+| `AGENT_PROPOSAL_REPEATED` | 409 | `propose_spec` com slug ou título que repete uma proposta da descoberta ou uma já decidida no board |
+| `AGENT_PROPOSAL_EVIDENCE_NOT_ALLOWED` | 422 | `propose_spec` com evidência `web` numa descoberta sem `web` nas fontes |
 | `AGENT_ATTACHMENT_NOT_FOUND` | 404 | `get_attachment` com id que não está no pedido do card, ou objeto que sumiu do bucket |
 | `STORAGE_NOT_CONFIGURED` | 503 | `get_attachment` sem Cloud Storage configurado |
 | `VALIDATION_FAILED` | 400/413 | Entrada fora do schema ou acima de 100 KiB |
 | `CARD_STAGE_NOT_FOUND`, `CARD_ARTIFACT_PATH_INVALID` | 404, 422 | Etapa fora do `board.yml`; caminho de artefato com `..`, barra inicial ou `\` |
-| `BOARD_NOT_FOUND`, `CARD_NOT_FOUND` | 404 | O board ou o card do `run` sumiu |
+| `BOARD_NOT_FOUND`, `CARD_NOT_FOUND`, `DISCOVERY_NOT_FOUND` | 404 | O board, o card ou a descoberta do `run` sumiu |
 
 ## Relatório da etapa
 
