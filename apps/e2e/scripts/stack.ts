@@ -467,7 +467,8 @@ async function run(command: string[]): Promise<number> {
 
 async function main(argv: string[]): Promise<number> {
     const [subcommand, ...rest] = argv;
-    const command = rest.slice(rest.findIndex((word) => word !== "--"));
+    const commandStart = rest.findIndex((word) => word !== "--");
+    const command = commandStart === -1 ? [] : rest.slice(commandStart);
     if (subcommand === "up") {
         return await up();
     }
