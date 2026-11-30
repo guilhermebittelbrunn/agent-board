@@ -1,4 +1,5 @@
 import { cn } from "@repo/design-system/lib/utils";
+import { CircleAlertIcon } from "lucide-react";
 
 export type LoadErrorStateProps = {
     message: string;
@@ -9,11 +10,15 @@ export function LoadErrorState({ message, className }: LoadErrorStateProps) {
     return (
         <div
             className={cn(
-                "rounded-xl bg-muted/50 p-6 text-center text-muted-foreground text-sm",
+                "flex flex-col items-center gap-3 rounded-lg border border-dashed px-6 py-12 text-center",
                 className
             )}
         >
-            {message}
+            <CircleAlertIcon
+                aria-hidden
+                className="size-5 text-muted-foreground"
+            />
+            <p className="max-w-sm text-muted-foreground text-sm">{message}</p>
         </div>
     );
 }

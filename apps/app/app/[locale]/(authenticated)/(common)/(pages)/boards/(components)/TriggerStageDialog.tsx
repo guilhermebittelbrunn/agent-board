@@ -154,29 +154,32 @@ export function TriggerStageDialog({
                     <DialogTitle>{fillMessage(title, { column })}</DialogTitle>
                     <DialogDescription>{description}</DialogDescription>
                 </DialogHeader>
-                <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    {details.map((detail) => (
-                        <div
-                            className="flex min-w-0 flex-col gap-1"
-                            key={detail.label}
-                        >
-                            <dt className="text-muted-foreground text-xs">
-                                {detail.label}
-                            </dt>
-                            <dd
-                                className={
-                                    detail.mono
-                                        ? "break-all font-mono text-sm"
-                                        : "text-sm"
-                                }
+                {details.length > 0 ? (
+                    <dl className="grid grid-cols-1 gap-x-4 gap-y-3 rounded-md border border-border bg-muted/40 p-3 sm:grid-cols-2">
+                        {details.map((detail) => (
+                            <div
+                                className="flex min-w-0 flex-col gap-1"
+                                key={detail.label}
                             >
-                                {detail.value}
-                            </dd>
-                        </div>
-                    ))}
-                </dl>
+                                <dt className="text-muted-foreground text-xs">
+                                    {detail.label}
+                                </dt>
+                                <dd
+                                    className={
+                                        detail.mono
+                                            ? "break-all font-mono text-[13px]"
+                                            : "text-[13px] tabular-nums"
+                                    }
+                                    translate={detail.mono ? "no" : undefined}
+                                >
+                                    {detail.value}
+                                </dd>
+                            </div>
+                        ))}
+                    </dl>
+                ) : null}
                 {request && isColumnFull(request, wipLimit, cards) ? (
-                    <p className="text-muted-foreground text-sm">
+                    <p className="text-pretty rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-sm">
                         {fillMessage(triggerCopy.wipFull, {
                             column,
                             wip: wipLimit,
@@ -184,12 +187,12 @@ export function TriggerStageDialog({
                     </p>
                 ) : null}
                 {board.executor === "fake" ? (
-                    <p className="text-muted-foreground text-sm">
+                    <p className="text-muted-foreground text-xs">
                         {triggerCopy.fakeExecutor}
                     </p>
                 ) : null}
                 {board.executor === "local" ? (
-                    <p className="text-muted-foreground text-sm">
+                    <p className="text-muted-foreground text-xs">
                         {triggerCopy.localExecutor}
                     </p>
                 ) : null}

@@ -10,6 +10,7 @@ import {
 } from "@repo/design-system/components/form/hookform";
 import { Button } from "@repo/design-system/components/ui/button";
 import { Form } from "@repo/design-system/components/ui/form";
+import { GithubIcon } from "@repo/design-system/components/ui/github-icon";
 import useAlert from "@repo/design-system/hooks/useAlert";
 import { getDictionary } from "@repo/internationalization/client";
 import FormattedError from "@repo/shared/utils/helpers/formattedError";
@@ -19,7 +20,6 @@ import type { UserCredential } from "firebase/auth";
 import { KeyRoundIcon, ShieldIcon } from "lucide-react";
 import { useMemo } from "react";
 import { useForm } from "react-hook-form";
-import { FaGithub } from "react-icons/fa";
 import { FullScreenLoader } from "@/shared/components/ui/FullScreenLoader";
 import { useSignedInRedirect } from "@/shared/hooks/useSignedInRedirect";
 import { apiClient } from "@/shared/lib/client";
@@ -85,17 +85,17 @@ export const SignInForm = () => {
     }
 
     return (
-        <div className="flex min-h-[calc(100vh-20rem)] items-center justify-center px-4 py-20 sm:px-0">
-            <div className="w-full max-w-md space-y-6 rounded-xl border bg-card p-8 shadow-sm">
-                <div className="space-y-2">
-                    <h1 className="font-semibold text-2xl">
-                        {signInCopy.meta.title}
-                    </h1>
-                    <p className="text-muted-foreground">
-                        {signInCopy.enterWithYourAccount}
-                    </p>
-                </div>
+        <div className="flex w-full flex-col gap-6">
+            <div className="flex flex-col gap-2">
+                <h1 className="font-semibold text-2xl tracking-tight">
+                    {signInCopy.meta.title}
+                </h1>
+                <p className="text-muted-foreground text-sm">
+                    {signInCopy.promise}
+                </p>
+            </div>
 
+            <div className="flex flex-col gap-5 rounded-lg border bg-card p-5">
                 <Button
                     className="w-full"
                     disabled={isLoading}
@@ -104,22 +104,22 @@ export const SignInForm = () => {
                     size="lg"
                     type="button"
                 >
-                    <FaGithub aria-hidden />
+                    <GithubIcon aria-hidden />
                     {signInCopy.githubSignIn}
                 </Button>
 
-                <ul className="space-y-3 border-t pt-5 text-muted-foreground text-sm">
-                    <li className="flex items-start gap-2.5">
+                <ul className="flex flex-col gap-3 text-muted-foreground text-xs leading-5">
+                    <li className="flex items-start gap-2">
                         <ShieldIcon
                             aria-hidden
-                            className="mt-0.5 size-4 shrink-0 text-primary"
+                            className="mt-0.5 size-3.5 shrink-0"
                         />
                         <span>{signInCopy.permissionNote}</span>
                     </li>
-                    <li className="flex items-start gap-2.5">
+                    <li className="flex items-start gap-2">
                         <KeyRoundIcon
                             aria-hidden
-                            className="mt-0.5 size-4 shrink-0 text-primary"
+                            className="mt-0.5 size-3.5 shrink-0"
                         />
                         <span>{signInCopy.tokenNote}</span>
                     </li>
@@ -127,15 +127,16 @@ export const SignInForm = () => {
 
                 {showEmulatorAccess && (
                     <>
-                        <div className="relative">
-                            <div className="absolute inset-0 flex items-center">
-                                <span className="w-full border-t" />
-                            </div>
-                            <div className="relative flex justify-center text-xs uppercase">
-                                <span className="bg-card px-2 text-muted-foreground">
-                                    {signInCopy.emulatorAccess}
-                                </span>
-                            </div>
+                        <div className="flex items-center gap-3 text-muted-foreground text-xs">
+                            <span
+                                aria-hidden
+                                className="h-px flex-1 bg-border"
+                            />
+                            <span>{signInCopy.emulatorAccess}</span>
+                            <span
+                                aria-hidden
+                                className="h-px flex-1 bg-border"
+                            />
                         </div>
 
                         <Form {...form}>

@@ -18,6 +18,7 @@ import {
 } from "@repo/design-system/components/ui/dropdown-menu";
 import { getDictionary } from "@repo/internationalization/client";
 import {
+    ChevronDownIcon,
     CookieIcon,
     LogOutIcon,
     SlidersHorizontalIcon,
@@ -46,21 +47,30 @@ export default function ProfileDropdown() {
 
     return (
         <DropdownMenu>
-            <DropdownMenuTrigger aria-label={profileDropdown.triggerLabel}>
-                <div className="flex w-full max-w-56 items-center gap-3 truncate">
-                    <Avatar className="h-9 w-9">
-                        <AvatarImage alt="" src={avatarSrc} />
-                        <AvatarFallback>{initials}</AvatarFallback>
-                    </Avatar>
-                    <span className="hidden truncate md:inline">
-                        {displayName?.split(" ")[0] ?? email?.split("@")[0]}
-                    </span>
-                </div>
+            <DropdownMenuTrigger
+                aria-label={profileDropdown.triggerLabel}
+                className="pointer-coarse:after:-inset-1 relative flex h-9 max-w-56 items-center gap-2 rounded-md px-1 transition-colors after:absolute after:content-[''] hover:bg-accent data-[state=open]:bg-accent md:pr-2"
+            >
+                <Avatar className="size-7">
+                    <AvatarImage alt="" src={avatarSrc} />
+                    <AvatarFallback className="text-xs uppercase">
+                        {initials}
+                    </AvatarFallback>
+                </Avatar>
+                <span className="hidden truncate font-medium text-sm md:inline">
+                    {displayName?.split(" ")[0] ?? email?.split("@")[0]}
+                </span>
+                <ChevronDownIcon
+                    aria-hidden
+                    className="hidden size-3.5 shrink-0 text-muted-foreground md:block"
+                />
             </DropdownMenuTrigger>
-            <DropdownMenuContent>
-                <DropdownMenuGroup className="gap-0 truncate">
-                    <DropdownMenuLabel>{displayName}</DropdownMenuLabel>
-                    <DropdownMenuLabel className="my-0 truncate py-0 text-muted-foreground text-sm">
+            <DropdownMenuContent align="end" className="w-60">
+                <DropdownMenuGroup className="flex flex-col gap-0.5 px-2 py-1.5">
+                    <DropdownMenuLabel className="truncate p-0 font-medium text-sm">
+                        {displayName}
+                    </DropdownMenuLabel>
+                    <DropdownMenuLabel className="truncate p-0 font-normal text-muted-foreground text-xs">
                         {githubLogin ? `@${githubLogin}` : email}
                     </DropdownMenuLabel>
                 </DropdownMenuGroup>
@@ -88,7 +98,7 @@ export default function ProfileDropdown() {
                             <span>{accountTabs.preferences}</span>
                         </Link>
                     </DropdownMenuItem>
-                    {cookieConsent.available && (
+                    {cookieConsent.available ? (
                         <DropdownMenuItem
                             onClick={cookieConsent.openPreferences}
                         >
@@ -100,7 +110,10 @@ export default function ProfileDropdown() {
                                 }
                             </span>
                         </DropdownMenuItem>
-                    )}
+                    ) : null}
+                </DropdownMenuGroup>
+                <DropdownMenuSeparator />
+                <DropdownMenuGroup>
                     <DropdownMenuItem onClick={() => signOut.mutate()}>
                         <LogOutIcon className="text-muted-foreground" />
                         <span>{profileDropdown.signOut}</span>

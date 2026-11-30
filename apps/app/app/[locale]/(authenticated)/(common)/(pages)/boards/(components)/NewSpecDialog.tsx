@@ -65,7 +65,7 @@ function RunsOnLine({
     const { model, effort } = board.config.specAuthoring;
     if (board.executor === null) {
         return (
-            <p className="rounded-md border border-dashed p-3 text-muted-foreground text-sm">
+            <p className="text-pretty rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-sm">
                 {boardsDictionary.board.noExecutor}
             </p>
         );
@@ -217,7 +217,7 @@ export function NewSpecDialog({
             }}
             open={open}
         >
-            <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+            <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
                 <DialogHeader>
                     <DialogTitle>{newSpecCopy.title}</DialogTitle>
                     <DialogDescription>
@@ -237,7 +237,7 @@ export function NewSpecDialog({
                             placeholder={newSpecCopy.textPlaceholder}
                         />
                         <section className="flex flex-col gap-2">
-                            <h3 className="font-medium text-sm">
+                            <h3 className="font-medium text-[13px]">
                                 {newSpecCopy.attachments}
                             </h3>
                             {board.storageAvailable ? (
@@ -281,13 +281,14 @@ export function NewSpecDialog({
                                             attachments.length >=
                                                 ATTACHMENTS_PER_DRAFT
                                         }
+                                        icon={<PaperclipIcon aria-hidden />}
                                         onClick={() =>
                                             fileInputRef.current?.click()
                                         }
+                                        size="sm"
                                         type="button"
                                         variant="outline"
                                     >
-                                        <PaperclipIcon aria-hidden />
                                         {newSpecCopy.attach}
                                     </Button>
                                     <p className="text-muted-foreground text-xs">
@@ -306,12 +307,12 @@ export function NewSpecDialog({
                                     ) : null}
                                 </>
                             ) : (
-                                <p className="text-muted-foreground text-sm">
+                                <p className="text-pretty text-muted-foreground text-xs">
                                     {newSpecCopy.attachmentsOff}
                                 </p>
                             )}
                         </section>
-                        <ol className="flex list-decimal flex-col gap-1 pl-5 text-muted-foreground text-sm">
+                        <ol className="flex list-decimal flex-col gap-1 border-border border-t pt-3 pl-5 text-muted-foreground text-xs leading-relaxed marker:tabular-nums">
                             <li>{newSpecCopy.steps.read}</li>
                             <li>{newSpecCopy.steps.ask}</li>
                             <li>{newSpecCopy.steps.write}</li>

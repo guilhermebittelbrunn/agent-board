@@ -87,7 +87,7 @@ export function CycleDetailClient() {
                             onStop={() => setIsStopOpen(true)}
                         />
                         {detail.cycle.status === "queued" ? (
-                            <p className="text-muted-foreground text-sm">
+                            <p className="rounded-lg border border-dashed px-4 py-3 text-muted-foreground text-sm">
                                 {cyclesCopy.detail.progress.queuedHint}
                             </p>
                         ) : (
@@ -101,7 +101,7 @@ export function CycleDetailClient() {
                                 stages={stages}
                             />
                         )}
-                        <div className="grid gap-8 lg:grid-cols-2">
+                        <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
                             <CycleDecisions
                                 boardsDictionary={boardsDictionary}
                                 config={board.config}
@@ -109,7 +109,7 @@ export function CycleDetailClient() {
                                 decisions={detail.decisions}
                                 variant="all"
                             />
-                            <div className="flex flex-col gap-8">
+                            <div className="flex min-w-0 flex-col gap-8">
                                 <CycleDecisions
                                     boardsDictionary={boardsDictionary}
                                     config={board.config}

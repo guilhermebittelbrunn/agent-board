@@ -25,15 +25,28 @@ export const generateMetadata = async ({
     };
 };
 
-const AppLayout = async ({ children }: AppLayoutProperties) => {
+const MAIN_CONTENT_ID = "main-content";
+
+const AppLayout = async ({ children, params }: AppLayoutProperties) => {
     if (env.ARCJET_KEY) {
         await secure(["CATEGORY:PREVIEW"]);
     }
 
+    const { locale } = await params;
+    const dictionary = await getTranslations(resolveLocale(locale));
+
     return (
         <div className="flex min-h-dvh flex-col">
+            <a
+                className="sr-only rounded-md bg-background px-3 py-2 font-medium text-sm shadow-float focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50"
+                href={`#${MAIN_CONTENT_ID}`}
+            >
+                {dictionary.apps.app.pages.navbar.skipToContent}
+            </a>
             <Navbar />
-            <main className="flex flex-1 flex-col">{children}</main>
+            <main className="flex flex-1 flex-col" id={MAIN_CONTENT_ID}>
+                {children}
+            </main>
         </div>
     );
 };

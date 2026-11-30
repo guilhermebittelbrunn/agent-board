@@ -6,81 +6,90 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/*
+ * Neutros com um leve tom quente (matiz 85) e um acento só, --signal. Cor de estado
+ * (--success, --warning, --destructive, --signal como "rodando") aparece apenas onde
+ * carrega informação.
+ */
 :root {
-    --background: oklch(1 0 0);
-    --foreground: oklch(0.145 0 0);
+    --background: oklch(0.985 0.002 85);
+    --foreground: oklch(0.205 0.006 85);
     --card: oklch(1 0 0);
-    --card-foreground: oklch(0.145 0 0);
+    --card-foreground: oklch(0.205 0.006 85);
     --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.145 0 0);
-    --primary: oklch(0.205 0 0);
-    --primary-foreground: oklch(0.985 0 0);
-    --secondary: oklch(0.97 0 0);
-    --secondary-foreground: oklch(0.205 0 0);
-    --muted: oklch(0.97 0 0);
-    --muted-foreground: oklch(0.54 0 0);
-    --accent: oklch(0.97 0 0);
-    --accent-foreground: oklch(0.205 0 0);
-    --destructive: oklch(0.577 0.245 27.325);
-    --destructive-foreground: oklch(0.577 0.245 27.325);
-    --success: oklch(50.8% 0.118 165.612);
-    --warning: oklch(0.555 0.163 48.998);
-    --border: oklch(0.922 0 0);
-    --input: oklch(0.922 0 0);
-    --ring: oklch(0.708 0 0);
-    --chart-1: oklch(0.646 0.222 41.116);
-    --chart-2: oklch(0.6 0.118 184.704);
-    --chart-3: oklch(0.398 0.07 227.392);
-    --chart-4: oklch(0.828 0.189 84.429);
-    --chart-5: oklch(0.769 0.188 70.08);
-    --radius: 0.625rem;
-    --sidebar: oklch(0.985 0 0);
-    --sidebar-foreground: oklch(0.145 0 0);
-    --sidebar-primary: oklch(0.205 0 0);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.97 0 0);
-    --sidebar-accent-foreground: oklch(0.205 0 0);
-    --sidebar-border: oklch(0.922 0 0);
-    --sidebar-ring: oklch(0.708 0 0);
+    --popover-foreground: oklch(0.205 0.006 85);
+    --primary: oklch(0.225 0.006 85);
+    --primary-foreground: oklch(0.985 0.002 85);
+    --secondary: oklch(0.96 0.003 85);
+    --secondary-foreground: oklch(0.205 0.006 85);
+    --muted: oklch(0.96 0.003 85);
+    --muted-foreground: oklch(0.5 0.008 85);
+    --accent: oklch(0.95 0.004 85);
+    --accent-foreground: oklch(0.205 0.006 85);
+    --signal: oklch(0.52 0.2 272);
+    --signal-foreground: oklch(1 0 0);
+    --destructive: oklch(0.51 0.21 27);
+    --destructive-foreground: oklch(0.51 0.21 27);
+    --success: oklch(0.49 0.12 160);
+    --warning: oklch(0.51 0.15 60);
+    --border: oklch(0.915 0.004 85);
+    --input: oklch(0.885 0.005 85);
+    --ring: oklch(0.52 0.2 272);
+    --chart-1: oklch(0.52 0.2 272);
+    --chart-2: oklch(0.52 0.12 160);
+    --chart-3: oklch(0.55 0.15 60);
+    --chart-4: oklch(0.55 0.21 27);
+    --chart-5: oklch(0.5 0.008 85);
+    --radius: 0.5rem;
+    --sidebar: oklch(0.975 0.003 85);
+    --sidebar-foreground: oklch(0.205 0.006 85);
+    --sidebar-primary: oklch(0.225 0.006 85);
+    --sidebar-primary-foreground: oklch(0.985 0.002 85);
+    --sidebar-accent: oklch(0.95 0.004 85);
+    --sidebar-accent-foreground: oklch(0.205 0.006 85);
+    --sidebar-border: oklch(0.915 0.004 85);
+    --sidebar-ring: oklch(0.52 0.2 272);
 
     --font-weight-bold: 700;
 }
 
 .dark {
-    --background: oklch(0.145 0 0);
-    --foreground: oklch(0.985 0 0);
-    --card: oklch(0.145 0 0);
-    --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.145 0 0);
-    --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.985 0 0);
-    --primary-foreground: oklch(0.205 0 0);
-    --secondary: oklch(0.269 0 0);
-    --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.269 0 0);
-    --muted-foreground: oklch(0.708 0 0);
-    --accent: oklch(0.269 0 0);
-    --accent-foreground: oklch(0.985 0 0);
-    --destructive: oklch(0.704 0.191 22.216);
-    --destructive-foreground: oklch(0.637 0.237 25.331);
-    --success: oklch(50.8% 0.118 165.612);
-    --warning: oklch(0.828 0.189 84.429);
-    --border: oklch(0.269 0 0);
-    --input: oklch(0.269 0 0);
-    --ring: oklch(0.439 0 0);
-    --chart-1: oklch(0.488 0.243 264.376);
-    --chart-2: oklch(0.696 0.17 162.48);
-    --chart-3: oklch(0.769 0.188 70.08);
-    --chart-4: oklch(0.627 0.265 303.9);
-    --chart-5: oklch(0.645 0.246 16.439);
-    --sidebar: oklch(0.205 0 0);
-    --sidebar-foreground: oklch(0.985 0 0);
-    --sidebar-primary: oklch(0.488 0.243 264.376);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.269 0 0);
-    --sidebar-accent-foreground: oklch(0.985 0 0);
-    --sidebar-border: oklch(0.269 0 0);
-    --sidebar-ring: oklch(0.439 0 0);
+    --background: oklch(0.165 0.004 85);
+    --foreground: oklch(0.955 0.003 85);
+    --card: oklch(0.195 0.004 85);
+    --card-foreground: oklch(0.955 0.003 85);
+    --popover: oklch(0.215 0.004 85);
+    --popover-foreground: oklch(0.955 0.003 85);
+    --primary: oklch(0.955 0.003 85);
+    --primary-foreground: oklch(0.2 0.005 85);
+    --secondary: oklch(0.25 0.004 85);
+    --secondary-foreground: oklch(0.955 0.003 85);
+    --muted: oklch(0.235 0.004 85);
+    --muted-foreground: oklch(0.71 0.007 85);
+    --accent: oklch(0.26 0.005 85);
+    --accent-foreground: oklch(0.955 0.003 85);
+    --signal: oklch(0.72 0.14 275);
+    --signal-foreground: oklch(0.165 0.004 85);
+    --destructive: oklch(0.7 0.18 25);
+    --destructive-foreground: oklch(0.7 0.18 25);
+    --success: oklch(0.74 0.14 160);
+    --warning: oklch(0.8 0.15 75);
+    --border: oklch(0.28 0.005 85);
+    --input: oklch(0.32 0.005 85);
+    --ring: oklch(0.72 0.14 275);
+    --chart-1: oklch(0.72 0.14 275);
+    --chart-2: oklch(0.74 0.14 160);
+    --chart-3: oklch(0.8 0.15 75);
+    --chart-4: oklch(0.7 0.18 25);
+    --chart-5: oklch(0.71 0.007 85);
+    --sidebar: oklch(0.18 0.004 85);
+    --sidebar-foreground: oklch(0.955 0.003 85);
+    --sidebar-primary: oklch(0.955 0.003 85);
+    --sidebar-primary-foreground: oklch(0.2 0.005 85);
+    --sidebar-accent: oklch(0.26 0.005 85);
+    --sidebar-accent-foreground: oklch(0.955 0.003 85);
+    --sidebar-border: oklch(0.28 0.005 85);
+    --sidebar-ring: oklch(0.72 0.14 275);
 }
 
 @theme inline {
@@ -117,14 +126,28 @@
     --color-popover: var(--popover);
     --color-card-foreground: var(--card-foreground);
     --color-card: var(--card);
+    --color-signal: var(--signal);
+    --color-signal-foreground: var(--signal-foreground);
     --color-success: var(--success);
     --color-warning: var(--warning);
-    --radius-sm: calc(var(--radius) - 4px);
+    --radius-xs: calc(var(--radius) - 4px);
+    --radius-sm: calc(var(--radius) - 3px);
     --radius-md: calc(var(--radius) - 2px);
     --radius-lg: var(--radius);
     --radius-xl: calc(var(--radius) + 4px);
-    --animate-accordion-down: accordion-down 0.2s ease-out;
-    --animate-accordion-up: accordion-up 0.2s ease-out;
+
+    /* Curvas fortes: as do CSS (ease, ease-out) são fracas demais para resposta de UI. */
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+    --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+    --default-transition-duration: 160ms;
+    --default-transition-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
+
+    --shadow-float:
+        0 1px 2px oklch(0 0 0 / 0.04), 0 8px 24px -6px oklch(0 0 0 / 0.12);
+
+    --animate-accordion-down: accordion-down 0.2s var(--ease-out);
+    --animate-accordion-up: accordion-up 0.15s var(--ease-out);
 
     @keyframes accordion-down {
         from {
@@ -145,18 +168,22 @@
     }
 }
 
-/* This layer is added by shadcn/ui */
 @layer base {
     * {
         @apply border-border outline-ring/50;
     }
-    body {
-        @apply bg-background text-foreground;
+    html {
+        color-scheme: light;
+        text-rendering: optimizelegibility;
+        -webkit-tap-highlight-color: transparent;
     }
-}
-
-/* This layer is by next-forge */
-@layer base {
+    html.dark {
+        color-scheme: dark;
+    }
+    body {
+        @apply min-h-[100dvh] bg-background text-foreground text-sm;
+        font-feature-settings: "ss01", "cv11";
+    }
     ::after,
     ::before,
     ::backdrop,
@@ -166,11 +193,16 @@
     * {
         @apply min-w-0;
     }
-    html {
-        text-rendering: optimizelegibility;
+    ::selection {
+        background: color-mix(in oklab, var(--signal) 22%, transparent);
     }
-    body {
-        @apply min-h-[100dvh];
+    h1,
+    h2,
+    h3 {
+        text-wrap: balance;
+    }
+    p {
+        text-wrap: pretty;
     }
     input::placeholder,
     textarea::placeholder {
@@ -179,6 +211,36 @@
     button:not(:disabled),
     [role="button"]:not(:disabled) {
         @apply cursor-pointer;
+    }
+    :focus-visible {
+        outline: 2px solid var(--ring);
+        outline-offset: 2px;
+    }
+    @media (pointer: fine) {
+        html {
+            overscroll-behavior: none;
+        }
+    }
+}
+
+/*
+ * Movimento reduzido: some o deslocamento e a escala, a opacidade continua, porque o
+ * fade ainda explica que algo entrou ou saiu.
+ */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+        --tw-enter-scale: 1 !important;
+        --tw-exit-scale: 1 !important;
+        --tw-enter-translate-x: 0 !important;
+        --tw-enter-translate-y: 0 !important;
+        --tw-exit-translate-x: 0 !important;
+        --tw-exit-translate-y: 0 !important;
+        scroll-behavior: auto !important;
+    }
+    [data-slot="button"]:active {
+        transform: none !important;
     }
 }
 
@@ -216,134 +278,4 @@
     --tw-prose-invert-pre-bg: var(--color-background);
     --tw-prose-invert-th-borders: var(--color-border);
     --tw-prose-invert-td-borders: var(--color-border);
-}
-
-/*
- * Ant Design deriva colorText em rgba no CSS-in-JS após a hidratação, o que
- * sobrescreve o primeiro paint que vinha das variáveis do tema. Prefixo
- * `html` aumenta a especificidade face às classes com hash do cssinjs.
- */
-html .ant-dropdown .ant-dropdown-menu,
-html .ant-dropdown-menu-submenu .ant-dropdown-menu {
-    color: var(--color-foreground);
-}
-
-html .ant-dropdown .ant-dropdown-menu-item,
-html .ant-dropdown .ant-dropdown-menu-submenu-title {
-    color: var(--color-foreground);
-}
-
-html .ant-dropdown .ant-dropdown-menu-item .ant-dropdown-menu-title-content {
-    color: inherit;
-}
-
-html .ant-dropdown .ant-dropdown-menu-item-danger {
-    color: var(--color-destructive);
-}
-
-/*
- * No hover o fundo do item danger vira --destructive e o texto vira --background.
- * Os filhos herdam do item; uma cor própria aqui some contra o fundo.
- */
-html .ant-dropdown
-    .ant-dropdown-menu-item-danger
-    .ant-dropdown-menu-title-content,
-html .ant-dropdown .ant-dropdown-menu-item-danger .anticon {
-    color: inherit;
-}
-
-html
-    .ant-dropdown
-    .ant-dropdown-menu-item:not(.ant-dropdown-menu-item-danger)
-    .anticon {
-    color: var(--color-foreground);
-}
-
-html .ant-pagination,
-html .ant-pagination .ant-pagination-total-text,
-html .ant-pagination-options,
-html .ant-pagination-simple-pager {
-    color: var(--color-foreground);
-}
-
-html .ant-pagination .ant-pagination-item a,
-html .ant-pagination .ant-pagination-item button,
-html .ant-pagination-prev .ant-pagination-item-link,
-html .ant-pagination-next .ant-pagination-item-link,
-html .ant-pagination-jump-prev .ant-pagination-item-container,
-html .ant-pagination-jump-next .ant-pagination-item-container {
-    color: var(--color-foreground);
-}
-
-html .ant-pagination .ant-pagination-item-active a {
-    color: var(--color-primary);
-}
-
-html .ant-table,
-html .ant-table-thead > tr > th,
-html .ant-table-tbody > tr > td,
-html .ant-table tfoot > tr > th,
-html .ant-table tfoot > tr > td {
-    color: var(--color-foreground);
-}
-
-/*
- * Fundo das células segue o tema. O Ant calcula o hover em CSS-in-JS e, sem um
- * ConfigProvider sincronizado com o next-themes, a linha fica escura no light
- * mode. Forçamos os tokens (que trocam via classe `.dark`).
- */
-html .ant-table,
-html .ant-table-tbody > tr > td,
-html .ant-table-tbody > tr.ant-table-placeholder > td {
-    background: transparent !important;
-}
-
-html .ant-table-thead > tr > th {
-    background: var(--color-muted) !important;
-}
-
-/* `!important` beats Ant's `.ant-table-wrapper`-prefixed CSS-in-JS hover rule. */
-html .ant-table-tbody > tr.ant-table-row:hover > td,
-html .ant-table-tbody > tr > td.ant-table-cell-row-hover {
-    background: var(--color-accent) !important;
-}
-
-html .ant-popconfirm .ant-popover-inner,
-html .ant-popconfirm .ant-popover-message-title,
-html .ant-popconfirm .ant-popover-inner-content {
-    color: var(--color-foreground);
-}
-
-html .ant-modal .ant-modal-title,
-html .ant-modal .ant-modal-body,
-html .ant-modal .ant-modal-confirm-title,
-html .ant-modal .ant-modal-confirm-content {
-    color: var(--color-foreground);
-}
-
-/* Sidebar (shadcn): evita que regras globais do Ant em controles vazem cor */
-html [data-slot="sidebar-menu-sub-button"],
-html [data-slot="sidebar-menu-button"] {
-    color: var(--color-sidebar-foreground);
-}
-
-/* Breadcrumb: reforça tokens após estilos do Ant (links herdavam cor errada) */
-html [data-slot="breadcrumb"] [data-slot="breadcrumb-link"] {
-    color: var(--color-muted-foreground);
-}
-
-html [data-slot="breadcrumb"] [data-slot="breadcrumb-link"]:hover {
-    color: var(--color-foreground);
-}
-
-html [data-slot="breadcrumb"] [data-slot="breadcrumb-page"] {
-    color: var(--color-foreground);
-}
-
-html [data-slot="breadcrumb"] [data-slot="breadcrumb-separator"] {
-    color: var(--color-muted-foreground);
-}
-
-html [data-slot="breadcrumb"] [data-slot="breadcrumb-separator"] svg {
-    color: inherit;
 }

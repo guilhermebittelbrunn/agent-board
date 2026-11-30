@@ -17,13 +17,16 @@ export function BoardConfigIssues({
     const issueMessages = boardsDictionary.issues;
 
     return (
-        <ul className="flex flex-col gap-2">
+        <ul className="flex flex-col divide-y divide-border">
             {issues.map((issue, index) => (
                 <li
-                    className="flex flex-col gap-1 rounded-lg bg-muted p-3 text-sm"
+                    className="flex flex-col gap-1 py-2 text-sm first:pt-0 last:pb-0"
                     key={`${issue.path}-${issue.rule}-${index}`}
                 >
-                    <span className="flex items-center gap-2 font-mono font-semibold text-destructive text-xs">
+                    <span
+                        className="flex items-center gap-1.5 break-all font-medium font-mono text-destructive text-xs"
+                        translate="no"
+                    >
                         <TriangleAlertIcon
                             aria-label={issueMessages.alertAria}
                             className="size-4 shrink-0"
@@ -31,7 +34,9 @@ export function BoardConfigIssues({
                         />
                         {issue.path || issueMessages.wholeFile}
                     </span>
-                    <span>{boardConfigIssueMessage(issue, issueMessages)}</span>
+                    <span className="text-pretty">
+                        {boardConfigIssueMessage(issue, issueMessages)}
+                    </span>
                 </li>
             ))}
         </ul>

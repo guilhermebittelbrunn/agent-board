@@ -63,7 +63,10 @@ function QueuedNotice({
         <Alert>
             <AlertDescription className="flex flex-wrap items-center gap-2">
                 {newCopy.queuedNotice}
-                <Link className="font-medium underline" href={href}>
+                <Link
+                    className="font-medium text-signal underline-offset-4 hover:underline"
+                    href={href}
+                >
                     {newCopy.viewCurrent}
                 </Link>
             </AlertDescription>
@@ -95,7 +98,7 @@ function ConcurrencyField({
                 }))}
             />
             {selected === "2" && onlineRunners < RUNNERS_FOR_TWO ? (
-                <p className="text-muted-foreground text-sm">
+                <p className="text-pretty text-sm text-warning">
                     {fillMessage(newCopy.concurrency.runnersWarning, {
                         count: onlineRunners,
                     })}
@@ -199,6 +202,7 @@ export function NewCycleClient() {
                     (board || isLoading ? null : cyclesCopy.loadError)
                 }
                 loading={isLoading}
+                width="narrow"
             >
                 {board && canTrigger ? (
                     <Form {...form}>
@@ -268,7 +272,7 @@ export function NewCycleClient() {
                                     selected={concurrency}
                                 />
                             </FormContainer>
-                            <p className="text-muted-foreground text-sm">
+                            <p className="text-pretty text-muted-foreground text-xs">
                                 {newCopy.footer}
                             </p>
                             <Footer

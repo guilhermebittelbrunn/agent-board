@@ -57,15 +57,17 @@ export function InviteMemberForm({
     };
 
     return (
-        <Card className="gap-4 p-5">
-            <h2 className="font-semibold text-lg">{inviteCopy.title}</h2>
+        <Card className="gap-4 px-4 py-4 sm:px-5">
+            <h2 className="font-semibold text-base tracking-tight">
+                {inviteCopy.title}
+            </h2>
             <Form {...form}>
                 <form
                     className="flex flex-col gap-3"
                     noValidate
                     onSubmit={form.handleSubmit(onSubmit)}
                 >
-                    <div className="grid items-start gap-3 md:grid-cols-[minmax(0,1fr)_14rem_auto]">
+                    <div className="grid items-start gap-3 md:grid-cols-[minmax(0,1fr)_12rem_auto]">
                         <HookFormInput
                             autoCapitalize="none"
                             autoComplete="off"
@@ -84,14 +86,14 @@ export function InviteMemberForm({
                             searchable={false}
                         />
                         <Button
-                            className="md:mt-[1.375rem]"
+                            className="justify-self-start md:mt-[1.375rem]"
                             loading={isSubmitting}
                             type="submit"
                         >
                             {inviteCopy.submit}
                         </Button>
                     </div>
-                    <p className="text-muted-foreground text-sm">
+                    <p className="text-pretty text-muted-foreground text-xs">
                         {inviteCopy.hint}
                     </p>
                 </form>

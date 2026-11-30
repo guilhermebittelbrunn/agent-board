@@ -45,14 +45,14 @@ export function BoardBacklogEmpty({
     return (
         <Card className="max-w-xl gap-4 p-5">
             <div className="flex items-start gap-3">
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-foreground">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-md border border-border text-muted-foreground">
                     <FileTextIcon aria-hidden className="size-4" />
                 </span>
                 <div className="flex min-w-0 flex-col gap-1">
-                    <h2 className="font-semibold">
+                    <h2 className="text-balance font-semibold text-[15px] tracking-tight">
                         {synced ? emptyCopy.title : emptyCopy.neverSyncedTitle}
                     </h2>
-                    <p className="text-muted-foreground text-sm">
+                    <p className="text-pretty text-muted-foreground text-sm">
                         {fillMessage(
                             synced ? emptyCopy.body : emptyCopy.neverSyncedBody,
                             {
@@ -70,14 +70,14 @@ export function BoardBacklogEmpty({
                 </div>
             </div>
             {preview.length > 0 ? (
-                <ul className="flex flex-col divide-y divide-border rounded-lg border border-border">
+                <ul className="flex flex-col divide-y divide-border border-border border-y">
                     {preview.map((card) => (
                         <li
-                            className="flex items-center justify-between gap-2 px-3 py-2 text-sm"
+                            className="flex items-center justify-between gap-3 py-2"
                             key={card.id}
                         >
                             <Link
-                                className="min-w-0 break-words hover:underline"
+                                className="min-w-0 break-words rounded-xs text-[13px] outline-none hover:underline hover:underline-offset-2 focus-visible:ring-2 focus-visible:ring-ring"
                                 href={cardHref(card.slug)}
                             >
                                 {card.title}
@@ -89,7 +89,7 @@ export function BoardBacklogEmpty({
                         </li>
                     ))}
                     {hidden > 0 ? (
-                        <li className="px-3 py-2 text-muted-foreground text-xs">
+                        <li className="py-2 text-muted-foreground text-xs">
                             {fillMessage(emptyCopy.more, { count: hidden })}
                         </li>
                     ) : null}

@@ -36,9 +36,15 @@ export function DraftCardControls({
     return (
         <div className="flex flex-col gap-2">
             <div className="flex flex-wrap items-center gap-1">
-                <Badge variant={badge.variant}>{badge.label}</Badge>
+                <Badge
+                    dot={status !== "idle"}
+                    pulse={status === "writing"}
+                    variant={badge.variant}
+                >
+                    {badge.label}
+                </Badge>
             </div>
-            <p className="text-muted-foreground text-xs">
+            <p className="text-muted-foreground text-xs leading-snug">
                 {draftOriginLine(
                     card.request?.attachments.length ?? 0,
                     boardsDictionary
@@ -49,7 +55,6 @@ export function DraftCardControls({
                     className={buttonVariants({
                         className: "w-fit",
                         size: "sm",
-                        variant: "outline",
                     })}
                     href={href}
                 >
@@ -57,7 +62,7 @@ export function DraftCardControls({
                 </Link>
             ) : null}
             {status === "ready" ? (
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-1.5">
                     {canApprove && canApproveSpec(card) ? (
                         <Button
                             loading={isApproving}
@@ -71,7 +76,7 @@ export function DraftCardControls({
                     <Link
                         className={buttonVariants({
                             size: "sm",
-                            variant: "outline",
+                            variant: "ghost",
                         })}
                         href={href}
                     >

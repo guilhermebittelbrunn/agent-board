@@ -1,4 +1,4 @@
-import { buttonVariants } from "@repo/design-system/components/ui/button";
+import { cn } from "@repo/design-system/lib/utils";
 import Link from "next/link";
 import type { BoardsDictionary } from "./boardConfigIssueMessage";
 
@@ -31,14 +31,18 @@ export function BoardSectionNav({
     const navCopy = boardsDictionary.nav;
 
     return (
-        <nav aria-label={navCopy.label} className="flex flex-wrap gap-1">
+        <nav
+            aria-label={navCopy.label}
+            className="flex gap-1 overflow-x-auto border-border border-b"
+        >
             {SECTIONS.map((section) => (
                 <Link
                     aria-current={section === active ? "page" : undefined}
-                    className={buttonVariants({
-                        variant: section === active ? "secondary" : "ghost",
-                        size: "sm",
-                    })}
+                    className={cn(
+                        "relative flex h-9 shrink-0 items-center whitespace-nowrap rounded-t-sm px-2.5 font-medium text-[13px] text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+                        "after:-bottom-px after:absolute after:inset-x-2.5 after:h-0.5 after:rounded-full after:bg-transparent",
+                        section === active && "text-foreground after:bg-signal"
+                    )}
                     href={links[section]}
                     key={section}
                 >

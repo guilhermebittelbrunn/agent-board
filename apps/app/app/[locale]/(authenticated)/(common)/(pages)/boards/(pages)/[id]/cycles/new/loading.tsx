@@ -3,7 +3,7 @@ import { PageSkeleton } from "@/shared/components/ui/PageSkeleton";
 
 export default function Loading() {
     return (
-        <PageSkeleton description>
+        <PageSkeleton description width="narrow">
             <FormSkeleton />
         </PageSkeleton>
     );

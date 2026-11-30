@@ -77,7 +77,7 @@ export function CardRunControls({
                     />
                 ) : null}
                 {card.lane === "stage" && card.reworkLoops > 0 ? (
-                    <Badge variant="outline">
+                    <Badge className="tabular-nums" variant="neutral">
                         {fillMessage(cardCopy.reworkLoop, {
                             loop: card.reworkLoops,
                             max: board.config.limits.maxReworkLoops,
@@ -89,11 +89,13 @@ export function CardRunControls({
                 ) : null}
             </div>
             {reason ? (
-                <p className="text-muted-foreground text-xs">{reason}</p>
+                <p className="text-pretty text-muted-foreground text-xs leading-snug">
+                    {reason}
+                </p>
             ) : null}
             {buttons.length > 0 ? (
                 <div
-                    className="flex flex-wrap gap-2"
+                    className="flex flex-wrap gap-1.5"
                     data-run-controls={card.id}
                 >
                     {buttons.map((button) => (

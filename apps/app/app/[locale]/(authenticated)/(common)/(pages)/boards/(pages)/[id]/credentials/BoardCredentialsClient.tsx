@@ -132,14 +132,14 @@ export function BoardCredentialsClient() {
                 loading={isLoading}
             >
                 {board ? (
-                    <div className="grid w-full gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
+                    <div className="grid w-full gap-x-8 gap-y-10 lg:grid-cols-[minmax(0,1fr)_17rem]">
                         <section
                             aria-labelledby="runners-title"
                             className="flex min-w-0 flex-col gap-4"
                         >
                             <div className="flex flex-col gap-1">
                                 <h2
-                                    className="font-semibold"
+                                    className="font-semibold text-base tracking-tight"
                                     id="runners-title"
                                 >
                                     {credentialsCopy.runners.title}
@@ -169,21 +169,21 @@ export function BoardCredentialsClient() {
                                 registration={registration}
                             />
                         </section>
-                        <aside className="order-last flex flex-col gap-4 lg:order-none lg:row-span-2">
-                            <div className="flex flex-col gap-2 rounded-md border p-4 text-sm">
+                        <aside className="order-last flex flex-col divide-y self-start rounded-lg border bg-card text-sm lg:order-none lg:row-span-2">
+                            <div className="flex flex-col gap-2 p-4">
                                 <h2 className="font-semibold">
                                     {credentialsCopy.howItRuns.title}
                                 </h2>
-                                <ol className="list-decimal space-y-1 pl-5 text-muted-foreground">
+                                <ol className="list-decimal space-y-1.5 text-pretty pl-5 text-muted-foreground marker:font-mono marker:text-xs">
                                     <li>{credentialsCopy.howItRuns.own}</li>
                                     <li>{credentialsCopy.howItRuns.refused}</li>
                                 </ol>
                             </div>
-                            <div className="flex flex-col gap-2 rounded-md border p-4 text-sm">
+                            <div className="flex flex-col gap-2 p-4">
                                 <h2 className="font-semibold">
                                     {credentialsCopy.secrets.title}
                                 </h2>
-                                <p className="text-muted-foreground">
+                                <p className="text-pretty text-muted-foreground">
                                     {credentialsCopy.secrets.body}
                                 </p>
                             </div>

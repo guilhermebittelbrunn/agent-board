@@ -70,6 +70,7 @@ export function AccountPreferencesForm({
     return (
         <SettingsSection
             description={accountPreferences.description}
+            headingLevel={3}
             title={accountPreferences.title}
         >
             <Form {...form}>

@@ -3,22 +3,16 @@ import {
     Button,
     buttonVariants,
 } from "@repo/design-system/components/ui/button";
-import {
-    Item,
-    ItemActions,
-    ItemContent,
-    ItemGroup,
-    ItemMedia,
-    ItemTitle,
-} from "@repo/design-system/components/ui/item";
 import { Skeleton } from "@repo/design-system/components/ui/skeleton";
 import type { ImportableRepositoryDTO } from "@repo/sdk/src/types";
-import { GithubIcon } from "lucide-react";
+import { ArrowRightIcon, GithubIcon } from "lucide-react";
 import Link from "next/link";
 import { LoadErrorState } from "@/shared/components/ui/LoadErrorState";
 import type { BoardsDictionary } from "./boardConfigIssueMessage";
 
 const SKELETON_ROWS = ["first", "second", "third"];
+
+const LIST_CLASS = "flex flex-col divide-y rounded-lg border bg-card";
 
 type RepositoryPickerProps = {
     repositories: ImportableRepositoryDTO[];
@@ -41,9 +35,16 @@ export function RepositoryPicker({
 
     if (isLoading) {
         return (
-            <div className="flex flex-col gap-2">
+            <div aria-hidden className={LIST_CLASS}>
                 {SKELETON_ROWS.map((row) => (
-                    <Skeleton className="h-16 w-full" key={row} />
+                    <div
+                        className="flex items-center gap-3 px-4 py-3"
+                        key={row}
+                    >
+                        <Skeleton className="size-4 rounded-full" />
+                        <Skeleton className="h-4 w-1/2" />
+                        <Skeleton className="ml-auto h-7 w-20" />
+                    </div>
                 ))}
             </div>
         );
@@ -56,29 +57,32 @@ export function RepositoryPicker({
     }
 
     return (
-        <ItemGroup className="gap-2">
+        <ul className={LIST_CLASS}>
             {repositories.map((repository) => {
                 const { board } = repository;
                 return (
-                    <Item
-                        className="bg-card"
+                    <li
+                        className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3"
                         key={repository.fullName}
-                        variant="outline"
                     >
-                        <ItemMedia>
-                            <GithubIcon aria-hidden className="size-5" />
-                        </ItemMedia>
-                        <ItemContent className="min-w-0">
-                            <ItemTitle className="break-words">
+                        <GithubIcon
+                            aria-hidden
+                            className="size-4 shrink-0 text-muted-foreground"
+                        />
+                        <span className="flex min-w-0 flex-1 basis-40 items-center gap-2">
+                            <span
+                                className="break-all font-medium font-mono text-[13px]"
+                                translate="no"
+                            >
                                 {repository.fullName}
-                                {repository.private ? (
-                                    <Badge variant="secondary">
-                                        {repositoryCopy.private}
-                                    </Badge>
-                                ) : null}
-                            </ItemTitle>
-                        </ItemContent>
-                        <ItemActions>
+                            </span>
+                            {repository.private ? (
+                                <Badge variant="neutral">
+                                    {repositoryCopy.private}
+                                </Badge>
+                            ) : null}
+                        </span>
+                        <span className="ml-7 flex shrink-0 items-center gap-2 sm:ml-0">
                             {board === "taken" ? (
                                 <Badge variant="outline">
                                     {repositoryCopy.taken}
@@ -87,12 +91,13 @@ export function RepositoryPicker({
                             {board !== null && board !== "taken" ? (
                                 <Link
                                     className={buttonVariants({
-                                        variant: "outline",
+                                        variant: "ghost",
                                         size: "sm",
                                     })}
                                     href={boardUrl(board.boardId)}
                                 >
                                     {repositoryCopy.openBoard}
+                                    <ArrowRightIcon aria-hidden />
                                 </Link>
                             ) : null}
                             {board === null ? (
@@ -102,14 +107,15 @@ export function RepositoryPicker({
                                     }
                                     size="sm"
                                     type="button"
+                                    variant="outline"
                                 >
                                     {repositoryCopy.choose}
                                 </Button>
                             ) : null}
-                        </ItemActions>
-                    </Item>
+                        </span>
+                    </li>
                 );
             })}
-        </ItemGroup>
+        </ul>
     );
 }

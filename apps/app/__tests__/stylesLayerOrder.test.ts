@@ -16,10 +16,10 @@ describe("app stylesheet", () => {
         readFileSync(path.resolve(__dirname, "../app/styles.css"), "utf8")
     );
 
-    it("declares the cascade layer order before importing Tailwind", () => {
-        expect(statements[0]).toBe(
-            "@layer theme, base, antd, components, utilities"
+    it("imports Tailwind before the design system tokens", () => {
+        expect(statements[0]).toBe('@import "tailwindcss"');
+        expect(statements[1]).toBe(
+            '@import "@repo/design-system/styles/globals.css"'
         );
-        expect(statements[1]).toBe('@import "tailwindcss"');
     });
 });
