@@ -79,3 +79,9 @@ Nada abaixo foi medido no produto rodando; não subi app nem emulador.
 
 - Sem teste de componente para `NewDiscoveryForm`, `DiscoveryHistory` e as páginas; coberto só por schema, hook e `ProposalCard`.
 - Sem teste de emulador para a coleção `discovery` (consulta, regras, `Timestamp`).
+
+## Correção após o `/test` (defeito do runner)
+
+`apps/runner/src/job.ts` importava `RUN_KINDS` do contrato como valor. O CLI roda com `node --experimental-strip-types`, e os módulos do contrato importam sem extensão `.ts`, que o Node não resolve; `cli start` caía em `ERR_MODULE_NOT_FOUND`. Agora o runner guarda a própria cópia (`["card", "discovery"]`, como `config.ts` faz com `shortRunnerId`) e importa só o tipo `RunnerJob`. `runnerConstants.test.ts` compara a cópia com o contrato e acusa divergência.
+
+Instrumento: `pnpm --filter runner test` → 17 arquivos, 105 testes passando (inclui `cli` e `installBin`); `pnpm --filter runner typecheck` e `pnpm check` limpos. A afirmação de que `cli start` sobe de verdade fica para o `/test` repetir.
