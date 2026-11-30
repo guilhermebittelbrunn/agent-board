@@ -42,7 +42,6 @@ export const specAuthoringConfigSchema = z
     })
     .prefault({});
 
-/** The stage that has it is the one where the board opens the card's pull request. */
 export const PULL_REQUEST_MERGE_METHODS = [
     "merge",
     "squash",
@@ -51,6 +50,7 @@ export const PULL_REQUEST_MERGE_METHODS = [
 export type PullRequestMergeMethod =
     (typeof PULL_REQUEST_MERGE_METHODS)[number];
 
+/** The stage that has it is the one where the board opens the card's pull request. */
 export const stagePullRequestSchema = z.object({
     draft: z.boolean().default(true),
     mergeMethod: z.enum(PULL_REQUEST_MERGE_METHODS).default("merge"),

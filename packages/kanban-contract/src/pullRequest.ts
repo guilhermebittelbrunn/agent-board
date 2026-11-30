@@ -148,13 +148,19 @@ export function applyPullRequestEvent(
     event: PullRequestEvent
 ): CardPullRequest {
     switch (event.kind) {
-        case "closed":
+        case "closed": {
+            const state = event.merged ? "merged" : "closed";
+            // The webhook of a merge made by the board names the App's bot; keep the person already recorded.
+            if (pullRequest.state === state) {
+                return pullRequest;
+            }
             return {
                 ...pullRequest,
-                state: event.merged ? "merged" : "closed",
+                state,
                 closedAt: event.at,
                 closedByLogin: event.byLogin,
             };
+        }
         case "reopened":
             return {
                 ...pullRequest,
@@ -306,7 +312,8 @@ export type PullRequestSnapshot = {
     title: string;
     headSha: string;
     commits: number | null;
-    nodeId: string;
+    /** `null` when GitHub did not send it, which keeps the stored one. */
+    nodeId: string | null;
     mergeability: PullRequestMergeability;
     behindBy: number | null;
     closedAt: string | null;
@@ -367,7 +374,7 @@ export function applyPullRequestSnapshot(
         title: snapshot.title,
         headSha: snapshot.headSha,
         commits: snapshot.commits ?? pullRequest.commits,
-        nodeId: snapshot.nodeId,
+        nodeId: snapshot.nodeId ?? pullRequest.nodeId,
         mergeability: snapshot.mergeability,
         behindBy: snapshot.behindBy,
         closedAt: open ? null : (snapshot.closedAt ?? pullRequest.closedAt),
