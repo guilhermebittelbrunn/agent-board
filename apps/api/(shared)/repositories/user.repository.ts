@@ -1,10 +1,27 @@
 import type { UserDTO } from "@repo/sdk/src/types";
 import db from "../infra/database";
-import { BaseRepository } from "./base.repository";
+import { invalidateProfile } from "../lib/guard-cache";
+import {
+    BaseRepository,
+    type CreateRequest,
+    type UpdateRequest,
+} from "./base.repository";
 
 class UserRepository extends BaseRepository<UserDTO> {
     constructor() {
         super(db, "user");
+    }
+
+    override async create(data: CreateRequest<UserDTO>): Promise<UserDTO> {
+        const created = await super.create(data);
+        invalidateProfile(created.id);
+        return created;
+    }
+
+    override async update(data: UpdateRequest<UserDTO>): Promise<string> {
+        const id = await super.update(data);
+        invalidateProfile(id);
+        return id;
     }
 
     async findByReferenceId(referenceId: string): Promise<UserDTO | null> {

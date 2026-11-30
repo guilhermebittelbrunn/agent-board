@@ -2,6 +2,11 @@ import { describe, expect, it } from "vitest";
 import { RUN_END_REASONS, STAGE_EXECUTOR_KINDS } from "../src/run";
 import {
     formatRunnerCode,
+    RUNNER_CLAIM_GRACE_MS,
+    RUNNER_HEARTBEAT_MS,
+    RUNNER_IDLE_POLL_MS,
+    RUNNER_ONLINE_WINDOW_MS,
+    RUNNER_POLL_MS,
     runnerFinishSchema,
     runnerHeartbeatSchema,
     runnerRegisterSchema,
@@ -101,5 +106,20 @@ describe("runner kinds and reasons", () => {
 
     it("formats a code in two groups", () => {
         expect(formatRunnerCode("KQ7M4XPD")).toBe("KQ7M-4XPD");
+    });
+});
+
+describe("runner intervals", () => {
+    it("keeps an idle runner online between two polls", () => {
+        expect(RUNNER_ONLINE_WINDOW_MS).toBeGreaterThan(RUNNER_IDLE_POLL_MS);
+    });
+
+    it("lets an idle runner claim a run before it closes with no_runner", () => {
+        expect(RUNNER_CLAIM_GRACE_MS).toBeGreaterThan(RUNNER_IDLE_POLL_MS);
+    });
+
+    it("polls more often than it backs off", () => {
+        expect(RUNNER_POLL_MS).toBeLessThan(RUNNER_IDLE_POLL_MS);
+        expect(RUNNER_HEARTBEAT_MS).toBeLessThanOrEqual(RUNNER_POLL_MS);
     });
 });

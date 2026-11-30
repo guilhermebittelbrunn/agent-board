@@ -1,6 +1,7 @@
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import type { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { firestoreQuotaError } from "./firestoreFixtures";
 
 const { resolveApiActorMock, getMergedUserByUidMock } = vi.hoisted(() => ({
     resolveApiActorMock: vi.fn(),
@@ -81,5 +82,19 @@ describe("GET /auth/me", () => {
 
         expect(response.status).toBe(HTTP_STATUS.OK);
         await expect(response.json()).resolves.toEqual({ data: SESSION_USER });
+    });
+});
+
+describe("GET /auth/me com a cota do Firestore esgotada", () => {
+    it("responde 503 FIRESTORE_QUOTA_EXCEEDED em vez de um 500 vazio", async () => {
+        resolveApiActorMock.mockResolvedValue({ uid: UID });
+        getMergedUserByUidMock.mockRejectedValue(firestoreQuotaError());
+
+        const response = await GET(request());
+
+        expect(response.status).toBe(HTTP_STATUS.SERVICE_UNAVAILABLE);
+        await expect(response.json()).resolves.toEqual({
+            error: { code: "FIRESTORE_QUOTA_EXCEEDED" },
+        });
     });
 });

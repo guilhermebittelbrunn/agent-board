@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { invalidateSessionsOf } from "@/(shared)/lib/guard-cache";
 import type { SessionRecord } from "@/(shared)/mappers/session.mapper";
 
 const {
@@ -279,5 +280,68 @@ describe("trackSession", () => {
         createSeenMock.mockRejectedValue(new Error("write refused"));
 
         await expect(track()).resolves.toBe("revoked");
+    });
+});
+
+describe("trackSession cache", () => {
+    const GUARD_TTL_MS = 60_000;
+
+    beforeEach(() => {
+        vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    it("reads a known session once per minute on the same instance", async () => {
+        findByUidAndKeyMock.mockResolvedValue(session());
+
+        expect(await track()).toBe("active");
+        expect(await track()).toBe("active");
+        expect(findByUidAndKeyMock).toHaveBeenCalledTimes(1);
+
+        vi.advanceTimersByTime(GUARD_TTL_MS + 1);
+        expect(await track()).toBe("active");
+        expect(findByUidAndKeyMock).toHaveBeenCalledTimes(2);
+    });
+
+    it("does not push the entry's expiry forward on a cached hit", async () => {
+        findByUidAndKeyMock.mockResolvedValue(session());
+
+        await track();
+        vi.advanceTimersByTime(GUARD_TTL_MS / 2);
+        await track();
+        vi.advanceTimersByTime(GUARD_TTL_MS / 2 + 1);
+        await track();
+
+        expect(findByUidAndKeyMock).toHaveBeenCalledTimes(2);
+    });
+
+    it("refuses on the next request a session revoked on this instance", async () => {
+        findByUidAndKeyMock.mockResolvedValue(session());
+        await track();
+
+        invalidateSessionsOf(UID);
+        findByUidAndKeyMock.mockResolvedValue(
+            session({ revokedAt: NOW.toISOString(), revokedReason: "revoked" })
+        );
+
+        expect(await track()).toBe("revoked");
+    });
+
+    it("never caches a revoked or unknown session", async () => {
+        findByUidAndKeyMock.mockResolvedValue(
+            session({ revokedAt: NOW.toISOString(), revokedReason: "revoked" })
+        );
+        await track();
+        await track();
+        expect(findByUidAndKeyMock).toHaveBeenCalledTimes(2);
+
+        findByUidAndKeyMock.mockReset();
+        findByUidAndKeyMock.mockResolvedValue(null);
+        await track();
+        await track();
+        expect(findByUidAndKeyMock).toHaveBeenCalledTimes(2);
     });
 });

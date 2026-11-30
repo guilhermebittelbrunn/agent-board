@@ -45,6 +45,20 @@ export default class BaseClient {
         );
     }
 
+    /** Calls `callback` for every response carrying this `error.code`; returns the unsubscribe. */
+    onErrorCode(code: string, callback: () => void): () => void {
+        const id = this.restClient.interceptors.response.use(
+            (response: AxiosResponse) => response,
+            (error: any) => {
+                if (error?.response?.data?.error?.code === code) {
+                    callback();
+                }
+                return Promise.reject(error);
+            }
+        );
+        return () => this.restClient.interceptors.response.eject(id);
+    }
+
     setHeader(key: string, value: string): void {
         this.restClient.defaults.headers.common[key] = value;
     }

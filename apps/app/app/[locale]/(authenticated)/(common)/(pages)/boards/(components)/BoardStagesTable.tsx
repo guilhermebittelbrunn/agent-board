@@ -39,14 +39,17 @@ export function BoardStagesTable({
             title: tableCopy.column,
             dataIndex: "column",
             render: (value: string) => (
-                <span className="font-medium">{value}</span>
+                <span className="whitespace-nowrap font-medium">{value}</span>
             ),
         },
         {
             title: tableCopy.commandAndAgent,
             dataIndex: "command",
             render: (value: string, stage: StageConfig) => (
-                <span className="font-mono text-sm">
+                <span
+                    className="whitespace-nowrap font-mono text-[13px]"
+                    translate="no"
+                >
                     {stage.agent ? `${value} · ${stage.agent}` : value}
                 </span>
             ),
@@ -54,8 +57,16 @@ export function BoardStagesTable({
         {
             title: tableCopy.model,
             dataIndex: "model",
-            render: (value: string, stage: StageConfig) =>
-                `${value} · ${effortCopy[stage.effort]}`,
+            render: (value: string, stage: StageConfig) => (
+                <span className="whitespace-nowrap">
+                    <span className="font-mono text-[13px]" translate="no">
+                        {value}
+                    </span>
+                    <span className="text-muted-foreground">
+                        {` · ${effortCopy[stage.effort]}`}
+                    </span>
+                </span>
+            ),
         },
         {
             title: tableCopy.runners,

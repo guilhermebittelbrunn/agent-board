@@ -31,7 +31,7 @@ export const POST = requireBoardApi("prioritize", async (_req, ctx) => {
         config: ctx.board.config,
         now,
     });
-    await cardRepository.applySync(plan.writes);
+    await cardRepository.applySync(ctx.board.id, plan.writes);
     const skipped = [...read.skipped, ...plan.skipped];
     const backlogSync = await boardRepository.recordBacklogSync(ctx.board.id, {
         indexPath: read.index.path,

@@ -11,6 +11,7 @@ import {
     PAGE_HEADER_SPACING_CLASS,
     PAGE_NARROW_CLASS,
     type PageWidth,
+    STICKY_ACTION_BAR_CLASS,
 } from "@/shared/components/ui/pageLayout";
 
 type ContainerProps = {
@@ -32,8 +33,8 @@ type StickyParts = {
 
 function LoadingPanel() {
     return (
-        <div className="flex min-h-[50vh] w-full flex-1 items-center justify-center rounded-xl bg-muted/50 p-4">
-            <Spinner className="size-10" />
+        <div className="flex min-h-[40vh] w-full flex-1 items-center justify-center">
+            <Spinner className="size-5 text-muted-foreground" />
         </div>
     );
 }
@@ -65,7 +66,7 @@ function defaultLayout(
     const { body, footer, showGoBack, stickyBar, backButton } = props;
     return (
         <>
-            <div className="flex min-h-[50vh] w-full flex-1 flex-col overflow-auto rounded-xl bg-muted/50 p-4 md:min-h-min">
+            <div className="flex min-h-[50vh] w-full flex-1 flex-col md:min-h-min">
                 {body}
             </div>
             {(footer || showGoBack) &&
@@ -95,10 +96,7 @@ export const Container = ({
     const backLabel = dictionary.components.footer.back;
 
     const stickyBar = (inner: React.ReactNode) => (
-        <div
-            className="sticky bottom-0 z-10 mt-4 flex w-full flex-wrap items-center justify-end gap-3 border-border border-t bg-background/95 py-4 backdrop-blur supports-backdrop-filter:bg-background/80"
-            data-sticky-action-bar=""
-        >
+        <div className={STICKY_ACTION_BAR_CLASS} data-sticky-action-bar="">
             {inner}
         </div>
     );

@@ -1,7 +1,6 @@
 "use client";
 
 import { Button } from "@repo/design-system/components/ui/button";
-import { Card } from "@repo/design-system/components/ui/card";
 import { getDictionary } from "@repo/internationalization/client";
 import { canConfigureBoard } from "@repo/kanban-contract";
 import FormattedError from "@repo/shared/utils/helpers/formattedError";
@@ -11,6 +10,7 @@ import { useParams } from "next/navigation";
 import { Container } from "@/shared/components/ui/Container";
 import { Header } from "@/shared/components/ui/Header";
 import { PageHeader } from "@/shared/components/ui/PageHeader";
+import { SettingsSection } from "@/shared/components/ui/SettingsSection";
 import { useFormatDisplayDateTime } from "@/shared/lib/formatDisplayDateTime";
 import { COMMON_ROUTES } from "../../../../../paths";
 import { BoardReloadResult } from "../../../(components)/BoardReloadResult";
@@ -35,12 +35,13 @@ function ReloadConfigButton({
 }: ReloadConfigButtonProps) {
     return (
         <Button
+            icon={<RefreshCwIcon aria-hidden />}
             loading={isPending}
             onClick={onReload}
+            size="sm"
             type="button"
             variant="outline"
         >
-            {isPending ? null : <RefreshCwIcon />}
             {label}
         </Button>
     );
@@ -102,44 +103,50 @@ export function BoardSettingsClient() {
                     (board || isLoading ? null : settingsCopy.loadError)
                 }
                 loading={isLoading}
+                width="narrow"
             >
                 {board ? (
                     <div className="flex w-full flex-col gap-6">
-                        <Card className="flex-row flex-wrap items-center gap-3 p-5">
-                            <div className="flex min-w-56 flex-1 flex-col gap-1">
-                                <span className="font-mono font-semibold">
+                        <SettingsSection
+                            description={fillMessage(settingsCopy.readAt, {
+                                ref: board.configSource.ref,
+                                sha: shortSha(board.configSource.sha),
+                                date: formatDateTime(board.configSource.readAt),
+                            })}
+                            title={settingsCopy.sourceTitle}
+                        >
+                            <div className="flex flex-wrap items-center justify-between gap-3">
+                                <code
+                                    className="min-w-0 break-all rounded-sm bg-muted px-2 py-1 font-mono text-[13px]"
+                                    translate="no"
+                                >
                                     {board.configSource.path}
-                                </span>
-                                <span className="text-muted-foreground text-sm">
-                                    {fillMessage(settingsCopy.readAt, {
-                                        ref: board.configSource.ref,
-                                        sha: shortSha(board.configSource.sha),
-                                        date: formatDateTime(
-                                            board.configSource.readAt
-                                        ),
-                                    })}
-                                </span>
+                                </code>
+                                {canReload ? (
+                                    <ReloadConfigButton
+                                        isPending={
+                                            reloadBoardMutation.isPending
+                                        }
+                                        label={settingsCopy.reload}
+                                        onReload={() =>
+                                            reloadBoardMutation.mutate(board.id)
+                                        }
+                                    />
+                                ) : null}
                             </div>
-                            {canReload ? (
-                                <ReloadConfigButton
-                                    isPending={reloadBoardMutation.isPending}
-                                    label={settingsCopy.reload}
-                                    onReload={() =>
-                                        reloadBoardMutation.mutate(board.id)
-                                    }
+                            {reloadResult ? (
+                                <BoardReloadResult
+                                    boardsDictionary={boardsDictionary}
+                                    result={reloadResult}
                                 />
                             ) : null}
-                        </Card>
-                        {reloadResult ? (
-                            <BoardReloadResult
+                        </SettingsSection>
+                        <SettingsSection title={settingsCopy.stagesTitle}>
+                            <BoardStagesTable
                                 boardsDictionary={boardsDictionary}
-                                result={reloadResult}
+                                config={board.config}
                             />
-                        ) : null}
-                        <BoardStagesTable
-                            boardsDictionary={boardsDictionary}
-                            config={board.config}
-                        />
+                        </SettingsSection>
                         <BoardStageSettingsForm
                             board={board}
                             boardsDictionary={boardsDictionary}

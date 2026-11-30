@@ -16,6 +16,7 @@ vi.mock("@/shared/lib/client", () => ({
         setAuthorizationHeader: (token: string) =>
             headers.set("Authorization", `Bearer ${token}`),
         removeHeader: (key: string) => headers.delete(key),
+        onErrorCode: () => vi.fn(),
     },
 }));
 

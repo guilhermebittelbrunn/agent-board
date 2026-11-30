@@ -9,10 +9,10 @@ type CardStateBadgeProps = {
 };
 
 const VARIANT_OF: Record<CardState, ComponentProps<typeof Badge>["variant"]> = {
-    idle: "secondary",
-    queued: "secondary",
-    running: "secondary",
-    waiting_input: "outline",
+    idle: "neutral",
+    queued: "neutral",
+    running: "info",
+    waiting_input: "warning",
     failed: "destructive",
 };
 
@@ -21,7 +21,12 @@ export function CardStateBadge({
     boardsDictionary,
 }: CardStateBadgeProps) {
     return (
-        <Badge variant={VARIANT_OF[state]}>
+        <Badge
+            data-card-state={state}
+            dot={state !== "idle"}
+            pulse={state === "running"}
+            variant={VARIANT_OF[state]}
+        >
             {boardsDictionary.board.card.states[state]}
         </Badge>
     );

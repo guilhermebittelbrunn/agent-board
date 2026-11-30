@@ -3,6 +3,8 @@ export const landingTranslations = {
         metaTitle: "Board Kanban para o Claude Code",
         metaDescription:
             "Um board Kanban que dispara as etapas do Claude Code nos seus repositórios.",
+        headline:
+            "O board mostra o que cada agente está fazendo e o que espera de você.",
         tagline:
             "Cada card é uma spec e cada coluna é uma etapa. Arraste o card e a etapa roda com o Claude Code; o agente escreve no card o que fez.",
         videoLabel:

@@ -286,7 +286,7 @@ export const commonBoardsPageTranslations = {
                     "Escrita a partir de texto e {count} anexos",
                 answer: "Responder",
                 approve: "Aprovar spec",
-                read: "Ler",
+                read: "Ler spec",
             },
             newSpec: {
                 open: "Nova spec",
@@ -501,7 +501,7 @@ export const commonBoardsPageTranslations = {
                     pending: "—",
                     pullRequest: "#{number}",
                     pullRequestDraft: "#{number} rascunho",
-                    reworkLoop: "{state} · volta {loop}",
+                    reworkLoop: "volta {loop}",
                     queuedHint: "O andamento aparece quando o ciclo começar.",
                 },
                 decisions: {
@@ -533,7 +533,7 @@ export const commonBoardsPageTranslations = {
             description:
                 "A execução atual é interrompida e o card fica parado nesta coluna. O que o agente já enviou para a branch continua lá.",
             cancel: "Continuar rodando",
-            confirm: "Parar",
+            confirm: "Parar execução",
         },
         cardDetail: {
             doneBySync:
@@ -595,6 +595,8 @@ export const commonBoardsPageTranslations = {
             approval: "Aprovação",
             loadError: "Não foi possível carregar o card.",
             specLoadError: "Não foi possível ler a spec no GitHub.",
+            details: "Detalhes",
+            inColumn: "em {column}",
             column: "Coluna",
             state: "Estado",
             branch: "Branch",
@@ -627,7 +629,7 @@ export const commonBoardsPageTranslations = {
                 required: "Escolha uma opção ou escreva uma resposta.",
                 textRequired: "Escreva a resposta ou escolha uma opção.",
                 textTooLong: "A resposta passa de {max} caracteres.",
-                submit: "Responder",
+                submit: "Enviar respostas",
                 submitAndResume: "Responder e retomar a etapa {column}",
                 resumed: "Resposta enviada. {column} roda de novo com ela.",
                 sent: "Respostas enviadas.",
@@ -640,7 +642,7 @@ export const commonBoardsPageTranslations = {
                     "Visível para todos os membros. Agentes leem como contexto, não como instrução.",
                 commentRequired: "Escreva o comentário.",
                 commentTooLong: "O comentário passa de {max} caracteres.",
-                commentSubmit: "Comentar",
+                commentSubmit: "Publicar comentário",
                 commentSent: "Comentário publicado.",
                 commentEdited: "Comentário atualizado.",
                 commentDeleted: "Comentário apagado.",
@@ -686,6 +688,7 @@ export const commonBoardsPageTranslations = {
                 loadError: "Não foi possível carregar a linha do tempo.",
             },
             artifacts: {
+                title: "Artefatos",
                 empty: {
                     title: "Nenhum artefato ainda",
                     body: "O plano aparece aqui, ligado ao commit, quando a Análise terminar.",
@@ -735,6 +738,7 @@ export const commonBoardsPageTranslations = {
                 removeConfirmDescription:
                     "A pessoa deixa de ver o board. O que ela fez continua no histórico.",
                 cancelInvite: "Cancelar convite",
+                keepInvite: "Manter convite",
                 cancelInviteConfirmTitle: "Cancelar o convite de {login}?",
                 removed: "{login} saiu do board.",
                 inviteCanceled: "Convite de {login} cancelado.",
@@ -811,6 +815,8 @@ export const commonBoardsPageTranslations = {
                 "Colunas, comandos e modelos vêm do board.yml do repositório.",
             readAt: "Lido de {ref} em {sha}, {date}.",
             reload: "Recarregar configuração",
+            sourceTitle: "Arquivo do board",
+            stagesTitle: "Etapas",
             loadError: "Não foi possível carregar o board.",
             table: {
                 column: "Coluna",
@@ -913,7 +919,7 @@ export const commonBoardsPageTranslations = {
                 },
                 startStep: {
                     title: "Deixar buscando trabalho",
-                    why: "Deixe o terminal aberto. O runner consulta o board a cada 10 segundos e só abre conexões de saída. Cada linha do terminal começa com o id que aparece na lista de runners.",
+                    why: "Deixe o terminal aberto. O runner consulta o board a cada 30 segundos, e a cada 2 minutos depois de 5 minutos sem trabalho, e só abre conexões de saída. Cada linha do terminal começa com o id que aparece na lista de runners.",
                 },
                 parallel: {
                     title: "Mais de uma etapa ao mesmo tempo",
@@ -938,7 +944,7 @@ export const commonBoardsPageTranslations = {
             revokeDialog: {
                 title: "Revogar {name}?",
                 description:
-                    "O runner deixa de buscar trabalho. Uma etapa rodando nessa máquina para em até 15 segundos.",
+                    "O runner deixa de buscar trabalho. Uma etapa rodando nessa máquina para em até 30 segundos.",
                 confirm: "Revogar",
                 cancel: "Cancelar",
                 success: "Runner revogado.",

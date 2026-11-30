@@ -1,5 +1,6 @@
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import type { NextRequest } from "next/server";
+import { withFirestoreQuota } from "@/(shared)/lib/firestore-quota";
 import { resolveApiActor } from "@/(shared)/lib/resolve-api-actor";
 import { getMergedUserByUid } from "@/(shared)/lib/user-merge";
 import { toSessionUser } from "@/(shared)/mappers/user.mapper";
@@ -10,7 +11,7 @@ const invalidToken = () =>
         { status: HTTP_STATUS.UNAUTHORIZED }
     );
 
-export async function GET(req: NextRequest) {
+export const GET = withFirestoreQuota(async (req: NextRequest) => {
     const actor = await resolveApiActor(req);
 
     if (!actor) {
@@ -24,4 +25,4 @@ export async function GET(req: NextRequest) {
     }
 
     return Response.json({ data: toSessionUser(user) });
-}
+});

@@ -14,7 +14,7 @@ export function FullScreenLoader({ className }: FullScreenLoaderProps) {
                 className
             )}
         >
-            <Spinner className="size-8" />
+            <Spinner className="size-5 text-muted-foreground" />
         </div>
     );
 }

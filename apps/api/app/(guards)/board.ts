@@ -4,11 +4,14 @@ import {
     type BoardCapability,
     resolveBoardAccess,
 } from "@/(shared)/lib/board-access";
+import type { BoardSyncState } from "@/(shared)/mappers/board.mapper";
 import type { BoardMemberRecord } from "@/(shared)/mappers/board-member.mapper";
 import { requireSessionApi, type SessionAuthContext } from "./session";
 
 export type BoardAuthContext = SessionAuthContext & {
     board: BoardDTO;
+    /** Read with the board: what changed on it and whether it has live runs. */
+    boardSync: BoardSyncState;
     member: BoardMemberRecord;
     access: BoardAccessDTO;
 };
@@ -44,6 +47,7 @@ export function requireBoardApi<
             ...ctx,
             params,
             board: resolved.board,
+            boardSync: resolved.sync,
             member: resolved.member,
             access: resolved.access,
         });

@@ -356,6 +356,33 @@ dia, e a API inteira para de responder, não só o runner. Com `--poll-interval 
 **Como verificar:** no console do Firebase, aba Uso do Firestore, comparar as leituras de um dia com um runner ligado
 e de um dia sem.
 
+**Atualização (2026-11-29):** o cenário aconteceu. Com dois runners ligados desde a madrugada e o board aberto durante
+as etapas, a cota acabou às 19:17 (horário de Brasília) e a API passou a responder 500 sem corpo. A spec
+`firestore-read-budget` reduz o polling do runner e da tela; o item seguinte é o que ela deixa para fazer fora do código.
+Com ela, a tabela acima deixa de valer: o runner faz poll a cada 30 s, recua para 120 s depois de 5 minutos sem
+trabalho e lê dois documentos por poll, o que dá cerca de 1.500 leituras por dia para um runner ocioso. O
+`--poll-interval 30` deixa de ser necessário.
+
+### Índice de cards alterados (spec `firestore-read-budget`, 2026-11-29)
+
+- [ ] Índice composto de `card` (`boardId` ASC, `updatedAt` ASC) publicado em produção
+
+**O que fazer:** depois do merge, publicar os índices declarados no `firestore.indexes.json`:
+
+```bash
+npx -y firebase-tools@latest deploy --only firestore:indexes --project agent-board-prod-uluz
+```
+
+**Por quê:** a lista de cards passa a devolver só os cards alterados desde a última leitura da tela. Essa consulta
+filtra por `boardId` e por intervalo de `updatedAt`, e o Firestore exige índice composto para isso.
+
+**O que acontece sem isso:** a consulta falha, a API registra `card_changes_index_missing` no log e devolve a lista
+completa, como antes. A tela funciona, mas cada mudança no board volta a custar uma leitura por card. A resposta
+"sem mudança", que não lê nenhum card, continua funcionando sem o índice.
+
+**Como verificar:** no console do Firebase, Firestore → Índices, o índice de `card` aparece como "Ativado". Nos logs
+da API no Vercel, `card_changes_index_missing` deixa de aparecer depois de uma etapa rodar com o board aberto.
+
 ### Roteiro com o `claude` real antes de declarar o G2 (spec `local-runner`, 2026-11-26)
 
 **O que fazer:** rodar uma etapa de verdade pelo runner, sem o agente de teste, num repositório descartável.

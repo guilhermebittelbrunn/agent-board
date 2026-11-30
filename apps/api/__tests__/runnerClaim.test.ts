@@ -1,3 +1,7 @@
+import {
+    RUNNER_CLAIM_GRACE_MS,
+    RUNNER_ONLINE_WINDOW_MS,
+} from "@repo/kanban-contract";
 import { describe, expect, it } from "vitest";
 import {
     findUnclaimed,
@@ -7,27 +11,29 @@ import {
 import {
     isoAfter,
     isoBefore,
-    MINUTE_MS,
     NOW,
     RECENT_MS,
     runFixture,
     runnerFixture,
     SECOND_MS,
     TEN_MINUTES_MS,
-    TWO_MINUTES_MS,
 } from "./runnerFixtures";
 
 describe("isRunnerOnline", () => {
-    it("counts a contact up to 60 s old as online", () => {
+    it("counts a contact up to 180 s old as online, longer than the idle poll", () => {
         expect(
             isRunnerOnline(
-                runnerFixture({ lastSeenAt: isoBefore(MINUTE_MS) }),
+                runnerFixture({
+                    lastSeenAt: isoBefore(RUNNER_ONLINE_WINDOW_MS),
+                }),
                 NOW
             )
         ).toBe(true);
         expect(
             isRunnerOnline(
-                runnerFixture({ lastSeenAt: isoBefore(MINUTE_MS + 1) }),
+                runnerFixture({
+                    lastSeenAt: isoBefore(RUNNER_ONLINE_WINDOW_MS + 1),
+                }),
                 NOW
             )
         ).toBe(false);
@@ -67,14 +73,14 @@ describe("pickClaimable", () => {
 });
 
 describe("findUnclaimed", () => {
-    it("ends a local run nobody claimed after two minutes, not before", () => {
+    it("ends a local run nobody claimed after four minutes, not before", () => {
         const late = runFixture({
             id: "late",
-            startedAt: isoBefore(TWO_MINUTES_MS),
+            startedAt: isoBefore(RUNNER_CLAIM_GRACE_MS),
         });
         const early = runFixture({
             id: "early",
-            startedAt: isoBefore(TWO_MINUTES_MS - 1),
+            startedAt: isoBefore(RUNNER_CLAIM_GRACE_MS - 1),
         });
         expect(findUnclaimed([late, early], NOW).map((run) => run.id)).toEqual([
             "late",

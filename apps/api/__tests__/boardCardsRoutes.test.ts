@@ -24,7 +24,14 @@ const {
     recordBacklogSyncMock,
     memberStore,
     cardStore,
+    boardSync,
 } = vi.hoisted(() => ({
+    boardSync: {
+        current: { revision: null, activeRunCount: null } as {
+            revision: number | null;
+            activeRunCount: number | null;
+        },
+    },
     resolveApiActorMock: vi.fn(),
     findByReferenceIdMock: vi.fn(),
     getGithubClientMock: vi.fn(),
@@ -53,6 +60,10 @@ vi.mock("@/(shared)/lib/github/github-client", () => ({
 vi.mock("@/(shared)/repositories/board.repository", () => ({
     boardRepository: {
         findById: (...args: unknown[]) => findBoardMock(...args),
+        findWithSync: async (...args: unknown[]) => {
+            const board = await findBoardMock(...args);
+            return board ? { board, sync: boardSync.current } : null;
+        },
         recordBacklogSync: (...args: unknown[]) =>
             recordBacklogSyncMock(...args),
     },
@@ -203,6 +214,7 @@ beforeEach(() => {
     client = createGithubFakeClient(createGithubPermissionCache());
     getGithubClientMock.mockImplementation(() => client);
     findBoardMock.mockResolvedValue(boardWith());
+    boardSync.current = { revision: null, activeRunCount: null };
     recordBacklogSyncMock.mockImplementation(
         (_id: string, meta: { syncedAt: Date }) =>
             Promise.resolve({ ...meta, syncedAt: meta.syncedAt.toISOString() })

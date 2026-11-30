@@ -34,13 +34,13 @@ Regras de escopo para a aplicação do usuário (landing pública, telas do boar
 
 ## Páginas
 
-- Toda tela interna tem `Header` (barra de 64 px com o breadcrumb) e, logo abaixo, o cabeçalho da página passado ao `Container` pela prop **`header`**: `<Container header={<PageHeader title=… description=… actions=… />}>`. O `PageHeader` (`shared/components/ui/PageHeader.tsx`) renderiza o único `h1` da tela, a descrição opcional e as ações à direita. O `Container` mantém esse cabeçalho visível durante `loading` e `loadError`.
+- Toda tela interna tem `Header` (barra de 48 px com o breadcrumb) e, logo abaixo, o cabeçalho da página passado ao `Container` pela prop **`header`**: `<Container header={<PageHeader title=… description=… actions=… />}>`. O `PageHeader` (`shared/components/ui/PageHeader.tsx`) renderiza o único `h1` da tela, a descrição opcional e as ações à direita. O `Container` mantém esse cabeçalho visível durante `loading` e `loadError`.
 - A ação primária da tela (ex.: `AddButton`) vai em `actions` do `PageHeader`, não no `sideElement` do `Header`.
 - Formulários e configurações usam `width="narrow"` no `Container` externo (largura máxima em `shared/components/ui/pageLayout.ts`); listas e dashboards ficam com a largura cheia. `Container` aninhado com `className="p-0"` não recebe `header` nem `width`.
 - Pilhas dentro da página usam `gap-6`.
 - `loading.tsx` usa **`PageSkeleton`** (`shared/components/ui/PageSkeleton.tsx`) com as mesmas flags da tela (`description`, `actions`, `width`) e o corpo como filho (`TableSkeleton`, `FormSkeleton`…), para o título e o breadcrumb não pularem quando o conteúdo chega.
 - **Título da aba**: tela nova do painel registra o rótulo em `PANEL_PAGE_TITLES` (`shared/lib/panelTitles.ts`), com chave que já existe no dicionário, e exporta `generateMetadata = panelPageMetadata("<rota>")` (`lib/server/panelMetadata.ts`). Página com `"use client"` não pode exportar metadata: o export vai num `layout.tsx` irmão que só devolve `children`. O layout da área compõe `"<tela> | <marca>"` com `title.template`, e `__tests__/panelTitles.test.ts` reprova tela sem registro.
-- Blocos de configuração usam **`SettingsSection`** (`shared/components/ui/SettingsSection.tsx`): região nomeada pelo `h3` do título, descrição opcional e `tone="destructive"` para ações irreversíveis, que ficam por último na seção.
+- Blocos de configuração usam **`SettingsSection`** (`shared/components/ui/SettingsSection.tsx`): região nomeada pelo título (`h2` por padrão; `headingLevel={3}` quando a seção fica sob um subtítulo da página, como nas abas da conta), descrição opcional e `tone="destructive"` para ações irreversíveis, que ficam por último na seção.
 
 ## Formulários com ações no rodapé
 
@@ -49,7 +49,7 @@ Regras de escopo para a aplicação do usuário (landing pública, telas do boar
 - Barra fixa publica **`data-sticky-action-bar`** (o `Footer` fixo, a barra do `Container` e o `PageFormFooter` já publicam), e o `Navbar` publica `data-panel-navbar`. O `<html>` do root layout reserva 80 px no `scroll-padding` do documento enquanto cada uma existir, para o campo focado por teclado não ficar atrás delas (WCAG 2.4.11). Barra fixa nova sem o atributo, ou mais alta que 80 px, volta a esconder o foco; `__tests__/focusNotObscuredScrollPadding.test.tsx` acusa.
 - Em diálogo (`AlertDialog`) com formulário, não use `Footer`: use `AlertDialogFooter` com dois `Button`, cancelar `type="button" variant="outline"` e confirmar `type="submit"`. O `type="button"` do cancelar é obrigatório, senão ele envia o formulário. Confirmação de ação destrutiva usa `variant="destructive"` (no `AlertDialogAction` ou no `Button` de confirmar).
 - Layout de campos em grelha: **`FormContainer`** — 1 coluna no mobile, 2 no `md+`; filhos com `display: contents` para cada campo ocupar uma célula.
-- Páginas de formulário: `Container` com **`contentOnly`** + painel `bg-muted/50`. Erro de carga: prop **`loadError`** (string) para renderizar **`LoadErrorState`** em vez do conteúdo principal.
+- Páginas de formulário: `Container` com **`contentOnly`**; o conteúdo fica direto no fundo da página, sem painel, alinhado ao título. Erro de carga: prop **`loadError`** (string) para renderizar **`LoadErrorState`** em vez do conteúdo principal.
 
 ## Campos compostos (design system + RHF)
 

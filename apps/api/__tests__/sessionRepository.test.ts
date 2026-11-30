@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { guardCache, sessionCacheKey } from "@/(shared)/lib/guard-cache";
+import type { SessionRecord } from "@/(shared)/mappers/session.mapper";
 
 type Row = Record<string, unknown>;
 
@@ -228,5 +230,32 @@ describe("sessionRepository.purgeAllByUid", () => {
 
         await expect(sessionRepository.purgeAllByUid(UID)).resolves.toBe(2);
         expect([...store.keys()]).toEqual([`someone-else_${CURRENT}`]);
+    });
+});
+
+describe("sessionRepository and the guard cache", () => {
+    const cachedSession = (sessionKey: string) =>
+        guardCache.session.get(sessionCacheKey(UID, sessionKey));
+
+    beforeEach(() => {
+        for (const sessionKey of [CURRENT, OTHER]) {
+            guardCache.session.set(sessionCacheKey(UID, sessionKey), {
+                uid: UID,
+                sessionKey,
+            } as SessionRecord);
+        }
+    });
+
+    it("drops every cached session of the account when one is revoked", async () => {
+        await sessionRepository.revoke(UID, OTHER, "revoked", AT);
+
+        expect(cachedSession(OTHER)).toBeUndefined();
+        expect(cachedSession(CURRENT)).toBeUndefined();
+    });
+
+    it("drops the cached sessions when the others are ended", async () => {
+        await sessionRepository.revokeOthers(UID, CURRENT, AT);
+
+        expect(cachedSession(OTHER)).toBeUndefined();
     });
 });

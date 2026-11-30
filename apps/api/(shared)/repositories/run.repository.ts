@@ -42,6 +42,7 @@ import {
     toRunTokenState,
 } from "../mappers/run.mapper";
 import { BaseRepository } from "./base.repository";
+import { bumpBoardInTransaction } from "./board-revision";
 
 export type EnqueueResult =
     | OrchestratorRefusal
@@ -151,6 +152,26 @@ class RunRepository extends BaseRepository<RunRecord> {
         );
     }
 
+    /**
+     * Sets the board's live run count from the runs themselves, for a board written before
+     * the count existed or after a script wrote runs directly. Answers the count written.
+     */
+    async reconcileActiveCount(boardId: string): Promise<number> {
+        const boardRef = this.db.collection(BOARD_TABLE).doc(boardId);
+        const activeQuery = this.db
+            .collection(this.table)
+            .where("boardId", "==", boardId)
+            .where("active", "==", true);
+        return await this.db.runTransaction(async (transaction) => {
+            const boardSnap = await transaction.get(boardRef);
+            const active = await transaction.get(activeQuery);
+            if (boardSnap.exists) {
+                transaction.update(boardRef, { activeRunCount: active.size });
+            }
+            return active.size;
+        });
+    }
+
     async findWithToken(runId: string): Promise<RunWithToken | null> {
         if (!isUsableDocumentId(runId)) {
             return null;
@@ -226,6 +247,12 @@ class RunRepository extends BaseRepository<RunRecord> {
                     ...decided.card,
                     activeRunId: runRef.id,
                 });
+                bumpBoardInTransaction(
+                    transaction,
+                    this.db,
+                    decided.run.boardId,
+                    { now, activeRuns: 1 }
+                );
                 return { ok: true, cardId, runId: runRef.id };
             }
         );
@@ -275,6 +302,11 @@ class RunRepository extends BaseRepository<RunRecord> {
                     updatedAt: now,
                 });
                 if (card === null || card.activeRunId !== run.id) {
+                    bumpBoardInTransaction(transaction, this.db, run.boardId, {
+                        now,
+                        activeRuns: -1,
+                        revise: false,
+                    });
                     return {
                         ignored: false,
                         cardId: run.cardId,
@@ -350,6 +382,10 @@ class RunRepository extends BaseRepository<RunRecord> {
             ...(leavesCycle ? { cycleId: null } : {}),
             updatedAt: now,
         });
+        bumpBoardInTransaction(transaction, this.db, run.boardId, {
+            now,
+            activeRuns: nextRunId === null ? -1 : 0,
+        });
         return {
             ignored: false,
             cardId: run.cardId,
@@ -403,6 +439,7 @@ class RunRepository extends BaseRepository<RunRecord> {
                     endReason: "stopped",
                     stoppedBy: by,
                 };
+                const closesLiveRun = runSnap.data()?.active === true;
                 if (runSnap.exists) {
                     transaction.update(runRef, {
                         ...close,
@@ -421,6 +458,10 @@ class RunRepository extends BaseRepository<RunRecord> {
                         now
                     ),
                     updatedAt: now,
+                });
+                bumpBoardInTransaction(transaction, this.db, card.boardId, {
+                    now,
+                    activeRuns: closesLiveRun ? -1 : 0,
                 });
                 return {
                     ok: true,
@@ -465,7 +506,10 @@ class RunRepository extends BaseRepository<RunRecord> {
                 return [];
             }
             const deadline = input.deadlineFor(now, board);
-            transaction.update(boardRef, { runsPumpedAt: now });
+            bumpBoardInTransaction(transaction, this.db, input.boardId, {
+                now,
+                extra: { runsPumpedAt: now, activeRunCount: runs.length },
+            });
             const started = picked.map(
                 (run): RunRecord => ({
                     ...run,

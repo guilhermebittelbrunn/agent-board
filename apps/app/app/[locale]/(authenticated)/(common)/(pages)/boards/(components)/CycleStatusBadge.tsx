@@ -3,9 +3,9 @@ import type { CycleStatus } from "@repo/kanban-contract";
 import type { BoardsDictionary } from "./boardConfigIssueMessage";
 
 const VARIANT = {
-    queued: "outline",
-    running: "default",
-    finished: "secondary",
+    queued: "neutral",
+    running: "info",
+    finished: "success",
     stopped: "destructive",
 } as const;
 
@@ -17,7 +17,7 @@ export function CycleStatusBadge({
     boardsDictionary: BoardsDictionary;
 }) {
     return (
-        <Badge variant={VARIANT[status]}>
+        <Badge dot pulse={status === "running"} variant={VARIANT[status]}>
             {boardsDictionary.cycles.status[status]}
         </Badge>
     );

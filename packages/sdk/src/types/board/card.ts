@@ -105,6 +105,28 @@ export type CardDTO = {
     deletedAt: string | null;
 };
 
+/** What the app knows of the board's cards; sent back to read only what changed since. */
+export type CardListCursor = { revision: number | null; since: string };
+
+export type CardListMeta = {
+    /** `null` while the board has no revision yet: the app keeps asking for the whole list. */
+    revision: number | null;
+    /** Server time of the read; goes back as `since` on the next one. */
+    at: string;
+    /** `unchanged` sends no card, `changes` only the changed ones, `full` every live card. */
+    mode: "full" | "changes" | "unchanged";
+    /** Cards deleted since the cursor, sent only in `changes`. */
+    removedSlugs: string[];
+};
+
+export type CardChangesDTO = { cards: CardDTO[]; meta: CardListMeta };
+
+/** `card: null` when the board revision is the one the app already has. */
+export type CardIfChangedDTO = {
+    card: CardDTO | null;
+    revision: number | null;
+};
+
 export type CardSyncSkipReason =
     | "not_found"
     | "slug_invalid"

@@ -1,16 +1,13 @@
-/* The first @layer statement fixes the cascade order. antd's styles live in `antd` (see
- * AntdAppProvider): above Tailwind's preflight, below its utilities. */
-@layer theme, base, antd, components, utilities;
-
 @import "tailwindcss";
 @import "@repo/design-system/styles/globals.css";
 
-/* Tons dos status de spec. Valores do tema claro e escuro; o texto do selo fica em
- * foreground, então o contraste do rótulo não depende destes tons. */
+/* Tons dos status de spec, derivados da paleta: aprovada usa o acento, entregue o sucesso,
+ * adiada o aviso e rejeitada o destrutivo. O texto do selo fica em foreground, então o
+ * contraste do rótulo não depende destes tons; eles pintam só o ponto e o fundo. */
 :root {
-    --spec-proposed: oklch(0.56 0.19 295);
-    --spec-approved: oklch(0.55 0.18 255);
-    --spec-in-progress: oklch(0.6 0.11 200);
+    --spec-proposed: oklch(0.55 0.13 305);
+    --spec-approved: var(--signal);
+    --spec-in-progress: oklch(0.55 0.09 220);
     --spec-done: var(--success);
     --spec-deferred: var(--warning);
     --spec-rejected: var(--destructive);
@@ -18,10 +15,8 @@
 }
 
 .dark {
-    --spec-proposed: oklch(0.72 0.15 295);
-    --spec-approved: oklch(0.72 0.14 255);
-    --spec-in-progress: oklch(0.75 0.11 200);
-    --spec-done: oklch(0.72 0.14 160);
+    --spec-proposed: oklch(0.74 0.11 305);
+    --spec-in-progress: oklch(0.75 0.09 220);
 }
 
 @theme inline {
@@ -32,4 +27,18 @@
     --color-spec-deferred: var(--spec-deferred);
     --color-spec-rejected: var(--spec-rejected);
     --color-spec-superseded: var(--spec-superseded);
+}
+
+/* A barra de ações fixa no rodapé ocupa a mesma faixa dos toasts. Enquanto ela existe, os
+ * toasts sobem acima dela para não cobrir o botão de salvar. */
+html:has([data-sticky-action-bar])
+[data-sonner-toaster][data-y-position="bottom"] {
+    bottom: calc(var(--offset-bottom) + 4rem);
+}
+
+@media (max-width: 600px) {
+    html:has([data-sticky-action-bar])
+        [data-sonner-toaster][data-y-position="bottom"] {
+        bottom: calc(var(--mobile-offset-bottom) + 4rem);
+    }
 }

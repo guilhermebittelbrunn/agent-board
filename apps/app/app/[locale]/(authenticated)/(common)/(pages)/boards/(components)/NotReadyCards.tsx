@@ -42,9 +42,9 @@ function NotReadyRow({
     const reasonId = `not-ready-reason-${card.slug}`;
 
     return (
-        <li className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
+        <li className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 py-2">
             <Link
-                className="min-w-0 break-words hover:underline"
+                className="min-w-0 break-words rounded-xs text-[13px] leading-5 outline-none hover:underline hover:underline-offset-2 focus-visible:ring-2 focus-visible:ring-ring"
                 href={cardHref(card.slug)}
             >
                 {card.title}
@@ -52,7 +52,7 @@ function NotReadyRow({
             <span className="flex flex-wrap items-center gap-2">
                 {blocker ? (
                     <span
-                        className="text-muted-foreground text-xs"
+                        className="text-pretty text-muted-foreground text-xs"
                         id={reasonId}
                     >
                         {blockerMessage(blocker, boardsDictionary)}
@@ -85,7 +85,7 @@ function NotReadyRow({
 
 function GroupList({ group, ...row }: RowProps & { group: NotReadyGroup }) {
     return (
-        <ul className="flex flex-col divide-y divide-border rounded-lg border border-border">
+        <ul className="flex flex-col divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
             {group.cards.map((card) => (
                 <NotReadyRow card={card} key={card.id} {...row} />
             ))}
@@ -104,7 +104,7 @@ function GroupTitle({
     return (
         <>
             {notReadyCopy.groups[group.key]}
-            <span className="font-normal text-muted-foreground text-xs">
+            <span className="font-normal text-muted-foreground text-xs tabular-nums">
                 {fillMessage(notReadyCopy.count, { count: group.cards.length })}
             </span>
         </>
@@ -127,20 +127,20 @@ export function NotReadyCards({
                 className={buttonVariants({
                     variant: "ghost",
                     className:
-                        "group w-fit gap-2 px-2 font-semibold [&[data-state=open]>svg]:rotate-180",
+                        "group -ml-2 w-fit gap-1.5 px-2 font-semibold [&[data-state=open]>svg]:rotate-180",
                 })}
             >
                 {notReadyCopy.title}
-                <span className="font-normal text-muted-foreground text-xs">
+                <span className="font-normal text-muted-foreground text-xs tabular-nums">
                     {fillMessage(notReadyCopy.count, { count: cards.length })}
                 </span>
                 <ChevronDownIcon
                     aria-hidden
-                    className="size-4 transition-transform"
+                    className="size-4 text-muted-foreground transition-transform duration-150 ease-(--ease-out)"
                 />
             </CollapsibleTrigger>
             <CollapsibleContent className="flex flex-col gap-4">
-                <p className="text-muted-foreground text-sm">
+                <p className="max-w-prose text-pretty text-muted-foreground text-sm">
                     {fillMessage(notReadyCopy.hint, {
                         approvableStatus: specStatusLabel(
                             backlog.approvableStatus,
@@ -158,7 +158,7 @@ export function NotReadyCards({
                                 className={buttonVariants({
                                     variant: "ghost",
                                     className:
-                                        "group w-fit gap-2 px-2 font-medium text-sm [&[data-state=open]>svg]:rotate-180",
+                                        "group -ml-2 w-fit gap-1.5 px-2 font-medium text-[13px] [&[data-state=open]>svg]:rotate-180",
                                 })}
                             >
                                 <GroupTitle
@@ -167,7 +167,7 @@ export function NotReadyCards({
                                 />
                                 <ChevronDownIcon
                                     aria-hidden
-                                    className="size-4 transition-transform"
+                                    className="size-4 text-muted-foreground transition-transform duration-150 ease-(--ease-out)"
                                 />
                             </CollapsibleTrigger>
                             <CollapsibleContent>
@@ -179,7 +179,7 @@ export function NotReadyCards({
                             className="flex flex-col gap-2"
                             key={group.key}
                         >
-                            <h3 className="flex items-center gap-2 px-2 font-medium text-sm">
+                            <h3 className="flex items-center gap-1.5 font-medium text-[13px]">
                                 <GroupTitle
                                     boardsDictionary={boardsDictionary}
                                     group={group}

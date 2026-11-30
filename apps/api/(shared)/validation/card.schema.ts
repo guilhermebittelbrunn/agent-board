@@ -43,3 +43,44 @@ export function parseReorderCards(body: unknown): Parsed<ReorderCardsRequest> {
         ? { ok: true, value: parsed.data }
         : validationFailed();
 }
+
+const REVISION_PARAM = /^\d{1,15}$/;
+const revisionParamSchema = z
+    .string()
+    .regex(REVISION_PARAM)
+    .transform(Number)
+    .optional();
+
+const cardListQuerySchema = z.object({
+    revision: revisionParamSchema,
+    since: z.iso.datetime().optional(),
+});
+
+const cardDetailQuerySchema = z.object({ revision: revisionParamSchema });
+
+export type CardListQuery = z.infer<typeof cardListQuerySchema>;
+export type CardDetailQuery = z.infer<typeof cardDetailQuerySchema>;
+
+const queryParam = (params: URLSearchParams, key: string) =>
+    params.get(key) ?? undefined;
+
+export function parseCardListQuery(req: Request): Parsed<CardListQuery> {
+    const params = new URL(req.url).searchParams;
+    const parsed = cardListQuerySchema.safeParse({
+        revision: queryParam(params, "revision"),
+        since: queryParam(params, "since"),
+    });
+    return parsed.success
+        ? { ok: true, value: parsed.data }
+        : validationFailed();
+}
+
+export function parseCardDetailQuery(req: Request): Parsed<CardDetailQuery> {
+    const params = new URL(req.url).searchParams;
+    const parsed = cardDetailQuerySchema.safeParse({
+        revision: queryParam(params, "revision"),
+    });
+    return parsed.success
+        ? { ok: true, value: parsed.data }
+        : validationFailed();
+}

@@ -11,6 +11,7 @@ import {
 } from "@repo/kanban-contract";
 import type { BoardAccessDTO, BoardDTO, UserDTO } from "@repo/sdk/src/types";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
+import type { BoardSyncState } from "@/(shared)/mappers/board.mapper";
 import {
     type BoardMemberRecord,
     effectiveRoleOf,
@@ -24,6 +25,7 @@ import {
     githubAppNotConfiguredResponse,
     githubErrorResponse,
 } from "./github/github-errors";
+import { guardCache, memberCacheKey } from "./guard-cache";
 
 export type BoardCapability =
     | "view"
@@ -57,6 +59,7 @@ export type BoardAccess =
     | {
           ok: true;
           board: BoardDTO;
+          sync: BoardSyncState;
           member: BoardMemberRecord;
           access: BoardAccessDTO;
       };
@@ -116,6 +119,39 @@ function checkIsStale(
 }
 
 /**
+ * The member as of this check. Written before any refusal, so the members screen shows who
+ * lost the repository.
+ */
+async function recordMemberCheck(
+    member: BoardMemberRecord,
+    githubRole: GithubRepoRole,
+    login: string,
+    now: Date
+): Promise<{ checked: BoardMemberRecord; stale: boolean }> {
+    const stale = checkIsStale(member, githubRole, login, now);
+    if (stale) {
+        await boardMemberRepository.recordCheck(member.id, {
+            githubRole,
+            checkedAt: now,
+            ...(member.login === login ? {} : { login }),
+        });
+    }
+    return {
+        stale,
+        checked: {
+            ...member,
+            login,
+            loginLower: login.toLowerCase(),
+            githubRole,
+            effectiveRole: effectiveRoleOf(member.role, githubRole),
+            githubRoleCheckedAt: stale
+                ? now.toISOString()
+                : member.githubRoleCheckedAt,
+        },
+    };
+}
+
+/**
  * Resolves the effective role of the person on a board: the role on the board, capped by
  * the permission on the repository. A non-member gets 404 so the board does not leak, even
  * when they are admin on the repository.
@@ -129,19 +165,21 @@ export async function resolveBoardAccess(input: {
     const { profile, capability } = input;
     const now = input.now ?? new Date();
 
-    const board = await boardRepository.findById(input.boardId);
-    if (!board) {
+    const found = await boardRepository.findWithSync(input.boardId);
+    if (!found) {
         return boardNotFound();
     }
+    const { board, sync } = found;
     const github = profile.github;
     if (!github) {
         return boardNotFound();
     }
 
-    const member = await findMembership(board, {
-        userId: profile.id,
-        github,
-    });
+    const cacheKey = memberCacheKey(board.id, github.id);
+    const cachedMember = guardCache.member.get(cacheKey);
+    const member =
+        cachedMember ??
+        (await findMembership(board, { userId: profile.id, github }));
     if (!member) {
         return boardNotFound();
     }
@@ -165,25 +203,15 @@ export async function resolveBoardAccess(input: {
         return { ok: false, response };
     }
 
-    const stale = checkIsStale(member, githubRole, github.login, now);
-    const checked: BoardMemberRecord = {
-        ...member,
-        login: github.login,
-        loginLower: github.login.toLowerCase(),
+    const { checked, stale } = await recordMemberCheck(
+        member,
         githubRole,
-        effectiveRole: effectiveRoleOf(member.role, githubRole),
-        githubRoleCheckedAt: stale
-            ? now.toISOString()
-            : member.githubRoleCheckedAt,
-    };
-
-    // Written before refusing, so the members screen shows who lost the repository.
-    if (stale) {
-        await boardMemberRepository.recordCheck(member.id, {
-            githubRole,
-            checkedAt: now,
-            ...(member.login === github.login ? {} : { login: github.login }),
-        });
+        github.login,
+        now
+    );
+    // Rewriting an entry would push its expiry forward, so only a read or a check refreshes it.
+    if (!cachedMember || stale) {
+        guardCache.member.set(cacheKey, checked);
     }
 
     if (checked.effectiveRole === null) {
@@ -193,5 +221,11 @@ export async function resolveBoardAccess(input: {
         return refuse("BOARD_ROLE_INSUFFICIENT", HTTP_STATUS.FORBIDDEN);
     }
 
-    return { ok: true, board, member: checked, access: toBoardAccess(checked) };
+    return {
+        ok: true,
+        board,
+        sync,
+        member: checked,
+        access: toBoardAccess(checked),
+    };
 }

@@ -4,6 +4,7 @@ import { Button } from "@repo/design-system/components/ui/button";
 import { cn } from "@repo/design-system/lib/utils";
 import { getDictionary } from "@repo/internationalization/client";
 import { useRouter } from "next/navigation";
+import { STICKY_ACTION_BAR_CLASS } from "@/shared/components/ui/pageLayout";
 
 export type FooterProps = {
     /**
@@ -47,9 +48,9 @@ export function Footer({
     return (
         <div
             className={cn(
-                "mt-4 flex w-full flex-wrap items-center justify-end gap-3",
-                sticky &&
-                    "sticky bottom-0 z-10 border-border border-t bg-background/95 py-4 backdrop-blur supports-backdrop-filter:bg-background/80",
+                sticky
+                    ? STICKY_ACTION_BAR_CLASS
+                    : "mt-6 flex w-full flex-wrap items-center justify-end gap-2",
                 className
             )}
             data-sticky-action-bar={sticky ? "" : undefined}

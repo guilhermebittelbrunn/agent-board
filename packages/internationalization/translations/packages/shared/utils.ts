@@ -57,6 +57,8 @@ export const sharedUtilsTranslations = {
                 "O GitHub limitou as chamadas do board por alguns minutos. Tente de novo em instantes.",
             GITHUB_UNAVAILABLE:
                 "Não foi possível falar com o GitHub agora. Tente de novo em instantes.",
+            FIRESTORE_QUOTA_EXCEEDED:
+                "A cota diária de leituras do banco acabou. O board volta quando ela zerar.",
             GITHUB_APP_PERMISSION_MISSING:
                 "O GitHub App do board não tem permissão para abrir pull requests neste repositório. Peça a quem administra o App para conceder Pull requests: Read and write.",
             GITHUB_PULL_REQUEST_REJECTED:

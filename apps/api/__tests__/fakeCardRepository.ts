@@ -77,7 +77,25 @@ export function createFakeCardRepository() {
                 const card = read(cardIdFor(boardId, slug));
                 return Promise.resolve(card?.boardId === boardId ? card : null);
             },
-            applySync(writes: CardSyncWrite[]) {
+            listChangedSince(boardId: string, since: Date) {
+                const changed = [...documents.entries()].filter(
+                    ([, document]) =>
+                        document.boardId === boardId &&
+                        document.updatedAt instanceof Date &&
+                        document.updatedAt.getTime() > since.getTime()
+                );
+                return Promise.resolve({
+                    live: changed
+                        .filter(([, document]) => document.deletedAt == null)
+                        .map(([id, document]) =>
+                            cardMapper.toDTO({ id, ...document })
+                        ),
+                    removedSlugs: changed
+                        .filter(([, document]) => document.deletedAt != null)
+                        .map(([, document]) => String(document.slug)),
+                });
+            },
+            applySync(_boardId: string, writes: CardSyncWrite[]) {
                 for (const write of writes) {
                     if (
                         write.kind === "relocate" &&

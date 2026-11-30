@@ -1,5 +1,8 @@
-import type { StageConfig } from "@repo/kanban-contract";
+import { cn } from "@repo/design-system/lib/utils";
+import type { CycleItemStatus, StageConfig } from "@repo/kanban-contract";
+import { CheckIcon, GitPullRequestIcon } from "lucide-react";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
+import { CardStateBadge } from "./CardStateBadge";
 import type { CycleProgressCell, CycleProgressRow } from "./cycleProgress";
 
 type CycleProgressTableProps = {
@@ -8,30 +11,69 @@ type CycleProgressTableProps = {
     boardsDictionary: BoardsDictionary;
 };
 
-function cellText(
-    cell: CycleProgressCell,
-    boardsDictionary: BoardsDictionary
-): string {
+const ITEM_STATUS_TONE: Record<CycleItemStatus, string> = {
+    pending: "text-muted-foreground",
+    running: "text-signal",
+    done: "text-success",
+    waiting_input: "text-warning",
+    failed: "text-destructive",
+    skipped: "text-muted-foreground",
+    stopped: "text-muted-foreground",
+};
+
+function ProgressCell({
+    cell,
+    boardsDictionary,
+}: {
+    cell: CycleProgressCell;
+    boardsDictionary: BoardsDictionary;
+}) {
     const progressCopy = boardsDictionary.cycles.detail.progress;
     switch (cell.kind) {
         case "done":
-            return progressCopy.done;
+            return (
+                <span className="inline-flex items-center gap-1.5 text-success">
+                    <CheckIcon aria-hidden className="size-3.5" />
+                    {progressCopy.done}
+                </span>
+            );
         case "pending":
-            return progressCopy.pending;
+            return (
+                <span className="text-muted-foreground/70">
+                    {progressCopy.pending}
+                </span>
+            );
         case "pullRequest":
-            return fillMessage(
-                cell.draft
-                    ? progressCopy.pullRequestDraft
-                    : progressCopy.pullRequest,
-                { number: cell.number }
+            return (
+                <span className="inline-flex items-center gap-1.5 font-medium tabular-nums">
+                    <GitPullRequestIcon
+                        aria-hidden
+                        className="size-3.5 text-muted-foreground"
+                    />
+                    {fillMessage(
+                        cell.draft
+                            ? progressCopy.pullRequestDraft
+                            : progressCopy.pullRequest,
+                        { number: cell.number }
+                    )}
+                </span>
             );
         default:
-            return cell.reworkLoops > 0
-                ? fillMessage(progressCopy.reworkLoop, {
-                      state: boardsDictionary.board.card.states[cell.state],
-                      loop: cell.reworkLoops,
-                  })
-                : boardsDictionary.board.card.states[cell.state];
+            return (
+                <span className="inline-flex flex-wrap items-center gap-1.5">
+                    <CardStateBadge
+                        boardsDictionary={boardsDictionary}
+                        state={cell.state}
+                    />
+                    {cell.reworkLoops > 0 ? (
+                        <span className="whitespace-nowrap text-muted-foreground text-xs tabular-nums">
+                            {fillMessage(progressCopy.reworkLoop, {
+                                loop: cell.reworkLoops,
+                            })}
+                        </span>
+                    ) : null}
+                </span>
+            );
     }
 }
 
@@ -46,17 +88,19 @@ export function CycleProgressTable({
 
     return (
         <section className="flex flex-col gap-3">
-            <h3 className="font-semibold text-base">{progressCopy.title}</h3>
-            <div className="w-full overflow-x-auto rounded-lg border">
-                <table className="w-full min-w-[36rem] text-sm">
-                    <thead className="bg-muted/50 text-left text-muted-foreground">
-                        <tr>
-                            <th className="p-3 font-medium" scope="col">
+            <h2 className="font-semibold text-base tracking-tight">
+                {progressCopy.title}
+            </h2>
+            <div className="w-full overflow-x-auto rounded-lg border bg-card">
+                <table className="w-full min-w-[36rem] border-collapse text-sm">
+                    <thead>
+                        <tr className="border-b bg-muted/50 text-left text-muted-foreground text-xs">
+                            <th className="px-3 py-2 font-medium" scope="col">
                                 {progressCopy.spec}
                             </th>
                             {stages.map((stage) => (
                                 <th
-                                    className="p-3 font-medium"
+                                    className="whitespace-nowrap px-3 py-2 font-medium"
                                     key={stage.key}
                                     scope="col"
                                 >
@@ -67,28 +111,38 @@ export function CycleProgressTable({
                     </thead>
                     <tbody>
                         {rows.map((row) => (
-                            <tr className="border-t" key={row.slug}>
+                            <tr
+                                className="border-b align-middle last:border-b-0"
+                                key={row.slug}
+                            >
                                 <th
-                                    className="p-3 text-left font-normal"
+                                    className="min-w-48 px-3 py-2.5 text-left font-normal"
                                     scope="row"
                                 >
-                                    <span className="block font-medium">
-                                        {row.position}. {row.title}
+                                    <span className="block text-pretty font-medium">
+                                        <span className="text-muted-foreground tabular-nums">
+                                            {row.position}.
+                                        </span>{" "}
+                                        {row.title}
                                     </span>
-                                    <span className="text-muted-foreground text-xs">
+                                    <span
+                                        className={cn(
+                                            "text-xs",
+                                            ITEM_STATUS_TONE[row.status]
+                                        )}
+                                    >
                                         {itemStatus[row.status]}
                                     </span>
                                 </th>
                                 {row.cells.map((cell, index) => (
                                     <td
-                                        className={
-                                            cell.kind === "current"
-                                                ? "p-3 font-medium"
-                                                : "p-3 text-muted-foreground"
-                                        }
+                                        className="px-3 py-2.5"
                                         key={stages[index]?.key ?? index}
                                     >
-                                        {cellText(cell, boardsDictionary)}
+                                        <ProgressCell
+                                            boardsDictionary={boardsDictionary}
+                                            cell={cell}
+                                        />
                                     </td>
                                 ))}
                             </tr>

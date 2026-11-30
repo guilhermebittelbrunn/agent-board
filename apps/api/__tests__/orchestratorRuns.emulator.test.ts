@@ -30,6 +30,12 @@ const { createCycle, stopCycle } = await import(
 const { cycleRepository } = await import(
     "@/(shared)/repositories/cycle.repository"
 );
+const { cardEventRepository } = await import(
+    "@/(shared)/repositories/card-event.repository"
+);
+const { runnerRepository } = await import(
+    "@/(shared)/repositories/runner.repository"
+);
 
 const RUN_ID = randomUUID();
 const parsed = parseBoardConfig(SAMPLE_BOARD_CONFIGS.valid);
@@ -730,5 +736,80 @@ describe("orchestrator against the Firestore emulator", () => {
             slug: "halt-other",
             status: "failed",
         });
+    });
+});
+
+describe("board counters against the Firestore emulator", () => {
+    const HEARTBEAT_TURNS = 3;
+    const countersOf = async (boardId: string) => {
+        const data = (await db().collection("board").doc(boardId).get()).data();
+        return {
+            revision: (data?.revision as number | undefined) ?? 0,
+            activeRunCount: data?.activeRunCount as number | undefined,
+        };
+    };
+
+    it("follows the live runs and moves the revision on card writes only", async () => {
+        const board = await createBoard();
+        const cardId = await createCard(board.id, "counted");
+        const now = new Date("2026-11-26T10:00:00.000Z");
+
+        const triggered = await triggerStage({
+            board,
+            slug: "counted",
+            stageKey: "analyze",
+            by: OCTO,
+            now,
+        });
+        if (!triggered.ok) {
+            throw new Error(triggered.code);
+        }
+        const afterTrigger = await countersOf(board.id);
+        expect(afterTrigger.activeRunCount).toBe(1);
+        expect(afterTrigger.revision).toBeGreaterThan(0);
+
+        await runnerRepository.recordTurns(
+            { id: "no-runner" },
+            triggered.run.id,
+            HEARTBEAT_TURNS,
+            now
+        );
+        expect((await countersOf(board.id)).revision).toBe(
+            afterTrigger.revision
+        );
+
+        await cardEventRepository.appendAgentEvent(
+            { id: cardId },
+            {
+                boardId: board.id,
+                cardId,
+                stageKey: "analyze",
+                lane: "stage",
+                type: "update",
+                author: { kind: "agent", name: "planejador-tarefa" },
+                markdown: "progress",
+                runId: triggered.run.id,
+                cycleId: null,
+            }
+        );
+        const afterEvent = await countersOf(board.id);
+        expect(afterEvent.revision).toBe(afterTrigger.revision + 1);
+        expect(afterEvent.activeRunCount).toBe(1);
+
+        await completeRun({
+            board,
+            runId: triggered.run.id,
+            outcome: "success",
+            endReason: "agent",
+            now,
+        });
+        const afterChain = await countersOf(board.id);
+        expect(afterChain.activeRunCount).toBe(1);
+        expect(afterChain.revision).toBeGreaterThan(afterEvent.revision);
+
+        await stopRun({ board, slug: "counted", by: OCTO, now });
+        const afterStop = await countersOf(board.id);
+        expect(afterStop.activeRunCount).toBe(0);
+        expect(afterStop.revision).toBeGreaterThan(afterChain.revision);
     });
 });

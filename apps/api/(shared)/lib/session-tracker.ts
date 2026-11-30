@@ -2,6 +2,7 @@ import { logEvent } from "@repo/shared/utils/helpers/log";
 import type { SessionRecord } from "../mappers/session.mapper";
 import { sessionRepository } from "../repositories/session.repository";
 import { ACTIVITY_WINDOW_MINUTES } from "./activity-windows";
+import { guardCache, sessionCacheKey } from "./guard-cache";
 import { type DeviceDescription, describeUserAgent } from "./user-agent";
 
 const MS_PER_SECOND = 1000;
@@ -51,19 +52,48 @@ async function isCoveredByOthersRevocation(
     );
 }
 
-/** The device is only filled in once: requests from the front-end servers carry none. */
+/**
+ * The device is only filled in once: requests from the front-end servers carry none.
+ * Answers the record as stored after the touch.
+ */
 async function touchKnownSession(
     record: SessionRecord,
     device: DeviceDescription | null,
     now: Date
-): Promise<void> {
+): Promise<SessionRecord> {
     const missingDevice = device !== null && record.browser === null;
-    if (missingDevice || isStale(record.lastSeenAt, now)) {
-        await sessionRepository.touchSeen(
-            record.id,
-            now,
-            missingDevice ? device : null
-        );
+    if (!(missingDevice || isStale(record.lastSeenAt, now))) {
+        return record;
+    }
+    await sessionRepository.touchSeen(
+        record.id,
+        now,
+        missingDevice ? device : null
+    );
+    return {
+        ...record,
+        lastSeenAt: now.toISOString(),
+        ...(missingDevice ? device : {}),
+    };
+}
+
+/** Rewriting an entry would push its expiry forward, so only a fresh read or a touch is cached. */
+async function cacheTouchedSession(seen: {
+    cacheKey: string;
+    record: SessionRecord;
+    fromCache: boolean;
+    device: DeviceDescription | null;
+    now: Date;
+}): Promise<void> {
+    const { cacheKey, record, fromCache, device, now } = seen;
+    try {
+        const touched = await touchKnownSession(record, device, now);
+        if (!fromCache || touched !== record) {
+            guardCache.session.set(cacheKey, touched);
+        }
+    } catch (error) {
+        guardCache.session.delete(cacheKey);
+        logEvent("auth", "session-touch-failed", { reason: reasonOf(error) });
     }
 }
 
@@ -105,9 +135,11 @@ export async function trackSession(
     input: SessionTrackInput
 ): Promise<"active" | "revoked"> {
     const now = input.now ?? new Date();
-    let record: SessionRecord | null;
+    const cacheKey = sessionCacheKey(input.uid, input.sessionKey);
+    const cached = guardCache.session.get(cacheKey);
+    let record: SessionRecord | null = cached ?? null;
     try {
-        record = await sessionRepository.findByUidAndKey(
+        record ??= await sessionRepository.findByUidAndKey(
             input.uid,
             input.sessionKey
         );
@@ -125,10 +157,12 @@ export async function trackSession(
         return await recordNewSession(input, device, now);
     }
 
-    try {
-        await touchKnownSession(record, device, now);
-    } catch (error) {
-        logEvent("auth", "session-touch-failed", { reason: reasonOf(error) });
-    }
+    await cacheTouchedSession({
+        cacheKey,
+        record,
+        fromCache: cached !== undefined,
+        device,
+        now,
+    });
     return "active";
 }

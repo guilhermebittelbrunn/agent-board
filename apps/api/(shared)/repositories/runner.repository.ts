@@ -1,4 +1,9 @@
-import type { DocumentSnapshot } from "firebase-admin/firestore";
+import { RUNNER_SEEN_WRITE_INTERVAL_MS } from "@repo/kanban-contract";
+import type {
+    DocumentReference,
+    DocumentSnapshot,
+    Transaction,
+} from "firebase-admin/firestore";
 import { isUsableDocumentId } from "@/(shared)/lib/pagination";
 import { pickClaimable } from "@/(shared)/lib/runner/runner-claim";
 import db from "../infra/database";
@@ -25,7 +30,18 @@ export type RegisterResult =
     | { ok: true; runner: RunnerRecord; token: string }
     | { ok: false };
 
-export type ClaimResult = { run: RunRecord; token: string } | null;
+export type ClaimRefusal = "RUNNER_TOKEN_INVALID" | "RUNNER_REVOKED";
+
+export type ClaimResult =
+    | { run: RunRecord; token: string }
+    | { refused: ClaimRefusal }
+    | null;
+
+/** The runner a token names, and how to check its secret against the stored hash. */
+export type ClaimCredential = {
+    runnerId: string;
+    matches: (tokenHash: string | null) => boolean;
+};
 
 export type RunnerRunCheck =
     | { ok: true; run: RunRecord }
@@ -43,6 +59,46 @@ function liveRow(snapshot: DocumentSnapshot): Record<string, unknown> | null {
         return null;
     }
     return data;
+}
+
+/** `lastSeenAt` moves at most once per interval, so an idle poll costs no write. */
+function touchInTransaction(
+    transaction: Transaction,
+    runnerRef: DocumentReference,
+    touch: { stored: RunnerRecord; now: Date; extra?: Record<string, unknown> }
+): void {
+    const { stored, now } = touch;
+    const seenIsStale =
+        now.getTime() - Date.parse(stored.lastSeenAt) >=
+        RUNNER_SEEN_WRITE_INTERVAL_MS;
+    const patch = {
+        ...touch.extra,
+        ...(seenIsStale ? { lastSeenAt: now } : {}),
+    };
+    if (Object.keys(patch).length > 0) {
+        transaction.update(runnerRef, { ...patch, updatedAt: now });
+    }
+}
+
+/** The runner behind a token whose secret matches, or why the claim is refused. */
+function claimingRunner(
+    snapshot: DocumentSnapshot,
+    credential: ClaimCredential
+): { data: Record<string, unknown> } | { refused: ClaimRefusal } {
+    const data = snapshot.data();
+    if (
+        !(
+            snapshot.exists &&
+            data &&
+            credential.matches(toRunnerTokenHash(data))
+        )
+    ) {
+        return { refused: "RUNNER_TOKEN_INVALID" };
+    }
+    if (data.deletedAt != null) {
+        return { refused: "RUNNER_REVOKED" };
+    }
+    return { data };
 }
 
 /**
@@ -222,29 +278,33 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
 
     /**
      * Gives this runner the oldest local run its owner triggered, with a fresh agent token
-     * that expires with the run's deadline. A runner still busy with a live run gets nothing:
-     * one run at a time is kept here, not only in the CLI.
+     * that expires with the run's deadline. The token is checked on the
+     * runner read inside the transaction, so a poll reads the runner once.
      */
     async claimNext(
-        runner: Pick<RunnerRecord, "id">,
+        credential: ClaimCredential,
         mint: (runId: string) => MintedToken,
         now: Date
     ): Promise<ClaimResult> {
-        const runnerRef = this.db.collection(this.table).doc(runner.id);
+        if (!isUsableDocumentId(credential.runnerId)) {
+            return { refused: "RUNNER_TOKEN_INVALID" };
+        }
+        const runnerRef = this.db
+            .collection(this.table)
+            .doc(credential.runnerId);
         return await this.db.runTransaction(
             async (transaction): Promise<ClaimResult> => {
-                const runnerData = liveRow(await transaction.get(runnerRef));
-                if (runnerData === null) {
-                    return null;
+                const claiming = claimingRunner(
+                    await transaction.get(runnerRef),
+                    credential
+                );
+                if ("refused" in claiming) {
+                    return claiming;
                 }
-                const stored = this.toDTO(runner.id, runnerData);
-                if (stored.currentRunId !== null) {
-                    const current = this.toRun(
-                        await transaction.get(this.runRef(stored.currentRunId))
-                    );
-                    if (current?.active) {
-                        return null;
-                    }
+                const stored = this.toDTO(credential.runnerId, claiming.data);
+                if (await this.isBusy(transaction, stored)) {
+                    touchInTransaction(transaction, runnerRef, { stored, now });
+                    return null;
                 }
                 const candidates = await transaction.get(
                     this.db
@@ -262,17 +322,19 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
                     now
                 );
                 if (run === null || run.deadlineAt === null) {
-                    if (stored.currentRunId !== null) {
-                        transaction.update(runnerRef, {
-                            currentRunId: null,
-                            updatedAt: now,
-                        });
-                    }
+                    touchInTransaction(transaction, runnerRef, {
+                        stored,
+                        now,
+                        extra:
+                            stored.currentRunId === null
+                                ? {}
+                                : { currentRunId: null },
+                    });
                     return null;
                 }
                 const { token, tokenHash } = mint(run.id);
                 transaction.update(this.runRef(run.id), {
-                    runnerId: runner.id,
+                    runnerId: stored.id,
                     claimedAt: now,
                     tokenHash,
                     tokenExpiresAt: new Date(run.deadlineAt),
@@ -286,13 +348,27 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
                 return {
                     run: {
                         ...run,
-                        runnerId: runner.id,
+                        runnerId: stored.id,
                         claimedAt: now.toISOString(),
                     },
                     token,
                 };
             }
         );
+    }
+
+    /** A runner still on a live run gets nothing: one run at a time is kept here, not only in the CLI. */
+    private async isBusy(
+        transaction: Transaction,
+        stored: RunnerRecord
+    ): Promise<boolean> {
+        if (stored.currentRunId === null) {
+            return false;
+        }
+        const current = this.toRun(
+            await transaction.get(this.runRef(stored.currentRunId))
+        );
+        return current?.active === true;
     }
 
     async recordTurns(

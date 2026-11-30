@@ -257,7 +257,7 @@ Regra de ouro 11: front-end não está pronto sem ser percorrido com `agent-brow
 - [ ] Estados que precisam existir para o fluxo ser observável: normal, vazio, erro, formulário inválido,
       submit em andamento — e **como produzir cada um** (seed, dado de QA, requisição forçada).
 - [ ] Combinações que o diff torna arriscadas: **light + dark + mobile**, e os papéis no board
-      que o diff toca (o `Table` é antd: cheque que respeita o tema).
+      que o diff toca.
 - [ ] O que **não** dá para observar sem infra externa — já marcado, para virar 🔒 em vez de reprovar.
 
 ---

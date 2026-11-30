@@ -115,7 +115,7 @@ export function CookieConsent({
           className="pointer-events-none fixed inset-x-0 bottom-0 z-50 p-3 sm:p-4"
           data-cookie-banner=""
         >
-          <Card className="pointer-events-auto mx-auto max-w-4xl shadow-lg">
+          <Card className="pointer-events-auto mx-auto max-w-4xl shadow-float">
             <CardContent className="flex flex-col gap-4 p-4 sm:p-6">
               <div className="flex flex-col gap-1">
                 <h2 className="font-semibold text-base">{copy.banner.title}</h2>
