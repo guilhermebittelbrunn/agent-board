@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
     assertEmulatorTarget,
     buildStackEnv,
@@ -31,7 +31,20 @@ beforeEach(() => {
 
 afterEach(() => {
     rmSync(appsRoot, { recursive: true, force: true });
+    vi.unstubAllEnvs();
+    vi.resetModules();
 });
+
+/**
+ * `support/urls.ts` reads the environment when it loads, and this suite also runs inside
+ * `pnpm stack:run`, where the variables of an isolated stack are set. The tests that expect
+ * the hosts of `firebase.json` load the module again with those variables cleared.
+ */
+const loadWithDefaultHosts = async () => {
+    vi.stubEnv("TEST_STACK_FIREBASE_CONFIG", "");
+    vi.resetModules();
+    return await import("../support/stackEnv");
+};
 
 describe("buildStackEnv", () => {
     it("keeps the .env.example values and blanks keys that only the local files define", () => {
@@ -53,7 +66,7 @@ describe("buildStackEnv", () => {
         expect(env.LOCAL_ONLY_SECRET).toBe("");
     });
 
-    it("forces the emulator block and blanks the real Firebase credentials", () => {
+    it("forces the emulator block and blanks the real Firebase credentials", async () => {
         writeEnv("app", ".env.example", [
             'NEXT_PUBLIC_FIREBASE_PROJECT_ID="demo-next-boilerplate"',
         ]);
@@ -65,7 +78,9 @@ describe("buildStackEnv", () => {
             'ARCJET_KEY="ajkey_real"',
         ]);
 
-        const env = buildStackEnv("app", { appsRoot, urls });
+        const { buildStackEnv: buildWithDefaults } =
+            await loadWithDefaultHosts();
+        const env = buildWithDefaults("app", { appsRoot, urls });
 
         expect(env).toMatchObject({
             FIRESTORE_EMULATOR_HOST: "127.0.0.1:8080",
@@ -125,10 +140,12 @@ describe("buildStackEnv with the emulators of an isolated stack", () => {
         });
     });
 
-    it("keeps the hosts of firebase.json without the option", () => {
+    it("keeps the hosts of firebase.json without the option", async () => {
         writeEnv("api", ".env.example", ['SENDER_ADDRESS=""']);
 
-        const env = buildStackEnv("api", { appsRoot, urls });
+        const { buildStackEnv: buildWithDefaults } =
+            await loadWithDefaultHosts();
+        const env = buildWithDefaults("api", { appsRoot, urls });
 
         expect(env.FIRESTORE_EMULATOR_HOST).toBe("127.0.0.1:8080");
         expect(env.FIREBASE_AUTH_EMULATOR_HOST).toBe("127.0.0.1:9099");
