@@ -14,5 +14,6 @@ export const commonRoutesTranslations = {
                 cycle: "Ciclo",
             },
         },
+        serviceUnavailable: "Serviço indisponível",
     },
 };

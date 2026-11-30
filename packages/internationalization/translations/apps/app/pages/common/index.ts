@@ -3,6 +3,7 @@ import { commonBoardsPageTranslations } from "./boards";
 import { globalErrorPageTranslations } from "./globalError";
 import { notFoundPageTranslations } from "./notFound";
 import { commonRoutesTranslations } from "./routes";
+import { serviceUnavailablePageTranslations } from "./serviceUnavailable";
 
 export const commonTranslations = {
     "pt-br": {
@@ -11,5 +12,6 @@ export const commonTranslations = {
         globalError: globalErrorPageTranslations["pt-br"],
         account: commonAccountPageTranslations["pt-br"],
         boards: commonBoardsPageTranslations["pt-br"],
+        serviceUnavailable: serviceUnavailablePageTranslations["pt-br"],
     },
 };

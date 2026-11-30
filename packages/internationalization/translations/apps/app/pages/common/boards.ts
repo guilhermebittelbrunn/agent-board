@@ -913,7 +913,7 @@ export const commonBoardsPageTranslations = {
                 },
                 startStep: {
                     title: "Deixar buscando trabalho",
-                    why: "Deixe o terminal aberto. O runner consulta o board a cada 10 segundos e só abre conexões de saída. Cada linha do terminal começa com o id que aparece na lista de runners.",
+                    why: "Deixe o terminal aberto. O runner consulta o board a cada 30 segundos, e a cada 2 minutos depois de 5 minutos sem trabalho, e só abre conexões de saída. Cada linha do terminal começa com o id que aparece na lista de runners.",
                 },
                 parallel: {
                     title: "Mais de uma etapa ao mesmo tempo",
@@ -938,7 +938,7 @@ export const commonBoardsPageTranslations = {
             revokeDialog: {
                 title: "Revogar {name}?",
                 description:
-                    "O runner deixa de buscar trabalho. Uma etapa rodando nessa máquina para em até 15 segundos.",
+                    "O runner deixa de buscar trabalho. Uma etapa rodando nessa máquina para em até 30 segundos.",
                 confirm: "Revogar",
                 cancel: "Cancelar",
                 success: "Runner revogado.",
