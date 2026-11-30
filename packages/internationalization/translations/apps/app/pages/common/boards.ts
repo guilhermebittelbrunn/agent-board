@@ -738,6 +738,7 @@ export const commonBoardsPageTranslations = {
                 removeConfirmDescription:
                     "A pessoa deixa de ver o board. O que ela fez continua no histórico.",
                 cancelInvite: "Cancelar convite",
+                keepInvite: "Manter convite",
                 cancelInviteConfirmTitle: "Cancelar o convite de {login}?",
                 removed: "{login} saiu do board.",
                 inviteCanceled: "Convite de {login} cancelado.",
