@@ -21,16 +21,22 @@ export function BoardSummaryLine({
 
     return (
         <>
-            {board.repository.fullName} · {boardCopy.base}{" "}
-            <span className="font-mono">{board.config.baseBranch}</span> ·{" "}
+            <span translate="no">{board.repository.fullName}</span> ·{" "}
+            {boardCopy.base}{" "}
+            <span className="font-mono text-[13px]" translate="no">
+                {board.config.baseBranch}
+            </span>{" "}
+            ·{" "}
             {board.backlogSync
                 ? fillMessage(boardCopy.syncedAt, {
                       date: formatDateTime(board.backlogSync.syncedAt),
                   })
                 : boardCopy.neverSynced}
-            {runs && runs.running + runs.queued > 0
-                ? ` · ${fillMessage(boardCopy.summaryRuns, runs)}`
-                : null}
+            {runs && runs.running + runs.queued > 0 ? (
+                <span className="tabular-nums">
+                    {` · ${fillMessage(boardCopy.summaryRuns, runs)}`}
+                </span>
+            ) : null}
         </>
     );
 }

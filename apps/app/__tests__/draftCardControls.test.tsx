@@ -94,7 +94,7 @@ describe("DraftCardControls", () => {
         expect(screen.getByText("Spec pronta")).toBeTruthy();
         fireEvent.click(screen.getByRole("button", { name: "Aprovar spec" }));
         expect(onApprove).toHaveBeenCalledWith(card);
-        expect(screen.getByRole("link", { name: "Ler" })).toBeTruthy();
+        expect(screen.getByRole("link", { name: "Ler spec" })).toBeTruthy();
     });
 
     it("hides approve from someone who cannot prioritize, keeping read", () => {
@@ -103,7 +103,7 @@ describe("DraftCardControls", () => {
         expect(
             screen.queryByRole("button", { name: "Aprovar spec" })
         ).toBeNull();
-        expect(screen.getByRole("link", { name: "Ler" })).toBeTruthy();
+        expect(screen.getByRole("link", { name: "Ler spec" })).toBeTruthy();
     });
 
     it("marks a failed round and offers nothing to approve", () => {

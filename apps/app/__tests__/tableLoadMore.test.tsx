@@ -2,18 +2,6 @@ import { Table } from "@repo/design-system/components/ui/table";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// jsdom ships without matchMedia, and the antd table subscribes to it on mount.
-window.matchMedia = ((query: string) => ({
-    matches: false,
-    media: query,
-    onchange: null,
-    addListener: vi.fn(),
-    removeListener: vi.fn(),
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-    dispatchEvent: vi.fn(),
-})) as unknown as typeof window.matchMedia;
-
 type Row = Record<string, unknown> & { id: string; name: string };
 
 const ROWS: Row[] = [

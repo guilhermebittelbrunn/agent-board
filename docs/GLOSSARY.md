@@ -72,8 +72,8 @@ board (board, card, etapa, runner, papel efetivo) está na seção [Board](#boar
   primitivos ao React Hook Form. A prop de erro é **`error`**, nunca `errorMessage`.
 - **`Container` / `FormContainer` / `Footer`** — o casco de página/formulário. ⚠️ Ficam em
   **`apps/app/shared/components/ui/`**, não no design system.
-- **`Table`** — o wrapper de tabela do design system (antd por baixo), com `searchFields` (busca em
-  memória), `onRefresh` e `refreshLoading`. Por ser antd, **valide o tema light/dark** ao mexer nele.
+- **`Table`** — a tabela do design system, sobre `<table>` nativo, com `searchFields` (busca em
+  memória), `onRefresh`, `refreshLoading` e `onLoadMore`. Não tem ordenação nem paginação no cliente.
 - **Folha de dicionário** — arquivo de tradução com a chave de idioma `pt-br`, que sobe por `index.ts` até
   `translations/global.ts`. O dicionário é tipado pelo objeto, então chave inexistente quebra o
   `typecheck` de quem a lê.

@@ -98,8 +98,8 @@ export function buildBrowserAppOptions(
                     ...developmentScriptSources(),
                     ...(input.scriptSrc ?? []),
                 ]),
-                // antd's CSS-in-JS, the theme provider and the toast library all write
-                // inline style attributes; there is no nonce-free way around it.
+                // The theme provider, the toast library and Radix's positioned overlays all
+                // write inline style attributes; there is no nonce-free way around it.
                 styleSrc: [SELF, UNSAFE_INLINE],
                 connectSrc: toSources([SELF, ...(input.connectSrc ?? [])]),
                 imgSrc: toSources([

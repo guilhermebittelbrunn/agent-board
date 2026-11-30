@@ -14,6 +14,7 @@ import type { BoardViewDTO, CardDTO } from "@repo/sdk/src/types";
 import FormattedError from "@repo/shared/utils/helpers/formattedError";
 import { handleClientError } from "@repo/shared/utils/helpers/handleClientError";
 import { useQueryClient } from "@tanstack/react-query";
+import { GitBranch } from "lucide-react";
 import { type ReactNode, useEffect, useRef } from "react";
 import { LoadErrorState } from "@/shared/components/ui/LoadErrorState";
 import { useFormatDisplayDateTime } from "@/shared/lib/formatDisplayDateTime";
@@ -76,10 +77,11 @@ function DraftSpecPanel({
     let body: ReactNode;
     if (isLoading) {
         body = (
-            <div className="flex flex-col gap-2">
+            <div className="flex flex-col gap-2.5">
                 <Skeleton className="h-6 w-1/2" />
                 <Skeleton className="h-4 w-full" />
                 <Skeleton className="h-4 w-5/6" />
+                <Skeleton className="h-4 w-2/3" />
             </div>
         );
     } else if (error) {
@@ -90,7 +92,7 @@ function DraftSpecPanel({
         );
     } else if (spec?.content == null) {
         body = (
-            <p className="rounded-md border border-dashed p-4 text-muted-foreground text-sm">
+            <p className="rounded-md border border-border border-dashed p-4 text-muted-foreground text-sm">
                 {fillMessage(detailCopy.draftMissing, {
                     branch: card.branch ?? "",
                 })}
@@ -111,12 +113,15 @@ function DraftSpecPanel({
     }
 
     return (
-        <Card className="gap-4 p-5">
+        <Card className="gap-5 p-4 sm:p-5">
             <div className="flex flex-col gap-0.5">
-                <h2 className="font-semibold text-sm">
+                <h2 className="font-semibold text-sm tracking-tight">
                     {detailCopy.draftTitle}
                 </h2>
-                <span className="break-all font-mono text-muted-foreground text-xs">
+                <span
+                    className="break-all font-mono text-muted-foreground text-xs"
+                    translate="no"
+                >
                     {card.spec.path}
                 </span>
             </div>
@@ -140,14 +145,16 @@ function RequestPanel({
         return null;
     }
     return (
-        <Card className="gap-3 p-5">
-            <h2 className="font-semibold text-sm">{detailCopy.request}</h2>
-            <p className="whitespace-pre-wrap break-words text-sm">
+        <Card className="gap-3 p-4 sm:p-5">
+            <h2 className="font-medium text-muted-foreground text-xs">
+                {detailCopy.request}
+            </h2>
+            <p className="max-w-[70ch] whitespace-pre-wrap break-words text-sm leading-6">
                 {request.text}
             </p>
             {request.attachments.length > 0 ? (
-                <div className="flex flex-col gap-2">
-                    <h3 className="text-muted-foreground text-xs">
+                <div className="flex flex-col gap-1.5">
+                    <h3 className="font-medium text-muted-foreground text-xs">
                         {detailCopy.attachments}
                     </h3>
                     <DraftAttachmentList
@@ -195,40 +202,46 @@ export function SpecDraftDetail({
 
     return (
         <div className="flex w-full min-w-0 flex-col gap-6">
-            <Card className="gap-3 p-5">
-                <div className="flex flex-wrap items-center gap-2 text-sm">
-                    <Badge variant={badge.variant}>{badge.label}</Badge>
-                    <span className="text-muted-foreground">
-                        {detailCopy.inDrafts}
-                        {rounds > 0
-                            ? ` · ${fillMessage(detailCopy.round, { round: rounds })}`
-                            : null}
-                    </span>
-                </div>
-                {card.branch ? (
-                    <span className="break-all font-mono text-muted-foreground text-xs">
-                        {card.branch}
-                    </span>
-                ) : null}
-                {card.request ? (
-                    <span className="text-muted-foreground text-xs">
-                        {fillMessage(detailCopy.requestedBy, {
-                            login: card.request.requestedBy.login,
-                            date: formatDateTime(card.request.requestedAt),
-                        })}
-                    </span>
-                ) : null}
-                <CardRunControls
-                    board={board}
-                    boardsDictionary={boardsDictionary}
-                    canTrigger={canTrigger}
-                    card={card}
-                    onCommand={onRunCommand}
-                    showOrphan={false}
-                    showState={false}
-                />
-                {canDecide ? (
-                    <div>
+            <div className="flex flex-col gap-3">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="flex min-w-0 flex-col gap-1.5">
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm">
+                            <Badge dot variant={badge.variant}>
+                                {badge.label}
+                            </Badge>
+                            <span className="text-muted-foreground">
+                                {detailCopy.inDrafts}
+                                {rounds > 0
+                                    ? ` · ${fillMessage(detailCopy.round, { round: rounds })}`
+                                    : null}
+                            </span>
+                            {card.branch ? (
+                                <span className="inline-flex min-w-0 items-center gap-1 text-muted-foreground">
+                                    <GitBranch
+                                        aria-hidden
+                                        className="size-3.5 shrink-0"
+                                    />
+                                    <span
+                                        className="break-all font-mono text-xs"
+                                        translate="no"
+                                    >
+                                        {card.branch}
+                                    </span>
+                                </span>
+                            ) : null}
+                        </div>
+                        {card.request ? (
+                            <span className="text-muted-foreground text-xs">
+                                {fillMessage(detailCopy.requestedBy, {
+                                    login: card.request.requestedBy.login,
+                                    date: formatDateTime(
+                                        card.request.requestedAt
+                                    ),
+                                })}
+                            </span>
+                        ) : null}
+                    </div>
+                    {canDecide ? (
                         <DiscardDraftButton
                             boardsDictionary={boardsDictionary}
                             card={card}
@@ -238,10 +251,21 @@ export function SpecDraftDetail({
                                 onDiscarded();
                             }}
                         />
-                    </div>
-                ) : null}
-            </Card>
-            <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-2">
+                    ) : null}
+                </div>
+                <div className="not-has-[button,p,span]:hidden">
+                    <CardRunControls
+                        board={board}
+                        boardsDictionary={boardsDictionary}
+                        canTrigger={canTrigger}
+                        card={card}
+                        onCommand={onRunCommand}
+                        showOrphan={false}
+                        showState={false}
+                    />
+                </div>
+            </div>
+            <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-2 lg:items-start">
                 <div className="flex min-w-0 flex-col gap-6">
                     <RequestPanel
                         boardsDictionary={boardsDictionary}

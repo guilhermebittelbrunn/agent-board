@@ -8,6 +8,7 @@ import {
 import { Badge } from "@repo/design-system/components/ui/badge";
 import { Button } from "@repo/design-system/components/ui/button";
 import { Card } from "@repo/design-system/components/ui/card";
+import { cn } from "@repo/design-system/lib/utils";
 import { getDictionary } from "@repo/internationalization/client";
 import { canTriggerStages, findPullRequestStage } from "@repo/kanban-contract";
 import type {
@@ -28,10 +29,35 @@ type CardPullRequestProps = {
 type PullRequestCopy = BoardsDictionary["cardDetail"]["pullRequest"];
 
 const STATE_VARIANT = {
-    open: "secondary",
-    merged: "default",
-    closed: "outline",
+    open: "success",
+    merged: "info",
+    closed: "neutral",
 } as const;
+
+const CONCLUSION_DOT: Record<string, string> = {
+    success: "bg-success",
+    failure: "bg-destructive",
+    timed_out: "bg-destructive",
+    startup_failure: "bg-destructive",
+    action_required: "bg-warning",
+    cancelled: "bg-warning",
+    stale: "bg-warning",
+};
+
+const SUMMARY_TONE = {
+    pending: "text-muted-foreground",
+    success: "text-success",
+    failure: "text-destructive",
+} as const;
+
+const REVIEW_TONE = {
+    approved: "text-success",
+    changes_requested: "text-warning",
+    commented: "text-muted-foreground",
+} as const;
+
+const SUBHEADING_CLASS =
+    "flex flex-wrap items-baseline justify-between gap-x-2 font-medium text-muted-foreground text-xs";
 
 function conclusionText(conclusion: string, copy: PullRequestCopy): string {
     const known = copy.checks.conclusion as Record<string, string>;
@@ -83,95 +109,123 @@ function PullRequestDetails({
 
     return (
         <>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-col gap-1.5">
                 <a
-                    className="min-w-0 break-words font-medium text-primary underline-offset-4 hover:underline"
+                    className="min-w-0 break-words font-medium text-sm underline-offset-2 hover:text-signal hover:underline"
                     href={pullRequest.url}
                     rel="noreferrer noopener"
                     target="_blank"
                     title={copy.openOnGithub}
                 >
-                    #{pullRequest.number} {pullRequest.title}
+                    <span className="text-muted-foreground tabular-nums">
+                        #{pullRequest.number}
+                    </span>{" "}
+                    {pullRequest.title}
                 </a>
-                {pullRequest.draft && pullRequest.state === "open" ? (
-                    <Badge variant="outline">{copy.draft}</Badge>
-                ) : null}
-                <Badge variant={STATE_VARIANT[pullRequest.state]}>
-                    {copy.states[pullRequest.state]}
-                </Badge>
+                <div className="flex flex-wrap items-center gap-1.5">
+                    <Badge dot variant={STATE_VARIANT[pullRequest.state]}>
+                        {copy.states[pullRequest.state]}
+                    </Badge>
+                    {pullRequest.draft && pullRequest.state === "open" ? (
+                        <Badge variant="outline">{copy.draft}</Badge>
+                    ) : null}
+                </div>
+                <p className="break-words text-muted-foreground text-xs tabular-nums">
+                    {meta.join(" · ")}
+                </p>
+                {closedLine === null ? null : (
+                    <p className="text-muted-foreground text-xs">
+                        {closedLine}
+                    </p>
+                )}
+                {pendingCommand === null ? null : (
+                    <output className="flex items-center gap-1.5 text-signal text-xs">
+                        <span
+                            aria-hidden
+                            className="size-1.5 shrink-0 rounded-full bg-signal motion-safe:animate-pulse"
+                        />
+                        {fillMessage(copy.pendingComment, {
+                            command: pendingCommand,
+                        })}
+                    </output>
+                )}
             </div>
-            <p className="break-words font-mono text-muted-foreground text-xs">
-                {meta.join(" · ")}
-            </p>
-            {closedLine === null ? null : (
-                <p className="text-muted-foreground text-sm">{closedLine}</p>
-            )}
-            {pendingCommand === null ? null : (
-                <output className="block text-primary text-sm">
-                    {fillMessage(copy.pendingComment, {
-                        command: pendingCommand,
-                    })}
-                </output>
-            )}
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                <section className="flex flex-col gap-2">
-                    <h3 className="font-medium text-sm">
-                        {copy.checks.title}
-                        {pullRequest.checks.length > 0 ? (
-                            <span className="ml-2 font-normal text-muted-foreground">
-                                {copy.checks.summary[pullRequest.checksSummary]}
-                            </span>
-                        ) : null}
-                    </h3>
-                    {pullRequest.checks.length === 0 ? (
-                        <p className="text-muted-foreground text-sm">
-                            {copy.checks.empty}
-                        </p>
-                    ) : (
-                        <ul className="flex flex-col gap-1 text-sm">
-                            {pullRequest.checks.map((check) => (
-                                <li
-                                    className="flex flex-wrap justify-between gap-2"
-                                    key={check.app}
+            <section className="flex flex-col gap-1.5">
+                <h3 className={SUBHEADING_CLASS}>
+                    {copy.checks.title}
+                    {pullRequest.checks.length > 0 ? (
+                        <span
+                            className={cn(
+                                "font-normal",
+                                SUMMARY_TONE[pullRequest.checksSummary]
+                            )}
+                        >
+                            {copy.checks.summary[pullRequest.checksSummary]}
+                        </span>
+                    ) : null}
+                </h3>
+                {pullRequest.checks.length === 0 ? (
+                    <p className="text-muted-foreground text-sm">
+                        {copy.checks.empty}
+                    </p>
+                ) : (
+                    <ul className="flex flex-col gap-1 text-sm">
+                        {pullRequest.checks.map((check) => (
+                            <li
+                                className="flex items-center gap-2"
+                                key={check.app}
+                            >
+                                <span
+                                    aria-hidden
+                                    className={cn(
+                                        "size-1.5 shrink-0 rounded-full",
+                                        CONCLUSION_DOT[check.conclusion] ??
+                                            "bg-muted-foreground/60"
+                                    )}
+                                />
+                                <span className="min-w-0 flex-1 truncate">
+                                    {check.name}
+                                </span>
+                                <span className="shrink-0 text-muted-foreground text-xs">
+                                    {conclusionText(check.conclusion, copy)}
+                                </span>
+                            </li>
+                        ))}
+                    </ul>
+                )}
+            </section>
+            <section className="flex flex-col gap-1.5">
+                <h3 className={SUBHEADING_CLASS}>{copy.reviews.title}</h3>
+                {pullRequest.reviews.length === 0 ? (
+                    <p className="text-muted-foreground text-sm">
+                        {copy.reviews.empty}
+                    </p>
+                ) : (
+                    <ul className="flex flex-col gap-1 text-sm">
+                        {pullRequest.reviews.map((review) => (
+                            <li
+                                className="flex items-center gap-2"
+                                key={review.login}
+                            >
+                                <span
+                                    className="min-w-0 flex-1 truncate font-mono text-xs"
+                                    translate="no"
                                 >
-                                    <span className="min-w-0 break-words">
-                                        {check.name}
-                                    </span>
-                                    <span className="text-muted-foreground">
-                                        {conclusionText(check.conclusion, copy)}
-                                    </span>
-                                </li>
-                            ))}
-                        </ul>
-                    )}
-                </section>
-                <section className="flex flex-col gap-2">
-                    <h3 className="font-medium text-sm">
-                        {copy.reviews.title}
-                    </h3>
-                    {pullRequest.reviews.length === 0 ? (
-                        <p className="text-muted-foreground text-sm">
-                            {copy.reviews.empty}
-                        </p>
-                    ) : (
-                        <ul className="flex flex-col gap-1 text-sm">
-                            {pullRequest.reviews.map((review) => (
-                                <li
-                                    className="flex flex-wrap justify-between gap-2"
-                                    key={review.login}
+                                    @{review.login}
+                                </span>
+                                <span
+                                    className={cn(
+                                        "shrink-0 text-xs",
+                                        REVIEW_TONE[review.state]
+                                    )}
                                 >
-                                    <span className="min-w-0 break-all font-mono">
-                                        @{review.login}
-                                    </span>
-                                    <span className="text-muted-foreground">
-                                        {copy.reviews.state[review.state]}
-                                    </span>
-                                </li>
-                            ))}
-                        </ul>
-                    )}
-                </section>
-            </div>
+                                    {copy.reviews.state[review.state]}
+                                </span>
+                            </li>
+                        ))}
+                    </ul>
+                )}
+            </section>
         </>
     );
 }
@@ -207,8 +261,10 @@ export function CardPullRequest({
             : null;
 
     return (
-        <Card className="gap-4 p-5" data-testid="card-pull-request">
-            <h2 className="font-semibold text-base">{copy.title}</h2>
+        <Card className="gap-4 p-4" data-testid="card-pull-request">
+            <h2 className="font-semibold text-sm tracking-tight">
+                {copy.title}
+            </h2>
             {showError ? (
                 <Alert variant="destructive">
                     <AlertTitle>{copy.errorTitle}</AlertTitle>

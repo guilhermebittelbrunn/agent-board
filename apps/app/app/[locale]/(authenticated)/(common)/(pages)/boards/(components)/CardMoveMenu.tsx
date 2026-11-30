@@ -101,7 +101,7 @@ export function CardMoveMenu({
     }
     return (
         <ActionsMenu
-            className="size-8 p-1 [&_svg]:size-4"
+            className="-my-1 -mr-1.5"
             items={items}
             triggerLabel={fillMessage(cardCopy.actions, { title: card.title })}
         />

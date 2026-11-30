@@ -1,12 +1,4 @@
 import { buttonVariants } from "@repo/design-system/components/ui/button";
-import {
-    Card,
-    CardDescription,
-    CardFooter,
-    CardHeader,
-    CardTitle,
-} from "@repo/design-system/components/ui/card";
-import { cn } from "@repo/design-system/lib/utils";
 import { getDictionary } from "@repo/internationalization/server";
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
@@ -18,33 +10,26 @@ export async function NotFoundPage() {
     const homePath = await resolveNotFoundHomePath(locale);
 
     return (
-        <div className="flex min-h-screen w-full flex-1 items-center justify-center bg-muted/30 p-6 md:p-10">
-            <Card className="w-full max-w-md border-border/80 shadow-sm">
-                <CardHeader className="items-center space-y-4 py-10 text-center">
-                    <div className="space-y-2">
-                        <CardTitle className="font-semibold text-xl tracking-tight">
-                            {notFoundCopy.title}
-                        </CardTitle>
-                        <CardDescription className="text-base leading-relaxed">
-                            {notFoundCopy.description}
-                        </CardDescription>
-                    </div>
-                </CardHeader>
-                <CardFooter className="flex flex-col gap-3 pb-8">
-                    <Link
-                        className={cn(
-                            buttonVariants({ size: "lg" }),
-                            "w-full sm:w-auto"
-                        )}
-                        href={homePath}
-                    >
-                        <span className="flex items-center gap-2">
-                            <ArrowLeft />
-                            {notFoundCopy.goHome}
-                        </span>
-                    </Link>
-                </CardFooter>
-            </Card>
-        </div>
+        <main className="flex min-h-dvh w-full flex-1 items-center justify-center px-4 py-16">
+            <div className="flex w-full max-w-sm flex-col items-start gap-6">
+                <div className="flex flex-col gap-2">
+                    <p className="font-mono text-muted-foreground text-xs tabular-nums">
+                        {notFoundCopy.code}
+                    </p>
+                    <h1 className="font-semibold text-xl tracking-tight sm:text-2xl">
+                        {notFoundCopy.title}
+                    </h1>
+                    <p className="text-muted-foreground text-sm">
+                        {notFoundCopy.description}
+                    </p>
+                </div>
+                <Link className={buttonVariants()} href={homePath}>
+                    <span className="flex items-center gap-1.5">
+                        <ArrowLeft />
+                        {notFoundCopy.goHome}
+                    </span>
+                </Link>
+            </div>
+        </main>
     );
 }

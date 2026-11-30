@@ -23,6 +23,7 @@ Estado de `main` depois da PR #18, mergeada em 2026-11-29.
 |------|-------|----------|
 | [`melhorar-a-organizacao-de-status`](features/melhorar-a-organizacao-de-status.md) | Status, Concluído e modo lista | Em `main` pela PR #17; o merge da PR #18 tirou o agrupamento por status de "Não prontas" |
 | [`cycle-runs`](features/cycle-runs.md) | Várias specs da Análise à PR sem parar | Fatia 1 de 2 em `main` desde a PR #12 |
+| [`design-overhaul`](features/design-overhaul.md) | Sistema visual próprio e passada em todas as telas; sai antd e react-toastify | Em implementação na branch `feat/design-overhaul` |
 
 ## Aguardando triagem
 

@@ -3,10 +3,14 @@
 import { cn } from "@repo/design-system/lib/utils";
 import { type ReactNode, useId } from "react";
 
+const HEADING_TAG = { 2: "h2", 3: "h3" } as const;
+
 type SettingsSectionProps = {
     title: string;
     description?: ReactNode;
     tone?: "default" | "destructive";
+    /** 3 when the section sits under a sub-heading of the page, as in the account tabs. */
+    headingLevel?: keyof typeof HEADING_TAG;
     children?: ReactNode;
 };
 
@@ -14,30 +18,32 @@ export function SettingsSection({
     title,
     description,
     tone = "default",
+    headingLevel = 2,
     children,
 }: SettingsSectionProps) {
     const titleId = useId();
+    const Heading = HEADING_TAG[headingLevel];
     const isDestructive = tone === "destructive";
 
     return (
         <section
             aria-labelledby={titleId}
             className={cn(
-                "flex flex-col gap-4 rounded-xl border bg-card p-4 text-card-foreground sm:p-6",
-                isDestructive && "border-destructive/50"
+                "flex flex-col gap-5 rounded-lg border bg-card p-4 text-card-foreground sm:p-5",
+                isDestructive && "border-destructive/40"
             )}
             data-tone={tone}
         >
             <div className="flex flex-col gap-1">
-                <h3
+                <Heading
                     className={cn(
-                        "font-semibold leading-none",
+                        "font-semibold text-sm leading-5",
                         isDestructive && "text-destructive"
                     )}
                     id={titleId}
                 >
                     {title}
-                </h3>
+                </Heading>
                 {description ? (
                     <p className="text-muted-foreground text-sm">
                         {description}

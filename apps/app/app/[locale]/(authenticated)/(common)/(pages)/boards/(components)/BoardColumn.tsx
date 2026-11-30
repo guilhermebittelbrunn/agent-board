@@ -32,14 +32,20 @@ function ColumnSubtitle({
     const columnsCopy = boardsDictionary.board.columns;
     if (isRemovedStage(column)) {
         return (
-            <span className="font-mono text-muted-foreground text-xs">
+            <span
+                className="truncate font-mono text-[11px] text-muted-foreground"
+                translate="no"
+            >
                 {column.stageKey}
             </span>
         );
     }
     if (column.lane === "stage") {
         return (
-            <span className="font-mono text-muted-foreground text-xs">
+            <span
+                className="truncate font-mono text-[11px] text-muted-foreground"
+                translate="no"
+            >
                 {column.command} · {column.model} ·{" "}
                 {boardsDictionary.effort[
                     column.effort as keyof BoardsDictionary["effort"]
@@ -53,7 +59,7 @@ function ColumnSubtitle({
         done: columnsCopy.doneHint,
     } as const;
     return (
-        <span className="text-muted-foreground text-xs">
+        <span className="text-muted-foreground text-xs leading-snug">
             {hintOf[column.lane]}
         </span>
     );
@@ -80,57 +86,61 @@ export function BoardColumn({
         <section
             aria-labelledby={titleId}
             className={cn(
-                "flex min-w-0 flex-col gap-3 rounded-xl p-1 md:w-72 md:shrink-0",
-                isDropTarget && "bg-accent ring-2 ring-primary"
+                "flex w-[min(20rem,calc(100vw-3rem))] shrink-0 snap-start flex-col gap-2 rounded-lg bg-muted/50 p-1.5 md:w-72 dark:bg-muted/30",
+                isDropTarget &&
+                    "-outline-offset-2 bg-signal/5 outline-dashed outline-2 outline-signal dark:bg-signal/10"
             )}
+            data-drop-target={isDropTarget ? "" : undefined}
             onDragLeave={onDragLeave}
             onDragOver={onDragOver}
             onDrop={onDrop}
         >
-            <header className="relative flex flex-col gap-0.5 border-border border-b px-1 pb-2">
+            <header className="flex min-h-11 items-start gap-2 px-1.5 pt-1">
+                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <h2
+                        className="flex items-baseline gap-1.5 font-semibold text-[13px] leading-5"
+                        id={titleId}
+                    >
+                        <span className="truncate">{title}</span>
+                        <span
+                            aria-hidden
+                            className="font-normal text-muted-foreground text-xs tabular-nums"
+                        >
+                            {count}
+                        </span>
+                        <span className="sr-only">
+                            {count === 1
+                                ? boardsDictionary.board.columns.countOne
+                                : fillMessage(
+                                      boardsDictionary.board.columns.countOther,
+                                      { count }
+                                  )}
+                        </span>
+                    </h2>
+                    <ColumnSubtitle
+                        boardsDictionary={boardsDictionary}
+                        column={column}
+                    />
+                </div>
                 {onAdd ? (
                     <Button
                         aria-label={boardsDictionary.board.columns.addDraft}
-                        className="absolute top-0 right-0 size-7"
+                        className="-mr-0.5 text-muted-foreground hover:text-foreground"
                         onClick={onAdd}
-                        size="icon"
+                        size="icon-xs"
                         type="button"
                         variant="ghost"
                     >
-                        <PlusIcon aria-hidden className="size-4" />
+                        <PlusIcon aria-hidden />
                     </Button>
                 ) : null}
-                <h2
-                    className="flex items-baseline gap-2 font-semibold text-sm"
-                    id={titleId}
-                >
-                    {title}
-                    <span
-                        aria-hidden
-                        className="font-normal text-muted-foreground text-xs"
-                    >
-                        {count}
-                    </span>
-                    <span className="sr-only">
-                        {count === 1
-                            ? boardsDictionary.board.columns.countOne
-                            : fillMessage(
-                                  boardsDictionary.board.columns.countOther,
-                                  { count }
-                              )}
-                    </span>
-                </h2>
-                <ColumnSubtitle
-                    boardsDictionary={boardsDictionary}
-                    column={column}
-                />
             </header>
             {count === 0 ? (
-                <div className="flex min-h-28 items-center justify-center rounded-xl border border-border border-dashed p-4 text-center text-muted-foreground text-sm">
+                <div className="flex min-h-24 items-center justify-center text-balance rounded-md border border-border border-dashed px-3 py-6 text-center text-muted-foreground text-xs leading-relaxed">
                     {emptyHint}
                 </div>
             ) : (
-                <ListTag className="flex flex-col gap-2">{children}</ListTag>
+                <ListTag className="flex flex-col gap-1.5">{children}</ListTag>
             )}
         </section>
     );

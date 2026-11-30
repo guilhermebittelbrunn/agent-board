@@ -66,21 +66,24 @@ export function DraftAttachmentList({
         return null;
     }
     return (
-        <ul className="flex flex-col gap-1.5">
+        <ul className="flex flex-col gap-1">
             {items.map((item) => (
                 <li
                     className={cn(
-                        "flex flex-col gap-1 rounded-md border px-3 py-2",
-                        item.status === "error" && "border-destructive"
+                        "flex flex-col gap-1 rounded-md border border-border bg-card px-2.5 py-1.5",
+                        item.status === "error" && "border-destructive/60"
                     )}
                     key={item.key}
                 >
                     <div className="flex items-center gap-2">
                         <TypeIcon contentType={item.contentType} />
-                        <span className="min-w-0 flex-1 truncate text-sm">
+                        <span
+                            className="min-w-0 flex-1 truncate text-sm"
+                            translate="no"
+                        >
                             {item.name}
                         </span>
-                        <span className="shrink-0 text-muted-foreground text-xs">
+                        <span className="shrink-0 text-muted-foreground text-xs tabular-nums">
                             {item.status === "uploading"
                                 ? newSpecCopy.uploading
                                 : formatSize(item.size, locale)}
@@ -91,13 +94,13 @@ export function DraftAttachmentList({
                                     newSpecCopy.removeAttachment,
                                     { name: item.name }
                                 )}
-                                className="size-7"
+                                className="-my-0.5"
                                 onClick={() => onRemove(item.key)}
-                                size="icon"
+                                size="icon-xs"
                                 type="button"
                                 variant="ghost"
                             >
-                                <XIcon aria-hidden className="size-4" />
+                                <XIcon aria-hidden />
                             </Button>
                         ) : null}
                     </div>

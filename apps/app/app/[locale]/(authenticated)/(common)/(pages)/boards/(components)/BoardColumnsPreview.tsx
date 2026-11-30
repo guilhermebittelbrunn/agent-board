@@ -78,9 +78,12 @@ function StageColumnCard({
 
     return (
         <Card
-            className={cn("h-full gap-1 p-4", hasIssue && "border-destructive")}
+            className={cn(
+                "h-full gap-1 rounded-md p-3",
+                hasIssue && "border-destructive/50"
+            )}
         >
-            <span className="flex min-w-0 items-center gap-2 break-words font-semibold">
+            <span className="flex min-w-0 items-center gap-1.5 break-words font-semibold text-[13px]">
                 {stage.column ?? columnsCopy.untitledStage}
                 {hasIssue ? (
                     <TriangleAlertIcon
@@ -91,22 +94,32 @@ function StageColumnCard({
                 ) : null}
             </span>
             {summary.length > 0 ? (
-                <span className="font-mono text-muted-foreground text-xs">
+                <span
+                    className="font-mono text-[11px] text-muted-foreground"
+                    translate="no"
+                >
                     {summary.join(" · ")}
                 </span>
             ) : null}
             {approvalLine ? (
-                <span className="text-xs">{approvalLine}</span>
+                <span className="text-muted-foreground text-xs">
+                    {approvalLine}
+                </span>
             ) : null}
             {reworkColumn ? (
-                <span className={cn("text-xs", hasIssue && "text-destructive")}>
+                <span
+                    className={cn(
+                        "text-muted-foreground text-xs",
+                        hasIssue && "text-destructive"
+                    )}
+                >
                     {fillMessage(columnsCopy.reworkTo, {
                         column: reworkColumn,
                     })}
                 </span>
             ) : null}
             {stage.onPrComment ? (
-                <span className="text-xs">
+                <span className="text-muted-foreground text-xs">
                     {fillMessage(columnsCopy.prComment, {
                         command: stage.onPrComment,
                     })}
@@ -139,11 +152,13 @@ export function BoardColumnsPreview({
 
     return (
         <section className="flex flex-col gap-3">
-            <h2 className="font-semibold text-lg">{columnsCopy.title}</h2>
-            <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <h2 className="font-semibold text-base tracking-tight">
+                {columnsCopy.title}
+            </h2>
+            <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
                 <li>
-                    <Card className="h-full gap-1 p-4">
-                        <span className="font-semibold">
+                    <Card className="h-full gap-1 rounded-md p-3">
+                        <span className="font-semibold text-[13px]">
                             {columnsCopy.backlog.title}
                         </span>
                         {config ? (
@@ -173,8 +188,8 @@ export function BoardColumnsPreview({
                     </li>
                 ))}
                 <li>
-                    <Card className="h-full gap-1 p-4">
-                        <span className="font-semibold">
+                    <Card className="h-full gap-1 rounded-md p-3">
+                        <span className="font-semibold text-[13px]">
                             {columnsCopy.done.title}
                         </span>
                         <span className="text-muted-foreground text-xs">
