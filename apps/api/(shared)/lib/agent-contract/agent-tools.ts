@@ -71,7 +71,8 @@ async function completeStage(
         board: ctx.board,
         runId: ctx.run.id,
         outcome: event.input.outcome,
-        endReason: "agent",
+        endReason:
+            event.input.runnerExit === "turn_limit" ? "turn_limit" : "agent",
         now: ctx.now,
     });
     return {
