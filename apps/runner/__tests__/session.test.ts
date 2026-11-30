@@ -328,8 +328,17 @@ describe("discovery session", () => {
         );
     });
 
-    it("allows only the kanban tools, with no commit or push of any branch", () => {
-        expect(boardModeTools(job)).toEqual(["mcp__kanban"]);
+    it("allows the kanban tools and the web search it asked for, with no commit or push of any branch", () => {
+        expect(boardModeTools(job)).toEqual([
+            "mcp__kanban",
+            "WebSearch",
+            "WebFetch",
+        ]);
+        expect(
+            boardModeTools(
+                discoveryJobFixture({ discovery: { webSearch: false } })
+            )
+        ).toEqual(["mcp__kanban"]);
         const args = buildAgentArgs(job, "/r/mcp.json", {
             mode: "acceptEdits",
             allow: ["Bash(pnpm test:*)"],
@@ -337,6 +346,8 @@ describe("discovery session", () => {
         expect(args.slice(args.indexOf("--allowedTools"))).toEqual([
             "--allowedTools",
             "mcp__kanban",
+            "WebSearch",
+            "WebFetch",
             "Bash(pnpm test:*)",
         ]);
     });

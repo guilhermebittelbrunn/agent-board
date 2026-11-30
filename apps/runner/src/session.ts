@@ -35,6 +35,9 @@ export function buildPrompt(job: RunnerJob): string {
     return job.cycleId === null ? prompt : `${prompt} --cycle ${job.cycleId}`;
 }
 
+const GIT_WRITE_TOOLS = ["Bash(git commit:*)", "Bash(git push:*)"];
+const WEB_TOOLS = ["WebSearch", "WebFetch"];
+
 /**
  * What board mode needs whatever the repository allows: the tools of the `kanban` server the
  * runner itself configures, and committing and pushing the card's branch at the end of every
@@ -42,10 +45,12 @@ export function buildPrompt(job: RunnerJob): string {
  * neither read its card nor close it.
  */
 export function boardModeTools(
-    job: Pick<RunnerJob, "branch" | "kind">
+    job: Pick<RunnerJob, "branch" | "kind" | "discovery">
 ): string[] {
     if (job.kind === "discovery") {
-        return ["mcp__kanban"];
+        return job.discovery?.webSearch
+            ? ["mcp__kanban", ...WEB_TOOLS]
+            : ["mcp__kanban"];
     }
     return [
         "mcp__kanban",
@@ -56,9 +61,6 @@ export function boardModeTools(
         `Bash(git push -u origin ${job.branch})`,
     ];
 }
-
-const GIT_WRITE_TOOLS = ["Bash(git commit:*)", "Bash(git push:*)"];
-const WEB_TOOLS = ["WebSearch", "WebFetch"];
 
 /**
  * A discovery reads the repository and reports through `propose_spec`: it never commits, and
