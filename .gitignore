@@ -316,3 +316,7 @@ apps/e2e/playwright-report/
 apps/e2e/test-results/
 apps/e2e/blob-report/
 apps/e2e/.auth/
+
+# Test stack started by `pnpm stack:up` / `stack:run`
+/firebase.test-stack*.json
+/.test-stack/
