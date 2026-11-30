@@ -196,7 +196,7 @@ export function BoardColumns({
 
     return (
         <div
-            className="flex snap-x snap-mandatory items-start gap-3 overflow-x-auto overscroll-x-contain pb-3 md:snap-none"
+            className="relative flex snap-x snap-mandatory items-start gap-3 overflow-x-auto overscroll-x-contain pb-3 md:snap-none"
             ref={containerRef}
         >
             {columns.map((grouped) => {
