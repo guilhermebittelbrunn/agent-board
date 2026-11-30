@@ -472,6 +472,31 @@ describe("agent tools", () => {
         expect(cards.documents.get(CARD_ID)?.pendingAsk ?? null).toBeNull();
     });
 
+    it("tells a turn limit from other failures by the runner exit", async () => {
+        await call("complete_stage", {
+            ...ref,
+            outcome: "failed",
+            summary: "### Falha",
+            runnerExit: "turn_limit",
+        });
+        expect(completeRunMock).toHaveBeenLastCalledWith(
+            expect.objectContaining({
+                outcome: "failed",
+                endReason: "turn_limit",
+            })
+        );
+
+        await call("complete_stage", {
+            ...ref,
+            outcome: "failed",
+            summary: "### Falha",
+            runnerExit: "error",
+        });
+        expect(completeRunMock).toHaveBeenLastCalledWith(
+            expect.objectContaining({ endReason: "agent" })
+        );
+    });
+
     it("stores the decisions of complete_stage and the cycle on the report", async () => {
         findWithTokenMock.mockResolvedValue({
             run: runRecord({ cycleId: "cycle1" }),

@@ -309,6 +309,23 @@ Sem essas variáveis, valem 3000/3002. O emulador é a exceção: se já houver 
 Em qualquer caso o projeto `setup` roda o seed no começo, e o estado do emulador volta ao de
 [Estado que o `pnpm seed` cria](#estado-que-o-pnpm-seed-cria).
 
+#### Pilha de teste em portas próprias
+
+Quando mais de uma etapa de teste roda na mesma máquina (dois cards em *Testando*, ou o `/test` ao lado do seu
+`pnpm dev`), as portas fixas colidem. Os comandos abaixo sobem e derrubam uma pilha isolada, em portas livres
+reservadas para o worktree:
+
+```bash
+pnpm stack:up                 # emuladores + api + app; imprime STACK_APP_URL, STACK_API_URL e os hosts
+pnpm stack:down               # derruba só o que este worktree subiu e libera as portas
+pnpm stack:run pnpm e2e       # reserva portas, roda o comando e libera no fim
+pnpm stack:run pnpm test      # idem, para a suíte de emulador
+```
+
+`TEST_STACK_PORT_RANGE=41000-41099` limita a busca a uma faixa de pelo menos 8 portas; sem ela, o sistema
+escolhe portas efêmeras. O comando gera `firebase.test-stack.json` na raiz e guarda o estado em
+`.test-stack/`; os dois ficam no `.gitignore`. Cada execução usa o JDK 21 como o `pnpm emulators`.
+
 A primeira execução é lenta: o `next dev` compila cada rota na primeira requisição, e o `setup` visita as
 rotas da suíte antes dos testes para pagar esse custo uma vez só.
 

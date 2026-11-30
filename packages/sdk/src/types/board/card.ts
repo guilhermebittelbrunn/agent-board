@@ -88,6 +88,8 @@ export type CardDTO = {
     /** Questions of a stage waiting for an answer; the screen shows `waiting_input` while set. */
     pendingAsk: CardPendingAsk | null;
     reworkLoops: number;
+    /** Automatic runs the current stage got after failing; 0 when it did not fail. */
+    retries: number;
     /** Position in Tasks, 0 on top. */
     order: number;
     branch: string | null;

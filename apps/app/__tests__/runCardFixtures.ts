@@ -62,6 +62,7 @@ export const runCard = (
     doneBySync: false,
     cycleId: null,
     reworkLoops: 0,
+    retries: 0,
     order: 0,
     branch: `feat/${slug}`,
     movedAt: null,

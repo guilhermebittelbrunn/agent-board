@@ -40,7 +40,12 @@ describe("resolveTransition", () => {
     it("queues the next stage after a success", () => {
         const next = resolveTransition({
             config,
-            current: { stageKey: "develop", state: "running", reworkLoops: 0 },
+            current: {
+                stageKey: "develop",
+                state: "running",
+                reworkLoops: 0,
+                retries: 0,
+            },
             outcome: "success",
             approvalGateEnabled: false,
         });
@@ -49,13 +54,19 @@ describe("resolveTransition", () => {
             stageKey: "review",
             state: "queued",
             reworkLoops: 0,
+            retries: 0,
         });
     });
 
     it("waits for a human when the approval gate is on", () => {
         const next = resolveTransition({
             config,
-            current: { stageKey: "analyze", state: "running", reworkLoops: 0 },
+            current: {
+                stageKey: "analyze",
+                state: "running",
+                reworkLoops: 0,
+                retries: 0,
+            },
             outcome: "success",
             approvalGateEnabled: true,
         });
@@ -67,7 +78,12 @@ describe("resolveTransition", () => {
     it("sends the card back to develop on rework", () => {
         const next = resolveTransition({
             config,
-            current: { stageKey: "test", state: "running", reworkLoops: 1 },
+            current: {
+                stageKey: "test",
+                state: "running",
+                reworkLoops: 1,
+                retries: 0,
+            },
             outcome: "needs_rework",
             approvalGateEnabled: false,
         });
@@ -76,13 +92,19 @@ describe("resolveTransition", () => {
             stageKey: "develop",
             state: "queued",
             reworkLoops: 2,
+            retries: 0,
         });
     });
 
     it("stops looping after the rework limit", () => {
         const next = resolveTransition({
             config,
-            current: { stageKey: "review", state: "running", reworkLoops: 2 },
+            current: {
+                stageKey: "review",
+                state: "running",
+                reworkLoops: 2,
+                retries: 0,
+            },
             outcome: "needs_rework",
             approvalGateEnabled: false,
         });
@@ -91,13 +113,19 @@ describe("resolveTransition", () => {
             stageKey: "review",
             state: "waiting_input",
             reworkLoops: 2,
+            retries: 0,
         });
     });
 
     it("keeps the card in place when the agent asks a question", () => {
         const next = resolveTransition({
             config,
-            current: { stageKey: "analyze", state: "running", reworkLoops: 0 },
+            current: {
+                stageKey: "analyze",
+                state: "running",
+                reworkLoops: 0,
+                retries: 0,
+            },
             outcome: "needs_input",
             approvalGateEnabled: false,
         });
@@ -109,7 +137,12 @@ describe("resolveTransition", () => {
     it("finishes the pipeline after the last stage", () => {
         const next = resolveTransition({
             config,
-            current: { stageKey: "test", state: "running", reworkLoops: 0 },
+            current: {
+                stageKey: "test",
+                state: "running",
+                reworkLoops: 0,
+                retries: 0,
+            },
             outcome: "success",
             approvalGateEnabled: false,
         });
@@ -141,18 +174,33 @@ describe("resolveTransition on the pull request stage", () => {
     it("keeps the card on the stage, idle, after a success", () => {
         const next = resolveTransition({
             config: prConfig,
-            current: { stageKey: "pr", state: "running", reworkLoops: 1 },
+            current: {
+                stageKey: "pr",
+                state: "running",
+                reworkLoops: 1,
+                retries: 0,
+            },
             outcome: "success",
             approvalGateEnabled: false,
         });
 
-        expect(next).toEqual({ stageKey: "pr", state: "idle", reworkLoops: 1 });
+        expect(next).toEqual({
+            stageKey: "pr",
+            state: "idle",
+            reworkLoops: 1,
+            retries: 0,
+        });
     });
 
     it("still fails like any stage", () => {
         const next = resolveTransition({
             config: prConfig,
-            current: { stageKey: "pr", state: "running", reworkLoops: 0 },
+            current: {
+                stageKey: "pr",
+                state: "running",
+                reworkLoops: 0,
+                retries: 0,
+            },
             outcome: "failed",
             approvalGateEnabled: false,
         });
@@ -196,7 +244,12 @@ describe("resolveTransition inside a cycle", () => {
         for (const stageKey of ["analyze", "test"]) {
             const next = resolveTransition({
                 config: cycleConfig,
-                current: { stageKey, state: "running", reworkLoops: 0 },
+                current: {
+                    stageKey,
+                    state: "running",
+                    reworkLoops: 0,
+                    retries: 0,
+                },
                 outcome: "success",
                 approvalGateEnabled: true,
                 cycle: { holdStageKey: null },
@@ -208,7 +261,12 @@ describe("resolveTransition inside a cycle", () => {
     it("leaves the card idle on the hold stage", () => {
         const next = resolveTransition({
             config: cycleConfig,
-            current: { stageKey: "test", state: "running", reworkLoops: 0 },
+            current: {
+                stageKey: "test",
+                state: "running",
+                reworkLoops: 0,
+                retries: 0,
+            },
             outcome: "success",
             approvalGateEnabled: false,
             cycle: { holdStageKey: "test" },
@@ -217,6 +275,7 @@ describe("resolveTransition inside a cycle", () => {
             stageKey: "test",
             state: "idle",
             reworkLoops: 0,
+            retries: 0,
         });
     });
 
@@ -226,11 +285,108 @@ describe("resolveTransition inside a cycle", () => {
                 ...cycleConfig,
                 limits: { ...cycleConfig.limits, maxReworkLoops: 1 },
             },
-            current: { stageKey: "test", state: "running", reworkLoops: 1 },
+            current: {
+                stageKey: "test",
+                state: "running",
+                reworkLoops: 1,
+                retries: 0,
+            },
             outcome: "needs_rework",
             approvalGateEnabled: false,
             cycle: { holdStageKey: null },
         });
         expect(next.state).toBe("waiting_input");
+    });
+});
+
+describe("resolveTransition retries", () => {
+    const retryConfig = {
+        ...config,
+        limits: { ...config.limits, maxStageRetries: 1 },
+    };
+    const running = (retries: number) => ({
+        stageKey: "develop",
+        state: "running" as const,
+        reworkLoops: 1,
+        retries,
+    });
+
+    it("queues the same stage again after a retryable failure below the limit", () => {
+        const next = resolveTransition({
+            config: retryConfig,
+            current: running(0),
+            outcome: "failed",
+            retryable: true,
+            approvalGateEnabled: false,
+        });
+        expect(next).toEqual({
+            stageKey: "develop",
+            state: "queued",
+            reworkLoops: 1,
+            retries: 1,
+        });
+    });
+
+    it("fails at the retry limit", () => {
+        const next = resolveTransition({
+            config: retryConfig,
+            current: running(1),
+            outcome: "failed",
+            retryable: true,
+            approvalGateEnabled: false,
+        });
+        expect(next.state).toBe("failed");
+        expect(next.retries).toBe(1);
+    });
+
+    it("fails right away when retries are off", () => {
+        const next = resolveTransition({
+            config: {
+                ...config,
+                limits: { ...config.limits, maxStageRetries: 0 },
+            },
+            current: running(0),
+            outcome: "failed",
+            retryable: true,
+            approvalGateEnabled: false,
+        });
+        expect(next.state).toBe("failed");
+    });
+
+    it("fails when the failure is not marked retryable", () => {
+        const next = resolveTransition({
+            config: retryConfig,
+            current: running(0),
+            outcome: "failed",
+            approvalGateEnabled: false,
+        });
+        expect(next.state).toBe("failed");
+    });
+
+    it("resets the counter on success and on rework", () => {
+        const success = resolveTransition({
+            config: retryConfig,
+            current: running(1),
+            outcome: "success",
+            approvalGateEnabled: false,
+        });
+        const rework = resolveTransition({
+            config: retryConfig,
+            current: { ...running(1), stageKey: "review" },
+            outcome: "needs_rework",
+            approvalGateEnabled: false,
+        });
+        expect(success.retries).toBe(0);
+        expect(rework.retries).toBe(0);
+    });
+
+    it("keeps the counter while waiting for an answer", () => {
+        const next = resolveTransition({
+            config: retryConfig,
+            current: running(1),
+            outcome: "needs_input",
+            approvalGateEnabled: false,
+        });
+        expect(next.retries).toBe(1);
     });
 });

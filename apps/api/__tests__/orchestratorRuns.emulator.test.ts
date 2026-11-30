@@ -661,7 +661,7 @@ describe("orchestrator against the Firestore emulator", () => {
         const otherId = await createCard(board.id, "halt-other");
         await createCard(board.id, "halt-pending");
         const nextId = await createCard(board.id, "halt-next");
-        await scriptCard(failingId, ["failed"]);
+        await scriptCard(failingId, ["failed", "failed"]);
         await scriptCard(otherId, ["silent"]);
         const start = new Date("2026-11-26T10:00:00.000Z");
         const running = await createCycle({
@@ -695,6 +695,17 @@ describe("orchestrator against the Firestore emulator", () => {
         }
 
         await tick(board, new Date(start.getTime() + FAKE_RUN_DURATION_MS));
+
+        expect(await cycleRepository.findById(running.cycle.id)).toMatchObject({
+            status: "running",
+            items: [
+                { slug: "halt-failing", status: "running" },
+                { slug: "halt-other", status: "running" },
+                { slug: "halt-pending", status: "pending" },
+            ],
+        });
+
+        await tick(board, new Date(start.getTime() + 2 * FAKE_RUN_DURATION_MS));
 
         expect(await cycleRepository.findById(running.cycle.id)).toMatchObject({
             status: "stopped",
@@ -811,5 +822,63 @@ describe("board counters against the Firestore emulator", () => {
         const afterStop = await countersOf(board.id);
         expect(afterStop.activeRunCount).toBe(0);
         expect(afterStop.revision).toBeGreaterThan(afterChain.revision);
+    });
+
+    it("keeps one live run and moves the revision when a failed run is repeated", async () => {
+        const board = await createBoard();
+        const cardId = await createCard(board.id, "repeated");
+        const now = new Date("2026-11-26T10:00:00.000Z");
+        const triggered = await triggerStage({
+            board,
+            slug: "repeated",
+            stageKey: "analyze",
+            by: OCTO,
+            now,
+        });
+        if (!triggered.ok) {
+            throw new Error(triggered.code);
+        }
+        const beforeFailure = await countersOf(board.id);
+
+        await completeRun({
+            board,
+            runId: triggered.run.id,
+            outcome: "failed",
+            endReason: "agent",
+            now,
+        });
+
+        const afterRetry = await countersOf(board.id);
+        expect(afterRetry.activeRunCount).toBe(1);
+        expect(afterRetry.revision).toBeGreaterThan(beforeFailure.revision);
+        expect(await cardRepository.findById(cardId)).toMatchObject({
+            stageKey: "analyze",
+            state: "running",
+            retries: 1,
+        });
+        const runs = await runsOf(cardId);
+        expect(runs.map((run) => run.trigger).sort()).toEqual([
+            "drag",
+            "retry",
+        ]);
+
+        const live = await cardRepository.findById(cardId);
+        await completeRun({
+            board,
+            runId: live?.activeRunId as string,
+            outcome: "failed",
+            endReason: "agent",
+            now,
+        });
+
+        const afterExhausted = await countersOf(board.id);
+        expect(afterExhausted.activeRunCount).toBe(0);
+        expect(afterExhausted.revision).toBeGreaterThan(afterRetry.revision);
+        expect(await cardRepository.findById(cardId)).toMatchObject({
+            state: "failed",
+            retries: 1,
+            activeRunId: null,
+        });
+        expect(await runsOf(cardId)).toHaveLength(2);
     });
 });

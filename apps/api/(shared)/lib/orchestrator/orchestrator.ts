@@ -39,6 +39,7 @@ import {
 } from "./decide";
 import { getStageExecutor } from "./executor";
 import { chooseExecutorFor, executorsForRuns } from "./executor-choice";
+import { stageRetryText } from "./retry-events";
 
 type Board = Pick<BoardDTO, "id" | "config" | "repository" | "stageSettings">;
 
@@ -129,6 +130,7 @@ export async function completeRun(input: {
                 card,
                 run,
                 outcome: input.outcome,
+                endReason: input.endReason,
                 config: board.config,
                 stageSettings: board.stageSettings,
                 now,
@@ -139,7 +141,22 @@ export async function completeRun(input: {
     if (result.ignored) {
         return { ignored: true };
     }
-    if (result.next !== null && result.next.trigger !== "pr_comment") {
+    if (result.next?.trigger === "retry") {
+        await appendBoardUpdate(
+            {
+                id: result.cardId,
+                boardId: board.id,
+                lane: result.lane,
+                stageKey: result.next.stageKey,
+            },
+            stageRetryText(
+                result.retries + 1,
+                board.config.limits.maxStageRetries + 1,
+                input.endReason
+            )
+        );
+    }
+    if (result.next?.trigger === "transition") {
         await openPullRequestOnEntry({
             board,
             cardId: result.cardId,

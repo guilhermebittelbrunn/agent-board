@@ -92,6 +92,8 @@ export const commonBoardsPageTranslations = {
                 branchPattern: "Branch de cada card",
                 reworkLoops: "Voltas de retrabalho",
                 reworkLoopsValue: "até {count}, depois para e pergunta",
+                stageRetries: "Novas tentativas",
+                stageRetriesValue: "até {count} por etapa que falhar",
                 turns: "Turnos por etapa",
                 turnsValue: "até {count}",
                 protectedBranches: "Branches protegidas",
@@ -231,11 +233,13 @@ export const commonBoardsPageTranslations = {
                 doneBySync: "Entregue no repositório",
                 cycleBadge: "Ciclo",
                 reworkLoop: "Volta {loop} de {max}",
+                retryAttempt: "Tentativa {attempt} de {max}",
                 triggered: "{title}: {column} disparada.",
                 queued: "{title} entrou na fila de {column}.",
                 stopped: "{title}: execução parada.",
                 runReason: {
                     timeout: "O agente não respondeu em {minutes} min.",
+                    turnLimit: "A sessão passou do limite de {turns} turnos.",
                     dispatchFailed: "Não foi possível iniciar a etapa.",
                     stopped: "Parado por {login}.",
                     noRunner:

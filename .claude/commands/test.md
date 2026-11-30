@@ -24,6 +24,7 @@ ninguém no teclado**. Siga [`.claude/rules/board-mode.md`](../rules/board-mode.
 os passos abaixo, ela vence. Nesta etapa, em resumo:
 
 - Sem perguntas: gere sempre o roteiro de teste manual; rode e2e só se o ambiente tiver browser.
+- Nunca reutilize uma porta ocupada: suba a sua própria pilha em portas livres e derrube só o que você subiu.
 - Teste relacionado falhando por defeito do código → `needs_rework`; por ambiente → `failed` com o motivo.
 - Termine com commit dos testes criados e de `docs/features/<slug>/test/`, e push.
 - Com `--cycle <ciclo-id>`, siga a §2.1 da regra: sem `ask`, decisões em `complete_stage.decisions`.
@@ -131,12 +132,11 @@ tem superfície de runtime — subir o app ali é custo sem achado. Pule e regis
 
 Ao autorizar, instrua o `analista-qa` a:
 
-- **checar a porta antes de subir qualquer coisa** (`lsof -ti tcp:3000`): ocupada = o ambiente é seu,
-  ele **reutiliza e não derruba**; livre = ele sobe, guarda o PID e **mata no final** — inclusive quando o
-  e2e falha ou é abortado. ⛔ Nunca `pkill -f node`/`killall node`, que derrubaria seu editor e os outros
-  workspaces. Portas em jogo: 3000 `app` · 3002 `api` · 9099 Auth · 8080
-  Firestore · 4001 UI do emulador;
-- subir `pnpm --filter api dev` (3002) + `pnpm --filter app dev` (3000);
+- **subir a própria pilha** com `pnpm stack:up` (portas livres reservadas para este worktree; as URLs saem
+  na saída e em `.test-stack/env`), dirigir o app só nessas URLs e rodar `pnpm stack:down` no final —
+  inclusive quando o e2e falha ou é abortado. Suíte de emulador e e2e: `pnpm stack:run pnpm test` e
+  `pnpm stack:run pnpm e2e`. ⛔ Nunca reutilizar porta ocupada e nunca `pkill -f node`/`killall node`;
+  se o `stack:up` esgotar as tentativas, a etapa termina `failed` com a mensagem do comando;
 - usar a skill **`agent-browser`** (`agent-browser skills get core`) — **não** instalar Playwright por
   conta própria;
 - **dirigir o app de fato**: navegar, preencher, submeter e **observar o resultado** — não parar em
@@ -153,8 +153,8 @@ quiser reuso entre rodadas, oriente-o a colocá-las em `.claude/dev-credentials.
 Caso não seja autorizado ou não haja como dirigir o app, fique no roteiro manual e registre o motivo.
 
 Ao receber o retorno, **confirme que as portas voltaram**: se o agent subiu algo, o `report.md` tem de
-dizer o que ele subiu, o que reutilizou e que derrubou o que era dele. Se ele não mencionar, cheque
-(`lsof -ti tcp:3000`) e peça o teardown antes de fechar o comando.
+dizer as portas que usou e que o `pnpm stack:down` as liberou. Se ele não mencionar, rode
+`pnpm stack:down` você mesmo (ele só derruba a pilha deste worktree) antes de fechar o comando.
 
 ## Passo 5 — Cross-check
 

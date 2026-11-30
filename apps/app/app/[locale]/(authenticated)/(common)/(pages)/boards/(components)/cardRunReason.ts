@@ -1,5 +1,6 @@
 import {
     type BoardConfig,
+    type CardLastRun,
     findPullRequestStage,
     isAwaitingApproval,
 } from "@repo/kanban-contract";
@@ -44,9 +45,23 @@ export function cardRunReason(
     if (card.state !== "failed") {
         return null;
     }
+    return failureReason(lastRun, config, boardsDictionary);
+}
+
+function failureReason(
+    lastRun: CardLastRun,
+    config: Pick<BoardConfig, "limits" | "stages">,
+    boardsDictionary: BoardsDictionary
+): string | null {
+    const reasonCopy = boardsDictionary.board.card.runReason;
     if (lastRun.endReason === "timeout") {
         return fillMessage(reasonCopy.timeout, {
             minutes: config.limits.stageTimeoutMinutes,
+        });
+    }
+    if (lastRun.endReason === "turn_limit") {
+        return fillMessage(reasonCopy.turnLimit, {
+            turns: config.limits.maxTurnsPerStage,
         });
     }
     if (lastRun.endReason === "dispatch_failed") {
