@@ -28,3 +28,17 @@
     --color-spec-rejected: var(--spec-rejected);
     --color-spec-superseded: var(--spec-superseded);
 }
+
+/* A barra de ações fixa no rodapé ocupa a mesma faixa dos toasts. Enquanto ela existe, os
+ * toasts sobem acima dela para não cobrir o botão de salvar. */
+html:has([data-sticky-action-bar])
+[data-sonner-toaster][data-y-position="bottom"] {
+    bottom: calc(var(--offset-bottom) + 4rem);
+}
+
+@media (max-width: 600px) {
+    html:has([data-sticky-action-bar])
+        [data-sonner-toaster][data-y-position="bottom"] {
+        bottom: calc(var(--mobile-offset-bottom) + 4rem);
+    }
+}
