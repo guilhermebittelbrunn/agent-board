@@ -1,5 +1,10 @@
 import os from "node:os";
 import type { RunnerExit, RunnerJob } from "@repo/kanban-contract";
+
+type Labeled = Pick<RunnerJob, "command" | "slug"> & {
+    kind?: RunnerJob["kind"];
+};
+
 import { shortRunnerId } from "./config.ts";
 
 const REASON: Record<RunnerExit, string> = {
@@ -22,9 +27,16 @@ export function runnerClosesStage(exit: RunnerExit): boolean {
     return exit !== "stopped" && exit !== "deadline";
 }
 
+/** What a run is called in the runner's log and in its reports: a discovery has no slug. */
+export function jobLabel(job: Labeled): string {
+    return job.kind === "discovery"
+        ? `${job.command} (descoberta)`
+        : `${job.command} ${job.slug}`;
+}
+
 /** The stage report the runner sends when the agent could not, in the contract's template. */
 export function failureSummary(
-    job: Pick<RunnerJob, "command" | "slug">,
+    job: Labeled,
     runner: RunnerIdentity,
     exit: RunnerExit,
     detail: string | null = null
@@ -36,7 +48,9 @@ export function failureSummary(
         "**Decisões tomadas sem você:** nenhuma.",
         "**Commits:** nenhum registrado pelo runner.",
         "**Verificação:** não executada.",
-        `**Pendências:** rodar \`${job.command} ${job.slug}\` de novo depois de ver o log local do runner.`,
+        job.kind === "discovery"
+            ? "**Pendências:** começar a descoberta de novo depois de ver o log local do runner."
+            : `**Pendências:** rodar \`${job.command} ${job.slug}\` de novo depois de ver o log local do runner.`,
     ].join("\n");
 }
 

@@ -7,6 +7,9 @@
  * It refuses to push anywhere but a `file://` remote, so it can never touch a real
  * repository.
  *
+ * A prompt without a slug (`/spec --board <id>`) is a discovery: it reads `get_discovery`, sends
+ * one proposal naming the state of its checkout, commits nothing and closes the stage.
+ *
  * Env: STUB_TURNS (default 3), STUB_OUTCOME or STUB_OUTCOME_<STAGE> (success, needs_input,
  * needs_rework, failed, none), STUB_HANG=1 to wait for a signal.
  */
@@ -66,29 +69,73 @@ const git = (...args) => execFileSync("git", args, { encoding: "utf8" }).trim();
 const sessionId = randomUUID();
 emit({ type: "system", subtype: "init", session_id: sessionId });
 
+const DEFAULT_TURNS = 3;
+const HANG_TICK_MS = 60_000;
+const turns = Number(process.env.STUB_TURNS ?? DEFAULT_TURNS);
+
+function emitTurns(firstTool) {
+    for (let turn = 1; turn <= turns; turn += 1) {
+        emit({
+            type: "assistant",
+            parent_tool_use_id: null,
+            session_id: sessionId,
+            message: {
+                id: `msg_${turn}`,
+                content: [
+                    {
+                        type: "tool_use",
+                        name: turn === 1 ? firstTool : "Bash",
+                    },
+                ],
+            },
+        });
+    }
+}
+
+if (slug === "--board") {
+    await tool("get_discovery", { discoveryId: cardId });
+    emitTurns("mcp__kanban__get_discovery");
+    const checkout = git("rev-parse", "--abbrev-ref", "HEAD");
+    await tool("propose_spec", {
+        discoveryId: cardId,
+        slug: "stub-proposal",
+        title: "Proposta do agente de teste",
+        summary: `checkout=${checkout}`,
+        specMarkdown: "---\nid: stub-proposal\nstatus: proposed\n---\n# Stub",
+        value: "low",
+        effort: "small",
+        evidence: [
+            {
+                kind: "code",
+                text: "Lido pelo agente de teste.",
+                ref: "README.md:1",
+            },
+        ],
+    });
+    const discoveryOutcome = process.env.STUB_OUTCOME ?? "success";
+    if (discoveryOutcome !== "none") {
+        await tool("complete_stage", {
+            cardId,
+            stage: "spec",
+            outcome: discoveryOutcome,
+            summary: "1 proposta enviada.",
+        });
+    }
+    emit({
+        type: "result",
+        subtype: "success",
+        total_cost_usd: 0,
+        num_turns: turns,
+        session_id: sessionId,
+    });
+    process.exit(0);
+}
+
 const view = await tool("get_card", { cardId });
 const stage = view.run.stageKey;
 const ref = { cardId, stage };
 
-const DEFAULT_TURNS = 3;
-const HANG_TICK_MS = 60_000;
-const turns = Number(process.env.STUB_TURNS ?? DEFAULT_TURNS);
-for (let turn = 1; turn <= turns; turn += 1) {
-    emit({
-        type: "assistant",
-        parent_tool_use_id: null,
-        session_id: sessionId,
-        message: {
-            id: `msg_${turn}`,
-            content: [
-                {
-                    type: "tool_use",
-                    name: turn === 1 ? "mcp__kanban__get_card" : "Bash",
-                },
-            ],
-        },
-    });
-}
+emitTurns("mcp__kanban__get_card");
 
 if (process.env.STUB_HANG === "1") {
     await new Promise(() => setInterval(() => null, HANG_TICK_MS));

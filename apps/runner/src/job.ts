@@ -1,4 +1,4 @@
-import type { RunnerJob } from "@repo/kanban-contract";
+import { RUN_KINDS, type RunnerJob } from "@repo/kanban-contract";
 
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const ID = /^[A-Za-z0-9_-]{1,200}$/;
@@ -31,10 +31,11 @@ function isRepoPart(value: string): boolean {
  */
 export function isSafeJob(job: RunnerJob): boolean {
     return (
+        RUN_KINDS.includes(job.kind) &&
         ID.test(job.runId) &&
         ID.test(job.boardId) &&
         ID.test(job.cardId) &&
-        SLUG.test(job.slug) &&
+        (job.kind === "discovery" ? job.slug === "" : SLUG.test(job.slug)) &&
         STAGE_KEY.test(job.stageKey) &&
         COMMAND.test(job.command) &&
         MODELS.includes(job.model) &&
