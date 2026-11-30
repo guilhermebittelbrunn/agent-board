@@ -3,6 +3,7 @@ import {
     type CardLastRun,
     type CardRunActionsInput,
     cardRunActions,
+    isRetryableFailure,
 } from "../src/run";
 
 const lastRun = (overrides: Partial<CardLastRun> = {}): CardLastRun => ({
@@ -153,6 +154,35 @@ describe("cardRunActions", () => {
         ]) {
             expect(cardRunActions(failed, options)).toEqual(none);
             expect(cardRunActions(running, options)).toEqual(none);
+        }
+    });
+});
+
+describe("isRetryableFailure", () => {
+    it("repeats a failure reported by the agent or a failed dispatch", () => {
+        expect(isRetryableFailure("failed", "agent")).toBe(true);
+        expect(isRetryableFailure("failed", "dispatch_failed")).toBe(true);
+    });
+
+    it("does not repeat a failure that would end the same way", () => {
+        for (const endReason of [
+            "timeout",
+            "turn_limit",
+            "no_runner",
+            "no_credential",
+            "stopped",
+        ] as const) {
+            expect(isRetryableFailure("failed", endReason)).toBe(false);
+        }
+    });
+
+    it("does not repeat an outcome that is not a failure", () => {
+        for (const outcome of [
+            "success",
+            "needs_input",
+            "needs_rework",
+        ] as const) {
+            expect(isRetryableFailure(outcome, "agent")).toBe(false);
         }
     });
 });

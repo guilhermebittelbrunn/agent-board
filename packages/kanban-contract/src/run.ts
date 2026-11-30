@@ -19,6 +19,7 @@ export const RUN_END_REASONS = [
     "stopped",
     "no_runner",
     "no_credential",
+    "turn_limit",
 ] as const;
 export type RunEndReason = (typeof RUN_END_REASONS)[number];
 
@@ -31,8 +32,25 @@ export const RUN_TRIGGERS = [
     "pr_comment",
     "pr_conflict",
     "cycle",
+    "retry",
 ] as const;
 export type RunTrigger = (typeof RUN_TRIGGERS)[number];
+
+const RETRYABLE_END_REASONS: ReadonlySet<RunEndReason> = new Set([
+    "agent",
+    "dispatch_failed",
+]);
+
+/**
+ * A failure the board runs again on its own. A timeout or a turn limit would spend the same budget
+ * and stop at the same place; a missing runner or credential fails again until a person acts.
+ */
+export function isRetryableFailure(
+    outcome: StageOutcome,
+    endReason: RunEndReason
+): boolean {
+    return outcome === "failed" && RETRYABLE_END_REASONS.has(endReason);
+}
 
 export const STAGE_EXECUTOR_KINDS = ["fake", "local"] as const;
 export type StageExecutorKind = (typeof STAGE_EXECUTOR_KINDS)[number];

@@ -47,6 +47,20 @@ describe("cardMapper", () => {
         });
     });
 
+    it("reads the retry counter, and 0 for a document written before it", () => {
+        expect(
+            cardMapper.toDTO({
+                id: "b__x",
+                boardId: "b",
+                slug: "x",
+                retries: 2,
+            }).retries
+        ).toBe(2);
+        expect(
+            cardMapper.toDTO({ id: "b__x", boardId: "b", slug: "x" }).retries
+        ).toBe(0);
+    });
+
     it("fills defaults for a document missing optional fields", () => {
         const card = cardMapper.toDTO({ id: "b__x", boardId: "b", slug: "x" });
 
@@ -59,6 +73,7 @@ describe("cardMapper", () => {
             stageKey: null,
             state: "idle",
             reworkLoops: 0,
+            retries: 0,
             order: 0,
             branch: null,
             activeRunId: null,

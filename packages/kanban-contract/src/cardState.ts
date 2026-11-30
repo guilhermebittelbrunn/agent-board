@@ -21,6 +21,7 @@ export type CardPosition = {
     stageKey: string | null;
     state: CardState;
     reworkLoops: number;
+    retries: number;
 };
 
 export type TransitionInput = {
@@ -33,7 +34,16 @@ export type TransitionInput = {
      * leaves it idle there instead of moving on.
      */
     cycle?: { holdStageKey: string | null };
+    /** The failure is one the board may run again; read only when `outcome` is `failed`. */
+    retryable?: boolean;
 };
+
+export function canRetryStage(
+    retries: number,
+    config: Pick<BoardConfig, "limits">
+): boolean {
+    return retries < config.limits.maxStageRetries;
+}
 
 function findStage(config: BoardConfig, key: string): StageConfig {
     const stage = config.stages.find((candidate) => candidate.key === key);
@@ -55,6 +65,14 @@ function requiresApproval(stage: StageConfig, gateEnabled: boolean): boolean {
     return stage.approval === "optional" && gateEnabled;
 }
 
+function afterFailure(input: TransitionInput): CardPosition {
+    const { config, current } = input;
+    if (input.retryable && canRetryStage(current.retries, config)) {
+        return { ...current, state: "queued", retries: current.retries + 1 };
+    }
+    return { ...current, state: "failed" };
+}
+
 export function resolveTransition(input: TransitionInput): CardPosition {
     const { config, current, outcome, approvalGateEnabled } = input;
     const stage = findStage(config, current.stageKey);
@@ -64,7 +82,7 @@ export function resolveTransition(input: TransitionInput): CardPosition {
     }
 
     if (outcome === "failed") {
-        return { ...current, state: "failed" };
+        return afterFailure(input);
     }
 
     if (outcome === "needs_rework") {
@@ -78,16 +96,17 @@ export function resolveTransition(input: TransitionInput): CardPosition {
             stageKey: stage.onRework,
             state: "queued",
             reworkLoops: current.reworkLoops + 1,
+            retries: 0,
         };
     }
 
     if (input.cycle && stage.key === input.cycle.holdStageKey) {
-        return { ...current, state: "idle" };
+        return { ...current, state: "idle", retries: 0 };
     }
 
     // The pull request stage ends with the merge, not with its command: the card waits there.
     if (stage.pullRequest !== undefined) {
-        return { ...current, state: "idle" };
+        return { ...current, state: "idle", retries: 0 };
     }
 
     const next = nextStageKey(config, current.stageKey);
@@ -96,6 +115,7 @@ export function resolveTransition(input: TransitionInput): CardPosition {
             stageKey: null,
             state: "idle",
             reworkLoops: current.reworkLoops,
+            retries: 0,
         };
     }
     return {
@@ -105,5 +125,6 @@ export function resolveTransition(input: TransitionInput): CardPosition {
                 ? "idle"
                 : "queued",
         reworkLoops: current.reworkLoops,
+        retries: 0,
     };
 }

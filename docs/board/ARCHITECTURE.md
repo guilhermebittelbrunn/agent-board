@@ -51,12 +51,12 @@ O card tem uma **coluna** (a etapa) e um **estado** (`idle`, `queued`, `running`
 - `success` → próxima etapa; entra `queued`, ou `idle` se a etapa exige aprovação. Na etapa de PR (a que tem `pullRequest`), o card fica nela, `idle`, até o merge.
 - `needs_input` → fica na etapa, `waiting_input`; volta a rodar quando alguém responde no card.
 - `needs_rework` → volta para a etapa de `onRework` (review e teste voltam para develop) até `limits.maxReworkLoops`; depois disso, `waiting_input`.
-- `failed` → fica na etapa, `failed`, com o motivo no card.
+- `failed` → o board roda a etapa de novo sozinho, até `limits.maxStageRetries` vezes (padrão 1): o card volta para `queued`, o contador `retries` sobe e a linha do tempo registra "Tentativa N de M". Só repetem as falhas informadas pelo agente, pelo runner em nome dele ou por despacho que não saiu. `timeout`, limite de turnos, `no_runner` e `no_credential` não repetem. Esgotadas as tentativas, o card fica na etapa, `failed`, com o motivo, e "Rodar de novo" zera o contador.
 
 Rascunhos é uma faixa própria (`drafts`), fixa antes de Tarefas, e a escrita roda como a etapa reservada
 `spec`. Ela não passa por `resolveTransition`: `success` deixa o rascunho `idle` com a spec pronta,
-`needs_input` deixa `waiting_input`, `needs_rework` e `failed` deixam `failed`, que sai com "Rodar
-de novo". O rascunho não se arrasta nem se move pelo menu; só sai de Rascunhos pela aprovação (`POST .../spec/approve`, que exige rodada
+`needs_input` deixa `waiting_input`, `needs_rework` deixa `failed`, e `failed` repete como nas outras etapas
+e, esgotadas as tentativas, deixa `failed`. Dali o rascunho sai com "Rodar de novo". O rascunho não se arrasta nem se move pelo menu; só sai de Rascunhos pela aprovação (`POST .../spec/approve`, que exige rodada
 concluída sem pergunta aberta) ou pelo descarte, que apaga o card do quadro e deixa a branch no GitHub.
 
 A etapa de PR tem transições próprias, vindas do webhook (`apps/api/(shared)/lib/pull-request/`):

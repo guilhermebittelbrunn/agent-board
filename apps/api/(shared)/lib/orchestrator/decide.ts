@@ -6,11 +6,13 @@ import {
     type CardPullRequest,
     type CardState,
     type CycleItemResult,
+    canRetryStage,
     canRunPrComment,
     cycleHoldStageKey,
     cycleItemResult,
     findStageConfig,
     isAwaitingApproval,
+    isRetryableFailure,
     pruneCommentRuns,
     type RunEndReason,
     type RunPerson,
@@ -202,6 +204,7 @@ export function planTrigger(
             movedAt: input.now,
             movedByUserId: input.by.userId,
             updatedAt: input.now,
+            retries: 0,
             ...(decision.resetReworkLoops ? { reworkLoops: 0 } : {}),
             ...(prRun?.pullRequest === undefined
                 ? {}
@@ -318,11 +321,12 @@ export type CompletionPlan = {
         stageKey: string | null;
         state: CardState;
         reworkLoops: number;
+        retries: number;
         pullRequest?: CardPullRequest;
     };
     next: {
         stage: StageConfig;
-        trigger: "transition" | "pr_comment";
+        trigger: "transition" | "pr_comment" | "retry";
         command?: string;
     } | null;
     /** How the card's cycle item ended with this result; `null` outside a cycle or while it goes on. */
@@ -355,6 +359,7 @@ function haltedByCycle(
         stageKey: run.stageKey,
         state: outcome === "success" ? "idle" : "waiting_input",
         reworkLoops: position.reworkLoops,
+        retries: position.retries,
     };
 }
 
@@ -386,14 +391,152 @@ function withCycleItem(
     };
 }
 
+/** The spec draft repeats a failed round like any stage, but never moves on its own. */
+function planSpecCompletion(
+    input: {
+        card: Pick<CardRecord, "reworkLoops" | "retries">;
+        outcome: StageOutcome;
+        config: BoardConfig;
+        cycle?: CompletionCycle | null;
+    },
+    retryable: boolean
+): CompletionPlan {
+    const { card, config } = input;
+    const cycle = input.cycle ?? null;
+    const specStage = findStageConfig(config, SPEC_STAGE_KEY);
+    if (
+        retryable &&
+        specStage !== undefined &&
+        canRetryStage(card.retries, config)
+    ) {
+        return withCycleItem(
+            {
+                card: {
+                    lane: "drafts",
+                    stageKey: SPEC_STAGE_KEY,
+                    state: "queued",
+                    reworkLoops: card.reworkLoops,
+                    retries: card.retries + 1,
+                },
+                next: { stage: specStage, trigger: "retry" },
+            },
+            cycle,
+            false
+        );
+    }
+    return withCycleItem(
+        {
+            card: {
+                lane: "drafts",
+                stageKey: SPEC_STAGE_KEY,
+                state: specDraftStateAfter(input.outcome),
+                reworkLoops: card.reworkLoops,
+                retries: input.outcome === "failed" ? card.retries : 0,
+            },
+            next: null,
+        },
+        cycle,
+        false
+    );
+}
+
+/** A stage whose key left board.yml fails the card instead of throwing. */
+function planUnknownStage(
+    card: Pick<CardRecord, "reworkLoops" | "retries">,
+    stageKey: string,
+    cycle: CompletionCycle | null
+): CompletionPlan {
+    return withCycleItem(
+        {
+            card: {
+                lane: "stage",
+                stageKey,
+                state: "failed",
+                reworkLoops: card.reworkLoops,
+                retries: card.retries,
+            },
+            next: null,
+        },
+        cycle,
+        false
+    );
+}
+
+const startsNothingInCycle = (
+    cycle: CompletionCycle | null,
+    resolved: CardPosition
+): boolean =>
+    cycle !== null && cycle.status !== "running" && resolved.state === "queued";
+
+/** A pull request comment that waited for the run to end starts its own run on the same stage. */
+function planCommentFollowUp(input: {
+    card: Pick<CardRecord, "pullRequest">;
+    position: CardPosition;
+    run: Pick<RunRecord, "stageKey">;
+    config: BoardConfig;
+    now: Date;
+    cycle: CompletionCycle | null;
+    halted: boolean;
+}): CompletionPlan | null {
+    const { card, position, run, config } = input;
+    const ranStage = config.stages.find((stage) => stage.key === run.stageKey);
+    const settled =
+        position.stageKey === run.stageKey &&
+        (position.state === "idle" || position.state === "failed");
+    if (!settled || ranStage === undefined) {
+        return null;
+    }
+    const followUp = prCommentFollowUp(card, ranStage, config, input.now);
+    if (followUp === null) {
+        return null;
+    }
+    return withCycleItem(
+        {
+            card: {
+                lane: "stage",
+                stageKey: run.stageKey,
+                state: "queued",
+                reworkLoops: position.reworkLoops,
+                retries: 0,
+                pullRequest: followUp.pullRequest,
+            },
+            next: {
+                stage: ranStage,
+                trigger: "pr_comment",
+                command: followUp.command,
+            },
+        },
+        input.cycle,
+        input.halted
+    );
+}
+
+/**
+ * A retry repeats the command that failed: a `/mediate` run started by a pull request comment
+ * runs `/mediate` again, not the stage's own command.
+ */
+function nextRunAfter(
+    run: Pick<RunRecord, "stageKey"> & Partial<Pick<RunRecord, "command">>,
+    nextStage: StageConfig,
+    nextStageKey: string
+): NonNullable<CompletionPlan["next"]> {
+    if (nextStageKey !== run.stageKey) {
+        return { stage: nextStage, trigger: "transition" };
+    }
+    return run.command === undefined || run.command === nextStage.command
+        ? { stage: nextStage, trigger: "retry" }
+        : { stage: nextStage, trigger: "retry", command: run.command };
+}
+
 /**
  * Where a stage result takes the card. This is the only caller of `resolveTransition` in
  * the API: an agent's report, a timeout and a failed dispatch all come through here.
  */
 export function planCompletion(input: {
-    card: Pick<CardRecord, "state" | "reworkLoops" | "pullRequest">;
-    run: Pick<RunRecord, "stageKey">;
+    card: Pick<CardRecord, "state" | "reworkLoops" | "retries" | "pullRequest">;
+    run: Pick<RunRecord, "stageKey"> & Partial<Pick<RunRecord, "command">>;
     outcome: StageOutcome;
+    endReason: RunEndReason;
     config: BoardConfig;
     stageSettings: BoardStageSettingsDTO;
     now: Date;
@@ -401,36 +544,14 @@ export function planCompletion(input: {
 }): CompletionPlan {
     const { card, run, config } = input;
     const cycle = input.cycle ?? null;
+    const cycleStartsRuns = cycle === null || cycle.status === "running";
+    const retryable =
+        cycleStartsRuns && isRetryableFailure(input.outcome, input.endReason);
     if (run.stageKey === SPEC_STAGE_KEY) {
-        return withCycleItem(
-            {
-                card: {
-                    lane: "drafts",
-                    stageKey: SPEC_STAGE_KEY,
-                    state: specDraftStateAfter(input.outcome),
-                    reworkLoops: card.reworkLoops,
-                },
-                next: null,
-            },
-            cycle,
-            false
-        );
+        return planSpecCompletion(input, retryable);
     }
-    const known = config.stages.some((stage) => stage.key === run.stageKey);
-    if (!known) {
-        return withCycleItem(
-            {
-                card: {
-                    lane: "stage",
-                    stageKey: run.stageKey,
-                    state: "failed",
-                    reworkLoops: card.reworkLoops,
-                },
-                next: null,
-            },
-            cycle,
-            false
-        );
+    if (!config.stages.some((stage) => stage.key === run.stageKey)) {
+        return planUnknownStage(card, run.stageKey, cycle);
     }
 
     const resolved = resolveTransition({
@@ -439,47 +560,30 @@ export function planCompletion(input: {
             stageKey: run.stageKey,
             state: card.state,
             reworkLoops: card.reworkLoops,
+            retries: card.retries,
         },
         outcome: input.outcome,
+        retryable,
         approvalGateEnabled:
             input.stageSettings[run.stageKey]?.approvalGate ?? false,
         ...cycleTransition(cycle, config),
     });
-    const halted =
-        cycle !== null &&
-        cycle.status !== "running" &&
-        resolved.state === "queued";
+    const halted = startsNothingInCycle(cycle, resolved);
     const position = halted
         ? haltedByCycle(resolved, run, input.outcome)
         : resolved;
 
-    const ranStage = config.stages.find((stage) => stage.key === run.stageKey);
-    const settled =
-        position.stageKey === run.stageKey &&
-        (position.state === "idle" || position.state === "failed");
-    const followUp =
-        settled && ranStage !== undefined
-            ? prCommentFollowUp(card, ranStage, config, input.now)
-            : null;
-    if (followUp !== null && ranStage !== undefined) {
-        return withCycleItem(
-            {
-                card: {
-                    lane: "stage",
-                    stageKey: run.stageKey,
-                    state: "queued",
-                    reworkLoops: position.reworkLoops,
-                    pullRequest: followUp.pullRequest,
-                },
-                next: {
-                    stage: ranStage,
-                    trigger: "pr_comment",
-                    command: followUp.command,
-                },
-            },
-            cycle,
-            halted
-        );
+    const followUp = planCommentFollowUp({
+        card,
+        position,
+        run,
+        config,
+        now: input.now,
+        cycle,
+        halted,
+    });
+    if (followUp !== null) {
+        return followUp;
     }
 
     if (position.stageKey === null) {
@@ -490,6 +594,7 @@ export function planCompletion(input: {
                     stageKey: null,
                     state: "idle",
                     reworkLoops: position.reworkLoops,
+                    retries: position.retries,
                 },
                 next: null,
             },
@@ -508,11 +613,12 @@ export function planCompletion(input: {
                 stageKey: position.stageKey,
                 state: position.state,
                 reworkLoops: position.reworkLoops,
+                retries: position.retries,
             },
             next:
                 nextStage === undefined
                     ? null
-                    : { stage: nextStage, trigger: "transition" },
+                    : nextRunAfter(run, nextStage, position.stageKey),
         },
         cycle,
         halted

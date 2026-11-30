@@ -1,4 +1,4 @@
-import { parseBoardConfig } from "@repo/kanban-contract";
+import { parseBoardConfig, type RunEndReason } from "@repo/kanban-contract";
 import { describe, expect, it } from "vitest";
 import { SAMPLE_BOARD_CONFIGS } from "@/(shared)/lib/github/github-sample-repositories";
 import {
@@ -43,6 +43,7 @@ const card = (overrides: Partial<CardRecord> = {}): CardRecord => ({
     state: "idle",
     pendingAsk: null,
     reworkLoops: 0,
+    retries: 0,
     order: 0,
     branch: "feat/search-cards",
     activeRunId: null,
@@ -145,6 +146,7 @@ describe("decideTrigger", () => {
             stageKey: "develop",
             state: "failed",
             reworkLoops: 1,
+            retries: 0,
         });
         expect(decideTrigger(failed, "develop", config)).toMatchObject({
             ok: true,
@@ -215,6 +217,7 @@ describe("planTrigger", () => {
                 stageKey: "analyze",
                 state: "queued",
                 reworkLoops: 0,
+                retries: 0,
                 movedByUserId: OCTO.userId,
                 doneBySync: false,
             },
@@ -238,6 +241,14 @@ describe("planTrigger", () => {
         }
     });
 
+    it("zeroes the retry counter when a person starts the stage", () => {
+        const plan = planTrigger(
+            card({ retries: 1, state: "failed", stageKey: "analyze" }),
+            input
+        );
+        expect(plan).toMatchObject({ ok: true, card: { retries: 0 } });
+    });
+
     it("keeps the kind the caller forces, as an answer does", () => {
         const waiting = card({
             lane: "stage",
@@ -254,16 +265,23 @@ describe("planCompletion", () => {
     const complete = (
         outcome: Parameters<typeof planCompletion>[0]["outcome"],
         stageKey: string,
-        overrides: { reworkLoops?: number; approvalGate?: boolean } = {}
+        overrides: {
+            reworkLoops?: number;
+            retries?: number;
+            endReason?: RunEndReason;
+            approvalGate?: boolean;
+        } = {}
     ) =>
         planCompletion({
             card: {
                 state: "running",
                 reworkLoops: overrides.reworkLoops ?? 0,
+                retries: overrides.retries ?? 0,
                 pullRequest: null,
             },
             run: { stageKey },
             outcome,
+            endReason: overrides.endReason ?? "agent",
             config,
             now: NOW,
             stageSettings: overrides.approvalGate
@@ -279,6 +297,7 @@ describe("planCompletion", () => {
             stageKey: "develop",
             state: "queued",
             reworkLoops: 0,
+            retries: 0,
         });
         expect(plan.next).toMatchObject({
             stage: { key: "develop" },
@@ -293,6 +312,7 @@ describe("planCompletion", () => {
                 stageKey: "develop",
                 state: "idle",
                 reworkLoops: 0,
+                retries: 0,
             },
             next: null,
             cycleItem: null,
@@ -307,6 +327,7 @@ describe("planCompletion", () => {
             stageKey: "pr",
             state: "queued",
             reworkLoops: 0,
+            retries: 0,
         });
         expect(plan.next).toMatchObject({
             stage: { key: "pr" },
@@ -321,6 +342,7 @@ describe("planCompletion", () => {
                 stageKey: "pr",
                 state: "idle",
                 reworkLoops: 0,
+                retries: 0,
             },
             next: null,
             cycleItem: null,
@@ -338,8 +360,14 @@ describe("planCompletion", () => {
 
         expect(
             planCompletion({
-                card: { state: "running", reworkLoops: 0, pullRequest: null },
+                card: {
+                    state: "running",
+                    reworkLoops: 0,
+                    retries: 0,
+                    pullRequest: null,
+                },
                 run: { stageKey: "test" },
+                endReason: "agent",
                 outcome: "success",
                 config: withoutPr.data,
                 stageSettings: {},
@@ -351,6 +379,7 @@ describe("planCompletion", () => {
                 stageKey: null,
                 state: "idle",
                 reworkLoops: 0,
+                retries: 0,
             },
             next: null,
             cycleItem: null,
@@ -365,6 +394,7 @@ describe("planCompletion", () => {
             stageKey: "develop",
             state: "queued",
             reworkLoops: 2,
+            retries: 0,
         });
         expect(plan.next?.stage.key).toBe("develop");
     });
@@ -376,6 +406,7 @@ describe("planCompletion", () => {
                 stageKey: "review",
                 state: "waiting_input",
                 reworkLoops: 2,
+                retries: 0,
             },
             next: null,
             cycleItem: null,
@@ -389,14 +420,64 @@ describe("planCompletion", () => {
                 stageKey: "analyze",
                 state: "waiting_input",
                 reworkLoops: 0,
+                retries: 0,
             },
             next: null,
             cycleItem: null,
         });
-        expect(complete("failed", "develop").card).toMatchObject({
+        expect(
+            complete("failed", "develop", { endReason: "timeout" }).card
+        ).toMatchObject({
             stageKey: "develop",
             state: "failed",
         });
+    });
+
+    it("runs the same stage again after a failure the agent reported", () => {
+        const plan = complete("failed", "develop", { reworkLoops: 1 });
+
+        expect(plan.card).toEqual({
+            lane: "stage",
+            stageKey: "develop",
+            state: "queued",
+            reworkLoops: 1,
+            retries: 1,
+        });
+        expect(plan.next).toMatchObject({
+            stage: { key: "develop" },
+            trigger: "retry",
+        });
+        expect(plan.cycleItem).toBeNull();
+    });
+
+    it("repeats after a failed dispatch too", () => {
+        const plan = complete("failed", "develop", {
+            endReason: "dispatch_failed",
+        });
+        expect(plan.next?.trigger).toBe("retry");
+    });
+
+    it.each(["timeout", "turn_limit", "no_runner", "no_credential"] as const)(
+        "stays failed, with no new run, on %s",
+        (endReason) => {
+            const plan = complete("failed", "develop", { endReason });
+
+            expect(plan.card).toMatchObject({ state: "failed", retries: 0 });
+            expect(plan.next).toBeNull();
+        }
+    );
+
+    it("stays failed once the retries are used up", () => {
+        const plan = complete("failed", "develop", { retries: 1 });
+
+        expect(plan.card).toMatchObject({ state: "failed", retries: 1 });
+        expect(plan.next).toBeNull();
+    });
+
+    it("zeroes the counter when the stage succeeds", () => {
+        expect(
+            complete("success", "develop", { retries: 1 }).card.retries
+        ).toBe(0);
     });
 
     it("fails a run whose stage left board.yml instead of throwing", () => {
@@ -406,6 +487,7 @@ describe("planCompletion", () => {
                 stageKey: "deploy",
                 state: "failed",
                 reworkLoops: 0,
+                retries: 0,
             },
             next: null,
             cycleItem: null,
@@ -426,11 +508,20 @@ describe("cycles in the trigger and the completion", () => {
         outcome: Parameters<typeof planCompletion>[0]["outcome"],
         stageKey: string,
         cycle: ReturnType<typeof cycleOf> | null,
-        approvalGate = false
+        {
+            approvalGate = false,
+            endReason = "agent",
+        }: { approvalGate?: boolean; endReason?: RunEndReason } = {}
     ) =>
         planCompletion({
-            card: { state: "running", reworkLoops: 0, pullRequest: null },
+            card: {
+                state: "running",
+                reworkLoops: 0,
+                retries: 0,
+                pullRequest: null,
+            },
             run: { stageKey },
+            endReason,
             outcome,
             config,
             now: NOW,
@@ -463,7 +554,9 @@ describe("cycles in the trigger and the completion", () => {
     });
 
     it("skips the approval gate inside a running cycle and keeps the item", () => {
-        const plan = completeIn("success", "analyze", cycleOf("running"), true);
+        const plan = completeIn("success", "analyze", cycleOf("running"), {
+            approvalGate: true,
+        });
         expect(plan.card).toMatchObject({
             stageKey: "develop",
             state: "queued",
@@ -491,7 +584,9 @@ describe("cycles in the trigger and the completion", () => {
 
     it("reports failed and waiting_input as the item's result", () => {
         expect(
-            completeIn("failed", "develop", cycleOf("running")).cycleItem
+            completeIn("failed", "develop", cycleOf("running"), {
+                endReason: "timeout",
+            }).cycleItem
         ).toBe("failed");
         expect(
             completeIn("needs_input", "develop", cycleOf("running")).cycleItem
@@ -568,8 +663,14 @@ describe("the spec stage of a draft", () => {
             outcome: "success" | "needs_input" | "needs_rework" | "failed"
         ) =>
             planCompletion({
-                card: { state: "running", reworkLoops: 0, pullRequest: null },
+                card: {
+                    state: "running",
+                    reworkLoops: 0,
+                    retries: 0,
+                    pullRequest: null,
+                },
                 run: { stageKey: "spec" },
+                endReason: "timeout",
                 outcome,
                 config,
                 stageSettings: {},
@@ -582,6 +683,7 @@ describe("the spec stage of a draft", () => {
                 stageKey: "spec",
                 state: "idle",
                 reworkLoops: 0,
+                retries: 0,
             },
             next: null,
             cycleItem: null,
@@ -592,6 +694,80 @@ describe("the spec stage of a draft", () => {
             lane: "drafts",
             state: "failed",
         });
+    });
+});
+
+describe("planCompletion on the spec stage", () => {
+    const completeSpec = (
+        endReason: RunEndReason,
+        retries = 0,
+        outcome: "failed" | "success" = "failed"
+    ) =>
+        planCompletion({
+            card: {
+                state: "running",
+                reworkLoops: 0,
+                retries,
+                pullRequest: null,
+            },
+            run: { stageKey: "spec" },
+            outcome,
+            endReason,
+            config,
+            stageSettings: {},
+            now: NOW,
+        });
+
+    it("runs the spec command again after a failure", () => {
+        const plan = completeSpec("agent");
+
+        expect(plan.card).toMatchObject({
+            lane: "drafts",
+            state: "queued",
+            retries: 1,
+        });
+        expect(plan.next).toMatchObject({
+            stage: { key: "spec" },
+            trigger: "retry",
+        });
+    });
+
+    it("fails the draft on a timeout or at the limit", () => {
+        expect(completeSpec("timeout").next).toBeNull();
+        expect(completeSpec("agent", 1)).toMatchObject({
+            card: { state: "failed", retries: 1 },
+            next: null,
+        });
+    });
+
+    it("zeroes the counter on success", () => {
+        expect(completeSpec("agent", 1, "success").card.retries).toBe(0);
+    });
+});
+
+describe("planCompletion retries inside a cycle", () => {
+    it("keeps a running cycle item going", () => {
+        const plan = planCompletion({
+            card: {
+                state: "running",
+                reworkLoops: 0,
+                retries: 0,
+                pullRequest: null,
+            },
+            run: { stageKey: "develop" },
+            outcome: "failed",
+            endReason: "agent",
+            config,
+            stageSettings: {},
+            now: NOW,
+            cycle: {
+                status: "running",
+                options: { until: "pull_request" },
+            } as never,
+        });
+
+        expect(plan.next?.trigger).toBe("retry");
+        expect(plan.cycleItem).toBeNull();
     });
 });
 
@@ -723,8 +899,14 @@ describe("pull request comment runs", () => {
         outcome: "success" | "failed" | "needs_input" = "success"
     ) =>
         planCompletion({
-            card: { state: "running", reworkLoops: 0, pullRequest },
+            card: {
+                state: "running",
+                reworkLoops: 0,
+                retries: 0,
+                pullRequest,
+            },
             run: { stageKey: "pr" },
+            endReason: "agent",
             outcome,
             config,
             stageSettings: {},
@@ -934,5 +1116,106 @@ describe("pull request conflict runs", () => {
             ok: false,
             code: "CARD_NOT_IN_PULL_REQUEST_STAGE",
         });
+    });
+});
+
+describe("retries that depend on the cycle and on the run's command", () => {
+    const failedRun = (
+        overrides: Partial<Parameters<typeof planCompletion>[0]> = {}
+    ) =>
+        planCompletion({
+            card: {
+                state: "running",
+                reworkLoops: 0,
+                retries: 0,
+                pullRequest: null,
+            },
+            run: { stageKey: "develop" },
+            outcome: "failed",
+            endReason: "agent",
+            config,
+            stageSettings: {},
+            now: NOW,
+            ...overrides,
+        });
+
+    it("leaves the card failed, and the item failed, when the cycle was stopped", () => {
+        const plan = failedRun({
+            cycle: {
+                status: "stopped",
+                options: {
+                    until: "pull_request",
+                    concurrency: 1,
+                    onFailure: "skip",
+                },
+            },
+        });
+
+        expect(plan.card).toMatchObject({
+            stageKey: "develop",
+            state: "failed",
+            retries: 0,
+        });
+        expect(plan.next).toBeNull();
+        expect(plan.cycleItem).toBe("failed");
+    });
+
+    it("repeats the command of a comment run that failed", () => {
+        const plan = failedRun({
+            run: { stageKey: "pr", command: "/mediate" },
+        });
+
+        expect(plan.next).toMatchObject({
+            stage: { key: "pr" },
+            trigger: "retry",
+            command: "/mediate",
+        });
+    });
+
+    it("does not override the command when the run used the stage's own", () => {
+        const plan = failedRun();
+
+        expect(plan.next?.trigger).toBe("retry");
+        expect(plan.next).not.toHaveProperty("command");
+    });
+
+    it("starts the comment run with a fresh counter after the retries ran out", () => {
+        const plan = failedRun({
+            card: {
+                state: "running",
+                reworkLoops: 0,
+                retries: 1,
+                pullRequest: {
+                    number: 12,
+                    url: "https://github.com/agent-board-demo/sample-app/pull/12",
+                    title: "Busca",
+                    draft: true,
+                    state: "open",
+                    headRef: "feat/search-cards",
+                    baseRef: "main",
+                    headSha: "sha",
+                    commits: 3,
+                    openedAt: "2026-11-26T09:00:00.000Z",
+                    openedByBoard: true,
+                    dispatchAs: OCTO,
+                    closedAt: null,
+                    closedByLogin: null,
+                    nodeId: null,
+                    mergeability: "unknown",
+                    behindBy: null,
+                    checks: [],
+                    reviews: [],
+                    commentRunsAt: [],
+                    unhandledCommentAt: "2026-11-26T09:59:00.000Z",
+                },
+            },
+            run: { stageKey: "pr" },
+        });
+
+        expect(plan.next).toMatchObject({
+            trigger: "pr_comment",
+            command: "/mediate",
+        });
+        expect(plan.card).toMatchObject({ state: "queued", retries: 0 });
     });
 });

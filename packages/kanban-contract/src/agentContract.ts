@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { STAGE_OUTCOMES } from "./cardState";
+import { RUNNER_EXITS } from "./runner";
 
 export const MAX_MARKDOWN = 20_000;
 const MAX_HEADER = 24;
@@ -78,6 +79,8 @@ export const completeStageInputSchema = z.object({
     outcome: z.enum(STAGE_OUTCOMES),
     summary: z.string().min(1).max(MAX_MARKDOWN),
     decisions: z.array(stageDecisionSchema).max(MAX_STAGE_DECISIONS).optional(),
+    /** Sent by the runner when it closes the stage for the agent; tells a turn limit from other failures. */
+    runnerExit: z.enum(RUNNER_EXITS).optional(),
 });
 
 export const getAttachmentInputSchema = z.object({

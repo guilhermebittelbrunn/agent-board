@@ -84,6 +84,14 @@ export function CardRunControls({
                         })}
                     </Badge>
                 ) : null}
+                {card.retries > 0 && card.activeRunId !== null ? (
+                    <Badge className="tabular-nums" variant="neutral">
+                        {fillMessage(cardCopy.retryAttempt, {
+                            attempt: card.retries + 1,
+                            max: board.config.limits.maxStageRetries + 1,
+                        })}
+                    </Badge>
+                ) : null}
                 {showOrphan && card.orphan ? (
                     <Badge variant="outline">{cardCopy.orphan}</Badge>
                 ) : null}

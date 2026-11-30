@@ -10,6 +10,8 @@ import {
 } from "../src/boardConfig";
 import { toBoardConfigIssues } from "../src/boardConfigIssues";
 
+const MAX_STAGE_RETRIES = 3;
+
 const minimalConfig = {
     version: 1,
     name: "next-boilerplate",
@@ -211,6 +213,22 @@ describe("pull request stage", () => {
         expect(result.data?.limits.maxPrCommentRunsPerHour).toBe(
             DEFAULT_PR_COMMENT_RUNS_PER_HOUR
         );
+    });
+
+    it("defaults to one automatic retry and accepts 0 to 3", () => {
+        const at = (value: number) =>
+            parseBoardConfig({
+                ...minimalConfig,
+                limits: { maxStageRetries: value },
+            }).success;
+
+        expect(
+            parseBoardConfig(minimalConfig).data?.limits.maxStageRetries
+        ).toBe(1);
+        expect(at(0)).toBe(true);
+        expect(at(MAX_STAGE_RETRIES)).toBe(true);
+        expect(at(MAX_STAGE_RETRIES + 1)).toBe(false);
+        expect(at(-1)).toBe(false);
     });
 
     it("accepts 0 comment runs per hour and refuses more than 20", () => {

@@ -12,6 +12,12 @@ import {
 const isCi = Boolean(process.env.CI);
 const SERVER_START_TIMEOUT = 300_000;
 
+// An isolated stack (`pnpm stack:run`) hands the emulators a generated config with their own ports.
+const generatedFirebaseConfig = process.env.TEST_STACK_FIREBASE_CONFIG;
+const emulatorsCommand = generatedFirebaseConfig
+    ? `firebase emulators:start --only auth,firestore,storage --project demo-next-boilerplate --config "${generatedFirebaseConfig}"`
+    : "pnpm emulators";
+
 // The flow a user must be able to finish on a phone: signing in and reaching the boards.
 const CRITICAL_FLOWS = /signIn\.spec\.ts$/;
 const PHONE_VIEWPORT = { width: 390, height: 844 };
@@ -64,7 +70,7 @@ export default defineConfig({
     webServer: [
         {
             name: "emulators",
-            command: "pnpm emulators",
+            command: emulatorsCommand,
             cwd: REPO_ROOT,
             // Auth starts after Firestore, so answering here means both are up.
             url: `http://${AUTH_EMULATOR_HOST}/`,

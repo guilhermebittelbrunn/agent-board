@@ -5,13 +5,14 @@ import {
     readEmulatorTarget,
     refuseSeedReason,
 } from "../../api/scripts/emulatorTarget.mjs";
-import { APPS_ROOT } from "./paths";
+import { APPS_ROOT } from "./paths.ts";
 import {
     AUTH_EMULATOR_HOST,
     FIRESTORE_EMULATOR_HOST,
     STACK_URLS,
+    STORAGE_EMULATOR_HOST,
     type StackUrls,
-} from "./urls";
+} from "./urls.ts";
 
 export type StackApp = "api" | "app";
 
@@ -24,11 +25,24 @@ const LOCAL_ENV_FILES = [
     ".env.development.local",
 ];
 
-const EMULATOR_BLOCK = {
-    FIRESTORE_EMULATOR_HOST,
-    FIREBASE_AUTH_EMULATOR_HOST: AUTH_EMULATOR_HOST,
-    NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_HOST: AUTH_EMULATOR_HOST,
+export type EmulatorHosts = {
+    auth: string;
+    firestore: string;
+    storage?: string;
+};
+
+const emulatorBlock = (hosts: EmulatorHosts): Record<string, string> => ({
+    FIRESTORE_EMULATOR_HOST: hosts.firestore,
+    FIREBASE_AUTH_EMULATOR_HOST: hosts.auth,
+    NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_HOST: hosts.auth,
     NEXT_PUBLIC_FIREBASE_PROJECT_ID: DEMO_PROJECT_ID,
+    ...(hosts.storage ? { FIREBASE_STORAGE_EMULATOR_HOST: hosts.storage } : {}),
+});
+
+const DEFAULT_EMULATOR_HOSTS: EmulatorHosts = {
+    auth: AUTH_EMULATOR_HOST,
+    firestore: FIRESTORE_EMULATOR_HOST,
+    ...(STORAGE_EMULATOR_HOST ? { storage: STORAGE_EMULATOR_HOST } : {}),
 };
 
 const OFFLINE_BLOCK = {
@@ -96,6 +110,7 @@ export const assertEmulatorTarget = (
 type BuildStackEnvOptions = {
     appsRoot?: string;
     urls?: StackUrls;
+    emulators?: EmulatorHosts;
 };
 
 /**
@@ -104,7 +119,11 @@ type BuildStackEnvOptions = {
  */
 export const buildStackEnv = (
     app: StackApp,
-    { appsRoot = APPS_ROOT, urls = STACK_URLS }: BuildStackEnvOptions = {}
+    {
+        appsRoot = APPS_ROOT,
+        urls = STACK_URLS,
+        emulators = DEFAULT_EMULATOR_HOSTS,
+    }: BuildStackEnvOptions = {}
 ): Record<string, string> => {
     const appDir = path.join(appsRoot, app);
     const example = readEnvFile(path.join(appDir, ".env.example"));
@@ -119,7 +138,12 @@ export const buildStackEnv = (
     for (const key of FORCED_EMPTY) {
         env[key] = "";
     }
-    Object.assign(env, EMULATOR_BLOCK, OFFLINE_BLOCK, crossAppUrls(app, urls));
+    Object.assign(
+        env,
+        emulatorBlock(emulators),
+        OFFLINE_BLOCK,
+        crossAppUrls(app, urls)
+    );
 
     assertEmulatorTarget(app, env);
     return env;

@@ -74,6 +74,7 @@ stages:
 
 limits:
   maxReworkLoops: 2
+  maxStageRetries: 1 # novas tentativas automáticas por etapa que falha; 0 desliga
   maxTurnsPerStage: 200
   maxPrCommentRunsPerHour: 3 # /mediate por PR e por hora; 0 desliga o disparo por comentário
 

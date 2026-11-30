@@ -98,6 +98,7 @@ const card = (slug: string, overrides: Partial<CardDTO> = {}): CardDTO => ({
     doneBySync: false,
     cycleId: null,
     reworkLoops: 0,
+    retries: 0,
     order: 0,
     branch: `feat/${slug}`,
     movedAt: null,

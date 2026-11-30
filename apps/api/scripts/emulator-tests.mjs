@@ -43,9 +43,16 @@ export const planEmulatorRun = ({ firestoreUp, storageUp }) => {
     return "refuse";
 };
 
+/**
+ * The generated config of an isolated test stack when the environment names one; an empty
+ * value counts as absent.
+ */
+export const resolveFirebaseConfigPath = (env) =>
+    env.TEST_STACK_FIREBASE_CONFIG || path.join(repoRoot, "firebase.json");
+
 const readEmulatorPorts = () => {
     const firebaseJson = JSON.parse(
-        readFileSync(path.join(repoRoot, "firebase.json"), "utf8")
+        readFileSync(resolveFirebaseConfigPath(process.env), "utf8")
     );
     return {
         firestore: firebaseJson.emulators.firestore.port,
@@ -92,12 +99,14 @@ const main = async () => {
         return await run("vitest", ["run", "--config", vitestConfig]);
     }
 
+    const generatedConfig = process.env.TEST_STACK_FIREBASE_CONFIG;
     return await run("firebase", [
         "emulators:exec",
         "--only",
         "firestore,storage",
         "--project",
         DEMO_PROJECT_ID,
+        ...(generatedConfig ? ["--config", generatedConfig] : []),
         `vitest run --config "${vitestConfig}"`,
     ]);
 };
