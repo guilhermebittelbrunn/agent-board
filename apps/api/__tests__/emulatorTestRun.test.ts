@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
     PARTIAL_EMULATORS_MESSAGE,
     planEmulatorRun,
+    resolveFirebaseConfigPath,
 } from "../scripts/emulator-tests.mjs";
 
 describe("planEmulatorRun", () => {
@@ -27,4 +28,24 @@ describe("planEmulatorRun", () => {
     it("tells the developer to restart the emulators", () => {
         expect(PARTIAL_EMULATORS_MESSAGE).toContain("pnpm emulators");
     });
+});
+
+const FIREBASE_JSON = /firebase\.json$/;
+
+describe("resolveFirebaseConfigPath", () => {
+    it("uses the generated config the environment names", () => {
+        expect(
+            resolveFirebaseConfigPath({
+                TEST_STACK_FIREBASE_CONFIG: "/work/firebase.test-stack.json",
+            })
+        ).toBe("/work/firebase.test-stack.json");
+    });
+
+    it.each([[{}], [{ TEST_STACK_FIREBASE_CONFIG: "" }]])(
+        "falls back to the repository firebase.json for %o",
+        (env) => {
+            expect(resolveFirebaseConfigPath(env)).toMatch(FIREBASE_JSON);
+            expect(resolveFirebaseConfigPath(env)).not.toContain("test-stack");
+        }
+    );
 });
