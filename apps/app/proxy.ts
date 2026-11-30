@@ -91,6 +91,12 @@ const securityOptions = buildBrowserAppOptions({
 export const PUBLIC_PATHS = ["/sign-in"] as const;
 
 /**
+ * Open to everyone and never bounced: the service unavailable page has to show both to a
+ * visitor whose session cannot be checked and to one who is signed in.
+ */
+export const OPEN_PATHS = ["/unavailable"] as const;
+
+/**
  * The landing is public only as the exact locale root. Treated as a prefix, `/` would
  * also open `//boards`, since every other public path matches its own subpaths.
  */
@@ -240,12 +246,13 @@ async function route(request: NextRequest) {
 
     const appPath = pathWithoutLocale(pathname, currentLocale);
     const isPublic = isPublicPath(appPath);
+    const isOpen = matchesPathPrefix(appPath, OPEN_PATHS);
     const token = request.cookies.get("access-token")?.value ?? null;
 
     // One session lookup serves both branches below.
     const sessionUser = token ? await getUserFromSessionCookie(token) : null;
 
-    if (!(isPublic || sessionUser)) {
+    if (!(isPublic || isOpen || sessionUser)) {
         const url = request.nextUrl.clone();
         url.pathname = `/${currentLocale}/sign-in`;
         url.search = "";
