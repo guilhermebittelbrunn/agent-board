@@ -6,6 +6,8 @@ const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const SLUG_PLACEHOLDER = "{slug}";
 const DEFAULT_MAX_REWORK_LOOPS = 2;
 const MAX_REWORK_LOOPS = 5;
+const DEFAULT_MAX_STAGE_RETRIES = 1;
+const MAX_STAGE_RETRIES = 3;
 const DEFAULT_MAX_TURNS_PER_STAGE = 200;
 export const DEFAULT_STAGE_TIMEOUT_MINUTES = 45;
 export const MIN_STAGE_TIMEOUT_MINUTES = 5;
@@ -130,6 +132,12 @@ export const boardConfigSchema = z
                     .min(0)
                     .max(MAX_REWORK_LOOPS)
                     .default(DEFAULT_MAX_REWORK_LOOPS),
+                maxStageRetries: z
+                    .number()
+                    .int()
+                    .min(0)
+                    .max(MAX_STAGE_RETRIES)
+                    .default(DEFAULT_MAX_STAGE_RETRIES),
                 maxTurnsPerStage: z
                     .number()
                     .int()
