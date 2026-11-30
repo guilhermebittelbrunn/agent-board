@@ -13,6 +13,7 @@ import { PageHeader } from "@/shared/components/ui/PageHeader";
 import { SettingsSection } from "@/shared/components/ui/SettingsSection";
 import { useFormatDisplayDateTime } from "@/shared/lib/formatDisplayDateTime";
 import { COMMON_ROUTES } from "../../../../../paths";
+import { BoardDiscoverySettingsForm } from "../../../(components)/BoardDiscoverySettingsForm";
 import { BoardReloadResult } from "../../../(components)/BoardReloadResult";
 import { BoardSectionNav } from "../../../(components)/BoardSectionNav";
 import { BoardStageSettingsForm } from "../../../(components)/BoardStageSettingsForm";
@@ -51,7 +52,11 @@ export function BoardSettingsClient() {
     const params = useParams<{ id: string }>();
     const id = typeof params.id === "string" ? params.id : "";
     const { data: board, isLoading, error } = useFindBoardById(id);
-    const { reloadBoardMutation, updateStageSettingsMutation } = useBoardCrud();
+    const {
+        reloadBoardMutation,
+        updateStageSettingsMutation,
+        updateDiscoverySettingsMutation,
+    } = useBoardCrud();
     const formatDateTime = useFormatDisplayDateTime();
     const { dictionary, locale } = getDictionary();
     const routes = COMMON_ROUTES(dictionary, locale);
@@ -87,6 +92,7 @@ export function BoardSettingsClient() {
                             links={{
                                 board: routes.boards.detail(id).url,
                                 cycles: routes.boards.cycles(id).url,
+                                discoveries: routes.boards.discoveries(id).url,
                                 settings: routes.boards.settings(id).url,
                                 members: routes.boards.members(id).url,
                                 credentials: routes.boards.credentials(id).url,
@@ -154,6 +160,18 @@ export function BoardSettingsClient() {
                             isSaving={updateStageSettingsMutation.isPending}
                             onSave={(body) =>
                                 updateStageSettingsMutation.mutateAsync({
+                                    id: board.id,
+                                    body,
+                                })
+                            }
+                        />
+                        <BoardDiscoverySettingsForm
+                            board={board}
+                            boardsDictionary={boardsDictionary}
+                            canEdit={canReload}
+                            isSaving={updateDiscoverySettingsMutation.isPending}
+                            onSave={(body) =>
+                                updateDiscoverySettingsMutation.mutateAsync({
                                     id: board.id,
                                     body,
                                 })

@@ -38,6 +38,9 @@ function activityLine(
     formatDateTime: (value: string) => string
 ): string {
     const runnersCopy = boardsDictionary.credentials.runners;
+    if (runner.currentRun?.kind === "discovery") {
+        return runnersCopy.busyDiscovery;
+    }
     if (runner.currentRun) {
         return fillMessage(runnersCopy.busy, {
             slug: runner.currentRun.slug,

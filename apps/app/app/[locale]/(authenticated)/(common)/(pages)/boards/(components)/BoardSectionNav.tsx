@@ -5,6 +5,7 @@ import type { BoardsDictionary } from "./boardConfigIssueMessage";
 export type BoardSection =
     | "board"
     | "cycles"
+    | "discoveries"
     | "members"
     | "settings"
     | "credentials";
@@ -18,6 +19,7 @@ type BoardSectionNavProps = {
 const SECTIONS: BoardSection[] = [
     "board",
     "cycles",
+    "discoveries",
     "members",
     "settings",
     "credentials",

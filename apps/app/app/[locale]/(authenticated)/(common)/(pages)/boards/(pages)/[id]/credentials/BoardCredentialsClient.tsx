@@ -114,6 +114,7 @@ export function BoardCredentialsClient() {
                             links={{
                                 board: routes.boards.detail(id).url,
                                 cycles: routes.boards.cycles(id).url,
+                                discoveries: routes.boards.discoveries(id).url,
                                 settings: routes.boards.settings(id).url,
                                 members: routes.boards.members(id).url,
                                 credentials: routes.boards.credentials(id).url,
