@@ -117,6 +117,7 @@ function CommentForm({
                     className="w-fit self-end"
                     loading={form.formState.isSubmitting}
                     type="submit"
+                    variant="outline"
                 >
                     {timelineCopy.commentSubmit}
                 </Button>
@@ -125,18 +126,27 @@ function CommentForm({
     );
 }
 
-function TimelineSkeleton() {
+const TIMELINE_LIST_CLASS =
+    "relative flex flex-col gap-4 before:absolute before:top-2 before:bottom-2 before:left-[5px] before:w-px before:bg-border";
+
+export function TimelineSkeleton() {
     return (
-        <div className="flex flex-col gap-4">
-            {["first", "second", "third"].map((key) => (
-                <div className="flex gap-3" key={key}>
-                    <Skeleton className="size-7 rounded-full" />
-                    <div className="flex flex-1 flex-col gap-2">
-                        <Skeleton className="h-4 w-1/3" />
-                        <Skeleton className="h-4 w-5/6" />
+        <div className="flex flex-col gap-3">
+            <Skeleton className="h-4 w-24" />
+            <div className={TIMELINE_LIST_CLASS}>
+                {["first", "second", "third"].map((key) => (
+                    <div
+                        className="grid grid-cols-[0.6875rem_minmax(0,1fr)] gap-x-3"
+                        key={key}
+                    >
+                        <Skeleton className="mt-[0.3125rem] size-2.5 rounded-full" />
+                        <div className="flex flex-col gap-2">
+                            <Skeleton className="h-3 w-40" />
+                            <Skeleton className="h-4 w-5/6" />
+                        </div>
                     </div>
-                </div>
-            ))}
+                ))}
+            </div>
         </div>
     );
 }
@@ -187,7 +197,7 @@ export function CardTimeline({
                     key={group.id}
                 >
                     <h3
-                        className="font-semibold text-muted-foreground text-sm"
+                        className="font-semibold text-sm tracking-tight"
                         id={headingId}
                     >
                         {groupTitle(
@@ -196,7 +206,7 @@ export function CardTimeline({
                             boardsDictionary.board.columns.drafts
                         )}
                     </h3>
-                    <ol className="flex flex-col gap-5">
+                    <ol className={TIMELINE_LIST_CLASS}>
                         {group.events.map((event) => (
                             <CardEventItem
                                 actions={actions}
@@ -214,7 +224,7 @@ export function CardTimeline({
     })();
 
     return (
-        <div className="flex min-w-0 flex-col gap-6">
+        <div className="flex min-w-0 flex-col gap-8">
             {canComment ? (
                 <CommentForm
                     onComment={onComment}

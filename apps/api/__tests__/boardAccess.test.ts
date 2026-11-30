@@ -1,7 +1,7 @@
 import type { GithubRepoRole } from "@repo/kanban-contract";
 import type { UserDTO } from "@repo/sdk/src/types";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
     type BoardCapability,
     MEMBER_CHECK_TTL_MS,
@@ -11,6 +11,7 @@ import type { GithubClient } from "@/(shared)/lib/github/github-client";
 import { GithubApiError } from "@/(shared)/lib/github/github-errors";
 import { createGithubPermissionCache } from "@/(shared)/lib/github/github-permission-cache";
 import { applyWebhookEvent } from "@/(shared)/lib/github/github-webhook-events";
+import { invalidateMember } from "@/(shared)/lib/guard-cache";
 import {
     createFakeBoardMemberRepository,
     type FakeBoardMemberRepository,
@@ -29,6 +30,12 @@ vi.mock("@/(shared)/lib/github/github-client", () => ({
 vi.mock("@/(shared)/repositories/board.repository", () => ({
     boardRepository: {
         findById: (...args: unknown[]) => findBoardMock(...args),
+        findWithSync: async (...args: unknown[]) => {
+            const board = await findBoardMock(...args);
+            return board
+                ? { board, sync: { revision: null, activeRunCount: null } }
+                : null;
+        },
     },
 }));
 
@@ -335,5 +342,67 @@ describe("member webhook", () => {
             "BOARD_REPOSITORY_ACCESS_LOST"
         );
         expect(lookups).toBe(2);
+    });
+});
+
+describe("member cache", () => {
+    const GUARD_TTL_MS = 60_000;
+
+    beforeEach(() => {
+        vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    it("reads the member once per minute on the same instance", async () => {
+        await resolve(OWNER);
+        const findActive = vi.spyOn(members.repository, "findActive");
+
+        await resolve(OWNER);
+        await resolve(OWNER);
+        expect(findActive).not.toHaveBeenCalled();
+
+        vi.advanceTimersByTime(GUARD_TTL_MS + 1);
+        await resolve(OWNER);
+        expect(findActive).toHaveBeenCalledTimes(1);
+    });
+
+    it("reads the member again once it changed on this instance", async () => {
+        await resolve(OWNER);
+        const findActive = vi.spyOn(members.repository, "findActive");
+
+        invalidateMember(`${BOARD_ID}__octo`);
+        await resolve(OWNER);
+
+        expect(findActive).toHaveBeenCalledTimes(1);
+    });
+
+    it("keeps the fresh check in the cache, so the next request writes nothing", async () => {
+        await resolve(OWNER);
+        const recordCheck = vi.spyOn(members.repository, "recordCheck");
+
+        await resolve(OWNER);
+
+        expect(recordCheck).not.toHaveBeenCalled();
+    });
+
+    it("never caches a person who is not a member", async () => {
+        const findActive = vi.spyOn(members.repository, "findActive");
+
+        await resolve(GUEST);
+        await resolve(GUEST);
+
+        expect(findActive).toHaveBeenCalledTimes(2);
+    });
+
+    it("answers the board counters read with the board", async () => {
+        const result = await resolve(OWNER);
+
+        expect(result.ok && result.sync).toEqual({
+            revision: null,
+            activeRunCount: null,
+        });
     });
 });

@@ -1,30 +1,49 @@
 "use client";
 
-import {
-    Button,
-    buttonVariants,
-} from "@repo/design-system/components/ui/button";
-import { Card } from "@repo/design-system/components/ui/card";
-import { CheckIcon, CopyIcon } from "lucide-react";
+import { buttonVariants } from "@repo/design-system/components/ui/button";
+import { PlusIcon } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import type { ReactNode } from "react";
 import type { BoardsDictionary } from "./boardConfigIssueMessage";
-
-const COPY_FEEDBACK_MS = 2000;
+import { RunnerCommandLine } from "./RunnerCommandLine";
 
 type BoardsFirstAccessProps = {
     newBoardUrl: string;
     boardsDictionary: BoardsDictionary;
 };
 
-function StepNumber({ value }: { value: number }) {
+function FirstAccessStep({
+    value,
+    title,
+    body,
+    action,
+    children,
+}: {
+    value: number;
+    title: string;
+    body: string;
+    action?: ReactNode;
+    children?: ReactNode;
+}) {
     return (
-        <span
-            aria-hidden
-            className="flex size-9 shrink-0 items-center justify-center rounded-full border font-semibold text-sm"
-        >
-            {value}
-        </span>
+        <li className="flex flex-wrap items-start gap-x-4 gap-y-3 px-4 py-4 sm:px-5">
+            <span
+                aria-hidden
+                className="flex size-6 shrink-0 items-center justify-center rounded-full border bg-background font-medium font-mono text-muted-foreground text-xs tabular-nums"
+            >
+                {value}
+            </span>
+            <div className="flex min-w-0 flex-1 basis-56 flex-col gap-1.5">
+                <h2 className="font-semibold text-sm">{title}</h2>
+                <p className="text-pretty text-muted-foreground text-sm">
+                    {body}
+                </p>
+                {children ? <div className="pt-1.5">{children}</div> : null}
+            </div>
+            {action ? (
+                <div className="ml-10 shrink-0 sm:ml-0">{action}</div>
+            ) : null}
+        </li>
     );
 }
 
@@ -33,94 +52,42 @@ export function BoardsFirstAccess({
     boardsDictionary,
 }: BoardsFirstAccessProps) {
     const firstAccessCopy = boardsDictionary.firstAccess;
-    const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">(
-        "idle"
-    );
-
-    const copyCommand = async () => {
-        try {
-            await navigator.clipboard.writeText(
-                firstAccessCopy.applyKit.command
-            );
-            setCopyState("copied");
-        } catch {
-            setCopyState("failed");
-        }
-        setTimeout(() => setCopyState("idle"), COPY_FEEDBACK_MS);
-    };
-
-    const copyLabel = {
-        idle: firstAccessCopy.applyKit.copy,
-        copied: firstAccessCopy.applyKit.copied,
-        failed: firstAccessCopy.applyKit.copyFailed,
-    }[copyState];
+    const applyKitCopy = firstAccessCopy.applyKit;
 
     return (
-        <ol className="flex flex-col gap-4">
-            <li>
-                <Card className="flex-row gap-4 p-5">
-                    <StepNumber value={1} />
-                    <div className="flex flex-col gap-1">
-                        <h2 className="font-semibold">
-                            {firstAccessCopy.installApp.title}
-                        </h2>
-                        <p className="text-muted-foreground text-sm">
-                            {firstAccessCopy.installApp.body}
-                        </p>
-                    </div>
-                </Card>
-            </li>
-            <li>
-                <Card className="flex-row gap-4 p-5">
-                    <StepNumber value={2} />
-                    <div className="flex min-w-0 flex-1 flex-col gap-2">
-                        <h2 className="font-semibold">
-                            {firstAccessCopy.applyKit.title}
-                        </h2>
-                        <p className="text-muted-foreground text-sm">
-                            {firstAccessCopy.applyKit.body}
-                        </p>
-                        <div className="flex flex-wrap items-center gap-2">
-                            <code className="min-w-0 flex-1 overflow-x-auto rounded-md bg-muted px-3 py-2 font-mono text-sm">
-                                {firstAccessCopy.applyKit.command}
-                            </code>
-                            <Button
-                                aria-label={firstAccessCopy.applyKit.copyAria}
-                                onClick={copyCommand}
-                                size="sm"
-                                type="button"
-                                variant="outline"
-                            >
-                                {copyState === "copied" ? (
-                                    <CheckIcon />
-                                ) : (
-                                    <CopyIcon />
-                                )}
-                                {copyLabel}
-                            </Button>
-                            <output aria-live="polite" className="sr-only">
-                                {copyState === "idle" ? "" : copyLabel}
-                            </output>
-                        </div>
-                    </div>
-                </Card>
-            </li>
-            <li>
-                <Card className="flex-row flex-wrap gap-4 p-5">
-                    <StepNumber value={3} />
-                    <div className="flex min-w-48 flex-1 flex-col gap-1">
-                        <h2 className="font-semibold">
-                            {firstAccessCopy.createBoard.title}
-                        </h2>
-                        <p className="text-muted-foreground text-sm">
-                            {firstAccessCopy.createBoard.body}
-                        </p>
-                    </div>
+        <ol className="flex max-w-3xl flex-col divide-y rounded-lg border bg-card">
+            <FirstAccessStep
+                body={firstAccessCopy.installApp.body}
+                title={firstAccessCopy.installApp.title}
+                value={1}
+            />
+            <FirstAccessStep
+                body={applyKitCopy.body}
+                title={applyKitCopy.title}
+                value={2}
+            >
+                <RunnerCommandLine
+                    boardsDictionary={boardsDictionary}
+                    command={applyKitCopy.command}
+                    labels={{
+                        copy: applyKitCopy.copy,
+                        copied: applyKitCopy.copied,
+                        copyFailed: applyKitCopy.copyFailed,
+                        copyAria: applyKitCopy.copyAria,
+                    }}
+                />
+            </FirstAccessStep>
+            <FirstAccessStep
+                action={
                     <Link className={buttonVariants()} href={newBoardUrl}>
+                        <PlusIcon aria-hidden />
                         {firstAccessCopy.createBoard.action}
                     </Link>
-                </Card>
-            </li>
+                }
+                body={firstAccessCopy.createBoard.body}
+                title={firstAccessCopy.createBoard.title}
+                value={3}
+            />
         </ol>
     );
 }

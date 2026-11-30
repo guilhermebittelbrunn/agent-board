@@ -29,7 +29,7 @@ export const commonAccountPageTranslations = {
             avatarPlaceholder: "https://exemplo.com/foto.jpg",
             avatarHint:
                 "Informe a URL pública da imagem. Com o storage configurado, o envio de arquivo aparece aqui.",
-            save: "Salvar",
+            save: "Salvar perfil",
             avatarUpload: {
                 label: "Foto de perfil",
                 choose: "Escolher imagem",

@@ -6,7 +6,9 @@ import {
     BreadcrumbPage,
     BreadcrumbSeparator,
 } from "@repo/design-system/components/ui/breadcrumb";
+import { cn } from "@repo/design-system/lib/utils";
 import { Fragment, type ReactNode } from "react";
+import { PAGE_TOPBAR_CLASS } from "@/shared/components/ui/pageLayout";
 
 type HeaderProps = {
     page: string;
@@ -21,33 +23,36 @@ export const Header = ({
     children,
     sideElement,
 }: HeaderProps) => (
-    <header className="flex h-16 shrink-0 items-center justify-between gap-2 px-4">
-        <div className="flex items-center gap-2">
-            <Breadcrumb>
-                <BreadcrumbList>
-                    {breadcrumbs?.map((breadcrumb, index) => (
-                        <Fragment key={breadcrumb.label}>
-                            {index > 0 && (
-                                <BreadcrumbSeparator className="hidden md:block" />
-                            )}
-                            <BreadcrumbItem className="hidden md:block">
-                                <BreadcrumbLink href={breadcrumb.href}>
-                                    {breadcrumb.label}
-                                </BreadcrumbLink>
-                            </BreadcrumbItem>
-                        </Fragment>
-                    ))}
-                    {breadcrumbs && breadcrumbs.length > 0 && (
-                        <BreadcrumbSeparator className="hidden md:block" />
-                    )}
-                    <BreadcrumbItem>
-                        <BreadcrumbPage>{page}</BreadcrumbPage>
-                    </BreadcrumbItem>
-                </BreadcrumbList>
-            </Breadcrumb>
-        </div>
+    <header className={cn(PAGE_TOPBAR_CLASS, "justify-between")}>
+        <Breadcrumb className="min-w-0">
+            <BreadcrumbList className="flex-nowrap gap-1.5 sm:gap-2">
+                {breadcrumbs?.map((breadcrumb, index) => (
+                    <Fragment key={breadcrumb.label}>
+                        {index > 0 && (
+                            <BreadcrumbSeparator className="hidden md:block" />
+                        )}
+                        <BreadcrumbItem className="hidden min-w-0 md:inline-flex">
+                            <BreadcrumbLink
+                                className="truncate"
+                                href={breadcrumb.href}
+                            >
+                                {breadcrumb.label}
+                            </BreadcrumbLink>
+                        </BreadcrumbItem>
+                    </Fragment>
+                ))}
+                {breadcrumbs && breadcrumbs.length > 0 && (
+                    <BreadcrumbSeparator className="hidden md:block" />
+                )}
+                <BreadcrumbItem className="min-w-0">
+                    <BreadcrumbPage className="truncate font-medium">
+                        {page}
+                    </BreadcrumbPage>
+                </BreadcrumbItem>
+            </BreadcrumbList>
+        </Breadcrumb>
         {sideElement && (
-            <div className="flex items-center justify-end gap-2">
+            <div className="flex shrink-0 items-center justify-end gap-2">
                 {sideElement}
             </div>
         )}

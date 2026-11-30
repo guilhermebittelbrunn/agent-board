@@ -57,8 +57,17 @@ function RowBadges({
 }) {
     const cardCopy = boardsDictionary.board.card;
     if (card.lane === "drafts") {
-        const badge = draftStatusBadge(draftStatus(card), boardsDictionary);
-        return <Badge variant={badge.variant}>{badge.label}</Badge>;
+        const status = draftStatus(card);
+        const badge = draftStatusBadge(status, boardsDictionary);
+        return (
+            <Badge
+                dot={status !== "idle"}
+                pulse={status === "writing"}
+                variant={badge.variant}
+            >
+                {badge.label}
+            </Badge>
+        );
     }
     return (
         <>
@@ -99,11 +108,11 @@ function ListCardRow({
         canPrioritize && card.activeRunId === null && card.lane !== "drafts";
 
     return (
-        <li className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm">
-            <div className="flex min-w-0 flex-1 basis-48 items-center gap-2">
+        <li className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
+            <div className="flex min-w-0 flex-1 basis-48 items-baseline gap-2">
                 {isTasks ? (
                     <span
-                        className="font-mono text-muted-foreground text-xs"
+                        className="min-w-3 font-mono text-muted-foreground text-xs tabular-nums"
                         title={fillMessage(
                             boardsDictionary.board.card.position,
                             { position: index + 1 }
@@ -113,7 +122,7 @@ function ListCardRow({
                     </span>
                 ) : null}
                 <Link
-                    className="min-w-0 break-words font-medium hover:underline focus-visible:underline focus-visible:outline-none"
+                    className="min-w-0 break-words rounded-xs font-medium text-[13px] leading-5 outline-none hover:underline hover:underline-offset-2 focus-visible:ring-2 focus-visible:ring-ring"
                     data-card-link={card.id}
                     href={href}
                 >
@@ -173,13 +182,16 @@ function ListSection({
 
     return (
         <Collapsible asChild defaultOpen={column.lane !== "done"}>
-            <section aria-labelledby={titleId} className="flex flex-col gap-2">
-                <h2 className="font-semibold text-sm" id={titleId}>
-                    <CollapsibleTrigger className="group flex w-full items-center gap-2 rounded-md px-1 py-1.5 text-left hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring [&[data-state=open]>svg]:rotate-180">
+            <section
+                aria-labelledby={titleId}
+                className="flex flex-col gap-1.5"
+            >
+                <h2 className="font-semibold text-[13px]" id={titleId}>
+                    <CollapsibleTrigger className="group flex h-8 w-full items-center gap-1.5 rounded-md px-2 text-left outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring [&[data-state=open]>svg]:rotate-180">
                         {boardColumnTitle(column, boardsDictionary)}
                         <span
                             aria-hidden
-                            className="font-normal text-muted-foreground text-xs"
+                            className="font-normal text-muted-foreground text-xs tabular-nums"
                         >
                             {count}
                         </span>
@@ -192,13 +204,13 @@ function ListSection({
                         </span>
                         <ChevronDownIcon
                             aria-hidden
-                            className="ml-auto size-4 transition-transform"
+                            className="ml-auto size-4 text-muted-foreground transition-transform duration-150 ease-(--ease-out)"
                         />
                     </CollapsibleTrigger>
                 </h2>
                 <CollapsibleContent>
                     {count === 0 ? (
-                        <div className="flex items-center justify-center rounded-xl border border-border border-dashed p-4 text-center text-muted-foreground text-sm">
+                        <div className="flex items-center justify-center text-balance rounded-md border border-border border-dashed px-3 py-4 text-center text-muted-foreground text-xs">
                             {emptyHintOf(
                                 column,
                                 isFirstStage,
@@ -207,7 +219,7 @@ function ListSection({
                             )}
                         </div>
                     ) : (
-                        <ListTag className="flex flex-col divide-y divide-border rounded-lg border border-border">
+                        <ListTag className="flex flex-col divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
                             {cards.map((card, index) => (
                                 <ListCardRow
                                     boardsDictionary={boardsDictionary}
@@ -254,7 +266,7 @@ export function BoardListView({
     )?.id;
 
     return (
-        <div className="flex flex-col gap-4" ref={containerRef}>
+        <div className="flex flex-col gap-3" ref={containerRef}>
             {columns.map((grouped) => (
                 <ListSection
                     boardsDictionary={boardsDictionary}

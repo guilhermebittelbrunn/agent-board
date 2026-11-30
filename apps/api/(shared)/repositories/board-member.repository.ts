@@ -7,6 +7,7 @@ import type { Query } from "firebase-admin/firestore";
 import { isUsableDocumentId } from "@/(shared)/lib/pagination";
 import db from "../infra/database";
 import { isAlreadyExistsError } from "../infra/firestore-errors";
+import { invalidateMember } from "../lib/guard-cache";
 import {
     BOARD_MEMBER_TABLE,
     type BoardMemberRecord,
@@ -182,7 +183,7 @@ class BoardMemberRepository extends BaseRepository<BoardMemberRecord> {
     ): Promise<BoardMemberRecord | null> {
         const ref = this.db.collection(this.table).doc(id);
         const at = new Date();
-        return await this.db.runTransaction(async (transaction) => {
+        const activated = await this.db.runTransaction(async (transaction) => {
             const snapshot = await transaction.get(ref);
             const data = snapshot.data();
             if (!(snapshot.exists && data?.status === "pending")) {
@@ -197,6 +198,8 @@ class BoardMemberRepository extends BaseRepository<BoardMemberRecord> {
             transaction.update(ref, patch);
             return boardMemberMapper.toDTO({ id, ...data, ...patch });
         });
+        invalidateMember(id);
+        return activated;
     }
 
     /** Claims every invitation waiting for this login, on any board. */
@@ -217,6 +220,7 @@ class BoardMemberRepository extends BaseRepository<BoardMemberRecord> {
             .collection(this.table)
             .doc(id)
             .update({ role, updatedAt: new Date() });
+        invalidateMember(id);
     }
 
     async recordCheck(id: string, check: MemberCheck): Promise<void> {
@@ -242,6 +246,7 @@ class BoardMemberRepository extends BaseRepository<BoardMemberRecord> {
      */
     async remove(id: string): Promise<void> {
         await this.purge(id);
+        invalidateMember(id);
     }
 }
 

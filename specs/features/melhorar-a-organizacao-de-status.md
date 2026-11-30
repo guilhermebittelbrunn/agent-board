@@ -10,7 +10,7 @@ area: [packages/kanban-contract, apps/api, apps/app, packages/internationalizati
 depends_on: []
 contends_on: ["apps/api/(shared)/lib/card-sync.ts", "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/NotReadyCards.tsx", "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(pages)/[id]/BoardClient.tsx"]
 feature: melhorar-a-organizacao-de-status
-updated: 2026-11-28
+updated: 2026-11-29
 ---
 
 # Status traduzidos, specs entregues em Concluído e modo lista no board
@@ -18,8 +18,8 @@ updated: 2026-11-28
 > **Resumo**
 > - **O quê:** o board mostra o status de cada spec traduzido e com cor própria, põe em Concluído a spec que o repositório já marca como entregue e ganha um modo lista, alternativo ao kanban, que o navegador lembra.
 > - **Por quê:** hoje o status aparece cru (`done`, `deferred`), uma spec entregue fica perdida em "Não prontas" e, com muitas colunas, o kanban obriga a rolar de lado para ver o board inteiro.
-> - **Status:** `in-progress` · valor médio · esforço M · time
-> - **Próximo passo:** `/develop melhorar-a-organizacao-de-status` (plano em `docs/features/melhorar-a-organizacao-de-status/analyze/plan.md`)
+> - **Status:** `in-progress` · valor médio · esforço M · time · entregue na PR #17, mas o merge da PR #18 trocou o agrupamento de "Não prontas"
+> - **Próximo passo:** decidir entre aceitar o agrupamento por motivo (e arquivar) ou restaurar o agrupamento por status; ver a nota de 2026-11-29
 
 ## Problema
 
@@ -56,7 +56,7 @@ não cabe no notebook e é preciso rolar de lado para achar um card. Não existe
 - `apps/app/.../boards/(components)/CardMoveMenu.tsx` — mover e reordenar card sem arrastar já existe,
   pelo menu do card. Serve de ação no modo lista.
 - `apps/app/shared/lib/themePreference.ts` — padrão de preferência guardada no navegador (`localStorage`).
-- `specs/features/backlog-approval.md` — planeja um "status de entregue (padrão `done`)" no bloco
+- `docs/features/backlog-approval/spec.md` — planeja um "status de entregue (padrão `done`)" no bloco
   `backlog` e recomenda mostrar as entregues num grupo recolhido. Esta spec entrega esse status antes.
 - **Lacuna:** status de spec traduzido e colorido, spec entregue em Concluído, "Não prontas" organizada por
   status e um modo lista com a escolha salva.
@@ -116,7 +116,7 @@ não cabe no notebook e é preciso rolar de lado para achar um card. Não existe
 - Escolha de modo diferente por board.
 - Lembrar quais seções da lista a pessoa recolheu: o estado inicial é sempre o mesmo.
 - Status configurável por board além do pronto e do entregue (rótulos e cores próprios por repositório).
-- Aprovar spec pelo painel e mostrar o bloqueio de cada card: é a [`backlog-approval`](backlog-approval.md).
+- Aprovar spec pelo painel e mostrar o bloqueio de cada card: é a [`backlog-approval`](../../docs/features/backlog-approval/spec.md).
 
 ## Impacto por camada
 
@@ -163,3 +163,35 @@ Nenhuma. Respondidas em 2026-11-28:
 - A escolha entre Kanban e Lista vale para todos os boards do navegador.
 - As seções do modo lista são recolhíveis, e Concluído começa recolhida.
 - `rejected` e `superseded` ficam em "Não prontas", cada um no seu grupo.
+
+## Nota de andamento (2026-11-29)
+
+A feature `melhorar-a-organizacao-de-status` passou por analyze, develop, review e test e entrou em `main` pela PR
+#17 (merge `1bc952b`, 2026-11-29). O `/spec --sync` de 2026-11-29 não arquivou a spec: dois itens do corte não
+estão mais no código de `main`.
+
+Conferido no código:
+
+- Selo com rótulo e tom por status, tom neutro para status desconhecido: `SpecStatusBadge.tsx` (tokens
+  `spec-*`, `isKnownSpecStatus` de `packages/kanban-contract/src/specStatus.ts:13`), usado em `NotReadyCards.tsx`,
+  `CardDetailClient.tsx` e `BoardListView.tsx`.
+- `deliveredStatus` no bloco `backlog` (`packages/kanban-contract/src/boardConfig.ts:119`) e comentado no
+  `kit/.kanban/board.yml:19`.
+- Sync põe em Concluído o card novo ou em Tarefas com spec entregue e devolve só o que ela mesma levou:
+  `backlogPlacement` (`packages/kanban-contract/src/boardLanes.ts:74`) e `card-sync.ts:511-560` com `doneBySync`.
+- Card em Concluído pela sincronização com o selo próprio e sem controle de execução: `BoardCardItem.tsx:107-119`.
+- Modo lista com seções recolhíveis, Concluído recolhida e menu do card: `BoardListView.tsx:175`,
+  `BoardViewToggle.tsx`; escolha num cookie lido no servidor (`apps/app/shared/lib/boardViewPreference.ts:7-12`).
+
+O que não está no código:
+
+- "A lista agrupa os cards por status, na ordem do ciclo de vida". A PR #17 entregou `groupNotReadyByStatus`.
+  O merge de `main` na branch da `backlog-approval` (`14ddce0`) substituiu essa função pelo agrupamento por motivo
+  daquela spec (`notReadyGroups.ts:4-11`: aguardando aprovação, dependência, frontmatter, status, spec removida,
+  entregues). Nenhum chamador de `groupNotReadyByStatus` sobrou.
+- "`rejected` e `superseded` continuam em Não prontas, no grupo de cada um". Hoje os dois caem juntos no grupo
+  "Status fora do fluxo", com `deferred` e `in-progress`.
+
+As duas specs pediam coisas diferentes para a mesma lista, e a resolução do conflito ficou com a da
+`backlog-approval` sem registro de decisão. Ver A25 no `specs/reference/AUDIT.md`.
+

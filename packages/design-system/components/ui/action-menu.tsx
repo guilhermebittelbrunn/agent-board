@@ -1,22 +1,40 @@
 "use client";
 
-import { DeleteOutlined, EditOutlined } from "@ant-design/icons";
-import { getDictionary } from "@repo/internationalization/client";
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from "@repo/design-system/components/ui/alert-dialog";
+import { buttonVariants } from "@repo/design-system/components/ui/button";
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from "@repo/design-system/components/ui/dropdown-menu";
 import { cn } from "@repo/design-system/lib/utils";
-import { Dropdown, Popconfirm } from "antd";
-import { MoreVerticalIcon } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { getDictionary } from "@repo/internationalization/client";
+import { MoreHorizontalIcon, PencilIcon, Trash2Icon } from "lucide-react";
+import { type CSSProperties, type ReactNode, useRef, useState } from "react";
 
 export type ActionMenuItem = {
-    icon: React.ReactNode;
+    icon: ReactNode;
     key: string;
     label: string;
-    style?: React.CSSProperties;
+    style?: CSSProperties;
     onClick?: () => void;
 };
 
 export type ActionMenuDeleteLabels = {
     action?: string;
+    /** Label of the button that closes the confirmation without deleting. */
+    cancel?: string;
     confirmTitle?: string;
     confirmDescription?: string;
 };
@@ -48,130 +66,95 @@ export function ActionsMenu({
         deleteLabels?.confirmDescription ??
         translation.deleteConfirmDescription;
 
-    const [menuOpen, setMenuOpen] = useState(false);
     const [confirmOpen, setConfirmOpen] = useState(false);
     const triggerRef = useRef<HTMLButtonElement>(null);
-    const cancelButtonId = useId();
-
-    useEffect(() => {
-        if (!confirmOpen) {
-            return;
-        }
-        const closeOnEscape = (event: KeyboardEvent) => {
-            if (event.key !== "Escape") {
-                return;
-            }
-            setConfirmOpen(false);
-            triggerRef.current?.focus();
-        };
-        window.addEventListener("keydown", closeOnEscape);
-        return () => window.removeEventListener("keydown", closeOnEscape);
-    }, [confirmOpen]);
-
-    const returnFocusToTrigger = () => triggerRef.current?.focus();
+    const extraItems = items ?? [];
 
     return (
-        <Popconfirm
-            afterOpenChange={(opened) => {
-                // Focus moves only after the open animation, so the Enter that
-                // opened the confirmation cannot also activate its button.
-                if (opened) {
-                    document.getElementById(cancelButtonId)?.focus();
-                }
-            }}
-            cancelButtonProps={{ id: cancelButtonId }}
-            cancelText={translation.deleteConfirmCancel}
-            description={deleteConfirmDescription}
-            okText={translation.deleteConfirmOk}
-            onCancel={returnFocusToTrigger}
-            onConfirm={() => {
-                returnFocusToTrigger();
-                return onDelete?.();
-            }}
-            onOpenChange={(nextOpen) => {
-                if (!nextOpen) {
-                    setConfirmOpen(false);
-                }
-            }}
-            open={confirmOpen}
-            placement="bottom"
-            title={deleteConfirmTitle}
-        >
-            <span className="inline-flex">
-                <Dropdown
-                    autoFocus
-                    menu={{
-                        items: [
-                            ...(onEdit
-                                ? [
-                                    {
-                                        icon: (
-                                            <EditOutlined
-                                                aria-hidden
-                                                style={{ scale: 1.25 }}
-                                            />
-                                        ),
-                                        key: "edit",
-                                        label: translation.edit,
-                                        style: { margin: 4, fontSize: 14 },
-                                        onClick: onEdit,
-                                    },
-                                ]
-                                : []),
-                            ...(items || []).map((item) => ({
-                                ...item,
-                                style: {
-                                    margin: 4,
-                                    fontSize: 14,
-                                    ...item.style,
-                                },
-                            })),
-                            ...(onDelete
-                                ? [
-                                    {
-                                        icon: (
-                                            <DeleteOutlined
-                                                aria-hidden
-                                                style={{ scale: 1.25 }}
-                                            />
-                                        ),
-                                        key: "delete",
-                                        label: deleteAction,
-                                        onClick: () => setConfirmOpen(true),
-                                        style: { margin: 4, fontSize: 14 },
-                                        danger: true,
-                                    },
-                                ]
-                                : []),
-                        ],
-                        // rc-menu runs an item on the Enter keydown. Left alone, the
-                        // browser then activates whatever that item focused (a
-                        // dialog's cancel button) with the same key press.
-                        onClick: ({ domEvent }) => {
-                            if (domEvent.type === "keydown") {
-                                domEvent.preventDefault();
-                            }
-                        },
-                    }}
-                    onOpenChange={(open) => setMenuOpen(open)}
-                    placement="bottomRight"
-                    trigger={["click"]}
+        <>
+            <DropdownMenu modal={false}>
+                <DropdownMenuTrigger
+                    aria-label={triggerLabel ?? translation.trigger}
+                    ref={triggerRef}
+                    className={cn(
+                        buttonVariants({ variant: "ghost", size: "icon-sm" }),
+                        "text-muted-foreground hover:text-foreground data-[state=open]:bg-accent data-[state=open]:text-foreground",
+                        className
+                    )}
+                    type="button"
                 >
-                    <button
-                        aria-expanded={menuOpen}
-                        aria-haspopup="menu"
-                        aria-label={triggerLabel ?? translation.trigger}
-                        className={cn(
-                            "flex h-full w-full items-center justify-center rounded-full p-2 outline-none hover:cursor-pointer hover:opacity-40 focus-visible:ring-[3px] focus-visible:ring-ring/50",
-                            className,
-                        )}
-                        ref={triggerRef}
-                        type="button"
+                    <MoreHorizontalIcon aria-hidden />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="min-w-44">
+                    {onEdit ? (
+                        <DropdownMenuItem onSelect={onEdit}>
+                            <PencilIcon aria-hidden />
+                            {translation.edit}
+                        </DropdownMenuItem>
+                    ) : null}
+                    {extraItems.map((item) => (
+                        <DropdownMenuItem
+                            key={item.key}
+                            onSelect={() => item.onClick?.()}
+                            style={item.style}
+                        >
+                            {item.icon}
+                            {item.label}
+                        </DropdownMenuItem>
+                    ))}
+                    {onDelete ? (
+                        <>
+                            {onEdit || extraItems.length > 0 ? (
+                                <DropdownMenuSeparator />
+                            ) : null}
+                            <DropdownMenuItem
+                                onSelect={() => setConfirmOpen(true)}
+                                variant="destructive"
+                            >
+                                <Trash2Icon aria-hidden />
+                                {deleteAction}
+                            </DropdownMenuItem>
+                        </>
+                    ) : null}
+                </DropdownMenuContent>
+            </DropdownMenu>
+            {onDelete ? (
+                <AlertDialog onOpenChange={setConfirmOpen} open={confirmOpen}>
+                    <AlertDialogContent
+                        {...(deleteConfirmDescription
+                            ? {}
+                            : { "aria-describedby": undefined })}
+                        onCloseAutoFocus={(event) => {
+                            // The dialog has no trigger of its own: it opens from a menu item
+                            // that no longer exists, so focus goes back to the menu button.
+                            event.preventDefault();
+                            triggerRef.current?.focus();
+                        }}
+                        size="sm"
                     >
-                        <MoreVerticalIcon className="h-6 w-6" />
-                    </button>
-                </Dropdown>
-            </span>
-        </Popconfirm>
+                        <AlertDialogHeader>
+                            <AlertDialogTitle>{deleteConfirmTitle}</AlertDialogTitle>
+                            {deleteConfirmDescription ? (
+                                <AlertDialogDescription>
+                                    {deleteConfirmDescription}
+                                </AlertDialogDescription>
+                            ) : null}
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                            <AlertDialogCancel>
+                                {deleteLabels?.cancel ??
+                                    translation.deleteConfirmCancel}
+                            </AlertDialogCancel>
+                            <AlertDialogAction
+                                onClick={() => onDelete()}
+                                variant="destructive"
+                            >
+                                {deleteLabels?.action ?? translation.deleteConfirmOk}
+                            </AlertDialogAction>
+                        </AlertDialogFooter>
+                    </AlertDialogContent>
+                </AlertDialog>
+            ) : null}
+        </>
     );
 }

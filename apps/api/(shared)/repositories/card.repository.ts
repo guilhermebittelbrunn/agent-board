@@ -1,7 +1,9 @@
 import type { CardPullRequest } from "@repo/kanban-contract";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
+import type { QuerySnapshot } from "firebase-admin/firestore";
 import { isUsableDocumentId } from "@/(shared)/lib/pagination";
 import db from "../infra/database";
+import { isIndexMissingError } from "../infra/firestore-errors";
 import {
     CARD_TABLE,
     type CardRecord,
@@ -10,6 +12,7 @@ import {
     pullRequestDocument,
 } from "../mappers/card.mapper";
 import { BaseRepository } from "./base.repository";
+import { bumpBoardInBatch, bumpBoardInTransaction } from "./board-revision";
 
 /** One write of a backlog sync: a new card, or the fields that changed on an existing one. */
 export type CardSyncWrite =
@@ -76,8 +79,14 @@ const canRelocate = (
     data.cycleId == null &&
     (expectedLane === "tasks" || data.doneBySync === true);
 
-/** Firestore refuses a batch with more than 500 writes. */
-const BATCH_SIZE = 500;
+/** Firestore refuses a batch with more than 500 writes; one slot goes to the board revision. */
+const BATCH_SIZE = 499;
+
+const boardIdOf = (data: Record<string, unknown>): string =>
+    String(data.boardId ?? "");
+
+/** `null` when the query cannot run because its composite index is not deployed. */
+export type CardChanges = { live: CardRecord[]; removedSlugs: string[] } | null;
 
 class CardRepository extends BaseRepository<CardRecord> {
     constructor() {
@@ -94,6 +103,41 @@ class CardRepository extends BaseRepository<CardRecord> {
         return snapshot.docs.map((docSnap) =>
             this.toDTO(docSnap.id, docSnap.data() as Record<string, unknown>)
         );
+    }
+
+    /**
+     * The cards written since `since`, the deleted ones included so the screen can drop them.
+     * Needs the composite index on (`boardId`, `updatedAt`); without it the caller falls back
+     * to the whole list.
+     */
+    async listChangedSince(boardId: string, since: Date): Promise<CardChanges> {
+        let snapshot: QuerySnapshot;
+        try {
+            snapshot = await this.db
+                .collection(this.table)
+                .where("boardId", "==", boardId)
+                .where("updatedAt", ">", since)
+                .get();
+        } catch (error) {
+            if (isIndexMissingError(error)) {
+                return null;
+            }
+            throw error;
+        }
+        const live: CardRecord[] = [];
+        const removedSlugs: string[] = [];
+        for (const docSnap of snapshot.docs) {
+            const card = this.toDTO(
+                docSnap.id,
+                docSnap.data() as Record<string, unknown>
+            );
+            if (card.deletedAt === null) {
+                live.push(card);
+            } else {
+                removedSlugs.push(card.slug);
+            }
+        }
+        return { live, removedSlugs };
     }
 
     async findBySlug(
@@ -154,6 +198,9 @@ class CardRepository extends BaseRepository<CardRecord> {
                     : { pullRequestError: patch.pullRequestError }),
                 updatedAt: new Date(),
             });
+            bumpBoardInTransaction(transaction, this.db, boardIdOf(data), {
+                now: new Date(),
+            });
             return true;
         });
         return written ? this.findById(id) : null;
@@ -164,10 +211,11 @@ class CardRepository extends BaseRepository<CardRecord> {
      * in a transaction and is skipped when the card was triggered, moved or put in a cycle
      * since the sync read it; the next sync decides again.
      */
-    async applySync(writes: CardSyncWrite[]): Promise<void> {
+    async applySync(boardId: string, writes: CardSyncWrite[]): Promise<void> {
         const batched = writes.filter((write) => write.kind !== "relocate");
         for (let start = 0; start < batched.length; start += BATCH_SIZE) {
             const batch = this.db.batch();
+            bumpBoardInBatch(batch, this.db, boardId, new Date());
             for (const write of batched.slice(start, start + BATCH_SIZE)) {
                 const ref = this.db.collection(this.table).doc(write.id);
                 if (write.kind === "create") {
@@ -187,6 +235,9 @@ class CardRepository extends BaseRepository<CardRecord> {
                 const data = (await transaction.get(ref)).data();
                 if (canRelocate(data, write.expectedLane)) {
                     transaction.update(ref, write.patch);
+                    bumpBoardInTransaction(transaction, this.db, boardId, {
+                        now: new Date(),
+                    });
                 }
             });
         }
@@ -197,6 +248,7 @@ class CardRepository extends BaseRepository<CardRecord> {
         const at = new Date();
         for (let start = 0; start < slugs.length; start += BATCH_SIZE) {
             const batch = this.db.batch();
+            bumpBoardInBatch(batch, this.db, boardId, at);
             slugs.slice(start, start + BATCH_SIZE).forEach((slug, offset) => {
                 batch.update(
                     this.db
@@ -239,6 +291,9 @@ class CardRepository extends BaseRepository<CardRecord> {
                 movedByUserId: patch.movedByUserId,
                 updatedAt: at,
             });
+            bumpBoardInTransaction(transaction, this.db, boardIdOf(data), {
+                now: at,
+            });
             return null;
         });
         if (outcome !== null) {
@@ -255,12 +310,16 @@ class CardRepository extends BaseRepository<CardRecord> {
         for (const id of cardIds.filter(isUsableDocumentId)) {
             const ref = this.db.collection(this.table).doc(id);
             await this.db.runTransaction(async (transaction) => {
-                const snapshot = await transaction.get(ref);
-                if (snapshot.data()?.cycleId === cycleId) {
-                    transaction.update(ref, {
-                        cycleId: null,
-                        updatedAt: new Date(),
-                    });
+                const data = (await transaction.get(ref)).data();
+                if (data?.cycleId === cycleId) {
+                    const at = new Date();
+                    transaction.update(ref, { cycleId: null, updatedAt: at });
+                    bumpBoardInTransaction(
+                        transaction,
+                        this.db,
+                        boardIdOf(data),
+                        { now: at }
+                    );
                 }
             });
         }
@@ -287,6 +346,9 @@ class CardRepository extends BaseRepository<CardRecord> {
                 return false;
             }
             transaction.create(ref, document);
+            bumpBoardInTransaction(transaction, this.db, boardIdOf(document), {
+                now: new Date(),
+            });
             return true;
         });
         return created ? this.findById(id) : null;
@@ -320,6 +382,9 @@ class CardRepository extends BaseRepository<CardRecord> {
                 return "CARD_SPEC_NOT_READY" as const;
             }
             transaction.update(ref, patch);
+            bumpBoardInTransaction(transaction, this.db, boardIdOf(data), {
+                now: new Date(),
+            });
             return null;
         });
         if (refusal !== null) {
@@ -350,6 +415,9 @@ class CardRepository extends BaseRepository<CardRecord> {
             const result = decide(this.toDTO(snapshot.id, data));
             if (result.ok) {
                 transaction.update(ref, result.patch);
+                bumpBoardInTransaction(transaction, this.db, boardIdOf(data), {
+                    now: new Date(),
+                });
             }
             return result;
         });
@@ -384,6 +452,9 @@ class CardRepository extends BaseRepository<CardRecord> {
                 return "CARD_RUN_ACTIVE" as const;
             }
             transaction.update(ref, { deletedAt: at, updatedAt: at });
+            bumpBoardInTransaction(transaction, this.db, boardIdOf(data), {
+                now: at,
+            });
             return null;
         });
     }

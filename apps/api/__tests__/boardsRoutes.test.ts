@@ -65,6 +65,12 @@ vi.mock("@/(shared)/repositories/board.repository", () => ({
         listByOwner: (...args: unknown[]) => listByOwnerMock(...args),
         listByIds: (...args: unknown[]) => listByIdsMock(...args),
         findById: (...args: unknown[]) => findByIdMock(...args),
+        findWithSync: async (...args: unknown[]) => {
+            const board = await findByIdMock(...args);
+            return board
+                ? { board, sync: { revision: null, activeRunCount: null } }
+                : null;
+        },
         createForRepository: (...args: unknown[]) =>
             createForRepositoryMock(...args),
         applyReload: (...args: unknown[]) => applyReloadMock(...args),

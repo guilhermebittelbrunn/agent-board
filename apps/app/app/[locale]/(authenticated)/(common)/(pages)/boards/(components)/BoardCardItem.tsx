@@ -48,11 +48,11 @@ function PullRequestLine({
     }
     if (pullRequest.state === "open" && card.lane === "stage") {
         return (
-            <span className="relative flex items-center gap-1.5 text-muted-foreground text-xs">
+            <span className="relative flex items-center gap-1.5 tabular-nums">
                 <span
                     aria-hidden
                     className={cn(
-                        "size-2 rounded-full",
+                        "size-1.5 rounded-full",
                         CHECKS_DOT[pullRequest.checksSummary]
                     )}
                 />
@@ -67,7 +67,7 @@ function PullRequestLine({
     }
     if (pullRequest.state === "closed" && card.lane === "tasks") {
         return (
-            <span className="text-muted-foreground text-xs">
+            <span className="tabular-nums">
                 {fillMessage(pullRequestCopy.closed, {
                     number: pullRequest.number,
                 })}
@@ -89,7 +89,7 @@ function CycleBadge({
         return null;
     }
     return (
-        <Badge className="self-start" variant="secondary">
+        <Badge className="self-start" variant="neutral">
             {boardsDictionary.board.card.cycleBadge}
         </Badge>
     );
@@ -125,6 +125,41 @@ function CardStatusBadges({
     );
 }
 
+/** Branch and pull request under the card, in one muted line. */
+function CardMeta({
+    card,
+    showBranch,
+    boardsDictionary,
+}: {
+    card: CardDTO;
+    showBranch: boolean;
+    boardsDictionary: BoardsDictionary;
+}) {
+    const { pullRequest } = card;
+    const hasPullRequestLine =
+        pullRequest !== null &&
+        ((pullRequest.state === "open" && card.lane === "stage") ||
+            (pullRequest.state === "closed" && card.lane === "tasks"));
+    const branch = showBranch ? card.branch : null;
+    if (!(branch || hasPullRequestLine)) {
+        return null;
+    }
+    return (
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-muted-foreground text-xs">
+            <PullRequestLine boardsDictionary={boardsDictionary} card={card} />
+            {branch ? (
+                <span
+                    className="min-w-0 max-w-full truncate font-mono text-[11px]"
+                    title={branch}
+                    translate="no"
+                >
+                    {branch}
+                </span>
+            ) : null}
+        </div>
+    );
+}
+
 export function BoardCardItem({
     card,
     href,
@@ -145,11 +180,14 @@ export function BoardCardItem({
     return (
         <Card
             className={cn(
-                "gap-2 p-3",
-                draggable && "cursor-grab active:cursor-grabbing",
-                isDragging && "opacity-50",
-                shownState === "failed" && "border-destructive",
-                shownState === "waiting_input" && "border-primary"
+                "gap-2 rounded-md p-3 transition-[opacity,scale,border-color] duration-150 ease-(--ease-out)",
+                draggable &&
+                    "cursor-grab hover:border-foreground/20 active:cursor-grabbing",
+                isDragging && "scale-[0.98] opacity-50",
+                shownState === "failed" &&
+                    "border-destructive/50 shadow-[inset_2px_0_0_var(--color-destructive)] hover:border-destructive/70",
+                shownState === "waiting_input" &&
+                    "border-warning/50 shadow-[inset_2px_0_0_var(--color-warning)] hover:border-warning/70"
             )}
             draggable={draggable}
             onDragEnd={onDragEnd}
@@ -160,14 +198,14 @@ export function BoardCardItem({
             <div className="flex items-start gap-2">
                 {position === null ? null : (
                     <span
-                        className="pt-0.5 font-mono text-muted-foreground text-xs"
+                        className="min-w-3 pt-px font-mono text-muted-foreground text-xs tabular-nums leading-5"
                         title={fillMessage(cardCopy.position, { position })}
                     >
                         {position}
                     </span>
                 )}
                 <Link
-                    className="min-w-0 flex-1 break-words font-medium text-sm hover:underline focus-visible:underline focus-visible:outline-none"
+                    className="line-clamp-3 min-w-0 flex-1 break-words rounded-xs font-medium text-[13px] leading-5 outline-none hover:underline hover:underline-offset-2 focus-visible:ring-2 focus-visible:ring-ring"
                     data-card-link={card.id}
                     draggable={false}
                     href={href}
@@ -184,12 +222,11 @@ export function BoardCardItem({
             ) : null}
             {position === null ? runControls : null}
             <CycleBadge boardsDictionary={boardsDictionary} card={card} />
-            <PullRequestLine boardsDictionary={boardsDictionary} card={card} />
-            {position === null && card.branch ? (
-                <span className="break-all font-mono text-muted-foreground text-xs">
-                    {card.branch}
-                </span>
-            ) : null}
+            <CardMeta
+                boardsDictionary={boardsDictionary}
+                card={card}
+                showBranch={position === null}
+            />
         </Card>
     );
 }

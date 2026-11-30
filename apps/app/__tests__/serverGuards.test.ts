@@ -13,6 +13,9 @@ vi.mock("@/lib/server/apiServerClient", () => ({
 }));
 
 const LOCALE = "pt-br";
+const UNAUTHORIZED = 401;
+const SERVER_ERROR = 500;
+const SERVICE_UNAVAILABLE = 503;
 
 function givenSession(user: { uid: string } | null) {
     if (!user) {
@@ -55,6 +58,58 @@ describe("requireSession", () => {
         const { requireSession } = await loadGuards();
 
         expect(await requireSession(LOCALE)).toEqual({ uid: "uid-alice" });
+        expect(redirectMock).not.toHaveBeenCalled();
+    });
+});
+
+describe("requireSession when the API cannot read Firestore", () => {
+    const failingWith = (status: number, data: unknown) => {
+        getServerApiClientMock.mockResolvedValue({
+            authApi: {
+                me: () =>
+                    Promise.reject(
+                        Object.assign(new Error("request failed"), {
+                            response: { status, data },
+                        })
+                    ),
+            },
+        });
+    };
+
+    it("sends the visitor to the service unavailable page on FIRESTORE_QUOTA_EXCEEDED", async () => {
+        failingWith(SERVICE_UNAVAILABLE, {
+            error: { code: "FIRESTORE_QUOTA_EXCEEDED" },
+        });
+        const { requireSession } = await loadGuards();
+
+        await expect(requireSession(LOCALE)).rejects.toThrow(
+            "redirect:/pt-br/unavailable"
+        );
+    });
+
+    it("keeps sending any other failure to sign-in", async () => {
+        for (const [status, data] of [
+            [SERVER_ERROR, ""],
+            [UNAUTHORIZED, { error: { code: "AUTH_INVALID_TOKEN" } }],
+            [SERVICE_UNAVAILABLE, { error: { code: "GITHUB_UNAVAILABLE" } }],
+        ] as const) {
+            failingWith(status, data);
+            const { requireSession } = await loadGuards();
+
+            await expect(requireSession(LOCALE)).rejects.toThrow(
+                "redirect:/pt-br/sign-in"
+            );
+        }
+    });
+
+    it("answers no session to the root layout, so the unavailable page itself renders", async () => {
+        failingWith(SERVICE_UNAVAILABLE, {
+            error: { code: "FIRESTORE_QUOTA_EXCEEDED" },
+        });
+        vi.resetModules();
+        const { getAppSessionUser } = await import("@/lib/server/authSession");
+
+        expect(await getAppSessionUser()).toBeNull();
         expect(redirectMock).not.toHaveBeenCalled();
     });
 });

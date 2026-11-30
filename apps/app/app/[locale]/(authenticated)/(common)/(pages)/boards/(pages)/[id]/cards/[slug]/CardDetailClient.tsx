@@ -8,7 +8,6 @@ import {
     EmptyHeader,
     EmptyTitle,
 } from "@repo/design-system/components/ui/empty";
-import { Skeleton } from "@repo/design-system/components/ui/skeleton";
 import {
     Tabs,
     TabsContent,
@@ -21,6 +20,7 @@ import {
     canCommentOnCards,
     canPrioritizeCards,
     canTriggerStages,
+    displayCardState,
 } from "@repo/kanban-contract";
 import type {
     BoardViewDTO,
@@ -30,8 +30,9 @@ import type {
 import FormattedError from "@repo/shared/utils/helpers/formattedError";
 import { handleClientError } from "@repo/shared/utils/helpers/handleClientError";
 import { useQueryClient } from "@tanstack/react-query";
+import { GitBranch } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import { Container } from "@/shared/components/ui/Container";
 import { Header } from "@/shared/components/ui/Header";
 import { LoadErrorState } from "@/shared/components/ui/LoadErrorState";
@@ -52,6 +53,7 @@ import {
     type CardRunCommand,
     CardRunControls,
 } from "../../../../(components)/CardRunControls";
+import { CardStateBadge } from "../../../../(components)/CardStateBadge";
 import { CardTimeline } from "../../../../(components)/CardTimeline";
 import { blockerMessage } from "../../../../(components)/cardBlockerMessage";
 import { githubFileUrl } from "../../../../(components)/githubFileUrl";
@@ -67,6 +69,7 @@ import { useFindBoardCardBySlug } from "../../../../(hooks)/useFindBoardCardBySl
 import { useFindCardSpecBySlug } from "../../../../(hooks)/useFindCardSpecBySlug";
 import { useListCardEvents } from "../../../../(hooks)/useListCardEvents";
 import { useSpecDraftCrud } from "../../../../(hooks)/useSpecDraftCrud";
+import { CardDetailSkeleton, SpecSkeleton } from "./CardDetailSkeleton";
 
 type CardSectionProps = {
     board: BoardViewDTO;
@@ -86,7 +89,64 @@ function columnTitleOf(
         : boardsDictionary.board.notReady.title;
 }
 
-function CardSummary({
+const LINK_CLASS =
+    "text-signal underline-offset-2 transition-colors hover:underline";
+
+function AsidePanel({
+    title,
+    children,
+}: {
+    title: string;
+    children: ReactNode;
+}) {
+    return (
+        <Card className="gap-3 p-4">
+            <h2 className="font-semibold text-sm tracking-tight">{title}</h2>
+            {children}
+        </Card>
+    );
+}
+
+/** State, column and branch under the page title; a draft shows its own strip instead. */
+function CardHeaderMeta({ board, card, boardsDictionary }: CardSectionProps) {
+    const cardCopy = boardsDictionary.board.card;
+    return (
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5 pt-0.5">
+            {card.doneBySync ? (
+                <Badge dot variant="success">
+                    {cardCopy.doneBySync}
+                </Badge>
+            ) : (
+                <CardStateBadge
+                    boardsDictionary={boardsDictionary}
+                    state={displayCardState(card)}
+                />
+            )}
+            {card.orphan ? (
+                <Badge variant="outline">{cardCopy.orphan}</Badge>
+            ) : null}
+            <span>
+                {fillMessage(boardsDictionary.cardDetail.inColumn, {
+                    column: columnTitleOf(board, card, boardsDictionary),
+                })}
+            </span>
+            {card.branch ? (
+                <span className="inline-flex min-w-0 items-center gap-1">
+                    <GitBranch aria-hidden className="size-3.5 shrink-0" />
+                    <span
+                        className="break-all font-mono text-xs"
+                        translate="no"
+                    >
+                        {card.branch}
+                    </span>
+                </span>
+            ) : null}
+        </span>
+    );
+}
+
+/** Why the card stopped and the run buttons; hidden when there is nothing to say or do. */
+function CardRunRow({
     board,
     card,
     boardsDictionary,
@@ -94,6 +154,29 @@ function CardSummary({
 }: CardSectionProps & {
     onRunCommand: (card: CardDTO, command: CardRunCommand) => void;
 }) {
+    if (card.doneBySync) {
+        return (
+            <p className="max-w-[70ch] text-muted-foreground text-sm">
+                {boardsDictionary.cardDetail.doneBySync}
+            </p>
+        );
+    }
+    return (
+        <div className="not-has-[button,p,span]:hidden">
+            <CardRunControls
+                board={board}
+                boardsDictionary={boardsDictionary}
+                canTrigger={canTriggerStages(board.access.effectiveRole)}
+                card={card}
+                onCommand={onRunCommand}
+                showOrphan={false}
+                showState={false}
+            />
+        </div>
+    );
+}
+
+function CardDetails({ board, card, boardsDictionary }: CardSectionProps) {
     const detailCopy = boardsDictionary.cardDetail;
     const formatDateTime = useFormatDisplayDateTime();
     const { approveSpecMutation } = useSpecDraftCrud(board.id);
@@ -106,62 +189,33 @@ function CardSummary({
     );
 
     return (
-        <Card className="p-5">
-            <dl className="grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-[max-content_1fr]">
+        <AsidePanel title={detailCopy.details}>
+            <dl className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-3 gap-y-2.5 text-sm">
                 <dt className="text-muted-foreground">{detailCopy.column}</dt>
-                <dd className="flex flex-wrap items-center gap-1">
-                    <Badge variant="outline">
-                        {columnTitleOf(board, card, boardsDictionary)}
-                    </Badge>
-                    {card.doneBySync ? (
-                        <Badge variant="outline">
-                            {boardsDictionary.board.card.doneBySync}
-                        </Badge>
-                    ) : null}
-                    {card.orphan ? (
-                        <Badge variant="outline">
-                            {boardsDictionary.board.card.orphan}
-                        </Badge>
-                    ) : null}
-                </dd>
-                <dt className="text-muted-foreground">{detailCopy.state}</dt>
-                <dd>
-                    {card.doneBySync ? (
-                        detailCopy.doneBySync
-                    ) : (
-                        <CardRunControls
-                            board={board}
-                            boardsDictionary={boardsDictionary}
-                            canTrigger={canTriggerStages(
-                                board.access.effectiveRole
-                            )}
-                            card={card}
-                            onCommand={onRunCommand}
-                            showOrphan={false}
-                        />
-                    )}
-                </dd>
+                <dd>{columnTitleOf(board, card, boardsDictionary)}</dd>
                 <dt className="text-muted-foreground">{detailCopy.branch}</dt>
-                <dd className="break-all font-mono">
+                <dd
+                    className="break-all font-mono text-xs leading-5"
+                    translate="no"
+                >
                     {card.branch ?? boardsDictionary.wizard.rules.none}
                 </dd>
                 <dt className="text-muted-foreground">{detailCopy.spec}</dt>
-                <dd className="flex min-w-0 flex-col gap-0.5">
+                <dd className="flex min-w-0 flex-col items-start gap-1">
                     <a
-                        className="break-all font-mono text-primary underline-offset-4 hover:underline"
+                        className={`break-all font-mono text-xs leading-5 ${LINK_CLASS}`}
                         href={specUrl}
                         rel="noreferrer noopener"
                         target="_blank"
+                        translate="no"
                     >
                         {card.spec.path}
                     </a>
                     {card.orphan ? null : (
-                        <span>
-                            <SpecStatusBadge
-                                boardsDictionary={boardsDictionary}
-                                status={card.spec.status}
-                            />
-                        </span>
+                        <SpecStatusBadge
+                            boardsDictionary={boardsDictionary}
+                            status={card.spec.status}
+                        />
                     )}
                 </dd>
                 {blockers.length > 0 ? (
@@ -171,7 +225,7 @@ function CardSummary({
                         </dt>
                         <dd>
                             <ul
-                                className="flex flex-col gap-1"
+                                className="flex flex-col gap-1.5"
                                 id={`card-blockers-${card.slug}`}
                             >
                                 {blockers.map((blocker) => (
@@ -224,7 +278,22 @@ function CardSummary({
                 onApprove={(target) => approveSpecMutation.mutate(target)}
                 reasonId={`card-blockers-${card.slug}`}
             />
-        </Card>
+        </AsidePanel>
+    );
+}
+
+function ArtifactsPanel({ board, card, boardsDictionary }: CardSectionProps) {
+    const { data: events } = useListCardEvents(board.id, card.slug);
+    return (
+        <AsidePanel title={boardsDictionary.cardDetail.artifacts.title}>
+            <CardArtifacts
+                boardsDictionary={boardsDictionary}
+                config={board.config}
+                events={events}
+                name={board.repository.name}
+                owner={board.repository.owner}
+            />
+        </AsidePanel>
     );
 }
 
@@ -238,14 +307,7 @@ function SpecSection({ board, card, boardsDictionary }: CardSectionProps) {
     } = useFindCardSpecBySlug(board.id, card.slug);
 
     if (isLoading) {
-        return (
-            <Card className="gap-3 p-5">
-                <Skeleton className="h-6 w-1/2" />
-                <Skeleton className="h-4 w-full" />
-                <Skeleton className="h-4 w-5/6" />
-                <Skeleton className="h-4 w-2/3" />
-            </Card>
-        );
+        return <SpecSkeleton />;
     }
     if (error || !spec) {
         return (
@@ -275,8 +337,11 @@ function SpecSection({ board, card, boardsDictionary }: CardSectionProps) {
     }
 
     return (
-        <Card className="gap-4 p-5">
-            <span className="font-mono text-muted-foreground text-xs">
+        <Card className="gap-5 p-4 sm:p-6">
+            <span
+                className="break-all font-mono text-muted-foreground text-xs"
+                translate="no"
+            >
                 {spec.path}{" "}
                 {fillMessage(detailCopy.specAt, {
                     ref: spec.ref,
@@ -324,8 +389,8 @@ function useRefetchEventsWhenCardChanges(boardId: string, card: CardDTO) {
 }
 
 /**
- * Pending questions on top, then the timeline, the spec and the artifacts as tabs. A draft
- * shows its spec next to the activity, so the spec tab is left out there.
+ * Pending questions on top, then the timeline and the spec as tabs. A draft shows its spec
+ * next to the activity, so there the second tab holds the artifacts instead.
  */
 function CardActivity({
     board,
@@ -382,8 +447,12 @@ function CardActivity({
                     stageKey={card.pendingAsk.stageKey}
                 />
             ) : null}
-            <Tabs className="min-w-0" defaultValue="timeline">
-                <TabsList aria-label={detailCopy.tabs.label}>
+            <Tabs className="min-w-0 gap-0" defaultValue="timeline">
+                <TabsList
+                    aria-label={detailCopy.tabs.label}
+                    className="w-full justify-start rounded-none border-border border-b px-0"
+                    variant="line"
+                >
                     <TabsTrigger className="flex-none" value="timeline">
                         {detailCopy.tabs.timeline}
                     </TabsTrigger>
@@ -391,12 +460,13 @@ function CardActivity({
                         <TabsTrigger className="flex-none" value="spec">
                             {detailCopy.tabs.spec}
                         </TabsTrigger>
-                    ) : null}
-                    <TabsTrigger className="flex-none" value="artifacts">
-                        {detailCopy.tabs.artifacts}
-                    </TabsTrigger>
+                    ) : (
+                        <TabsTrigger className="flex-none" value="artifacts">
+                            {detailCopy.tabs.artifacts}
+                        </TabsTrigger>
+                    )}
                 </TabsList>
-                <TabsContent className="pt-4" value="timeline">
+                <TabsContent className="pt-5" value="timeline">
                     <CardTimeline
                         actions={{
                             canEditComments: canComment,
@@ -422,23 +492,24 @@ function CardActivity({
                     />
                 </TabsContent>
                 {showSpecTab ? (
-                    <TabsContent className="pt-4" value="spec">
+                    <TabsContent className="pt-5" value="spec">
                         <SpecSection
                             board={board}
                             boardsDictionary={boardsDictionary}
                             card={card}
                         />
                     </TabsContent>
-                ) : null}
-                <TabsContent className="pt-4" value="artifacts">
-                    <CardArtifacts
-                        boardsDictionary={boardsDictionary}
-                        config={board.config}
-                        events={events}
-                        name={board.repository.name}
-                        owner={board.repository.owner}
-                    />
-                </TabsContent>
+                ) : (
+                    <TabsContent className="pt-5" value="artifacts">
+                        <CardArtifacts
+                            boardsDictionary={boardsDictionary}
+                            config={board.config}
+                            events={events}
+                            name={board.repository.name}
+                            owner={board.repository.owner}
+                        />
+                    </TabsContent>
+                )}
             </Tabs>
             {pendingQuestions && canAnswer ? (
                 <div aria-hidden className="h-16 md:hidden" />
@@ -447,7 +518,10 @@ function CardActivity({
     );
 }
 
-/** A card in Drafts gets the spec draft layout; every other card, its summary and activity. */
+/**
+ * A card in Drafts gets the spec draft layout; every other card reads as a document: run
+ * controls, questions and the timeline in the main column, pull request and facts aside.
+ */
 function CardPageBody({
     board,
     card,
@@ -478,24 +552,55 @@ function CardPageBody({
         );
     }
     return (
-        <div className="flex w-full min-w-0 flex-col gap-6">
-            <CardSummary
-                board={board}
-                boardsDictionary={boardsDictionary}
-                card={card}
-                onRunCommand={onRunCommand}
-            />
-            <CardPullRequest
-                board={board}
-                boardsDictionary={boardsDictionary}
-                card={card}
-            />
-            <CardActivity
-                board={board}
-                boardsDictionary={boardsDictionary}
-                card={card}
-            />
+        <div className="grid w-full min-w-0 grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_19rem] lg:items-start xl:grid-cols-[minmax(0,1fr)_21rem]">
+            <div className="flex min-w-0 flex-col gap-6">
+                <CardRunRow
+                    board={board}
+                    boardsDictionary={boardsDictionary}
+                    card={card}
+                    onRunCommand={onRunCommand}
+                />
+                <CardActivity
+                    board={board}
+                    boardsDictionary={boardsDictionary}
+                    card={card}
+                />
+            </div>
+            <aside className="flex min-w-0 flex-col gap-4">
+                <CardPullRequest
+                    board={board}
+                    boardsDictionary={boardsDictionary}
+                    card={card}
+                />
+                <CardDetails
+                    board={board}
+                    boardsDictionary={boardsDictionary}
+                    card={card}
+                />
+                <ArtifactsPanel
+                    board={board}
+                    boardsDictionary={boardsDictionary}
+                    card={card}
+                />
+            </aside>
         </div>
+    );
+}
+
+function headerMetaOf(
+    board: BoardViewDTO | undefined,
+    card: CardDTO | undefined,
+    boardsDictionary: BoardsDictionary
+): ReactNode {
+    if (!(board && card) || card.lane === "drafts") {
+        return;
+    }
+    return (
+        <CardHeaderMeta
+            board={board}
+            boardsDictionary={boardsDictionary}
+            card={card}
+        />
     );
 }
 
@@ -552,12 +657,20 @@ export function CardDetailClient() {
                 page={title}
             />
             <Container
-                header={<PageHeader title={title} />}
+                header={
+                    <PageHeader
+                        description={headerMetaOf(
+                            board,
+                            card,
+                            boardsDictionary
+                        )}
+                        title={title}
+                    />
+                }
                 loadError={
                     loadError ??
                     (isLoading || (board && card) ? null : detailCopy.loadError)
                 }
-                loading={isLoading}
             >
                 {board && card ? (
                     <CardPageBody
@@ -569,7 +682,9 @@ export function CardDetailClient() {
                         }
                         onRunCommand={onCommand}
                     />
-                ) : null}
+                ) : (
+                    <CardDetailSkeleton />
+                )}
             </Container>
             {dialogs}
         </>

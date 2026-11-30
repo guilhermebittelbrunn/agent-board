@@ -33,7 +33,7 @@ export function BoardsListClient() {
             onClick={() => router.push(routes.boards.create.url)}
             type="button"
         >
-            <PlusIcon />
+            <PlusIcon aria-hidden />
             <span className="sr-only sm:not-sr-only">{listCopy.newBoard}</span>
         </Button>
     );
@@ -66,7 +66,7 @@ export function BoardsListClient() {
                             newBoardUrl={routes.boards.create.url}
                         />
                     ) : (
-                        <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+                        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
                             {boards.map((board) => (
                                 <li key={board.id}>
                                     <BoardCard

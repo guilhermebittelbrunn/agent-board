@@ -30,20 +30,25 @@ export function BoardViewToggle({
     return (
         <ToggleGroup
             aria-label={viewCopy.label}
+            className="h-8 gap-0.5 rounded-md bg-muted p-0.5"
             onValueChange={(next) => {
                 if (next) {
                     onChange(resolveBoardViewMode(next));
                 }
             }}
+            spacing={1}
             type="single"
             value={value}
-            variant="outline"
         >
             {BOARD_VIEW_MODES.map((mode) => {
                 const Icon = ICON_OF[mode];
                 return (
-                    <ToggleGroupItem key={mode} value={mode}>
-                        <Icon aria-hidden className="size-4" />
+                    <ToggleGroupItem
+                        className="h-7 min-w-0 gap-1.5 rounded-sm px-2.5 text-[13px] text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs dark:data-[state=on]:bg-accent"
+                        key={mode}
+                        value={mode}
+                    >
+                        <Icon aria-hidden className="size-3.5" />
                         {viewCopy[mode]}
                     </ToggleGroupItem>
                 );

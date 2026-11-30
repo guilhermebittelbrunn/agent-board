@@ -4,13 +4,21 @@ import type { StageConfig } from "./boardConfig";
 export const RUNNER_TOKEN_PREFIX = "kbl_";
 const MINUTE_MS = 60_000;
 const CODE_TTL_MINUTES = 10;
-const CLAIM_GRACE_MINUTES = 2;
+const CLAIM_GRACE_MINUTES = 4;
 const MAX_TYPED_CODE_LENGTH = 32;
 
 export const RUNNER_CODE_TTL_MS = CODE_TTL_MINUTES * MINUTE_MS;
-/** A runner polls every 10 s by default, so a minute without contact means it is gone. */
-export const RUNNER_ONLINE_WINDOW_MS = 60_000;
-/** How long a local run may wait for its runner before it ends with `no_runner`. */
+export const RUNNER_POLL_MS = 30_000;
+/** After this long without work, the runner polls every `RUNNER_IDLE_POLL_MS` instead. */
+export const RUNNER_IDLE_AFTER_MS = 300_000;
+export const RUNNER_IDLE_POLL_MS = 120_000;
+export const RUNNER_HEARTBEAT_MS = 30_000;
+/** Longer than the idle poll, so a runner waiting for work does not show as offline. */
+export const RUNNER_ONLINE_WINDOW_MS = 180_000;
+/**
+ * How long a local run may wait for its runner before it ends with `no_runner`. Longer than the
+ * idle poll, so an online runner claims the run before it is closed.
+ */
 export const RUNNER_CLAIM_GRACE_MS = CLAIM_GRACE_MINUTES * MINUTE_MS;
 /** `lastSeenAt` is written at most this often, so polling does not cost one write per call. */
 export const RUNNER_SEEN_WRITE_INTERVAL_MS = 30_000;

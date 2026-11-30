@@ -36,12 +36,14 @@ export function CycleSpecPicker({
 
     if (cards.length === 0) {
         return (
-            <p className="text-muted-foreground text-sm">{specsCopy.empty}</p>
+            <p className="text-pretty rounded-lg border border-dashed px-4 py-3 text-muted-foreground text-sm">
+                {specsCopy.empty}
+            </p>
         );
     }
 
     return (
-        <ul aria-describedby={describedBy} className="flex flex-col gap-2">
+        <ul aria-describedby={describedBy} className="flex flex-col gap-1.5">
             {cards.map((card) => {
                 const index = selected.indexOf(card.slug);
                 const picked = index !== -1;
@@ -50,10 +52,10 @@ export function CycleSpecPicker({
                         <button
                             aria-pressed={picked}
                             className={cn(
-                                "flex w-full items-center gap-3 rounded-lg border p-3 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
+                                "flex w-full items-center gap-3 rounded-md border px-3 py-2.5 text-left text-sm outline-none transition-[background-color,border-color] duration-150 ease-(--ease-out) focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
                                 picked
-                                    ? "border-primary bg-primary/5"
-                                    : "border-border bg-card hover:bg-muted/50"
+                                    ? "border-signal/50 bg-signal/5"
+                                    : "border-border bg-card hover:border-foreground/20"
                             )}
                             disabled={disabled}
                             onClick={() =>
@@ -64,10 +66,10 @@ export function CycleSpecPicker({
                             <span
                                 aria-hidden
                                 className={cn(
-                                    "flex size-6 shrink-0 items-center justify-center rounded-full font-mono text-xs",
+                                    "flex size-5 shrink-0 items-center justify-center rounded-full font-medium font-mono text-[11px] tabular-nums",
                                     picked
-                                        ? "bg-primary text-primary-foreground"
-                                        : "border border-muted-foreground/60"
+                                        ? "bg-signal text-signal-foreground"
+                                        : "border border-input"
                                 )}
                             >
                                 {picked ? index + 1 : null}
@@ -76,7 +78,10 @@ export function CycleSpecPicker({
                                 <span className="break-words font-medium">
                                     {card.title}
                                 </span>
-                                <span className="break-all font-mono text-muted-foreground text-xs">
+                                <span
+                                    className="break-all font-mono text-muted-foreground text-xs"
+                                    translate="no"
+                                >
                                     {card.slug}
                                 </span>
                             </span>

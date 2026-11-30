@@ -79,7 +79,7 @@ describe("Button", () => {
         const content = button.firstElementChild;
         expect(button.childElementCount).toBe(1);
         expect(content?.tagName).toBe("DIV");
-        expect(content?.className).toBe("flex items-center gap-2");
+        expect(content?.className).toBe("flex items-center gap-1.5");
         expect(content?.contains(screen.getByTestId("icon"))).toBe(true);
         expect(content?.textContent).toBe(LABEL);
         expect(container.querySelectorAll("svg")).toHaveLength(1);

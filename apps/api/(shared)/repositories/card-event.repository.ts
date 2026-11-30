@@ -15,6 +15,7 @@ import {
     cardEventMapper,
 } from "../mappers/card-event.mapper";
 import { BaseRepository } from "./base.repository";
+import { bumpBoardInTransaction } from "./board-revision";
 
 export type AnswerQuestionsResult =
     | { ok: true; event: CardEventDTO; card: CardRecord }
@@ -134,7 +135,8 @@ class CardEventRepository extends BaseRepository<CardEventDTO> {
      * Writes an agent event. A question opens the card's pending ask in the same
      * transaction, replacing an older one still open: that one stays on the timeline
      * unanswered. A question from a run the card no longer runs is refused, so a late ask
-     * cannot leave its pending ask on the card's next run.
+     * cannot leave its pending ask on the card's next run. Every event moves the card's
+     * `updatedAt` and the board revision, which is how an open screen learns of it.
      */
     async appendAgentEvent(
         card: Pick<CardRecord, "id">,
@@ -158,16 +160,21 @@ class CardEventRepository extends BaseRepository<CardEventDTO> {
                 }
             }
             transaction.set(ref, document);
-            if (opensAsk) {
-                transaction.update(cardRef, {
-                    pendingAsk: {
-                        eventId: ref.id,
-                        stageKey: write.stageKey,
-                        count: write.questions?.length ?? 0,
-                    },
-                    updatedAt: at,
-                });
-            }
+            transaction.update(cardRef, {
+                ...(opensAsk
+                    ? {
+                          pendingAsk: {
+                              eventId: ref.id,
+                              stageKey: write.stageKey,
+                              count: write.questions?.length ?? 0,
+                          },
+                      }
+                    : {}),
+                updatedAt: at,
+            });
+            bumpBoardInTransaction(transaction, this.db, write.boardId, {
+                now: at,
+            });
             return true;
         });
         return written
@@ -244,6 +251,9 @@ class CardEventRepository extends BaseRepository<CardEventDTO> {
                 transaction.update(cardRef, {
                     pendingAsk: null,
                     updatedAt: at,
+                });
+                bumpBoardInTransaction(transaction, this.db, card.boardId, {
+                    now: at,
                 });
 
                 return {

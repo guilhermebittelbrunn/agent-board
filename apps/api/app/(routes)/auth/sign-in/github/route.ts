@@ -3,6 +3,7 @@ import type { GithubIdentity } from "@repo/kanban-contract";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import { logEvent } from "@repo/shared/utils/helpers/log";
 import { IdentityToolkitError } from "@/(shared)/lib/firebase-identity-toolkit";
+import { withFirestoreQuota } from "@/(shared)/lib/firestore-quota";
 import {
     readGithubIdentity,
     signedInWithGithub,
@@ -37,7 +38,7 @@ async function readIdentityOrNull(
  * Receives the Firebase ID token of a GitHub popup sign-in. The GitHub access token never
  * reaches the API: the identity is read back from Firebase with the ID token itself.
  */
-export async function POST(req: Request) {
+export const POST = withFirestoreQuota(async (req: Request) => {
     const parsedBody = await parseRequestJson(req);
     if (!parsedBody.ok) {
         return parsedBody.response;
@@ -76,4 +77,4 @@ export async function POST(req: Request) {
 
     await syncGithubIdentity(String(user.id), user.github, identity);
     return Response.json({ user: toSessionUser(user) });
-}
+});

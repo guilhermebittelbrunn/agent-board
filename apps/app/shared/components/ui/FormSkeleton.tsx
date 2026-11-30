@@ -15,8 +15,8 @@ export function FormSkeleton({ fields = 6 }: FormSkeletonProps) {
         <div className="grid w-full grid-cols-1 gap-4 md:grid-cols-2">
             {fieldKeys.map((key) => (
                 <div className="flex flex-col gap-2" key={key}>
-                    <Skeleton className="h-4 w-24" />
-                    <Skeleton className="h-10 w-full" />
+                    <Skeleton className="h-3.5 w-24" />
+                    <Skeleton className="h-8 w-full rounded-md" />
                 </div>
             ))}
         </div>

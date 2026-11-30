@@ -3,9 +3,13 @@ import type { Response } from "../../client/type";
 import type {
     AnswerQuestionsRequest,
     AnswerQuestionsResultDTO,
+    CardChangesDTO,
     CardCommentRequest,
     CardDTO,
     CardEventViewDTO,
+    CardIfChangedDTO,
+    CardListCursor,
+    CardListMeta,
     CardSpecContentDTO,
     CardSyncResultDTO,
     MoveCardRequest,
@@ -33,6 +37,46 @@ export default class BoardCardActions {
         });
 
         return data.data;
+    }
+
+    /** Without a cursor (or with a board that has no revision yet) the API sends every live card. */
+    async listChanges(
+        boardId: string,
+        cursor: CardListCursor | null
+    ): Promise<CardChangesDTO> {
+        const { data } = await this.client.request<{
+            data: CardDTO[];
+            meta: CardListMeta;
+        }>({
+            url: cardsPath(boardId),
+            method: "GET",
+            params:
+                cursor?.revision == null
+                    ? {}
+                    : { revision: cursor.revision, since: cursor.since },
+        });
+
+        return { cards: data.data, meta: data.meta };
+    }
+
+    async findBySlugIfChanged(
+        boardId: string,
+        slug: string,
+        revision: number | null
+    ): Promise<CardIfChangedDTO> {
+        const { data } = await this.client.request<{
+            data: CardDTO | null;
+            meta: { revision: number | null; unchanged: boolean };
+        }>({
+            url: cardPath(boardId, slug),
+            method: "GET",
+            params: revision === null ? {} : { revision },
+        });
+
+        return {
+            card: data.meta.unchanged ? null : data.data,
+            revision: data.meta.revision,
+        };
     }
 
     async findBySlug(boardId: string, slug: string): Promise<CardDTO> {

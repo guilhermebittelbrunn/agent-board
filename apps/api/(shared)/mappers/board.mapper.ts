@@ -32,6 +32,28 @@ export type BoardBacklogSyncInput = Omit<BoardBacklogSyncDTO, "syncedAt"> & {
     syncedAt: Date;
 };
 
+/**
+ * Counters the API keeps on the board document and never shows: `revision` moves on every
+ * write to one of its cards or cycles, `activeRunCount` follows its live runs. `null` on a
+ * board written before they existed.
+ */
+export type BoardSyncState = {
+    revision: number | null;
+    activeRunCount: number | null;
+};
+
+const asCounter = (value: unknown): number | null =>
+    typeof value === "number" && Number.isInteger(value) && value >= 0
+        ? value
+        : null;
+
+export const toBoardSyncState = (
+    row: Record<string, unknown>
+): BoardSyncState => ({
+    revision: asCounter(row.revision),
+    activeRunCount: asCounter(row.activeRunCount),
+});
+
 const PERSISTED_KEYS = [
     "ownerUserId",
     "ownerGithubId",

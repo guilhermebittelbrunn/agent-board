@@ -6,9 +6,9 @@ import { fonts } from "@repo/design-system/lib/fonts";
 import { cn } from "@repo/design-system/lib/utils";
 import { LocaleProvider } from "@repo/internationalization/client";
 import { getDictionary } from "@repo/internationalization/server";
+import type { Viewport } from "next";
 import { cookies } from "next/headers";
 import type { ReactNode } from "react";
-import { ToastContainer } from "react-toastify";
 import { getAppSessionUser } from "@/lib/server/authSession";
 import { resolvePreferredTimeZone } from "@/lib/server/displayTimeZone";
 import { DocumentLangSync } from "@/shared/components/DocumentLangSync";
@@ -18,6 +18,13 @@ import ClientLayout from "./[locale]/clientLayout";
 
 type RootLayoutProps = {
     readonly children: ReactNode;
+};
+
+export const viewport: Viewport = {
+    themeColor: [
+        { media: "(prefers-color-scheme: light)", color: "#fbfaf9" },
+        { media: "(prefers-color-scheme: dark)", color: "#0f0e0c" },
+    ],
 };
 
 const THEME_COOKIE = "x-theme";
@@ -55,7 +62,7 @@ export default async function RootLayout({ children }: RootLayoutProps) {
             className={cn(
                 fonts,
                 // Focus only scrolls when the field leaves the viewport, which still counts the
-                // area under the sticky bars; 80 px reserves the 64–69 px bars plus the focus ring.
+                // area under the sticky bars; 80 px reserves the 56–57 px bars plus the focus ring.
                 "scroll-smooth has-[[data-panel-navbar]]:scroll-pt-20 has-[[data-sticky-action-bar]]:scroll-pb-20",
                 preferredTheme && themeClassNames.includes(preferredTheme)
                     ? preferredTheme
@@ -70,7 +77,6 @@ export default async function RootLayout({ children }: RootLayoutProps) {
                     <QueryProvider>
                         <AnalyticsProvider consent={consent} locale={locale}>
                             <AppDesignProvider defaultTheme={preferredTheme}>
-                                <ToastContainer />
                                 <DisplayTimeZoneProvider
                                     initialTimeZone={preferredTimeZone}
                                 >

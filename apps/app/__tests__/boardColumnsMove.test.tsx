@@ -148,8 +148,7 @@ describe("BoardColumns dragging", () => {
         });
         fireEvent.dragOver(analysis, { dataTransfer: transfer });
 
-        expect(analysis.className).toContain("bg-accent");
-        expect(analysis.className).toContain("ring-primary");
+        expect(analysis.hasAttribute("data-drop-target")).toBe(true);
 
         fireEvent.drop(analysis, { dataTransfer: transfer });
 
@@ -160,7 +159,7 @@ describe("BoardColumns dragging", () => {
             stageKey: "analyze",
         });
         expect(onReorder).not.toHaveBeenCalled();
-        expect(analysis.className).not.toContain("bg-accent");
+        expect(analysis.hasAttribute("data-drop-target")).toBe(false);
     });
 
     it("ignores a drop on the column the card is already in", () => {
@@ -173,7 +172,7 @@ describe("BoardColumns dragging", () => {
         });
         fireEvent.dragOver(analysis, { dataTransfer: transfer });
 
-        expect(analysis.className).not.toContain("bg-accent");
+        expect(analysis.hasAttribute("data-drop-target")).toBe(false);
 
         fireEvent.drop(analysis, { dataTransfer: transfer });
 
@@ -206,7 +205,7 @@ describe("BoardColumns dragging", () => {
         fireEvent.dragOver(analysis, { dataTransfer: transfer });
         fireEvent.drop(analysis, { dataTransfer: transfer });
 
-        expect(analysis.className).not.toContain("bg-accent");
+        expect(analysis.hasAttribute("data-drop-target")).toBe(false);
         expect(onMove).not.toHaveBeenCalled();
     });
 
@@ -246,8 +245,10 @@ describe("BoardColumns dragging", () => {
 
 describe("CardMoveMenu", () => {
     const openMenuOf = async (title: string) => {
-        fireEvent.click(
-            screen.getByRole("button", { name: `Ações de ${title}` })
+        // Radix opens the menu on a left-button pointerdown, not on click.
+        fireEvent.pointerDown(
+            screen.getByRole("button", { name: `Ações de ${title}` }),
+            { button: 0, ctrlKey: false }
         );
         return await screen.findByRole("menu");
     };
