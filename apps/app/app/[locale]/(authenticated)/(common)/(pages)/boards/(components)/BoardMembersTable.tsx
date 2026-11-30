@@ -115,6 +115,7 @@ export function BoardMembersTable({
                     action: pending
                         ? actionsCopy.cancelInvite
                         : actionsCopy.remove,
+                    cancel: pending ? actionsCopy.keepInvite : undefined,
                     confirmTitle: fillMessage(
                         pending
                             ? actionsCopy.cancelInviteConfirmTitle
