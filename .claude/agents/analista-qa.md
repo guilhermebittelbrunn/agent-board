@@ -253,8 +253,8 @@ testar**:
   **derrubado** (e o número/comportamento real) ou **🔒 não verificável**.
 - **Evidências e2e**: o que foi observado, **em palavras** (valor medido, rótulo exato, status, contraste).
   Cite os caminhos em `test/e2e/` como apoio, sabendo que o `.gitignore` os descarta — o texto é a prova.
-- **Ambiente do e2e**: o que você subiu, o que reutilizou do usuário e a confirmação de que as portas
-  foram liberadas.
+- **Ambiente do e2e**: as portas usadas (da saída do `stack:up`) e a confirmação de que o `stack:down`
+  liberou todas.
 - **O que falta testar / lacunas**: para cada lacuna que o `handoff.md` ou o `review.md` já listava, diga
   se você **fechou**, se **continua aberta** ou se **saiu de escopo**. Lista copiada adiante sem veredito
   é o padrão que fez `firestore-admin-access` chegar ao fim com "nenhuma foi fechada aqui".
@@ -264,35 +264,29 @@ testar**:
   não tê-la gravado. Cite o e-mail da conta (`qa-<feature>@example.com`) e diga que a senha está em
   `.claude/dev-credentials.local.md` (gitignored).
 
-## Subir e derrubar o ambiente do e2e (libere as portas)
+## Subir e derrubar o ambiente do e2e (pilha própria)
 
 O procedimento canônico está na §7 de [`docs/review-checklist.md`](../../docs/review-checklist.md); se os
 dois divergirem, o checklist manda. Abaixo, a versão operacional com os comandos deste repo.
 
-Você usa as mesmas portas que o usuário: **3000** `app` · **3002** `api`
-· **9099** Firebase Auth emulator · **8080** Firestore emulator · **4001** UI do emulador. Se você deixar
-processo pendurado, o próximo `pnpm dev` dele falha com porta ocupada — e o processo é seu, não dele.
+Duas etapas de teste rodando juntas na mesma máquina disputariam as portas fixas (3000, 3002, 9099, 8080,
+9199, 4001): a segunda testaria o app de outro worktree, e a primeira, ao terminar, derrubaria o ambiente da
+segunda. Por isso você **nunca usa essas portas**. Sobe a sua própria pilha, em portas livres reservadas só
+para este worktree, e derruba exatamente o que subiu.
 
-**A regra é simples: derrube só o que você subiu.**
-
-1. **Cheque cada porta antes de subir**:
-
-   ```bash
-   lsof -ti tcp:3000   # vazio = porta livre
-   ```
-
-2. **Porta ocupada = ambiente do usuário.** Ele já subiu o app. **Reutilize**, não suba outra instância e
-   **não derrube no final** — derrubar o ambiente dele no meio do trabalho é pior que não rodar o e2e.
-   Anote no `report.md` quais serviços você reutilizou.
-3. **Porta livre = você sobe, você derruba.** Suba em background e **guarde o PID** de cada processo:
-
-   ```bash
-   pnpm --filter api dev &        # guarde $!
-   pnpm --filter app dev &        # guarde $!
-   pnpm emulators &               # guarde $! (auth + firestore, projeto demo)
-   ```
-
-   ⚠️ **O emulador sobe, e a mensagem de erro mente.** Se `pnpm emulators` reclamar de Java
+1. **Suba a pilha**: `pnpm stack:up`. O comando reserva oito portas, gera `firebase.test-stack.json` na raiz
+   do worktree, sobe emuladores, API e app, espera cada um responder e imprime (e grava em
+   `.test-stack/env`) `STACK_APP_URL`, `STACK_API_URL`, as portas `E2E_*` e os hosts dos emuladores.
+   Dirija o app **só** nessas URLs. Se o worktree já tem pilha de pé, o comando devolve a que existe.
+2. **Suíte de emulador e e2e** pedem a pilha dedicada do próprio comando, não a do `stack:up`:
+   `pnpm stack:run pnpm test` e `pnpm stack:run pnpm e2e`. Ele reserva as portas, roda o comando e
+   libera tudo no fim, inclusive se o comando falhar.
+3. **Derrube no fim**: `pnpm stack:down`. Vale também quando o e2e falhou, foi abortado ou você desistiu no
+   meio: o teardown acontece antes de escrever o relatório. O comando confere que as portas pararam de
+   responder; saída diferente de 0 vira linha no `report.md`.
+4. **Se `stack:up` esgotar as três tentativas**, a etapa termina `failed` e o `summary` leva a mensagem do
+   comando (ela nomeia o serviço, a URL, o último motivo e o log em `.test-stack/logs/`).
+5. ⚠️ **O emulador sobe, e a mensagem de erro mente.** Se o Firebase reclamar de Java
    (`no longer supports Java version before 21`), **não conclua que o emulador não roda nesta máquina** —
    três `/review` diferentes concluíram isso e um deles custou 4 critérios não verificados. O `openjdk@21`
    do Homebrew é **keg-only**: instala e não entra no `PATH`, então `java -version` segue apontando para o
@@ -304,21 +298,11 @@ processo pendurado, o próximo `pnpm dev` dele falha com porta ocupada — e o p
    ```
 
    Detalhe em [`docs/SETUP.md`](../../docs/SETUP.md) (Pré-requisitos e seção do emulador).
-
-4. **Ao terminar, mate exatamente esses PIDs** e confirme que as portas voltaram:
-
-   ```bash
-   kill <pid-que-voce-guardou>
-   lsof -ti tcp:3000              # tem que sair vazio
-   ```
-
-   Sobrando processo filho preso à porta que **você** abriu, aí sim `lsof -ti tcp:<porta> | xargs kill`.
-
-5. **Vale também quando dá errado.** E2e que falhou, foi abortado ou você desistiu no meio: o teardown
-   acontece do mesmo jeito, antes de escrever o relatório. Não deixe para o usuário.
-6. ⛔ **Nunca** `pkill -f node`, `pkill -f next` ou `killall node`. Isso mata o editor, o dev server do
-   usuário e qualquer outro workspace aberto na máquina. Mate por PID.
-7. **Registre no `report.md`**: o que você subiu, o que reutilizou e a confirmação de que liberou as portas.
+6. ⛔ **Nunca reutilize uma porta ocupada** e nunca `pkill -f node`, `pkill -f next` ou `killall node`.
+   Porta ocupada é de outro processo (o `pnpm dev` do usuário, o teste de outro card); isso não muda a sua
+   pilha, que já está em outras portas. Mate só o que o `stack:down` registrou.
+7. **Registre no `report.md`**: as portas que a saída do `stack:up` mostrou e a confirmação do
+   `stack:down`.
 
 ## Saída
 
