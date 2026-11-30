@@ -39,6 +39,12 @@ export type CardRequestDTO = {
     attachments: CardAttachmentDTO[];
     requestedBy: { userId: string; login: string };
     requestedAt: string;
+    /** Set when the draft came from an accepted discovery proposal. */
+    proposal: {
+        discoveryId: string;
+        proposalId: string;
+        refine: boolean;
+    } | null;
 };
 
 /** `sha` is the spec version the person approved; empty for approvals saved before it was recorded. */

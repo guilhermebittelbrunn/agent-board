@@ -6,6 +6,7 @@ import type {
     BoardViewDTO,
     CreateBoardRequest,
     ImportableRepositoryDTO,
+    UpdateBoardDiscoverySettingsRequest,
     UpdateBoardStageSettingsRequest,
 } from "../../types";
 
@@ -83,6 +84,19 @@ export default class BoardActions {
     ): Promise<BoardViewDTO> {
         const { data } = await this.client.request<Response<BoardViewDTO>>({
             url: `/boards/${encodeURIComponent(id)}/stage-settings`,
+            method: "PATCH",
+            data: body,
+        });
+
+        return data.data;
+    }
+
+    async updateDiscoverySettings(
+        id: string,
+        body: UpdateBoardDiscoverySettingsRequest
+    ): Promise<BoardViewDTO> {
+        const { data } = await this.client.request<Response<BoardViewDTO>>({
+            url: `/boards/${encodeURIComponent(id)}/discovery-settings`,
             method: "PATCH",
             data: body,
         });

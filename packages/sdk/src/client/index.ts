@@ -7,6 +7,7 @@ import BoardActions from "../actions/board/action";
 import BoardCardActions from "../actions/boardCard/action";
 import BoardCredentialActions from "../actions/boardCredential/action";
 import BoardCycleActions from "../actions/boardCycle/action";
+import BoardDiscoveryActions from "../actions/boardDiscovery/action";
 import BoardDraftActions from "../actions/boardDraft/action";
 import BoardMemberActions from "../actions/boardMember/action";
 import FileActions from "../actions/file/action";
@@ -20,6 +21,7 @@ export class Client extends BaseClient {
     boardCard!: BoardCardActions;
     boardCredential!: BoardCredentialActions;
     boardCycle!: BoardCycleActions;
+    boardDiscovery!: BoardDiscoveryActions;
     boardDraft!: BoardDraftActions;
     boardMember!: BoardMemberActions;
     file!: FileActions;
@@ -35,6 +37,7 @@ export class Client extends BaseClient {
         this.boardCard = new BoardCardActions(this);
         this.boardCredential = new BoardCredentialActions(this);
         this.boardCycle = new BoardCycleActions(this);
+        this.boardDiscovery = new BoardDiscoveryActions(this);
         this.boardDraft = new BoardDraftActions(this);
         this.boardMember = new BoardMemberActions(this);
         this.file = new FileActions(this);
