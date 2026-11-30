@@ -84,3 +84,91 @@ Aprovado com uma correção aplicada. Nenhum defeito bloqueante ficou aberto.
 - `docs(features): spec-discovery review`, com este arquivo e o `STATE.md`
 
 Os commits foram enviados para `origin/feat/spec-discovery` no fim da etapa, disparada pelo board.
+
+---
+
+# Re-revisão depois do retrabalho
+
+O `/test` bloqueou a etapa porque o CLI do runner não subia, e o card voltou para o develop. Esta seção cobre o que entrou depois da revisão anterior (`git diff 60c6ace..HEAD`, 9 arquivos): a correção do runner, o teste que compara a cópia com o contrato, os testes que o `/test` criou na API e no app e os artefatos do test e do develop. Dei também uma passada no diff total contra `origin/main` (143 arquivos). Fora do runner, a API e o app só ganharam arquivos de teste desde a revisão anterior; nada de código de produção mudou. Li o código e rodei só os gates estáticos.
+
+## Branch
+
+- `feat/spec-discovery`, definida pelo board e reutilizada, sem renomear nem criar outra. Base `origin/main`; a branch acompanha `origin/feat/spec-discovery`.
+- Regex de validação do nome: passa.
+
+## O defeito e a correção
+
+O `/test` mediu que `cli start` terminava com `ERR_MODULE_NOT_FOUND` em três versões do Node. A causa era `apps/runner/src/job.ts`, que importava `RUN_KINDS` do `@repo/kanban-contract` como valor. O CLI roda com `node --experimental-strip-types`, e os módulos do contrato se importam sem a extensão `.ts`, que o Node não resolve.
+
+Conferi lendo o código:
+
+- `apps/runner/src/job.ts:1` agora importa só o tipo `RunnerJob`, e `job.ts:10` guarda a cópia `["card", "discovery"]`, igual a `packages/kanban-contract/src/run.ts:26`. O `isSafeJob` (`job.ts:36`) usa a cópia.
+- Nenhum outro arquivo de `apps/runner/src` importa valor do contrato. Os sete imports restantes (`api.ts`, `report.ts`, `session.ts`, `supervisor.ts`, `run-job.ts`, `leftovers.ts`, `job.ts`) são `import type`, e o `tsconfig` do runner liga `verbatimModuleSyntax`, que garante que o import de tipo some na remoção de tipos do Node.
+- `apps/runner/__tests__/runnerConstants.test.ts:30-32` compara a cópia com o `RUN_KINDS` do contrato, na ordem. Se o contrato ganhar um `kind` novo e o runner não, o teste falha. É o mesmo padrão das cópias de `POLL_MS`, `DEFAULT_HEARTBEAT_MS` e `FIRESTORE_QUOTA_EXCEEDED`.
+- O caminho que quebrou já tinha rede: `cli.ts` importa `run-job.ts`, que importa `job.ts`, e `cli.test.ts` roda o `cli.ts` com o `node` de verdade, numa cópia sem `node_modules`. Um import de valor do contrato em qualquer ponto desse grafo volta a derrubar `cli.test.ts`. A falha só passou porque o handoff atribuiu esses sete testes vermelhos ao Node local e a revisão anterior aceitou a explicação sem medir.
+
+## Achados
+
+| Sev. | Onde | Problema | Ação |
+|------|------|----------|------|
+| ✅ | `apps/runner/src/job.ts:1,10,36` | Cópia local de `RUN_KINDS` e import só de tipo. Resolve o `ERR_MODULE_NOT_FOUND` medido pelo `/test`. | Nada a fazer. |
+| ✅ | `apps/runner/__tests__/runnerConstants.test.ts:30-32` | O teste segura a divergência entre a cópia e o contrato. | Nada a fazer. |
+| ✅ | `apps/api/__tests__/discoveryRepository.test.ts`, `apps/app/__tests__/newDiscoveryForm.test.tsx`, `apps/app/__tests__/discoveryHistory.test.tsx` | Testes novos usam o Firestore falso, o dicionário real e mocks do `apiClient`. Não têm comentário que cite o fluxo nem dado pessoal. | Nada a fazer. |
+| 🟡 | `docs/features/spec-discovery/STATE.md` (linha `develop`) | O resumo ainda dizia que os sete testes de CLI falhavam por depender do Node local. O `/test` mostrou que a causa era o import do runner. | Corrigido o resumo. A linha 61 do `develop/handoff.md` mantém a explicação antiga, mas a seção "Correção após o `/test`" logo abaixo a corrige; deixei o handoff como está. |
+| 👁 | revisão anterior | Os sete testes vermelhos de `cli.test.ts` e `installBin.test.ts` eram o sintoma desse defeito. A revisão anterior aceitou a explicação do handoff ("depende do Node local") sem medir. | Registrado. Teste vermelho atribuído ao ambiente precisa de medição própria antes de ser aceito. |
+| 🟢 | `apps/runner/src/*` | Nada impede, no lint, um import de valor do contrato no runner; quem pega é o `cli.test.ts`, já na suíte. | Não mexi. Uma regra `noRestrictedImports` no Biome daria o aviso mais cedo, mas o teste existente já cobre o caso. |
+
+## Correções aplicadas
+
+- `docs/features/spec-discovery/STATE.md`: resumo da linha `develop` corrigido; linha `review` em `in-progress`; linha `test` continua `pending`.
+
+Nenhuma mudança de código nesta re-revisão.
+
+## Raio de impacto
+
+Nenhum contrato público mudou no delta. `RUN_KINDS` exportado de `apps/runner/src/job.ts` só é usado pelo próprio `job.ts` e pelo `runnerConstants.test.ts`. O raio de impacto da revisão anterior continua valendo.
+
+## Verificar no `/test`
+
+1. A suíte do runner fecha sem falha, incluindo `cli.test.ts` e `installBin.test.ts`. O handoff diz 105 de 105 e o relatório do `/test` mediu 104 de 104 com a correção aplicada à mão; os números diferem porque o teste novo de `RUN_KINDS` entrou depois. Repro: `pnpm --filter runner test`.
+2. O CLI sobe com o `node` de verdade. Repro: `pnpm --filter runner cli version` e `pnpm --filter runner cli list`, depois `pnpm --filter runner install-bin` e `agent-board-runner version` a partir da cópia instalada; por fim `agent-board-runner start` registrado num board de emulador. Nenhum deve terminar em `ERR_MODULE_NOT_FOUND`. Os imports do `cli.ts` são estáticos, então `version` já carrega o grafo inteiro, `job.ts` incluído.
+3. O runner aceita um job `kind: "discovery"` e um `kind: "card"` (`isSafeJob` com a cópia local). Repro: runner local registrado num board de emulador, disparar uma descoberta e uma etapa de card, e conferir que nenhuma é recusada como job inseguro.
+4. Os itens marcados como 🔒 no relatório anterior continuam sem medição: descoberta real com `claude -p`, `WebSearch` liberado com a fonte `web` e recusado sem ela, layout contra `Discover.png` e `DiscoverResults.png`.
+5. `pnpm test` na raiz fecha sem a falha de `runner#test`.
+
+## Lacunas de teste
+
+| Lacuna | Veredito |
+|---|---|
+| Teste de componente de `NewDiscoveryForm` e `DiscoveryHistory` | Fechada pelo `/test` (testes novos no app). |
+| Teste de emulador para dois aceites concorrentes na coleção `discovery` | Continua aberta. |
+| `boardModeTools` com e sem web | Fechada na revisão anterior. |
+| Divergência entre a cópia de `RUN_KINDS` e o contrato | Fechada pelo develop (`runnerConstants.test.ts`). |
+| Descoberta real com `claude -p` | Continua aberta; exige `claude` instalado. |
+| Layout contra os mockups | Continua aberta. |
+| Impersonação | Continua aberta. |
+
+## Decisões tomadas sem você
+
+- Manter a cópia local de `RUN_KINDS` em vez de fazer o runner importar o contrato. Regra: `repo_pattern`, o mesmo que `config.ts`, `poll.ts`, `supervisor.ts` e `api.ts` já fazem. Não é de produto.
+- Não acrescentar regra de lint contra import de valor do contrato no runner. Regra: `least_impact`, porque o `cli.test.ts` já falha nesse caso. Não é de produto.
+- Corrigir no `STATE.md` o resumo do develop que atribuía a falha ao Node. Regra: `least_impact`, só texto. Não é de produto.
+
+## Gates
+
+- `pnpm turbo run typecheck --filter=runner --filter=api --filter=app`: 3 de 3.
+- `pnpm check`: 1066 arquivos, sem erro.
+- `pnpm --filter api test apiErrorCodes`: não rodado. O delta não toca i18n; o relatório do `/test` mediu 2 de 2.
+- Suítes de teste não rodadas aqui (são do `/test`).
+
+## Veredito
+
+Aprovado. A correção resolve o defeito que bloqueou o `/test` e o teste novo segura a divergência entre cópia e contrato. Nenhum achado bloqueante.
+
+## Plano de commits
+
+1. `docs(features): spec-discovery review`: `docs/features/spec-discovery/review/review.md`, `docs/features/spec-discovery/STATE.md`
+
+## Commits realizados
+
+A re-revisão não mudou código. Entrou um commit só, `docs(features): spec-discovery review`, com este arquivo e o `STATE.md`. Ele foi enviado para `origin/feat/spec-discovery` no fim da etapa, disparada pelo board.
