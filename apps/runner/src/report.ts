@@ -1,11 +1,10 @@
 import os from "node:os";
 import type { RunnerExit, RunnerJob } from "@repo/kanban-contract";
+import { shortRunnerId } from "./config.ts";
 
 type Labeled = Pick<RunnerJob, "command" | "slug"> & {
     kind?: RunnerJob["kind"];
 };
-
-import { shortRunnerId } from "./config.ts";
 
 const REASON: Record<RunnerExit, string> = {
     exited: "O agente terminou sem chamar complete_stage.",
