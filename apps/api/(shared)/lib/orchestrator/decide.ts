@@ -463,7 +463,7 @@ function planCommentFollowUp(input: {
                 stageKey: run.stageKey,
                 state: "queued",
                 reworkLoops: position.reworkLoops,
-                retries: position.retries,
+                retries: 0,
                 pullRequest: followUp.pullRequest,
             },
             next: {
@@ -478,12 +478,29 @@ function planCommentFollowUp(input: {
 }
 
 /**
+ * A retry repeats the command that failed: a `/mediate` run started by a pull request comment
+ * runs `/mediate` again, not the stage's own command.
+ */
+function nextRunAfter(
+    run: Pick<RunRecord, "stageKey"> & Partial<Pick<RunRecord, "command">>,
+    nextStage: StageConfig,
+    nextStageKey: string
+): NonNullable<CompletionPlan["next"]> {
+    if (nextStageKey !== run.stageKey) {
+        return { stage: nextStage, trigger: "transition" };
+    }
+    return run.command === undefined || run.command === nextStage.command
+        ? { stage: nextStage, trigger: "retry" }
+        : { stage: nextStage, trigger: "retry", command: run.command };
+}
+
+/**
  * Where a stage result takes the card. This is the only caller of `resolveTransition` in
  * the API: an agent's report, a timeout and a failed dispatch all come through here.
  */
 export function planCompletion(input: {
     card: Pick<CardRecord, "state" | "reworkLoops" | "retries" | "pullRequest">;
-    run: Pick<RunRecord, "stageKey">;
+    run: Pick<RunRecord, "stageKey"> & Partial<Pick<RunRecord, "command">>;
     outcome: StageOutcome;
     endReason: RunEndReason;
     config: BoardConfig;
@@ -493,7 +510,9 @@ export function planCompletion(input: {
 }): CompletionPlan {
     const { card, run, config } = input;
     const cycle = input.cycle ?? null;
-    const retryable = isRetryableFailure(input.outcome, input.endReason);
+    const cycleStartsRuns = cycle === null || cycle.status === "running";
+    const retryable =
+        cycleStartsRuns && isRetryableFailure(input.outcome, input.endReason);
     if (run.stageKey === SPEC_STAGE_KEY) {
         return planSpecCompletion(input, retryable);
     }
@@ -565,13 +584,7 @@ export function planCompletion(input: {
             next:
                 nextStage === undefined
                     ? null
-                    : {
-                          stage: nextStage,
-                          trigger:
-                              position.stageKey === run.stageKey
-                                  ? "retry"
-                                  : "transition",
-                      },
+                    : nextRunAfter(run, nextStage, position.stageKey),
         },
         cycle,
         halted
