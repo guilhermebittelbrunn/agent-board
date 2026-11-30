@@ -3,7 +3,7 @@ import { useAuthorizedQuery } from "@/shared/hooks/useAuthorizedQuery";
 import { apiClient } from "@/shared/lib/client";
 import { queryKeys } from "@/shared/lib/queryKeys";
 
-const POLL_MS = 5000;
+const POLL_MS = 15_000;
 
 export async function fetchRunnerList(): Promise<RunnerDTO[]> {
     return await apiClient.runner.list();
@@ -18,6 +18,8 @@ export function useListRunners({ poll }: { poll: boolean }) {
         queryKey: queryKeys.runners.list(),
         queryFn: fetchRunnerList,
         refetchInterval: poll ? POLL_MS : false,
+        refetchIntervalInBackground: false,
+        refetchOnWindowFocus: poll ? "always" : false,
     });
 
     return { data: data ?? [], isLoading, error, refetch, isFetching };

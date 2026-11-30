@@ -2,7 +2,10 @@ import type { CycleDTO } from "@repo/sdk/src/types";
 import { useAuthorizedQuery } from "@/shared/hooks/useAuthorizedQuery";
 import { apiClient } from "@/shared/lib/client";
 import { queryKeys } from "@/shared/lib/queryKeys";
-import { activeCycleRefetchInterval } from "../(components)/cycleRefetch";
+import {
+    activeCycleRefetchInterval,
+    activeCycleRefetchOnFocus,
+} from "../(components)/cycleRefetch";
 
 export async function fetchBoardCycleList(
     boardId: string | undefined
@@ -21,6 +24,8 @@ export function useListBoardCycles(boardId: string | undefined) {
         refetchInterval: (query) =>
             activeCycleRefetchInterval(query.state.data),
         refetchIntervalInBackground: false,
+        refetchOnWindowFocus: (query) =>
+            activeCycleRefetchOnFocus(query.state.data),
     });
 
     return { data: data ?? [], isLoading, error, refetch, isFetching };
