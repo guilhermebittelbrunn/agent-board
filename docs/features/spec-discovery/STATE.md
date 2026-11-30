@@ -5,7 +5,7 @@ task: -
 spec: spec-discovery
 branch: feat/spec-discovery
 epic: -
-updated: 2026-11-30 13:16
+updated: 2026-11-30 13:22
 ---
 
 # Pipeline: Descobrir specs novas pelo board
@@ -14,7 +14,7 @@ updated: 2026-11-30 13:16
 |---------|---------|------------------|-----------------|------------------|
 | analyze | done    | 2026-11-30 12:38 | analyze/plan.md | Coleção `discovery` com propostas embutidas, `run` com `kind: "discovery"` rodando `/spec --board <id>` no runner de quem pediu sem escrever no repositório, ferramentas `get_discovery` e `propose_spec`, aceite que cria rascunho em Rascunhos, descarte com motivo, recusa de proposta repetida e chave de pesquisa na web na Configuração |
 | develop | done    | 2026-11-30 13:16 | develop/handoff.md | Descobertas implementadas de ponta a ponta (contrato, SDK, API, runner, app, i18n, kit e docs); gates verdes, exceto 7 testes de CLI do runner que dependem do Node local |
-| review  | pending | -                | -               | -                |
+| review  | done    | 2026-11-30 13:22 | review/review.md | Rotas, guards e contrato conferidos; corrigido o runner, que não liberava `WebSearch`/`WebFetch` na descoberta com fonte web; gates estáticos verdes |
 | test    | pending | -                | -               | -                |
 | observe | pending | -                | -               | - (opcional)     |
 
