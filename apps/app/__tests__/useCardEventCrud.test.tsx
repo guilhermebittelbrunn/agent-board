@@ -63,6 +63,7 @@ const card = (overrides: Partial<CardDTO> = {}): CardDTO => ({
     doneBySync: false,
     cycleId: null,
     reworkLoops: 0,
+    retries: 0,
     order: 0,
     branch: "feat/search-cards",
     movedAt: null,

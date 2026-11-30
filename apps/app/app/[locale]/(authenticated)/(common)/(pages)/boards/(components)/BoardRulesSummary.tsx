@@ -26,6 +26,13 @@ export function BoardRulesSummary({
             mono: false,
         },
         {
+            label: rulesCopy.stageRetries,
+            value: fillMessage(rulesCopy.stageRetriesValue, {
+                count: config.limits.maxStageRetries,
+            }),
+            mono: false,
+        },
+        {
             label: rulesCopy.turns,
             value: fillMessage(rulesCopy.turnsValue, {
                 count: config.limits.maxTurnsPerStage,

@@ -100,6 +100,21 @@ describe("CardRunControls", () => {
         expect(screen.getByText("Volta 1 de 2")).toBeTruthy();
     });
 
+    it("shows the automatic retry only while the new run is live", () => {
+        draw(
+            runCard("again", {
+                state: "queued",
+                activeRunId: "r2",
+                retries: 1,
+            })
+        );
+        expect(screen.getByText("Tentativa 2 de 2")).toBeTruthy();
+
+        cleanup();
+        draw(runCard("done", { state: "failed", retries: 1 }));
+        expect(screen.queryByText("Tentativa 2 de 2")).toBeNull();
+    });
+
     it("shows no button to a viewer nor without an executor, but keeps the state", () => {
         const failed = runCard("x", { state: "failed" });
         draw(failed, { canTrigger: false });
@@ -129,6 +144,19 @@ describe("cardRunReason", () => {
             )
         ).toBe(
             `Você não tem credencial que sirva a ${column}. Veja Minhas credenciais.`
+        );
+    });
+
+    it("names the turn limit of the board", () => {
+        expect(
+            reasonOf(
+                runCard("t", {
+                    state: "failed",
+                    lastRun: lastRun({ endReason: "turn_limit" }),
+                })
+            )
+        ).toBe(
+            `A sessão passou do limite de ${RUN_CONFIG.limits.maxTurnsPerStage} turnos.`
         );
     });
 
