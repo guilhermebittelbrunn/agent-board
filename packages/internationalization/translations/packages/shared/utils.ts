@@ -195,6 +195,22 @@ export const sharedUtilsTranslations = {
             AGENT_ATTACHMENT_NOT_FOUND: "Este anexo não pertence a este card.",
             AGENT_TOOL_NOT_AVAILABLE:
                 "Esta ferramenta ainda não está disponível.",
+            AGENT_DISCOVERY_MISMATCH:
+                "Este token não vale para esta descoberta.",
+            AGENT_PROPOSAL_LIMIT_REACHED:
+                "A descoberta já recebeu todas as propostas pedidas.",
+            AGENT_PROPOSAL_REPEATED:
+                "Esta proposta repete outra já enviada ou decidida neste board.",
+            AGENT_PROPOSAL_EVIDENCE_NOT_ALLOWED:
+                "Esta descoberta não pesquisa na web, então a proposta não pode citar fontes de fora.",
+            DISCOVERY_NOT_FOUND: "Descoberta não encontrada.",
+            DISCOVERY_PROPOSAL_NOT_FOUND: "Proposta não encontrada.",
+            DISCOVERY_ALREADY_RUNNING:
+                "Já tem uma descoberta rodando neste board. Espere ela terminar.",
+            DISCOVERY_WEB_SEARCH_DISABLED:
+                "A pesquisa na web está desligada na configuração deste board.",
+            DISCOVERY_PROPOSAL_ALREADY_DECIDED:
+                "Esta proposta já foi decidida. Atualize a página.",
             HEALTH_DEPENDENCY_UNAVAILABLE:
                 "O serviço está indisponível no momento.",
         },
