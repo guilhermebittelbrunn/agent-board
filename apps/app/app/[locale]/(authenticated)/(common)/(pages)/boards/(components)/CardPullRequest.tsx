@@ -5,17 +5,34 @@ import {
     AlertDescription,
     AlertTitle,
 } from "@repo/design-system/components/ui/alert";
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from "@repo/design-system/components/ui/alert-dialog";
 import { Badge } from "@repo/design-system/components/ui/badge";
 import { Button } from "@repo/design-system/components/ui/button";
 import { Card } from "@repo/design-system/components/ui/card";
 import { cn } from "@repo/design-system/lib/utils";
 import { getDictionary } from "@repo/internationalization/client";
-import { canTriggerStages, findPullRequestStage } from "@repo/kanban-contract";
+import {
+    canTriggerStages,
+    findPullRequestStage,
+    type PullRequestAction,
+    type PullRequestMergeability,
+    pullRequestActionRefusal,
+} from "@repo/kanban-contract";
 import type {
     BoardViewDTO,
     CardDTO,
     CardPullRequestDTO,
 } from "@repo/sdk/src/types";
+import { useState } from "react";
 import { useFormatDisplayDateTime } from "@/shared/lib/formatDisplayDateTime";
 import { useBoardCardCrud } from "../(hooks)/useBoardCardCrud";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
@@ -55,6 +72,14 @@ const REVIEW_TONE = {
     changes_requested: "text-warning",
     commented: "text-muted-foreground",
 } as const;
+
+const MERGEABILITY_TONE: Record<PullRequestMergeability, string> = {
+    clean: "text-success",
+    behind: "text-warning",
+    conflict: "text-destructive",
+    blocked: "text-warning",
+    unknown: "text-muted-foreground",
+};
 
 const SUBHEADING_CLASS =
     "flex flex-wrap items-baseline justify-between gap-x-2 font-medium text-muted-foreground text-xs";
@@ -230,6 +255,295 @@ function PullRequestDetails({
     );
 }
 
+function mergeabilityText(
+    pullRequest: CardPullRequestDTO,
+    copy: PullRequestCopy
+): string {
+    const { mergeability, baseRef, behindBy } = pullRequest;
+    if (mergeability === "behind") {
+        const count = behindBy ?? 0;
+        return fillMessage(
+            count === 1
+                ? copy.mergeability.behindOne
+                : copy.mergeability.behindOther,
+            { base: baseRef, count }
+        );
+    }
+    return fillMessage(copy.mergeability[mergeability], { base: baseRef });
+}
+
+type PullRequestMutation = {
+    isPending: boolean;
+    mutate: (card: CardDTO) => void;
+};
+
+function ActionButton({
+    label,
+    pendingLabel,
+    mutation,
+    card,
+    refusal,
+    busy,
+    onClick,
+    errorText,
+}: {
+    label: string;
+    pendingLabel: string;
+    mutation: PullRequestMutation;
+    card: CardDTO;
+    refusal: string | null;
+    busy: boolean;
+    onClick?: () => void;
+    errorText: (code: string) => string;
+}) {
+    return (
+        <div className="flex flex-col items-start gap-1">
+            <Button
+                disabled={refusal !== null || busy}
+                onClick={onClick ?? (() => mutation.mutate(card))}
+                size="sm"
+                variant="outline"
+            >
+                {mutation.isPending ? pendingLabel : label}
+            </Button>
+            {refusal === null ? null : (
+                <p className="max-w-64 text-muted-foreground text-xs">
+                    {errorText(refusal)}
+                </p>
+            )}
+        </div>
+    );
+}
+
+function PullRequestActions({
+    board,
+    card,
+    pullRequest,
+    copy,
+    errorText,
+}: {
+    board: BoardViewDTO;
+    card: CardDTO;
+    pullRequest: CardPullRequestDTO;
+    copy: PullRequestCopy;
+    errorText: (code: string) => string;
+}) {
+    const {
+        markPullRequestReadyMutation,
+        updatePullRequestBranchMutation,
+        mergePullRequestMutation,
+        resolvePullRequestConflictsMutation,
+    } = useBoardCardCrud(board.id);
+    const [confirmingMerge, setConfirmingMerge] = useState(false);
+    const stage = findPullRequestStage(board.config);
+    const conflictCommand = stage?.onConflict;
+    const refusal = (action: PullRequestAction) =>
+        pullRequestActionRefusal(action, {
+            pullRequest,
+            activeRunId: card.activeRunId,
+            conflictCommand,
+        });
+    const busy =
+        markPullRequestReadyMutation.isPending ||
+        updatePullRequestBranchMutation.isPending ||
+        mergePullRequestMutation.isPending ||
+        resolvePullRequestConflictsMutation.isPending;
+    const behind =
+        pullRequest.mergeability === "behind" ||
+        (pullRequest.behindBy ?? 0) > 0;
+    const inConflict = pullRequest.mergeability === "conflict";
+    const method = stage?.pullRequest?.mergeMethod ?? "merge";
+
+    return (
+        <div className="flex flex-wrap items-start gap-2">
+            {pullRequest.draft ? (
+                <ActionButton
+                    busy={busy}
+                    card={card}
+                    errorText={errorText}
+                    label={copy.actions.ready}
+                    mutation={markPullRequestReadyMutation}
+                    pendingLabel={copy.actions.readyPending}
+                    refusal={refusal("ready")}
+                />
+            ) : null}
+            {behind ? (
+                <ActionButton
+                    busy={busy}
+                    card={card}
+                    errorText={errorText}
+                    label={fillMessage(copy.actions.updateBranch, {
+                        base: pullRequest.baseRef,
+                    })}
+                    mutation={updatePullRequestBranchMutation}
+                    pendingLabel={copy.actions.updateBranchPending}
+                    refusal={refusal("update_branch")}
+                />
+            ) : null}
+            {inConflict && conflictCommand !== undefined ? (
+                <ActionButton
+                    busy={busy}
+                    card={card}
+                    errorText={errorText}
+                    label={copy.actions.resolveConflicts}
+                    mutation={resolvePullRequestConflictsMutation}
+                    pendingLabel={copy.actions.resolveConflictsPending}
+                    refusal={refusal("resolve_conflicts")}
+                />
+            ) : null}
+            <ActionButton
+                busy={busy}
+                card={card}
+                errorText={errorText}
+                label={copy.actions.merge}
+                mutation={mergePullRequestMutation}
+                onClick={() => setConfirmingMerge(true)}
+                pendingLabel={copy.actions.mergePending}
+                refusal={refusal("merge")}
+            />
+            <AlertDialog
+                onOpenChange={setConfirmingMerge}
+                open={confirmingMerge}
+            >
+                <AlertDialogContent size="sm">
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>
+                            {fillMessage(copy.mergeConfirm.title, {
+                                number: pullRequest.number,
+                            })}
+                        </AlertDialogTitle>
+                        <AlertDialogDescription>
+                            {fillMessage(copy.mergeConfirm.description, {
+                                method: copy.mergeConfirm.method[method],
+                                head: pullRequest.headRef,
+                                base: pullRequest.baseRef,
+                            })}
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel type="button" variant="outline">
+                            {copy.mergeConfirm.cancel}
+                        </AlertDialogCancel>
+                        <AlertDialogAction
+                            onClick={() =>
+                                mergePullRequestMutation.mutate(card)
+                            }
+                        >
+                            {copy.mergeConfirm.confirm}
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+        </div>
+    );
+}
+
+function PullRequestSync({
+    card,
+    copy,
+    mutation,
+}: {
+    card: CardDTO;
+    copy: PullRequestCopy;
+    mutation: PullRequestMutation;
+}) {
+    const formatDateTime = useFormatDisplayDateTime();
+    return (
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            <p className="text-muted-foreground text-xs tabular-nums">
+                {card.pullRequestSyncedAt === null
+                    ? copy.neverSynced
+                    : fillMessage(copy.syncedAt, {
+                          when: formatDateTime(card.pullRequestSyncedAt),
+                      })}
+            </p>
+            <Button
+                disabled={mutation.isPending}
+                onClick={() => mutation.mutate(card)}
+                size="sm"
+                variant="ghost"
+            >
+                {mutation.isPending ? copy.syncing : copy.syncNow}
+            </Button>
+        </div>
+    );
+}
+
+function OpeningFailure({
+    boardId,
+    card,
+    code,
+    canRetry,
+    copy,
+    errorText,
+}: {
+    boardId: string;
+    card: CardDTO;
+    code: string;
+    canRetry: boolean;
+    copy: PullRequestCopy;
+    errorText: (code: string) => string;
+}) {
+    const { openPullRequestMutation } = useBoardCardCrud(boardId);
+    return (
+        <Alert variant="destructive">
+            <AlertTitle>{copy.errorTitle}</AlertTitle>
+            <AlertDescription className="flex flex-col items-start gap-3">
+                <span>{errorText(code)}</span>
+                {canRetry ? (
+                    <Button
+                        disabled={openPullRequestMutation.isPending}
+                        onClick={() => openPullRequestMutation.mutate(card)}
+                        size="sm"
+                        variant="outline"
+                    >
+                        {openPullRequestMutation.isPending
+                            ? copy.retrying
+                            : copy.retry}
+                    </Button>
+                ) : null}
+            </AlertDescription>
+        </Alert>
+    );
+}
+
+function OpenPullRequestState({
+    board,
+    card,
+    pullRequest,
+    copy,
+    errorText,
+}: {
+    board: BoardViewDTO;
+    card: CardDTO;
+    pullRequest: CardPullRequestDTO;
+    copy: PullRequestCopy;
+    errorText: (code: string) => string;
+}) {
+    return (
+        <>
+            <p
+                className={cn(
+                    "text-xs",
+                    MERGEABILITY_TONE[pullRequest.mergeability]
+                )}
+            >
+                {mergeabilityText(pullRequest, copy)}
+            </p>
+            {canTriggerStages(board.access.effectiveRole) ? (
+                <PullRequestActions
+                    board={board}
+                    card={card}
+                    copy={copy}
+                    errorText={errorText}
+                    pullRequest={pullRequest}
+                />
+            ) : null}
+            <p className="text-muted-foreground text-xs">{copy.mergeNote}</p>
+        </>
+    );
+}
+
 /** The card's pull request: link, CI and reviews, or why the board could not open it. */
 export function CardPullRequest({
     board,
@@ -237,7 +551,7 @@ export function CardPullRequest({
     boardsDictionary,
 }: CardPullRequestProps) {
     const { dictionary } = getDictionary();
-    const { openPullRequestMutation } = useBoardCardCrud(board.id);
+    const { syncPullRequestMutation } = useBoardCardCrud(board.id);
     const copy = boardsDictionary.cardDetail.pullRequest;
     const { pullRequest, pullRequestError } = card;
     const utilsCopy = dictionary.packages.utils;
@@ -247,12 +561,13 @@ export function CardPullRequest({
     const onPullRequestStage =
         card.lane === "stage" &&
         card.stageKey === findPullRequestStage(board.config)?.key;
-    const showError =
+    const failure =
         pullRequestError !== null &&
         pullRequest?.state !== "open" &&
-        onPullRequestStage;
-    const canRetry = showError && canTriggerStages(board.access.effectiveRole);
-    if (pullRequest === null && !showError) {
+        onPullRequestStage
+            ? pullRequestError
+            : null;
+    if (pullRequest === null && failure === null) {
         return null;
     }
     const pendingCommand =
@@ -265,28 +580,16 @@ export function CardPullRequest({
             <h2 className="font-semibold text-sm tracking-tight">
                 {copy.title}
             </h2>
-            {showError ? (
-                <Alert variant="destructive">
-                    <AlertTitle>{copy.errorTitle}</AlertTitle>
-                    <AlertDescription className="flex flex-col items-start gap-3">
-                        <span>{errorText(pullRequestError.code)}</span>
-                        {canRetry ? (
-                            <Button
-                                disabled={openPullRequestMutation.isPending}
-                                onClick={() =>
-                                    openPullRequestMutation.mutate(card)
-                                }
-                                size="sm"
-                                variant="outline"
-                            >
-                                {openPullRequestMutation.isPending
-                                    ? copy.retrying
-                                    : copy.retry}
-                            </Button>
-                        ) : null}
-                    </AlertDescription>
-                </Alert>
-            ) : null}
+            {failure === null ? null : (
+                <OpeningFailure
+                    boardId={board.id}
+                    canRetry={canTriggerStages(board.access.effectiveRole)}
+                    card={card}
+                    code={failure.code}
+                    copy={copy}
+                    errorText={errorText}
+                />
+            )}
             {pullRequest === null ? null : (
                 <PullRequestDetails
                     copy={copy}
@@ -295,9 +598,20 @@ export function CardPullRequest({
                 />
             )}
             {pullRequest?.state === "open" ? (
-                <p className="text-muted-foreground text-xs">
-                    {copy.mergeNote}
-                </p>
+                <OpenPullRequestState
+                    board={board}
+                    card={card}
+                    copy={copy}
+                    errorText={errorText}
+                    pullRequest={pullRequest}
+                />
+            ) : null}
+            {pullRequest?.state === "open" || failure !== null ? (
+                <PullRequestSync
+                    card={card}
+                    copy={copy}
+                    mutation={syncPullRequestMutation}
+                />
             ) : null}
         </Card>
     );

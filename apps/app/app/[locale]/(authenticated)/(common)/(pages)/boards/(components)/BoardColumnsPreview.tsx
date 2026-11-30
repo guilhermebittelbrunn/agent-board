@@ -18,6 +18,7 @@ type PreviewStage = {
     approval: string | null;
     onRework: string | null;
     onPrComment: string | null;
+    onConflict: string | null;
 };
 
 type BoardColumnsPreviewProps = {
@@ -41,6 +42,7 @@ function previewStages(
             approval: stage.approval,
             onRework: stage.onRework ?? null,
             onPrComment: stage.onPrComment ?? null,
+            onConflict: stage.onConflict ?? null,
         }));
     }
     return (rawStages ?? []).map((stage) => ({
@@ -48,6 +50,7 @@ function previewStages(
         effort: null,
         approval: null,
         onPrComment: null,
+        onConflict: null,
     }));
 }
 
@@ -122,6 +125,13 @@ function StageColumnCard({
                 <span className="text-muted-foreground text-xs">
                     {fillMessage(columnsCopy.prComment, {
                         command: stage.onPrComment,
+                    })}
+                </span>
+            ) : null}
+            {stage.onConflict ? (
+                <span className="text-muted-foreground text-xs">
+                    {fillMessage(columnsCopy.prConflict, {
+                        command: stage.onConflict,
                     })}
                 </span>
             ) : null}
