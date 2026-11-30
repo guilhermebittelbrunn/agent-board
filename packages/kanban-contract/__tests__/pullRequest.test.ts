@@ -197,6 +197,22 @@ describe("applyPullRequestEvent", () => {
         ).toMatchObject({ state: "closed", closedByLogin: "y" });
     });
 
+    it("keeps the recorded closer when a closed event finds the pull request in the same state", () => {
+        const merged = pullRequest({
+            state: "merged",
+            closedAt: AT,
+            closedByLogin: "person",
+        });
+        expect(
+            applyPullRequestEvent(merged, {
+                kind: "closed",
+                merged: true,
+                byLogin: "app[bot]",
+                at: "2026-11-28T10:00:00.000Z",
+            })
+        ).toEqual(merged);
+    });
+
     it("reopens, toggles the draft and renames", () => {
         const closed = pullRequest({
             state: "closed",
@@ -447,6 +463,14 @@ describe("applyPullRequestSnapshot", () => {
             snapshot({ checks: [] })
         );
         expect(next.checks).toEqual([]);
+    });
+
+    it("keeps the stored node id when the reading has none", () => {
+        const next = applyPullRequestSnapshot(
+            pullRequest({ nodeId: "PR_stored" }),
+            snapshot({ nodeId: null })
+        );
+        expect(next.nodeId).toBe("PR_stored");
     });
 
     it("records the closure", () => {
