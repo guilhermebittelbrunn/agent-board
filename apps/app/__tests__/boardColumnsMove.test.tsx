@@ -72,6 +72,19 @@ const CARDS = [
     }),
 ];
 
+const notReady = {
+    backlog: { approvableStatus: "proposed", doneStatus: "done" },
+    canApprove: true,
+    approvingSlug: null,
+    onApprove: vi.fn(),
+};
+
+const PENDING = card("pending", {
+    ready: false,
+    title: "Spec pendente",
+    spec: { path: "specs/pending.md", sha: "x", status: "proposed", ref: null },
+});
+
 const draw = (canPrioritize = true, canTrigger = true, cards = CARDS) => {
     const onMove = vi.fn();
     const onReorder = vi.fn();
@@ -82,6 +95,7 @@ const draw = (canPrioritize = true, canTrigger = true, cards = CARDS) => {
             canTrigger={canTrigger}
             cardHref={(slug) => `/boards/b/cards/${slug}`}
             columns={groupCardsByColumn(cards, config).columns}
+            notReady={notReady}
             onMove={onMove}
             onReorder={onReorder}
         />
@@ -100,6 +114,9 @@ const draggableOf = (title: string) => {
 };
 
 const ANALYSIS_COLUMN = /^Análise/;
+const NOT_READY_COLUMN = /^Não prontas/;
+const TRAILING_COUNT = /\d.*$/;
+const COLUMNS_BEFORE_TASKS = 3;
 const CARD_MENU_TRIGGER = /^Ações de/;
 
 const columnNamed = (name: RegExp) => screen.getByRole("region", { name });
@@ -328,6 +345,7 @@ describe("CardMoveMenu", () => {
             canPrioritize: true,
             canTrigger: true,
             cardHref: (slug: string) => `/boards/b/cards/${slug}`,
+            notReady,
             onMove: vi.fn(),
             onReorder: vi.fn(),
         };
@@ -354,5 +372,76 @@ describe("CardMoveMenu", () => {
             { name: "Ações de Título shortcuts" }
         );
         await waitFor(() => expect(document.activeElement).toBe(trigger));
+    });
+});
+
+describe("BoardColumns not-ready column", () => {
+    const withPending = [...CARDS, PENDING];
+
+    it("sits between Drafts and Tasks and is absent without a card", () => {
+        draw(true, true, withPending);
+
+        expect(
+            screen
+                .getAllByRole("heading", { level: 2 })
+                .slice(0, COLUMNS_BEFORE_TASKS)
+                .map((heading) =>
+                    heading.textContent?.replace(TRAILING_COUNT, "")
+                )
+        ).toEqual(["Rascunhos", "Não prontas", "Tarefas"]);
+
+        cleanup();
+        draw();
+
+        expect(
+            screen.queryByRole("heading", { name: NOT_READY_COLUMN })
+        ).toBeNull();
+    });
+
+    it("keeps its cards out of dragging and out of the menu", () => {
+        draw(true, true, withPending);
+        const column = columnNamed(NOT_READY_COLUMN);
+
+        expect(column.querySelector("[draggable=true]")).toBeNull();
+        expect(
+            within(column).queryByRole("button", { name: CARD_MENU_TRIGGER })
+        ).toBeNull();
+    });
+
+    it("refuses a dragged card and moves nothing when it is dropped", () => {
+        const { onMove, onReorder } = draw(true, true, withPending);
+        const transfer = dataTransfer();
+        const column = columnNamed(NOT_READY_COLUMN);
+
+        fireEvent.dragStart(draggableOf("Título search"), {
+            dataTransfer: transfer,
+        });
+        fireEvent.dragOver(column, { dataTransfer: transfer });
+        expect(column.className).not.toContain("ring-primary");
+        fireEvent.drop(column, { dataTransfer: transfer });
+
+        expect(onMove).not.toHaveBeenCalled();
+        expect(onReorder).not.toHaveBeenCalled();
+    });
+
+    it("never offers the column as a destination", async () => {
+        draw(true, true, withPending);
+
+        fireEvent.click(
+            screen.getByRole("button", { name: "Ações de Título search" })
+        );
+        const menu = await screen.findByRole("menu");
+
+        expect(within(menu).queryByText("Mover para Não prontas")).toBeNull();
+    });
+
+    it("approves a spec from its row", () => {
+        draw(true, true, withPending);
+
+        fireEvent.click(
+            screen.getByRole("button", { name: "Aprovar Spec pendente" })
+        );
+
+        expect(notReady.onApprove).toHaveBeenCalledWith(PENDING);
     });
 });

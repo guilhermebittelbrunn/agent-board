@@ -15,7 +15,7 @@ import { BacklogApproveButton } from "./BacklogApproveButton";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import { blockerMessage } from "./cardBlockerMessage";
 import { groupNotReadyCards, type NotReadyGroup } from "./notReadyGroups";
-import { SpecStatusBadge, specStatusLabel } from "./SpecStatusBadge";
+import { SpecStatusBadge } from "./SpecStatusBadge";
 
 type NotReadyCardsProps = {
     cards: CardDTO[];
@@ -26,6 +26,11 @@ type NotReadyCardsProps = {
     cardHref: (slug: string) => string;
     onApprove: (card: CardDTO) => void;
 };
+
+export type NotReadyActions = Omit<
+    NotReadyCardsProps,
+    "cards" | "boardsDictionary" | "cardHref"
+>;
 
 type RowProps = Omit<NotReadyCardsProps, "cards">;
 
@@ -101,11 +106,14 @@ function GroupTitle({
     group: NotReadyGroup;
 }) {
     const notReadyCopy = boardsDictionary.board.notReady;
+    const count = group.cards.length;
     return (
         <>
             {notReadyCopy.groups[group.key]}
             <span className="font-normal text-muted-foreground text-xs">
-                {fillMessage(notReadyCopy.count, { count: group.cards.length })}
+                {count === 1
+                    ? notReadyCopy.countOne
+                    : fillMessage(notReadyCopy.count, { count })}
             </span>
         </>
     );
@@ -117,79 +125,49 @@ export function NotReadyCards({
     boardsDictionary,
     ...row
 }: NotReadyCardsProps) {
-    const notReadyCopy = boardsDictionary.board.notReady;
     const groups = groupNotReadyCards(cards, backlog);
     const rowProps = { backlog, boardsDictionary, ...row };
 
     return (
-        <Collapsible className="flex flex-col gap-3">
-            <CollapsibleTrigger
-                className={buttonVariants({
-                    variant: "ghost",
-                    className:
-                        "group w-fit gap-2 px-2 font-semibold [&[data-state=open]>svg]:rotate-180",
-                })}
-            >
-                {notReadyCopy.title}
-                <span className="font-normal text-muted-foreground text-xs">
-                    {fillMessage(notReadyCopy.count, { count: cards.length })}
-                </span>
-                <ChevronDownIcon
-                    aria-hidden
-                    className="size-4 transition-transform"
-                />
-            </CollapsibleTrigger>
-            <CollapsibleContent className="flex flex-col gap-4">
-                <p className="text-muted-foreground text-sm">
-                    {fillMessage(notReadyCopy.hint, {
-                        approvableStatus: specStatusLabel(
-                            backlog.approvableStatus,
-                            boardsDictionary
-                        ),
-                    })}
-                </p>
-                {groups.map((group) =>
-                    group.key === "delivered" ? (
-                        <Collapsible
-                            className="flex flex-col gap-2"
-                            key={group.key}
+        <div className="flex flex-col gap-4">
+            {groups.map((group) =>
+                group.key === "delivered" ? (
+                    <Collapsible
+                        className="flex flex-col gap-2"
+                        key={group.key}
+                    >
+                        <CollapsibleTrigger
+                            className={buttonVariants({
+                                variant: "ghost",
+                                className:
+                                    "group w-fit gap-2 px-2 font-medium text-sm [&[data-state=open]>svg]:rotate-180",
+                            })}
                         >
-                            <CollapsibleTrigger
-                                className={buttonVariants({
-                                    variant: "ghost",
-                                    className:
-                                        "group w-fit gap-2 px-2 font-medium text-sm [&[data-state=open]>svg]:rotate-180",
-                                })}
-                            >
-                                <GroupTitle
-                                    boardsDictionary={boardsDictionary}
-                                    group={group}
-                                />
-                                <ChevronDownIcon
-                                    aria-hidden
-                                    className="size-4 transition-transform"
-                                />
-                            </CollapsibleTrigger>
-                            <CollapsibleContent>
-                                <GroupList group={group} {...rowProps} />
-                            </CollapsibleContent>
-                        </Collapsible>
-                    ) : (
-                        <section
-                            className="flex flex-col gap-2"
-                            key={group.key}
-                        >
-                            <h3 className="flex items-center gap-2 px-2 font-medium text-sm">
-                                <GroupTitle
-                                    boardsDictionary={boardsDictionary}
-                                    group={group}
-                                />
-                            </h3>
+                            <GroupTitle
+                                boardsDictionary={boardsDictionary}
+                                group={group}
+                            />
+                            <ChevronDownIcon
+                                aria-hidden
+                                className="size-4 transition-transform"
+                            />
+                        </CollapsibleTrigger>
+                        <CollapsibleContent>
                             <GroupList group={group} {...rowProps} />
-                        </section>
-                    )
-                )}
-            </CollapsibleContent>
-        </Collapsible>
+                        </CollapsibleContent>
+                    </Collapsible>
+                ) : (
+                    <section className="flex flex-col gap-2" key={group.key}>
+                        <h3 className="flex items-center gap-2 px-2 font-medium text-sm">
+                            <GroupTitle
+                                boardsDictionary={boardsDictionary}
+                                group={group}
+                            />
+                        </h3>
+                        <GroupList group={group} {...rowProps} />
+                    </section>
+                )
+            )}
+        </div>
     );
 }

@@ -12,7 +12,7 @@ import { NotReadyCards } from "@/app/[locale]/(authenticated)/(common)/(pages)/b
 
 const boardsDictionary =
     globalTranslations["pt-br"].apps.app.pages.common.boards;
-const NOT_READY_TITLE = /Não prontas/;
+const WAITING_GROUP = /Aguardando/;
 const APPROVE_NAME = /Aprovar/;
 const DELIVERED_TITLE = /Entregues/;
 const backlog = { approvableStatus: "proposed", doneStatus: "done" };
@@ -85,12 +85,20 @@ const renderList = (
             onApprove={overrides.onApprove ?? vi.fn()}
         />
     );
-    fireEvent.click(screen.getByRole("button", { name: NOT_READY_TITLE }));
 };
 
 afterEach(cleanup);
 
 describe("NotReadyCards", () => {
+    it("draws the groups straight away, without a toggle for the whole list", () => {
+        renderList([open, waiting]);
+
+        expect(screen.getByText("Alertas no Slack")).toBeTruthy();
+        expect(
+            screen.getByRole("heading", { level: 3, name: WAITING_GROUP })
+        ).toBeTruthy();
+    });
+
     it("approves a proposed card without blocker from its row", () => {
         const onApprove = vi.fn();
         renderList([open], { onApprove });
@@ -134,7 +142,7 @@ describe("NotReadyCards", () => {
         renderList([delivered]);
 
         const trigger = screen.getByRole("button", { name: DELIVERED_TITLE });
-        expect(within(trigger).getByText("1 specs")).toBeTruthy();
+        expect(within(trigger).getByText("1 spec")).toBeTruthy();
         expect(screen.queryByText("Fork enxuto")).toBeNull();
 
         fireEvent.click(trigger);

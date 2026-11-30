@@ -6,7 +6,20 @@ import { PlusIcon } from "lucide-react";
 import { type DragEvent, type ReactNode, useId } from "react";
 import { boardColumnTitle } from "./boardColumnTitle";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
-import { type BoardScreenColumn, isRemovedStage } from "./groupCardsByColumn";
+import {
+    type BoardScreenColumn,
+    isNotReadyColumn,
+    isRemovedStage,
+} from "./groupCardsByColumn";
+
+const COLUMN_MAX_HEIGHT = "md:max-h-[max(24rem,calc(100dvh-18rem))]";
+
+function columnBodyTag(column: BoardScreenColumn): "div" | "ol" | "ul" {
+    if (isNotReadyColumn(column)) {
+        return "div";
+    }
+    return column.lane === "tasks" ? "ol" : "ul";
+}
 
 type BoardColumnProps = {
     column: BoardScreenColumn;
@@ -51,6 +64,7 @@ function ColumnSubtitle({
         drafts: columnsCopy.draftsHint,
         tasks: columnsCopy.tasksHint,
         done: columnsCopy.doneHint,
+        notReady: columnsCopy.notReadyHint,
     } as const;
     return (
         <span className="text-muted-foreground text-xs">
@@ -73,7 +87,7 @@ export function BoardColumn({
 }: BoardColumnProps) {
     const titleId = useId();
     const title = boardColumnTitle(column, boardsDictionary);
-    const ListTag = column.lane === "tasks" ? "ol" : "ul";
+    const BodyTag = columnBodyTag(column);
 
     return (
         // biome-ignore lint/a11y/noNoninteractiveElementInteractions: the column is only a drop zone for mouse dragging; the card menu moves cards by keyboard
@@ -81,13 +95,14 @@ export function BoardColumn({
             aria-labelledby={titleId}
             className={cn(
                 "flex min-w-0 flex-col gap-3 rounded-xl p-1 md:w-72 md:shrink-0",
+                COLUMN_MAX_HEIGHT,
                 isDropTarget && "bg-accent ring-2 ring-primary"
             )}
             onDragLeave={onDragLeave}
             onDragOver={onDragOver}
             onDrop={onDrop}
         >
-            <header className="relative flex flex-col gap-0.5 border-border border-b px-1 pb-2">
+            <header className="relative flex shrink-0 flex-col gap-0.5 border-border border-b px-1 pb-2">
                 {onAdd ? (
                     <Button
                         aria-label={boardsDictionary.board.columns.addDraft}
@@ -130,7 +145,9 @@ export function BoardColumn({
                     {emptyHint}
                 </div>
             ) : (
-                <ListTag className="flex flex-col gap-2">{children}</ListTag>
+                <BodyTag className="flex flex-col gap-2 md:min-h-0 md:flex-1 md:overflow-y-auto md:p-0.5">
+                    {children}
+                </BodyTag>
             )}
         </section>
     );

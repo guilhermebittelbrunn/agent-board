@@ -11,9 +11,11 @@ import {
     type BoardScreenColumn,
     type GroupedColumn,
     isCardInColumn,
+    isNotReadyColumn,
     moveTargetOf,
     reorderedSlugs,
 } from "./groupCardsByColumn";
+import { type NotReadyActions, NotReadyCards } from "./NotReadyCards";
 import { useMovedCardMenuFocus } from "./useMovedCardMenuFocus";
 
 type BoardColumnsProps = {
@@ -29,6 +31,7 @@ type BoardColumnsProps = {
     onReorder: (card: CardDTO, slugs: string[], index: number) => void;
     /** Opens the new spec dialog from the Drafts column; absent for who cannot start one. */
     onNewDraft?: () => void;
+    notReady: NotReadyActions;
 };
 
 const DRAG_TYPE = "text/plain";
@@ -142,6 +145,7 @@ export function BoardColumns({
     onMove,
     onReorder,
     onNewDraft,
+    notReady,
 }: BoardColumnsProps) {
     const [dragging, setDragging] = useState<CardDTO | null>(null);
     const [dropColumnId, setDropColumnId] = useState<string | null>(null);
@@ -235,45 +239,54 @@ export function BoardColumns({
                             dropOn(grouped, null);
                         }}
                     >
-                        {cards.map((card, index) => (
-                            <ColumnCard
+                        {isNotReadyColumn(column) ? (
+                            <NotReadyCards
                                 boardsDictionary={boardsDictionary}
-                                canDrop={canDropOn(grouped)}
-                                canPrioritize={canPrioritize}
-                                canTrigger={canTrigger}
-                                card={card}
-                                grouped={grouped}
-                                href={cardHref(card.slug)}
-                                index={index}
-                                isDragging={dragging?.id === card.id}
-                                key={card.id}
-                                onDragEnd={endDrag}
-                                onDragStart={() => {
-                                    setFocusTarget(null);
-                                    setDragging(card);
-                                }}
-                                onDropOnCard={() => dropOn(grouped, index)}
-                                onMove={(destination) => {
-                                    setFocusTarget({
-                                        cardId: card.id,
-                                        columnId: destination.column.id,
-                                        index: null,
-                                    });
-                                    onMove(card, destination);
-                                }}
-                                onReorder={(target) => {
-                                    if (reorderTo(card, target)) {
+                                cardHref={cardHref}
+                                cards={cards}
+                                {...notReady}
+                            />
+                        ) : (
+                            cards.map((card, index) => (
+                                <ColumnCard
+                                    boardsDictionary={boardsDictionary}
+                                    canDrop={canDropOn(grouped)}
+                                    canPrioritize={canPrioritize}
+                                    canTrigger={canTrigger}
+                                    card={card}
+                                    grouped={grouped}
+                                    href={cardHref(card.slug)}
+                                    index={index}
+                                    isDragging={dragging?.id === card.id}
+                                    key={card.id}
+                                    onDragEnd={endDrag}
+                                    onDragStart={() => {
+                                        setFocusTarget(null);
+                                        setDragging(card);
+                                    }}
+                                    onDropOnCard={() => dropOn(grouped, index)}
+                                    onMove={(destination) => {
                                         setFocusTarget({
                                             cardId: card.id,
-                                            columnId: column.id,
-                                            index: target,
+                                            columnId: destination.column.id,
+                                            index: null,
                                         });
-                                    }
-                                }}
-                                runControls={renderRunControls?.(card)}
-                                screenColumns={screenColumns}
-                            />
-                        ))}
+                                        onMove(card, destination);
+                                    }}
+                                    onReorder={(target) => {
+                                        if (reorderTo(card, target)) {
+                                            setFocusTarget({
+                                                cardId: card.id,
+                                                columnId: column.id,
+                                                index: target,
+                                            });
+                                        }
+                                    }}
+                                    runControls={renderRunControls?.(card)}
+                                    screenColumns={screenColumns}
+                                />
+                            ))
+                        )}
                     </BoardColumn>
                 );
             })}
