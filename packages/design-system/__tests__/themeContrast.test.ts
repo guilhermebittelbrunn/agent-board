@@ -84,12 +84,43 @@ function oklchToLinearRgb(value: string): Rgb {
     return multiply(LMS_TO_LINEAR_SRGB, lms).map(clip) as Rgb;
 }
 
-function contrastRatio(foreground: string, background: string): number {
-    const first = dot(WCAG_LUMINANCE_WEIGHTS, oklchToLinearRgb(foreground));
-    const second = dot(WCAG_LUMINANCE_WEIGHTS, oklchToLinearRgb(background));
+const SRGB_LINEAR_LIMIT = 0.003_130_8;
+const SRGB_ENCODED_LIMIT = 0.040_45;
+const SRGB_LINEAR_SLOPE = 12.92;
+const SRGB_GAMMA = 2.4;
+const SRGB_OFFSET = 0.055;
+
+function encodeSrgb(channel: number): number {
+    return channel <= SRGB_LINEAR_LIMIT
+        ? channel * SRGB_LINEAR_SLOPE
+        : (1 + SRGB_OFFSET) * channel ** (1 / SRGB_GAMMA) - SRGB_OFFSET;
+}
+
+function decodeSrgb(channel: number): number {
+    return channel <= SRGB_ENCODED_LIMIT
+        ? channel / SRGB_LINEAR_SLOPE
+        : ((channel + SRGB_OFFSET) / (1 + SRGB_OFFSET)) ** SRGB_GAMMA;
+}
+
+/** A translucent fill (`bg-warning/10`) is blended over the surface in encoded sRGB, as browsers paint it. */
+function tintOver(tone: string, surface: string, alpha: number): Rgb {
+    const toneRgb = oklchToLinearRgb(tone).map(encodeSrgb);
+    const surfaceRgb = oklchToLinearRgb(surface).map(encodeSrgb);
+    return toneRgb.map((channel, index) =>
+        decodeSrgb(channel * alpha + surfaceRgb[index] * (1 - alpha))
+    ) as Rgb;
+}
+
+function ratioOf(foreground: Rgb, background: Rgb): number {
+    const first = dot(WCAG_LUMINANCE_WEIGHTS, foreground);
+    const second = dot(WCAG_LUMINANCE_WEIGHTS, background);
     const [lighter, darker] =
         first > second ? [first, second] : [second, first];
     return (lighter + LUMINANCE_FLARE) / (darker + LUMINANCE_FLARE);
+}
+
+function contrastRatio(foreground: string, background: string): number {
+    return ratioOf(oklchToLinearRgb(foreground), oklchToLinearRgb(background));
 }
 
 const themes = {
@@ -134,6 +165,32 @@ describe("theme tokens", () => {
             const ratio = contrastRatio(
                 tokens.get(foreground) ?? "",
                 tokens.get(background) ?? ""
+            );
+
+            expect(ratio).toBeGreaterThanOrEqual(WCAG_AA_TEXT);
+        }
+    );
+});
+
+const BADGE_TINT_ALPHA = 0.1;
+const badgeTones = ["signal", "success", "warning", "destructive"];
+const badgeSurfaces = ["background", "card", "muted"];
+const badgePairs = (Object.keys(themes) as (keyof typeof themes)[]).flatMap(
+    (theme) =>
+        badgeTones.flatMap((tone) =>
+            badgeSurfaces.map((surface) => [theme, tone, surface] as const)
+        )
+);
+
+describe("state badges", () => {
+    it.each(badgePairs)(
+        "%s: --%s badge text on its own tint over --%s reaches WCAG AA",
+        (theme, tone, surface) => {
+            const tokens = themes[theme];
+            const toneValue = tokens.get(tone) ?? "";
+            const ratio = ratioOf(
+                oklchToLinearRgb(toneValue),
+                tintOver(toneValue, tokens.get(surface) ?? "", BADGE_TINT_ALPHA)
             );
 
             expect(ratio).toBeGreaterThanOrEqual(WCAG_AA_TEXT);
