@@ -149,6 +149,7 @@ export const commonBoardsPageTranslations = {
                 addDraft: "Nova spec",
                 tasks: "Tarefas",
                 tasksHint: "Specs aprovadas, na ordem do board",
+                notReadyHint: "Specs fora da fila de Tarefas",
                 done: "Concluído",
                 doneHint: "Terminados",
                 removedStage: "Etapa removida",
@@ -175,8 +176,8 @@ export const commonBoardsPageTranslations = {
             },
             notReady: {
                 title: "Não prontas",
+                countOne: "1 spec",
                 count: "{count} specs",
-                hint: "Specs do backlog fora da fila de Tarefas. Uma spec {approvableStatus} sem bloqueio pode ser aprovada aqui e entra no fim da fila.",
                 groups: {
                     approvable: "Aguardando aprovação",
                     dependency: "Dependências não entregues",
