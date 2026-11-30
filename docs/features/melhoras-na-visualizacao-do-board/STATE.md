@@ -5,7 +5,7 @@ task: -
 spec: melhoras-na-visualizacao-do-board
 branch: feat/melhoras-na-visualizacao-do-board
 epic: -
-updated: 2026-11-30 12:40
+updated: 2026-11-30 12:48
 ---
 
 # Pipeline: "Não prontas" vira coluna do board
@@ -14,7 +14,7 @@ updated: 2026-11-30 12:40
 |---------|---------|------------------|-----------------|------------------|
 | analyze | done    | 2026-11-30 12:30 | analyze/plan.md | Coluna derivada `NotReadyColumn` (`lane: "notReady"`) em `groupCardsByColumn`, entre Rascunhos e Tarefas e só com card; seção de baixo removida; seção aberta no modo lista; altura máxima com rolagem interna a partir de `md`; sem mudança em contrato, SDK ou API |
 | develop | done    | 2026-11-30 12:40 | develop/handoff.md | Coluna Não prontas derivada, seção de baixo removida, altura máxima com rolagem a partir de `md`; typecheck, `pnpm check` e 804 testes do app passando |
-| review  | pending | -                | -               | -                |
+| review  | done    | 2026-11-30 12:48 | review/review.md | Sem bloqueante e sem correção de código; corte de MVP conferido no código; typecheck, `pnpm check` (959 arquivos) e `apiErrorCodes` (2 testes) limpos; 8 itens para o `/test`, a começar pelo arraste até o fim de Tarefas em 1280×600 |
 | test    | pending | -                | -               | -                |
 | observe | pending | -                | -               | - (opcional)     |
 
