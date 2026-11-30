@@ -60,6 +60,7 @@ const card = (overrides: Partial<CardDTO> = {}): CardDTO => ({
     lastRun: null,
     pullRequest: null,
     pullRequestError: null,
+    pullRequestSyncedAt: null,
     doneBySync: false,
     cycleId: null,
     reworkLoops: 0,

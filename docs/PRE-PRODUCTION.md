@@ -104,6 +104,13 @@ gera.
 
 - [x] GitHub App criado na conta ou organização dona dos repositórios (Settings → Developer settings → GitHub Apps → New GitHub App). É um App próprio do board, separado do Claude GitHub App
 - [x] Permissões de repositório: Metadata (read), Contents (read), Pull requests (read & write), Issues (read), Checks (read)
+- [ ] Subir **Contents** de `Read` para `Read and write` (Permissions & events → Repository permissions). O
+  merge e o "Atualizar com a base" da PR dependem dela. Cada instalação tem de aceitar a permissão nova
+  (Settings → Applications → Installed GitHub Apps → Review request); até lá os dois respondem
+  `GITHUB_APP_PERMISSION_MISSING`. Risco e mitigação (instalação repositório a repositório, proteção na
+  branch base) em [`docs/board/ACCESS.md`](board/ACCESS.md)
+- [ ] Conferir que o token de instalação aceita a mutation GraphQL `markPullRequestReadyForReview` com
+  `Pull requests: write` (a documentação do GitHub diz que sim; não medido)
 - [x] Nenhum evento extra marcado. O `installation_repositories` chega a todo GitHub App sem precisar assinar
 - [ ] Conferir no App (Permissions & events → Repository permissions) que `Pull requests` está mesmo em
   `Read and write`. O item acima foi marcado antes de existir código que escrevesse no GitHub; até a
@@ -119,6 +126,9 @@ gera.
   card em Concluído. Também conferir se `check_suite.completed` do GitHub Actions chega ao App (a
   documentação diz que sim para quem tem `Checks: read`; não medido). Em repositório privado de conta Free o
   GitHub não aceita rascunho: o board abre pronta para review e avisa na linha do tempo
+- [ ] Conferir num repositório de teste, com o webhook desligado: uma PR mergeada no GitHub leva o card a
+  Concluído na leitura seguinte do board (a conferência cobre a entrega perdida); "Atualizar com main" cria o
+  commit de merge e o CI roda de novo; "Fazer merge" aparece no GitHub como `<app>[bot]`
 - [x] Webhook URL `https://<host-da-api>/github/webhook`, content type `application/json`, com um segredo gerado por `openssl rand -hex 32`
 - [ ] Chave privada gerada no App (Credentials → Key pairs → New key), `.pem` baixado e guardado só no gerenciador de segredos
 - [x] `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY` (com as quebras de linha escapadas como `\n`) e `GITHUB_WEBHOOK_SECRET` nas variáveis da `apps/api` na Vercel. Nunca na `apps/app`

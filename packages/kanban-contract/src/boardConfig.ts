@@ -44,9 +44,18 @@ export const specAuthoringConfigSchema = z
     })
     .prefault({});
 
+export const PULL_REQUEST_MERGE_METHODS = [
+    "merge",
+    "squash",
+    "rebase",
+] as const;
+export type PullRequestMergeMethod =
+    (typeof PULL_REQUEST_MERGE_METHODS)[number];
+
 /** The stage that has it is the one where the board opens the card's pull request. */
 export const stagePullRequestSchema = z.object({
     draft: z.boolean().default(true),
+    mergeMethod: z.enum(PULL_REQUEST_MERGE_METHODS).default("merge"),
 });
 
 export const stageConfigSchema = z.object({
@@ -60,6 +69,7 @@ export const stageConfigSchema = z.object({
     approval: stageApprovalSchema.default("none"),
     onRework: z.string().regex(STAGE_KEY).optional(),
     onPrComment: z.string().regex(SLASH_COMMAND).optional(),
+    onConflict: z.string().regex(SLASH_COMMAND).optional(),
     pullRequest: stagePullRequestSchema.optional(),
 });
 

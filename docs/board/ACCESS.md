@@ -14,8 +14,8 @@ Um GitHub App próprio, separado do Claude GitHub App (que as sessões do Claude
 | Permissão do App | Para quê |
 |------------------|----------|
 | Metadata: read | Consultar a permissão de cada membro no repositório |
-| Contents: read | Ler `.kanban/board.yml`, `specs/` e `docs/features/` |
-| Pull requests: read & write | Abrir a PR do card na coluna Aguardando PR (`POST /repos/{o}/{r}/pulls`) e achar a PR aberta da branch |
+| Contents: read & write | Ler `.kanban/board.yml`, `specs/` e `docs/features/`; atualizar a branch da PR com a base (`PUT /repos/{o}/{r}/pulls/{n}/update-branch`) e fazer o merge (`PUT /repos/{o}/{r}/pulls/{n}/merge`) |
+| Pull requests: read & write | Abrir a PR do card na coluna Aguardando PR (`POST /repos/{o}/{r}/pulls`), ler a PR por número ou por branch, tirar o rascunho (mutation GraphQL `markPullRequestReadyForReview`) e conferir se está atrás da base |
 | Issues: read | Comentários gerais da PR |
 | Checks: read | Estado do CI da PR |
 | Webhooks | `pull_request`, `pull_request_review`, `issue_comment`, `check_suite` (estado da PR do card) e `installation_repositories` (chega sem assinar). `member` e `pull_request_review_comment` ficam de fora: o primeiro exige Administration, e o segundo repetiria cada comentário que já chega dentro do `pull_request_review` |
@@ -23,6 +23,17 @@ Um GitHub App próprio, separado do Claude GitHub App (que as sessões do Claude
 Sem `Pull requests: write` no repositório, o GitHub responde 403 ao criar a PR. O board grava
 `GITHUB_APP_PERMISSION_MISSING` no card, que mostra o erro e o botão "Tentar de novo"
 (`POST /boards/:id/cards/:slug/pull-request`, papel `operator` ou acima); nada responde 500.
+
+Contents: write é a permissão mais larga que o App passa a ter: com ela o token de instalação consegue
+escrever em qualquer branch não protegida do repositório, não só atualizar a da PR. O board só chama
+`update-branch` e `merge`, sempre com a cabeça esperada (`expected_head_sha` e `sha`), mas a permissão é do
+App inteiro. Duas mitigações: instalar o App repositório a repositório, e proteger a branch base (revisão
+obrigatória ou checks exigidos), que o GitHub aplica também ao merge feito pelo App. Sem Contents: write, o
+merge e a atualização respondem `GITHUB_APP_PERMISSION_MISSING` e o resto do board segue funcionando.
+
+As ações da PR (marcar pronta, atualizar com a base, resolver conflitos e fazer merge) exigem o papel
+`operator` ou acima, conferido na API em cada rota; "Sincronizar agora" vale para qualquer membro. O merge sai
+no GitHub como `<app>[bot]`; a linha do tempo do card diz quem clicou.
 
 A permissão de um membro vem de `GET /repos/{owner}/{repo}/collaborators/{username}/permission` com o token de instalação. O campo `role_name` (`read`, `triage`, `write`, `maintain`, `admin`) é o `GithubRepoRole` do `@repo/kanban-contract`; usuário sem acesso vira `none`.
 

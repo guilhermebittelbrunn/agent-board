@@ -294,7 +294,11 @@ describe("tick with the board counters", () => {
     it("does not query the runs of a board with no live run", async () => {
         store.runs = [runFixture({ id: "stale" })];
 
-        await tick(board, NOW, { revision: 3, activeRunCount: 0 });
+        await tick(board, NOW, {
+            revision: 3,
+            activeRunCount: 0,
+            pullRequestCheckedAt: null,
+        });
 
         expect(listActiveMock).not.toHaveBeenCalled();
         expect(reconcileMock).not.toHaveBeenCalled();
@@ -303,7 +307,11 @@ describe("tick with the board counters", () => {
     it("queries the runs when the board has live runs, and leaves a matching count alone", async () => {
         store.runs = [runFixture({ id: "live" })];
 
-        await tick(board, NOW, { revision: 3, activeRunCount: 1 });
+        await tick(board, NOW, {
+            revision: 3,
+            activeRunCount: 1,
+            pullRequestCheckedAt: null,
+        });
 
         expect(listActiveMock).toHaveBeenCalledTimes(1);
         expect(reconcileMock).not.toHaveBeenCalled();
@@ -312,7 +320,11 @@ describe("tick with the board counters", () => {
     it("queries the runs of a board written before the count, and writes it back", async () => {
         store.runs = [];
 
-        await tick(board, NOW, { revision: null, activeRunCount: null });
+        await tick(board, NOW, {
+            revision: null,
+            activeRunCount: null,
+            pullRequestCheckedAt: null,
+        });
 
         expect(listActiveMock).toHaveBeenCalledTimes(1);
         expect(reconcileMock).toHaveBeenCalledWith(board.id);
@@ -321,7 +333,11 @@ describe("tick with the board counters", () => {
     it("writes back a count that disagrees with the runs read", async () => {
         store.runs = [runFixture({ id: "a" }), runFixture({ id: "b" })];
 
-        await tick(board, NOW, { revision: 7, activeRunCount: 1 });
+        await tick(board, NOW, {
+            revision: 7,
+            activeRunCount: 1,
+            pullRequestCheckedAt: null,
+        });
 
         expect(reconcileMock).toHaveBeenCalledWith(board.id);
     });

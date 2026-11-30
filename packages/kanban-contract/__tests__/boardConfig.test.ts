@@ -207,6 +207,7 @@ describe("pull request stage", () => {
         expect(result.success).toBe(true);
         expect(result.data?.stages.at(-1)?.pullRequest).toEqual({
             draft: true,
+            mergeMethod: "merge",
         });
         expect(result.data?.stages[0]?.pullRequest).toBeUndefined();
         expect(result.data?.limits.maxPrCommentRunsPerHour).toBe(
@@ -280,5 +281,38 @@ describe("pull request stage", () => {
                 ])
             )
         ).toEqual(["pull_request_stage_not_last"]);
+    });
+});
+
+describe("pull request stage settings", () => {
+    const parse = (stage: Record<string, unknown>) =>
+        parseBoardConfig({
+            ...minimalConfig,
+            stages: [
+                ...minimalConfig.stages,
+                { key: "pr", column: "PR", command: "/observe", ...stage },
+            ],
+        });
+
+    it("defaults the merge method to merge", () => {
+        const result = parse({ pullRequest: {} });
+        expect(result.success && result.data.stages[3]?.pullRequest).toEqual({
+            draft: true,
+            mergeMethod: "merge",
+        });
+    });
+
+    it("accepts squash and refuses an unknown method", () => {
+        expect(parse({ pullRequest: { mergeMethod: "squash" } }).success).toBe(
+            true
+        );
+        expect(
+            parse({ pullRequest: { mergeMethod: "fast-forward" } }).success
+        ).toBe(false);
+    });
+
+    it("accepts onConflict only as a slash command", () => {
+        expect(parse({ onConflict: "/resolve-conflicts" }).success).toBe(true);
+        expect(parse({ onConflict: "resolve" }).success).toBe(false);
     });
 });

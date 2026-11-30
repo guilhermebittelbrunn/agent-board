@@ -59,6 +59,7 @@ export const runCard = (
     lastRun: null,
     pullRequest: null,
     pullRequestError: null,
+    pullRequestSyncedAt: null,
     doneBySync: false,
     cycleId: null,
     reworkLoops: 0,

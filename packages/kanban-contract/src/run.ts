@@ -30,6 +30,7 @@ export const RUN_TRIGGERS = [
     "answer",
     "transition",
     "pr_comment",
+    "pr_conflict",
     "cycle",
     "retry",
 ] as const;

@@ -40,6 +40,8 @@ export type BoardBacklogSyncInput = Omit<BoardBacklogSyncDTO, "syncedAt"> & {
 export type BoardSyncState = {
     revision: number | null;
     activeRunCount: number | null;
+    /** Last pull request check of the board; `null` before the first one. */
+    pullRequestCheckedAt: Date | null;
 };
 
 const asCounter = (value: unknown): number | null =>
@@ -52,6 +54,10 @@ export const toBoardSyncState = (
 ): BoardSyncState => ({
     revision: asCounter(row.revision),
     activeRunCount: asCounter(row.activeRunCount),
+    pullRequestCheckedAt:
+        row.pullRequestCheckedAt == null
+            ? null
+            : new Date(normalizeFirestoreInstant(row.pullRequestCheckedAt)),
 });
 
 const PERSISTED_KEYS = [

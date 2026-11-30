@@ -55,6 +55,31 @@ class BoardRepository extends BaseRepository<BoardDTO> {
         };
     }
 
+    /** Writes the check instant only if the last one is older than `intervalMs`; never moves the revision. */
+    async claimPullRequestCheck(
+        boardId: string,
+        now: Date,
+        intervalMs: number
+    ): Promise<boolean> {
+        if (!isUsableDocumentId(boardId)) {
+            return false;
+        }
+        const ref = this.db.collection(this.table).doc(boardId);
+        return await this.db.runTransaction(async (transaction) => {
+            const snapshot = await transaction.get(ref);
+            const data = snapshot.data();
+            if (!(snapshot.exists && data) || data.deletedAt != null) {
+                return false;
+            }
+            const last = toBoardSyncState(data).pullRequestCheckedAt;
+            if (last !== null && now.getTime() - last.getTime() < intervalMs) {
+                return false;
+            }
+            transaction.update(ref, { pullRequestCheckedAt: now });
+            return true;
+        });
+    }
+
     /** The boards behind these ids, skipping the ones that are gone. */
     async listByIds(ids: string[]): Promise<BoardDTO[]> {
         const usable = [...new Set(ids)].filter((id) => isUsableDocumentId(id));

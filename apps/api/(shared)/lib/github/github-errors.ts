@@ -6,7 +6,9 @@ export type GithubApiErrorKind =
     | "credentials_rejected"
     | "unavailable"
     | "permission_denied"
-    | "unprocessable";
+    | "unprocessable"
+    | "head_changed"
+    | "not_mergeable";
 
 export class GithubApiError extends Error {
     readonly kind: GithubApiErrorKind;
@@ -51,6 +53,14 @@ const RESPONSES: Record<GithubApiErrorKind, { code: string; status: number }> =
         unprocessable: {
             code: "GITHUB_PULL_REQUEST_REJECTED",
             status: HTTP_STATUS.UNPROCESSABLE_ENTITY,
+        },
+        head_changed: {
+            code: "PULL_REQUEST_HEAD_CHANGED",
+            status: HTTP_STATUS.CONFLICT,
+        },
+        not_mergeable: {
+            code: "PULL_REQUEST_NOT_MERGEABLE",
+            status: HTTP_STATUS.CONFLICT,
         },
     };
 

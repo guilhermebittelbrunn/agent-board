@@ -52,7 +52,7 @@ export type CardSpecApprovalDTO = {
 /** The card's pull request as the screen sees it; who runs the comment command stays in the API. */
 export type CardPullRequestDTO = Omit<
     CardPullRequest,
-    "dispatchAs" | "commentRunsAt" | "unhandledCommentAt"
+    "dispatchAs" | "commentRunsAt" | "unhandledCommentAt" | "nodeId"
 > & {
     checksSummary: PullRequestChecksSummary;
     reviewsSummary: PullRequestReviewState | null;
@@ -98,6 +98,8 @@ export type CardDTO = {
     lastRun: CardLastRunDTO | null;
     pullRequest: CardPullRequestDTO | null;
     pullRequestError: CardPullRequestErrorDTO | null;
+    /** Last time the pull request was checked on GitHub and the card showed it; `null` before the first. */
+    pullRequestSyncedAt: string | null;
     /** The cycle the card runs in; `null` outside a cycle. */
     cycleId: string | null;
     movedAt: string | null;
@@ -106,6 +108,9 @@ export type CardDTO = {
     updatedAt: string;
     deletedAt: string | null;
 };
+
+/** `expectedHeadSha` is the head the person saw; the API refuses if the branch moved since. */
+export type PullRequestActionRequest = { expectedHeadSha: string };
 
 /** What the app knows of the board's cards; sent back to read only what changed since. */
 export type CardListCursor = { revision: number | null; since: string };

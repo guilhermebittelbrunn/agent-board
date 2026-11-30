@@ -12,10 +12,20 @@ import { CardPullRequest } from "@/app/[locale]/(authenticated)/(common)/(pages)
 import { cardRunReason } from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/cardRunReason";
 import { runCard } from "./runCardFixtures";
 
-const { mutateMock, pending } = vi.hoisted(() => ({
-    mutateMock: vi.fn(),
-    pending: { value: false },
-}));
+const { mutateMock, pending, actions } = vi.hoisted(() => {
+    const action = () => ({ mutate: vi.fn(), isPending: false });
+    return {
+        mutateMock: vi.fn(),
+        pending: { value: false },
+        actions: {
+            syncPullRequestMutation: action(),
+            markPullRequestReadyMutation: action(),
+            updatePullRequestBranchMutation: action(),
+            mergePullRequestMutation: action(),
+            resolvePullRequestConflictsMutation: action(),
+        },
+    };
+});
 
 vi.mock(
     "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(hooks)/useBoardCardCrud",
@@ -25,6 +35,7 @@ vi.mock(
                 mutate: mutateMock,
                 isPending: pending.value,
             },
+            ...actions,
         }),
     })
 );
@@ -49,7 +60,8 @@ const parsed = parseBoardConfig({
             column: "Aguardando PR",
             command: "/observe",
             onPrComment: "/mediate",
-            pullRequest: {},
+            onConflict: "/resolve-conflicts",
+            pullRequest: { mergeMethod: "squash" },
         },
     ],
 });
@@ -57,11 +69,21 @@ if (!parsed.success) {
     throw new Error("invalid config");
 }
 const PR_CONFIG = parsed.data;
+const CONFIG_WITHOUT_CONFLICT_COMMAND = {
+    ...PR_CONFIG,
+    stages: PR_CONFIG.stages.map((stage) => ({
+        ...stage,
+        onConflict: undefined,
+    })),
+};
 
-const board = (role: "operator" | "viewer" = "operator") =>
+const board = (
+    role: "operator" | "viewer" = "operator",
+    config: BoardViewDTO["config"] = PR_CONFIG
+) =>
     ({
         id: "b",
-        config: PR_CONFIG,
+        config,
         access: { effectiveRole: role },
     }) as unknown as BoardViewDTO;
 
@@ -81,6 +103,8 @@ const pullRequest = (
     openedByBoard: true,
     closedAt: null,
     closedByLogin: null,
+    mergeability: "clean",
+    behindBy: 0,
     checks: [],
     reviews: [],
     checksSummary: "pending",
@@ -90,15 +114,19 @@ const pullRequest = (
 });
 
 const MERGE_NOTE =
-    "O merge é sempre seu. Quando a PR for mergeada, o card vai para Concluído.";
+    "O board nunca mergeia sozinho: o merge só acontece quando alguém clica em Fazer merge. Quando a PR for mergeada, o card vai para Concluído.";
 
 const prCard = (overrides: Partial<CardDTO> = {}) =>
     runCard("login", { stageKey: "pr", ...overrides });
 
-const draw = (card: CardDTO, role: "operator" | "viewer" = "operator") =>
+const draw = (
+    card: CardDTO,
+    role: "operator" | "viewer" = "operator",
+    config: BoardViewDTO["config"] = PR_CONFIG
+) =>
     render(
         <CardPullRequest
-            board={board(role)}
+            board={board(role, config)}
             boardsDictionary={boardsDictionary}
             card={card}
         />
@@ -107,6 +135,10 @@ const draw = (card: CardDTO, role: "operator" | "viewer" = "operator") =>
 beforeEach(() => {
     mutateMock.mockReset();
     pending.value = false;
+    for (const mutation of Object.values(actions)) {
+        mutation.mutate.mockReset();
+        mutation.isPending = false;
+    }
 });
 afterEach(cleanup);
 
@@ -134,11 +166,7 @@ describe("CardPullRequest", () => {
         ).toBeTruthy();
         expect(screen.getByText("Nenhum check concluído ainda")).toBeTruthy();
         expect(screen.getByText("Nenhuma review ainda")).toBeTruthy();
-        expect(
-            screen.getByText(
-                "O merge é sempre seu. Quando a PR for mergeada, o card vai para Concluído."
-            )
-        ).toBeTruthy();
+        expect(screen.getByText(MERGE_NOTE)).toBeTruthy();
     });
 
     it("lists checks with the summary and reviews by person", () => {
@@ -280,6 +308,237 @@ describe("CardPullRequest", () => {
                 },
             }),
             "viewer"
+        );
+
+        expect(
+            screen.queryByRole("button", { name: "Tentar de novo" })
+        ).toBeNull();
+        expect(
+            screen.getByRole("button", { name: "Sincronizar agora" })
+        ).toBeTruthy();
+    });
+});
+
+describe("CardPullRequest state, sync and actions", () => {
+    const SHA_LENGTH = 40;
+    const SHA = "a".repeat(SHA_LENGTH);
+    const open = (extra: Partial<CardPullRequestDTO> = {}) =>
+        pullRequest({
+            headSha: SHA,
+            draft: false,
+            checksSummary: "success",
+            checks: [
+                {
+                    app: "ci",
+                    name: "CI",
+                    conclusion: "success",
+                    headSha: SHA,
+                    at: "2026-11-27T10:00:00.000Z",
+                },
+            ],
+            ...extra,
+        });
+    const button = (name: string) => screen.queryByRole("button", { name });
+
+    it.each([
+        [{ mergeability: "clean" as const }, "Em dia com main"],
+        [
+            { mergeability: "behind" as const, behindBy: 2 },
+            "Atrás de main por 2 commits",
+        ],
+        [
+            { mergeability: "behind" as const, behindBy: 1 },
+            "Atrás de main por 1 commit",
+        ],
+        [{ mergeability: "conflict" as const }, "Em conflito com main"],
+        [
+            { mergeability: "unknown" as const },
+            "Calculando se dá para mergear…",
+        ],
+        [
+            { mergeability: "blocked" as const },
+            "Bloqueada pelas regras do repositório",
+        ],
+    ])("shows the update state %o as %s", (extra, text) => {
+        draw(prCard({ pullRequest: open(extra) }));
+
+        expect(screen.getByText(text)).toBeTruthy();
+    });
+
+    it("shows when the pull request was checked, and that it never was", () => {
+        draw(
+            prCard({
+                pullRequest: open(),
+                pullRequestSyncedAt: "2026-11-27T10:05:00.000Z",
+            })
+        );
+        expect(
+            screen.getByText("Conferido às em-2026-11-27T10:05:00.000Z")
+        ).toBeTruthy();
+
+        cleanup();
+        draw(prCard({ pullRequest: open() }));
+        expect(screen.getByText("Ainda não conferido no GitHub")).toBeTruthy();
+    });
+
+    it("lets a viewer sync but shows no action", () => {
+        const card = prCard({ pullRequest: open({ draft: true }) });
+        draw(card, "viewer");
+
+        fireEvent.click(button("Sincronizar agora") as HTMLElement);
+
+        expect(actions.syncPullRequestMutation.mutate).toHaveBeenCalledWith(
+            card
+        );
+        expect(button("Fazer merge")).toBeNull();
+        expect(button("Marcar como pronta para review")).toBeNull();
+    });
+
+    it("shows the sync label while syncing and blocks the button", () => {
+        actions.syncPullRequestMutation.isPending = true;
+        draw(prCard({ pullRequest: open() }));
+
+        expect(button("Sincronizando…")?.hasAttribute("disabled")).toBe(true);
+    });
+
+    it("marks a draft ready and disables the merge with the reason", () => {
+        const card = prCard({ pullRequest: open({ draft: true }) });
+        draw(card);
+
+        expect((button("Fazer merge") as HTMLButtonElement).disabled).toBe(
+            true
+        );
+        expect(
+            screen.getByText(apiErrors.PULL_REQUEST_NOT_MERGEABLE)
+        ).toBeTruthy();
+        fireEvent.click(
+            button("Marcar como pronta para review") as HTMLElement
+        );
+        expect(
+            actions.markPullRequestReadyMutation.mutate
+        ).toHaveBeenCalledWith(card);
+    });
+
+    it("offers the update only when behind and calls it", () => {
+        const card = prCard({
+            pullRequest: open({ mergeability: "behind", behindBy: 2 }),
+        });
+        draw(card);
+
+        fireEvent.click(button("Atualizar com main") as HTMLElement);
+
+        expect(
+            actions.updatePullRequestBranchMutation.mutate
+        ).toHaveBeenCalledWith(card);
+        cleanup();
+        draw(prCard({ pullRequest: open() }));
+        expect(button("Atualizar com main")).toBeNull();
+    });
+
+    it("disables the merge while the checks do not pass", () => {
+        draw(
+            prCard({
+                pullRequest: open({
+                    checks: [
+                        {
+                            app: "ci",
+                            name: "CI",
+                            conclusion: "failure",
+                            headSha: SHA,
+                            at: "2026-11-27T10:00:00.000Z",
+                        },
+                    ],
+                    checksSummary: "failure",
+                }),
+            })
+        );
+
+        expect((button("Fazer merge") as HTMLButtonElement).disabled).toBe(
+            true
+        );
+        expect(
+            screen.getByText(apiErrors.PULL_REQUEST_CHECKS_NOT_PASSING)
+        ).toBeTruthy();
+    });
+
+    it("asks for confirmation with the method before merging, and only then merges", () => {
+        const card = prCard({ pullRequest: open() });
+        draw(card);
+
+        fireEvent.click(button("Fazer merge") as HTMLElement);
+
+        expect(screen.getByText("Fazer merge da PR #12?")).toBeTruthy();
+        expect(
+            screen.getByText(
+                "O GitHub faz o squash de feat/login em main. O card vai para Concluído."
+            )
+        ).toBeTruthy();
+        expect(actions.mergePullRequestMutation.mutate).not.toHaveBeenCalled();
+
+        const confirm = screen
+            .getAllByRole("button", { name: "Fazer merge" })
+            .at(-1) as HTMLElement;
+        fireEvent.click(confirm);
+
+        expect(actions.mergePullRequestMutation.mutate).toHaveBeenCalledWith(
+            card
+        );
+    });
+
+    it("cancelling the confirmation merges nothing", () => {
+        draw(prCard({ pullRequest: open() }));
+
+        fireEvent.click(button("Fazer merge") as HTMLElement);
+        fireEvent.click(button("Cancelar") as HTMLElement);
+
+        expect(actions.mergePullRequestMutation.mutate).not.toHaveBeenCalled();
+    });
+
+    it("offers the conflict resolution only with a conflict and a declared command", () => {
+        const card = prCard({
+            pullRequest: open({ mergeability: "conflict" }),
+        });
+        draw(card);
+
+        fireEvent.click(button("Resolver conflitos") as HTMLElement);
+        expect(
+            actions.resolvePullRequestConflictsMutation.mutate
+        ).toHaveBeenCalledWith(card);
+
+        cleanup();
+        draw(card, "operator", CONFIG_WITHOUT_CONFLICT_COMMAND);
+        expect(screen.getByText("Em conflito com main")).toBeTruthy();
+        expect(button("Resolver conflitos")).toBeNull();
+    });
+
+    it("disables every action with a live run, keeping the sync available", () => {
+        draw(
+            prCard({
+                activeRunId: "run-1",
+                pullRequest: open({ draft: true }),
+            })
+        );
+
+        expect((button("Fazer merge") as HTMLButtonElement).disabled).toBe(
+            true
+        );
+        expect(
+            (button("Marcar como pronta para review") as HTMLButtonElement)
+                .disabled
+        ).toBe(true);
+        expect(screen.getAllByText(apiErrors.CARD_RUN_ACTIVE).length).toBe(2);
+        expect(
+            (button("Sincronizar agora") as HTMLButtonElement).disabled
+        ).toBe(false);
+    });
+
+    it("shows no state, action or sync for a merged pull request", () => {
+        draw(
+            prCard({
+                lane: "done",
+                stageKey: null,
+                pullRequest: pullRequest({ state: "merged" }),
+            })
         );
 
         expect(screen.queryByRole("button")).toBeNull();

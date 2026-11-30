@@ -384,4 +384,62 @@ describe("cardMapper pull request", () => {
         expect(dto.pullRequest).not.toHaveProperty("unhandledCommentAt");
         expect(JSON.stringify(dto)).not.toContain("p-secret-id");
     });
+
+    it("reads the sync fields of a document written before them with their defaults", () => {
+        const card = cardMapper.toDTO({
+            id: "b__x",
+            boardId: "b",
+            slug: "x",
+            pullRequest: stored,
+        });
+
+        expect(card.pullRequest).toMatchObject({
+            nodeId: null,
+            mergeability: "unknown",
+            behindBy: null,
+        });
+        expect(card.pullRequestSyncedAt).toBeNull();
+        expect(card.pullRequestCheckedAt).toBeNull();
+    });
+
+    it("reads the sync fields and keeps the node id and the check instant in the API", () => {
+        const card = cardMapper.toDTO({
+            id: "b__x",
+            boardId: "b",
+            slug: "x",
+            pullRequest: {
+                ...stored,
+                nodeId: "PR_secret_node",
+                mergeability: "behind",
+                behindBy: 2,
+            },
+            pullRequestSyncedAt: Timestamp.fromDate(new Date(AT)),
+            pullRequestCheckedAt: Timestamp.fromDate(new Date(AT)),
+        });
+        const dto = toCardDTO(card);
+
+        expect(card.pullRequest).toMatchObject({
+            nodeId: "PR_secret_node",
+            mergeability: "behind",
+            behindBy: 2,
+        });
+        expect(dto.pullRequest).toMatchObject({
+            mergeability: "behind",
+            behindBy: 2,
+        });
+        expect(dto.pullRequestSyncedAt).toBe(AT);
+        expect(dto).not.toHaveProperty("pullRequestCheckedAt");
+        expect(JSON.stringify(dto)).not.toContain("PR_secret_node");
+    });
+
+    it("falls back to unknown for a mergeability the contract does not know", () => {
+        const card = cardMapper.toDTO({
+            id: "b__x",
+            boardId: "b",
+            slug: "x",
+            pullRequest: { ...stored, mergeability: "weird" },
+        });
+
+        expect(card.pullRequest?.mergeability).toBe("unknown");
+    });
 });

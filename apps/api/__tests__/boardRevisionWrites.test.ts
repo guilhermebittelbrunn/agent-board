@@ -14,6 +14,9 @@ vi.mock("server-only", () => ({}));
 const { cardRepository } = await import(
     "@/(shared)/repositories/card.repository"
 );
+const { boardRepository } = await import(
+    "@/(shared)/repositories/board.repository"
+);
 const { cardEventRepository } = await import(
     "@/(shared)/repositories/card-event.repository"
 );
@@ -280,5 +283,133 @@ describe("live run count", () => {
 
         expect(await runRepository.reconcileActiveCount(BOARD_ID)).toBe(2);
         expect(fake.documents.get(BOARD_PATH)?.activeRunCount).toBe(2);
+    });
+});
+
+describe("pull request check writes", () => {
+    const SYNC_FLOOR_MS = 5000;
+    const WITHIN_FLOOR_MS = 2000;
+    const PAST_FLOOR_MS = 6000;
+    const BOARD_INTERVAL_MS = 60_000;
+    const WITHIN_INTERVAL_MS = 30_000;
+    const PAST_INTERVAL_MS = 61_000;
+    const OPEN_PULL_REQUEST = {
+        number: 12,
+        state: "open",
+        title: "Busca",
+        draft: true,
+        headRef: "feat/a",
+        baseRef: "main",
+        openedAt: AT,
+    };
+    const id = `${BOARD_ID}__a`;
+
+    it("revises when the update carries the synced instant", async () => {
+        seedCard("a", { lane: "stage", stageKey: "pr" });
+        const syncedAt = new Date("2026-11-30T10:00:00.000Z");
+
+        await cardRepository.updatePullRequest(id, () => ({
+            pullRequestSyncedAt: syncedAt,
+        }));
+
+        expect(revised(boardWrites()[0])).toBe(true);
+        expect(fake.documents.get(cardPath("a"))).toMatchObject({
+            pullRequestSyncedAt: syncedAt,
+        });
+        expect(
+            (fake.documents.get(cardPath("a"))?.updatedAt as Date).getTime()
+        ).toBeGreaterThan(AT.getTime());
+    });
+
+    it("claims the card check without touching updatedAt or the revision", async () => {
+        seedCard("a", { lane: "stage", stageKey: "pr" });
+        const now = new Date("2026-11-30T10:00:00.000Z");
+
+        expect(
+            await cardRepository.claimPullRequestSync(id, now, SYNC_FLOOR_MS)
+        ).toBe(true);
+        expect(
+            await cardRepository.claimPullRequestSync(
+                id,
+                new Date(now.getTime() + WITHIN_FLOOR_MS),
+                SYNC_FLOOR_MS
+            )
+        ).toBe(false);
+        expect(
+            await cardRepository.claimPullRequestSync(
+                id,
+                new Date(now.getTime() + PAST_FLOOR_MS),
+                SYNC_FLOOR_MS
+            )
+        ).toBe(true);
+
+        expect(boardWrites()).toEqual([]);
+        expect(fake.documents.get(cardPath("a"))?.updatedAt).toEqual(AT);
+    });
+
+    it("marks a batch of cards as checked without touching the board or updatedAt", async () => {
+        seedCard("a", { lane: "stage", stageKey: "pr" });
+        seedCard("b", { lane: "stage", stageKey: "pr" });
+        const now = new Date("2026-11-30T10:00:00.000Z");
+
+        await cardRepository.markPullRequestChecked(
+            [id, `${BOARD_ID}__b`],
+            now
+        );
+
+        expect(boardWrites()).toEqual([]);
+        for (const slug of ["a", "b"]) {
+            expect(fake.documents.get(cardPath(slug))).toMatchObject({
+                pullRequestCheckedAt: now,
+                updatedAt: AT,
+            });
+        }
+    });
+
+    it("lists the live cards of one stage lane", async () => {
+        seedCard("a", {
+            lane: "stage",
+            stageKey: "pr",
+            pullRequest: OPEN_PULL_REQUEST,
+        });
+        seedCard("b", { lane: "stage", stageKey: "pr", deletedAt: AT });
+        seedCard("c", { lane: "stage", stageKey: "review" });
+
+        const listed = await cardRepository.listByStage(BOARD_ID, "pr");
+
+        expect(listed.map((card) => card.slug)).toEqual(["a"]);
+    });
+
+    it("claims the board interval once, never moving the revision", async () => {
+        const now = new Date("2026-11-30T10:00:00.000Z");
+
+        expect(
+            await boardRepository.claimPullRequestCheck(
+                BOARD_ID,
+                now,
+                BOARD_INTERVAL_MS
+            )
+        ).toBe(true);
+        expect(
+            await boardRepository.claimPullRequestCheck(
+                BOARD_ID,
+                new Date(now.getTime() + WITHIN_INTERVAL_MS),
+                BOARD_INTERVAL_MS
+            )
+        ).toBe(false);
+        expect(
+            await boardRepository.claimPullRequestCheck(
+                BOARD_ID,
+                new Date(now.getTime() + PAST_INTERVAL_MS),
+                BOARD_INTERVAL_MS
+            )
+        ).toBe(true);
+
+        expect(
+            boardWrites().every((write) => write.data.revision === undefined)
+        ).toBe(true);
+        expect(fake.documents.get(BOARD_PATH)?.pullRequestCheckedAt).toEqual(
+            new Date(now.getTime() + PAST_INTERVAL_MS)
+        );
     });
 });

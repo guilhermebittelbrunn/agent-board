@@ -1,4 +1,5 @@
 import type { CardPullRequest } from "@repo/kanban-contract";
+import { normalizeFirestoreInstant } from "@repo/shared/utils";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import type { QuerySnapshot } from "firebase-admin/firestore";
 import { isUsableDocumentId } from "@/(shared)/lib/pagination";
@@ -37,6 +38,8 @@ export type CardMovePatch = {
 export type CardPullRequestPatch = {
     pullRequest?: CardPullRequest | null;
     pullRequestError?: { code: string; at: Date } | null;
+    /** The check that the screen shows as "checked at"; moves the board revision with the rest. */
+    pullRequestSyncedAt?: Date;
 };
 
 export type CardMoveResult =
@@ -82,6 +85,9 @@ const canRelocate = (
 /** Firestore refuses a batch with more than 500 writes; one slot goes to the board revision. */
 const BATCH_SIZE = 499;
 
+const toMillis = (value: unknown): number =>
+    new Date(normalizeFirestoreInstant(value)).getTime();
+
 const boardIdOf = (data: Record<string, unknown>): string =>
     String(data.boardId ?? "");
 
@@ -103,6 +109,68 @@ class CardRepository extends BaseRepository<CardRecord> {
         return snapshot.docs.map((docSnap) =>
             this.toDTO(docSnap.id, docSnap.data() as Record<string, unknown>)
         );
+    }
+
+    /** Two equalities, served without a composite index; deleted cards and other lanes are filtered here. */
+    async listByStage(
+        boardId: string,
+        stageKey: string
+    ): Promise<CardRecord[]> {
+        const snapshot = await this.db
+            .collection(this.table)
+            .where("boardId", "==", boardId)
+            .where("stageKey", "==", stageKey)
+            .get();
+        return snapshot.docs
+            .map((docSnap) =>
+                this.toDTO(
+                    docSnap.id,
+                    docSnap.data() as Record<string, unknown>
+                )
+            )
+            .filter((card) => card.deletedAt === null && card.lane === "stage");
+    }
+
+    /**
+     * Writes the check instant only if the last one is older than `floorMs`. It touches neither
+     * `updatedAt` nor the board revision: the screen never shows this field.
+     */
+    async claimPullRequestSync(
+        id: string,
+        now: Date,
+        floorMs: number
+    ): Promise<boolean> {
+        if (!isUsableDocumentId(id)) {
+            return false;
+        }
+        const ref = this.db.collection(this.table).doc(id);
+        return await this.db.runTransaction(async (transaction) => {
+            const snapshot = await transaction.get(ref);
+            const data = snapshot.data();
+            if (!(snapshot.exists && data) || data.deletedAt != null) {
+                return false;
+            }
+            const last = data.pullRequestCheckedAt;
+            if (last != null && now.getTime() - toMillis(last) < floorMs) {
+                return false;
+            }
+            transaction.update(ref, { pullRequestCheckedAt: now });
+            return true;
+        });
+    }
+
+    /** One batch; neither `updatedAt` nor the board revision moves. */
+    async markPullRequestChecked(ids: string[], now: Date): Promise<void> {
+        const usable = ids.filter(isUsableDocumentId);
+        for (let start = 0; start < usable.length; start += BATCH_SIZE) {
+            const batch = this.db.batch();
+            for (const id of usable.slice(start, start + BATCH_SIZE)) {
+                batch.update(this.db.collection(this.table).doc(id), {
+                    pullRequestCheckedAt: now,
+                });
+            }
+            await batch.commit();
+        }
     }
 
     /**
@@ -196,6 +264,9 @@ class CardRepository extends BaseRepository<CardRecord> {
                 ...(patch.pullRequestError === undefined
                     ? {}
                     : { pullRequestError: patch.pullRequestError }),
+                ...(patch.pullRequestSyncedAt === undefined
+                    ? {}
+                    : { pullRequestSyncedAt: patch.pullRequestSyncedAt }),
                 updatedAt: new Date(),
             });
             bumpBoardInTransaction(transaction, this.db, boardIdOf(data), {

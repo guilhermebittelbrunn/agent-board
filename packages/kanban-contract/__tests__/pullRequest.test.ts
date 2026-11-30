@@ -1,12 +1,17 @@
 import { describe, expect, it } from "vitest";
 import {
     applyPullRequestEvent,
+    applyPullRequestSnapshot,
     type CardPullRequest,
     canRunPrComment,
     isPrCommentTrigger,
     MAX_PULL_REQUEST_CHECKS,
     MAX_PULL_REQUEST_REVIEWS,
+    type PullRequestSnapshot,
     pruneCommentRuns,
+    pullRequestActionRefusal,
+    pullRequestSnapshotChanged,
+    resolveMergeability,
     resolvePullRequestClosure,
     summarizeChecks,
     summarizeReviews,
@@ -33,6 +38,9 @@ const pullRequest = (
     dispatchAs: { userId: "u1", login: "octo" },
     closedAt: null,
     closedByLogin: null,
+    nodeId: "PR_node",
+    mergeability: "clean",
+    behindBy: 0,
     checks: [],
     reviews: [],
     commentRunsAt: [],
@@ -187,6 +195,22 @@ describe("applyPullRequestEvent", () => {
                 at: AT,
             })
         ).toMatchObject({ state: "closed", closedByLogin: "y" });
+    });
+
+    it("keeps the recorded closer when a closed event finds the pull request in the same state", () => {
+        const merged = pullRequest({
+            state: "merged",
+            closedAt: AT,
+            closedByLogin: "person",
+        });
+        expect(
+            applyPullRequestEvent(merged, {
+                kind: "closed",
+                merged: true,
+                byLogin: "app[bot]",
+                at: "2026-11-28T10:00:00.000Z",
+            })
+        ).toEqual(merged);
     });
 
     it("reopens, toggles the draft and renames", () => {
@@ -360,5 +384,264 @@ describe("isPrCommentTrigger", () => {
         expect(isPrCommentTrigger({ kind: "ready_for_review", at: AT })).toBe(
             false
         );
+    });
+});
+
+describe("resolveMergeability", () => {
+    const cases: [
+        boolean | null,
+        string | null,
+        number | null,
+        ReturnType<typeof resolveMergeability>,
+    ][] = [
+        [false, "dirty", 0, "conflict"],
+        [true, "dirty", 0, "conflict"],
+        [null, null, null, "unknown"],
+        [true, "unknown", 0, "unknown"],
+        [true, "clean", 2, "behind"],
+        [true, "behind", 0, "behind"],
+        [true, "blocked", 0, "blocked"],
+        [true, "unstable", 0, "clean"],
+        [true, "clean", 0, "clean"],
+    ];
+
+    it.each(cases)(
+        "%s / %s / %s -> %s",
+        (mergeable, mergeableState, behindBy, expected) => {
+            expect(
+                resolveMergeability({ mergeable, mergeableState, behindBy })
+            ).toBe(expected);
+        }
+    );
+});
+
+describe("applyPullRequestSnapshot", () => {
+    const snapshot = (
+        extra: Partial<PullRequestSnapshot> = {}
+    ): PullRequestSnapshot => ({
+        state: "open",
+        draft: true,
+        title: "Login",
+        headSha: "sha-1",
+        commits: 3,
+        nodeId: "PR_node",
+        mergeability: "clean",
+        behindBy: 0,
+        closedAt: null,
+        closedByLogin: null,
+        checks: null,
+        ...extra,
+    });
+    const check = {
+        app: "ci",
+        name: "CI",
+        conclusion: "success",
+        headSha: "sha-1",
+        at: AT,
+    };
+
+    it("drops the stored checks when the head moved and the suites were not read", () => {
+        const next = applyPullRequestSnapshot(
+            pullRequest({ checks: [check] }),
+            snapshot({ headSha: "sha-2" })
+        );
+        expect(next.checks).toEqual([]);
+        expect(next.headSha).toBe("sha-2");
+    });
+
+    it("keeps the stored checks on the same head when the suites were not read", () => {
+        const next = applyPullRequestSnapshot(
+            pullRequest({ checks: [check] }),
+            snapshot()
+        );
+        expect(next.checks).toEqual([check]);
+    });
+
+    it("replaces the checks with the suites that were read", () => {
+        const next = applyPullRequestSnapshot(
+            pullRequest({ checks: [check] }),
+            snapshot({ checks: [] })
+        );
+        expect(next.checks).toEqual([]);
+    });
+
+    it("keeps the stored node id when the reading has none", () => {
+        const next = applyPullRequestSnapshot(
+            pullRequest({ nodeId: "PR_stored" }),
+            snapshot({ nodeId: null })
+        );
+        expect(next.nodeId).toBe("PR_stored");
+    });
+
+    it("records the closure", () => {
+        const next = applyPullRequestSnapshot(
+            pullRequest(),
+            snapshot({ state: "merged", closedAt: AT, closedByLogin: "octo" })
+        );
+        expect(next).toMatchObject({
+            state: "merged",
+            closedAt: AT,
+            closedByLogin: "octo",
+        });
+    });
+
+    it("clears the closure of a reopened pull request", () => {
+        const next = applyPullRequestSnapshot(
+            pullRequest({
+                state: "closed",
+                closedAt: AT,
+                closedByLogin: "octo",
+            }),
+            snapshot()
+        );
+        expect(next).toMatchObject({
+            state: "open",
+            closedAt: null,
+            closedByLogin: null,
+        });
+    });
+});
+
+describe("pullRequestSnapshotChanged", () => {
+    it("is false for the same reading", () => {
+        expect(pullRequestSnapshotChanged(pullRequest(), pullRequest())).toBe(
+            false
+        );
+    });
+
+    it.each([
+        { draft: false },
+        { title: "Other" },
+        { headSha: "sha-2" },
+        { commits: 4 },
+        { mergeability: "behind" as const },
+        { behindBy: 2 },
+        { state: "merged" as const },
+        { closedAt: AT },
+        { closedByLogin: "octo" },
+        {
+            checks: [
+                {
+                    app: "ci",
+                    name: "CI",
+                    conclusion: "failure",
+                    headSha: "sha-1",
+                    at: AT,
+                },
+            ],
+        },
+    ])("is true when %o changes", (extra) => {
+        expect(
+            pullRequestSnapshotChanged(pullRequest(), pullRequest(extra))
+        ).toBe(true);
+    });
+});
+
+describe("applyPullRequestEvent synchronize", () => {
+    it("resets the mergeability until the next check", () => {
+        const next = applyPullRequestEvent(
+            pullRequest({ mergeability: "behind", behindBy: 2 }),
+            { kind: "synchronize", headSha: "sha-9", commits: 4, at: AT }
+        );
+        expect(next).toMatchObject({ mergeability: "unknown", behindBy: null });
+    });
+});
+
+describe("pullRequestActionRefusal", () => {
+    const passing = [
+        {
+            app: "ci",
+            name: "CI",
+            conclusion: "success",
+            headSha: "sha-1",
+            at: AT,
+        },
+    ];
+    const open = (extra: Partial<CardPullRequest> = {}) =>
+        pullRequest({ draft: false, checks: passing, ...extra });
+    const refusal = (
+        action: Parameters<typeof pullRequestActionRefusal>[0],
+        pr: CardPullRequest | null,
+        extra: { activeRunId?: string | null; conflictCommand?: string } = {}
+    ) =>
+        pullRequestActionRefusal(action, {
+            pullRequest: pr,
+            activeRunId: extra.activeRunId ?? null,
+            conflictCommand: extra.conflictCommand,
+        });
+
+    it("refuses every action without an open pull request", () => {
+        expect(refusal("ready", null)).toBe("PULL_REQUEST_NOT_OPEN");
+        expect(refusal("merge", open({ state: "merged" }))).toBe(
+            "PULL_REQUEST_NOT_OPEN"
+        );
+    });
+
+    it("refuses every action while a run is active", () => {
+        for (const action of [
+            "ready",
+            "update_branch",
+            "merge",
+            "resolve_conflicts",
+        ] as const) {
+            expect(refusal(action, open(), { activeRunId: "r1" })).toBe(
+                "CARD_RUN_ACTIVE"
+            );
+        }
+    });
+
+    it("allows marking ready", () => {
+        expect(refusal("ready", pullRequest())).toBeNull();
+    });
+
+    it("update_branch needs a pull request behind the base and without conflict", () => {
+        expect(refusal("update_branch", open())).toBe(
+            "PULL_REQUEST_NOT_BEHIND"
+        );
+        expect(
+            refusal("update_branch", open({ mergeability: "conflict" }))
+        ).toBe("PULL_REQUEST_NOT_MERGEABLE");
+        expect(
+            refusal(
+                "update_branch",
+                open({ mergeability: "behind", behindBy: 2 })
+            )
+        ).toBeNull();
+    });
+
+    it("merge needs a ready, known and green pull request", () => {
+        expect(refusal("merge", open())).toBeNull();
+        expect(refusal("merge", open({ draft: true }))).toBe(
+            "PULL_REQUEST_NOT_MERGEABLE"
+        );
+        for (const mergeability of [
+            "conflict",
+            "unknown",
+            "blocked",
+        ] as const) {
+            expect(refusal("merge", open({ mergeability }))).toBe(
+                "PULL_REQUEST_NOT_MERGEABLE"
+            );
+        }
+        expect(refusal("merge", open({ checks: [] }))).toBe(
+            "PULL_REQUEST_CHECKS_NOT_PASSING"
+        );
+        expect(refusal("merge", open({ mergeability: "behind" }))).toBeNull();
+    });
+
+    it("resolve_conflicts needs the command and a conflict", () => {
+        expect(
+            refusal("resolve_conflicts", open({ mergeability: "conflict" }))
+        ).toBe("PULL_REQUEST_CONFLICT_COMMAND_MISSING");
+        expect(
+            refusal("resolve_conflicts", open(), {
+                conflictCommand: "/resolve-conflicts",
+            })
+        ).toBe("PULL_REQUEST_NOT_IN_CONFLICT");
+        expect(
+            refusal("resolve_conflicts", open({ mergeability: "conflict" }), {
+                conflictCommand: "/resolve-conflicts",
+            })
+        ).toBeNull();
     });
 });

@@ -134,6 +134,9 @@ const pullRequest = (
     dispatchAs: OCTO,
     closedAt: null,
     closedByLogin: null,
+    nodeId: null,
+    mergeability: "unknown",
+    behindBy: null,
     checks: [],
     reviews: [],
     commentRunsAt: [],
@@ -290,6 +293,22 @@ describe("triggerStage", () => {
         expect(ensureMock).toHaveBeenCalledWith(
             expect.objectContaining({ board, dispatchAs: OCTO, now: NOW })
         );
+    });
+
+    it("does not open a pull request for a conflict run", async () => {
+        seed("search-cards");
+
+        await triggerStage({
+            board,
+            slug: "search-cards",
+            stageKey: "pr",
+            by: OCTO,
+            trigger: "pr_conflict",
+            now: NOW,
+        });
+
+        expect(calls).toEqual(["enqueue:/resolve-conflicts", "pump"]);
+        expect(ensureMock).not.toHaveBeenCalled();
     });
 
     it("does not open a pull request for an earlier stage", async () => {

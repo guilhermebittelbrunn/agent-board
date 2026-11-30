@@ -23,6 +23,7 @@ const card = (slug: string, overrides: Partial<CardDTO> = {}): CardDTO => ({
     lastRun: null,
     pullRequest: null,
     pullRequestError: null,
+    pullRequestSyncedAt: null,
     cycleId: null,
     reworkLoops: 0,
     retries: 0,

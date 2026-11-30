@@ -11,9 +11,11 @@ import {
     type CardPullRequest,
     type CardState,
     isAttachmentType,
+    PULL_REQUEST_MERGEABILITIES,
     PULL_REQUEST_REVIEW_STATES,
     PULL_REQUEST_STATES,
     type PullRequestCheck,
+    type PullRequestMergeability,
     type PullRequestReview,
     type PullRequestReviewState,
     type PullRequestState,
@@ -58,6 +60,8 @@ export type CardRecord = Omit<CardDTO, "request" | "pullRequest"> & {
     request: CardRequestRecord | null;
     pullRequest: CardPullRequest | null;
     movedByUserId: string | null;
+    /** Last attempt to read the pull request on GitHub; it stays in the API. */
+    pullRequestCheckedAt: string | null;
 };
 
 /**
@@ -316,6 +320,16 @@ function toPullRequest(value: unknown): CardPullRequest | null {
         },
         closedAt: instantOrNull(pr.closedAt),
         closedByLogin: textOrNull(pr.closedByLogin),
+        nodeId: textOrNull(pr.nodeId),
+        mergeability: PULL_REQUEST_MERGEABILITIES.includes(
+            pr.mergeability as PullRequestMergeability
+        )
+            ? (pr.mergeability as PullRequestMergeability)
+            : "unknown",
+        behindBy:
+            typeof pr.behindBy === "number" && Number.isFinite(pr.behindBy)
+                ? pr.behindBy
+                : null,
         checks: listOf(pr.checks, toCheck),
         reviews: listOf(pr.reviews, toReview),
         commentRunsAt: instantList(pr.commentRunsAt),
@@ -400,6 +414,8 @@ class CardMapper extends Mapper<CardFirestoreRow, CardRecord> {
             lastRun: toLastRun(record.lastRun),
             pullRequest: toPullRequest(record.pullRequest),
             pullRequestError: toPullRequestError(record.pullRequestError),
+            pullRequestSyncedAt: instantOrNull(record.pullRequestSyncedAt),
+            pullRequestCheckedAt: instantOrNull(record.pullRequestCheckedAt),
             cycleId: textOrNull(record.cycleId),
             movedAt: instantOrNull(record.movedAt),
             movedByUserId: textOrNull(record.movedByUserId),
@@ -436,6 +452,7 @@ function toPullRequestDTO(
         dispatchAs: _dispatchAs,
         commentRunsAt: _commentRunsAt,
         unhandledCommentAt,
+        nodeId: _nodeId,
         ...visible
     } = pullRequest;
     return {
@@ -448,7 +465,13 @@ function toPullRequestDTO(
 }
 
 export function toCardDTO(card: CardRecord): CardDTO {
-    const { movedByUserId: _movedBy, request, pullRequest, ...dto } = card;
+    const {
+        movedByUserId: _movedBy,
+        pullRequestCheckedAt: _checkedAt,
+        request,
+        pullRequest,
+        ...dto
+    } = card;
     return {
         ...dto,
         pullRequest: toPullRequestDTO(pullRequest),

@@ -13,6 +13,7 @@ import type {
     CardSpecContentDTO,
     CardSyncResultDTO,
     MoveCardRequest,
+    PullRequestActionRequest,
     ReorderCardsRequest,
     TriggerStageRequest,
     TriggerStageResultDTO,
@@ -237,6 +238,58 @@ export default class BoardCardActions {
         const { data } = await this.client.request<Response<CardDTO>>({
             url: `${cardPath(boardId, slug)}/pull-request`,
             method: "POST",
+        });
+
+        return data.data;
+    }
+
+    /** Reads the pull request on GitHub now, ignoring the interval of the automatic check. */
+    syncPullRequest(boardId: string, slug: string): Promise<CardDTO> {
+        return this.pullRequestPost(boardId, slug, "sync");
+    }
+
+    markPullRequestReady(
+        boardId: string,
+        slug: string,
+        body: PullRequestActionRequest
+    ): Promise<CardDTO> {
+        return this.pullRequestPost(boardId, slug, "ready", body);
+    }
+
+    updatePullRequestBranch(
+        boardId: string,
+        slug: string,
+        body: PullRequestActionRequest
+    ): Promise<CardDTO> {
+        return this.pullRequestPost(boardId, slug, "update-branch", body);
+    }
+
+    mergePullRequest(
+        boardId: string,
+        slug: string,
+        body: PullRequestActionRequest
+    ): Promise<CardDTO> {
+        return this.pullRequestPost(boardId, slug, "merge", body);
+    }
+
+    resolvePullRequestConflicts(
+        boardId: string,
+        slug: string,
+        body: PullRequestActionRequest
+    ): Promise<CardDTO> {
+        return this.pullRequestPost(boardId, slug, "resolve-conflicts", body);
+    }
+
+    private async pullRequestPost(
+        boardId: string,
+        slug: string,
+        action: string,
+        body?: PullRequestActionRequest
+    ): Promise<CardDTO> {
+        const { data } = await this.client.request<Response<CardDTO>>({
+            url: `${cardPath(boardId, slug)}/pull-request/${action}`,
+            method: "POST",
+            data: body,
         });
 
         return data.data;
