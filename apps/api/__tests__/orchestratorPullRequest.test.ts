@@ -21,6 +21,15 @@ const { cardStore, calls, appendMock, ensureMock, finishMock } = vi.hoisted(
     })
 );
 
+vi.mock("@/(shared)/repositories/discovery.repository", () => ({
+    discoveryRepository: {
+        findById: vi.fn(),
+        listByBoard: vi.fn(),
+        addProposal: vi.fn(),
+        updateProposal: vi.fn(),
+    },
+}));
+
 vi.mock("@/(shared)/lib/orchestrator/cycle", () => ({
     onCycleItemSettled: vi.fn(),
 }));

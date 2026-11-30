@@ -15,6 +15,7 @@ import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import { logEvent } from "@repo/shared/utils/helpers/log";
 import { agentEventFromTool } from "@/(shared)/lib/card-events";
 import { nextTasksOrder } from "@/(shared)/lib/card-order";
+import { addDiscoveryProposal } from "@/(shared)/lib/discovery/discovery-proposals";
 import {
     appendBoardUpdate,
     pullRequestEventText,
@@ -26,6 +27,7 @@ import { type CardRecord, cardIdFor } from "@/(shared)/mappers/card.mapper";
 import type { RunRecord } from "@/(shared)/mappers/run.mapper";
 import { cardRepository } from "@/(shared)/repositories/card.repository";
 import { cardEventRepository } from "@/(shared)/repositories/card-event.repository";
+import { discoveryRepository } from "@/(shared)/repositories/discovery.repository";
 import { runRepository } from "@/(shared)/repositories/run.repository";
 import { onCycleItemSettled } from "./cycle";
 import {
@@ -39,6 +41,7 @@ import {
 } from "./decide";
 import { getStageExecutor } from "./executor";
 import { chooseExecutorFor, executorsForRuns } from "./executor-choice";
+import { FAKE_DISCOVERY_PROPOSALS, isFakeDiscoveryDue } from "./fake-discovery";
 import { stageRetryText } from "./retry-events";
 
 type Board = Pick<BoardDTO, "id" | "config" | "repository" | "stageSettings">;
@@ -176,6 +179,58 @@ export async function completeRun(input: {
         });
     }
     return { ignored: false };
+}
+
+/**
+ * Closes a discovery run and its discovery. There is no card to move, no pull request and no
+ * retry: the board only frees the slot and starts whatever was waiting for it.
+ */
+export async function completeDiscoveryRun(input: {
+    board: Board;
+    runId: string;
+    outcome: StageOutcome;
+    endReason: RunEndReason;
+    summary: string | null;
+    now?: Date;
+}): Promise<{ ignored: boolean }> {
+    const now = input.now ?? new Date();
+    const result = await runRepository.finishDiscovery({
+        runId: input.runId,
+        close: {
+            status: "finished",
+            outcome: input.outcome,
+            endReason: input.endReason,
+            stoppedBy: null,
+        },
+        summary: input.summary,
+        now,
+    });
+    if (result.ignored) {
+        return { ignored: true };
+    }
+    await pumpBoard(input.board, now);
+    return { ignored: false };
+}
+
+/** Closes a run that ended without the agent saying so, whether it belongs to a card or a discovery. */
+export function endRun(input: {
+    board: Board;
+    run: Pick<RunRecord, "id" | "kind">;
+    outcome: StageOutcome;
+    endReason: RunEndReason;
+    now: Date;
+}): Promise<{ ignored: boolean }> {
+    const { board, run, outcome, endReason, now } = input;
+    return run.kind === "discovery"
+        ? completeDiscoveryRun({
+              board,
+              runId: run.id,
+              outcome,
+              endReason,
+              summary: null,
+              now,
+          })
+        : completeRun({ board, runId: run.id, outcome, endReason, now });
 }
 
 /**
@@ -375,7 +430,7 @@ export async function resumeAfterAnswer(input: {
  * ends right away: `no_credential` when nothing they own can serve that stage, `no_runner`
  * when an online runner would.
  */
-async function pumpBoard(board: Board, now: Date): Promise<void> {
+export async function pumpBoard(board: Board, now: Date): Promise<void> {
     const live = await runRepository.listActiveByBoard(board.id);
     const queued = live.filter((run) => run.status === "queued");
     if (queued.length === 0) {
@@ -411,13 +466,7 @@ async function pumpBoard(board: Board, now: Date): Promise<void> {
                 boardId: board.id,
                 runId: run.id,
             });
-            await completeRun({
-                board,
-                runId: run.id,
-                outcome: "failed",
-                endReason,
-                now,
-            });
+            await endRun({ board, run, outcome: "failed", endReason, now });
             continue;
         }
         let dispatched = false;
@@ -432,9 +481,9 @@ async function pumpBoard(board: Board, now: Date): Promise<void> {
                 boardId: board.id,
                 runId: run.id,
             });
-            await completeRun({
+            await endRun({
                 board,
-                runId: run.id,
+                run,
                 outcome: "failed",
                 endReason: "dispatch_failed",
                 now,
@@ -501,6 +550,52 @@ async function recordReport(
     }
 }
 
+/**
+ * The test executor's discovery: after the usual delay it sends proposals from a fixed list
+ * through the same path as the agent's `propose_spec`, skipping the ones the board refuses,
+ * until the requested count is reached.
+ */
+async function collectFakeDiscoveries(
+    board: Board,
+    runs: RunRecord[],
+    now: Date
+): Promise<void> {
+    for (const run of runs) {
+        if (
+            run.discoveryId === null ||
+            !isFakeDiscoveryDue(run.startedAt, now)
+        ) {
+            continue;
+        }
+        const discovery = await discoveryRepository.findById(run.discoveryId);
+        if (discovery === null) {
+            continue;
+        }
+        let sent = discovery.proposals.length;
+        for (const proposal of FAKE_DISCOVERY_PROPOSALS) {
+            if (sent >= discovery.count) {
+                break;
+            }
+            const outcome = await addDiscoveryProposal(
+                discovery.id,
+                { ...proposal, discoveryId: discovery.id },
+                now
+            );
+            if (outcome.ok) {
+                sent += 1;
+            }
+        }
+        await completeDiscoveryRun({
+            board,
+            runId: run.id,
+            outcome: "success",
+            endReason: "agent",
+            summary: `${sent} propostas enviadas.`,
+            now,
+        });
+    }
+}
+
 /** A board counted with no live run costs no query; a count off from the runs is written back. */
 async function liveRunsOf(
     board: Board,
@@ -532,9 +627,9 @@ export async function tick(
     }
     const expired = findExpired(runs, now);
     for (const run of expired) {
-        await completeRun({
+        await endRun({
             board,
-            runId: run.id,
+            run,
             outcome: "failed",
             endReason: "timeout",
             now,
@@ -547,9 +642,9 @@ export async function tick(
             continue;
         }
         expiredIds.add(run.id);
-        await completeRun({
+        await endRun({
             board,
-            runId: run.id,
+            run,
             outcome: "failed",
             endReason: "no_runner",
             now,
@@ -561,7 +656,19 @@ export async function tick(
         (run) =>
             run.status === "running" &&
             run.executor === "fake" &&
+            run.kind === "card" &&
             !expiredIds.has(run.id)
+    );
+    await collectFakeDiscoveries(
+        board,
+        runs.filter(
+            (run) =>
+                run.status === "running" &&
+                run.executor === "fake" &&
+                run.kind === "discovery" &&
+                !expiredIds.has(run.id)
+        ),
+        now
     );
     if (fake?.collect && running.length > 0) {
         const byId = new Map(running.map((run) => [run.id, run]));

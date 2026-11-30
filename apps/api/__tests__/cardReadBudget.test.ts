@@ -49,6 +49,15 @@ const {
     memberStore: { current: null as FakeBoardMemberRepository | null },
 }));
 
+vi.mock("@/(shared)/repositories/discovery.repository", () => ({
+    discoveryRepository: {
+        findById: vi.fn(),
+        listByBoard: vi.fn(),
+        addProposal: vi.fn(),
+        updateProposal: vi.fn(),
+    },
+}));
+
 vi.mock("@/(shared)/lib/resolve-api-actor", () => ({
     resolveApiActor: () => Promise.resolve({ uid: "uid-owner" }),
 }));

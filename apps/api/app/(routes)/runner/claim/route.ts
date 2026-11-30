@@ -11,6 +11,7 @@ import {
 } from "@/(shared)/lib/runner/runner-guard";
 import { toRunnerJob } from "@/(shared)/lib/runner/runner-job";
 import { boardRepository } from "@/(shared)/repositories/board.repository";
+import { discoveryRepository } from "@/(shared)/repositories/discovery.repository";
 import { runnerRepository } from "@/(shared)/repositories/runner.repository";
 
 /** The runner's poll: hands over the next run its owner triggered, with that run's token. */
@@ -38,9 +39,13 @@ export const POST = requireRunnerToken(async (_req, ctx) => {
             { status: HTTP_STATUS.NOT_FOUND }
         );
     }
+    const discovery =
+        claimed.run.kind === "discovery" && claimed.run.discoveryId !== null
+            ? await discoveryRepository.findById(claimed.run.discoveryId)
+            : null;
     logEvent("runner", "claimed", { runnerId, runId: claimed.run.id });
     const data: RunnerClaimResult = {
-        job: toRunnerJob(claimed.run, board, claimed.token),
+        job: toRunnerJob(claimed.run, board, claimed.token, discovery),
     };
     return Response.json({ data });
 });

@@ -2,7 +2,10 @@ import { parseBoardConfig } from "@repo/kanban-contract";
 import { Timestamp } from "firebase-admin/firestore";
 import { describe, expect, it } from "vitest";
 import { SAMPLE_BOARD_CONFIGS } from "@/(shared)/lib/github/github-sample-repositories";
-import { boardMapper } from "@/(shared)/mappers/board.mapper";
+import {
+    boardMapper,
+    toDiscoverySettings,
+} from "@/(shared)/mappers/board.mapper";
 
 const CREATED = "2026-11-25T14:02:00.000Z";
 const REPOSITORY = {
@@ -51,6 +54,7 @@ describe("boardMapper.toDTO", () => {
             },
             backlogSync: null,
             stageSettings: {},
+            discoverySettings: { webSearch: true },
             createdAt: CREATED,
             updatedAt: CREATED,
             deletedAt: null,
@@ -198,5 +202,18 @@ describe("boardMapper.toPersistence", () => {
         }) as { configSource: { readAt: unknown } };
 
         expect(out.configSource.readAt).toBe(readAt);
+    });
+});
+
+describe("boardMapper discovery settings", () => {
+    it("turns web search on for a board written before the setting", () => {
+        expect(toDiscoverySettings(undefined)).toEqual({ webSearch: true });
+        expect(toDiscoverySettings({})).toEqual({ webSearch: true });
+    });
+
+    it("keeps web search off once the owner turned it off", () => {
+        expect(toDiscoverySettings({ webSearch: false })).toEqual({
+            webSearch: false,
+        });
     });
 });

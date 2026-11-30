@@ -22,6 +22,15 @@ const { store, fake, local, executorsMock, listActiveMock, reconcileMock } =
         executorsMock: vi.fn(),
     }));
 
+vi.mock("@/(shared)/repositories/discovery.repository", () => ({
+    discoveryRepository: {
+        findById: vi.fn(),
+        listByBoard: vi.fn(),
+        addProposal: vi.fn(),
+        updateProposal: vi.fn(),
+    },
+}));
+
 vi.mock("@/(shared)/lib/orchestrator/cycle", () => ({
     onCycleItemSettled: vi.fn(),
 }));

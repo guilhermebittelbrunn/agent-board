@@ -16,8 +16,9 @@ import { completeRun } from "@/(shared)/lib/orchestrator/orchestrator";
 import { isStorageConfigured, readObject } from "@/(shared)/lib/storage";
 import { cardEventRepository } from "@/(shared)/repositories/card-event.repository";
 import { buildAgentCardView } from "./agent-card-view";
-import type { AgentContext } from "./agent-context";
+import type { AgentCallContext, AgentContext } from "./agent-context";
 import { checkToolScope } from "./agent-scope";
+import { callDiscoveryTool, isDiscoveryTool } from "./discovery-tools";
 
 export type AgentToolOutcome =
     | { ok: true; data: unknown }
@@ -160,7 +161,7 @@ async function runTool(
 export async function callAgentTool(
     tool: string,
     rawInput: unknown,
-    ctx: AgentContext
+    ctx: AgentCallContext
 ): Promise<AgentToolOutcome> {
     if (!isAgentContractTool(tool)) {
         return refuse("AGENT_TOOL_NOT_FOUND", HTTP_STATUS.NOT_FOUND);
@@ -169,7 +170,17 @@ export async function callAgentTool(
     if (!parsed.success) {
         return refuse("VALIDATION_FAILED", HTTP_STATUS.BAD_REQUEST);
     }
-    const scope = checkToolScope(tool, parsed.data, ctx.run);
+    if (ctx.kind === "discovery") {
+        return await callDiscoveryTool(tool, parsed.data, ctx);
+    }
+    if (isDiscoveryTool(tool)) {
+        return refuse("AGENT_TOOL_NOT_AVAILABLE", HTTP_STATUS.NOT_IMPLEMENTED);
+    }
+    const scope = checkToolScope(
+        tool,
+        parsed.data as { cardId?: string; stage?: string; boardId?: string },
+        ctx.run
+    );
     if (scope !== null) {
         return refuse(scope, HTTP_STATUS.FORBIDDEN);
     }

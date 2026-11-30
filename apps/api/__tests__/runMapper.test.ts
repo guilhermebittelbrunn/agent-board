@@ -15,6 +15,8 @@ const at = () => Timestamp.fromDate(new Date(AT));
 const config = parseBoardConfig(SAMPLE_BOARD_CONFIGS.valid).data;
 
 const NEW_RUN = {
+    kind: "card" as const,
+    discoveryId: null,
     boardId: "b1",
     cardId: "b1__search-cards",
     slug: "search-cards",
@@ -102,6 +104,40 @@ describe("runMapper", () => {
                 })
             ).cycleId
         ).toBe("c1");
+    });
+
+    it("reads a run stored before discoveries existed as a card run", () => {
+        const {
+            kind: _kind,
+            discoveryId: _discoveryId,
+            ...old
+        } = newRunDocument(NEW_RUN, new Date(AT));
+        expect(runMapper.toDTO({ id: "r1", ...old })).toMatchObject({
+            kind: "card",
+            discoveryId: null,
+        });
+    });
+
+    it("reads the discovery trigger as itself, not as a drag", () => {
+        const run = runMapper.toDTO({
+            id: "r1",
+            ...newRunDocument(
+                {
+                    ...NEW_RUN,
+                    kind: "discovery",
+                    discoveryId: "d1",
+                    cardId: "",
+                    slug: "",
+                    trigger: "discovery",
+                },
+                new Date(AT)
+            ),
+        });
+        expect(run).toMatchObject({
+            kind: "discovery",
+            discoveryId: "d1",
+            trigger: "discovery",
+        });
     });
 
     it("keeps who triggered and who stopped out of the public run, except the login", () => {

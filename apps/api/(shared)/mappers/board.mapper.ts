@@ -2,6 +2,7 @@ import { type BoardConfig, parseBoardConfig } from "@repo/kanban-contract";
 import type {
     BoardBacklogSyncDTO,
     BoardConfigSourceDTO,
+    BoardDiscoverySettingsDTO,
     BoardDTO,
     BoardRepositoryDTO,
     BoardStageSettingsDTO,
@@ -24,6 +25,7 @@ export type BoardRecordInput = Omit<
     | "configSource"
     | "backlogSync"
     | "stageSettings"
+    | "discoverySettings"
 > & {
     configSource: Omit<BoardConfigSourceDTO, "readAt"> & { readAt: Date };
 };
@@ -175,6 +177,11 @@ export function toStageSettings(
     return settings;
 }
 
+/** Web search is on until the owner turns it off; a board written before the setting has it on. */
+export function toDiscoverySettings(value: unknown): BoardDiscoverySettingsDTO {
+    return { webSearch: asRecord(value).webSearch !== false };
+}
+
 class BoardMapper extends Mapper<BoardFirestoreRow, BoardDTO> {
     toDTO(row: BoardFirestoreRow): BoardDTO {
         const { id, ...record } = row;
@@ -204,6 +211,7 @@ class BoardMapper extends Mapper<BoardFirestoreRow, BoardDTO> {
             },
             backlogSync: toBacklogSync(record.backlogSync),
             stageSettings: toStageSettings(record.stageSettings, config),
+            discoverySettings: toDiscoverySettings(record.discoverySettings),
             createdAt: normalizeFirestoreInstant(record.createdAt),
             updatedAt: normalizeFirestoreInstant(record.updatedAt),
             deletedAt:

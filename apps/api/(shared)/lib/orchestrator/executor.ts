@@ -42,6 +42,9 @@ export function getStageExecutor(
     fakeExecutor ??= createFakeExecutor({
         claim: claimFromScript,
         async note(input, markdown) {
+            if (input.kind === "discovery") {
+                return;
+            }
             await cardEventRepository.appendAgentEvent(
                 { id: input.cardId },
                 {

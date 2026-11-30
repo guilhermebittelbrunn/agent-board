@@ -1,8 +1,10 @@
 import {
     RUN_END_REASONS,
+    RUN_KINDS,
     RUN_STATUSES,
     RUN_TRIGGERS,
     type RunEndReason,
+    type RunKind,
     type RunPerson,
     type RunStatus,
     type RunTrigger,
@@ -24,6 +26,9 @@ export type RunFirestoreRow = Record<string, unknown> & { id: string };
 /** The stored run as the API sees it; `RunDTO` is what leaves the API. */
 export type RunRecord = {
     id: string;
+    /** `discovery` runs have no card: `cardId` and `slug` are empty and `discoveryId` is set. */
+    kind: RunKind;
+    discoveryId: string | null;
     boardId: string;
     cardId: string;
     slug: string;
@@ -64,6 +69,8 @@ export type RunRecord = {
 /** What a new run copies from the stage when it is queued: `board.yml` may change later. */
 export type NewRun = Pick<
     RunRecord,
+    | "kind"
+    | "discoveryId"
     | "boardId"
     | "cardId"
     | "slug"
@@ -149,6 +156,8 @@ class RunMapper extends Mapper<RunFirestoreRow, RunRecord> {
         const status = oneOf(RUN_STATUSES, record.status, "finished");
         return {
             id,
+            kind: oneOf(RUN_KINDS, record.kind, "card"),
+            discoveryId: textOrNull(record.discoveryId),
             boardId: String(record.boardId ?? ""),
             cardId: String(record.cardId ?? ""),
             slug: String(record.slug ?? ""),

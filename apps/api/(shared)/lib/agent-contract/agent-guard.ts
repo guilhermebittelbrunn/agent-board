@@ -1,6 +1,6 @@
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import type { NextRequest } from "next/server";
-import type { AgentContext } from "@/(shared)/lib/agent-contract/agent-context";
+import type { AgentCallContext } from "@/(shared)/lib/agent-contract/agent-context";
 import {
     isRunTokenExpired,
     matchesRunToken,
@@ -10,8 +10,10 @@ import {
     readBearer,
 } from "@/(shared)/lib/agent-contract/run-token-format";
 import { withFirestoreQuota } from "@/(shared)/lib/firestore-quota";
+import type { RunRecord } from "@/(shared)/mappers/run.mapper";
 import { boardRepository } from "@/(shared)/repositories/board.repository";
 import { cardRepository } from "@/(shared)/repositories/card.repository";
+import { discoveryRepository } from "@/(shared)/repositories/discovery.repository";
 import { runRepository } from "@/(shared)/repositories/run.repository";
 
 type TokenRefusal = "AGENT_TOKEN_INVALID" | "AGENT_TOKEN_EXPIRED";
@@ -25,8 +27,55 @@ const refuseToken = (code: TokenRefusal): Response =>
         }
     );
 
-const notFound = (code: "BOARD_NOT_FOUND" | "CARD_NOT_FOUND"): Response =>
+const notFound = (
+    code: "BOARD_NOT_FOUND" | "CARD_NOT_FOUND" | "DISCOVERY_NOT_FOUND"
+): Response =>
     Response.json({ error: { code } }, { status: HTTP_STATUS.NOT_FOUND });
+
+async function loadDiscoveryContext(
+    run: RunRecord,
+    now: Date
+): Promise<AgentCallContext | Response> {
+    const [board, discovery] = await Promise.all([
+        boardRepository.findById(run.boardId),
+        run.discoveryId === null
+            ? null
+            : discoveryRepository.findById(run.discoveryId),
+    ]);
+    if (board === null) {
+        return notFound("BOARD_NOT_FOUND");
+    }
+    if (discovery === null || discovery.boardId !== board.id) {
+        return notFound("DISCOVERY_NOT_FOUND");
+    }
+    return { kind: "discovery", run, board, discovery, now };
+}
+
+async function loadCardContext(
+    run: RunRecord,
+    now: Date
+): Promise<AgentCallContext | Response> {
+    const [board, card] = await Promise.all([
+        boardRepository.findById(run.boardId),
+        cardRepository.findById(run.cardId),
+    ]);
+    if (board === null) {
+        return notFound("BOARD_NOT_FOUND");
+    }
+    if (card === null || card.boardId !== board.id) {
+        return notFound("CARD_NOT_FOUND");
+    }
+    return { kind: "card", run, board, card, now };
+}
+
+/** The board and the card or discovery a valid token's run belongs to, or the 404 that says which is gone. */
+const loadRunContext = (
+    run: RunRecord,
+    now: Date
+): Promise<AgentCallContext | Response> =>
+    run.kind === "discovery"
+        ? loadDiscoveryContext(run, now)
+        : loadCardContext(run, now);
 
 /**
  * Agent routes are called by a Claude Code session, not by a person: no cookie, no
@@ -37,7 +86,7 @@ const notFound = (code: "BOARD_NOT_FOUND" | "CARD_NOT_FOUND"): Response =>
 export function requireAgentApi<TParams = Record<string, never>>(
     handler: (
         req: NextRequest,
-        ctx: AgentContext & { params: TParams }
+        ctx: AgentCallContext & { params: TParams }
     ) => Promise<Response>
 ) {
     return withFirestoreQuota(
@@ -63,24 +112,11 @@ export function requireAgentApi<TParams = Record<string, never>>(
                 return refuseToken("AGENT_TOKEN_EXPIRED");
             }
 
-            const { run } = stored;
-            const [board, card] = await Promise.all([
-                boardRepository.findById(run.boardId),
-                cardRepository.findById(run.cardId),
-            ]);
-            if (board === null) {
-                return notFound("BOARD_NOT_FOUND");
+            const found = await loadRunContext(stored.run, now);
+            if (found instanceof Response) {
+                return found;
             }
-            if (card === null || card.boardId !== board.id) {
-                return notFound("CARD_NOT_FOUND");
-            }
-            return handler(req, {
-                run,
-                board,
-                card,
-                now,
-                params: await route.params,
-            });
+            return handler(req, { ...found, params: await route.params });
         }
     );
 }

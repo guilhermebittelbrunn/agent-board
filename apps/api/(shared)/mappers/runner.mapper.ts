@@ -77,6 +77,7 @@ export function toRunnerDTO(
         tokenLast4: runner.tokenLast4,
         currentRun: currentRun?.active
             ? {
+                  kind: currentRun.kind,
                   boardId: currentRun.boardId,
                   cardId: currentRun.cardId,
                   slug: currentRun.slug,

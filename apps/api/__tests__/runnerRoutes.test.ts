@@ -40,6 +40,15 @@ const {
     tickMock: vi.fn(),
 }));
 
+vi.mock("@/(shared)/repositories/discovery.repository", () => ({
+    discoveryRepository: {
+        findById: vi.fn(),
+        listByBoard: vi.fn(),
+        addProposal: vi.fn(),
+        updateProposal: vi.fn(),
+    },
+}));
+
 vi.mock("@/(shared)/lib/orchestrator/tick-safely", () => ({
     tickSafely: (...args: unknown[]) => tickMock(...args),
 }));
@@ -335,6 +344,70 @@ describe("POST /runner/claim", () => {
             runToken: `kbr_run1_${RUN_SECRET}`,
         });
         expect(JSON.stringify(data)).not.toContain(TOKEN);
+        expect(data.job).toMatchObject({ kind: "card", discovery: null });
+    });
+
+    it("hands a discovery over with the discovery id as the target and no slug", async () => {
+        const { discoveryRepository } = await import(
+            "@/(shared)/repositories/discovery.repository"
+        );
+        vi.mocked(discoveryRepository.findById).mockResolvedValue({
+            id: "d1",
+            sources: ["code", "backlog"],
+        } as never);
+        claimNextMock.mockResolvedValue({
+            run: runFixture({
+                runnerId: "runnerA",
+                kind: "discovery",
+                discoveryId: "d1",
+                cardId: "",
+                slug: "",
+                stageKey: "spec",
+                command: "/spec",
+                branch: "discovery/d1",
+            }),
+            token: `kbr_run1_${RUN_SECRET}`,
+        });
+
+        const response = await CLAIM(request());
+        const { data } = (await response.json()) as {
+            data: { job: Record<string, unknown> };
+        };
+
+        expect(data.job).toMatchObject({
+            kind: "discovery",
+            cardId: "d1",
+            slug: "",
+            command: "/spec",
+            discovery: { webSearch: false },
+        });
+    });
+
+    it("tells the runner web search is on only when the discovery asked for it", async () => {
+        const { discoveryRepository } = await import(
+            "@/(shared)/repositories/discovery.repository"
+        );
+        vi.mocked(discoveryRepository.findById).mockResolvedValue({
+            id: "d1",
+            sources: ["code", "web"],
+        } as never);
+        claimNextMock.mockResolvedValue({
+            run: runFixture({
+                runnerId: "runnerA",
+                kind: "discovery",
+                discoveryId: "d1",
+                cardId: "",
+                slug: "",
+            }),
+            token: `kbr_run1_${RUN_SECRET}`,
+        });
+
+        const response = await CLAIM(request());
+        const { data } = (await response.json()) as {
+            data: { job: { discovery: { webSearch: boolean } } };
+        };
+
+        expect(data.job.discovery.webSearch).toBe(true);
     });
 });
 
@@ -398,6 +471,24 @@ describe("POST /runner/runs/[runId]/finish", () => {
         expect(write.type).toBe("update");
         expect(write.runId).toBe("run1");
         expect(write.markdown).toContain("terminou em 12 min · 84 turnos");
+    });
+
+    it("writes no timeline note for a discovery run, which has no card", async () => {
+        finishRunMock.mockResolvedValue({
+            ok: true,
+            run: runFixture({
+                runnerId: "runnerA",
+                kind: "discovery",
+                discoveryId: "d1",
+                cardId: "",
+            }),
+            recorded: true,
+        });
+
+        const response = await FINISH(request(finish), runParams());
+
+        expect(await response.json()).toEqual({ data: { recorded: true } });
+        expect(appendAgentEventMock).not.toHaveBeenCalled();
     });
 
     it("closes a cycle run that hit its deadline, and only that", async () => {

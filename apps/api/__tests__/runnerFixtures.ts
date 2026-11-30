@@ -21,6 +21,8 @@ export const isoAfter = (ms: number): string =>
 
 export const runFixture = (overrides: Partial<RunRecord> = {}): RunRecord => ({
     id: "run1",
+    kind: "card",
+    discoveryId: null,
     boardId: "agent-board-demo--sample-app",
     cardId: "agent-board-demo--sample-app__search-cards",
     slug: "search-cards",

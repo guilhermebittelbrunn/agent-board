@@ -123,6 +123,8 @@ export function newRunFor(input: {
 }): NewRun {
     const { card, stage } = input;
     return {
+        kind: "card",
+        discoveryId: null,
         boardId: card.boardId,
         cardId: card.id,
         slug: card.slug,
@@ -702,6 +704,7 @@ export function toStageDispatch(
 ): StageDispatch {
     return {
         runId: run.id,
+        kind: run.kind,
         boardId: run.boardId,
         cardId: run.cardId,
         slug: run.slug,

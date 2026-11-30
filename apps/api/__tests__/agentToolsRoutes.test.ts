@@ -38,6 +38,15 @@ const {
     eventStore: { current: null as FakeCardEventRepository | null },
 }));
 
+vi.mock("@/(shared)/repositories/discovery.repository", () => ({
+    discoveryRepository: {
+        findById: vi.fn(),
+        listByBoard: vi.fn(),
+        addProposal: vi.fn(),
+        updateProposal: vi.fn(),
+    },
+}));
+
 vi.mock("@/(shared)/lib/storage", () => ({
     isStorageConfigured: () => storageOnMock(),
     readObject: (...args: unknown[]) => readObjectMock(...args),
@@ -871,6 +880,99 @@ describe("agent guard with Firestore out of quota", () => {
         expect(await errorOf(response)).toEqual({
             status: HTTP_STATUS.SERVICE_UNAVAILABLE,
             code: "FIRESTORE_QUOTA_EXCEEDED",
+        });
+    });
+});
+
+describe("agent token of a discovery run", () => {
+    const DISCOVERY_ID = "d1";
+
+    const discoveryRun = () =>
+        runRecord({
+            kind: "discovery",
+            discoveryId: DISCOVERY_ID,
+            cardId: "",
+            slug: "",
+            stageKey: "spec",
+            command: "/spec",
+        });
+
+    beforeEach(async () => {
+        const { discoveryRepository } = await import(
+            "@/(shared)/repositories/discovery.repository"
+        );
+        vi.mocked(discoveryRepository.findById).mockReset();
+        vi.mocked(discoveryRepository.listByBoard).mockReset();
+        findWithTokenMock.mockResolvedValue({
+            run: discoveryRun(),
+            token: storedToken(),
+        });
+    });
+
+    it("answers 404 when the discovery of the run is gone", async () => {
+        const { discoveryRepository } = await import(
+            "@/(shared)/repositories/discovery.repository"
+        );
+        vi.mocked(discoveryRepository.findById).mockResolvedValue(null);
+
+        const response = await call("get_discovery", {
+            discoveryId: DISCOVERY_ID,
+        });
+
+        expect(await errorOf(response)).toEqual({
+            status: 404,
+            code: "DISCOVERY_NOT_FOUND",
+        });
+    });
+
+    it("answers 404 when the discovery belongs to another board", async () => {
+        const { discoveryRepository } = await import(
+            "@/(shared)/repositories/discovery.repository"
+        );
+        vi.mocked(discoveryRepository.findById).mockResolvedValue({
+            id: DISCOVERY_ID,
+            boardId: "another-board",
+        } as never);
+
+        const response = await call("get_discovery", {
+            discoveryId: DISCOVERY_ID,
+        });
+
+        expect(await errorOf(response)).toEqual({
+            status: 404,
+            code: "DISCOVERY_NOT_FOUND",
+        });
+    });
+
+    it("serves get_discovery to the run's own discovery and refuses the card tools", async () => {
+        const { discoveryRepository } = await import(
+            "@/(shared)/repositories/discovery.repository"
+        );
+        const stored = {
+            id: DISCOVERY_ID,
+            boardId: BOARD_ID,
+            sources: ["code"],
+            focus: "balanced",
+            context: "",
+            count: 3,
+            proposals: [],
+        };
+        vi.mocked(discoveryRepository.findById).mockResolvedValue(
+            stored as never
+        );
+        vi.mocked(discoveryRepository.listByBoard).mockResolvedValue([
+            stored,
+        ] as never);
+
+        const view = await dataOf<{ discovery: { id: string } }>(
+            await call("get_discovery", { discoveryId: DISCOVERY_ID })
+        );
+        const card = await call("get_card", { cardId: DISCOVERY_ID });
+
+        expect(view.discovery.id).toBe(DISCOVERY_ID);
+        expect(await errorOf(card)).toEqual({
+            status: 501,
+            code: "AGENT_TOOL_NOT_AVAILABLE",
         });
     });
 });
