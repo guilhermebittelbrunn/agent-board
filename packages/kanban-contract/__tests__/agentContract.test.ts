@@ -215,3 +215,31 @@ describe("completeStageInputSchema decisions", () => {
         ).toBe(false);
     });
 });
+
+describe("completeStageInputSchema runnerExit", () => {
+    const base = {
+        cardId: "b1__a",
+        stage: "analyze",
+        outcome: "failed",
+        summary: "ok",
+    };
+
+    it("accepts the field and keeps it optional", () => {
+        expect(completeStageInputSchema.safeParse(base).success).toBe(true);
+        expect(
+            completeStageInputSchema.safeParse({
+                ...base,
+                runnerExit: "turn_limit",
+            }).success
+        ).toBe(true);
+    });
+
+    it("refuses a value outside the runner exits", () => {
+        expect(
+            completeStageInputSchema.safeParse({
+                ...base,
+                runnerExit: "crashed",
+            }).success
+        ).toBe(false);
+    });
+});
