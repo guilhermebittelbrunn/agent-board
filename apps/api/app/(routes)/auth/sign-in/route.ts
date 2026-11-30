@@ -4,6 +4,7 @@ import {
     IdentityToolkitError,
     identitySignInWithPassword,
 } from "@/(shared)/lib/firebase-identity-toolkit";
+import { withFirestoreQuota } from "@/(shared)/lib/firestore-quota";
 import { parseRequestJson } from "@/(shared)/lib/parse-request-json";
 import {
     mapPasswordCheckMessageToCode,
@@ -14,7 +15,7 @@ import { toSessionUser } from "@/(shared)/mappers/user.mapper";
 import { parseSignIn } from "@/(shared)/validation/auth.schema";
 
 /** Password accounts exist only for the emulator: seed, E2E suite and local QA. */
-export async function POST(req: Request) {
+export const POST = withFirestoreQuota(async (req: Request) => {
     if (!isEmulated()) {
         return Response.json(
             { error: { code: "AUTH_SIGN_IN_METHOD_DISABLED" } },
@@ -69,4 +70,4 @@ export async function POST(req: Request) {
         },
         user: toSessionUser(user),
     });
-}
+});

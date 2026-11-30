@@ -16,6 +16,7 @@ import {
     createFakeCardRepository,
     type FakeCardRepository,
 } from "./fakeCardRepository";
+import { firestoreQuotaError } from "./firestoreFixtures";
 
 const {
     findWithTokenMock,
@@ -833,5 +834,18 @@ describe("get_attachment", () => {
                 size: 3,
             },
         ]);
+    });
+});
+
+describe("agent guard with Firestore out of quota", () => {
+    it("answers 503 FIRESTORE_QUOTA_EXCEEDED when the run read runs out of quota", async () => {
+        findWithTokenMock.mockRejectedValue(firestoreQuotaError());
+
+        const response = await call("get_card", { cardId: CARD_ID });
+
+        expect(await errorOf(response)).toEqual({
+            status: HTTP_STATUS.SERVICE_UNAVAILABLE,
+            code: "FIRESTORE_QUOTA_EXCEEDED",
+        });
     });
 });
