@@ -55,16 +55,21 @@ function Badge({
     /** The dot breathes, for something that is running right now. */
     pulse?: boolean;
   }) {
-  const Comp = asChild ? Slot.Root : "span";
+  const badgeProps = {
+    className: cn(badgeVariants({ variant }), className),
+    "data-slot": "badge",
+    "data-variant": variant,
+    ...props,
+  };
+
+  // Slot only accepts a single child element, so the dot cannot be added next to it.
+  if (asChild) {
+    return <Slot.Root {...badgeProps}>{children}</Slot.Root>;
+  }
 
   return (
-    <Comp
-      className={cn(badgeVariants({ variant }), className)}
-      data-slot="badge"
-      data-variant={variant}
-      {...props}
-    >
-      {dot && !asChild ? (
+    <span {...badgeProps}>
+      {dot ? (
         <span
           aria-hidden
           className={cn(
@@ -75,7 +80,7 @@ function Badge({
         />
       ) : null}
       {children}
-    </Comp>
+    </span>
   );
 }
 
