@@ -4,8 +4,10 @@
 - Spec de origem: `specs/features/melhora-na-etapa-de-testes.md` (problema, corte de MVP e decisões 1 a 3 já
   tomados; este plano trata só do como)
 - Branch: `feat/melhora-na-etapa-de-testes`
-- Execução: modo board dentro de um ciclo. Nenhuma pergunta foi feita; as decisões estão em
-  "Decisões tomadas sem você".
+- Execução: modo board. A primeira passada rodou dentro de um ciclo; a segunda, fora dele, trouxe o `main`
+  para a branch (merge `3d36c47`, que inclui `firestore-read-budget` e `design-overhaul`) e conferiu o plano
+  contra o código novo. Nenhuma pergunta foi feita: as decisões de nome e texto saem da spec ou do padrão do
+  repositório e estão em "Decisões tomadas sem você".
 
 ## 1. Contexto
 
@@ -237,6 +239,13 @@ export const stageRetryText = (attempt: number, max: number, endReason: RunEndRe
     `Tentativa ${attempt} de ${max}: ${PREVIOUS_FAILURE[endReason] ?? "a execução anterior falhou"}. O board disparou a etapa de novo.`;
 ```
 
+Contadores do board (vindos do `main`): `applyCompletion` já faz
+`bumpBoardInTransaction(..., { activeRuns: nextRunId === null ? -1 : 0 })`
+(`run.repository.ts:385-388`). A nova tentativa cria `nextRunId`, então o `activeRunCount` do board fica
+igual e a revisão sobe, o que basta para o app ler o card com `retries` novo pela leitura incremental. Não
+crie caminho de escrita do card fora dessa transação: um `update` solto não move a revisão e o app não
+veria a mudança. O teste de `applyCompletion` que cobre a nova tentativa confere `activeRuns: 0`.
+
 O detalhe da falha anterior já está na linha do tempo logo acima, no `report` do `complete_stage` (do agente
 ou do runner, com o motivo do runner em `failureSummary`). O evento da tentativa diz o número e a categoria.
 
@@ -267,11 +276,12 @@ Sem a variável, nada muda: mesmas portas de hoje.
 
 Sem rota, hook ou formulário novo. O card já chega com `retries` pelo DTO.
 
-- `boards/(components)/CardRunControls.tsx:79-86`: ao lado do selo de retrabalho, mesmo componente `Badge`:
+- `boards/(components)/CardRunControls.tsx:79-86`: ao lado do selo de retrabalho, com o mesmo `Badge` e as
+  mesmas classes que ele tem depois do `design-overhaul` (`variant="neutral"`, `tabular-nums`):
 
 ```tsx
 {card.retries > 0 && card.activeRunId !== null ? (
-    <Badge variant="outline">
+    <Badge className="tabular-nums" variant="neutral">
         {fillMessage(cardCopy.retryAttempt, {
             attempt: card.retries + 1,
             max: board.config.limits.maxStageRetries + 1,
