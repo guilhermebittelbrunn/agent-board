@@ -43,7 +43,7 @@ O board decide, os agentes executam e tudo volta para o card. Só uma peça é n
 | Executando | `/develop <slug> --board <card>` | Handoff escrito e type-check verde |
 | Revisando | `/review <slug> --board <card>` | Revisão escrita, commits e push na branch |
 | Testando | `/test <slug> --board <card>` | Testes relacionados verdes e critérios de aceite gerados |
-| Aguardando PR | o board abre a PR (etapa com `pullRequest` no `board.yml`); `/observe` ao entrar; `/mediate` a cada comentário ou review, até `limits.maxPrCommentRunsPerHour` por hora | PR mergeada (vai para Concluído) ou fechada sem merge (volta ao fim de Tarefas) |
+| Aguardando PR | o board abre a PR (etapa com `pullRequest` no `board.yml`); `/observe` ao entrar; `/mediate` a cada comentário ou review, até `limits.maxPrCommentRunsPerHour` por hora; `onConflict` quando alguém clica em "Resolver conflitos" | PR mergeada, no GitHub ou pelo botão "Fazer merge" (vai para Concluído), ou fechada sem merge (volta ao fim de Tarefas) |
 | Concluído | — | — |
 
 O card tem uma **coluna** (a etapa) e um **estado** (`idle`, `queued`, `running`, `waiting_input`, `failed`). *Aguardando você* é o estado `waiting_input`: um selo no card, não uma coluna. Regras de transição (`packages/kanban-contract/src/cardState.ts`):
@@ -64,9 +64,22 @@ ao entrar nela o board abre a PR antes de rodar o comando (`ensurePullRequest`, 
 `POST .../pull-request`); a PR mergeada leva o card a Concluído e a fechada sem merge o devolve ao fim de
 Tarefas, sempre depois de a execução viva terminar (`settlePullRequest`); comentário ou review que pede algo
 dispara o `onPrComment` com `trigger: pr_comment`, ou fica esperando a execução viva acabar ou o limite por
-hora liberar (`unhandledCommentAt`). O GitHub falso do emulador abre a PR sem estado e recusa as branches
-`feat/qa-pr-permission` (403) e `feat/qa-pr-rejected` (422); `pnpm --filter api github-webhook` manda os
-eventos.
+hora liberar (`unhandledCommentAt`).
+
+O webhook não é o único caminho: `reconcilePullRequests` (chamada pelo `tickSafely` a cada leitura do board)
+confere no GitHub os cards parados na etapa de PR, no máximo uma vez por minuto por board
+(`pullRequestCheckedAt` no documento do board, lido de graça pelo guard) e até 5 cards por vez, e só escreve
+no card, movendo a revisão do board, quando algo que a tela mostra mudou. O fechamento passa por
+`recordPullRequestClosed`, o mesmo do webhook. "Sincronizar agora" faz a mesma leitura de um card, com piso de
+5 s. Com a PR aberta, as rotas `pull-request/{ready,update-branch,merge,resolve-conflicts}` (papel
+`operator`) agem sobre a leitura fresca e só com a cabeça que a pessoa viu (`expectedHeadSha`); a
+resolução de conflitos dispara o `onConflict` com `trigger: pr_conflict`, sem abrir PR e sem contar no limite
+do `/mediate`.
+
+O GitHub falso do emulador guarda o estado da PR em memória e recusa ou muda de estado as branches
+`feat/qa-pr-permission` (403), `feat/qa-pr-rejected` (422), `feat/qa-pr-behind`, `feat/qa-pr-conflict`,
+`feat/qa-pr-checks-failing`, `feat/qa-pr-head-moved`, `feat/qa-pr-merged` e `feat/qa-pr-closed`;
+`pnpm --filter api github-webhook` manda os eventos.
 
 ## Executores
 
@@ -88,7 +101,7 @@ foram criadas; o nome final sai da spec que as criar.
 | `board` | repositório (`owner/name`), instalação do GitHub App, `board.yml` validado (snapshot + sha), última sincronização do backlog (`backlogSync`), escolhas do board por etapa (`stageSettings`: limite de cards rodando e aprovação antes da etapa seguinte), `runsPumpedAt` (trava da fila), `runningCycleId` (o ciclo que o board roda agora, trava da fila de ciclos; fica fora do `BoardDTO`); `revision` (sobe em toda escrita em card ou ciclo do board e em todo evento de agente, na mesma transação; a lista de cards responde "sem mudança" ou só os alterados a partir dela), `revisedAt` e `activeRunCount` (runs ativas; o `tick` só consulta a coleção `run` quando é maior que zero ou está ausente), os três fora do `BoardDTO`; depois: runner padrão, agenda de ciclos |
 | `boardMember` | board, usuário (github id e login), papel no board, papel efetivo e data da última checagem, status do convite. Id `<boardId>__<login>` |
 | `card` | board, slug, título, spec (caminho, sha e status), pronto, órfão, faixa (`drafts`, `tasks`, `stage`, `done`) e etapa, origem (`repository` ou `board`), onde a spec está (`spec.ref`: a branch do card enquanto ela não está na base), pedido escrito no board (`request`: texto, anexos e quem pediu), aprovação no board (`specApproval`), ordem em Tarefas, estado, voltas de rework, branch, perguntas pendentes (`pendingAsk`: evento, etapa e quantidade), execução viva (`activeRunId`, no máximo uma) e resumo da última (`lastRun`: etapa, status, resultado, motivo do fim, quem parou), ciclo atual (`cycleId`, `null` fora de ciclo; um disparo feito por pessoa tira o card do ciclo); depois: PR. Id `<boardId>__<slug>` |
-| `run` | board, card e slug, etapa, comando, agente, modelo, esforço e limite de turnos copiados da etapa no disparo, branch, tipo de disparo (`drag`, `rerun`, `approve`, `answer`, `transition`, `pr_comment`, `cycle`), quem disparou (id e login), ciclo (`cycleId`, copiado do card no disparo), executor (`fake` só no emulador, `local` quando quem disparou tinha um runner online), status (`queued`, `running`, `finished`, `stopped`), `active` (verdadeiro enquanto na fila ou rodando), resultado, motivo do fim (`agent`, `timeout`, `dispatch_failed`, `stopped`, `no_runner`, `no_credential`), quem parou, entrada na fila, início, prazo, fim, URL da sessão (vazia), turnos (o runner local informa no heartbeat e no fim), o runner que pegou o `run` (`runnerId`, `claimedAt`) e quando ele avisou o fim (`runnerFinishedAt`, que torna o aviso idempotente), e o token do agente: `tokenHash` (SHA-256 do segredo, nunca o token) e `tokenExpiresAt` (igual ao prazo). Id automático. Só o orquestrador escreve, sempre em transação no documento do card; o token é gravado na transação do `claim` do runner (ou por `issueRunToken`, no emulador), e nunca sai em `RunDTO`; depois: credencial usada |
+| `run` | board, card e slug, etapa, comando, agente, modelo, esforço e limite de turnos copiados da etapa no disparo, branch, tipo de disparo (`drag`, `rerun`, `approve`, `answer`, `transition`, `pr_comment`, `pr_conflict`, `cycle`), quem disparou (id e login), ciclo (`cycleId`, copiado do card no disparo), executor (`fake` só no emulador, `local` quando quem disparou tinha um runner online), status (`queued`, `running`, `finished`, `stopped`), `active` (verdadeiro enquanto na fila ou rodando), resultado, motivo do fim (`agent`, `timeout`, `dispatch_failed`, `stopped`, `no_runner`, `no_credential`), quem parou, entrada na fila, início, prazo, fim, URL da sessão (vazia), turnos (o runner local informa no heartbeat e no fim), o runner que pegou o `run` (`runnerId`, `claimedAt`) e quando ele avisou o fim (`runnerFinishedAt`, que torna o aviso idempotente), e o token do agente: `tokenHash` (SHA-256 do segredo, nunca o token) e `tokenExpiresAt` (igual ao prazo). Id automático. Só o orquestrador escreve, sempre em transação no documento do card; o token é gravado na transação do `claim` do runner (ou por `issueRunToken`, no emulador), e nunca sai em `RunDTO`; depois: credencial usada |
 | `cardEvent` | board, card, etapa e faixa do card no momento, autor (agente pelo nome, ou pessoa pelo id e login), tipo (`update`, `question`, `answer`, `artifact`, `report`, `comment`), corpo em markdown e os campos de cada tipo (perguntas, respostas com o rótulo copiado, artefato com caminho e sha, resultado da etapa); `runId` aponta o `run` que gerou o evento de agente, e `cycleId` o ciclo daquele `run`; comentários e respostas de pessoa ficam sem os dois. Um `report` guarda também as `decisions` que o agente informou no `complete_stage` (vazias fora de ciclo). Id automático. Só o autor edita ou apaga (soft delete) um comentário; eventos de agente não mudam |
 | `runner` | dono (`userId`), nome da máquina, `tokenHash` (SHA-256 do segredo do token `kbl_`), os quatro últimos caracteres do segredo para a tela, último contato (`lastSeenAt`, gravado no máximo a cada 30 s), `run` em andamento (`currentRunId`, um por vez), revogação como soft delete. Id automático |
 | `runnerRegistration` | quem gerou o código, validade (10 minutos), uso (`usedAt`) e o runner que nasceu dele. O id do documento é o SHA-256 do código, que nunca fica no banco em claro |
