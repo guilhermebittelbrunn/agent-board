@@ -5,7 +5,7 @@ task: -
 spec: fluxo-de-criacao-de-pr
 branch: feat/fluxo-de-criacao-de-pr
 epic: -
-updated: 2026-11-30 10:10
+updated: 2026-11-30 10:13
 ---
 
 # Pipeline — PR do card sincronizada com o GitHub e com ações
@@ -14,7 +14,7 @@ updated: 2026-11-30 10:10
 |---------|---------|------------------|-----------------|------------------|
 | analyze | done    | 2026-11-30 09:30 | analyze/plan.md | Conferência da PR no `tickSafely` com trava de 60 s no documento do board e consulta só da etapa de PR (até 5 cards), escrevendo e movendo a revisão só quando a PR muda; "Sincronizar agora"; mergeabilidade no contrato; marcar pronta (GraphQL), `update-branch` e merge com `sha` pela API, papel `operator`; gatilho `pr_conflict` com `onConflict` e `/resolve-conflicts` no kit |
 | develop | done    | 2026-11-30 10:10 | develop/handoff.md | Contrato, SDK, API (sync, ações, `pr_conflict`), app, i18n, kit e docs prontos; gates verdes; falta copiar `kit/.claude/commands/resolve-conflicts.md` para `.claude/commands/` (gravação negada) |
-| review  | pending | -                | -               | -                |
+| review  | done    | 2026-11-30 10:14 | review/review.md | Sem bloqueante; corrigidos o merge duplicado na linha do tempo, o webhook que trocava quem mergeou pelo bot do App, o `nodeId` vazio no snapshot e o merge sem `--no-commit` no `/resolve-conflicts`; gates verdes |
 | test    | pending | -                | -               | -                |
 | observe | pending | -                | -               | - (opcional)     |
 
