@@ -1010,3 +1010,101 @@ describe("pull request comment runs", () => {
         expect(stored.commentRunsAt).toEqual([NOW]);
     });
 });
+
+describe("retries that depend on the cycle and on the run's command", () => {
+    const failedRun = (
+        overrides: Partial<Parameters<typeof planCompletion>[0]> = {}
+    ) =>
+        planCompletion({
+            card: {
+                state: "running",
+                reworkLoops: 0,
+                retries: 0,
+                pullRequest: null,
+            },
+            run: { stageKey: "develop" },
+            outcome: "failed",
+            endReason: "agent",
+            config,
+            stageSettings: {},
+            now: NOW,
+            ...overrides,
+        });
+
+    it("leaves the card failed, and the item failed, when the cycle was stopped", () => {
+        const plan = failedRun({
+            cycle: {
+                status: "stopped",
+                options: {
+                    until: "pull_request",
+                    concurrency: 1,
+                    onFailure: "skip",
+                },
+            },
+        });
+
+        expect(plan.card).toMatchObject({
+            stageKey: "develop",
+            state: "failed",
+            retries: 0,
+        });
+        expect(plan.next).toBeNull();
+        expect(plan.cycleItem).toBe("failed");
+    });
+
+    it("repeats the command of a comment run that failed", () => {
+        const plan = failedRun({
+            run: { stageKey: "pr", command: "/mediate" },
+        });
+
+        expect(plan.next).toMatchObject({
+            stage: { key: "pr" },
+            trigger: "retry",
+            command: "/mediate",
+        });
+    });
+
+    it("does not override the command when the run used the stage's own", () => {
+        const plan = failedRun();
+
+        expect(plan.next?.trigger).toBe("retry");
+        expect(plan.next).not.toHaveProperty("command");
+    });
+
+    it("starts the comment run with a fresh counter after the retries ran out", () => {
+        const plan = failedRun({
+            card: {
+                state: "running",
+                reworkLoops: 0,
+                retries: 1,
+                pullRequest: {
+                    number: 12,
+                    url: "https://github.com/agent-board-demo/sample-app/pull/12",
+                    title: "Busca",
+                    draft: true,
+                    state: "open",
+                    headRef: "feat/search-cards",
+                    baseRef: "main",
+                    headSha: "sha",
+                    commits: 3,
+                    openedAt: "2026-11-26T09:00:00.000Z",
+                    openedByBoard: true,
+                    dispatchAs: OCTO,
+                    closedAt: null,
+                    closedByLogin: null,
+                    checks: [],
+                    reviews: [],
+                    commentRunsAt: [],
+                    unhandledCommentAt: "2026-11-26T09:59:00.000Z",
+                },
+            },
+            run: { stageKey: "pr" },
+        });
+
+        expect(plan.next).toMatchObject({
+            trigger: "pr_comment",
+            command: "/mediate",
+        });
+        expect(plan.card).toMatchObject({ state: "queued", retries: 0 });
+    });
+});
