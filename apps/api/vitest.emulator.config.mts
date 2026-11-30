@@ -11,7 +11,10 @@ export default defineConfig({
     test: {
         environment: "node",
         include: ["__tests__/**/*.emulator.test.ts"],
-        setupFiles: ["__tests__/emulatorGuard.emulator-setup.ts"],
+        setupFiles: [
+            "__tests__/emulatorGuard.emulator-setup.ts",
+            "__tests__/resetGuardCache.setup.ts",
+        ],
         // Every file shares the same two emulators and sweeps up after itself by prefix.
         fileParallelism: false,
         testTimeout: 30_000,
