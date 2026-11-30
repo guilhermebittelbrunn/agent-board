@@ -33,6 +33,8 @@ export type ActionMenuItem = {
 
 export type ActionMenuDeleteLabels = {
     action?: string;
+    /** Label of the button that closes the confirmation without deleting. */
+    cancel?: string;
     confirmTitle?: string;
     confirmDescription?: string;
 };
@@ -140,7 +142,8 @@ export function ActionsMenu({
                         </AlertDialogHeader>
                         <AlertDialogFooter>
                             <AlertDialogCancel>
-                                {translation.deleteConfirmCancel}
+                                {deleteLabels?.cancel ??
+                                    translation.deleteConfirmCancel}
                             </AlertDialogCancel>
                             <AlertDialogAction
                                 onClick={() => onDelete()}
