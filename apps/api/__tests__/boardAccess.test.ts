@@ -98,6 +98,13 @@ const client: GithubClient = {
     readFile: () => Promise.resolve(null),
     createPullRequest: () => Promise.reject(new Error("unused")),
     findOpenPullRequest: () => Promise.resolve(null),
+    findLatestPullRequest: () => Promise.resolve(null),
+    getPullRequest: () => Promise.reject(new Error("unused")),
+    compareBehindBy: () => Promise.resolve(0),
+    listCheckSuites: () => Promise.resolve([]),
+    markReadyForReview: () => Promise.resolve(),
+    updatePullRequestBranch: () => Promise.resolve(),
+    mergePullRequest: () => Promise.resolve(),
     getCollaboratorRole: (_repo, username) => {
         lookups += 1;
         return Promise.resolve(roles[username] ?? "none");

@@ -8,10 +8,7 @@ import {
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import { logEvent } from "@repo/shared/utils/helpers/log";
 import { boardIdForRepository } from "@/(shared)/lib/board-import";
-import {
-    onPullRequestComment,
-    settlePullRequest,
-} from "@/(shared)/lib/orchestrator/orchestrator";
+import { onPullRequestComment } from "@/(shared)/lib/orchestrator/orchestrator";
 import { boardRepository } from "@/(shared)/repositories/board.repository";
 import { cardRepository } from "@/(shared)/repositories/card.repository";
 import {
@@ -20,7 +17,7 @@ import {
     pullRequestEventSchema,
     pullRequestReviewEventSchema,
 } from "@/(shared)/validation/github-webhook.schema";
-import { appendBoardUpdate, pullRequestEventText } from "./pull-request-events";
+import { recordPullRequestClosed } from "./pull-request-closure";
 
 export const PULL_REQUEST_WEBHOOK_EVENTS = [
     "pull_request",
@@ -251,16 +248,12 @@ async function applyToCard(
         return false;
     }
     if (event.kind === "closed") {
-        // A redelivered close finds the pull request already closed: the timeline says it once.
-        if (wasOpen) {
-            await appendBoardUpdate(
-                updated,
-                event.merged
-                    ? pullRequestEventText.merged(number, event.byLogin)
-                    : pullRequestEventText.closed(number, event.byLogin)
-            );
-        }
-        await settlePullRequest(board, card.id);
+        await recordPullRequestClosed(board, updated, {
+            number,
+            merged: event.merged,
+            byLogin: event.byLogin,
+            wasOpen,
+        });
     } else if (isPrCommentTrigger(event)) {
         await onPullRequestComment(board, card.id, now);
     }

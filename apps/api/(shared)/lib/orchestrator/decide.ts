@@ -167,11 +167,13 @@ export function planTrigger(
     if (!decision.ok) {
         return decision;
     }
-    const comment =
-        input.trigger === "pr_comment"
-            ? planPrCommentRun(card, decision.stage, input.now)
-            : null;
-    if (input.trigger === "pr_comment" && comment === null) {
+    const prRun = planPullRequestRun(
+        card,
+        decision.stage,
+        input.trigger,
+        input.now
+    );
+    if (isPullRequestTrigger(input.trigger) && prRun === null) {
         return refuse("CARD_NOT_IN_PULL_REQUEST_STAGE", HTTP_STATUS.CONFLICT);
     }
     // Any start that is not the cycle's own takes the card out of the cycle: a person who
@@ -187,7 +189,7 @@ export function planTrigger(
             trigger: input.trigger ?? decision.trigger,
             by: input.by,
             cycleId,
-            command: comment?.command,
+            command: prRun?.command,
         }),
         card: {
             lane: decision.stage.key === SPEC_STAGE_KEY ? "drafts" : "stage",
@@ -201,11 +203,43 @@ export function planTrigger(
             movedByUserId: input.by.userId,
             updatedAt: input.now,
             ...(decision.resetReworkLoops ? { reworkLoops: 0 } : {}),
-            ...(comment === null
+            ...(prRun?.pullRequest === undefined
                 ? {}
-                : { pullRequest: pullRequestDocument(comment.pullRequest) }),
+                : { pullRequest: pullRequestDocument(prRun.pullRequest) }),
         },
     };
+}
+
+const isPullRequestTrigger = (trigger: RunTrigger | undefined): boolean =>
+    trigger === "pr_comment" || trigger === "pr_conflict";
+
+function planPullRequestRun(
+    card: CardRecord,
+    stage: StageConfig,
+    trigger: RunTrigger | undefined,
+    now: Date
+): { command: string; pullRequest?: CardPullRequest } | null {
+    if (trigger === "pr_comment") {
+        return planPrCommentRun(card, stage, now);
+    }
+    return trigger === "pr_conflict" ? planPrConflictRun(card, stage) : null;
+}
+
+/** The conflict command is not a comment run: it does not count against the hourly limit. */
+function planPrConflictRun(
+    card: CardRecord,
+    stage: StageConfig
+): { command: string } | null {
+    if (
+        stage.pullRequest === undefined ||
+        stage.onConflict === undefined ||
+        card.lane !== "stage" ||
+        card.stageKey !== stage.key ||
+        card.pullRequest?.state !== "open"
+    ) {
+        return null;
+    }
+    return { command: stage.onConflict };
 }
 
 /** The pull request after one more comment run starts now: counted, nothing left waiting. */

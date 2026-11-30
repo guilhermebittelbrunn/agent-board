@@ -49,6 +49,8 @@ const card = (overrides: Partial<CardRecord> = {}): CardRecord => ({
     lastRun: null,
     pullRequest: null,
     pullRequestError: null,
+    pullRequestSyncedAt: null,
+    pullRequestCheckedAt: null,
     doneBySync: false,
     cycleId: null,
     movedAt: null,
@@ -707,6 +709,9 @@ describe("pull request comment runs", () => {
         dispatchAs: OCTO,
         closedAt: null,
         closedByLogin: null,
+        nodeId: null,
+        mergeability: "unknown",
+        behindBy: null,
         checks: [],
         reviews: [],
         commentRunsAt: [],
@@ -826,5 +831,108 @@ describe("pull request comment runs", () => {
         }
         const stored = plan.card.pullRequest as { commentRunsAt: Date[] };
         expect(stored.commentRunsAt).toEqual([NOW]);
+    });
+});
+
+describe("pull request conflict runs", () => {
+    const prCard = (extra: Partial<CardRecord> = {}) =>
+        card({
+            lane: "stage",
+            stageKey: "pr",
+            state: "idle",
+            branch: "feat/search-cards",
+            pullRequest: {
+                number: 12,
+                url: "https://github.com/agent-board-demo/sample-app/pull/12",
+                title: "Busca",
+                draft: false,
+                state: "open",
+                headRef: "feat/search-cards",
+                baseRef: "main",
+                headSha: "sha",
+                commits: 3,
+                openedAt: "2026-11-26T09:00:00.000Z",
+                openedByBoard: true,
+                dispatchAs: OCTO,
+                closedAt: null,
+                closedByLogin: null,
+                nodeId: null,
+                mergeability: "conflict",
+                behindBy: null,
+                checks: [],
+                reviews: [],
+                commentRunsAt: ["2026-11-26T09:50:00.000Z"],
+                unhandledCommentAt: null,
+            },
+            ...extra,
+        });
+    const trigger = (record: CardRecord) =>
+        planTrigger(record, {
+            stageKey: "pr",
+            config,
+            by: OCTO,
+            now: NOW,
+            trigger: "pr_conflict",
+        });
+
+    it("queues the conflict command from the stage, without agent", () => {
+        const plan = trigger(prCard());
+
+        expect(plan).toMatchObject({
+            ok: true,
+            run: {
+                stageKey: "pr",
+                command: "/resolve-conflicts",
+                agent: null,
+                trigger: "pr_conflict",
+            },
+        });
+    });
+
+    it("does not count against the comment limit nor touch the stored pull request", () => {
+        const plan = trigger(prCard());
+
+        if (!plan.ok) {
+            throw new Error("expected a plan");
+        }
+        expect(plan.card.pullRequest).toBeUndefined();
+    });
+
+    it("refuses without an open pull request", () => {
+        const record = prCard();
+        const plan = trigger({
+            ...record,
+            pullRequest: record.pullRequest && {
+                ...record.pullRequest,
+                state: "merged",
+            },
+        });
+
+        expect(plan).toMatchObject({
+            ok: false,
+            code: "CARD_NOT_IN_PULL_REQUEST_STAGE",
+        });
+    });
+
+    it("refuses a stage that declares no conflict command", () => {
+        const withoutCommand = {
+            ...config,
+            stages: config.stages.map((stage) =>
+                stage.key === "pr" ? { ...stage, onConflict: undefined } : stage
+            ),
+        };
+
+        const plan = planTrigger(prCard(), {
+            stageKey: "pr",
+            config: withoutCommand,
+            by: OCTO,
+            now: NOW,
+            trigger: "pr_conflict",
+        });
+
+        expect(plan).toMatchObject({
+            ok: false,
+            code: "CARD_NOT_IN_PULL_REQUEST_STAGE",
+        });
     });
 });

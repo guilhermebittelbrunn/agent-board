@@ -174,6 +174,40 @@ export function createFakeCardRepository() {
                         (card) => card.pullRequest?.number === number
                     ) ?? null
                 ),
+            listByStage: (boardId: string, stageKey: string) =>
+                Promise.resolve(
+                    listByBoard(boardId).filter(
+                        (card) =>
+                            card.stageKey === stageKey && card.lane === "stage"
+                    )
+                ),
+            claimPullRequestSync(id: string, now: Date, floorMs: number) {
+                const current = read(id);
+                if (current === null) {
+                    return Promise.resolve(false);
+                }
+                const last = current.pullRequestCheckedAt;
+                if (
+                    last !== null &&
+                    now.getTime() - new Date(last).getTime() < floorMs
+                ) {
+                    return Promise.resolve(false);
+                }
+                documents.set(id, {
+                    ...documents.get(id),
+                    pullRequestCheckedAt: now,
+                });
+                return Promise.resolve(true);
+            },
+            markPullRequestChecked(ids: string[], now: Date) {
+                for (const id of ids) {
+                    documents.set(id, {
+                        ...documents.get(id),
+                        pullRequestCheckedAt: now,
+                    });
+                }
+                return Promise.resolve();
+            },
             updatePullRequest(
                 id: string,
                 update: (card: CardRecord) => CardPullRequestPatch | null
@@ -199,6 +233,12 @@ export function createFakeCardRepository() {
                         ...(patch.pullRequestError === undefined
                             ? {}
                             : { pullRequestError: patch.pullRequestError }),
+                        ...(patch.pullRequestSyncedAt === undefined
+                            ? {}
+                            : {
+                                  pullRequestSyncedAt:
+                                      patch.pullRequestSyncedAt,
+                              }),
                         updatedAt: new Date(),
                     });
                 }

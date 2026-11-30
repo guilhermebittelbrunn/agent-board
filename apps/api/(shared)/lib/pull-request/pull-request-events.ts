@@ -16,6 +16,14 @@ export const pullRequestEventText = {
         `PR #${number} mergeada por @${login}.`,
     closed: (number: number, login: string) =>
         `PR #${number} fechada sem merge por @${login}.`,
+    markedReady: (number: number, login: string) =>
+        `@${login} marcou a PR #${number} como pronta para review.`,
+    branchUpdated: (number: number, login: string, base: string) =>
+        `@${login} atualizou a PR #${number} com ${base}.`,
+    mergedByBoard: (number: number, login: string, method: string) =>
+        `PR #${number} mergeada por @${login} pelo board (${method}).`,
+    conflictRun: (number: number, login: string, command: string) =>
+        `Resolução de conflitos da PR #${number} disparada por @${login} (${command}).`,
     commentLimit: (limit: number, command: string) =>
         `Limite de ${limit} ${command} por hora atingido; o comentário novo fica esperando.`,
 };
