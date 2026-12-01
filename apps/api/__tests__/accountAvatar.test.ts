@@ -1,3 +1,4 @@
+import { DEFAULT_NOTIFICATION_PREFERENCES } from "@repo/sdk/src/types";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { isStorageConfiguredMock, signReadUrlMock } = vi.hoisted(() => ({
@@ -59,10 +60,28 @@ describe("withAvatarUrl", () => {
         expect(account.preferences).toEqual({
             theme: "system",
             locale: "pt-br",
+            notifications: DEFAULT_NOTIFICATION_PREFERENCES,
         });
         expect(account.avatar).toBeNull();
         expect(account.avatarUrl).toBeNull();
         expect(account.phone).toBeNull();
+    });
+
+    it("reads the saved notification switches over the defaults", async () => {
+        isStorageConfiguredMock.mockReturnValue(false);
+        const { withAvatarUrl } = await import("@/(shared)/lib/account-avatar");
+
+        const account = await withAvatarUrl({
+            uid: "u1",
+            preferences: {
+                notifications: { stage_finished: true, browser: "yes" },
+            },
+        });
+
+        expect(account.preferences.notifications).toEqual({
+            ...DEFAULT_NOTIFICATION_PREFERENCES,
+            stage_finished: true,
+        });
     });
 
     it("keeps the account readable when storage is off", async () => {
@@ -77,7 +96,11 @@ describe("withAvatarUrl", () => {
 
         expect(account.avatar).toBe(OWN_OBJECT);
         expect(account.avatarUrl).toBeNull();
-        expect(account.preferences).toEqual({ theme: "dark", locale: "pt-br" });
+        expect(account.preferences).toEqual({
+            theme: "dark",
+            locale: "pt-br",
+            notifications: DEFAULT_NOTIFICATION_PREFERENCES,
+        });
         expect(signReadUrlMock).not.toHaveBeenCalled();
     });
 

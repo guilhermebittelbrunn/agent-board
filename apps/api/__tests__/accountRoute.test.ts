@@ -1,3 +1,4 @@
+import { DEFAULT_NOTIFICATION_PREFERENCES } from "@repo/sdk/src/types";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import type { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -120,6 +121,7 @@ describe("/account", () => {
         expect(body.data.preferences).toEqual({
             theme: "system",
             locale: "pt-br",
+            notifications: DEFAULT_NOTIFICATION_PREFERENCES,
         });
         expect(body.data.avatarUrl).toBeNull();
     });
@@ -181,6 +183,54 @@ describe("/account", () => {
         expect(updateMock).toHaveBeenCalledWith({
             id: OWNER_PROFILE.id,
             preferences: { theme: "light", locale: "es" },
+        });
+    });
+
+    it("merges the notification switches into the ones already saved", async () => {
+        findByReferenceIdMock.mockResolvedValue({
+            ...OWNER_PROFILE,
+            preferences: {
+                theme: "dark",
+                locale: "pt-br",
+                notifications: { stage_failed: false },
+            },
+        });
+
+        await PUT(
+            request("PUT", {
+                preferences: { notifications: { browser: true } },
+            })
+        );
+
+        expect(updateMock).toHaveBeenCalledWith({
+            id: OWNER_PROFILE.id,
+            preferences: {
+                theme: "dark",
+                locale: "pt-br",
+                notifications: { stage_failed: false, browser: true },
+            },
+        });
+    });
+
+    it("keeps the saved notification switches when only the theme changes", async () => {
+        findByReferenceIdMock.mockResolvedValue({
+            ...OWNER_PROFILE,
+            preferences: {
+                theme: "dark",
+                locale: "pt-br",
+                notifications: { stage_failed: false },
+            },
+        });
+
+        await PUT(request("PUT", { preferences: { theme: "light" } }));
+
+        expect(updateMock).toHaveBeenCalledWith({
+            id: OWNER_PROFILE.id,
+            preferences: {
+                theme: "light",
+                locale: "pt-br",
+                notifications: { stage_failed: false },
+            },
         });
     });
 
