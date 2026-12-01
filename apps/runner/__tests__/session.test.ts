@@ -13,17 +13,25 @@ import {
     FOREGROUND_SUBAGENTS_PROMPT,
     mcpConfig,
     readAllowList,
+    uploadScript,
+    withRunBin,
 } from "../src/session.ts";
 import { discoveryJobFixture, jobFixture, SECRET } from "./fixtures.ts";
 
 const SKIP_FLAG = "--dangerously-skip-permissions";
 const BOARD_MODE_TOOLS = [
     "mcp__kanban",
+    "Bash(agent-board-upload:*)",
     "Bash(git add:*)",
     "Bash(git commit:*)",
     "Bash(git push)",
     "Bash(git push origin feat/search-cards)",
     "Bash(git push -u origin feat/search-cards)",
+    "Bash(git pull --ff-only)",
+    "Bash(git fetch origin)",
+    "Bash(git fetch origin main)",
+    "Bash(git merge --no-edit origin/main)",
+    "Bash(git merge --abort)",
 ];
 const NOT_A_RULE = 3;
 const DENIAL_WINDOW = 4;
@@ -74,6 +82,25 @@ describe("agent session", () => {
         ]);
         expect(args).not.toContain(SKIP_FLAG);
         expect(args).not.toContain("bypassPermissions");
+    });
+
+    it("allows merging only the job's own base branch into the card's", () => {
+        const tools = boardModeTools(
+            jobFixture({
+                repository: {
+                    owner: "agent-board-demo",
+                    name: "sample-app",
+                    baseBranch: "develop",
+                },
+            })
+        );
+
+        expect(tools).toContain("Bash(git fetch origin develop)");
+        expect(tools).toContain("Bash(git merge --no-edit origin/develop)");
+        expect(tools).not.toContain("Bash(git merge --no-edit origin/main)");
+        expect(tools.some((tool) => tool.startsWith("Bash(git merge:"))).toBe(
+            false
+        );
     });
 
     it("allows the kanban tools and the card branch's commit and push even with no allow list", () => {
@@ -414,5 +441,29 @@ describe("discovery session", () => {
         expect(isSafeJob(discoveryJobFixture({ kind: "other" as never }))).toBe(
             false
         );
+    });
+});
+
+describe("agent-board-upload", () => {
+    const script = uploadScript(
+        "https://api.example.test/",
+        "kbr_abc'def",
+        "test"
+    );
+
+    it("writes the board address, the run token and the stage into the script", () => {
+        expect(script.startsWith("#!/bin/sh\n")).toBe(true);
+        expect(script).toContain("'https://api.example.test/agent/artifacts'");
+        expect(script).toContain("'Authorization: Bearer kbr_abc'\\''def'");
+        expect(script).toContain("--form-string 'stage=test'");
+        expect(script).not.toContain("KANBAN_API_URL");
+        expect(script).not.toContain("KANBAN_RUN_TOKEN");
+    });
+
+    it("puts the run's bin folder first on the PATH", () => {
+        expect(withRunBin({ PATH: "/usr/bin" }, "/r/bin").PATH).toBe(
+            `/r/bin${path.delimiter}/usr/bin`
+        );
+        expect(withRunBin({}, "/r/bin").PATH).toBe("/r/bin");
     });
 });

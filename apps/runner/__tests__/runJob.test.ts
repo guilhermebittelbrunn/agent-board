@@ -164,6 +164,24 @@ describe("runJob with the stub agent and a local bare repository", () => {
     });
 });
 
+describe("runJob with a job this runner does not know", () => {
+    it("refuses it before touching git and tells the board the runner is outdated", async () => {
+        const { result, home } = await run(jobFixture({ slug: "" }));
+
+        expect(result.exit).toBe("rejected");
+        const [closing] = toolCalls("complete_stage");
+        expect(closing?.body).toMatchObject({
+            outcome: "failed",
+            runnerExit: "rejected",
+        });
+        expect(String(closing?.body.summary)).toContain("install-bin");
+        expect(calls.some((call) => call.path.endsWith("/finish"))).toBe(true);
+        expect(await readdir(path.join(home, "runs")).catch(() => [])).toEqual(
+            []
+        );
+    });
+});
+
 describe("runJob of a discovery", () => {
     const branches = (repos: string) =>
         execFileSync("git", ["branch", "--list"], {
