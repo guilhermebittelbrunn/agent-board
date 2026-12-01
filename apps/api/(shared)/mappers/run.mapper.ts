@@ -61,6 +61,8 @@ export type RunRecord = {
     claimedAt: string | null;
     /** Set by the runner's finish, once, so a repeated finish writes nothing. */
     runnerFinishedAt: string | null;
+    /** A retry waits until this instant before it starts or is claimed. */
+    notBefore: string | null;
     createdAt: string;
     updatedAt: string;
     deletedAt: string | null;
@@ -86,7 +88,11 @@ export type NewRun = Pick<
     | "cycleId"
 >;
 
-export function newRunDocument(run: NewRun, now: Date) {
+export function newRunDocument(
+    run: NewRun,
+    now: Date,
+    notBefore: Date | null = null
+) {
     return {
         ...run,
         executor: null,
@@ -104,6 +110,7 @@ export function newRunDocument(run: NewRun, now: Date) {
         runnerId: null,
         claimedAt: null,
         runnerFinishedAt: null,
+        notBefore,
         tokenHash: null,
         tokenExpiresAt: null,
         createdAt: now,
@@ -189,6 +196,7 @@ class RunMapper extends Mapper<RunFirestoreRow, RunRecord> {
             runnerId: textOrNull(record.runnerId),
             claimedAt: instantOrNull(record.claimedAt),
             runnerFinishedAt: instantOrNull(record.runnerFinishedAt),
+            notBefore: instantOrNull(record.notBefore),
             createdAt: normalizeFirestoreInstant(record.createdAt),
             updatedAt: normalizeFirestoreInstant(record.updatedAt),
             deletedAt: instantOrNull(record.deletedAt),

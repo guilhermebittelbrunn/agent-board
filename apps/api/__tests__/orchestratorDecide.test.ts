@@ -1,13 +1,19 @@
-import { parseBoardConfig, type RunEndReason } from "@repo/kanban-contract";
+import {
+    LAST_RUN_SUMMARY_MAX,
+    parseBoardConfig,
+    type RunEndReason,
+} from "@repo/kanban-contract";
 import { describe, expect, it } from "vitest";
 import { SAMPLE_BOARD_CONFIGS } from "@/(shared)/lib/github/github-sample-repositories";
 import {
     deadlineFor,
     decideTrigger,
     findExpired,
+    lastRunOf,
     pickPromotions,
     planCompletion,
     planTrigger,
+    startOf,
     toStageDispatch,
 } from "@/(shared)/lib/orchestrator/decide";
 import type { CardRecord } from "@/(shared)/mappers/card.mapper";
@@ -95,6 +101,7 @@ const run = (overrides: Partial<RunRecord> = {}): RunRecord => ({
     runnerId: null,
     claimedAt: null,
     runnerFinishedAt: null,
+    notBefore: null,
     createdAt: "2026-11-26T09:00:00.000Z",
     updatedAt: "2026-11-26T09:00:00.000Z",
     deletedAt: null,
@@ -428,7 +435,7 @@ describe("planCompletion", () => {
             cycleItem: null,
         });
         expect(
-            complete("failed", "develop", { endReason: "timeout" }).card
+            complete("failed", "develop", { endReason: "turn_limit" }).card
         ).toMatchObject({
             stageKey: "develop",
             state: "failed",
@@ -452,14 +459,15 @@ describe("planCompletion", () => {
         expect(plan.cycleItem).toBeNull();
     });
 
-    it("repeats after a failed dispatch too", () => {
-        const plan = complete("failed", "develop", {
-            endReason: "dispatch_failed",
-        });
-        expect(plan.next?.trigger).toBe("retry");
-    });
+    it.each(["dispatch_failed", "timeout", "no_runner"] as const)(
+        "repeats after %s too",
+        (endReason) => {
+            const plan = complete("failed", "develop", { endReason });
+            expect(plan.next?.trigger).toBe("retry");
+        }
+    );
 
-    it.each(["timeout", "turn_limit", "no_runner", "no_credential"] as const)(
+    it.each(["turn_limit", "no_credential", "runner_outdated"] as const)(
         "stays failed, with no new run, on %s",
         (endReason) => {
             const plan = complete("failed", "develop", { endReason });
@@ -470,9 +478,9 @@ describe("planCompletion", () => {
     );
 
     it("stays failed once the retries are used up", () => {
-        const plan = complete("failed", "develop", { retries: 1 });
+        const plan = complete("failed", "develop", { retries: 2 });
 
-        expect(plan.card).toMatchObject({ state: "failed", retries: 1 });
+        expect(plan.card).toMatchObject({ state: "failed", retries: 2 });
         expect(plan.next).toBeNull();
     });
 
@@ -587,7 +595,7 @@ describe("cycles in the trigger and the completion", () => {
     it("reports failed and waiting_input as the item's result", () => {
         expect(
             completeIn("failed", "develop", cycleOf("running"), {
-                endReason: "timeout",
+                endReason: "turn_limit",
             }).cycleItem
         ).toBe("failed");
         expect(
@@ -672,7 +680,7 @@ describe("the spec stage of a draft", () => {
                     pullRequest: null,
                 },
                 run: { stageKey: "spec" },
-                endReason: "timeout",
+                endReason: "turn_limit",
                 outcome,
                 config,
                 stageSettings: {},
@@ -734,10 +742,10 @@ describe("planCompletion on the spec stage", () => {
         });
     });
 
-    it("fails the draft on a timeout or at the limit", () => {
-        expect(completeSpec("timeout").next).toBeNull();
-        expect(completeSpec("agent", 1)).toMatchObject({
-            card: { state: "failed", retries: 1 },
+    it("fails the draft at the turn limit or once the retries are used up", () => {
+        expect(completeSpec("turn_limit").next).toBeNull();
+        expect(completeSpec("agent", 2)).toMatchObject({
+            card: { state: "failed", retries: 2 },
             next: null,
         });
     });
@@ -773,6 +781,26 @@ describe("planCompletion retries inside a cycle", () => {
     });
 });
 
+describe("lastRunOf", () => {
+    it("keeps the stage report on the card, cut at the limit", () => {
+        const close = {
+            status: "finished" as const,
+            outcome: "failed" as const,
+            endReason: "agent" as const,
+            stoppedBy: null,
+        };
+        const kept = lastRunOf(
+            run(),
+            close,
+            NOW,
+            "x".repeat(LAST_RUN_SUMMARY_MAX * 2)
+        );
+
+        expect(kept.summary?.length).toBe(LAST_RUN_SUMMARY_MAX);
+        expect(lastRunOf(run(), close, NOW).summary).toBeNull();
+    });
+});
+
 describe("pickPromotions", () => {
     const runs = [
         run({
@@ -791,6 +819,33 @@ describe("pickPromotions", () => {
             queuedAt: "2026-11-26T09:03:00.000Z",
         }),
     ];
+
+    it("holds a retry until its time, unless its executor waits for the time itself", () => {
+        const now = new Date("2026-11-26T10:00:00.000Z");
+        const retry = run({
+            id: "retry",
+            notBefore: "2026-11-26T10:00:30.000Z",
+        });
+        const due = run({ id: "due", notBefore: "2026-11-26T09:59:59.000Z" });
+
+        expect(
+            pickPromotions([retry, due], {}, { now }).map((picked) => picked.id)
+        ).toEqual(["due"]);
+        expect(
+            pickPromotions([retry], {}, { now, startsEarly: () => true }).map(
+                (picked) => picked.id
+            )
+        ).toEqual(["retry"]);
+    });
+
+    it("counts the stage timeout of an early retry from its time", () => {
+        const now = new Date("2026-11-26T10:00:00.000Z");
+
+        expect(
+            startOf(run({ notBefore: "2026-11-26T10:00:30.000Z" }), now)
+        ).toEqual(new Date("2026-11-26T10:00:30.000Z"));
+        expect(startOf(run(), now)).toEqual(now);
+    });
 
     it("starts every queued run without a limit, oldest first", () => {
         expect(pickPromotions(runs, {}).map((picked) => picked.id)).toEqual([
@@ -1074,13 +1129,20 @@ describe("pull request conflict runs", () => {
         });
     });
 
-    it("does not count against the comment limit nor touch the stored pull request", () => {
-        const plan = trigger(prCard());
+    it("does not count against the comment limit and marks the head it runs on", () => {
+        const conflicting = prCard();
+        const plan = trigger(conflicting);
 
         if (!plan.ok) {
             throw new Error("expected a plan");
         }
-        expect(plan.card.pullRequest).toBeUndefined();
+        const stored = plan.card.pullRequest as Record<string, unknown>;
+        expect(stored.conflictAttemptSha).toBe(
+            conflicting.pullRequest?.headSha
+        );
+        expect(stored.commentRunsAt).toEqual(
+            conflicting.pullRequest?.commentRunsAt.map((at) => new Date(at))
+        );
     });
 
     it("refuses without an open pull request", () => {
@@ -1187,7 +1249,7 @@ describe("retries that depend on the cycle and on the run's command", () => {
             card: {
                 state: "running",
                 reworkLoops: 0,
-                retries: 1,
+                retries: 2,
                 pullRequest: {
                     number: 12,
                     url: "https://github.com/agent-board-demo/sample-app/pull/12",

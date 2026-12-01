@@ -2,17 +2,25 @@ import {
     type ActiveRunView,
     canRunPrComment,
     type ExecutorReport,
+    effectiveConfig,
+    effectiveLimits,
     findPullRequestStage,
     type RunEndReason,
     type RunPerson,
     type RunTrigger,
     resolvePullRequestClosure,
+    type StageExecutorChoice,
+    type StageExecutorRefusal,
     type StageOutcome,
     stageRunnersOf,
 } from "@repo/kanban-contract";
 import type { BoardDTO } from "@repo/sdk/src/types";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import { logEvent } from "@repo/shared/utils/helpers/log";
+import {
+    notifyDiscoveryFinished,
+    notifyStageResult,
+} from "@/(shared)/lib/board-notifications";
 import { agentEventFromTool } from "@/(shared)/lib/card-events";
 import { nextTasksOrder } from "@/(shared)/lib/card-order";
 import { addDiscoveryProposal } from "@/(shared)/lib/discovery/discovery-proposals";
@@ -44,7 +52,8 @@ import { chooseExecutorFor, executorsForRuns } from "./executor-choice";
 import { FAKE_DISCOVERY_PROPOSALS, isFakeDiscoveryDue } from "./fake-discovery";
 import { stageRetryText } from "./retry-events";
 
-type Board = Pick<BoardDTO, "id" | "config" | "repository" | "stageSettings">;
+type Board = Pick<BoardDTO, "id" | "config" | "repository" | "stageSettings"> &
+    Partial<Pick<BoardDTO, "flowSettings">>;
 
 export type TriggerResult =
     | OrchestratorRefusal
@@ -115,6 +124,8 @@ export async function completeRun(input: {
     runId: string;
     outcome: StageOutcome;
     endReason: RunEndReason;
+    /** The agent's stage report, when there is one. */
+    summary?: string | null;
     now?: Date;
 }): Promise<{ ignored: boolean }> {
     const now = input.now ?? new Date();
@@ -127,6 +138,7 @@ export async function completeRun(input: {
             endReason: input.endReason,
             stoppedBy: null,
         },
+        summary: input.summary ?? null,
         config: board.config,
         plan: (card, run, cycle) =>
             planCompletion({
@@ -134,7 +146,7 @@ export async function completeRun(input: {
                 run,
                 outcome: input.outcome,
                 endReason: input.endReason,
-                config: board.config,
+                config: effectiveConfig(board),
                 stageSettings: board.stageSettings,
                 now,
                 cycle,
@@ -152,11 +164,14 @@ export async function completeRun(input: {
                 lane: result.lane,
                 stageKey: result.next.stageKey,
             },
-            stageRetryText(
-                result.retries + 1,
-                board.config.limits.maxStageRetries + 1,
-                input.endReason
-            )
+            stageRetryText({
+                attempt: result.retries + 1,
+                max: effectiveLimits(board).maxStageRetries + 1,
+                endReason: input.endReason,
+                waitMs: result.nextNotBefore
+                    ? result.nextNotBefore.getTime() - now.getTime()
+                    : 0,
+            })
         );
     }
     if (result.next?.trigger === "transition") {
@@ -168,6 +183,13 @@ export async function completeRun(input: {
             now,
         });
     }
+    await notifyStageResult({
+        board,
+        maxStageRetries: effectiveLimits(board).maxStageRetries,
+        runId: input.runId,
+        outcome: input.outcome,
+        result,
+    });
     await settlePullRequest(board, result.cardId);
     await pumpBoard(board, now);
     if (result.cycle !== null) {
@@ -208,6 +230,11 @@ export async function completeDiscoveryRun(input: {
     if (result.ignored) {
         return { ignored: true };
     }
+    await notifyDiscoveryFinished({
+        board: input.board,
+        discoveryId: result.discoveryId,
+        outcome: input.outcome,
+    });
     await pumpBoard(input.board, now);
     return { ignored: false };
 }
@@ -424,11 +451,26 @@ export async function resumeAfterAnswer(input: {
     });
 }
 
+const REFUSAL_END_REASON: Record<StageExecutorRefusal, RunEndReason> = {
+    stage_not_served: "no_credential",
+    runner_outdated: "runner_outdated",
+    no_executor: "no_runner",
+};
+
+function endReasonOfRefusal(
+    choice: StageExecutorChoice | undefined
+): RunEndReason {
+    return choice && !choice.ok
+        ? REFUSAL_END_REASON[choice.refusal]
+        : "no_runner";
+}
+
 /**
  * Starts what fits in the columns. Each run gets the executor of the person who triggered
  * it, so a runner only ever runs its owner's stages. A run whose person has no executor
  * ends right away: `no_credential` when nothing they own can serve that stage, `no_runner`
- * when an online runner would.
+ * when an online runner would, and `runner_outdated` when their online runners are too old to
+ * know the kind of run.
  */
 export async function pumpBoard(board: Board, now: Date): Promise<void> {
     const live = await runRepository.listActiveByBoard(board.id);
@@ -442,9 +484,13 @@ export async function pumpBoard(board: Board, now: Date): Promise<void> {
         // A run queued after `live` was read has no choice yet; the pump of the request that
         // queued it read it, so it stays queued here instead of starting with no executor.
         pick: (runs, stored) =>
-            pickPromotions(runs, stored.stageSettings).filter((run) =>
-                choices.has(run.id)
-            ),
+            pickPromotions(runs, stored.stageSettings, {
+                now,
+                startsEarly: (run) => {
+                    const choice = choices.get(run.id);
+                    return choice?.ok === true && choice.executor === "local";
+                },
+            }).filter((run) => choices.has(run.id)),
         executorFor: (run) => {
             const choice = choices.get(run.id);
             return choice?.ok ? choice.executor : null;
@@ -457,11 +503,7 @@ export async function pumpBoard(board: Board, now: Date): Promise<void> {
         const executor =
             run.executor === null ? null : getStageExecutor(run.executor);
         if (executor === null) {
-            const choice = choices.get(run.id);
-            const endReason =
-                choice && !choice.ok && choice.refusal === "stage_not_served"
-                    ? "no_credential"
-                    : "no_runner";
+            const endReason = endReasonOfRefusal(choices.get(run.id));
             logEvent("orchestrator", endReason, {
                 boardId: board.id,
                 runId: run.id,
