@@ -1,9 +1,9 @@
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import { logEvent } from "@repo/shared/utils/helpers/log";
+import { presentCard } from "@/(shared)/lib/card-artifact-image";
 import { type AnswerRefusal, personAuthor } from "@/(shared)/lib/card-events";
 import { resumeAfterAnswer } from "@/(shared)/lib/orchestrator/orchestrator";
 import { parseRequestJson } from "@/(shared)/lib/parse-request-json";
-import { toCardDTO } from "@/(shared)/mappers/card.mapper";
 import { toCardEventView } from "@/(shared)/mappers/card-event.mapper";
 import { cardRepository } from "@/(shared)/repositories/card.repository";
 import { cardEventRepository } from "@/(shared)/repositories/card-event.repository";
@@ -72,7 +72,7 @@ export const POST = requireBoardApi<CardRouteParams>(
         return Response.json({
             data: {
                 event: toCardEventView(result.event, ctx.profile.id),
-                card: toCardDTO(current ?? result.card),
+                card: await presentCard(current ?? result.card),
             },
         });
     }

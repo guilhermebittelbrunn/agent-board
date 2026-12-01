@@ -49,6 +49,13 @@ const {
     memberStore: { current: null as FakeBoardMemberRepository | null },
 }));
 
+vi.mock("@/(shared)/lib/board-notifications", () => ({
+    notifyStageResult: vi.fn(),
+    notifyDiscoveryFinished: vi.fn(),
+    notifyCycleFinished: vi.fn(),
+    notifyPullRequest: vi.fn(),
+}));
+
 vi.mock("@/(shared)/repositories/discovery.repository", () => ({
     discoveryRepository: {
         findById: vi.fn(),
@@ -56,6 +63,12 @@ vi.mock("@/(shared)/repositories/discovery.repository", () => ({
         addProposal: vi.fn(),
         updateProposal: vi.fn(),
     },
+}));
+
+// Not `importActual`: the real module reaches Firebase Admin through `server-only`.
+vi.mock("@/(shared)/lib/storage", () => ({
+    isStorageConfigured: () => false,
+    signReadUrl: vi.fn(),
 }));
 
 vi.mock("@/(shared)/lib/resolve-api-actor", () => ({

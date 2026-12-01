@@ -112,9 +112,10 @@ export async function readObjectMetadata(
  * no round trip and no `Service Account Token Creator` role to grant.
  */
 export async function signReadUrl(
-    path: string
+    path: string,
+    ttlMs: number = SIGNED_URL_TTL_MS
 ): Promise<{ url: string; expiresAt: string }> {
-    const expires = Date.now() + SIGNED_URL_TTL_MS;
+    const expires = Date.now() + ttlMs;
     const emulatorHost = storageEmulatorHost();
 
     // The emulator checks no signature, and signing needs a private key the demo project

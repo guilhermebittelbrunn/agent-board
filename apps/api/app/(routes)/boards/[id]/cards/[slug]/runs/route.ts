@@ -1,9 +1,9 @@
 import { stageRunnersOf } from "@repo/kanban-contract";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
+import { presentCard } from "@/(shared)/lib/card-artifact-image";
 import { chooseExecutorFor } from "@/(shared)/lib/orchestrator/executor-choice";
 import { triggerStage } from "@/(shared)/lib/orchestrator/orchestrator";
 import { parseRequestJson } from "@/(shared)/lib/parse-request-json";
-import { toCardDTO } from "@/(shared)/mappers/card.mapper";
 import { toRunDTO } from "@/(shared)/mappers/run.mapper";
 import { parseTriggerStage } from "@/(shared)/validation/run.schema";
 import { requireBoardApi } from "@/app/(guards)/board";
@@ -54,7 +54,7 @@ export const POST = requireBoardApi<CardRouteParams>(
         return Response.json(
             {
                 data: {
-                    card: toCardDTO(result.card),
+                    card: await presentCard(result.card),
                     run: toRunDTO(result.run),
                 },
             },

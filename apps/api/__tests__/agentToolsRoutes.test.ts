@@ -506,6 +506,22 @@ describe("agent tools", () => {
         );
     });
 
+    it("records a job the runner refused as an outdated runner, with the report", async () => {
+        await call("complete_stage", {
+            ...ref,
+            outcome: "failed",
+            summary: "### Recusada pelo runner",
+            runnerExit: "rejected",
+        });
+
+        expect(completeRunMock).toHaveBeenLastCalledWith(
+            expect.objectContaining({
+                endReason: "runner_outdated",
+                summary: "### Recusada pelo runner",
+            })
+        );
+    });
+
     it("stores the decisions of complete_stage and the cycle on the report", async () => {
         findWithTokenMock.mockResolvedValue({
             run: runRecord({ cycleId: "cycle1" }),
@@ -632,7 +648,16 @@ describe("get_card", () => {
             lane: "stage",
             type: "artifact",
             author: { kind: "agent", name: "planejador-tarefa" },
-            artifact: { path: "docs/plan.md", commitSha: SHA },
+            artifact: { kind: "file", path: "docs/plan.md", commitSha: SHA },
+        });
+        events.seed({
+            boardId: BOARD_ID,
+            cardId: CARD_ID,
+            stageKey: "analyze",
+            lane: "stage",
+            type: "artifact",
+            author: { kind: "agent", name: "planejador-tarefa" },
+            artifact: { kind: "image", contentType: "image/png", label: null },
         });
 
         const view = await dataOf<Record<string, unknown>>(

@@ -67,9 +67,10 @@ export function answeredQuestionsOf(
     );
 }
 
+/** Committed files only: an uploaded picture has no path in the repository to hand back. */
 export function artifactsOf(events: CardEventDTO[]): AgentArtifactRef[] {
     return events.flatMap((event) =>
-        event.type === "artifact"
+        event.type === "artifact" && event.artifact.kind === "file"
             ? [
                   {
                       stageKey: event.stageKey,

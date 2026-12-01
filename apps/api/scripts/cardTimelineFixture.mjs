@@ -33,6 +33,7 @@ export function buildTimelineDocuments(fixture, { boardId, slug, now }) {
                 answeredByEventId: null,
                 artifact: event.artifact
                     ? {
+                          kind: "file",
                           path: withSlug(event.artifact.path, slug),
                           commitSha: event.artifact.commitSha,
                       }
