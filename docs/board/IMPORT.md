@@ -39,13 +39,14 @@ Schema: `packages/kanban-contract/src/boardConfig.ts`. Modelo comentado: [`kit/.
 | `stages[].approval` | `none` | `none`, `optional` (o dono liga/desliga) ou `required` |
 | `stages[].onRework` | — | Etapa **anterior** para onde o card volta em `needs_rework` |
 | `stages[].onPrComment` | — | Comando disparado a cada comentário novo na PR |
+| `stages[].pullRequest.autoResolveConflicts` | `true` | Com a PR em conflito com a base, o board roda o `onConflict` sozinho, uma vez por commit da PR. A Configuração do board pode desligar |
 | `specAuthoring.command` | `/spec` | Comando da coluna Rascunhos, que escreve a spec a partir do pedido |
 | `specAuthoring.agent` | `estrategista-produto` | Autor dos eventos da escrita no card |
 | `specAuthoring.model` / `effort` | `opus` / `high` | Modelo e esforço da escrita |
 | `specAuthoring.runners` | `local, cloud` | Executores permitidos para a escrita |
 | `specAuthoring.path` | `specs/features/{slug}.md` | Onde o agente grava a spec na branch do card; precisa conter `{slug}` |
 | `limits.maxReworkLoops` | `2` | 0–5; depois disso o card fica *aguardando você* |
-| `limits.maxStageRetries` | `1` | 0–3; novas tentativas automáticas de uma etapa que falha. 0 desliga |
+| `limits.maxStageRetries` | `2` | 0–3; novas tentativas automáticas de uma etapa que falha, depois de 30 s, 2 min e 5 min. 0 desliga. A Configuração do board pode trocar o valor sem editar o arquivo |
 | `limits.maxTurnsPerStage` | `200` | Limite de turnos por execução |
 | `environment.install` | — | Comando de instalação |
 | `environment.setupScript` | — | Script de preparo do ambiente de nuvem |
