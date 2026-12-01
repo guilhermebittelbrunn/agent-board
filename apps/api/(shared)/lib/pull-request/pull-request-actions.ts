@@ -211,7 +211,8 @@ async function resolveConflicts(
     const choice = await chooseExecutorFor(
         by.userId,
         new Date(),
-        stageRunnersOf(board.config, stage.key)
+        stageRunnersOf(board.config, stage.key),
+        { boardId: board.id, stageKey: stage.key }
     );
     if (!choice.ok) {
         return choice.refusal === "stage_not_served"

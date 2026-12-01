@@ -393,7 +393,8 @@ describe("POST /boards/[id]/drafts", () => {
         expect(chooseExecutorForMock).toHaveBeenCalledWith(
             PEOPLE.operator.id,
             expect.any(Date),
-            expect.objectContaining({ runners: expect.any(Array) })
+            expect.objectContaining({ runners: expect.any(Array) }),
+            { boardId: expect.any(String), stageKey: "spec" }
         );
     });
 

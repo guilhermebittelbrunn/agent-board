@@ -9,6 +9,7 @@ import {
     type RunPerson,
     type RunTrigger,
     resolvePullRequestClosure,
+    type StageDispatchResult,
     type StageExecutorChoice,
     type StageExecutorRefusal,
     type StageOutcome,
@@ -436,7 +437,8 @@ export async function resumeAfterAnswer(input: {
     const choice = await chooseExecutorFor(
         input.by.userId,
         input.now,
-        stageRunnersOf(input.board.config, card.stageKey)
+        stageRunnersOf(input.board.config, card.stageKey),
+        { boardId: input.board.id, stageKey: card.stageKey }
     );
     if (!choice.ok) {
         return;
@@ -478,7 +480,7 @@ export async function pumpBoard(board: Board, now: Date): Promise<void> {
     if (queued.length === 0) {
         return;
     }
-    const choices = await executorsForRuns(queued, board.config, now);
+    const choices = await executorsForRuns(queued, board.config, now, board.id);
     const started = await runRepository.promote({
         boardId: board.id,
         // A run queued after `live` was read has no choice yet; the pump of the request that
@@ -511,26 +513,21 @@ export async function pumpBoard(board: Board, now: Date): Promise<void> {
             await endRun({ board, run, outcome: "failed", endReason, now });
             continue;
         }
-        let dispatched = false;
-        try {
-            dispatched = (await executor.dispatch(toStageDispatch(run, board)))
-                .ok;
-        } catch {
-            dispatched = false;
+        const result = await executor
+            .dispatch(toStageDispatch(run, board))
+            .catch((): StageDispatchResult => ({ ok: false, reason: "threw" }));
+        if (result.ok) {
+            if (result.sessionUrl) {
+                await runRepository.setSessionUrl(run.id, result.sessionUrl);
+            }
+            continue;
         }
-        if (!dispatched) {
-            logEvent("orchestrator", "dispatch_failed", {
-                boardId: board.id,
-                runId: run.id,
-            });
-            await endRun({
-                board,
-                run,
-                outcome: "failed",
-                endReason: "dispatch_failed",
-                now,
-            });
-        }
+        const endReason = result.endReason ?? "dispatch_failed";
+        logEvent("orchestrator", endReason, {
+            boardId: board.id,
+            runId: run.id,
+        });
+        await endRun({ board, run, outcome: "failed", endReason, now });
     }
 }
 

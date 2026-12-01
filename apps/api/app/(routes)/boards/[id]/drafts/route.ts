@@ -37,7 +37,8 @@ export const POST = requireBoardApi("trigger", async (req, ctx) => {
     const choice = await chooseExecutorFor(
         ctx.profile.id,
         new Date(),
-        ctx.board.config.specAuthoring
+        ctx.board.config.specAuthoring,
+        { boardId: ctx.board.id, stageKey: SPEC_STAGE_KEY }
     );
     if (!choice.ok) {
         return choice.refusal === "stage_not_served"

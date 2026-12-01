@@ -13,6 +13,7 @@ import {
     pickPromotions,
     planCompletion,
     planTrigger,
+    promotedPhase,
     startOf,
     toStageDispatch,
 } from "@/(shared)/lib/orchestrator/decide";
@@ -893,6 +894,7 @@ describe("toStageDispatch", () => {
         expect(
             Object.keys(
                 toStageDispatch(run(), {
+                    config,
                     repository: {
                         installationId: 1,
                         owner: "agent-board-demo",
@@ -920,6 +922,7 @@ describe("toStageDispatch", () => {
                 "triggeredBy",
                 "cycleId",
                 "kind",
+                "baseBranch",
             ].sort()
         );
     });
@@ -1282,5 +1285,14 @@ describe("retries that depend on the cycle and on the run's command", () => {
             command: "/mediate",
         });
         expect(plan.card).toMatchObject({ state: "queued", retries: 0 });
+    });
+});
+
+describe("promotedPhase", () => {
+    it("shows a cloud session and the fake executor as running, and waits on a local runner", () => {
+        expect(promotedPhase("cloud")).toBe("running");
+        expect(promotedPhase("fake")).toBe("running");
+        expect(promotedPhase("local")).toBe("waiting_runner");
+        expect(promotedPhase(null)).toBe("waiting_runner");
     });
 });
