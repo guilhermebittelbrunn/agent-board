@@ -1,7 +1,7 @@
 ---
 id: design-overhaul
 title: Refazer o visual e a experiência do board com as skills de design
-status: in-progress
+status: done
 value: alto
 effort: G
 audience: time
@@ -9,8 +9,8 @@ phase: 1
 area: [apps/app, packages/design-system, packages/internationalization]
 depends_on: []
 contends_on: [packages/design-system/styles/globals.css, apps/app/app/layout.tsx, apps/app/app/styles.css]
-feature: null
-updated: 2026-11-29
+feature: design-overhaul
+updated: 2026-12-01
 ---
 
 # Refazer o visual e a experiência do board com as skills de design
@@ -18,8 +18,19 @@ updated: 2026-11-29
 > **Resumo**
 > - **O quê:** um sistema visual próprio para o board (tokens, tipografia, motion, componentes) e a passada dele em todas as telas, trocando antd e react-toastify por componentes do próprio design system.
 > - **Por quê:** o app usa o tema neutro padrão do shadcn, duas bibliotecas de toast, uma de tabela que não combina com o resto e cores de status espalhadas. Quem passa o dia no board lê estado por cor e densidade, e hoje as duas coisas são acidentais.
-> - **Status:** `in-progress` · valor alto · esforço G · time
-> - **Próximo passo:** implementação em fases nesta branch (tokens → design system → telas), depois `/review` e `/test`.
+> - **Status:** `done` · valor alto · esforço G · time · entregue pela PR #19 (merge em 2026-11-29), arquivada pela auditoria de 2026-12-01
+> - **Próximo passo:** nenhum; spec arquivada junto da feature
+
+## Nota de entrega
+
+Conferida no código em 2026-12-01 pela auditoria completa. A PR #19 entrou em `main` em 2026-11-29; o `/analyze` foi pulado (esta spec serviu de plano) e o fechamento na branch não rodou.
+
+- Fundação: tokens com o acento `--signal` em `packages/design-system/styles/globals.css` e `themeColor` acompanhando o tema do sistema (`apps/app/app/layout.tsx:24`).
+- Design system: `Table` sobre `<table>` nativo (`packages/design-system/components/ui/table.tsx`), `ActionMenu` próprio (`components/ui/action-menu.tsx`), `useAlert` sobre o `sonner` (`hooks/useAlert.ts:3`) com o `<Toaster />` em `index.tsx:7`.
+- Nenhum `package.json` de `apps/` ou `packages/` declara mais `antd`, `@ant-design/*`, `react-toastify`, `react-icons` ou `@radix-ui/react-icons`, e nenhum arquivo importa essas bibliotecas.
+- Telas: a passada nas quatro frentes está no `develop/handoff.md`; o `/test` conferiu 20 critérios em claro, escuro e mobile e corrigiu 5 defeitos.
+
+Sem deriva no corte. O canvas de `docs/design/` continua desatualizado, como o "Fora do corte" previa.
 
 ## Problema
 

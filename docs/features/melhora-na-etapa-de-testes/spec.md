@@ -1,7 +1,7 @@
 ---
 id: melhora-na-etapa-de-testes
 title: Etapa de testes com portas próprias e nova tentativa automática
-status: in-progress
+status: done
 value: alto
 effort: M
 audience: time
@@ -10,7 +10,7 @@ area: [.claude, apps/e2e, apps/api, apps/app, packages/kanban-contract, kit]
 depends_on: []
 contends_on: [.claude/agents/analista-qa.md, .claude/commands/test.md, packages/kanban-contract/src/cardState.ts]
 feature: melhora-na-etapa-de-testes
-updated: 2026-11-29
+updated: 2026-12-01
 ---
 
 # Etapa de testes com portas próprias e nova tentativa automática
@@ -18,8 +18,20 @@ updated: 2026-11-29
 > **Resumo**
 > - **O quê:** cada execução do `/test` sobe app, API e emuladores em portas livres escolhidas na hora, só fala com o que ela mesma subiu, e uma falha de ambiente ganha nova tentativa antes de o card parar.
 > - **Por quê:** com duas tarefas ao mesmo tempo na mesma máquina, o segundo `analista-qa` encontra as portas 3000/3002/8080 ocupadas pelo primeiro, falha ou testa o código da outra branch, e o card fica em `failed` até alguém clicar em "Rodar de novo".
-> - **Status:** `in-progress` · valor alto · esforço M · time
-> - **Próximo passo:** `/develop melhora-na-etapa-de-testes` (plano em `docs/features/melhora-na-etapa-de-testes/analyze/plan.md`)
+> - **Status:** `done` · valor alto · esforço M · time · entregue pela PR #24 (merge em 2026-11-30), arquivada pela auditoria de 2026-12-01
+> - **Próximo passo:** nenhum; spec arquivada junto da feature
+
+## Nota de entrega
+
+Conferida no código em 2026-12-01 pela auditoria completa. A PR #24 entrou em `main` em 2026-11-30 e o fechamento na branch não rodou.
+
+- Pilha de teste em portas livres: `pnpm stack:up`, `stack:down` e `stack:run` (`package.json:22-24`), com `apps/e2e/scripts/stack.ts`, `stackPorts.ts` e `stackConfig.ts`.
+- `analista-qa` usando a pilha própria e proibido de reutilizar porta ocupada (`.claude/agents/analista-qa.md:281`, `:305`); a mesma regra no kit (`kit/commands/test.md:9`).
+- Nova tentativa no board: `limits.maxStageRetries` (`boardConfig.ts:147`), gatilho `retry` (`run.ts:43`), `isRetryableFailure` em `apps/api/(shared)/lib/orchestrator/decide.ts` e o selo "Tentativa {attempt} de {max}" (`boards.ts:239`).
+
+O `/test` aprovou 15 de 17 critérios; ficaram 🔒 o Ctrl+C no `stack:run`, `stack:up` com PIDs mortos e a saída depois das três tentativas de boot.
+
+Deriva posterior, sem ação: o padrão de novas tentativas é 2 (`DEFAULT_MAX_STAGE_RETRIES`, `boardConfig.ts:9`), não 1 como o corte pedia. A mudança veio na PR #28 (`board-flow-reliability`, commit `875d933`), por decisão do usuário. Pendência registrada no `STATE.md`: nada derruba a pilha de um worktree que o runner removeu sem `stack:down`.
 
 ## Problema
 
@@ -74,8 +86,8 @@ Quando a etapa falha por isso, o card vai para `failed` e fica parado. Num ciclo
   2026-11-29).
 - Firebase Local Emulator Suite, portas configuradas no `firebase.json`:
   https://firebase.google.com/docs/emulator-suite/install_and_configure (consultado em 2026-11-29).
-- Decisões do runner e do ciclo em [`docs/board/DECISIONS.md`](../../docs/board/DECISIONS.md) e a
-  concorrência do ciclo em [`cycle-runs`](cycle-runs.md).
+- Decisões do runner e do ciclo em [`docs/board/DECISIONS.md`](../../board/DECISIONS.md) e a
+  concorrência do ciclo em [`cycle-runs`](../../../specs/features/cycle-runs.md).
 
 ## Proposta — corte de MVP
 
