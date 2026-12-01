@@ -40,8 +40,21 @@ export const useAccountMutations = () => {
         onError: (error) => errorAlert(formatClientError(error)),
     });
 
+    const updateNotificationsMutation = useMutation({
+        mutationFn: (body: UpdateAccountRequest) =>
+            apiClient.account.update(body),
+        onSuccess: async () => {
+            await queryClient.invalidateQueries({
+                queryKey: queryKeys.account.me(),
+            });
+            successAlert(accountMessages.notificationsUpdated);
+        },
+        onError: (error) => errorAlert(formatClientError(error)),
+    });
+
     return {
         updateProfileMutation,
         updatePreferencesMutation,
+        updateNotificationsMutation,
     };
 };

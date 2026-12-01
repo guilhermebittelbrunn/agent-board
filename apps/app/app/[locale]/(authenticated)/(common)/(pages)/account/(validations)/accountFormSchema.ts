@@ -1,4 +1,8 @@
 import type { globalTranslations } from "@repo/internationalization/translations/global";
+import {
+    NOTIFICATION_TYPES,
+    type NotificationPreferences,
+} from "@repo/sdk/src/types";
 import { z } from "zod";
 
 type Dictionary = (typeof globalTranslations)[keyof typeof globalTranslations];
@@ -70,4 +74,15 @@ export function buildAccountPreferencesSchema() {
     return z.object({
         theme: z.enum(accountThemeValues),
     });
+}
+
+export type AccountNotificationsFormValues = NotificationPreferences;
+
+export function buildAccountNotificationsSchema() {
+    return z.object({
+        ...Object.fromEntries(
+            NOTIFICATION_TYPES.map((type) => [type, z.boolean()])
+        ),
+        browser: z.boolean(),
+    } as Record<keyof NotificationPreferences, z.ZodBoolean>);
 }
