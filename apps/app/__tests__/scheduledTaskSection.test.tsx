@@ -53,6 +53,12 @@ const BOARD_ID = "agent-board-demo--sample-app";
 const FIRE_URL_LABEL = /Fire URL/;
 const TOKEN_LABEL = /^Token/;
 const FORBIDDEN = 403;
+const DRAFTS_FIRST = /^Rascunhos/;
+const ANALYZE_ROW = /^Análise/;
+const REFUSED_ON = /^recusado em /;
+const ENVIRONMENT_HOST = /libere o domínio api\.example\.dev no acesso/;
+const PROMPT_START = /Você executa uma etapa do agent-board/;
+const ROW_ACTION = /tarefa agendada de/;
 const SERVICE_UNAVAILABLE = 503;
 const VALID_FIRE_URL =
     "https://api.anthropic.com/v1/claude_code/routines/trig_fakeAbcd/fire";
@@ -113,10 +119,14 @@ const apiError = (status: number, code: string) =>
 
 let queryClient: QueryClient;
 
-const draw = (role: BoardViewDTO["access"]["effectiveRole"] = "operator") =>
+const draw = (
+    role: BoardViewDTO["access"]["effectiveRole"] = "operator",
+    apiUrl?: string
+) =>
     render(
         <QueryClientProvider client={queryClient}>
             <ScheduledTaskSection
+                apiUrl={apiUrl}
                 board={board(role)}
                 boardsDictionary={boardsDictionary}
             />
@@ -198,13 +208,69 @@ describe("ScheduledTaskSection rows", () => {
         expect(listMock).toHaveBeenCalledWith(BOARD_ID);
     });
 
+    it("lists the drafts column first and lets it register a task", async () => {
+        listMock.mockResolvedValue(credentials());
+        draw();
+
+        const drafts = await rowOf("Rascunhos");
+        expect(drafts.getByText("Não cadastrada")).toBeTruthy();
+        expect(
+            drafts.getByRole("button", {
+                name: "Cadastrar a tarefa agendada de Rascunhos",
+            })
+        ).toBeTruthy();
+        const rows = screen
+            .getAllByRole("listitem")
+            .map((row) => row.textContent);
+        expect(
+            rows.findIndex((text) => DRAFTS_FIRST.test(text ?? ""))
+        ).toBeLessThan(rows.findIndex((text) => ANALYZE_ROW.test(text ?? "")));
+    });
+
+    it("shows a refused credential as Recusada with the date of the check", async () => {
+        listMock.mockResolvedValue(
+            credentials({
+                scheduledTasks: [
+                    task({
+                        lastCheckStatus: "rejected",
+                        lastCheckedAt: "2026-11-28T12:00:00.000Z",
+                    }),
+                ],
+            })
+        );
+        draw();
+
+        const review = await rowOf("Revisando");
+        expect(review.getByText("Recusada")).toBeTruthy();
+        expect(review.queryByText("Cadastrada")).toBe(null);
+        expect(review.getByText(REFUSED_ON)).toBeTruthy();
+    });
+
+    it("explains how to create the task, with the API host and a copy button for the prompt", async () => {
+        listMock.mockResolvedValue(credentials());
+        draw("operator", "https://api.example.dev/v1");
+
+        expect(
+            await screen.findByText("Como criar a tarefa agendada")
+        ).toBeTruthy();
+        expect(screen.getByText(ENVIRONMENT_HOST)).toBeTruthy();
+        expect(screen.getByText(PROMPT_START)).toBeTruthy();
+        expect(
+            screen.getByRole("button", {
+                name: "Copiar o prompt da tarefa agendada",
+            })
+        ).toBeTruthy();
+    });
+
     it("hides every action from a viewer and still shows their own saved row", async () => {
         listMock.mockResolvedValue(credentials());
         draw("viewer");
 
         const review = await rowOf("Revisando");
         expect(review.getByText("Cadastrada")).toBeTruthy();
-        expect(screen.queryAllByRole("button")).toHaveLength(0);
+        expect(
+            screen.queryAllByRole("button", { name: ROW_ACTION })
+        ).toHaveLength(0);
     });
 
     it("warns and disables saving when cloud credentials are switched off", async () => {
