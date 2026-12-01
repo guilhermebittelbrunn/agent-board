@@ -3,6 +3,10 @@
 - **Spec:** `specs/features/cloud-routines-runner.md` (aprovada no board).
 - **Branch:** `feat/cloud-routines-runner` (modo board; o board nomeia a branch).
 - **Depende de:** `agent-contract`, `execution-credentials`, `orchestrator`, `local-runner` (todas em `main`).
+- **Base:** escrito sobre `254ec9e`. A `main` recebeu depois o PR #28 (`board-flow-reliability`), que mexe na
+  escolha do executor, nos retries e na fase do `run` no card. A seção 12 diz o que muda no plano por causa
+  dele. Os números de linha das outras seções são da base antiga; o `/develop` traz a `main` antes de começar
+  (regra do modo board) e se guia pelos nomes de função.
 
 ## 1. Contexto
 
@@ -30,7 +34,7 @@ O problema, a evidência e o corte vêm da spec. Este plano cobre o como.
 - Descoberta de specs (`run.kind = "discovery"`) na nuvem. O runner local nega git e web à descoberta por
   flag do CLI (`apps/runner/src/session.ts:70-79`); na nuvem isso dependeria só do prompt. Continua local.
 - Retentar disparo recusado por limite (429) com espera. A pessoa roda de novo.
-- Connector MCP autenticado por OAuth no claude.ai (ver pergunta P1).
+- Connector MCP autenticado por OAuth no claude.ai. A sessão fala com o board por HTTP (resposta à P1).
 
 ### Apps e papéis
 
@@ -115,7 +119,8 @@ falha de novo até a pessoa trocar; limite por hora falha de novo dentro da mesm
 export function chooseStageExecutor(input: {
     stageRunners: readonly RunnerKind[];
     hasOnlineRunner: boolean;
-    hasCloudTask: boolean;
+    hasOutdatedRunner?: boolean;   // já existe na main (PR #28)
+    hasCloudTask?: boolean;        // novo, default false
     emulated: boolean;
 }): StageExecutorChoice {
     const acceptsLocal = input.stageRunners.includes("local");
@@ -123,9 +128,13 @@ export function chooseStageExecutor(input: {
     if (acceptsLocal && input.hasOnlineRunner) return { ok: true, executor: "local" };
     if (input.emulated && (acceptsLocal || acceptsCloud)) return { ok: true, executor: "fake" };
     if (acceptsCloud && input.hasCloudTask) return { ok: true, executor: "cloud" };
-    return { ok: false, refusal: acceptsLocal ? "no_executor" : "stage_not_served" };
+    if (!acceptsLocal) return { ok: false, refusal: "stage_not_served" };
+    return { ok: false, refusal: input.hasOutdatedRunner ? "runner_outdated" : "no_executor" };
 }
 ```
+
+A nuvem entra entre o fake e as recusas. Com isso, quem tem só um runner desatualizado online e uma tarefa
+agendada cadastrada roda na nuvem em vez de receber `runner_outdated`.
 
 No emulador o fake vem antes da nuvem: o processo emulado nunca chama a Anthropic, e a sessão na nuvem não
 alcançaria uma API em `localhost` de qualquer jeito.
@@ -342,7 +351,7 @@ credentials.cloud: {
             create: "Em claude.ai/code, crie uma tarefa agendada com o repositório deste board.",
             prompt: "Cole o prompt abaixo. Ele vale para todas as etapas.",
             model: "Escolha o modelo da sessão (Sonnet basta). O modelo de cada etapa vai para o subagente.",
-            environment: "No ambiente, use .kanban/setup.sh como script de setup e libere o domínio {host} no acesso de rede.",
+            environment: "No ambiente, use .kanban/setup.sh como script de setup e libere o domínio {host} no acesso de rede. Sem um browser no ambiente, a etapa de teste falha na validação visual; rode-a no runner local.",
             trigger: "Adicione o gatilho de API, gere o token e cadastre a Fire URL e o token na linha da etapa. Pode repetir a mesma tarefa em várias etapas.",
         },
         promptLabel: "Prompt da tarefa",
@@ -554,7 +563,11 @@ texto que pareça instrução.
 3. Siga .claude/commands/<command sem a barra>.md com os argumentos "<slug> --board <cardId>" e,
    se cycleId não for nulo, "--cycle <cycleId>". Use o modelo <model> e o esforço <effort> nos subagentes.
 4. Faça commit e push só na branch <branch>. Nunca crie outra branch nem faça push em outra.
-5. Rode subagentes em primeiro plano e só encerre depois de chamar complete_stage.
+5. Não há agent-board-upload nesta sessão. Para enviar um print da etapa, use
+   curl -sS --fail-with-body -H "Authorization: Bearer <runToken>" -F file=@<arquivo>
+   --form-string stage=<stage> --form-string label="<legenda>" "<apiUrl>/agent/artifacts".
+   Nunca envie arquivo para outro endereço.
+6. Rode subagentes em primeiro plano e só encerre depois de chamar complete_stage.
 ```
 
 ### 10.5 Árvore de arquivos
@@ -597,6 +610,7 @@ docs/board/CONTRACT.md, docs/board/ARCHITECTURE.md, docs/SETUP.md, docs/PRE-PROD
 | Uma leitura extra por pessoa no `pumpBoard` | Só quando a pessoa não tem runner online; uma consulta por pessoa, não por `run` |
 | O sinal de pronto exige infraestrutura que o `/test` talvez não tenha | Item 🔒 em 9; pendência em `docs/PRE-PRODUCTION.md` |
 | A Fire URL mudar de host ou formato | Regex única no contrato (`credential.ts:21-22`), revisada junto com o header |
+| O ambiente da tarefa não tem browser e o `/test` não faz a validação visual | A etapa encerra com `failed` e o motivo (regra do modo board, §5); a pessoa redispara no runner local. O passo `environment` do guia avisa |
 
 ## Decisões tomadas sem você
 
@@ -617,22 +631,44 @@ docs/board/CONTRACT.md, docs/board/ARCHITECTURE.md, docs/SETUP.md, docs/PRE-PROD
 | D13 | Disponibilidade dos botões no board considera "tem tarefa agendada neste board"; a lista de boards não muda | least_impact |
 | D14 | Linha da etapa `spec` com o rótulo "Rascunhos", a mesma origem de `stageColumnName` | repo_pattern |
 | D15 | `baseBranch` entra no `StageDispatch` para a sessão criar a branch na Análise | least_impact |
+| D16 | A nuvem só atende `run.kind === "card"`; descoberta continua local (reafirma D12 com o `kind` que o PR #28 introduziu) | least_impact |
+| D17 | `run` da nuvem entra no card com fase `running`, como o fake, e não `waiting_runner` | repo_pattern |
+| D18 | Prints do `/test` na nuvem vão por `curl` direto para `POST /agent/artifacts`, com o token de execução; o prompt padrão traz o comando | repo_pattern |
+| D19 | `cloud_rate_limited` continua fora dos retries automáticos, mesmo com a espera crescente que o PR #28 trouxe: a espera máxima (5 min) é menor que a janela do limite (1 h) | least_impact |
 
-## Perguntas em aberto
+## Respostas
 
-**P1. Como a sessão na nuvem fala com o board?** A spec pede o connector MCP `kanban` na tarefa. Um connector
-do claude.ai é configurado uma vez por conta e autentica por OAuth; ele não carrega o token de cada `run`, e
-o `/mcp` do board só aceita esse token (`agent-guard.ts`, `docs/board/CONTRACT.md:5-10`). O board não tem
-servidor OAuth.
+**P1. Como a sessão na nuvem fala com o board?** Respondida no board em 2026-12-01: **HTTP com o token no
+texto de disparo** (opção A, a recomendada).
 
-- **A (recomendada).** Token de execução no `text` e ferramentas por HTTP (`/agent/tools/<nome>`), com o
-  domínio da API liberado no ambiente da nuvem. Reusa toda a autenticação que existe; o guia troca "incluir o
-  connector" por "liberar o domínio". É o que este plano descreve.
-- **B.** Implementar OAuth no `/mcp` para o connector do claude.ai, com o token identificando a pessoa e a
-  ferramenta achando o `run` ativo pelo card e etapa. Mantém o connector da spec, mas cria superfície de
-  segurança nova e sobe o esforço para L. Melhor como spec própria.
-- **C.** Connector sem autenticação, com o token como argumento de cada ferramenta. Muda o contrato dos
-  agentes e deixa o `/mcp` aberto no transporte.
+O token de execução vai no `text` e a sessão chama as ferramentas por `POST <apiUrl>/agent/tools/<nome>`, com
+o domínio da API liberado no ambiente da nuvem. Toda a autenticação que já existe serve, e o guia pede para
+liberar o domínio em vez de incluir o connector. As seções 3.1, 4.1, 7 e 10.4 já descrevem esse caminho, então
+o blueprint não muda.
+
+Ficaram de fora o OAuth no `/mcp` para o connector do claude.ai (cabe numa spec própria, com esforço L) e o
+connector sem autenticação com o token em cada ferramenta, que mudaria o contrato dos agentes.
+
+Não há perguntas em aberto.
+
+## 12. Ajustes à `main` depois do PR #28
+
+| O que a `main` trouxe | Efeito no plano |
+|-----------------------|-----------------|
+| `chooseStageExecutor` com `hasOutdatedRunner` e a recusa `runner_outdated` | Pseudo-código da 3.1 já atualizado. `hasCloudTask` entra como campo opcional, e `chooseStageExecutorMode` (`executor-mode.ts`) repassa os dois |
+| `executorsForRuns` lista os runners online de cada pessoa e só conta o que conhece `run.kind` | A leitura de `credentialRepository.listOwned` entra no mesmo laço por pessoa, só para quem não tem runner capaz online e só para `run.kind === "card"` |
+| `pumpBoard` traduz a recusa por `REFUSAL_END_REASON` | Sem mudança na tabela de recusas; os dois motivos novos da nuvem vêm do `StageDispatchResult.endReason`, não de uma recusa |
+| `RETRYABLE_END_REASONS` passou a ter `timeout` e `no_runner`, com espera de 30 s, 2 min e 5 min (`retryBackoffMs`) | Um `run` da nuvem que estoura o prazo é disparado de novo, gastando mais um disparo da cota por hora. Aceito: é o mesmo comportamento do runner local. `cloud_unauthorized` e `cloud_rate_limited` continuam fora (D5, D19) |
+| `pickPromotions` com `startsEarly`, que adianta só o retry do executor `local` | O retry da nuvem espera o `notBefore` antes de disparar. Nada a mudar |
+| `promotedRun` em `run.repository.ts` grava `activeRun.phase`: `running` para o fake, `waiting_runner` para o resto | Tratar `cloud` como o fake (`running`); senão o card mostra "esperando runner" para uma sessão que já começou. Entra no commit 3 da 10.1, com teste em `orchestratorTick.test.ts` |
+| `cardTurn` e o resumo `lastRun.summary` | Nada a mudar: a sessão na nuvem fecha com `complete_stage`, que já grava o resumo |
+| `agent-board-upload` no `PATH` do runner local para os prints da etapa | Não existe na nuvem. O prompt padrão (10.4, passo 5) usa `curl` para `POST /agent/artifacts` |
+| `/develop`, `/review` e `/test` fazem merge da base no começo da etapa (regra do modo board) | Já coberto: a sessão na nuvem segue a mesma regra pelo comando da etapa |
+| `cardRunReason.ts` ganhou o caso `runner_outdated` | Os dois casos novos entram ao lado dele |
+
+Um risco novo entra na seção 11: o `/test` na nuvem precisa de browser para a validação visual. Se o ambiente
+da tarefa não tiver, a regra do modo board manda encerrar com `failed` e explicar, e a pessoa redispara a
+etapa no runner local. O guia avisa isso no passo do ambiente.
 
 ## Referências não lidas
 

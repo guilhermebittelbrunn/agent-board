@@ -5,14 +5,14 @@ task: -
 spec: cloud-routines-runner
 branch: feat/cloud-routines-runner
 epic: -
-updated: 2026-11-30 14:57
+updated: 2026-11-30 22:50
 ---
 
 # Pipeline: Executor na nuvem com tarefas agendadas do Claude Code
 
 | etapa   | status  | quando           | artefato        | resumo (1 linha) |
 |---------|---------|------------------|-----------------|------------------|
-| analyze | needs_input | 2026-11-30 14:57 | analyze/plan.md | Executor `cloud` escolhido quando não há runner online e existe tarefa agendada da etapa; adapter chama o `/fire` com texto de campos fixos e header beta isolado, grava `run.sessionUrl`; 401 e 429 viram `cloud_unauthorized` e `cloud_rate_limited` no card; cadastro da etapa `spec` por `stageRunnersOf`; guia com prompt padrão em Minhas credenciais |
+| analyze | done    | 2026-11-30 22:50 | analyze/plan.md | Executor `cloud` escolhido quando não há runner capaz online e existe tarefa agendada da etapa; adapter chama o `/fire` com texto de campos fixos e header beta isolado, grava `run.sessionUrl`; 401 e 429 viram `cloud_unauthorized` e `cloud_rate_limited` no card; cadastro da etapa `spec` por `stageRunnersOf`; guia com prompt padrão em Minhas credenciais; a sessão fala com o board por HTTP com o token de execução |
 | develop | pending | -                | -               | -                |
 | review  | pending | -                | -               | -                |
 | test    | pending | -                | -               | -                |
@@ -20,6 +20,10 @@ updated: 2026-11-30 14:57
 
 ## Notas
 
-- Análise no modo board. Quinze decisões técnicas aplicadas pela recomendação estão no plano, com a regra
-  usada. Fica uma pergunta de escopo (P1): a sessão na nuvem fala com o board por HTTP com o token de
-  execução (recomendado) ou por connector MCP com OAuth, como a spec previa.
+- Análise no modo board, em duas rodadas. Na primeira ficou uma pergunta de escopo (P1). Ela foi respondida
+  no board: a sessão na nuvem fala com o board por HTTP, com o token de execução no texto de disparo.
+- Na segunda rodada o plano foi conferido contra a `main` depois do PR #28 (`board-flow-reliability`). A
+  seção 12 do plano lista o que muda: `runner_outdated` na escolha do executor, retries com espera, fase
+  `running` para o `run` da nuvem no card e envio de prints por `curl`.
+- Os números de linha citados no plano são da base anterior ao PR #28. O `/develop` traz a `main` antes de
+  começar.
