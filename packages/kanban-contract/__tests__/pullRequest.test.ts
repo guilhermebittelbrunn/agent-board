@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
     applyPullRequestEvent,
     applyPullRequestSnapshot,
+    autoConflictHead,
     type CardPullRequest,
     canRunPrComment,
     isPrCommentTrigger,
+    MAX_AUTO_CONFLICT_RUNS,
     MAX_PULL_REQUEST_CHECKS,
     MAX_PULL_REQUEST_REVIEWS,
     type PullRequestSnapshot,
@@ -643,5 +645,57 @@ describe("pullRequestActionRefusal", () => {
                 conflictCommand: "/resolve-conflicts",
             })
         ).toBeNull();
+    });
+});
+
+describe("autoConflictHead", () => {
+    const input = (extra: Partial<CardPullRequest> = {}) => ({
+        pullRequest: pullRequest({ mergeability: "conflict", ...extra }),
+        activeRunId: null,
+        conflictCommand: "/resolve-conflicts",
+        enabled: true,
+        now: new Date(AT),
+    });
+
+    it("names the conflicting head the board has not tried yet", () => {
+        expect(autoConflictHead(input())).toBe("sha-1");
+        expect(
+            autoConflictHead(
+                input({ headSha: "sha-2", conflictAttemptSha: "sha-1" })
+            )
+        ).toBe("sha-2");
+    });
+
+    it("stops at three automatic runs in 24 hours, counting only that window", () => {
+        const HOUR_MS = 3_600_000;
+        const DAY_MS = 86_400_000;
+        const ago = (ms: number) => new Date(Date.parse(AT) - ms).toISOString();
+        const three = Array.from(
+            { length: MAX_AUTO_CONFLICT_RUNS },
+            (_, index) => ago((index + 1) * HOUR_MS)
+        );
+
+        expect(autoConflictHead(input({ conflictRunsAt: three }))).toBeNull();
+        expect(
+            autoConflictHead(
+                input({ conflictRunsAt: [...three.slice(1), ago(DAY_MS)] })
+            )
+        ).toBe("sha-1");
+    });
+
+    it("never tries one head twice", () => {
+        expect(
+            autoConflictHead(input({ conflictAttemptSha: "sha-1" }))
+        ).toBeNull();
+    });
+
+    it("waits for a live run, and does nothing when off, without a command or without a conflict", () => {
+        expect(autoConflictHead({ ...input(), activeRunId: "r1" })).toBeNull();
+        expect(autoConflictHead({ ...input(), enabled: false })).toBeNull();
+        expect(
+            autoConflictHead({ ...input(), conflictCommand: undefined })
+        ).toBeNull();
+        expect(autoConflictHead(input({ mergeability: "behind" }))).toBeNull();
+        expect(autoConflictHead(input({ state: "merged" }))).toBeNull();
     });
 });

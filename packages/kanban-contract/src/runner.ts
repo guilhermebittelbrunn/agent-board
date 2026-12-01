@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { StageConfig } from "./boardConfig";
-import type { RunKind } from "./run";
+import { RUN_KINDS, type RunEndReason, type RunKind } from "./run";
 
 export const RUNNER_TOKEN_PREFIX = "kbl_";
 const MINUTE_MS = 60_000;
@@ -64,8 +64,53 @@ export const RUNNER_EXITS = [
     "deadline",
     "stopped",
     "error",
+    "rejected",
 ] as const;
 export type RunnerExit = (typeof RUNNER_EXITS)[number];
+
+const MAX_RUNNER_VERSION_LENGTH = 100;
+const MAX_REPORTED_KINDS = 10;
+
+/** What a runner sent before it said which kinds of run it knows: only card stages. */
+export const LEGACY_RUNNER_KINDS: readonly RunKind[] = ["card"];
+
+/**
+ * The runner's poll. A runner older than this body sends `{}` and keeps getting only card
+ * stages, so a kind of run it does not know waits for a runner that does.
+ */
+export const runnerClaimSchema = z
+    .object({
+        version: z
+            .string()
+            .trim()
+            .min(1)
+            .max(MAX_RUNNER_VERSION_LENGTH)
+            .optional(),
+        kinds: z
+            .array(z.enum(RUN_KINDS))
+            .min(1)
+            .max(MAX_REPORTED_KINDS)
+            .optional(),
+    })
+    .transform((input) => ({
+        version: input.version ?? null,
+        kinds: [...new Set(input.kinds ?? LEGACY_RUNNER_KINDS)],
+    }));
+export type RunnerClaimRequest = z.input<typeof runnerClaimSchema>;
+export type RunnerClaimInput = z.infer<typeof runnerClaimSchema>;
+
+/**
+ * How the board records a stage the runner closed for the agent. A refused job means the runner
+ * does not know what the board sent, which only an update of the runner fixes.
+ */
+export function endReasonOfRunnerExit(
+    runnerExit: RunnerExit | undefined
+): RunEndReason {
+    if (runnerExit === "turn_limit") {
+        return "turn_limit";
+    }
+    return runnerExit === "rejected" ? "runner_outdated" : "agent";
+}
 
 export const runnerHeartbeatSchema = z.object({
     turns: z.number().int().min(0),

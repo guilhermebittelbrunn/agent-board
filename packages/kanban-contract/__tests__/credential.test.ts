@@ -133,6 +133,25 @@ describe("chooseStageExecutor", () => {
         ).toEqual({ ok: true, executor: "fake" });
     });
 
+    it("refuses with runner_outdated when the only online runner does not know the run", () => {
+        expect(
+            chooseStageExecutor({
+                stageRunners: ["local"],
+                hasOnlineRunner: false,
+                hasOutdatedRunner: true,
+                emulated: false,
+            })
+        ).toEqual({ ok: false, refusal: "runner_outdated" });
+        expect(
+            chooseStageExecutor({
+                stageRunners: ["cloud"],
+                hasOnlineRunner: false,
+                hasOutdatedRunner: true,
+                emulated: false,
+            })
+        ).toEqual({ ok: false, refusal: "stage_not_served" });
+    });
+
     it("refuses with no_executor when a runner coming online would serve the stage", () => {
         expect(
             chooseStageExecutor({

@@ -208,6 +208,7 @@ describe("pull request stage", () => {
         expect(result.data?.stages.at(-1)?.pullRequest).toEqual({
             draft: true,
             mergeMethod: "merge",
+            autoResolveConflicts: true,
         });
         expect(result.data?.stages[0]?.pullRequest).toBeUndefined();
         expect(result.data?.limits.maxPrCommentRunsPerHour).toBe(
@@ -215,7 +216,7 @@ describe("pull request stage", () => {
         );
     });
 
-    it("defaults to one automatic retry and accepts 0 to 3", () => {
+    it("defaults to two automatic retries and accepts 0 to 3", () => {
         const at = (value: number) =>
             parseBoardConfig({
                 ...minimalConfig,
@@ -224,7 +225,7 @@ describe("pull request stage", () => {
 
         expect(
             parseBoardConfig(minimalConfig).data?.limits.maxStageRetries
-        ).toBe(1);
+        ).toBe(2);
         expect(at(0)).toBe(true);
         expect(at(MAX_STAGE_RETRIES)).toBe(true);
         expect(at(MAX_STAGE_RETRIES + 1)).toBe(false);
@@ -299,6 +300,7 @@ describe("pull request stage settings", () => {
         expect(result.success && result.data.stages[3]?.pullRequest).toEqual({
             draft: true,
             mergeMethod: "merge",
+            autoResolveConflicts: true,
         });
     });
 
