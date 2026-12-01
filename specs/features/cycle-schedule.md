@@ -10,7 +10,7 @@ area: [apps/api, apps/app]
 depends_on: [cycle-runs, execution-credentials]
 contends_on: []
 feature: null
-updated: 2026-11-27
+updated: 2026-11-29
 ---
 
 # Agenda de ciclos
@@ -19,7 +19,7 @@ updated: 2026-11-27
 > - **O quê:** o board inicia um ciclo sozinho, em dias e horário definidos, com as primeiras specs de Tarefas.
 > - **Por quê:** features prontas para revisar de manhã, sem alguém precisar iniciar o ciclo à noite.
 > - **Status:** `proposed` · valor médio · esforço P · time
-> - **Próximo passo:** aprovar; depende da `cycle-runs` (fatia 2 pendente) e da `execution-credentials`, ainda sem merge
+> - **Próximo passo:** aprovar; espera a fatia 2 da `cycle-runs` (a `execution-credentials` já está em `main`)
 
 ## Problema
 

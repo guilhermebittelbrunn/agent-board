@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdir, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { RunnerExit, RunnerJob } from "@repo/kanban-contract";
 import { createActivityLog } from "./activity.ts";
@@ -26,6 +26,7 @@ import {
 import { withRepoLock } from "./repo-lock.ts";
 import {
     failureSummary,
+    jobLabel,
     type RunnerIdentity,
     redactHome,
     runnerClosesStage,
@@ -37,6 +38,9 @@ import {
     buildAgentEnv,
     mcpConfig,
     readAllowList,
+    UPLOAD_COMMAND,
+    uploadScript,
+    withRunBin,
 } from "./session.ts";
 import { type HeartbeatAnswer, superviseAgent } from "./supervisor.ts";
 
@@ -66,12 +70,16 @@ export type JobResult = {
 
 const COST_DECIMALS = 4;
 const PRIVATE_FILE_MODE = 0o600;
+const PRIVATE_EXECUTABLE_MODE = 0o700;
 const MS_PER_SECOND = 1000;
 const SECONDS_PER_MINUTE = 60;
 const PROGRESS_EVERY_MS = 60_000;
 const LINE_BREAK = /\r?\n/;
 
 class StepFailed extends Error {}
+
+/** The board sent a job this runner does not know how to run safely; only an update fixes it. */
+class JobRejected extends Error {}
 
 function runShell(
     command: string,
@@ -127,7 +135,9 @@ async function addWorktree(
             path.dirname(repoDir)
         );
     }
+    const detached = job.kind === "discovery";
     const remoteHasBranch =
+        !detached &&
         (
             await runGit({
                 args: [
@@ -139,12 +149,14 @@ async function addWorktree(
                 cwd: repoDir,
             })
         ).code === 0;
-    await releaseBranchWorktrees({
-        repoDir,
-        worktreesDir: paths.worktrees,
-        runsDir: paths.runs,
-        branch: job.branch,
-    });
+    if (!detached) {
+        await releaseBranchWorktrees({
+            repoDir,
+            worktreesDir: paths.worktrees,
+            runsDir: paths.runs,
+            branch: job.branch,
+        });
+    }
     const added = await runGitSteps(
         worktreePlan({
             repoDir,
@@ -152,6 +164,7 @@ async function addWorktree(
             branch: job.branch,
             baseBranch: job.repository.baseBranch,
             remoteHasBranch,
+            detached,
         })
     );
     if (added.code !== 0) {
@@ -232,7 +245,7 @@ export async function reportLeftovers(
             })
             .then(() =>
                 ctx.log(
-                    `avisou o board: ${run.command} ${run.slug} ficou como falha (interrompida)`
+                    `avisou o board: ${jobLabel(run)} ficou como falha (interrompida)`
                 )
             )
             .catch(tellBoard(ctx));
@@ -255,21 +268,44 @@ async function resolvePermissions(
     return { mode: "acceptEdits", allow };
 }
 
+async function writeUploadScript(
+    job: RunnerJob,
+    ctx: JobContext,
+    dirs: RunDirs
+): Promise<string> {
+    const binDir = path.join(dirs.runDir, "bin");
+    await mkdir(binDir, { recursive: true, mode: PRIVATE_EXECUTABLE_MODE });
+    const file = path.join(binDir, UPLOAD_COMMAND);
+    await writeFile(
+        file,
+        uploadScript(ctx.apiUrl, job.runToken, job.stageKey),
+        { mode: PRIVATE_EXECUTABLE_MODE }
+    );
+    await chmod(file, PRIVATE_EXECUTABLE_MODE);
+    return binDir;
+}
+
 /** Install, MCP config and the agent session, in the worktree that is already on the branch. */
 async function runSession(
     job: RunnerJob,
     ctx: JobContext,
     dirs: RunDirs
 ): Promise<SessionOutcome> {
-    const ref = { cardId: job.cardId, stage: job.stageKey };
-    await ctx.api
-        .tool(job.runToken, "post_update", {
-            ...ref,
-            markdown: startNote(job, ctx.runner),
-        })
-        .catch(tellBoard(ctx));
+    if (job.kind === "card") {
+        await ctx.api
+            .tool(job.runToken, "post_update", {
+                cardId: job.cardId,
+                stage: job.stageKey,
+                markdown: startNote(job, ctx.runner),
+            })
+            .catch(tellBoard(ctx));
+    }
 
-    const env = buildAgentEnv(process.env, job, ctx.apiUrl);
+    const baseEnv = buildAgentEnv(process.env, job, ctx.apiUrl);
+    const env =
+        job.kind === "card"
+            ? withRunBin(baseEnv, await writeUploadScript(job, ctx, dirs))
+            : baseEnv;
     if (job.install !== null) {
         ctx.log(`instalando dependências: ${job.install}`);
         if ((await runShell(job.install, dirs.worktreeDir, env)) !== 0) {
@@ -305,7 +341,7 @@ async function runSession(
             if (Date.now() - lastProgressAt >= PROGRESS_EVERY_MS) {
                 lastProgressAt = Date.now();
                 ctx.log(
-                    `em andamento: ${job.command} ${job.slug} · ${current}/${job.maxTurns} turnos · ${elapsed(sessionStartedAt)}`
+                    `em andamento: ${jobLabel(job)} · ${current}/${job.maxTurns} turnos · ${elapsed(sessionStartedAt)}`
                 );
             }
             try {
@@ -365,6 +401,9 @@ function outcomeOfFailure(
     aborted: boolean
 ): SessionOutcome {
     const base = { turns: 0, sessionId: null, revoked: false };
+    if (error instanceof JobRejected) {
+        return { ...base, exit: "rejected", detail: error.message };
+    }
     if (error instanceof StepFailed) {
         return {
             ...base,
@@ -397,7 +436,7 @@ export async function runJob(
 
     try {
         if (!isSafeJob(job)) {
-            throw new StepFailed(
+            throw new JobRejected(
                 "O trabalho recebido tem campos fora do formato esperado."
             );
         }
@@ -410,6 +449,7 @@ export async function runJob(
             stageKey: job.stageKey,
             command: job.command,
             slug: job.slug,
+            kind: job.kind,
             runToken: job.runToken,
             runner: ctx.runner,
         });
@@ -429,6 +469,7 @@ export async function runJob(
                 cardId: job.cardId,
                 stage: job.stageKey,
                 outcome: "failed",
+                runnerExit: outcome.exit,
                 summary: failureSummary(
                     job,
                     ctx.runner,
@@ -456,7 +497,7 @@ export async function runJob(
         await rm(dirs.worktreeDir, { recursive: true, force: true });
     }
     ctx.log(
-        `${job.command} ${job.slug}: ${outcome.exit} · ${outcome.turns} turnos · ${Math.round(durationMs / MS_PER_SECOND)} s`
+        `${jobLabel(job)}: ${outcome.exit} · ${outcome.turns} turnos · ${Math.round(durationMs / MS_PER_SECOND)} s`
     );
     return {
         exit: outcome.exit,

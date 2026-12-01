@@ -53,10 +53,17 @@ stages:
     model: haiku
     effort: low
     onPrComment: /mediate
+    # Conflito com a base: o botão "Resolver conflitos" roda este comando na branch do card.
+    onConflict: /resolve-conflicts
     # Esta etapa abre a PR da branch do card (só uma etapa pode ter, e ela é a última).
     # draft: true abre como rascunho; false abre pronta para review.
     pullRequest:
       draft: true
+      # Método do botão "Fazer merge": merge, squash ou rebase.
+      mergeMethod: merge
+      # true: quando a PR entra em conflito com a base, o board roda o onConflict sozinho, uma vez
+      # por commit da PR. Dá para mudar na tela de Configuração sem editar este arquivo.
+      autoResolveConflicts: true
 
 # Escrita de specs no board (coluna Rascunhos). Tudo opcional; estes são os padrões.
 # A chave de etapa "spec" é reservada para ela.
@@ -70,6 +77,7 @@ stages:
 
 limits:
   maxReworkLoops: 2
+  maxStageRetries: 2 # novas tentativas automáticas por etapa que falha, com espera de 30 s, 2 min e 5 min; 0 desliga
   maxTurnsPerStage: 200
   maxPrCommentRunsPerHour: 3 # /mediate por PR e por hora; 0 desliga o disparo por comentário
 

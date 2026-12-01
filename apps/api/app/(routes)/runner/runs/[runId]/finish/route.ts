@@ -51,20 +51,22 @@ export const POST = requireRunnerApi<RunRouteParams>(async (req, ctx) => {
     }
     const { run } = finished;
     if (finished.recorded) {
-        await cardEventRepository.appendAgentEvent(
-            { id: run.cardId },
-            {
-                boardId: run.boardId,
-                cardId: run.cardId,
-                stageKey: run.stageKey,
-                lane: "stage",
-                type: "update",
-                author: { kind: "agent", name: run.agent ?? run.command },
-                markdown: finishMarkdown(run, ctx.runner, parsed.value),
-                runId: run.id,
-                cycleId: run.cycleId,
-            }
-        );
+        if (run.kind === "card") {
+            await cardEventRepository.appendAgentEvent(
+                { id: run.cardId },
+                {
+                    boardId: run.boardId,
+                    cardId: run.cardId,
+                    stageKey: run.stageKey,
+                    lane: "stage",
+                    type: "update",
+                    author: { kind: "agent", name: run.agent ?? run.command },
+                    markdown: finishMarkdown(run, ctx.runner, parsed.value),
+                    runId: run.id,
+                    cycleId: run.cycleId,
+                }
+            );
+        }
         logEvent("runner", "finished", {
             runnerId: ctx.runner.id,
             runId: run.id,

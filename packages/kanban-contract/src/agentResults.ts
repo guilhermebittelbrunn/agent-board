@@ -2,6 +2,7 @@ import type { StageConfig } from "./boardConfig";
 import type { CardLane } from "./boardLanes";
 import type { CardPendingAsk, ResolvedAnswer } from "./cardEvent";
 import type { CardState } from "./cardState";
+import type { DiscoveryFocus, DiscoverySource } from "./discovery";
 import type { PullRequestState } from "./pullRequest";
 import type { AttachmentType } from "./specAuthoring";
 
@@ -35,6 +36,15 @@ export type AgentCardRequest = {
     attachments: AgentAttachmentRef[];
     requestedBy: { login: string };
     requestedAt: string;
+    proposal: AgentCardProposal | null;
+};
+
+/** Set when the draft was born from an accepted discovery proposal. */
+export type AgentCardProposal = {
+    discoveryId: string;
+    proposalId: string;
+    /** `true`: ask at least one round of questions before writing the spec. */
+    refine: boolean;
 };
 
 /** What `get_attachment` answers: the file itself, base64-encoded. */
@@ -94,3 +104,35 @@ export type AgentEventResult = { eventId: string };
 
 /** `ignored` is `true` when the run had already ended, so the call changed nothing. */
 export type AgentCompleteResult = { ignored: boolean };
+
+/** What `get_discovery` answers: the parameters of the search and what the board already decided. */
+export type AgentDiscoveryView = {
+    discovery: {
+        id: string;
+        sources: DiscoverySource[];
+        focus: DiscoveryFocus;
+        context: string;
+        count: number;
+        webSearch: boolean;
+    };
+    run: {
+        id: string;
+        command: string;
+        model: StageConfig["model"];
+        effort: StageConfig["effort"];
+        maxTurns: number;
+        deadlineAt: string | null;
+    };
+    repository: { owner: string; name: string; baseBranch: string };
+    /** Proposals this discovery already received. */
+    proposed: { slug: string; title: string }[];
+    /** Proposals accepted or discarded anywhere in the board; none of them may come back. */
+    decided: {
+        slug: string;
+        title: string;
+        status: "accepted" | "discarded";
+        reason: string | null;
+    }[];
+};
+
+export type AgentProposeResult = { proposalId: string; remaining: number };

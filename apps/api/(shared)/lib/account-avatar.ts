@@ -1,4 +1,8 @@
-import type { AccountDTO, UserPreferences } from "@repo/sdk/src/types";
+import {
+    type AccountDTO,
+    resolveNotificationPreferences,
+    type UserPreferences,
+} from "@repo/sdk/src/types";
 import { logEvent } from "@repo/shared/utils/helpers/log";
 import { isAbsoluteHttpUrl } from "./photo-reference";
 import {
@@ -66,6 +70,12 @@ export async function withAvatarUrl(
         phone,
         avatar,
         avatarUrl: await resolveAvatarUrl(avatar),
-        preferences: resolvePreferences(merged.preferences),
+        preferences: {
+            ...resolvePreferences(merged.preferences),
+            notifications: resolveNotificationPreferences(
+                (merged.preferences as UserPreferences | null | undefined)
+                    ?.notifications
+            ),
+        },
     };
 }

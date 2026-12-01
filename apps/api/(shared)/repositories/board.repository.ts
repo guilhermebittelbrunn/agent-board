@@ -1,5 +1,7 @@
+import type { BoardFlowOverrides } from "@repo/kanban-contract";
 import type {
     BoardBacklogSyncDTO,
+    BoardDiscoverySettingsDTO,
     BoardDTO,
     BoardStageSettingsDTO,
     RepositoryBoardLink,
@@ -11,7 +13,9 @@ import { isAlreadyExistsError } from "../infra/firestore-errors";
 import {
     type BoardBacklogSyncInput,
     type BoardRecordInput,
+    type BoardSyncState,
     boardMapper,
+    toBoardSyncState,
 } from "../mappers/board.mapper";
 import {
     BOARD_MEMBER_TABLE,
@@ -33,6 +37,49 @@ class BoardRepository extends BaseRepository<BoardDTO> {
         return this.db
             .collection(this.table)
             .where("ownerUserId", "==", userId);
+    }
+
+    /** The board and its counters, in the single read the guard pays for. */
+    async findWithSync(
+        id: string
+    ): Promise<{ board: BoardDTO; sync: BoardSyncState } | null> {
+        if (!isUsableDocumentId(id)) {
+            return null;
+        }
+        const snapshot = await this.db.collection(this.table).doc(id).get();
+        const data = snapshot.data() as Record<string, unknown> | undefined;
+        if (!(snapshot.exists && data) || data.deletedAt != null) {
+            return null;
+        }
+        return {
+            board: this.toDTO(snapshot.id, data),
+            sync: toBoardSyncState(data),
+        };
+    }
+
+    /** Writes the check instant only if the last one is older than `intervalMs`; never moves the revision. */
+    async claimPullRequestCheck(
+        boardId: string,
+        now: Date,
+        intervalMs: number
+    ): Promise<boolean> {
+        if (!isUsableDocumentId(boardId)) {
+            return false;
+        }
+        const ref = this.db.collection(this.table).doc(boardId);
+        return await this.db.runTransaction(async (transaction) => {
+            const snapshot = await transaction.get(ref);
+            const data = snapshot.data();
+            if (!(snapshot.exists && data) || data.deletedAt != null) {
+                return false;
+            }
+            const last = toBoardSyncState(data).pullRequestCheckedAt;
+            if (last !== null && now.getTime() - last.getTime() < intervalMs) {
+                return false;
+            }
+            transaction.update(ref, { pullRequestCheckedAt: now });
+            return true;
+        });
     }
 
     /** The boards behind these ids, skipping the ones that are gone. */
@@ -141,6 +188,28 @@ class BoardRepository extends BaseRepository<BoardDTO> {
             .collection(this.table)
             .doc(id)
             .update({ stageSettings, updatedAt: new Date() });
+        return this.findById(id);
+    }
+
+    async updateDiscoverySettings(
+        id: string,
+        discoverySettings: BoardDiscoverySettingsDTO
+    ): Promise<BoardDTO | null> {
+        await this.db
+            .collection(this.table)
+            .doc(id)
+            .update({ discoverySettings, updatedAt: new Date() });
+        return this.findById(id);
+    }
+
+    async updateFlowSettings(
+        id: string,
+        flowSettings: BoardFlowOverrides
+    ): Promise<BoardDTO | null> {
+        await this.db
+            .collection(this.table)
+            .doc(id)
+            .update({ flowSettings, updatedAt: new Date() });
         return this.findById(id);
     }
 

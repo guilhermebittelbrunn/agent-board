@@ -1,17 +1,21 @@
 import type { RunnerJob } from "@repo/kanban-contract";
 import type { BoardDTO } from "@repo/sdk/src/types";
+import type { DiscoveryRecord } from "@/(shared)/mappers/discovery.mapper";
 import type { RunRecord } from "@/(shared)/mappers/run.mapper";
 
 export function toRunnerJob(
     run: RunRecord,
     board: Pick<BoardDTO, "repository" | "config">,
-    runToken: string
+    runToken: string,
+    discovery: Pick<DiscoveryRecord, "sources"> | null = null
 ): RunnerJob {
+    const isDiscovery = run.kind === "discovery";
     return {
         runId: run.id,
+        kind: run.kind,
         boardId: run.boardId,
-        cardId: run.cardId,
-        slug: run.slug,
+        cardId: isDiscovery ? (run.discoveryId ?? "") : run.cardId,
+        slug: isDiscovery ? "" : run.slug,
         stageKey: run.stageKey,
         command: run.command,
         agent: run.agent,
@@ -28,5 +32,8 @@ export function toRunnerJob(
         deadlineAt: run.deadlineAt ?? "",
         runToken,
         cycleId: run.cycleId,
+        discovery: isDiscovery
+            ? { webSearch: discovery?.sources.includes("web") ?? false }
+            : null,
     };
 }

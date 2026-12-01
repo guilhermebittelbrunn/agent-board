@@ -1,5 +1,6 @@
 "use client";
 
+import { ServiceUnavailableRedirect } from "@/shared/components/ServiceUnavailableRedirect";
 import { ApiAuthProvider } from "@/shared/providers/ApiAuthProvider";
 
 type ClientLayoutProps = {
@@ -17,6 +18,7 @@ export default function ClientLayout({
 }: ClientLayoutProps) {
     return (
         <ApiAuthProvider actorUid={actorUid}>
+            <ServiceUnavailableRedirect />
             <div>{children}</div>
         </ApiAuthProvider>
     );

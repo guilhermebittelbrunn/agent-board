@@ -11,6 +11,7 @@ import {
 import type { BoardDTO } from "@repo/sdk/src/types";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import { logEvent } from "@repo/shared/utils/helpers/log";
+import { notifyCycleFinished } from "@/(shared)/lib/board-notifications";
 import { isRunnerOnline } from "@/(shared)/lib/runner/runner-claim";
 import type { CardRecord } from "@/(shared)/mappers/card.mapper";
 import type {
@@ -79,7 +80,10 @@ async function checkCycle(
         now,
         firstStage === undefined
             ? undefined
-            : stageRunnersOf(board.config, firstStage)
+            : stageRunnersOf(board.config, firstStage),
+        firstStage === undefined
+            ? undefined
+            : { boardId: board.id, stageKey: firstStage }
     );
     if (!choice.ok) {
         return choice.refusal === "stage_not_served"
@@ -234,6 +238,7 @@ async function advance(
             continue;
         }
         if (advanced.ended) {
+            await notifyCycleFinished(board, advanced.cycle);
             await startNextQueued(board, now);
         }
         return;

@@ -21,6 +21,22 @@ const { cardStore, calls, appendMock, ensureMock, finishMock } = vi.hoisted(
     })
 );
 
+vi.mock("@/(shared)/lib/board-notifications", () => ({
+    notifyStageResult: vi.fn(),
+    notifyDiscoveryFinished: vi.fn(),
+    notifyCycleFinished: vi.fn(),
+    notifyPullRequest: vi.fn(),
+}));
+
+vi.mock("@/(shared)/repositories/discovery.repository", () => ({
+    discoveryRepository: {
+        findById: vi.fn(),
+        listByBoard: vi.fn(),
+        addProposal: vi.fn(),
+        updateProposal: vi.fn(),
+    },
+}));
+
 vi.mock("@/(shared)/lib/orchestrator/cycle", () => ({
     onCycleItemSettled: vi.fn(),
 }));
@@ -134,6 +150,9 @@ const pullRequest = (
     dispatchAs: OCTO,
     closedAt: null,
     closedByLogin: null,
+    nodeId: null,
+    mergeability: "unknown",
+    behindBy: null,
     checks: [],
     reviews: [],
     commentRunsAt: [],
@@ -290,6 +309,22 @@ describe("triggerStage", () => {
         expect(ensureMock).toHaveBeenCalledWith(
             expect.objectContaining({ board, dispatchAs: OCTO, now: NOW })
         );
+    });
+
+    it("does not open a pull request for a conflict run", async () => {
+        seed("search-cards");
+
+        await triggerStage({
+            board,
+            slug: "search-cards",
+            stageKey: "pr",
+            by: OCTO,
+            trigger: "pr_conflict",
+            now: NOW,
+        });
+
+        expect(calls).toEqual(["enqueue:/resolve-conflicts", "pump"]);
+        expect(ensureMock).not.toHaveBeenCalled();
     });
 
     it("does not open a pull request for an earlier stage", async () => {

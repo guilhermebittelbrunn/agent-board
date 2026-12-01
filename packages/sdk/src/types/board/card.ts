@@ -9,7 +9,7 @@ import type {
     PullRequestChecksSummary,
     PullRequestReviewState,
 } from "@repo/kanban-contract";
-import type { CardLastRunDTO, RunDTO } from "./run";
+import type { CardActiveRunDTO, CardLastRunDTO, RunDTO } from "./run";
 
 export type {
     AttachmentType,
@@ -39,6 +39,12 @@ export type CardRequestDTO = {
     attachments: CardAttachmentDTO[];
     requestedBy: { userId: string; login: string };
     requestedAt: string;
+    /** Set when the draft came from an accepted discovery proposal. */
+    proposal: {
+        discoveryId: string;
+        proposalId: string;
+        refine: boolean;
+    } | null;
 };
 
 /** `sha` is the spec version the person approved; empty for approvals saved before it was recorded. */
@@ -52,12 +58,23 @@ export type CardSpecApprovalDTO = {
 /** The card's pull request as the screen sees it; who runs the comment command stays in the API. */
 export type CardPullRequestDTO = Omit<
     CardPullRequest,
-    "dispatchAs" | "commentRunsAt" | "unhandledCommentAt"
+    | "dispatchAs"
+    | "commentRunsAt"
+    | "unhandledCommentAt"
+    | "nodeId"
+    | "conflictRunsAt"
 > & {
     checksSummary: PullRequestChecksSummary;
     reviewsSummary: PullRequestReviewState | null;
     /** A comment arrived and waits for the comment command to run. */
     pendingComment: boolean;
+};
+
+/** The most recent picture a stage uploaded to the card; `url` is a short-lived link. */
+export type CardCoverImageDTO = {
+    eventId: string;
+    label: string | null;
+    url: string;
 };
 
 /** The last attempt to open the pull request failed; `code` is an API error code. */
@@ -88,21 +105,54 @@ export type CardDTO = {
     /** Questions of a stage waiting for an answer; the screen shows `waiting_input` while set. */
     pendingAsk: CardPendingAsk | null;
     reworkLoops: number;
+    /** Automatic runs the current stage got after failing; 0 when it did not fail. */
+    retries: number;
     /** Position in Tasks, 0 on top. */
     order: number;
     branch: string | null;
     /** The queued or running run; a card holds at most one. */
     activeRunId: string | null;
+    /** What the active run is doing; absent or `null` without one, or on a card written before it existed. */
+    activeRun?: CardActiveRunDTO | null;
     lastRun: CardLastRunDTO | null;
     pullRequest: CardPullRequestDTO | null;
     pullRequestError: CardPullRequestErrorDTO | null;
+    /** Last time the pull request was checked on GitHub and the card showed it; `null` before the first. */
+    pullRequestSyncedAt: string | null;
     /** The cycle the card runs in; `null` outside a cycle. */
     cycleId: string | null;
+    /** Absent or `null` while the card has no picture, or when its link could not be signed. */
+    coverImage?: CardCoverImageDTO | null;
     movedAt: string | null;
     syncedAt: string;
     createdAt: string;
     updatedAt: string;
     deletedAt: string | null;
+};
+
+/** `expectedHeadSha` is the head the person saw; the API refuses if the branch moved since. */
+export type PullRequestActionRequest = { expectedHeadSha: string };
+
+/** What the app knows of the board's cards; sent back to read only what changed since. */
+export type CardListCursor = { revision: number | null; since: string };
+
+export type CardListMeta = {
+    /** `null` while the board has no revision yet: the app keeps asking for the whole list. */
+    revision: number | null;
+    /** Server time of the read; goes back as `since` on the next one. */
+    at: string;
+    /** `unchanged` sends no card, `changes` only the changed ones, `full` every live card. */
+    mode: "full" | "changes" | "unchanged";
+    /** Cards deleted since the cursor, sent only in `changes`. */
+    removedSlugs: string[];
+};
+
+export type CardChangesDTO = { cards: CardDTO[]; meta: CardListMeta };
+
+/** `card: null` when the board revision is the one the app already has. */
+export type CardIfChangedDTO = {
+    card: CardDTO | null;
+    revision: number | null;
 };
 
 export type CardSyncSkipReason =

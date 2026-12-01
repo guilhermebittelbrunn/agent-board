@@ -57,10 +57,25 @@ export const sharedUtilsTranslations = {
                 "O GitHub limitou as chamadas do board por alguns minutos. Tente de novo em instantes.",
             GITHUB_UNAVAILABLE:
                 "Não foi possível falar com o GitHub agora. Tente de novo em instantes.",
+            FIRESTORE_QUOTA_EXCEEDED:
+                "A cota diária de leituras do banco acabou. O board volta quando ela zerar.",
             GITHUB_APP_PERMISSION_MISSING:
                 "O GitHub App do board não tem permissão para abrir pull requests neste repositório. Peça a quem administra o App para conceder Pull requests: Read and write.",
             GITHUB_PULL_REQUEST_REJECTED:
                 "O GitHub recusou a PR. Confira se a branch do card está no repositório e tem commits que a base não tem.",
+            PULL_REQUEST_NOT_OPEN: "A PR do card não está aberta.",
+            PULL_REQUEST_HEAD_CHANGED:
+                "A PR recebeu commits novos desde a última leitura. Confira e tente de novo.",
+            PULL_REQUEST_NOT_MERGEABLE:
+                "O GitHub não aceita o merge desta PR agora.",
+            PULL_REQUEST_CHECKS_NOT_PASSING:
+                "Os checks da PR ainda não passaram.",
+            PULL_REQUEST_NOT_BEHIND: "A PR já está em dia com a branch base.",
+            PULL_REQUEST_UPDATE_REJECTED:
+                "O GitHub recusou atualizar a PR. Sincronize e tente de novo.",
+            PULL_REQUEST_NOT_IN_CONFLICT: "A PR não está em conflito.",
+            PULL_REQUEST_CONFLICT_COMMAND_MISSING:
+                "O board.yml não declara um comando para resolver conflitos.",
             GITHUB_WEBHOOK_PROCESSING_FAILED:
                 "O evento do GitHub chegou, mas o board não conseguiu registrá-lo agora. O GitHub pode reenviá-lo.",
             BOARD_NOT_FOUND: "Board não encontrado.",
@@ -178,10 +193,39 @@ export const sharedUtilsTranslations = {
             AGENT_ASK_IN_CYCLE:
                 "Dentro de um ciclo o agente não pergunta: decida pela política do repositório e registre a decisão.",
             AGENT_ATTACHMENT_NOT_FOUND: "Este anexo não pertence a este card.",
+            AGENT_ARTIFACT_TOO_LARGE:
+                "O print passa de 3 MB. Envie uma captura menor.",
+            AGENT_ARTIFACT_TYPE_NOT_ALLOWED:
+                "Só dá para enviar print em PNG, JPEG ou WebP.",
+            AGENT_ARTIFACT_LIMIT_REACHED:
+                "Esta etapa já enviou 12 prints, o máximo por execução.",
             AGENT_TOOL_NOT_AVAILABLE:
                 "Esta ferramenta ainda não está disponível.",
+            AGENT_DISCOVERY_MISMATCH:
+                "Este token não vale para esta descoberta.",
+            AGENT_PROPOSAL_LIMIT_REACHED:
+                "A descoberta já recebeu todas as propostas pedidas.",
+            AGENT_PROPOSAL_REPEATED:
+                "Esta proposta repete outra já enviada ou decidida neste board.",
+            AGENT_PROPOSAL_EVIDENCE_NOT_ALLOWED:
+                "Esta descoberta não pesquisa na web, então a proposta não pode citar fontes de fora.",
+            DISCOVERY_NOT_FOUND: "Descoberta não encontrada.",
+            DISCOVERY_PROPOSAL_NOT_FOUND: "Proposta não encontrada.",
+            DISCOVERY_ALREADY_RUNNING:
+                "Já tem uma descoberta rodando neste board. Espere ela terminar.",
+            DISCOVERY_WEB_SEARCH_DISABLED:
+                "A pesquisa na web está desligada na configuração deste board.",
+            DISCOVERY_PROPOSAL_ALREADY_DECIDED:
+                "Esta proposta já foi decidida. Atualize a página.",
             HEALTH_DEPENDENCY_UNAVAILABLE:
                 "O serviço está indisponível no momento.",
+            PAGINATION_CURSOR_INVALID:
+                "A navegação expirou. Recarregue a lista.",
+            PAGINATION_INDEX_MISSING:
+                "A listagem está indisponível no momento. Tente de novo em instantes.",
+            NOTIFICATION_NOT_FOUND: "Notificação não encontrada.",
+            NOTIFICATIONS_INDEX_MISSING:
+                "As notificações estão indisponíveis no momento. Tente de novo em instantes.",
         },
     },
 };

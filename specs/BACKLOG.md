@@ -7,32 +7,35 @@ a fonte do conteúdo. Contrato e frontmatter: [`README.md`](README.md). Que tela
 
 ## Ordem recomendada
 
-A PR #12 foi mergeada em 2026-11-27, e o resto deste arquivo ainda descreve o estado anterior ao merge até o
-próximo `/spec --sync`. A `backlog-approval` está aprovada e é a primeira da fila.
+Estado de `main` depois da PR #29, mergeada em 2026-12-01. A auditoria de 2026-12-01 conferiu as PRs #19 a #29.
 
 | # | spec | o quê | status | valor · esforço | próximo comando |
 |---|------|-------|--------|-----------------|-----------------|
-| 1 | [`backlog-approval`](features/backlog-approval.md) | Toda spec do índice vira card com o motivo do bloqueio; aprovar `proposed` pelo painel | `approved` | alto · M | `/analyze backlog-approval` |
-| 2 | [`cloud-routines-runner`](features/cloud-routines-runner.md) | Etapas com o notebook fechado. Gate 3 | `proposed` | médio · M | aprovar → `/analyze cloud-routines-runner` |
-| 3 | [`cycle-runs`](features/cycle-runs.md) (fatia 2) | Pausar e retomar, "Mudar"/"Concordo", infra na tela, aviso de `depends_on` | `in-progress` | alto · G | `/analyze cycle-runs` |
-| 4 | [`spec-discovery`](features/spec-discovery.md) | Propostas de spec com evidência, triadas no board | `proposed` | médio · M | aprovar → `/analyze spec-discovery` |
-| 5 | [`cycle-schedule`](features/cycle-schedule.md) | O ciclo começa sozinho à noite. Gate 4 | `proposed` | médio · P | depois da fatia 2 da `cycle-runs` |
+| 1 | [`board-e2e-flow`](features/board-e2e-flow.md) | E2E do fluxo de etapas com o executor falso | `approved` | alto · M | `/analyze board-e2e-flow` |
+| 2 | [`run-heartbeat-lease`](features/run-heartbeat-lease.md) | Etapa encerrada quando o runner some, sem esperar o prazo | `approved` | médio · P | `/analyze run-heartbeat-lease` |
+| 3 | [`webhook-delivery-dedup`](features/webhook-delivery-dedup.md) | Entrega repetida do GitHub não redispara `/mediate` | `approved` | médio · P | `/analyze webhook-delivery-dedup` |
+| 4 | [`protected-branch-guard`](features/protected-branch-guard.md) | Hook de branch protegida aplicado pelo runner | `approved` | médio · P | `/analyze protected-branch-guard` |
+| 5 | [`runner-service`](features/runner-service.md) | Runner como serviço; aviso de runner fora do ar | `approved` | médio · P | `/analyze runner-service` |
+| 6 | [`runner-sandbox`](features/runner-sandbox.md) | Sandbox do Claude Code, opt-in no `board.yml` | `approved` | alto · M | `/analyze runner-sandbox` |
+| 7 | [`run-session-log`](features/run-session-log.md) | Execuções do card com o resumo da sessão (30 dias) | `approved` | alto · M | `/analyze run-session-log` |
+| 8 | [`cycle-runs`](features/cycle-runs.md) (fatia 2) | Pausar e retomar, "Mudar"/"Concordo", infra na tela, aviso de `depends_on` | `in-progress` | alto · G | `/analyze cycle-runs` |
+
+As três primeiras não disputam arquivo e podem rodar juntas (lote 1 no [`AUDIT.md`](reference/AUDIT.md#lotes-paralelos)).
 
 ## Em andamento
 
-Implementada na branch da noite, na PR #12 aberta. Não está em `main`.
-
 | spec | o quê | situação |
 |------|-------|----------|
-| [`cycle-runs`](features/cycle-runs.md) | Várias specs da Análise à PR sem parar | Fatia 1 de 2; spec inteira aprovada em 2026-11-27 |
+| [`cycle-runs`](features/cycle-runs.md) | Várias specs da Análise à PR sem parar | Fatia 1 em `main` desde a PR #12; a fatia 2 não tem feature aberta |
 
 ## Aguardando triagem
 
-| spec | o quê | fase | valor · esforço | bloqueada por |
-|------|-------|------|-----------------|---------------|
-| [`cloud-routines-runner`](features/cloud-routines-runner.md) | Etapas com o notebook fechado. Gate 3 | 2 | médio · M | merge da PR #12 (`execution-credentials`) |
-| [`spec-discovery`](features/spec-discovery.md) | Propostas de spec com evidência, triadas no board | 3 | médio · M | merge da PR #12 (`spec-authoring`) |
-| [`cycle-schedule`](features/cycle-schedule.md) | O ciclo começa sozinho à noite. Gate 4 | 3 | médio · P | `cycle-runs` inteira e merge da PR #12 (`execution-credentials`) |
+| spec | o quê | quem colhe | fase | valor · esforço | bloqueada por |
+|------|-------|-----------|------|-----------------|---------------|
+| [`web-push-notifications`](features/web-push-notifications.md) | Push no celular e com a aba fechada | time | 3 | médio · M | nada; falta aprovar |
+| [`kit-updates`](features/kit-updates.md) | Kit com versão, atualização e teste de sincronia | dx | 2 | médio · M | nada; falta aprovar |
+| [`board-activity-log`](features/board-activity-log.md) | Quem moveu, disparou e mudou a configuração | confianca | 2 | médio · M | nada; falta aprovar |
+| [`cycle-schedule`](features/cycle-schedule.md) | O ciclo começa sozinho à noite. Gate 4 | time | 3 | médio · P | fatia 2 da `cycle-runs` |
 
 ## Adiadas e substituídas
 
@@ -40,36 +43,52 @@ Implementada na branch da noite, na PR #12 aberta. Não está em `main`.
 |------|--------|--------|
 | [`clickup-import`](features/clickup-import.md) | `deferred` | A fonte do backlog é `specs/`; reavaliar depois da fase 2. |
 | [`github-actions-runner`](features/github-actions-runner.md) | `deferred` | Runner local e nuvem cobrem o MVP. |
+| [`flow-metrics`](features/flow-metrics.md) | `deferred` | Aguarda `board-activity-log`, que grava as ações humanas que ela conta. |
 | [`schedules-and-budgets`](features/schedules-and-budgets.md) | `superseded` | Custos e orçamento saíram do escopo; a agenda virou [`cycle-schedule`](features/cycle-schedule.md). |
 
 ## Tarefas diretas
 
-1. Mergear a PR #12. Os seis jobs do CI (`changes`, `verify`, `secrets`, `audit`, `coverage`, `e2e`) passaram em
-   `26eaf1f`. O nome da branch continua fora do padrão. Ver [achado A14](reference/AUDIT.md#achados-e-pendências).
-2. Depois do merge: publicar `firestore.indexes.json` (item 10 do `docs/PRE-PRODUCTION.md`), definir
-   `CREDENTIALS_ENCRYPTION_KEY` e conferir o GitHub App (item 5). Ver [A15](reference/AUDIT.md#achados-e-pendências).
+1. Plural "1 specs" e linha do erro de YAML uma acima, em "Não prontas". Ver [A22 e A23](reference/AUDIT.md#achados-e-pendências).
+2. Juntar os dois campos do status de entregue em `deliveredStatus`, aceitando `doneStatus` como sinônimo por um
+   tempo (decisão de 2026-12-01). Ver [A24](reference/AUDIT.md#achados-e-pendências).
 3. Selo "Ciclo" no card pendente de um ciclo em andamento. Ver [A16](reference/AUDIT.md#achados-e-pendências).
-4. Marcar `review` como `done` no `STATE.md` das dez features da fase 1. Ver [A12](reference/AUDIT.md#achados-e-pendências).
-5. Corrigir `docs/board/DECISIONS.md:139`, `docs/board/README.md:37` e a tabela da fase 1 do `ROADMAP.md`, que
-   ainda dizem que o runner usa o Agent SDK. Ver [A11](reference/AUDIT.md#achados-e-pendências).
-6. PRs do Dependabot #3, #4, #6 e #7 seguem abertas e vermelhas. Ver [A2](reference/AUDIT.md#achados-e-pendências).
+4. GitHub App: conferir `Pull requests: Read and write` e `Contents: Read and write`, assinar os quatro eventos e
+   levar um card de teste até Aguardando PR (item 5 do `docs/PRE-PRODUCTION.md`). Ver [A15](reference/AUDIT.md#achados-e-pendências).
+5. Marcar `review` como `done` no `STATE.md` das dez features da fase 1. Ver [A12](reference/AUDIT.md#achados-e-pendências).
+6. Corrigir as menções ao Agent SDK em `docs/board/` e pôr as specs da fase 2 na tabela do `ROADMAP.md`. Ver
+   [A11 e A27](reference/AUDIT.md#achados-e-pendências).
+7. PRs do Dependabot #3, #4 e #6 seguem vermelhas; a #13 está verde. Ver [A2](reference/AUDIT.md#achados-e-pendências).
+8. Ligar o CodeQL na configuração padrão do GitHub: o repositório é público, e a licença só é exigida em
+   repositório privado.
+9. Negar leitura de `~/.agent-board-runner` na sessão do agente, nas regras de permissão do runner. Item
+   antecipado da [`runner-sandbox`](features/runner-sandbox.md), que não depende do sandbox.
 
 ## Precisam de decisão
 
 - Quem virou `viewer` pode apagar a própria credencial? Hoje o `DELETE` exige `trigger`. **Recomendação:** liberar
-  o `DELETE` da própria linha para qualquer membro; apagar segredo próprio não gasta nada.
-- Ciclo parado por falha: com `onFailure: stop` e duas specs ao mesmo tempo, o próximo ciclo da fila começa antes de a spec viva terminar
-  a etapa. **Recomendação:** manter na fatia 1 e rever na fatia 2.
-- Contraste de 2,82:1 do ponto verde de checks no tema escuro, aceito no `/test` da `pr-flow`. **Recomendação:**
-  corrigir junto com a tarefa direta 3, já que mexe no mesmo quadro.
-- Três ajustes de produto vistos na `spec-authoring` e não feitos: o assistente de criação do quadro não mostra
-  Rascunhos, clicar fora do diálogo Nova spec descarta o texto e arquivos pequenos aparecem como "1 kB".
-  **Recomendação:** corrigir o segundo como tarefa direta; os outros dois podem esperar.
+  o `DELETE` da própria linha para qualquer membro.
+- Ciclo parado por falha: com `onFailure: stop` e duas specs ao mesmo tempo, o próximo ciclo da fila começa antes de
+  a spec viva terminar a etapa. **Recomendação:** rever na fatia 2 da `cycle-runs`.
+- Contraste de 2,82:1 do ponto verde de checks no tema escuro. **Recomendação:** corrigir junto com a tarefa direta 3.
+- Três ajustes vistos na `spec-authoring`: o assistente de criação do quadro não mostra Rascunhos, clicar fora do
+  diálogo Nova spec descarta o texto e arquivos pequenos aparecem como "1 kB". **Recomendação:** corrigir o segundo
+  como tarefa direta.
+
+## Decisões de 2026-12-01
+
+- "Não prontas" fica agrupada por motivo, como está no código; a `melhorar-a-organizacao-de-status` foi corrigida e
+  arquivada.
+- O status de entregue no `board.yml` fica `deliveredStatus`, com `doneStatus` aceito como sinônimo por um tempo
+  (tarefa direta 2).
 
 ## Entregues
 
-| spec | data | onde |
-|------|------|------|
+23 specs arquivadas em `docs/features/<slug>/spec.md`. O board lê esta tabela para saber que uma dependência
+foi entregue, então toda spec arquivada precisa de uma linha com link. Detalhes da conferência no
+[`AUDIT.md`](reference/AUDIT.md).
+
+| spec | arquivada em | onde |
+|------|--------------|------|
 | `fork-cleanup` | 2026-11-25 | [`docs/features/fork-cleanup/spec.md`](../docs/features/fork-cleanup/spec.md) (PR #1, fase 0) |
 | `github-app-integration` | 2026-11-27 | [`docs/features/github-app-integration/spec.md`](../docs/features/github-app-integration/spec.md) (PR #8) |
 | `github-sign-in` | 2026-11-27 | [`docs/features/github-sign-in/spec.md`](../docs/features/github-sign-in/spec.md) (PR #8) |
@@ -81,12 +100,20 @@ Implementada na branch da noite, na PR #12 aberta. Não está em `main`.
 | `orchestrator` | 2026-11-27 | [`docs/features/orchestrator/spec.md`](../docs/features/orchestrator/spec.md) (PR #8) |
 | `agent-contract` | 2026-11-27 | [`docs/features/agent-contract/spec.md`](../docs/features/agent-contract/spec.md) (PR #8) |
 | `local-runner` | 2026-11-27 | [`docs/features/local-runner/spec.md`](../docs/features/local-runner/spec.md) (PR #8) |
-| `spec-authoring` | 2026-11-27 | [`docs/features/spec-authoring/spec.md`](../docs/features/spec-authoring/spec.md) (branch `guilhermebittelbrunn/chore-overnight-cycle-specs`, PR #12, aguardando merge) |
-| `app-cleanup` | 2026-11-27 | [`docs/features/app-cleanup/spec.md`](../docs/features/app-cleanup/spec.md) (branch `guilhermebittelbrunn/chore-overnight-cycle-specs`, PR #12, aguardando merge) |
-| `pr-flow` | 2026-11-27 | [`docs/features/pr-flow/spec.md`](../docs/features/pr-flow/spec.md) (branch `guilhermebittelbrunn/chore-overnight-cycle-specs`, PR #12, aguardando merge) |
-| `execution-credentials` | 2026-11-27 | [`docs/features/execution-credentials/spec.md`](../docs/features/execution-credentials/spec.md) (branch `guilhermebittelbrunn/chore-overnight-cycle-specs`, PR #12, aguardando merge) |
+| `spec-authoring` | 2026-11-27 | [`docs/features/spec-authoring/spec.md`](../docs/features/spec-authoring/spec.md) (PR #12) |
+| `app-cleanup` | 2026-11-27 | [`docs/features/app-cleanup/spec.md`](../docs/features/app-cleanup/spec.md) (PR #12) |
+| `pr-flow` | 2026-11-27 | [`docs/features/pr-flow/spec.md`](../docs/features/pr-flow/spec.md) (PR #12) |
+| `execution-credentials` | 2026-11-27 | [`docs/features/execution-credentials/spec.md`](../docs/features/execution-credentials/spec.md) (PR #12) |
+| `backlog-approval` | 2026-11-29 | [`docs/features/backlog-approval/spec.md`](../docs/features/backlog-approval/spec.md) (PR #18) |
+| `firestore-read-budget` | 2026-11-29 | [`docs/features/firestore-read-budget/spec.md`](../docs/features/firestore-read-budget/spec.md) (PR #23) |
+| `melhorar-a-organizacao-de-status` | 2026-12-01 | [`docs/features/melhorar-a-organizacao-de-status/spec.md`](../docs/features/melhorar-a-organizacao-de-status/spec.md) (PR #17) |
+| `design-overhaul` | 2026-12-01 | [`docs/features/design-overhaul/spec.md`](../docs/features/design-overhaul/spec.md) (PR #19) |
+| `melhora-na-etapa-de-testes` | 2026-12-01 | [`docs/features/melhora-na-etapa-de-testes/spec.md`](../docs/features/melhora-na-etapa-de-testes/spec.md) (PR #24) |
+| `fluxo-de-criacao-de-pr` | 2026-12-01 | [`docs/features/fluxo-de-criacao-de-pr/spec.md`](../docs/features/fluxo-de-criacao-de-pr/spec.md) (PR #25) |
+| `spec-discovery` | 2026-12-01 | [`docs/features/spec-discovery/spec.md`](../docs/features/spec-discovery/spec.md) (PR #27) |
+| `cloud-routines-runner` | 2026-12-01 | [`docs/features/cloud-routines-runner/spec.md`](../docs/features/cloud-routines-runner/spec.md) (PR #29) |
 
 ## Contadores
 
-`proposed` 3 · `approved` 0 · `in-progress` 1 · `deferred` 2 · `superseded` 1 · entregues 15 (4 aguardando o
-merge da PR #12). Última auditoria: 2026-11-27, fim da rodada noturna ([`AUDIT.md`](reference/AUDIT.md)).
+`approved` 7 · `proposed` 4 · `in-progress` 1 · `deferred` 3 · `superseded` 1 · entregues 23. Última auditoria:
+2026-12-01 ([`AUDIT.md`](reference/AUDIT.md)).

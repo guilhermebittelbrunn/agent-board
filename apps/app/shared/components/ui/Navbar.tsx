@@ -1,46 +1,38 @@
 "use client";
 
-import {
-    Avatar,
-    AvatarFallback,
-    AvatarImage,
-} from "@repo/design-system/components/ui/avatar";
 import { ModeToggle } from "@repo/design-system/components/ui/mode-toggle";
+import { cn } from "@repo/design-system/lib/utils";
 import { getDictionary } from "@repo/internationalization/client";
-import { getBrand } from "@repo/next-config/brand";
 import Link from "next/link";
+import NotificationsBell from "@/shared/components/notifications/NotificationsBell";
+import RunnersStatus from "@/shared/components/runners/RunnersStatus";
+import { BrandMark } from "@/shared/components/ui/BrandMark";
+import { PAGE_GUTTER_CLASS } from "@/shared/components/ui/pageLayout";
 import { withLocalePath } from "@/shared/lib/localePath";
 import ProfileDropdown from "./ProfileDropdown";
 
 export default function Navbar() {
     const { dictionary, locale } = getDictionary();
-    const brand = getBrand();
-    const iconButtonProps = {
-        className: "h-9 w-9 rounded-full bg-sidebar-border p-0",
-    };
 
     return (
         <nav
-            className="sticky top-0 z-40 flex h-16 shrink-0 items-center justify-between gap-2 border-border border-b bg-sidebar/95 px-3 backdrop-blur supports-backdrop-filter:bg-sidebar/80 sm:px-4"
+            className={cn(
+                "sticky top-0 z-40 flex h-14 shrink-0 items-center justify-between gap-3 border-b bg-background/85 backdrop-blur-md supports-backdrop-filter:bg-background/70",
+                PAGE_GUTTER_CLASS
+            )}
             data-panel-navbar=""
         >
             <Link
                 aria-label={dictionary.apps.app.pages.navbar.homeLinkLabel}
-                className="flex min-w-0 items-center gap-3 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="-mx-2 flex h-9 min-w-0 items-center rounded-md px-2 transition-colors hover:bg-accent"
                 href={withLocalePath(locale, "/boards")}
             >
-                <Avatar className="h-8 w-8">
-                    <AvatarImage alt="" src={brand.logoUrl ?? undefined} />
-                    <AvatarFallback>
-                        {brand.name.charAt(0).toUpperCase()}
-                    </AvatarFallback>
-                </Avatar>
-                <span className="truncate font-medium text-sm">
-                    {brand.name}
-                </span>
+                <BrandMark />
             </Link>
-            <div className="flex shrink-0 items-center justify-end gap-2 sm:gap-3">
-                <ModeToggle triggerProps={iconButtonProps} />
+            <div className="flex shrink-0 items-center justify-end gap-1">
+                <RunnersStatus />
+                <NotificationsBell />
+                <ModeToggle triggerProps={{ size: "icon" }} />
                 <ProfileDropdown />
             </div>
         </nav>

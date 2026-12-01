@@ -9,13 +9,17 @@ import {
     CollapsibleContent,
     CollapsibleTrigger,
 } from "@repo/design-system/components/ui/collapsible";
+import { cn } from "@repo/design-system/lib/utils";
 import type { RunnerRegistrationDTO } from "@repo/sdk/src/types";
 import { ChevronDownIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { useFormatDisplayDateTime } from "@/shared/lib/formatDisplayDateTime";
+import {
+    RUNNER_SETUP_COMMANDS,
+    runnerRegisterCommand,
+} from "@/shared/lib/runnerCommands";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import { RunnerCommandLine } from "./RunnerCommandLine";
-import { RUNNER_SETUP_COMMANDS, runnerRegisterCommand } from "./runnerCommands";
 
 const FIRST_STEPS_COUNT = 2;
 
@@ -29,13 +33,55 @@ function SetupStep({
     children?: ReactNode;
 }) {
     return (
-        <li className="pl-1 marker:font-semibold marker:text-muted-foreground">
-            <div className="flex flex-col gap-2">
+        <li className="pl-1 marker:font-mono marker:text-muted-foreground marker:text-xs">
+            <div className="flex min-w-0 flex-col gap-1.5">
                 <p className="font-medium">{title}</p>
-                <p className="text-muted-foreground">{why}</p>
+                <p className="text-pretty text-muted-foreground">{why}</p>
                 {children}
             </div>
         </li>
+    );
+}
+
+function RegistrationStatus({
+    expired,
+    registeredName,
+    registerCopy,
+}: {
+    expired: boolean;
+    registeredName: string | null;
+    registerCopy: BoardsDictionary["credentials"]["register"];
+}) {
+    let statusLine = registerCopy.waiting;
+    if (registeredName) {
+        statusLine = fillMessage(registerCopy.registered, {
+            name: registeredName,
+        });
+    } else if (expired) {
+        statusLine = "";
+    }
+
+    return (
+        <output
+            aria-live="polite"
+            className={cn(
+                "flex items-center gap-2 text-sm",
+                registeredName ? "text-success" : "text-muted-foreground"
+            )}
+        >
+            {statusLine ? (
+                <span
+                    aria-hidden
+                    className={cn(
+                        "size-1.5 shrink-0 rounded-full",
+                        registeredName
+                            ? "bg-success"
+                            : "bg-signal motion-safe:animate-pulse"
+                    )}
+                />
+            ) : null}
+            {statusLine}
+        </output>
     );
 }
 
@@ -68,15 +114,6 @@ export function RunnerRegistrationPanel({
 }: RunnerRegistrationPanelProps) {
     const registerCopy = boardsDictionary.credentials.register;
     const formatDateTime = useFormatDisplayDateTime();
-    let statusLine = registerCopy.waiting;
-    if (registeredName) {
-        statusLine = fillMessage(registerCopy.registered, {
-            name: registeredName,
-        });
-    } else if (expired) {
-        statusLine = "";
-    }
-
     const firstSteps = (
         <ol className="flex list-decimal flex-col gap-4 pl-5 text-sm">
             <SetupStep
@@ -104,7 +141,7 @@ export function RunnerRegistrationPanel({
     return (
         <section
             aria-labelledby="runner-register-title"
-            className="flex flex-col gap-4 rounded-md border p-4"
+            className="flex min-w-0 flex-col gap-5 rounded-lg border bg-card px-4 py-4 sm:px-5"
         >
             <div className="flex flex-col gap-1">
                 <h3
@@ -115,7 +152,7 @@ export function RunnerRegistrationPanel({
                         ? registerCopy.titleAnother
                         : registerCopy.title}
                 </h3>
-                <p className="text-muted-foreground text-sm">
+                <p className="text-pretty text-muted-foreground text-sm">
                     {registerCopy.intro}
                 </p>
             </div>
@@ -125,13 +162,13 @@ export function RunnerRegistrationPanel({
                         className={buttonVariants({
                             variant: "ghost",
                             className:
-                                "group h-auto w-fit gap-2 whitespace-normal px-2 py-1 text-left font-medium text-sm [&[data-state=open]>svg]:rotate-180",
+                                "group -ml-2 h-auto w-fit gap-2 whitespace-normal px-2 py-1 text-left font-medium text-sm [&[data-state=open]>svg]:rotate-180",
                         })}
                     >
                         {registerCopy.firstTime}
                         <ChevronDownIcon
                             aria-hidden
-                            className="size-4 shrink-0 transition-transform"
+                            className="size-4 shrink-0 text-muted-foreground transition-transform duration-200 ease-(--ease-out)"
                         />
                     </CollapsibleTrigger>
                     <CollapsibleContent>{firstSteps}</CollapsibleContent>
@@ -156,7 +193,14 @@ export function RunnerRegistrationPanel({
                                     apiUrl
                                 )}
                             />
-                            <p className="text-muted-foreground text-xs">
+                            <p
+                                className={cn(
+                                    "text-xs tabular-nums",
+                                    expired
+                                        ? "text-warning"
+                                        : "text-muted-foreground"
+                                )}
+                            >
                                 {expired
                                     ? registerCopy.expired
                                     : fillMessage(registerCopy.expiresAt, {
@@ -185,12 +229,11 @@ export function RunnerRegistrationPanel({
                             : registerCopy.generate}
                     </Button>
                     {registration ? (
-                        <output
-                            aria-live="polite"
-                            className="text-muted-foreground text-sm"
-                        >
-                            {statusLine}
-                        </output>
+                        <RegistrationStatus
+                            expired={expired}
+                            registerCopy={registerCopy}
+                            registeredName={registeredName}
+                        />
                     ) : null}
                 </SetupStep>
                 <SetupStep
@@ -212,9 +255,9 @@ export function RunnerRegistrationPanel({
                     />
                 </SetupStep>
             </ol>
-            <div className="flex flex-col gap-2 border-t pt-4 text-sm">
+            <div className="flex min-w-0 flex-col gap-1.5 border-t pt-4 text-sm">
                 <p className="font-medium">{registerCopy.update.title}</p>
-                <p className="text-muted-foreground">
+                <p className="text-pretty text-muted-foreground">
                     {registerCopy.update.why}
                 </p>
                 <RunnerCommandLine

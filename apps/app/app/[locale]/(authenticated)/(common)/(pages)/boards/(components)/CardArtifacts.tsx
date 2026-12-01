@@ -1,16 +1,10 @@
-import { Card } from "@repo/design-system/components/ui/card";
-import {
-    Empty,
-    EmptyDescription,
-    EmptyHeader,
-    EmptyTitle,
-} from "@repo/design-system/components/ui/empty";
 import type { BoardConfig } from "@repo/kanban-contract";
 import type { CardEventViewDTO } from "@repo/sdk/src/types";
 import { FileText } from "lucide-react";
+import { ArtifactImageGallery } from "./ArtifactImageGallery";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import { githubFileUrl } from "./githubFileUrl";
-import { latestArtifacts } from "./latestArtifacts";
+import { artifactImages, latestArtifacts } from "./latestArtifacts";
 import { shortSha } from "./shortSha";
 import { stageColumnName } from "./stageColumnName";
 
@@ -33,22 +27,21 @@ export function CardArtifacts({
 }: CardArtifactsProps) {
     const artifactsCopy = boardsDictionary.cardDetail.artifacts;
     const artifacts = latestArtifacts(events);
+    const images = artifactImages(events);
 
-    if (artifacts.length === 0) {
+    if (artifacts.length === 0 && images.length === 0) {
         return (
-            <Empty className="border border-border border-dashed">
-                <EmptyHeader>
-                    <EmptyTitle>{artifactsCopy.empty.title}</EmptyTitle>
-                    <EmptyDescription>
-                        {artifactsCopy.empty.body}
-                    </EmptyDescription>
-                </EmptyHeader>
-            </Empty>
+            <div className="flex flex-col gap-0.5 text-sm">
+                <p className="font-medium">{artifactsCopy.empty.title}</p>
+                <p className="text-muted-foreground">
+                    {artifactsCopy.empty.body}
+                </p>
+            </div>
         );
     }
 
-    return (
-        <ul className="flex flex-col gap-3">
+    const files = (
+        <ul className="-mx-2 flex flex-col">
             {artifacts.map((event) => {
                 const { path, commitSha } = event.artifact;
                 const stage =
@@ -56,31 +49,37 @@ export function CardArtifacts({
                     event.stageKey;
                 return (
                     <li key={path}>
-                        <Card className="flex-row items-start gap-3 p-4">
+                        <a
+                            aria-label={fillMessage(
+                                artifactsCopy.openOnGithub,
+                                { path }
+                            )}
+                            className="group flex items-start gap-2.5 rounded-md px-2 py-1.5 transition-colors hover:bg-accent"
+                            href={githubFileUrl(owner, name, commitSha, path)}
+                            rel="noreferrer noopener"
+                            target="_blank"
+                        >
                             <FileText
                                 aria-hidden
                                 className="mt-0.5 size-4 shrink-0 text-muted-foreground"
                             />
-                            <div className="flex min-w-0 flex-col gap-1">
-                                <a
-                                    aria-label={fillMessage(
-                                        artifactsCopy.openOnGithub,
-                                        { path }
-                                    )}
-                                    className="font-medium text-primary text-sm underline-offset-4 hover:underline"
-                                    href={githubFileUrl(
-                                        owner,
-                                        name,
-                                        commitSha,
-                                        path
-                                    )}
-                                    rel="noreferrer noopener"
-                                    target="_blank"
+                            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                                <span className="flex items-baseline justify-between gap-2">
+                                    <span className="min-w-0 truncate font-medium text-sm group-hover:text-signal">
+                                        {fileNameOf(path)}
+                                    </span>
+                                    <span
+                                        className="shrink-0 font-mono text-muted-foreground text-xs tabular-nums"
+                                        translate="no"
+                                    >
+                                        {shortSha(commitSha)}
+                                    </span>
+                                </span>
+                                <span
+                                    className="break-all font-mono text-muted-foreground text-xs"
+                                    translate="no"
                                 >
-                                    {fileNameOf(path)}
-                                </a>
-                                <span className="break-all font-mono text-muted-foreground text-xs">
-                                    {path} · {shortSha(commitSha)}
+                                    {path}
                                 </span>
                                 {stage ? (
                                     <span className="text-muted-foreground text-xs">
@@ -89,11 +88,31 @@ export function CardArtifacts({
                                         })}
                                     </span>
                                 ) : null}
-                            </div>
-                        </Card>
+                            </span>
+                        </a>
                     </li>
                 );
             })}
         </ul>
+    );
+
+    if (images.length === 0) {
+        return files;
+    }
+
+    return (
+        <div className="flex flex-col gap-4">
+            <div className="flex flex-col gap-2">
+                <p className="font-medium text-sm">
+                    {artifactsCopy.images.title}
+                </p>
+                <ArtifactImageGallery
+                    boardsDictionary={boardsDictionary}
+                    config={config}
+                    images={images}
+                />
+            </div>
+            {artifacts.length === 0 ? null : files}
+        </div>
     );
 }

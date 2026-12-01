@@ -10,6 +10,7 @@ export const STAGE_FIELDS = [
     "approval",
     "onRework",
     "onPrComment",
+    "onConflict",
     "pullRequest",
 ] as const;
 
@@ -32,13 +33,22 @@ function sameValue(left: unknown, right: unknown): boolean {
         );
     }
     if (isPullRequestSettings(left) && isPullRequestSettings(right)) {
-        return left.draft === right.draft;
+        return (
+            left.draft === right.draft &&
+            left.mergeMethod === right.mergeMethod &&
+            left.autoResolveConflicts === right.autoResolveConflicts
+        );
     }
     return left === right;
 }
 
-const isPullRequestSettings = (value: unknown): value is { draft: boolean } =>
-    value !== null && typeof value === "object" && "draft" in value;
+const isPullRequestSettings = (
+    value: unknown
+): value is {
+    draft: boolean;
+    mergeMethod?: string;
+    autoResolveConflicts?: boolean;
+} => value !== null && typeof value === "object" && "draft" in value;
 
 export function isEmptyStagesDiff(diff: BoardStagesDiff): boolean {
     return (

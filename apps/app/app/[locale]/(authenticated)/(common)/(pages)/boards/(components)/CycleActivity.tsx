@@ -37,16 +37,25 @@ export function CycleActivity({
 
     return (
         <section className="flex flex-col gap-3">
-            <h3 className="font-semibold text-base">{activityCopy.title}</h3>
+            <h2 className="font-semibold text-base tracking-tight">
+                {activityCopy.title}
+            </h2>
             {activity.length === 0 ? (
-                <p className="text-muted-foreground text-sm">
+                <p className="rounded-lg border border-dashed px-4 py-3 text-muted-foreground text-sm">
                     {activityCopy.empty}
                 </p>
             ) : (
-                <ol className="flex flex-col gap-3">
+                <ol className="flex flex-col gap-3 border-l pl-4">
                     {activity.map((entry) => (
-                        <li className="flex flex-col gap-1" key={entry.eventId}>
-                            <span className="text-muted-foreground text-xs">
+                        <li
+                            className="relative flex flex-col gap-0.5"
+                            key={entry.eventId}
+                        >
+                            <span
+                                aria-hidden
+                                className="-left-[18.5px] absolute top-1.5 size-1.5 rounded-full bg-muted-foreground/60 ring-2 ring-background"
+                            />
+                            <span className="text-muted-foreground text-xs tabular-nums">
                                 {fillMessage(activityCopy.where, {
                                     time: formatDateTime(entry.at),
                                     spec: titleOf.get(entry.slug) ?? entry.slug,
@@ -58,7 +67,7 @@ export function CycleActivity({
                                         ) ?? entry.stageKey,
                                 })}
                             </span>
-                            <p className="break-words text-sm">
+                            <p className="text-pretty break-words text-sm">
                                 {activityHeadline(entry.markdown)}
                             </p>
                         </li>

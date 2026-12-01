@@ -1,14 +1,40 @@
-import type { CardEventViewDTO } from "@repo/sdk/src/types";
+import type {
+    CardEventViewDTO,
+    CardFileArtifactDTO,
+    CardImageArtifactDTO,
+} from "@repo/sdk/src/types";
 
 export type CardArtifactEvent = Extract<CardEventViewDTO, { type: "artifact" }>;
 
-/** One entry per file, the most recent attachment winning, newest first. */
+export type CardFileArtifactEvent = CardArtifactEvent & {
+    artifact: CardFileArtifactDTO;
+};
+
+export type CardImageArtifactEvent = CardArtifactEvent & {
+    artifact: CardImageArtifactDTO;
+};
+
+const newestFirst = (left: CardArtifactEvent, right: CardArtifactEvent) =>
+    right.createdAt.localeCompare(left.createdAt) ||
+    right.id.localeCompare(left.id);
+
+const isFileArtifact = (
+    event: CardEventViewDTO
+): event is CardFileArtifactEvent =>
+    event.type === "artifact" && event.artifact.kind === "file";
+
+const isImageArtifact = (
+    event: CardEventViewDTO
+): event is CardImageArtifactEvent =>
+    event.type === "artifact" && event.artifact.kind === "image";
+
+/** One entry per committed file, the most recent attachment winning, newest first. */
 export function latestArtifacts(
     events: CardEventViewDTO[]
-): CardArtifactEvent[] {
-    const byPath = new Map<string, CardArtifactEvent>();
+): CardFileArtifactEvent[] {
+    const byPath = new Map<string, CardFileArtifactEvent>();
     for (const event of events) {
-        if (event.type !== "artifact") {
+        if (!isFileArtifact(event)) {
             continue;
         }
         const known = byPath.get(event.artifact.path);
@@ -19,9 +45,12 @@ export function latestArtifacts(
             byPath.set(event.artifact.path, event);
         }
     }
-    return [...byPath.values()].sort(
-        (left, right) =>
-            right.createdAt.localeCompare(left.createdAt) ||
-            right.id.localeCompare(left.id)
-    );
+    return [...byPath.values()].sort(newestFirst);
+}
+
+/** Every picture the stages uploaded, newest first. */
+export function artifactImages(
+    events: CardEventViewDTO[]
+): CardImageArtifactEvent[] {
+    return events.filter(isImageArtifact).sort(newestFirst);
 }

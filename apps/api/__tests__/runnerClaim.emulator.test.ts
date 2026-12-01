@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { parseBoardConfig } from "@repo/kanban-contract";
+import { parseBoardConfig, RUNNER_CLAIM_GRACE_MS } from "@repo/kanban-contract";
 import type { BoardDTO } from "@repo/sdk/src/types";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import { Timestamp } from "firebase-admin/firestore";
@@ -23,6 +23,9 @@ const { boardMapper } = await import("@/(shared)/mappers/board.mapper");
 const { runnerRepository } = await import(
     "@/(shared)/repositories/runner.repository"
 );
+const { boardRepository } = await import(
+    "@/(shared)/repositories/board.repository"
+);
 const { runRepository } = await import(
     "@/(shared)/repositories/run.repository"
 );
@@ -38,7 +41,9 @@ const RUN_ID_LENGTH = 8;
 const RUNNER_NAME_ID_LENGTH = 6;
 const SECRET_LENGTH = 43;
 const OFFLINE_FOR_MS = 300_000;
-const PAST_GRACE_MS = 180_000;
+const ONE_MINUTE_MS = 60_000;
+const PAST_GRACE_MS = RUNNER_CLAIM_GRACE_MS + ONE_MINUTE_MS;
+const INSIDE_GRACE_MS = RUNNER_CLAIM_GRACE_MS - ONE_MINUTE_MS;
 const RUN_ID = randomUUID().slice(0, RUN_ID_LENGTH);
 const parsed = parseBoardConfig(SAMPLE_BOARD_CONFIGS.valid);
 if (!parsed.success) {
@@ -51,7 +56,9 @@ let count = 0;
 
 const db = () => getFirestoreAdmin();
 
-async function createBoard(): Promise<BoardDTO> {
+async function createBoard(
+    flowSettings: { maxStageRetries?: number } = {}
+): Promise<BoardDTO> {
     count += 1;
     const id = `emu-runner-${RUN_ID}-${count}`;
     usedBoards.push(id);
@@ -76,6 +83,7 @@ async function createBoard(): Promise<BoardDTO> {
             readAt: at,
         },
         stageSettings: {},
+        flowSettings,
         createdAt: at,
         updatedAt: at,
         deletedAt: null,
@@ -115,13 +123,23 @@ async function seedCard(board: BoardDTO, slug: string): Promise<void> {
         });
 }
 
+const STORED_TOKEN_HASH = "x";
+
+const credentialOf = (
+    runnerId: string,
+    tokenHash: string = STORED_TOKEN_HASH
+) => ({
+    runnerId,
+    matches: (stored: string | null) => stored === tokenHash,
+});
+
 async function createRunner(userId: string, lastSeenAt = new Date()) {
     const ref = db().collection("runner").doc();
     usedRunners.push(ref.id);
     await ref.set({
         userId,
         name: `emu-${ref.id.slice(0, RUNNER_NAME_ID_LENGTH)}`,
-        tokenHash: "x",
+        tokenHash: STORED_TOKEN_HASH,
         tokenLast4: "abcd",
         lastSeenAt,
         currentRunId: null,
@@ -129,11 +147,15 @@ async function createRunner(userId: string, lastSeenAt = new Date()) {
         updatedAt: lastSeenAt,
         deletedAt: null,
     });
-    return { id: ref.id };
+    return credentialOf(ref.id);
 }
 
-async function triggerAs(userId: string, slug: string) {
-    const board = await createBoard();
+async function triggerAs(
+    userId: string,
+    slug: string,
+    flowSettings: { maxStageRetries?: number } = {}
+) {
+    const board = await createBoard(flowSettings);
     await seedCard(board, slug);
     const triggered = await triggerStage({
         board,
@@ -178,16 +200,18 @@ describe("runner claim against the Firestore emulator", () => {
             runnerRepository.claimNext(first, mintRunToken, now),
             runnerRepository.claimNext(second, mintRunToken, now),
         ]);
-        const winners = results.filter((result) => result !== null);
+        const winners = results.filter(
+            (result) => result !== null && "token" in result
+        );
         expect(winners).toHaveLength(1);
         const [winner] = winners;
-        if (winner === null || winner === undefined) {
+        if (!(winner && "token" in winner)) {
             throw new Error("no runner claimed the run");
         }
 
         const stored = (await db().collection("run").doc(run.id).get()).data();
         expect(stored?.tokenExpiresAt).toBeInstanceOf(Timestamp);
-        expect([first.id, second.id]).toContain(stored?.runnerId);
+        expect([first.runnerId, second.runnerId]).toContain(stored?.runnerId);
         expect(JSON.stringify(stored)).not.toContain(
             winner.token.slice(-SECRET_LENGTH)
         );
@@ -208,11 +232,32 @@ describe("runner claim against the Firestore emulator", () => {
         const busyRunner = stored?.runnerId as string;
         expect(
             await runnerRepository.claimNext(
-                { id: busyRunner },
+                credentialOf(busyRunner),
                 mintRunToken,
                 new Date()
             )
         ).toBeNull();
+    });
+
+    it("refuses a wrong secret and a revoked runner inside the transaction", async () => {
+        const userId = `u-refused-${RUN_ID}`;
+        const runner = await createRunner(userId);
+
+        expect(
+            await runnerRepository.claimNext(
+                credentialOf(runner.runnerId, "not-the-hash"),
+                mintRunToken,
+                new Date()
+            )
+        ).toEqual({ refused: "RUNNER_TOKEN_INVALID" });
+
+        await db()
+            .collection("runner")
+            .doc(runner.runnerId)
+            .update({ deletedAt: new Date() });
+        expect(
+            await runnerRepository.claimNext(runner, mintRunToken, new Date())
+        ).toEqual({ refused: "RUNNER_REVOKED" });
     });
 
     it("never hands a runner a run someone else triggered", async () => {
@@ -251,5 +296,71 @@ describe("runner claim against the Firestore emulator", () => {
         const after = await runRepository.findById(run.id);
         expect(after?.active).toBe(false);
         expect(after?.endReason).toBe("no_runner");
+    });
+
+    it("keeps an unclaimed local run inside the grace period and brings the live run count back to zero after no_runner", async () => {
+        const userId = `u-count-${RUN_ID}`;
+        await createRunner(userId);
+        const { board, run } = await triggerAs(userId, "count", {
+            maxStageRetries: 0,
+        });
+        const read = async () => {
+            const found = await boardRepository.findWithSync(board.id);
+            if (!found) {
+                throw new Error("board vanished");
+            }
+            return found;
+        };
+
+        const live = await read();
+        expect(live.sync.activeRunCount).toBe(1);
+
+        await tick(
+            live.board,
+            new Date(Date.now() + INSIDE_GRACE_MS),
+            live.sync
+        );
+        expect((await runRepository.findById(run.id))?.active).toBe(true);
+
+        const stillLive = await read();
+        await tick(
+            stillLive.board,
+            new Date(Date.now() + PAST_GRACE_MS),
+            stillLive.sync
+        );
+
+        expect((await runRepository.findById(run.id))?.endReason).toBe(
+            "no_runner"
+        );
+        expect((await read()).sync.activeRunCount).toBe(0);
+    });
+
+    it("queues a retry after no_runner and counts it as the one live run", async () => {
+        const userId = `u-retry-${RUN_ID}`;
+        await createRunner(userId);
+        const { board, run } = await triggerAs(userId, "retry-count");
+        const found = await boardRepository.findWithSync(board.id);
+        if (!found) {
+            throw new Error("board vanished");
+        }
+        const at = new Date(Date.now() + PAST_GRACE_MS);
+
+        await tick(found.board, at, found.sync);
+
+        expect((await runRepository.findById(run.id))?.endReason).toBe(
+            "no_runner"
+        );
+        const live = await db()
+            .collection("run")
+            .where("boardId", "==", board.id)
+            .where("active", "==", true)
+            .get();
+        expect(live.size).toBe(1);
+        const retry = live.docs[0]?.data();
+        expect(retry?.trigger).toBe("retry");
+        expect(retry?.status).toBe("queued");
+        expect(
+            (await boardRepository.findWithSync(board.id))?.sync.activeRunCount
+        ).toBe(live.size);
     });
 });

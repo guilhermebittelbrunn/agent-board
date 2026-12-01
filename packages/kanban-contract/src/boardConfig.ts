@@ -6,6 +6,8 @@ const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const SLUG_PLACEHOLDER = "{slug}";
 const DEFAULT_MAX_REWORK_LOOPS = 2;
 const MAX_REWORK_LOOPS = 5;
+export const DEFAULT_MAX_STAGE_RETRIES = 2;
+export const MAX_STAGE_RETRIES = 3;
 const DEFAULT_MAX_TURNS_PER_STAGE = 200;
 export const DEFAULT_STAGE_TIMEOUT_MINUTES = 45;
 export const MIN_STAGE_TIMEOUT_MINUTES = 5;
@@ -42,9 +44,20 @@ export const specAuthoringConfigSchema = z
     })
     .prefault({});
 
+export const PULL_REQUEST_MERGE_METHODS = [
+    "merge",
+    "squash",
+    "rebase",
+] as const;
+export type PullRequestMergeMethod =
+    (typeof PULL_REQUEST_MERGE_METHODS)[number];
+
 /** The stage that has it is the one where the board opens the card's pull request. */
 export const stagePullRequestSchema = z.object({
     draft: z.boolean().default(true),
+    mergeMethod: z.enum(PULL_REQUEST_MERGE_METHODS).default("merge"),
+    /** The board runs the stage's `onConflict` by itself when the pull request conflicts with the base. */
+    autoResolveConflicts: z.boolean().default(true),
 });
 
 export const stageConfigSchema = z.object({
@@ -58,6 +71,7 @@ export const stageConfigSchema = z.object({
     approval: stageApprovalSchema.default("none"),
     onRework: z.string().regex(STAGE_KEY).optional(),
     onPrComment: z.string().regex(SLASH_COMMAND).optional(),
+    onConflict: z.string().regex(SLASH_COMMAND).optional(),
     pullRequest: stagePullRequestSchema.optional(),
 });
 
@@ -130,6 +144,12 @@ export const boardConfigSchema = z
                     .min(0)
                     .max(MAX_REWORK_LOOPS)
                     .default(DEFAULT_MAX_REWORK_LOOPS),
+                maxStageRetries: z
+                    .number()
+                    .int()
+                    .min(0)
+                    .max(MAX_STAGE_RETRIES)
+                    .default(DEFAULT_MAX_STAGE_RETRIES),
                 maxTurnsPerStage: z
                     .number()
                     .int()

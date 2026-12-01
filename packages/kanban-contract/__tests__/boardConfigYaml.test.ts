@@ -25,7 +25,11 @@ describe("parseBoardConfigYaml", () => {
             "pr",
         ]);
         expect(result.config.stages[4]?.onPrComment).toBe("/mediate");
-        expect(result.config.stages[4]?.pullRequest).toEqual({ draft: true });
+        expect(result.config.stages[4]?.pullRequest).toEqual({
+            draft: true,
+            mergeMethod: "merge",
+            autoResolveConflicts: true,
+        });
         expect(result.config.limits.maxPrCommentRunsPerHour).toBe(
             DEFAULT_PR_COMMENT_RUNS_PER_HOUR
         );

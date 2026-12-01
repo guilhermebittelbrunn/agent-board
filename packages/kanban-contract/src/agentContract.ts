@@ -1,5 +1,18 @@
 import { z } from "zod";
 import { STAGE_OUTCOMES } from "./cardState";
+import {
+    discoveryEvidenceSchema,
+    EVIDENCE_PER_PROPOSAL_MAX,
+    PROPOSAL_DEPENDS_ITEM_MAX,
+    PROPOSAL_DEPENDS_MAX,
+    PROPOSAL_EFFORTS,
+    PROPOSAL_SPEC_MAX,
+    PROPOSAL_SUMMARY_MAX,
+    PROPOSAL_TITLE_MAX,
+    PROPOSAL_VALUES,
+    proposalSlugSchema,
+} from "./discovery";
+import { RUNNER_EXITS } from "./runner";
 
 export const MAX_MARKDOWN = 20_000;
 const MAX_HEADER = 24;
@@ -25,6 +38,7 @@ export const DECISION_RULES = [
 export type DecisionRule = (typeof DECISION_RULES)[number];
 const ATTACHMENT_ID = /^[0-9a-f-]{36}$/;
 
+// In a discovery run, `cardId` carries the id given to `--board`: the discovery, not a card.
 const cardRef = { cardId: z.string().min(1) };
 const stageRef = { ...cardRef, stage: z.string().min(1) };
 
@@ -78,6 +92,8 @@ export const completeStageInputSchema = z.object({
     outcome: z.enum(STAGE_OUTCOMES),
     summary: z.string().min(1).max(MAX_MARKDOWN),
     decisions: z.array(stageDecisionSchema).max(MAX_STAGE_DECISIONS).optional(),
+    /** Sent by the runner when it closes the stage for the agent; tells a turn limit from other failures. */
+    runnerExit: z.enum(RUNNER_EXITS).optional(),
 });
 
 export const getAttachmentInputSchema = z.object({
@@ -92,6 +108,28 @@ export const createCardInputSchema = z.object({
     parentCardId: z.string().min(1).optional(),
 });
 
+export const getDiscoveryInputSchema = z.object({
+    discoveryId: z.string().min(1),
+});
+
+export const proposeSpecInputSchema = z.object({
+    discoveryId: z.string().min(1),
+    slug: proposalSlugSchema,
+    title: z.string().trim().min(1).max(PROPOSAL_TITLE_MAX),
+    summary: z.string().trim().min(1).max(PROPOSAL_SUMMARY_MAX),
+    specMarkdown: z.string().min(1).max(PROPOSAL_SPEC_MAX),
+    value: z.enum(PROPOSAL_VALUES),
+    effort: z.enum(PROPOSAL_EFFORTS),
+    dependsOn: z
+        .array(z.string().trim().min(1).max(PROPOSAL_DEPENDS_ITEM_MAX))
+        .max(PROPOSAL_DEPENDS_MAX)
+        .default([]),
+    evidence: z
+        .array(discoveryEvidenceSchema)
+        .min(1)
+        .max(EVIDENCE_PER_PROPOSAL_MAX),
+});
+
 export const AGENT_CONTRACT_TOOLS = {
     get_card: getCardInputSchema,
     post_update: postUpdateInputSchema,
@@ -100,6 +138,8 @@ export const AGENT_CONTRACT_TOOLS = {
     complete_stage: completeStageInputSchema,
     get_attachment: getAttachmentInputSchema,
     create_card: createCardInputSchema,
+    get_discovery: getDiscoveryInputSchema,
+    propose_spec: proposeSpecInputSchema,
 } as const;
 
 export type AgentContractTool = keyof typeof AGENT_CONTRACT_TOOLS;
@@ -110,6 +150,8 @@ export type AttachArtifactInput = z.infer<typeof attachArtifactInputSchema>;
 export type StageDecision = z.infer<typeof stageDecisionSchema>;
 export type CompleteStageInput = z.infer<typeof completeStageInputSchema>;
 export type GetAttachmentInput = z.infer<typeof getAttachmentInputSchema>;
+export type GetDiscoveryInput = z.infer<typeof getDiscoveryInputSchema>;
+export type ProposeSpecInput = z.infer<typeof proposeSpecInputSchema>;
 
 /** `create_card` stays out until a card can be born outside the sync of the repository's specs. */
 export const AGENT_MCP_TOOLS = [
@@ -119,6 +161,8 @@ export const AGENT_MCP_TOOLS = [
     "attach_artifact",
     "complete_stage",
     "get_attachment",
+    "get_discovery",
+    "propose_spec",
 ] as const satisfies readonly AgentContractTool[];
 
 export const isAgentContractTool = (name: string): name is AgentContractTool =>

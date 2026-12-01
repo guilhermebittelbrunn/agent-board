@@ -20,7 +20,7 @@ import {
 import { createInterruptHandler } from "./interrupt.ts";
 import { sweepLeftoverRuns } from "./leftovers.ts";
 import { acquireRunnerLock, runnerHolder } from "./lock.ts";
-import { pollForWork } from "./poll.ts";
+import { IDLE_AFTER_MS, IDLE_POLL_MS, POLL_MS, pollForWork } from "./poll.ts";
 import type { AgentCommand } from "./run-job.ts";
 import { reportLeftovers } from "./run-job.ts";
 import type { AgentPermissions } from "./session.ts";
@@ -65,7 +65,8 @@ const EXIT_INTERRUPTED = 130;
 const WHITESPACE = /\s+/;
 const TRAILING_SLASH = /\/+$/;
 const DEFAULT_API_URL = "http://localhost:3002";
-const DEFAULT_POLL_SECONDS = 10;
+const SECONDS_PER_MINUTE = 60;
+const DEFAULT_POLL_SECONDS = POLL_MS / MS_PER_SECOND;
 const DEFAULT_REPO_BASE = "https://github.com";
 const SKIP_PERMISSIONS_FLAG = "--dangerously-skip-permissions";
 
@@ -314,7 +315,12 @@ async function start(options: StartOptions): Promise<number> {
     }
     const log = createSay(config.runnerId);
     const runner = { name: config.name, id: config.runnerId };
-    const api = createRunnerApi(config.apiUrl, config.token);
+    const api = createRunnerApi(
+        config.apiUrl,
+        config.token,
+        fetch,
+        runnerVersion()
+    );
     if (options.permissions.mode === "skip") {
         process.stderr.write(
             [
@@ -350,7 +356,7 @@ async function start(options: StartOptions): Promise<number> {
         })
     );
     log(
-        `buscando trabalho em ${config.apiUrl} a cada ${options.pollIntervalMs / MS_PER_SECOND} s`
+        `buscando trabalho em ${config.apiUrl} a cada ${options.pollIntervalMs / MS_PER_SECOND} s (${IDLE_POLL_MS / MS_PER_SECOND} s depois de ${IDLE_AFTER_MS / MS_PER_SECOND / SECONDS_PER_MINUTE} min sem trabalho)`
     );
     const end = await pollForWork({
         apiUrl: config.apiUrl,

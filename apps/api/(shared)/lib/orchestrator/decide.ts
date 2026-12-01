@@ -4,13 +4,16 @@ import {
     type CardLastRun,
     type CardPosition,
     type CardPullRequest,
+    type CardRunPhase,
     type CardState,
     type CycleItemResult,
+    canRetryStage,
     canRunPrComment,
     cycleHoldStageKey,
     cycleItemResult,
     findStageConfig,
     isAwaitingApproval,
+    isRetryableFailure,
     pruneCommentRuns,
     type RunEndReason,
     type RunPerson,
@@ -20,7 +23,9 @@ import {
     SPEC_STAGE_KEY,
     type StageConfig,
     type StageDispatch,
+    type StageExecutorKind,
     type StageOutcome,
+    truncateRunSummary,
 } from "@repo/kanban-contract";
 import type { BoardDTO, BoardStageSettingsDTO } from "@repo/sdk/src/types";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
@@ -121,6 +126,8 @@ export function newRunFor(input: {
 }): NewRun {
     const { card, stage } = input;
     return {
+        kind: "card",
+        discoveryId: null,
         boardId: card.boardId,
         cardId: card.id,
         slug: card.slug,
@@ -167,11 +174,13 @@ export function planTrigger(
     if (!decision.ok) {
         return decision;
     }
-    const comment =
-        input.trigger === "pr_comment"
-            ? planPrCommentRun(card, decision.stage, input.now)
-            : null;
-    if (input.trigger === "pr_comment" && comment === null) {
+    const prRun = planPullRequestRun(
+        card,
+        decision.stage,
+        input.trigger,
+        input.now
+    );
+    if (isPullRequestTrigger(input.trigger) && prRun === null) {
         return refuse("CARD_NOT_IN_PULL_REQUEST_STAGE", HTTP_STATUS.CONFLICT);
     }
     // Any start that is not the cycle's own takes the card out of the cycle: a person who
@@ -187,7 +196,7 @@ export function planTrigger(
             trigger: input.trigger ?? decision.trigger,
             by: input.by,
             cycleId,
-            command: comment?.command,
+            command: prRun?.command,
         }),
         card: {
             lane: decision.stage.key === SPEC_STAGE_KEY ? "drafts" : "stage",
@@ -200,10 +209,54 @@ export function planTrigger(
             movedAt: input.now,
             movedByUserId: input.by.userId,
             updatedAt: input.now,
+            retries: 0,
             ...(decision.resetReworkLoops ? { reworkLoops: 0 } : {}),
-            ...(comment === null
+            ...(prRun?.pullRequest === undefined
                 ? {}
-                : { pullRequest: pullRequestDocument(comment.pullRequest) }),
+                : { pullRequest: pullRequestDocument(prRun.pullRequest) }),
+        },
+    };
+}
+
+const isPullRequestTrigger = (trigger: RunTrigger | undefined): boolean =>
+    trigger === "pr_comment" || trigger === "pr_conflict";
+
+function planPullRequestRun(
+    card: CardRecord,
+    stage: StageConfig,
+    trigger: RunTrigger | undefined,
+    now: Date
+): { command: string; pullRequest?: CardPullRequest } | null {
+    if (trigger === "pr_comment") {
+        return planPrCommentRun(card, stage, now);
+    }
+    return trigger === "pr_conflict" ? planPrConflictRun(card, stage) : null;
+}
+
+/**
+ * The conflict command is not a comment run: it does not count against the hourly limit. Its head
+ * is marked whoever started it, so the automatic resolution never runs again on a head a person
+ * already tried.
+ */
+function planPrConflictRun(
+    card: CardRecord,
+    stage: StageConfig
+): { command: string; pullRequest: CardPullRequest } | null {
+    const { pullRequest } = card;
+    if (
+        stage.pullRequest === undefined ||
+        stage.onConflict === undefined ||
+        card.lane !== "stage" ||
+        card.stageKey !== stage.key ||
+        pullRequest?.state !== "open"
+    ) {
+        return null;
+    }
+    return {
+        command: stage.onConflict,
+        pullRequest: {
+            ...pullRequest,
+            conflictAttemptSha: pullRequest.headSha,
         },
     };
 }
@@ -284,11 +337,12 @@ export type CompletionPlan = {
         stageKey: string | null;
         state: CardState;
         reworkLoops: number;
+        retries: number;
         pullRequest?: CardPullRequest;
     };
     next: {
         stage: StageConfig;
-        trigger: "transition" | "pr_comment";
+        trigger: "transition" | "pr_comment" | "retry";
         command?: string;
     } | null;
     /** How the card's cycle item ended with this result; `null` outside a cycle or while it goes on. */
@@ -321,6 +375,7 @@ function haltedByCycle(
         stageKey: run.stageKey,
         state: outcome === "success" ? "idle" : "waiting_input",
         reworkLoops: position.reworkLoops,
+        retries: position.retries,
     };
 }
 
@@ -352,14 +407,152 @@ function withCycleItem(
     };
 }
 
+/** The spec draft repeats a failed round like any stage, but never moves on its own. */
+function planSpecCompletion(
+    input: {
+        card: Pick<CardRecord, "reworkLoops" | "retries">;
+        outcome: StageOutcome;
+        config: BoardConfig;
+        cycle?: CompletionCycle | null;
+    },
+    retryable: boolean
+): CompletionPlan {
+    const { card, config } = input;
+    const cycle = input.cycle ?? null;
+    const specStage = findStageConfig(config, SPEC_STAGE_KEY);
+    if (
+        retryable &&
+        specStage !== undefined &&
+        canRetryStage(card.retries, config)
+    ) {
+        return withCycleItem(
+            {
+                card: {
+                    lane: "drafts",
+                    stageKey: SPEC_STAGE_KEY,
+                    state: "queued",
+                    reworkLoops: card.reworkLoops,
+                    retries: card.retries + 1,
+                },
+                next: { stage: specStage, trigger: "retry" },
+            },
+            cycle,
+            false
+        );
+    }
+    return withCycleItem(
+        {
+            card: {
+                lane: "drafts",
+                stageKey: SPEC_STAGE_KEY,
+                state: specDraftStateAfter(input.outcome),
+                reworkLoops: card.reworkLoops,
+                retries: input.outcome === "failed" ? card.retries : 0,
+            },
+            next: null,
+        },
+        cycle,
+        false
+    );
+}
+
+/** A stage whose key left board.yml fails the card instead of throwing. */
+function planUnknownStage(
+    card: Pick<CardRecord, "reworkLoops" | "retries">,
+    stageKey: string,
+    cycle: CompletionCycle | null
+): CompletionPlan {
+    return withCycleItem(
+        {
+            card: {
+                lane: "stage",
+                stageKey,
+                state: "failed",
+                reworkLoops: card.reworkLoops,
+                retries: card.retries,
+            },
+            next: null,
+        },
+        cycle,
+        false
+    );
+}
+
+const startsNothingInCycle = (
+    cycle: CompletionCycle | null,
+    resolved: CardPosition
+): boolean =>
+    cycle !== null && cycle.status !== "running" && resolved.state === "queued";
+
+/** A pull request comment that waited for the run to end starts its own run on the same stage. */
+function planCommentFollowUp(input: {
+    card: Pick<CardRecord, "pullRequest">;
+    position: CardPosition;
+    run: Pick<RunRecord, "stageKey">;
+    config: BoardConfig;
+    now: Date;
+    cycle: CompletionCycle | null;
+    halted: boolean;
+}): CompletionPlan | null {
+    const { card, position, run, config } = input;
+    const ranStage = config.stages.find((stage) => stage.key === run.stageKey);
+    const settled =
+        position.stageKey === run.stageKey &&
+        (position.state === "idle" || position.state === "failed");
+    if (!settled || ranStage === undefined) {
+        return null;
+    }
+    const followUp = prCommentFollowUp(card, ranStage, config, input.now);
+    if (followUp === null) {
+        return null;
+    }
+    return withCycleItem(
+        {
+            card: {
+                lane: "stage",
+                stageKey: run.stageKey,
+                state: "queued",
+                reworkLoops: position.reworkLoops,
+                retries: 0,
+                pullRequest: followUp.pullRequest,
+            },
+            next: {
+                stage: ranStage,
+                trigger: "pr_comment",
+                command: followUp.command,
+            },
+        },
+        input.cycle,
+        input.halted
+    );
+}
+
+/**
+ * A retry repeats the command that failed: a `/mediate` run started by a pull request comment
+ * runs `/mediate` again, not the stage's own command.
+ */
+function nextRunAfter(
+    run: Pick<RunRecord, "stageKey"> & Partial<Pick<RunRecord, "command">>,
+    nextStage: StageConfig,
+    nextStageKey: string
+): NonNullable<CompletionPlan["next"]> {
+    if (nextStageKey !== run.stageKey) {
+        return { stage: nextStage, trigger: "transition" };
+    }
+    return run.command === undefined || run.command === nextStage.command
+        ? { stage: nextStage, trigger: "retry" }
+        : { stage: nextStage, trigger: "retry", command: run.command };
+}
+
 /**
  * Where a stage result takes the card. This is the only caller of `resolveTransition` in
  * the API: an agent's report, a timeout and a failed dispatch all come through here.
  */
 export function planCompletion(input: {
-    card: Pick<CardRecord, "state" | "reworkLoops" | "pullRequest">;
-    run: Pick<RunRecord, "stageKey">;
+    card: Pick<CardRecord, "state" | "reworkLoops" | "retries" | "pullRequest">;
+    run: Pick<RunRecord, "stageKey"> & Partial<Pick<RunRecord, "command">>;
     outcome: StageOutcome;
+    endReason: RunEndReason;
     config: BoardConfig;
     stageSettings: BoardStageSettingsDTO;
     now: Date;
@@ -367,36 +560,14 @@ export function planCompletion(input: {
 }): CompletionPlan {
     const { card, run, config } = input;
     const cycle = input.cycle ?? null;
+    const cycleStartsRuns = cycle === null || cycle.status === "running";
+    const retryable =
+        cycleStartsRuns && isRetryableFailure(input.outcome, input.endReason);
     if (run.stageKey === SPEC_STAGE_KEY) {
-        return withCycleItem(
-            {
-                card: {
-                    lane: "drafts",
-                    stageKey: SPEC_STAGE_KEY,
-                    state: specDraftStateAfter(input.outcome),
-                    reworkLoops: card.reworkLoops,
-                },
-                next: null,
-            },
-            cycle,
-            false
-        );
+        return planSpecCompletion(input, retryable);
     }
-    const known = config.stages.some((stage) => stage.key === run.stageKey);
-    if (!known) {
-        return withCycleItem(
-            {
-                card: {
-                    lane: "stage",
-                    stageKey: run.stageKey,
-                    state: "failed",
-                    reworkLoops: card.reworkLoops,
-                },
-                next: null,
-            },
-            cycle,
-            false
-        );
+    if (!config.stages.some((stage) => stage.key === run.stageKey)) {
+        return planUnknownStage(card, run.stageKey, cycle);
     }
 
     const resolved = resolveTransition({
@@ -405,47 +576,30 @@ export function planCompletion(input: {
             stageKey: run.stageKey,
             state: card.state,
             reworkLoops: card.reworkLoops,
+            retries: card.retries,
         },
         outcome: input.outcome,
+        retryable,
         approvalGateEnabled:
             input.stageSettings[run.stageKey]?.approvalGate ?? false,
         ...cycleTransition(cycle, config),
     });
-    const halted =
-        cycle !== null &&
-        cycle.status !== "running" &&
-        resolved.state === "queued";
+    const halted = startsNothingInCycle(cycle, resolved);
     const position = halted
         ? haltedByCycle(resolved, run, input.outcome)
         : resolved;
 
-    const ranStage = config.stages.find((stage) => stage.key === run.stageKey);
-    const settled =
-        position.stageKey === run.stageKey &&
-        (position.state === "idle" || position.state === "failed");
-    const followUp =
-        settled && ranStage !== undefined
-            ? prCommentFollowUp(card, ranStage, config, input.now)
-            : null;
-    if (followUp !== null && ranStage !== undefined) {
-        return withCycleItem(
-            {
-                card: {
-                    lane: "stage",
-                    stageKey: run.stageKey,
-                    state: "queued",
-                    reworkLoops: position.reworkLoops,
-                    pullRequest: followUp.pullRequest,
-                },
-                next: {
-                    stage: ranStage,
-                    trigger: "pr_comment",
-                    command: followUp.command,
-                },
-            },
-            cycle,
-            halted
-        );
+    const followUp = planCommentFollowUp({
+        card,
+        position,
+        run,
+        config,
+        now: input.now,
+        cycle,
+        halted,
+    });
+    if (followUp !== null) {
+        return followUp;
     }
 
     if (position.stageKey === null) {
@@ -456,6 +610,7 @@ export function planCompletion(input: {
                     stageKey: null,
                     state: "idle",
                     reworkLoops: position.reworkLoops,
+                    retries: position.retries,
                 },
                 next: null,
             },
@@ -474,11 +629,12 @@ export function planCompletion(input: {
                 stageKey: position.stageKey,
                 state: position.state,
                 reworkLoops: position.reworkLoops,
+                retries: position.retries,
             },
             next:
                 nextStage === undefined
                     ? null
-                    : { stage: nextStage, trigger: "transition" },
+                    : nextRunAfter(run, nextStage, position.stageKey),
         },
         cycle,
         halted
@@ -495,7 +651,8 @@ export type RunClose = {
 export function lastRunOf(
     run: Pick<RunRecord, "id" | "stageKey">,
     close: RunClose,
-    finishedAt: Date
+    finishedAt: Date,
+    summary: string | null = null
 ): Omit<CardLastRun, "finishedAt"> & { finishedAt: Date } {
     return {
         id: run.id,
@@ -505,6 +662,7 @@ export function lastRunOf(
         endReason: close.endReason,
         stoppedByLogin: close.stoppedBy?.login ?? null,
         finishedAt,
+        summary: summary === null ? null : truncateRunSummary(summary),
     };
 }
 
@@ -512,14 +670,24 @@ const byQueueOrder = (left: RunRecord, right: RunRecord): number =>
     left.queuedAt.localeCompare(right.queuedAt) ||
     left.id.localeCompare(right.id);
 
+const isWaiting = (run: Pick<RunRecord, "notBefore">, now: Date): boolean =>
+    run.notBefore !== null && Date.parse(run.notBefore) > now.getTime();
+
 /**
  * The queued runs that may start now. The limit of a stage counts running cards only, so a
- * queued card already sits in its column and starts as soon as a slot frees up.
+ * queued card already sits in its column and starts as soon as a slot frees up. A retry still
+ * inside its wait starts only when `startsEarly` says its executor waits for the time itself,
+ * as a local runner does: then no board read is needed for it to go on.
  */
 export function pickPromotions(
     runs: RunRecord[],
-    stageSettings: BoardStageSettingsDTO
+    stageSettings: BoardStageSettingsDTO,
+    options: {
+        now?: Date;
+        startsEarly?: (run: RunRecord) => boolean;
+    } = {}
 ): RunRecord[] {
+    const { now = new Date(), startsEarly } = options;
     const live = runs.filter((run) => run.active);
     const promoted: RunRecord[] = [];
     const stageKeys = new Set(live.map((run) => run.stageKey));
@@ -527,7 +695,11 @@ export function pickPromotions(
         const inStage = live.filter((run) => run.stageKey === stageKey);
         const running = inStage.filter((run) => run.status === "running");
         const queued = inStage
-            .filter((run) => run.status === "queued")
+            .filter(
+                (run) =>
+                    run.status === "queued" &&
+                    (!isWaiting(run, now) || startsEarly?.(run) === true)
+            )
             .sort(byQueueOrder);
         const limit = stageSettings[stageKey]?.wipLimit ?? null;
         const slots =
@@ -549,6 +721,11 @@ export function findExpired(runs: RunRecord[], now: Date): RunRecord[] {
     );
 }
 
+/** A retry promoted before its time counts the stage timeout from when it may start. */
+export function startOf(run: Pick<RunRecord, "notBefore">, now: Date): Date {
+    return isWaiting(run, now) ? new Date(run.notBefore as string) : now;
+}
+
 export function deadlineFor(startedAt: Date, config: BoardConfig): Date {
     const MS_PER_MINUTE = 60_000;
     return new Date(
@@ -556,12 +733,25 @@ export function deadlineFor(startedAt: Date, config: BoardConfig): Date {
     );
 }
 
+/**
+ * What the card shows for a run that just started: a local run waits for a runner to claim it;
+ * the board's own executor and the cloud session are already on it.
+ */
+export function promotedPhase(
+    executor: StageExecutorKind | null
+): CardRunPhase {
+    return executor === "fake" || executor === "cloud"
+        ? "running"
+        : "waiting_runner";
+}
+
 export function toStageDispatch(
     run: RunRecord,
-    board: Pick<BoardDTO, "repository">
+    board: Pick<BoardDTO, "repository" | "config">
 ): StageDispatch {
     return {
         runId: run.id,
+        kind: run.kind,
         boardId: run.boardId,
         cardId: run.cardId,
         slug: run.slug,
@@ -578,5 +768,6 @@ export function toStageDispatch(
         },
         triggeredBy: run.triggeredBy,
         cycleId: run.cycleId,
+        baseBranch: board.config.baseBranch,
     };
 }

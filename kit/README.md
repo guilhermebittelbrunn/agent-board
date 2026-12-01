@@ -14,6 +14,7 @@ diff no repositório alvo antes de commitar (numa branch de feature, nunca em `m
 | `.kanban/board.yml` | `kit/.kanban/board.yml` | Contrato com o board: etapas → comandos, modelos, branch base, backlog, limites. O `name` vira o nome da pasta |
 | `.kanban/setup.sh` | `kit/.kanban/setup.sh` | Prepara o ambiente de nuvem (deps, agent-browser, firebase-tools) |
 | `.claude/rules/board-mode.md` | `kit/.claude/rules/board-mode.md` | O que muda quando um comando recebe `--board <card-id>`: sem perguntas interativas, commit e push por etapa, relatório no card |
+| `.claude/commands/resolve-conflicts.md` | `kit/.claude/commands/resolve-conflicts.md` | Comando do botão "Resolver conflitos" (`onConflict`): merge de `origin/<base>` na branch do card, gates e push; se não resolve, aborta o merge e termina com `failed`. Copiado só se faltar |
 | Seção "Modo board" em `.claude/commands/{spec,analyze,develop,review,test,observe,mediate}.md` | `kit/commands/*.md` | Resumo, por etapa, de como aplicar a regra; inserida antes do primeiro `##`. O de `spec` é a escrita de specs na coluna Rascunhos |
 
 ## Depois de aplicar
@@ -26,6 +27,14 @@ diff no repositório alvo antes de commitar (numa branch de feature, nunca em `m
    Perguntas e relatórios aparecem em `docs/features/<slug>/board/outbox.md`; respostas vão em `inbox.md`.
 5. Instale o GitHub App do board no repositório e crie o board ([`docs/board/IMPORT.md`](../docs/board/IMPORT.md)).
 
+## Nuvem (tarefas agendadas)
+
+Na nuvem a sessão não tem o servidor `kanban`: a regra do modo board manda chamar as ferramentas por HTTP, com o
+`apiUrl` e o `runToken` do bloco de disparo. Cada membro cria a tarefa agendada pelo guia em Minhas credenciais
+(o prompt é o mesmo para todas as etapas) e usa o `.kanban/setup.sh` como script de setup do ambiente. O ambiente
+precisa liberar o domínio da API; sem browser nele, a etapa de teste falha na validação visual e roda no runner
+local.
+
 ## Escrita de specs no board
 
 A coluna Rascunhos roda o comando do bloco `specAuthoring` do `board.yml` (padrão `/spec`). O
@@ -34,6 +43,14 @@ contrato: ler o pedido no `get_card`, os anexos com `get_attachment`, perguntar 
 em `specAuthoring.path` na branch do card. Sem `.claude/commands/spec.md`, o `apply.mjs` pula a seção e
 avisa.
 
+### Descoberta de specs
+
+Na página Descobertas, o board roda o mesmo comando (`/spec`) sem slug: `/spec --board <id-da-descoberta>`. O
+agente lê o repositório num checkout da base, sem branch própria, e entrega cada proposta pela ferramenta
+`propose_spec`; o runner nega `git commit` e `git push` nessa sessão. A seção "Modo board" do `/spec` deste
+kit já traz o trecho "Descoberta". Atualize o runner antes de usar a feature: um runner antigo ignora o tipo
+da execução e monta o prompt com um slug vazio.
+
 ## Etapa de PR
 
 A etapa com `pullRequest` no `board.yml` (no kit, `pr`) é a de PR: ao entrar nela, o board abre a PR da
@@ -41,15 +58,23 @@ branch do card para `baseBranch` com o GitHub App, como rascunho quando `pullReq
 roda o comando da etapa (`/observe`). Comentário ou review novo na PR roda o `onPrComment` (`/mediate`),
 até `limits.maxPrCommentRunsPerHour` vezes por hora (`0` desliga). Quando o comando da etapa termina, o
 card fica parado nela até a PR ser mergeada (vai para Concluído) ou fechada sem merge (volta para o fim de
-Tarefas). O merge é sempre de uma pessoa.
+Tarefas). O board nunca mergeia sozinho: com a PR aberta, quem tem papel `operator` ou acima vê no card
+"Marcar como pronta para review", "Atualizar com `<base>`", "Resolver conflitos" e "Fazer merge" (com
+confirmação), e qualquer membro vê o estado da PR (em dia, atrás da base, em conflito) e o botão
+"Sincronizar agora". O board também confere a PR no GitHub quando o card é lido, no máximo uma vez por minuto
+por board, para o caso de o webhook se perder.
+
+Duas chaves da etapa controlam isso: `onConflict` (comando do botão "Resolver conflitos"; o kit traz
+`/resolve-conflicts`) e `pullRequest.mergeMethod` (`merge`, `squash` ou `rebase`; padrão `merge`). Sem
+`onConflict`, o card mostra o conflito e o link para o GitHub, sem botão.
 
 Só uma etapa pode ter `pullRequest`, e ela tem de ser a última. Um board importado antes dessa chave
 existir continua levando o card a Concluído quando a última etapa termina, até alguém acrescentar
 `pullRequest` ao `board.yml` e recarregar o board na tela Configuração.
 
-O App precisa de `Pull requests: Read and write` e dos eventos `Pull request`, `Pull request review`,
+O App precisa de `Contents: Read and write` (merge e atualização da branch), `Pull requests: Read and write` e dos eventos `Pull request`, `Pull request review`,
 `Issue comment` e `Check suite` ([`docs/board/ACCESS.md`](../docs/board/ACCESS.md)). Sem a permissão, o
-card mostra o erro e um botão para tentar de novo.
+card mostra o erro e um botão para tentar de novo, e o merge e a atualização respondem `GITHUB_APP_PERMISSION_MISSING`.
 
 ## Repositórios com outro pipeline
 

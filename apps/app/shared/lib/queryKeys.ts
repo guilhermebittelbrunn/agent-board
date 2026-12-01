@@ -32,10 +32,30 @@ export const queryKeys = {
             [...queryKeys.boards.cards(id), "spec", slug] as const,
         cardEvents: (id: string, slug: string) =>
             [...queryKeys.boards.cards(id), "events", slug] as const,
+        /** What the screen knows of the board's cards, sent back to read only what changed. */
+        cardsCursors: () => [...queryKeys.boards.all, "cardsCursor"] as const,
+        cardsCursor: (id: string) =>
+            [...queryKeys.boards.cardsCursors(), id] as const,
+        cardCursor: (id: string, slug: string) =>
+            [...queryKeys.boards.cardsCursors(), id, slug] as const,
         cycles: (id: string) =>
             [...queryKeys.boards.all, "cycles", id] as const,
         cycle: (id: string, cycleId: string) =>
             [...queryKeys.boards.cycles(id), "detail", cycleId] as const,
+        discoveries: (id: string) =>
+            [...queryKeys.boards.all, "discoveries", id] as const,
+        discovery: (id: string, discoveryId: string) =>
+            [
+                ...queryKeys.boards.discoveries(id),
+                "detail",
+                discoveryId,
+            ] as const,
+    },
+    notifications: {
+        all: ["notifications"] as const,
+        list: () => [...queryKeys.notifications.all, "list"] as const,
+        unreadCount: () =>
+            [...queryKeys.notifications.all, "unreadCount"] as const,
     },
     runners: {
         all: ["runners"] as const,

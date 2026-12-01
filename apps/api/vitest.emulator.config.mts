@@ -2,16 +2,20 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { defineConfig } from "vitest/config";
 
-const firebaseJson = JSON.parse(
-    readFileSync(path.resolve(__dirname, "../../firebase.json"), "utf8")
-);
+const firebaseConfigPath =
+    process.env.TEST_STACK_FIREBASE_CONFIG ||
+    path.resolve(__dirname, "../../firebase.json");
+const firebaseJson = JSON.parse(readFileSync(firebaseConfigPath, "utf8"));
 const loopback = (port: number) => `127.0.0.1:${port}`;
 
 export default defineConfig({
     test: {
         environment: "node",
         include: ["__tests__/**/*.emulator.test.ts"],
-        setupFiles: ["__tests__/emulatorGuard.emulator-setup.ts"],
+        setupFiles: [
+            "__tests__/emulatorGuard.emulator-setup.ts",
+            "__tests__/resetGuardCache.setup.ts",
+        ],
         // Every file shares the same two emulators and sweeps up after itself by prefix.
         fileParallelism: false,
         testTimeout: 30_000,

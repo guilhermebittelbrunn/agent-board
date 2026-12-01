@@ -2,7 +2,22 @@ import { parseBoardConfig } from "@repo/kanban-contract";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SAMPLE_BOARD_CONFIGS } from "@/(shared)/lib/github/github-sample-repositories";
 
-const { listByUserMock } = vi.hoisted(() => ({ listByUserMock: vi.fn() }));
+const { listByUserMock, listOwnedMock, envStub } = vi.hoisted(() => ({
+    listByUserMock: vi.fn(),
+    listOwnedMock: vi.fn(),
+    envStub: {} as {
+        CREDENTIALS_ENCRYPTION_KEY?: string;
+        API_PUBLIC_URL?: string;
+    },
+}));
+
+vi.mock("@/env", () => ({ env: envStub }));
+
+vi.mock("@/(shared)/repositories/credential.repository", () => ({
+    credentialRepository: {
+        listOwned: (...args: unknown[]) => listOwnedMock(...args),
+    },
+}));
 
 vi.mock("@/(shared)/repositories/runner.repository", () => ({
     runnerRepository: {
@@ -10,12 +25,16 @@ vi.mock("@/(shared)/repositories/runner.repository", () => ({
     },
 }));
 
-const { chooseExecutorFor, executorsForRuns } = await import(
-    "@/(shared)/lib/orchestrator/executor-choice"
-);
+const { chooseExecutorFor, executorsForRuns, resolveExecutorFor } =
+    await import("@/(shared)/lib/orchestrator/executor-choice");
 
 const NOW = new Date("2026-11-27T05:00:00.000Z");
-const onlineRunner = { lastSeenAt: NOW.toISOString(), deletedAt: null };
+const onlineRunner = {
+    lastSeenAt: NOW.toISOString(),
+    deletedAt: null,
+    kinds: ["card", "discovery"],
+};
+const olderRunner = { ...onlineRunner, kinds: ["card"] };
 
 const parsed = parseBoardConfig(SAMPLE_BOARD_CONFIGS.valid).data;
 if (parsed === undefined) {
@@ -30,14 +49,33 @@ const config = {
     ),
 };
 
-const run = (id: string, stageKey: string, userId = "u1") => ({
+const run = (
+    id: string,
+    stageKey: string,
+    userId = "u1",
+    kind: "card" | "discovery" = "card"
+) => ({
     id,
+    kind,
     stageKey,
     triggeredBy: { userId, login: userId },
 });
 
+const KEY_BYTES = 32;
+const KEY_FILL = 7;
+const CLOUD_KEY = Buffer.alloc(KEY_BYTES, KEY_FILL).toString("base64");
+
+const cloudTask = (stageKey: string) => ({
+    kind: "scheduled_task",
+    stageKey,
+});
+
 beforeEach(() => {
     listByUserMock.mockReset();
+    listOwnedMock.mockReset();
+    listOwnedMock.mockResolvedValue([]);
+    envStub.CREDENTIALS_ENCRYPTION_KEY = CLOUD_KEY;
+    envStub.API_PUBLIC_URL = "https://api.example.dev";
     for (const variable of [
         "FIRESTORE_EMULATOR_HOST",
         "FIREBASE_AUTH_EMULATOR_HOST",
@@ -65,7 +103,8 @@ describe("executorsForRuns", () => {
                 run("o", "analyze", "u2"),
             ],
             config,
-            NOW
+            NOW,
+            "b1"
         );
 
         expect(Object.fromEntries(choices)).toEqual({
@@ -75,6 +114,29 @@ describe("executorsForRuns", () => {
             o: { ok: false, refusal: "no_executor" },
         });
         expect(listByUserMock).toHaveBeenCalledTimes(2);
+    });
+
+    it("counts only a runner that knows the kind of run, and calls the others outdated", async () => {
+        listByUserMock.mockImplementation((userId: string) =>
+            Promise.resolve(userId === "u1" ? [olderRunner] : [onlineRunner])
+        );
+
+        const choices = await executorsForRuns(
+            [
+                run("card", "analyze"),
+                run("old", "spec", "u1", "discovery"),
+                run("new", "spec", "u2", "discovery"),
+            ],
+            config,
+            NOW,
+            "b1"
+        );
+
+        expect(Object.fromEntries(choices)).toEqual({
+            card: { ok: true, executor: "local" },
+            old: { ok: false, refusal: "runner_outdated" },
+            new: { ok: true, executor: "local" },
+        });
     });
 });
 
@@ -89,5 +151,94 @@ describe("chooseExecutorFor", () => {
             ok: true,
             executor: "local",
         });
+    });
+});
+
+describe("the cloud executor choice", () => {
+    it("reads a person's scheduled tasks once, only when no runner takes their card run", async () => {
+        listByUserMock.mockImplementation((userId: string) =>
+            Promise.resolve(userId === "u1" ? [onlineRunner] : [])
+        );
+        listOwnedMock.mockResolvedValue([cloudTask("analyze")]);
+
+        const choices = await executorsForRuns(
+            [
+                run("a", "analyze", "u1"),
+                run("b", "analyze", "u2"),
+                run("c", "review", "u2"),
+                run("d", "spec", "u2"),
+            ],
+            config,
+            NOW,
+            "b1"
+        );
+
+        expect(Object.fromEntries(choices)).toEqual({
+            a: { ok: true, executor: "local" },
+            b: { ok: true, executor: "cloud" },
+            c: { ok: false, refusal: "stage_not_served" },
+            d: { ok: false, refusal: "no_executor" },
+        });
+        expect(listOwnedMock).toHaveBeenCalledTimes(1);
+        expect(listOwnedMock).toHaveBeenCalledWith("b1", "u2");
+    });
+
+    it("never gives a discovery run the cloud", async () => {
+        listByUserMock.mockResolvedValue([]);
+        listOwnedMock.mockResolvedValue([cloudTask("spec")]);
+
+        const choices = await executorsForRuns(
+            [run("d", "spec", "u1", "discovery")],
+            config,
+            NOW,
+            "b1"
+        );
+
+        expect(choices.get("d")).toEqual({
+            ok: false,
+            refusal: "no_executor",
+        });
+        expect(listOwnedMock).not.toHaveBeenCalled();
+    });
+
+    it("stays off, with no read, without the key or the public URL", async () => {
+        listByUserMock.mockResolvedValue([]);
+        listOwnedMock.mockResolvedValue([cloudTask("analyze")]);
+        envStub.API_PUBLIC_URL = undefined;
+
+        const choice = await chooseExecutorFor("u1", NOW, undefined, {
+            boardId: "b1",
+            stageKey: "analyze",
+        });
+
+        expect(choice).toEqual({ ok: false, refusal: "no_executor" });
+        expect(listOwnedMock).not.toHaveBeenCalled();
+    });
+
+    it("chooses the cloud for a scoped stage with a task and skips the read when a runner is online", async () => {
+        listOwnedMock.mockResolvedValue([cloudTask("analyze")]);
+        const scope = { boardId: "b1", stageKey: "analyze" };
+
+        listByUserMock.mockResolvedValue([]);
+        expect(await chooseExecutorFor("u1", NOW, undefined, scope)).toEqual({
+            ok: true,
+            executor: "cloud",
+        });
+
+        listOwnedMock.mockClear();
+        listByUserMock.mockResolvedValue([onlineRunner]);
+        expect(await chooseExecutorFor("u1", NOW, undefined, scope)).toEqual({
+            ok: true,
+            executor: "local",
+        });
+        expect(listOwnedMock).not.toHaveBeenCalled();
+    });
+
+    it("counts any task on the board for the views that only show the run buttons", async () => {
+        listByUserMock.mockResolvedValue([]);
+        listOwnedMock.mockResolvedValue([cloudTask("develop")]);
+
+        expect(await resolveExecutorFor("u1", NOW, "b1")).toBe("cloud");
+        expect(await resolveExecutorFor("u1", NOW)).toBeNull();
     });
 });

@@ -207,9 +207,79 @@ export const useBoardCardCrud = (boardId: string) => {
         },
     });
 
+    // Each action writes on the timeline and may move the card, so card, list and events are read again.
+    const pullRequestOptions = (call: (card: CardDTO) => Promise<CardDTO>) => ({
+        mutationFn: call,
+        onSuccess: (card: CardDTO) => storeCard(card),
+        onError: showError,
+        onSettled: async (
+            _result: CardDTO | undefined,
+            _error: unknown,
+            card: CardDTO
+        ) => {
+            await Promise.all([
+                queryClient.invalidateQueries({
+                    queryKey: queryKeys.boards.card(boardId, card.slug),
+                }),
+                queryClient.invalidateQueries({ queryKey: cardsKey }),
+                refreshEvents(card),
+            ]);
+        },
+    });
+    const expectedHead = (card: CardDTO) => ({
+        expectedHeadSha: card.pullRequest?.headSha ?? "",
+    });
+
+    const syncPullRequestMutation = useMutation(
+        pullRequestOptions((card) =>
+            apiClient.boardCard.syncPullRequest(boardId, card.slug)
+        )
+    );
+    const markPullRequestReadyMutation = useMutation(
+        pullRequestOptions((card) =>
+            apiClient.boardCard.markPullRequestReady(
+                boardId,
+                card.slug,
+                expectedHead(card)
+            )
+        )
+    );
+    const updatePullRequestBranchMutation = useMutation(
+        pullRequestOptions((card) =>
+            apiClient.boardCard.updatePullRequestBranch(
+                boardId,
+                card.slug,
+                expectedHead(card)
+            )
+        )
+    );
+    const mergePullRequestMutation = useMutation(
+        pullRequestOptions((card) =>
+            apiClient.boardCard.mergePullRequest(
+                boardId,
+                card.slug,
+                expectedHead(card)
+            )
+        )
+    );
+    const resolvePullRequestConflictsMutation = useMutation(
+        pullRequestOptions((card) =>
+            apiClient.boardCard.resolvePullRequestConflicts(
+                boardId,
+                card.slug,
+                expectedHead(card)
+            )
+        )
+    );
+
     return {
         syncMutation,
         openPullRequestMutation,
+        syncPullRequestMutation,
+        markPullRequestReadyMutation,
+        updatePullRequestBranchMutation,
+        mergePullRequestMutation,
+        resolvePullRequestConflictsMutation,
         reorderMutation,
         moveMutation,
         triggerMutation,

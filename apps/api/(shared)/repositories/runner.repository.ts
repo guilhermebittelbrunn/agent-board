@@ -1,7 +1,18 @@
-import type { DocumentSnapshot } from "firebase-admin/firestore";
+import {
+    type CardActiveRun,
+    LEGACY_RUNNER_KINDS,
+    RUNNER_SEEN_WRITE_INTERVAL_MS,
+    type RunnerClaimInput,
+} from "@repo/kanban-contract";
+import type {
+    DocumentReference,
+    DocumentSnapshot,
+    Transaction,
+} from "firebase-admin/firestore";
 import { isUsableDocumentId } from "@/(shared)/lib/pagination";
 import { pickClaimable } from "@/(shared)/lib/runner/runner-claim";
 import db from "../infra/database";
+import { activeRunDocument, CARD_TABLE } from "../mappers/card.mapper";
 import { RUN_TABLE, type RunRecord, runMapper } from "../mappers/run.mapper";
 import {
     RUNNER_REGISTRATION_TABLE,
@@ -11,6 +22,7 @@ import {
     toRunnerTokenHash,
 } from "../mappers/runner.mapper";
 import { BaseRepository } from "./base.repository";
+import { bumpBoardInTransaction } from "./board-revision";
 
 export type RunnerWithToken = {
     runner: RunnerRecord;
@@ -25,7 +37,18 @@ export type RegisterResult =
     | { ok: true; runner: RunnerRecord; token: string }
     | { ok: false };
 
-export type ClaimResult = { run: RunRecord; token: string } | null;
+export type ClaimRefusal = "RUNNER_TOKEN_INVALID" | "RUNNER_REVOKED";
+
+export type ClaimResult =
+    | { run: RunRecord; token: string }
+    | { refused: ClaimRefusal }
+    | null;
+
+/** The runner a token names, and how to check its secret against the stored hash. */
+export type ClaimCredential = {
+    runnerId: string;
+    matches: (tokenHash: string | null) => boolean;
+};
 
 export type RunnerRunCheck =
     | { ok: true; run: RunRecord }
@@ -43,6 +66,65 @@ function liveRow(snapshot: DocumentSnapshot): Record<string, unknown> | null {
         return null;
     }
     return data;
+}
+
+/** `lastSeenAt` moves at most once per interval, so an idle poll costs no write. */
+function touchInTransaction(
+    transaction: Transaction,
+    runnerRef: DocumentReference,
+    touch: { stored: RunnerRecord; now: Date; extra?: Record<string, unknown> }
+): void {
+    const { stored, now } = touch;
+    const seenIsStale =
+        now.getTime() - Date.parse(stored.lastSeenAt) >=
+        RUNNER_SEEN_WRITE_INTERVAL_MS;
+    const patch = {
+        ...touch.extra,
+        ...(seenIsStale ? { lastSeenAt: now } : {}),
+    };
+    if (Object.keys(patch).length > 0) {
+        transaction.update(runnerRef, { ...patch, updatedAt: now });
+    }
+}
+
+const LEGACY_REPORT: RunnerClaimInput = {
+    version: null,
+    kinds: [...LEGACY_RUNNER_KINDS],
+};
+
+const sameKinds = (left: readonly string[], right: readonly string[]) =>
+    left.length === right.length && left.every((kind) => right.includes(kind));
+
+/** The version and kinds the runner reports are written only when they change, not on every poll. */
+function reportPatch(
+    stored: RunnerRecord,
+    report: RunnerClaimInput
+): Record<string, unknown> {
+    return stored.version === report.version &&
+        sameKinds(stored.kinds, report.kinds)
+        ? {}
+        : { version: report.version, kinds: report.kinds };
+}
+
+/** The runner behind a token whose secret matches, or why the claim is refused. */
+function claimingRunner(
+    snapshot: DocumentSnapshot,
+    credential: ClaimCredential
+): { data: Record<string, unknown> } | { refused: ClaimRefusal } {
+    const data = snapshot.data();
+    if (
+        !(
+            snapshot.exists &&
+            data &&
+            credential.matches(toRunnerTokenHash(data))
+        )
+    ) {
+        return { refused: "RUNNER_TOKEN_INVALID" };
+    }
+    if (data.deletedAt != null) {
+        return { refused: "RUNNER_REVOKED" };
+    }
+    return { data };
 }
 
 /**
@@ -222,29 +304,39 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
 
     /**
      * Gives this runner the oldest local run its owner triggered, with a fresh agent token
-     * that expires with the run's deadline. A runner still busy with a live run gets nothing:
-     * one run at a time is kept here, not only in the CLI.
+     * that expires with the run's deadline. The token is checked on the
+     * runner read inside the transaction, so a poll reads the runner once.
      */
     async claimNext(
-        runner: Pick<RunnerRecord, "id">,
+        credential: ClaimCredential,
         mint: (runId: string) => MintedToken,
-        now: Date
+        now: Date,
+        report: RunnerClaimInput = LEGACY_REPORT
     ): Promise<ClaimResult> {
-        const runnerRef = this.db.collection(this.table).doc(runner.id);
+        if (!isUsableDocumentId(credential.runnerId)) {
+            return { refused: "RUNNER_TOKEN_INVALID" };
+        }
+        const runnerRef = this.db
+            .collection(this.table)
+            .doc(credential.runnerId);
         return await this.db.runTransaction(
             async (transaction): Promise<ClaimResult> => {
-                const runnerData = liveRow(await transaction.get(runnerRef));
-                if (runnerData === null) {
-                    return null;
+                const claiming = claimingRunner(
+                    await transaction.get(runnerRef),
+                    credential
+                );
+                if ("refused" in claiming) {
+                    return claiming;
                 }
-                const stored = this.toDTO(runner.id, runnerData);
-                if (stored.currentRunId !== null) {
-                    const current = this.toRun(
-                        await transaction.get(this.runRef(stored.currentRunId))
-                    );
-                    if (current?.active) {
-                        return null;
-                    }
+                const stored = this.toDTO(credential.runnerId, claiming.data);
+                const reported = reportPatch(stored, report);
+                if (await this.isBusy(transaction, stored)) {
+                    touchInTransaction(transaction, runnerRef, {
+                        stored,
+                        now,
+                        extra: reported,
+                    });
+                    return null;
                 }
                 const candidates = await transaction.get(
                     this.db
@@ -258,41 +350,103 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
                     candidates.docs.map((docSnap) =>
                         runMapper.toDTO({ id: docSnap.id, ...docSnap.data() })
                     ),
-                    stored,
+                    { ...stored, kinds: report.kinds },
                     now
                 );
                 if (run === null || run.deadlineAt === null) {
-                    if (stored.currentRunId !== null) {
-                        transaction.update(runnerRef, {
-                            currentRunId: null,
-                            updatedAt: now,
-                        });
-                    }
+                    touchInTransaction(transaction, runnerRef, {
+                        stored,
+                        now,
+                        extra: {
+                            ...reported,
+                            ...(stored.currentRunId === null
+                                ? {}
+                                : { currentRunId: null }),
+                        },
+                    });
                     return null;
                 }
+                const cardRef = await this.cardOfRun(transaction, run);
                 const { token, tokenHash } = mint(run.id);
                 transaction.update(this.runRef(run.id), {
-                    runnerId: runner.id,
+                    runnerId: stored.id,
                     claimedAt: now,
                     tokenHash,
                     tokenExpiresAt: new Date(run.deadlineAt),
                     updatedAt: now,
                 });
                 transaction.update(runnerRef, {
+                    ...reported,
                     currentRunId: run.id,
                     lastSeenAt: now,
                     updatedAt: now,
                 });
+                if (cardRef !== null) {
+                    this.markCardRunning(transaction, cardRef, {
+                        run,
+                        runnerName: stored.name,
+                        now,
+                    });
+                }
                 return {
                     run: {
                         ...run,
-                        runnerId: runner.id,
+                        runnerId: stored.id,
                         claimedAt: now.toISOString(),
                     },
                     token,
                 };
             }
         );
+    }
+
+    /** The card the run belongs to, while that run is still its active one; read before any write. */
+    private async cardOfRun(
+        transaction: Transaction,
+        run: RunRecord
+    ): Promise<DocumentReference | null> {
+        if (run.kind !== "card" || !isUsableDocumentId(run.cardId)) {
+            return null;
+        }
+        const ref = this.db.collection(CARD_TABLE).doc(run.cardId);
+        const card = liveRow(await transaction.get(ref));
+        return card?.activeRunId === run.id ? ref : null;
+    }
+
+    /** The card stops reading "waiting for a runner" in the same transaction that hands the run over. */
+    private markCardRunning(
+        transaction: Transaction,
+        cardRef: DocumentReference,
+        claim: { run: RunRecord; runnerName: string; now: Date }
+    ): void {
+        const { run, now } = claim;
+        const activeRun: CardActiveRun = {
+            id: run.id,
+            phase: "running",
+            runnerName: claim.runnerName,
+            claimedAt: now.toISOString(),
+            startedAt: run.startedAt,
+            notBefore: run.notBefore,
+        };
+        transaction.update(cardRef, {
+            activeRun: activeRunDocument(activeRun),
+            updatedAt: now,
+        });
+        bumpBoardInTransaction(transaction, this.db, run.boardId, { now });
+    }
+
+    /** A runner still on a live run gets nothing: one run at a time is kept here, not only in the CLI. */
+    private async isBusy(
+        transaction: Transaction,
+        stored: RunnerRecord
+    ): Promise<boolean> {
+        if (stored.currentRunId === null) {
+            return false;
+        }
+        const current = this.toRun(
+            await transaction.get(this.runRef(stored.currentRunId))
+        );
+        return current?.active === true;
     }
 
     async recordTurns(

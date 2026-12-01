@@ -104,6 +104,13 @@ gera.
 
 - [x] GitHub App criado na conta ou organização dona dos repositórios (Settings → Developer settings → GitHub Apps → New GitHub App). É um App próprio do board, separado do Claude GitHub App
 - [x] Permissões de repositório: Metadata (read), Contents (read), Pull requests (read & write), Issues (read), Checks (read)
+- [ ] Subir **Contents** de `Read` para `Read and write` (Permissions & events → Repository permissions). O
+  merge e o "Atualizar com a base" da PR dependem dela. Cada instalação tem de aceitar a permissão nova
+  (Settings → Applications → Installed GitHub Apps → Review request); até lá os dois respondem
+  `GITHUB_APP_PERMISSION_MISSING`. Risco e mitigação (instalação repositório a repositório, proteção na
+  branch base) em [`docs/board/ACCESS.md`](board/ACCESS.md)
+- [ ] Conferir que o token de instalação aceita a mutation GraphQL `markPullRequestReadyForReview` com
+  `Pull requests: write` (a documentação do GitHub diz que sim; não medido)
 - [x] Nenhum evento extra marcado. O `installation_repositories` chega a todo GitHub App sem precisar assinar
 - [ ] Conferir no App (Permissions & events → Repository permissions) que `Pull requests` está mesmo em
   `Read and write`. O item acima foi marcado antes de existir código que escrevesse no GitHub; até a
@@ -119,6 +126,9 @@ gera.
   card em Concluído. Também conferir se `check_suite.completed` do GitHub Actions chega ao App (a
   documentação diz que sim para quem tem `Checks: read`; não medido). Em repositório privado de conta Free o
   GitHub não aceita rascunho: o board abre pronta para review e avisa na linha do tempo
+- [ ] Conferir num repositório de teste, com o webhook desligado: uma PR mergeada no GitHub leva o card a
+  Concluído na leitura seguinte do board (a conferência cobre a entrega perdida); "Atualizar com main" cria o
+  commit de merge e o CI roda de novo; "Fazer merge" aparece no GitHub como `<app>[bot]`
 - [x] Webhook URL `https://<host-da-api>/github/webhook`, content type `application/json`, com um segredo gerado por `openssl rand -hex 32`
 - [ ] Chave privada gerada no App (Credentials → Key pairs → New key), `.pem` baixado e guardado só no gerenciador de segredos
 - [x] `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY` (com as quebras de linha escapadas como `\n`) e `GITHUB_WEBHOOK_SECRET` nas variáveis da `apps/api` na Vercel. Nunca na `apps/app`
@@ -200,17 +210,24 @@ A chave restrita responde **403**; **400** quer dizer que ela aceita chamada de 
 - [ ] Um coletor de erro no `reportRequestError` (`onRequestError` dos apps), se quiser alerta em vez de log
 - [ ] Retenção de log da plataforma conferida no painel do provedor
 
-### 10. Índices e dados órfãos depois da limpeza do app
+### 10. Índices, TTL e dados órfãos
 
-- [ ] `firebase deploy --only firestore:indexes` no projeto de produção, depois do merge que tirou os
-      recursos herdados do core (CRUD `entity`, notificações e a área admin)
-- [ ] Os índices de `entity`, `notification` e os dois de `user` (`deletedAt` + `type`, `deletedAt` +
-      `lastAccessAt`) apagados no console, ou com `--force` no deploy
+- [ ] `firebase deploy --only firestore:indexes` no projeto de produção. O arquivo declara os índices de
+      `user` (`reference_id` + `deletedAt`), de `card` (`boardId` + `updatedAt`) e os dois da central de
+      notificações (`userId` + `createdAt` decrescente para a lista, `userId` + `readAt` para a contagem
+      de não lidas)
+- [ ] A política de TTL em `notification.expiresAt` ativa no console (Firestore → Time-to-live). O deploy
+      acima envia o `fieldOverrides` com `ttl: true`; confira se o console mostra a política como ativa,
+      porque o Firestore leva um tempo para criá-la
+- [ ] Os índices de `entity` e os dois de `user` (`deletedAt` + `type`, `deletedAt` + `lastAccessAt`)
+      apagados no console, ou com `--force` no deploy
 
-O `firestore.indexes.json` agora declara só o índice de `user` (`reference_id` + `deletedAt`). Um deploy
-sem `--force` não apaga índice que existe no projeto e saiu do arquivo: os antigos ficam na lista, sem custo
-de leitura. Os documentos de `entity` e `notification` e os campos `type` e `lastAccessAt` dos perfis também
-ficam no banco, sem leitor. Limpar esses dados é um script avulso, fora do código do app.
+Sem os dois índices de `notification`, a lista do sino responde `PAGINATION_INDEX_MISSING` e a contagem
+responde `NOTIFICATIONS_INDEX_MISSING`, os dois com 503. Sem a política de TTL, as notificações passam dos 90
+dias e ficam no banco: a leitura não piora, porque a lista é paginada, mas o armazenamento cresce. Um deploy
+sem `--force` não apaga índice que existe no projeto e saiu do arquivo; os antigos ficam na lista, sem custo
+de leitura. Os documentos de `entity` e os campos `type` e `lastAccessAt` dos perfis também ficam no banco,
+sem leitor. Limpá-los é um script avulso, fora do código do app.
 
 ### 11. Backup do Firestore
 
@@ -356,6 +373,33 @@ dia, e a API inteira para de responder, não só o runner. Com `--poll-interval 
 **Como verificar:** no console do Firebase, aba Uso do Firestore, comparar as leituras de um dia com um runner ligado
 e de um dia sem.
 
+**Atualização (2026-11-29):** o cenário aconteceu. Com dois runners ligados desde a madrugada e o board aberto durante
+as etapas, a cota acabou às 19:17 (horário de Brasília) e a API passou a responder 500 sem corpo. A spec
+`firestore-read-budget` reduz o polling do runner e da tela; o item seguinte é o que ela deixa para fazer fora do código.
+Com ela, a tabela acima deixa de valer: o runner faz poll a cada 30 s, recua para 120 s depois de 5 minutos sem
+trabalho e lê dois documentos por poll, o que dá cerca de 1.500 leituras por dia para um runner ocioso. O
+`--poll-interval 30` deixa de ser necessário.
+
+### Índice de cards alterados (spec `firestore-read-budget`, 2026-11-29)
+
+- [ ] Índice composto de `card` (`boardId` ASC, `updatedAt` ASC) publicado em produção
+
+**O que fazer:** depois do merge, publicar os índices declarados no `firestore.indexes.json`:
+
+```bash
+npx -y firebase-tools@latest deploy --only firestore:indexes --project agent-board-prod-uluz
+```
+
+**Por quê:** a lista de cards passa a devolver só os cards alterados desde a última leitura da tela. Essa consulta
+filtra por `boardId` e por intervalo de `updatedAt`, e o Firestore exige índice composto para isso.
+
+**O que acontece sem isso:** a consulta falha, a API registra `card_changes_index_missing` no log e devolve a lista
+completa, como antes. A tela funciona, mas cada mudança no board volta a custar uma leitura por card. A resposta
+"sem mudança", que não lê nenhum card, continua funcionando sem o índice.
+
+**Como verificar:** no console do Firebase, Firestore → Índices, o índice de `card` aparece como "Ativado". Nos logs
+da API no Vercel, `card_changes_index_missing` deixa de aparecer depois de uma etapa rodar com o board aberto.
+
 ### Roteiro com o `claude` real antes de declarar o G2 (spec `local-runner`, 2026-11-26)
 
 **O que fazer:** rodar uma etapa de verdade pelo runner, sem o agente de teste, num repositório descartável.
@@ -396,8 +440,8 @@ emulador não há chave padrão.
 `[credentials] CREDENTIALS_ENCRYPTION_KEY is not set: saving scheduled tasks is switched off.` (ou a versão de erro,
 quando o valor não decodifica para 32 bytes). Em "Minhas credenciais", a seção da nuvem mostra "O cadastro na nuvem
 está desligado neste ambiente." com as ações desabilitadas, e `PUT /boards/<id>/credentials/scheduled-tasks/<etapa>`
-responde `503 CREDENTIALS_ENCRYPTION_NOT_CONFIGURED`. Runners locais e disparos funcionam como antes. Hoje nada roda
-pela nuvem ainda (isso chega com a spec `cloud-routines-runner`), então a falta da chave não bloqueia nenhum fluxo.
+responde `503 CREDENTIALS_ENCRYPTION_NOT_CONFIGURED`. Runners locais e disparos funcionam como antes. Sem a chave, o
+executor da nuvem também fica desligado (ver a seção seguinte).
 
 **Trocar a chave:** tudo o que foi cifrado com a anterior deixa de abrir. O prefixo `v1` do valor guardado reserva
 espaço para rotação com duas chaves, que ainda não existe; até lá, trocar a chave significa pedir a cada membro que
@@ -407,6 +451,23 @@ cadastre as tarefas de novo.
 cadastrar uma tarefa na tela muda a linha da etapa para "Cadastrada", com os quatro últimos caracteres do id e do
 token. Na resposta do `PUT` e no documento `credential/<boardId>__<userId>__<etapa>` do Firestore, nem a URL nem o token
 aparecem em claro.
+
+### API pública para a nuvem (spec `cloud-routines-runner`)
+
+**O que fazer:** publicar a API em HTTPS e gravar a origem pública em `API_PUBLIC_URL` (`https://api.exemplo.dev`,
+sem caminho), junto com `CREDENTIALS_ENCRYPTION_KEY`. Cada membro cria a tarefa agendada pelo guia "Como criar a
+tarefa agendada" em Minhas credenciais e libera o domínio da API no acesso de rede do ambiente da nuvem.
+
+**Por quê:** a sessão na nuvem chama as ferramentas do board por HTTP, com o token do `run` que vai no texto de
+disparo. Sem uma URL que ela alcance, a etapa termina por tempo limite.
+
+**O que acontece sem isso:** a API sobe e o build passa. A nuvem nunca é escolhida: a etapa que só aceita nuvem
+termina com `no_credential`, e as demais esperam o runner local, como antes.
+
+**Como verificar:** com um runner offline, uma tarefa cadastrada na etapa e o card disparado, o `run` ganha
+`executor: "cloud"` e `sessionUrl` (`https://claude.ai/code/...`), o card mostra "rodando" e a etapa fecha com
+commit e push na branch do card. Pendente de execução real: depende de API pública, conta claude.ai e tarefa
+criada pelo guia; os testes automáticos cobrem o adapter com `fetch` simulado.
 
 ---
 

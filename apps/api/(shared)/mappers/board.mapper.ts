@@ -1,7 +1,14 @@
-import { type BoardConfig, parseBoardConfig } from "@repo/kanban-contract";
+import {
+    type BoardConfig,
+    type BoardFlowOverrides,
+    MAX_STAGE_RETRIES,
+    parseBoardConfig,
+    resolveFlowSettings,
+} from "@repo/kanban-contract";
 import type {
     BoardBacklogSyncDTO,
     BoardConfigSourceDTO,
+    BoardDiscoverySettingsDTO,
     BoardDTO,
     BoardRepositoryDTO,
     BoardStageSettingsDTO,
@@ -24,6 +31,8 @@ export type BoardRecordInput = Omit<
     | "configSource"
     | "backlogSync"
     | "stageSettings"
+    | "discoverySettings"
+    | "flowSettings"
 > & {
     configSource: Omit<BoardConfigSourceDTO, "readAt"> & { readAt: Date };
 };
@@ -31,6 +40,34 @@ export type BoardRecordInput = Omit<
 export type BoardBacklogSyncInput = Omit<BoardBacklogSyncDTO, "syncedAt"> & {
     syncedAt: Date;
 };
+
+/**
+ * Counters the API keeps on the board document and never shows: `revision` moves on every
+ * write to one of its cards or cycles, `activeRunCount` follows its live runs. `null` on a
+ * board written before they existed.
+ */
+export type BoardSyncState = {
+    revision: number | null;
+    activeRunCount: number | null;
+    /** Last pull request check of the board; `null` before the first one. */
+    pullRequestCheckedAt: Date | null;
+};
+
+const asCounter = (value: unknown): number | null =>
+    typeof value === "number" && Number.isInteger(value) && value >= 0
+        ? value
+        : null;
+
+export const toBoardSyncState = (
+    row: Record<string, unknown>
+): BoardSyncState => ({
+    revision: asCounter(row.revision),
+    activeRunCount: asCounter(row.activeRunCount),
+    pullRequestCheckedAt:
+        row.pullRequestCheckedAt == null
+            ? null
+            : new Date(normalizeFirestoreInstant(row.pullRequestCheckedAt)),
+});
 
 const PERSISTED_KEYS = [
     "ownerUserId",
@@ -147,6 +184,30 @@ export function toStageSettings(
     return settings;
 }
 
+/** Web search is on until the owner turns it off; a board written before the setting has it on. */
+export function toDiscoverySettings(value: unknown): BoardDiscoverySettingsDTO {
+    return { webSearch: asRecord(value).webSearch !== false };
+}
+
+/** A stored value outside what the schema accepts reads as no override. */
+export function toFlowOverrides(value: unknown): BoardFlowOverrides {
+    const stored = asRecord(value);
+    const retries = stored.maxStageRetries;
+    return {
+        maxStageRetries:
+            typeof retries === "number" &&
+            Number.isInteger(retries) &&
+            retries >= 0 &&
+            retries <= MAX_STAGE_RETRIES
+                ? retries
+                : null,
+        autoResolveConflicts:
+            typeof stored.autoResolveConflicts === "boolean"
+                ? stored.autoResolveConflicts
+                : null,
+    };
+}
+
 class BoardMapper extends Mapper<BoardFirestoreRow, BoardDTO> {
     toDTO(row: BoardFirestoreRow): BoardDTO {
         const { id, ...record } = row;
@@ -176,6 +237,11 @@ class BoardMapper extends Mapper<BoardFirestoreRow, BoardDTO> {
             },
             backlogSync: toBacklogSync(record.backlogSync),
             stageSettings: toStageSettings(record.stageSettings, config),
+            discoverySettings: toDiscoverySettings(record.discoverySettings),
+            flowSettings: resolveFlowSettings(
+                config,
+                toFlowOverrides(record.flowSettings)
+            ),
             createdAt: normalizeFirestoreInstant(record.createdAt),
             updatedAt: normalizeFirestoreInstant(record.updatedAt),
             deletedAt:

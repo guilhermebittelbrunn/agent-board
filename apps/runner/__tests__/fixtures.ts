@@ -6,6 +6,7 @@ const STAGE_TIMEOUT_MS = 2_700_000;
 
 export const jobFixture = (overrides: Partial<RunnerJob> = {}): RunnerJob => ({
     runId: "run1",
+    kind: "card",
     boardId: "agent-board-demo--sample-app",
     cardId: "agent-board-demo--sample-app__search-cards",
     slug: "search-cards",
@@ -25,5 +26,21 @@ export const jobFixture = (overrides: Partial<RunnerJob> = {}): RunnerJob => ({
     deadlineAt: new Date(Date.now() + STAGE_TIMEOUT_MS).toISOString(),
     runToken: `kbr_run1_${SECRET}`,
     cycleId: null,
+    discovery: null,
     ...overrides,
 });
+
+export const discoveryJobFixture = (
+    overrides: Partial<RunnerJob> = {}
+): RunnerJob =>
+    jobFixture({
+        kind: "discovery",
+        cardId: "d1",
+        slug: "",
+        stageKey: "spec",
+        command: "/spec",
+        agent: null,
+        branch: "discovery/d1",
+        discovery: { webSearch: true },
+        ...overrides,
+    });

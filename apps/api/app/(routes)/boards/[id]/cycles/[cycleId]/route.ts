@@ -15,7 +15,7 @@ const MAX_CYCLE_EVENTS = 200;
 export const GET = requireBoardApi<CycleRouteParams>(
     "view",
     async (_req, ctx) => {
-        await tickSafely(ctx.board);
+        await tickSafely(ctx.board, ctx.boardSync);
         const found = await cycleRepository.findInBoard(
             ctx.board.id,
             ctx.params.cycleId

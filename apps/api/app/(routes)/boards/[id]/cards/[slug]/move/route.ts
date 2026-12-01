@@ -1,8 +1,8 @@
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
+import { presentCard } from "@/(shared)/lib/card-artifact-image";
 import { decideCardMove } from "@/(shared)/lib/card-move";
 import { nextTasksOrder } from "@/(shared)/lib/card-order";
 import { parseRequestJson } from "@/(shared)/lib/parse-request-json";
-import { toCardDTO } from "@/(shared)/mappers/card.mapper";
 import { cardRepository } from "@/(shared)/repositories/card.repository";
 import { parseMoveCard } from "@/(shared)/validation/card.schema";
 import { requireBoardApi } from "@/app/(guards)/board";
@@ -45,7 +45,7 @@ export const POST = requireBoardApi<CardRouteParams>(
             return errorResponse(decision.code, decision.status);
         }
         if (decision.unchanged) {
-            return Response.json({ data: toCardDTO(card) });
+            return Response.json({ data: await presentCard(card) });
         }
 
         const order =
@@ -60,6 +60,6 @@ export const POST = requireBoardApi<CardRouteParams>(
         if (!moved.ok) {
             return errorResponse(moved.code, MOVE_REFUSAL_STATUS[moved.code]);
         }
-        return Response.json({ data: toCardDTO(moved.card) });
+        return Response.json({ data: await presentCard(moved.card) });
     }
 );

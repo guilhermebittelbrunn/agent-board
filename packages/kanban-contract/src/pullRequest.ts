@@ -14,6 +14,20 @@ export type PullRequestReviewState =
 
 export type PullRequestChecksSummary = "pending" | "success" | "failure";
 
+export const PULL_REQUEST_MERGEABILITIES = [
+    "unknown",
+    "clean",
+    "behind",
+    "conflict",
+    "blocked",
+] as const;
+export type PullRequestMergeability =
+    (typeof PULL_REQUEST_MERGEABILITIES)[number];
+
+export const PULL_REQUEST_SYNC_INTERVAL_MS = 60_000;
+export const PULL_REQUEST_SYNC_NOW_FLOOR_MS = 5000;
+export const MAX_PULL_REQUEST_SYNCS_PER_READ = 5;
+
 export const MAX_PULL_REQUEST_CHECKS = 10;
 export const MAX_PULL_REQUEST_REVIEWS = 20;
 const ONE_HOUR_MS = 3_600_000;
@@ -51,12 +65,21 @@ export type CardPullRequest = {
     dispatchAs: RunPerson;
     closedAt: string | null;
     closedByLogin: string | null;
+    /** Global GraphQL id, needed to mark the pull request ready for review. */
+    nodeId: string | null;
+    mergeability: PullRequestMergeability;
+    /** Commits of the base branch the head branch does not have yet. */
+    behindBy: number | null;
     checks: PullRequestCheck[];
     reviews: PullRequestReview[];
     /** When the comment command started in the last hour, for the hourly limit. */
     commentRunsAt: string[];
     /** A comment that arrived while a run was live or above the limit. */
     unhandledCommentAt: string | null;
+    /** The head the conflict command last ran on, by itself or by a person; the board never repeats one head. */
+    conflictAttemptSha?: string | null;
+    /** When the board ran the conflict command by itself, for its daily limit. */
+    conflictRunsAt?: string[];
 };
 
 /** A GitHub webhook already reduced to what changes on the card. */
@@ -129,13 +152,19 @@ export function applyPullRequestEvent(
     event: PullRequestEvent
 ): CardPullRequest {
     switch (event.kind) {
-        case "closed":
+        case "closed": {
+            const state = event.merged ? "merged" : "closed";
+            // The webhook of a merge made by the board names the App's bot; keep the person already recorded.
+            if (pullRequest.state === state) {
+                return pullRequest;
+            }
             return {
                 ...pullRequest,
-                state: event.merged ? "merged" : "closed",
+                state,
                 closedAt: event.at,
                 closedByLogin: event.byLogin,
             };
+        }
         case "reopened":
             return {
                 ...pullRequest,
@@ -152,6 +181,8 @@ export function applyPullRequestEvent(
                 ...pullRequest,
                 headSha: event.headSha,
                 commits: event.commits ?? pullRequest.commits,
+                mergeability: "unknown",
+                behindBy: null,
                 checks: [],
             };
         case "edited":
@@ -237,6 +268,15 @@ export function pruneCommentRuns(runsAt: string[], now: Date): string[] {
     return runsAt.filter((at) => Date.parse(at) > since);
 }
 
+export const MAX_AUTO_CONFLICT_RUNS = 3;
+const AUTO_CONFLICT_WINDOW_MS = 86_400_000;
+
+/** The automatic conflict runs inside the last 24 hours. */
+export function pruneConflictRuns(runsAt: string[], now: Date): string[] {
+    const since = now.getTime() - AUTO_CONFLICT_WINDOW_MS;
+    return runsAt.filter((at) => Date.parse(at) > since);
+}
+
 export function canRunPrComment(
     runsAt: string[],
     now: Date,
@@ -276,4 +316,219 @@ export function summarizeReviews(
         return "approved";
     }
     return reviews.length > 0 ? "commented" : null;
+}
+
+/** What a fresh read of the pull request on GitHub says, already reduced to the card fields. */
+export type PullRequestSnapshot = {
+    state: PullRequestState;
+    draft: boolean;
+    title: string;
+    headSha: string;
+    commits: number | null;
+    /** `null` when GitHub did not send it, which keeps the stored one. */
+    nodeId: string | null;
+    mergeability: PullRequestMergeability;
+    behindBy: number | null;
+    closedAt: string | null;
+    closedByLogin: string | null;
+    /** `null` when the suites were not read, which keeps the stored ones. */
+    checks: PullRequestCheck[] | null;
+};
+
+/**
+ * GitHub only reports `behind` when branch protection requires an up to date branch, so the
+ * commit count from the compare endpoint is what tells the common case.
+ */
+export function resolveMergeability(input: {
+    mergeable: boolean | null | undefined;
+    mergeableState: string | null | undefined;
+    behindBy: number | null;
+}): PullRequestMergeability {
+    const { mergeable, mergeableState, behindBy } = input;
+    if (mergeable === false || mergeableState === "dirty") {
+        return "conflict";
+    }
+    if (
+        mergeable === null ||
+        mergeable === undefined ||
+        mergeableState === "unknown"
+    ) {
+        return "unknown";
+    }
+    if ((behindBy ?? 0) > 0 || mergeableState === "behind") {
+        return "behind";
+    }
+    if (mergeableState === "blocked") {
+        return "blocked";
+    }
+    return "clean";
+}
+
+function checksAfterSnapshot(
+    pullRequest: CardPullRequest,
+    snapshot: PullRequestSnapshot
+): PullRequestCheck[] {
+    if (snapshot.checks !== null) {
+        return snapshot.checks.slice(-MAX_PULL_REQUEST_CHECKS);
+    }
+    return snapshot.headSha === pullRequest.headSha ? pullRequest.checks : [];
+}
+
+export function applyPullRequestSnapshot(
+    pullRequest: CardPullRequest,
+    snapshot: PullRequestSnapshot
+): CardPullRequest {
+    const checks = checksAfterSnapshot(pullRequest, snapshot);
+    const open = snapshot.state === "open";
+    return {
+        ...pullRequest,
+        state: snapshot.state,
+        draft: snapshot.draft,
+        title: snapshot.title,
+        headSha: snapshot.headSha,
+        commits: snapshot.commits ?? pullRequest.commits,
+        nodeId: snapshot.nodeId ?? pullRequest.nodeId,
+        mergeability: snapshot.mergeability,
+        behindBy: snapshot.behindBy,
+        closedAt: open ? null : (snapshot.closedAt ?? pullRequest.closedAt),
+        closedByLogin: open
+            ? null
+            : (snapshot.closedByLogin ?? pullRequest.closedByLogin),
+        checks,
+    };
+}
+
+/** `false` when nothing the screen shows moved; the automatic check then writes nothing on the card. */
+export function pullRequestSnapshotChanged(
+    before: CardPullRequest | null,
+    after: CardPullRequest | null
+): boolean {
+    if (before === null || after === null) {
+        return before !== after;
+    }
+    return (
+        before.state !== after.state ||
+        before.draft !== after.draft ||
+        before.title !== after.title ||
+        before.headSha !== after.headSha ||
+        before.commits !== after.commits ||
+        before.mergeability !== after.mergeability ||
+        before.behindBy !== after.behindBy ||
+        before.closedAt !== after.closedAt ||
+        before.closedByLogin !== after.closedByLogin ||
+        JSON.stringify(before.checks) !== JSON.stringify(after.checks)
+    );
+}
+
+export const PULL_REQUEST_ACTIONS = [
+    "ready",
+    "update_branch",
+    "merge",
+    "resolve_conflicts",
+] as const;
+export type PullRequestAction = (typeof PULL_REQUEST_ACTIONS)[number];
+
+export type PullRequestActionTarget = Pick<
+    CardPullRequest,
+    "state" | "draft" | "mergeability" | "behindBy" | "checks" | "headSha"
+>;
+
+function updateBranchRefusal(
+    pullRequest: PullRequestActionTarget
+): string | null {
+    if (pullRequest.mergeability === "conflict") {
+        return "PULL_REQUEST_NOT_MERGEABLE";
+    }
+    const behind =
+        pullRequest.mergeability === "behind" ||
+        (pullRequest.behindBy ?? 0) > 0;
+    return behind ? null : "PULL_REQUEST_NOT_BEHIND";
+}
+
+const UNMERGEABLE: readonly PullRequestMergeability[] = [
+    "conflict",
+    "unknown",
+    "blocked",
+];
+
+function mergeRefusal(pullRequest: PullRequestActionTarget): string | null {
+    if (pullRequest.draft || UNMERGEABLE.includes(pullRequest.mergeability)) {
+        return "PULL_REQUEST_NOT_MERGEABLE";
+    }
+    return summarizeChecks(pullRequest.checks, pullRequest.headSha) ===
+        "success"
+        ? null
+        : "PULL_REQUEST_CHECKS_NOT_PASSING";
+}
+
+function resolveConflictsRefusal(
+    pullRequest: PullRequestActionTarget,
+    conflictCommand: string | undefined
+): string | null {
+    if (conflictCommand === undefined) {
+        return "PULL_REQUEST_CONFLICT_COMMAND_MISSING";
+    }
+    return pullRequest.mergeability === "conflict"
+        ? null
+        : "PULL_REQUEST_NOT_IN_CONFLICT";
+}
+
+/** The `error.code` that refuses the action on this pull request, or `null` when it may run. */
+export function pullRequestActionRefusal(
+    action: PullRequestAction,
+    input: {
+        pullRequest: PullRequestActionTarget | null;
+        activeRunId: string | null;
+        conflictCommand: string | undefined;
+    }
+): string | null {
+    const { pullRequest, activeRunId, conflictCommand } = input;
+    if (pullRequest === null || pullRequest.state !== "open") {
+        return "PULL_REQUEST_NOT_OPEN";
+    }
+    if (activeRunId !== null) {
+        return "CARD_RUN_ACTIVE";
+    }
+    switch (action) {
+        case "update_branch":
+            return updateBranchRefusal(pullRequest);
+        case "merge":
+            return mergeRefusal(pullRequest);
+        case "resolve_conflicts":
+            return resolveConflictsRefusal(pullRequest, conflictCommand);
+        default:
+            return null;
+    }
+}
+
+/**
+ * The head the board should run the conflict command on by itself, or `null`. Each head gets one
+ * attempt: a run that could not resolve the conflict leaves the head as it was, and trying it
+ * again would only repeat the same failure. A run whose push still conflicts gets a new head, so
+ * at most `MAX_AUTO_CONFLICT_RUNS` start in 24 hours; past that a person decides.
+ */
+export function autoConflictHead(input: {
+    pullRequest: CardPullRequest | null;
+    activeRunId: string | null;
+    conflictCommand: string | undefined;
+    enabled: boolean;
+    now: Date;
+}): string | null {
+    const { pullRequest } = input;
+    if (
+        !input.enabled ||
+        pullRequest === null ||
+        pullRequest.headSha === null ||
+        pullRequest.headSha === (pullRequest.conflictAttemptSha ?? null) ||
+        pruneConflictRuns(pullRequest.conflictRunsAt ?? [], input.now).length >=
+            MAX_AUTO_CONFLICT_RUNS
+    ) {
+        return null;
+    }
+    const refusal = pullRequestActionRefusal("resolve_conflicts", {
+        pullRequest,
+        activeRunId: input.activeRunId,
+        conflictCommand: input.conflictCommand,
+    });
+    return refusal === null ? pullRequest.headSha : null;
 }

@@ -47,6 +47,20 @@ describe("cardMapper", () => {
         });
     });
 
+    it("reads the retry counter, and 0 for a document written before it", () => {
+        expect(
+            cardMapper.toDTO({
+                id: "b__x",
+                boardId: "b",
+                slug: "x",
+                retries: 2,
+            }).retries
+        ).toBe(2);
+        expect(
+            cardMapper.toDTO({ id: "b__x", boardId: "b", slug: "x" }).retries
+        ).toBe(0);
+    });
+
     it("fills defaults for a document missing optional fields", () => {
         const card = cardMapper.toDTO({ id: "b__x", boardId: "b", slug: "x" });
 
@@ -59,6 +73,7 @@ describe("cardMapper", () => {
             stageKey: null,
             state: "idle",
             reworkLoops: 0,
+            retries: 0,
             order: 0,
             branch: null,
             activeRunId: null,
@@ -160,6 +175,29 @@ describe("cardMapper", () => {
         ).toBe("");
     });
 
+    it("reads the proposal a draft came from, and nothing when it is partial", () => {
+        const withProposal = (proposal: unknown) =>
+            cardMapper.toDTO({
+                id: "b__x",
+                boardId: "b",
+                slug: "x",
+                lane: "drafts",
+                request: {
+                    text: "t",
+                    attachments: [],
+                    requestedBy: { userId: "u1", login: "octo" },
+                    requestedAt: AT,
+                    proposal,
+                },
+            }).request?.proposal;
+
+        expect(
+            withProposal({ discoveryId: "d1", proposalId: "p1", refine: true })
+        ).toEqual({ discoveryId: "d1", proposalId: "p1", refine: true });
+        expect(withProposal({ discoveryId: "d1" })).toBeNull();
+        expect(withProposal(undefined)).toBeNull();
+    });
+
     it("keeps a draft's stage key and hides the bucket path of its attachments", () => {
         const record = cardMapper.toDTO({
             id: "b__slack-alerts",
@@ -218,6 +256,7 @@ describe("cardMapper", () => {
             ],
             requestedBy: { userId: "u1", login: "octo" },
             requestedAt: AT,
+            proposal: null,
         });
     });
 
@@ -258,6 +297,58 @@ describe("cardMapper", () => {
                 id: "b__x",
                 lastRun: { id: "r1", stageKey: "analyze", status: "exploded" },
             }).lastRun
+        ).toBeNull();
+    });
+
+    it("reads the phase of the live run, and none when it belongs to an earlier run", () => {
+        const at = Timestamp.fromDate(new Date(AT));
+        const activeRun = {
+            id: "r2",
+            phase: "running",
+            runnerName: "mac",
+            claimedAt: at,
+            startedAt: at,
+            notBefore: null,
+        };
+
+        expect(
+            cardMapper.toDTO({ id: "b__x", activeRunId: "r2", activeRun })
+                .activeRun
+        ).toEqual({
+            id: "r2",
+            phase: "running",
+            runnerName: "mac",
+            claimedAt: AT,
+            startedAt: AT,
+            notBefore: null,
+        });
+        expect(
+            cardMapper.toDTO({ id: "b__x", activeRunId: "r3", activeRun })
+                .activeRun
+        ).toBeNull();
+        expect(
+            cardMapper.toDTO({ id: "b__x", activeRunId: null, activeRun })
+                .activeRun
+        ).toBeNull();
+    });
+
+    it("keeps the stage report of the last run, and null on a run closed before it", () => {
+        const lastRun = {
+            id: "r1",
+            stageKey: "analyze",
+            status: "finished",
+            outcome: "failed",
+            endReason: "agent",
+        };
+
+        expect(
+            cardMapper.toDTO({
+                id: "b__x",
+                lastRun: { ...lastRun, summary: "### Falhou" },
+            }).lastRun?.summary
+        ).toBe("### Falhou");
+        expect(
+            cardMapper.toDTO({ id: "b__x", lastRun }).lastRun?.summary
         ).toBeNull();
     });
 
@@ -368,5 +459,63 @@ describe("cardMapper pull request", () => {
         expect(dto.pullRequest).not.toHaveProperty("commentRunsAt");
         expect(dto.pullRequest).not.toHaveProperty("unhandledCommentAt");
         expect(JSON.stringify(dto)).not.toContain("p-secret-id");
+    });
+
+    it("reads the sync fields of a document written before them with their defaults", () => {
+        const card = cardMapper.toDTO({
+            id: "b__x",
+            boardId: "b",
+            slug: "x",
+            pullRequest: stored,
+        });
+
+        expect(card.pullRequest).toMatchObject({
+            nodeId: null,
+            mergeability: "unknown",
+            behindBy: null,
+        });
+        expect(card.pullRequestSyncedAt).toBeNull();
+        expect(card.pullRequestCheckedAt).toBeNull();
+    });
+
+    it("reads the sync fields and keeps the node id and the check instant in the API", () => {
+        const card = cardMapper.toDTO({
+            id: "b__x",
+            boardId: "b",
+            slug: "x",
+            pullRequest: {
+                ...stored,
+                nodeId: "PR_secret_node",
+                mergeability: "behind",
+                behindBy: 2,
+            },
+            pullRequestSyncedAt: Timestamp.fromDate(new Date(AT)),
+            pullRequestCheckedAt: Timestamp.fromDate(new Date(AT)),
+        });
+        const dto = toCardDTO(card);
+
+        expect(card.pullRequest).toMatchObject({
+            nodeId: "PR_secret_node",
+            mergeability: "behind",
+            behindBy: 2,
+        });
+        expect(dto.pullRequest).toMatchObject({
+            mergeability: "behind",
+            behindBy: 2,
+        });
+        expect(dto.pullRequestSyncedAt).toBe(AT);
+        expect(dto).not.toHaveProperty("pullRequestCheckedAt");
+        expect(JSON.stringify(dto)).not.toContain("PR_secret_node");
+    });
+
+    it("falls back to unknown for a mergeability the contract does not know", () => {
+        const card = cardMapper.toDTO({
+            id: "b__x",
+            boardId: "b",
+            slug: "x",
+            pullRequest: { ...stored, mergeability: "weird" },
+        });
+
+        expect(card.pullRequest?.mergeability).toBe("unknown");
     });
 });

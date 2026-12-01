@@ -51,7 +51,11 @@ export function BoardMembersTable({
 
     const effectiveRoleCell = (member: BoardMemberDTO) => {
         if (member.status === "pending") {
-            return <Badge variant="outline">{tableCopy.pending}</Badge>;
+            return (
+                <Badge dot variant="neutral">
+                    {tableCopy.pending}
+                </Badge>
+            );
         }
         if (member.githubRole === null) {
             return (
@@ -73,7 +77,9 @@ export function BoardMembersTable({
         const limited = isBelow(member.effectiveRole, member.role);
         return (
             <div className="flex flex-col items-start gap-1">
-                <Badge variant="secondary">{roles[member.effectiveRole]}</Badge>
+                <Badge variant={limited ? "warning" : "neutral"}>
+                    {roles[member.effectiveRole]}
+                </Badge>
                 {limited ? (
                     <span className="text-muted-foreground text-xs">
                         {tableCopy.limitedByGithub}
@@ -109,6 +115,7 @@ export function BoardMembersTable({
                     action: pending
                         ? actionsCopy.cancelInvite
                         : actionsCopy.remove,
+                    cancel: pending ? actionsCopy.keepInvite : undefined,
                     confirmTitle: fillMessage(
                         pending
                             ? actionsCopy.cancelInviteConfirmTitle
@@ -149,18 +156,20 @@ export function BoardMembersTable({
                         aria-label={fillMessage(tableCopy.avatarAria, {
                             login: member.login,
                         })}
-                        className="size-8"
+                        className="size-7"
                         role="img"
                     >
                         {member.avatarUrl ? (
                             <AvatarImage alt="" src={member.avatarUrl} />
                         ) : null}
-                        <AvatarFallback className="text-xs">
+                        <AvatarFallback className="font-medium text-[11px]">
                             {initialsOf(member.login)}
                         </AvatarFallback>
                     </Avatar>
-                    <div className="flex flex-col">
-                        <span className="font-medium">{member.login}</span>
+                    <div className="flex min-w-0 flex-col">
+                        <span className="font-medium" translate="no">
+                            {member.login}
+                        </span>
                         {member.isSelf ? (
                             <span className="text-muted-foreground text-xs">
                                 {tableCopy.you}
@@ -180,7 +189,9 @@ export function BoardMembersTable({
             dataIndex: "githubRole",
             render: (githubRole: string | null) =>
                 githubRole ? (
-                    <code className="font-mono text-sm">{githubRole}</code>
+                    <code className="font-mono text-[13px]" translate="no">
+                        {githubRole}
+                    </code>
                 ) : (
                     <span className="text-muted-foreground">
                         {tableCopy.checksOnJoin}
@@ -197,7 +208,7 @@ export function BoardMembersTable({
             title: tableCopy.checkedAt,
             dataIndex: "githubRoleCheckedAt",
             render: (_: unknown, member: BoardMemberDTO) => (
-                <span className="text-muted-foreground">
+                <span className="whitespace-nowrap text-muted-foreground tabular-nums">
                     {checkedAtCell(member)}
                 </span>
             ),
@@ -205,7 +216,7 @@ export function BoardMembersTable({
         {
             title: tableCopy.actions,
             dataIndex: "actions",
-            align: "center" as const,
+            align: "right" as const,
             render: (_: unknown, member: BoardMemberDTO) => actionsCell(member),
         },
     ];

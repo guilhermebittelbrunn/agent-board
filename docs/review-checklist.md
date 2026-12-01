@@ -207,23 +207,24 @@ Em **15 das 17** features entregues o `develop/handoff.md` afirmou algo que a et
 - [ ] **`/test`**: começa por essa lista. Afirmação herdada é **hipótese**, não critério aprovado: ou o QA
       mede, ou o critério fica 🔒 não verificado.
 
-### Portas: derrube só o que você subiu
+### Portas: pilha própria, derrube só o que você subiu
 
-Vale para quem sobe processo — na prática, o `analista-qa`. Agents e usuário disputam as mesmas portas —
-**3000** `app` · **3002** `api` · **9099** Auth emulator · **8080**
-Firestore emulator · **4001** UI do emulador. Processo pendurado no fim da validação quebra o próximo
-`pnpm dev` do usuário, e o processo é do agent.
+Vale para quem sobe processo, na prática o `analista-qa`. As portas fixas (**3000** `app` · **3002** `api` ·
+**9099** Auth · **8080** Firestore · **9199** Storage · **4001** UI do emulador) são do usuário e de outros
+cards; o agent não usa nenhuma delas. Processo pendurado no fim da validação quebra o próximo `pnpm dev`, e
+o processo é do agent.
 
-- [ ] **Checou a porta antes de subir**: `lsof -ti tcp:3000` (vazio = livre).
-- [ ] **Porta ocupada → reutilizou e não derrubou.** O ambiente é do usuário; derrubá-lo no meio do
-      trabalho dele é pior do que não rodar a validação. Registre o que foi reutilizado.
-- [ ] **Porta livre → subiu em background guardando o PID** (`pnpm --filter api dev &` → `$!`) e **matou
-      esses PIDs no final** (`kill <pid>`), confirmando com `lsof -ti tcp:<porta>` que voltou a sair vazio.
-- [ ] **Teardown também quando dá errado** — validação que falhou ou foi abortada no meio derruba o que
-      subiu do mesmo jeito, antes de escrever o relatório.
+- [ ] **Subiu com `pnpm stack:up`** e dirigiu o app só nas URLs que o comando imprimiu.
+- [ ] **Nunca reutilizou porta ocupada.** Porta ocupada é de outro processo; a pilha própria já está em
+      outras portas.
+- [ ] **Suíte de emulador e e2e com `pnpm stack:run`** (`pnpm stack:run pnpm test`,
+      `pnpm stack:run pnpm e2e`).
+- [ ] **Derrubou com `pnpm stack:down`** e o comando confirmou que as portas pararam de responder. O
+      `report.md` registra as portas da saída do `stack:up` e essa confirmação.
+- [ ] **Teardown também quando dá errado**: validação que falhou ou foi abortada derruba a pilha do mesmo
+      jeito, antes de escrever o relatório.
 - [ ] ⛔ **Nunca `pkill -f node`, `pkill -f next` ou `killall node`.** Isso mata o editor, o dev server do
-      usuário e os outros workspaces abertos na máquina. Mate por PID; `lsof -ti tcp:<porta> | xargs kill`
-      só na porta que **você** abriu.
+      usuário e os outros workspaces abertos na máquina.
 
 ## 7. Formato do relatório
 

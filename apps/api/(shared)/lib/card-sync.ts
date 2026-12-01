@@ -418,6 +418,7 @@ function newCardDocument({
         stageKey: null,
         state: "idle",
         reworkLoops: 0,
+        retries: 0,
         order: placement.lane === "tasks" ? order : 0,
         movedAt: placement.lane === "done" ? now : null,
         movedByUserId: null,

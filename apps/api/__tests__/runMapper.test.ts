@@ -15,6 +15,8 @@ const at = () => Timestamp.fromDate(new Date(AT));
 const config = parseBoardConfig(SAMPLE_BOARD_CONFIGS.valid).data;
 
 const NEW_RUN = {
+    kind: "card" as const,
+    discoveryId: null,
     boardId: "b1",
     cardId: "b1__search-cards",
     slug: "search-cards",
@@ -85,6 +87,56 @@ describe("runMapper", () => {
         });
     });
 
+    it("reads a run dispatched to the cloud with its session link", () => {
+        const run = runMapper.toDTO({
+            id: "r1",
+            ...NEW_RUN,
+            executor: "cloud",
+            status: "running",
+            active: true,
+            outcome: null,
+            endReason: null,
+            sessionUrl: "https://claude.ai/code/session_abc",
+            queuedAt: at(),
+            startedAt: at(),
+            deadlineAt: at(),
+            finishedAt: null,
+            createdAt: at(),
+            updatedAt: at(),
+            deletedAt: null,
+        });
+
+        expect(run).toMatchObject({
+            executor: "cloud",
+            status: "running",
+            sessionUrl: "https://claude.ai/code/session_abc",
+        });
+    });
+
+    it.each(["cloud_unauthorized", "cloud_rate_limited"] as const)(
+        "reads the %s end reason of a refused cloud dispatch",
+        (endReason) => {
+            const run = runMapper.toDTO({
+                id: "r1",
+                ...NEW_RUN,
+                executor: "cloud",
+                status: "finished",
+                active: false,
+                outcome: "failed",
+                endReason,
+                queuedAt: at(),
+                startedAt: at(),
+                deadlineAt: at(),
+                finishedAt: at(),
+                createdAt: at(),
+                updatedAt: at(),
+                deletedAt: null,
+            });
+
+            expect(run).toMatchObject({ executor: "cloud", endReason });
+        }
+    );
+
     it("reads a run stored before cycles existed as outside any cycle", () => {
         const { cycleId: _cycleId, ...old } = newRunDocument(
             NEW_RUN,
@@ -102,6 +154,40 @@ describe("runMapper", () => {
                 })
             ).cycleId
         ).toBe("c1");
+    });
+
+    it("reads a run stored before discoveries existed as a card run", () => {
+        const {
+            kind: _kind,
+            discoveryId: _discoveryId,
+            ...old
+        } = newRunDocument(NEW_RUN, new Date(AT));
+        expect(runMapper.toDTO({ id: "r1", ...old })).toMatchObject({
+            kind: "card",
+            discoveryId: null,
+        });
+    });
+
+    it("reads the discovery trigger as itself, not as a drag", () => {
+        const run = runMapper.toDTO({
+            id: "r1",
+            ...newRunDocument(
+                {
+                    ...NEW_RUN,
+                    kind: "discovery",
+                    discoveryId: "d1",
+                    cardId: "",
+                    slug: "",
+                    trigger: "discovery",
+                },
+                new Date(AT)
+            ),
+        });
+        expect(run).toMatchObject({
+            kind: "discovery",
+            discoveryId: "d1",
+            trigger: "discovery",
+        });
     });
 
     it("keeps who triggered and who stopped out of the public run, except the login", () => {

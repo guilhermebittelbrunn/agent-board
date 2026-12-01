@@ -41,7 +41,10 @@ export function BoardSyncSkipped({
                 <ul className="flex flex-col gap-1">
                     {backlogSync.skipped.map((skip) => (
                         <li key={`${skip.path}-${skip.reason}`}>
-                            <span className="break-all font-mono">
+                            <span
+                                className="break-all font-mono text-xs"
+                                translate="no"
+                            >
                                 {skip.path}
                             </span>
                             {" · "}

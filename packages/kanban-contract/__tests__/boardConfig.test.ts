@@ -10,6 +10,8 @@ import {
 } from "../src/boardConfig";
 import { toBoardConfigIssues } from "../src/boardConfigIssues";
 
+const MAX_STAGE_RETRIES = 3;
+
 const minimalConfig = {
     version: 1,
     name: "next-boilerplate",
@@ -205,11 +207,29 @@ describe("pull request stage", () => {
         expect(result.success).toBe(true);
         expect(result.data?.stages.at(-1)?.pullRequest).toEqual({
             draft: true,
+            mergeMethod: "merge",
+            autoResolveConflicts: true,
         });
         expect(result.data?.stages[0]?.pullRequest).toBeUndefined();
         expect(result.data?.limits.maxPrCommentRunsPerHour).toBe(
             DEFAULT_PR_COMMENT_RUNS_PER_HOUR
         );
+    });
+
+    it("defaults to two automatic retries and accepts 0 to 3", () => {
+        const at = (value: number) =>
+            parseBoardConfig({
+                ...minimalConfig,
+                limits: { maxStageRetries: value },
+            }).success;
+
+        expect(
+            parseBoardConfig(minimalConfig).data?.limits.maxStageRetries
+        ).toBe(2);
+        expect(at(0)).toBe(true);
+        expect(at(MAX_STAGE_RETRIES)).toBe(true);
+        expect(at(MAX_STAGE_RETRIES + 1)).toBe(false);
+        expect(at(-1)).toBe(false);
     });
 
     it("accepts 0 comment runs per hour and refuses more than 20", () => {
@@ -262,5 +282,39 @@ describe("pull request stage", () => {
                 ])
             )
         ).toEqual(["pull_request_stage_not_last"]);
+    });
+});
+
+describe("pull request stage settings", () => {
+    const parse = (stage: Record<string, unknown>) =>
+        parseBoardConfig({
+            ...minimalConfig,
+            stages: [
+                ...minimalConfig.stages,
+                { key: "pr", column: "PR", command: "/observe", ...stage },
+            ],
+        });
+
+    it("defaults the merge method to merge", () => {
+        const result = parse({ pullRequest: {} });
+        expect(result.success && result.data.stages[3]?.pullRequest).toEqual({
+            draft: true,
+            mergeMethod: "merge",
+            autoResolveConflicts: true,
+        });
+    });
+
+    it("accepts squash and refuses an unknown method", () => {
+        expect(parse({ pullRequest: { mergeMethod: "squash" } }).success).toBe(
+            true
+        );
+        expect(
+            parse({ pullRequest: { mergeMethod: "fast-forward" } }).success
+        ).toBe(false);
+    });
+
+    it("accepts onConflict only as a slash command", () => {
+        expect(parse({ onConflict: "/resolve-conflicts" }).success).toBe(true);
+        expect(parse({ onConflict: "resolve" }).success).toBe(false);
     });
 });

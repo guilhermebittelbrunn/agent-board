@@ -1,0 +1,25 @@
+export const runnersTranslations = {
+    "pt-br": {
+        triggerLabel: "Runners: {online} online, {busy} em uso",
+        triggerLabelNone: "Runners: nenhum online",
+        summary: "{online} online · {busy} em uso",
+        summaryNone: "Nenhum runner online",
+        title: "Seus runners",
+        description:
+            "Rodam as etapas que você dispara, em qualquer board seu, uma de cada vez.",
+        empty: "Você ainda não registrou nenhum runner.",
+        online: "Online",
+        offline: "Offline",
+        idle: "Livre, esperando trabalho",
+        offlineIdle: "Desligado",
+        running: "Rodando {slug} · {stage}",
+        runningDiscovery: "Rodando uma descoberta de specs",
+        version: "Versão {version}",
+        versionUnknown: "Versão antiga, sem relatório de versão",
+        outdated: "Desatualizado: não pega descobertas de specs",
+        updateHint: "Para atualizar, rode no clone do agent-board:",
+        startHint:
+            "Nenhum runner online. Para as etapas rodarem, inicie um no terminal da sua máquina:",
+        credentialsLink: "Abrir Minhas credenciais",
+    },
+};

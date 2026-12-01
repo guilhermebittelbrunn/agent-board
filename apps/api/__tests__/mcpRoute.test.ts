@@ -12,6 +12,9 @@ import {
     createFakeCardRepository,
     type FakeCardRepository,
 } from "./fakeCardRepository";
+import { firestoreQuotaError } from "./firestoreFixtures";
+
+const HTTP_STATUS_SERVICE_UNAVAILABLE = 503;
 
 const { findWithTokenMock, cardStore, eventStore } = vi.hoisted(() => ({
     findWithTokenMock: vi.fn(),
@@ -23,6 +26,15 @@ const BOARD_ID = "agent-board-demo--sample-app";
 const CARD_ID = `${BOARD_ID}__search-cards`;
 const TOKEN = `kbr_run1_${RUN_SECRET}`;
 const config = parseBoardConfig(SAMPLE_BOARD_CONFIGS.valid).data;
+
+vi.mock("@/(shared)/repositories/discovery.repository", () => ({
+    discoveryRepository: {
+        findById: vi.fn(),
+        listByBoard: vi.fn(),
+        addProposal: vi.fn(),
+        updateProposal: vi.fn(),
+    },
+}));
 
 vi.mock("@/(shared)/lib/storage", () => ({
     isStorageConfigured: () => false,
@@ -224,5 +236,47 @@ describe("GET and DELETE /mcp", () => {
             expect(response.status).toBe(HTTP_STATUS.METHOD_NOT_ALLOWED);
             expect(response.headers.get("allow")).toBe("POST");
         }
+    });
+});
+
+describe("POST /mcp with Firestore out of quota", () => {
+    it("answers 503 FIRESTORE_QUOTA_EXCEEDED over HTTP, not a JSON-RPC error", async () => {
+        findWithTokenMock.mockRejectedValue(firestoreQuotaError());
+
+        const response = await post({
+            jsonrpc: "2.0",
+            id: 1,
+            method: "tools/list",
+        });
+
+        expect(response.status).toBe(HTTP_STATUS_SERVICE_UNAVAILABLE);
+        expect(await response.json()).toEqual({
+            error: { code: "FIRESTORE_QUOTA_EXCEEDED" },
+        });
+    });
+
+    it("answers 503 over HTTP when a read inside the tool runs out of quota, not a tool error", async () => {
+        vi.spyOn(events.repository, "appendAgentEvent").mockRejectedValue(
+            firestoreQuotaError()
+        );
+
+        const response = await post({
+            jsonrpc: "2.0",
+            id: 7,
+            method: "tools/call",
+            params: {
+                name: "post_update",
+                arguments: {
+                    cardId: CARD_ID,
+                    stage: "analyze",
+                    markdown: "From MCP",
+                },
+            },
+        });
+
+        expect(response.status).toBe(HTTP_STATUS_SERVICE_UNAVAILABLE);
+        expect(await response.json()).toEqual({
+            error: { code: "FIRESTORE_QUOTA_EXCEEDED" },
+        });
     });
 });

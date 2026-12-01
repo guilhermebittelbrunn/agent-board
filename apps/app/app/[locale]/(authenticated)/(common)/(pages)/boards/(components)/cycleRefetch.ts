@@ -1,7 +1,7 @@
 import type { CycleDTO } from "@repo/sdk/src/types";
 
 /** How often a cycle is read again while it waits in the queue or runs. */
-export const ACTIVE_CYCLE_REFETCH_MS = 5000;
+export const ACTIVE_CYCLE_REFETCH_MS = 15_000;
 
 export const isCycleLive = (cycle: Pick<CycleDTO, "status">): boolean =>
     cycle.status === "queued" || cycle.status === "running";
@@ -18,3 +18,9 @@ export function activeCycleRefetchInterval(
         : isCycleLive(data);
     return live ? ACTIVE_CYCLE_REFETCH_MS : false;
 }
+
+/** The `refetchOnWindowFocus` of a query of cycles: one read on coming back while one is live. */
+export const activeCycleRefetchOnFocus = (
+    data: Pick<CycleDTO, "status"> | Pick<CycleDTO, "status">[] | undefined
+): "always" | false =>
+    activeCycleRefetchInterval(data) === false ? false : "always";

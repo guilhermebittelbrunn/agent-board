@@ -1,4 +1,5 @@
 import type { CardSyncResultDTO } from "@repo/sdk/src/types";
+import { presentCards } from "@/(shared)/lib/card-artifact-image";
 import { sortCards } from "@/(shared)/lib/card-order";
 import {
     BACKLOG_SYNC_MAX_FILES,
@@ -7,7 +8,6 @@ import {
 } from "@/(shared)/lib/card-sync";
 import { getGithubClient } from "@/(shared)/lib/github/github-client";
 import { githubAppNotConfiguredResponse } from "@/(shared)/lib/github/github-errors";
-import { toCardDTO } from "@/(shared)/mappers/card.mapper";
 import { boardRepository } from "@/(shared)/repositories/board.repository";
 import { cardRepository } from "@/(shared)/repositories/card.repository";
 import { requireBoardApi } from "@/app/(guards)/board";
@@ -31,7 +31,7 @@ export const POST = requireBoardApi("prioritize", async (_req, ctx) => {
         config: ctx.board.config,
         now,
     });
-    await cardRepository.applySync(plan.writes);
+    await cardRepository.applySync(ctx.board.id, plan.writes);
     const skipped = [...read.skipped, ...plan.skipped];
     const backlogSync = await boardRepository.recordBacklogSync(ctx.board.id, {
         indexPath: read.index.path,
@@ -47,7 +47,7 @@ export const POST = requireBoardApi("prioritize", async (_req, ctx) => {
     const data: CardSyncResultDTO = {
         ...plan.summary,
         skipped,
-        cards: sortCards(cards).map(toCardDTO),
+        cards: await presentCards(sortCards(cards)),
         backlogSync,
     };
     return Response.json({ data });

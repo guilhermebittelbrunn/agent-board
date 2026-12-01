@@ -67,9 +67,10 @@ export function answeredQuestionsOf(
     );
 }
 
+/** Committed files only: an uploaded picture has no path in the repository to hand back. */
 export function artifactsOf(events: CardEventDTO[]): AgentArtifactRef[] {
     return events.flatMap((event) =>
-        event.type === "artifact"
+        event.type === "artifact" && event.artifact.kind === "file"
             ? [
                   {
                       stageKey: event.stageKey,
@@ -87,7 +88,8 @@ export function agentRequestOf(card: CardRecord): AgentCardRequest | null {
     if (card.request === null) {
         return null;
     }
-    const { text, attachments, requestedBy, requestedAt } = card.request;
+    const { text, attachments, requestedBy, requestedAt, proposal } =
+        card.request;
     return {
         text,
         attachments: attachments.map(({ id, name, contentType, size }) => ({
@@ -98,6 +100,7 @@ export function agentRequestOf(card: CardRecord): AgentCardRequest | null {
         })),
         requestedBy: { login: requestedBy.login },
         requestedAt,
+        proposal,
     };
 }
 

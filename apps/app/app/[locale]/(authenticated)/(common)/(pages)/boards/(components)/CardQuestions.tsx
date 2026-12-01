@@ -37,6 +37,14 @@ type CardQuestionsProps = {
 
 type QuestionsCopy = BoardsDictionary["cardDetail"]["questions"];
 
+const OPTION_ROWS_CLASS = [
+    "gap-1.5",
+    "[&>label]:rounded-md [&>label]:border [&>label]:border-border [&>label]:bg-card [&>label]:px-3 [&>label]:py-2.5",
+    "[&>label]:transition-colors [&>label:hover]:bg-accent/60",
+    "[&>label:has([data-state=checked])]:border-signal/50 [&>label:has([data-state=checked])]:bg-signal/5",
+    "[&_[data-slot=badge]]:border-signal/20 [&_[data-slot=badge]]:bg-signal/10 [&_[data-slot=badge]]:text-signal",
+].join(" ");
+
 function QuestionHeading({
     index,
     question,
@@ -45,8 +53,8 @@ function QuestionHeading({
     question: Question;
 }) {
     return (
-        <span className="font-medium text-muted-foreground text-xs uppercase tracking-wide">
-            {index + 1}. {question.header}
+        <span className="font-medium text-muted-foreground text-xs">
+            <span className="tabular-nums">{index + 1}.</span> {question.header}
         </span>
     );
 }
@@ -61,10 +69,10 @@ export function ReadOnlyQuestion({
     questionsCopy: QuestionsCopy;
 }) {
     return (
-        <div className="flex flex-col gap-2">
+        <div className="flex max-w-[70ch] flex-col gap-1.5">
             <QuestionHeading index={index} question={question} />
             <p className="font-medium text-sm">{question.question}</p>
-            <ul className="flex flex-col gap-2 pl-1">
+            <ul className="flex flex-col gap-1.5 border-border border-l pl-3">
                 {question.options.map((option, optionIndex) => (
                     <li
                         className="flex flex-col gap-0.5"
@@ -73,7 +81,7 @@ export function ReadOnlyQuestion({
                         <span className="flex flex-wrap items-center gap-2 text-sm">
                             {option.label}
                             {question.recommended === optionIndex ? (
-                                <Badge variant="secondary">
+                                <Badge variant="info">
                                     {questionsCopy.recommended}
                                 </Badge>
                             ) : null}
@@ -120,9 +128,10 @@ function AnswerQuestionField({
     ];
 
     return (
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-1.5">
             <QuestionHeading index={index} question={question} />
             <HookFormRadioGroup<CardQuestionsFormValues>
+                className={OPTION_ROWS_CLASS}
                 label={question.question}
                 name={`answers.${index}.choice`}
                 options={options}
@@ -227,11 +236,14 @@ export function CardQuestions({
     return (
         <Card
             aria-labelledby={titleId}
-            className="gap-5 border-warning p-5"
+            className="gap-5 border-warning/50 p-4 sm:p-5"
             role="region"
         >
             <div className="flex flex-col gap-1">
-                <h2 className="font-semibold text-lg" id={titleId}>
+                <h2
+                    className="text-balance font-semibold text-base tracking-tight"
+                    id={titleId}
+                >
                     {title}
                 </h2>
                 {canAnswer ? (

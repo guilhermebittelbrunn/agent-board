@@ -21,6 +21,8 @@ export const isoAfter = (ms: number): string =>
 
 export const runFixture = (overrides: Partial<RunRecord> = {}): RunRecord => ({
     id: "run1",
+    kind: "card",
+    discoveryId: null,
     boardId: "agent-board-demo--sample-app",
     cardId: "agent-board-demo--sample-app__search-cards",
     slug: "search-cards",
@@ -49,6 +51,7 @@ export const runFixture = (overrides: Partial<RunRecord> = {}): RunRecord => ({
     runnerId: null,
     claimedAt: null,
     runnerFinishedAt: null,
+    notBefore: null,
     createdAt: isoBefore(MINUTE_MS),
     updatedAt: isoBefore(HALF_MINUTE_MS),
     deletedAt: null,
@@ -64,6 +67,8 @@ export const runnerFixture = (
     tokenLast4: "7f2c",
     lastSeenAt: isoBefore(RECENT_MS),
     currentRunId: null,
+    version: null,
+    kinds: ["card", "discovery"],
     createdAt: isoBefore(DAY_MS),
     updatedAt: isoBefore(RECENT_MS),
     deletedAt: null,

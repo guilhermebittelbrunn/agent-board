@@ -1,6 +1,8 @@
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import type { NextRequest } from "next/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { invalidateProfile } from "@/(shared)/lib/guard-cache";
+import { firestoreQuotaError } from "./firestoreFixtures";
 
 const { resolveApiActorMock, findByReferenceIdMock, updateMock } = vi.hoisted(
     () => ({
@@ -139,5 +141,77 @@ describe("requireSessionApi", () => {
         );
 
         expect(handler.mock.calls[0][1].params).toEqual({ id: "b1" });
+    });
+});
+
+describe("requireSessionApi with Firestore out of quota", () => {
+    it("answers 503 FIRESTORE_QUOTA_EXCEEDED without the Firestore message", async () => {
+        findByReferenceIdMock.mockRejectedValue(firestoreQuotaError());
+
+        const { handler, response } = await call(request("GET"));
+        const body = await response.text();
+
+        expect(response.status).toBe(HTTP_STATUS.SERVICE_UNAVAILABLE);
+        expect(JSON.parse(body)).toEqual({
+            error: { code: "FIRESTORE_QUOTA_EXCEEDED" },
+        });
+        expect(body).not.toContain("Quota exceeded");
+        expect(handler).not.toHaveBeenCalled();
+    });
+
+    it("answers 503 when the handler's own read runs out of quota", async () => {
+        const response = await requireSessionApi(() =>
+            Promise.reject(firestoreQuotaError())
+        )(request("GET"));
+
+        expect(response.status).toBe(HTTP_STATUS.SERVICE_UNAVAILABLE);
+    });
+
+    it("lets any other error through", async () => {
+        findByReferenceIdMock.mockRejectedValue(new Error("boom"));
+
+        await expect(call(request("GET"))).rejects.toThrow("boom");
+    });
+});
+
+describe("requireSessionApi profile cache", () => {
+    const GUARD_TTL_MS = 60_000;
+
+    beforeEach(() => {
+        vi.useFakeTimers({
+            now: new Date("2026-11-29T20:00:00.000Z"),
+            toFake: ["Date"],
+        });
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    it("reads the profile once per minute on the same instance", async () => {
+        await call(request("GET"));
+        await call(request("GET"));
+        expect(findByReferenceIdMock).toHaveBeenCalledTimes(1);
+
+        vi.advanceTimersByTime(GUARD_TTL_MS + 1);
+        await call(request("GET"));
+        expect(findByReferenceIdMock).toHaveBeenCalledTimes(2);
+    });
+
+    it("reads again after the profile is written on this instance", async () => {
+        await call(request("GET"));
+        invalidateProfile(OWNER_PROFILE.id);
+        await call(request("GET"));
+
+        expect(findByReferenceIdMock).toHaveBeenCalledTimes(2);
+    });
+
+    it("never caches a missing profile", async () => {
+        findByReferenceIdMock.mockResolvedValue(null);
+
+        await call(request("GET"));
+        await call(request("GET"));
+
+        expect(findByReferenceIdMock).toHaveBeenCalledTimes(2);
     });
 });

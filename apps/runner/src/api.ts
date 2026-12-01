@@ -1,13 +1,22 @@
 import type {
+    RunKind,
+    RunnerClaimRequest,
     RunnerClaimResult,
     RunnerFinishInput,
     RunnerFinishResult,
     RunnerHeartbeatResult,
     RunnerRegisterResult,
 } from "@repo/kanban-contract";
+import { RUN_KINDS } from "./job.ts";
 
 export const isUnauthorized = (error: unknown): error is ApiError =>
     error instanceof ApiError && error.status === HTTP_UNAUTHORIZED;
+
+/** Copy of `FIRESTORE_QUOTA_EXCEEDED` from `@repo/kanban-contract` (see `config.ts`). */
+export const FIRESTORE_QUOTA_EXCEEDED = "FIRESTORE_QUOTA_EXCEEDED";
+
+export const isFirestoreQuotaExceeded = (error: unknown): boolean =>
+    error instanceof ApiError && error.code === FIRESTORE_QUOTA_EXCEEDED;
 
 export class ApiError extends Error {
     readonly status: number;
@@ -77,14 +86,24 @@ export function registerRunner(
     });
 }
 
+/** What the runner tells the board on every poll, so it only gets the runs it knows how to run. */
+export function claimRequest(version: string | null): RunnerClaimRequest {
+    return {
+        ...(version === null ? {} : { version }),
+        kinds: [...RUN_KINDS] as RunKind[],
+    };
+}
+
 export function createRunnerApi(
     apiUrl: string,
     token: string,
-    fetchImpl: Fetch = fetch
+    fetchImpl: Fetch = fetch,
+    version: string | null = null
 ): RunnerApi {
     const base = trim(apiUrl);
+    const claimBody = claimRequest(version);
     return {
-        claim: () => call(fetchImpl, `${base}/runner/claim`, token, {}),
+        claim: () => call(fetchImpl, `${base}/runner/claim`, token, claimBody),
         heartbeat: (runId, turns) =>
             call(
                 fetchImpl,

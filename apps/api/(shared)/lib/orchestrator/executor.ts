@@ -1,7 +1,11 @@
 import { isEmulated } from "@repo/auth/emulator";
 import type { StageExecutor, StageExecutorKind } from "@repo/kanban-contract";
 import db from "@/(shared)/infra/database";
+import { issueRunToken } from "@/(shared)/lib/agent-contract/run-token";
 import { cardEventRepository } from "@/(shared)/repositories/card-event.repository";
+import { credentialRepository } from "@/(shared)/repositories/credential.repository";
+import { cloudSettings } from "./cloud-config";
+import { createCloudExecutor } from "./cloud-executor";
 import {
     claimOutcome,
     createFakeExecutor,
@@ -29,6 +33,25 @@ async function claimFromScript(
 
 let fakeExecutor: StageExecutor | null = null;
 const localExecutor = createLocalExecutor();
+let cloudExecutor: StageExecutor | null = null;
+
+function getCloudExecutor(): StageExecutor | null {
+    const settings = cloudSettings();
+    if (settings === null) {
+        return null;
+    }
+    const { key, apiUrl } = settings;
+    cloudExecutor ??= createCloudExecutor({
+        openTask: (owner) => credentialRepository.openScheduledTask(owner, key),
+        issueToken: issueRunToken,
+        recordCheck: (owner, status, now) =>
+            credentialRepository.recordCheck(owner, status, now),
+        fetch: (...args) => fetch(...args),
+        apiUrl,
+        now: () => new Date(),
+    });
+    return cloudExecutor;
+}
 
 export function getStageExecutor(
     kind: StageExecutorKind
@@ -36,12 +59,18 @@ export function getStageExecutor(
     if (kind === "local") {
         return localExecutor;
     }
+    if (kind === "cloud") {
+        return getCloudExecutor();
+    }
     if (!isEmulated()) {
         return null;
     }
     fakeExecutor ??= createFakeExecutor({
         claim: claimFromScript,
         async note(input, markdown) {
+            if (input.kind === "discovery") {
+                return;
+            }
             await cardEventRepository.appendAgentEvent(
                 { id: input.cardId },
                 {

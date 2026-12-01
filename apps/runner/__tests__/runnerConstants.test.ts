@@ -1,0 +1,33 @@
+import {
+    FIRESTORE_QUOTA_EXCEEDED as BOARD_QUOTA_CODE,
+    RUN_KINDS as BOARD_RUN_KINDS,
+    RUNNER_HEARTBEAT_MS,
+    RUNNER_IDLE_AFTER_MS,
+    RUNNER_IDLE_POLL_MS,
+    RUNNER_POLL_MS,
+} from "@repo/kanban-contract";
+import { describe, expect, it } from "vitest";
+import { FIRESTORE_QUOTA_EXCEEDED } from "../src/api.ts";
+import { RUN_KINDS } from "../src/job.ts";
+import { IDLE_AFTER_MS, IDLE_POLL_MS, POLL_MS } from "../src/poll.ts";
+import { DEFAULT_HEARTBEAT_MS } from "../src/supervisor.ts";
+
+describe("copies of the board contract", () => {
+    it("polls and backs off on the intervals the board expects", () => {
+        expect(POLL_MS).toBe(RUNNER_POLL_MS);
+        expect(IDLE_POLL_MS).toBe(RUNNER_IDLE_POLL_MS);
+        expect(IDLE_AFTER_MS).toBe(RUNNER_IDLE_AFTER_MS);
+    });
+
+    it("sends the heartbeat on the interval the board expects", () => {
+        expect(DEFAULT_HEARTBEAT_MS).toBe(RUNNER_HEARTBEAT_MS);
+    });
+
+    it("recognizes the board's quota error code", () => {
+        expect(FIRESTORE_QUOTA_EXCEEDED).toBe(BOARD_QUOTA_CODE);
+    });
+
+    it("accepts the run kinds the board dispatches", () => {
+        expect([...RUN_KINDS]).toEqual([...BOARD_RUN_KINDS]);
+    });
+});

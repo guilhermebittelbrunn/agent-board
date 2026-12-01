@@ -1,11 +1,11 @@
 # Plano: status traduzidos, specs entregues em Concluído e modo lista no board
 
-Spec de origem: [`specs/features/melhorar-a-organizacao-de-status.md`](../../../../specs/features/melhorar-a-organizacao-de-status.md).
+Spec de origem: [`docs/features/melhorar-a-organizacao-de-status/spec.md`](../spec.md).
 O card veio do board dentro de um ciclo, então `proposed` vale como `approved`. Problema, corte de MVP e as
 quatro perguntas respondidas na spec são decisão de produto e não foram reabertos aqui. Este plano parte de
 `main` em `80e9c15`.
 
-Contende com [`backlog-approval`](../../../../specs/features/backlog-approval.md), que planeja o mesmo
+Contende com [`backlog-approval`](../../backlog-approval/spec.md), que planeja o mesmo
 "status de entregue (padrão `done`)" no bloco `backlog`. O campo, a função `isSpecDelivered` e a lista de
 status de spec nascem aqui no `@repo/kanban-contract` com nomes que aquela spec pode usar sem mudança (ver
 "Riscos").

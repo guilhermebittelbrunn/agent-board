@@ -40,8 +40,13 @@ vi.mock("@/(shared)/repositories/card.repository", () => ({
     ),
 }));
 
-const { isDraftSlugFree, planSpecApproval, slugFromRequest, titleFromRequest } =
-    await import("@/(shared)/lib/spec-draft");
+const {
+    createSpecDraft,
+    isDraftSlugFree,
+    planSpecApproval,
+    slugFromRequest,
+    titleFromRequest,
+} = await import("@/(shared)/lib/spec-draft");
 
 const BOARD_ID = "agent-board-demo--sample-app";
 const parsed = parseBoardConfig(SAMPLE_BOARD_CONFIGS.valid);
@@ -208,5 +213,59 @@ describe("planSpecApproval", () => {
         expect(plan("---\nid: other\nstatus: proposed\n---\n")).toMatchObject({
             code: "CARD_SPEC_DRAFT_INVALID",
         });
+    });
+});
+
+describe("createSpecDraft from a discovery proposal", () => {
+    const by = { userId: "u1", login: "octo" };
+    const create = (extra: Record<string, unknown> = {}) =>
+        createSpecDraft({
+            board,
+            text: "---\nid: csv-export-alerts\n---\n# Alertas",
+            attachments: [],
+            by,
+            github,
+            now: NOW,
+            ...extra,
+        });
+
+    it("starts from the proposal's slug and keeps its title instead of the first line of the spec", async () => {
+        const created = await create({
+            slugBase: "csv-export-alerts",
+            title: "Alertas de exportação",
+            proposal: { discoveryId: "d1", proposalId: "p1", refine: true },
+        });
+
+        expect(created.ok).toBe(true);
+        if (!created.ok) {
+            return;
+        }
+        expect(created.card.slug).toBe("csv-export-alerts");
+        expect(created.card.title).toBe("Alertas de exportação");
+        expect(created.card.request?.proposal).toEqual({
+            discoveryId: "d1",
+            proposalId: "p1",
+            refine: true,
+        });
+    });
+
+    it("takes the next suffix when the proposal's slug is taken", async () => {
+        cards.seed(BOARD_ID, "csv-export-alerts");
+
+        const created = await create({ slugBase: "csv-export-alerts" });
+
+        expect(created.ok && created.card.slug).toBe("csv-export-alerts-2");
+    });
+
+    it("keeps the old behavior without a proposal", async () => {
+        const created = await create({ text: "Alertas por e-mail do board" });
+
+        expect(created.ok).toBe(true);
+        if (!created.ok) {
+            return;
+        }
+        expect(created.card.slug).toBe("alertas-por-e-mail-do");
+        expect(created.card.title).toBe("Alertas por e-mail do board");
+        expect(created.card.request?.proposal).toBeNull();
     });
 });

@@ -8,6 +8,7 @@ import {
     RUN_SECRET,
     RUN_SECRET_LENGTH,
 } from "./agentRunFixtures";
+import { firestoreQuotaError } from "./firestoreFixtures";
 import {
     HALF_MINUTE_MS,
     isoBefore,
@@ -37,6 +38,15 @@ const {
     findBoardMock: vi.fn(),
     appendAgentEventMock: vi.fn(),
     tickMock: vi.fn(),
+}));
+
+vi.mock("@/(shared)/repositories/discovery.repository", () => ({
+    discoveryRepository: {
+        findById: vi.fn(),
+        listByBoard: vi.fn(),
+        addProposal: vi.fn(),
+        updateProposal: vi.fn(),
+    },
 }));
 
 vi.mock("@/(shared)/lib/orchestrator/tick-safely", () => ({
@@ -103,7 +113,6 @@ function request(
     } as unknown as NextRequest;
 }
 
-const noParams = { params: Promise.resolve({}) };
 const runParams = (runId = "run1") => ({ params: Promise.resolve({ runId }) });
 
 async function errorCode(response: Response): Promise<string> {
@@ -183,22 +192,22 @@ describe("POST /runner/register", () => {
 
 describe("runner guard", () => {
     it("refuses a call without a token, before reading anything", async () => {
-        const response = await CLAIM(request({}, null), noParams);
+        const response = await CLAIM(request({}, null));
 
         expect(response.status).toBe(HTTP_STATUS.UNAUTHORIZED);
         expect(response.headers.get("WWW-Authenticate")).toBe("Bearer");
         expect(await errorCode(response)).toBe("RUNNER_TOKEN_INVALID");
+        expect(claimNextMock).not.toHaveBeenCalled();
         expect(findWithTokenMock).not.toHaveBeenCalled();
     });
 
     it("refuses a run token where a runner token is expected", async () => {
         const response = await CLAIM(
-            request({}, `Bearer kbr_run1_${RUN_SECRET}`),
-            noParams
+            request({}, `Bearer kbr_run1_${RUN_SECRET}`)
         );
 
         expect(await errorCode(response)).toBe("RUNNER_TOKEN_INVALID");
-        expect(findWithTokenMock).not.toHaveBeenCalled();
+        expect(claimNextMock).not.toHaveBeenCalled();
     });
 
     it("refuses a wrong secret like a missing runner", async () => {
@@ -207,10 +216,10 @@ describe("runner guard", () => {
             tokenHash: hashRunSecretForTest("B".repeat(RUN_SECRET_LENGTH)),
         });
 
-        const response = await CLAIM(request(), noParams);
+        const response = await HEARTBEAT(request({ turns: 1 }), runParams());
 
         expect(await errorCode(response)).toBe("RUNNER_TOKEN_INVALID");
-        expect(claimNextMock).not.toHaveBeenCalled();
+        expect(recordTurnsMock).not.toHaveBeenCalled();
     });
 
     it("tells a revoked runner it was revoked", async () => {
@@ -219,25 +228,36 @@ describe("runner guard", () => {
             tokenHash: hashRunSecretForTest(RUN_SECRET),
         });
 
-        const response = await CLAIM(request(), noParams);
+        const response = await HEARTBEAT(request({ turns: 1 }), runParams());
 
         expect(response.status).toBe(HTTP_STATUS.UNAUTHORIZED);
         expect(await errorCode(response)).toBe("RUNNER_REVOKED");
-        expect(claimNextMock).not.toHaveBeenCalled();
+        expect(recordTurnsMock).not.toHaveBeenCalled();
     });
 
     it("writes the last contact only every 30 s", async () => {
-        claimNextMock.mockResolvedValue(null);
+        recordTurnsMock.mockResolvedValue({ ok: true, run: runFixture() });
 
-        await CLAIM(request(), noParams);
+        await HEARTBEAT(request({ turns: 1 }), runParams());
         expect(touchMock).not.toHaveBeenCalled();
 
         findWithTokenMock.mockResolvedValue({
             runner: runnerFixture({ lastSeenAt: isoBefore(HALF_MINUTE_MS) }),
             tokenHash: hashRunSecretForTest(RUN_SECRET),
         });
-        await CLAIM(request(), noParams);
+        await HEARTBEAT(request({ turns: 1 }), runParams());
         expect(touchMock).toHaveBeenCalledWith("runnerA", NOW);
+    });
+
+    it("answers 503 FIRESTORE_QUOTA_EXCEEDED when the runner read runs out of quota", async () => {
+        findWithTokenMock.mockRejectedValue(firestoreQuotaError());
+
+        const response = await HEARTBEAT(request({ turns: 1 }), runParams());
+
+        expect(response.status).toBe(HTTP_STATUS.SERVICE_UNAVAILABLE);
+        expect(await response.json()).toEqual({
+            error: { code: "FIRESTORE_QUOTA_EXCEEDED" },
+        });
     });
 });
 
@@ -245,9 +265,86 @@ describe("POST /runner/claim", () => {
     it("answers job: null when there is nothing to run or the runner is busy", async () => {
         claimNextMock.mockResolvedValue(null);
 
-        const response = await CLAIM(request(), noParams);
+        const response = await CLAIM(request());
 
         expect(await response.json()).toEqual({ data: { job: null } });
+    });
+
+    it("leaves the token check to the claim transaction, without reading the runner before", async () => {
+        claimNextMock.mockResolvedValue(null);
+
+        await CLAIM(request());
+
+        expect(findWithTokenMock).not.toHaveBeenCalled();
+        expect(touchMock).not.toHaveBeenCalled();
+        const [credential] = claimNextMock.mock.calls[0] as [
+            {
+                runnerId: string;
+                matches: (tokenHash: string | null) => boolean;
+            },
+        ];
+        expect(credential.runnerId).toBe("runnerA");
+        expect(credential.matches(hashRunSecretForTest(RUN_SECRET))).toBe(true);
+        expect(
+            credential.matches(
+                hashRunSecretForTest("B".repeat(RUN_SECRET_LENGTH))
+            )
+        ).toBe(false);
+        expect(credential.matches(null)).toBe(false);
+    });
+
+    it("passes the version and kinds the runner reports; an empty body reads as a card-only runner", async () => {
+        claimNextMock.mockResolvedValue(null);
+
+        await CLAIM(
+            request({ version: "abc1234", kinds: ["card", "discovery"] })
+        );
+        await CLAIM(request());
+
+        expect(claimNextMock.mock.calls[0]?.[3]).toEqual({
+            version: "abc1234",
+            kinds: ["card", "discovery"],
+        });
+        expect(claimNextMock.mock.calls[1]?.[3]).toEqual({
+            version: null,
+            kinds: ["card"],
+        });
+    });
+
+    it("answers 400 VALIDATION_FAILED for a kind the board does not know", async () => {
+        const response = await CLAIM(request({ kinds: ["deploy"] }));
+
+        expect(response.status).toBe(HTTP_STATUS.BAD_REQUEST);
+        expect(await errorCode(response)).toBe("VALIDATION_FAILED");
+        expect(claimNextMock).not.toHaveBeenCalled();
+    });
+
+    it("answers 401 RUNNER_TOKEN_INVALID when the transaction refuses the secret", async () => {
+        claimNextMock.mockResolvedValue({ refused: "RUNNER_TOKEN_INVALID" });
+
+        const response = await CLAIM(request());
+
+        expect(response.status).toBe(HTTP_STATUS.UNAUTHORIZED);
+        expect(response.headers.get("WWW-Authenticate")).toBe("Bearer");
+        expect(await errorCode(response)).toBe("RUNNER_TOKEN_INVALID");
+    });
+
+    it("answers 401 RUNNER_REVOKED for a revoked runner", async () => {
+        claimNextMock.mockResolvedValue({ refused: "RUNNER_REVOKED" });
+
+        const response = await CLAIM(request());
+
+        expect(response.status).toBe(HTTP_STATUS.UNAUTHORIZED);
+        expect(await errorCode(response)).toBe("RUNNER_REVOKED");
+    });
+
+    it("answers 503 FIRESTORE_QUOTA_EXCEEDED when the claim runs out of quota", async () => {
+        claimNextMock.mockRejectedValue(firestoreQuotaError());
+
+        const response = await CLAIM(request());
+
+        expect(response.status).toBe(HTTP_STATUS.SERVICE_UNAVAILABLE);
+        expect(await errorCode(response)).toBe("FIRESTORE_QUOTA_EXCEEDED");
     });
 
     it("hands over the job with the repository, install and the run token", async () => {
@@ -256,7 +353,7 @@ describe("POST /runner/claim", () => {
             token: `kbr_run1_${RUN_SECRET}`,
         });
 
-        const response = await CLAIM(request(), noParams);
+        const response = await CLAIM(request());
         const { data } = (await response.json()) as {
             data: { job: Record<string, unknown> };
         };
@@ -273,6 +370,70 @@ describe("POST /runner/claim", () => {
             runToken: `kbr_run1_${RUN_SECRET}`,
         });
         expect(JSON.stringify(data)).not.toContain(TOKEN);
+        expect(data.job).toMatchObject({ kind: "card", discovery: null });
+    });
+
+    it("hands a discovery over with the discovery id as the target and no slug", async () => {
+        const { discoveryRepository } = await import(
+            "@/(shared)/repositories/discovery.repository"
+        );
+        vi.mocked(discoveryRepository.findById).mockResolvedValue({
+            id: "d1",
+            sources: ["code", "backlog"],
+        } as never);
+        claimNextMock.mockResolvedValue({
+            run: runFixture({
+                runnerId: "runnerA",
+                kind: "discovery",
+                discoveryId: "d1",
+                cardId: "",
+                slug: "",
+                stageKey: "spec",
+                command: "/spec",
+                branch: "discovery/d1",
+            }),
+            token: `kbr_run1_${RUN_SECRET}`,
+        });
+
+        const response = await CLAIM(request());
+        const { data } = (await response.json()) as {
+            data: { job: Record<string, unknown> };
+        };
+
+        expect(data.job).toMatchObject({
+            kind: "discovery",
+            cardId: "d1",
+            slug: "",
+            command: "/spec",
+            discovery: { webSearch: false },
+        });
+    });
+
+    it("tells the runner web search is on only when the discovery asked for it", async () => {
+        const { discoveryRepository } = await import(
+            "@/(shared)/repositories/discovery.repository"
+        );
+        vi.mocked(discoveryRepository.findById).mockResolvedValue({
+            id: "d1",
+            sources: ["code", "web"],
+        } as never);
+        claimNextMock.mockResolvedValue({
+            run: runFixture({
+                runnerId: "runnerA",
+                kind: "discovery",
+                discoveryId: "d1",
+                cardId: "",
+                slug: "",
+            }),
+            token: `kbr_run1_${RUN_SECRET}`,
+        });
+
+        const response = await CLAIM(request());
+        const { data } = (await response.json()) as {
+            data: { job: { discovery: { webSearch: boolean } } };
+        };
+
+        expect(data.job.discovery.webSearch).toBe(true);
     });
 });
 
@@ -336,6 +497,24 @@ describe("POST /runner/runs/[runId]/finish", () => {
         expect(write.type).toBe("update");
         expect(write.runId).toBe("run1");
         expect(write.markdown).toContain("terminou em 12 min · 84 turnos");
+    });
+
+    it("writes no timeline note for a discovery run, which has no card", async () => {
+        finishRunMock.mockResolvedValue({
+            ok: true,
+            run: runFixture({
+                runnerId: "runnerA",
+                kind: "discovery",
+                discoveryId: "d1",
+                cardId: "",
+            }),
+            recorded: true,
+        });
+
+        const response = await FINISH(request(finish), runParams());
+
+        expect(await response.json()).toEqual({ data: { recorded: true } });
+        expect(appendAgentEventMock).not.toHaveBeenCalled();
     });
 
     it("closes a cycle run that hit its deadline, and only that", async () => {

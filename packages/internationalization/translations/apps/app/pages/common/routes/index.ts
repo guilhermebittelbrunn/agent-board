@@ -12,7 +12,10 @@ export const commonRoutesTranslations = {
                 cycles: "Ciclos",
                 newCycle: "Novo ciclo",
                 cycle: "Ciclo",
+                discoveries: "Descobertas",
+                discovery: "Descoberta",
             },
         },
+        serviceUnavailable: "Serviço indisponível",
     },
 };

@@ -10,9 +10,34 @@ O board guarda só o SHA-256 do segredo no documento do `run` e compara em tempo
 `run` (`deadlineAt`), e uma emissão nova invalida a anterior.
 
 O runner local recebe o token quando pega o `run` (`POST /runner/claim`, abaixo): o board emite o token na mesma
-transação que marca o `run` como dele, e o runner o passa à sessão em `KANBAN_RUN_TOKEN`. O disparo da nuvem ainda
-não existe. No emulador, `pnpm --filter api agent-token <boardId> <slug>` emite um token à mão com `issueRunToken`
+transação que marca o `run` como dele, e o runner o passa à sessão em `KANBAN_RUN_TOKEN`. Na nuvem, o board emite o
+token no disparo (`issueRunToken`) e o envia no texto da tarefa agendada, descrito abaixo. No emulador, `pnpm --filter api agent-token <boardId> <slug>` emite um token à mão com `issueRunToken`
 (ver `docs/SETUP.md`).
+
+### Disparo da nuvem
+
+Quando quem disparou não tem runner online, a etapa aceita `cloud` e a pessoa cadastrou a tarefa agendada daquela
+etapa, o board faz `POST` na Fire URL dela (`https://api.anthropic.com/v1/claude_code/routines/<trig_id>/fire`) com
+o token da tarefa em `Authorization: Bearer`. O header `anthropic-beta` e a versão da API ficam só em
+`apps/api/(shared)/lib/orchestrator/cloud-executor.ts`. O corpo é `{ "text": "<json>" }`, e o JSON tem exatamente
+estes campos, nesta ordem (`buildScheduledTaskFireText`, em `@repo/kanban-contract`):
+
+`v`, `apiUrl`, `runToken`, `cardId`, `slug`, `stage`, `command`, `branch`, `baseBranch`, `model`, `effort`, `cycleId`.
+
+Spec, comentários e respostas do card nunca vão no texto; a sessão os lê pelo `get_card`. O prompt da tarefa
+(`SCHEDULED_TASK_PROMPT`) manda ler só esses campos, chamar as ferramentas por `POST <apiUrl>/agent/tools/<nome>` com
+o `runToken`, fazer commit e push só na `branch` e enviar prints por `POST <apiUrl>/agent/artifacts`. A resposta 2xx
+traz `claude_code_session_url`, que o board guarda em `run.sessionUrl`.
+
+| Resposta do `/fire` | `endReason` do `run` | Retentativa |
+|---------------------|----------------------|-------------|
+| 2xx | segue `running` | |
+| 401, 403, 404 | `cloud_unauthorized` (a credencial fica `rejected`) | não |
+| 429 | `cloud_rate_limited` | não |
+| 5xx, timeout de 10 s, erro de rede, credencial que sumiu | `dispatch_failed` | sim |
+
+O board não para a sessão da Anthropic: parar o `run` fecha o token, e a sessão passa a receber
+`409 AGENT_RUN_CLOSED`.
 
 Quando o `run` fecha (`complete_stage`, parada, tempo limite ou falha no despacho), o token deixa de servir: um
 `complete_stage` repetido devolve `{ "ignored": true }` sem efeito, e qualquer outra ferramenta recebe
@@ -23,6 +48,7 @@ Quando o `run` fecha (`complete_stage`, parada, tempo limite ou falha no despach
 | Rota | O que faz |
 |------|-----------|
 | `POST /agent/tools/<ferramenta>` | Uma ferramenta por chamada; o corpo é a entrada dela. Responde `200 { "data": … }` ou `{ "error": { "code" } }` |
+| `POST /agent/artifacts` | Envia um print da etapa ao card do `run` em `multipart/form-data`. Detalhes em [Prints da etapa](#prints-da-etapa) |
 | `POST /mcp` | Servidor MCP `kanban` em Streamable HTTP: uma mensagem JSON-RPC por POST, resposta `application/json`, sem sessão e sem SSE |
 | `GET /mcp`, `DELETE /mcp` | `405`: não há stream avulso nem sessão para encerrar |
 
@@ -54,11 +80,18 @@ pessoas diferentes que saem do mesmo endereço não dividem o mesmo balde.
 | `post_update` | `cardId`, `stage`, `markdown` | Adiciona um evento à linha do tempo do card |
 | `ask` | `cardId`, `stage`, `questions[]` (1–4, cada uma com 2–4 opções e recomendação opcional; pergunta até 1.000 caracteres, cabeçalho até 24, rótulo da opção até 120, descrição até 500) | Guarda as perguntas; o card mostra o selo *aguardando você* |
 | `attach_artifact` | `cardId`, `stage`, `path` (relativo à raiz do repositório, até 1.024 caracteres, sem `..`), `commitSha` | Liga um arquivo versionado (plano, handoff, revisão, critérios) ao card |
-| `complete_stage` | `cardId`, `stage`, `outcome`, `summary`, `decisions?` (até 20; cada uma com `decision` até 500 caracteres, `rule` ∈ `policy` · `spec` · `repo_pattern` · `least_impact` e `product`) | Encerra a execução; o orquestrador aplica `resolveTransition` com o `outcome`. As decisões ficam no evento `report` e aparecem na tela do ciclo, as de `product: true` em "Para revisar" |
+| `complete_stage` | `cardId`, `stage`, `outcome`, `summary`, `runnerExit?` (preenchido só pelo runner, para o board distinguir o limite de turnos), `decisions?` (até 20; cada uma com `decision` até 500 caracteres, `rule` ∈ `policy` · `spec` · `repo_pattern` · `least_impact` e `product`) | Encerra a execução; o orquestrador aplica `resolveTransition` com o `outcome`. As decisões ficam no evento `report` e aparecem na tela do ciclo, as de `product: true` em "Para revisar" |
 | `get_attachment` | `cardId`, `stage`, `attachmentId` (UUID) | Devolve um arquivo anexado ao pedido do card (`request.attachments` do `get_card`). Só acha anexos do próprio card |
+| `get_discovery` | `discoveryId` | Só numa execução de descoberta. Devolve as fontes, o foco, o contexto, a quantidade pedida, se a pesquisa na web está ligada, as propostas já enviadas por esta descoberta e as decididas (aceitas ou descartadas, com o motivo) de todo o board |
+| `propose_spec` | `discoveryId`, `slug`, `title` (até 140), `summary` (até 400), `specMarkdown` (até 10.000), `value`, `effort`, `dependsOn?` (até 10), `evidence[]` (1–6; cada uma com `kind` ∈ `code` · `backlog` · `web`, `text` até 500, `ref?` e, em `web`, de 1 a 5 URLs http/https) | Só numa execução de descoberta. Grava a proposta como `pending`. A API recusa a que passa da quantidade pedida, a que repete (pelo slug ou pelo título normalizado) outra da descoberta ou uma já aceita ou descartada no board, e a que cita evidência `web` sem `web` nas fontes |
 | `create_card` | `boardId`, `title`, `specMarkdown`, `parentCardId?` | Ainda não disponível: valida e confere o board, e responde `501 AGENT_TOOL_NOT_AVAILABLE`. Cards nascem da sincronização das specs do repositório, e um card sem arquivo de spec ficaria órfão |
 
 `outcome` ∈ `success` · `needs_input` · `needs_rework` · `failed`.
+
+Numa execução de descoberta (`/spec --board <id>` sem slug) o token alcança só aquela descoberta: valem
+`get_discovery`, `propose_spec` e `complete_stage`, e neste último `cardId` é o id da descoberta e `stage` é
+`spec`. As outras ferramentas respondem `501 AGENT_TOOL_NOT_AVAILABLE`, e o token de um card também recebe
+essa resposta nas duas ferramentas de descoberta.
 
 ### Respostas
 
@@ -66,8 +99,10 @@ Os tipos estão em `packages/kanban-contract/src/agentResults.ts`.
 
 | Ferramenta | `data` |
 |------------|--------|
-| `get_card` | `AgentCardView`: `card` (id, slug, título, coluna, etapa, estado, voltas, branch), `run` (id, etapa, comando, modelo, esforço, turnos, branch, prazo), `repository` (dono, nome, branch base), `spec` (caminho, ref, sha e corpo sem frontmatter; `null` nos dois últimos se o GitHub não respondeu), `request` (o pedido escrito no board, com os anexos sem o caminho no bucket; `null` para card do repositório), `pendingAsk`, `answers` (respostas de pessoas com a pergunta que fecham, de todas as etapas), `artifacts` e `pullRequest` (`number`, `url`, `draft`, `state` da PR que o board abriu para o card; `null` antes da etapa de PR). `card.cycleId` vem preenchido quando a etapa roda dentro de um ciclo. `card.specApproval` (`login`, `at`, `sha`; `null` sem aprovação) diz que a spec foi aprovada no board, e o `/analyze` trata `proposed` como `approved` quando ele existe. `card.origin` diz se o card nasceu no board (`board`) ou na sincronização (`repository`), e `spec.ref` é a branch onde a spec está: a do card para um rascunho ou card aprovado ainda não mergeado |
+| `get_card` | `AgentCardView`: `card` (id, slug, título, coluna, etapa, estado, voltas, branch), `run` (id, etapa, comando, modelo, esforço, turnos, branch, prazo), `repository` (dono, nome, branch base), `spec` (caminho, ref, sha e corpo sem frontmatter; `null` nos dois últimos se o GitHub não respondeu), `request` (o pedido escrito no board, com os anexos sem o caminho no bucket; `null` para card do repositório), `pendingAsk`, `answers` (respostas de pessoas com a pergunta que fecham, de todas as etapas), `artifacts` e `pullRequest` (`number`, `url`, `draft`, `state` da PR que o board abriu para o card; `null` antes da etapa de PR). Numa execução disparada pelo botão "Resolver conflitos" (`pr_conflict`), `run.command` é o `onConflict` da etapa de PR. `card.cycleId` vem preenchido quando a etapa roda dentro de um ciclo. `card.specApproval` (`login`, `at`, `sha`; `null` sem aprovação) diz que a spec foi aprovada no board, e o `/analyze` trata `proposed` como `approved` quando ele existe. `card.origin` diz se o card nasceu no board (`board`) ou na sincronização (`repository`), e `spec.ref` é a branch onde a spec está: a do card para um rascunho ou card aprovado ainda não mergeado |
 | `get_attachment` | `AgentAttachmentContent`: id, nome, tipo, tamanho e `base64`. Pelo MCP, imagem volta como conteúdo `image`, texto como `text` e PDF como `resource` com `blob` |
+| `get_discovery` | `AgentDiscoveryView`: `discovery` (id, fontes, foco, contexto, quantidade, `webSearch`), `run`, `repository`, `proposed` (slug e título das propostas desta descoberta) e `decided` (slug, título, `status` e motivo das decididas no board) |
+| `propose_spec` | `{ "proposalId", "remaining" }` |
 | `post_update`, `ask`, `attach_artifact` | `{ "eventId" }` |
 | `complete_stage` | `{ "ignored" }`: `true` quando o `run` já tinha fechado |
 
@@ -82,12 +117,54 @@ Os tipos estão em `packages/kanban-contract/src/agentResults.ts`.
 | `AGENT_STAGE_MISMATCH` | 403 | `stage` diferente da etapa do `run` |
 | `AGENT_RUN_CLOSED` | 409 | Qualquer ferramenta menos `complete_stage` depois de o `run` fechar |
 | `AGENT_ASK_IN_CYCLE` | 409 | `ask` num `run` de ciclo: ninguém responde antes de o ciclo terminar, então o agente decide e registra em `decisions` |
-| `AGENT_TOOL_NOT_AVAILABLE` | 501 | `create_card` |
+| `AGENT_TOOL_NOT_AVAILABLE` | 501 | `create_card`; as ferramentas de card numa execução de descoberta; as de descoberta numa execução de card |
+| `AGENT_DISCOVERY_MISMATCH` | 403 | `discoveryId` de outra execução |
+| `AGENT_PROPOSAL_LIMIT_REACHED` | 409 | `propose_spec` depois de a descoberta ter recebido a quantidade pedida |
+| `AGENT_PROPOSAL_REPEATED` | 409 | `propose_spec` com slug ou título que repete uma proposta da descoberta ou uma já decidida no board |
+| `AGENT_PROPOSAL_EVIDENCE_NOT_ALLOWED` | 422 | `propose_spec` com evidência `web` numa descoberta sem `web` nas fontes |
 | `AGENT_ATTACHMENT_NOT_FOUND` | 404 | `get_attachment` com id que não está no pedido do card, ou objeto que sumiu do bucket |
-| `STORAGE_NOT_CONFIGURED` | 503 | `get_attachment` sem Cloud Storage configurado |
+| `STORAGE_NOT_CONFIGURED` | 503 | `get_attachment` ou `POST /agent/artifacts` sem Cloud Storage configurado |
 | `VALIDATION_FAILED` | 400/413 | Entrada fora do schema ou acima de 100 KiB |
 | `CARD_STAGE_NOT_FOUND`, `CARD_ARTIFACT_PATH_INVALID` | 404, 422 | Etapa fora do `board.yml`; caminho de artefato com `..`, barra inicial ou `\` |
-| `BOARD_NOT_FOUND`, `CARD_NOT_FOUND` | 404 | O board ou o card do `run` sumiu |
+| `AGENT_ARTIFACT_TOO_LARGE` | 413 | Print acima de 3 MiB em `POST /agent/artifacts` |
+| `AGENT_ARTIFACT_TYPE_NOT_ALLOWED` | 415 | Print que não é PNG, JPEG nem WebP (o tipo vem dos bytes) |
+| `AGENT_ARTIFACT_LIMIT_REACHED` | 409 | O `run` já enviou 12 prints |
+| `UPLOAD_FILE_MISSING`, `UPLOAD_FAILED` | 400, 503 | `POST /agent/artifacts` sem o campo `file`, ou o bucket recusou a gravação |
+| `BOARD_NOT_FOUND`, `CARD_NOT_FOUND`, `DISCOVERY_NOT_FOUND` | 404 | O board, o card ou a descoberta do `run` sumiu |
+
+## Prints da etapa
+
+`POST /agent/artifacts` guarda uma imagem do que a etapa construiu e a mostra no card. Usa o mesmo token de
+execução das ferramentas e vale só para um `run` de card: numa descoberta responde `501 AGENT_TOOL_NOT_AVAILABLE`.
+
+```bash
+curl -sS --fail-with-body -H "Authorization: Bearer $KANBAN_RUN_TOKEN" \
+  -F file=@board-claro.png --form-string stage=test --form-string label="Board, tema claro" \
+  "${KANBAN_API_URL%/}/agent/artifacts"
+```
+
+No runner, o agente não chama o `curl`: a sessão de uma etapa de card recebe no `PATH` o script
+`agent-board-upload <arquivo> [legenda]`, escrito pelo runner na pasta da execução com o endereço do board, o
+token e a etapa embutidos, e liberado na lista de permissões no lugar do `curl`. Assim um conteúdo de card que
+tente desviar o agente não consegue mandar arquivo para outro endereço.
+
+| Campo | Regra |
+|-------|-------|
+| `file` | PNG, JPEG ou WebP até 3 MiB (`ARTIFACT_IMAGE_MAX_BYTES`). O tipo vem dos bytes; um `Content-Type` que os contradiz é recusado. Os metadados (EXIF, texto do PNG) são removidos antes de gravar |
+| `stage` | A etapa do `run`; outra responde `403 AGENT_STAGE_MISMATCH` |
+| `label` | Opcional, até 120 caracteres: a tela e o tema, que aparecem como legenda |
+
+A resposta é `201 { "data": { "eventId" } }`. A imagem vai para o Cloud Storage em
+`boards/<boardId>/cards/<cardId>/artifacts/<eventId>.<ext>` e vira um evento `artifact` com `kind: "image"`
+(o `attach_artifact` grava `kind: "file"`; evento antigo sem `kind` é lido como `file`). Cada `run` envia no
+máximo 12 (`ARTIFACT_IMAGES_PER_STAGE`); a contagem fica no próprio card e é conferida na mesma transação que
+grava o evento. O print mais recente vira a capa do card (`CardDTO.coverImage`), mostrada na visão Lista. O
+app recebe links assinados de leitura que valem 12 horas: `previewUrl` nos eventos e `coverImage.url` no card.
+Os dois são assinados ao responder, nunca gravados.
+
+O corpo vai inteiro numa função serverless, que recusa mais de 4,5 MB antes de o handler rodar; o teto de
+3 MiB deixa folga para o envelope do multipart. O `get_card` continua listando só os arquivos versionados em
+`artifacts`.
 
 ## Relatório da etapa
 
@@ -113,7 +190,7 @@ fala com a API em HTTP; os tipos das respostas estão em `packages/kanban-contra
 | Rota | Autenticação | O que faz |
 |------|--------------|-----------|
 | `POST /runner/register` | o código de registro | `{ code, name }` → `{ runnerId, name, token }`. O código é gerado em "Minhas credenciais", vale 10 minutos e serve uma vez |
-| `POST /runner/claim` | `Bearer kbl_…` | Atualiza o último contato e devolve `{ job }` com o próximo `run` local de quem registrou o runner, ou `{ job: null }` |
+| `POST /runner/claim` | `Bearer kbl_…` | `{ version?, kinds? }` → `{ job }` com o próximo `run` local de quem registrou o runner, de um tipo que está em `kinds`, ou `{ job: null }`. Atualiza o último contato |
 | `POST /runner/runs/<runId>/heartbeat` | `Bearer kbl_…` | `{ turns }` → `{ active }`. `active: false` quer dizer que o `run` foi parado no board e o runner encerra a sessão |
 | `POST /runner/runs/<runId>/finish` | `Bearer kbl_…` | `{ turns, durationMs, exit, sessionId? }`. Libera o runner e grava na linha do tempo quanto a etapa levou. Repetido, não grava nada |
 
@@ -126,18 +203,28 @@ Regras que o board aplica:
 - Um runner só recebe `run` disparado por quem o registrou, e um de cada vez; as duas checagens rodam dentro da
   transação do `claim`.
 - O executor de cada `run` é escolhido no momento em que ele sai da fila, entre os que a etapa aceita no `runners` do
-  `board.yml`: `local` se a etapa aceita o runner local e quem disparou tem um runner com contato no último minuto, o
+  `board.yml`: `local` se a etapa aceita o runner local e quem disparou tem um runner com contato nos últimos 3 minutos, o
   executor de teste no emulador (que faz as vezes do local e da nuvem), ou nenhum. Sem executor, o `run` termina com
   `no_credential` quando a etapa não aceita o runner local e com `no_runner` quando um runner online serviria. Um
-  `run` local que nenhum runner pegou em 2 minutos também termina com `no_runner`. O disparo faz a mesma escolha antes
+  `run` local que nenhum runner pegou em 4 minutos também termina com `no_runner`. O disparo faz a mesma escolha antes
   de entrar na fila e recusa com `409 RUN_NO_CREDENTIAL_FOR_STAGE` ou `503 RUN_EXECUTOR_UNAVAILABLE`.
-- "Parar" chega à máquina pelo heartbeat, a cada 15 segundos.
+- "Parar" chega à máquina pelo heartbeat, a cada 30 segundos.
+- O `claim` confere o token do runner na própria transação, sobre a mesma leitura do runner; um poll sem trabalho
+  custa duas leituras. O runner consulta a cada 30 segundos e passa a 2 minutos depois de 5 minutos sem trabalho.
+- No corpo do `claim` o runner diz a versão e os tipos de `run` que sabe rodar (`card`, `discovery`). O board grava
+  os dois no runner só quando mudam e só entrega `run` de um tipo da lista. Um runner anterior a esse corpo manda
+  `{}` e conta como `kinds: ["card"]`: uma descoberta espera por um runner que saiba rodá-la.
+- Quando o runner pega o `run`, o card passa de "esperando runner" para "rodando" (`activeRun.phase`) com o nome do
+  runner, na mesma transação.
+- Uma nova tentativa automática só é entregue depois do `notBefore` dela, e os 4 minutos sem runner contam a partir
+  dele.
 
 O que o runner faz por `run`: clona ou atualiza o repositório, cria um worktree na branch do card, avisa o início com
 `post_update`, roda `environment.install`, roda `claude -p "<comando> <slug> --board <card>"` (com `--cycle <ciclo>` no fim quando o `run` é de um ciclo) com o modelo, o esforço e
 o limite de turnos da etapa, e conta os turnos da sessão principal. Quando a sessão termina sem ter fechado a etapa
 (Ctrl+C, limite de turnos, erro ou saída sem `complete_stage`), o runner chama `complete_stage` com `failed` e o
-motivo. Se o agente já tinha fechado, essa chamada volta `{ "ignored": true }`. Parada no board e prazo vencido são
+motivo. Um trabalho que a versão do runner não sabe validar é recusado antes do git, com `runnerExit: "rejected"`, e o
+board registra `runner_outdated`, que não repete sozinho. Se o agente já tinha fechado, essa chamada volta `{ "ignored": true }`. Parada no board e prazo vencido são
 fechados pelo próprio board. Por último, `finish`, e o worktree é apagado. Um `finish` com `exit: "deadline"` de um
 `run` de ciclo faz o board aplicar o prazo na hora, para o ciclo seguir sem ninguém abrir a tela.
 

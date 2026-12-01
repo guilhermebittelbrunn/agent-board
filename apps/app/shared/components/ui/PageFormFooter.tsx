@@ -2,6 +2,7 @@
 
 import { Button } from "@repo/design-system/components/ui/button";
 import { cn } from "@repo/design-system/lib/utils";
+import { STICKY_ACTION_BAR_CLASS } from "@/shared/components/ui/pageLayout";
 
 export type PageFormFooterProps = {
     cancelLabel: string;
@@ -26,10 +27,7 @@ export function PageFormFooter({
 }: PageFormFooterProps) {
     return (
         <div
-            className={cn(
-                "sticky bottom-0 z-10 mt-4 flex w-full flex-wrap items-center justify-end gap-3 border-border border-t bg-background/95 py-4 backdrop-blur supports-backdrop-filter:bg-background/80",
-                className
-            )}
+            className={cn(STICKY_ACTION_BAR_CLASS, className)}
             data-sticky-action-bar=""
         >
             <Button onClick={onCancel} type="button" variant="outline">

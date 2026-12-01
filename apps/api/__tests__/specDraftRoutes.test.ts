@@ -91,6 +91,12 @@ vi.mock("@/(shared)/lib/github/github-client", () => ({
 vi.mock("@/(shared)/repositories/board.repository", () => ({
     boardRepository: {
         findById: (...args: unknown[]) => findBoardMock(...args),
+        findWithSync: async (...args: unknown[]) => {
+            const board = await findBoardMock(...args);
+            return board
+                ? { board, sync: { revision: null, activeRunCount: null } }
+                : null;
+        },
     },
 }));
 
@@ -387,7 +393,8 @@ describe("POST /boards/[id]/drafts", () => {
         expect(chooseExecutorForMock).toHaveBeenCalledWith(
             PEOPLE.operator.id,
             expect.any(Date),
-            expect.objectContaining({ runners: expect.any(Array) })
+            expect.objectContaining({ runners: expect.any(Array) }),
+            { boardId: expect.any(String), stageKey: "spec" }
         );
     });
 

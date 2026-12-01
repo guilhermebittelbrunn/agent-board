@@ -8,11 +8,14 @@ async function loadRouting() {
 }
 
 describe("resolveAccountTab", () => {
-    it.each(["profile", "preferences"])("aceita a seção %s", async (tab) => {
-        const { resolveAccountTab } = await loadRouting();
+    it.each(["profile", "preferences", "notifications"])(
+        "aceita a seção %s",
+        async (tab) => {
+            const { resolveAccountTab } = await loadRouting();
 
-        expect(resolveAccountTab(tab)).toBe(tab);
-    });
+            expect(resolveAccountTab(tab)).toBe(tab);
+        }
+    );
 
     it.each([null, "", "xyz", "PROFILE", "billing", "privacy", "security"])(
         "cai no perfil quando a URL pede %j",

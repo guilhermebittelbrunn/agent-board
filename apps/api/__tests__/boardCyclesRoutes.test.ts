@@ -33,6 +33,7 @@ const {
     stopRunMock,
     executorChoiceMock,
     runnersMock,
+    notifyCycleFinishedMock,
 } = vi.hoisted(() => ({
     access: { role: "operator" as string },
     cardStore: { current: null as unknown },
@@ -41,6 +42,7 @@ const {
     stopRunMock: vi.fn(),
     executorChoiceMock: vi.fn(),
     runnersMock: vi.fn(),
+    notifyCycleFinishedMock: vi.fn(),
 }));
 
 const parsed = parseBoardConfig(SAMPLE_BOARD_CONFIGS.valid);
@@ -53,6 +55,14 @@ const board = {
     repository: { owner: "agent-board-demo", name: "sample-app" },
     stageSettings: {},
 };
+
+vi.mock("@/(shared)/lib/board-notifications", () => ({
+    notifyStageResult: vi.fn(),
+    notifyDiscoveryFinished: vi.fn(),
+    notifyCycleFinished: (...args: unknown[]) =>
+        notifyCycleFinishedMock(...args),
+    notifyPullRequest: vi.fn(),
+}));
 
 vi.mock("@/app/(guards)/board", () => ({
     requireBoardApi:
@@ -311,6 +321,7 @@ beforeEach(() => {
     executorChoiceMock.mockResolvedValue({ ok: true, executor: "local" });
     runnersMock.mockReset();
     runnersMock.mockResolvedValue([]);
+    notifyCycleFinishedMock.mockReset();
 });
 
 describe("POST /boards/:id/cycles", () => {
@@ -410,6 +421,20 @@ describe("POST /boards/:id/cycles", () => {
             "skipped",
         ]);
         expect(triggerMock).toHaveBeenCalledTimes(1);
+        expect(notifyCycleFinishedMock).toHaveBeenCalledTimes(1);
+        expect(notifyCycleFinishedMock).toHaveBeenCalledWith(
+            expect.objectContaining({ id: BOARD_ID }),
+            expect.objectContaining({
+                status: "stopped",
+                endReason: "item_failed",
+            })
+        );
+    });
+
+    it("does not announce a cycle that is still running", async () => {
+        await create(["alpha", "beta"]);
+
+        expect(notifyCycleFinishedMock).not.toHaveBeenCalled();
     });
 
     it("refuses an empty list or a duplicated slug", async () => {
@@ -661,6 +686,7 @@ describe("POST /boards/:id/cycles/:cycleId/stop", () => {
         expect(stopRunMock).toHaveBeenCalledWith(
             expect.objectContaining({ slug: "alpha" })
         );
+        expect(notifyCycleFinishedMock).not.toHaveBeenCalled();
     });
 
     it("answers 409 for a cycle that already ended", async () => {

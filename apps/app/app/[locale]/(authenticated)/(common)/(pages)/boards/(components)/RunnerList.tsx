@@ -38,6 +38,9 @@ function activityLine(
     formatDateTime: (value: string) => string
 ): string {
     const runnersCopy = boardsDictionary.credentials.runners;
+    if (runner.currentRun?.kind === "discovery") {
+        return runnersCopy.busyDiscovery;
+    }
     if (runner.currentRun) {
         return fillMessage(runnersCopy.busy, {
             slug: runner.currentRun.slug,
@@ -64,35 +67,40 @@ export function RunnerList({
 
     if (runners.length === 0) {
         return (
-            <p className="rounded-md border border-dashed p-4 text-muted-foreground text-sm">
+            <p className="rounded-lg border border-dashed px-4 py-3 text-muted-foreground text-sm">
                 {runnersCopy.empty}
             </p>
         );
     }
 
     return (
-        <ul className="flex flex-col divide-y rounded-md border">
+        <ul className="flex flex-col divide-y rounded-lg border bg-card">
             {runners.map((runner) => (
                 <li
-                    className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
+                    className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
                     key={runner.id}
                 >
                     <div className="flex min-w-0 flex-col gap-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                            <span className="truncate font-medium font-mono text-sm">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                            <span
+                                className="truncate font-medium font-mono text-[13px]"
+                                translate="no"
+                            >
                                 {runner.name}
                             </span>
-                            <Badge
-                                className="font-mono"
+                            <span
+                                className="font-mono text-muted-foreground text-xs"
                                 title={runnersCopy.idTitle}
-                                variant="secondary"
+                                translate="no"
                             >
                                 {fillMessage(runnersCopy.idTag, {
                                     id: shortRunnerId(runner.id),
                                 })}
-                            </Badge>
+                            </span>
                             <Badge
-                                variant={runner.online ? "default" : "outline"}
+                                dot
+                                pulse={runner.currentRun !== null}
+                                variant={runner.online ? "success" : "neutral"}
                             >
                                 {runner.online
                                     ? runnersCopy.online
@@ -107,7 +115,7 @@ export function RunnerList({
                                 formatDateTime
                             )}
                         </p>
-                        <p className="text-muted-foreground text-xs">
+                        <p className="text-muted-foreground text-xs tabular-nums">
                             {[
                                 fillMessage(runnersCopy.registered, {
                                     date: formatDateTime(runner.createdAt),

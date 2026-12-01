@@ -1,0 +1,398 @@
+import { globalTranslations } from "@repo/internationalization/translations/global";
+import type { CardActiveRun, CardLastRun } from "@repo/kanban-contract";
+import type { RunnerDTO } from "@repo/sdk/src/types";
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { RUN_CONFIG, runCard } from "./runCardFixtures";
+
+const { listRunnersMock } = vi.hoisted(() => ({ listRunnersMock: vi.fn() }));
+
+vi.mock("@/shared/hooks/useListRunners", () => ({
+    useListRunners: (options: unknown) => listRunnersMock(options),
+}));
+
+const { cardTurnStatus, retryWhen } = await import(
+    "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/cardTurnStatus"
+);
+const { nextStepOf } = await import(
+    "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/nextStepOf"
+);
+const { CardNextStep } = await import(
+    "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/CardNextStep"
+);
+const { CardTurnBadge } = await import(
+    "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/CardTurnBadge"
+);
+
+const boardsDictionary =
+    globalTranslations["pt-br"].apps.app.pages.common.boards;
+const RUNNING_SENTENCE = /O runner mac-studio está rodando Análise/;
+const NOW = Date.parse("2026-11-30T12:00:00.000Z");
+
+const activeRun = (overrides: Partial<CardActiveRun> = {}): CardActiveRun => ({
+    id: "r1",
+    phase: "running",
+    runnerName: "mac-studio",
+    claimedAt: "2026-11-30T11:59:00.000Z",
+    startedAt: "2026-11-30T11:58:00.000Z",
+    notBefore: null,
+    ...overrides,
+});
+
+const lastRun = (overrides: Partial<CardLastRun> = {}): CardLastRun => ({
+    id: "r0",
+    stageKey: "analyze",
+    status: "finished",
+    outcome: "failed",
+    endReason: "agent",
+    stoppedByLogin: null,
+    finishedAt: "2026-11-30T11:00:00.000Z",
+    ...overrides,
+});
+
+const live = (run: Partial<CardActiveRun>) =>
+    runCard("live", {
+        state: "running",
+        activeRunId: "r1",
+        activeRun: activeRun(run),
+    });
+
+function runner(overrides: Partial<RunnerDTO> = {}): RunnerDTO {
+    return {
+        id: "x",
+        name: "mac-studio",
+        online: true,
+        lastSeenAt: "2026-11-30T12:00:00.000Z",
+        createdAt: "2026-11-01T12:00:00.000Z",
+        tokenLast4: "abcd",
+        version: "1.4.0",
+        kinds: ["card", "discovery"],
+        currentRun: null,
+        ...overrides,
+    };
+}
+
+function stepFor(
+    card: ReturnType<typeof runCard>,
+    availability: Parameters<typeof nextStepOf>[0]["availability"] = null
+) {
+    return nextStepOf(
+        {
+            card,
+            status: cardTurnStatus(card, NOW),
+            config: RUN_CONFIG,
+            availability,
+        },
+        boardsDictionary
+    );
+}
+
+beforeEach(() => {
+    listRunnersMock.mockReset();
+});
+afterEach(cleanup);
+
+describe("cardTurnStatus", () => {
+    it("is the runner's turn once a runner claimed the run", () => {
+        expect(cardTurnStatus(live({}), NOW)).toEqual({
+            kind: "running",
+            runnerName: "mac-studio",
+        });
+    });
+
+    it("waits for a runner while the run is started but unclaimed", () => {
+        expect(
+            cardTurnStatus(
+                live({ phase: "waiting_runner", runnerName: null }),
+                NOW
+            )
+        ).toEqual({ kind: "waiting_runner" });
+    });
+
+    it("counts down to a retry that has not started yet", () => {
+        expect(
+            cardTurnStatus(
+                live({
+                    phase: "queued",
+                    runnerName: null,
+                    notBefore: "2026-11-30T12:00:30.000Z",
+                }),
+                NOW
+            )
+        ).toEqual({ kind: "retry", inMs: 30_000 });
+    });
+
+    it("waits for a runner once the retry time has passed", () => {
+        expect(
+            cardTurnStatus(
+                live({
+                    phase: "queued",
+                    runnerName: null,
+                    notBefore: "2026-11-30T11:59:00.000Z",
+                }),
+                NOW
+            ).kind
+        ).toBe("waiting_runner");
+    });
+
+    it("reads a run queued for a column slot as queued", () => {
+        expect(
+            cardTurnStatus(live({ phase: "queued", runnerName: null }), NOW)
+                .kind
+        ).toBe("queued");
+    });
+
+    it("is your turn to answer, approve or merge, and a failure stays a failure", () => {
+        expect(
+            cardTurnStatus(
+                runCard("ask", {
+                    state: "waiting_input",
+                    pendingAsk: {
+                        eventId: "e1",
+                        stageKey: "analyze",
+                        count: 1,
+                    },
+                }),
+                NOW
+            )
+        ).toEqual({ kind: "your_turn", reason: "answer" });
+        expect(
+            cardTurnStatus(
+                runCard("plan", {
+                    stageKey: "develop",
+                    lastRun: lastRun({ outcome: "success" }),
+                }),
+                NOW
+            )
+        ).toEqual({ kind: "your_turn", reason: "approve" });
+        expect(
+            cardTurnStatus(
+                runCard("broke", { state: "failed", lastRun: lastRun() }),
+                NOW
+            )
+        ).toEqual({ kind: "failed" });
+    });
+
+    it("has nothing pending on an idle card", () => {
+        expect(cardTurnStatus(runCard("calm"), NOW)).toEqual({
+            kind: "none",
+            state: "idle",
+        });
+    });
+});
+
+describe("retryWhen", () => {
+    it("says seconds under a minute and whole minutes rounded up after", () => {
+        const halfMinute = 30_000;
+        const underASecond = 400;
+        const minuteAndHalf = 90_000;
+        expect(retryWhen(halfMinute, boardsDictionary)).toBe("em 30 s");
+        expect(retryWhen(underASecond, boardsDictionary)).toBe("em 1 s");
+        expect(retryWhen(minuteAndHalf, boardsDictionary)).toBe("em 2 min");
+    });
+});
+
+describe("nextStepOf", () => {
+    it("names the runner and the column while it runs", () => {
+        expect(stepFor(live({})).message).toBe(
+            "O runner mac-studio está rodando Análise. Não precisa fazer nada: o card muda sozinho quando a etapa terminar."
+        );
+    });
+
+    it("after an answer, says the runner picks the stage up", () => {
+        const step = stepFor(
+            live({ phase: "waiting_runner", runnerName: null }),
+            { online: 1, busy: 0, tone: "free" }
+        );
+        expect(step.tone).toBe("waiting");
+        expect(step.message).toBe(
+            "Agora é com o runner: Análise começa quando um runner seu pegar a etapa, em até 2 minutos."
+        );
+        expect(step.needsRunner).toBe(false);
+    });
+
+    it("asks to start a runner when none of the person's is online", () => {
+        const step = stepFor(
+            live({ phase: "waiting_runner", runnerName: null }),
+            { online: 0, busy: 0, tone: "offline" }
+        );
+        expect(step.needsRunner).toBe(true);
+        expect(step.message).toContain("nenhum runner seu está online");
+    });
+
+    it("says the runners are busy when all of them are", () => {
+        expect(
+            stepFor(live({ phase: "waiting_runner", runnerName: null }), {
+                online: 1,
+                busy: 1,
+                tone: "busy",
+            }).message
+        ).toContain("seus runners estão ocupados");
+    });
+
+    it("does not claim no runner is online before the list loads", () => {
+        expect(
+            stepFor(live({ phase: "waiting_runner", runnerName: null }), null)
+                .needsRunner
+        ).toBe(false);
+    });
+
+    it("tells when the retry comes back", () => {
+        expect(
+            stepFor(
+                live({
+                    phase: "queued",
+                    runnerName: null,
+                    notBefore: "2026-11-30T12:02:00.000Z",
+                }),
+                { online: 1, busy: 0, tone: "free" }
+            ).message
+        ).toBe(
+            "Nova tentativa de Análise em 2 min. Um runner seu pega a etapa quando chegar a hora."
+        );
+    });
+
+    it("names the finished and the next column for an approval", () => {
+        expect(
+            stepFor(
+                runCard("plan", {
+                    stageKey: "develop",
+                    lastRun: lastRun({ outcome: "success" }),
+                })
+            ).message
+        ).toBe(
+            "Sua vez: Análise terminou. Revise o resultado e aprove para seguir para Executando."
+        );
+    });
+
+    it("says nothing is pending on an idle card", () => {
+        expect(stepFor(runCard("calm")).message).toBe("Nada pendente agora.");
+    });
+});
+
+describe("CardTurnBadge", () => {
+    it("shows the runner on a running card", () => {
+        render(
+            <CardTurnBadge
+                boardsDictionary={boardsDictionary}
+                card={live({})}
+            />
+        );
+        expect(screen.getByText("Rodando em mac-studio")).toBeTruthy();
+    });
+
+    it("shows a card waiting for a runner without the running pulse", () => {
+        const { container } = render(
+            <CardTurnBadge
+                boardsDictionary={boardsDictionary}
+                card={live({ phase: "waiting_runner", runnerName: null })}
+            />
+        );
+        expect(screen.getByText("Esperando runner")).toBeTruthy();
+        expect(
+            container.querySelector(".motion-safe\\:animate-pulse")
+        ).toBeNull();
+    });
+
+    it("shows Sua vez on a card with a question", () => {
+        render(
+            <CardTurnBadge
+                boardsDictionary={boardsDictionary}
+                card={runCard("ask", {
+                    state: "waiting_input",
+                    pendingAsk: {
+                        eventId: "e1",
+                        stageKey: "analyze",
+                        count: 1,
+                    },
+                })}
+            />
+        );
+        expect(screen.getByText("Sua vez")).toBeTruthy();
+    });
+});
+
+describe("CardNextStep", () => {
+    it("shows the start command and the credentials link with no runner online", () => {
+        listRunnersMock.mockReturnValue({
+            data: [runner({ online: false })],
+            isSuccess: true,
+            refetch: vi.fn(),
+        });
+        render(
+            <CardNextStep
+                boardsDictionary={boardsDictionary}
+                card={live({ phase: "waiting_runner", runnerName: null })}
+                config={RUN_CONFIG}
+                credentialsHref="/pt-br/boards/b/credentials"
+            />
+        );
+
+        expect(
+            screen.getByRole("region", { name: "O que acontece agora" })
+        ).toBeTruthy();
+        expect(screen.getByText("agent-board-runner start")).toBeTruthy();
+        expect(
+            screen
+                .getByRole("link", { name: "Abrir Minhas credenciais" })
+                .getAttribute("href")
+        ).toBe("/pt-br/boards/b/credentials");
+    });
+
+    it("leaves the command out while a runner is on the stage", () => {
+        listRunnersMock.mockReturnValue({
+            data: [runner()],
+            isSuccess: true,
+            refetch: vi.fn(),
+        });
+        render(
+            <CardNextStep
+                boardsDictionary={boardsDictionary}
+                card={live({})}
+                config={RUN_CONFIG}
+                credentialsHref="/pt-br/boards/b/credentials"
+            />
+        );
+
+        expect(screen.queryByText("agent-board-runner start")).toBeNull();
+        expect(screen.getByText(RUNNING_SENTENCE)).toBeTruthy();
+    });
+
+    it("polls the runners while waiting for one and refetches when the run changes", () => {
+        const refetch = vi.fn();
+        listRunnersMock.mockReturnValue({
+            data: [runner({ currentRun: null })],
+            isSuccess: true,
+            refetch,
+        });
+        const view = render(
+            <CardNextStep
+                boardsDictionary={boardsDictionary}
+                card={live({ phase: "waiting_runner", runnerName: null })}
+                config={RUN_CONFIG}
+                credentialsHref="/pt-br/boards/b/credentials"
+            />
+        );
+
+        expect(listRunnersMock).toHaveBeenLastCalledWith({
+            poll: true,
+            intervalMs: 15_000,
+        });
+        const callsWhileWaiting = refetch.mock.calls.length;
+
+        view.rerender(
+            <CardNextStep
+                boardsDictionary={boardsDictionary}
+                card={live({})}
+                config={RUN_CONFIG}
+                credentialsHref="/pt-br/boards/b/credentials"
+            />
+        );
+
+        expect(listRunnersMock).toHaveBeenLastCalledWith({
+            poll: false,
+            intervalMs: 15_000,
+        });
+        expect(refetch.mock.calls.length).toBeGreaterThan(callsWhileWaiting);
+    });
+});

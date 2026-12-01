@@ -1,5 +1,6 @@
 import type { DocumentData } from "firebase-admin/firestore";
 import db from "../infra/database";
+import { invalidateSessionsOf } from "../lib/guard-cache";
 import { sessionDocId } from "../lib/session-key";
 import type { DeviceDescription } from "../lib/user-agent";
 import {
@@ -159,6 +160,7 @@ class SessionRepository extends BaseRepository<SessionRecord> {
             },
             { merge: true }
         );
+        invalidateSessionsOf(uid);
     }
 
     /**
@@ -201,15 +203,18 @@ class SessionRepository extends BaseRepository<SessionRecord> {
             }
             await batch.commit();
         }
+        invalidateSessionsOf(uid);
 
         return others.length;
     }
 
     /** Ended sessions included: they still say where the account was used. */
-    purgeAllByUid(uid: string): Promise<number> {
-        return this.purgeAll(
+    async purgeAllByUid(uid: string): Promise<number> {
+        const removed = await this.purgeAll(
             this.db.collection(this.table).where("uid", "==", uid)
         );
+        invalidateSessionsOf(uid);
+        return removed;
     }
 }
 

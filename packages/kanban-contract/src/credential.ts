@@ -53,7 +53,10 @@ export function stageRunnersOf(
     return config.stages.find((stage) => stage.key === stageKey);
 }
 
-export type StageExecutorRefusal = "no_executor" | "stage_not_served";
+export type StageExecutorRefusal =
+    | "no_executor"
+    | "stage_not_served"
+    | "runner_outdated";
 
 export type StageExecutorChoice =
     | { ok: true; executor: StageExecutorKind }
@@ -61,23 +64,34 @@ export type StageExecutorChoice =
 
 /**
  * `no_executor` means the person could be served by bringing a runner online; `stage_not_served` means
- * nothing they own today can run this stage, because the stage does not accept the local runner.
+ * nothing they own today can run this stage, because the stage does not accept the local runner;
+ * `runner_outdated` means a runner of theirs is online but too old to know this kind of run.
  */
 export function chooseStageExecutor(input: {
     stageRunners: readonly RunnerKind[];
     hasOnlineRunner: boolean;
+    /** An online runner exists, but none of them knows the kind of run. */
+    hasOutdatedRunner?: boolean;
+    /** The person registered a scheduled task for this stage and the board can reach the cloud. */
+    hasCloudTask?: boolean;
     emulated: boolean;
 }): StageExecutorChoice {
     const acceptsLocal = input.stageRunners.includes("local");
+    const acceptsCloud = input.stageRunners.includes("cloud");
     if (acceptsLocal && input.hasOnlineRunner) {
         return { ok: true, executor: "local" };
     }
-    const fakeServes = acceptsLocal || input.stageRunners.includes("cloud");
-    if (input.emulated && fakeServes) {
+    if (input.emulated && (acceptsLocal || acceptsCloud)) {
         return { ok: true, executor: "fake" };
+    }
+    if (acceptsCloud && input.hasCloudTask) {
+        return { ok: true, executor: "cloud" };
+    }
+    if (!acceptsLocal) {
+        return { ok: false, refusal: "stage_not_served" };
     }
     return {
         ok: false,
-        refusal: acceptsLocal ? "no_executor" : "stage_not_served",
+        refusal: input.hasOutdatedRunner ? "runner_outdated" : "no_executor",
     };
 }

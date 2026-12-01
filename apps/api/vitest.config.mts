@@ -6,6 +6,9 @@ export default defineConfig({
         environment: "node",
         // These need the Firestore and Storage emulators running; `test:emulator` owns them.
         exclude: [...configDefaults.exclude, "**/*.emulator.test.ts"],
+        // The guards cache what they read per instance; a test must not inherit the profile
+        // or member the previous one left there.
+        setupFiles: ["./__tests__/resetGuardCache.setup.ts"],
         // The 5s default is a wall-clock budget, and this suite mounts dozens of
         // environments in parallel: a test doing ~300ms of real work has been observed
         // taking 7s purely waiting to be scheduled. Loose enough not to produce a false

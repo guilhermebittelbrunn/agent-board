@@ -80,8 +80,51 @@ describe("diffBoardStages", () => {
 describe("diffBoardStages with a pull request stage", () => {
     it("reports a changed draft setting", () => {
         const diff = diffBoardStages(
-            [stage("pr", { pullRequest: { draft: true } })],
-            [stage("pr", { pullRequest: { draft: false } })]
+            [
+                stage("pr", {
+                    pullRequest: {
+                        draft: true,
+                        mergeMethod: "merge",
+                        autoResolveConflicts: true,
+                    },
+                }),
+            ],
+            [
+                stage("pr", {
+                    pullRequest: {
+                        draft: false,
+                        mergeMethod: "merge",
+                        autoResolveConflicts: true,
+                    },
+                }),
+            ]
+        );
+
+        expect(diff.changed).toEqual([
+            { key: "pr", column: "PR", fields: ["pullRequest"] },
+        ]);
+    });
+
+    it("reports a changed automatic conflict resolution", () => {
+        const diff = diffBoardStages(
+            [
+                stage("pr", {
+                    pullRequest: {
+                        draft: true,
+                        mergeMethod: "merge",
+                        autoResolveConflicts: true,
+                    },
+                }),
+            ],
+            [
+                stage("pr", {
+                    pullRequest: {
+                        draft: true,
+                        mergeMethod: "merge",
+                        autoResolveConflicts: false,
+                    },
+                }),
+            ]
         );
 
         expect(diff.changed).toEqual([
@@ -91,10 +134,39 @@ describe("diffBoardStages with a pull request stage", () => {
 
     it("reports nothing for the same draft setting", () => {
         const diff = diffBoardStages(
-            [stage("pr", { pullRequest: { draft: true } })],
-            [stage("pr", { pullRequest: { draft: true } })]
+            [
+                stage("pr", {
+                    pullRequest: {
+                        draft: true,
+                        mergeMethod: "merge",
+                        autoResolveConflicts: true,
+                    },
+                }),
+            ],
+            [
+                stage("pr", {
+                    pullRequest: {
+                        draft: true,
+                        mergeMethod: "merge",
+                        autoResolveConflicts: true,
+                    },
+                }),
+            ]
         );
 
         expect(isEmptyStagesDiff(diff)).toBe(true);
+    });
+});
+
+describe("diffBoardStages with onConflict", () => {
+    it("reports a changed conflict command", () => {
+        const diff = diffBoardStages(
+            [stage("pr")],
+            [stage("pr", { onConflict: "/resolve-conflicts" })]
+        );
+
+        expect(diff.changed).toEqual([
+            { key: "pr", column: "PR", fields: ["onConflict"] },
+        ]);
     });
 });

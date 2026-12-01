@@ -16,8 +16,8 @@ export const signInTranslations = {
             passwordMin: "A senha deve ter pelo menos 6 caracteres",
         },
         signIn: "Entrar",
-        enterWithYourAccount:
-            "Acompanhe e dispare o pipeline de agentes dos seus repositórios: análise, desenvolvimento, revisão, teste e PR.",
+        promise:
+            "O board mostra o que cada agente está fazendo e o que espera de você.",
         githubSignIn: "Entrar com GitHub",
         permissionNote:
             "Você só vê e dispara o que a sua permissão no repositório permite.",

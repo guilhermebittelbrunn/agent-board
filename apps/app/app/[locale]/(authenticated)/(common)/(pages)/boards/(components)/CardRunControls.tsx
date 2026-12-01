@@ -2,17 +2,18 @@
 
 import { Badge } from "@repo/design-system/components/ui/badge";
 import { Button } from "@repo/design-system/components/ui/button";
-import { cardRunActions, displayCardState } from "@repo/kanban-contract";
+import { cardRunActions, effectiveLimits } from "@repo/kanban-contract";
 import type { BoardViewDTO, CardDTO } from "@repo/sdk/src/types";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
-import { CardStateBadge } from "./CardStateBadge";
+import { CardTurnBadge } from "./CardTurnBadge";
 import { cardRunReason } from "./cardRunReason";
 
 export type CardRunCommand = "rerun" | "approve" | "stop";
 
 type CardRunControlsProps = {
     card: CardDTO;
-    board: Pick<BoardViewDTO, "config" | "executor">;
+    board: Pick<BoardViewDTO, "config" | "executor"> &
+        Partial<Pick<BoardViewDTO, "flowSettings">>;
     /** The person can trigger stages on this board. */
     canTrigger: boolean;
     boardsDictionary: BoardsDictionary;
@@ -71,16 +72,24 @@ export function CardRunControls({
         <div className="flex flex-col gap-2">
             <div className="flex flex-wrap items-center gap-1">
                 {showState ? (
-                    <CardStateBadge
+                    <CardTurnBadge
                         boardsDictionary={boardsDictionary}
-                        state={displayCardState(card)}
+                        card={card}
                     />
                 ) : null}
                 {card.lane === "stage" && card.reworkLoops > 0 ? (
-                    <Badge variant="outline">
+                    <Badge className="tabular-nums" variant="neutral">
                         {fillMessage(cardCopy.reworkLoop, {
                             loop: card.reworkLoops,
                             max: board.config.limits.maxReworkLoops,
+                        })}
+                    </Badge>
+                ) : null}
+                {card.retries > 0 && card.activeRunId !== null ? (
+                    <Badge className="tabular-nums" variant="neutral">
+                        {fillMessage(cardCopy.retryAttempt, {
+                            attempt: card.retries + 1,
+                            max: effectiveLimits(board).maxStageRetries + 1,
                         })}
                     </Badge>
                 ) : null}
@@ -89,11 +98,13 @@ export function CardRunControls({
                 ) : null}
             </div>
             {reason ? (
-                <p className="text-muted-foreground text-xs">{reason}</p>
+                <p className="text-pretty text-muted-foreground text-xs leading-snug">
+                    {reason}
+                </p>
             ) : null}
             {buttons.length > 0 ? (
                 <div
-                    className="flex flex-wrap gap-2"
+                    className="flex flex-wrap gap-1.5"
                     data-run-controls={card.id}
                 >
                     {buttons.map((button) => (

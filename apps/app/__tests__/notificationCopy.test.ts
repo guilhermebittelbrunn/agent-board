@@ -1,0 +1,127 @@
+import { getDictionary } from "@repo/internationalization/client";
+import { NOTIFICATION_TYPES } from "@repo/sdk/src/types";
+import { describe, expect, it } from "vitest";
+import {
+    describeNotification,
+    notificationHref,
+    notificationLevel,
+} from "@/shared/lib/notifications";
+
+const { dictionary } = getDictionary();
+const notificationsCopy = dictionary.apps.app.shared.notifications;
+const accountNotificationsCopy =
+    dictionary.apps.app.pages.common.account.notifications;
+
+const FULL_PARAMS = {
+    boardId: "b1",
+    boardName: "agent-board",
+    cardSlug: "login",
+    cardTitle: "Login pelo GitHub",
+    stageKey: "develop",
+    stageTitle: "Desenvolvimento",
+    toStageTitle: "Revisão",
+    toLane: "stage",
+    attempt: 2,
+    maxAttempts: 3,
+    prNumber: 42,
+    discoveryId: "d1",
+    proposals: 5,
+    cycleId: "c1",
+    done: 2,
+    total: 3,
+    failed: false,
+};
+
+const PLACEHOLDER = /\{\w+\}/;
+
+describe("describeNotification", () => {
+    it("tem no dicionário exatamente os tipos que o SDK declara", () => {
+        expect(Object.keys(notificationsCopy.types).sort()).toEqual(
+            [...NOTIFICATION_TYPES].sort()
+        );
+        expect(Object.keys(accountNotificationsCopy.types).sort()).toEqual(
+            [...NOTIFICATION_TYPES].sort()
+        );
+    });
+
+    it.each(NOTIFICATION_TYPES)(
+        "interpola todos os valores do tipo %s",
+        (type) => {
+            const { title, body } = describeNotification(notificationsCopy, {
+                type,
+                params: FULL_PARAMS,
+            });
+
+            expect(title).not.toMatch(PLACEHOLDER);
+            expect(body).not.toMatch(PLACEHOLDER);
+        }
+    );
+
+    it("usa o texto de falha quando a descoberta não concluiu", () => {
+        const { body } = describeNotification(notificationsCopy, {
+            type: "discovery_finished",
+            params: { ...FULL_PARAMS, failed: true },
+        });
+
+        expect(body).toBe(
+            notificationsCopy.types.discovery_finished.failedBody.replace(
+                "{boardName}",
+                "agent-board"
+            )
+        );
+    });
+
+    it("dá nome à coluna de destino fora das etapas pelo dicionário", () => {
+        const { body } = describeNotification(notificationsCopy, {
+            type: "card_moved",
+            params: { ...FULL_PARAMS, toStageTitle: null, toLane: "done" },
+        });
+
+        expect(body).toContain(notificationsCopy.lanes.done);
+    });
+
+    it("cai no texto genérico para um tipo desconhecido", () => {
+        expect(
+            describeNotification(notificationsCopy, {
+                type: "welcome",
+                params: {},
+            })
+        ).toEqual(notificationsCopy.fallback);
+    });
+});
+
+describe("notificationHref", () => {
+    it.each([
+        ["stage_failed", "/pt-br/boards/b1/cards/login"],
+        ["pr_conflict", "/pt-br/boards/b1/cards/login"],
+        ["discovery_finished", "/pt-br/boards/b1/discoveries/d1"],
+        ["cycle_finished", "/pt-br/boards/b1/cycles/c1"],
+    ])("leva %s para %s", (type, href) => {
+        expect(notificationHref("pt-br", { type, params: FULL_PARAMS })).toBe(
+            href
+        );
+    });
+
+    it("não monta link sem o board", () => {
+        expect(
+            notificationHref("pt-br", { type: "stage_failed", params: {} })
+        ).toBeNull();
+    });
+
+    it("escapa os ids que vão no caminho", () => {
+        expect(
+            notificationHref("pt-br", {
+                type: "stage_failed",
+                params: { boardId: "a/b", cardSlug: "x?y" },
+            })
+        ).toBe("/pt-br/boards/a%2Fb/cards/x%3Fy");
+    });
+});
+
+describe("notificationLevel", () => {
+    it("trata falha como erro e o desconhecido como informação", () => {
+        expect(notificationLevel("stage_failed")).toBe("error");
+        expect(notificationLevel("pr_conflict")).toBe("warning");
+        expect(notificationLevel("welcome")).toBe("info");
+    });
+});

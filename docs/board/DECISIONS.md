@@ -136,6 +136,8 @@ preview. Os dois têm mitigação barata se entrarem desde o MVP.
 | Permissão | Papel no board limitado pela permissão no repositório do GitHub |
 | Fonte do backlog | `specs/` + `specs/BACKLOG.md` de cada repositório importado |
 | Com que credencial a etapa roda | A de quem disparou; API key do board como fallback (fase 4) |
+| Merge da PR | Nunca automático: o board mergeia só quando alguém com papel `operator` ou acima clica em "Fazer merge" e confirma. Exige PR fora do rascunho, sem conflito, com checks passando e a cabeça que a pessoa viu; o método vem de `pullRequest.mergeMethod` (padrão `merge`) |
+| Conflito da PR | Um agente resolve a pedido (`onConflict`, gatilho `pr_conflict`, comando `/resolve-conflicts`), com merge da base na branch do card e sem rebase. O "Atualizar com a base" sem conflito é só a chamada `update-branch` do GitHub, sem agente |
 | Executores no MVP | Runner local (Agent SDK) primeiro; nuvem (tarefas agendadas com gatilho de API) na fase 2 |
 
 ## Em aberto

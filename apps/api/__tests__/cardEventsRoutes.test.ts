@@ -49,6 +49,12 @@ const {
     eventStore: { current: null as FakeCardEventRepository | null },
 }));
 
+// Not `importActual`: the real module reaches Firebase Admin through `server-only`.
+vi.mock("@/(shared)/lib/storage", () => ({
+    isStorageConfigured: () => false,
+    signReadUrl: vi.fn(),
+}));
+
 vi.mock("@/(shared)/lib/resolve-api-actor", () => ({
     resolveApiActor: (...args: unknown[]) => resolveApiActorMock(...args),
 }));
@@ -68,6 +74,12 @@ vi.mock("@/(shared)/lib/github/github-client", () => ({
 vi.mock("@/(shared)/repositories/board.repository", () => ({
     boardRepository: {
         findById: (...args: unknown[]) => findBoardMock(...args),
+        findWithSync: async (...args: unknown[]) => {
+            const board = await findBoardMock(...args);
+            return board
+                ? { board, sync: { revision: null, activeRunCount: null } }
+                : null;
+        },
         recordBacklogSync: (...args: unknown[]) =>
             recordBacklogSyncMock(...args),
     },

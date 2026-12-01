@@ -14,6 +14,7 @@ const START_MARKER = "<!-- board-mode:start -->";
 const BOARD_CONFIG = join(".kanban", "board.yml");
 const SETUP_SCRIPT = join(".kanban", "setup.sh");
 const BOARD_MODE_RULE = join(".claude", "rules", "board-mode.md");
+const KIT_COMMANDS = [join(".claude", "commands", "resolve-conflicts.md")];
 const COMMAND_SECTIONS_DIR = join(KIT_DIR, "commands");
 
 async function exists(path) {
@@ -90,6 +91,9 @@ async function applyKit(targetDir) {
         await writeBoardConfig(targetDir),
         await copyIfMissing(SETUP_SCRIPT, targetDir),
         await copyIfMissing(BOARD_MODE_RULE, targetDir),
+        ...(await Promise.all(
+            KIT_COMMANDS.map((path) => copyIfMissing(path, targetDir))
+        )),
         ...(await Promise.all(
             sections.map((file) => patchCommand(targetDir, file))
         )),

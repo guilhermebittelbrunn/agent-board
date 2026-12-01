@@ -7,6 +7,7 @@ import { canTriggerStages } from "@repo/kanban-contract";
 import type { CycleDTO } from "@repo/sdk/src/types";
 import FormattedError from "@repo/shared/utils/helpers/formattedError";
 import { handleClientError } from "@repo/shared/utils/helpers/handleClientError";
+import { PlusIcon } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Container } from "@/shared/components/ui/Container";
@@ -55,7 +56,7 @@ export function BoardCyclesClient() {
             dataIndex: "startedAt",
             render: (_: unknown, cycle: CycleDTO) => (
                 <Link
-                    className="font-medium hover:underline focus-visible:underline focus-visible:outline-none"
+                    className="whitespace-nowrap rounded-xs font-medium tabular-nums underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
                     href={routes.boards.cycle(id, cycle.id).url}
                 >
                     {cycle.startedAt === null
@@ -69,12 +70,15 @@ export function BoardCyclesClient() {
         {
             title: listCopy.columns.specs,
             dataIndex: "items",
-            render: (_: unknown, cycle: CycleDTO) =>
-                cycle.items.length === 1
-                    ? listCopy.specsCountOne
-                    : fillMessage(listCopy.specsCount, {
-                          count: cycle.items.length,
-                      }),
+            render: (_: unknown, cycle: CycleDTO) => (
+                <span className="whitespace-nowrap tabular-nums">
+                    {cycle.items.length === 1
+                        ? listCopy.specsCountOne
+                        : fillMessage(listCopy.specsCount, {
+                              count: cycle.items.length,
+                          })}
+                </span>
+            ),
         },
         {
             title: listCopy.columns.status,
@@ -89,6 +93,11 @@ export function BoardCyclesClient() {
         {
             title: listCopy.columns.startedBy,
             dataIndex: "startedByLogin",
+            render: (login: string) => (
+                <span className="text-muted-foreground" translate="no">
+                    {login}
+                </span>
+            ),
         },
     ];
 
@@ -112,25 +121,27 @@ export function BoardCyclesClient() {
                             links={{
                                 board: routes.boards.detail(id).url,
                                 cycles: routes.boards.cycles(id).url,
+                                discoveries: routes.boards.discoveries(id).url,
                                 settings: routes.boards.settings(id).url,
                                 members: routes.boards.members(id).url,
                                 credentials: routes.boards.credentials(id).url,
                             }}
                         />
-                        <div className="flex flex-wrap items-start justify-between gap-3">
-                            <PageHeader
-                                description={listCopy.description}
-                                title={listCopy.title}
-                            />
-                            {canTrigger ? (
-                                <Link
-                                    className={buttonVariants()}
-                                    href={routes.boards.newCycle(id).url}
-                                >
-                                    {listCopy.newCycle}
-                                </Link>
-                            ) : null}
-                        </div>
+                        <PageHeader
+                            actions={
+                                canTrigger ? (
+                                    <Link
+                                        className={buttonVariants()}
+                                        href={routes.boards.newCycle(id).url}
+                                    >
+                                        <PlusIcon aria-hidden />
+                                        {listCopy.newCycle}
+                                    </Link>
+                                ) : null
+                            }
+                            description={listCopy.description}
+                            title={listCopy.title}
+                        />
                     </div>
                 }
                 loadError={

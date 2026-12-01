@@ -37,7 +37,7 @@ export const POST = requireBoardApi("configure", async (_req, ctx) => {
     const board: BoardViewDTO = toBoardView(
         ctx.board,
         ctx.access,
-        await resolveExecutorFor(ctx.profile.id)
+        await resolveExecutorFor(ctx.profile.id, new Date(), ctx.board.id)
     );
     const { id } = board;
 

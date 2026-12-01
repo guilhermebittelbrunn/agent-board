@@ -118,6 +118,7 @@ describe("fake stage executor", () => {
 
         const result = await executor.dispatch({
             runId: "r1",
+            kind: "card",
             boardId: "b1",
             cardId: "b1__search-cards",
             slug: "search-cards",
@@ -131,6 +132,7 @@ describe("fake stage executor", () => {
             repository: { owner: "agent-board-demo", name: "sample-app" },
             triggeredBy: { userId: "p1", login: "octo" },
             cycleId: null,
+            baseBranch: "main",
         });
 
         expect(result).toEqual({ ok: true, sessionUrl: null });

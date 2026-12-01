@@ -13,10 +13,18 @@ const {
     triggerMock,
     stopMock,
     openPullRequestMock,
+    pullRequestMocks,
     successAlertMock,
     errorAlertMock,
 } = vi.hoisted(() => ({
     openPullRequestMock: vi.fn(),
+    pullRequestMocks: {
+        syncPullRequest: vi.fn(),
+        markPullRequestReady: vi.fn(),
+        updatePullRequestBranch: vi.fn(),
+        mergePullRequest: vi.fn(),
+        resolvePullRequestConflicts: vi.fn(),
+    },
     syncMock: vi.fn(),
     reorderMock: vi.fn(),
     moveMock: vi.fn(),
@@ -36,6 +44,16 @@ vi.mock("@/shared/lib/client", () => ({
             stop: (...args: unknown[]) => stopMock(...args),
             openPullRequest: (...args: unknown[]) =>
                 openPullRequestMock(...args),
+            syncPullRequest: (...args: unknown[]) =>
+                pullRequestMocks.syncPullRequest(...args),
+            markPullRequestReady: (...args: unknown[]) =>
+                pullRequestMocks.markPullRequestReady(...args),
+            updatePullRequestBranch: (...args: unknown[]) =>
+                pullRequestMocks.updatePullRequestBranch(...args),
+            mergePullRequest: (...args: unknown[]) =>
+                pullRequestMocks.mergePullRequest(...args),
+            resolvePullRequestConflicts: (...args: unknown[]) =>
+                pullRequestMocks.resolvePullRequestConflicts(...args),
         },
     },
 }));
@@ -46,6 +64,7 @@ vi.mock("@repo/design-system/hooks/useAlert", () => ({
     }),
 }));
 
+const SHA_LENGTH = 40;
 const BOARD_ID = "agent-board-demo--sample-app";
 
 const PR_NUMBER = 12;
@@ -75,9 +94,11 @@ const card = (slug: string, overrides: Partial<CardDTO> = {}): CardDTO => ({
     lastRun: null,
     pullRequest: null,
     pullRequestError: null,
+    pullRequestSyncedAt: null,
     doneBySync: false,
     cycleId: null,
     reworkLoops: 0,
+    retries: 0,
     order: 0,
     branch: `feat/${slug}`,
     movedAt: null,
@@ -136,6 +157,7 @@ beforeEach(() => {
         triggerMock,
         stopMock,
         openPullRequestMock,
+        ...Object.values(pullRequestMocks),
         successAlertMock,
         errorAlertMock,
     ]) {
@@ -390,6 +412,7 @@ describe("useBoardCardCrud", () => {
         const opened = {
             ...target,
             pullRequestError: null,
+            pullRequestSyncedAt: null,
             doneBySync: false,
             cycleId: null,
             pullRequest: { number: PR_NUMBER } as CardDTO["pullRequest"],
@@ -432,5 +455,99 @@ describe("useBoardCardCrud", () => {
         expect(errorAlertMock).toHaveBeenCalledWith(
             expect.stringContaining("Pull requests: Read and write")
         );
+    });
+
+    describe("pull request sync and actions", () => {
+        const HEAD = "a".repeat(SHA_LENGTH);
+
+        const target = () =>
+            card("a", {
+                lane: "stage",
+                stageKey: "pr",
+                pullRequest: {
+                    number: PR_NUMBER,
+                    headSha: HEAD,
+                } as CardDTO["pullRequest"],
+            });
+
+        it("syncs through the SDK and stores the card the API answers", async () => {
+            const synced = {
+                ...target(),
+                pullRequestSyncedAt: "2026-11-30T10:00:00.000Z",
+            };
+            pullRequestMocks.syncPullRequest.mockResolvedValue(synced);
+            const { result } = renderHook(() => useBoardCardCrud(BOARD_ID), {
+                wrapper,
+            });
+
+            await act(() =>
+                result.current.syncPullRequestMutation.mutateAsync(target())
+            );
+
+            expect(pullRequestMocks.syncPullRequest).toHaveBeenCalledWith(
+                BOARD_ID,
+                "a"
+            );
+            expect(
+                queryClient.getQueryData<CardDTO>(
+                    queryKeys.boards.card(BOARD_ID, "a")
+                )?.pullRequestSyncedAt
+            ).toBe("2026-11-30T10:00:00.000Z");
+        });
+
+        it.each([
+            ["markPullRequestReadyMutation", "markPullRequestReady"],
+            ["updatePullRequestBranchMutation", "updatePullRequestBranch"],
+            ["mergePullRequestMutation", "mergePullRequest"],
+            [
+                "resolvePullRequestConflictsMutation",
+                "resolvePullRequestConflicts",
+            ],
+        ] as const)(
+            "%s sends the head the card showed and stores the answer",
+            async (mutation, sdkCall) => {
+                const answered = { ...target(), lane: "done" as const };
+                pullRequestMocks[sdkCall].mockResolvedValue(answered);
+                const { result } = renderHook(
+                    () => useBoardCardCrud(BOARD_ID),
+                    {
+                        wrapper,
+                    }
+                );
+
+                await act(() => result.current[mutation].mutateAsync(target()));
+
+                expect(pullRequestMocks[sdkCall]).toHaveBeenCalledWith(
+                    BOARD_ID,
+                    "a",
+                    { expectedHeadSha: HEAD }
+                );
+                expect(
+                    queryClient.getQueryData<CardDTO>(
+                        queryKeys.boards.card(BOARD_ID, "a")
+                    )?.lane
+                ).toBe("done");
+                expect(cardsInvalidated()).toBe(true);
+            }
+        );
+
+        it("shows the translated error when GitHub refuses", async () => {
+            pullRequestMocks.mergePullRequest.mockRejectedValue(
+                apiError("PULL_REQUEST_HEAD_CHANGED")
+            );
+            const { result } = renderHook(() => useBoardCardCrud(BOARD_ID), {
+                wrapper,
+            });
+
+            await act(async () => {
+                await result.current.mergePullRequestMutation
+                    .mutateAsync(target())
+                    .catch(() => null);
+            });
+
+            expect(errorAlertMock).toHaveBeenCalledWith(
+                expect.stringContaining("commits novos")
+            );
+        });
     });
 });

@@ -1,4 +1,8 @@
-export const accountTabValues = ["profile", "preferences"] as const;
+export const accountTabValues = [
+    "profile",
+    "preferences",
+    "notifications",
+] as const;
 
 export type AccountTabValue = (typeof accountTabValues)[number];
 

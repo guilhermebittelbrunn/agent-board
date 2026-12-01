@@ -1,4 +1,7 @@
-import type { GithubRepoRole } from "@repo/kanban-contract";
+import type {
+    GithubRepoRole,
+    PullRequestMergeMethod,
+} from "@repo/kanban-contract";
 import { env } from "@/env";
 import {
     githubAppCredentials,
@@ -30,6 +33,23 @@ export type GithubPullRequest = {
     baseRef: string;
     headSha: string;
     commits: number | null;
+    nodeId: string | null;
+    state: "open" | "merged" | "closed";
+    closedAt: string | null;
+    /** Who merged it; GitHub does not say who closed a pull request without merging. */
+    closedByLogin: string | null;
+    /** `null` while GitHub still computes it; also `null` on listings, which do not carry it. */
+    mergeable: boolean | null;
+    mergeableState: string | null;
+};
+
+/** The latest check suite of one GitHub App on a commit. */
+export type GithubCheckSuite = {
+    app: string;
+    name: string;
+    conclusion: string;
+    headSha: string;
+    at: string;
 };
 
 export type GithubPullRequestInput = {
@@ -59,6 +79,37 @@ export type GithubClient = {
         repo: GithubRepositoryRef,
         head: string
     ): Promise<GithubPullRequest | null>;
+    getPullRequest(
+        repo: GithubRepositoryRef,
+        number: number
+    ): Promise<GithubPullRequest>;
+    findLatestPullRequest(
+        repo: GithubRepositoryRef,
+        head: string
+    ): Promise<GithubPullRequest | null>;
+    compareBehindBy(
+        repo: GithubRepositoryRef,
+        base: string,
+        headSha: string
+    ): Promise<number>;
+    listCheckSuites(
+        repo: GithubRepositoryRef,
+        sha: string
+    ): Promise<GithubCheckSuite[]>;
+    markReadyForReview(
+        repo: GithubRepositoryRef,
+        nodeId: string
+    ): Promise<void>;
+    updatePullRequestBranch(
+        repo: GithubRepositoryRef,
+        number: number,
+        expectedHeadSha: string
+    ): Promise<void>;
+    mergePullRequest(
+        repo: GithubRepositoryRef,
+        number: number,
+        input: { sha: string; method: PullRequestMergeMethod }
+    ): Promise<void>;
 };
 
 let restClient: GithubClient | null = null;

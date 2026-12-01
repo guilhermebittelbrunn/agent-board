@@ -1,18 +1,15 @@
-import {
-    Avatar,
-    AvatarFallback,
-    AvatarImage,
-} from "@repo/design-system/components/ui/avatar";
 import { buttonVariants } from "@repo/design-system/components/ui/button";
+import { GithubIcon } from "@repo/design-system/components/ui/github-icon";
 import { ModeToggle } from "@repo/design-system/components/ui/mode-toggle";
+import { cn } from "@repo/design-system/lib/utils";
 import { getTranslations } from "@repo/internationalization/server";
 import { resolveLocale } from "@repo/internationalization/utils";
-import { getBrand } from "@repo/next-config/brand";
 import { createMetadata } from "@repo/seo/metadata";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { FaGithub } from "react-icons/fa";
+import { BrandMark } from "@/shared/components/ui/BrandMark";
+import { PAGE_GUTTER_CLASS } from "@/shared/components/ui/pageLayout";
 import { withLocalePath } from "@/shared/lib/localePath";
 
 const VIDEO_WIDTH = 880;
@@ -43,35 +40,35 @@ export default async function LandingPage({ params }: LandingPageProps) {
     const { locale } = await params;
     const dictionary = await getTranslations(resolveLocale(locale));
     const landing = dictionary.apps.app.pages.landing;
-    const brand = getBrand();
 
     return (
         <div className="flex min-h-dvh flex-col">
-            <header className="flex h-16 items-center justify-between gap-2 border-border border-b px-4">
-                <div className="flex min-w-0 items-center gap-3">
-                    <Avatar className="h-8 w-8">
-                        <AvatarImage alt="" src={brand.logoUrl ?? undefined} />
-                        <AvatarFallback>
-                            {brand.name.charAt(0).toUpperCase()}
-                        </AvatarFallback>
-                    </Avatar>
-                    <span className="truncate font-medium text-sm">
-                        {brand.name}
-                    </span>
-                </div>
-                <ModeToggle />
+            <header
+                className={`flex h-14 shrink-0 items-center justify-between gap-2 ${PAGE_GUTTER_CLASS}`}
+            >
+                <BrandMark />
+                <ModeToggle triggerProps={{ size: "icon" }} />
             </header>
-            <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col items-center gap-6 px-4 py-12 text-center">
-                <h1 className="font-semibold text-3xl tracking-tight sm:text-4xl">
-                    {brand.name}
-                </h1>
-                <p className="max-w-2xl text-muted-foreground">
-                    {landing.tagline}
-                </p>
+            <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col items-center gap-10 px-4 pt-12 pb-16 text-center sm:pt-20">
+                <div className="flex flex-col items-center gap-4">
+                    <h1 className="max-w-2xl font-semibold text-3xl tracking-tight sm:text-4xl">
+                        {landing.headline}
+                    </h1>
+                    <p className="max-w-xl text-base text-muted-foreground">
+                        {landing.tagline}
+                    </p>
+                    <Link
+                        className={cn(buttonVariants({ size: "lg" }), "mt-2")}
+                        href={withLocalePath(locale, "/sign-in")}
+                    >
+                        <GithubIcon aria-hidden />
+                        {landing.signIn}
+                    </Link>
+                </div>
                 <video
                     aria-label={landing.videoLabel}
                     autoPlay
-                    className="aspect-video w-full rounded-lg border motion-reduce:hidden"
+                    className="aspect-video w-full rounded-lg border bg-card motion-reduce:hidden"
                     height={VIDEO_HEIGHT}
                     loop
                     muted
@@ -93,19 +90,12 @@ export default async function LandingPage({ params }: LandingPageProps) {
                 </video>
                 <Image
                     alt={landing.videoLabel}
-                    className="hidden aspect-video w-full rounded-lg border motion-reduce:block"
+                    className="hidden aspect-video w-full rounded-lg border bg-card motion-reduce:block"
                     height={VIDEO_HEIGHT}
                     src={POSTER_SRC}
                     unoptimized
                     width={VIDEO_WIDTH}
                 />
-                <Link
-                    className={buttonVariants({ size: "lg" })}
-                    href={withLocalePath(locale, "/sign-in")}
-                >
-                    <FaGithub aria-hidden />
-                    {landing.signIn}
-                </Link>
             </main>
         </div>
     );

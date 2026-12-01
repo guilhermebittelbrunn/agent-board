@@ -63,6 +63,18 @@ export const COMMON_ROUTES = (
                     .newCycle,
                 url: buildPath(`/boards/${encodeURIComponent(id)}/cycles/new`),
             }),
+            discoveries: (id: string) => ({
+                label: dictionary?.apps.app.pages.common.routes.platform.boards
+                    .discoveries,
+                url: buildPath(`/boards/${encodeURIComponent(id)}/discoveries`),
+            }),
+            discovery: (id: string, discoveryId: string) => ({
+                label: dictionary?.apps.app.pages.common.routes.platform.boards
+                    .discovery,
+                url: buildPath(
+                    `/boards/${encodeURIComponent(id)}/discoveries/${encodeURIComponent(discoveryId)}`
+                ),
+            }),
             cycle: (id: string, cycleId: string) => ({
                 label: dictionary?.apps.app.pages.common.routes.platform.boards
                     .cycle,
@@ -84,6 +96,11 @@ export const COMMON_ROUTES = (
                 label: dictionary?.apps.app.pages.common.account.tabs
                     .preferences,
                 url: buildPath("/account?tab=preferences"),
+            },
+            notifications: {
+                label: dictionary?.apps.app.pages.common.account.tabs
+                    .notifications,
+                url: buildPath("/account?tab=notifications"),
             },
         },
     };

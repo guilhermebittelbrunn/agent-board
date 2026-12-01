@@ -77,13 +77,19 @@ export function resolveSpecHref(
 
 const MAX_HEADING_LEVEL = 6;
 
+const HEADING_BASE =
+    "mt-3 scroll-mt-24 text-balance font-semibold tracking-tight first:mt-0";
+
 const HEADING_CLASS: Record<number, string> = {
-    2: "font-semibold text-xl",
-    3: "font-semibold text-lg",
-    4: "font-semibold text-base",
-    5: "font-semibold text-sm",
-    6: "font-semibold text-muted-foreground text-sm",
+    2: "text-lg leading-7",
+    3: "text-base leading-6",
+    4: "text-sm",
+    5: "text-sm text-muted-foreground",
+    6: "text-muted-foreground text-xs uppercase tracking-wide",
 };
+
+const LINK_CLASS =
+    "text-signal underline decoration-signal/40 underline-offset-2 transition-colors hover:decoration-signal";
 
 function renderInline(
     tokens: Token[] | undefined,
@@ -105,7 +111,7 @@ function InlineToken({ token, ctx }: { token: Token; ctx: RenderContext }) {
             return <del>{renderInline(token.tokens, ctx)}</del>;
         case "codespan":
             return (
-                <code className="rounded bg-muted px-1 py-0.5 font-mono text-sm">
+                <code className="rounded-xs bg-muted px-1 py-px font-mono text-[0.9em]">
                     {decodeMarkedText(token.text)}
                 </code>
             );
@@ -120,7 +126,7 @@ function InlineToken({ token, ctx }: { token: Token; ctx: RenderContext }) {
             }
             return (
                 <a
-                    className="text-primary underline underline-offset-4"
+                    className={LINK_CLASS}
                     href={href}
                     rel="noreferrer noopener"
                     target="_blank"
@@ -138,7 +144,7 @@ function InlineToken({ token, ctx }: { token: Token; ctx: RenderContext }) {
             }
             return (
                 <a
-                    className="text-primary underline underline-offset-4"
+                    className={LINK_CLASS}
                     href={href}
                     rel="noreferrer noopener"
                     target="_blank"
@@ -162,7 +168,10 @@ function InlineToken({ token, ctx }: { token: Token; ctx: RenderContext }) {
 function ListBlock({ list, ctx }: { list: Tokens.List; ctx: RenderContext }) {
     const items = list.items.map((item, index) => (
         <li
-            className={cn(item.task && "flex list-none items-start gap-2")}
+            className={cn(
+                "pl-0.5",
+                item.task && "-ml-5 flex list-none items-start gap-2"
+            )}
             // biome-ignore lint/suspicious/noArrayIndexKey: list items have no id and never reorder
             key={index}
         >
@@ -170,7 +179,7 @@ function ListBlock({ list, ctx }: { list: Tokens.List; ctx: RenderContext }) {
                 <Checkbox
                     aria-label={ctx.taskLabel(item.checked === true)}
                     checked={item.checked === true}
-                    className="mt-1"
+                    className="mt-0.5"
                     disabled
                 />
             ) : null}
@@ -179,13 +188,15 @@ function ListBlock({ list, ctx }: { list: Tokens.List; ctx: RenderContext }) {
     ));
     return list.ordered ? (
         <ol
-            className="flex list-decimal flex-col gap-1 pl-6"
+            className="flex list-decimal flex-col gap-1 pl-5 marker:text-muted-foreground marker:tabular-nums"
             start={typeof list.start === "number" ? list.start : undefined}
         >
             {items}
         </ol>
     ) : (
-        <ul className="flex list-disc flex-col gap-1 pl-6">{items}</ul>
+        <ul className="flex list-disc flex-col gap-1 pl-5 marker:text-muted-foreground">
+            {items}
+        </ul>
     );
 }
 
@@ -198,13 +209,13 @@ function TableBlock({
 }) {
     const alignOf = (index: number) => table.align[index] ?? undefined;
     return (
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto rounded-md border border-border">
             <table className="w-full border-collapse text-sm">
                 <thead>
                     <tr>
                         {table.header.map((cell, index) => (
                             <th
-                                className="border border-border bg-muted px-3 py-2 text-left font-semibold"
+                                className="border-border border-b bg-muted/60 px-3 py-1.5 text-left font-medium text-muted-foreground text-xs"
                                 // biome-ignore lint/suspicious/noArrayIndexKey: cells have no id and never reorder
                                 key={index}
                                 style={{ textAlign: alignOf(index) }}
@@ -216,11 +227,14 @@ function TableBlock({
                 </thead>
                 <tbody>
                     {table.rows.map((row, rowIndex) => (
-                        // biome-ignore lint/suspicious/noArrayIndexKey: rows have no id and never reorder
-                        <tr key={rowIndex}>
+                        <tr
+                            className="border-border border-b last:border-b-0"
+                            // biome-ignore lint/suspicious/noArrayIndexKey: rows have no id and never reorder
+                            key={rowIndex}
+                        >
                             {row.map((cell, index) => (
                                 <td
-                                    className="border border-border px-3 py-2"
+                                    className="px-3 py-1.5 align-top"
                                     // biome-ignore lint/suspicious/noArrayIndexKey: cells have no id and never reorder
                                     key={index}
                                     style={{ textAlign: alignOf(index) }}
@@ -247,7 +261,7 @@ function BlockToken({ token, ctx }: { token: Token; ctx: RenderContext }) {
             const level = Math.min(heading.depth + 1, MAX_HEADING_LEVEL);
             const Tag = `h${level}` as "h2";
             return (
-                <Tag className={HEADING_CLASS[level]}>
+                <Tag className={cn(HEADING_BASE, HEADING_CLASS[level])}>
                     {renderInline(heading.tokens, ctx)}
                 </Tag>
             );
@@ -267,13 +281,16 @@ function BlockToken({ token, ctx }: { token: Token; ctx: RenderContext }) {
             return <ListBlock ctx={ctx} list={token as Tokens.List} />;
         case "code":
             return (
-                <pre className="overflow-x-auto rounded-md bg-muted p-3 font-mono text-sm">
+                <pre
+                    className="overflow-x-auto rounded-md bg-muted px-3 py-2.5 font-mono text-[13px] leading-5"
+                    translate="no"
+                >
                     <code>{token.text}</code>
                 </pre>
             );
         case "blockquote":
             return (
-                <blockquote className="flex flex-col gap-2 border-border border-l-4 pl-4 text-muted-foreground">
+                <blockquote className="flex flex-col gap-2 border-border border-l-2 pl-3 text-muted-foreground">
                     {renderBlocks(token.tokens, ctx)}
                 </blockquote>
             );
@@ -283,7 +300,7 @@ function BlockToken({ token, ctx }: { token: Token; ctx: RenderContext }) {
             return <hr className="border-border" />;
         case "html":
             return (
-                <p className="whitespace-pre-wrap font-mono text-muted-foreground text-sm">
+                <p className="whitespace-pre-wrap font-mono text-[13px] text-muted-foreground">
                     {token.raw}
                 </p>
             );
@@ -323,7 +340,10 @@ export function SpecMarkdown({ content, links, className }: SpecMarkdownProps) {
 
     return (
         <div
-            className={cn("flex min-w-0 flex-col gap-4 break-words", className)}
+            className={cn(
+                "flex min-w-0 max-w-[70ch] flex-col gap-3 break-words text-sm leading-6",
+                className
+            )}
         >
             {renderBlocks(tokens, ctx)}
         </div>

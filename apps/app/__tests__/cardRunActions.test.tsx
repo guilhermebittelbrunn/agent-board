@@ -100,6 +100,21 @@ describe("CardRunControls", () => {
         expect(screen.getByText("Volta 1 de 2")).toBeTruthy();
     });
 
+    it("shows the automatic retry only while the new run is live", () => {
+        draw(
+            runCard("again", {
+                state: "queued",
+                activeRunId: "r2",
+                retries: 1,
+            })
+        );
+        expect(screen.getByText("Tentativa 2 de 3")).toBeTruthy();
+
+        cleanup();
+        draw(runCard("done", { state: "failed", retries: 1 }));
+        expect(screen.queryByText("Tentativa 2 de 3")).toBeNull();
+    });
+
     it("shows no button to a viewer nor without an executor, but keeps the state", () => {
         const failed = runCard("x", { state: "failed" });
         draw(failed, { canTrigger: false });
@@ -132,6 +147,41 @@ describe("cardRunReason", () => {
         );
     });
 
+    it("names the column whose scheduled task refused or hit the hourly limit", () => {
+        const column = RUN_CONFIG.stages.find(
+            (stage) => stage.key === "analyze"
+        )?.column;
+        const reason = (
+            endReason: "cloud_unauthorized" | "cloud_rate_limited"
+        ) =>
+            reasonOf(
+                runCard("c", {
+                    state: "failed",
+                    lastRun: lastRun({ endReason }),
+                })
+            );
+
+        expect(reason("cloud_unauthorized")).toBe(
+            `A tarefa agendada de ${column} recusou o disparo. Troque o token em Minhas credenciais.`
+        );
+        expect(reason("cloud_rate_limited")).toBe(
+            `A tarefa agendada de ${column} passou do limite de disparos por hora. Rode de novo mais tarde.`
+        );
+    });
+
+    it("names the turn limit of the board", () => {
+        expect(
+            reasonOf(
+                runCard("t", {
+                    state: "failed",
+                    lastRun: lastRun({ endReason: "turn_limit" }),
+                })
+            )
+        ).toBe(
+            `A sessão passou do limite de ${RUN_CONFIG.limits.maxTurnsPerStage} turnos.`
+        );
+    });
+
     it("explains a stopped run and a dispatch that failed", () => {
         expect(
             reasonOf(
@@ -155,7 +205,32 @@ describe("cardRunReason", () => {
         ).toBe("Não foi possível iniciar a etapa.");
     });
 
-    it("says nothing while a run is live or when the agent itself failed", () => {
+    it("asks to update an outdated runner", () => {
+        expect(
+            reasonOf(
+                runCard("o", {
+                    state: "failed",
+                    lastRun: lastRun({ endReason: "runner_outdated" }),
+                })
+            )
+        ).toBe(boardsDictionary.board.card.runReason.runnerOutdated);
+    });
+
+    it("shows the first line of the agent's report when the agent failed", () => {
+        expect(
+            reasonOf(
+                runCard("r", {
+                    state: "failed",
+                    lastRun: lastRun({
+                        summary:
+                            "### /develop — os testes da API falharam\n\n**O que foi feito:** x",
+                    }),
+                })
+            )
+        ).toBe("/develop — os testes da API falharam");
+    });
+
+    it("says nothing while a run is live or when the agent failed without a report", () => {
         expect(
             reasonOf(
                 runCard("l", {

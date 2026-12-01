@@ -26,8 +26,25 @@ export function worktreePlan(input: {
     branch: string;
     baseBranch: string;
     remoteHasBranch: boolean;
+    /** A copy of the base with no branch of its own, for a run that must not leave commits behind. */
+    detached?: boolean;
 }): GitStep[] {
     const { repoDir, worktreeDir, branch } = input;
+    if (input.detached) {
+        return [
+            { args: ["worktree", "prune"], cwd: repoDir },
+            {
+                args: [
+                    "worktree",
+                    "add",
+                    "--detach",
+                    worktreeDir,
+                    `origin/${input.baseBranch}`,
+                ],
+                cwd: repoDir,
+            },
+        ];
+    }
     const add = input.remoteHasBranch
         ? ["worktree", "add", "-B", branch, worktreeDir, `origin/${branch}`]
         : [

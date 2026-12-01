@@ -5,6 +5,7 @@ import {
     PAGE_BODY_CLASS,
     PAGE_HEADER_SPACING_CLASS,
     PAGE_NARROW_CLASS,
+    PAGE_TOPBAR_CLASS,
     type PageWidth,
 } from "@/shared/components/ui/pageLayout";
 
@@ -24,8 +25,8 @@ export function PageSkeleton({
 }: PageSkeletonProps) {
     return (
         <>
-            <div className="flex h-16 shrink-0 items-center px-4">
-                <Skeleton className="h-4 w-40" />
+            <div className={PAGE_TOPBAR_CLASS}>
+                <Skeleton className="h-3.5 w-40" />
             </div>
             <div
                 className={cn(
@@ -35,17 +36,23 @@ export function PageSkeleton({
             >
                 <div
                     className={cn(
-                        "flex items-start justify-between gap-4",
+                        "flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between",
                         PAGE_HEADER_SPACING_CLASS
                     )}
                 >
                     <div className="flex flex-col gap-1">
-                        <Skeleton className="h-8 w-56" />
+                        <div className="flex h-7 items-center sm:h-8">
+                            <Skeleton className="h-5 w-48 sm:h-6" />
+                        </div>
                         {description ? (
-                            <Skeleton className="h-5 w-72 max-w-full" />
+                            <div className="flex h-5 items-center">
+                                <Skeleton className="h-3.5 w-72 max-w-full" />
+                            </div>
                         ) : null}
                     </div>
-                    {actions ? <Skeleton className="h-9 w-28" /> : null}
+                    {actions ? (
+                        <Skeleton className="h-8 w-28 rounded-md" />
+                    ) : null}
                 </div>
                 {children}
             </div>

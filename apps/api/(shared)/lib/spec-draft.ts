@@ -13,7 +13,7 @@ import {
     firstHeading,
     parseSpecFrontmatter,
 } from "@repo/kanban-contract/spec-frontmatter";
-import type { BoardDTO } from "@repo/sdk/src/types";
+import type { BoardDTO, CardRequestDTO } from "@repo/sdk/src/types";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import {
     type CardAttachmentRecord,
@@ -202,6 +202,8 @@ export function newDraftDocument(input: {
     branch: string;
     config: BoardConfig;
     text: string;
+    title?: string;
+    proposal?: CardRequestDTO["proposal"];
     attachments: CardAttachmentRecord[];
     by: RunPerson;
     now: Date;
@@ -210,7 +212,7 @@ export function newDraftDocument(input: {
     return {
         boardId: input.boardId,
         slug: input.slug,
-        title: titleFromRequest(input.text),
+        title: input.title ?? titleFromRequest(input.text),
         spec: {
             path: specDraftPath(input.config, input.slug),
             sha: "",
@@ -225,6 +227,7 @@ export function newDraftDocument(input: {
         state: "idle",
         pendingAsk: null,
         reworkLoops: 0,
+        retries: 0,
         order: 0,
         branch: input.branch,
         activeRunId: null,
@@ -234,6 +237,7 @@ export function newDraftDocument(input: {
             attachments: input.attachments,
             requestedBy: { userId: input.by.userId, login: input.by.login },
             requestedAt: now,
+            proposal: input.proposal ?? null,
         },
         specApproval: null,
         movedAt: null,
@@ -255,11 +259,17 @@ export async function createSpecDraft(input: {
     attachments: CardAttachmentRecord[];
     by: RunPerson;
     github: GithubClient;
+    /** The slug the card starts from, instead of the first words of `text`. */
+    slugBase?: string;
+    title?: string;
+    proposal?: CardRequestDTO["proposal"];
     now?: Date;
 }): Promise<{ ok: true; card: CardRecord } | DraftRefusal> {
     const { board } = input;
     const now = input.now ?? new Date();
-    for (const slug of slugCandidates(slugFromRequest(input.text))) {
+    for (const slug of slugCandidates(
+        input.slugBase ?? slugFromRequest(input.text)
+    )) {
         if (!(await isDraftSlugFree({ board, slug, github: input.github }))) {
             continue;
         }
@@ -272,6 +282,8 @@ export async function createSpecDraft(input: {
                 branch,
                 config: board.config,
                 text: input.text,
+                title: input.title,
+                proposal: input.proposal,
                 attachments: input.attachments,
                 by: input.by,
                 now,

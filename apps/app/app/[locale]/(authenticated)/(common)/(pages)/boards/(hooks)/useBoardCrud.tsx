@@ -3,6 +3,8 @@ import { getDictionary } from "@repo/internationalization/client";
 import type {
     BoardReloadResultDTO,
     BoardViewDTO,
+    UpdateBoardDiscoverySettingsRequest,
+    UpdateBoardFlowSettingsRequest,
     UpdateBoardStageSettingsRequest,
 } from "@repo/sdk/src/types";
 import FormattedError from "@repo/shared/utils/helpers/formattedError";
@@ -89,9 +91,41 @@ export const useBoardCrud = ({ onCreated }: UseBoardCrudOptions = {}) => {
         onError: (error) => errorAlert(formatClientError(error)),
     });
 
+    const updateDiscoverySettingsMutation = useMutation({
+        mutationFn: (input: {
+            id: string;
+            body: UpdateBoardDiscoverySettingsRequest;
+        }): Promise<BoardViewDTO> =>
+            apiClient.board.updateDiscoverySettings(input.id, input.body),
+        onSuccess: (board) => {
+            queryClient.setQueryData(queryKeys.boards.detail(board.id), board);
+            successAlert(
+                dictionary.apps.app.pages.common.boards.settings.specs.saved
+            );
+        },
+        onError: (error) => errorAlert(formatClientError(error)),
+    });
+
+    const updateFlowSettingsMutation = useMutation({
+        mutationFn: (input: {
+            id: string;
+            body: UpdateBoardFlowSettingsRequest;
+        }): Promise<BoardViewDTO> =>
+            apiClient.board.updateFlowSettings(input.id, input.body),
+        onSuccess: (board) => {
+            queryClient.setQueryData(queryKeys.boards.detail(board.id), board);
+            successAlert(
+                dictionary.apps.app.pages.common.boards.settings.flow.saved
+            );
+        },
+        onError: (error) => errorAlert(formatClientError(error)),
+    });
+
     return {
         createBoardMutation,
         reloadBoardMutation,
         updateStageSettingsMutation,
+        updateDiscoverySettingsMutation,
+        updateFlowSettingsMutation,
     };
 };

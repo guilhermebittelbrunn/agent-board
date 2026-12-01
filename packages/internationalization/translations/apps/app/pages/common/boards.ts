@@ -83,6 +83,7 @@ export const commonBoardsPageTranslations = {
                 approvalRequired: "Aprovação do plano: sempre",
                 reworkTo: "Retrabalho volta para {column}",
                 prComment: "Cada comentário roda {command}",
+                prConflict: "Conflito com a base roda {command}",
                 stageError: "Esta etapa tem um erro",
                 untitledStage: "Etapa sem título",
             },
@@ -92,6 +93,8 @@ export const commonBoardsPageTranslations = {
                 branchPattern: "Branch de cada card",
                 reworkLoops: "Voltas de retrabalho",
                 reworkLoopsValue: "até {count}, depois para e pergunta",
+                stageRetries: "Novas tentativas",
+                stageRetriesValue: "até {count} por etapa que falhar",
                 turns: "Turnos por etapa",
                 turnsValue: "até {count}",
                 protectedBranches: "Branches protegidas",
@@ -115,6 +118,7 @@ export const commonBoardsPageTranslations = {
             label: "Seções do board",
             board: "Quadro",
             cycles: "Ciclos",
+            discoveries: "Descobertas",
             settings: "Configuração",
             members: "Membros",
             credentials: "Minhas credenciais",
@@ -231,18 +235,27 @@ export const commonBoardsPageTranslations = {
                 orphan: "Spec removida",
                 doneBySync: "Entregue no repositório",
                 cycleBadge: "Ciclo",
+                cover: "Print mais recente de {title}",
                 reworkLoop: "Volta {loop} de {max}",
+                retryAttempt: "Tentativa {attempt} de {max}",
                 triggered: "{title}: {column} disparada.",
                 queued: "{title} entrou na fila de {column}.",
                 stopped: "{title}: execução parada.",
                 runReason: {
                     timeout: "O agente não respondeu em {minutes} min.",
+                    turnLimit: "A sessão passou do limite de {turns} turnos.",
                     dispatchFailed: "Não foi possível iniciar a etapa.",
                     stopped: "Parado por {login}.",
                     noRunner:
                         "Nenhum runner seu pegou esta etapa. Inicie o runner e rode de novo.",
                     noCredential:
                         "Você não tem credencial que sirva a {column}. Veja Minhas credenciais.",
+                    runnerOutdated:
+                        "O runner desta máquina está desatualizado. Rode `pnpm --filter runner install-bin`.",
+                    cloudUnauthorized:
+                        "A tarefa agendada de {column} recusou o disparo. Troque o token em Minhas credenciais.",
+                    cloudRateLimited:
+                        "A tarefa agendada de {column} passou do limite de disparos por hora. Rode de novo mais tarde.",
                     awaitingApproval: "Plano pronto · aguarda sua aprovação",
                     awaitingMerge: "Aguardando o merge",
                 },
@@ -270,6 +283,14 @@ export const commonBoardsPageTranslations = {
                     waiting_input: "Aguardando você",
                     failed: "Falhou",
                 },
+                turn: {
+                    running: "Rodando em {runner}",
+                    waitingRunner: "Esperando runner",
+                    retry: "Nova tentativa {when}",
+                    inSeconds: "em {seconds} s",
+                    inMinutes: "em {minutes} min",
+                    yourTurn: "Sua vez",
+                },
             },
         },
         drafts: {
@@ -287,7 +308,7 @@ export const commonBoardsPageTranslations = {
                     "Escrita a partir de texto e {count} anexos",
                 answer: "Responder",
                 approve: "Aprovar spec",
-                read: "Ler",
+                read: "Ler spec",
             },
             newSpec: {
                 open: "Nova spec",
@@ -502,7 +523,7 @@ export const commonBoardsPageTranslations = {
                     pending: "—",
                     pullRequest: "#{number}",
                     pullRequestDraft: "#{number} rascunho",
-                    reworkLoop: "{state} · volta {loop}",
+                    reworkLoop: "volta {loop}",
                     queuedHint: "O andamento aparece quando o ciclo começar.",
                 },
                 decisions: {
@@ -534,9 +555,184 @@ export const commonBoardsPageTranslations = {
             description:
                 "A execução atual é interrompida e o card fica parado nesta coluna. O que o agente já enviou para a branch continua lá.",
             cancel: "Continuar rodando",
-            confirm: "Parar",
+            confirm: "Parar execução",
+        },
+        discoveries: {
+            loadError: "Não foi possível carregar as descobertas.",
+            title: "Descobrir specs",
+            subtitle:
+                "Um agente lê o código e o backlog, olha o que ferramentas parecidas oferecem e propõe specs novas, com as fontes. Nada entra no board sem você aceitar.",
+            new: {
+                title: "Nova descoberta",
+                sources: {
+                    label: "Onde procurar",
+                    code: "Código do repositório",
+                    backlog: "Backlog e specs atuais",
+                    web: "Pesquisa na web",
+                    webOff: "A pesquisa na web está desligada na configuração do board.",
+                    required: "Escolha ao menos um lugar para procurar.",
+                },
+                focus: {
+                    label: "Foco",
+                    balanced: "Equilibrado",
+                    product: "Produto",
+                    dx: "Experiência de dev",
+                    trust: "Confiança",
+                },
+                context: {
+                    label: "Contexto",
+                    optional: "(opcional)",
+                    placeholder:
+                        "O que está acontecendo agora? Por exemplo: vamos usar o board com mais 2 pessoas a partir de janeiro.",
+                    tooLong: "O contexto passa de {max} caracteres.",
+                },
+                count: { label: "Quantas propostas" },
+                submit: "Começar descoberta",
+                submitting: "Começando…",
+                runsOn: "Roda {command} no seu runner {runner}",
+                runsOnFake: "Roda no executor de teste, sem agente real.",
+                noRunner:
+                    "Nenhum runner seu está online. Inicie o runner para começar uma descoberta.",
+                alreadyRunning: "Já tem uma descoberta rodando neste board.",
+                started: "Descoberta na fila. As propostas aparecem aqui.",
+            },
+            history: {
+                title: "Descobertas deste board",
+                empty: "Nenhuma descoberta ainda.",
+                now: "Agora",
+                focusLine: "Foco em {focus}",
+                separator: " · ",
+                counts: {
+                    proposals: "{count} propostas",
+                    proposalsOne: "1 proposta",
+                    accepted: "{count} aceitas",
+                    acceptedOne: "1 aceita",
+                    discarded: "{count} descartadas",
+                    discardedOne: "1 descartada",
+                },
+                openAria: "Abrir a descoberta de {when}",
+            },
+            focusInline: {
+                balanced: "equilíbrio",
+                product: "produto",
+                dx: "experiência de dev",
+                trust: "confiança",
+            },
+            sourcesInline: {
+                code: "código",
+                backlog: "backlog",
+                web: "web",
+            },
+            status: {
+                running: "Pesquisando",
+                pending: "{count} para decidir",
+                failed: "Falhou",
+                done: "Concluída",
+            },
+            detail: {
+                back: "Descobertas",
+                title: "Descoberta de {when}",
+                sources: "{list}",
+                listSeparator: ", ",
+                listAnd: " e ",
+                focus: "Foco em {focus}",
+                intro: "{count} propostas. Aceitar manda a spec para Rascunhos, pronta para aprovar; refinar faz o agente perguntar antes.",
+                introOne:
+                    "1 proposta. Aceitar manda a spec para Rascunhos, pronta para aprovar; refinar faz o agente perguntar antes.",
+                waiting:
+                    "O agente está lendo o repositório. As propostas aparecem aqui conforme ficam prontas.",
+                empty: "Esta descoberta não trouxe propostas.",
+                notFound: "Descoberta não encontrada.",
+                failedTitle: "A descoberta não terminou.",
+                failed: {
+                    timeout: "Passou do tempo limite da etapa.",
+                    no_runner:
+                        "Nenhum runner seu pegou a descoberta a tempo. Inicie o runner e comece de novo.",
+                    turn_limit: "A sessão passou do limite de turnos.",
+                    agent: "O agente encerrou sem concluir.",
+                    stopped: "A descoberta foi parada.",
+                    dispatch_failed:
+                        "O board não conseguiu entregar a descoberta ao runner.",
+                    no_credential:
+                        "Nenhuma credencial sua serve a esta etapa. Veja Minhas credenciais.",
+                    runner_outdated:
+                        "O runner desta máquina está desatualizado. Rode `pnpm --filter runner install-bin`.",
+                    cloud_unauthorized:
+                        "A tarefa agendada recusou o disparo. Troque o token em Minhas credenciais.",
+                    cloud_rate_limited:
+                        "A tarefa agendada passou do limite de disparos por hora. Rode de novo mais tarde.",
+                },
+                decided: "Já decididas",
+            },
+            proposal: {
+                status: {
+                    pending: "Para decidir",
+                    accepted: "Aceita · em Rascunhos",
+                    discarded: "Descartada",
+                },
+                evidence: {
+                    code: "No código",
+                    backlog: "No backlog",
+                    web: "Fora daqui",
+                    sources: "{count} fontes",
+                    sourcesOne: "1 fonte",
+                },
+                value: "Valor {value}",
+                effort: "esforço {effort}",
+                valueEffortSeparator: " · ",
+                values: { high: "alto", medium: "médio", low: "baixo" },
+                efforts: { small: "pequeno", medium: "médio", large: "grande" },
+                dependsOn: "Depende de: {list}",
+                accept: "Aceitar",
+                acceptRefine: "Aceitar e refinar com perguntas",
+                discard: "Descartar",
+                accepting: "Aceitando…",
+                accepted: "Proposta aceita. O rascunho está em Rascunhos.",
+                acceptedNotQueued:
+                    "Proposta aceita. O rascunho está em Rascunhos; rode a escrita de novo pela página do card.",
+                openCard: "Abrir o rascunho {title}",
+                discarded: "Proposta descartada.",
+            },
+            discard: {
+                title: "Descartar proposta",
+                description:
+                    "A proposta não volta nas próximas descobertas deste board.",
+                reason: {
+                    label: "Motivo",
+                    placeholder: "Por que esta proposta não entra?",
+                    required: "Escreva o motivo do descarte.",
+                    tooLong: "O motivo passa de {max} caracteres.",
+                },
+                confirm: "Descartar",
+                cancel: "Cancelar",
+            },
         },
         cardDetail: {
+            nextStep: {
+                title: "O que acontece agora",
+                running:
+                    "O runner {runner} está rodando {column}. Não precisa fazer nada: o card muda sozinho quando a etapa terminar.",
+                runningBoard:
+                    "O board está rodando {column}. O card muda sozinho quando a etapa terminar.",
+                waitingRunner:
+                    "Agora é com o runner: {column} começa quando um runner seu pegar a etapa, em até 2 minutos.",
+                waitingRunnerBusy:
+                    "Agora é com o runner: seus runners estão ocupados, e {column} começa quando um deles terminar.",
+                waitingRunnerOffline:
+                    "{column} está esperando um runner, mas nenhum runner seu está online. Inicie um no terminal:",
+                queued: "O card está na fila de {column} e começa quando abrir uma vaga na coluna.",
+                retry: "Nova tentativa de {column} {when}. Um runner seu pega a etapa quando chegar a hora.",
+                retryOffline:
+                    "Nova tentativa de {column} {when}, mas nenhum runner seu está online. Inicie um no terminal:",
+                answer: "Sua vez: o agente fez perguntas. Responda abaixo para a etapa continuar.",
+                failed: "Sua vez: {column} falhou. Veja o motivo e rode de novo quando estiver pronto.",
+                rerun: "Sua vez: a etapa parou esperando você. Rode de novo para continuar.",
+                approve:
+                    "Sua vez: {column} terminou. Revise o resultado e aprove para seguir para {next}.",
+                merge: "Sua vez: a pull request está pronta. Revise e faça o merge.",
+                none: "Nada pendente agora.",
+                unknownStage: "a etapa",
+            },
             doneBySync:
                 "A spec já estava entregue no repositório quando o backlog foi sincronizado. Nenhuma etapa rodou no board.",
             pullRequest: {
@@ -590,12 +786,48 @@ export const commonBoardsPageTranslations = {
                 retry: "Tentar de novo",
                 retrying: "Abrindo…",
                 mergeNote:
-                    "O merge é sempre seu. Quando a PR for mergeada, o card vai para Concluído.",
+                    "O board nunca mergeia sozinho: o merge só acontece quando alguém clica em Fazer merge. Quando a PR for mergeada, o card vai para Concluído.",
+                mergeability: {
+                    clean: "Em dia com {base}",
+                    behindOne: "Atrás de {base} por 1 commit",
+                    behindOther: "Atrás de {base} por {count} commits",
+                    conflict: "Em conflito com {base}",
+                    unknown: "Calculando se dá para mergear…",
+                    blocked: "Bloqueada pelas regras do repositório",
+                },
+                syncedAt: "Conferido às {when}",
+                neverSynced: "Ainda não conferido no GitHub",
+                syncNow: "Sincronizar agora",
+                syncing: "Sincronizando…",
+                actions: {
+                    ready: "Marcar como pronta para review",
+                    readyPending: "Marcando…",
+                    updateBranch: "Atualizar com {base}",
+                    updateBranchPending: "Atualizando…",
+                    resolveConflicts: "Resolver conflitos",
+                    resolveConflictsPending: "Disparando…",
+                    merge: "Fazer merge",
+                    mergePending: "Fazendo merge…",
+                },
+                mergeConfirm: {
+                    title: "Fazer merge da PR #{number}?",
+                    description:
+                        "O GitHub faz o {method} de {head} em {base}. O card vai para Concluído.",
+                    confirm: "Fazer merge",
+                    cancel: "Cancelar",
+                    method: {
+                        merge: "merge",
+                        squash: "squash",
+                        rebase: "rebase",
+                    },
+                },
             },
             blockers: "Bloqueio",
             approval: "Aprovação",
             loadError: "Não foi possível carregar o card.",
             specLoadError: "Não foi possível ler a spec no GitHub.",
+            details: "Detalhes",
+            inColumn: "em {column}",
             column: "Coluna",
             state: "Estado",
             branch: "Branch",
@@ -628,7 +860,7 @@ export const commonBoardsPageTranslations = {
                 required: "Escolha uma opção ou escreva uma resposta.",
                 textRequired: "Escreva a resposta ou escolha uma opção.",
                 textTooLong: "A resposta passa de {max} caracteres.",
-                submit: "Responder",
+                submit: "Enviar respostas",
                 submitAndResume: "Responder e retomar a etapa {column}",
                 resumed: "Resposta enviada. {column} roda de novo com ela.",
                 sent: "Respostas enviadas.",
@@ -641,7 +873,7 @@ export const commonBoardsPageTranslations = {
                     "Visível para todos os membros. Agentes leem como contexto, não como instrução.",
                 commentRequired: "Escreva o comentário.",
                 commentTooLong: "O comentário passa de {max} caracteres.",
-                commentSubmit: "Comentar",
+                commentSubmit: "Publicar comentário",
                 commentSent: "Comentário publicado.",
                 commentEdited: "Comentário atualizado.",
                 commentDeleted: "Comentário apagado.",
@@ -687,12 +919,20 @@ export const commonBoardsPageTranslations = {
                 loadError: "Não foi possível carregar a linha do tempo.",
             },
             artifacts: {
+                title: "Artefatos",
                 empty: {
                     title: "Nenhum artefato ainda",
                     body: "O plano aparece aqui, ligado ao commit, quando a Análise terminar.",
                 },
                 openOnGithub: "Abrir {path} no GitHub",
                 stage: "Etapa: {stage}",
+                images: {
+                    title: "Prints",
+                    open: "Ampliar {label}",
+                    untitled: "Print da etapa {stage}",
+                    unavailable:
+                        "O link do print expirou. Recarregue a página.",
+                },
             },
         },
         members: {
@@ -736,6 +976,7 @@ export const commonBoardsPageTranslations = {
                 removeConfirmDescription:
                     "A pessoa deixa de ver o board. O que ela fez continua no histórico.",
                 cancelInvite: "Cancelar convite",
+                keepInvite: "Manter convite",
                 cancelInviteConfirmTitle: "Cancelar o convite de {login}?",
                 removed: "{login} saiu do board.",
                 inviteCanceled: "Convite de {login} cancelado.",
@@ -812,6 +1053,8 @@ export const commonBoardsPageTranslations = {
                 "Colunas, comandos e modelos vêm do board.yml do repositório.",
             readAt: "Lido de {ref} em {sha}, {date}.",
             reload: "Recarregar configuração",
+            sourceTitle: "Arquivo do board",
+            stagesTitle: "Etapas",
             loadError: "Não foi possível carregar o board.",
             table: {
                 column: "Coluna",
@@ -841,6 +1084,61 @@ export const commonBoardsPageTranslations = {
                 wipLimitInvalid: "Use um número inteiro de 1 a 20.",
                 readOnly: "Só o dono do board muda limites e aprovação.",
             },
+            specs: {
+                title: "Specs",
+                path: "A spec é escrita em {path} na branch do card. Ela vai para a mesma PR do código.",
+                webSearch: "Descobertas podem pesquisar na web",
+                webSearchHint:
+                    "Cada proposta traz as fontes que usou. Desligado, a descoberta olha só o código e o backlog.",
+                save: "Salvar",
+                saved: "Configuração das descobertas salva.",
+                readOnly: "Só o dono do board muda esta opção.",
+            },
+            help: {
+                source: "O board lê colunas, comandos, modelos e limites do .kanban/board.yml na branch base. Depois de fazer o commit de uma mudança no arquivo, clique em Recarregar configuração para aplicar.",
+                stages: "Cada coluna é uma etapa do board.yml: o comando, o agente, o modelo e para onde o card volta no retrabalho. Para mudar, edite o arquivo e recarregue.",
+                stageSettings:
+                    "Estes valores ficam salvos no board, não no board.yml, e continuam valendo quando a configuração é recarregada.",
+                specs: "O caminho da spec vem do board.yml. A pesquisa na web é escolha do board e fica salva aqui.",
+                flow: "Quando uma etapa falha por erro do agente, por tempo esgotado ou porque nenhum runner a pegou, o board tenta de novo sozinho, esperando 30 s, 2 min e 5 min entre as tentativas. O que você muda aqui vale só para este board e passa por cima do board.yml.",
+            },
+            flow: {
+                title: "Fluxo",
+                description:
+                    "Novas tentativas automáticas e conflitos da PR com a branch base.",
+                maxStageRetries: "Novas tentativas por etapa",
+                maxStageRetriesHint:
+                    "De 0 a {max}. Com 0, a etapa que falhar espera você rodar de novo.",
+                maxStageRetriesInvalid: "Use um número inteiro de 0 a {max}.",
+                autoResolveConflicts: "Resolver conflitos com a base sozinho",
+                autoResolveConflictsHint:
+                    "Quando a PR do card entra em conflito com a base e nenhuma etapa está rodando, o board dispara a resolução de conflitos, uma vez por commit.",
+                sourceYml: "Valor do board.yml",
+                sourceBoard: "Definido neste board · no board.yml: {value}",
+                useYml: "Usar o do board.yml",
+                useYmlAria: "Voltar {setting} ao valor do board.yml",
+                on: "ligado",
+                off: "desligado",
+                save: "Salvar fluxo",
+                saved: "Fluxo salvo.",
+                readOnly: "Só o dono do board muda o fluxo.",
+                limitsTitle: "Outros limites do board.yml",
+                limitsHint:
+                    "Só leitura. Para mudar, edite o board.yml e recarregue a configuração.",
+                limits: {
+                    maxReworkLoops: "Voltas de retrabalho",
+                    maxReworkLoopsValue:
+                        "até {count}; depois o card para e pergunta",
+                    maxTurnsPerStage: "Turnos por etapa",
+                    maxTurnsPerStageValue:
+                        "até {count} turnos do agente em cada sessão",
+                    stageTimeoutMinutes: "Tempo por etapa",
+                    stageTimeoutMinutesValue:
+                        "{count} min sem resposta do agente encerram a etapa",
+                    maxPrCommentRunsPerHour: "Respostas a comentários de PR",
+                    maxPrCommentRunsPerHourValue: "até {count} por hora",
+                },
+            },
             reloadResult: {
                 unchanged: "Nada mudou desde a última leitura ({sha}).",
                 updated: "Configuração atualizada para {sha}.",
@@ -862,6 +1160,7 @@ export const commonBoardsPageTranslations = {
                     approval: "aprovação",
                     onRework: "retrabalho",
                     onPrComment: "comentário de PR",
+                    onConflict: "conflito de PR",
                     pullRequest: "abertura da PR",
                 },
             },
@@ -879,6 +1178,7 @@ export const commonBoardsPageTranslations = {
                 online: "Online",
                 offline: "Offline",
                 busy: "Ocupado com {slug} · {stage}",
+                busyDiscovery: "Ocupado com a descoberta de specs",
                 idle: "Sem etapa em andamento",
                 offlineSince: "Sem contato desde {date}",
                 registered: "Registrado em {date}",
@@ -914,7 +1214,7 @@ export const commonBoardsPageTranslations = {
                 },
                 startStep: {
                     title: "Deixar buscando trabalho",
-                    why: "Deixe o terminal aberto. O runner consulta o board a cada 10 segundos e só abre conexões de saída. Cada linha do terminal começa com o id que aparece na lista de runners.",
+                    why: "Deixe o terminal aberto. O runner consulta o board a cada 30 segundos, e a cada 2 minutos depois de 5 minutos sem trabalho, e só abre conexões de saída. Cada linha do terminal começa com o id que aparece na lista de runners.",
                 },
                 parallel: {
                     title: "Mais de uma etapa ao mesmo tempo",
@@ -939,7 +1239,7 @@ export const commonBoardsPageTranslations = {
             revokeDialog: {
                 title: "Revogar {name}?",
                 description:
-                    "O runner deixa de buscar trabalho. Uma etapa rodando nessa máquina para em até 15 segundos.",
+                    "O runner deixa de buscar trabalho. Uma etapa rodando nessa máquina para em até 30 segundos.",
                 confirm: "Revogar",
                 cancel: "Cancelar",
                 success: "Runner revogado.",
@@ -953,7 +1253,7 @@ export const commonBoardsPageTranslations = {
             cloud: {
                 title: "Nuvem: tarefas agendadas por etapa",
                 description:
-                    "Uma tarefa agendada do Claude Code, com gatilho de API, para cada etapa. O board guarda a URL e o token cifrados. Por enquanto as etapas rodam só no runner local.",
+                    "Uma tarefa agendada do Claude Code, com gatilho de API, para cada etapa. Quando você não tem runner online, a etapa roda nela, com o notebook fechado. O board guarda a URL e o token cifrados.",
                 disabled: "O cadastro na nuvem está desligado neste ambiente.",
                 columns: {
                     stage: "Etapa",
@@ -966,6 +1266,26 @@ export const commonBoardsPageTranslations = {
                     saved: "Cadastrada",
                     missing: "Não cadastrada",
                     localOnly: "Só no runner local",
+                    rejected: "Recusada",
+                },
+                tokenRejected: "recusado em {date}",
+                guide: {
+                    title: "Como criar a tarefa agendada",
+                    steps: {
+                        create: "Em claude.ai/code, crie uma tarefa agendada com o repositório deste board.",
+                        prompt: "Cole o prompt abaixo. Ele vale para todas as etapas.",
+                        model: "Escolha o modelo da sessão (Sonnet basta). O modelo de cada etapa vai para o subagente.",
+                        environment:
+                            "No ambiente, use .kanban/setup.sh como script de setup e libere o domínio {host} no acesso de rede. Sem um browser no ambiente, a etapa de teste falha na validação visual; rode-a no runner local.",
+                        trigger:
+                            "Adicione o gatilho de API, gere o token e cadastre a Fire URL e o token na linha da etapa. Pode repetir a mesma tarefa em várias etapas.",
+                    },
+                    hostUnknown: "da API do board",
+                    promptLabel: "Prompt da tarefa",
+                    copy: "Copiar prompt",
+                    copied: "Prompt copiado",
+                    copyFailed: "Não foi possível copiar",
+                    copyAria: "Copiar o prompt da tarefa agendada",
                 },
                 localOnlyHint: "o board.yml não permite nuvem",
                 urlHint: "…/routines/••••{last4}",

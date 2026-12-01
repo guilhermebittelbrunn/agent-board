@@ -8,6 +8,22 @@ const { findBySlugMock, enqueueMock, chooseMock } = vi.hoisted(() => ({
     chooseMock: vi.fn(),
 }));
 
+vi.mock("@/(shared)/lib/board-notifications", () => ({
+    notifyStageResult: vi.fn(),
+    notifyDiscoveryFinished: vi.fn(),
+    notifyCycleFinished: vi.fn(),
+    notifyPullRequest: vi.fn(),
+}));
+
+vi.mock("@/(shared)/repositories/discovery.repository", () => ({
+    discoveryRepository: {
+        findById: vi.fn(),
+        listByBoard: vi.fn(),
+        addProposal: vi.fn(),
+        updateProposal: vi.fn(),
+    },
+}));
+
 vi.mock("@/(shared)/lib/orchestrator/cycle", () => ({
     onCycleItemSettled: vi.fn(),
 }));
@@ -114,7 +130,8 @@ describe("resumeAfterAnswer", () => {
         expect(chooseMock).toHaveBeenCalledWith(
             "u1",
             NOW,
-            expect.objectContaining({ key: "develop", runners: ["cloud"] })
+            expect.objectContaining({ key: "develop", runners: ["cloud"] }),
+            { boardId: expect.any(String), stageKey: "develop" }
         );
         expect(enqueueMock).not.toHaveBeenCalled();
     });
@@ -166,7 +183,8 @@ describe("resumeAfterAnswer", () => {
         expect(chooseMock).toHaveBeenCalledWith(
             "u1",
             NOW,
-            expect.objectContaining({ runners: ["local"] })
+            expect.objectContaining({ runners: ["local"] }),
+            { boardId: expect.any(String), stageKey: expect.any(String) }
         );
     });
 

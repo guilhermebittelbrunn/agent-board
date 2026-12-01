@@ -1,5 +1,6 @@
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import type { NextRequest } from "next/server";
+import { withFirestoreQuota } from "@/(shared)/lib/firestore-quota";
 import { resolveApiCredential } from "@/(shared)/lib/resolve-api-actor";
 import { sessionRepository } from "@/(shared)/repositories/session.repository";
 
@@ -9,7 +10,7 @@ const NO_CONTENT = 204;
  * No session guard: the session belongs to the credential, so whoever signs out ends
  * their own session even without a profile, and no request header decides whose it is.
  */
-export async function GET(req: NextRequest) {
+export const GET = withFirestoreQuota(async (req: NextRequest) => {
     const credential = await resolveApiCredential(req);
 
     if (credential.status === "revoked") {
@@ -26,10 +27,10 @@ export async function GET(req: NextRequest) {
     }
 
     return Response.json({ data: { active: true } });
-}
+});
 
 /** Signing out is idempotent: an ended or missing session answers the same. */
-export async function DELETE(req: NextRequest) {
+export const DELETE = withFirestoreQuota(async (req: NextRequest) => {
     const credential = await resolveApiCredential(req);
 
     if (credential.status === "active" && credential.sessionKey) {
@@ -42,4 +43,4 @@ export async function DELETE(req: NextRequest) {
     }
 
     return new Response(null, { status: NO_CONTENT });
-}
+});

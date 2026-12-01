@@ -1,7 +1,9 @@
 import {
     type BoardConfig,
+    type CardLastRun,
     findPullRequestStage,
     isAwaitingApproval,
+    runSummaryHeadline,
 } from "@repo/kanban-contract";
 import type { CardDTO } from "@repo/sdk/src/types";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
@@ -44,9 +46,34 @@ export function cardRunReason(
     if (card.state !== "failed") {
         return null;
     }
+    return failureReason(lastRun, config, boardsDictionary);
+}
+
+function columnOf(
+    config: Pick<BoardConfig, "stages">,
+    lastRun: CardLastRun,
+    boardsDictionary: BoardsDictionary
+): string {
+    return (
+        stageColumnName(config, lastRun.stageKey, boardsDictionary) ??
+        lastRun.stageKey
+    );
+}
+
+function failureReason(
+    lastRun: CardLastRun,
+    config: Pick<BoardConfig, "limits" | "stages">,
+    boardsDictionary: BoardsDictionary
+): string | null {
+    const reasonCopy = boardsDictionary.board.card.runReason;
     if (lastRun.endReason === "timeout") {
         return fillMessage(reasonCopy.timeout, {
             minutes: config.limits.stageTimeoutMinutes,
+        });
+    }
+    if (lastRun.endReason === "turn_limit") {
+        return fillMessage(reasonCopy.turnLimit, {
+            turns: config.limits.maxTurnsPerStage,
         });
     }
     if (lastRun.endReason === "dispatch_failed") {
@@ -55,11 +82,25 @@ export function cardRunReason(
     if (lastRun.endReason === "no_runner") {
         return reasonCopy.noRunner;
     }
+    if (lastRun.endReason === "runner_outdated") {
+        return reasonCopy.runnerOutdated;
+    }
+    if (lastRun.endReason === "cloud_unauthorized") {
+        return fillMessage(reasonCopy.cloudUnauthorized, {
+            column: columnOf(config, lastRun, boardsDictionary),
+        });
+    }
+    if (lastRun.endReason === "cloud_rate_limited") {
+        return fillMessage(reasonCopy.cloudRateLimited, {
+            column: columnOf(config, lastRun, boardsDictionary),
+        });
+    }
+    if (lastRun.endReason === "agent") {
+        return runSummaryHeadline(lastRun.summary);
+    }
     if (lastRun.endReason === "no_credential") {
         return fillMessage(reasonCopy.noCredential, {
-            column:
-                stageColumnName(config, lastRun.stageKey, boardsDictionary) ??
-                lastRun.stageKey,
+            column: columnOf(config, lastRun, boardsDictionary),
         });
     }
     return null;

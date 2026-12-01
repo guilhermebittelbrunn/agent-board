@@ -15,6 +15,7 @@ import { getDictionary } from "@repo/internationalization/client";
 import type { AccountDTO } from "@repo/sdk/src/types";
 import { usePathname, useSearchParams } from "next/navigation";
 import { type ReactNode, useEffect, useId } from "react";
+import { AccountNotificationsForm } from "./AccountNotificationsForm";
 import { AccountPreferencesForm } from "./AccountPreferencesForm";
 import { AccountProfileForm } from "./AccountProfileForm";
 import {
@@ -37,7 +38,7 @@ function AccountSectionHeading({
 }) {
     return (
         <div className="flex flex-col gap-1">
-            <h2 className="font-semibold text-lg tracking-tight">{title}</h2>
+            <h2 className="font-semibold text-base tracking-tight">{title}</h2>
             <p className="text-muted-foreground text-sm">{description}</p>
         </div>
     );
@@ -76,11 +77,12 @@ export function AccountTabs({ account }: AccountTabsProps) {
     const sectionContent: Record<AccountTabValue, ReactNode> = {
         profile: <AccountProfileForm account={account} />,
         preferences: <AccountPreferencesForm account={account} />,
+        notifications: <AccountNotificationsForm account={account} />,
     };
 
     return (
         <Tabs
-            className="flex-col gap-6 lg:flex-row lg:items-start lg:gap-10"
+            className="flex-col gap-6 lg:flex-row lg:items-start lg:gap-8"
             onValueChange={selectTab}
             orientation="vertical"
             value={activeTab}
@@ -105,12 +107,12 @@ export function AccountTabs({ account }: AccountTabsProps) {
 
             <TabsList
                 aria-label={accountCopy.sectionNav.label}
-                className="hidden w-48 shrink-0 items-stretch lg:flex"
+                className="hidden w-44 shrink-0 items-stretch lg:sticky lg:top-20 lg:flex"
                 variant="line"
             >
                 {accountTabValues.map((value) => (
                     <TabsTrigger
-                        className="justify-start whitespace-normal px-3 py-2 text-left"
+                        className="h-8 justify-start whitespace-normal px-3 text-left"
                         key={value}
                         value={value}
                     >

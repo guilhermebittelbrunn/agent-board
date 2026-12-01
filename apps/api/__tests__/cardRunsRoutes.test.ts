@@ -74,6 +74,12 @@ vi.mock("@/(shared)/lib/github/github-client", () => ({
 vi.mock("@/(shared)/repositories/board.repository", () => ({
     boardRepository: {
         findById: (...args: unknown[]) => findBoardMock(...args),
+        findWithSync: async (...args: unknown[]) => {
+            const board = await findBoardMock(...args);
+            return board
+                ? { board, sync: { revision: null, activeRunCount: null } }
+                : null;
+        },
         recordBacklogSync: (...args: unknown[]) =>
             recordBacklogSyncMock(...args),
         updateStageSettings: (...args: unknown[]) =>
@@ -418,7 +424,8 @@ describe("POST /boards/[id]/cards/[slug]/runs", () => {
         expect(chooseExecutorForMock).toHaveBeenCalledWith(
             "p-operator",
             expect.any(Date),
-            expect.objectContaining({ key: "analyze" })
+            expect.objectContaining({ key: "analyze" }),
+            { boardId: expect.any(String), stageKey: "analyze" }
         );
         expect(response.status).not.toBe(HTTP_STATUS.SERVICE_UNAVAILABLE);
         expect(triggerStageMock).toHaveBeenCalled();

@@ -1,6 +1,7 @@
 "use client";
 
 import { Badge } from "@repo/design-system/components/ui/badge";
+import { cn } from "@repo/design-system/lib/utils";
 import type { BoardConfig } from "@repo/kanban-contract";
 import type { CycleDecisionDTO, CycleDTO } from "@repo/sdk/src/types";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
@@ -35,52 +36,62 @@ export function CycleDecisions({
             : decisions;
     const titleOf = new Map(cycle.items.map((item) => [item.slug, item.title]));
 
+    const isReview = variant === "review";
+
     return (
         <section className="flex flex-col gap-3">
             <div className="flex flex-col gap-1">
-                <h3 className="font-semibold text-base">
-                    {variant === "review"
-                        ? reviewCopy.title
-                        : decisionsCopy.title}
-                </h3>
-                {variant === "review" ? (
-                    <p className="text-muted-foreground text-sm">
+                <h2 className="flex items-center gap-2 font-semibold text-base tracking-tight">
+                    {isReview ? reviewCopy.title : decisionsCopy.title}
+                    {shown.length > 0 ? (
+                        <Badge variant={isReview ? "warning" : "neutral"}>
+                            <span className="tabular-nums">{shown.length}</span>
+                        </Badge>
+                    ) : null}
+                </h2>
+                {isReview ? (
+                    <p className="text-pretty text-muted-foreground text-sm">
                         {reviewCopy.description}
                     </p>
                 ) : null}
             </div>
             {shown.length === 0 ? (
-                <p className="text-muted-foreground text-sm">
-                    {variant === "review"
-                        ? reviewCopy.empty
-                        : decisionsCopy.empty}
+                <p className="rounded-lg border border-dashed px-4 py-3 text-muted-foreground text-sm">
+                    {isReview ? reviewCopy.empty : decisionsCopy.empty}
                 </p>
             ) : (
-                <ul className="flex flex-col gap-2">
+                <ul
+                    className={cn(
+                        "flex flex-col divide-y rounded-lg border bg-card",
+                        isReview && "border-warning/40"
+                    )}
+                >
                     {shown.map((decision, index) => (
                         <li
-                            className="flex flex-col gap-2 rounded-lg border bg-card p-3"
+                            className="flex flex-col gap-1.5 px-4 py-3"
                             key={`${decision.eventId}-${index}`}
                         >
-                            <span className="text-muted-foreground text-xs">
-                                {fillMessage(decisionsCopy.where, {
-                                    spec:
-                                        titleOf.get(decision.slug) ??
-                                        decision.slug,
-                                    stage:
-                                        stageColumnName(
-                                            config,
-                                            decision.stageKey,
-                                            boardsDictionary
-                                        ) ?? decision.stageKey,
-                                })}
-                            </span>
+                            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                                <span className="text-muted-foreground text-xs">
+                                    {fillMessage(decisionsCopy.where, {
+                                        spec:
+                                            titleOf.get(decision.slug) ??
+                                            decision.slug,
+                                        stage:
+                                            stageColumnName(
+                                                config,
+                                                decision.stageKey,
+                                                boardsDictionary
+                                            ) ?? decision.stageKey,
+                                    })}
+                                </span>
+                                <Badge variant="neutral">
+                                    {decisionsCopy.rule[decision.rule]}
+                                </Badge>
+                            </div>
                             <p className="whitespace-pre-wrap break-words text-sm">
                                 {decision.decision}
                             </p>
-                            <Badge className="self-start" variant="outline">
-                                {decisionsCopy.rule[decision.rule]}
-                            </Badge>
                         </li>
                     ))}
                 </ul>

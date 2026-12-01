@@ -1,16 +1,23 @@
-import { parseBoardConfig } from "@repo/kanban-contract";
+import { parseBoardConfig, RUNNER_CLAIM_GRACE_MS } from "@repo/kanban-contract";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SAMPLE_BOARD_CONFIGS } from "@/(shared)/lib/github/github-sample-repositories";
 import type { RunRecord } from "@/(shared)/mappers/run.mapper";
-import {
-    isoBefore,
-    NOW,
-    runFixture,
-    TEN_MINUTES_MS,
-    TWO_MINUTES_MS,
-} from "./runnerFixtures";
+import { isoBefore, NOW, runFixture, TEN_MINUTES_MS } from "./runnerFixtures";
 
-const { store, fake, local, executorsMock } = vi.hoisted(() => ({
+const {
+    store,
+    fake,
+    local,
+    cloud,
+    executorsMock,
+    listActiveMock,
+    reconcileMock,
+    setSessionUrlMock,
+} = vi.hoisted(() => ({
+    setSessionUrlMock: vi.fn(),
+    cloud: { kind: "cloud", dispatch: vi.fn(), cancel: vi.fn() },
+    listActiveMock: vi.fn(),
+    reconcileMock: vi.fn(),
     store: {
         runs: [] as RunRecord[],
         closed: [] as { id: string; endReason: string }[],
@@ -25,14 +32,34 @@ const { store, fake, local, executorsMock } = vi.hoisted(() => ({
     executorsMock: vi.fn(),
 }));
 
+vi.mock("@/(shared)/lib/board-notifications", () => ({
+    notifyStageResult: vi.fn(),
+    notifyDiscoveryFinished: vi.fn(),
+    notifyCycleFinished: vi.fn(),
+    notifyPullRequest: vi.fn(),
+}));
+
+vi.mock("@/(shared)/repositories/discovery.repository", () => ({
+    discoveryRepository: {
+        findById: vi.fn(),
+        listByBoard: vi.fn(),
+        addProposal: vi.fn(),
+        updateProposal: vi.fn(),
+    },
+}));
+
 vi.mock("@/(shared)/lib/orchestrator/cycle", () => ({
     onCycleItemSettled: vi.fn(),
 }));
 
 vi.mock("@/(shared)/repositories/run.repository", () => ({
     runRepository: {
-        listActiveByBoard: () =>
-            Promise.resolve(store.runs.filter((run) => run.active)),
+        listActiveByBoard: (...args: unknown[]) => {
+            listActiveMock(...args);
+            return Promise.resolve(store.runs.filter((run) => run.active));
+        },
+        reconcileActiveCount: (...args: unknown[]) => reconcileMock(...args),
+        setSessionUrl: (...args: unknown[]) => setSessionUrlMock(...args),
         finishOnCard: (input: {
             runId: string;
             close: { endReason: string };
@@ -92,7 +119,7 @@ vi.mock("@/(shared)/lib/pull-request/pull-request-open", () => ({
 
 vi.mock("@/(shared)/lib/orchestrator/executor", () => ({
     getStageExecutor: (kind: string) =>
-        ({ fake, local })[kind as "fake" | "local"] ?? null,
+        ({ fake, local, cloud })[kind as "fake" | "local" | "cloud"] ?? null,
 }));
 
 vi.mock("@/(shared)/lib/orchestrator/executor-choice", () => ({
@@ -127,7 +154,11 @@ beforeEach(() => {
         fake.dispatch,
         fake.collect,
         local.dispatch,
+        cloud.dispatch,
+        setSessionUrlMock,
         executorsMock,
+        listActiveMock,
+        reconcileMock,
     ]) {
         mock.mockReset();
     }
@@ -151,9 +182,12 @@ describe("tick with local and fake runs", () => {
         expect(store.closed).toEqual([]);
     });
 
-    it("ends with no_runner a local run nobody claimed in two minutes", async () => {
+    it("ends with no_runner a local run nobody claimed within the claim window", async () => {
         store.runs = [
-            runFixture({ id: "late", startedAt: isoBefore(TWO_MINUTES_MS) }),
+            runFixture({
+                id: "late",
+                startedAt: isoBefore(RUNNER_CLAIM_GRACE_MS),
+            }),
             runFixture({
                 id: "claimed",
                 startedAt: isoBefore(TEN_MINUTES_MS),
@@ -186,7 +220,8 @@ describe("promotion picks the executor of whoever triggered", () => {
         expect(executorsMock).toHaveBeenCalledWith(
             [expect.objectContaining({ id: "q" })],
             board.config,
-            NOW
+            NOW,
+            board.id
         );
         expect(store.closed).toEqual([{ id: "q", endReason: "no_runner" }]);
         expect(local.dispatch).not.toHaveBeenCalled();
@@ -208,6 +243,27 @@ describe("promotion picks the executor of whoever triggered", () => {
         await tick(board, NOW);
 
         expect(store.closed).toEqual([{ id: "q", endReason: "no_credential" }]);
+        expect(local.dispatch).not.toHaveBeenCalled();
+    });
+
+    it("ends with runner_outdated a run only an older runner of the person could take", async () => {
+        store.runs = [
+            runFixture({
+                id: "q",
+                status: "queued",
+                executor: null,
+                startedAt: null,
+            }),
+        ];
+        executorsMock.mockResolvedValue(
+            new Map([["q", { ok: false, refusal: "runner_outdated" }]])
+        );
+
+        await tick(board, NOW);
+
+        expect(store.closed).toEqual([
+            { id: "q", endReason: "runner_outdated" },
+        ]);
         expect(local.dispatch).not.toHaveBeenCalled();
     });
 
@@ -282,5 +338,141 @@ describe("promotion picks the executor of whoever triggered", () => {
             expect.objectContaining({ runId: "q2" })
         );
         expect(store.closed).toEqual([]);
+    });
+});
+
+describe("dispatch of a cloud run", () => {
+    const queuedCloudRun = () => [
+        runFixture({
+            id: "q",
+            status: "queued",
+            executor: null,
+            startedAt: null,
+        }),
+    ];
+
+    beforeEach(() => {
+        executorsMock.mockResolvedValue(
+            new Map([["q", { ok: true, executor: "cloud" }]])
+        );
+    });
+
+    it("keeps the session url on the run and leaves it running", async () => {
+        store.runs = queuedCloudRun();
+        cloud.dispatch.mockResolvedValue({
+            ok: true,
+            sessionUrl: "https://claude.ai/code/session_1",
+        });
+
+        await tick(board, NOW);
+
+        expect(setSessionUrlMock).toHaveBeenCalledWith(
+            "q",
+            "https://claude.ai/code/session_1"
+        );
+        expect(store.closed).toEqual([]);
+    });
+
+    it("does not write a session url the executor did not return", async () => {
+        store.runs = queuedCloudRun();
+        cloud.dispatch.mockResolvedValue({ ok: true, sessionUrl: null });
+
+        await tick(board, NOW);
+
+        expect(setSessionUrlMock).not.toHaveBeenCalled();
+        expect(store.closed).toEqual([]);
+    });
+
+    it.each(["cloud_unauthorized", "cloud_rate_limited"] as const)(
+        "ends the run with the %s the executor reports",
+        async (endReason) => {
+            store.runs = queuedCloudRun();
+            cloud.dispatch.mockResolvedValue({
+                ok: false,
+                reason: "x",
+                endReason,
+            });
+
+            await tick(board, NOW);
+
+            expect(store.closed).toEqual([{ id: "q", endReason }]);
+        }
+    );
+
+    it("ends as dispatch_failed when the executor gives no reason or throws", async () => {
+        store.runs = queuedCloudRun();
+        cloud.dispatch.mockResolvedValueOnce({ ok: false, reason: "x" });
+        await tick(board, NOW);
+        expect(store.closed).toEqual([
+            { id: "q", endReason: "dispatch_failed" },
+        ]);
+
+        store.runs = queuedCloudRun();
+        store.closed = [];
+        cloud.dispatch.mockRejectedValueOnce(new Error("boom"));
+        await tick(board, NOW);
+        expect(store.closed).toEqual([
+            { id: "q", endReason: "dispatch_failed" },
+        ]);
+    });
+});
+
+describe("tick with the board counters", () => {
+    it("does not query the runs of a board with no live run", async () => {
+        store.runs = [runFixture({ id: "stale" })];
+
+        await tick(board, NOW, {
+            revision: 3,
+            activeRunCount: 0,
+            pullRequestCheckedAt: null,
+        });
+
+        expect(listActiveMock).not.toHaveBeenCalled();
+        expect(reconcileMock).not.toHaveBeenCalled();
+    });
+
+    it("queries the runs when the board has live runs, and leaves a matching count alone", async () => {
+        store.runs = [runFixture({ id: "live" })];
+
+        await tick(board, NOW, {
+            revision: 3,
+            activeRunCount: 1,
+            pullRequestCheckedAt: null,
+        });
+
+        expect(listActiveMock).toHaveBeenCalledTimes(1);
+        expect(reconcileMock).not.toHaveBeenCalled();
+    });
+
+    it("queries the runs of a board written before the count, and writes it back", async () => {
+        store.runs = [];
+
+        await tick(board, NOW, {
+            revision: null,
+            activeRunCount: null,
+            pullRequestCheckedAt: null,
+        });
+
+        expect(listActiveMock).toHaveBeenCalledTimes(1);
+        expect(reconcileMock).toHaveBeenCalledWith(board.id);
+    });
+
+    it("writes back a count that disagrees with the runs read", async () => {
+        store.runs = [runFixture({ id: "a" }), runFixture({ id: "b" })];
+
+        await tick(board, NOW, {
+            revision: 7,
+            activeRunCount: 1,
+            pullRequestCheckedAt: null,
+        });
+
+        expect(reconcileMock).toHaveBeenCalledWith(board.id);
+    });
+
+    it("keeps querying when called without the counters", async () => {
+        await tick(board, NOW);
+
+        expect(listActiveMock).toHaveBeenCalledTimes(1);
+        expect(reconcileMock).not.toHaveBeenCalled();
     });
 });

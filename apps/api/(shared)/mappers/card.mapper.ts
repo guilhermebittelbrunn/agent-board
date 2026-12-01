@@ -1,19 +1,26 @@
 import {
+    type ArtifactImageType,
     type AttachmentType,
     CARD_BLOCKER_REASONS,
     CARD_LANES,
+    CARD_RUN_PHASES,
     CARD_STATES,
+    type CardActiveRun,
     type CardBlocker,
     type CardLane,
     type CardLastRun,
     type CardOrigin,
     type CardPendingAsk,
     type CardPullRequest,
+    type CardRunPhase,
     type CardState,
+    isArtifactImageType,
     isAttachmentType,
+    PULL_REQUEST_MERGEABILITIES,
     PULL_REQUEST_REVIEW_STATES,
     PULL_REQUEST_STATES,
     type PullRequestCheck,
+    type PullRequestMergeability,
     type PullRequestReview,
     type PullRequestReviewState,
     type PullRequestState,
@@ -53,11 +60,28 @@ export type CardRequestRecord = Omit<CardRequestDTO, "attachments"> & {
     attachments: CardAttachmentRecord[];
 };
 
+/** The card's newest uploaded picture; its object path is derived from the ids, so none is stored. */
+export type CardCoverImageRecord = {
+    eventId: string;
+    contentType: ArtifactImageType;
+    label: string | null;
+};
+
+/** Pictures the run uploaded so far, kept on the card so the per-stage limit costs no extra read. */
+export type CardArtifactUploads = { runId: string; count: number };
+
 /** The stored card as the API sees it; `CardDTO` is what leaves the API. */
-export type CardRecord = Omit<CardDTO, "request" | "pullRequest"> & {
+export type CardRecord = Omit<
+    CardDTO,
+    "request" | "pullRequest" | "coverImage"
+> & {
     request: CardRequestRecord | null;
     pullRequest: CardPullRequest | null;
     movedByUserId: string | null;
+    /** Last attempt to read the pull request on GitHub; it stays in the API. */
+    pullRequestCheckedAt: string | null;
+    coverImage?: CardCoverImageRecord | null;
+    artifactUploads?: CardArtifactUploads | null;
 };
 
 /**
@@ -83,6 +107,7 @@ const PERSISTED_KEYS = [
     "stageKey",
     "state",
     "reworkLoops",
+    "retries",
     "order",
     "branch",
     "activeRunId",
@@ -145,6 +170,16 @@ function toAttachment(value: unknown): CardAttachmentRecord | null {
     };
 }
 
+function toRequestProposal(value: unknown): CardRequestDTO["proposal"] {
+    const proposal = asRecord(value);
+    const discoveryId = textOrNull(proposal.discoveryId);
+    const proposalId = textOrNull(proposal.proposalId);
+    if (discoveryId === null || proposalId === null) {
+        return null;
+    }
+    return { discoveryId, proposalId, refine: proposal.refine === true };
+}
+
 function toRequest(value: unknown): CardRequestRecord | null {
     if (value == null) {
         return null;
@@ -167,6 +202,7 @@ function toRequest(value: unknown): CardRequestRecord | null {
             login: String(requestedBy.login ?? ""),
         },
         requestedAt: normalizeFirestoreInstant(request.requestedAt),
+        proposal: toRequestProposal(request.proposal),
     };
 }
 
@@ -245,6 +281,46 @@ function toLastRun(value: unknown): CardLastRun | null {
             : null,
         stoppedByLogin: textOrNull(run.stoppedByLogin),
         finishedAt: instantOrNull(run.finishedAt),
+        summary: textOrNull(run.summary),
+    };
+}
+
+/** Only the active run's own entry counts: one left behind by an earlier run reads as none. */
+function toActiveRun(
+    value: unknown,
+    activeRunId: string | null
+): CardActiveRun | null {
+    const run = asRecord(value);
+    const phase = run.phase as CardRunPhase;
+    if (
+        activeRunId === null ||
+        run.id !== activeRunId ||
+        !CARD_RUN_PHASES.includes(phase)
+    ) {
+        return null;
+    }
+    return {
+        id: activeRunId,
+        phase,
+        runnerName: textOrNull(run.runnerName),
+        claimedAt: instantOrNull(run.claimedAt),
+        startedAt: instantOrNull(run.startedAt),
+        notBefore: instantOrNull(run.notBefore),
+    };
+}
+
+const dateOrNull = (iso: string | null): Date | null =>
+    iso === null ? null : new Date(iso);
+
+/** The stored shape of `activeRun`: its instants as `Date`, kept as `Timestamp`. */
+export function activeRunDocument(
+    activeRun: CardActiveRun
+): Record<string, unknown> {
+    return {
+        ...activeRun,
+        claimedAt: dateOrNull(activeRun.claimedAt),
+        startedAt: dateOrNull(activeRun.startedAt),
+        notBefore: dateOrNull(activeRun.notBefore),
     };
 }
 
@@ -315,10 +391,22 @@ function toPullRequest(value: unknown): CardPullRequest | null {
         },
         closedAt: instantOrNull(pr.closedAt),
         closedByLogin: textOrNull(pr.closedByLogin),
+        nodeId: textOrNull(pr.nodeId),
+        mergeability: PULL_REQUEST_MERGEABILITIES.includes(
+            pr.mergeability as PullRequestMergeability
+        )
+            ? (pr.mergeability as PullRequestMergeability)
+            : "unknown",
+        behindBy:
+            typeof pr.behindBy === "number" && Number.isFinite(pr.behindBy)
+                ? pr.behindBy
+                : null,
         checks: listOf(pr.checks, toCheck),
         reviews: listOf(pr.reviews, toReview),
         commentRunsAt: instantList(pr.commentRunsAt),
         unhandledCommentAt: instantOrNull(pr.unhandledCommentAt),
+        conflictAttemptSha: textOrNull(pr.conflictAttemptSha),
+        conflictRunsAt: instantList(pr.conflictRunsAt),
     };
 }
 
@@ -346,7 +434,28 @@ export function pullRequestDocument(
             pullRequest.unhandledCommentAt === null
                 ? null
                 : toDate(pullRequest.unhandledCommentAt),
+        conflictAttemptSha: pullRequest.conflictAttemptSha ?? null,
+        conflictRunsAt: (pullRequest.conflictRunsAt ?? []).map(toDate),
     };
+}
+
+function toCoverImage(value: unknown): CardCoverImageRecord | null {
+    const cover = asRecord(value);
+    const eventId = textOrNull(cover.eventId);
+    if (eventId === null || !isArtifactImageType(cover.contentType)) {
+        return null;
+    }
+    return {
+        eventId,
+        contentType: cover.contentType,
+        label: textOrNull(cover.label),
+    };
+}
+
+function toArtifactUploads(value: unknown): CardArtifactUploads | null {
+    const uploads = asRecord(value);
+    const runId = textOrNull(uploads.runId);
+    return runId === null ? null : { runId, count: asCount(uploads.count) };
 }
 
 function toPullRequestError(value: unknown): CardPullRequestErrorDTO | null {
@@ -392,13 +501,22 @@ class CardMapper extends Mapper<CardFirestoreRow, CardRecord> {
             state: asState(record.state),
             pendingAsk: toPendingAsk(record.pendingAsk),
             reworkLoops: asCount(record.reworkLoops),
+            retries: asCount(record.retries),
             order: asCount(record.order),
             branch: textOrNull(record.branch),
             activeRunId: textOrNull(record.activeRunId),
+            activeRun: toActiveRun(
+                record.activeRun,
+                textOrNull(record.activeRunId)
+            ),
             lastRun: toLastRun(record.lastRun),
             pullRequest: toPullRequest(record.pullRequest),
             pullRequestError: toPullRequestError(record.pullRequestError),
+            pullRequestSyncedAt: instantOrNull(record.pullRequestSyncedAt),
+            pullRequestCheckedAt: instantOrNull(record.pullRequestCheckedAt),
             cycleId: textOrNull(record.cycleId),
+            coverImage: toCoverImage(record.coverImage),
+            artifactUploads: toArtifactUploads(record.artifactUploads),
             movedAt: instantOrNull(record.movedAt),
             movedByUserId: textOrNull(record.movedByUserId),
             syncedAt: normalizeFirestoreInstant(record.syncedAt),
@@ -434,6 +552,8 @@ function toPullRequestDTO(
         dispatchAs: _dispatchAs,
         commentRunsAt: _commentRunsAt,
         unhandledCommentAt,
+        nodeId: _nodeId,
+        conflictRunsAt: _conflictRunsAt,
         ...visible
     } = pullRequest;
     return {
@@ -445,10 +565,30 @@ function toPullRequestDTO(
     };
 }
 
-export function toCardDTO(card: CardRecord): CardDTO {
-    const { movedByUserId: _movedBy, request, pullRequest, ...dto } = card;
+/** `coverUrl` is the signed link to the card's cover; without one the card leaves with no cover. */
+export function toCardDTO(
+    card: CardRecord,
+    coverUrl: string | null = null
+): CardDTO {
+    const {
+        movedByUserId: _movedBy,
+        pullRequestCheckedAt: _checkedAt,
+        artifactUploads: _uploads,
+        coverImage,
+        request,
+        pullRequest,
+        ...dto
+    } = card;
     return {
         ...dto,
+        coverImage:
+            coverImage && coverUrl
+                ? {
+                      eventId: coverImage.eventId,
+                      label: coverImage.label,
+                      url: coverUrl,
+                  }
+                : null,
         pullRequest: toPullRequestDTO(pullRequest),
         request:
             request === null

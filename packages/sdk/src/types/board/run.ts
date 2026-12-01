@@ -1,4 +1,5 @@
 import type {
+    CardActiveRun,
     CardLastRun,
     RunEndReason,
     RunStatus,
@@ -10,6 +11,7 @@ import type {
 import type { CardDTO } from "./card";
 
 export type CardLastRunDTO = CardLastRun;
+export type CardActiveRunDTO = CardActiveRun;
 
 export type RunDTO = {
     id: string;

@@ -1,4 +1,8 @@
-import type { Answer, CardEventAuthor } from "@repo/kanban-contract";
+import type {
+    Answer,
+    ArtifactImageType,
+    CardEventAuthor,
+} from "@repo/kanban-contract";
 import type { CardEventDTO } from "@repo/sdk/src/types";
 import { type AnswerRefusal, planAnswer } from "@/(shared)/lib/card-events";
 import { isUsableDocumentId } from "@/(shared)/lib/pagination";
@@ -15,6 +19,7 @@ import {
     cardEventMapper,
 } from "../mappers/card-event.mapper";
 import { BaseRepository } from "./base.repository";
+import { bumpBoardInTransaction } from "./board-revision";
 
 export type AnswerQuestionsResult =
     | { ok: true; event: CardEventDTO; card: CardRecord }
@@ -23,6 +28,20 @@ export type AnswerQuestionsResult =
 export type AppendAgentEventResult =
     | { ok: true; event: CardEventDTO }
     | { ok: false; code: "AGENT_RUN_CLOSED" };
+
+export type AppendImageArtifactResult =
+    | { ok: true; event: CardEventDTO }
+    | {
+          ok: false;
+          code: "AGENT_RUN_CLOSED" | "AGENT_ARTIFACT_LIMIT_REACHED";
+      };
+
+export type AppendImageArtifactCommand = {
+    eventId: string;
+    write: CardEventWrite & { runId: string };
+    image: { contentType: ArtifactImageType; label: string | null };
+    limit: number;
+};
 
 export type AnswerQuestionsCommand = {
     cardId: string;
@@ -134,7 +153,8 @@ class CardEventRepository extends BaseRepository<CardEventDTO> {
      * Writes an agent event. A question opens the card's pending ask in the same
      * transaction, replacing an older one still open: that one stays on the timeline
      * unanswered. A question from a run the card no longer runs is refused, so a late ask
-     * cannot leave its pending ask on the card's next run.
+     * cannot leave its pending ask on the card's next run. Every event moves the card's
+     * `updatedAt` and the board revision, which is how an open screen learns of it.
      */
     async appendAgentEvent(
         card: Pick<CardRecord, "id">,
@@ -158,21 +178,81 @@ class CardEventRepository extends BaseRepository<CardEventDTO> {
                 }
             }
             transaction.set(ref, document);
-            if (opensAsk) {
-                transaction.update(cardRef, {
-                    pendingAsk: {
-                        eventId: ref.id,
-                        stageKey: write.stageKey,
-                        count: write.questions?.length ?? 0,
-                    },
-                    updatedAt: at,
-                });
-            }
+            transaction.update(cardRef, {
+                ...(opensAsk
+                    ? {
+                          pendingAsk: {
+                              eventId: ref.id,
+                              stageKey: write.stageKey,
+                              count: write.questions?.length ?? 0,
+                          },
+                      }
+                    : {}),
+                updatedAt: at,
+            });
+            bumpBoardInTransaction(transaction, this.db, write.boardId, {
+                now: at,
+            });
             return true;
         });
         return written
             ? { ok: true, event: this.toDTO(ref.id, document) }
             : { ok: false, code: "AGENT_RUN_CLOSED" };
+    }
+
+    /** An id for an event written later, so a file can be stored under it first. */
+    newEventId(): string {
+        return this.db.collection(this.table).doc().id;
+    }
+
+    /**
+     * Writes a picture event and makes it the card's cover. The run must still be the
+     * card's, and the count of pictures it uploaded is checked and raised in the same
+     * transaction, so two uploads at once cannot both pass the limit.
+     */
+    async appendImageArtifact(
+        cardId: string,
+        command: AppendImageArtifactCommand
+    ): Promise<AppendImageArtifactResult> {
+        const { eventId, write, image, limit } = command;
+        const ref = this.db.collection(this.table).doc(eventId);
+        const cardRef = this.cardRef(cardId);
+        const at = new Date();
+        const document = {
+            ...cardEventDocument({
+                ...write,
+                type: "artifact",
+                artifact: { kind: "image", ...image },
+            }),
+            createdAt: at,
+            updatedAt: at,
+            deletedAt: null,
+        };
+        const refusal = await this.db.runTransaction(async (transaction) => {
+            const current = (await transaction.get(cardRef)).data();
+            if (current?.activeRunId !== write.runId) {
+                return "AGENT_RUN_CLOSED" as const;
+            }
+            const uploads = current?.artifactUploads;
+            const count =
+                uploads?.runId === write.runId ? Number(uploads.count) || 0 : 0;
+            if (count >= limit) {
+                return "AGENT_ARTIFACT_LIMIT_REACHED" as const;
+            }
+            transaction.set(ref, document);
+            transaction.update(cardRef, {
+                coverImage: { eventId, ...image },
+                artifactUploads: { runId: write.runId, count: count + 1 },
+                updatedAt: at,
+            });
+            bumpBoardInTransaction(transaction, this.db, write.boardId, {
+                now: at,
+            });
+            return null;
+        });
+        return refusal === null
+            ? { ok: true, event: this.toDTO(eventId, document) }
+            : { ok: false, code: refusal };
     }
 
     /**
@@ -244,6 +324,9 @@ class CardEventRepository extends BaseRepository<CardEventDTO> {
                 transaction.update(cardRef, {
                     pendingAsk: null,
                     updatedAt: at,
+                });
+                bumpBoardInTransaction(transaction, this.db, card.boardId, {
+                    now: at,
                 });
 
                 return {
