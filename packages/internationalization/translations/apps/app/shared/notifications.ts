@@ -1,0 +1,73 @@
+export const notificationsTranslations = {
+    "pt-br": {
+        title: "Notificações",
+        triggerLabel: "Notificações",
+        triggerLabelUnread: "Notificações (não lidas: {count})",
+        markAllRead: "Marcar todas como lidas",
+        markRead: "Marcar como lida",
+        unread: "Não lida",
+        loadMore: "Carregar mais",
+        retry: "Tentar de novo",
+        emptyTitle: "Nenhuma notificação",
+        emptyDescription:
+            "Falhas, perguntas dos agentes e PRs dos seus boards aparecem aqui.",
+        preferencesLink: "Escolher o que avisar",
+        lanes: {
+            drafts: "Rascunhos",
+            tasks: "Tarefas",
+            stage: "Etapa",
+            done: "Concluído",
+        },
+        types: {
+            stage_failed: {
+                title: "Etapa falhou",
+                body: "{cardTitle} parou em {stageTitle} no board {boardName}.",
+            },
+            stage_finished: {
+                title: "Etapa concluída",
+                body: "{cardTitle} terminou {stageTitle} no board {boardName}.",
+            },
+            waiting_input: {
+                title: "O agente tem perguntas",
+                body: "{cardTitle} espera a sua resposta em {stageTitle}, no board {boardName}.",
+            },
+            card_moved: {
+                title: "Card mudou de coluna",
+                body: "{cardTitle} saiu de {stageTitle} e foi para {toStageTitle}, no board {boardName}.",
+            },
+            retry_scheduled: {
+                title: "Nova tentativa",
+                body: "{cardTitle} vai rodar {stageTitle} de novo (tentativa {attempt} de {maxAttempts}), no board {boardName}.",
+            },
+            pr_opened: {
+                title: "PR aberta",
+                body: "PR #{prNumber} de {cardTitle} aberta no board {boardName}.",
+            },
+            pr_conflict: {
+                title: "PR em conflito",
+                body: "A PR #{prNumber} de {cardTitle} tem conflito com a base, no board {boardName}.",
+            },
+            pr_merged: {
+                title: "PR mergeada",
+                body: "A PR #{prNumber} de {cardTitle} foi mergeada, no board {boardName}.",
+            },
+            discovery_finished: {
+                title: "Descoberta concluída",
+                body: "A descoberta do board {boardName} trouxe {proposals} propostas.",
+                failedBody:
+                    "A descoberta do board {boardName} terminou sem concluir.",
+            },
+            cycle_finished: {
+                title: "Ciclo encerrado",
+                body: "O ciclo do board {boardName} terminou: {done} de {total} specs concluídas.",
+                failedBody:
+                    "O ciclo do board {boardName} parou com falha: {done} de {total} specs concluídas.",
+            },
+        },
+        fallback: {
+            title: "Nova notificação",
+            body: "Há uma atualização em um dos seus boards.",
+        },
+        unknownStage: "a etapa",
+    },
+};
