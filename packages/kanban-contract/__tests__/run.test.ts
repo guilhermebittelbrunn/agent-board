@@ -2,8 +2,14 @@ import { describe, expect, it } from "vitest";
 import {
     type CardLastRun,
     type CardRunActionsInput,
+    type CardTurnInput,
     cardRunActions,
+    cardTurn,
     isRetryableFailure,
+    LAST_RUN_SUMMARY_MAX,
+    retryBackoffMs,
+    runSummaryHeadline,
+    truncateRunSummary,
 } from "../src/run";
 
 const lastRun = (overrides: Partial<CardLastRun> = {}): CardLastRun => ({
@@ -159,17 +165,22 @@ describe("cardRunActions", () => {
 });
 
 describe("isRetryableFailure", () => {
-    it("repeats a failure reported by the agent or a failed dispatch", () => {
-        expect(isRetryableFailure("failed", "agent")).toBe(true);
-        expect(isRetryableFailure("failed", "dispatch_failed")).toBe(true);
+    it("repeats an agent failure, a failed dispatch, a timeout and a run no runner took", () => {
+        for (const endReason of [
+            "agent",
+            "dispatch_failed",
+            "timeout",
+            "no_runner",
+        ] as const) {
+            expect(isRetryableFailure("failed", endReason)).toBe(true);
+        }
     });
 
-    it("does not repeat a failure that would end the same way", () => {
+    it("does not repeat a failure that needs a person", () => {
         for (const endReason of [
-            "timeout",
             "turn_limit",
-            "no_runner",
             "no_credential",
+            "runner_outdated",
             "stopped",
         ] as const) {
             expect(isRetryableFailure("failed", endReason)).toBe(false);
@@ -184,5 +195,149 @@ describe("isRetryableFailure", () => {
         ] as const) {
             expect(isRetryableFailure(outcome, "agent")).toBe(false);
         }
+    });
+});
+
+describe("retryBackoffMs", () => {
+    it("waits longer on each retry and stays at the last wait after the third", () => {
+        const HALF_MINUTE_MS = 30_000;
+        const TWO_MINUTES_MS = 120_000;
+        const FIVE_MINUTES_MS = 300_000;
+        const attempts = Array.from({ length: 4 }, (_, index) => index + 1);
+
+        expect(attempts.map(retryBackoffMs)).toEqual([
+            HALF_MINUTE_MS,
+            TWO_MINUTES_MS,
+            FIVE_MINUTES_MS,
+            FIVE_MINUTES_MS,
+        ]);
+    });
+});
+
+describe("run summaries", () => {
+    it("cuts a long report at the limit", () => {
+        const cut = truncateRunSummary("x".repeat(LAST_RUN_SUMMARY_MAX + 10));
+        expect(cut).toHaveLength(LAST_RUN_SUMMARY_MAX);
+        expect(cut.endsWith("…")).toBe(true);
+        expect(truncateRunSummary("  curto  ")).toBe("curto");
+    });
+
+    it("reads the first line without the heading marks", () => {
+        expect(
+            runSummaryHeadline(
+                "\n### /develop — falhou\n\n**O que foi feito:** x"
+            )
+        ).toBe("/develop — falhou");
+        expect(runSummaryHeadline("   ")).toBeNull();
+        expect(runSummaryHeadline(null)).toBeNull();
+    });
+});
+
+describe("cardTurn", () => {
+    const turnCard = (
+        overrides: Partial<CardTurnInput> = {}
+    ): CardTurnInput => ({
+        ...card(),
+        pullRequest: null,
+        ...overrides,
+    });
+    const activeRun = (phase: "queued" | "waiting_runner" | "running") => ({
+        id: "r1",
+        phase,
+        runnerName: null,
+        claimedAt: null,
+        startedAt: null,
+        notBefore: null,
+    });
+
+    it("is the runner's turn only once a runner took the run", () => {
+        expect(
+            cardTurn(
+                turnCard({
+                    activeRunId: "r1",
+                    state: "running",
+                    activeRun: activeRun("running"),
+                })
+            )
+        ).toBe("runner");
+        for (const phase of ["queued", "waiting_runner"] as const) {
+            expect(
+                cardTurn(
+                    turnCard({
+                        activeRunId: "r1",
+                        state: "running",
+                        activeRun: activeRun(phase),
+                    })
+                )
+            ).toBe("waiting_runner");
+        }
+    });
+
+    it("falls back to the card state when the phase is missing", () => {
+        expect(
+            cardTurn(turnCard({ activeRunId: "r1", state: "running" }))
+        ).toBe("runner");
+        expect(cardTurn(turnCard({ activeRunId: "r1", state: "queued" }))).toBe(
+            "waiting_runner"
+        );
+    });
+
+    it("is your turn on a question, a failure, an approval or a pull request ready to merge", () => {
+        expect(
+            cardTurn(
+                turnCard({
+                    state: "waiting_input",
+                    pendingAsk: {
+                        eventId: "e1",
+                        stageKey: "analyze",
+                        questions: [],
+                        askedAt: "2026-11-26T10:00:00.000Z",
+                    } as unknown as CardTurnInput["pendingAsk"],
+                })
+            )
+        ).toBe("you");
+        expect(
+            cardTurn(
+                turnCard({
+                    state: "failed",
+                    lastRun: lastRun({ outcome: "failed" }),
+                })
+            )
+        ).toBe("you");
+        expect(
+            cardTurn(
+                turnCard({
+                    stageKey: "develop",
+                    lastRun: lastRun({ stageKey: "analyze" }),
+                })
+            )
+        ).toBe("you");
+        expect(
+            cardTurn(
+                turnCard({
+                    stageKey: "pr",
+                    pullRequest: {
+                        state: "open",
+                        draft: false,
+                        mergeability: "clean",
+                        behindBy: 0,
+                        headSha: "sha",
+                        checks: [
+                            {
+                                app: "ci",
+                                name: "ci",
+                                conclusion: "success",
+                                headSha: "sha",
+                                at: "2026-11-26T10:00:00.000Z",
+                            },
+                        ],
+                    },
+                })
+            )
+        ).toBe("you");
+    });
+
+    it("is nobody's turn on an idle card with nothing pending", () => {
+        expect(cardTurn(turnCard())).toBe("none");
     });
 });

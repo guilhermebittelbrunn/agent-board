@@ -2,17 +2,18 @@
 
 import { Badge } from "@repo/design-system/components/ui/badge";
 import { Button } from "@repo/design-system/components/ui/button";
-import { cardRunActions, displayCardState } from "@repo/kanban-contract";
+import { cardRunActions, effectiveLimits } from "@repo/kanban-contract";
 import type { BoardViewDTO, CardDTO } from "@repo/sdk/src/types";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
-import { CardStateBadge } from "./CardStateBadge";
+import { CardTurnBadge } from "./CardTurnBadge";
 import { cardRunReason } from "./cardRunReason";
 
 export type CardRunCommand = "rerun" | "approve" | "stop";
 
 type CardRunControlsProps = {
     card: CardDTO;
-    board: Pick<BoardViewDTO, "config" | "executor">;
+    board: Pick<BoardViewDTO, "config" | "executor"> &
+        Partial<Pick<BoardViewDTO, "flowSettings">>;
     /** The person can trigger stages on this board. */
     canTrigger: boolean;
     boardsDictionary: BoardsDictionary;
@@ -71,9 +72,9 @@ export function CardRunControls({
         <div className="flex flex-col gap-2">
             <div className="flex flex-wrap items-center gap-1">
                 {showState ? (
-                    <CardStateBadge
+                    <CardTurnBadge
                         boardsDictionary={boardsDictionary}
-                        state={displayCardState(card)}
+                        card={card}
                     />
                 ) : null}
                 {card.lane === "stage" && card.reworkLoops > 0 ? (
@@ -88,7 +89,7 @@ export function CardRunControls({
                     <Badge className="tabular-nums" variant="neutral">
                         {fillMessage(cardCopy.retryAttempt, {
                             attempt: card.retries + 1,
-                            max: board.config.limits.maxStageRetries + 1,
+                            max: effectiveLimits(board).maxStageRetries + 1,
                         })}
                     </Badge>
                 ) : null}

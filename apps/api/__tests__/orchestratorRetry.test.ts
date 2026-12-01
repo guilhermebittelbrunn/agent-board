@@ -9,6 +9,13 @@ const { finishOnCardMock, appendAgentEventMock, ensurePullRequestMock } =
         ensurePullRequestMock: vi.fn(),
     }));
 
+vi.mock("@/(shared)/lib/board-notifications", () => ({
+    notifyStageResult: vi.fn(),
+    notifyDiscoveryFinished: vi.fn(),
+    notifyCycleFinished: vi.fn(),
+    notifyPullRequest: vi.fn(),
+}));
+
 vi.mock("@/(shared)/repositories/discovery.repository", () => ({
     discoveryRepository: {
         findById: vi.fn(),
@@ -66,6 +73,8 @@ const board = {
     stageSettings: {},
 } as unknown as Parameters<typeof completeRun>[0]["board"];
 
+const FIRST_RETRY_WAIT_MS = 30_000;
+
 const finished = (next: unknown, retries: number) => ({
     ignored: false,
     cardId: "b1__search-cards",
@@ -122,6 +131,52 @@ describe("completeRun after a failed stage", () => {
         expect(ensurePullRequestMock).not.toHaveBeenCalled();
     });
 
+    it("says why the run repeats, when it comes back and counts the board's own limit", async () => {
+        const now = new Date("2026-11-30T10:00:00.000Z");
+        finishOnCardMock.mockResolvedValue({
+            ...finished(
+                {
+                    id: "r2",
+                    stageKey: "test",
+                    trigger: "retry",
+                    triggeredBy: { userId: "u1", login: "octo" },
+                },
+                1
+            ),
+            nextNotBefore: new Date(now.getTime() + FIRST_RETRY_WAIT_MS),
+        });
+
+        await completeRun({
+            board: {
+                ...board,
+                flowSettings: {
+                    maxStageRetries: { value: 3, source: "board", yml: 2 },
+                    autoResolveConflicts: {
+                        value: true,
+                        source: "yml",
+                        yml: true,
+                    },
+                },
+            },
+            runId: "r1",
+            outcome: "failed",
+            endReason: "no_runner",
+            summary: "### Falhou",
+            now,
+        });
+
+        expect(finishOnCardMock).toHaveBeenCalledWith(
+            expect.objectContaining({ summary: "### Falhou" })
+        );
+        expect(appendAgentEventMock).toHaveBeenCalledWith(
+            expect.anything(),
+            expect.objectContaining({
+                markdown:
+                    "Tentativa 2 de 4: nenhum runner pegou a execução anterior. O board dispara a etapa de novo em 30 s.",
+            })
+        );
+    });
+
     it("writes no attempt when the card stays failed", async () => {
         finishOnCardMock.mockResolvedValue(finished(null, 1));
 
@@ -129,7 +184,7 @@ describe("completeRun after a failed stage", () => {
             board,
             runId: "r1",
             outcome: "failed",
-            endReason: "timeout",
+            endReason: "turn_limit",
         });
 
         expect(appendAgentEventMock).not.toHaveBeenCalled();

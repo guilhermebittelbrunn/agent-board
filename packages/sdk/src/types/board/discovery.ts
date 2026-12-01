@@ -51,6 +51,8 @@ export type DiscoveryDTO = {
     createdAt: string;
     startedAt: string | null;
     finishedAt: string | null;
+    /** The end report of a failed discovery, cut short; `null` while it runs or when nothing was reported. */
+    failureSummary: string | null;
 };
 
 export type DiscoveryDetailDTO = DiscoveryDTO & {

@@ -8,13 +8,13 @@ import { useParams } from "next/navigation";
 import { Container } from "@/shared/components/ui/Container";
 import { Header } from "@/shared/components/ui/Header";
 import { PageHeader } from "@/shared/components/ui/PageHeader";
+import { useListRunners } from "@/shared/hooks/useListRunners";
 import { COMMON_ROUTES } from "../../../../../paths";
 import { BoardSectionNav } from "../../../(components)/BoardSectionNav";
 import { DiscoveryHistory } from "../../../(components)/DiscoveryHistory";
 import { NewDiscoveryForm } from "../../../(components)/NewDiscoveryForm";
 import { useFindBoardById } from "../../../(hooks)/useFindBoardById";
 import { useListBoardDiscoveries } from "../../../(hooks)/useListBoardDiscoveries";
-import { useListRunners } from "../../../(hooks)/useListRunners";
 
 export function BoardDiscoveriesClient() {
     const params = useParams<{ id: string }>();

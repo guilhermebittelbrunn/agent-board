@@ -5,6 +5,7 @@ export const commonAccountPageTranslations = {
         tabs: {
             profile: "Perfil",
             preferences: "Preferências",
+            notifications: "Notificações",
         },
         sectionNav: {
             label: "Seções da conta",
@@ -12,6 +13,7 @@ export const commonAccountPageTranslations = {
         sections: {
             profile: "Seus dados de exibição e o e-mail da conta.",
             preferences: "Como o painel aparece para você.",
+            notifications: "O que dos seus boards vira aviso para você.",
         },
         profile: {
             details: {
@@ -65,9 +67,71 @@ export const commonAccountPageTranslations = {
             },
             save: "Salvar preferências",
         },
+        notifications: {
+            typesTitle: "Avisos dos boards",
+            typesDescription:
+                "Vale para todos os boards de que você é membro. O sino mostra só o que estiver ligado aqui.",
+            types: {
+                stage_failed: {
+                    label: "Etapa falhou",
+                    description: "Uma etapa terminou em falha e o card parou.",
+                },
+                waiting_input: {
+                    label: "Agente com perguntas",
+                    description: "Um agente espera a sua resposta.",
+                },
+                pr_opened: {
+                    label: "PR aberta",
+                    description: "O board abriu ou adotou a PR de um card.",
+                },
+                pr_conflict: {
+                    label: "PR em conflito",
+                    description:
+                        "A PR de um card passou a ter conflito com a base.",
+                },
+                discovery_finished: {
+                    label: "Descoberta concluída",
+                    description: "Uma descoberta de specs terminou.",
+                },
+                cycle_finished: {
+                    label: "Ciclo encerrado",
+                    description: "Um ciclo terminou ou parou por falha.",
+                },
+                stage_finished: {
+                    label: "Etapa concluída",
+                    description: "Uma etapa terminou com sucesso.",
+                },
+                card_moved: {
+                    label: "Card mudou de coluna",
+                    description: "O board levou um card para outra coluna.",
+                },
+                retry_scheduled: {
+                    label: "Nova tentativa",
+                    description:
+                        "O board vai rodar de novo uma etapa que falhou.",
+                },
+                pr_merged: {
+                    label: "PR mergeada",
+                    description: "A PR de um card foi mergeada.",
+                },
+            },
+            browserTitle: "Aviso do navegador",
+            browserDescription:
+                "Além do sino, o navegador mostra um aviso quando chega notificação nova com o painel aberto em alguma aba.",
+            browser: "Avisar pelo navegador",
+            permission: {
+                granted: "O navegador permite avisos deste painel.",
+                default: "O navegador ainda não permite avisos deste painel.",
+                denied: "O navegador bloqueou os avisos deste painel. Libere nas configurações do site.",
+                unsupported: "Este navegador não mostra avisos.",
+                request: "Permitir no navegador",
+            },
+            save: "Salvar notificações",
+        },
         messages: {
             profileUpdated: "Perfil atualizado.",
             preferencesUpdated: "Preferências atualizadas.",
+            notificationsUpdated: "Notificações atualizadas.",
             loadError: "Não foi possível carregar a sua conta.",
         },
     },

@@ -4,6 +4,8 @@ import { ModeToggle } from "@repo/design-system/components/ui/mode-toggle";
 import { cn } from "@repo/design-system/lib/utils";
 import { getDictionary } from "@repo/internationalization/client";
 import Link from "next/link";
+import NotificationsBell from "@/shared/components/notifications/NotificationsBell";
+import RunnersStatus from "@/shared/components/runners/RunnersStatus";
 import { BrandMark } from "@/shared/components/ui/BrandMark";
 import { PAGE_GUTTER_CLASS } from "@/shared/components/ui/pageLayout";
 import { withLocalePath } from "@/shared/lib/localePath";
@@ -28,6 +30,8 @@ export default function Navbar() {
                 <BrandMark />
             </Link>
             <div className="flex shrink-0 items-center justify-end gap-1">
+                <RunnersStatus />
+                <NotificationsBell />
                 <ModeToggle triggerProps={{ size: "icon" }} />
                 <ProfileDropdown />
             </div>

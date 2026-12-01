@@ -1,6 +1,7 @@
 import type { BoardDTO } from "@repo/sdk/src/types";
 import { logEvent } from "@repo/shared/utils/helpers/log";
 import { isFirestoreQuotaError } from "@/(shared)/infra/firestore-errors";
+import { resolveConflictsAutomatically } from "@/(shared)/lib/pull-request/pull-request-conflict";
 import { reconcilePullRequests } from "@/(shared)/lib/pull-request/pull-request-sync";
 import type { BoardSyncState } from "@/(shared)/mappers/board.mapper";
 import { tick } from "./orchestrator";
@@ -27,7 +28,10 @@ export async function tickSafely(
         });
     }
     try {
-        await reconcilePullRequests(board, sync, now);
+        const checked = await reconcilePullRequests(board, sync, now);
+        for (const card of checked) {
+            await resolveConflictsAutomatically(board, card, now);
+        }
     } catch (error) {
         if (isFirestoreQuotaError(error)) {
             throw error;

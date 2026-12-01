@@ -108,11 +108,11 @@ describe("CardRunControls", () => {
                 retries: 1,
             })
         );
-        expect(screen.getByText("Tentativa 2 de 2")).toBeTruthy();
+        expect(screen.getByText("Tentativa 2 de 3")).toBeTruthy();
 
         cleanup();
         draw(runCard("done", { state: "failed", retries: 1 }));
-        expect(screen.queryByText("Tentativa 2 de 2")).toBeNull();
+        expect(screen.queryByText("Tentativa 2 de 3")).toBeNull();
     });
 
     it("shows no button to a viewer nor without an executor, but keeps the state", () => {
@@ -183,7 +183,32 @@ describe("cardRunReason", () => {
         ).toBe("Não foi possível iniciar a etapa.");
     });
 
-    it("says nothing while a run is live or when the agent itself failed", () => {
+    it("asks to update an outdated runner", () => {
+        expect(
+            reasonOf(
+                runCard("o", {
+                    state: "failed",
+                    lastRun: lastRun({ endReason: "runner_outdated" }),
+                })
+            )
+        ).toBe(boardsDictionary.board.card.runReason.runnerOutdated);
+    });
+
+    it("shows the first line of the agent's report when the agent failed", () => {
+        expect(
+            reasonOf(
+                runCard("r", {
+                    state: "failed",
+                    lastRun: lastRun({
+                        summary:
+                            "### /develop — os testes da API falharam\n\n**O que foi feito:** x",
+                    }),
+                })
+            )
+        ).toBe("/develop — os testes da API falharam");
+    });
+
+    it("says nothing while a run is live or when the agent failed without a report", () => {
         expect(
             reasonOf(
                 runCard("l", {

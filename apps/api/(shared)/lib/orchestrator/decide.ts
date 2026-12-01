@@ -23,6 +23,7 @@ import {
     type StageConfig,
     type StageDispatch,
     type StageOutcome,
+    truncateRunSummary,
 } from "@repo/kanban-contract";
 import type { BoardDTO, BoardStageSettingsDTO } from "@repo/sdk/src/types";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
@@ -230,21 +231,32 @@ function planPullRequestRun(
     return trigger === "pr_conflict" ? planPrConflictRun(card, stage) : null;
 }
 
-/** The conflict command is not a comment run: it does not count against the hourly limit. */
+/**
+ * The conflict command is not a comment run: it does not count against the hourly limit. Its head
+ * is marked whoever started it, so the automatic resolution never runs again on a head a person
+ * already tried.
+ */
 function planPrConflictRun(
     card: CardRecord,
     stage: StageConfig
-): { command: string } | null {
+): { command: string; pullRequest: CardPullRequest } | null {
+    const { pullRequest } = card;
     if (
         stage.pullRequest === undefined ||
         stage.onConflict === undefined ||
         card.lane !== "stage" ||
         card.stageKey !== stage.key ||
-        card.pullRequest?.state !== "open"
+        pullRequest?.state !== "open"
     ) {
         return null;
     }
-    return { command: stage.onConflict };
+    return {
+        command: stage.onConflict,
+        pullRequest: {
+            ...pullRequest,
+            conflictAttemptSha: pullRequest.headSha,
+        },
+    };
 }
 
 /** The pull request after one more comment run starts now: counted, nothing left waiting. */
@@ -637,7 +649,8 @@ export type RunClose = {
 export function lastRunOf(
     run: Pick<RunRecord, "id" | "stageKey">,
     close: RunClose,
-    finishedAt: Date
+    finishedAt: Date,
+    summary: string | null = null
 ): Omit<CardLastRun, "finishedAt"> & { finishedAt: Date } {
     return {
         id: run.id,
@@ -647,6 +660,7 @@ export function lastRunOf(
         endReason: close.endReason,
         stoppedByLogin: close.stoppedBy?.login ?? null,
         finishedAt,
+        summary: summary === null ? null : truncateRunSummary(summary),
     };
 }
 
@@ -654,14 +668,24 @@ const byQueueOrder = (left: RunRecord, right: RunRecord): number =>
     left.queuedAt.localeCompare(right.queuedAt) ||
     left.id.localeCompare(right.id);
 
+const isWaiting = (run: Pick<RunRecord, "notBefore">, now: Date): boolean =>
+    run.notBefore !== null && Date.parse(run.notBefore) > now.getTime();
+
 /**
  * The queued runs that may start now. The limit of a stage counts running cards only, so a
- * queued card already sits in its column and starts as soon as a slot frees up.
+ * queued card already sits in its column and starts as soon as a slot frees up. A retry still
+ * inside its wait starts only when `startsEarly` says its executor waits for the time itself,
+ * as a local runner does: then no board read is needed for it to go on.
  */
 export function pickPromotions(
     runs: RunRecord[],
-    stageSettings: BoardStageSettingsDTO
+    stageSettings: BoardStageSettingsDTO,
+    options: {
+        now?: Date;
+        startsEarly?: (run: RunRecord) => boolean;
+    } = {}
 ): RunRecord[] {
+    const { now = new Date(), startsEarly } = options;
     const live = runs.filter((run) => run.active);
     const promoted: RunRecord[] = [];
     const stageKeys = new Set(live.map((run) => run.stageKey));
@@ -669,7 +693,11 @@ export function pickPromotions(
         const inStage = live.filter((run) => run.stageKey === stageKey);
         const running = inStage.filter((run) => run.status === "running");
         const queued = inStage
-            .filter((run) => run.status === "queued")
+            .filter(
+                (run) =>
+                    run.status === "queued" &&
+                    (!isWaiting(run, now) || startsEarly?.(run) === true)
+            )
             .sort(byQueueOrder);
         const limit = stageSettings[stageKey]?.wipLimit ?? null;
         const slots =
@@ -689,6 +717,11 @@ export function findExpired(runs: RunRecord[], now: Date): RunRecord[] {
             run.deadlineAt !== null &&
             Date.parse(run.deadlineAt) <= now.getTime()
     );
+}
+
+/** A retry promoted before its time counts the stage timeout from when it may start. */
+export function startOf(run: Pick<RunRecord, "notBefore">, now: Date): Date {
+    return isWaiting(run, now) ? new Date(run.notBefore as string) : now;
 }
 
 export function deadlineFor(startedAt: Date, config: BoardConfig): Date {

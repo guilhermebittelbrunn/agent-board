@@ -17,6 +17,7 @@ import {
     RUN_END_REASONS,
     type RunEndReason,
     type RunPerson,
+    truncateRunSummary,
 } from "@repo/kanban-contract";
 import type {
     DiscoveryDetailDTO,
@@ -278,6 +279,10 @@ export function toDiscoveryDTO(discovery: DiscoveryRecord): DiscoveryDTO {
         createdAt: discovery.createdAt,
         startedAt: discovery.startedAt,
         finishedAt: discovery.finishedAt,
+        failureSummary:
+            discovery.status === "failed" && discovery.summary !== null
+                ? truncateRunSummary(discovery.summary)
+                : null,
     };
 }
 

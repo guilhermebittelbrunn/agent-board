@@ -76,6 +76,10 @@ export type CardPullRequest = {
     commentRunsAt: string[];
     /** A comment that arrived while a run was live or above the limit. */
     unhandledCommentAt: string | null;
+    /** The head the conflict command last ran on, by itself or by a person; the board never repeats one head. */
+    conflictAttemptSha?: string | null;
+    /** When the board ran the conflict command by itself, for its daily limit. */
+    conflictRunsAt?: string[];
 };
 
 /** A GitHub webhook already reduced to what changes on the card. */
@@ -264,6 +268,15 @@ export function pruneCommentRuns(runsAt: string[], now: Date): string[] {
     return runsAt.filter((at) => Date.parse(at) > since);
 }
 
+export const MAX_AUTO_CONFLICT_RUNS = 3;
+const AUTO_CONFLICT_WINDOW_MS = 86_400_000;
+
+/** The automatic conflict runs inside the last 24 hours. */
+export function pruneConflictRuns(runsAt: string[], now: Date): string[] {
+    const since = now.getTime() - AUTO_CONFLICT_WINDOW_MS;
+    return runsAt.filter((at) => Date.parse(at) > since);
+}
+
 export function canRunPrComment(
     runsAt: string[],
     now: Date,
@@ -415,12 +428,14 @@ export const PULL_REQUEST_ACTIONS = [
 ] as const;
 export type PullRequestAction = (typeof PULL_REQUEST_ACTIONS)[number];
 
-type ActionTarget = Pick<
+export type PullRequestActionTarget = Pick<
     CardPullRequest,
     "state" | "draft" | "mergeability" | "behindBy" | "checks" | "headSha"
 >;
 
-function updateBranchRefusal(pullRequest: ActionTarget): string | null {
+function updateBranchRefusal(
+    pullRequest: PullRequestActionTarget
+): string | null {
     if (pullRequest.mergeability === "conflict") {
         return "PULL_REQUEST_NOT_MERGEABLE";
     }
@@ -436,7 +451,7 @@ const UNMERGEABLE: readonly PullRequestMergeability[] = [
     "blocked",
 ];
 
-function mergeRefusal(pullRequest: ActionTarget): string | null {
+function mergeRefusal(pullRequest: PullRequestActionTarget): string | null {
     if (pullRequest.draft || UNMERGEABLE.includes(pullRequest.mergeability)) {
         return "PULL_REQUEST_NOT_MERGEABLE";
     }
@@ -447,7 +462,7 @@ function mergeRefusal(pullRequest: ActionTarget): string | null {
 }
 
 function resolveConflictsRefusal(
-    pullRequest: ActionTarget,
+    pullRequest: PullRequestActionTarget,
     conflictCommand: string | undefined
 ): string | null {
     if (conflictCommand === undefined) {
@@ -462,7 +477,7 @@ function resolveConflictsRefusal(
 export function pullRequestActionRefusal(
     action: PullRequestAction,
     input: {
-        pullRequest: ActionTarget | null;
+        pullRequest: PullRequestActionTarget | null;
         activeRunId: string | null;
         conflictCommand: string | undefined;
     }
@@ -484,4 +499,36 @@ export function pullRequestActionRefusal(
         default:
             return null;
     }
+}
+
+/**
+ * The head the board should run the conflict command on by itself, or `null`. Each head gets one
+ * attempt: a run that could not resolve the conflict leaves the head as it was, and trying it
+ * again would only repeat the same failure. A run whose push still conflicts gets a new head, so
+ * at most `MAX_AUTO_CONFLICT_RUNS` start in 24 hours; past that a person decides.
+ */
+export function autoConflictHead(input: {
+    pullRequest: CardPullRequest | null;
+    activeRunId: string | null;
+    conflictCommand: string | undefined;
+    enabled: boolean;
+    now: Date;
+}): string | null {
+    const { pullRequest } = input;
+    if (
+        !input.enabled ||
+        pullRequest === null ||
+        pullRequest.headSha === null ||
+        pullRequest.headSha === (pullRequest.conflictAttemptSha ?? null) ||
+        pruneConflictRuns(pullRequest.conflictRunsAt ?? [], input.now).length >=
+            MAX_AUTO_CONFLICT_RUNS
+    ) {
+        return null;
+    }
+    const refusal = pullRequestActionRefusal("resolve_conflicts", {
+        pullRequest,
+        activeRunId: input.activeRunId,
+        conflictCommand: input.conflictCommand,
+    });
+    return refusal === null ? pullRequest.headSha : null;
 }

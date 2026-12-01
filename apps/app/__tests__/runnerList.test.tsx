@@ -28,6 +28,8 @@ const runner = (id: string): RunnerDTO => ({
     lastSeenAt: "2026-11-27T21:00:00.000Z",
     createdAt: "2026-11-27T20:48:57.000Z",
     tokenLast4: "uIOY",
+    version: null,
+    kinds: ["card", "discovery"],
     currentRun: null,
 });
 

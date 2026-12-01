@@ -3,12 +3,12 @@
 import { Badge } from "@repo/design-system/components/ui/badge";
 import { Card } from "@repo/design-system/components/ui/card";
 import { cn } from "@repo/design-system/lib/utils";
-import { displayCardState } from "@repo/kanban-contract";
+import { cardTurn, displayCardState } from "@repo/kanban-contract";
 import type { CardDTO } from "@repo/sdk/src/types";
 import Link from "next/link";
 import type { DragEvent, ReactNode } from "react";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
-import { CardStateBadge } from "./CardStateBadge";
+import { CardTurnBadge } from "./CardTurnBadge";
 
 type BoardCardItemProps = {
     card: CardDTO;
@@ -110,9 +110,9 @@ function CardStatusBadges({
     return (
         <div className="flex flex-wrap items-center gap-1">
             {card.lane === "done" ? null : (
-                <CardStateBadge
+                <CardTurnBadge
                     boardsDictionary={boardsDictionary}
-                    state={displayCardState(card)}
+                    card={card}
                 />
             )}
             {card.doneBySync ? (
@@ -176,6 +176,7 @@ export function BoardCardItem({
 }: BoardCardItemProps) {
     const cardCopy = boardsDictionary.board.card;
     const shownState = displayCardState(card);
+    const awaitsYou = shownState !== "failed" && cardTurn(card) === "you";
 
     return (
         <Card
@@ -186,7 +187,7 @@ export function BoardCardItem({
                 isDragging && "scale-[0.98] opacity-50",
                 shownState === "failed" &&
                     "border-destructive/50 shadow-[inset_2px_0_0_var(--color-destructive)] hover:border-destructive/70",
-                shownState === "waiting_input" &&
+                awaitsYou &&
                     "border-warning/50 shadow-[inset_2px_0_0_var(--color-warning)] hover:border-warning/70"
             )}
             draggable={draggable}

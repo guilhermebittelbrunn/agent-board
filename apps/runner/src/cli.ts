@@ -315,7 +315,12 @@ async function start(options: StartOptions): Promise<number> {
     }
     const log = createSay(config.runnerId);
     const runner = { name: config.name, id: config.runnerId };
-    const api = createRunnerApi(config.apiUrl, config.token);
+    const api = createRunnerApi(
+        config.apiUrl,
+        config.token,
+        fetch,
+        runnerVersion()
+    );
     if (options.permissions.mode === "skip") {
         process.stderr.write(
             [

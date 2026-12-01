@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { parseBoardConfig } from "@repo/kanban-contract";
+import { parseBoardConfig, retryBackoffMs } from "@repo/kanban-contract";
 import type { BoardDTO } from "@repo/sdk/src/types";
 import { afterAll, describe, expect, it, vi } from "vitest";
 
@@ -49,8 +49,10 @@ let boardCount = 0;
 
 const db = () => getFirestoreAdmin();
 
+/** `flowSettings` is the board's own override over board.yml, as the Configuration screen stores it. */
 async function createBoard(
-    stageSettings: BoardDTO["stageSettings"] = {}
+    stageSettings: BoardDTO["stageSettings"] = {},
+    flowSettings: { maxStageRetries?: number } = {}
 ): Promise<BoardDTO> {
     boardCount += 1;
     const id = `emu-orchestrator-${RUN_ID}-${boardCount}`;
@@ -76,6 +78,7 @@ async function createBoard(
             readAt: at,
         },
         stageSettings,
+        flowSettings,
         createdAt: at,
         updatedAt: at,
         deletedAt: null,
@@ -396,8 +399,8 @@ describe("orchestrator against the Firestore emulator", () => {
         });
     });
 
-    it("fails a silent run on its deadline", async () => {
-        const board = await createBoard();
+    it("fails a silent run on its deadline once the board allows no retry", async () => {
+        const board = await createBoard({}, { maxStageRetries: 0 });
         const cardId = await createCard(board.id, "silent-run");
         await scriptCard(cardId, ["silent"]);
         const start = new Date("2026-11-26T10:00:00.000Z");
@@ -428,6 +431,50 @@ describe("orchestrator against the Firestore emulator", () => {
             activeRunId: null,
             lastRun: { outcome: "failed", endReason: "timeout" },
         });
+    });
+
+    it("repeats a silent run after its deadline, waiting before the retry starts", async () => {
+        const board = await createBoard();
+        const cardId = await createCard(board.id, "silent-retry");
+        await scriptCard(cardId, ["silent", "success"]);
+        const start = new Date("2026-11-26T10:00:00.000Z");
+        await triggerStage({
+            board,
+            slug: "silent-retry",
+            stageKey: "analyze",
+            by: OCTO,
+            now: start,
+        });
+
+        const MS_PER_MINUTE = 60_000;
+        const deadline = new Date(
+            start.getTime() + config.limits.stageTimeoutMinutes * MS_PER_MINUTE
+        );
+        await tick(board, deadline);
+        const retryAt = new Date(deadline.getTime() + retryBackoffMs(1));
+        const waiting = await cardRepository.findById(cardId);
+        expect(waiting).toMatchObject({
+            stageKey: "analyze",
+            state: "queued",
+            retries: 1,
+            lastRun: { outcome: "failed", endReason: "timeout" },
+            activeRun: { phase: "queued", notBefore: retryAt.toISOString() },
+        });
+
+        await tick(board, new Date(retryAt.getTime() - 1));
+        expect(await cardRepository.findById(cardId)).toMatchObject({
+            state: "queued",
+        });
+
+        await tick(board, retryAt);
+        expect(await cardRepository.findById(cardId)).toMatchObject({
+            state: "running",
+            activeRunId: waiting?.activeRunId,
+            activeRun: { phase: "running" },
+        });
+        expect((await runsOf(cardId)).map((run) => run.trigger).sort()).toEqual(
+            ["drag", "retry"]
+        );
     });
 
     it("runs a cycle one spec at a time past the approval gate and closes it", async () => {
@@ -656,7 +703,7 @@ describe("orchestrator against the Firestore emulator", () => {
     });
 
     it("closes a cycle on the first failure with onFailure stop and lets the other spec end its current stage", async () => {
-        const board = await createBoard();
+        const board = await createBoard({}, { maxStageRetries: 1 });
         const failingId = await createCard(board.id, "halt-failing");
         const otherId = await createCard(board.id, "halt-other");
         await createCard(board.id, "halt-pending");
@@ -705,7 +752,18 @@ describe("orchestrator against the Firestore emulator", () => {
             ],
         });
 
-        await tick(board, new Date(start.getTime() + 2 * FAKE_RUN_DURATION_MS));
+        const retryAt = new Date(
+            start.getTime() + FAKE_RUN_DURATION_MS + retryBackoffMs(1)
+        );
+        await tick(board, retryAt);
+        const waitingRetry = await cycleRepository.findById(running.cycle.id);
+        expect(waitingRetry?.status).toBe("running");
+        expect(waitingRetry?.items[0]).toMatchObject({
+            slug: "halt-failing",
+            status: "running",
+        });
+
+        await tick(board, new Date(retryAt.getTime() + FAKE_RUN_DURATION_MS));
 
         expect(await cycleRepository.findById(running.cycle.id)).toMatchObject({
             status: "stopped",
@@ -825,7 +883,7 @@ describe("board counters against the Firestore emulator", () => {
     });
 
     it("keeps one live run and moves the revision when a failed run is repeated", async () => {
-        const board = await createBoard();
+        const board = await createBoard({}, { maxStageRetries: 1 });
         const cardId = await createCard(board.id, "repeated");
         const now = new Date("2026-11-26T10:00:00.000Z");
         const triggered = await triggerStage({
@@ -853,8 +911,14 @@ describe("board counters against the Firestore emulator", () => {
         expect(afterRetry.revision).toBeGreaterThan(beforeFailure.revision);
         expect(await cardRepository.findById(cardId)).toMatchObject({
             stageKey: "analyze",
-            state: "running",
+            state: "queued",
             retries: 1,
+            activeRun: {
+                phase: "queued",
+                notBefore: new Date(
+                    now.getTime() + retryBackoffMs(1)
+                ).toISOString(),
+            },
         });
         const runs = await runsOf(cardId);
         expect(runs.map((run) => run.trigger).sort()).toEqual([

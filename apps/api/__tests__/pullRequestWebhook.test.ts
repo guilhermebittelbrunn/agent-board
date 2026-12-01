@@ -15,6 +15,13 @@ const { cardStore, findBoardMock, appendMock, settleMock, commentMock } =
     }));
 
 // Not `importActual`: the real module reads `@/env`, which validates every variable.
+vi.mock("@/(shared)/lib/board-notifications", () => ({
+    notifyStageResult: vi.fn(),
+    notifyDiscoveryFinished: vi.fn(),
+    notifyCycleFinished: vi.fn(),
+    notifyPullRequest: vi.fn(),
+}));
+
 vi.mock("@/(shared)/lib/github/github-client", () => ({
     getGithubClient: () => null,
 }));

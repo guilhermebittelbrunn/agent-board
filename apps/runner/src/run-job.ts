@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdir, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { RunnerExit, RunnerJob } from "@repo/kanban-contract";
 import { createActivityLog } from "./activity.ts";
@@ -38,6 +38,9 @@ import {
     buildAgentEnv,
     mcpConfig,
     readAllowList,
+    UPLOAD_COMMAND,
+    uploadScript,
+    withRunBin,
 } from "./session.ts";
 import { type HeartbeatAnswer, superviseAgent } from "./supervisor.ts";
 
@@ -67,12 +70,16 @@ export type JobResult = {
 
 const COST_DECIMALS = 4;
 const PRIVATE_FILE_MODE = 0o600;
+const PRIVATE_EXECUTABLE_MODE = 0o700;
 const MS_PER_SECOND = 1000;
 const SECONDS_PER_MINUTE = 60;
 const PROGRESS_EVERY_MS = 60_000;
 const LINE_BREAK = /\r?\n/;
 
 class StepFailed extends Error {}
+
+/** The board sent a job this runner does not know how to run safely; only an update fixes it. */
+class JobRejected extends Error {}
 
 function runShell(
     command: string,
@@ -261,6 +268,23 @@ async function resolvePermissions(
     return { mode: "acceptEdits", allow };
 }
 
+async function writeUploadScript(
+    job: RunnerJob,
+    ctx: JobContext,
+    dirs: RunDirs
+): Promise<string> {
+    const binDir = path.join(dirs.runDir, "bin");
+    await mkdir(binDir, { recursive: true, mode: PRIVATE_EXECUTABLE_MODE });
+    const file = path.join(binDir, UPLOAD_COMMAND);
+    await writeFile(
+        file,
+        uploadScript(ctx.apiUrl, job.runToken, job.stageKey),
+        { mode: PRIVATE_EXECUTABLE_MODE }
+    );
+    await chmod(file, PRIVATE_EXECUTABLE_MODE);
+    return binDir;
+}
+
 /** Install, MCP config and the agent session, in the worktree that is already on the branch. */
 async function runSession(
     job: RunnerJob,
@@ -277,7 +301,11 @@ async function runSession(
             .catch(tellBoard(ctx));
     }
 
-    const env = buildAgentEnv(process.env, job, ctx.apiUrl);
+    const baseEnv = buildAgentEnv(process.env, job, ctx.apiUrl);
+    const env =
+        job.kind === "card"
+            ? withRunBin(baseEnv, await writeUploadScript(job, ctx, dirs))
+            : baseEnv;
     if (job.install !== null) {
         ctx.log(`instalando dependências: ${job.install}`);
         if ((await runShell(job.install, dirs.worktreeDir, env)) !== 0) {
@@ -373,6 +401,9 @@ function outcomeOfFailure(
     aborted: boolean
 ): SessionOutcome {
     const base = { turns: 0, sessionId: null, revoked: false };
+    if (error instanceof JobRejected) {
+        return { ...base, exit: "rejected", detail: error.message };
+    }
     if (error instanceof StepFailed) {
         return {
             ...base,
@@ -405,7 +436,7 @@ export async function runJob(
 
     try {
         if (!isSafeJob(job)) {
-            throw new StepFailed(
+            throw new JobRejected(
                 "O trabalho recebido tem campos fora do formato esperado."
             );
         }

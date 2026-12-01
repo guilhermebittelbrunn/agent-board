@@ -1,4 +1,5 @@
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
+import { withArtifactPreviews } from "@/(shared)/lib/card-artifact-image";
 import { toCardEventView } from "@/(shared)/mappers/card-event.mapper";
 import { cardRepository } from "@/(shared)/repositories/card.repository";
 import { cardEventRepository } from "@/(shared)/repositories/card-event.repository";
@@ -20,7 +21,9 @@ export const GET = requireBoardApi<CardRouteParams>(
                 { status: HTTP_STATUS.NOT_FOUND }
             );
         }
-        const events = await cardEventRepository.listByCard(card.id);
+        const events = await withArtifactPreviews(
+            await cardEventRepository.listByCard(card.id)
+        );
         return Response.json({
             data: events.map((event) => toCardEventView(event, ctx.profile.id)),
         });

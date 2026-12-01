@@ -1,0 +1,326 @@
+import type { StageOutcome } from "@repo/kanban-contract";
+import {
+    type BoardDTO,
+    type NotificationParamValue,
+    type NotificationType,
+    resolveNotificationPreferences,
+    type UserDTO,
+} from "@repo/sdk/src/types";
+import { logEvent } from "@repo/shared/utils/helpers/log";
+import type { BoardMemberRecord } from "@/(shared)/mappers/board-member.mapper";
+import type { CardRecord } from "@/(shared)/mappers/card.mapper";
+import type { CycleRecord } from "@/(shared)/mappers/cycle.mapper";
+import { boardRepository } from "@/(shared)/repositories/board.repository";
+import { boardMemberRepository } from "@/(shared)/repositories/board-member.repository";
+import { cardRepository } from "@/(shared)/repositories/card.repository";
+import { discoveryRepository } from "@/(shared)/repositories/discovery.repository";
+import type { FinishResult } from "@/(shared)/repositories/run.repository";
+import { userRepository } from "@/(shared)/repositories/user.repository";
+import { emitNotificationQuietly } from "./notifications";
+
+type NotifiedCard = Pick<CardRecord, "id" | "slug" | "title" | "stageKey">;
+
+/** The board as the caller already holds it; without `name` the board is read once. */
+export type NotifiedBoard = Pick<BoardDTO, "id" | "config"> &
+    Partial<Pick<BoardDTO, "name">>;
+
+export type BoardNotificationDraft = {
+    type: NotificationType;
+    /** Unique per occurrence (a run, a pull request head, a discovery), so a replay notifies nobody twice. */
+    dedupeKey: string;
+    card?: NotifiedCard;
+    params?: Record<string, NotificationParamValue>;
+};
+
+type Audience = {
+    board: Pick<BoardDTO, "id" | "name" | "config">;
+    recipients: UserDTO[];
+};
+
+/**
+ * Invited members are left out, and so are those whose repository access was checked and
+ * lost. A member never checked yet (the owner of a fresh board) still hears from the board.
+ */
+const reachesBoard = (member: BoardMemberRecord): boolean =>
+    member.status === "active" &&
+    member.userId !== null &&
+    !(member.githubRole !== null && member.effectiveRole === null);
+
+async function resolveAudience(board: NotifiedBoard): Promise<Audience | null> {
+    const named =
+        board.name === undefined
+            ? await boardRepository.findById(board.id)
+            : { ...board, name: board.name };
+    if (named === null) {
+        return null;
+    }
+    const members = await boardMemberRepository.listByBoard(board.id);
+    const userIds = members
+        .filter(reachesBoard)
+        .map((member) => member.userId as string);
+    const recipients = await userRepository.findManyByIds(userIds);
+    return { board: named, recipients };
+}
+
+function stageTitleOf(
+    board: Pick<BoardDTO, "config">,
+    stageKey: string | null
+): string | null {
+    if (stageKey === null) {
+        return null;
+    }
+    return (
+        board.config.stages.find((stage) => stage.key === stageKey)?.column ??
+        null
+    );
+}
+
+function paramsFor(
+    board: Audience["board"],
+    draft: BoardNotificationDraft
+): Record<string, NotificationParamValue> {
+    const cardParams: Record<string, NotificationParamValue> = draft.card
+        ? {
+              cardSlug: draft.card.slug,
+              cardTitle: draft.card.title,
+              stageKey: draft.card.stageKey,
+              stageTitle: stageTitleOf(board, draft.card.stageKey),
+          }
+        : {};
+    return {
+        ...cardParams,
+        ...draft.params,
+        boardId: board.id,
+        boardName: board.name,
+    };
+}
+
+/**
+ * Notifies every member of the board whose preferences accept each type. The members and
+ * their preferences are read once for all the drafts. Answers how many notifications it
+ * tried to write.
+ */
+export async function emitBoardNotifications(
+    board: NotifiedBoard,
+    drafts: BoardNotificationDraft[],
+    now: Date = new Date()
+): Promise<number> {
+    if (drafts.length === 0) {
+        return 0;
+    }
+    const audience = await resolveAudience(board);
+    if (audience === null) {
+        return 0;
+    }
+    const preferences = new Map(
+        audience.recipients.map((profile) => [
+            profile.id,
+            resolveNotificationPreferences(profile.preferences?.notifications),
+        ])
+    );
+    const writes = drafts.flatMap((draft) => {
+        const params = paramsFor(audience.board, draft);
+        return audience.recipients
+            .filter((profile) => preferences.get(profile.id)?.[draft.type])
+            .map((profile) => ({
+                userId: profile.id,
+                type: draft.type,
+                params,
+                dedupeKey: draft.dedupeKey,
+            }));
+    });
+    await Promise.all(
+        writes.map((write) => emitNotificationQuietly(write, now))
+    );
+    return writes.length;
+}
+
+/** A notification is a side effect: whatever fails here is logged and the caller goes on. */
+async function quietly(
+    type: NotificationType,
+    work: () => Promise<unknown>
+): Promise<void> {
+    try {
+        await work();
+    } catch (error) {
+        logEvent("notifications", "board-emit-failed", {
+            type,
+            reason: error instanceof Error ? error.name : "unknown",
+        });
+    }
+}
+
+export function notifyBoardQuietly(
+    board: NotifiedBoard,
+    draft: BoardNotificationDraft
+): Promise<void> {
+    return quietly(draft.type, () => emitBoardNotifications(board, [draft]));
+}
+
+type StageResultType = Extract<
+    NotificationType,
+    "stage_failed" | "stage_finished" | "waiting_input" | "retry_scheduled"
+>;
+
+/** The notice a finished run deserves, judged from where the card ended up. */
+export function stageResultType(input: {
+    outcome: StageOutcome;
+    retried: boolean;
+    cardState: CardRecord["state"];
+}): StageResultType | null {
+    if (input.retried) {
+        return "retry_scheduled";
+    }
+    if (input.cardState === "waiting_input") {
+        return "waiting_input";
+    }
+    if (input.cardState === "failed" || input.outcome === "failed") {
+        return "stage_failed";
+    }
+    return input.outcome === "success" ? "stage_finished" : null;
+}
+
+/** The result of a finished run, plus `card_moved` when the card changed column. */
+export function stageResultDrafts(input: {
+    board: Pick<BoardDTO, "config">;
+    card: NotifiedCard & Pick<CardRecord, "state" | "lane" | "lastRun">;
+    runId: string;
+    outcome: StageOutcome;
+    retries: number;
+    retried: boolean;
+    maxStageRetries: number;
+}): BoardNotificationDraft[] {
+    const { card } = input;
+    const ranStage =
+        card.lastRun?.id === input.runId
+            ? card.lastRun.stageKey
+            : card.stageKey;
+    const notifiedCard = { ...card, stageKey: ranStage };
+    const drafts: BoardNotificationDraft[] = [];
+    const type = stageResultType({
+        outcome: input.outcome,
+        retried: input.retried,
+        cardState: card.state,
+    });
+    if (type !== null) {
+        drafts.push({
+            type,
+            dedupeKey: input.runId,
+            card: notifiedCard,
+            params: input.retried
+                ? {
+                      attempt: input.retries + 1,
+                      maxAttempts: input.maxStageRetries + 1,
+                  }
+                : undefined,
+        });
+    }
+    const moved =
+        !input.retried && (card.lane !== "stage" || card.stageKey !== ranStage);
+    if (moved) {
+        drafts.push({
+            type: "card_moved",
+            dedupeKey: input.runId,
+            card: notifiedCard,
+            params: {
+                toStageTitle: stageTitleOf(input.board, card.stageKey),
+                toLane: card.lane,
+            },
+        });
+    }
+    return drafts;
+}
+
+/**
+ * Called once per finished card run. Reads the card as the run left it (its `lastRun` says
+ * which stage ran), then the board's audience once for every notice the run produced.
+ */
+export function notifyStageResult(input: {
+    board: NotifiedBoard;
+    /** The retry limit in force on the board, which may override the one in `board.yml`. */
+    maxStageRetries: number;
+    runId: string;
+    outcome: StageOutcome;
+    result: Extract<FinishResult, { ignored: false }>;
+}): Promise<void> {
+    return quietly("stage_finished", async () => {
+        const card = await cardRepository.findById(input.result.cardId);
+        if (card === null) {
+            return;
+        }
+        await emitBoardNotifications(
+            input.board,
+            stageResultDrafts({
+                board: input.board,
+                card,
+                runId: input.runId,
+                outcome: input.outcome,
+                retries: input.result.retries,
+                retried: input.result.next?.trigger === "retry",
+                maxStageRetries: input.maxStageRetries,
+            })
+        );
+    });
+}
+
+export function notifyPullRequest(
+    type: Extract<NotificationType, "pr_opened" | "pr_conflict" | "pr_merged">,
+    board: NotifiedBoard,
+    card: NotifiedCard,
+    pullRequest: { number: number; headSha?: string | null }
+): Promise<void> {
+    return notifyBoardQuietly(board, {
+        type,
+        dedupeKey:
+            type === "pr_conflict" && pullRequest.headSha
+                ? `${card.id}_${pullRequest.number}_${pullRequest.headSha}`
+                : `${card.id}_${pullRequest.number}`,
+        card,
+        params: { prNumber: pullRequest.number },
+    });
+}
+
+export function notifyDiscoveryFinished(input: {
+    board: NotifiedBoard;
+    discoveryId: string | null;
+    outcome: StageOutcome;
+}): Promise<void> {
+    const { discoveryId } = input;
+    if (discoveryId === null) {
+        return Promise.resolve();
+    }
+    return quietly("discovery_finished", async () => {
+        const discovery = await discoveryRepository.findById(discoveryId);
+        await emitBoardNotifications(input.board, [
+            {
+                type: "discovery_finished",
+                dedupeKey: discoveryId,
+                params: {
+                    discoveryId,
+                    proposals: discovery?.proposals.length ?? 0,
+                    failed: input.outcome !== "success",
+                },
+            },
+        ]);
+    });
+}
+
+/** A cycle a person stopped needs no notice: whoever stopped it already knows. */
+export function notifyCycleFinished(
+    board: NotifiedBoard,
+    cycle: Pick<CycleRecord, "id" | "endReason" | "items">
+): Promise<void> {
+    if (cycle.endReason === "stopped") {
+        return Promise.resolve();
+    }
+    return notifyBoardQuietly(board, {
+        type: "cycle_finished",
+        dedupeKey: cycle.id,
+        params: {
+            cycleId: cycle.id,
+            done: cycle.items.filter((item) => item.status === "done").length,
+            total: cycle.items.length,
+            failed: cycle.endReason !== "completed",
+        },
+    });
+}

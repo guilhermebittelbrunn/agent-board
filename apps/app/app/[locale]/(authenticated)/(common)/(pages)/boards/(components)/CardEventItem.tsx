@@ -10,7 +10,7 @@ import { cn } from "@repo/design-system/lib/utils";
 import { getDictionary } from "@repo/internationalization/client";
 import type { StageOutcome } from "@repo/kanban-contract";
 import type { CardEventViewDTO } from "@repo/sdk/src/types";
-import { FileText } from "lucide-react";
+import { FileText, ImageIcon } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useFormatDisplayDateTime } from "@/shared/lib/formatDisplayDateTime";
@@ -262,6 +262,43 @@ function EventBody({
                 </dl>
             );
         default: {
+            if (event.artifact.kind === "image") {
+                const imagesCopy = detailCopy.artifacts.images;
+                const name =
+                    event.artifact.label ??
+                    fillMessage(imagesCopy.untitled, {
+                        stage: event.stageKey ?? "",
+                    });
+                const content = (
+                    <>
+                        <ImageIcon
+                            aria-hidden
+                            className="size-3.5 shrink-0 text-muted-foreground"
+                        />
+                        <span className="min-w-0 truncate">{name}</span>
+                    </>
+                );
+                const chipClassName =
+                    "flex w-fit max-w-full items-center gap-2 rounded-md border border-border bg-card px-2 py-1 text-sm";
+                return event.artifact.previewUrl === null ? (
+                    <span className={chipClassName}>{content}</span>
+                ) : (
+                    <a
+                        aria-label={fillMessage(imagesCopy.open, {
+                            label: name,
+                        })}
+                        className={cn(
+                            chipClassName,
+                            "transition-colors hover:bg-accent"
+                        )}
+                        href={event.artifact.previewUrl}
+                        rel="noreferrer noopener"
+                        target="_blank"
+                    >
+                        {content}
+                    </a>
+                );
+            }
             const { path, commitSha } = event.artifact;
             return (
                 <a

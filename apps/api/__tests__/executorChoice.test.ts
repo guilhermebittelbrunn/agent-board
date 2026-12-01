@@ -15,7 +15,12 @@ const { chooseExecutorFor, executorsForRuns } = await import(
 );
 
 const NOW = new Date("2026-11-27T05:00:00.000Z");
-const onlineRunner = { lastSeenAt: NOW.toISOString(), deletedAt: null };
+const onlineRunner = {
+    lastSeenAt: NOW.toISOString(),
+    deletedAt: null,
+    kinds: ["card", "discovery"],
+};
+const olderRunner = { ...onlineRunner, kinds: ["card"] };
 
 const parsed = parseBoardConfig(SAMPLE_BOARD_CONFIGS.valid).data;
 if (parsed === undefined) {
@@ -30,8 +35,14 @@ const config = {
     ),
 };
 
-const run = (id: string, stageKey: string, userId = "u1") => ({
+const run = (
+    id: string,
+    stageKey: string,
+    userId = "u1",
+    kind: "card" | "discovery" = "card"
+) => ({
     id,
+    kind,
     stageKey,
     triggeredBy: { userId, login: userId },
 });
@@ -75,6 +86,28 @@ describe("executorsForRuns", () => {
             o: { ok: false, refusal: "no_executor" },
         });
         expect(listByUserMock).toHaveBeenCalledTimes(2);
+    });
+
+    it("counts only a runner that knows the kind of run, and calls the others outdated", async () => {
+        listByUserMock.mockImplementation((userId: string) =>
+            Promise.resolve(userId === "u1" ? [olderRunner] : [onlineRunner])
+        );
+
+        const choices = await executorsForRuns(
+            [
+                run("card", "analyze"),
+                run("old", "spec", "u1", "discovery"),
+                run("new", "spec", "u2", "discovery"),
+            ],
+            config,
+            NOW
+        );
+
+        expect(Object.fromEntries(choices)).toEqual({
+            card: { ok: true, executor: "local" },
+            old: { ok: false, refusal: "runner_outdated" },
+            new: { ok: true, executor: "local" },
+        });
     });
 });
 

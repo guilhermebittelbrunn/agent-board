@@ -1,9 +1,10 @@
 import type { BoardConfig } from "@repo/kanban-contract";
 import type { CardEventViewDTO } from "@repo/sdk/src/types";
 import { FileText } from "lucide-react";
+import { ArtifactImageGallery } from "./ArtifactImageGallery";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import { githubFileUrl } from "./githubFileUrl";
-import { latestArtifacts } from "./latestArtifacts";
+import { artifactImages, latestArtifacts } from "./latestArtifacts";
 import { shortSha } from "./shortSha";
 import { stageColumnName } from "./stageColumnName";
 
@@ -26,8 +27,9 @@ export function CardArtifacts({
 }: CardArtifactsProps) {
     const artifactsCopy = boardsDictionary.cardDetail.artifacts;
     const artifacts = latestArtifacts(events);
+    const images = artifactImages(events);
 
-    if (artifacts.length === 0) {
+    if (artifacts.length === 0 && images.length === 0) {
         return (
             <div className="flex flex-col gap-0.5 text-sm">
                 <p className="font-medium">{artifactsCopy.empty.title}</p>
@@ -38,7 +40,7 @@ export function CardArtifacts({
         );
     }
 
-    return (
+    const files = (
         <ul className="-mx-2 flex flex-col">
             {artifacts.map((event) => {
                 const { path, commitSha } = event.artifact;
@@ -92,5 +94,25 @@ export function CardArtifacts({
                 );
             })}
         </ul>
+    );
+
+    if (images.length === 0) {
+        return files;
+    }
+
+    return (
+        <div className="flex flex-col gap-4">
+            <div className="flex flex-col gap-2">
+                <p className="font-medium text-sm">
+                    {artifactsCopy.images.title}
+                </p>
+                <ArtifactImageGallery
+                    boardsDictionary={boardsDictionary}
+                    config={config}
+                    images={images}
+                />
+            </div>
+            {artifacts.length === 0 ? null : files}
+        </div>
     );
 }

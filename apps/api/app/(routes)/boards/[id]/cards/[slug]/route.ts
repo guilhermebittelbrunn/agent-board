@@ -1,6 +1,6 @@
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
+import { presentCard } from "@/(shared)/lib/card-artifact-image";
 import { tickSafely } from "@/(shared)/lib/orchestrator/tick-safely";
-import { toCardDTO } from "@/(shared)/mappers/card.mapper";
 import { cardRepository } from "@/(shared)/repositories/card.repository";
 import { parseCardDetailQuery } from "@/(shared)/validation/card.schema";
 import { requireBoardApi } from "@/app/(guards)/board";
@@ -33,7 +33,7 @@ export const GET = requireBoardApi<CardRouteParams>(
             );
         }
         return Response.json({
-            data: toCardDTO(card),
+            data: await presentCard(card),
             meta: { revision, unchanged: false },
         });
     }

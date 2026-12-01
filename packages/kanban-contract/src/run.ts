@@ -3,6 +3,10 @@ import type { BoardConfig } from "./boardConfig";
 import type { CardLane } from "./boardLanes";
 import type { CardPendingAsk } from "./cardEvent";
 import type { CardState, StageOutcome } from "./cardState";
+import {
+    type PullRequestActionTarget,
+    pullRequestActionRefusal,
+} from "./pullRequest";
 
 export const RUN_STATUSES = [
     "queued",
@@ -20,6 +24,7 @@ export const RUN_END_REASONS = [
     "no_runner",
     "no_credential",
     "turn_limit",
+    "runner_outdated",
 ] as const;
 export type RunEndReason = (typeof RUN_END_REASONS)[number];
 
@@ -43,17 +48,62 @@ export type RunTrigger = (typeof RUN_TRIGGERS)[number];
 const RETRYABLE_END_REASONS: ReadonlySet<RunEndReason> = new Set([
     "agent",
     "dispatch_failed",
+    "timeout",
+    "no_runner",
 ]);
 
 /**
- * A failure the board runs again on its own. A timeout or a turn limit would spend the same budget
- * and stop at the same place; a missing runner or credential fails again until a person acts.
+ * A failure the board runs again on its own. A turn limit would spend the same budget and stop
+ * at the same place; a missing credential and an outdated runner fail again until a person acts.
  */
 export function isRetryableFailure(
     outcome: StageOutcome,
     endReason: RunEndReason
 ): boolean {
     return outcome === "failed" && RETRYABLE_END_REASONS.has(endReason);
+}
+
+const FIRST_RETRY_WAIT_MS = 30_000;
+const SECOND_RETRY_WAIT_MS = 120_000;
+const LATER_RETRY_WAIT_MS = 300_000;
+const RETRY_BACKOFF_MS = [
+    FIRST_RETRY_WAIT_MS,
+    SECOND_RETRY_WAIT_MS,
+    LATER_RETRY_WAIT_MS,
+] as const;
+
+/**
+ * How long the board waits before the retry number `attempt` (1 for the first) starts. The wait
+ * grows so a runner that went offline, or a machine that suspended, has time to come back.
+ */
+export function retryBackoffMs(attempt: number): number {
+    const index = Math.min(
+        Math.max(attempt, 1) - 1,
+        RETRY_BACKOFF_MS.length - 1
+    );
+    return RETRY_BACKOFF_MS[index];
+}
+
+export const LAST_RUN_SUMMARY_MAX = 280;
+const HEADING_MARKS = /^#+\s*/;
+
+/** The stage report kept on the card: enough to say why it ended, never the whole markdown. */
+export function truncateRunSummary(summary: string): string {
+    const trimmed = summary.trim();
+    return trimmed.length <= LAST_RUN_SUMMARY_MAX
+        ? trimmed
+        : `${trimmed.slice(0, LAST_RUN_SUMMARY_MAX - 1).trimEnd()}…`;
+}
+
+/** The first line of a stage report, without the markdown heading marks; `null` when empty. */
+export function runSummaryHeadline(
+    summary: string | null | undefined
+): string | null {
+    const line = (summary ?? "")
+        .split("\n")
+        .map((candidate) => candidate.replace(HEADING_MARKS, "").trim())
+        .find((candidate) => candidate !== "");
+    return line ?? null;
 }
 
 export const STAGE_EXECUTOR_KINDS = ["fake", "local"] as const;
@@ -70,6 +120,26 @@ export type CardLastRun = {
     endReason: RunEndReason | null;
     stoppedByLogin: string | null;
     finishedAt: string | null;
+    /** The stage report, cut at `LAST_RUN_SUMMARY_MAX`; absent on runs closed before it was kept. */
+    summary?: string | null;
+};
+
+export const CARD_RUN_PHASES = ["queued", "waiting_runner", "running"] as const;
+/**
+ * `queued`: waiting for a slot in the column or for its retry time. `waiting_runner`: started,
+ * no runner took it yet. `running`: a runner or the board's own executor is on it.
+ */
+export type CardRunPhase = (typeof CARD_RUN_PHASES)[number];
+
+/** The card's live run as the board shows it, so "running" never hides a run nobody took. */
+export type CardActiveRun = {
+    id: string;
+    phase: CardRunPhase;
+    runnerName: string | null;
+    claimedAt: string | null;
+    startedAt: string | null;
+    /** A retry does not start before this instant. */
+    notBefore: string | null;
 };
 
 type StageSettings = BoardConfig["stages"][number];
@@ -147,6 +217,56 @@ const NO_ACTIONS: CardRunActions = {
     stop: false,
     approve: false,
 };
+
+export const CARD_TURNS = ["runner", "waiting_runner", "you", "none"] as const;
+export type CardTurn = (typeof CARD_TURNS)[number];
+
+export type CardTurnInput = CardRunActionsInput & {
+    activeRun?: CardActiveRun | null;
+    pullRequest: PullRequestActionTarget | null;
+};
+
+function readyToMerge(card: CardTurnInput): boolean {
+    return (
+        card.lane === "stage" &&
+        card.state === "idle" &&
+        pullRequestActionRefusal("merge", {
+            pullRequest: card.pullRequest,
+            activeRunId: card.activeRunId,
+            conflictCommand: undefined,
+        }) === null
+    );
+}
+
+/**
+ * Whose move it is on the card. `you`: a question, a failure, an approval or a merge waits for
+ * a person. `waiting_runner`: the run is queued or started but no runner took it yet.
+ */
+export function cardTurn(card: CardTurnInput): CardTurn {
+    if (card.activeRunId !== null) {
+        const phase =
+            card.activeRun?.id === card.activeRunId
+                ? card.activeRun.phase
+                : null;
+        if (phase === "running") {
+            return "runner";
+        }
+        if (phase === null && card.state === "running") {
+            return "runner";
+        }
+        return "waiting_runner";
+    }
+    if (
+        card.pendingAsk !== null ||
+        card.state === "failed" ||
+        card.state === "waiting_input" ||
+        isAwaitingApproval(card) ||
+        readyToMerge(card)
+    ) {
+        return "you";
+    }
+    return "none";
+}
 
 /** The stage before this one finished and the board asks a person before going on. */
 export function isAwaitingApproval(card: CardRunActionsInput): boolean {

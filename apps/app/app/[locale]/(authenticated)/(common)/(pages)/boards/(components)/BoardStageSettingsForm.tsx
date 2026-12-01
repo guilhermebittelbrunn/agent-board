@@ -21,6 +21,7 @@ import {
     toStageSettingsRequest,
 } from "../(validations)/stageSettingsSchema";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
+import { SettingsHelp } from "./SettingsHelp";
 
 type BoardStageSettingsFormProps = {
     board: BoardViewDTO;
@@ -75,6 +76,9 @@ export function BoardStageSettingsForm({
             }
             title={settingsCopy.title}
         >
+            <SettingsHelp>
+                {boardsDictionary.settings.help.stageSettings}
+            </SettingsHelp>
             <Form {...form}>
                 <form
                     className="flex flex-col gap-4"

@@ -97,6 +97,11 @@ export const COMMON_ROUTES = (
                     .preferences,
                 url: buildPath("/account?tab=preferences"),
             },
+            notifications: {
+                label: dictionary?.apps.app.pages.common.account.tabs
+                    .notifications,
+                url: buildPath("/account?tab=notifications"),
+            },
         },
     };
 };

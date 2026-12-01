@@ -1,3 +1,9 @@
+import {
+    type BoardFlowSettingsInput,
+    boardFlowSettingsSchema,
+    type RunnerClaimInput,
+    runnerClaimSchema,
+} from "@repo/kanban-contract";
 import type {
     TriggerStageRequest,
     UpdateBoardStageSettingsRequest,
@@ -52,6 +58,22 @@ export function parseStageSettings(
     body: unknown
 ): Parsed<UpdateBoardStageSettingsRequest> {
     const parsed = stageSettingsSchema.safeParse(body);
+    return parsed.success
+        ? { ok: true, value: parsed.data }
+        : validationFailed();
+}
+
+export function parseFlowSettings(
+    body: unknown
+): Parsed<BoardFlowSettingsInput> {
+    const parsed = boardFlowSettingsSchema.safeParse(body);
+    return parsed.success
+        ? { ok: true, value: parsed.data }
+        : validationFailed();
+}
+
+export function parseRunnerClaim(body: unknown): Parsed<RunnerClaimInput> {
+    const parsed = runnerClaimSchema.safeParse(body);
     return parsed.success
         ? { ok: true, value: parsed.data }
         : validationFailed();

@@ -1,16 +1,24 @@
-import type { BoardConfig } from "@repo/kanban-contract";
+import {
+    type BoardConfig,
+    type BoardFlowSettings,
+    effectiveLimits,
+} from "@repo/kanban-contract";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 
 type BoardRulesSummaryProps = {
     config: BoardConfig;
+    /** The board's own overrides; a board not created yet has none and reads `board.yml`. */
+    flowSettings?: BoardFlowSettings;
     boardsDictionary: BoardsDictionary;
 };
 
 export function BoardRulesSummary({
     config,
+    flowSettings,
     boardsDictionary,
 }: BoardRulesSummaryProps) {
     const rulesCopy = boardsDictionary.wizard.rules;
+    const limits = effectiveLimits({ config, flowSettings });
     const rules = [
         { label: rulesCopy.baseBranch, value: config.baseBranch, mono: true },
         {
@@ -21,21 +29,21 @@ export function BoardRulesSummary({
         {
             label: rulesCopy.reworkLoops,
             value: fillMessage(rulesCopy.reworkLoopsValue, {
-                count: config.limits.maxReworkLoops,
+                count: limits.maxReworkLoops,
             }),
             mono: false,
         },
         {
             label: rulesCopy.stageRetries,
             value: fillMessage(rulesCopy.stageRetriesValue, {
-                count: config.limits.maxStageRetries,
+                count: limits.maxStageRetries,
             }),
             mono: false,
         },
         {
             label: rulesCopy.turns,
             value: fillMessage(rulesCopy.turnsValue, {
-                count: config.limits.maxTurnsPerStage,
+                count: limits.maxTurnsPerStage,
             }),
             mono: false,
         },

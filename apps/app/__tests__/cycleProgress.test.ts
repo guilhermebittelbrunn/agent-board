@@ -15,7 +15,14 @@ const ONE_HOUR_TWELVE_AND_A_HALF_MS = 4_350_000;
 const STAGES = [
     { key: "analyze" },
     { key: "develop" },
-    { key: "pr", pullRequest: { draft: true, mergeMethod: "merge" as const } },
+    {
+        key: "pr",
+        pullRequest: {
+            draft: true,
+            mergeMethod: "merge" as const,
+            autoResolveConflicts: true,
+        },
+    },
 ];
 
 const item = (slug: string, status: CycleDTO["items"][number]["status"]) => ({

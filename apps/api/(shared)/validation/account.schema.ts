@@ -1,3 +1,4 @@
+import { NOTIFICATION_TYPES } from "@repo/sdk/src/types";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import { z } from "zod";
 
@@ -8,10 +9,21 @@ const AVATAR_REFERENCE_MAX = 2048;
 export const themeSchema = z.enum(["light", "dark", "system"]);
 export const localeSchema = z.enum(["pt-br"]);
 
+export const notificationPreferencesSchema = z
+    .object({
+        ...Object.fromEntries(
+            NOTIFICATION_TYPES.map((type) => [type, z.boolean()])
+        ),
+        browser: z.boolean(),
+    } as Record<(typeof NOTIFICATION_TYPES)[number] | "browser", z.ZodBoolean>)
+    .strict()
+    .partial();
+
 const preferencesSchema = z
     .object({
         theme: themeSchema,
         locale: localeSchema,
+        notifications: notificationPreferencesSchema,
     })
     .strict()
     .partial();

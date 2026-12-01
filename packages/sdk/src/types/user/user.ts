@@ -1,8 +1,11 @@
 import type { GithubIdentity } from "@repo/kanban-contract";
+import type { NotificationPreferences } from "../notification/notification";
 
 export type UserPreferences = {
     theme: "light" | "dark" | "system";
     locale: "pt-br";
+    /** Absent until the person saves the notifications tab; read through `resolveNotificationPreferences`. */
+    notifications?: Partial<NotificationPreferences>;
 };
 
 export type UserDTO = {

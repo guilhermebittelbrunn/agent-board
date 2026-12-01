@@ -1,3 +1,8 @@
+import {
+    LEGACY_RUNNER_KINDS,
+    RUN_KINDS,
+    type RunKind,
+} from "@repo/kanban-contract";
 import type { RunnerDTO } from "@repo/sdk/src/types";
 import type { AllOptional } from "@repo/shared/utils";
 import { normalizeFirestoreInstant } from "@repo/shared/utils";
@@ -22,6 +27,9 @@ export type RunnerRecord = {
     lastSeenAt: string;
     /** The run this runner claimed and has not finished; one at a time. */
     currentRunId: string | null;
+    /** What the runner reported on its last poll; `null` for a runner too old to report it. */
+    version: string | null;
+    kinds: RunKind[];
     createdAt: string;
     updatedAt: string;
     deletedAt: string | null;
@@ -33,6 +41,13 @@ const instantOrNull = (value: unknown): string | null =>
 const textOrNull = (value: unknown): string | null =>
     typeof value === "string" && value.length > 0 ? value : null;
 
+function toKinds(value: unknown): RunKind[] {
+    const kinds = Array.isArray(value)
+        ? RUN_KINDS.filter((kind) => value.includes(kind))
+        : [];
+    return kinds.length > 0 ? kinds : [...LEGACY_RUNNER_KINDS];
+}
+
 class RunnerMapper extends Mapper<RunnerFirestoreRow, RunnerRecord> {
     toDTO(row: RunnerFirestoreRow): RunnerRecord {
         const { id, ...record } = row;
@@ -43,6 +58,8 @@ class RunnerMapper extends Mapper<RunnerFirestoreRow, RunnerRecord> {
             tokenLast4: String(record.tokenLast4 ?? ""),
             lastSeenAt: normalizeFirestoreInstant(record.lastSeenAt),
             currentRunId: textOrNull(record.currentRunId),
+            version: textOrNull(record.version),
+            kinds: toKinds(record.kinds),
             createdAt: normalizeFirestoreInstant(record.createdAt),
             updatedAt: normalizeFirestoreInstant(record.updatedAt),
             deletedAt: instantOrNull(record.deletedAt),
@@ -75,6 +92,8 @@ export function toRunnerDTO(
         lastSeenAt: runner.lastSeenAt,
         createdAt: runner.createdAt,
         tokenLast4: runner.tokenLast4,
+        version: runner.version,
+        kinds: runner.kinds,
         currentRun: currentRun?.active
             ? {
                   kind: currentRun.kind,

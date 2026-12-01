@@ -4,6 +4,7 @@ import {
     type AgentCompleteResult,
     type AgentContractTool,
     type AgentEventResult,
+    endReasonOfRunnerExit,
     type GetAttachmentInput,
     isAgentContractTool,
 } from "@repo/kanban-contract";
@@ -72,8 +73,8 @@ async function completeStage(
         board: ctx.board,
         runId: ctx.run.id,
         outcome: event.input.outcome,
-        endReason:
-            event.input.runnerExit === "turn_limit" ? "turn_limit" : "agent",
+        endReason: endReasonOfRunnerExit(event.input.runnerExit),
+        summary: event.input.summary,
         now: ctx.now,
     });
     return {

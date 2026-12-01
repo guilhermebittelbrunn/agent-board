@@ -72,3 +72,28 @@ describe("parseUpdateAccount", () => {
         ).toBe(false);
     });
 });
+
+describe("notification preferences", () => {
+    it("aceita um subconjunto das chaves, só com booleanos", () => {
+        expect(
+            parseUpdateAccount({
+                preferences: {
+                    notifications: { stage_failed: false, browser: true },
+                },
+            }).ok
+        ).toBe(true);
+    });
+
+    it("recusa tipo desconhecido e valor que não é booleano", () => {
+        expect(
+            parseUpdateAccount({
+                preferences: { notifications: { welcome: true } },
+            }).ok
+        ).toBe(false);
+        expect(
+            parseUpdateAccount({
+                preferences: { notifications: { stage_failed: "no" } },
+            }).ok
+        ).toBe(false);
+    });
+});

@@ -1,0 +1,269 @@
+"use client";
+
+import { Badge } from "@repo/design-system/components/ui/badge";
+import { Button } from "@repo/design-system/components/ui/button";
+import {
+    Popover,
+    PopoverContent,
+    PopoverTrigger,
+} from "@repo/design-system/components/ui/popover";
+import { cn } from "@repo/design-system/lib/utils";
+import { getDictionary } from "@repo/internationalization/client";
+import type { RunnerDTO } from "@repo/sdk/src/types";
+import { CpuIcon } from "lucide-react";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useState } from "react";
+import { useListRunners } from "@/shared/hooks/useListRunners";
+import { withLocalePath } from "@/shared/lib/localePath";
+import {
+    type RunnerAvailabilityTone,
+    runnerAvailability,
+    takesDiscoveries,
+} from "@/shared/lib/runnerAvailability";
+import { RUNNER_SETUP_COMMANDS } from "@/shared/lib/runnerCommands";
+
+const RUNNERS_IDLE_POLL_MS = 120_000;
+const RUNNERS_OPEN_POLL_MS = 15_000;
+const POPOVER_EDGE_GAP_PX = 12;
+
+const DOT_TONE: Record<RunnerAvailabilityTone, string> = {
+    free: "bg-success",
+    busy: "bg-warning",
+    offline: "bg-muted-foreground/60",
+};
+
+type RunnersCopy = ReturnType<
+    typeof getDictionary
+>["dictionary"]["apps"]["app"]["shared"]["runners"];
+
+function fill(template: string, values: Record<string, string | number>) {
+    return Object.entries(values).reduce(
+        (text, [name, value]) => text.replaceAll(`{${name}}`, String(value)),
+        template
+    );
+}
+
+function boardPath(boardId: string): string {
+    return `/boards/${encodeURIComponent(boardId)}`;
+}
+
+function RunnerActivity({
+    runner,
+    locale,
+    runnersCopy,
+    onNavigate,
+}: {
+    runner: RunnerDTO;
+    locale: string;
+    runnersCopy: RunnersCopy;
+    onNavigate: () => void;
+}) {
+    const run = runner.currentRun;
+    if (run === null) {
+        return (
+            <p className="text-muted-foreground text-sm">
+                {runner.online ? runnersCopy.idle : runnersCopy.offlineIdle}
+            </p>
+        );
+    }
+    const isDiscovery = run.kind === "discovery";
+    const path = isDiscovery
+        ? `${boardPath(run.boardId)}/discoveries`
+        : `${boardPath(run.boardId)}/cards/${encodeURIComponent(run.slug)}`;
+    return (
+        <Link
+            className="w-fit text-signal text-sm underline-offset-2 hover:underline"
+            href={withLocalePath(locale, path)}
+            onClick={onNavigate}
+        >
+            {isDiscovery
+                ? runnersCopy.runningDiscovery
+                : fill(runnersCopy.running, {
+                      slug: run.slug,
+                      stage: run.stageKey,
+                  })}
+        </Link>
+    );
+}
+
+function RunnerRow({
+    runner,
+    locale,
+    runnersCopy,
+    onNavigate,
+}: {
+    runner: RunnerDTO;
+    locale: string;
+    runnersCopy: RunnersCopy;
+    onNavigate: () => void;
+}) {
+    return (
+        <li className="flex flex-col gap-1 px-4 py-3">
+            <div className="flex items-center justify-between gap-2">
+                <span
+                    className="min-w-0 truncate font-medium font-mono text-[13px]"
+                    translate="no"
+                >
+                    {runner.name}
+                </span>
+                <Badge
+                    dot
+                    pulse={runner.currentRun !== null}
+                    variant={runner.online ? "success" : "neutral"}
+                >
+                    {runner.online ? runnersCopy.online : runnersCopy.offline}
+                </Badge>
+            </div>
+            <RunnerActivity
+                locale={locale}
+                onNavigate={onNavigate}
+                runner={runner}
+                runnersCopy={runnersCopy}
+            />
+            <p className="text-muted-foreground text-xs">
+                {runner.version
+                    ? fill(runnersCopy.version, { version: runner.version })
+                    : runnersCopy.versionUnknown}
+            </p>
+            {takesDiscoveries(runner) ? null : (
+                <p className="text-warning text-xs">{runnersCopy.outdated}</p>
+            )}
+        </li>
+    );
+}
+
+function CommandHint({ hint, command }: { hint: string; command: string }) {
+    return (
+        <div className="flex flex-col gap-1.5 border-t px-4 py-3">
+            <p className="text-muted-foreground text-xs">{hint}</p>
+            <code
+                className="w-fit max-w-full overflow-x-auto whitespace-nowrap rounded-sm bg-muted px-2 py-1 font-mono text-[13px]"
+                translate="no"
+            >
+                {command}
+            </code>
+        </div>
+    );
+}
+
+/** How many of the person's runners are online and busy, next to the notifications bell. */
+export default function RunnersStatus() {
+    const { dictionary, locale } = getDictionary();
+    const runnersCopy = dictionary.apps.app.shared.runners;
+    const params = useParams<{ id?: string }>();
+    const boardId = typeof params?.id === "string" ? params.id : null;
+    const [open, setOpen] = useState(false);
+    const { data: runners, isSuccess } = useListRunners({
+        poll: true,
+        intervalMs: open ? RUNNERS_OPEN_POLL_MS : RUNNERS_IDLE_POLL_MS,
+        refetchOnFocus: open,
+    });
+
+    if (!isSuccess) {
+        return null;
+    }
+
+    const availability = runnerAvailability(runners);
+    const isOffline = availability.tone === "offline";
+    const counts = { online: availability.online, busy: availability.busy };
+    const ordered = [...runners].sort(
+        (left, right) => Number(right.online) - Number(left.online)
+    );
+    const close = () => setOpen(false);
+
+    return (
+        <Popover onOpenChange={setOpen} open={open}>
+            <PopoverTrigger asChild>
+                <Button
+                    aria-label={
+                        isOffline
+                            ? runnersCopy.triggerLabelNone
+                            : fill(runnersCopy.triggerLabel, counts)
+                    }
+                    className="shrink-0 gap-1.5 px-2 tabular-nums"
+                    data-runners-tone={availability.tone}
+                    size="sm"
+                    variant="ghost"
+                >
+                    <span aria-hidden className="relative flex items-center">
+                        <CpuIcon className="size-4 sm:hidden" />
+                        <span
+                            className={cn(
+                                "size-2 shrink-0 rounded-full",
+                                DOT_TONE[availability.tone],
+                                "max-sm:-top-0.5 max-sm:-right-0.5 max-sm:absolute max-sm:ring-2 max-sm:ring-background"
+                            )}
+                        />
+                    </span>
+                    <span aria-hidden className="text-xs sm:hidden">
+                        {availability.online}
+                    </span>
+                    <span
+                        aria-hidden
+                        className="hidden font-normal text-muted-foreground text-xs sm:inline"
+                    >
+                        {isOffline
+                            ? runnersCopy.summaryNone
+                            : fill(runnersCopy.summary, counts)}
+                    </span>
+                </Button>
+            </PopoverTrigger>
+            <PopoverContent
+                align="end"
+                className="w-[min(22rem,calc(100vw-1.5rem))] p-0"
+                collisionPadding={POPOVER_EDGE_GAP_PX}
+            >
+                <div className="flex flex-col gap-0.5 border-b px-4 py-3">
+                    <p className="font-semibold text-sm">{runnersCopy.title}</p>
+                    <p className="text-muted-foreground text-xs">
+                        {runnersCopy.description}
+                    </p>
+                </div>
+                {ordered.length === 0 ? (
+                    <p className="px-4 py-3 text-muted-foreground text-sm">
+                        {runnersCopy.empty}
+                    </p>
+                ) : (
+                    <ul className="flex max-h-80 flex-col divide-y overflow-y-auto">
+                        {ordered.map((runner) => (
+                            <RunnerRow
+                                key={runner.id}
+                                locale={locale}
+                                onNavigate={close}
+                                runner={runner}
+                                runnersCopy={runnersCopy}
+                            />
+                        ))}
+                    </ul>
+                )}
+                {isOffline ? (
+                    <CommandHint
+                        command={RUNNER_SETUP_COMMANDS.start}
+                        hint={runnersCopy.startHint}
+                    />
+                ) : null}
+                {runners.some((runner) => !takesDiscoveries(runner)) ? (
+                    <CommandHint
+                        command={RUNNER_SETUP_COMMANDS.update}
+                        hint={runnersCopy.updateHint}
+                    />
+                ) : null}
+                {boardId && (isOffline || ordered.length === 0) ? (
+                    <div className="border-t px-4 py-2.5">
+                        <Link
+                            className="text-signal text-sm underline-offset-2 hover:underline"
+                            href={withLocalePath(
+                                locale,
+                                `${boardPath(boardId)}/credentials`
+                            )}
+                            onClick={close}
+                        >
+                            {runnersCopy.credentialsLink}
+                        </Link>
+                    </div>
+                ) : null}
+            </PopoverContent>
+        </Popover>
+    );
+}

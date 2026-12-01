@@ -214,6 +214,10 @@ bundle resolve, **não** que o fluxo funciona. A ferramenta padrão deste repo �
    - Por isso: **o que prova o comportamento é o texto do `report.md`**, não o arquivo. Escreva o que viu
      em palavras — o valor medido, o rótulo exato que apareceu, o contraste, o status HTTP. 8 dos 17
      `review.md` do repo apontam para prints que não existem mais em disco; não repita o padrão.
+   - **No modo board** (`--board <card-id>`), envie ao card pelo menos um print por tela tocada, em tema
+     claro e escuro, com `agent-board-upload <print.png> "<tela>, tema claro"` (§4 de
+     [`.claude/rules/board-mode.md`](../rules/board-mode.md)). Lá o print fica guardado no board e aparece no card;
+     o texto do `report.md` continua sendo a evidência. Fora do modo board, nada muda.
    - ⛔ **Nunca capture tela com e-mail, nome ou foto de pessoa real.** Use os dados de QA
      (`qa-<feature>@example.com`). Já houve print com PII rastreado no git.
 6. ⚠️ **Rode os comandos do `agent-browser` estritamente em sequência.** Chamadas concorrentes travam o

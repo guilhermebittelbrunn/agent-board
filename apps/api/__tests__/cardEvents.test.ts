@@ -126,6 +126,7 @@ describe("agentEventFromTool", () => {
             { card, config }
         );
         expect(ok.ok && ok.write.artifact).toEqual({
+            kind: "file",
             path: "docs/features/x/plan.md",
             commitSha: SHA,
         });

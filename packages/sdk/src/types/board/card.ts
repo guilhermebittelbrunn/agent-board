@@ -9,7 +9,7 @@ import type {
     PullRequestChecksSummary,
     PullRequestReviewState,
 } from "@repo/kanban-contract";
-import type { CardLastRunDTO, RunDTO } from "./run";
+import type { CardActiveRunDTO, CardLastRunDTO, RunDTO } from "./run";
 
 export type {
     AttachmentType,
@@ -58,12 +58,23 @@ export type CardSpecApprovalDTO = {
 /** The card's pull request as the screen sees it; who runs the comment command stays in the API. */
 export type CardPullRequestDTO = Omit<
     CardPullRequest,
-    "dispatchAs" | "commentRunsAt" | "unhandledCommentAt" | "nodeId"
+    | "dispatchAs"
+    | "commentRunsAt"
+    | "unhandledCommentAt"
+    | "nodeId"
+    | "conflictRunsAt"
 > & {
     checksSummary: PullRequestChecksSummary;
     reviewsSummary: PullRequestReviewState | null;
     /** A comment arrived and waits for the comment command to run. */
     pendingComment: boolean;
+};
+
+/** The most recent picture a stage uploaded to the card; `url` is a short-lived link. */
+export type CardCoverImageDTO = {
+    eventId: string;
+    label: string | null;
+    url: string;
 };
 
 /** The last attempt to open the pull request failed; `code` is an API error code. */
@@ -101,6 +112,8 @@ export type CardDTO = {
     branch: string | null;
     /** The queued or running run; a card holds at most one. */
     activeRunId: string | null;
+    /** What the active run is doing; absent or `null` without one, or on a card written before it existed. */
+    activeRun?: CardActiveRunDTO | null;
     lastRun: CardLastRunDTO | null;
     pullRequest: CardPullRequestDTO | null;
     pullRequestError: CardPullRequestErrorDTO | null;
@@ -108,6 +121,8 @@ export type CardDTO = {
     pullRequestSyncedAt: string | null;
     /** The cycle the card runs in; `null` outside a cycle. */
     cycleId: string | null;
+    /** Absent or `null` while the card has no picture, or when its link could not be signed. */
+    coverImage?: CardCoverImageDTO | null;
     movedAt: string | null;
     syncedAt: string;
     createdAt: string;

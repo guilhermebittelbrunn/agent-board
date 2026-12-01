@@ -16,6 +16,10 @@ export type RunnerDTO = {
     lastSeenAt: string;
     createdAt: string;
     tokenLast4: string;
+    /** As the runner reported on its last poll; `null` for a runner older than that report. */
+    version: string | null;
+    /** The kinds of run it takes; a runner that never said takes only card stages. */
+    kinds: RunKind[];
     currentRun: RunnerCurrentRunDTO | null;
 };
 

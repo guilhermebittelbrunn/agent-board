@@ -1,7 +1,7 @@
 import { logEvent } from "@repo/shared/utils/helpers/log";
+import { presentCards } from "@/(shared)/lib/card-artifact-image";
 import { sortCards } from "@/(shared)/lib/card-order";
 import { tickSafely } from "@/(shared)/lib/orchestrator/tick-safely";
-import { toCardDTO } from "@/(shared)/mappers/card.mapper";
 import { cardRepository } from "@/(shared)/repositories/card.repository";
 import { parseCardListQuery } from "@/(shared)/validation/card.schema";
 import { requireBoardApi } from "@/app/(guards)/board";
@@ -42,7 +42,7 @@ export const GET = requireBoardApi("view", async (req, ctx) => {
         );
         if (changes !== null) {
             return Response.json({
-                data: changes.live.map(toCardDTO),
+                data: await presentCards(changes.live),
                 meta: meta("changes", changes.removedSlugs),
             });
         }
@@ -53,7 +53,7 @@ export const GET = requireBoardApi("view", async (req, ctx) => {
 
     const cards = await cardRepository.listByBoard(ctx.board.id);
     return Response.json({
-        data: sortCards(cards).map(toCardDTO),
+        data: await presentCards(sortCards(cards)),
         meta: meta("full"),
     });
 });

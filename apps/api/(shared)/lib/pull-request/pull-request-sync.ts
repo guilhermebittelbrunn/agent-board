@@ -13,6 +13,7 @@ import {
 import type { BoardDTO } from "@repo/sdk/src/types";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import { logEvent } from "@repo/shared/utils/helpers/log";
+import { notifyPullRequest } from "@/(shared)/lib/board-notifications";
 import {
     type GithubClient,
     type GithubPullRequest,
@@ -164,6 +165,17 @@ async function syncStoredPullRequest(
     );
     if (updated === null) {
         return card;
+    }
+    if (
+        pullRequest.mergeability !== "conflict" &&
+        updated.pullRequest?.mergeability === "conflict"
+    ) {
+        await notifyPullRequest(
+            "pr_conflict",
+            board,
+            updated,
+            updated.pullRequest
+        );
     }
     if (wasOpen && snapshot.state !== "open") {
         await recordPullRequestClosed(board, updated, {
@@ -347,22 +359,23 @@ const needsCheck = (card: CardRecord): boolean =>
  * The automatic check, run on a board read. Each step that does not apply returns before it
  * reads anything, so a board without a pull request stage, or read again inside the interval,
  * costs nothing. The board holds the interval, so two reads at once check the cards once.
+ * Answers the cards it checked, as they are after the check.
  */
 export async function reconcilePullRequests(
     board: Board,
     sync: BoardSyncState | null,
     now: Date
-): Promise<void> {
+): Promise<CardRecord[]> {
     const stage = findPullRequestStage(board.config);
     if (stage === undefined || getGithubClient() === null) {
-        return;
+        return [];
     }
     const last = sync?.pullRequestCheckedAt ?? null;
     if (
         last !== null &&
         now.getTime() - last.getTime() < PULL_REQUEST_SYNC_INTERVAL_MS
     ) {
-        return;
+        return [];
     }
     const claimed = await boardRepository.claimPullRequestCheck(
         board.id,
@@ -370,16 +383,16 @@ export async function reconcilePullRequests(
         PULL_REQUEST_SYNC_INTERVAL_MS
     );
     if (!claimed) {
-        return;
+        return [];
     }
     const cards = (await cardRepository.listByStage(board.id, stage.key))
         .filter(needsCheck)
         .sort(checkedLongAgoFirst)
         .slice(0, MAX_PULL_REQUEST_SYNCS_PER_READ);
     if (cards.length === 0) {
-        return;
+        return [];
     }
-    await Promise.all(
+    const synced = await Promise.all(
         cards.map((card) =>
             syncCardPullRequest({ board, card, force: false, now })
         )
@@ -388,4 +401,5 @@ export async function reconcilePullRequests(
         cards.map((card) => card.id),
         now
     );
+    return synced.flatMap((result) => (result.ok ? [result.card] : []));
 }
