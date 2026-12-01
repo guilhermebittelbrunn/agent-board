@@ -6,15 +6,16 @@ import {
     CollapsibleContent,
     CollapsibleTrigger,
 } from "@repo/design-system/components/ui/collapsible";
-import { displayCardState, draftStatus } from "@repo/kanban-contract";
+import { draftStatus } from "@repo/kanban-contract";
 import type { CardDTO } from "@repo/sdk/src/types";
 import { ChevronDownIcon } from "lucide-react";
 import Link from "next/link";
 import { useId } from "react";
 import { boardColumnTitle } from "./boardColumnTitle";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
+import { CardCoverThumbnail } from "./CardCoverThumbnail";
 import { CardMoveMenu, type MoveDestination } from "./CardMoveMenu";
-import { CardStateBadge } from "./CardStateBadge";
+import { CardTurnBadge } from "./CardTurnBadge";
 import { draftStatusBadge } from "./draftCardStatus";
 import { emptyHintOf } from "./emptyHintOf";
 import {
@@ -79,9 +80,9 @@ function RowBadges({
                 <Badge variant="outline">{cardCopy.doneBySync}</Badge>
             ) : null}
             {card.lane === "done" ? null : (
-                <CardStateBadge
+                <CardTurnBadge
                     boardsDictionary={boardsDictionary}
-                    state={displayCardState(card)}
+                    card={card}
                 />
             )}
             {card.orphan ? (
@@ -120,6 +121,14 @@ function ListCardRow({
                     >
                         {index + 1}
                     </span>
+                ) : null}
+                {card.coverImage ? (
+                    <CardCoverThumbnail
+                        alt={fillMessage(boardsDictionary.board.card.cover, {
+                            title: card.title,
+                        })}
+                        cover={card.coverImage}
+                    />
                 ) : null}
                 <Link
                     className="min-w-0 break-words rounded-xs font-medium text-[13px] leading-5 outline-none hover:underline hover:underline-offset-2 focus-visible:ring-2 focus-visible:ring-ring"

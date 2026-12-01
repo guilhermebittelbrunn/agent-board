@@ -40,6 +40,24 @@ export function artifactAt(
     return {
         ...updateAt(id, minute, "analyze"),
         type: "artifact",
-        artifact: { path, commitSha },
+        artifact: { kind: "file", path, commitSha },
+    } as CardEventViewDTO;
+}
+
+export function imageAt(
+    id: string,
+    minute: number,
+    label: string | null,
+    previewUrl: string | null = `https://storage.example/${id}.png`
+): CardEventViewDTO {
+    return {
+        ...updateAt(id, minute, "test"),
+        type: "artifact",
+        artifact: {
+            kind: "image",
+            contentType: "image/png",
+            label,
+            previewUrl,
+        },
     } as CardEventViewDTO;
 }
