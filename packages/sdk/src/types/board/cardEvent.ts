@@ -1,5 +1,6 @@
 import type {
     Answer,
+    ArtifactImageType,
     CardEventAuthor,
     CardLane,
     Question,
@@ -22,6 +23,23 @@ type CardEventBase = {
     updatedAt: string;
 };
 
+/** A committed file of the repository, linked by path and commit. */
+export type CardFileArtifactDTO = {
+    kind: "file";
+    path: string;
+    commitSha: string;
+};
+
+/** A picture uploaded by the stage; `previewUrl` is a short-lived link, `null` when it could not be signed. */
+export type CardImageArtifactDTO = {
+    kind: "image";
+    contentType: ArtifactImageType;
+    label: string | null;
+    previewUrl: string | null;
+};
+
+export type CardArtifactDTO = CardFileArtifactDTO | CardImageArtifactDTO;
+
 export type CardEventDTO =
     | (CardEventBase & { type: "update"; markdown: string })
     | (CardEventBase & {
@@ -36,7 +54,7 @@ export type CardEventDTO =
       })
     | (CardEventBase & {
           type: "artifact";
-          artifact: { path: string; commitSha: string };
+          artifact: CardArtifactDTO;
       })
     | (CardEventBase & {
           type: "report";
