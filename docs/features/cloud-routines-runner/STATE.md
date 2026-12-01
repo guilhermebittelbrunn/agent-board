@@ -5,7 +5,7 @@ task: -
 spec: cloud-routines-runner
 branch: feat/cloud-routines-runner
 epic: -
-updated: 2026-11-30 22:50
+updated: 2026-11-30 23:14
 ---
 
 # Pipeline: Executor na nuvem com tarefas agendadas do Claude Code
@@ -13,7 +13,7 @@ updated: 2026-11-30 22:50
 | etapa   | status  | quando           | artefato        | resumo (1 linha) |
 |---------|---------|------------------|-----------------|------------------|
 | analyze | done    | 2026-11-30 22:50 | analyze/plan.md | Executor `cloud` escolhido quando não há runner capaz online e existe tarefa agendada da etapa; adapter chama o `/fire` com texto de campos fixos e header beta isolado, grava `run.sessionUrl`; 401 e 429 viram `cloud_unauthorized` e `cloud_rate_limited` no card; cadastro da etapa `spec` por `stageRunnersOf`; guia com prompt padrão em Minhas credenciais; a sessão fala com o board por HTTP com o token de execução |
-| develop | pending | -                | -               | -                |
+| develop | done    | 2026-11-30 23:14 | develop/handoff.md | Executor `cloud` ligado do contrato ao app: adapter do `/fire`, escolha com credencial, `sessionUrl` e `endReason` no `pumpBoard`, etapa `spec`, guia, badge "Recusada" e motivos no card; testes e gates verdes, disparo real fica para o `/test` |
 | review  | pending | -                | -               | -                |
 | test    | pending | -                | -               | -                |
 | observe | pending | -                | -               | - (opcional)     |
