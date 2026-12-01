@@ -139,6 +139,20 @@ describe("NewDiscoveryForm", () => {
         expect(screen.getByText(copy.noRunner)).toBeTruthy();
     });
 
+    it("disables the submit and warns when only a scheduled task serves the person", () => {
+        draw(board({ executor: "cloud" }));
+
+        expect((submit() as HTMLButtonElement).disabled).toBe(true);
+        expect(screen.getByText(copy.noRunner)).toBeTruthy();
+    });
+
+    it("keeps the submit enabled when a local runner serves the person", () => {
+        draw(board({ executor: "local" }), { runnerName: "notebook" });
+
+        expect((submit() as HTMLButtonElement).disabled).toBe(false);
+        expect(screen.queryByText(copy.noRunner)).toBeNull();
+    });
+
     it("keeps the choices and shows the API error when the API refuses", async () => {
         createMock.mockRejectedValue(
             Object.assign(new Error("DISCOVERY_ALREADY_RUNNING"), {
