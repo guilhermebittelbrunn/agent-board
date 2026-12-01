@@ -10,6 +10,7 @@ import { env } from "@/env";
 import { Container } from "@/shared/components/ui/Container";
 import { Header } from "@/shared/components/ui/Header";
 import { PageHeader } from "@/shared/components/ui/PageHeader";
+import { useListRunners } from "@/shared/hooks/useListRunners";
 import { COMMON_ROUTES } from "../../../../../paths";
 import { BoardSectionNav } from "../../../(components)/BoardSectionNav";
 import { RevokeRunnerDialog } from "../../../(components)/RevokeRunnerDialog";
@@ -17,7 +18,6 @@ import { RunnerList } from "../../../(components)/RunnerList";
 import { RunnerRegistrationPanel } from "../../../(components)/RunnerRegistrationPanel";
 import { ScheduledTaskSection } from "../../../(components)/ScheduledTaskSection";
 import { useFindBoardById } from "../../../(hooks)/useFindBoardById";
-import { useListRunners } from "../../../(hooks)/useListRunners";
 import { useRunnerCrud } from "../../../(hooks)/useRunnerCrud";
 
 const API_URL = env.NEXT_PUBLIC_API_URL ?? "";
