@@ -12,8 +12,8 @@ const ANY_RUNNER: readonly RunnerKind[] = ["local", "cloud"];
  * Who runs a stage a person triggers: their own local runner when one is online and the
  * stage accepts it. Then the fake executor, which only exists against the emulator,
  * like the sample GitHub client: an emulated process talks to a `demo-*` project with no
- * real user. No variable turns it on, so it cannot run in production by mistake. Last, the cloud, when they registered a
- * scheduled task for the stage.
+ * real user. No variable turns it on, so it cannot run in production by mistake. Last, the
+ * cloud, when they registered a scheduled task for the stage.
  */
 export function chooseStageExecutorMode(input: {
     hasOnlineRunner: boolean;

@@ -6,7 +6,6 @@ import { cardEventRepository } from "@/(shared)/repositories/card-event.reposito
 import { credentialRepository } from "@/(shared)/repositories/credential.repository";
 import { cloudSettings } from "./cloud-config";
 import { createCloudExecutor } from "./cloud-executor";
-
 import {
     claimOutcome,
     createFakeExecutor,
