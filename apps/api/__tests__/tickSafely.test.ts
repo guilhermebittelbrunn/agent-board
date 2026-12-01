@@ -1,17 +1,23 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { firestoreQuotaError } from "./firestoreFixtures";
 
-const { tickMock, reconcileMock, logEventMock } = vi.hoisted(() => ({
-    tickMock: vi.fn(),
-    reconcileMock: vi.fn(),
-    logEventMock: vi.fn(),
-}));
+const { tickMock, reconcileMock, resolveConflictsMock, logEventMock } =
+    vi.hoisted(() => ({
+        tickMock: vi.fn(),
+        reconcileMock: vi.fn(),
+        resolveConflictsMock: vi.fn(),
+        logEventMock: vi.fn(),
+    }));
 
 vi.mock("@/(shared)/lib/orchestrator/orchestrator", () => ({
     tick: (...args: unknown[]) => tickMock(...args),
 }));
 vi.mock("@/(shared)/lib/pull-request/pull-request-sync", () => ({
     reconcilePullRequests: (...args: unknown[]) => reconcileMock(...args),
+}));
+vi.mock("@/(shared)/lib/pull-request/pull-request-conflict", () => ({
+    resolveConflictsAutomatically: (...args: unknown[]) =>
+        resolveConflictsMock(...args),
 }));
 vi.mock("@repo/shared/utils/helpers/log", () => ({
     logEvent: (...args: unknown[]) => logEventMock(...args),
@@ -23,9 +29,15 @@ const board = { id: "b1" } as Parameters<typeof tickSafely>[0];
 const sync = { revision: 1, activeRunCount: 0, pullRequestCheckedAt: null };
 
 beforeEach(() => {
-    for (const mock of [tickMock, reconcileMock, logEventMock]) {
+    for (const mock of [
+        tickMock,
+        reconcileMock,
+        resolveConflictsMock,
+        logEventMock,
+    ]) {
         mock.mockReset();
     }
+    reconcileMock.mockResolvedValue([]);
 });
 
 describe("tickSafely", () => {
@@ -39,6 +51,17 @@ describe("tickSafely", () => {
         );
         expect(tickMock.mock.invocationCallOrder[0]).toBeLessThan(
             reconcileMock.mock.invocationCallOrder[0]
+        );
+    });
+
+    it("hands every checked card to the automatic conflict resolution", async () => {
+        const checked = [{ id: "c1" }, { id: "c2" }];
+        reconcileMock.mockResolvedValue(checked);
+
+        await tickSafely(board, sync);
+
+        expect(resolveConflictsMock.mock.calls.map((call) => call[1])).toEqual(
+            checked
         );
     });
 

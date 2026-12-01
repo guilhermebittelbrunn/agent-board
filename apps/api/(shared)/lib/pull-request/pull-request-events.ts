@@ -24,6 +24,8 @@ export const pullRequestEventText = {
         `PR #${number} mergeada por @${login} pelo board (${method}).`,
     conflictRun: (number: number, login: string, command: string) =>
         `Resolução de conflitos da PR #${number} disparada por @${login} (${command}).`,
+    conflictAuto: (number: number, command: string, base: string) =>
+        `A PR #${number} entrou em conflito com ${base}; o board disparou a resolução (${command}).`,
     commentLimit: (limit: number, command: string) =>
         `Limite de ${limit} ${command} por hora atingido; o comentário novo fica esperando.`,
 };
