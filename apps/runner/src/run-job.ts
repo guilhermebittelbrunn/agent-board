@@ -42,6 +42,7 @@ import {
     uploadScript,
     withRunBin,
 } from "./session.ts";
+import { provideStageCommand } from "./stage-command.ts";
 import { type HeartbeatAnswer, superviseAgent } from "./supervisor.ts";
 
 export type AgentCommand = { command: string; args: string[] };
@@ -268,6 +269,28 @@ async function resolvePermissions(
     return { mode: "acceptEdits", allow };
 }
 
+async function logStageCommand(
+    job: RunnerJob,
+    ctx: JobContext,
+    worktreeDir: string
+): Promise<void> {
+    const base = job.repository.baseBranch;
+    const source = await provideStageCommand({
+        worktreeDir,
+        command: job.command,
+        baseBranch: base,
+    });
+    if (source === "base") {
+        ctx.log(
+            `${job.command} não existe na branch ${job.branch}; a sessão usa o de origin/${base}`
+        );
+    } else if (source === "missing") {
+        ctx.log(
+            `aviso: ${job.command} não existe na branch ${job.branch} nem em origin/${base}; a sessão vai receber o nome como texto livre`
+        );
+    }
+}
+
 async function writeUploadScript(
     job: RunnerJob,
     ctx: JobContext,
@@ -321,6 +344,9 @@ async function runSession(
             mode: PRIVATE_FILE_MODE,
         }
     );
+    if (job.kind === "card") {
+        await logStageCommand(job, ctx, dirs.worktreeDir);
+    }
     const permissions = await resolvePermissions(ctx, dirs.worktreeDir);
     const activity = createActivityLog(dirs.worktreeDir);
     const sessionStartedAt = Date.now();

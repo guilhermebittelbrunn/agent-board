@@ -1,6 +1,13 @@
-import { RUN_KINDS as BOARD_RUN_KINDS } from "@repo/kanban-contract";
+import {
+    RUN_KINDS as BOARD_RUN_KINDS,
+    runnerClaimSchema,
+} from "@repo/kanban-contract";
 import { describe, expect, it } from "vitest";
-import { claimRequest, createRunnerApi } from "../src/api.ts";
+import {
+    claimRequest,
+    createRunnerApi,
+    MAX_VERSION_LENGTH,
+} from "../src/api.ts";
 
 describe("claimRequest", () => {
     it("tells the board every run kind this runner knows, and its version when it has one", () => {
@@ -9,6 +16,13 @@ describe("claimRequest", () => {
             kinds: [...BOARD_RUN_KINDS],
         });
         expect(claimRequest(null)).toEqual({ kinds: [...BOARD_RUN_KINDS] });
+    });
+
+    it("cuts a version longer than the board accepts instead of having the claim refused", () => {
+        const version = `3915bac+local (${"a".repeat(MAX_VERSION_LENGTH)}) · instalado em 2026-12-01T02:03:48.288Z`;
+        const body = claimRequest(version);
+        expect(() => runnerClaimSchema.parse(body)).not.toThrow();
+        expect(body.version).toBe(version.slice(0, MAX_VERSION_LENGTH).trim());
     });
 });
 

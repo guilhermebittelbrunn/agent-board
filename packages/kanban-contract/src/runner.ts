@@ -68,7 +68,7 @@ export const RUNNER_EXITS = [
 ] as const;
 export type RunnerExit = (typeof RUNNER_EXITS)[number];
 
-const MAX_RUNNER_VERSION_LENGTH = 100;
+export const MAX_RUNNER_VERSION_LENGTH = 100;
 const MAX_REPORTED_KINDS = 10;
 
 /** What a runner sent before it said which kinds of run it knows: only card stages. */
