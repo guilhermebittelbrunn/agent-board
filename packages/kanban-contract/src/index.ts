@@ -1,6 +1,7 @@
 /** biome-ignore-all lint/performance/noBarrelFile: barril da superfície pública do pacote: os apps importam pelo nome do pacote, não pelo caminho interno de cada módulo. */
 export * from "./agentContract";
 export * from "./agentResults";
+export * from "./artifactImage";
 export * from "./backlogApproval";
 export * from "./boardConfig";
 export * from "./boardConfigDiff";
@@ -12,6 +13,7 @@ export * from "./credential";
 export * from "./cycle";
 export * from "./discovery";
 export * from "./firestoreQuota";
+export * from "./flowSettings";
 export * from "./identity";
 export * from "./pullRequest";
 export * from "./roles";
