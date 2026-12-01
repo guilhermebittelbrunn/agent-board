@@ -234,6 +234,7 @@ export const commonBoardsPageTranslations = {
                 orphan: "Spec removida",
                 doneBySync: "Entregue no repositório",
                 cycleBadge: "Ciclo",
+                cover: "Print mais recente de {title}",
                 reworkLoop: "Volta {loop} de {max}",
                 retryAttempt: "Tentativa {attempt} de {max}",
                 triggered: "{title}: {column} disparada.",
@@ -248,6 +249,8 @@ export const commonBoardsPageTranslations = {
                         "Nenhum runner seu pegou esta etapa. Inicie o runner e rode de novo.",
                     noCredential:
                         "Você não tem credencial que sirva a {column}. Veja Minhas credenciais.",
+                    runnerOutdated:
+                        "O runner desta máquina está desatualizado. Rode `pnpm --filter runner install-bin`.",
                     awaitingApproval: "Plano pronto · aguarda sua aprovação",
                     awaitingMerge: "Aguardando o merge",
                 },
@@ -274,6 +277,14 @@ export const commonBoardsPageTranslations = {
                     running: "Rodando",
                     waiting_input: "Aguardando você",
                     failed: "Falhou",
+                },
+                turn: {
+                    running: "Rodando em {runner}",
+                    waitingRunner: "Esperando runner",
+                    retry: "Nova tentativa {when}",
+                    inSeconds: "em {seconds} s",
+                    inMinutes: "em {minutes} min",
+                    yourTurn: "Sua vez",
                 },
             },
         },
@@ -639,6 +650,8 @@ export const commonBoardsPageTranslations = {
                         "O board não conseguiu entregar a descoberta ao runner.",
                     no_credential:
                         "Nenhuma credencial sua serve a esta etapa. Veja Minhas credenciais.",
+                    runner_outdated:
+                        "O runner desta máquina está desatualizado. Rode `pnpm --filter runner install-bin`.",
                 },
                 decided: "Já decididas",
             },
@@ -686,6 +699,31 @@ export const commonBoardsPageTranslations = {
             },
         },
         cardDetail: {
+            nextStep: {
+                title: "O que acontece agora",
+                running:
+                    "O runner {runner} está rodando {column}. Não precisa fazer nada: o card muda sozinho quando a etapa terminar.",
+                runningBoard:
+                    "O board está rodando {column}. O card muda sozinho quando a etapa terminar.",
+                waitingRunner:
+                    "Agora é com o runner: {column} começa quando um runner seu pegar a etapa, em até 2 minutos.",
+                waitingRunnerBusy:
+                    "Agora é com o runner: seus runners estão ocupados, e {column} começa quando um deles terminar.",
+                waitingRunnerOffline:
+                    "{column} está esperando um runner, mas nenhum runner seu está online. Inicie um no terminal:",
+                queued: "O card está na fila de {column} e começa quando abrir uma vaga na coluna.",
+                retry: "Nova tentativa de {column} {when}. Um runner seu pega a etapa quando chegar a hora.",
+                retryOffline:
+                    "Nova tentativa de {column} {when}, mas nenhum runner seu está online. Inicie um no terminal:",
+                answer: "Sua vez: o agente fez perguntas. Responda abaixo para a etapa continuar.",
+                failed: "Sua vez: {column} falhou. Veja o motivo e rode de novo quando estiver pronto.",
+                rerun: "Sua vez: a etapa parou esperando você. Rode de novo para continuar.",
+                approve:
+                    "Sua vez: {column} terminou. Revise o resultado e aprove para seguir para {next}.",
+                merge: "Sua vez: a pull request está pronta. Revise e faça o merge.",
+                none: "Nada pendente agora.",
+                unknownStage: "a etapa",
+            },
             doneBySync:
                 "A spec já estava entregue no repositório quando o backlog foi sincronizado. Nenhuma etapa rodou no board.",
             pullRequest: {
@@ -879,6 +917,13 @@ export const commonBoardsPageTranslations = {
                 },
                 openOnGithub: "Abrir {path} no GitHub",
                 stage: "Etapa: {stage}",
+                images: {
+                    title: "Prints",
+                    open: "Ampliar {label}",
+                    untitled: "Print da etapa {stage}",
+                    unavailable:
+                        "O link do print expirou. Recarregue a página.",
+                },
             },
         },
         members: {
@@ -1039,6 +1084,51 @@ export const commonBoardsPageTranslations = {
                 save: "Salvar",
                 saved: "Configuração das descobertas salva.",
                 readOnly: "Só o dono do board muda esta opção.",
+            },
+            help: {
+                source: "O board lê colunas, comandos, modelos e limites do .kanban/board.yml na branch base. Depois de fazer o commit de uma mudança no arquivo, clique em Recarregar configuração para aplicar.",
+                stages: "Cada coluna é uma etapa do board.yml: o comando, o agente, o modelo e para onde o card volta no retrabalho. Para mudar, edite o arquivo e recarregue.",
+                stageSettings:
+                    "Estes valores ficam salvos no board, não no board.yml, e continuam valendo quando a configuração é recarregada.",
+                specs: "O caminho da spec vem do board.yml. A pesquisa na web é escolha do board e fica salva aqui.",
+                flow: "Quando uma etapa falha por erro do agente, por tempo esgotado ou porque nenhum runner a pegou, o board tenta de novo sozinho, esperando 30 s, 2 min e 5 min entre as tentativas. O que você muda aqui vale só para este board e passa por cima do board.yml.",
+            },
+            flow: {
+                title: "Fluxo",
+                description:
+                    "Novas tentativas automáticas e conflitos da PR com a branch base.",
+                maxStageRetries: "Novas tentativas por etapa",
+                maxStageRetriesHint:
+                    "De 0 a {max}. Com 0, a etapa que falhar espera você rodar de novo.",
+                maxStageRetriesInvalid: "Use um número inteiro de 0 a {max}.",
+                autoResolveConflicts: "Resolver conflitos com a base sozinho",
+                autoResolveConflictsHint:
+                    "Quando a PR do card entra em conflito com a base e nenhuma etapa está rodando, o board dispara a resolução de conflitos, uma vez por commit.",
+                sourceYml: "Valor do board.yml",
+                sourceBoard: "Definido neste board · no board.yml: {value}",
+                useYml: "Usar o do board.yml",
+                useYmlAria: "Voltar {setting} ao valor do board.yml",
+                on: "ligado",
+                off: "desligado",
+                save: "Salvar fluxo",
+                saved: "Fluxo salvo.",
+                readOnly: "Só o dono do board muda o fluxo.",
+                limitsTitle: "Outros limites do board.yml",
+                limitsHint:
+                    "Só leitura. Para mudar, edite o board.yml e recarregue a configuração.",
+                limits: {
+                    maxReworkLoops: "Voltas de retrabalho",
+                    maxReworkLoopsValue:
+                        "até {count}; depois o card para e pergunta",
+                    maxTurnsPerStage: "Turnos por etapa",
+                    maxTurnsPerStageValue:
+                        "até {count} turnos do agente em cada sessão",
+                    stageTimeoutMinutes: "Tempo por etapa",
+                    stageTimeoutMinutesValue:
+                        "{count} min sem resposta do agente encerram a etapa",
+                    maxPrCommentRunsPerHour: "Respostas a comentários de PR",
+                    maxPrCommentRunsPerHourValue: "até {count} por hora",
+                },
             },
             reloadResult: {
                 unchanged: "Nada mudou desde a última leitura ({sha}).",
