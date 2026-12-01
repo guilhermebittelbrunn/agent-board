@@ -19,6 +19,7 @@ export * from "./pullRequest";
 export * from "./roles";
 export * from "./run";
 export * from "./runner";
+export * from "./scheduledTask";
 export * from "./specAuthoring";
 export * from "./specBacklog";
 export * from "./specStatus";
