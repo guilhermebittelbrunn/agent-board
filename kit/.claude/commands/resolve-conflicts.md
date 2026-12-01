@@ -34,8 +34,9 @@ Nesta etapa, em resumo:
 ## Passo 2 — Trazer a base
 
 1. `git fetch origin <base>`.
-2. `git merge --no-ff --no-commit origin/<base>`. O `--no-commit` deixa o commit para o Passo 4 e evita que
-   o git abra um editor sem ninguém no teclado. **Nunca** `git rebase` e nunca push forçado: a PR já está
+2. `git merge --no-edit origin/<base>`, exatamente assim: é o comando que o runner libera, e o `--no-edit`
+   evita que o git abra um editor sem ninguém no teclado. Com conflito, o git para antes do commit. Sem
+   conflito, ele já cria o commit de merge. **Nunca** `git rebase` e nunca push forçado: a PR já está
    publicada e o histórico dela não se reescreve.
 3. Se o git responder `Already up to date`, a base já está na branch: termine com `success` sem commit e diga
    isso no `summary`. Se o merge não gerar conflito, vá direto ao Passo 4.
@@ -52,8 +53,8 @@ Para cada arquivo em conflito (`git diff --name-only --diff-filter=U`):
 ## Passo 4 — Provar e publicar
 
 1. Rode os gates do repositório. No agent-board: `pnpm check` e `pnpm turbo run typecheck test`.
-2. Tudo verde: `git commit` com a mensagem `chore(<project>): merge <base> into <branch>` (inglês, sem citar
-   artefatos do fluxo), depois `git push`.
+2. Tudo verde: se o merge parou em conflito, `git commit -m "chore(<project>): merge <base> into <branch>"`
+   (inglês, sem citar artefatos do fluxo); se entrou sem conflito, o commit já existe. Depois, `git push`.
 3. `mcp__kanban__post_update` com a lista de arquivos resolvidos e o que foi decidido em cada um, e
    `complete_stage` com `success`.
 
@@ -61,6 +62,7 @@ Para cada arquivo em conflito (`git diff --name-only --diff-filter=U`):
 
 Gate falhando, conflito de produto ou qualquer coisa que impeça um merge limpo:
 
-1. `git merge --abort` (ou `git reset --merge`, se o merge já terminou). Nada de push parcial.
+1. Com o merge parado em conflito, `git merge --abort`. Se o merge entrou sem conflito e o gate falhou, não
+   há merge para abortar: só não dê push, porque o runner descarta o worktree no fim. Nada de push parcial.
 2. `complete_stage` com `failed`; o `summary` diz o motivo e lista os arquivos em conflito. A PR fica como
    estava.
