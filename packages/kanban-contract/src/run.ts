@@ -25,6 +25,8 @@ export const RUN_END_REASONS = [
     "no_credential",
     "turn_limit",
     "runner_outdated",
+    "cloud_unauthorized",
+    "cloud_rate_limited",
 ] as const;
 export type RunEndReason = (typeof RUN_END_REASONS)[number];
 
@@ -106,7 +108,7 @@ export function runSummaryHeadline(
     return line ?? null;
 }
 
-export const STAGE_EXECUTOR_KINDS = ["fake", "local"] as const;
+export const STAGE_EXECUTOR_KINDS = ["fake", "local", "cloud"] as const;
 export type StageExecutorKind = (typeof STAGE_EXECUTOR_KINDS)[number];
 
 export type RunPerson = { userId: string; login: string };
@@ -165,6 +167,7 @@ export type StageDispatch = {
     triggeredBy: RunPerson;
     /** The cycle the run belongs to; the agent then decides on its own instead of asking. */
     cycleId: string | null;
+    baseBranch: string;
 };
 
 export type ActiveRunView = {
@@ -185,9 +188,14 @@ export type ExecutorReport = {
     decisions?: StageDecision[];
 };
 
+export type StageDispatchFailure =
+    | "dispatch_failed"
+    | "cloud_unauthorized"
+    | "cloud_rate_limited";
+
 export type StageDispatchResult =
     | { ok: true; sessionUrl: string | null }
-    | { ok: false; reason: string };
+    | { ok: false; reason: string; endReason?: StageDispatchFailure };
 
 export type StageExecutor = {
     kind: StageExecutorKind;

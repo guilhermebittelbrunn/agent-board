@@ -49,6 +49,17 @@ export function cardRunReason(
     return failureReason(lastRun, config, boardsDictionary);
 }
 
+function columnOf(
+    config: Pick<BoardConfig, "stages">,
+    lastRun: CardLastRun,
+    boardsDictionary: BoardsDictionary
+): string {
+    return (
+        stageColumnName(config, lastRun.stageKey, boardsDictionary) ??
+        lastRun.stageKey
+    );
+}
+
 function failureReason(
     lastRun: CardLastRun,
     config: Pick<BoardConfig, "limits" | "stages">,
@@ -74,14 +85,22 @@ function failureReason(
     if (lastRun.endReason === "runner_outdated") {
         return reasonCopy.runnerOutdated;
     }
+    if (lastRun.endReason === "cloud_unauthorized") {
+        return fillMessage(reasonCopy.cloudUnauthorized, {
+            column: columnOf(config, lastRun, boardsDictionary),
+        });
+    }
+    if (lastRun.endReason === "cloud_rate_limited") {
+        return fillMessage(reasonCopy.cloudRateLimited, {
+            column: columnOf(config, lastRun, boardsDictionary),
+        });
+    }
     if (lastRun.endReason === "agent") {
         return runSummaryHeadline(lastRun.summary);
     }
     if (lastRun.endReason === "no_credential") {
         return fillMessage(reasonCopy.noCredential, {
-            column:
-                stageColumnName(config, lastRun.stageKey, boardsDictionary) ??
-                lastRun.stageKey,
+            column: columnOf(config, lastRun, boardsDictionary),
         });
     }
     return null;

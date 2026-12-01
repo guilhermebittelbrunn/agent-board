@@ -14,16 +14,19 @@ import { useListBoardCredentials } from "../(hooks)/useListBoardCredentials";
 import type { BoardsDictionary } from "./boardConfigIssueMessage";
 import { RemoveScheduledTaskDialog } from "./RemoveScheduledTaskDialog";
 import { ScheduledTaskDialog } from "./ScheduledTaskDialog";
+import { ScheduledTaskGuide } from "./ScheduledTaskGuide";
 import { ScheduledTaskTable } from "./ScheduledTaskTable";
 
 type ScheduledTaskSectionProps = {
     board: Pick<BoardViewDTO, "id" | "config" | "access">;
     boardsDictionary: BoardsDictionary;
+    apiUrl?: string;
 };
 
 export function ScheduledTaskSection({
     board,
     boardsDictionary,
+    apiUrl = "",
 }: ScheduledTaskSectionProps) {
     const { locale } = getDictionary();
     const { data: credentials, error } = useListBoardCredentials(board.id);
@@ -47,6 +50,10 @@ export function ScheduledTaskSection({
 
     return (
         <>
+            <ScheduledTaskGuide
+                apiUrl={apiUrl}
+                boardsDictionary={boardsDictionary}
+            />
             <ScheduledTaskTable
                 board={board}
                 boardsDictionary={boardsDictionary}

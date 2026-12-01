@@ -41,7 +41,7 @@ paga.
 | Modo `--board <card-id>` nos comandos, commit e push por etapa, foco sempre pelo slug | [`.claude/rules/board-mode.md`](../../.claude/rules/board-mode.md) e `kit/` — feitos na criação do repositório |
 | Contrato do `board.yml`, papéis, estados e payloads | `packages/kanban-contract` — feito na criação, com testes |
 | Repo enxuto | Spec `fork-cleanup` — entregue na PR #1 ([spec arquivada](../features/fork-cleanup/spec.md)) |
-| Setup do ambiente de nuvem | Vai junto com [`cloud-routines-runner`](../../specs/features/cloud-routines-runner.md) (fase 2); o G1 roda local |
+| Setup do ambiente de nuvem | Vai junto com [`cloud-routines-runner`](../features/cloud-routines-runner/spec.md) (fase 2); o G1 roda local |
 
 **Estado (2026-11-25):** tudo acima feito, menos o setup da nuvem e o próprio G1, que ainda não rodou.
 
@@ -76,7 +76,7 @@ mostra custo; o consumo dessas três, medido no uso da conta do Claude, é o que
 | [`pr-flow`](../features/pr-flow/spec.md) | Aguardando PR: abrir, `/observe`, `/mediate` a cada comentário, merge move para Concluído |
 | [`spec-authoring`](../features/spec-authoring/spec.md) | Texto ou anexo vira spec no board, escrita por um agente, com as perguntas no card |
 | [`cycle-runs`](../../specs/features/cycle-runs.md) | Várias specs da Análise à PR sem parar, com as decisões registradas para revisar depois |
-| [`cloud-routines-runner`](../../specs/features/cloud-routines-runner.md) | Etapas em tarefas agendadas do Claude Code, com gatilho por API |
+| [`cloud-routines-runner`](../features/cloud-routines-runner/spec.md) | Etapas em tarefas agendadas do Claude Code, com gatilho por API |
 
 **G3:** uma feature sai de Tarefas e chega em Aguardando PR com o notebook fechado.
 
@@ -84,7 +84,7 @@ mostra custo; o consumo dessas três, medido no uso da conta do Claude, é o que
 
 | Spec | Entrega |
 |------|---------|
-| [`spec-discovery`](../../specs/features/spec-discovery.md) | Propostas de spec com evidência, triadas no board |
+| [`spec-discovery`](../features/spec-discovery/spec.md) | Propostas de spec com evidência, triadas no board |
 | [`cycle-schedule`](../../specs/features/cycle-schedule.md) | O ciclo começa sozinho em horário definido (substitui `schedules-and-budgets`, que saiu com custos e orçamento) |
 | [`clickup-import`](../../specs/features/clickup-import.md) *(adiada)* | Tarefas do ClickUp como cards; reavaliar depois da fase 2 |
 

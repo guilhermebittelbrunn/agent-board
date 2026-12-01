@@ -87,6 +87,56 @@ describe("runMapper", () => {
         });
     });
 
+    it("reads a run dispatched to the cloud with its session link", () => {
+        const run = runMapper.toDTO({
+            id: "r1",
+            ...NEW_RUN,
+            executor: "cloud",
+            status: "running",
+            active: true,
+            outcome: null,
+            endReason: null,
+            sessionUrl: "https://claude.ai/code/session_abc",
+            queuedAt: at(),
+            startedAt: at(),
+            deadlineAt: at(),
+            finishedAt: null,
+            createdAt: at(),
+            updatedAt: at(),
+            deletedAt: null,
+        });
+
+        expect(run).toMatchObject({
+            executor: "cloud",
+            status: "running",
+            sessionUrl: "https://claude.ai/code/session_abc",
+        });
+    });
+
+    it.each(["cloud_unauthorized", "cloud_rate_limited"] as const)(
+        "reads the %s end reason of a refused cloud dispatch",
+        (endReason) => {
+            const run = runMapper.toDTO({
+                id: "r1",
+                ...NEW_RUN,
+                executor: "cloud",
+                status: "finished",
+                active: false,
+                outcome: "failed",
+                endReason,
+                queuedAt: at(),
+                startedAt: at(),
+                deadlineAt: at(),
+                finishedAt: at(),
+                createdAt: at(),
+                updatedAt: at(),
+                deletedAt: null,
+            });
+
+            expect(run).toMatchObject({ executor: "cloud", endReason });
+        }
+    );
+
     it("reads a run stored before cycles existed as outside any cycle", () => {
         const { cycleId: _cycleId, ...old } = newRunDocument(
             NEW_RUN,

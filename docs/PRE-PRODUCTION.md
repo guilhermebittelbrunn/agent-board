@@ -440,8 +440,8 @@ emulador não há chave padrão.
 `[credentials] CREDENTIALS_ENCRYPTION_KEY is not set: saving scheduled tasks is switched off.` (ou a versão de erro,
 quando o valor não decodifica para 32 bytes). Em "Minhas credenciais", a seção da nuvem mostra "O cadastro na nuvem
 está desligado neste ambiente." com as ações desabilitadas, e `PUT /boards/<id>/credentials/scheduled-tasks/<etapa>`
-responde `503 CREDENTIALS_ENCRYPTION_NOT_CONFIGURED`. Runners locais e disparos funcionam como antes. Hoje nada roda
-pela nuvem ainda (isso chega com a spec `cloud-routines-runner`), então a falta da chave não bloqueia nenhum fluxo.
+responde `503 CREDENTIALS_ENCRYPTION_NOT_CONFIGURED`. Runners locais e disparos funcionam como antes. Sem a chave, o
+executor da nuvem também fica desligado (ver a seção seguinte).
 
 **Trocar a chave:** tudo o que foi cifrado com a anterior deixa de abrir. O prefixo `v1` do valor guardado reserva
 espaço para rotação com duas chaves, que ainda não existe; até lá, trocar a chave significa pedir a cada membro que
@@ -451,6 +451,23 @@ cadastre as tarefas de novo.
 cadastrar uma tarefa na tela muda a linha da etapa para "Cadastrada", com os quatro últimos caracteres do id e do
 token. Na resposta do `PUT` e no documento `credential/<boardId>__<userId>__<etapa>` do Firestore, nem a URL nem o token
 aparecem em claro.
+
+### API pública para a nuvem (spec `cloud-routines-runner`)
+
+**O que fazer:** publicar a API em HTTPS e gravar a origem pública em `API_PUBLIC_URL` (`https://api.exemplo.dev`,
+sem caminho), junto com `CREDENTIALS_ENCRYPTION_KEY`. Cada membro cria a tarefa agendada pelo guia "Como criar a
+tarefa agendada" em Minhas credenciais e libera o domínio da API no acesso de rede do ambiente da nuvem.
+
+**Por quê:** a sessão na nuvem chama as ferramentas do board por HTTP, com o token do `run` que vai no texto de
+disparo. Sem uma URL que ela alcance, a etapa termina por tempo limite.
+
+**O que acontece sem isso:** a API sobe e o build passa. A nuvem nunca é escolhida: a etapa que só aceita nuvem
+termina com `no_credential`, e as demais esperam o runner local, como antes.
+
+**Como verificar:** com um runner offline, uma tarefa cadastrada na etapa e o card disparado, o `run` ganha
+`executor: "cloud"` e `sessionUrl` (`https://claude.ai/code/...`), o card mostra "rodando" e a etapa fecha com
+commit e push na branch do card. Pendente de execução real: depende de API pública, conta claude.ai e tarefa
+criada pelo guia; os testes automáticos cobrem o adapter com `fetch` simulado.
 
 ---
 

@@ -1,6 +1,6 @@
 # Plano: Descobrir specs novas pelo board
 
-- **Spec de origem:** [`specs/features/spec-discovery.md`](../../../../specs/features/spec-discovery.md) (aprovada no board, fase 3)
+- **Spec de origem:** [`docs/features/spec-discovery/spec.md`](../spec.md) (aprovada no board, fase 3)
 - **Dependência:** `spec-authoring`, entregue em `main` (coluna Rascunhos, `createSpecDraft`, aprovação de spec; ver `docs/features/spec-authoring/`)
 - **Modo:** análise dentro de um ciclo do board. Nenhuma pergunta foi feita; cada decisão está em "Perguntas em aberto", com a regra usada.
 

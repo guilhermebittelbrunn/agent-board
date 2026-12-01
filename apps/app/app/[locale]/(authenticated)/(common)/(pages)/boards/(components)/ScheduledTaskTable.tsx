@@ -3,12 +3,17 @@
 import { Badge } from "@repo/design-system/components/ui/badge";
 import { Button } from "@repo/design-system/components/ui/button";
 import { cn } from "@repo/design-system/lib/utils";
-import { type StageConfig, stageAcceptsRunner } from "@repo/kanban-contract";
+import {
+    SPEC_STAGE_KEY,
+    type StageConfig,
+    stageAcceptsRunner,
+} from "@repo/kanban-contract";
 import type {
     BoardCredentialsDTO,
     BoardDTO,
     ScheduledTaskCredentialDTO,
 } from "@repo/sdk/src/types";
+import { useFormatDisplayDateTime } from "@/shared/lib/formatDisplayDateTime";
 import type { ScheduledTaskTarget } from "../(hooks)/useBoardCredentialCrud";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 
@@ -23,8 +28,10 @@ type ScheduledTaskTableProps = {
     onRemove: (target: ScheduledTaskTarget) => void;
 };
 
+type TableStage = Pick<StageConfig, "key" | "column" | "runners">;
+
 type ScheduledTaskRowProps = {
-    stage: StageConfig;
+    stage: TableStage;
     task: ScheduledTaskCredentialDTO | undefined;
     canEdit: boolean;
     enabled: boolean;
@@ -51,13 +58,17 @@ function statusVariant(
     if (!acceptsCloud) {
         return "outline" as const;
     }
+    if (task?.lastCheckStatus === "rejected") {
+        return "destructive" as const;
+    }
     return task ? ("success" as const) : ("neutral" as const);
 }
 
 function rowText(
     acceptsCloud: boolean,
     task: ScheduledTaskCredentialDTO | undefined,
-    cloudCopy: CloudDictionary
+    cloudCopy: CloudDictionary,
+    formatDateTime: (value: string) => string
 ) {
     if (!acceptsCloud) {
         return {
@@ -73,9 +84,19 @@ function rowText(
             token: cloudCopy.empty,
         };
     }
+    const url = fillMessage(cloudCopy.urlHint, { last4: task.triggerIdLast4 });
+    if (task.lastCheckStatus === "rejected") {
+        return {
+            status: cloudCopy.status.rejected,
+            url,
+            token: fillMessage(cloudCopy.tokenRejected, {
+                date: formatDateTime(task.lastCheckedAt ?? task.updatedAt),
+            }),
+        };
+    }
     return {
         status: cloudCopy.status.saved,
-        url: fillMessage(cloudCopy.urlHint, { last4: task.triggerIdLast4 }),
+        url,
         token: fillMessage(cloudCopy.tokenEnding, { last4: task.tokenLast4 }),
     };
 }
@@ -91,7 +112,8 @@ function ScheduledTaskRow({
 }: ScheduledTaskRowProps) {
     const target = { stageKey: stage.key, column: stage.column };
     const acceptsCloud = stageAcceptsRunner(stage, "cloud");
-    const text = rowText(acceptsCloud, task, cloudCopy);
+    const formatDateTime = useFormatDisplayDateTime();
+    const text = rowText(acceptsCloud, task, cloudCopy, formatDateTime);
     const columnsCopy = cloudCopy.columns;
 
     return (
@@ -165,7 +187,18 @@ function ScheduledTaskRow({
     );
 }
 
-/** One row per stage of the board.yml; a stage that does not accept the cloud shows why, without actions. */
+function draftsRow(
+    board: Pick<BoardDTO, "config">,
+    boardsDictionary: BoardsDictionary
+): TableStage {
+    return {
+        key: SPEC_STAGE_KEY,
+        column: boardsDictionary.board.columns.drafts,
+        runners: board.config.specAuthoring.runners,
+    };
+}
+
+/** One row for the drafts column, then one per stage of the board.yml; a stage that does not accept the cloud shows why, without actions. */
 export function ScheduledTaskTable({
     board,
     credentials,
@@ -212,7 +245,10 @@ export function ScheduledTaskTable({
                     <span>{columnsCopy.token}</span>
                     <span className="text-right">{columnsCopy.action}</span>
                 </li>
-                {board.config.stages.map((stage) => (
+                {[
+                    draftsRow(board, boardsDictionary),
+                    ...board.config.stages,
+                ].map((stage) => (
                     <ScheduledTaskRow
                         canEdit={canEdit}
                         cloudCopy={cloudCopy}

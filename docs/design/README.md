@@ -24,7 +24,7 @@ tela do board.
 Cópia do canvas feita em 2026-11-25, da versão `1795632665-ea35`.
 
 As cores, raios e fontes do canvas foram substituídos pelos tokens da spec
-[`design-overhaul`](../../specs/features/design-overhaul.md) (neutros quentes, acento `--signal`, paleta de estado).
+[`design-overhaul`](../features/design-overhaul/spec.md) (neutros quentes, acento `--signal`, paleta de estado).
 O canvas continua valendo para layout, estados e textos; para cor e motion, vale `packages/design-system/styles/globals.css`.
 
 ## Como usar numa tarefa

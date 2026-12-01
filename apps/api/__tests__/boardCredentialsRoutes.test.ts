@@ -334,13 +334,50 @@ describe("PUT /boards/[id]/credentials/scheduled-tasks/[stageKey]", () => {
     });
 
     it("answers 404 CREDENTIAL_STAGE_NOT_FOUND for a stage the board does not have", async () => {
-        const response = await save("operator", "spec", {
+        const response = await save("operator", "nope", {
             fireUrl: FIRE_URL,
             token: TOKEN,
         });
 
         expect(response.status).toBe(HTTP_STATUS.NOT_FOUND);
         expect(await errorCode(response)).toBe("CREDENTIAL_STAGE_NOT_FOUND");
+    });
+
+    it("saves the task of the spec stage when specAuthoring accepts the cloud", async () => {
+        const response = await save("operator", "spec", {
+            fireUrl: FIRE_URL,
+            token: TOKEN,
+        });
+
+        expect(response.status).toBe(HTTP_STATUS.OK);
+        expect(
+            credentialStore.has(
+                credentialIdOf({
+                    boardId: BOARD_ID,
+                    userId: PEOPLE.operator.id,
+                    stageKey: "spec",
+                })
+            )
+        ).toBe(true);
+    });
+
+    it("answers 409 CREDENTIAL_STAGE_NOT_CLOUD for the spec stage kept local", async () => {
+        findBoardMock.mockResolvedValue({
+            ...BOARD,
+            config: {
+                ...CONFIG,
+                specAuthoring: { ...CONFIG.specAuthoring, runners: ["local"] },
+            },
+        });
+
+        const response = await save("operator", "spec", {
+            fireUrl: FIRE_URL,
+            token: TOKEN,
+        });
+
+        expect(response.status).toBe(HTTP_STATUS.CONFLICT);
+        expect(await errorCode(response)).toBe("CREDENTIAL_STAGE_NOT_CLOUD");
+        expect(credentialStore.size).toBe(0);
     });
 
     it("answers 409 CREDENTIAL_STAGE_NOT_CLOUD when the board.yml keeps the stage local", async () => {

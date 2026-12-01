@@ -4,6 +4,7 @@ import {
     type CardLastRun,
     type CardPosition,
     type CardPullRequest,
+    type CardRunPhase,
     type CardState,
     type CycleItemResult,
     canRetryStage,
@@ -22,6 +23,7 @@ import {
     SPEC_STAGE_KEY,
     type StageConfig,
     type StageDispatch,
+    type StageExecutorKind,
     type StageOutcome,
     truncateRunSummary,
 } from "@repo/kanban-contract";
@@ -731,9 +733,21 @@ export function deadlineFor(startedAt: Date, config: BoardConfig): Date {
     );
 }
 
+/**
+ * What the card shows for a run that just started: a local run waits for a runner to claim it;
+ * the board's own executor and the cloud session are already on it.
+ */
+export function promotedPhase(
+    executor: StageExecutorKind | null
+): CardRunPhase {
+    return executor === "fake" || executor === "cloud"
+        ? "running"
+        : "waiting_runner";
+}
+
 export function toStageDispatch(
     run: RunRecord,
-    board: Pick<BoardDTO, "repository">
+    board: Pick<BoardDTO, "repository" | "config">
 ): StageDispatch {
     return {
         runId: run.id,
@@ -754,5 +768,6 @@ export function toStageDispatch(
         },
         triggeredBy: run.triggeredBy,
         cycleId: run.cycleId,
+        baseBranch: board.config.baseBranch,
     };
 }

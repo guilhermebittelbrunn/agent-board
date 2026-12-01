@@ -5,26 +5,56 @@ fila, para decidir, fica no [`BACKLOG.md`](../BACKLOG.md).
 
 ## Última rodada
 
-**2026-11-29**, `/spec --sync` completo no começo de um `/cycle`, na branch `guilhermebittelbrunn/fix-runner-mcp-get`,
-parada em `1044ed8` (o mesmo commit de `origin/main`, merge da PR #18). A auditoria anterior era de 2026-11-27, antes
-do merge da PR #12. Desde então entraram em `main` as PRs #12, #14, #15, #16, #17 e #18.
+**2026-12-01**, `/spec --sync` completo na branch `specs/docs/backlog-discovery-and-sync` (aberta como
+`guilhermebittelbrunn/specs-discover-backlog-items` e renomeada na revisão, antes do primeiro commit), em duas
+passadas. A primeira rodou em `3915bac` (merge da PR #28) e leu o código da PR #29 direto de `origin/main`. Depois
+das decisões do usuário, a branch recebeu a `main` por fast-forward e está em `9053558`, merge da PR #29; a segunda
+passada conferiu a `cloud-routines-runner` no working tree e aplicou as decisões. A auditoria anterior era de
+2026-11-29, depois da PR #18. Desde então entraram em `main` as PRs #19, #23, #24, #25, #27, #28 e #29.
 
-Verificadas 10 specs em `specs/features/` (contando a nova `firestore-read-budget`, ainda fora do git): 1 `approved`,
-3 `in-progress`, 3 `proposed`, 2 `deferred`, 1 `superseded`. Resultado:
+O working tree trazia, sem commit, as 11 specs da descoberta de 2026-12-01 e o `BACKLOG.md` reescrito por ela. As 11
+foram conferidas contra o código e nenhuma tem entrega por tabela; o status delas não mudou.
 
-- `backlog-approval` `in-progress` → `done`, arquivada em `docs/features/backlog-approval/spec.md` com `git mv`.
-- `melhorar-a-organizacao-de-status` fica `in-progress` e **não** foi arquivada: o merge da PR #18 tirou do código
-  dois itens do corte (A25). Ganhou uma nota de andamento.
-- `firestore-read-budget` `approved` → `in-progress`, com `feature: firestore-read-budget`, porque o `/analyze`
-  dela roda em paralelo a esta auditoria.
-- `cycle-runs` segue `in-progress`: a fatia 2 continua ausente do código.
-- As PRs #12, #14, #15 e #16 não tinham spec a fechar. As quatro specs da PR #12 já estavam arquivadas, e o
-  `depends_on` de quem dependia delas agora está satisfeito em `main`.
+Verificadas 22 specs em `specs/features/`. Resultado:
 
-Deriva de referência corrigida nas specs vivas: o Resumo de `cloud-routines-runner`, `spec-discovery`,
-`cycle-schedule` e `cycle-runs` ainda falava de "branch da noite sem merge"; `apps/runner/src/session.ts:24` virou
-`:32` e `cardState.ts:32` virou `:104` na nota da `cycle-runs`; os links para `backlog-approval.md` na
-`melhorar-a-organizacao-de-status` apontam para o arquivo arquivado. Nenhum link relativo em `specs/` está quebrado.
+- `design-overhaul`, `melhora-na-etapa-de-testes`, `fluxo-de-criacao-de-pr`, `spec-discovery` e
+  `cloud-routines-runner` → `done`, arquivadas com `git mv` em `docs/features/<slug>/spec.md`, cada uma com uma
+  "Nota de entrega".
+- `melhorar-a-organizacao-de-status` → `done` e arquivada depois da decisão do usuário: "Não prontas" fica agrupada
+  por motivo, como está no código. O corte foi reescrito para isso e a deriva ficou registrada (A25 resolvido).
+- Decisão do usuário sobre o status de entregue: fica `deliveredStatus`, com `doneStatus` aceito como sinônimo por
+  um tempo. Juntar os dois continua como tarefa direta (A24). Nenhum código mudou.
+- `cycle-runs` segue `in-progress`: `CYCLE_STATUSES` sem pausa e nenhuma rota além de `stop` em
+  `boards/[id]/cycles/[cycleId]/`. A fatia 2 não tem feature aberta (entrega parcial órfã, já conhecida).
+- `firestore-read-budget` entrou em `main` pela PR #23 (`89b7c12`); a spec já estava arquivada desde a rodada
+  anterior.
+- `board-flow-reliability` (PR #28), como `runner-reliability` (PR #15), tem `STATE.md` com `spec: -` e não casa
+  com nenhuma spec do backlog: foi pedido direto na conversa.
+
+Links corrigidos: os de saída das seis specs movidas, `docs/board/ROADMAP.md:44`, `:79` e `:87` e
+`docs/design/README.md:27`. O usuário corrigiu os dois que estavam fora do escopo desta auditoria (A28 resolvido), e a revisão corrigiu um
+terceiro, `docs/features/melhorar-a-organizacao-de-status/analyze/plan.md:3`.
+Nenhum link relativo em `specs/` nem nas specs arquivadas está quebrado.
+
+## Rodada de 2026-12-01: PRs #19 a #29
+
+| spec | itens do corte | situação | evidência principal |
+|------|----------------|----------|---------------------|
+| `design-overhaul` | 13 de 13 | arquivada | `apps/app/app/layout.tsx:24` (`themeColor`), `globals.css` com `--signal`, `design-system/components/ui/table.tsx` (`<table>` nativo), `ui/action-menu.tsx`, `hooks/useAlert.ts:3` (`sonner`), `index.tsx:7`; nenhum `antd`, `react-toastify`, `react-icons` ou `@radix-ui/react-icons` em `package.json` nem em import |
+| `melhora-na-etapa-de-testes` | 13 de 13 | arquivada | `package.json:22-24` (`stack:up`/`down`/`run`), `apps/e2e/scripts/stack.ts`, `stackPorts.ts`, `.claude/agents/analista-qa.md:281`, `:305`, `kit/commands/test.md:9`, `boardConfig.ts:147` (`maxStageRetries`), `run.ts:43` (`retry`), `orchestrator/decide.ts` (`isRetryableFailure`), `boards.ts:239` |
+| `fluxo-de-criacao-de-pr` | 13 de 13 | arquivada | `pull-request-sync.ts:209-220`, `:376`, rotas `cards/[slug]/pull-request/{sync,ready,update-branch,merge,resolve-conflicts}`, `pull-request-actions.ts:246`, `pullRequest.ts:20`, `:72`, `boardConfig.ts:58`, `:74`, `run.ts:41` (`pr_conflict`), `.kanban/board.yml:57`, `kit/.claude/commands/resolve-conflicts.md`, `boards.ts:790-791` |
+| `spec-discovery` | 6 de 6 | arquivada | `agentContract.ts:141-142`, `discovery.ts:13`, `:70-79`, `:126`, `:129`, `discovery-proposals.ts:63-69` (`AGENT_PROPOSAL_REPEATED`), `discovery.mapper.ts:277`, `DiscoveryHistory.tsx`, `apps/runner/src/session.ts:32`, `:50`, rotas `discoveries/.../accept`, `discard` e `discovery-settings` |
+| `cloud-routines-runner` | 5 de 5 | arquivada | `run.ts:28-29` (`cloud_unauthorized`, `cloud_rate_limited`), `:197` (`sessionUrl`), `orchestrator/cloud-executor.ts:40`, `:56`, `scheduledTask.ts:25`, `:47`, `credentials/scheduled-tasks/[stageKey]/route.ts:28` (`stageRunnersOf`), `ScheduledTaskGuide.tsx`, `boards.ts:659-661` |
+| `melhorar-a-organizacao-de-status` | 14 de 14, com o agrupamento reescrito | arquivada | os mesmos da rodada de 2026-11-29, mais `notReadyGroups.ts:4-11` (agrupamento por motivo aceito) |
+
+Cruzamento com o pipeline: os seis `STATE.md` trazem `spec: <id>` e `analyze`, `develop`, `review` e `test` em
+`done` (o `analyze` da `design-overhaul` foi `skipped`, com a spec como plano). Nenhum fechamento na branch rodou nas
+PRs #17, #19, #24, #25, #27 e #29; por isso a auditoria completa arquivou as seis.
+
+Specs da descoberta de 2026-12-01 sem entrega por tabela: o webhook só registra `x-github-delivery` em log
+(`github/webhook/route.ts:64`); `run.ts` não tem motivo de heartbeat perdido; `apps/runner/src` não cita `launchd`,
+`systemd` nem `sandbox`; nenhum `pushManager` ou VAPID em `apps/` e `packages/`; `apps/e2e/tests/` não tem fluxo de
+board.
 
 ## Rodada de 2026-11-29: PRs #17 e #18
 
@@ -98,48 +128,45 @@ As 2 `deferred` (`clickup-import`, `github-actions-runner`) não foram entregues
 
 ## Gates
 
-Medidos em 2026-11-29 no working tree em `1044ed8` (só `specs/` alterado), com `--force`, sem cache.
+Medidos em 2026-12-01 no working tree em `9053558`, só com `specs/`, `docs/` e `CLAUDE.md` alterados.
 
 | Gate | Resultado |
 |------|-----------|
-| `pnpm turbo run lint typecheck test --force` | 27 de 27 tarefas, 0 do cache, 1 min 21 s. |
-| Vitest por workspace | api 1232, app 792, kanban-contract 269, auth 211, design-system 150, runner 85, security 65, shared 51, analytics 41, next-config 34, internationalization 33, e2e 16, sdk 9. Total 2988, nenhuma falha. |
-| `test:emulator` local | Não rodado. As portas 8080, 9099 e 9199 estão com o emulador de outro checkout, e o script reaproveita emulador de pé: rodar escreveria no banco de teste de outra sessão. |
-| CI de `main` em `1044ed8` (run 46312615973) | Os seis jobs verdes: `changes`, `secrets`, `verify` (inclui `test:emulator`), `audit`, `coverage`, `e2e`. |
-| CI de `main` em `1bc952b` e `0ce658f` | Verde (runs 46307292785 e 46280527050). |
-| `pnpm e2e` local | Não rodado; coberto pelo job `e2e` do CI acima. |
+| `pnpm --filter @repo/kanban-contract test` | 25 arquivos, 392 testes, nenhuma falha (medido de novo na revisão). O `specFrontmatter.test.ts` (56 casos) leu as 16 specs de `specs/features/` e as 23 arquivadas em `docs/features/*/spec.md`. |
+| Demais gates | Não rodados nesta rodada: a auditoria mudou só markdown. A rodada de 2026-11-29 tem a última medida completa; os `/test` das PRs #19 a #29 registram as suítes de cada entrega. |
 
 ## Lotes paralelos
 
-Calculados em 2026-11-29 com o `status` corrigido e o `contends_on` lido do disco. Elegíveis (`proposed` ou
-`approved` com `depends_on` arquivado em `origin/main`): `cloud-routines-runner` e `spec-discovery`. Fora do cálculo:
-`firestore-read-budget`, `cycle-runs` e `melhorar-a-organizacao-de-status` (`in-progress`), `cycle-schedule`
-(depende da `cycle-runs`, que não está arquivada), `deferred` e `superseded`.
+Calculados em 2026-12-01 com o `status` corrigido e o `contends_on` lido do disco. Elegíveis (`proposed` ou
+`approved` com `depends_on` arquivado em `origin/main`), na ordem do backlog: as sete `approved` da descoberta e as
+três `proposed` sem dependência (`web-push-notifications`, `kit-updates`, `board-activity-log`). Fora do cálculo:
+`cycle-runs` (`in-progress`),
+`cycle-schedule` (depende da `cycle-runs`), `deferred` e `superseded`.
 
 | Lote | Specs | O que cada uma toca (`contends_on`) | Por que não colidem |
 |------|-------|-------------------------------------|---------------------|
-| 1 | `cloud-routines-runner`, `spec-discovery` | `boards/[id]/credentials/scheduled-tasks/[stageKey]/route.ts` · `packages/kanban-contract/src/agentContract.ts` | Conjuntos disjuntos |
+| 1 | `board-e2e-flow`, `run-heartbeat-lease`, `webhook-delivery-dedup` | `.github/workflows/ci.yml` · `orchestrator.ts`, `kanban-contract/src/run.ts`, `runner/runs/[runId]/heartbeat/route.ts` · `github/webhook/route.ts` | Conjuntos disjuntos |
+| 2 | `protected-branch-guard`, `runner-service`, `run-session-log` | `apps/runner/src/session.ts` · `apps/runner/src/cli.ts`, `sdk/src/types/notification/notification.ts` · `kanban-contract/src/runner.ts`, `apps/runner/src/run-job.ts`, `CardDetailClient.tsx` | Conjuntos disjuntos |
+| 3 | `runner-sandbox`, `web-push-notifications`, `kit-updates` | `apps/runner/src/session.ts`, `kanban-contract/src/boardConfig.ts` · `apps/api/(shared)/lib/board-notifications.ts`, `apps/app/shared/lib/browserNotifications.ts` · `kit/apply.mjs` | Conjuntos disjuntos |
+| 4 | `board-activity-log` | `kanban-contract/src/cardEvent.ts` | Sobra do teto |
 
-O lote 1 tem duas specs porque só duas são elegíveis, não por colisão nem pelo teto de 3. As duas estão
-`proposed`: sem aprovação, nenhuma roda.
+Fora do lote 1, nominalmente:
 
-Com o que já está em andamento:
-
-- `firestore-read-budget` declara `runner-guard.ts`, `runner.repository.ts` e `QueryProvider.tsx`, disjuntos do lote
-  1. Pelo corte, ela também vai mexer em toda escrita de card (contador de revisão), em `post_update` e
-  `attach_artifact` e na rota de lista de cards, arquivos que o `contends_on` não declara (A26). Na prática, colide
-  com a `spec-discovery` em `apps/api/(shared)/lib/agent-contract/agent-tools.ts` se o `propose_spec` for
-  implementado lá.
-- A fatia 2 da `cycle-runs` declara `cardState.ts` e `agentContract.ts`: colide com a `spec-discovery` em
-  `agentContract.ts`. Com a `cloud-routines-runner` não colide.
-- `cycle-schedule` fica fora por dependência, não por colisão.
+- `protected-branch-guard`, `runner-service` e `run-session-log` não colidem com o lote 1; ficaram fora só pelo
+  teto de 3.
+- `runner-sandbox` não entra no lote 2 porque divide `apps/runner/src/session.ts` com a `protected-branch-guard`.
+- `web-push-notifications`, `kit-updates` e `board-activity-log` estão `proposed`: sem aprovação, não rodam,
+  qualquer que seja o lote.
 
 Nota de processo: só um workspace roda a auditoria (`--audit-only`); os demais usam `--no-audit`. Sem isso, o
 `BACKLOG.md` é reescrito por mais de um agente ao mesmo tempo.
 
-Ressalva: `contends_on` disjunto reduz conflito, não elimina. A PR #18 e a PR #17 declaravam
-`card-sync.ts` e `NotReadyCards.tsx` as duas, rodaram em paralelo, e a resolução do merge descartou um item do
-corte da #17 sem ninguém registrar a decisão (A25).
+Ressalva: `contends_on` disjunto reduz conflito, não elimina. No lote 1, `run-heartbeat-lease` e
+`board-e2e-flow` mexem as duas no ciclo de vida do `run` (uma no código, outra no teste que o percorre); no lote 2,
+`runner-service` e `run-session-log` mexem no runner por arquivos diferentes; `runner-service` e
+`web-push-notifications` passam pelas notificações por camadas diferentes. A PR #18 e a PR #17 declaravam arquivos
+em comum, rodaram em paralelo, e a resolução do merge descartou um item do corte da #17 sem ninguém registrar a
+decisão (A25).
 
 ## Pré-condições de infra
 
@@ -158,20 +185,31 @@ foi lido):
 
 ## Dependências
 
-Conferidas em 2026-11-29 com `git cat-file -e origin/main:docs/features/<slug>/spec.md`.
+Conferidas em 2026-12-01 com `git cat-file -e origin/main:docs/features/<slug>/spec.md`.
 
 | spec | `depends_on` | situação |
 |------|--------------|----------|
-| `firestore-read-budget` | — | satisfeito; `in-progress` |
 | `cycle-runs` | `orchestrator`, `agent-contract`, `pr-flow` | satisfeito; `in-progress` (fatia 2) |
-| `melhorar-a-organizacao-de-status` | — | satisfeito; `in-progress` (A25) |
-| `cloud-routines-runner` | `agent-contract`, `execution-credentials` | satisfeito |
-| `spec-discovery` | `spec-authoring` | satisfeito |
 | `cycle-schedule` | `cycle-runs`, `execution-credentials` | espera a `cycle-runs` |
+| `flow-metrics` | `board-activity-log` | espera; `deferred` |
+| as sete `approved` da descoberta, `web-push-notifications`, `kit-updates`, `board-activity-log` | — | satisfeito |
 | `clickup-import` | `card-backlog` | satisfeito; `deferred` |
 | `github-actions-runner` | `orchestrator`, `agent-contract` | satisfeito; `deferred` |
 
+As seis specs arquivadas nesta rodada só existem em `docs/features/` nesta branch; em `origin/main` elas ainda estão
+em `specs/features/` até o merge. Nenhuma spec viva depende delas.
+
 ## Deriva
+
+### Rodada de 2026-12-01
+
+| spec | especificado | implementado | leitura |
+|------|--------------|--------------|---------|
+| `melhora-na-etapa-de-testes` | 1 tentativa extra por padrão | `DEFAULT_MAX_STAGE_RETRIES = 2` (`boardConfig.ts:9`) | Mudança posterior e deliberada da PR #28 (`875d933`); registrada na nota de entrega, sem ação |
+| `fluxo-de-criacao-de-pr` | "Resolver conflitos" só por clique | A PR #28 acrescentou a resolução automática, uma vez, quando a PR entra em conflito (`boardConfig.ts:59`) | Capacidade extra fora do corte; aceitável |
+| `cloud-routines-runner` | Tarefa agendada com o connector MCP `kanban` | A sessão fala com o board por HTTP, com o token de execução no texto de disparo, que leva também `apiUrl`, `runToken`, `command`, `baseBranch`, `effort` e `cycleId` | Decidido pelo usuário na pergunta P1 do plano; spec atualizada na nota de entrega |
+| `melhorar-a-organizacao-de-status` | "Não prontas" agrupada por status | Agrupada por motivo (`notReadyGroups.ts:4-11`) | Aceito pelo usuário em 2026-12-01; corte reescrito (A25) |
+| `spec-discovery`, `design-overhaul` | — | — | Sem deriva no corte |
 
 ### Rodada de 2026-11-29
 
@@ -217,8 +255,8 @@ Cada spec arquivada ganhou uma seção "Nota de entrega" com o detalhe. Resumo:
 
 ## Achados e pendências
 
-Reconferidos um a um em 2026-11-29. Os que mudaram trazem a data;
-os demais foram conferidos no código e seguem como estavam.
+Reconferidos um a um em 2026-11-29. Em 2026-12-01 foram reconferidos no código A11, A16, A18, A22, A23 e A24,
+que seguem abertos; os que mudaram trazem a data.
 
 - **A1 — resolvido.** O login por e-mail e senha ficou só no emulador; seed, E2E e `/test` seguem funcionando.
 - **A2 — CI vermelho nos PRs do Dependabot.** Em 2026-11-29: #3 (grupo de desenvolvimento), #4 (TypeScript
@@ -278,12 +316,15 @@ os demais foram conferidos no código e seguem como estavam.
 - **A23 — Linha do erro de YAML uma acima.** `lineOf` (`packages/kanban-contract/src/specFrontmatter.ts:59`) conta a
   partir de um ponto que deixa a linha mostrada uma depois da linha quebrada ("linha 5" para o erro da linha 4).
   🟢 do `/test` da `backlog-approval`. Sem dono.
-- **A24 — `doneStatus` e `deliveredStatus` duplicados.** `packages/kanban-contract/src/boardConfig.ts:118-119`, os
+- **A24 — `doneStatus` e `deliveredStatus` duplicados.** `packages/kanban-contract/src/boardConfig.ts:132-133`, os
   dois com padrão `done`. `doneStatus` decide se a dependência foi entregue e o grupo "Entregues" de "Não prontas"
   (`backlogApproval.ts:41`, `notReadyGroups.ts:18`); `deliveredStatus` decide quem vai para Concluído
   (`card-sync.ts:511`). Repositório que configure só um vê as duas regras discordarem. Com os padrões, o grupo
-  "Entregues" quase nunca aparece, porque o sync já leva a spec entregue para Concluído. Sem dono.
-- **A25 — Merge descartou o agrupamento por status da `melhorar-a-organizacao-de-status`.** O merge `14ddce0`
+  "Entregues" quase nunca aparece, porque o sync já leva a spec entregue para Concluído. **Decidido em 2026-12-01:**
+  fica `deliveredStatus`, com `doneStatus` aceito como sinônimo por um tempo. Falta a tarefa direta que junta os
+  dois no contrato; sem dono.
+- **A25 — resolvido em 2026-12-01.** O usuário aceitou o agrupamento por motivo; a spec foi corrigida e arquivada.
+  Registro original: **merge descartou o agrupamento por status da `melhorar-a-organizacao-de-status`.** O merge `14ddce0`
   trocou `groupNotReadyByStatus` (PR #17) pelo agrupamento por motivo da `backlog-approval`. A spec da #17 não pode
   ser arquivada até a decisão: aceitar o agrupamento por motivo e corrigir a spec, ou restaurar o agrupamento por
   status. Com o usuário.
@@ -298,8 +339,35 @@ os demais foram conferidos no código e seguem como estavam.
   deve contar com conflito em qualquer repositório de `apps/api/(shared)/repositories/`.
 - **A27 — `ROADMAP.md` não lista as specs novas da fase 2.** A tabela da fase 2 de `docs/board/ROADMAP.md` não cita
   `backlog-approval`, `melhorar-a-organizacao-de-status` nem `firestore-read-budget`. Doc, pequeno.
+- **A28 — resolvido em 2026-12-01.** O usuário corrigiu os dois links. Registro original: **links quebrados pelo
+  arquivamento de 2026-12-01, fora do escopo da auditoria.** `CLAUDE.md:180` aponta
+  para `specs/features/design-overhaul.md` e `docs/features/spec-discovery/analyze/plan.md:3` para
+  `specs/features/spec-discovery.md`. Os alvos novos são `docs/features/design-overhaul/spec.md` e `../../spec.md`. A
+  auditoria só escreve em `specs/` e no `spec.md` arquivado, então os dois ficaram como tarefa direta. Menções em
+  crase nos `review.md` antigos são histórico e ficam como estão.
+- **A29 — resolvido em 2026-12-01.** A branch recebeu a `main` e a spec foi arquivada. Registro original:
+  **`cloud-routines-runner` entregue em `main` e não arquivada.** A PR #29 (`9053558`) mergeou o corte inteiro
+  e a versão `in-progress` da spec, mas esta branch parou em `3915bac`. Arquivar aqui criaria conflito de
+  modificação contra remoção no merge. Recomendação: `git merge --ff-only origin/main` e `/spec --sync
+  cloud-routines-runner`. O `/test` deixou 🔒 o disparo real na Anthropic, sem credencial.
+- **A30 — Pré-condição de infra nova.** A `fluxo-de-criacao-de-pr` pede GitHub App com `Contents: Read and write`;
+  sem ela, merge e atualização respondem `GITHUB_APP_PERMISSION_MISSING`. Somada à tarefa direta do GitHub App (A15).
 
 ## Entregues
+
+### Rodada de 2026-12-01, auditoria completa
+
+As seis foram arquivadas com `git mv` pela auditoria completa, porque nenhuma rodou o fechamento na branch. O
+detalhe de cada item do corte está na "Nota de entrega" de cada spec.
+
+| spec | PR · merge | arquivo | corte | `/test` | deriva |
+|------|------------|---------|-------|---------|--------|
+| `melhorar-a-organizacao-de-status` | #17 · `1bc952b`, 2026-11-29 | [`spec.md`](../../docs/features/melhorar-a-organizacao-de-status/spec.md) | 14 de 14, agrupamento reescrito | 781 app, 1205 api, 250 contrato, 145 emulador; 🔒 viewer e segundo board | "Não prontas" por motivo (aceita) |
+| `design-overhaul` | #19 · `b5b328d`, 2026-11-29 | [`spec.md`](../../docs/features/design-overhaul/spec.md) | 13 de 13 | 20 ✅, 5 defeitos corrigidos; `pnpm e2e` 20/20 | nenhuma |
+| `melhora-na-etapa-de-testes` | #24 · `8fd5370`, 2026-11-30 | [`spec.md`](../../docs/features/melhora-na-etapa-de-testes/spec.md) | 13 de 13 | 15 de 17; 🔒 Ctrl+C no `stack:run`, PIDs mortos, saída após 3 tentativas | padrão de tentativas 2 (PR #28) |
+| `fluxo-de-criacao-de-pr` | #25 · `1d9a0c2`, 2026-11-30 | [`spec.md`](../../docs/features/fluxo-de-criacao-de-pr/spec.md) | 13 de 13 | app 847, api 1429, contrato 319; 🔒 GitHub App real, webhook `closed`, conflito ponta a ponta, duas abas | resolução automática (PR #28) |
+| `spec-discovery` | #27 · `254ec9e`, 2026-11-30 | [`spec.md`](../../docs/features/spec-discovery/spec.md) | 6 de 6 | aprovado na 2.ª rodada; 🔒 `claude` real, `WebSearch`, canvas | nenhuma |
+| `cloud-routines-runner` | #29 · `9053558`, 2026-12-01 | [`spec.md`](../../docs/features/cloud-routines-runner/spec.md) | 5 de 5 | app 1044, api 1711, contrato 381; 🔒 disparo real na Anthropic | HTTP no lugar do MCP (P1) |
 
 ### `firestore-read-budget` — 2026-11-29
 

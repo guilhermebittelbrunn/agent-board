@@ -132,6 +132,7 @@ describe("fake stage executor", () => {
             repository: { owner: "agent-board-demo", name: "sample-app" },
             triggeredBy: { userId: "p1", login: "octo" },
             cycleId: null,
+            baseBranch: "main",
         });
 
         expect(result).toEqual({ ok: true, sessionUrl: null });

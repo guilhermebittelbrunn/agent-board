@@ -1,9 +1,11 @@
 import {
+    type CredentialCheckStatus,
     type ScheduledTaskInput,
     scheduledTaskIdOf,
+    scheduledTaskInputSchema,
 } from "@repo/kanban-contract";
 import type { DocumentSnapshot } from "firebase-admin/firestore";
-import { sealSecret } from "@/(shared)/lib/credentials/secret-box";
+import { openSecret, sealSecret } from "@/(shared)/lib/credentials/secret-box";
 import { isUsableDocumentId } from "@/(shared)/lib/pagination";
 import db from "../infra/database";
 import {
@@ -115,6 +117,53 @@ class CredentialRepository extends BaseRepository<CredentialRecord> {
             await this.db.collection(this.table).doc(id).get()
         );
         return data && ownedBy(data, owner) ? toSealedSecret(data) : null;
+    }
+
+    /** The fire URL and token of a live credential, opened; `null` when missing or unreadable. */
+    async openScheduledTask(
+        owner: CredentialOwner,
+        key: Buffer
+    ): Promise<ScheduledTaskInput | null> {
+        const sealed = await this.findSealed(owner);
+        if (sealed === null) {
+            return null;
+        }
+        const plain = openSecret(key, sealed, credentialIdOf(owner));
+        if (plain === null) {
+            return null;
+        }
+        try {
+            const parsed = scheduledTaskInputSchema.safeParse(
+                JSON.parse(plain)
+            );
+            return parsed.success ? parsed.data : null;
+        } catch {
+            return null;
+        }
+    }
+
+    /** Records how the last dispatch fared; does nothing when the credential is gone or not theirs. */
+    async recordCheck(
+        owner: CredentialOwner,
+        status: CredentialCheckStatus,
+        now: Date
+    ): Promise<void> {
+        const id = credentialIdOf(owner);
+        if (!isUsableDocumentId(id)) {
+            return;
+        }
+        const ref = this.db.collection(this.table).doc(id);
+        await this.db.runTransaction(async (transaction) => {
+            const data = liveRow(await transaction.get(ref));
+            if (data === null || !ownedBy(data, owner)) {
+                return;
+            }
+            transaction.update(ref, {
+                lastCheckedAt: now,
+                lastCheckStatus: status,
+                updatedAt: now,
+            });
+        });
     }
 
     /** Soft delete that also drops the sealed secret; `false` when the person has nothing there. */

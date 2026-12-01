@@ -32,13 +32,17 @@ type NewDiscoveryFormProps = {
     boardsDictionary: BoardsDictionary;
 };
 
+// Discoveries never run in the cloud: a person whose only executor is a scheduled task has none for them.
+const runsDiscoveries = (executor: BoardViewDTO["executor"]): boolean =>
+    executor !== null && executor !== "cloud";
+
 function RunsOnLine({
     board,
     runnerName,
     boardsDictionary,
 }: Pick<NewDiscoveryFormProps, "board" | "runnerName" | "boardsDictionary">) {
     const newCopy = boardsDictionary.discoveries.new;
-    if (board.executor === null) {
+    if (!runsDiscoveries(board.executor)) {
         return (
             <p className="text-pretty rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-sm">
                 {newCopy.noRunner}
@@ -99,7 +103,8 @@ export function NewDiscoveryForm({
 
     const isBusy =
         form.formState.isSubmitting || createDiscoveryMutation.isPending;
-    const canSubmit = board.executor !== null && !hasLiveDiscovery && !isBusy;
+    const canSubmit =
+        runsDiscoveries(board.executor) && !hasLiveDiscovery && !isBusy;
 
     const onSubmit = async (values: NewDiscoveryFormValues) => {
         try {

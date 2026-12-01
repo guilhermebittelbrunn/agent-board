@@ -27,6 +27,14 @@ diff no repositório alvo antes de commitar (numa branch de feature, nunca em `m
    Perguntas e relatórios aparecem em `docs/features/<slug>/board/outbox.md`; respostas vão em `inbox.md`.
 5. Instale o GitHub App do board no repositório e crie o board ([`docs/board/IMPORT.md`](../docs/board/IMPORT.md)).
 
+## Nuvem (tarefas agendadas)
+
+Na nuvem a sessão não tem o servidor `kanban`: a regra do modo board manda chamar as ferramentas por HTTP, com o
+`apiUrl` e o `runToken` do bloco de disparo. Cada membro cria a tarefa agendada pelo guia em Minhas credenciais
+(o prompt é o mesmo para todas as etapas) e usa o `.kanban/setup.sh` como script de setup do ambiente. O ambiente
+precisa liberar o domínio da API; sem browser nele, a etapa de teste falha na validação visual e roda no runner
+local.
+
 ## Escrita de specs no board
 
 A coluna Rascunhos roda o comando do bloco `specAuthoring` do `board.yml` (padrão `/spec`). O
