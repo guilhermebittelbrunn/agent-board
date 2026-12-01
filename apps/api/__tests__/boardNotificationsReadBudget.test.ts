@@ -1,0 +1,114 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const { fake } = await vi.hoisted(async () => {
+    const { createFakeFirestore } = await import("./fakeFirestore");
+    return { fake: createFakeFirestore() };
+});
+
+vi.mock("@/(shared)/infra/database", () => ({ default: fake.db }));
+vi.mock("server-only", () => ({}));
+
+const { notifyStageResult } = await import(
+    "@/(shared)/lib/board-notifications"
+);
+
+const AT = new Date("2026-11-30T12:00:00.000Z");
+const MEMBERS = ["u1", "u2"];
+
+const BOARD = {
+    id: "b1",
+    name: "agent-board",
+    config: {
+        stages: [
+            { key: "develop", column: "Desenvolvimento" },
+            { key: "review", column: "Revisão" },
+        ],
+    },
+} as never;
+
+function seedBoard() {
+    fake.seed("card/b1__login", {
+        boardId: "b1",
+        slug: "login",
+        title: "Login pelo GitHub",
+        lane: "stage",
+        stageKey: "review",
+        state: "queued",
+        lastRun: {
+            id: "r1",
+            stageKey: "develop",
+            status: "finished",
+            outcome: "success",
+            endReason: "agent",
+            stoppedByLogin: null,
+            finishedAt: AT,
+        },
+        createdAt: AT,
+        updatedAt: AT,
+        deletedAt: null,
+    });
+    for (const userId of MEMBERS) {
+        fake.seed(`boardMember/b1__${userId}`, {
+            boardId: "b1",
+            role: "operator",
+            status: "active",
+            login: userId,
+            userId,
+            githubRole: "write",
+            createdAt: AT,
+            updatedAt: AT,
+            deletedAt: null,
+        });
+        fake.seed(`user/${userId}`, {
+            reference_id: `uid-${userId}`,
+            preferences: {
+                notifications: { stage_finished: true, card_moved: true },
+            },
+            createdAt: AT,
+            updatedAt: AT,
+            deletedAt: null,
+        });
+    }
+}
+
+beforeEach(() => {
+    fake.reset();
+    seedBoard();
+});
+
+describe("notifyStageResult read budget", () => {
+    it("reads the card, the members and each profile once, for every notice of the run", async () => {
+        await notifyStageResult({
+            board: BOARD,
+            maxStageRetries: 2,
+            runId: "r1",
+            outcome: "success",
+            result: {
+                ignored: false,
+                cardId: "b1__login",
+                lane: "stage",
+                retries: 0,
+                nextRunId: null,
+                next: null,
+                cycle: null,
+            },
+        });
+
+        expect(fake.reads).toEqual([
+            "card/b1__login",
+            "boardMember?query",
+            "user/u1",
+            "user/u2",
+        ]);
+        const written = fake.writes
+            .filter((write) => write.path.startsWith("notification/"))
+            .map((write) => write.path)
+            .sort();
+        expect(written).toEqual([
+            "notification/card_moved_r1_u1",
+            "notification/card_moved_r1_u2",
+            "notification/stage_finished_r1_u1",
+            "notification/stage_finished_r1_u2",
+        ]);
+    });
+});

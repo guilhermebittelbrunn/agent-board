@@ -34,6 +34,13 @@ const {
     },
 }));
 
+vi.mock("@/(shared)/lib/board-notifications", () => ({
+    notifyStageResult: vi.fn(),
+    notifyDiscoveryFinished: vi.fn(),
+    notifyCycleFinished: vi.fn(),
+    notifyPullRequest: vi.fn(),
+}));
+
 vi.mock("@/(shared)/lib/github/github-client", () => ({
     getGithubClient: () => clientRef.current,
 }));
@@ -90,6 +97,9 @@ vi.mock("@/(shared)/lib/orchestrator/orchestrator", () => ({
 
 const { reconcilePullRequests, syncCardPullRequest } = await import(
     "@/(shared)/lib/pull-request/pull-request-sync"
+);
+const { notifyPullRequest } = await import(
+    "@/(shared)/lib/board-notifications"
 );
 
 const parsed = parseBoardConfig(SAMPLE_BOARD_CONFIGS.valid);
@@ -364,6 +374,40 @@ describe("reconcilePullRequests selection and writes", () => {
         });
     });
 
+    it("notifies the conflict once, when the pull request turns into one", async () => {
+        vi.mocked(notifyPullRequest).mockClear();
+        const id = seed("search-cards");
+        github.getPullRequest.mockResolvedValue(
+            remote({ mergeable: false, mergeableState: "dirty" })
+        );
+
+        await reconcilePullRequests(board, null, NOW);
+        await reconcilePullRequests(board, null, NOW);
+
+        expect(notifyPullRequest).toHaveBeenCalledTimes(1);
+        expect(vi.mocked(notifyPullRequest).mock.calls[0]?.[0]).toBe(
+            "pr_conflict"
+        );
+        expect(vi.mocked(notifyPullRequest).mock.calls[0]?.[2].id).toBe(id);
+    });
+
+    it("notifies the merge of a pull request that was open", async () => {
+        vi.mocked(notifyPullRequest).mockClear();
+        seed("search-cards");
+        github.getPullRequest.mockResolvedValue(
+            remote({ state: "merged", closedAt: AT, closedByLogin: "octocat" })
+        );
+
+        await reconcilePullRequests(board, null, NOW);
+
+        expect(notifyPullRequest).toHaveBeenCalledWith(
+            "pr_merged",
+            board,
+            expect.objectContaining({ slug: "search-cards" }),
+            expect.objectContaining({ number: 12, merged: true })
+        );
+    });
+
     it("sends a card whose pull request was closed without merge back to Tasks", async () => {
         const id = seed("search-cards");
         github.getPullRequest.mockResolvedValue(
@@ -542,10 +586,9 @@ describe("failures of the automatic check", () => {
             new GithubApiError("unavailable")
         );
 
-        await expect(
-            reconcilePullRequests(board, null, NOW)
-        ).resolves.toBeUndefined();
+        const checked = await reconcilePullRequests(board, null, NOW);
 
+        expect(checked.map((card) => card.id)).toEqual([id]);
         expect((await read(id)).pullRequest?.mergeability).toBe("clean");
     });
 

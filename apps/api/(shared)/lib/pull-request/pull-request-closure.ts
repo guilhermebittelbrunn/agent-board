@@ -1,4 +1,5 @@
 import type { BoardDTO } from "@repo/sdk/src/types";
+import { notifyPullRequest } from "@/(shared)/lib/board-notifications";
 import { settlePullRequest } from "@/(shared)/lib/orchestrator/orchestrator";
 import type { CardRecord } from "@/(shared)/mappers/card.mapper";
 import { appendBoardUpdate, pullRequestEventText } from "./pull-request-events";
@@ -11,7 +12,10 @@ import { appendBoardUpdate, pullRequestEventText } from "./pull-request-events";
  */
 export async function recordPullRequestClosed(
     board: Pick<BoardDTO, "id" | "config">,
-    card: Pick<CardRecord, "id" | "boardId" | "lane" | "stageKey">,
+    card: Pick<
+        CardRecord,
+        "id" | "boardId" | "lane" | "stageKey" | "slug" | "title"
+    >,
     closure: {
         number: number;
         merged: boolean;
@@ -34,6 +38,9 @@ export async function recordPullRequestClosed(
                           closure.byLogin
                       ))
         );
+    }
+    if (closure.wasOpen && closure.merged) {
+        await notifyPullRequest("pr_merged", board, card, closure);
     }
     await settlePullRequest(board, card.id);
 }
