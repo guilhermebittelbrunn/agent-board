@@ -4,23 +4,33 @@ import { SAMPLE_BOARD_CONFIGS } from "@/(shared)/lib/github/github-sample-reposi
 import type { RunRecord } from "@/(shared)/mappers/run.mapper";
 import { isoBefore, NOW, runFixture, TEN_MINUTES_MS } from "./runnerFixtures";
 
-const { store, fake, local, executorsMock, listActiveMock, reconcileMock } =
-    vi.hoisted(() => ({
-        listActiveMock: vi.fn(),
-        reconcileMock: vi.fn(),
-        store: {
-            runs: [] as RunRecord[],
-            closed: [] as { id: string; endReason: string }[],
-        },
-        fake: {
-            kind: "fake",
-            dispatch: vi.fn(),
-            cancel: vi.fn(),
-            collect: vi.fn(),
-        },
-        local: { kind: "local", dispatch: vi.fn(), cancel: vi.fn() },
-        executorsMock: vi.fn(),
-    }));
+const {
+    store,
+    fake,
+    local,
+    cloud,
+    executorsMock,
+    listActiveMock,
+    reconcileMock,
+    setSessionUrlMock,
+} = vi.hoisted(() => ({
+    setSessionUrlMock: vi.fn(),
+    cloud: { kind: "cloud", dispatch: vi.fn(), cancel: vi.fn() },
+    listActiveMock: vi.fn(),
+    reconcileMock: vi.fn(),
+    store: {
+        runs: [] as RunRecord[],
+        closed: [] as { id: string; endReason: string }[],
+    },
+    fake: {
+        kind: "fake",
+        dispatch: vi.fn(),
+        cancel: vi.fn(),
+        collect: vi.fn(),
+    },
+    local: { kind: "local", dispatch: vi.fn(), cancel: vi.fn() },
+    executorsMock: vi.fn(),
+}));
 
 vi.mock("@/(shared)/lib/board-notifications", () => ({
     notifyStageResult: vi.fn(),
@@ -49,6 +59,7 @@ vi.mock("@/(shared)/repositories/run.repository", () => ({
             return Promise.resolve(store.runs.filter((run) => run.active));
         },
         reconcileActiveCount: (...args: unknown[]) => reconcileMock(...args),
+        setSessionUrl: (...args: unknown[]) => setSessionUrlMock(...args),
         finishOnCard: (input: {
             runId: string;
             close: { endReason: string };
@@ -108,7 +119,7 @@ vi.mock("@/(shared)/lib/pull-request/pull-request-open", () => ({
 
 vi.mock("@/(shared)/lib/orchestrator/executor", () => ({
     getStageExecutor: (kind: string) =>
-        ({ fake, local })[kind as "fake" | "local"] ?? null,
+        ({ fake, local, cloud })[kind as "fake" | "local" | "cloud"] ?? null,
 }));
 
 vi.mock("@/(shared)/lib/orchestrator/executor-choice", () => ({
@@ -143,6 +154,8 @@ beforeEach(() => {
         fake.dispatch,
         fake.collect,
         local.dispatch,
+        cloud.dispatch,
+        setSessionUrlMock,
         executorsMock,
         listActiveMock,
         reconcileMock,
@@ -207,7 +220,8 @@ describe("promotion picks the executor of whoever triggered", () => {
         expect(executorsMock).toHaveBeenCalledWith(
             [expect.objectContaining({ id: "q" })],
             board.config,
-            NOW
+            NOW,
+            board.id
         );
         expect(store.closed).toEqual([{ id: "q", endReason: "no_runner" }]);
         expect(local.dispatch).not.toHaveBeenCalled();
@@ -324,6 +338,82 @@ describe("promotion picks the executor of whoever triggered", () => {
             expect.objectContaining({ runId: "q2" })
         );
         expect(store.closed).toEqual([]);
+    });
+});
+
+describe("dispatch of a cloud run", () => {
+    const queuedCloudRun = () => [
+        runFixture({
+            id: "q",
+            status: "queued",
+            executor: null,
+            startedAt: null,
+        }),
+    ];
+
+    beforeEach(() => {
+        executorsMock.mockResolvedValue(
+            new Map([["q", { ok: true, executor: "cloud" }]])
+        );
+    });
+
+    it("keeps the session url on the run and leaves it running", async () => {
+        store.runs = queuedCloudRun();
+        cloud.dispatch.mockResolvedValue({
+            ok: true,
+            sessionUrl: "https://claude.ai/code/session_1",
+        });
+
+        await tick(board, NOW);
+
+        expect(setSessionUrlMock).toHaveBeenCalledWith(
+            "q",
+            "https://claude.ai/code/session_1"
+        );
+        expect(store.closed).toEqual([]);
+    });
+
+    it("does not write a session url the executor did not return", async () => {
+        store.runs = queuedCloudRun();
+        cloud.dispatch.mockResolvedValue({ ok: true, sessionUrl: null });
+
+        await tick(board, NOW);
+
+        expect(setSessionUrlMock).not.toHaveBeenCalled();
+        expect(store.closed).toEqual([]);
+    });
+
+    it.each(["cloud_unauthorized", "cloud_rate_limited"] as const)(
+        "ends the run with the %s the executor reports",
+        async (endReason) => {
+            store.runs = queuedCloudRun();
+            cloud.dispatch.mockResolvedValue({
+                ok: false,
+                reason: "x",
+                endReason,
+            });
+
+            await tick(board, NOW);
+
+            expect(store.closed).toEqual([{ id: "q", endReason }]);
+        }
+    );
+
+    it("ends as dispatch_failed when the executor gives no reason or throws", async () => {
+        store.runs = queuedCloudRun();
+        cloud.dispatch.mockResolvedValueOnce({ ok: false, reason: "x" });
+        await tick(board, NOW);
+        expect(store.closed).toEqual([
+            { id: "q", endReason: "dispatch_failed" },
+        ]);
+
+        store.runs = queuedCloudRun();
+        store.closed = [];
+        cloud.dispatch.mockRejectedValueOnce(new Error("boom"));
+        await tick(board, NOW);
+        expect(store.closed).toEqual([
+            { id: "q", endReason: "dispatch_failed" },
+        ]);
     });
 });
 

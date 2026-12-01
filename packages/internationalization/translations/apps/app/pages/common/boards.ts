@@ -251,6 +251,10 @@ export const commonBoardsPageTranslations = {
                         "Você não tem credencial que sirva a {column}. Veja Minhas credenciais.",
                     runnerOutdated:
                         "O runner desta máquina está desatualizado. Rode `pnpm --filter runner install-bin`.",
+                    cloudUnauthorized:
+                        "A tarefa agendada de {column} recusou o disparo. Troque o token em Minhas credenciais.",
+                    cloudRateLimited:
+                        "A tarefa agendada de {column} passou do limite de disparos por hora. Rode de novo mais tarde.",
                     awaitingApproval: "Plano pronto · aguarda sua aprovação",
                     awaitingMerge: "Aguardando o merge",
                 },
@@ -652,6 +656,10 @@ export const commonBoardsPageTranslations = {
                         "Nenhuma credencial sua serve a esta etapa. Veja Minhas credenciais.",
                     runner_outdated:
                         "O runner desta máquina está desatualizado. Rode `pnpm --filter runner install-bin`.",
+                    cloud_unauthorized:
+                        "A tarefa agendada recusou o disparo. Troque o token em Minhas credenciais.",
+                    cloud_rate_limited:
+                        "A tarefa agendada passou do limite de disparos por hora. Rode de novo mais tarde.",
                 },
                 decided: "Já decididas",
             },
@@ -1244,7 +1252,7 @@ export const commonBoardsPageTranslations = {
             cloud: {
                 title: "Nuvem: tarefas agendadas por etapa",
                 description:
-                    "Uma tarefa agendada do Claude Code, com gatilho de API, para cada etapa. O board guarda a URL e o token cifrados. Por enquanto as etapas rodam só no runner local.",
+                    "Uma tarefa agendada do Claude Code, com gatilho de API, para cada etapa. Quando você não tem runner online, a etapa roda nela, com o notebook fechado. O board guarda a URL e o token cifrados.",
                 disabled: "O cadastro na nuvem está desligado neste ambiente.",
                 columns: {
                     stage: "Etapa",
@@ -1257,6 +1265,26 @@ export const commonBoardsPageTranslations = {
                     saved: "Cadastrada",
                     missing: "Não cadastrada",
                     localOnly: "Só no runner local",
+                    rejected: "Recusada",
+                },
+                tokenRejected: "recusado em {date}",
+                guide: {
+                    title: "Como criar a tarefa agendada",
+                    steps: {
+                        create: "Em claude.ai/code, crie uma tarefa agendada com o repositório deste board.",
+                        prompt: "Cole o prompt abaixo. Ele vale para todas as etapas.",
+                        model: "Escolha o modelo da sessão (Sonnet basta). O modelo de cada etapa vai para o subagente.",
+                        environment:
+                            "No ambiente, use .kanban/setup.sh como script de setup e libere o domínio {host} no acesso de rede. Sem um browser no ambiente, a etapa de teste falha na validação visual; rode-a no runner local.",
+                        trigger:
+                            "Adicione o gatilho de API, gere o token e cadastre a Fire URL e o token na linha da etapa. Pode repetir a mesma tarefa em várias etapas.",
+                    },
+                    hostUnknown: "da API do board",
+                    promptLabel: "Prompt da tarefa",
+                    copy: "Copiar prompt",
+                    copied: "Prompt copiado",
+                    copyFailed: "Não foi possível copiar",
+                    copyAria: "Copiar o prompt da tarefa agendada",
                 },
                 localOnlyHint: "o board.yml não permite nuvem",
                 urlHint: "…/routines/••••{last4}",

@@ -147,6 +147,28 @@ describe("cardRunReason", () => {
         );
     });
 
+    it("names the column whose scheduled task refused or hit the hourly limit", () => {
+        const column = RUN_CONFIG.stages.find(
+            (stage) => stage.key === "analyze"
+        )?.column;
+        const reason = (
+            endReason: "cloud_unauthorized" | "cloud_rate_limited"
+        ) =>
+            reasonOf(
+                runCard("c", {
+                    state: "failed",
+                    lastRun: lastRun({ endReason }),
+                })
+            );
+
+        expect(reason("cloud_unauthorized")).toBe(
+            `A tarefa agendada de ${column} recusou o disparo. Troque o token em Minhas credenciais.`
+        );
+        expect(reason("cloud_rate_limited")).toBe(
+            `A tarefa agendada de ${column} passou do limite de disparos por hora. Rode de novo mais tarde.`
+        );
+    });
+
     it("names the turn limit of the board", () => {
         expect(
             reasonOf(

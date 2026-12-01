@@ -80,7 +80,10 @@ async function checkCycle(
         now,
         firstStage === undefined
             ? undefined
-            : stageRunnersOf(board.config, firstStage)
+            : stageRunnersOf(board.config, firstStage),
+        firstStage === undefined
+            ? undefined
+            : { boardId: board.id, stageKey: firstStage }
     );
     if (!choice.ok) {
         return choice.refusal === "stage_not_served"

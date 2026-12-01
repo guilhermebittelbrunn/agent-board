@@ -54,7 +54,8 @@ export async function resolveConflictsAutomatically(
     const choice = await chooseExecutorFor(
         pullRequest.dispatchAs.userId,
         now,
-        stageRunnersOf(board.config, stage.key)
+        stageRunnersOf(board.config, stage.key),
+        { boardId: board.id, stageKey: stage.key }
     );
     if (!choice.ok) {
         return false;

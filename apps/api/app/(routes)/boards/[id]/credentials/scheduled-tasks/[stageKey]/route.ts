@@ -1,4 +1,4 @@
-import { stageAcceptsRunner } from "@repo/kanban-contract";
+import { stageAcceptsRunner, stageRunnersOf } from "@repo/kanban-contract";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import { logEvent } from "@repo/shared/utils/helpers/log";
 import { credentialsKey } from "@/(shared)/lib/credentials/credentials-key";
@@ -25,9 +25,7 @@ export const PUT = requireBoardApi<ScheduledTaskRouteParams>(
                 HTTP_STATUS.SERVICE_UNAVAILABLE
             );
         }
-        const stage = ctx.board.config.stages.find(
-            (item) => item.key === ctx.params.stageKey
-        );
+        const stage = stageRunnersOf(ctx.board.config, ctx.params.stageKey);
         if (!stage) {
             return errorResponse(
                 "CREDENTIAL_STAGE_NOT_FOUND",
@@ -52,14 +50,14 @@ export const PUT = requireBoardApi<ScheduledTaskRouteParams>(
         const saved = await credentialRepository.saveScheduledTask({
             boardId: ctx.board.id,
             userId: ctx.profile.id,
-            stageKey: stage.key,
+            stageKey: ctx.params.stageKey,
             task: parsed.value,
             key,
             now: new Date(),
         });
         logEvent("credential", "saved", {
             boardId: ctx.board.id,
-            stageKey: stage.key,
+            stageKey: ctx.params.stageKey,
         });
         return Response.json({ data: toScheduledTaskCredentialDTO(saved) });
     }

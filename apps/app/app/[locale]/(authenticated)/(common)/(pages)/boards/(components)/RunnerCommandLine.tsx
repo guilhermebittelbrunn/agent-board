@@ -27,10 +27,12 @@ export function RunnerCommandLine({
     command,
     boardsDictionary,
     labels,
+    multiline = false,
 }: {
     command: string;
     boardsDictionary: BoardsDictionary;
     labels?: CommandLineLabels;
+    multiline?: boolean;
 }) {
     const registerCopy = boardsDictionary.credentials.register;
     const copyLabels = labels ?? {
@@ -58,9 +60,19 @@ export function RunnerCommandLine({
     }[copyState];
 
     return (
-        <div className="flex min-w-0 items-center gap-1 rounded-md border bg-muted/60 py-1 pr-1 pl-3">
+        <div
+            className={cn(
+                "flex min-w-0 gap-1 rounded-md border bg-muted/60 py-1 pr-1 pl-3",
+                multiline ? "items-start" : "items-center"
+            )}
+        >
             <code
-                className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap rounded-xs py-1 font-mono text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className={cn(
+                    "min-w-0 flex-1 rounded-xs py-1 font-mono text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    multiline
+                        ? "max-h-64 overflow-y-auto whitespace-pre-wrap break-words"
+                        : "overflow-x-auto whitespace-nowrap"
+                )}
                 // biome-ignore lint/a11y/noNoninteractiveTabindex: on a narrow screen the command scrolls sideways, and only a focusable box can be scrolled from the keyboard.
                 tabIndex={0}
                 translate="no"

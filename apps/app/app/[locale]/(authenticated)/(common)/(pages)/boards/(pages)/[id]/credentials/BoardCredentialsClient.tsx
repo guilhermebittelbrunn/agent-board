@@ -190,6 +190,7 @@ export function BoardCredentialsClient() {
                             </div>
                         </aside>
                         <ScheduledTaskSection
+                            apiUrl={API_URL}
                             board={board}
                             boardsDictionary={boardsDictionary}
                         />

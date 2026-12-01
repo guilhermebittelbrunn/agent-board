@@ -28,7 +28,8 @@ export const POST = requireBoardApi<CardRouteParams>(
         const choice = await chooseExecutorFor(
             ctx.profile.id,
             new Date(),
-            stageRunnersOf(ctx.board.config, parsed.value.stageKey)
+            stageRunnersOf(ctx.board.config, parsed.value.stageKey),
+            { boardId: ctx.board.id, stageKey: parsed.value.stageKey }
         );
         if (!choice.ok) {
             return choice.refusal === "stage_not_served"

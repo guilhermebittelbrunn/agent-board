@@ -19,6 +19,7 @@ import {
     lastRunOf,
     newRunFor,
     type OrchestratorRefusal,
+    promotedPhase,
     type RunClose,
     startOf,
     type TriggerPlan,
@@ -113,10 +114,9 @@ const queuedRun = (id: string, notBefore: Date | null): CardActiveRun => ({
     notBefore: notBefore?.toISOString() ?? null,
 });
 
-/** A local run waits for a runner to claim it; the board's own executor starts right away. */
 const promotedRun = (run: RunRecord): CardActiveRun => ({
     id: run.id,
-    phase: run.executor === "fake" ? "running" : "waiting_runner",
+    phase: promotedPhase(run.executor),
     runnerName: null,
     claimedAt: null,
     startedAt: run.startedAt,
@@ -264,6 +264,13 @@ class RunRepository extends BaseRepository<RunRecord> {
                 return { ok: true, expiresAt: run.deadlineAt };
             }
         );
+    }
+
+    async setSessionUrl(runId: string, sessionUrl: string): Promise<void> {
+        if (!isUsableDocumentId(runId)) {
+            return;
+        }
+        await this.update({ id: runId, sessionUrl });
     }
 
     async enqueueOnCard(

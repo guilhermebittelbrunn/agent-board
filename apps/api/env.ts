@@ -26,6 +26,9 @@ export const env = createEnv({
         GITHUB_APP_PRIVATE_KEY: z.string().optional(),
         GITHUB_WEBHOOK_SECRET: z.string().optional(),
         CREDENTIALS_ENCRYPTION_KEY: z.string().optional(),
+        // Public origin of this API as a cloud session reaches it. Without it the cloud
+        // executor stays off and stages run as before.
+        API_PUBLIC_URL: z.url().optional(),
     },
     // Redeclared even though `core()` already provides it: `skipValidation` makes
     // createEnv answer with this module's own `runtimeEnv` and drop everything inherited,
@@ -47,6 +50,7 @@ export const env = createEnv({
         GITHUB_WEBHOOK_SECRET: process.env.GITHUB_WEBHOOK_SECRET || undefined,
         CREDENTIALS_ENCRYPTION_KEY:
             process.env.CREDENTIALS_ENCRYPTION_KEY || undefined,
+        API_PUBLIC_URL: process.env.API_PUBLIC_URL || undefined,
         NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
     },
     skipValidation: process.env.NODE_ENV === "development",

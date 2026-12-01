@@ -181,6 +181,8 @@ describe("isRetryableFailure", () => {
             "turn_limit",
             "no_credential",
             "runner_outdated",
+            "cloud_unauthorized",
+            "cloud_rate_limited",
             "stopped",
         ] as const) {
             expect(isRetryableFailure("failed", endReason)).toBe(false);

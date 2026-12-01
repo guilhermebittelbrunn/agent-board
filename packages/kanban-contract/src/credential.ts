@@ -72,15 +72,20 @@ export function chooseStageExecutor(input: {
     hasOnlineRunner: boolean;
     /** An online runner exists, but none of them knows the kind of run. */
     hasOutdatedRunner?: boolean;
+    /** The person registered a scheduled task for this stage and the board can reach the cloud. */
+    hasCloudTask?: boolean;
     emulated: boolean;
 }): StageExecutorChoice {
     const acceptsLocal = input.stageRunners.includes("local");
+    const acceptsCloud = input.stageRunners.includes("cloud");
     if (acceptsLocal && input.hasOnlineRunner) {
         return { ok: true, executor: "local" };
     }
-    const fakeServes = acceptsLocal || input.stageRunners.includes("cloud");
-    if (input.emulated && fakeServes) {
+    if (input.emulated && (acceptsLocal || acceptsCloud)) {
         return { ok: true, executor: "fake" };
+    }
+    if (acceptsCloud && input.hasCloudTask) {
+        return { ok: true, executor: "cloud" };
     }
     if (!acceptsLocal) {
         return { ok: false, refusal: "stage_not_served" };
