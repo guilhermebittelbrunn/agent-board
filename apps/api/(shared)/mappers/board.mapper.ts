@@ -1,4 +1,10 @@
-import { type BoardConfig, parseBoardConfig } from "@repo/kanban-contract";
+import {
+    type BoardConfig,
+    type BoardFlowOverrides,
+    MAX_STAGE_RETRIES,
+    parseBoardConfig,
+    resolveFlowSettings,
+} from "@repo/kanban-contract";
 import type {
     BoardBacklogSyncDTO,
     BoardConfigSourceDTO,
@@ -26,6 +32,7 @@ export type BoardRecordInput = Omit<
     | "backlogSync"
     | "stageSettings"
     | "discoverySettings"
+    | "flowSettings"
 > & {
     configSource: Omit<BoardConfigSourceDTO, "readAt"> & { readAt: Date };
 };
@@ -182,6 +189,25 @@ export function toDiscoverySettings(value: unknown): BoardDiscoverySettingsDTO {
     return { webSearch: asRecord(value).webSearch !== false };
 }
 
+/** A stored value outside what the schema accepts reads as no override. */
+export function toFlowOverrides(value: unknown): BoardFlowOverrides {
+    const stored = asRecord(value);
+    const retries = stored.maxStageRetries;
+    return {
+        maxStageRetries:
+            typeof retries === "number" &&
+            Number.isInteger(retries) &&
+            retries >= 0 &&
+            retries <= MAX_STAGE_RETRIES
+                ? retries
+                : null,
+        autoResolveConflicts:
+            typeof stored.autoResolveConflicts === "boolean"
+                ? stored.autoResolveConflicts
+                : null,
+    };
+}
+
 class BoardMapper extends Mapper<BoardFirestoreRow, BoardDTO> {
     toDTO(row: BoardFirestoreRow): BoardDTO {
         const { id, ...record } = row;
@@ -212,6 +238,10 @@ class BoardMapper extends Mapper<BoardFirestoreRow, BoardDTO> {
             backlogSync: toBacklogSync(record.backlogSync),
             stageSettings: toStageSettings(record.stageSettings, config),
             discoverySettings: toDiscoverySettings(record.discoverySettings),
+            flowSettings: resolveFlowSettings(
+                config,
+                toFlowOverrides(record.flowSettings)
+            ),
             createdAt: normalizeFirestoreInstant(record.createdAt),
             updatedAt: normalizeFirestoreInstant(record.updatedAt),
             deletedAt:

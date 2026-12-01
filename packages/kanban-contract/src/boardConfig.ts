@@ -6,8 +6,8 @@ const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const SLUG_PLACEHOLDER = "{slug}";
 const DEFAULT_MAX_REWORK_LOOPS = 2;
 const MAX_REWORK_LOOPS = 5;
-const DEFAULT_MAX_STAGE_RETRIES = 1;
-const MAX_STAGE_RETRIES = 3;
+export const DEFAULT_MAX_STAGE_RETRIES = 2;
+export const MAX_STAGE_RETRIES = 3;
 const DEFAULT_MAX_TURNS_PER_STAGE = 200;
 export const DEFAULT_STAGE_TIMEOUT_MINUTES = 45;
 export const MIN_STAGE_TIMEOUT_MINUTES = 5;
@@ -56,6 +56,8 @@ export type PullRequestMergeMethod =
 export const stagePullRequestSchema = z.object({
     draft: z.boolean().default(true),
     mergeMethod: z.enum(PULL_REQUEST_MERGE_METHODS).default("merge"),
+    /** The board runs the stage's `onConflict` by itself when the pull request conflicts with the base. */
+    autoResolveConflicts: z.boolean().default(true),
 });
 
 export const stageConfigSchema = z.object({

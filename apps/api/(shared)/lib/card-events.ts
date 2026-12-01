@@ -97,7 +97,11 @@ export function agentEventFromTool(
                 write: {
                     ...base,
                     type: "artifact",
-                    artifact: { path, commitSha: event.input.commitSha },
+                    artifact: {
+                        kind: "file",
+                        path,
+                        commitSha: event.input.commitSha,
+                    },
                 },
             };
         }

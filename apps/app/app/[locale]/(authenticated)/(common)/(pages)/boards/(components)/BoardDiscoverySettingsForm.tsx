@@ -8,6 +8,7 @@ import { useForm } from "react-hook-form";
 import { Footer } from "@/shared/components/ui/Footer";
 import { SettingsSection } from "@/shared/components/ui/SettingsSection";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
+import { SettingsHelp } from "./SettingsHelp";
 
 type DiscoverySettingsFormValues = { webSearch: boolean };
 
@@ -56,6 +57,7 @@ export function BoardDiscoverySettingsForm({
             }
             title={specsCopy.title}
         >
+            <SettingsHelp>{boardsDictionary.settings.help.specs}</SettingsHelp>
             <Form {...form}>
                 <form
                     className="flex flex-col gap-4"

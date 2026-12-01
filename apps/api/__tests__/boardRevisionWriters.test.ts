@@ -14,12 +14,14 @@ const CARD_WRITERS = [
     "(shared)/repositories/card.repository.ts",
     "(shared)/repositories/card-event.repository.ts",
     "(shared)/repositories/run.repository.ts",
+    "(shared)/repositories/runner.repository.ts",
 ];
 const REVISION_WRITERS = [
     "(shared)/repositories/card.repository.ts",
     "(shared)/repositories/card-event.repository.ts",
     "(shared)/repositories/run.repository.ts",
     "(shared)/repositories/cycle.repository.ts",
+    "(shared)/repositories/runner.repository.ts",
 ];
 
 function sourceFiles(dir: string): string[] {

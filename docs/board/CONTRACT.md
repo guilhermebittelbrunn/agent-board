@@ -23,6 +23,7 @@ Quando o `run` fecha (`complete_stage`, parada, tempo limite ou falha no despach
 | Rota | O que faz |
 |------|-----------|
 | `POST /agent/tools/<ferramenta>` | Uma ferramenta por chamada; o corpo é a entrada dela. Responde `200 { "data": … }` ou `{ "error": { "code" } }` |
+| `POST /agent/artifacts` | Envia um print da etapa ao card do `run` em `multipart/form-data`. Detalhes em [Prints da etapa](#prints-da-etapa) |
 | `POST /mcp` | Servidor MCP `kanban` em Streamable HTTP: uma mensagem JSON-RPC por POST, resposta `application/json`, sem sessão e sem SSE |
 | `GET /mcp`, `DELETE /mcp` | `405`: não há stream avulso nem sessão para encerrar |
 
@@ -97,10 +98,48 @@ Os tipos estão em `packages/kanban-contract/src/agentResults.ts`.
 | `AGENT_PROPOSAL_REPEATED` | 409 | `propose_spec` com slug ou título que repete uma proposta da descoberta ou uma já decidida no board |
 | `AGENT_PROPOSAL_EVIDENCE_NOT_ALLOWED` | 422 | `propose_spec` com evidência `web` numa descoberta sem `web` nas fontes |
 | `AGENT_ATTACHMENT_NOT_FOUND` | 404 | `get_attachment` com id que não está no pedido do card, ou objeto que sumiu do bucket |
-| `STORAGE_NOT_CONFIGURED` | 503 | `get_attachment` sem Cloud Storage configurado |
+| `STORAGE_NOT_CONFIGURED` | 503 | `get_attachment` ou `POST /agent/artifacts` sem Cloud Storage configurado |
 | `VALIDATION_FAILED` | 400/413 | Entrada fora do schema ou acima de 100 KiB |
 | `CARD_STAGE_NOT_FOUND`, `CARD_ARTIFACT_PATH_INVALID` | 404, 422 | Etapa fora do `board.yml`; caminho de artefato com `..`, barra inicial ou `\` |
+| `AGENT_ARTIFACT_TOO_LARGE` | 413 | Print acima de 3 MiB em `POST /agent/artifacts` |
+| `AGENT_ARTIFACT_TYPE_NOT_ALLOWED` | 415 | Print que não é PNG, JPEG nem WebP (o tipo vem dos bytes) |
+| `AGENT_ARTIFACT_LIMIT_REACHED` | 409 | O `run` já enviou 12 prints |
+| `UPLOAD_FILE_MISSING`, `UPLOAD_FAILED` | 400, 503 | `POST /agent/artifacts` sem o campo `file`, ou o bucket recusou a gravação |
 | `BOARD_NOT_FOUND`, `CARD_NOT_FOUND`, `DISCOVERY_NOT_FOUND` | 404 | O board, o card ou a descoberta do `run` sumiu |
+
+## Prints da etapa
+
+`POST /agent/artifacts` guarda uma imagem do que a etapa construiu e a mostra no card. Usa o mesmo token de
+execução das ferramentas e vale só para um `run` de card: numa descoberta responde `501 AGENT_TOOL_NOT_AVAILABLE`.
+
+```bash
+curl -sS --fail-with-body -H "Authorization: Bearer $KANBAN_RUN_TOKEN" \
+  -F file=@board-claro.png --form-string stage=test --form-string label="Board, tema claro" \
+  "${KANBAN_API_URL%/}/agent/artifacts"
+```
+
+No runner, o agente não chama o `curl`: a sessão de uma etapa de card recebe no `PATH` o script
+`agent-board-upload <arquivo> [legenda]`, escrito pelo runner na pasta da execução com o endereço do board, o
+token e a etapa embutidos, e liberado na lista de permissões no lugar do `curl`. Assim um conteúdo de card que
+tente desviar o agente não consegue mandar arquivo para outro endereço.
+
+| Campo | Regra |
+|-------|-------|
+| `file` | PNG, JPEG ou WebP até 3 MiB (`ARTIFACT_IMAGE_MAX_BYTES`). O tipo vem dos bytes; um `Content-Type` que os contradiz é recusado. Os metadados (EXIF, texto do PNG) são removidos antes de gravar |
+| `stage` | A etapa do `run`; outra responde `403 AGENT_STAGE_MISMATCH` |
+| `label` | Opcional, até 120 caracteres: a tela e o tema, que aparecem como legenda |
+
+A resposta é `201 { "data": { "eventId" } }`. A imagem vai para o Cloud Storage em
+`boards/<boardId>/cards/<cardId>/artifacts/<eventId>.<ext>` e vira um evento `artifact` com `kind: "image"`
+(o `attach_artifact` grava `kind: "file"`; evento antigo sem `kind` é lido como `file`). Cada `run` envia no
+máximo 12 (`ARTIFACT_IMAGES_PER_STAGE`); a contagem fica no próprio card e é conferida na mesma transação que
+grava o evento. O print mais recente vira a capa do card (`CardDTO.coverImage`), mostrada na visão Lista. O
+app recebe links assinados de leitura que valem 12 horas: `previewUrl` nos eventos e `coverImage.url` no card.
+Os dois são assinados ao responder, nunca gravados.
+
+O corpo vai inteiro numa função serverless, que recusa mais de 4,5 MB antes de o handler rodar; o teto de
+3 MiB deixa folga para o envelope do multipart. O `get_card` continua listando só os arquivos versionados em
+`artifacts`.
 
 ## Relatório da etapa
 
@@ -126,7 +165,7 @@ fala com a API em HTTP; os tipos das respostas estão em `packages/kanban-contra
 | Rota | Autenticação | O que faz |
 |------|--------------|-----------|
 | `POST /runner/register` | o código de registro | `{ code, name }` → `{ runnerId, name, token }`. O código é gerado em "Minhas credenciais", vale 10 minutos e serve uma vez |
-| `POST /runner/claim` | `Bearer kbl_…` | Atualiza o último contato e devolve `{ job }` com o próximo `run` local de quem registrou o runner, ou `{ job: null }` |
+| `POST /runner/claim` | `Bearer kbl_…` | `{ version?, kinds? }` → `{ job }` com o próximo `run` local de quem registrou o runner, de um tipo que está em `kinds`, ou `{ job: null }`. Atualiza o último contato |
 | `POST /runner/runs/<runId>/heartbeat` | `Bearer kbl_…` | `{ turns }` → `{ active }`. `active: false` quer dizer que o `run` foi parado no board e o runner encerra a sessão |
 | `POST /runner/runs/<runId>/finish` | `Bearer kbl_…` | `{ turns, durationMs, exit, sessionId? }`. Libera o runner e grava na linha do tempo quanto a etapa levou. Repetido, não grava nada |
 
@@ -147,12 +186,20 @@ Regras que o board aplica:
 - "Parar" chega à máquina pelo heartbeat, a cada 30 segundos.
 - O `claim` confere o token do runner na própria transação, sobre a mesma leitura do runner; um poll sem trabalho
   custa duas leituras. O runner consulta a cada 30 segundos e passa a 2 minutos depois de 5 minutos sem trabalho.
+- No corpo do `claim` o runner diz a versão e os tipos de `run` que sabe rodar (`card`, `discovery`). O board grava
+  os dois no runner só quando mudam e só entrega `run` de um tipo da lista. Um runner anterior a esse corpo manda
+  `{}` e conta como `kinds: ["card"]`: uma descoberta espera por um runner que saiba rodá-la.
+- Quando o runner pega o `run`, o card passa de "esperando runner" para "rodando" (`activeRun.phase`) com o nome do
+  runner, na mesma transação.
+- Uma nova tentativa automática só é entregue depois do `notBefore` dela, e os 4 minutos sem runner contam a partir
+  dele.
 
 O que o runner faz por `run`: clona ou atualiza o repositório, cria um worktree na branch do card, avisa o início com
 `post_update`, roda `environment.install`, roda `claude -p "<comando> <slug> --board <card>"` (com `--cycle <ciclo>` no fim quando o `run` é de um ciclo) com o modelo, o esforço e
 o limite de turnos da etapa, e conta os turnos da sessão principal. Quando a sessão termina sem ter fechado a etapa
 (Ctrl+C, limite de turnos, erro ou saída sem `complete_stage`), o runner chama `complete_stage` com `failed` e o
-motivo. Se o agente já tinha fechado, essa chamada volta `{ "ignored": true }`. Parada no board e prazo vencido são
+motivo. Um trabalho que a versão do runner não sabe validar é recusado antes do git, com `runnerExit: "rejected"`, e o
+board registra `runner_outdated`, que não repete sozinho. Se o agente já tinha fechado, essa chamada volta `{ "ignored": true }`. Parada no board e prazo vencido são
 fechados pelo próprio board. Por último, `finish`, e o worktree é apagado. Um `finish` com `exit: "deadline"` de um
 `run` de ciclo faz o board aplicar o prazo na hora, para o ciclo seguir sem ninguém abrir a tela.
 

@@ -40,25 +40,43 @@ const WEB_TOOLS = ["WebSearch", "WebFetch"];
 
 /**
  * What board mode needs whatever the repository allows: the tools of the `kanban` server the
- * runner itself configures, and committing and pushing the card's branch at the end of every
- * stage. A repository's allow list rarely names either, and without them the session can
- * neither read its card nor close it.
+ * runner itself configures, bringing the base into the card's branch, and committing and pushing
+ * that branch at the end of every stage. A repository's allow list rarely names these, and
+ * without them the session can neither read its card, merge the base nor close the stage.
  */
 export function boardModeTools(
-    job: Pick<RunnerJob, "branch" | "kind" | "discovery">
+    job: Pick<RunnerJob, "branch" | "kind" | "discovery" | "repository">
 ): string[] {
     if (job.kind === "discovery") {
         return job.discovery?.webSearch
             ? ["mcp__kanban", ...WEB_TOOLS]
             : ["mcp__kanban"];
     }
+    const base = job.repository.baseBranch;
     return [
         "mcp__kanban",
+        `Bash(${UPLOAD_COMMAND}:*)`,
         "Bash(git add:*)",
         "Bash(git commit:*)",
         "Bash(git push)",
         `Bash(git push origin ${job.branch})`,
         `Bash(git push -u origin ${job.branch})`,
+        ...baseMergeTools(base),
+    ];
+}
+
+/**
+ * The exact commands the board-mode rule and `/resolve-conflicts` run to bring the base into the
+ * card's branch at the start of a stage. Only these: a broader `git merge:*` would let a session
+ * merge any branch into the card's.
+ */
+function baseMergeTools(base: string): string[] {
+    return [
+        "Bash(git pull --ff-only)",
+        "Bash(git fetch origin)",
+        `Bash(git fetch origin ${base})`,
+        `Bash(git merge --no-edit origin/${base})`,
+        "Bash(git merge --abort)",
     ];
 }
 
@@ -171,6 +189,51 @@ function withGitConfig(
         GIT_CONFIG_COUNT: String(index + 1),
         [`GIT_CONFIG_KEY_${index}`]: key,
         [`GIT_CONFIG_VALUE_${index}`]: value,
+    };
+}
+
+export const UPLOAD_COMMAND = "agent-board-upload";
+
+function shellQuote(value: string): string {
+    return `'${value.replaceAll("'", "'\\''")}'`;
+}
+
+/**
+ * Sends a screenshot of the stage to the card. Allowing `curl` itself would let a session
+ * steered by card content post files to any host; this script has the board's address, the
+ * run's token and the stage written in, so the one thing the agent chooses is the file. The
+ * API keeps only PNG, JPEG or WebP, checked from the bytes. The caption goes as
+ * `--form-string`: with `-F`, a value starting with `@` or `<` would make curl read a file.
+ */
+export function uploadScript(
+    apiUrl: string,
+    runToken: string,
+    stageKey: string
+): string {
+    const endpoint = `${apiUrl.replace(TRAILING_SLASH, "")}/agent/artifacts`;
+    return [
+        "#!/bin/sh",
+        "set -eu",
+        'if [ "$#" -lt 1 ] || [ "$#" -gt 2 ]; then',
+        `    echo "uso: ${UPLOAD_COMMAND} <arquivo.png> [legenda]" >&2`,
+        "    exit 2",
+        "fi",
+        'case "$1" in *";"*|*","*) echo "nome de arquivo com ; ou , não é aceito" >&2; exit 2;; esac',
+        `exec curl -sS --fail-with-body -H ${shellQuote(`Authorization: Bearer ${runToken}`)} \\`,
+        `    -F "file=@$1" --form-string ${shellQuote(`stage=${stageKey}`)} --form-string "label=\${2:-}" \\`,
+        `    ${shellQuote(endpoint)}`,
+        "",
+    ].join("\n");
+}
+
+/** Puts the run's own bin folder, where the upload script lives, ahead of the person's PATH. */
+export function withRunBin(
+    env: NodeJS.ProcessEnv,
+    binDir: string
+): NodeJS.ProcessEnv {
+    return {
+        ...env,
+        PATH: env.PATH ? `${binDir}${path.delimiter}${env.PATH}` : binDir,
     };
 }
 

@@ -7,6 +7,7 @@ import {
 import type { BoardDTO, CardEventDTO } from "@repo/sdk/src/types";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import { logEvent } from "@repo/shared/utils/helpers/log";
+import { notifyPullRequest } from "@/(shared)/lib/board-notifications";
 import {
     type GithubClient,
     type GithubPullRequest,
@@ -283,6 +284,9 @@ export async function ensurePullRequest(input: {
         pullRequestError: null,
     }));
     await appendBoardUpdate(card, openedText(opened));
+    if (stored !== null) {
+        await notifyPullRequest("pr_opened", board, stored, pullRequest);
+    }
     return stored === null
         ? { ok: false, code: "CARD_NOT_FOUND", status: HTTP_STATUS.NOT_FOUND }
         : { ok: true, card: stored };

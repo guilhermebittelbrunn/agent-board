@@ -14,9 +14,12 @@ import type { RunnerRegistrationDTO } from "@repo/sdk/src/types";
 import { ChevronDownIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { useFormatDisplayDateTime } from "@/shared/lib/formatDisplayDateTime";
+import {
+    RUNNER_SETUP_COMMANDS,
+    runnerRegisterCommand,
+} from "@/shared/lib/runnerCommands";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import { RunnerCommandLine } from "./RunnerCommandLine";
-import { RUNNER_SETUP_COMMANDS, runnerRegisterCommand } from "./runnerCommands";
 
 const FIRST_STEPS_COUNT = 2;
 

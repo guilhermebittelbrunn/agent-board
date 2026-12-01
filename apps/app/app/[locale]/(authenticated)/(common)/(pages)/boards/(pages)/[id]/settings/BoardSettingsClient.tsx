@@ -14,11 +14,13 @@ import { SettingsSection } from "@/shared/components/ui/SettingsSection";
 import { useFormatDisplayDateTime } from "@/shared/lib/formatDisplayDateTime";
 import { COMMON_ROUTES } from "../../../../../paths";
 import { BoardDiscoverySettingsForm } from "../../../(components)/BoardDiscoverySettingsForm";
+import { BoardFlowSettingsForm } from "../../../(components)/BoardFlowSettingsForm";
 import { BoardReloadResult } from "../../../(components)/BoardReloadResult";
 import { BoardSectionNav } from "../../../(components)/BoardSectionNav";
 import { BoardStageSettingsForm } from "../../../(components)/BoardStageSettingsForm";
 import { BoardStagesTable } from "../../../(components)/BoardStagesTable";
 import { fillMessage } from "../../../(components)/boardConfigIssueMessage";
+import { SettingsHelp } from "../../../(components)/SettingsHelp";
 import { shortSha } from "../../../(components)/shortSha";
 import { useBoardCrud } from "../../../(hooks)/useBoardCrud";
 import { useFindBoardById } from "../../../(hooks)/useFindBoardById";
@@ -56,6 +58,7 @@ export function BoardSettingsClient() {
         reloadBoardMutation,
         updateStageSettingsMutation,
         updateDiscoverySettingsMutation,
+        updateFlowSettingsMutation,
     } = useBoardCrud();
     const formatDateTime = useFormatDisplayDateTime();
     const { dictionary, locale } = getDictionary();
@@ -121,6 +124,9 @@ export function BoardSettingsClient() {
                             })}
                             title={settingsCopy.sourceTitle}
                         >
+                            <SettingsHelp>
+                                {settingsCopy.help.source}
+                            </SettingsHelp>
                             <div className="flex flex-wrap items-center justify-between gap-3">
                                 <code
                                     className="min-w-0 break-all rounded-sm bg-muted px-2 py-1 font-mono text-[13px]"
@@ -148,6 +154,9 @@ export function BoardSettingsClient() {
                             ) : null}
                         </SettingsSection>
                         <SettingsSection title={settingsCopy.stagesTitle}>
+                            <SettingsHelp>
+                                {settingsCopy.help.stages}
+                            </SettingsHelp>
                             <BoardStagesTable
                                 boardsDictionary={boardsDictionary}
                                 config={board.config}
@@ -160,6 +169,18 @@ export function BoardSettingsClient() {
                             isSaving={updateStageSettingsMutation.isPending}
                             onSave={(body) =>
                                 updateStageSettingsMutation.mutateAsync({
+                                    id: board.id,
+                                    body,
+                                })
+                            }
+                        />
+                        <BoardFlowSettingsForm
+                            board={board}
+                            boardsDictionary={boardsDictionary}
+                            canEdit={canReload}
+                            isSaving={updateFlowSettingsMutation.isPending}
+                            onSave={(body) =>
+                                updateFlowSettingsMutation.mutateAsync({
                                     id: board.id,
                                     body,
                                 })

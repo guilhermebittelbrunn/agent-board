@@ -21,6 +21,13 @@ const { cardStore, getGithubClientMock, listEventsMock, appendMock, envMock } =
         envMock: { NEXT_PUBLIC_APP_URL: undefined as string | undefined },
     }));
 
+vi.mock("@/(shared)/lib/board-notifications", () => ({
+    notifyStageResult: vi.fn(),
+    notifyDiscoveryFinished: vi.fn(),
+    notifyCycleFinished: vi.fn(),
+    notifyPullRequest: vi.fn(),
+}));
+
 vi.mock("@/env", () => ({ env: envMock }));
 
 vi.mock("@/(shared)/lib/github/github-client", () => ({

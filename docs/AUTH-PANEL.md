@@ -48,7 +48,13 @@ resolve o papel efetivo com `resolveBoardAccess`. Os cabeçalhos aceitos pelo CO
 - remove o header só quando o servidor diz que não há sessão (`actorUid === null`), nunca enquanto o token
   ainda está a caminho;
 - expõe `useSdkAuthorized()`, que o `useAuthorizedQuery` usa para segurar as queries até o token existir.
-  Uma request antes do token volta 401 e o React Query guarda a falha.
+  Uma request antes do token volta 401 e o React Query guarda a falha;
+- instala, com sessão, o `apiClient.setAuthTokenProvider(getIdToken)`. O token escrito no render é só o
+  primeiro valor: o ID token vale 1 hora e o Firebase o renova por um timer que atrasa com a aba em segundo
+  plano ou o notebook suspenso. Antes de cada request, o interceptor pede ao Firebase o token atual, que
+  vem do cache enquanto vale. Uma resposta `401 AUTH_INVALID_TOKEN` é repetida uma vez depois de forçar a
+  renovação. Sem isso, a primeira tela aberta depois de um tempo parado mostrava "Sessão inválida ou
+  expirada" e só voltava ao recarregar.
 
 O `apiClient` é um singleton de processo. No servidor, o token nunca é escrito nele: Server Components
 usam o cliente por request de `lib/server/apiServerClient.ts`, e o prefetch das telas usa esse cliente.

@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { latestArtifacts } from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/latestArtifacts";
-import { artifactAt, updateAt } from "./cardEventFixtures";
+import {
+    artifactImages,
+    latestArtifacts,
+} from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/latestArtifacts";
+import { artifactAt, imageAt, updateAt } from "./cardEventFixtures";
 
 const SHA_A = "3f2a9c1e7b4d5a6f8e9c0b1a2d3e4f5a6b7c8d9e";
 const SHA_B = "9e8d7c6b5a4f3e2d1c0b9a8f7e6d5c4b3a2f1e0d";
@@ -23,5 +26,23 @@ describe("latestArtifacts", () => {
 
     it("ignores the other event types", () => {
         expect(latestArtifacts([updateAt("u1", 1, "analyze")])).toEqual([]);
+    });
+});
+
+describe("artifactImages", () => {
+    it("lists the pictures newest first, apart from the committed files", () => {
+        const events = [
+            imageAt("i1", 0, "Board, tema claro"),
+            artifactAt("p1", 1, "docs/plan.md", SHA_A),
+            imageAt("i2", 2, null),
+        ];
+
+        expect(artifactImages(events).map((event) => event.id)).toEqual([
+            "i2",
+            "i1",
+        ]);
+        expect(latestArtifacts(events).map((event) => event.id)).toEqual([
+            "p1",
+        ]);
     });
 });

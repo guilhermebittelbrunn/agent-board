@@ -16,11 +16,13 @@ const ANY_RUNNER: readonly RunnerKind[] = ["local", "cloud"];
  */
 export function chooseStageExecutorMode(input: {
     hasOnlineRunner: boolean;
+    hasOutdatedRunner?: boolean;
     stageRunners?: readonly RunnerKind[];
 }): StageExecutorChoice {
     return chooseStageExecutor({
         stageRunners: input.stageRunners ?? ANY_RUNNER,
         hasOnlineRunner: input.hasOnlineRunner,
+        hasOutdatedRunner: input.hasOutdatedRunner,
         emulated: isEmulated(),
     });
 }

@@ -18,17 +18,19 @@ import {
 const TAB_LABELS = {
     profile: "Perfil",
     preferences: "Preferências",
+    notifications: "Notificações",
 };
 
 const SECTION_DESCRIPTIONS = {
     profile: "Descrição do perfil",
     preferences: "Descrição das preferências",
+    notifications: "Descrição das notificações",
 };
 
 const SECTION_NAV_LABEL = "Seções da conta";
 
-/** profile e preferences. */
-const ACCOUNT_TAB_COUNT = 2;
+/** profile, preferences e notifications. */
+const ACCOUNT_TAB_COUNT = 3;
 
 const { searchParamsMock } = vi.hoisted(() => ({
     searchParamsMock: vi.fn(() => new URLSearchParams("")),
@@ -70,6 +72,10 @@ vi.mock(
     "@/app/[locale]/(authenticated)/(common)/(pages)/account/(components)/AccountPreferencesForm",
     () => ({ AccountPreferencesForm: stub("preferences") })
 );
+vi.mock(
+    "@/app/[locale]/(authenticated)/(common)/(pages)/account/(components)/AccountNotificationsForm",
+    () => ({ AccountNotificationsForm: stub("notifications") })
+);
 
 async function loadAccountTabs() {
     vi.resetModules();
@@ -107,7 +113,7 @@ const lastReplacedUrl = () => {
 };
 
 describe("AccountTabs — navegação vertical", () => {
-    it("expõe uma lista vertical com as duas seções e um select com as mesmas opções", async () => {
+    it("expõe uma lista vertical com as seções e um select com as mesmas opções", async () => {
         useUrl("tab=profile");
         const AccountTabs = await loadAccountTabs();
 

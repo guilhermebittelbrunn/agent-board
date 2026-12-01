@@ -15,7 +15,10 @@ import {
 import { deleteObjectQuietly } from "@/(shared)/lib/storage";
 import { getMergedUserByFirestoreDocId } from "@/(shared)/lib/user-merge";
 import { userRepository } from "@/(shared)/repositories/user.repository";
-import { parseUpdateAccount } from "@/(shared)/validation/account.schema";
+import {
+    parseUpdateAccount,
+    type UpdateAccountInput,
+} from "@/(shared)/validation/account.schema";
 import { requireSessionApi } from "@/app/(guards)/session";
 
 const notFound = (): Response =>
@@ -63,16 +66,26 @@ function resolveAvatar(
 
 /**
  * Firestore merges maps shallowly on update, so the whole object is rebuilt here to keep
- * the half the request did not send.
+ * the half the request did not send, and the notification switches it did not send.
  */
 function mergePreferences(
-    patch: Partial<UserPreferences> | undefined,
+    patch: UpdateAccountInput["preferences"],
     stored: unknown
 ): UserPreferences | undefined {
     if (!patch) {
         return;
     }
-    return { ...resolvePreferences(stored), ...patch };
+    const { notifications, ...rest } = patch;
+    const storedNotifications = (stored as UserPreferences | null | undefined)
+        ?.notifications;
+    const mergedNotifications = notifications
+        ? { ...storedNotifications, ...notifications }
+        : storedNotifications;
+    return {
+        ...resolvePreferences(stored),
+        ...rest,
+        ...(mergedNotifications ? { notifications: mergedNotifications } : {}),
+    };
 }
 
 async function writeAccount(args: {

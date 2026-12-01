@@ -210,17 +210,24 @@ A chave restrita responde **403**; **400** quer dizer que ela aceita chamada de 
 - [ ] Um coletor de erro no `reportRequestError` (`onRequestError` dos apps), se quiser alerta em vez de log
 - [ ] Retenção de log da plataforma conferida no painel do provedor
 
-### 10. Índices e dados órfãos depois da limpeza do app
+### 10. Índices, TTL e dados órfãos
 
-- [ ] `firebase deploy --only firestore:indexes` no projeto de produção, depois do merge que tirou os
-      recursos herdados do core (CRUD `entity`, notificações e a área admin)
-- [ ] Os índices de `entity`, `notification` e os dois de `user` (`deletedAt` + `type`, `deletedAt` +
-      `lastAccessAt`) apagados no console, ou com `--force` no deploy
+- [ ] `firebase deploy --only firestore:indexes` no projeto de produção. O arquivo declara os índices de
+      `user` (`reference_id` + `deletedAt`), de `card` (`boardId` + `updatedAt`) e os dois da central de
+      notificações (`userId` + `createdAt` decrescente para a lista, `userId` + `readAt` para a contagem
+      de não lidas)
+- [ ] A política de TTL em `notification.expiresAt` ativa no console (Firestore → Time-to-live). O deploy
+      acima envia o `fieldOverrides` com `ttl: true`; confira se o console mostra a política como ativa,
+      porque o Firestore leva um tempo para criá-la
+- [ ] Os índices de `entity` e os dois de `user` (`deletedAt` + `type`, `deletedAt` + `lastAccessAt`)
+      apagados no console, ou com `--force` no deploy
 
-O `firestore.indexes.json` agora declara só o índice de `user` (`reference_id` + `deletedAt`). Um deploy
-sem `--force` não apaga índice que existe no projeto e saiu do arquivo: os antigos ficam na lista, sem custo
-de leitura. Os documentos de `entity` e `notification` e os campos `type` e `lastAccessAt` dos perfis também
-ficam no banco, sem leitor. Limpar esses dados é um script avulso, fora do código do app.
+Sem os dois índices de `notification`, a lista do sino responde `PAGINATION_INDEX_MISSING` e a contagem
+responde `NOTIFICATIONS_INDEX_MISSING`, os dois com 503. Sem a política de TTL, as notificações passam dos 90
+dias e ficam no banco: a leitura não piora, porque a lista é paginada, mas o armazenamento cresce. Um deploy
+sem `--force` não apaga índice que existe no projeto e saiu do arquivo; os antigos ficam na lista, sem custo
+de leitura. Os documentos de `entity` e os campos `type` e `lastAccessAt` dos perfis também ficam no banco,
+sem leitor. Limpá-los é um script avulso, fora do código do app.
 
 ### 11. Backup do Firestore
 

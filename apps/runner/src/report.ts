@@ -13,6 +13,8 @@ const REASON: Record<RunnerExit, string> = {
     deadline: "A sessão chegou ao prazo da etapa e foi encerrada.",
     stopped: "A execução foi parada no board.",
     error: "O runner encerrou a sessão por um erro.",
+    rejected:
+        "O runner recusou o trabalho: ele veio num formato que esta versão do runner não conhece. Atualize o runner com `pnpm --filter runner install-bin`.",
 };
 
 export type RunnerIdentity = { name: string; id: string };

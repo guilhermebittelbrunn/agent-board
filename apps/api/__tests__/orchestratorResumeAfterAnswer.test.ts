@@ -8,6 +8,13 @@ const { findBySlugMock, enqueueMock, chooseMock } = vi.hoisted(() => ({
     chooseMock: vi.fn(),
 }));
 
+vi.mock("@/(shared)/lib/board-notifications", () => ({
+    notifyStageResult: vi.fn(),
+    notifyDiscoveryFinished: vi.fn(),
+    notifyCycleFinished: vi.fn(),
+    notifyPullRequest: vi.fn(),
+}));
+
 vi.mock("@/(shared)/repositories/discovery.repository", () => ({
     discoveryRepository: {
         findById: vi.fn(),

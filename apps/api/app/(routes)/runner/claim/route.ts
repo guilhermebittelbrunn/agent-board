@@ -5,6 +5,7 @@ import {
     matchesRunToken,
     mintRunToken,
 } from "@/(shared)/lib/agent-contract/run-token";
+import { parseRequestJson } from "@/(shared)/lib/parse-request-json";
 import {
     refuseToken,
     requireRunnerToken,
@@ -13,9 +14,21 @@ import { toRunnerJob } from "@/(shared)/lib/runner/runner-job";
 import { boardRepository } from "@/(shared)/repositories/board.repository";
 import { discoveryRepository } from "@/(shared)/repositories/discovery.repository";
 import { runnerRepository } from "@/(shared)/repositories/runner.repository";
+import { parseRunnerClaim } from "@/(shared)/validation/run.schema";
 
-/** The runner's poll: hands over the next run its owner triggered, with that run's token. */
-export const POST = requireRunnerToken(async (_req, ctx) => {
+/**
+ * The runner's poll: hands over the next run its owner triggered, of a kind the runner says it
+ * knows, with that run's token.
+ */
+export const POST = requireRunnerToken(async (req, ctx) => {
+    const body = await parseRequestJson(req);
+    if (!body.ok) {
+        return body.response;
+    }
+    const report = parseRunnerClaim(body.value);
+    if (!report.ok) {
+        return report.response;
+    }
     const { runnerId, secret } = ctx.token;
     const claimed = await runnerRepository.claimNext(
         {
@@ -23,7 +36,8 @@ export const POST = requireRunnerToken(async (_req, ctx) => {
             matches: (tokenHash) => matchesRunToken(secret, tokenHash),
         },
         mintRunToken,
-        ctx.now
+        ctx.now,
+        report.value
     );
     if (claimed === null) {
         const data: RunnerClaimResult = { job: null };

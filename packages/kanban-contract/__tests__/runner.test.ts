@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { RUN_END_REASONS, STAGE_EXECUTOR_KINDS } from "../src/run";
 import {
+    endReasonOfRunnerExit,
     formatRunnerCode,
     RUNNER_CLAIM_GRACE_MS,
     RUNNER_HEARTBEAT_MS,
     RUNNER_IDLE_POLL_MS,
     RUNNER_ONLINE_WINDOW_MS,
     RUNNER_POLL_MS,
+    runnerClaimSchema,
     runnerFinishSchema,
     runnerHeartbeatSchema,
     runnerRegisterSchema,
@@ -121,5 +123,39 @@ describe("runner intervals", () => {
     it("polls more often than it backs off", () => {
         expect(RUNNER_POLL_MS).toBeLessThan(RUNNER_IDLE_POLL_MS);
         expect(RUNNER_HEARTBEAT_MS).toBeLessThanOrEqual(RUNNER_POLL_MS);
+    });
+});
+
+describe("runnerClaimSchema", () => {
+    it("reads an empty poll, from a runner older than the report, as card stages only", () => {
+        expect(runnerClaimSchema.parse({})).toEqual({
+            version: null,
+            kinds: ["card"],
+        });
+    });
+
+    it("keeps the version and kinds a runner reports, once each", () => {
+        expect(
+            runnerClaimSchema.parse({
+                version: " abc1234 ",
+                kinds: ["card", "discovery", "card"],
+            })
+        ).toEqual({ version: "abc1234", kinds: ["card", "discovery"] });
+    });
+
+    it("refuses a kind the board does not know or an empty list", () => {
+        expect(runnerClaimSchema.safeParse({ kinds: ["deploy"] }).success).toBe(
+            false
+        );
+        expect(runnerClaimSchema.safeParse({ kinds: [] }).success).toBe(false);
+    });
+});
+
+describe("endReasonOfRunnerExit", () => {
+    it("tells an outdated runner and a turn limit from other failures", () => {
+        expect(endReasonOfRunnerExit("rejected")).toBe("runner_outdated");
+        expect(endReasonOfRunnerExit("turn_limit")).toBe("turn_limit");
+        expect(endReasonOfRunnerExit("error")).toBe("agent");
+        expect(endReasonOfRunnerExit(undefined)).toBe("agent");
     });
 });

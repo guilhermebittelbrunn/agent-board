@@ -1,6 +1,6 @@
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
+import { presentCard } from "@/(shared)/lib/card-artifact-image";
 import { syncCardPullRequest } from "@/(shared)/lib/pull-request/pull-request-sync";
-import { toCardDTO } from "@/(shared)/mappers/card.mapper";
 import { cardRepository } from "@/(shared)/repositories/card.repository";
 import { requireBoardApi } from "@/app/(guards)/board";
 
@@ -32,6 +32,6 @@ export const POST = requireBoardApi<CardRouteParams>(
         if (!result.ok) {
             return errorResponse(result.code, result.status);
         }
-        return Response.json({ data: toCardDTO(result.card) });
+        return Response.json({ data: await presentCard(result.card) });
     }
 );

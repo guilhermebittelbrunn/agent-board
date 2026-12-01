@@ -193,6 +193,12 @@ export const sharedUtilsTranslations = {
             AGENT_ASK_IN_CYCLE:
                 "Dentro de um ciclo o agente não pergunta: decida pela política do repositório e registre a decisão.",
             AGENT_ATTACHMENT_NOT_FOUND: "Este anexo não pertence a este card.",
+            AGENT_ARTIFACT_TOO_LARGE:
+                "O print passa de 3 MB. Envie uma captura menor.",
+            AGENT_ARTIFACT_TYPE_NOT_ALLOWED:
+                "Só dá para enviar print em PNG, JPEG ou WebP.",
+            AGENT_ARTIFACT_LIMIT_REACHED:
+                "Esta etapa já enviou 12 prints, o máximo por execução.",
             AGENT_TOOL_NOT_AVAILABLE:
                 "Esta ferramenta ainda não está disponível.",
             AGENT_DISCOVERY_MISMATCH:
@@ -213,6 +219,13 @@ export const sharedUtilsTranslations = {
                 "Esta proposta já foi decidida. Atualize a página.",
             HEALTH_DEPENDENCY_UNAVAILABLE:
                 "O serviço está indisponível no momento.",
+            PAGINATION_CURSOR_INVALID:
+                "A navegação expirou. Recarregue a lista.",
+            PAGINATION_INDEX_MISSING:
+                "A listagem está indisponível no momento. Tente de novo em instantes.",
+            NOTIFICATION_NOT_FOUND: "Notificação não encontrada.",
+            NOTIFICATIONS_INDEX_MISSING:
+                "As notificações estão indisponíveis no momento. Tente de novo em instantes.",
         },
     },
 };

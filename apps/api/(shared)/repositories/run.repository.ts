@@ -1,9 +1,11 @@
-import type {
-    CardLane,
-    CycleItemResult,
-    RunPerson,
-    RunTrigger,
-    StageExecutorKind,
+import {
+    type CardActiveRun,
+    type CardLane,
+    type CycleItemResult,
+    type RunPerson,
+    type RunTrigger,
+    retryBackoffMs,
+    type StageExecutorKind,
 } from "@repo/kanban-contract";
 import type { BoardDTO } from "@repo/sdk/src/types";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
@@ -18,12 +20,14 @@ import {
     newRunFor,
     type OrchestratorRefusal,
     type RunClose,
+    startOf,
     type TriggerPlan,
 } from "@/(shared)/lib/orchestrator/decide";
 import { isUsableDocumentId } from "@/(shared)/lib/pagination";
 import db from "../infra/database";
 import { boardMapper } from "../mappers/board.mapper";
 import {
+    activeRunDocument,
     CARD_TABLE,
     type CardRecord,
     cardMapper,
@@ -77,6 +81,8 @@ export type FinishResult =
           retries: number;
           nextRunId: string | null;
           next: FinishedNextRun | null;
+          /** When a retry may start; `null` or absent when the next run is not a retry. */
+          nextNotBefore?: Date | null;
           cycle: FinishedCycleItem | null;
       };
 
@@ -97,6 +103,25 @@ export type StopResult =
     | { ok: true; cardId: string; runId: string; cycleId: string | null };
 
 const BOARD_TABLE = "board";
+
+const queuedRun = (id: string, notBefore: Date | null): CardActiveRun => ({
+    id,
+    phase: "queued",
+    runnerName: null,
+    claimedAt: null,
+    startedAt: null,
+    notBefore: notBefore?.toISOString() ?? null,
+});
+
+/** A local run waits for a runner to claim it; the board's own executor starts right away. */
+const promotedRun = (run: RunRecord): CardActiveRun => ({
+    id: run.id,
+    phase: run.executor === "fake" ? "running" : "waiting_runner",
+    runnerName: null,
+    claimedAt: null,
+    startedAt: run.startedAt,
+    notBefore: run.notBefore,
+});
 
 const pullRequestPatch = (
     pullRequest: CompletionPlan["card"]["pullRequest"]
@@ -265,6 +290,7 @@ class RunRepository extends BaseRepository<RunRecord> {
                 transaction.update(cardRef, {
                     ...decided.card,
                     activeRunId: runRef.id,
+                    activeRun: activeRunDocument(queuedRun(runRef.id, null)),
                 });
                 bumpBoardInTransaction(
                     transaction,
@@ -409,6 +435,8 @@ class RunRepository extends BaseRepository<RunRecord> {
     async finishOnCard(input: {
         runId: string;
         close: RunClose;
+        /** The stage report; the card keeps it, cut short, to say why the run ended. */
+        summary?: string | null;
         plan: (
             card: CardRecord,
             run: RunRecord,
@@ -457,6 +485,7 @@ class RunRepository extends BaseRepository<RunRecord> {
                         retries: card?.retries ?? 0,
                         nextRunId: null,
                         next: null,
+                        nextNotBefore: null,
                         cycle: null,
                     };
                 }
@@ -467,6 +496,7 @@ class RunRepository extends BaseRepository<RunRecord> {
                     cycle,
                     planned: input.plan(card, run, cycle),
                     close,
+                    summary: input.summary ?? null,
                     config: input.config,
                     nextRef,
                     now,
@@ -484,6 +514,7 @@ class RunRepository extends BaseRepository<RunRecord> {
             cycle: CycleRecord | null;
             planned: CompletionPlan;
             close: RunClose;
+            summary: string | null;
             config: BoardDTO["config"];
             nextRef: DocumentReference;
             now: Date;
@@ -496,6 +527,10 @@ class RunRepository extends BaseRepository<RunRecord> {
             card.cycleId !== null &&
             (cycle === null || planned.cycleItem !== null);
         const next = planned.next;
+        const nextNotBefore =
+            next?.trigger === "retry"
+                ? new Date(now.getTime() + retryBackoffMs(position.retries))
+                : null;
         if (next !== null) {
             transaction.set(
                 input.nextRef,
@@ -510,7 +545,8 @@ class RunRepository extends BaseRepository<RunRecord> {
                         cycleId: leavesCycle ? null : card.cycleId,
                         command: next.command,
                     }),
-                    now
+                    now,
+                    nextNotBefore
                 )
             );
         }
@@ -520,8 +556,12 @@ class RunRepository extends BaseRepository<RunRecord> {
         transaction.update(this.cardRef(card.id), {
             ...position,
             activeRunId: nextRunId,
+            activeRun:
+                nextRunId === null
+                    ? null
+                    : activeRunDocument(queuedRun(nextRunId, nextNotBefore)),
             ...(nextRunId === null ? {} : { pendingAsk: null }),
-            lastRun: lastRunOf(run, input.close, now),
+            lastRun: lastRunOf(run, input.close, now, input.summary),
             ...(moved ? { movedAt: now } : {}),
             ...pullRequestPatch(pullRequest),
             ...(leavesCycle ? { cycleId: null } : {}),
@@ -538,6 +578,7 @@ class RunRepository extends BaseRepository<RunRecord> {
             retries: position.retries,
             nextRunId,
             next: finishedNextRun(next, nextRunId, run),
+            nextNotBefore,
             cycle:
                 cycle !== null && planned.cycleItem !== null
                     ? { id: cycle.id, result: planned.cycleItem }
@@ -598,6 +639,7 @@ class RunRepository extends BaseRepository<RunRecord> {
                 transaction.update(cardRef, {
                     state: "idle",
                     activeRunId: null,
+                    activeRun: null,
                     cycleId: null,
                     lastRun: lastRunOf(
                         { id: card.activeRunId, stageKey: card.stageKey ?? "" },
@@ -629,6 +671,7 @@ class RunRepository extends BaseRepository<RunRecord> {
         boardId: string;
         pick: (runs: RunRecord[], board: BoardDTO) => RunRecord[];
         executorFor: (run: RunRecord) => StageExecutorKind | null;
+        /** From when the stage timeout counts: now, or the later start of a retry. */
         deadlineFor: (startedAt: Date, board: BoardDTO) => Date;
         now: Date;
     }): Promise<RunRecord[]> {
@@ -652,7 +695,6 @@ class RunRepository extends BaseRepository<RunRecord> {
             if (picked.length === 0) {
                 return [];
             }
-            const deadline = input.deadlineFor(now, board);
             bumpBoardInTransaction(transaction, this.db, input.boardId, {
                 now,
                 extra: { runsPumpedAt: now, activeRunCount: runs.length },
@@ -663,7 +705,9 @@ class RunRepository extends BaseRepository<RunRecord> {
                     status: "running",
                     executor: input.executorFor(run),
                     startedAt: now.toISOString(),
-                    deadlineAt: deadline.toISOString(),
+                    deadlineAt: input
+                        .deadlineFor(startOf(run, now), board)
+                        .toISOString(),
                 })
             );
             for (const run of started) {
@@ -671,7 +715,7 @@ class RunRepository extends BaseRepository<RunRecord> {
                     status: "running",
                     executor: run.executor,
                     startedAt: now,
-                    deadlineAt: deadline,
+                    deadlineAt: new Date(run.deadlineAt as string),
                     updatedAt: now,
                 });
                 if (run.kind === "discovery") {
@@ -691,6 +735,7 @@ class RunRepository extends BaseRepository<RunRecord> {
                 }
                 transaction.update(this.cardRef(run.cardId), {
                     state: "running",
+                    activeRun: activeRunDocument(promotedRun(run)),
                     updatedAt: now,
                 });
             }

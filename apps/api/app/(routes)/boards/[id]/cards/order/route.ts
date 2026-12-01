@@ -1,7 +1,7 @@
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
+import { presentCards } from "@/(shared)/lib/card-artifact-image";
 import { sortCards } from "@/(shared)/lib/card-order";
 import { parseRequestJson } from "@/(shared)/lib/parse-request-json";
-import { toCardDTO } from "@/(shared)/mappers/card.mapper";
 import { cardRepository } from "@/(shared)/repositories/card.repository";
 import { parseReorderCards } from "@/(shared)/validation/card.schema";
 import { requireBoardApi } from "@/app/(guards)/board";
@@ -36,5 +36,5 @@ export const PUT = requireBoardApi("prioritize", async (req, ctx) => {
 
     await cardRepository.reorder(ctx.board.id, slugs);
     const updated = await cardRepository.listByBoard(ctx.board.id);
-    return Response.json({ data: sortCards(updated).map(toCardDTO) });
+    return Response.json({ data: await presentCards(sortCards(updated)) });
 });

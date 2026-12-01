@@ -27,6 +27,7 @@ import { Footer } from "@/shared/components/ui/Footer";
 import { FormContainer } from "@/shared/components/ui/FormContainer";
 import { Header } from "@/shared/components/ui/Header";
 import { PageHeader } from "@/shared/components/ui/PageHeader";
+import { useListRunners } from "@/shared/hooks/useListRunners";
 import { COMMON_ROUTES } from "../../../../../../paths";
 import {
     type BoardsDictionary,
@@ -39,7 +40,6 @@ import { useBoardCycleCrud } from "../../../../(hooks)/useBoardCycleCrud";
 import { useFindBoardById } from "../../../../(hooks)/useFindBoardById";
 import { useListBoardCards } from "../../../../(hooks)/useListBoardCards";
 import { useListBoardCycles } from "../../../../(hooks)/useListBoardCycles";
-import { useListRunners } from "../../../../(hooks)/useListRunners";
 import {
     buildNewCycleFormSchema,
     CYCLE_CONCURRENCY_VALUES,

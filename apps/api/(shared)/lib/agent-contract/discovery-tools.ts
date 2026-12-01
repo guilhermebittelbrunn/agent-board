@@ -1,10 +1,11 @@
-import type {
-    AgentCompleteResult,
-    AgentContractTool,
-    AgentDiscoveryView,
-    CompleteStageInput,
-    GetDiscoveryInput,
-    ProposeSpecInput,
+import {
+    type AgentCompleteResult,
+    type AgentContractTool,
+    type AgentDiscoveryView,
+    type CompleteStageInput,
+    endReasonOfRunnerExit,
+    type GetDiscoveryInput,
+    type ProposeSpecInput,
 } from "@repo/kanban-contract";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import { addDiscoveryProposal } from "@/(shared)/lib/discovery/discovery-proposals";
@@ -109,7 +110,7 @@ async function completeStage(
         board: ctx.board,
         runId: ctx.run.id,
         outcome: input.outcome,
-        endReason: input.runnerExit === "turn_limit" ? "turn_limit" : "agent",
+        endReason: endReasonOfRunnerExit(input.runnerExit),
         summary: input.summary,
         now: ctx.now,
     });

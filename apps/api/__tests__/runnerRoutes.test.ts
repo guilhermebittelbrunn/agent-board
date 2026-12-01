@@ -293,6 +293,32 @@ describe("POST /runner/claim", () => {
         expect(credential.matches(null)).toBe(false);
     });
 
+    it("passes the version and kinds the runner reports; an empty body reads as a card-only runner", async () => {
+        claimNextMock.mockResolvedValue(null);
+
+        await CLAIM(
+            request({ version: "abc1234", kinds: ["card", "discovery"] })
+        );
+        await CLAIM(request());
+
+        expect(claimNextMock.mock.calls[0]?.[3]).toEqual({
+            version: "abc1234",
+            kinds: ["card", "discovery"],
+        });
+        expect(claimNextMock.mock.calls[1]?.[3]).toEqual({
+            version: null,
+            kinds: ["card"],
+        });
+    });
+
+    it("answers 400 VALIDATION_FAILED for a kind the board does not know", async () => {
+        const response = await CLAIM(request({ kinds: ["deploy"] }));
+
+        expect(response.status).toBe(HTTP_STATUS.BAD_REQUEST);
+        expect(await errorCode(response)).toBe("VALIDATION_FAILED");
+        expect(claimNextMock).not.toHaveBeenCalled();
+    });
+
     it("answers 401 RUNNER_TOKEN_INVALID when the transaction refuses the secret", async () => {
         claimNextMock.mockResolvedValue({ refused: "RUNNER_TOKEN_INVALID" });
 

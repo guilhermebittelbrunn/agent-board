@@ -8,6 +8,13 @@ import {
     WEBHOOK_EVENTS,
 } from "../scripts/githubWebhookPayload.mjs";
 
+vi.mock("@/(shared)/lib/board-notifications", () => ({
+    notifyStageResult: vi.fn(),
+    notifyDiscoveryFinished: vi.fn(),
+    notifyCycleFinished: vi.fn(),
+    notifyPullRequest: vi.fn(),
+}));
+
 vi.mock("@/(shared)/lib/github/github-client", () => ({
     getGithubClient: () => null,
 }));

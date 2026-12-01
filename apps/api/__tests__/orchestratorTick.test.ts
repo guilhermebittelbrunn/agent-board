@@ -22,6 +22,13 @@ const { store, fake, local, executorsMock, listActiveMock, reconcileMock } =
         executorsMock: vi.fn(),
     }));
 
+vi.mock("@/(shared)/lib/board-notifications", () => ({
+    notifyStageResult: vi.fn(),
+    notifyDiscoveryFinished: vi.fn(),
+    notifyCycleFinished: vi.fn(),
+    notifyPullRequest: vi.fn(),
+}));
+
 vi.mock("@/(shared)/repositories/discovery.repository", () => ({
     discoveryRepository: {
         findById: vi.fn(),
@@ -222,6 +229,27 @@ describe("promotion picks the executor of whoever triggered", () => {
         await tick(board, NOW);
 
         expect(store.closed).toEqual([{ id: "q", endReason: "no_credential" }]);
+        expect(local.dispatch).not.toHaveBeenCalled();
+    });
+
+    it("ends with runner_outdated a run only an older runner of the person could take", async () => {
+        store.runs = [
+            runFixture({
+                id: "q",
+                status: "queued",
+                executor: null,
+                startedAt: null,
+            }),
+        ];
+        executorsMock.mockResolvedValue(
+            new Map([["q", { ok: false, refusal: "runner_outdated" }]])
+        );
+
+        await tick(board, NOW);
+
+        expect(store.closed).toEqual([
+            { id: "q", endReason: "runner_outdated" },
+        ]);
         expect(local.dispatch).not.toHaveBeenCalled();
     });
 

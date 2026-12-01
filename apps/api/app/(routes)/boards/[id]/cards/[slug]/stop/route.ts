@@ -1,5 +1,5 @@
+import { presentCard } from "@/(shared)/lib/card-artifact-image";
 import { stopRun } from "@/(shared)/lib/orchestrator/orchestrator";
-import { toCardDTO } from "@/(shared)/mappers/card.mapper";
 import { requireBoardApi } from "@/app/(guards)/board";
 
 type CardRouteParams = { id: string; slug: string };
@@ -18,6 +18,6 @@ export const POST = requireBoardApi<CardRouteParams>(
                 { status: result.status }
             );
         }
-        return Response.json({ data: toCardDTO(result.card) });
+        return Response.json({ data: await presentCard(result.card) });
     }
 );

@@ -3,6 +3,7 @@ import {
     type CardLastRun,
     findPullRequestStage,
     isAwaitingApproval,
+    runSummaryHeadline,
 } from "@repo/kanban-contract";
 import type { CardDTO } from "@repo/sdk/src/types";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
@@ -69,6 +70,12 @@ function failureReason(
     }
     if (lastRun.endReason === "no_runner") {
         return reasonCopy.noRunner;
+    }
+    if (lastRun.endReason === "runner_outdated") {
+        return reasonCopy.runnerOutdated;
+    }
+    if (lastRun.endReason === "agent") {
+        return runSummaryHeadline(lastRun.summary);
     }
     if (lastRun.endReason === "no_credential") {
         return fillMessage(reasonCopy.noCredential, {

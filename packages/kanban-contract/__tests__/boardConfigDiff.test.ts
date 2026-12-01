@@ -82,12 +82,47 @@ describe("diffBoardStages with a pull request stage", () => {
         const diff = diffBoardStages(
             [
                 stage("pr", {
-                    pullRequest: { draft: true, mergeMethod: "merge" },
+                    pullRequest: {
+                        draft: true,
+                        mergeMethod: "merge",
+                        autoResolveConflicts: true,
+                    },
                 }),
             ],
             [
                 stage("pr", {
-                    pullRequest: { draft: false, mergeMethod: "merge" },
+                    pullRequest: {
+                        draft: false,
+                        mergeMethod: "merge",
+                        autoResolveConflicts: true,
+                    },
+                }),
+            ]
+        );
+
+        expect(diff.changed).toEqual([
+            { key: "pr", column: "PR", fields: ["pullRequest"] },
+        ]);
+    });
+
+    it("reports a changed automatic conflict resolution", () => {
+        const diff = diffBoardStages(
+            [
+                stage("pr", {
+                    pullRequest: {
+                        draft: true,
+                        mergeMethod: "merge",
+                        autoResolveConflicts: true,
+                    },
+                }),
+            ],
+            [
+                stage("pr", {
+                    pullRequest: {
+                        draft: true,
+                        mergeMethod: "merge",
+                        autoResolveConflicts: false,
+                    },
                 }),
             ]
         );
@@ -101,12 +136,20 @@ describe("diffBoardStages with a pull request stage", () => {
         const diff = diffBoardStages(
             [
                 stage("pr", {
-                    pullRequest: { draft: true, mergeMethod: "merge" },
+                    pullRequest: {
+                        draft: true,
+                        mergeMethod: "merge",
+                        autoResolveConflicts: true,
+                    },
                 }),
             ],
             [
                 stage("pr", {
-                    pullRequest: { draft: true, mergeMethod: "merge" },
+                    pullRequest: {
+                        draft: true,
+                        mergeMethod: "merge",
+                        autoResolveConflicts: true,
+                    },
                 }),
             ]
         );

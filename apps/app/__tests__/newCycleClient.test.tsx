@@ -63,12 +63,9 @@ vi.mock(
         useListBoardCycles: () => ({ data: state.cycles }),
     })
 );
-vi.mock(
-    "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(hooks)/useListRunners",
-    () => ({
-        useListRunners: () => ({ data: state.runners }),
-    })
-);
+vi.mock("@/shared/hooks/useListRunners", () => ({
+    useListRunners: () => ({ data: state.runners }),
+}));
 vi.mock(
     "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(hooks)/useBoardCycleCrud",
     () => ({

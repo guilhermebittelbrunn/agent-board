@@ -356,7 +356,11 @@ export const SAMPLE_BOARD_CONFIGS = {
                 effort: "low",
                 onPrComment: "/mediate",
                 onConflict: "/resolve-conflicts",
-                pullRequest: { draft: true, mergeMethod: "merge" },
+                pullRequest: {
+                    draft: true,
+                    mergeMethod: "merge",
+                    autoResolveConflicts: true,
+                },
             },
         ],
         limits: {

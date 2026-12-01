@@ -1,9 +1,11 @@
 import {
+    type ArtifactImageType,
     CARD_EVENT_TYPES,
     CARD_LANES,
     type CardEventAuthor,
     type CardEventType,
     type CardLane,
+    isArtifactImageType,
     type Question,
     type ResolvedAnswer,
     STAGE_OUTCOMES,
@@ -11,7 +13,11 @@ import {
     type StageOutcome,
     stageDecisionSchema,
 } from "@repo/kanban-contract";
-import type { CardEventDTO, CardEventViewDTO } from "@repo/sdk/src/types";
+import type {
+    CardArtifactDTO,
+    CardEventDTO,
+    CardEventViewDTO,
+} from "@repo/sdk/src/types";
 import type { AllOptional } from "@repo/shared/utils";
 import { normalizeFirestoreInstant } from "@repo/shared/utils";
 import Mapper from "./Mapper";
@@ -19,6 +25,11 @@ import Mapper from "./Mapper";
 export const CARD_EVENT_TABLE = "cardEvent";
 
 export type CardEventFirestoreRow = Record<string, unknown> & { id: string };
+
+/** Events written before images existed carry no `kind` and read back as `file`. */
+export type CardArtifactDocument =
+    | { kind: "file"; path: string; commitSha: string }
+    | { kind: "image"; contentType: ArtifactImageType; label: string | null };
 
 /**
  * What a card event stores. Every field exists on every document, `null` where the type
@@ -36,7 +47,7 @@ export type CardEventDocument = {
     answers: ResolvedAnswer[] | null;
     questionEventId: string | null;
     answeredByEventId: string | null;
-    artifact: { path: string; commitSha: string } | null;
+    artifact: CardArtifactDocument | null;
     outcome: StageOutcome | null;
     decisions: StageDecision[] | null;
     runId: string | null;
@@ -121,6 +132,25 @@ const asDecisions = (value: unknown): StageDecision[] =>
         return parsed.success ? [parsed.data] : [];
     });
 
+function toArtifact(value: unknown): CardArtifactDTO {
+    const artifact = asRecord(value);
+    if (artifact.kind === "image") {
+        return {
+            kind: "image",
+            contentType: isArtifactImageType(artifact.contentType)
+                ? artifact.contentType
+                : "image/png",
+            label: textOrNull(artifact.label),
+            previewUrl: null,
+        };
+    }
+    return {
+        kind: "file",
+        path: text(artifact.path),
+        commitSha: text(artifact.commitSha),
+    };
+}
+
 function toAuthor(value: unknown): CardEventAuthor {
     const author = asRecord(value);
     if (author.kind === "person") {
@@ -162,17 +192,12 @@ class CardEventMapper extends Mapper<CardEventFirestoreRow, CardEventDTO> {
                     questionEventId: text(row.questionEventId),
                     answers: asList<ResolvedAnswer>(row.answers),
                 };
-            case "artifact": {
-                const artifact = asRecord(row.artifact);
+            case "artifact":
                 return {
                     ...base,
                     type: "artifact",
-                    artifact: {
-                        path: text(artifact.path),
-                        commitSha: text(artifact.commitSha),
-                    },
+                    artifact: toArtifact(row.artifact),
                 };
-            }
             case "report":
                 return {
                     ...base,

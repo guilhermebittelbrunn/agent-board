@@ -17,7 +17,12 @@ vi.mock("@/shared/lib/client", () => ({
             headers.set("Authorization", `Bearer ${token}`),
         removeHeader: (key: string) => headers.delete(key),
         onErrorCode: () => vi.fn(),
+        setAuthTokenProvider: () => vi.fn(),
     },
+}));
+
+vi.mock("@repo/auth/client", () => ({
+    getIdToken: () => Promise.resolve(null),
 }));
 
 const ClientLayout = (await import("@/app/[locale]/clientLayout")).default;

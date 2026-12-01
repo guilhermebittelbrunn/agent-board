@@ -51,6 +51,12 @@ export const queryKeys = {
                 discoveryId,
             ] as const,
     },
+    notifications: {
+        all: ["notifications"] as const,
+        list: () => [...queryKeys.notifications.all, "list"] as const,
+        unreadCount: () =>
+            [...queryKeys.notifications.all, "unreadCount"] as const,
+    },
     runners: {
         all: ["runners"] as const,
         list: () => [...queryKeys.runners.all, "list"] as const,

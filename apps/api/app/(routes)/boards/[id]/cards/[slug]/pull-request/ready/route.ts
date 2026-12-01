@@ -1,6 +1,6 @@
+import { presentCard } from "@/(shared)/lib/card-artifact-image";
 import { parseRequestJson } from "@/(shared)/lib/parse-request-json";
 import { runPullRequestAction } from "@/(shared)/lib/pull-request/pull-request-actions";
-import { toCardDTO } from "@/(shared)/mappers/card.mapper";
 import { parsePullRequestAction } from "@/(shared)/validation/pull-request-action.schema";
 import { requireBoardApi } from "@/app/(guards)/board";
 
@@ -30,6 +30,6 @@ export const POST = requireBoardApi<CardRouteParams>(
                 { status: result.status }
             );
         }
-        return Response.json({ data: toCardDTO(result.card) });
+        return Response.json({ data: await presentCard(result.card) });
     }
 );

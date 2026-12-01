@@ -2,4 +2,6 @@
 export * from "./account";
 export * from "./board";
 export * from "./file";
+export * from "./notification";
+export * from "./pagination";
 export * from "./user";

@@ -11,6 +11,7 @@ import BoardDiscoveryActions from "../actions/boardDiscovery/action";
 import BoardDraftActions from "../actions/boardDraft/action";
 import BoardMemberActions from "../actions/boardMember/action";
 import FileActions from "../actions/file/action";
+import NotificationActions from "../actions/notification/action";
 import RunnerActions from "../actions/runner/action";
 import BaseClient, { type Config } from "./base";
 
@@ -25,6 +26,7 @@ export class Client extends BaseClient {
     boardDraft!: BoardDraftActions;
     boardMember!: BoardMemberActions;
     file!: FileActions;
+    notification!: NotificationActions;
     account!: AccountActions;
     runner!: RunnerActions;
 
@@ -41,6 +43,7 @@ export class Client extends BaseClient {
         this.boardDraft = new BoardDraftActions(this);
         this.boardMember = new BoardMemberActions(this);
         this.file = new FileActions(this);
+        this.notification = new NotificationActions(this);
         this.runner = new RunnerActions(this);
     }
 }

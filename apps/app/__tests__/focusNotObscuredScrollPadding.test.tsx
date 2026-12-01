@@ -26,6 +26,12 @@ vi.mock("@repo/design-system/components/ui/mode-toggle", () => ({
 vi.mock("@/shared/components/ui/ProfileDropdown", () => ({
     default: () => null,
 }));
+vi.mock("@/shared/components/notifications/NotificationsBell", () => ({
+    default: () => null,
+}));
+vi.mock("@/shared/components/runners/RunnersStatus", () => ({
+    default: () => null,
+}));
 
 const { Footer } = await import("@/shared/components/ui/Footer");
 const { PageFormFooter } = await import(

@@ -1,3 +1,4 @@
+import { LAST_RUN_SUMMARY_MAX } from "@repo/kanban-contract";
 import { Timestamp } from "firebase-admin/firestore";
 import { describe, expect, it } from "vitest";
 import {
@@ -107,6 +108,20 @@ describe("discoveryMapper", () => {
             decidedByLogin: "octo",
         });
         expect(toDiscoveryDTO(discovery)).not.toHaveProperty("proposals");
+    });
+
+    it("shows the report of a failed discovery, cut short, and nothing while it did not fail", () => {
+        const long = `### /spec — falhou\n\n${"x".repeat(LAST_RUN_SUMMARY_MAX)}`;
+        const failed = discoveryMapper.toDTO(
+            row({ status: "failed", endReason: "agent", summary: long })
+        );
+
+        const summary = toDiscoveryDTO(failed).failureSummary;
+        expect(summary?.startsWith("### /spec — falhou")).toBe(true);
+        expect(summary?.length).toBeLessThanOrEqual(LAST_RUN_SUMMARY_MAX);
+        expect(
+            toDiscoveryDTO(discoveryMapper.toDTO(row())).failureSummary
+        ).toBeNull();
     });
 
     it("falls back to safe values for a document with unknown enums", () => {

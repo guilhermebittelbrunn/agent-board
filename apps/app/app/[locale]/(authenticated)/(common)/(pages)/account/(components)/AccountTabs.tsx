@@ -15,6 +15,7 @@ import { getDictionary } from "@repo/internationalization/client";
 import type { AccountDTO } from "@repo/sdk/src/types";
 import { usePathname, useSearchParams } from "next/navigation";
 import { type ReactNode, useEffect, useId } from "react";
+import { AccountNotificationsForm } from "./AccountNotificationsForm";
 import { AccountPreferencesForm } from "./AccountPreferencesForm";
 import { AccountProfileForm } from "./AccountProfileForm";
 import {
@@ -76,6 +77,7 @@ export function AccountTabs({ account }: AccountTabsProps) {
     const sectionContent: Record<AccountTabValue, ReactNode> = {
         profile: <AccountProfileForm account={account} />,
         preferences: <AccountPreferencesForm account={account} />,
+        notifications: <AccountNotificationsForm account={account} />,
     };
 
     return (

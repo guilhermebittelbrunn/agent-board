@@ -300,6 +300,58 @@ describe("cardMapper", () => {
         ).toBeNull();
     });
 
+    it("reads the phase of the live run, and none when it belongs to an earlier run", () => {
+        const at = Timestamp.fromDate(new Date(AT));
+        const activeRun = {
+            id: "r2",
+            phase: "running",
+            runnerName: "mac",
+            claimedAt: at,
+            startedAt: at,
+            notBefore: null,
+        };
+
+        expect(
+            cardMapper.toDTO({ id: "b__x", activeRunId: "r2", activeRun })
+                .activeRun
+        ).toEqual({
+            id: "r2",
+            phase: "running",
+            runnerName: "mac",
+            claimedAt: AT,
+            startedAt: AT,
+            notBefore: null,
+        });
+        expect(
+            cardMapper.toDTO({ id: "b__x", activeRunId: "r3", activeRun })
+                .activeRun
+        ).toBeNull();
+        expect(
+            cardMapper.toDTO({ id: "b__x", activeRunId: null, activeRun })
+                .activeRun
+        ).toBeNull();
+    });
+
+    it("keeps the stage report of the last run, and null on a run closed before it", () => {
+        const lastRun = {
+            id: "r1",
+            stageKey: "analyze",
+            status: "finished",
+            outcome: "failed",
+            endReason: "agent",
+        };
+
+        expect(
+            cardMapper.toDTO({
+                id: "b__x",
+                lastRun: { ...lastRun, summary: "### Falhou" },
+            }).lastRun?.summary
+        ).toBe("### Falhou");
+        expect(
+            cardMapper.toDTO({ id: "b__x", lastRun }).lastRun?.summary
+        ).toBeNull();
+    });
+
     it("keeps lane and stage key together", () => {
         expect(
             cardMapper.toDTO({ id: "b__x", lane: "stage", stageKey: null })
