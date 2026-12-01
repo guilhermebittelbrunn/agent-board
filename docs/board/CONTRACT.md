@@ -10,9 +10,34 @@ O board guarda só o SHA-256 do segredo no documento do `run` e compara em tempo
 `run` (`deadlineAt`), e uma emissão nova invalida a anterior.
 
 O runner local recebe o token quando pega o `run` (`POST /runner/claim`, abaixo): o board emite o token na mesma
-transação que marca o `run` como dele, e o runner o passa à sessão em `KANBAN_RUN_TOKEN`. O disparo da nuvem ainda
-não existe. No emulador, `pnpm --filter api agent-token <boardId> <slug>` emite um token à mão com `issueRunToken`
+transação que marca o `run` como dele, e o runner o passa à sessão em `KANBAN_RUN_TOKEN`. Na nuvem, o board emite o
+token no disparo (`issueRunToken`) e o envia no texto da tarefa agendada, descrito abaixo. No emulador, `pnpm --filter api agent-token <boardId> <slug>` emite um token à mão com `issueRunToken`
 (ver `docs/SETUP.md`).
+
+### Disparo da nuvem
+
+Quando quem disparou não tem runner online, a etapa aceita `cloud` e a pessoa cadastrou a tarefa agendada daquela
+etapa, o board faz `POST` na Fire URL dela (`https://api.anthropic.com/v1/claude_code/routines/<trig_id>/fire`) com
+o token da tarefa em `Authorization: Bearer`. O header `anthropic-beta` e a versão da API ficam só em
+`apps/api/(shared)/lib/orchestrator/cloud-executor.ts`. O corpo é `{ "text": "<json>" }`, e o JSON tem exatamente
+estes campos, nesta ordem (`buildScheduledTaskFireText`, em `@repo/kanban-contract`):
+
+`v`, `apiUrl`, `runToken`, `cardId`, `slug`, `stage`, `command`, `branch`, `baseBranch`, `model`, `effort`, `cycleId`.
+
+Spec, comentários e respostas do card nunca vão no texto; a sessão os lê pelo `get_card`. O prompt da tarefa
+(`SCHEDULED_TASK_PROMPT`) manda ler só esses campos, chamar as ferramentas por `POST <apiUrl>/agent/tools/<nome>` com
+o `runToken`, fazer commit e push só na `branch` e enviar prints por `POST <apiUrl>/agent/artifacts`. A resposta 2xx
+traz `claude_code_session_url`, que o board guarda em `run.sessionUrl`.
+
+| Resposta do `/fire` | `endReason` do `run` | Retentativa |
+|---------------------|----------------------|-------------|
+| 2xx | segue `running` | |
+| 401, 403, 404 | `cloud_unauthorized` (a credencial fica `rejected`) | não |
+| 429 | `cloud_rate_limited` | não |
+| 5xx, timeout de 10 s, erro de rede, credencial que sumiu | `dispatch_failed` | sim |
+
+O board não para a sessão da Anthropic: parar o `run` fecha o token, e a sessão passa a receber
+`409 AGENT_RUN_CLOSED`.
 
 Quando o `run` fecha (`complete_stage`, parada, tempo limite ou falha no despacho), o token deixa de servir: um
 `complete_stage` repetido devolve `{ "ignored": true }` sem efeito, e qualquer outra ferramenta recebe

@@ -110,12 +110,16 @@ Só na `apps/api`. Opcional, e string vazia conta como ausente.
 | Var | Para quê |
 |-----|----------|
 | `CREDENTIALS_ENCRYPTION_KEY` | 32 bytes aleatórios em base64 (`openssl rand -base64 32`). Cifra a Fire URL e o token das tarefas agendadas que cada membro cadastra em "Minhas credenciais". |
+| `API_PUBLIC_URL` | Origem HTTPS pública da API, como a sessão na nuvem a alcança (`https://api.exemplo.dev`). Vai no texto de disparo como `apiUrl`. |
 
 Com `FIRESTORE_EMULATOR_HOST` preenchido e a variável vazia, a API usa uma chave fixa de desenvolvimento, que só
 serve para o projeto `demo-*`. Só o host do emulador de Auth não basta: os documentos cifrados moram no Firestore.
 Fora do emulador e sem a variável, ou com um valor que não decodifica para 32 bytes (em qualquer ambiente), o cadastro da nuvem fica desligado: `PUT /boards/<id>/credentials/scheduled-tasks/<etapa>` responde
 `503 CREDENTIALS_ENCRYPTION_NOT_CONFIGURED` e a tela mostra o aviso. Runners locais e disparos não mudam. O boot
-imprime uma linha `[credentials] …` em cada caso, sem o valor. Ida a produção:
+imprime uma linha `[credentials] …` em cada caso, sem o valor.
+
+A nuvem só é escolhida quando as duas variáveis existem (no emulador, a chave fixa vale, mas o executor de teste
+atende antes e nunca chama a Anthropic). Sem `API_PUBLIC_URL`, a API sobe e as etapas rodam como antes. Ida a produção:
 [`PRE-PRODUCTION.md`](PRE-PRODUCTION.md).
 
 ### Sessão · `@repo/auth/session`
