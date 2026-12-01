@@ -1,7 +1,7 @@
 ---
 id: cloud-routines-runner
 title: Executor na nuvem com tarefas agendadas do Claude Code
-status: proposed
+status: in-progress
 value: médio
 effort: M
 audience: time
@@ -9,8 +9,8 @@ phase: 2
 area: [apps/api, apps/app, packages/kanban-contract]
 depends_on: [agent-contract, execution-credentials]
 contends_on: ["apps/api/app/(routes)/boards/[id]/credentials/scheduled-tasks/[stageKey]/route.ts"]
-feature: null
-updated: 2026-11-29
+feature: cloud-routines-runner
+updated: 2026-11-30
 ---
 
 # Executor na nuvem com tarefas agendadas do Claude Code
@@ -18,8 +18,8 @@ updated: 2026-11-29
 > **Resumo**
 > - **O quê:** etapas rodando na nuvem da Anthropic por tarefas agendadas com gatilho de API.
 > - **Por quê:** o board não pode parar quando o notebook dorme.
-> - **Status:** `proposed` · valor médio · esforço M · time
-> - **Próximo passo:** aprovar → `/analyze cloud-routines-runner`; as dependências estão em `main`
+> - **Status:** `in-progress` · valor médio · esforço M · time
+> - **Próximo passo:** `/develop cloud-routines-runner` (plano em `docs/features/cloud-routines-runner/analyze/plan.md`)
 
 ## Problema
 
