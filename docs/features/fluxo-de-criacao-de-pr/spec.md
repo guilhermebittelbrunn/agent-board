@@ -1,7 +1,7 @@
 ---
 id: fluxo-de-criacao-de-pr
 title: PR do card sincronizada com o GitHub e com ações (atualizar, conflitos, merge)
-status: in-progress
+status: done
 value: alto
 effort: G
 audience: time
@@ -10,7 +10,7 @@ area: [packages/kanban-contract, packages/sdk, apps/api, apps/app, packages/inte
 depends_on: [pr-flow]
 contends_on: ["apps/api/(shared)/lib/orchestrator/orchestrator.ts", packages/kanban-contract/src/pullRequest.ts, packages/kanban-contract/src/boardConfig.ts, "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/CardPullRequest.tsx"]
 feature: fluxo-de-criacao-de-pr
-updated: 2026-11-29
+updated: 2026-12-01
 ---
 
 # PR do card sincronizada com o GitHub e com ações (atualizar, conflitos, merge)
@@ -18,8 +18,20 @@ updated: 2026-11-29
 > **Resumo**
 > - **O quê:** o card em Aguardando PR passa a conferir o estado da PR direto no GitHub, sem depender só do webhook, e ganha ações sobre a PR aberta: marcar como pronta, atualizar com a base, resolver conflitos e fazer o merge.
 > - **Por quê:** a abertura automática da PR rascunho já funciona, mas o card fica parado em Aguardando PR quando o webhook de fechamento não chega, e atualizar a branch, resolver conflito e mergear ainda obrigam a sair do board.
-> - **Status:** `in-progress` · valor alto · esforço G (corte único) · time · feature [`fluxo-de-criacao-de-pr`](../../docs/features/fluxo-de-criacao-de-pr/STATE.md)
-> - **Próximo passo:** `/develop fluxo-de-criacao-de-pr`. O plano está em `docs/features/fluxo-de-criacao-de-pr/analyze/plan.md`.
+> - **Status:** `done` · valor alto · esforço G (corte único) · time · feature [`fluxo-de-criacao-de-pr`](STATE.md) · entregue pela PR #25 (merge em 2026-11-30), arquivada pela auditoria de 2026-12-01
+> - **Próximo passo:** nenhum; spec arquivada junto da feature
+
+## Nota de entrega
+
+Conferida no código em 2026-12-01 pela auditoria completa. A PR #25 entrou em `main` em 2026-11-30 e o fechamento na branch não rodou.
+
+- Sincronização com intervalo mínimo por card (`apps/api/(shared)/lib/pull-request/pull-request-sync.ts:376`) e adoção da PR encontrada na branch quando a abertura falhou (`pull-request-sync.ts:209-220`).
+- "Sincronizar agora" e "Ainda não conferido no GitHub" no bloco da PR (`translations/apps/app/pages/common/boards.ts:790-791`), com a rota `cards/[slug]/pull-request/sync`.
+- Atraso em relação à base e mergeabilidade no contrato (`packages/kanban-contract/src/pullRequest.ts:20`, `:72`).
+- Ações pela API do GitHub nas rotas `pull-request/ready`, `update-branch` e `merge`, com a lógica em `pull-request-actions.ts:246`; método de merge no `board.yml` (`boardConfig.ts:58`, padrão `merge`).
+- Resolver conflitos: gatilho `pr_conflict` (`run.ts:41`), chave `onConflict` (`boardConfig.ts:74`), rota `pull-request/resolve-conflicts`, comando em `kit/.claude/commands/resolve-conflicts.md` e `.claude/commands/resolve-conflicts.md`, chave declarada em `.kanban/board.yml:57`.
+
+O `/test` passou com app 847, api 1429 e contrato 319. Ficaram 🔒 o GitHub App real, o webhook `closed` depois do merge, o "Resolver conflitos" de ponta a ponta e o caso de duas abas. A PR #28 acrescentou depois a resolução automática de conflito (`boardConfig.ts:59`), fora deste corte. Sem deriva no corte. Pendência de infra: GitHub App com Contents read & write (`docs/PRE-PRODUCTION.md`).
 
 ## Problema
 
@@ -131,10 +143,10 @@ Coletadas em 2026-11-29.
   o GitHub não reentrega sozinho uma entrega que falhou.
 - [Rate limits for the REST API](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api):
   token de instalação tem no mínimo 5.000 requisições por hora.
-- Decisões: [`docs/board/DECISIONS.md`](../../docs/board/DECISIONS.md) (nunca merge automático; "PR aberta
+- Decisões: [`docs/board/DECISIONS.md`](../../board/DECISIONS.md) (nunca merge automático; "PR aberta
   automaticamente como draft" ainda listada em "Em aberto", respondida na prática pela `pr-flow`) e
-  [`docs/board/ACCESS.md`](../../docs/board/ACCESS.md#github-app-do-board).
-- Spec entregue que esta estende: [`docs/features/pr-flow/spec.md`](../../docs/features/pr-flow/spec.md).
+  [`docs/board/ACCESS.md`](../../board/ACCESS.md#github-app-do-board).
+- Spec entregue que esta estende: [`docs/features/pr-flow/spec.md`](../pr-flow/spec.md).
 
 ## Proposta — corte de MVP
 

@@ -177,7 +177,7 @@ interativas, commit e push por etapa, relatório no card): [`.claude/rules/board
 - **`brainstorming`** — explora intenção/requisitos e gera o design **antes** de implementar (gate de aprovação para features/componentes novos).
 - **`ui-ux-pro-max`** — base de design UI/UX (estilos, paletas, tipografia, guidelines) ao criar/refatorar telas.
 - Agente **`code-reviewer`** — revisão **read-only** avulsa, afinada às convenções deste repo (peça "revise o diff"). Aplica o mesmo checklist do `revisor-codigo`, mas não edita arquivos, não toca na branch e não executa o produto.
-- **Design e motion** (terceiros, versionadas em `.claude/skills/`; a direção visual do board está em [`design-overhaul`](specs/features/design-overhaul.md)):
+- **Design e motion** (terceiros, versionadas em `.claude/skills/`; a direção visual do board está em [`design-overhaul`](docs/features/design-overhaul/spec.md)):
   - `design-taste-frontend` (Taste Skill): um sistema só, copy com voz própria, hierarquia. Feita para sites; no board vale a parte de sistema e copy.
   - `emil-design-eng`, `review-animations`, `improve-animations`, `animation-vocabulary` (Emil Kowalski): quando e como animar, curvas, durações, origem de popover.
   - `anti-ui-slop`, `ui-design` (Uizze): contrato de design, estados obrigatórios e checagem final. O MCP pago da Uizze é opcional.
