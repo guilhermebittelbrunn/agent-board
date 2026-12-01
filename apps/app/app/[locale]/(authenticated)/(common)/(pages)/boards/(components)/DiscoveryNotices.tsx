@@ -29,6 +29,11 @@ export function DiscoveryNotices({
                     <p className="text-muted-foreground">
                         {copy.failed[discovery.endReason ?? "agent"]}
                     </p>
+                    {discovery.failureSummary ? (
+                        <p className="mt-2 whitespace-pre-wrap break-words font-mono text-muted-foreground text-xs">
+                            {discovery.failureSummary}
+                        </p>
+                    ) : null}
                 </div>
             ) : null}
             {isDiscoveryLive(discovery.status) && !hasProposals ? (
