@@ -1,3 +1,4 @@
+import type { BoardFlowOverrides } from "@repo/kanban-contract";
 import type {
     BoardBacklogSyncDTO,
     BoardDiscoverySettingsDTO,
@@ -198,6 +199,17 @@ class BoardRepository extends BaseRepository<BoardDTO> {
             .collection(this.table)
             .doc(id)
             .update({ discoverySettings, updatedAt: new Date() });
+        return this.findById(id);
+    }
+
+    async updateFlowSettings(
+        id: string,
+        flowSettings: BoardFlowOverrides
+    ): Promise<BoardDTO | null> {
+        await this.db
+            .collection(this.table)
+            .doc(id)
+            .update({ flowSettings, updatedAt: new Date() });
         return this.findById(id);
     }
 

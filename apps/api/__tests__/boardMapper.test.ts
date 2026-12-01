@@ -5,6 +5,7 @@ import { SAMPLE_BOARD_CONFIGS } from "@/(shared)/lib/github/github-sample-reposi
 import {
     boardMapper,
     toDiscoverySettings,
+    toFlowOverrides,
 } from "@/(shared)/mappers/board.mapper";
 
 const CREATED = "2026-11-25T14:02:00.000Z";
@@ -55,6 +56,14 @@ describe("boardMapper.toDTO", () => {
             backlogSync: null,
             stageSettings: {},
             discoverySettings: { webSearch: true },
+            flowSettings: {
+                maxStageRetries: { value: 2, source: "yml", yml: 2 },
+                autoResolveConflicts: {
+                    value: true,
+                    source: "yml",
+                    yml: true,
+                },
+            },
             createdAt: CREATED,
             updatedAt: CREATED,
             deletedAt: null,
@@ -214,6 +223,42 @@ describe("boardMapper discovery settings", () => {
     it("keeps web search off once the owner turned it off", () => {
         expect(toDiscoverySettings({ webSearch: false })).toEqual({
             webSearch: false,
+        });
+    });
+});
+
+describe("boardMapper flow settings", () => {
+    it("applies the board's overrides over board.yml and says where each value comes from", () => {
+        const dto = boardMapper.toDTO({
+            id: "b",
+            config,
+            flowSettings: { maxStageRetries: 0, autoResolveConflicts: null },
+        });
+
+        expect(dto.flowSettings).toEqual({
+            maxStageRetries: { value: 0, source: "board", yml: 2 },
+            autoResolveConflicts: { value: true, source: "yml", yml: true },
+        });
+    });
+
+    it("reads a value outside the schema as no override", () => {
+        expect(
+            toFlowOverrides({ maxStageRetries: 9, autoResolveConflicts: "yes" })
+        ).toEqual({ maxStageRetries: null, autoResolveConflicts: null });
+        expect(toFlowOverrides(undefined)).toEqual({
+            maxStageRetries: null,
+            autoResolveConflicts: null,
+        });
+    });
+
+    it("falls back to the defaults when the stored config has no limits", () => {
+        expect(boardMapper.toDTO({ id: "b" }).flowSettings).toEqual({
+            maxStageRetries: { value: 2, source: "yml", yml: 2 },
+            autoResolveConflicts: {
+                value: false,
+                source: "yml",
+                yml: false,
+            },
         });
     });
 });
