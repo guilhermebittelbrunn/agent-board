@@ -56,7 +56,9 @@ let count = 0;
 
 const db = () => getFirestoreAdmin();
 
-async function createBoard(): Promise<BoardDTO> {
+async function createBoard(
+    flowSettings: { maxStageRetries?: number } = {}
+): Promise<BoardDTO> {
     count += 1;
     const id = `emu-runner-${RUN_ID}-${count}`;
     usedBoards.push(id);
@@ -81,6 +83,7 @@ async function createBoard(): Promise<BoardDTO> {
             readAt: at,
         },
         stageSettings: {},
+        flowSettings,
         createdAt: at,
         updatedAt: at,
         deletedAt: null,
@@ -147,8 +150,12 @@ async function createRunner(userId: string, lastSeenAt = new Date()) {
     return credentialOf(ref.id);
 }
 
-async function triggerAs(userId: string, slug: string) {
-    const board = await createBoard();
+async function triggerAs(
+    userId: string,
+    slug: string,
+    flowSettings: { maxStageRetries?: number } = {}
+) {
+    const board = await createBoard(flowSettings);
     await seedCard(board, slug);
     const triggered = await triggerStage({
         board,
@@ -294,7 +301,9 @@ describe("runner claim against the Firestore emulator", () => {
     it("keeps an unclaimed local run inside the grace period and brings the live run count back to zero after no_runner", async () => {
         const userId = `u-count-${RUN_ID}`;
         await createRunner(userId);
-        const { board, run } = await triggerAs(userId, "count");
+        const { board, run } = await triggerAs(userId, "count", {
+            maxStageRetries: 0,
+        });
         const read = async () => {
             const found = await boardRepository.findWithSync(board.id);
             if (!found) {
@@ -324,5 +333,34 @@ describe("runner claim against the Firestore emulator", () => {
             "no_runner"
         );
         expect((await read()).sync.activeRunCount).toBe(0);
+    });
+
+    it("queues a retry after no_runner and counts it as the one live run", async () => {
+        const userId = `u-retry-${RUN_ID}`;
+        await createRunner(userId);
+        const { board, run } = await triggerAs(userId, "retry-count");
+        const found = await boardRepository.findWithSync(board.id);
+        if (!found) {
+            throw new Error("board vanished");
+        }
+        const at = new Date(Date.now() + PAST_GRACE_MS);
+
+        await tick(found.board, at, found.sync);
+
+        expect((await runRepository.findById(run.id))?.endReason).toBe(
+            "no_runner"
+        );
+        const live = await db()
+            .collection("run")
+            .where("boardId", "==", board.id)
+            .where("active", "==", true)
+            .get();
+        expect(live.size).toBe(1);
+        const retry = live.docs[0]?.data();
+        expect(retry?.trigger).toBe("retry");
+        expect(retry?.status).toBe("queued");
+        expect(
+            (await boardRepository.findWithSync(board.id))?.sync.activeRunCount
+        ).toBe(live.size);
     });
 });

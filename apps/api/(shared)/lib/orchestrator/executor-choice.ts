@@ -38,27 +38,41 @@ export async function resolveExecutorFor(
     return choice.ok ? choice.executor : null;
 }
 
-/** The executor each queued run gets, reading the runners of each person once. */
+/**
+ * The executor each queued run gets, reading the runners of each person once. Only a runner that
+ * reported the run's kind counts: a runner older than that report takes card stages only, and a
+ * discovery with nothing but such runners online ends as `runner_outdated` instead of waiting.
+ */
 export async function executorsForRuns(
-    runs: Pick<RunRecord, "id" | "stageKey" | "triggeredBy">[],
+    runs: Pick<RunRecord, "id" | "kind" | "stageKey" | "triggeredBy">[],
     config: Pick<BoardConfig, "stages" | "specAuthoring">,
     now: Date
 ): Promise<Map<string, StageExecutorChoice>> {
     const people = [...new Set(runs.map((run) => run.triggeredBy.userId))];
     const online = await Promise.all(
-        people.map((userId) => hasOnlineRunner(userId, now))
+        people.map(async (userId) =>
+            (await runnerRepository.listByUser(userId)).filter((runner) =>
+                isRunnerOnline(runner, now)
+            )
+        )
     );
     const onlineByUser = new Map(
-        people.map((userId, index) => [userId, online[index]])
+        people.map((userId, index) => [userId, online[index] ?? []])
     );
     return new Map(
-        runs.map((run) => [
-            run.id,
-            chooseStageExecutorMode({
-                hasOnlineRunner:
-                    onlineByUser.get(run.triggeredBy.userId) ?? false,
-                stageRunners: stageRunnersOf(config, run.stageKey)?.runners,
-            }),
-        ])
+        runs.map((run) => {
+            const runners = onlineByUser.get(run.triggeredBy.userId) ?? [];
+            const capable = runners.some((runner) =>
+                runner.kinds.includes(run.kind)
+            );
+            return [
+                run.id,
+                chooseStageExecutorMode({
+                    hasOnlineRunner: capable,
+                    hasOutdatedRunner: runners.length > 0 && !capable,
+                    stageRunners: stageRunnersOf(config, run.stageKey)?.runners,
+                }),
+            ];
+        })
     );
 }

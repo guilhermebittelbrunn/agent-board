@@ -15,14 +15,22 @@ export function isRunnerOnline(
     );
 }
 
+/** Before its retry time a run is not claimed, and the claim grace only counts from then. */
+const waitsUntil = (run: Pick<RunRecord, "startedAt" | "notBefore">): number =>
+    Math.max(
+        run.startedAt === null ? 0 : Date.parse(run.startedAt),
+        run.notBefore === null ? 0 : Date.parse(run.notBefore)
+    );
+
 /**
  * The oldest local run this runner may take: started, unclaimed, still inside its deadline,
- * and triggered by the person who registered the runner. A subscription is for its owner's
- * own use, so a runner never runs what someone else triggered.
+ * past its retry time, of a kind the runner knows, and triggered by the person who registered
+ * the runner. A subscription is for its owner's own use, so a runner never runs what someone
+ * else triggered.
  */
 export function pickClaimable(
     runs: RunRecord[],
-    runner: Pick<RunnerRecord, "userId">,
+    runner: Pick<RunnerRecord, "userId" | "kinds">,
     now: Date
 ): RunRecord | null {
     const claimable = runs.filter(
@@ -32,6 +40,8 @@ export function pickClaimable(
             run.executor === "local" &&
             run.runnerId === null &&
             run.triggeredBy.userId === runner.userId &&
+            runner.kinds.includes(run.kind) &&
+            waitsUntil(run) <= now.getTime() &&
             run.deadlineAt !== null &&
             Date.parse(run.deadlineAt) > now.getTime()
     );
@@ -52,6 +62,6 @@ export function findUnclaimed(runs: RunRecord[], now: Date): RunRecord[] {
             run.executor === "local" &&
             run.runnerId === null &&
             run.startedAt !== null &&
-            now.getTime() - Date.parse(run.startedAt) >= RUNNER_CLAIM_GRACE_MS
+            now.getTime() - waitsUntil(run) >= RUNNER_CLAIM_GRACE_MS
     );
 }

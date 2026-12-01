@@ -70,6 +70,23 @@ describe("pickClaimable", () => {
         ];
         expect(pickClaimable(runs, runner, NOW)?.id).toBe("older");
     });
+
+    it("leaves a discovery to a runner that said it knows discoveries", () => {
+        const runs = [runFixture({ id: "discovery", kind: "discovery" })];
+
+        expect(
+            pickClaimable(runs, runnerFixture({ kinds: ["card"] }), NOW)
+        ).toBeNull();
+        expect(pickClaimable(runs, runner, NOW)?.id).toBe("discovery");
+    });
+
+    it("waits for a retry's time before handing it over", () => {
+        const waiting = [runFixture({ notBefore: isoAfter(SECOND_MS) })];
+        const due = [runFixture({ notBefore: isoBefore(SECOND_MS) })];
+
+        expect(pickClaimable(waiting, runner, NOW)).toBeNull();
+        expect(pickClaimable(due, runner, NOW)?.id).toBe("run1");
+    });
 });
 
 describe("findUnclaimed", () => {
@@ -85,6 +102,15 @@ describe("findUnclaimed", () => {
         expect(findUnclaimed([late, early], NOW).map((run) => run.id)).toEqual([
             "late",
         ]);
+    });
+
+    it("counts the four minutes from a retry's time, not from its promotion", () => {
+        const retry = runFixture({
+            startedAt: isoBefore(TEN_MINUTES_MS),
+            notBefore: isoBefore(RUNNER_CLAIM_GRACE_MS - 1),
+        });
+
+        expect(findUnclaimed([retry], NOW)).toEqual([]);
     });
 
     it("leaves claimed and fake runs alone", () => {

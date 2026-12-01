@@ -16,6 +16,8 @@ const EXIT_NOTE: Record<RunnerExit, string | null> = {
     deadline: "Encerrada pelo prazo da etapa.",
     stopped: "Parada no board.",
     error: "Encerrada por um erro no runner.",
+    rejected:
+        "Recusada pelo runner: o trabalho veio num formato que esta versão do runner não conhece.",
 };
 
 export function formatDuration(durationMs: number): string {

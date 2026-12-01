@@ -1,4 +1,9 @@
-import { RUNNER_SEEN_WRITE_INTERVAL_MS } from "@repo/kanban-contract";
+import {
+    type CardActiveRun,
+    LEGACY_RUNNER_KINDS,
+    RUNNER_SEEN_WRITE_INTERVAL_MS,
+    type RunnerClaimInput,
+} from "@repo/kanban-contract";
 import type {
     DocumentReference,
     DocumentSnapshot,
@@ -7,6 +12,7 @@ import type {
 import { isUsableDocumentId } from "@/(shared)/lib/pagination";
 import { pickClaimable } from "@/(shared)/lib/runner/runner-claim";
 import db from "../infra/database";
+import { activeRunDocument, CARD_TABLE } from "../mappers/card.mapper";
 import { RUN_TABLE, type RunRecord, runMapper } from "../mappers/run.mapper";
 import {
     RUNNER_REGISTRATION_TABLE,
@@ -16,6 +22,7 @@ import {
     toRunnerTokenHash,
 } from "../mappers/runner.mapper";
 import { BaseRepository } from "./base.repository";
+import { bumpBoardInTransaction } from "./board-revision";
 
 export type RunnerWithToken = {
     runner: RunnerRecord;
@@ -78,6 +85,25 @@ function touchInTransaction(
     if (Object.keys(patch).length > 0) {
         transaction.update(runnerRef, { ...patch, updatedAt: now });
     }
+}
+
+const LEGACY_REPORT: RunnerClaimInput = {
+    version: null,
+    kinds: [...LEGACY_RUNNER_KINDS],
+};
+
+const sameKinds = (left: readonly string[], right: readonly string[]) =>
+    left.length === right.length && left.every((kind) => right.includes(kind));
+
+/** The version and kinds the runner reports are written only when they change, not on every poll. */
+function reportPatch(
+    stored: RunnerRecord,
+    report: RunnerClaimInput
+): Record<string, unknown> {
+    return stored.version === report.version &&
+        sameKinds(stored.kinds, report.kinds)
+        ? {}
+        : { version: report.version, kinds: report.kinds };
 }
 
 /** The runner behind a token whose secret matches, or why the claim is refused. */
@@ -284,7 +310,8 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
     async claimNext(
         credential: ClaimCredential,
         mint: (runId: string) => MintedToken,
-        now: Date
+        now: Date,
+        report: RunnerClaimInput = LEGACY_REPORT
     ): Promise<ClaimResult> {
         if (!isUsableDocumentId(credential.runnerId)) {
             return { refused: "RUNNER_TOKEN_INVALID" };
@@ -302,8 +329,13 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
                     return claiming;
                 }
                 const stored = this.toDTO(credential.runnerId, claiming.data);
+                const reported = reportPatch(stored, report);
                 if (await this.isBusy(transaction, stored)) {
-                    touchInTransaction(transaction, runnerRef, { stored, now });
+                    touchInTransaction(transaction, runnerRef, {
+                        stored,
+                        now,
+                        extra: reported,
+                    });
                     return null;
                 }
                 const candidates = await transaction.get(
@@ -318,20 +350,23 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
                     candidates.docs.map((docSnap) =>
                         runMapper.toDTO({ id: docSnap.id, ...docSnap.data() })
                     ),
-                    stored,
+                    { ...stored, kinds: report.kinds },
                     now
                 );
                 if (run === null || run.deadlineAt === null) {
                     touchInTransaction(transaction, runnerRef, {
                         stored,
                         now,
-                        extra:
-                            stored.currentRunId === null
+                        extra: {
+                            ...reported,
+                            ...(stored.currentRunId === null
                                 ? {}
-                                : { currentRunId: null },
+                                : { currentRunId: null }),
+                        },
                     });
                     return null;
                 }
+                const cardRef = await this.cardOfRun(transaction, run);
                 const { token, tokenHash } = mint(run.id);
                 transaction.update(this.runRef(run.id), {
                     runnerId: stored.id,
@@ -341,10 +376,18 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
                     updatedAt: now,
                 });
                 transaction.update(runnerRef, {
+                    ...reported,
                     currentRunId: run.id,
                     lastSeenAt: now,
                     updatedAt: now,
                 });
+                if (cardRef !== null) {
+                    this.markCardRunning(transaction, cardRef, {
+                        run,
+                        runnerName: stored.name,
+                        now,
+                    });
+                }
                 return {
                     run: {
                         ...run,
@@ -355,6 +398,41 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
                 };
             }
         );
+    }
+
+    /** The card the run belongs to, while that run is still its active one; read before any write. */
+    private async cardOfRun(
+        transaction: Transaction,
+        run: RunRecord
+    ): Promise<DocumentReference | null> {
+        if (run.kind !== "card" || !isUsableDocumentId(run.cardId)) {
+            return null;
+        }
+        const ref = this.db.collection(CARD_TABLE).doc(run.cardId);
+        const card = liveRow(await transaction.get(ref));
+        return card?.activeRunId === run.id ? ref : null;
+    }
+
+    /** The card stops reading "waiting for a runner" in the same transaction that hands the run over. */
+    private markCardRunning(
+        transaction: Transaction,
+        cardRef: DocumentReference,
+        claim: { run: RunRecord; runnerName: string; now: Date }
+    ): void {
+        const { run, now } = claim;
+        const activeRun: CardActiveRun = {
+            id: run.id,
+            phase: "running",
+            runnerName: claim.runnerName,
+            claimedAt: now.toISOString(),
+            startedAt: run.startedAt,
+            notBefore: run.notBefore,
+        };
+        transaction.update(cardRef, {
+            activeRun: activeRunDocument(activeRun),
+            updatedAt: now,
+        });
+        bumpBoardInTransaction(transaction, this.db, run.boardId, { now });
     }
 
     /** A runner still on a live run gets nothing: one run at a time is kept here, not only in the CLI. */
