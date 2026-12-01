@@ -20,7 +20,6 @@ export function ScheduledTaskGuide({
     apiUrl,
 }: ScheduledTaskGuideProps) {
     const guideCopy = boardsDictionary.credentials.cloud.guide;
-    const registerCopy = boardsDictionary.credentials.register;
     const stepsCopy = guideCopy.steps;
 
     return (
@@ -50,7 +49,7 @@ export function ScheduledTaskGuide({
                         labels={{
                             copy: guideCopy.copy,
                             copied: guideCopy.copied,
-                            copyFailed: registerCopy.copyFailed,
+                            copyFailed: guideCopy.copyFailed,
                             copyAria: guideCopy.copyAria,
                         }}
                         multiline
