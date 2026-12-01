@@ -20,7 +20,6 @@ import {
     canCommentOnCards,
     canPrioritizeCards,
     canTriggerStages,
-    displayCardState,
 } from "@repo/kanban-contract";
 import type {
     BoardViewDTO,
@@ -47,14 +46,15 @@ import {
     fillMessage,
 } from "../../../../(components)/boardConfigIssueMessage";
 import { CardArtifacts } from "../../../../(components)/CardArtifacts";
+import { CardNextStep } from "../../../../(components)/CardNextStep";
 import { CardPullRequest } from "../../../../(components)/CardPullRequest";
 import { CardQuestions } from "../../../../(components)/CardQuestions";
 import {
     type CardRunCommand,
     CardRunControls,
 } from "../../../../(components)/CardRunControls";
-import { CardStateBadge } from "../../../../(components)/CardStateBadge";
 import { CardTimeline } from "../../../../(components)/CardTimeline";
+import { CardTurnBadge } from "../../../../(components)/CardTurnBadge";
 import { blockerMessage } from "../../../../(components)/cardBlockerMessage";
 import { githubFileUrl } from "../../../../(components)/githubFileUrl";
 import { groupCardsByColumn } from "../../../../(components)/groupCardsByColumn";
@@ -117,9 +117,9 @@ function CardHeaderMeta({ board, card, boardsDictionary }: CardSectionProps) {
                     {cardCopy.doneBySync}
                 </Badge>
             ) : (
-                <CardStateBadge
+                <CardTurnBadge
                     boardsDictionary={boardsDictionary}
-                    state={displayCardState(card)}
+                    card={card}
                 />
             )}
             {card.orphan ? (
@@ -532,6 +532,7 @@ function CardPageBody({
     onRunCommand: (card: CardDTO, command: CardRunCommand) => void;
     onDiscarded: () => void;
 }) {
+    const { dictionary, locale } = getDictionary();
     if (card.lane === "drafts") {
         return (
             <SpecDraftDetail
@@ -554,6 +555,16 @@ function CardPageBody({
     return (
         <div className="grid w-full min-w-0 grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_19rem] lg:items-start xl:grid-cols-[minmax(0,1fr)_21rem]">
             <div className="flex min-w-0 flex-col gap-6">
+                <CardNextStep
+                    boardsDictionary={boardsDictionary}
+                    card={card}
+                    config={board.config}
+                    credentialsHref={
+                        COMMON_ROUTES(dictionary, locale).boards.credentials(
+                            board.id
+                        ).url
+                    }
+                />
                 <CardRunRow
                     board={board}
                     boardsDictionary={boardsDictionary}
