@@ -83,3 +83,44 @@ Sem teste para `BoardDetailOverlayProvider` (popstate, `replaceState` no segundo
 - Ciclo: contagens das abas Decisões e Para revisar batem com a lista.
 - Configuração e Credenciais: menu lateral em `md+`, seleção em < `md`, `?section=` inválido cai na primeira, recarregar mantém a categoria, tooltip de ajuda abre com mouse e teclado.
 - Board sem o nome como título visível; o `h1` `sr-only` existe.
+
+## Rodada 3: navegação na barra superior e ajuda em Credenciais
+
+Atende ao `needs_rework` do review: itens 5 e 8 da spec.
+
+### Item 5: cabeçalho
+
+- `apps/app/shared/components/ui/Header.tsx`: prop opcional `center`. Com ela a barra vira uma grade de três colunas (breadcrumb, centro, `sideElement`); sem ela o layout continua o de antes, então as outras telas do app não mudam.
+- `boards/(components)/BoardSectionNav.tsx`: reescrito para a barra. Recebe `active`, `boardId` e `boardsDictionary` e monta os links com `COMMON_ROUTES` (o objeto `links` repetido nos clientes saiu). A partir de `md` mostra os seis links em linha; abaixo de `md`, um `DropdownMenu` com o nome da seção ativa. A busca e a rolagem horizontal com máscara saíram dele.
+- `boards/(components)/BoardSearchTrigger.tsx`: prop `compact` (só a lupa), usada na barra das seções que não são o Board. O modo padrão virou o campo largo, que ocupa o centro da faixa do Board.
+- Os seis clientes (`BoardCyclesClient`, `BoardMembersClient`, `BoardDiscoveriesClient`, `BoardSettingsClient`, `BoardCredentialsClient`, `DiscoveryDetailClient`) passam `center={<BoardSectionNav />}` e `sideElement={<BoardSearchTrigger compact />}` ao `Header` e perderam a navegação do corpo.
+- `BoardClient.tsx`: navegação na barra (sem a lupa, porque o campo de busca está na faixa). A faixa abaixo da barra tem o `BoardSummaryLine` à esquerda, o campo de busca ao centro e Kanban/Lista, Sincronizar e Nova tarefa à direita; em telas pequenas as três partes empilham. O `h1` `sr-only` continua.
+- i18n: `nav.menuLabel` ("Escolher seção do board").
+- Os detalhes de card e ciclo e `cycles/new` não tinham a navegação antes e continuam sem ela. Só o detalhe da descoberta tinha, e ela foi para a barra.
+- `grep -rn heading apps/e2e/support apps/e2e/tests` só acha títulos da conta; nada procura o título do board.
+
+### Item 8: Credenciais
+
+- "Como as execuções rodam" e "Segredos" (categoria Execução) e a descrição de "Tarefas agendadas" (`ScheduledTaskTable`) agora usam `SettingsHelp`: frase curta visível e texto completo no tooltip. Chaves novas: `credentials.howItRuns.summary`, `credentials.secrets.summary`, `credentials.cloud.descriptionShort`.
+- `RunnerList.tsx`: ícone `lucide-react` dentro do `Badge` (`Wifi`/`WifiOff`) e na linha de atividade (`Play` ocupado, `ClockAlert` offline, `CircleDashed` ocioso), todos `aria-hidden`; o texto do status continua.
+
+### Validação
+
+- `pnpm --filter app typecheck`: sem erros. `pnpm --filter @repo/internationalization typecheck`: sem erros.
+- `pnpm check`: sem erros (um `onRevoke={() => {}}` num teste novo foi trocado por `vi.fn()`).
+- `pnpm --filter app test`: 133 arquivos, 1152 testes passando antes dos dois arquivos novos; os dois novos (`boardSectionNav.test.tsx`, `runnerListStatusIcons.test.tsx`) e `boardSettingsClient.test.tsx` rodaram à parte: 10 testes passando.
+- Testes novos cobrem: links e `aria-current` do `BoardSectionNav`, gatilho do menu compacto, slot `center` do `Header` (com e sem), ícones decorativos e texto de status no `RunnerList`.
+
+### A verificar no `/test`
+
+Não subi o app; nada visual foi medido.
+
+- Barra superior: navegação centralizada em `md+` nas seis seções, com a seção ativa marcada; a 390 px o menu compacto abre, lista as seis seções e navega. Risco: o nome longo do board no breadcrumb apertar a coluna central em 768 a 900 px.
+- Seção Board: faixa com status à esquerda, busca ao centro, ações à direita; a 390 px empilha. Ctrl/Cmd+K continua abrindo a busca; a lupa nas outras seções também.
+- Tooltips de "Como as execuções rodam", "Segredos" e "Tarefas agendadas" abrem com mouse e teclado.
+- Ícones das linhas de runner em claro e escuro; leitor de tela lê só o texto do status.
+- E2E `pnpm e2e` não foi rodado: os seletores de `apps/e2e/support/board.ts` foram só lidos.
+
+### Lacunas de teste conhecidas
+
+Sem teste do `BoardClient` (faixa) nem do `ScheduledTaskTable` com a ajuda; o menu compacto só é testado pelo gatilho, não pela navegação dos itens.
