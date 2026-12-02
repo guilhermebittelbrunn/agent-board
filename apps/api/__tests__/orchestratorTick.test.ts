@@ -1,8 +1,18 @@
-import { parseBoardConfig, RUNNER_CLAIM_GRACE_MS } from "@repo/kanban-contract";
+import {
+    parseBoardConfig,
+    RUN_HEARTBEAT_LOST_MS,
+    RUNNER_CLAIM_GRACE_MS,
+} from "@repo/kanban-contract";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SAMPLE_BOARD_CONFIGS } from "@/(shared)/lib/github/github-sample-repositories";
 import type { RunRecord } from "@/(shared)/mappers/run.mapper";
-import { isoBefore, NOW, runFixture, TEN_MINUTES_MS } from "./runnerFixtures";
+import {
+    isoBefore,
+    NOW,
+    RECENT_MS,
+    runFixture,
+    TEN_MINUTES_MS,
+} from "./runnerFixtures";
 
 const {
     store,
@@ -198,6 +208,50 @@ describe("tick with local and fake runs", () => {
         await tick(board, NOW);
 
         expect(store.closed).toEqual([{ id: "late", endReason: "no_runner" }]);
+    });
+
+    it("ends with runner_lost only the claimed run whose runner went silent", async () => {
+        const claimed = {
+            startedAt: isoBefore(TEN_MINUTES_MS),
+            runnerId: "runnerA",
+            claimedAt: isoBefore(TEN_MINUTES_MS),
+            updatedAt: isoBefore(TEN_MINUTES_MS),
+        };
+        store.runs = [
+            runFixture({
+                ...claimed,
+                id: "silent",
+                lastHeartbeatAt: isoBefore(RUN_HEARTBEAT_LOST_MS + 1),
+            }),
+            runFixture({
+                ...claimed,
+                id: "alive",
+                lastHeartbeatAt: isoBefore(RECENT_MS),
+            }),
+        ];
+
+        await tick(board, NOW);
+
+        expect(store.closed).toEqual([
+            { id: "silent", endReason: "runner_lost" },
+        ]);
+    });
+
+    it("closes a silent run past its deadline once, as a timeout", async () => {
+        store.runs = [
+            runFixture({
+                id: "both",
+                startedAt: isoBefore(TEN_MINUTES_MS),
+                deadlineAt: isoBefore(1),
+                runnerId: "runnerA",
+                claimedAt: isoBefore(TEN_MINUTES_MS),
+                lastHeartbeatAt: isoBefore(TEN_MINUTES_MS),
+            }),
+        ];
+
+        await tick(board, NOW);
+
+        expect(store.closed).toEqual([{ id: "both", endReason: "timeout" }]);
     });
 });
 

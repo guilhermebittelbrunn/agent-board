@@ -246,6 +246,15 @@ export function RunnerRegistrationPanel({
                     />
                 </SetupStep>
                 <SetupStep
+                    title={registerCopy.service.title}
+                    why={registerCopy.service.why}
+                >
+                    <RunnerCommandLine
+                        boardsDictionary={boardsDictionary}
+                        command={RUNNER_SETUP_COMMANDS.service}
+                    />
+                </SetupStep>
+                <SetupStep
                     title={registerCopy.parallel.title}
                     why={registerCopy.parallel.why}
                 >

@@ -28,6 +28,7 @@ export function toRunnerJob(
             name: board.repository.name,
             baseBranch: board.config.baseBranch,
         },
+        protectedBranches: board.config.protectedBranches,
         install: board.config.environment.install ?? null,
         deadlineAt: run.deadlineAt ?? "",
         runToken,

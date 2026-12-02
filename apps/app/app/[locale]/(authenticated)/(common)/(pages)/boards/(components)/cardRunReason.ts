@@ -82,6 +82,9 @@ function failureReason(
     if (lastRun.endReason === "no_runner") {
         return reasonCopy.noRunner;
     }
+    if (lastRun.endReason === "runner_lost") {
+        return reasonCopy.runnerLost;
+    }
     if (lastRun.endReason === "runner_outdated") {
         return reasonCopy.runnerOutdated;
     }

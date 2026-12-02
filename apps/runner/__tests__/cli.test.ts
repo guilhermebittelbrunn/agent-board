@@ -1,5 +1,7 @@
 import { spawn, spawnSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
 import {
+    chmod,
     cp,
     mkdir,
     mkdtemp,
@@ -26,6 +28,12 @@ import { parseArgs } from "../src/cli.ts";
 
 const EXIT_USAGE = 2;
 const HTTP_UNAUTHORIZED = 401;
+const HTTP_OK = 200;
+const EXECUTABLE_MODE = 0o755;
+const BOOTOUT_OR_DISABLE =
+    /launchctl bootout gui\/\d+\/agent-board-runner\.f9e8d7|systemctl --user disable --now agent-board-runner-f9e8d7\.service/;
+const CHECKOUT_REFUSAL =
+    /cópia instalada do runner, não do checkout|service só existe no macOS e no Linux/;
 const SOURCE = path.resolve(import.meta.dirname, "../src");
 
 describe("parseArgs and --permission-mode", () => {
@@ -40,6 +48,44 @@ describe("parseArgs and --permission-mode", () => {
             message: expect.stringContaining("--permission-mode não existe"),
         });
     });
+});
+
+describe("parseArgs for service", () => {
+    it.each(["install", "uninstall", "status"] as const)(
+        "reads service %s with --runner and --home",
+        (action) => {
+            expect(
+                parseArgs(
+                    ["service", action, "--runner", "abc", "--home", "h"],
+                    {},
+                    "/w"
+                )
+            ).toEqual({
+                command: "service",
+                action,
+                runner: "abc",
+                home: path.resolve("/w", "h"),
+            });
+        }
+    );
+
+    it("leaves --runner empty when absent", () => {
+        expect(parseArgs(["service", "status"], {}, "/w")).toMatchObject({
+            command: "service",
+            runner: null,
+        });
+    });
+
+    it.each([[["service"]], [["service", "restart"]]])(
+        "refuses %j as a usage error",
+        (argv) => {
+            expect(parseArgs(argv, {}, "/w")).toEqual({
+                command: "error",
+                message:
+                    "use service install, service uninstall ou service status",
+            });
+        }
+    );
 });
 
 describe("the CLI run by node from a path with spaces and accents", () => {
@@ -99,6 +145,24 @@ describe("the CLI run by node from a path with spaces and accents", () => {
         expect(result.stderr).toContain("runner start");
     });
 
+    it("refuses to install a service from the checkout, before touching the system", async () => {
+        const home = path.join(root, "service-home");
+        await mkdir(path.join(home, "runners"), { recursive: true });
+        await writeFile(
+            path.join(home, "runners", "runnerA.json"),
+            JSON.stringify({
+                apiUrl: "http://127.0.0.1:1",
+                runnerId: "runnerA",
+                name: "mac",
+                token: "kbl_x",
+                registeredAt: "2026-01-01T00:00:00.000Z",
+            })
+        );
+        const result = run("service", "install", "--home", home);
+        expect(result.status).toBe(1);
+        expect(result.stdout).toMatch(CHECKOUT_REFUSAL);
+    });
+
     it("runs when reached through a symbolic link", async () => {
         const link = `${root}-link`;
         await symlink(root, link);
@@ -119,6 +183,136 @@ describe("the CLI run by node from a path with spaces and accents", () => {
         }
     });
 });
+
+describe.skipIf(process.platform !== "darwin" && process.platform !== "linux")(
+    "service uninstall of a runner whose credential is gone",
+    () => {
+        const REVOKED_ID = "f9e8d7c6b5a4";
+        const REVOKED_SHORT = "f9e8d7";
+        let root: string;
+        let fakeHome: string;
+        let runnerHome: string;
+        let tools: string;
+        let toolLog: string;
+
+        const serviceFileIn = (short: string) =>
+            process.platform === "darwin"
+                ? path.join(
+                      fakeHome,
+                      "Library",
+                      "LaunchAgents",
+                      `agent-board-runner.${short}.plist`
+                  )
+                : path.join(
+                      fakeHome,
+                      ".config",
+                      "systemd",
+                      "user",
+                      `agent-board-runner-${short}.service`
+                  );
+
+        beforeEach(async () => {
+            root = await mkdtemp(
+                path.join(await realpath(os.tmpdir()), "runner-orphan-")
+            );
+            fakeHome = path.join(root, "home");
+            runnerHome = path.join(root, "runner-home");
+            tools = path.join(root, "bin");
+            toolLog = path.join(root, "tools.log");
+            await mkdir(path.dirname(serviceFileIn(REVOKED_SHORT)), {
+                recursive: true,
+            });
+            await mkdir(path.join(runnerHome, "runners"), { recursive: true });
+            await mkdir(tools, { recursive: true });
+            for (const tool of ["launchctl", "systemctl"]) {
+                const script = path.join(tools, tool);
+                await writeFile(
+                    script,
+                    `#!/bin/sh\necho "${tool} $*" >> "${toolLog}"\n[ "$1" = "print" ] && exit 113\nexit 0\n`
+                );
+                await chmod(script, EXECUTABLE_MODE);
+            }
+            await writeFile(serviceFileIn(REVOKED_SHORT), "service");
+        });
+
+        afterEach(async () => {
+            await rm(root, { recursive: true, force: true });
+        });
+
+        const uninstall = (runner: string) =>
+            spawnSync(
+                process.execPath,
+                [
+                    "--experimental-strip-types",
+                    "--disable-warning=ExperimentalWarning",
+                    path.join(SOURCE, "cli.ts"),
+                    "service",
+                    "uninstall",
+                    "--runner",
+                    runner,
+                    "--home",
+                    runnerHome,
+                ],
+                {
+                    encoding: "utf8",
+                    env: {
+                        HOME: fakeHome,
+                        PATH: `${tools}:${process.env.PATH ?? ""}`,
+                    },
+                }
+            );
+
+        const credential = (runnerId: string) =>
+            writeFile(
+                path.join(runnerHome, "runners", `${runnerId}.json`),
+                JSON.stringify({
+                    apiUrl: "http://127.0.0.1:1",
+                    runnerId,
+                    name: "mac",
+                    token: "kbl_x",
+                    registeredAt: "2026-01-01T00:00:00.000Z",
+                })
+            );
+
+        it("removes the service file by the short id when the machine has no runner left", () => {
+            const result = uninstall(REVOKED_ID);
+
+            expect(result.status).toBe(0);
+            expect(result.stdout).toContain(
+                "se o runner estava numa etapa, ela foi reportada como interrompida"
+            );
+            expect(existsSync(serviceFileIn(REVOKED_SHORT))).toBe(false);
+            expect(readFileSync(toolLog, "utf8")).toMatch(BOOTOUT_OR_DISABLE);
+        });
+
+        it("removes it when other runners are registered but none is this one", async () => {
+            await credential("a1b2c3d4e5f6");
+
+            const result = uninstall(REVOKED_SHORT);
+
+            expect(result.status).toBe(0);
+            expect(existsSync(serviceFileIn(REVOKED_SHORT))).toBe(false);
+        });
+
+        it("keeps the service of a registered runner that shares the short id of a mistyped id", async () => {
+            await credential(`${REVOKED_SHORT}000000`);
+
+            const result = uninstall(`${REVOKED_SHORT}zzz`);
+
+            expect(result.status).toBe(1);
+            expect(existsSync(serviceFileIn(REVOKED_SHORT))).toBe(true);
+            expect(existsSync(toolLog)).toBe(false);
+        });
+
+        it("refuses an id that cannot be a service name, without calling the service manager", () => {
+            const result = uninstall("../f9e8d7");
+
+            expect(result.status).toBe(1);
+            expect(existsSync(serviceFileIn(REVOKED_SHORT))).toBe(true);
+            expect(existsSync(toolLog)).toBe(false);
+        });
+    }
+);
 
 describe("start against a board that refuses the runner's token", () => {
     let home: string;
@@ -211,5 +405,76 @@ describe("start against a board that refuses the runner's token", () => {
             "runnerA.json",
             "runnerB.json",
         ]);
+    });
+});
+
+describe("start stopped by the service manager", () => {
+    let home: string;
+    let server: Server;
+    let apiUrl: string;
+
+    beforeAll(async () => {
+        server = createServer((_request, response) => {
+            response.writeHead(HTTP_OK, { "content-type": "application/json" });
+            response.end(JSON.stringify({ data: { job: null } }));
+        });
+        await new Promise<void>((resolve) =>
+            server.listen(0, "127.0.0.1", resolve)
+        );
+        apiUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+        home = await mkdtemp(path.join(os.tmpdir(), "runner-sigterm-"));
+        await mkdir(path.join(home, "runners"), { recursive: true });
+        await writeFile(
+            path.join(home, "runners", "runnerA.json"),
+            JSON.stringify({
+                apiUrl,
+                runnerId: "runnerA",
+                name: "runnerA",
+                token: "kbl_runnerA_secret",
+                registeredAt: "2026-01-01T00:00:00.000Z",
+            })
+        );
+    });
+
+    afterAll(async () => {
+        await new Promise((resolve) => server.close(resolve));
+        await rm(home, { recursive: true, force: true });
+    });
+
+    it("stops polling on SIGTERM and exits cleanly instead of dying on the signal", async () => {
+        const child = spawn(
+            process.execPath,
+            [
+                "--experimental-strip-types",
+                "--disable-warning=ExperimentalWarning",
+                path.join(SOURCE, "cli.ts"),
+                "start",
+                "--home",
+                home,
+            ],
+            { env: { PATH: process.env.PATH ?? "" } }
+        );
+        let stdout = "";
+        const polling = new Promise<void>((resolve) => {
+            child.stdout.on("data", (chunk: Buffer) => {
+                stdout += chunk.toString();
+                if (stdout.includes("buscando trabalho")) {
+                    resolve();
+                }
+            });
+        });
+        const exited = new Promise<{
+            code: number | null;
+            signal: NodeJS.Signals | null;
+        }>((resolve) =>
+            child.on("close", (code, signal) => resolve({ code, signal }))
+        );
+
+        await polling;
+        child.kill("SIGTERM");
+        const result = await exited;
+
+        expect(result).toEqual({ code: 0, signal: null });
+        expect(stdout).toContain("encerrando");
     });
 });

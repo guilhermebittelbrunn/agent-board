@@ -111,6 +111,19 @@ describe("buildStackEnv", () => {
         });
     });
 
+    it("polls the board every second on the app only", () => {
+        writeEnv("api", ".env.example", ['SENDER_ADDRESS=""']);
+        writeEnv("app", ".env.example", ['NEXT_PUBLIC_BOARD_REFETCH_MS=""']);
+
+        expect(
+            buildStackEnv("app", { appsRoot, urls })
+                .NEXT_PUBLIC_BOARD_REFETCH_MS
+        ).toBe("1000");
+        expect(buildStackEnv("api", { appsRoot, urls })).not.toHaveProperty(
+            "NEXT_PUBLIC_BOARD_REFETCH_MS"
+        );
+    });
+
     it("works without any local env file", () => {
         writeEnv("app", ".env.example", ['NEXT_PUBLIC_APP_URL=""']);
 

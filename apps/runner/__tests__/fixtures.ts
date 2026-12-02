@@ -22,6 +22,7 @@ export const jobFixture = (overrides: Partial<RunnerJob> = {}): RunnerJob => ({
         name: "sample-app",
         baseBranch: "main",
     },
+    protectedBranches: ["main", "master", "production", "production-backup"],
     install: null,
     deadlineAt: new Date(Date.now() + STAGE_TIMEOUT_MS).toISOString(),
     runToken: `kbr_run1_${SECRET}`,

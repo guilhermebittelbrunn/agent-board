@@ -83,6 +83,22 @@ describe("AccountNotificationsForm", () => {
         vi.unstubAllGlobals();
     });
 
+    it("põe o aviso de runner fora do ar logo depois da etapa que falhou, ligado por padrão", () => {
+        render(<AccountNotificationsForm account={account} />);
+
+        const switches = screen.getAllByRole("switch");
+        const failedAt = switches.indexOf(
+            screen.getByRole("switch", {
+                name: notificationsCopy.types.stage_failed.label,
+            })
+        );
+        const runnerOffline = screen.getByRole("switch", {
+            name: notificationsCopy.types.runner_offline.label,
+        });
+        expect(switches.indexOf(runnerOffline)).toBe(failedAt + 1);
+        expect(runnerOffline.getAttribute("aria-checked")).toBe("true");
+    });
+
     it("salva os interruptores da conta com o que a pessoa mudou", async () => {
         render(<AccountNotificationsForm account={account} />);
 

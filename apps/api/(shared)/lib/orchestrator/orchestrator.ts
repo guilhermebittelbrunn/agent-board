@@ -30,7 +30,7 @@ import {
     pullRequestEventText,
 } from "@/(shared)/lib/pull-request/pull-request-events";
 import { ensurePullRequest } from "@/(shared)/lib/pull-request/pull-request-open";
-import { findUnclaimed } from "@/(shared)/lib/runner/runner-claim";
+import { findLost, findUnclaimed } from "@/(shared)/lib/runner/runner-claim";
 import type { BoardSyncState } from "@/(shared)/mappers/board.mapper";
 import { type CardRecord, cardIdFor } from "@/(shared)/mappers/card.mapper";
 import type { RunRecord } from "@/(shared)/mappers/run.mapper";
@@ -650,10 +650,36 @@ async function liveRunsOf(
     return runs;
 }
 
+/** Local runs no runner took in time, or whose runner went silent; `closed` gains their ids. */
+async function endRunsWithoutRunner(
+    board: Board,
+    runs: RunRecord[],
+    closed: Set<string>,
+    now: Date
+): Promise<void> {
+    const orphaned = [
+        ...findUnclaimed(runs, now).map((run) => ({
+            run,
+            endReason: "no_runner" as const,
+        })),
+        ...findLost(runs, now).map((run) => ({
+            run,
+            endReason: "runner_lost" as const,
+        })),
+    ];
+    for (const { run, endReason } of orphaned) {
+        if (closed.has(run.id)) {
+            continue;
+        }
+        closed.add(run.id);
+        await endRun({ board, run, outcome: "failed", endReason, now });
+    }
+}
+
 /**
- * What depends on the clock rather than on a request: runs past their deadline, and the
- * results an executor collects by itself. It runs at the start of every board read, which
- * stands in for a scheduler the free plans do not offer.
+ * What depends on the clock rather than on a request: runs past their deadline, runs whose
+ * runner went silent, and the results an executor collects by itself. It runs at the start
+ * of every board read, which stands in for a scheduler the free plans do not offer.
  */
 export async function tick(
     board: Board,
@@ -676,19 +702,7 @@ export async function tick(
     }
 
     const expiredIds = new Set(expired.map((run) => run.id));
-    for (const run of findUnclaimed(runs, now)) {
-        if (expiredIds.has(run.id)) {
-            continue;
-        }
-        expiredIds.add(run.id);
-        await endRun({
-            board,
-            run,
-            outcome: "failed",
-            endReason: "no_runner",
-            now,
-        });
-    }
+    await endRunsWithoutRunner(board, runs, expiredIds, now);
 
     const fake = getStageExecutor("fake");
     const running = runs.filter(

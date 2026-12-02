@@ -219,12 +219,16 @@ A chave restrita responde **403**; **400** quer dizer que ela aceita chamada de 
 - [ ] A política de TTL em `notification.expiresAt` ativa no console (Firestore → Time-to-live). O deploy
       acima envia o `fieldOverrides` com `ttl: true`; confira se o console mostra a política como ativa,
       porque o Firestore leva um tempo para criá-la
+- [ ] A política de TTL em `webhookDelivery.expiresAt` ativa no console, pelo mesmo deploy (ver
+      "Expiração das entregas do webhook do GitHub" em Pendências registradas pelo pipeline)
 - [ ] Os índices de `entity` e os dois de `user` (`deletedAt` + `type`, `deletedAt` + `lastAccessAt`)
       apagados no console, ou com `--force` no deploy
 
 Sem os dois índices de `notification`, a lista do sino responde `PAGINATION_INDEX_MISSING` e a contagem
 responde `NOTIFICATIONS_INDEX_MISSING`, os dois com 503. Sem a política de TTL, as notificações passam dos 90
-dias e ficam no banco: a leitura não piora, porque a lista é paginada, mas o armazenamento cresce. Um deploy
+dias e ficam no banco: a leitura não piora, porque a lista é paginada, mas o armazenamento cresce. Sem a política
+em `webhookDelivery`, os identificadores de entrega passam dos 7 dias e ficam no banco; a deduplicação do
+webhook continua funcionando, só o armazenamento cresce. Um deploy
 sem `--force` não apaga índice que existe no projeto e saiu do arquivo; os antigos ficam na lista, sem custo
 de leitura. Os documentos de `entity` e os campos `type` e `lastAccessAt` dos perfis também ficam no banco,
 sem leitor. Limpá-los é um script avulso, fora do código do app.
@@ -468,6 +472,30 @@ termina com `no_credential`, e as demais esperam o runner local, como antes.
 `executor: "cloud"` e `sessionUrl` (`https://claude.ai/code/...`), o card mostra "rodando" e a etapa fecha com
 commit e push na branch do card. Pendente de execução real: depende de API pública, conta claude.ai e tarefa
 criada pelo guia; os testes automáticos cobrem o adapter com `fetch` simulado.
+
+### Expiração das entregas do webhook do GitHub (spec `webhook-delivery-dedup`, 2026-12-02)
+
+- [ ] Política de TTL em `webhookDelivery.expiresAt` ativa em produção
+
+**O que fazer:** depois do merge, publicar o `firestore.indexes.json`, que agora declara a política de TTL da coleção
+`webhookDelivery` em `fieldOverrides`:
+
+```bash
+npx -y firebase-tools@latest deploy --only firestore:indexes --project agent-board-prod-uluz
+```
+
+**Por quê:** a rota `POST /github/webhook` grava o `X-GitHub-Delivery` de cada evento de PR que mudou um card, com
+`expiresAt` sete dias à frente, para não processar duas vezes a mesma entrega. Quem apaga o documento vencido é a
+política de TTL do Firestore; o código não apaga nada.
+
+**O que acontece sem isso:** a deduplicação funciona igual, porque só depende de o documento existir. Os documentos
+não expiram e a coleção cresce um documento por entrega de PR com efeito, algumas dezenas por dia no uso pessoal.
+Nenhuma leitura fica mais cara, porque a consulta é por id.
+
+**Como verificar:** no console do Firebase, Firestore → Time-to-live, a política em `webhookDelivery` / `expiresAt`
+aparece como ativa (o Firestore leva um tempo para criá-la). Uma semana depois da primeira entrega de PR em produção,
+a coleção não deve ter documento com `expiresAt` mais de um dia no passado: o Firestore costuma apagar o documento
+vencido em até 24 horas, sem garantia de prazo.
 
 ---
 

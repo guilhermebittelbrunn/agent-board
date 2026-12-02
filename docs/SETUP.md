@@ -271,8 +271,10 @@ bloqueie o merge, alguém precisa ligar isto **uma vez por repositório**:
 Confira ao final abrindo uma PR com um erro deliberado (um `console.log` basta, o Biome trata como erro):
 o botão de merge tem de ficar bloqueado.
 
-> Enquanto isso não estiver ligado, a regra de nunca commitar em `main` é garantida só pelo hook local
-> `.claude/hooks/block-protected-branch-write.sh`, que não existe num clone sem o ferramental de IA.
+> Enquanto isso não estiver ligado, a regra de nunca commitar em `main` depende de hook. Nas sessões do
+> runner, o próprio runner aplica o hook com a lista `protectedBranches` do board, em qualquer repositório.
+> Fora delas, vale só o hook local `.claude/hooks/block-protected-branch-write.sh`, que não existe num clone
+> sem o ferramental de IA.
 
 ## Testes E2E (Playwright)
 
@@ -338,7 +340,9 @@ rotas da suíte antes dos testes para pagar esse custo uma vez só.
 O ambiente de cada servidor é montado a partir do `.env.example` do app (`apps/e2e/support/stackEnv.ts`).
 Toda chave que só existe nos arquivos `.env*` locais vai vazia, as credenciais do Firebase e a `ARCJET_KEY`
 vão vazias, e o bloco do emulador (`FIRESTORE_EMULATOR_HOST`, `FIREBASE_AUTH_EMULATOR_HOST`,
-`NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_HOST`, project id `demo-next-boilerplate`) é forçado. Como o Next lê
+`NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_HOST`, project id `demo-next-boilerplate`) é forçado. O `app` recebe
+também `NEXT_PUBLIC_BOARD_REFETCH_MS=1000`, para o board reler os cards a cada segundo enquanto uma etapa
+do executor de teste roda; fora do emulador essa variável é ignorada e o intervalo fica em 15 s. Como o Next lê
 `process.env` antes dos arquivos, o valor vazio vence o do `.env`. Antes de subir qualquer servidor, a config
 confere o resultado com a mesma regra do seed (`apps/api/scripts/emulatorTarget.mjs`) e recusa se ele puder
 alcançar um projeto real.
@@ -581,7 +585,23 @@ agent-board-runner register <código> --api https://<api>   # o --api fica guard
 agent-board-runner start                                    # em cada terminal, roda o próximo runner livre
 agent-board-runner list                                     # runners desta máquina e quais estão rodando
 agent-board-runner start --api http://localhost:3002        # só os runners registrados nessa API
+agent-board-runner service install                          # deixa este runner como serviço (launchd/systemd)
 ```
+
+`service install` grava um serviço de usuário para um runner já registrado: um LaunchAgent em
+`~/Library/LaunchAgents/agent-board-runner.<id>.plist` no macOS, uma unit `systemd --user` em
+`~/.config/systemd/user/agent-board-runner-<id>.service` no Linux. Ele sobe no login, volta se cair (no máximo uma
+vez por minuto) e escreve em `<home>/logs/service-<id>.log`. Com mais de um runner na máquina, passe
+`--runner <id ou nome>` e rode uma vez para cada. `service status` mostra o que está instalado, carregado e rodando;
+`service uninstall` para o serviço e o remove, e a etapa em andamento é reportada como interrompida. O comando
+recusa rodar do checkout (`pnpm --filter runner cli`) e recusa um runner que esteja aberto num terminal; pare o
+`start` antes.
+
+O serviço não herda o shell: ele grava o caminho do Node e o `PATH` do terminal em que o `install` rodou, e é por
+esse `PATH` que acha `claude` e `git`. Trocou de versão do Node (nvm), atualizou o runner com `install-bin` ou mudou
+o `PATH`? Rode `service install` de novo; o `status` avisa quando o Node gravado não existe mais. No Linux, a unit
+de usuário só sobe depois do login, a menos que você rode uma vez `loginctl enable-linger <usuário>`; o `install` e o
+`status` lembram disso quando falta.
 
 Todos os runners de uma máquina ficam na mesma pasta (`--home`, padrão `~/.agent-board-runner`), com uma credencial
 por runner em `runners/`. Cada `register` adiciona um runner, e o nome ganha um número quando o da máquina já está

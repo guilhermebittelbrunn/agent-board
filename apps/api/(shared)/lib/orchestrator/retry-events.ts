@@ -5,6 +5,7 @@ const PREVIOUS_FAILURE: Partial<Record<RunEndReason, string>> = {
     dispatch_failed: "não foi possível iniciar a execução anterior",
     timeout: "a execução anterior passou do tempo limite",
     no_runner: "nenhum runner pegou a execução anterior",
+    runner_lost: "o runner parou de responder na execução anterior",
 };
 
 const MS_PER_SECOND = 1000;

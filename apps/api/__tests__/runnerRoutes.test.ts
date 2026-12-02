@@ -517,6 +517,29 @@ describe("POST /runner/runs/[runId]/finish", () => {
         expect(appendAgentEventMock).not.toHaveBeenCalled();
     });
 
+    it("keeps the finish of a runner that lost its run off the card timeline", async () => {
+        finishRunMock.mockResolvedValue({
+            ok: true,
+            run: runFixture({
+                runnerId: "runnerA",
+                active: false,
+                status: "finished",
+                outcome: "failed",
+                endReason: "runner_lost",
+            }),
+            recorded: true,
+        });
+
+        const response = await FINISH(
+            request({ ...finish, exit: "stopped" }),
+            runParams()
+        );
+
+        expect(response.status).toBe(HTTP_STATUS.OK);
+        expect(await response.json()).toEqual({ data: { recorded: true } });
+        expect(appendAgentEventMock).not.toHaveBeenCalled();
+    });
+
     it("closes a cycle run that hit its deadline, and only that", async () => {
         const cycleRun = runFixture({ runnerId: "runnerA", cycleId: "c1" });
         finishRunMock.mockResolvedValue({
