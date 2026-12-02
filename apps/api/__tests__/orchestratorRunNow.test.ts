@@ -154,5 +154,7 @@ describe("runWaitingStageNow", () => {
             ok: false,
             code: "CARD_RUN_NOT_WAITING",
         });
+        expect(clearUsageHoldMock).toHaveBeenCalledWith("u1", NOW);
+        expect(pumpBoardMock).not.toHaveBeenCalled();
     });
 });
