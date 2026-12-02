@@ -46,5 +46,13 @@ setup("sign in as the common user", async ({ page }) => {
         .context()
         .storageState({ path: AUTH_STATE.common, indexedDB: true });
 
-    await compileRoutes(page, [`/${LOCALE}/account`, `/${LOCALE}/boards/new`]);
+    // The common user has no board, so these answer 404; the routes compile all the same.
+    const missingBoard = `/${LOCALE}/boards/e2e-warm-up`;
+    await compileRoutes(page, [
+        `/${LOCALE}/account`,
+        `/${LOCALE}/boards/new`,
+        missingBoard,
+        `${missingBoard}/cards/e2e-warm-up`,
+        `${missingBoard}/members`,
+    ]);
 });
