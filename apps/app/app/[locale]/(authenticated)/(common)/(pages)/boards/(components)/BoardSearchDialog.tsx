@@ -1,0 +1,251 @@
+"use client";
+
+import {
+    Command,
+    CommandGroup,
+    CommandInput,
+    CommandItem,
+    CommandList,
+} from "@repo/design-system/components/ui/command";
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogHeader,
+    DialogTitle,
+} from "@repo/design-system/components/ui/dialog";
+import { getDictionary } from "@repo/internationalization/client";
+import { CompassIcon, FileTextIcon, RepeatIcon } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { type ComponentType, useMemo, useRef, useState } from "react";
+import { useFormatDisplayDateTime } from "@/shared/lib/formatDisplayDateTime";
+import { COMMON_ROUTES } from "../../../paths";
+import { useFindBoardById } from "../(hooks)/useFindBoardById";
+import { useListBoardCards } from "../(hooks)/useListBoardCards";
+import { useListBoardCycles } from "../(hooks)/useListBoardCycles";
+import { useListBoardDiscoveries } from "../(hooks)/useListBoardDiscoveries";
+import { fillMessage } from "./boardConfigIssueMessage";
+import {
+    type BoardSearchItem,
+    type BoardSearchKind,
+    cardSearchItems,
+    cycleSearchItems,
+    discoverySearchItems,
+    filterSearchItems,
+} from "./boardSearchItems";
+
+type BoardSearchDialogProps = {
+    boardId: string;
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+};
+
+const KIND_ICON: Record<
+    BoardSearchKind,
+    ComponentType<{ className?: string }>
+> = {
+    card: FileTextIcon,
+    discovery: CompassIcon,
+    cycle: RepeatIcon,
+};
+
+export function BoardSearchDialog({
+    boardId,
+    open,
+    onOpenChange,
+}: BoardSearchDialogProps) {
+    const { dictionary } = getDictionary();
+    const searchCopy = dictionary.apps.app.pages.common.boards.search;
+    const previouslyFocused = useRef<HTMLElement | null>(null);
+    return (
+        <Dialog onOpenChange={onOpenChange} open={open}>
+            <DialogContent
+                className="overflow-hidden p-0"
+                onCloseAutoFocus={(event) => {
+                    // The dialog is controlled and has no DialogTrigger, so Radix has nowhere to return focus to.
+                    const target = previouslyFocused.current;
+                    previouslyFocused.current = null;
+                    if (target?.isConnected) {
+                        event.preventDefault();
+                        target.focus();
+                    }
+                }}
+                onOpenAutoFocus={() => {
+                    previouslyFocused.current =
+                        document.activeElement instanceof HTMLElement
+                            ? document.activeElement
+                            : null;
+                }}
+                showCloseButton={false}
+            >
+                <DialogHeader className="sr-only">
+                    <DialogTitle>{searchCopy.dialogTitle}</DialogTitle>
+                    <DialogDescription>
+                        {searchCopy.dialogDescription}
+                    </DialogDescription>
+                </DialogHeader>
+                <BoardSearchResults
+                    boardId={boardId}
+                    onClose={() => onOpenChange(false)}
+                />
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+// Radix unmounts closed dialog content, so the list queries only observe while the search is open.
+function BoardSearchResults({
+    boardId,
+    onClose,
+}: {
+    boardId: string;
+    onClose: () => void;
+}) {
+    const [query, setQuery] = useState("");
+    const router = useRouter();
+    const pathname = usePathname();
+    const formatDateTime = useFormatDisplayDateTime();
+    const { dictionary, locale } = getDictionary();
+    const boardsDictionary = dictionary.apps.app.pages.common.boards;
+    const searchCopy = boardsDictionary.search;
+    const { data: board } = useFindBoardById(boardId);
+    const cards = useListBoardCards(boardId);
+    const discoveries = useListBoardDiscoveries(boardId);
+    const cycles = useListBoardCycles(boardId);
+
+    const groups = useMemo(() => {
+        const routes = COMMON_ROUTES(dictionary, locale);
+        const context = {
+            boardsDictionary,
+            config: board?.config ?? null,
+            formatDateTime,
+            href: (kind: BoardSearchKind, key: string) => {
+                if (kind === "card") {
+                    return routes.boards.card(boardId, key).url;
+                }
+                if (kind === "discovery") {
+                    return routes.boards.discovery(boardId, key).url;
+                }
+                return routes.boards.cycle(boardId, key).url;
+            },
+        };
+        return [
+            {
+                key: "cards",
+                heading: searchCopy.groups.cards,
+                all: cardSearchItems(cards.data, context),
+            },
+            {
+                key: "discoveries",
+                heading: searchCopy.groups.discoveries,
+                all: discoverySearchItems(discoveries.data, context),
+            },
+            {
+                key: "cycles",
+                heading: searchCopy.groups.cycles,
+                all: cycleSearchItems(cycles.data, context),
+            },
+        ].map((group) => ({
+            ...group,
+            items: filterSearchItems(group.all, query),
+        }));
+    }, [
+        board?.config,
+        boardId,
+        boardsDictionary,
+        cards.data,
+        cycles.data,
+        dictionary,
+        discoveries.data,
+        formatDateTime,
+        locale,
+        query,
+        searchCopy.groups,
+    ]);
+
+    const hasMatches = groups.some((group) => group.items.length > 0);
+    const hasItems = groups.some((group) => group.all.length > 0);
+    const isLoading =
+        cards.isLoading || discoveries.isLoading || cycles.isLoading;
+    const hasError = Boolean(cards.error || discoveries.error || cycles.error);
+
+    const select = (item: BoardSearchItem) => {
+        onClose();
+        if (item.href !== pathname) {
+            router.push(item.href);
+        }
+    };
+
+    let status: string | null = null;
+    if (!hasMatches) {
+        if (isLoading) {
+            status = searchCopy.loading;
+        } else if (hasItems) {
+            status = fillMessage(searchCopy.empty, { query: query.trim() });
+        } else if (!hasError) {
+            status = searchCopy.emptyBoard;
+        }
+    }
+
+    return (
+        <Command
+            className="**:data-[slot=command-input-wrapper]:h-12 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground [&_[cmdk-group]]:px-2 [&_[cmdk-input]]:h-12 [&_[cmdk-item]]:px-2 [&_[cmdk-item]]:py-2.5"
+            label={searchCopy.dialogTitle}
+            shouldFilter={false}
+        >
+            <CommandInput
+                onValueChange={setQuery}
+                placeholder={searchCopy.placeholder}
+                value={query}
+            />
+            {status ? (
+                <output className="block py-6 text-center text-muted-foreground text-sm">
+                    {status}
+                </output>
+            ) : null}
+            <CommandList
+                className="max-h-[min(60dvh,420px)]"
+                label={searchCopy.resultsLabel}
+            >
+                {groups.map((group) =>
+                    group.items.length > 0 ? (
+                        <CommandGroup heading={group.heading} key={group.key}>
+                            {group.items.map((item) => {
+                                const Icon = KIND_ICON[item.kind];
+                                return (
+                                    <CommandItem
+                                        key={item.value}
+                                        onSelect={() => select(item)}
+                                        value={item.value}
+                                    >
+                                        <Icon aria-hidden className="size-4" />
+                                        <span className="flex min-w-0 flex-1 flex-col">
+                                            <span className="truncate">
+                                                {item.title}
+                                            </span>
+                                            {item.subtitle ? (
+                                                <span className="truncate text-muted-foreground text-xs">
+                                                    {item.subtitle}
+                                                </span>
+                                            ) : null}
+                                        </span>
+                                        {item.meta ? (
+                                            <span className="hidden shrink-0 text-muted-foreground text-xs sm:inline">
+                                                {item.meta}
+                                            </span>
+                                        ) : null}
+                                    </CommandItem>
+                                );
+                            })}
+                        </CommandGroup>
+                    ) : null
+                )}
+            </CommandList>
+            {hasError ? (
+                <output className="block px-3 py-3 text-muted-foreground text-xs">
+                    {searchCopy.partialError}
+                </output>
+            ) : null}
+        </Command>
+    );
+}

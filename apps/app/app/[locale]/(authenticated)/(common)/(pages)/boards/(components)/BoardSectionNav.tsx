@@ -3,6 +3,7 @@
 import { cn } from "@repo/design-system/lib/utils";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { BoardSearchTrigger } from "./BoardSearchTrigger";
 import type { BoardsDictionary } from "./boardConfigIssueMessage";
 
 export type BoardSection =
@@ -90,10 +91,13 @@ export function BoardSectionNav({
     }, [measure]);
 
     return (
-        <nav aria-label={navCopy.label} className="border-border border-b">
+        <nav
+            aria-label={navCopy.label}
+            className="flex items-center gap-2 border-border border-b"
+        >
             <div
                 className={cn(
-                    "-mb-px flex gap-1 overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+                    "-mb-px flex min-w-0 flex-1 gap-1 overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
                     fadeFor(overflow)
                 )}
                 onScroll={measure}
@@ -118,6 +122,7 @@ export function BoardSectionNav({
                     );
                 })}
             </div>
+            <BoardSearchTrigger boardsDictionary={boardsDictionary} />
         </nav>
     );
 }
