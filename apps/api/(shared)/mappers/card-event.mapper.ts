@@ -1,7 +1,9 @@
 import {
     type ArtifactImageType,
+    CARD_ACTIONS,
     CARD_EVENT_TYPES,
     CARD_LANES,
+    type CardAction,
     type CardEventAuthor,
     type CardEventType,
     type CardLane,
@@ -54,6 +56,9 @@ export type CardEventDocument = {
     /** Copied from the run, so a cycle reads its activity in one query. */
     cycleId: string | null;
     editedAt: Date | null;
+    action: CardAction | null;
+    /** Set only on person actions, which the store expires; the field is absent from the DTO. */
+    expiresAt: Date | null;
 };
 
 /** The fields a write sets for one type; the rest are filled with `null`. */
@@ -73,6 +78,8 @@ export type CardEventWrite = Pick<
             | "decisions"
             | "runId"
             | "cycleId"
+            | "action"
+            | "expiresAt"
         >
     >;
 
@@ -95,6 +102,8 @@ export function cardEventDocument(write: CardEventWrite): CardEventDocument {
         runId: write.runId ?? null,
         cycleId: write.cycleId ?? null,
         editedAt: null,
+        action: write.action ?? null,
+        expiresAt: write.expiresAt ?? null,
     };
 }
 
@@ -116,6 +125,9 @@ const asType = (value: unknown): CardEventType =>
     CARD_EVENT_TYPES.includes(value as CardEventType)
         ? (value as CardEventType)
         : "update";
+
+const asAction = (value: unknown): CardAction =>
+    CARD_ACTIONS.includes(value as CardAction) ? (value as CardAction) : "move";
 
 const asOutcome = (value: unknown): StageOutcome =>
     STAGE_OUTCOMES.includes(value as StageOutcome)
@@ -215,6 +227,12 @@ class CardEventMapper extends Mapper<CardEventFirestoreRow, CardEventDTO> {
                         row.editedAt == null
                             ? null
                             : normalizeFirestoreInstant(row.editedAt),
+                };
+            case "action":
+                return {
+                    ...base,
+                    type: "action",
+                    action: asAction(row.action),
                 };
             default:
                 return {

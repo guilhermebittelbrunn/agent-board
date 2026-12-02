@@ -1,7 +1,7 @@
 ---
 id: web-push-notifications
 title: Notificação push no celular e com a aba fechada
-status: proposed
+status: in-progress
 value: médio
 effort: M
 audience: time
@@ -9,7 +9,7 @@ phase: 3
 area: [packages/sdk, apps/api, apps/app, packages/internationalization]
 depends_on: []
 contends_on: ["apps/api/(shared)/lib/board-notifications.ts", apps/app/shared/lib/browserNotifications.ts]
-feature: null
+feature: web-push-notifications
 updated: 2026-12-02
 ---
 
@@ -18,8 +18,8 @@ updated: 2026-12-02
 > **Resumo**
 > - **O quê:** as notificações que o board já gera (pergunta esperando, etapa falhou, PR aberta) chegam como push do navegador mesmo com a aba fechada, inclusive no celular com o board adicionado à tela inicial.
 > - **Por quê:** a pergunta de um agente só destrava o card quando alguém vê. Hoje o aviso depende de uma aba aberta no notebook, justamente o que o G3 e o G4 tiram da equação.
-> - **Status:** `proposed` · valor médio · esforço M · time
-> - **Próximo passo:** triada em 2026-12-01, segue `proposed` até aprovação
+> - **Status:** `in-progress` · valor médio · esforço M · time
+> - **Próximo passo:** `/develop` (plano em `docs/features/web-push-notifications/analyze/plan.md`)
 
 ## Problema
 

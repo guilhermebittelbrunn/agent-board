@@ -8,6 +8,17 @@ import {
     type FakeBoardMemberRepository,
 } from "./fakeBoardMemberRepository";
 
+const { recordCardActionMock, recordBoardActivityMock } = vi.hoisted(() => ({
+    recordCardActionMock: vi.fn(),
+    recordBoardActivityMock: vi.fn(),
+}));
+
+vi.mock("@/(shared)/lib/activity-log", () => ({
+    recordCardAction: (...args: unknown[]) => recordCardActionMock(...args),
+    recordBoardActivity: (...args: unknown[]) =>
+        recordBoardActivityMock(...args),
+}));
+
 const {
     resolveApiActorMock,
     findByReferenceIdMock,
@@ -165,6 +176,7 @@ beforeEach(() => {
         findByReferenceIdMock,
         getGithubClientMock,
         findBoardMock,
+        recordBoardActivityMock,
     ]) {
         mock.mockReset();
     }
@@ -274,6 +286,13 @@ describe("POST /boards/[id]/members", () => {
         expect(members.documents.get(memberId("joao-pm"))).toMatchObject({
             invitedByUserId: PEOPLE.owner.id,
         });
+        expect(recordBoardActivityMock).toHaveBeenCalledWith(
+            expect.objectContaining({
+                boardId: BOARD_ID,
+                member: expect.objectContaining({ login: "octo" }),
+            }),
+            { kind: "member_invite", login: "Joao-PM", role: "operator" }
+        );
     });
 
     it("lets a maintainer invite up to maintainer", async () => {
@@ -294,6 +313,7 @@ describe("POST /boards/[id]/members", () => {
             expect(await errorCode(response)).toBe(
                 "BOARD_MEMBER_ALREADY_EXISTS"
             );
+            expect(recordBoardActivityMock).not.toHaveBeenCalled();
         }
     );
 
@@ -353,6 +373,24 @@ describe("PATCH /boards/[id]/members/[memberId]", () => {
         expect(members.documents.get(memberId("qa-writer"))).toMatchObject({
             role: "viewer",
         });
+        expect(recordBoardActivityMock).toHaveBeenCalledWith(
+            expect.objectContaining({ boardId: BOARD_ID }),
+            {
+                kind: "member_role",
+                login: "qa-writer",
+                before: "operator",
+                after: "viewer",
+            }
+        );
+    });
+
+    it("records nothing when the role sent is the current one", async () => {
+        const response = await patch("owner", "qa-writer", {
+            role: "operator",
+        });
+
+        expect(response.status).toBe(HTTP_STATUS.OK);
+        expect(recordBoardActivityMock).not.toHaveBeenCalled();
     });
 
     it("lets a maintainer promote up to maintainer", async () => {
@@ -378,6 +416,7 @@ describe("PATCH /boards/[id]/members/[memberId]", () => {
 
         expect(response.status).toBe(HTTP_STATUS.FORBIDDEN);
         expect(await errorCode(response)).toBe("BOARD_MEMBER_CHANGE_FORBIDDEN");
+        expect(recordBoardActivityMock).not.toHaveBeenCalled();
     });
 
     it("refuses an operator with BOARD_ROLE_INSUFFICIENT", async () => {
@@ -442,6 +481,15 @@ describe("DELETE /boards/[id]/members/[memberId]", () => {
 
         expect(response.status).toBe(NO_CONTENT);
         expect(members.documents.has(memberId("qa-writer"))).toBe(false);
+        expect(recordBoardActivityMock).toHaveBeenCalledWith(
+            expect.objectContaining({ boardId: BOARD_ID }),
+            {
+                kind: "member_remove",
+                login: "qa-writer",
+                role: "operator",
+                status: "active",
+            }
+        );
     });
 
     it("cancels a pending invitation", async () => {
@@ -451,6 +499,15 @@ describe("DELETE /boards/[id]/members/[memberId]", () => {
 
         expect(response.status).toBe(NO_CONTENT);
         expect(members.documents.has(memberId("joao-pm"))).toBe(false);
+        expect(recordBoardActivityMock).toHaveBeenCalledWith(
+            expect.anything(),
+            {
+                kind: "member_remove",
+                login: "joao-pm",
+                role: "viewer",
+                status: "pending",
+            }
+        );
     });
 
     it("lets the removed member lose the board", async () => {

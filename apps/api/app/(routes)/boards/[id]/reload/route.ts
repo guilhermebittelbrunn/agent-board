@@ -1,6 +1,7 @@
 import { diffBoardStages } from "@repo/kanban-contract";
 import type { BoardReloadResultDTO, BoardViewDTO } from "@repo/sdk/src/types";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
+import { recordBoardActivity } from "@/(shared)/lib/activity-log";
 import {
     BOARD_CONFIG_PATH,
     resolveImportTarget,
@@ -96,6 +97,11 @@ export const POST = requireBoardApi("configure", async (_req, ctx) => {
         },
     };
     await boardRepository.applyReload(id, patch);
+    await recordBoardActivity(
+        { ...ctx, boardId: id },
+        { kind: "config_reload", sha: file.sha, stages: changes },
+        readAt
+    );
 
     const updated: BoardViewDTO = {
         ...board,

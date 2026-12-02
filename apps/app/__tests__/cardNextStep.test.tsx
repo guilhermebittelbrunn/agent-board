@@ -218,6 +218,30 @@ describe("cardTurnStatus", () => {
         ).toEqual({ kind: "failed" });
     });
 
+    it("tells a card that waits after the automatic checks fixes from one that waits for a rerun", () => {
+        const waiting = (checksEscalatedSha: string | null) =>
+            runCard("ci", {
+                state: "waiting_input",
+                pullRequest: {
+                    headSha: "sha-1",
+                    checksEscalatedSha,
+                } as ReturnType<typeof runCard>["pullRequest"],
+            });
+
+        expect(cardTurnStatus(waiting("sha-1"), NOW)).toEqual({
+            kind: "your_turn",
+            reason: "checks",
+        });
+        expect(cardTurnStatus(waiting("sha-0"), NOW)).toEqual({
+            kind: "your_turn",
+            reason: "rerun",
+        });
+        expect(cardTurnStatus(waiting(null), NOW)).toEqual({
+            kind: "your_turn",
+            reason: "rerun",
+        });
+    });
+
     it("has nothing pending on an idle card", () => {
         expect(cardTurnStatus(runCard("calm"), NOW)).toEqual({
             kind: "none",
@@ -238,6 +262,21 @@ describe("retryWhen", () => {
 });
 
 describe("nextStepOf", () => {
+    it("explains that the checks still fail after the automatic fixes", () => {
+        const step = stepFor(
+            runCard("ci", {
+                state: "waiting_input",
+                pullRequest: {
+                    headSha: "sha-1",
+                    checksEscalatedSha: "sha-1",
+                } as ReturnType<typeof runCard>["pullRequest"],
+            })
+        );
+
+        expect(step.tone).toBe("you");
+        expect(step.message).toBe(boardsDictionary.cardDetail.nextStep.checks);
+    });
+
     it("names the runner and the column while it runs", () => {
         expect(stepFor(live({})).message).toBe(
             "O runner mac-studio está rodando Análise. Não precisa fazer nada: o card muda sozinho quando a etapa terminar."

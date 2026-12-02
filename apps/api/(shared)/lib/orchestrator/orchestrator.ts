@@ -102,7 +102,11 @@ export async function triggerStage(input: {
     if (!queued.ok) {
         return queued;
     }
-    if (input.trigger !== "pr_comment" && input.trigger !== "pr_conflict") {
+    if (
+        input.trigger !== "pr_comment" &&
+        input.trigger !== "pr_conflict" &&
+        input.trigger !== "pr_checks"
+    ) {
         await openPullRequestOnEntry({
             board: input.board,
             cardId: queued.cardId,

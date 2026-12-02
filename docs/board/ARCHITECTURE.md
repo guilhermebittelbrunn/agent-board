@@ -43,7 +43,7 @@ O board decide, os agentes executam e tudo volta para o card. Só uma peça é n
 | Executando | `/develop <slug> --board <card>` | Handoff escrito e type-check verde |
 | Revisando | `/review <slug> --board <card>` | Revisão escrita, commits e push na branch |
 | Testando | `/test <slug> --board <card>` | Testes relacionados verdes e critérios de aceite gerados |
-| Aguardando PR | o board abre a PR (etapa com `pullRequest` no `board.yml`); `/observe` ao entrar; `/mediate` a cada comentário ou review, até `limits.maxPrCommentRunsPerHour` por hora; `onConflict` quando alguém clica em "Resolver conflitos" | PR mergeada, no GitHub ou pelo botão "Fazer merge" (vai para Concluído), ou fechada sem merge (volta ao fim de Tarefas) |
+| Aguardando PR | o board abre a PR (etapa com `pullRequest` no `board.yml`); `/observe` ao entrar; `/mediate` a cada comentário ou review, até `limits.maxPrCommentRunsPerHour` por hora; `onConflict` quando alguém clica em "Resolver conflitos"; `onChecksFailed` sozinho, quando todos os checks da cabeça terminam e algum falha | PR mergeada, no GitHub ou pelo botão "Fazer merge" (vai para Concluído), ou fechada sem merge (volta ao fim de Tarefas) |
 | Concluído | — | — |
 
 O card tem uma **coluna** (a etapa) e um **estado** (`idle`, `queued`, `running`, `waiting_input`, `failed`). *Aguardando você* é o estado `waiting_input`: um selo no card, não uma coluna. Regras de transição (`packages/kanban-contract/src/cardState.ts`):
@@ -75,6 +75,13 @@ no card, movendo a revisão do board, quando algo que a tela mostra mudou. O fec
 `operator`) agem sobre a leitura fresca e só com a cabeça que a pessoa viu (`expectedHeadSha`); a
 resolução de conflitos dispara o `onConflict` com `trigger: pr_conflict`, sem abrir PR e sem contar no limite
 do `/mediate`.
+
+O `onChecksFailed` (gatilho `pr_checks`) roda sem clique: o board lê as suítes da cabeça no GitHub quando um
+`check_suite` termina ou o board é lido, e dispara quando todas terminaram e alguma falhou com `failure`,
+`timed_out` ou `startup_failure`. Cada cabeça recebe uma tentativa; a PR tem teto de
+`limits.maxCheckFixRunsPerPr` (padrão 2) que zera quando uma pessoa dá push (um `synchronize` sem execução
+ativa no card), e um fusível de 10 disparos em 24 h. Passado o teto, o card vai a `waiting_input` e a linha do
+tempo diz quais checks falharam. Conflito e execução ativa têm prioridade, e card em ciclo é ignorado.
 
 O GitHub falso do emulador guarda o estado da PR em memória e recusa ou muda de estado as branches
 `feat/qa-pr-permission` (403), `feat/qa-pr-rejected` (422), `feat/qa-pr-behind`, `feat/qa-pr-conflict`,

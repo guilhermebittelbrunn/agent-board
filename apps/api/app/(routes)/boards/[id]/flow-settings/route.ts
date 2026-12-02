@@ -1,5 +1,10 @@
-import { mergeFlowOverrides } from "@repo/kanban-contract";
+import {
+    diffFlowOverrides,
+    flowOverridesOf,
+    mergeFlowOverrides,
+} from "@repo/kanban-contract";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
+import { recordBoardActivity } from "@/(shared)/lib/activity-log";
 import { toBoardView } from "@/(shared)/lib/board-view";
 import { resolveExecutorFor } from "@/(shared)/lib/orchestrator/executor-choice";
 import { parseRequestJson } from "@/(shared)/lib/parse-request-json";
@@ -17,14 +22,23 @@ export const PATCH = requireBoardApi("configure", async (req, ctx) => {
     if (!parsed.ok) {
         return parsed.response;
     }
+    const before = flowOverridesOf(ctx.board.flowSettings);
+    const after = mergeFlowOverrides(ctx.board.flowSettings, parsed.value);
     const updated = await boardRepository.updateFlowSettings(
         ctx.board.id,
-        mergeFlowOverrides(ctx.board.flowSettings, parsed.value)
+        after
     );
     if (!updated) {
         return Response.json(
             { error: { code: "BOARD_NOT_FOUND" } },
             { status: HTTP_STATUS.NOT_FOUND }
+        );
+    }
+    const changes = diffFlowOverrides(before, after);
+    if (changes.length > 0) {
+        await recordBoardActivity(
+            { ...ctx, boardId: ctx.board.id },
+            { kind: "flow_settings", changes }
         );
     }
     return Response.json({

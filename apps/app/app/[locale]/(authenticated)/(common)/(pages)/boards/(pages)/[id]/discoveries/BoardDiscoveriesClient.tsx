@@ -10,6 +10,7 @@ import { Header } from "@/shared/components/ui/Header";
 import { PageHeader } from "@/shared/components/ui/PageHeader";
 import { useListRunners } from "@/shared/hooks/useListRunners";
 import { COMMON_ROUTES } from "../../../../../paths";
+import { activityLinkFor } from "../../../(components)/activityLinkFor";
 import { BoardSectionNav } from "../../../(components)/BoardSectionNav";
 import { DiscoveryHistory } from "../../../(components)/DiscoveryHistory";
 import { NewDiscoveryForm } from "../../../(components)/NewDiscoveryForm";
@@ -70,6 +71,10 @@ export function BoardDiscoveriesClient() {
                                 settings: routes.boards.settings(id).url,
                                 members: routes.boards.members(id).url,
                                 credentials: routes.boards.credentials(id).url,
+                                activity: activityLinkFor(
+                                    board,
+                                    routes.boards.activity(id).url
+                                ),
                             }}
                         />
                         <PageHeader

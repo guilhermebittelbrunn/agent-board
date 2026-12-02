@@ -1,6 +1,7 @@
 import type {
     Answer,
     ArtifactImageType,
+    CardAction,
     CardEventAuthor,
     CardLane,
     Question,
@@ -67,7 +68,8 @@ export type CardEventDTO =
           type: "comment";
           markdown: string;
           editedAt: string | null;
-      });
+      })
+    | (CardEventBase & { type: "action"; action: CardAction });
 
 /** An event as the person reading the timeline sees it: `isOwn` marks their own comments. */
 export type CardEventViewDTO = CardEventDTO & { isOwn: boolean };

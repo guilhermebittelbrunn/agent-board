@@ -1,6 +1,7 @@
 import { stageAcceptsRunner, stageRunnersOf } from "@repo/kanban-contract";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import { logEvent } from "@repo/shared/utils/helpers/log";
+import { recordBoardActivity } from "@/(shared)/lib/activity-log";
 import { credentialsKey } from "@/(shared)/lib/credentials/credentials-key";
 import { parseRequestJson } from "@/(shared)/lib/parse-request-json";
 import { toScheduledTaskCredentialDTO } from "@/(shared)/mappers/credential.mapper";
@@ -59,6 +60,10 @@ export const PUT = requireBoardApi<ScheduledTaskRouteParams>(
             boardId: ctx.board.id,
             stageKey: ctx.params.stageKey,
         });
+        await recordBoardActivity(
+            { ...ctx, boardId: ctx.board.id },
+            { kind: "credential_save", stageKey: ctx.params.stageKey }
+        );
         return Response.json({ data: toScheduledTaskCredentialDTO(saved) });
     }
 );
@@ -81,6 +86,10 @@ export const DELETE = requireBoardApi<ScheduledTaskRouteParams>(
             boardId: ctx.board.id,
             stageKey: ctx.params.stageKey,
         });
+        await recordBoardActivity(
+            { ...ctx, boardId: ctx.board.id },
+            { kind: "credential_remove", stageKey: ctx.params.stageKey }
+        );
         return new Response(null, { status: 204 });
     }
 );

@@ -1,4 +1,5 @@
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
+import { recordBoardActivity } from "@/(shared)/lib/activity-log";
 import { toBoardView } from "@/(shared)/lib/board-view";
 import { resolveExecutorFor } from "@/(shared)/lib/orchestrator/executor-choice";
 import { parseRequestJson } from "@/(shared)/lib/parse-request-json";
@@ -24,6 +25,16 @@ export const PATCH = requireBoardApi("configure", async (req, ctx) => {
         return Response.json(
             { error: { code: "BOARD_NOT_FOUND" } },
             { status: HTTP_STATUS.NOT_FOUND }
+        );
+    }
+    const before = ctx.board.discoverySettings.webSearch;
+    if (before !== parsed.value.webSearch) {
+        await recordBoardActivity(
+            { ...ctx, boardId: ctx.board.id },
+            {
+                kind: "discovery_settings",
+                webSearch: { before, after: parsed.value.webSearch },
+            }
         );
     }
     return Response.json({

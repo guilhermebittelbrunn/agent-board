@@ -9,20 +9,18 @@ import { handleClientError } from "@repo/shared/utils/helpers/handleClientError"
 import { PlusIcon, TriangleAlertIcon } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { type ReactNode, useMemo, useState } from "react";
+import { type ComponentProps, type ReactNode, useMemo, useState } from "react";
 import { Container } from "@/shared/components/ui/Container";
 import { Header } from "@/shared/components/ui/Header";
 import { PageHeader } from "@/shared/components/ui/PageHeader";
 import type { BoardViewMode } from "@/shared/lib/boardViewMode";
 import { storeBoardViewMode } from "@/shared/lib/boardViewPreference";
 import { COMMON_ROUTES } from "../../../../paths";
+import { activityLinkFor } from "../../(components)/activityLinkFor";
 import { BoardBacklogEmpty } from "../../(components)/BoardBacklogEmpty";
 import { BoardColumns } from "../../(components)/BoardColumns";
 import { BoardListView } from "../../(components)/BoardListView";
-import {
-    type BoardSection,
-    BoardSectionNav,
-} from "../../(components)/BoardSectionNav";
+import { BoardSectionNav } from "../../(components)/BoardSectionNav";
 import { BoardSummaryLine } from "../../(components)/BoardSummaryLine";
 import { BoardSyncButton } from "../../(components)/BoardSyncButton";
 import { BoardSyncSkipped } from "../../(components)/BoardSyncSkipped";
@@ -197,7 +195,7 @@ type BoardPageHeaderProps = {
     board: BoardViewDTO | undefined;
     runs: { running: number; queued: number };
     actions: ReactNode;
-    links: Record<BoardSection, string>;
+    links: ComponentProps<typeof BoardSectionNav>["links"];
     boardsDictionary: BoardsDictionary;
 };
 
@@ -436,6 +434,10 @@ export function BoardClient({ initialView }: { initialView: BoardViewMode }) {
                             discoveries: routes.boards.discoveries(id).url,
                             members: routes.boards.members(id).url,
                             credentials: routes.boards.credentials(id).url,
+                            activity: activityLinkFor(
+                                board,
+                                routes.boards.activity(id).url
+                            ),
                             settings: routes.boards.settings(id).url,
                         }}
                         runs={countRuns(cards)}

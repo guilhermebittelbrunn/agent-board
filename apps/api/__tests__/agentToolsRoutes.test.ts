@@ -798,8 +798,50 @@ describe("get_card", () => {
             url: "https://github.com/agent-board-demo/sample-app/pull/12",
             draft: true,
             state: "open",
+            headSha: null,
+            failedChecks: [],
         });
         expect(JSON.stringify(view)).not.toContain("p-secret-id");
+    });
+
+    it("lists the failed checks of the current head on get_card, and nothing else about them", async () => {
+        const check = (conclusion: string, headSha: string, app: string) => ({
+            app,
+            name: app,
+            conclusion,
+            headSha,
+            at: new Date("2026-11-27T10:00:00.000Z"),
+        });
+        cards.documents.set(CARD_ID, {
+            ...cards.documents.get(CARD_ID),
+            pullRequest: {
+                number: 12,
+                url: "https://github.com/agent-board-demo/sample-app/pull/12",
+                title: "Busca",
+                draft: true,
+                state: "open",
+                headRef: `feat/${SLUG}`,
+                baseRef: "main",
+                headSha: "sha-2",
+                openedAt: new Date("2026-11-27T10:00:00.000Z"),
+                dispatchAs: { userId: "p-owner", login: "octo" },
+                checks: [
+                    check("failure", "sha-2", "ci"),
+                    check("success", "sha-2", "lint"),
+                    check("failure", "sha-1", "stale"),
+                    check("cancelled", "sha-2", "docs"),
+                ],
+            },
+        });
+
+        const view = await dataOf<{
+            pullRequest: { headSha: string; failedChecks: unknown[] };
+        }>(await call("get_card", { cardId: CARD_ID }));
+
+        expect(view.pullRequest.headSha).toBe("sha-2");
+        expect(view.pullRequest.failedChecks).toEqual([
+            { app: "ci", name: "ci", conclusion: "failure", headSha: "sha-2" },
+        ]);
     });
 
     it("returns the spec body from GitHub without its frontmatter", async () => {

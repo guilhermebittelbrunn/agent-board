@@ -1188,6 +1188,96 @@ describe("pull request conflict runs", () => {
     });
 });
 
+describe("pull request checks runs", () => {
+    const prCard = (extra: Partial<CardRecord> = {}) =>
+        card({
+            lane: "stage",
+            stageKey: "pr",
+            state: "idle",
+            branch: "feat/search-cards",
+            pullRequest: {
+                number: 12,
+                url: "https://github.com/agent-board-demo/sample-app/pull/12",
+                title: "Busca",
+                draft: false,
+                state: "open",
+                headRef: "feat/search-cards",
+                baseRef: "main",
+                headSha: "sha",
+                commits: 3,
+                openedAt: "2026-11-26T09:00:00.000Z",
+                openedByBoard: true,
+                dispatchAs: OCTO,
+                closedAt: null,
+                closedByLogin: null,
+                nodeId: null,
+                mergeability: "clean",
+                behindBy: null,
+                checks: [],
+                reviews: [],
+                commentRunsAt: [],
+                unhandledCommentAt: null,
+            },
+            ...extra,
+        });
+    const trigger = (record: CardRecord, withConfig = config) =>
+        planTrigger(record, {
+            stageKey: "pr",
+            config: withConfig,
+            by: OCTO,
+            now: NOW,
+            trigger: "pr_checks",
+        });
+
+    it("queues the checks command from the stage and leaves the pull request as it is", () => {
+        const record = prCard();
+        const plan = trigger(record);
+
+        expect(plan).toMatchObject({
+            ok: true,
+            run: {
+                stageKey: "pr",
+                command: "/fix-checks",
+                trigger: "pr_checks",
+            },
+        });
+        if (!plan.ok) {
+            throw new Error("expected a plan");
+        }
+        expect(plan.card.pullRequest).toBeUndefined();
+    });
+
+    it("refuses a stage that declares no checks command", () => {
+        const withoutCommand = {
+            ...config,
+            stages: config.stages.map((stage) =>
+                stage.key === "pr"
+                    ? { ...stage, onChecksFailed: undefined }
+                    : stage
+            ),
+        };
+
+        expect(trigger(prCard(), withoutCommand)).toMatchObject({
+            ok: false,
+            code: "CARD_NOT_IN_PULL_REQUEST_STAGE",
+        });
+    });
+
+    it("refuses without an open pull request", () => {
+        const record = prCard();
+
+        expect(
+            trigger({
+                ...record,
+                pullRequest: record.pullRequest && {
+                    ...record.pullRequest,
+                    state: "merged",
+                },
+            })
+        ).toMatchObject({ ok: false, code: "CARD_NOT_IN_PULL_REQUEST_STAGE" });
+    });
+});
+
 describe("retries that depend on the cycle and on the run's command", () => {
     const failedRun = (
         overrides: Partial<Parameters<typeof planCompletion>[0]> = {}

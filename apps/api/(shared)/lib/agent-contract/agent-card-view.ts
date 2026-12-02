@@ -4,6 +4,7 @@ import {
     type AgentCardRequest,
     type AgentCardView,
     displayCardState,
+    failedChecks,
 } from "@repo/kanban-contract";
 import { specBody } from "@repo/kanban-contract/spec-frontmatter";
 import type { BoardDTO, CardEventDTO } from "@repo/sdk/src/types";
@@ -169,6 +170,16 @@ export async function buildAgentCardView(input: {
                       url: card.pullRequest.url,
                       draft: card.pullRequest.draft,
                       state: card.pullRequest.state,
+                      headSha: card.pullRequest.headSha,
+                      failedChecks: failedChecks(
+                          card.pullRequest.checks,
+                          card.pullRequest.headSha
+                      ).map(({ app, name, conclusion, headSha }) => ({
+                          app,
+                          name,
+                          conclusion,
+                          headSha,
+                      })),
                   },
     };
 }

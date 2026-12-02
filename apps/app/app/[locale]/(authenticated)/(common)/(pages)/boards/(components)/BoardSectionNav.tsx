@@ -12,11 +12,15 @@ export type BoardSection =
     | "discoveries"
     | "members"
     | "settings"
+    | "activity"
     | "credentials";
 
 type BoardSectionNavProps = {
     active: BoardSection;
-    links: Record<BoardSection, string>;
+    /** A section without a link is not shown; the activity link goes only to who may read it. */
+    links: Record<Exclude<BoardSection, "activity">, string> & {
+        activity?: string;
+    };
     boardsDictionary: BoardsDictionary;
 };
 
@@ -26,6 +30,7 @@ const SECTIONS: BoardSection[] = [
     "discoveries",
     "members",
     "settings",
+    "activity",
     "credentials",
 ];
 
@@ -103,24 +108,27 @@ export function BoardSectionNav({
                 onScroll={measure}
                 ref={listRef}
             >
-                {SECTIONS.map((section) => {
-                    const isActive = section === active;
-                    return (
-                        <Link
-                            aria-current={isActive ? "page" : undefined}
-                            className={cn(
-                                "relative flex h-10 shrink-0 items-center whitespace-nowrap rounded-t-sm px-3 font-medium text-[13px] text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:h-9 sm:px-2.5",
-                                "after:absolute after:inset-x-2.5 after:bottom-0 after:h-0.5 after:rounded-full after:bg-transparent",
-                                isActive && "text-foreground after:bg-signal"
-                            )}
-                            href={links[section]}
-                            key={section}
-                            ref={isActive ? activeRef : undefined}
-                        >
-                            {navCopy[section]}
-                        </Link>
-                    );
-                })}
+                {SECTIONS.filter((section) => links[section] !== undefined).map(
+                    (section) => {
+                        const isActive = section === active;
+                        return (
+                            <Link
+                                aria-current={isActive ? "page" : undefined}
+                                className={cn(
+                                    "relative flex h-10 shrink-0 items-center whitespace-nowrap rounded-t-sm px-3 font-medium text-[13px] text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:h-9 sm:px-2.5",
+                                    "after:absolute after:inset-x-2.5 after:bottom-0 after:h-0.5 after:rounded-full after:bg-transparent",
+                                    isActive &&
+                                        "text-foreground after:bg-signal"
+                                )}
+                                href={links[section] ?? ""}
+                                key={section}
+                                ref={isActive ? activeRef : undefined}
+                            >
+                                {navCopy[section]}
+                            </Link>
+                        );
+                    }
+                )}
             </div>
             <BoardSearchTrigger boardsDictionary={boardsDictionary} />
         </nav>
