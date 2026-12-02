@@ -1,5 +1,6 @@
-import { stageRunnersOf } from "@repo/kanban-contract";
+import { cardActionFromTrigger, stageRunnersOf } from "@repo/kanban-contract";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
+import { recordCardAction } from "@/(shared)/lib/activity-log";
 import { presentCard } from "@/(shared)/lib/card-artifact-image";
 import { chooseExecutorFor } from "@/(shared)/lib/orchestrator/executor-choice";
 import { triggerStage } from "@/(shared)/lib/orchestrator/orchestrator";
@@ -51,6 +52,10 @@ export const POST = requireBoardApi<CardRouteParams>(
         });
         if (!result.ok) {
             return errorResponse(result.code, result.status);
+        }
+        const action = cardActionFromTrigger(result.run.trigger);
+        if (action) {
+            await recordCardAction(ctx, result.card, action);
         }
         return Response.json(
             {
