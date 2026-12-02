@@ -1,108 +1,115 @@
 # Critérios de Aceite (Checklist)
 
-Status: ✅ passou, ❌ falhou, 🔒 não verificado. O meio de cada medição vem entre parênteses (unit, e2e = app dirigido com `agent-browser`, manual).
+Status: ✅ passou, ❌ falhou, 🔒 não verificado. O meio de cada medição vem entre parênteses (unit, e2e = app dirigido com `agent-browser` numa pilha própria, manual). Rodada 3 do `/test`: tudo que dependia do overlay foi medido de novo, sem patch local.
 
 ## Detalhe em página, modal ou painel
 
-- [ ] ❌ **Modal e painel abrem e ficam abertos ao clicar num card**
-  Com o modo Janela ou Painel lateral escolhido, clicar no título de um card do Quadro deve abrir o detalhe por cima do board e manter a URL do card. No código commitado isso não acontece: a URL muda para `/boards/<id>/cards/<slug>`, mas nada aparece e o board continua como estava, nos dois modos e em todas as entradas que passam pelo provider. A causa está em `BoardDetailOverlayProvider.tsx:71`: o `pushState` faz o Next atualizar o `usePathname` numa transição, depois do primeiro commit do overlay, e nesse primeiro commit o efeito vê o pathname antigo e chama `update(null)`. Com um patch local (o efeito só fecha quando o pathname muda, aplicado e depois revertido) o overlay abre e os critérios abaixo passam. (e2e; unit com `it.fails` registra o defeito.)
+- [x] ✅ **Modal e painel abrem e ficam abertos ao clicar num card**
+  Com o modo Janela ou Painel lateral escolhido, clicar no título de um card do Quadro abre o detalhe por cima do board e a URL vira `/boards/<id>/cards/<slug>`. O defeito da rodada anterior (o overlay fechava logo depois de abrir) não aparece mais: o modal e o painel continuaram abertos depois de vários segundos, a 1920, 1440 e 390 px. (e2e; unit `boardDetailOverlayProvider`, que agora cobre o caminho que atrasa e depois alcança o `href`.)
 
-- [ ] 🔒 **Voltar fecha, Avançar reabre e recarregar mostra a página inteira**
-  Cada abertura empilha uma entrada de histórico: Voltar fecha o overlay e devolve a URL do board, Avançar reabre, e um reload na URL do detalhe renderiza a página inteira sem overlay. Medido só com o patch local: um Voltar fecha, Avançar reabre, reload mostra `h1` do card e zero diálogos. No código commitado não dá para exercitar porque o overlay não abre. (unit: popstate fecha e reabre; e2e com patch.)
+- [x] ✅ **Voltar fecha, Avançar reabre e recarregar mostra a página inteira**
+  Cada abertura grava uma entrada de histórico. Voltar fecha o overlay e devolve a URL do board, Avançar reabre o mesmo detalhe, e um reload na URL do detalhe mostra o `h1` do card sem nenhum diálogo. Depois do reload, Voltar leva ao board. (e2e.)
 
-- [ ] 🔒 **Painel não bloqueia o board e trocar de card troca o conteúdo**
-  O painel não tem fundo escurecido, o `body` segue com `pointer-events: auto`, e clicar em outro card com o painel aberto troca o conteúdo sem empilhar histórico (um Voltar fecha). Com o patch local: sem `[data-slot=sheet-overlay]`, clicar em "Atalhos de teclado" trocou o `h1` do painel e um Voltar fechou. Arrastar um card até uma coluna visível ao lado do painel (viewport 1920) abre o diálogo "Disparar a etapa Análise?" e o painel continua aberto. A 1440 px o painel (44 rem) cobre os botões de ação do card em Tarefas e a coluna Análise. (unit: painel sem overlay; e2e com patch.)
+- [x] ✅ **Painel não bloqueia o board e trocar de card troca o conteúdo**
+  O painel não tem `[data-slot=sheet-overlay]` e o `body` fica com `pointer-events: auto`. Arrastar um card até a coluna Análise com o painel aberto abre "Disparar a etapa Análise?" e o painel continua aberto depois de cancelar. Clicar em outro título troca o conteúdo sem empilhar histórico (um Voltar fecha) e a aba volta para Tarefa, mesmo quando a anterior era Pedido. (e2e.)
 
-- [ ] 🔒 **Modal fecha por Esc, pelo X e fora; o foco volta ao card**
-  Com o patch local o X fecha e Esc fecha, mas o primeiro Esc é gasto pelo tooltip "Janela" que abre sozinho no foco do seletor de modo; o segundo fecha. Depois de fechar, `document.activeElement` fica no `body`, não no card que abriu. Clique fora não foi exercitado de forma isolada. (e2e com patch.)
+- [x] ✅ **Modal fecha por Esc, pelo X e clicando fora**
+  O X fecha, o clique no fundo fecha, e Esc fecha. A nota de acessibilidade está no critério seguinte. (e2e, com a aba visível.)
 
-- [ ] ✅ **"Abrir em página inteira" é um link comum**
-  O botão da barra do overlay é um `<a href>` com a URL do detalhe, para a navegação recarregar e não deixar o overlay por cima. Ctrl/Cmd+clique abre nova aba. (unit.)
+- [ ] ❌ **Esc direto e foco de volta ao card ao fechar o modal**
+  O primeiro Esc é gasto pelo tooltip "Janela", que abre sozinho no foco inicial do seletor de modo; o segundo fecha. Depois de fechar, `document.activeElement` é o `body`, não o card que abriu. Severidade baixa, já registrada nas duas rodadas anteriores e fora do corte pedido. (e2e.)
 
-- [ ] ✅ **A preferência de modo persiste**
-  O valor fica em `localStorage` (`agent-board:detail-open-mode`), com padrão Página inteira, e sobrevive a reloads. Storage bloqueado devolve o padrão sem erro. (unit `detailOpenPreference`, e2e: vários reloads mantiveram o modo.)
+- [x] ✅ **"Abrir em página inteira" e o seletor em "Página inteira" recarregam a página do detalhe**
+  O botão da barra do overlay é um `<a href>`: o clique carrega a página do card sem overlay por cima, e Voltar leva ao board. O seletor em "Página inteira" dentro do modal faz o mesmo e grava a preferência `page`. (unit `detailOverlay`, e2e.)
 
-- [ ] 🔒 **Entradas que abrem o overlay: busca, Nova tarefa, lista de ciclos, tabela do ciclo, lista de descobertas**
-  Com o patch local, o link da lista de ciclos abriu o ciclo no painel e o título da tarefa na tabela do ciclo trocou o painel para o card. Busca (Ctrl+K), Nova tarefa recém-criada e lista de descobertas não foram exercitadas. (e2e parcial.)
+- [x] ✅ **A preferência de modo persiste**
+  O valor fica em `localStorage` (`agent-board:detail-open-mode`), com padrão Página inteira. Sobreviveu a reloads e à troca de sessão do navegador (estado salvo e carregado numa sessão nova). Storage bloqueado devolve o padrão. (unit `detailOpenPreference`, e2e.)
 
-- [ ] 🔒 **Detalhe em tela cheia abaixo de `md`**
-  A 390 px o painel ocupa a largura toda (375 px úteis, 844 de altura) com a barra de modo e o X visíveis. Medido com o patch local. (e2e com patch.)
+- [x] ✅ **Entradas que abrem o overlay: busca, Nova tarefa, lista de ciclos, tabela do ciclo, lista de descobertas, título da proposta aceita**
+  Ctrl/Cmd+K abriu a busca e Enter no resultado abriu o card no painel. A tarefa recém-criada em Nova tarefa abriu no painel. O link da lista de ciclos abriu o ciclo no painel, o título da tarefa na tabela do ciclo abriu o card, a lista de descobertas abriu a descoberta no painel e o título da proposta aceita abriu o card no modal. (e2e. Ctrl/Cmd+clique para nova aba: unit `useOpenDetail`; não repetido no browser.)
+
+- [x] ✅ **Detalhe em tela cheia abaixo de `md`**
+  A 390 px o modal mede 390 x 844, com a barra de modo e o X visíveis e sem rolagem horizontal da página. (e2e.)
 
 - [ ] 🔒 **Overlay com erro de carga mostra só a mensagem**
-  Exige abrir o overlay com um slug inexistente, o que a interface não oferece; seria preciso rota interceptada. Não verificado.
+  Exige abrir o overlay com um slug inexistente, o que a interface não oferece (o `open` só recebe cards que o app já listou). Ficaria como rota interceptada. O ramo `embedded` está lido e coberto por teste de render, mas a aparência com erro não foi vista.
+
+- [x] ✅ **Descartar rascunho dentro do overlay fecha o overlay**
+  Num rascunho aberto no painel, "Descartar rascunho" abre a confirmação, "Descartar" apaga o card e o painel fecha: a URL volta ao board e o card some de Rascunhos. (e2e.)
 
 ## Detalhe da tarefa, ciclo e descoberta
 
-- [ ] ✅ **Abas Tarefa, Pedido e Artefatos**
-  Card sem pedido mostra só Tarefa e Artefatos; rascunho com pedido mostra Tarefa, Pedido e Artefatos, nessa ordem. Perguntas pendentes ficam acima das abas. (unit `cardContentTabs`, e2e.)
+- [x] ✅ **Abas Tarefa, Pedido e Artefatos**
+  Card sem pedido mostra Tarefa e Artefatos; rascunho criado por Nova tarefa mostra Tarefa, Pedido e Artefatos, nessa ordem. Perguntas pendentes ficam acima das abas. (unit `cardContentTabs`, e2e.)
 
-- [ ] ✅ **Atividade em formato de chat, à direita e rolada ao fim**
-  Na página inteira a Atividade fica na coluna lateral abaixo de Detalhes, com rolagem própria já no fim (`scrollTop` 1183 de 1183 ao abrir) e eventos do mais antigo ao mais novo. No overlay ela desce para baixo das abas, com o campo "Comentar no card" no pé. (unit `activityPanel`, e2e.)
+- [x] ✅ **Atividade em formato de chat, à direita e rolada ao fim**
+  Na página inteira a Atividade fica na coluna lateral abaixo de Pull request e Detalhes, com rolagem própria e eventos do mais antigo ao mais novo. No overlay ela desce para baixo das abas, com o campo "Comentar no card" no pé. (unit `activityPanel`, e2e.)
 
 - [ ] ❌ **Campo de comentário visível em janela baixa (1280x700)**
-  Na página inteira a 1280x700 o campo de comentário fica em y=823 a 887, abaixo da dobra, e precisa de rolagem da página. A caixa da Atividade só limita a altura da lista, não o bloco todo à janela. Severidade baixa: no overlay (modal) o campo aparece no pé. (e2e.)
+  Na página inteira a 1280x700 o campo de comentário fica em y=1371 a 1435, 670 px abaixo da dobra, e a página precisa rolar cerca de 740 px até ele. A altura máxima só limita a lista de eventos (330 px visíveis de 1864), não o bloco todo à janela, e o bloco da Pull request sobe a Atividade para baixo. O risco já estava na spec ("a altura máxima precisa considerar a altura da janela"). No overlay o campo aparece no pé. Severidade baixa, mas sem correção desde a primeira rodada. (e2e.)
 
-- [ ] ✅ **Ciclo: abas Decisões e Para revisar com contagem e atividade à direita**
-  As contagens do rótulo batem com as listas (Decisões (2) mostra 2 itens, Para revisar (1) mostra 1). O título da tarefa na tabela é link. (e2e.)
+- [x] ✅ **Ciclo: abas Decisões e Para revisar com contagem e atividade à direita**
+  As contagens do rótulo batem com as listas (Decisões (12) mostra 12 itens, Para revisar (2) mostra 2). O título da tarefa na tabela é link. Na página inteira a Atividade fica à direita. (e2e.)
 
-- [ ] ✅ **Descoberta: título da proposta aceita é link e o interruptor esconde as já iniciadas**
-  O título da proposta aceita aponta para `/cards/<slug>`. O interruptor "Ocultar tarefas já iniciadas" começa desligado; ligado com a tarefa ainda em Rascunhos, a proposta continua visível; depois de aprovar a tarefa (saiu de Rascunhos) ela some e aparece só a mensagem "Nenhuma proposta aceita fora das tarefas já iniciadas.", sem caixa vazia. Observação fora do corte: o selo da proposta continua "Aceita · em Rascunhos" depois da aprovação. (unit `decidedProposalList`, e2e.)
+- [x] ✅ **Descoberta: título da proposta aceita é link e o interruptor esconde as já iniciadas**
+  O título aponta para `/cards/<slug>`. O interruptor "Ocultar tarefas já iniciadas" começa desligado. Com a tarefa em Rascunhos a proposta continua na lista; depois de aprovada (saiu de Rascunhos) ela some com o interruptor ligado e aparece só "Nenhuma proposta aceita fora das tarefas já iniciadas.", sem lista vazia. Desligar traz a proposta de volta. (unit `decidedProposalList`, e2e.)
 
 ## Nova tarefa e Convidar
 
-- [ ] ✅ **O rascunho de Nova tarefa persiste, é descartável e avisa sobre anexo**
-  O texto é guardado por board no `localStorage` com debounce, reaparece ao reabrir, é limpo ao criar a tarefa e pelo botão "Descartar rascunho" (que só aparece com texto). Fechar com anexo mostra "Os anexos não ficam guardados; o texto sim." e fechar sem anexo não mostra nada. (unit `newSpecDialogDraft`, e2e.)
+- [x] ✅ **O rascunho de Nova tarefa persiste, é descartável e avisa sobre anexo**
+  O texto é guardado por board no `localStorage` (`agent-board:new-task-draft:<board>`), reaparece ao reabrir depois de Cancelar, e a chave some ao criar a tarefa. O botão "Descartar rascunho" só aparece com texto. O aviso de anexo foi coberto por unit; no browser foi visto só o fluxo sem anexo. (unit `newSpecDialogDraft`, e2e parcial.)
 
-- [ ] 🔒 **Descartar rascunho dentro do overlay fecha o overlay**
-  Depende do overlay abrir (defeito do primeiro critério) e de um card em rascunho. Não verificado.
-
-- [ ] ✅ **Convidar fica alinhado ao campo e ao seletor**
+- [x] ✅ **Convidar fica alinhado ao campo e ao seletor**
   Campo de login, seletor de papel e botão têm o mesmo `top` (299 px, altura 32) a 800, 1100 e 1440 px, com e sem erro de validação; a 640 px empilham. A mensagem de erro aparece abaixo do campo. (e2e.)
 
 ## Cabeçalho, menu e faixa do Board
 
-- [ ] ❌ **A faixa do Board entre 768 e 1280 px mantém ações e busca legíveis**
-  O defeito já derrubado na rodada anterior continua. Em 1440 px as três partes cabem. Em 1280 px as ações (Kanban/Lista, Sincronizar, Nova tarefa) quebram em duas linhas; em 1024 e 768 px, em três. A 768 px o seletor Kanban/Lista fica cortado ("Lista" pela metade) e o botão Sincronizar passa da borda direita do contêiner; o breadcrumb da barra superior encolhe para "B… > sa…". A causa está em `BoardClient.tsx:212`: a coluna central fixa em 24 rem sobra pouco para as laterais. (e2e, com alturas e posições medidas.)
+- [x] ✅ **A faixa do Board mantém ações e busca legíveis entre 768 e 1535 px**
+  Medido a 1536, 1440, 1280, 1024 e 768 px, sem rolagem horizontal. A partir de 1536 px as três partes (status, busca ao centro, ações) ficam numa linha, com Kanban/Lista, Sincronizar e Nova tarefa no mesmo `top` (112 px). Abaixo disso a faixa empilha em três blocos; as ações ficam numa só linha (`top` 185 px, altura 32, Nova tarefa termina em x=505), sem botão cortado. A 390 px a busca vira só a lupa. (e2e.)
 
-- [ ] ✅ **Barra superior com as seis seções centralizadas e a seção ativa marcada**
-  A navegação aparece no centro da barra em todas as seções que a usam, com `aria-current` na ativa; a busca vira a lupa nas seções fora do Quadro. (unit, e2e.)
+- [x] ✅ **Barra superior com as seis seções centralizadas e a seção ativa marcada**
+  Em Quadro, Ciclos, Descobertas, Membros, Configuração, Credenciais e no detalhe da descoberta, a 768, 1024 e 1440 px: os seis links numa linha só, `aria-current` na seção ativa, nav termina antes da lupa (sem sobreposição) e centrada a 1440 px (x=440 a 1000). (e2e.)
 
-- [ ] ✅ **Menu compacto abaixo de `md` navega por teclado**
-  A 390 px o gatilho mostra o nome da seção ativa, abre por clique, lista as seis seções, e ArrowDown, ArrowDown, Enter levou a Ciclos. Os itens são links com a seção ativa marcada. (unit `boardSectionNav`, e2e.)
+- [ ] ❌ **O nome acessível do gatilho do menu compacto bate com o texto visível**
+  O botão mostra o nome da seção (por exemplo "Descobertas") e anuncia "Escolher seção do board". Quem usa controle por voz e diz o nome visível não o encontra (WCAG 2.5.3). Severidade baixa, aberta desde a rodada 2. (e2e, snapshot de acessibilidade.)
 
-- [ ] ❌ **O nome acessível do gatilho do menu bate com o texto visível**
-  O botão mostra "Quadro" e anuncia "Escolher seção do board". Quem usa controle por voz e diz "Quadro" não o encontra (WCAG 2.5.3). Severidade baixa, já registrada na revisão. (e2e, snapshot de acessibilidade.)
+- [x] ✅ **Menu compacto abaixo de `md` abre e navega por teclado**
+  A 390 px: Enter abre, Esc fecha e devolve o foco ao gatilho, Espaço reabre, ArrowDown duas vezes e Enter leva à seção (Quadro para Descobertas). Lista as seis seções como itens de menu. (unit `boardSectionNav`, e2e.)
 
-- [ ] ✅ **O `h1` do nome do board existe só para leitores de tela**
-  O board não mostra o nome como título visível, e o `h1` `sr-only` "sample-app" está na árvore de acessibilidade. (e2e.)
+- [x] ✅ **Ctrl/Cmd+K abre a busca; a lupa das outras seções também**
+  Cmd+K (a plataforma do navegador é Apple) abriu o diálogo "Buscar no board" no Quadro. A lupa aparece nas outras seções (coordenadas medidas acima); o clique nela não foi exercitado. (e2e parcial.)
 
-- [ ] ✅ **Nenhum "spec" nos textos do dicionário que aparecem na UI**
-  As ocorrências visíveis vêm de títulos de cards do seed. (unit de i18n, e2e.)
+- [x] ✅ **O `h1` do nome do board existe só para leitores de tela**
+  O Quadro não mostra o nome como título visível, e o `h1` `sr-only` "sample-app" está na árvore de acessibilidade. (e2e.)
+
+- [x] ✅ **Nenhum "spec" nos textos do dicionário que aparecem na UI**
+  Só aparece "spec" em títulos e textos vindos do seed (por exemplo "Depende de uma spec fora do índice", "Spec sem status") e no corpo markdown dos cards. (unit de i18n, e2e.)
 
 ## Configuração e Credenciais
 
-- [ ] ✅ **Menu lateral e `?section=` em Configuração e Credenciais**
-  Em `md+` as categorias ficam num menu lateral com ícones; clicar atualiza a URL (`?section=flow`), recarregar mantém a categoria e `?section=invalido` cai na primeira. Abaixo de `md` vira um `Select`. (unit `sectionMenuLayout`, e2e.)
+- [x] ✅ **Menu lateral e `?section=` em Configuração e Credenciais**
+  Em `md+` as categorias ficam num menu lateral com ícones; clicar em Fluxo atualiza a URL (`?section=flow`), recarregar mantém a categoria, e `?section=invalido` cai na primeira ("Arquivo do board"). A 390 px vira um `Select`, sem o menu lateral. (unit `sectionMenuLayout`, e2e.)
 
-- [ ] ✅ **Ajuda curta com tooltip abre por foco e por mouse**
-  "Runners locais", "Como as execuções rodam", "Tarefas agendadas" e "Arquivo do board" mostram uma frase curta e um botão "Mais sobre esta seção"; o texto completo abre ao focar e ao passar o mouse. (unit `settingsHelp` e `scheduledTaskSection`, e2e.)
+- [x] ✅ **Ajuda curta com tooltip abre por foco**
+  "Arquivo do board" (Configuração), "Com que credencial cada disparo roda", "Segredos" e "Nuvem: tarefas agendadas" mostram uma frase curta e um ícone de ajuda; o texto completo abre ao focar, com 320 px de largura (`max-w-xs`) e legível em claro. Abertura por mouse: coberta por unit, não repetida nesta rodada. (unit `settingsHelp`, e2e.)
 
 - [ ] 🔒 **Ícones de status nas linhas de runner**
-  Nenhum runner estava registrado na pilha de teste, então a linha não apareceu. Os ícones `aria-hidden` e o texto de status estão cobertos por teste unitário; a conferência visual (ponto e ícone lado a lado) fica aberta.
+  Nenhum runner está registrado na pilha de teste (a barra mostra "Nenhum runner online"), então a linha não aparece. Ícones `aria-hidden` e texto de status estão cobertos por `runnerListStatusIcons`; a conferência visual (ponto e ícone lado a lado, claro e escuro) segue aberta.
 
 ## Tema e responsivo
 
-- [ ] ✅ **Claro, escuro e 390 px nas telas percorridas**
-  Quadro, detalhe da tarefa, ciclo, descoberta, Nova tarefa, Membros, Configuração e Credenciais foram vistos em claro e escuro; Quadro, menu, Ciclos, Configuração e detalhe da tarefa a 390 px, sem rolagem horizontal da página (largura útil 375). O contraste do selo "Sua vez" e dos botões fantasma não foi medido. (e2e.)
+- [x] ✅ **Claro, escuro e 390 px nas telas percorridas**
+  Claro e escuro: Quadro, modal, painel, ciclo, descoberta, Nova tarefa, Membros, Configuração e Credenciais. 390 px: Quadro (claro e escuro), modal (claro), menu, Ciclos, Configuração e Credenciais, sem rolagem horizontal. O contraste do selo "Sua vez" e dos botões fantasma não foi medido. (e2e.)
 
 ## Roteiro de teste manual
 
-1. Suba a pilha (`pnpm stack:up`), rode o seed da API com as variáveis de `.test-stack/env` e entre com a conta de seed do emulador; importe o repositório de exemplo pelo login GitHub do emulador e sincronize o backlog.
-2. No Quadro, a 1440, 1280, 1024 e 768 px, olhe a faixa abaixo da barra. Esperado: uma linha com resumo, busca e ações. Hoje: quebra a partir de 1280 px.
-3. Em "Como abrir os detalhes", escolha Janela e clique num card. Esperado: janela sobre o board e URL do card. Hoje: só a URL muda.
-4. Repita com Painel lateral; com o painel aberto, arraste outro card até uma coluna visível e clique em outro título. Esperado: diálogo de disparo e troca de conteúdo.
-5. Aperte Voltar, depois Avançar, depois recarregue. Esperado: fecha, reabre, página inteira.
-6. Abra Nova tarefa, digite, anexe um arquivo e feche. Esperado: aviso de anexo; ao reabrir, o texto está lá; "Descartar rascunho" limpa.
+1. Suba a pilha (`pnpm stack:up`, com o JDK 21 no `PATH`), entre pelo login GitHub do emulador, importe `agent-board-demo/sample-app` e sincronize o backlog.
+2. Em "Como abrir os detalhes" escolha Janela e clique num card. Esperado: janela sobre o board e URL do card. Aperte Esc duas vezes (a primeira fecha o tooltip). Esperado: a janela fecha e a URL volta ao board.
+3. Escolha Painel lateral, abra um card, arraste outro até uma coluna visível, cancele o diálogo e clique em outro título. Esperado: diálogo "Disparar a etapa", painel aberto, conteúdo trocado, um Voltar fecha.
+4. Com o painel aberto, aperte Voltar, depois Avançar, depois recarregue. Esperado: fecha, reabre, página inteira.
+5. Abra Nova tarefa, digite, clique em Cancelar e reabra. Esperado: o texto continua. Crie a tarefa: ela abre no modo escolhido; "Descartar rascunho" dentro do overlay fecha o overlay.
+6. No Quadro, a 1536, 1440, 1280, 1024 e 768 px, olhe a faixa abaixo da barra. Esperado: uma linha a 1536 px; abaixo disso três blocos, sem botão cortado.
 7. Em Membros, deixe o login vazio e clique em Convidar. Esperado: campo, seletor e botão alinhados, erro abaixo.
 8. Em Configuração e Credenciais, troque de categoria, recarregue com `?section=` e passe o foco pelos ícones de ajuda.
 9. A 390 px, abra o menu de seções e navegue por teclado. Repita tudo em tema escuro.
+10. Numa janela de 1280x700, abra um card em página inteira e procure o campo "Comentar no card". Esperado hoje: só aparece depois de rolar a página.

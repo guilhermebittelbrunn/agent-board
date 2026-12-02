@@ -1,105 +1,111 @@
-# Relatório de teste: usabilidade do board
+# Relatório de teste: usabilidade do board (rodada 3)
 
-Resultado: **bloqueado por defeito de código**. Os gates passam e a maior parte da interface foi percorrida, mas o modal e o painel de detalhe não abrem no código commitado (achado 🔴). A faixa do Board continua quebrando entre 768 e 1280 px. Esta rodada fechou os itens que tinham ficado 🔒 na anterior, exceto os que dependem de o overlay abrir sem patch.
+Resultado: **bloqueado por achado 🟡, sem 🔴**. Os dois defeitos da rodada anterior estão corrigidos e foram medidos de novo no browser, sem patch local: modal e painel abrem e ficam abertos, e a faixa do Board não quebra entre 768 e 1535 px. Sobram quatro achados de severidade baixa, todos já conhecidos. O mais pesado é o campo de comentário abaixo da dobra a 1280x700, que a spec lista como risco. O estado `blocked` segue a regra da etapa (critério com ❌).
 
 ## Comandos e números
 
 | Comando | Resultado |
 |---|---|
-| `pnpm --filter app test` | 142 arquivos, 1192 testes, todos passando (eram 135 e 1158; 7 arquivos novos e 2 estendidos) |
+| `pnpm --filter app test` | 142 arquivos, 1192 testes, passando (antes do teste novo) |
+| `pnpm --filter app exec vitest run __tests__/boardDetailOverlayProvider.test.tsx` | 8 testes passando (eram 6; 2 novos) |
 | `pnpm --filter @repo/internationalization test` | 4 arquivos, 33 testes, passando |
+| `pnpm --filter api test apiErrorCodes` | 2 testes passando (o diff não adiciona `error.code`) |
 | `pnpm --filter app typecheck` | sem erros |
 | `pnpm check` | limpo, 1203 arquivos |
-| `pnpm --filter api test apiErrorCodes` | 2 testes passando (nenhum `error.code` novo no diff) |
-| `pnpm stack:run pnpm test` (raiz, JDK 21, inclui `test:emulator`) | 14 de 14 tarefas ok, sem cache: runner 220, api 1751, app 1192, `api:test:emulator` 175 |
+| `pnpm stack:run pnpm test` (raiz, JDK 21, inclui `test:emulator`) | exit 0, 14 de 14 tarefas: app 142 arquivos e 1194 testes, api 133 e 1751, `api:test:emulator` 12 e 175, runner 220, kanban-contract 395, auth 211, e2e (unit) 40 |
 
-Sem `--force`. O `pnpm test` da raiz rodou sem cache porque os arquivos de teste novos invalidam o `app:test`.
+Sem `--force`. A raiz precisou do `stack:run` porque as suítes de emulador pedem a pilha dedicada.
 
-## Itens "Verificar no `/test`" (revisão, rodadas 1 e 2)
+## Itens "Verificar no /test" do review.md
 
-Rodada 1:
+Rodada 3 do review:
 
-1. **Overlay abre e fica aberto: derrubado.** A correção do review (`pushState` só com `{ boardDetail }`) não basta. O Next atualiza o `usePathname` numa transição depois do `pushState`; no primeiro commit do overlay, o efeito de `BoardDetailOverlayProvider.tsx:71` ainda vê o pathname antigo e chama `update(null)`. No browser: a URL vira a do card e nada abre, em modal e em painel (um `MutationObserver` não registrou nenhuma mudança no DOM). Com um patch local (o efeito só fecha quando o pathname muda) o overlay abriu. Patch revertido com `git checkout`; o diff ficou fora do repositório.
-2. **Painel não bloqueia o board: confirmado com o patch local.** Sem `[data-slot=sheet-overlay]`, `body` com `pointer-events: auto`; arrastar com o painel aberto abre "Disparar a etapa Análise?" e o painel fica; clicar em outro título troca o conteúdo e um Voltar fecha. A 1440 px o painel (44 rem) cobre os botões de ação dos cards em Tarefas.
-3. **Modal: confirmado em parte, com o patch local.** X e Esc fecham; o primeiro Esc é gasto pelo tooltip do seletor de modo e o segundo fecha. O foco não volta ao card (fica no `body`).
-4. **"Abrir em página inteira":** confirmado por unit (`<a href>`); o clique de ponta a ponta fica sem medir porque depende do overlay.
-5. **Preferência persiste: confirmado** (`localStorage` sobreviveu a vários reloads).
-6. **Entradas do overlay: parcial, com patch.** A lista de ciclos abre no painel e o título na tabela do ciclo troca o conteúdo. Busca, Nova tarefa recém-criada e lista de descobertas: 🔒.
-7. **Descartar rascunho dentro do overlay fecha o overlay: 🔒** (precisa de overlay e de card em rascunho).
-8. **Trocar de card volta à aba Tarefa: 🔒.** O `key` por href foi lido, não medido.
-9. **Atividade: confirmado em parte.** Rolada ao fim na página inteira (1183 de 1183) e no modal, claro e escuro, a 390 px sem rolagem horizontal. **Derrubado:** a 1280x700 o campo de comentário fica em y=823, abaixo da dobra, na página inteira.
-10. **Aba Pedido e contagens do ciclo: confirmado.** Pedido só em card com pedido; Decisões (2) e Para revisar (1) batem com as listas.
-11. **Nova tarefa: confirmado.** O texto reaparece; aviso de anexo ("Os anexos não ficam guardados; o texto sim."); Descartar rascunho limpa a tela e o storage; criar limpa (unit).
-12. **Convidar alinhado: confirmado.** `top` igual (299 px) a 800, 1100 e 1440 px, também com erro; a 640 px empilha.
-13. **Descoberta: confirmado.** Título é link; com o interruptor ligado e a tarefa em Rascunhos a proposta fica; depois de aprovada ela some e sobra só a mensagem, sem caixa vazia.
-14. **Configuração e Credenciais: confirmado.** Menu lateral, `?section=flow` atualizado ao clicar, reload mantém, inválido cai na primeira, `Select` abaixo de `md`, tooltip abre por foco e por mouse nas quatro ajudas.
-15. **Overlay com erro de carga: 🔒.** A interface não abre overlay com slug inexistente; exigiria rota interceptada.
-16. **Sem "spec" visível e `h1` `sr-only`: confirmado.** As ocorrências visíveis são títulos de card do seed.
+1. Overlay abre e fica aberto, em modal e em painel: **confirmado**. Diálogo na tela após 3 s; a 390 px o modal mede 390x844.
+2. Histórico: **confirmado**. Voltar fecha, Avançar reabre, reload na URL do detalhe mostra só o `h1` do card. Trocar de card com o painel aberto não empilha entrada.
+3. Sair do overlay por um link da barra e Voltar: **não exercitado, continua aberto**.
+4. Faixa do Board a 768, 1024, 1280, 1440 e 1536 px: **confirmado**. A 1536 px as três partes ficam numa linha. Abaixo disso a faixa empilha, as ações cabem numa linha e não há rolagem horizontal. A 768 px o breadcrumb encolhe para "B… > sa…" (🟢).
+5. Itens herdados que dependiam do overlay: **confirmados**. Busca (Cmd+K, Enter), tarefa recém-criada, descartar rascunho no painel, trocar de card volta à aba Tarefa, arrastar com painel aberto (diálogo "Disparar a etapa Análise?", painel segue aberto), lista de ciclos e de descobertas.
+6. Esc no modal e foco: **defeito 🟢 confirmado** (com a aba visível). O primeiro Esc é gasto pelo tooltip do seletor de modo; o foco termina no `body`.
 
-Rodada 2:
+Rodada 3 do develop:
 
-1. **Faixa do Board entre 768 e 1280 px: derrubado de novo, o defeito persiste.** A 1280 px as ações ficam em 2 linhas (Nova tarefa desce); a 1024 e a 768 px, em 3. A 768 px o seletor Kanban/Lista termina cortado em x=729 e Sincronizar passa da borda do contêiner. A 1440 px as três partes cabem.
-2. **Barra superior nas seis seções e no detalhe da descoberta: confirmado** a 1440 e 1100 px (links centrados, ativa marcada). Nome longo do board não foi testado; a 768 px o breadcrumb já encolhe para "B… > sa…".
-3. **Menu compacto a 390 px: confirmado.** Clique abre, lista seis itens, ArrowDown duas vezes e Enter vai a Ciclos. **Derrubado (🟢):** nome acessível "Escolher seção do board" contra texto visível "Quadro".
-4. **Ctrl/Cmd+K e lupa: 🔒**, não exercitados.
-5. **Tooltips de Credenciais por foco e mouse: confirmado.** Texto legível em `max-w-xs`.
-6. **Ícones das linhas de runner: 🔒.** Nenhum runner registrado na pilha; cobertos só por teste unitário.
-7. **Suíte completa do app: confirmado** (1192 passando).
+1. Faixa entre 768 e 1280 px: ver item 4 acima.
+2. Barra superior nas seis seções e na descoberta, a 768, 1024 e 1440 px: **confirmado**. Seis links numa linha, `aria-current`, nav centrada a 1440 px. Nome longo do board: não testado.
+3. Menu compacto a 390 px: **confirmado** (Enter abre, Esc fecha e devolve o foco ao gatilho, setas e Enter navegam). **Derrubado (🟢):** o nome acessível "Escolher seção do board" difere do texto visível.
+4. Cmd+K e lupa: Cmd+K **confirmado** no Quadro. Clique na lupa **continua aberto**.
+5. Tooltips de Credenciais por foco: **confirmado** nas três ajudas, 320 px.
+6. Ícones das linhas de runner: **🔒**, sem runner registrado na pilha.
+7. Suíte completa do app: **confirmado**.
+
+Itens da primeira rodada que o review mantém:
+
+- Atividade rolada ao fim: confirmado. Campo de comentário visível em 1280x700: **derrubado de novo** (ver achados).
+- Aba Pedido só com pedido; contagens do ciclo (Decisões (12) = 12 itens, Para revisar (2) = 2): confirmado.
+- Nova tarefa (texto volta depois de Cancelar, chave some ao criar, "Descartar rascunho" só com texto): confirmado. Aviso de anexo: só unit.
+- Convidar alinhado a 1440, 1100 e 800 px, com e sem erro; a 640 px empilha: confirmado.
+- Descoberta (link, interruptor, sem lista vazia): confirmado.
+- Configuração e Credenciais (menu lateral, `?section=`, `Select` a 390 px): confirmado.
+- Overlay com erro de carga: **🔒**, a UI não oferece caminho.
+- Sem "spec" visível e `h1` `sr-only`: confirmado.
 
 ## Achados
 
 `B/` = `apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/`.
 
-| Sev. | Arquivo:linha | Problema |
+| Sev. | Arquivo | Problema e reprodução |
 |---|---|---|
-| 🔴 | `B/(components)/BoardDetailOverlayProvider.tsx:71` | O efeito que fecha o overlay compara `overlay.href` com `usePathname()` no primeiro commit, antes de o Next aplicar o novo pathname. Modal e painel nunca aparecem e a URL fica presa no card. Correção sugerida: fechar só quando o pathname mudar para um destino diferente do `href` (guardar o pathname anterior numa ref), como no patch local validado. O caso `it.fails` de `boardDetailOverlayProvider.test.tsx` prende o defeito; quando a correção entrar o Vitest o reprova e ele deve virar `it`. |
-| 🟡 | `B/(pages)/[id]/BoardClient.tsx:212` | A grade `md:grid-cols-[minmax(0,1fr)_minmax(0,24rem)_minmax(0,1fr)]` deixa pouco para a coluna das ações: 2 linhas a 1280 px, 3 a 1024 e 768 px, botão cortado a 768 px. |
-| 🟡 | `B/(components)/ActivityPanel.tsx` (altura) | A 1280x700 o campo de comentário fica abaixo da dobra na página inteira. |
-| 🟢 | `B/(components)/DetailOverlay.tsx` | Depois de fechar, o foco cai no `body`, não no card de origem; o tooltip do seletor de modo abre sozinho e consome o primeiro Esc. |
-| 🟢 | `B/(components)/BoardSectionNav.tsx:81` | `aria-label` do gatilho do menu compacto diferente do texto visível. |
+| 🟡 | `B/(components)/ActivityPanel.tsx` e coluna lateral de `B/(pages)/[id]/cards/[slug]/CardDetailClient.tsx` | 1280x700, `/boards/<id>/cards/search-cards` em página inteira: "Comentar no card" em y=1371, 670 px abaixo da dobra; a página rola 740 px até ele. A lista mostra 330 px de 1864 e a Pull request empurra a Atividade para baixo. A spec pede altura máxima que considere a altura da janela. |
+| 🟢 | `B/(components)/DetailOverlay.tsx` | Modal aberto por clique: foco inicial no seletor de modo, cujo tooltip consome o primeiro Esc; ao fechar o foco vai ao `body`. |
+| 🟢 | `B/(components)/BoardSectionNav.tsx:81` | `aria-label` do gatilho difere do texto visível (WCAG 2.5.3), a 390 px em qualquer seção. |
+| 🟢 | `B/(components)/BoardSectionNav.tsx` / `Header.tsx` | A 768 px o breadcrumb encolhe para "B… > sa…". |
 
 ## Testes criados ou estendidos
 
-Faixa barata (Vitest e jsdom, sem processo externo). Nenhum teste da faixa cara: o objeto é UI e nada exige emulador.
+Faixa barata (Vitest, jsdom). Nenhum teste da faixa cara: o objeto é UI.
 
 | Arquivo | O que prova |
 |---|---|
-| `boardDetailOverlayProvider.test.tsx` (novo, 6) | `pushState` sem as flags do Next, `replaceState` no segundo `open`, popstate fecha e reabre, mudança de rota fecha, e o caso `it.fails` do defeito 🔴 |
-| `detailOverlay.test.tsx` (novo, 6) | painel sem `[data-slot=sheet-overlay]`, modal como diálogo, link de página inteira como `<a>`, corpo por tipo de detalhe, nada em modo página |
-| `newSpecDialogDraft.test.tsx` (novo, 7) | restaurar, debounce, botão descartar só com texto, descartar, criar limpa, aviso de anexo ao fechar, sem aviso sem anexo |
-| `decidedProposalList.test.tsx` (novo, 5) | título como link, descartada sem link, filtro, mensagem sem `<ul>`, sem interruptor quando as iniciadas são desconhecidas |
-| `cardContentTabs.test.tsx` (novo, 2) | aba Pedido só com pedido |
-| `activityPanel.test.tsx` (novo, 4) | rolagem ao fim na montagem e na troca de `scrollKey`, rodapé, `sticky` só no `aside` |
-| `settingsHelp.test.tsx` (novo, 2) | frase curta, botão de ajuda, texto completo abre por foco |
-| `boardSectionNav.test.tsx` (+1) | itens do menu compacto são links e marcam a ativa |
-| `scheduledTaskSection.test.tsx` (+1) | descrição curta com botão de ajuda, texto longo oculto |
+| `apps/app/__tests__/boardDetailOverlayProvider.test.tsx` (+2, total 8) | O overlay continua aberto quando o pathname do router alcança o `href` depois do atraso; um segundo detalhe aberto por `replaceState` com pathname atrasado é o que fica na tela |
 
-Nenhuma rota de API foi tocada pelo diff (só `apps/app`, i18n e a prop `showOverlay` do `Sheet`), então não há decisão de rota mockada nem de infra a registrar.
+Sem teste novo nos demais módulos: o diff só mexe em `apps/app`, i18n e a prop `showOverlay` do `Sheet`, nenhuma rota de API mudou, e `DetailOverlay`, `NewSpecDialog`, `DecidedProposalList`, `ActivityPanel`, `CardContentTabs`, `settingsHelp`, `ScheduledTaskTable`, `RunnerList` e `BoardSectionNav` já têm arquivo de teste próprio.
 
 ## Lacunas herdadas
 
 | Lacuna | Veredito |
 |---|---|
-| `BoardDetailOverlayProvider` | **Fechada** (e revelou o defeito 🔴) |
-| `DetailOverlay` | **Fechada** |
-| `NewSpecDialog` com rascunho | **Fechada** |
-| `DecidedProposalList` | **Fechada** |
-| `ActivityPanel` e `CardContentTabs` | **Fechada** |
-| `settingsHelp` | **Fechada** |
-| Menu compacto: navegação dos itens | **Fechada** (links e ativa por unit; ArrowDown e Enter no browser) |
-| `ScheduledTaskTable` com a ajuda | **Fechada** |
-| Faixa do `BoardClient` | **Continua aberta** em unit: é layout, só se mede no browser, e o browser derrubou |
-| Ícones do `RunnerList` no visual | **Continua aberta**: sem runner na pilha |
-| Overlay com erro de carga, Ctrl+K, busca e Nova tarefa abrindo overlay | **Continuam abertas** (dependem de o overlay abrir ou de rota interceptada) |
+| `BoardDetailOverlayProvider` (pathname atrasado e depois alcançando o `href`; `replaceState` com atraso) | Fechada (2 testes novos) |
+| `DetailOverlay`, `NewSpecDialog` com rascunho, `DecidedProposalList`, `ActivityPanel`/`CardContentTabs`, `settingsHelp`, `ScheduledTaskTable`, menu compacto | Fechadas (testes verdes + browser) |
+| Slot `center` do `Header`, ícones do `RunnerList` em unit | Fechadas |
+| Faixa do `BoardClient` | Fechada pelo browser (layout) |
+| Ícones do `RunnerList` no visual | Aberta (sem runner na pilha) |
+| Overlay com erro de carga | Aberta (sem caminho de UI) |
+| Sair do overlay por link e Voltar | Aberta |
+| Ctrl/Cmd+clique, tooltip por mouse, clique na lupa, aviso de anexo no browser | Abertas (têm unit) |
+| Contraste do selo "Sua vez", nome longo do board, `pnpm e2e` | Fora de escopo (e2e roda no CI) |
+| Merge de `origin/main` (10 conflitos, do review) | Aberta; não é do `/test` |
+
+## Evidências do e2e
+
+- Modal (escuro e claro): janela centralizada de cerca de 1020 px com seletor de modo, "Abrir em página inteira", botão de fechar, abas Tarefa/Artefatos, Detalhes e Atividade. Clique no fundo fecha.
+- Painel (1920 px): sem `[data-slot=sheet-overlay]`, `body` com `pointer-events: auto`. Clicar em outro título trocou o `h1` do painel de "Busca por texto nos cards" para "Atalhos de teclado no quadro", sem histórico novo.
+- Arrastar com painel aberto: o card "Tema escuro" para Análise abriu "Disparar a etapa Análise?"; "Cancelar e voltar o card" fechou o diálogo e deixou o painel.
+- Ciclo no painel: "2 / 2 tarefas com PR aberta", 12 decisões, 2 para revisar, Atividade abaixo das abas.
+- Preferência: `panel` gravado; navegador fechado e reaberto, o seletor mostra "Painel lateral".
+- Armadilhas de automação (não são defeitos do app): a aba headless fica com `visibilityState` "hidden" e as animações de saída do Radix não terminam, então menu e diálogo parecem presos depois de Esc; as medições de Esc e foco foram refeitas com `--headed`. O `click` do `agent-browser` não rola contêiner interno; foi preciso `scrollintoview`.
+- Prints em `test/e2e/` (40 arquivos, `01` a `83`; o `.gitignore` os descarta). Conta de teste do popup GitHub do emulador, sem senha. Nenhuma pessoa real nos prints.
+- `agent-board-upload` respondeu `STORAGE_NOT_CONFIGURED` nas 12 tentativas; nenhum print foi para o card.
 
 ## Ambiente do e2e
 
-- `pnpm stack:up` reservou app 63678, api 63679, auth 63680, firestore 63681, storage 63683, mais 63682, 63684 e 63685. `pnpm stack:down` liberou as oito, e `lsof` confirmou as cinco principais livres. O `stack:run pnpm test` usou portas próprias e também fechou.
-- Login: o formulário de e-mail e senha do emulador só enviou depois da hidratação e por digitação de teclado; `fill` e clique logo após o `open` não disparam nada. Para importar o repositório de exemplo foi preciso o login GitHub do emulador (popup), que concluiu com Playwright; o estado de sessão foi carregado no `agent-browser` com `state load`. As contas existem só no emulador (`qa-melhorias@example.com` pelo popup e as duas do seed). Nenhuma credencial foi gravada em arquivo versionado.
-- Screenshots em `test/e2e/` (o `.gitignore` os descarta; o texto acima é a prova). O `agent-board-upload` respondeu `STORAGE_NOT_CONFIGURED` nas doze tentativas, então nenhum print foi para o board. Os prints 03 a 08, 15, 31 e 32 mostram o overlay aberto e foram tirados com o patch local.
-- Dados de dev: um board importado, um ciclo, uma descoberta com uma proposta aceita e aprovada, cards movidos pelo executor falso. Tudo no emulador, que morreu com o `stack:down`.
-- `apps/api/AGENTS.md` e `apps/app/AGENTS.md` apareceram sem rastreio durante a rodada (gerados pelo servidor de dev, fora do diff da feature); não foram incluídos.
+- `pnpm stack:up`: app 54786, api 54787, auth 54788, firestore 54789, storage 54792 (mais 54790, 54794 e 54795). `pnpm stack:down` imprimiu que as oito portas foram liberadas; `lsof` confirmou as cinco principais livres.
+- JDK: o `java` do `PATH` é o 17; a pilha subiu com `JAVA_HOME` do `openjdk@21` do Homebrew.
+- Login por popup GitHub do emulador, com script Playwright em `/tmp` (fora do repo) que importou um board de exemplo, sincronizou o backlog e gravou o estado de sessão. Nenhuma credencial em arquivo versionado.
+- `apps/api/AGENTS.md` e `apps/app/AGENTS.md` aparecem sem rastreio (gerados pelo servidor de dev, fora do diff); não foram tocados.
 
-## Fora do escopo ou não medido
+## Estado de dev alterado
 
-Contraste do selo "Sua vez" e dos botões fantasma; nome longo do board na barra; Ctrl+K nas outras seções; `pnpm e2e` (Playwright) não foi rodado.
+Só no emulador, que morreu com o `stack:down`: um board importado, um ciclo concluído com duas tarefas, uma descoberta com proposta aceita e aprovada, um rascunho criado e descartado.
+
+## Recomendação
+
+Sem 🔴, o fluxo pedido funciona de ponta a ponta. O ❌ com peso é o campo de comentário a 1280x700. Os outros dois ❌ são 🟢 (foco/Esc e nome acessível). Opção A: rodada curta de `/develop` para dar altura máxima à Atividade pela altura da janela e tirar o `aria-label` do gatilho. Opção B: aceitar os três e registrá-los na spec de continuação.
