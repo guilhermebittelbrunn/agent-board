@@ -10,16 +10,16 @@ area: [apps/app, packages/internationalization]
 depends_on: []
 contends_on: ["apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/BoardSectionNav.tsx"]
 feature: null
-updated: 2026-12-01
+updated: 2026-12-02
 ---
 
 # Busca no board com atalho de teclado
 
 > **Resumo**
-> - **O quê:** uma busca aberta por atalho de teclado em qualquer tela do board, que acha cards, descobertas e ciclos, mostra um ícone por tipo e, ao escolher um resultado, abre a página dele.
+> - **O quê:** uma busca aberta por `⌘K`/`Ctrl+K` ou por um campo na navegação do board, que acha cards, descobertas e ciclos do board aberto, mostra um ícone por tipo e, ao escolher um resultado, abre a página dele.
 > - **Por quê:** hoje, para chegar a um card, a pessoa rola as colunas ou a lista; para uma descoberta ou um ciclo, abre a seção e procura na tabela. Com dezenas de cards isso toma tempo a cada clique.
 > - **Status:** `proposed` · valor médio · esforço P · time
-> - **Próximo passo:** aguardando as respostas das perguntas em aberto
+> - **Próximo passo:** `/analyze adicionar-uma-barra-de-pesquisa`
 
 ## Problema
 
@@ -42,16 +42,18 @@ rolar e abrir seção por seção.
 - `.../(hooks)/useListBoardDiscoveries.tsx` e `.../(hooks)/useListBoardCycles.tsx`: listas completas de
   descobertas e ciclos do board, sem paginação (`apps/api/(shared)/repositories/discovery.repository.ts:72`,
   `apps/api/(shared)/repositories/cycle.repository.ts:91`).
-- Descoberta e ciclo **não têm título**. A descoberta tem `focus`, `context`, `createdAt` e o contador de
+- Descoberta e ciclo **não têm título**. A descoberta tem `focus` (um valor fixo de `DiscoveryFocus`,
+  `packages/kanban-contract/src/discovery.ts:19`), `context` em texto livre, `createdAt` e o contador de
   propostas (`packages/sdk/src/types/board/discovery.ts:40-56`); a tela de histórico a identifica pelo foco
-  e pela data (`.../(components)/DiscoveryHistory.tsx:25,51`). O ciclo tem `items` (cada um com `slug` e
-  `title` da spec), `status`, `startedByLogin` e `createdAt` (`packages/sdk/src/types/board/cycle.ts:22-37`);
-  a lista de ciclos mostra data, quantidade de specs, status e quem iniciou
+  e pela data (`.../(components)/DiscoveryHistory.tsx:25,51`), com o rótulo do foco vindo de
+  `.../(components)/discoveryLabels.ts`. O ciclo tem `items` (cada um com `slug` e `title` da spec),
+  `status`, `startedByLogin` e `createdAt` (`packages/sdk/src/types/board/cycle.ts:12-37`); a lista de
+  ciclos mostra data, quantidade de specs, status e quem iniciou
   (`.../(pages)/[id]/cycles/BoardCyclesClient.tsx:55-95`).
 - Destinos já existem: `boards/[id]/cards/[slug]`, `boards/[id]/discoveries/[discoveryId]` e
   `boards/[id]/cycles/[cycleId]`.
 - `.../(components)/BoardSectionNav.tsx`: a navegação de seções que aparece em todas as telas do board.
-  É o lugar natural para o gatilho visível da busca.
+  É onde fica o campo que abre a busca.
 - **Lacuna:** não há busca, nem atalho de teclado global, nem um rótulo textual para descoberta e ciclo
   que sirva de alvo de busca.
 
@@ -63,13 +65,17 @@ rolar e abrir seção por seção.
 
 ## Proposta — corte de MVP
 
-- [ ] Um atalho de teclado abre a busca em qualquer tela de um board (ver pergunta 2). `Esc` fecha.
-- [ ] Um gatilho visível na navegação do board abre a mesma busca e mostra o atalho; no celular, sem
-      teclado físico, é o único caminho (ver pergunta 3).
-- [ ] A busca cobre o board aberto (ver pergunta 1) e lista três grupos: cards, descobertas e ciclos,
-      cada um com um ícone próprio, igual em todos os resultados do mesmo tipo.
+- [ ] `⌘K` no macOS e `Ctrl+K` nos outros sistemas abrem a busca em qualquer tela de um board. `Esc` fecha.
+- [ ] A navegação do board (`BoardSectionNav`) tem um campo compacto com cara de barra de busca e o atalho
+      escrito ao lado; clicar nele abre a mesma busca. No celular o campo vira um ícone de lupa, que é o
+      único caminho sem teclado físico.
+- [ ] A busca cobre só o board aberto e lista três grupos: cards, descobertas e ciclos, cada um com um
+      ícone próprio, igual em todos os resultados do mesmo tipo.
 - [ ] Cards casam pelo título e pelo slug; o resultado mostra a coluna ou etapa atual.
-- [ ] Descobertas e ciclos casam pelo rótulo definido na pergunta 4; o resultado mostra a data e o status.
+- [ ] Descobertas casam pelo rótulo do foco e pelo texto do contexto; o resultado mostra o foco, a data e
+      o status.
+- [ ] Ciclos casam pelos títulos das specs que levam; o resultado mostra a data, o status e as specs
+      (ou a quantidade delas, quando não couberem).
 - [ ] `Enter` ou clique no resultado abre a página do alvo e fecha a busca. Setas navegam entre
       resultados.
 - [ ] Sem texto digitado, a busca mostra os itens mais recentes de cada grupo; sem resultado, mostra um
@@ -84,7 +90,8 @@ rolar e abrir seção por seção.
   na API e não cabe num corte P.
 - Ações na busca ("criar card", "iniciar ciclo", "trocar tema"): a paleta de comandos pode vir depois,
   sobre o mesmo componente.
-- Busca entre todos os boards da pessoa, se a resposta da pergunta 1 for "só o board aberto".
+- Busca entre todos os boards da pessoa: exigiria uma rota nova na API para juntar as listas.
+- Tecla `/` como segundo atalho: conflita com a digitação em campos de texto e não entrou no corte.
 - Propostas de uma descoberta como resultado próprio: só chegam no detalhe da descoberta, e trazê-las
   para a lista custa uma leitura por descoberta.
 
@@ -95,40 +102,36 @@ rolar e abrir seção por seção.
 | `packages/kanban-contract` | nenhum |
 | `packages/sdk` | nenhum; usa `boardCard`, `boardDiscovery` e `boardCycle` como estão |
 | `apps/api` | nenhum |
-| `apps/app` | componente de busca no layout das telas do board, gatilho na `BoardSectionNav`, rótulos de descoberta e ciclo reaproveitando `discoveryLabels.ts` |
+| `apps/app` | componente de busca no layout das telas do board, campo na `BoardSectionNav` (ícone no celular), rótulos de descoberta reaproveitando `discoveryLabels.ts` |
 | `packages/internationalization` | bloco novo de textos da busca em `boards.ts` |
 | Infra/env | nenhum |
 
 ## Riscos e trade-offs
 
-- Abrir a busca numa tela que ainda não leu descobertas ou ciclos dispara essas duas leituras. Com a
-  leitura só ao abrir a busca (e o cache do React Query depois), o custo do Firestore fica restrito a
-  quem usa a busca. Ver o orçamento de leitura em `docs/features/firestore-read-budget/spec.md`.
-- `⌘K`/`Ctrl+K` conflita com a barra de endereço em alguns navegadores (Firefox usa `Ctrl+K` para a busca
-  do navegador). O handler precisa chamar `preventDefault` só dentro do app.
-- O atalho não pode disparar enquanto a pessoa digita num campo (spec nova, formulário de configuração),
-  se a resposta da pergunta 2 incluir uma tecla simples como `/`.
+- Abrir a busca numa tela que ainda não leu descobertas ou ciclos dispara essas duas leituras. Se a
+  leitura acontecer só ao abrir a busca (e o cache do React Query cobrir as aberturas seguintes), o custo
+  do Firestore fica restrito a quem usa a busca. Ver o orçamento de leitura em
+  `docs/features/firestore-read-budget/spec.md`.
+- `Ctrl+K` conflita com a busca do navegador no Firefox. O handler precisa chamar `preventDefault` só
+  quando o foco está dentro do app.
+- Um campo na `BoardSectionNav` disputa espaço com as abas de seção em telas estreitas; por isso ele vira
+  ícone no celular.
 
 ## Sinais de pronto
 
-- Numa tela qualquer do board, o atalho abre a busca; digitar parte do título de um card e apertar `Enter`
-  abre a página do card.
-- Uma descoberta e um ciclo aparecem pelo rótulo escolhido, cada um com seu ícone, e abrem a página de
-  detalhe.
-- No celular, o gatilho visível abre a busca e o resultado navega do mesmo jeito.
+- Numa tela qualquer do board, `⌘K`/`Ctrl+K` abre a busca; digitar parte do título de um card e apertar
+  `Enter` abre a página do card.
+- Digitar uma palavra do contexto de uma descoberta, ou o título de uma spec que um ciclo levou, mostra
+  esse item com o ícone do tipo, e escolhê-lo abre a página de detalhe.
+- No celular, o ícone de lupa na navegação abre a busca e o resultado navega do mesmo jeito.
 - A busca funciona em tema claro e escuro e passa no `pnpm check`.
 
 ## Perguntas em aberto
 
-1. **Abrangência**: a busca cobre só o board aberto ou todos os boards da pessoa? Afeta o corte de MVP,
-   o "Fora do corte" e o impacto na API (todos os boards exigiria uma rota nova).
-   **Recomendação:** só o board aberto.
-2. **Atalho**: `⌘K`/`Ctrl+K`, `/` ou os dois? Afeta o corte de MVP e o terceiro risco.
-   **Recomendação:** `⌘K` no macOS e `Ctrl+K` nos outros sistemas.
-3. **Gatilho visível**: campo com cara de barra de busca na navegação do board, só um ícone de lupa, ou
-   nenhum gatilho (só atalho)? Afeta o corte de MVP e o impacto no `apps/app`.
-   **Recomendação:** campo compacto na navegação do board, com o atalho escrito ao lado; vira ícone no
-   celular.
-4. **Rótulo de descoberta e ciclo**: como cada um aparece e por qual texto é encontrado? Afeta o corte de
-   MVP e o impacto no `apps/app`. **Recomendação:** descoberta pelo foco e pelo contexto, com a data;
-   ciclo pelos títulos das specs que ele leva, com a data e o status.
+Nenhuma. Decisões tomadas em 2026-12-02:
+
+1. **Abrangência:** só o board aberto.
+2. **Atalho:** `⌘K` no macOS e `Ctrl+K` nos outros sistemas.
+3. **Gatilho visível:** campo compacto na navegação do board, com o atalho ao lado; ícone no celular.
+4. **Rótulo de descoberta e ciclo:** descoberta pelo foco e pelo contexto, com a data; ciclo pelos títulos
+   das specs que ele leva, com a data e o status.
