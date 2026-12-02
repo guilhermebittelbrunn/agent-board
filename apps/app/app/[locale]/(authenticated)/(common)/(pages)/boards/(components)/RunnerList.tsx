@@ -3,6 +3,7 @@
 import { Badge } from "@repo/design-system/components/ui/badge";
 import { Button } from "@repo/design-system/components/ui/button";
 import {
+    RUNNER_BLOCKING_HEALTH_ISSUES,
     type RunnerHealthIssue,
     runnerHealthBlocksWork,
     runnerHealthIssues,
@@ -60,11 +61,6 @@ function activityLine(
     return runnersCopy.idle;
 }
 
-const BLOCKING_ISSUES: ReadonlySet<RunnerHealthIssue> = new Set([
-    "claude_missing",
-    "login_invalid",
-]);
-
 function healthOf(runner: RunnerDTO, now: Date) {
     if (!(runner.online && runner.health)) {
         return { issues: [], blocked: false };
@@ -75,13 +71,20 @@ function healthOf(runner: RunnerDTO, now: Date) {
     };
 }
 
-const loginDeadline = (
+function issueMessage(
+    issue: RunnerHealthIssue,
     runner: RunnerDTO,
+    copy: BoardsDictionary["credentials"]["runners"]["health"],
     formatDateTime: (value: string) => string
-): string => {
+): string {
     const expiresAt = runner.health?.login.expiresAt;
-    return expiresAt ? formatDateTime(expiresAt) : "";
-};
+    if (issue === "login_interactive" && !expiresAt) {
+        return copy.loginInteractiveUndated;
+    }
+    return fillMessage(copy.issues[issue], {
+        date: expiresAt ? formatDateTime(expiresAt) : null,
+    });
+}
 
 type HealthProps = {
     runner: RunnerDTO;
@@ -124,15 +127,13 @@ function HealthDetails({
                     {issues.map((issue) => (
                         <li
                             className={
-                                BLOCKING_ISSUES.has(issue)
+                                RUNNER_BLOCKING_HEALTH_ISSUES.has(issue)
                                     ? "text-destructive"
                                     : "text-warning"
                             }
                             key={issue}
                         >
-                            {fillMessage(copy.issues[issue], {
-                                date: loginDeadline(runner, formatDateTime),
-                            })}
+                            {issueMessage(issue, runner, copy, formatDateTime)}
                         </li>
                     ))}
                 </ul>
