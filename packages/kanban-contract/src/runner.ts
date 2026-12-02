@@ -69,6 +69,7 @@ export const RUNNER_EXITS = [
     "stopped",
     "error",
     "rejected",
+    "usage_limited",
 ] as const;
 export type RunnerExit = (typeof RUNNER_EXITS)[number];
 
@@ -202,8 +203,8 @@ export type RunnerClaimInput = z.infer<typeof runnerClaimSchema>;
 export function endReasonOfRunnerExit(
     runnerExit: RunnerExit | undefined
 ): RunEndReason {
-    if (runnerExit === "turn_limit") {
-        return "turn_limit";
+    if (runnerExit === "turn_limit" || runnerExit === "usage_limited") {
+        return runnerExit;
     }
     return runnerExit === "rejected" ? "runner_outdated" : "agent";
 }

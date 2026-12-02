@@ -12,7 +12,11 @@ import type {
     Transaction,
 } from "firebase-admin/firestore";
 import { isUsableDocumentId } from "@/(shared)/lib/pagination";
-import { pickClaimable } from "@/(shared)/lib/runner/runner-claim";
+import {
+    activeUsageHold,
+    deferForUsageHold,
+    pickClaimable,
+} from "@/(shared)/lib/runner/runner-claim";
 import db from "../infra/database";
 import { activeRunDocument, CARD_TABLE } from "../mappers/card.mapper";
 import { RUN_TABLE, type RunRecord, runMapper } from "../mappers/run.mapper";
@@ -342,15 +346,9 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
                 }
                 const stored = this.toDTO(credential.runnerId, claiming.data);
                 const reported = reportPatch(stored, report);
-                if (await this.isBusy(transaction, stored)) {
-                    touchInTransaction(transaction, runnerRef, {
-                        stored,
-                        now,
-                        extra: reported,
-                    });
-                    return null;
-                }
-                if (runnerHealthBlocksWork(report.health, now)) {
+                if (
+                    await this.isUnavailable(transaction, stored, report, now)
+                ) {
                     touchInTransaction(transaction, runnerRef, {
                         stored,
                         now,
@@ -366,10 +364,21 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
                         .where("runnerId", "==", null)
                         .where("triggeredBy.userId", "==", stored.userId)
                 );
+                const claimable = candidates.docs.map((docSnap) =>
+                    runMapper.toDTO({ id: docSnap.id, ...docSnap.data() })
+                );
+                const hold = activeUsageHold(stored, now);
+                if (hold !== null) {
+                    await this.deferForHold(transaction, claimable, hold, now);
+                    touchInTransaction(transaction, runnerRef, {
+                        stored,
+                        now,
+                        extra: reported,
+                    });
+                    return null;
+                }
                 const run = pickClaimable(
-                    candidates.docs.map((docSnap) =>
-                        runMapper.toDTO({ id: docSnap.id, ...docSnap.data() })
-                    ),
+                    claimable,
                     { ...stored, kinds: report.kinds },
                     now
                 );
@@ -420,6 +429,79 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
         );
     }
 
+    /** Runs waiting for a runner start only after the hold; their cards say why. */
+    private async deferForHold(
+        transaction: Transaction,
+        runs: RunRecord[],
+        hold: Date,
+        now: Date
+    ): Promise<void> {
+        const deferred = runs.flatMap((run) => {
+            const shift = deferForUsageHold(run, hold);
+            return shift === null ? [] : [{ run, shift }];
+        });
+        const cardRefs = await Promise.all(
+            deferred.map(({ run }) => this.cardOfRun(transaction, run))
+        );
+        deferred.forEach(({ run, shift }, index) => {
+            transaction.update(this.runRef(run.id), {
+                notBefore: shift.notBefore,
+                deadlineAt: shift.deadlineAt,
+                updatedAt: now,
+            });
+            const cardRef = cardRefs[index];
+            if (cardRef === null || cardRef === undefined) {
+                return;
+            }
+            transaction.update(cardRef, {
+                activeRun: activeRunDocument({
+                    id: run.id,
+                    phase: "waiting_runner",
+                    runnerName: null,
+                    claimedAt: null,
+                    startedAt: run.startedAt,
+                    notBefore: shift.notBefore.toISOString(),
+                    waitsForUsageLimit: true,
+                }),
+                updatedAt: now,
+            });
+            bumpBoardInTransaction(transaction, this.db, run.boardId, { now });
+        });
+    }
+
+    /** Every runner of the person waits for the subscription to come back; a later hold wins. */
+    async holdForUsage(userId: string, until: Date, now: Date): Promise<void> {
+        const runners = await this.listByUser(userId);
+        await Promise.all(
+            runners
+                .filter(
+                    (runner) =>
+                        runner.usageLimitedUntil === null ||
+                        Date.parse(runner.usageLimitedUntil) < until.getTime()
+                )
+                .map((runner) =>
+                    this.db
+                        .collection(this.table)
+                        .doc(runner.id)
+                        .update({ usageLimitedUntil: until, updatedAt: now })
+                )
+        );
+    }
+
+    async clearUsageHold(userId: string, now: Date): Promise<void> {
+        const runners = await this.listByUser(userId);
+        await Promise.all(
+            runners
+                .filter((runner) => runner.usageLimitedUntil !== null)
+                .map((runner) =>
+                    this.db
+                        .collection(this.table)
+                        .doc(runner.id)
+                        .update({ usageLimitedUntil: null, updatedAt: now })
+                )
+        );
+    }
+
     /** The card the run belongs to, while that run is still its active one; read before any write. */
     private async cardOfRun(
         transaction: Transaction,
@@ -456,6 +538,18 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
     }
 
     /** A runner still on a live run gets nothing: one run at a time is kept here, not only in the CLI. */
+    private async isUnavailable(
+        transaction: Transaction,
+        stored: RunnerRecord,
+        report: RunnerClaimInput,
+        now: Date
+    ): Promise<boolean> {
+        return (
+            (await this.isBusy(transaction, stored)) ||
+            runnerHealthBlocksWork(report.health, now)
+        );
+    }
+
     private async isBusy(
         transaction: Transaction,
         stored: RunnerRecord

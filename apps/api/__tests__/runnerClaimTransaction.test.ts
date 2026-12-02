@@ -45,6 +45,8 @@ function seedRunner(extra: Record<string, unknown> = {}) {
 }
 
 const FIVE_MINUTES_MS = 300_000;
+const ONE_SECOND_MS = 1000;
+const ONE_HOUR_MS = 3_600_000;
 const STARTED = new Date(NOW.getTime() - TEN_SECONDS_MS);
 const DEADLINE = new Date(NOW.getTime() + FIVE_MINUTES_MS);
 
@@ -330,6 +332,143 @@ describe("runnerRepository.claimNext", () => {
 
         expect(
             fake.writes.some((write) => write.path === "card/b1__search-cards")
+        ).toBe(false);
+    });
+});
+
+describe("runnerRepository.claimNext under a usage hold", () => {
+    const HOLD_MS = 3_600_000;
+    const HOLD = new Date(NOW.getTime() + HOLD_MS);
+    const seedCard = () =>
+        fake.seed("card/b1__search-cards", {
+            boardId: "b1",
+            slug: "search-cards",
+            activeRunId: "run1",
+            deletedAt: null,
+        });
+
+    it("hands out nothing and moves the waiting run and its card to the end of the hold", async () => {
+        seedRunner({ usageLimitedUntil: HOLD });
+        seedRun("run1");
+        seedCard();
+
+        expect(
+            await runnerRepository.claimNext(
+                credential(),
+                mint,
+                NOW,
+                CURRENT_REPORT
+            )
+        ).toBeNull();
+
+        const runWrite = fake.writes.find((write) => write.path === "run/run1");
+        expect(runWrite?.data.notBefore).toEqual(HOLD);
+        expect(runWrite?.data.deadlineAt).toEqual(
+            new Date(DEADLINE.getTime() + HOLD.getTime() - STARTED.getTime())
+        );
+        expect(runWrite?.data.runnerId).toBeUndefined();
+        const cardWrite = fake.writes.find(
+            (write) => write.path === "card/b1__search-cards"
+        );
+        expect(cardWrite?.data.activeRun).toMatchObject({
+            id: "run1",
+            phase: "waiting_runner",
+            notBefore: HOLD,
+            waitsForUsageLimit: true,
+        });
+    });
+
+    it("does not rewrite a run that already waits until after the hold", async () => {
+        seedRunner({ usageLimitedUntil: HOLD });
+        seedRun("run1", { notBefore: new Date(HOLD.getTime() + HOLD_MS) });
+        seedCard();
+
+        await runnerRepository.claimNext(
+            credential(),
+            mint,
+            NOW,
+            CURRENT_REPORT
+        );
+
+        expect(fake.writes.some((write) => write.path === "run/run1")).toBe(
+            false
+        );
+    });
+
+    it("leaves the runs of another person alone", async () => {
+        seedRunner({ usageLimitedUntil: HOLD });
+        seedRun("run1", { triggeredBy: { userId: "u2", login: "other" } });
+        seedCard();
+
+        await runnerRepository.claimNext(
+            credential(),
+            mint,
+            NOW,
+            CURRENT_REPORT
+        );
+
+        expect(fake.writes.some((write) => write.path === "run/run1")).toBe(
+            false
+        );
+    });
+
+    it("hands the run over once the hold has passed", async () => {
+        seedRunner({
+            usageLimitedUntil: new Date(NOW.getTime() - ONE_SECOND_MS),
+        });
+        seedRun("run1");
+        seedCard();
+
+        const claim = await runnerRepository.claimNext(
+            credential(),
+            mint,
+            NOW,
+            CURRENT_REPORT
+        );
+
+        expect(claim).toMatchObject({ run: { id: "run1" } });
+    });
+});
+
+describe("runnerRepository usage hold", () => {
+    const UNTIL = new Date(NOW.getTime() + ONE_HOUR_MS);
+
+    it("holds every runner of the person and no one else's", async () => {
+        seedRunner();
+        fake.seed("runner/runnerB", { userId: "u1", deletedAt: null });
+        fake.seed("runner/runnerC", { userId: "u2", deletedAt: null });
+
+        await runnerRepository.holdForUsage("u1", UNTIL, NOW);
+
+        const held = (path: string) =>
+            fake.writes.find((write) => write.path === path)?.data
+                .usageLimitedUntil;
+        expect(held("runner/runnerA")).toEqual(UNTIL);
+        expect(held("runner/runnerB")).toEqual(UNTIL);
+        expect(held("runner/runnerC")).toBeUndefined();
+    });
+
+    it("keeps a hold that already runs longer", async () => {
+        const LONGER = new Date(UNTIL.getTime() + ONE_HOUR_MS);
+        seedRunner({ usageLimitedUntil: LONGER });
+
+        await runnerRepository.holdForUsage("u1", UNTIL, NOW);
+
+        expect(runnerWrites()).toEqual([]);
+    });
+
+    it("clears the hold only on the runners that have one", async () => {
+        seedRunner({ usageLimitedUntil: UNTIL });
+        fake.seed("runner/runnerB", { userId: "u1", deletedAt: null });
+
+        await runnerRepository.clearUsageHold("u1", NOW);
+
+        expect(
+            fake.writes.find((write) => write.path === "runner/runnerA")?.data
+                .usageLimitedUntil
+        ).toBeNull();
+        expect(
+            fake.writes.some((write) => write.path === "runner/runnerB")
         ).toBe(false);
     });
 });

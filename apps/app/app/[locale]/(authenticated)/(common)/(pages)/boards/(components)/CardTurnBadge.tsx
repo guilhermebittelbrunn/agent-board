@@ -5,6 +5,7 @@ import { displayCardState } from "@repo/kanban-contract";
 import type { CardDTO } from "@repo/sdk/src/types";
 import { ClockIcon } from "lucide-react";
 import { useNow } from "@/shared/hooks/useNow";
+import { useFormatDisplayTime } from "@/shared/lib/formatDisplayDateTime";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import { CardStateBadge } from "./CardStateBadge";
 import {
@@ -42,6 +43,7 @@ function waitingLabel(
 /** The card state told as whose move it is: the runner's, a runner yet to come, or yours. */
 export function CardTurnBadge({ card, boardsDictionary }: CardTurnBadgeProps) {
     const now = useNow(needsClock(card) ? RETRY_TICK_MS : null);
+    const formatTime = useFormatDisplayTime();
     const status = cardTurnStatus(card, now);
     const cardCopy = boardsDictionary.board.card;
     const dataAttributes = {
@@ -65,6 +67,17 @@ export function CardTurnBadge({ card, boardsDictionary }: CardTurnBadgeProps) {
                                   runner: status.runnerName,
                               })
                             : cardCopy.states.running}
+                    </span>
+                </Badge>
+            );
+        case "usage_limit":
+            return (
+                <Badge {...dataAttributes} variant="warning">
+                    <ClockIcon aria-hidden />
+                    <span suppressHydrationWarning>
+                        {fillMessage(cardCopy.turn.usageLimit, {
+                            time: formatTime(status.resumeAt),
+                        })}
                     </span>
                 </Badge>
             );

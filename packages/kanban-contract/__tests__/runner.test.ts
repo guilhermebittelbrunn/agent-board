@@ -284,6 +284,7 @@ describe("endReasonOfRunnerExit", () => {
     it("tells an outdated runner and a turn limit from other failures", () => {
         expect(endReasonOfRunnerExit("rejected")).toBe("runner_outdated");
         expect(endReasonOfRunnerExit("turn_limit")).toBe("turn_limit");
+        expect(endReasonOfRunnerExit("usage_limited")).toBe("usage_limited");
         expect(endReasonOfRunnerExit("error")).toBe("agent");
         expect(endReasonOfRunnerExit(undefined)).toBe("agent");
     });

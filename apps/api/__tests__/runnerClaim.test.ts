@@ -5,6 +5,8 @@ import {
 } from "@repo/kanban-contract";
 import { describe, expect, it } from "vitest";
 import {
+    activeUsageHold,
+    deferForUsageHold,
     findLost,
     findUnclaimed,
     isRunnerAvailable,
@@ -138,6 +140,57 @@ describe("pickClaimable", () => {
 
         expect(pickClaimable(waiting, runner, NOW)).toBeNull();
         expect(pickClaimable(due, runner, NOW)?.id).toBe("run1");
+    });
+});
+
+describe("activeUsageHold", () => {
+    it("returns the hold while it is ahead, and nothing once it passed", () => {
+        expect(
+            activeUsageHold({ usageLimitedUntil: isoAfter(RECENT_MS) }, NOW)
+        ).toEqual(new Date(isoAfter(RECENT_MS)));
+        expect(
+            activeUsageHold({ usageLimitedUntil: isoBefore(SECOND_MS) }, NOW)
+        ).toBeNull();
+        expect(activeUsageHold({ usageLimitedUntil: null }, NOW)).toBeNull();
+    });
+});
+
+describe("deferForUsageHold", () => {
+    const hold = new Date(isoAfter(TEN_MINUTES_MS));
+
+    it("moves the start to the hold and the deadline by the same amount", () => {
+        const run = runFixture();
+        const waitsFrom = Date.parse(run.startedAt as string);
+        const shift = deferForUsageHold(run, hold);
+
+        expect(shift?.notBefore).toEqual(hold);
+        expect(shift?.deadlineAt.getTime()).toBe(
+            Date.parse(run.deadlineAt as string) + hold.getTime() - waitsFrom
+        );
+    });
+
+    it("counts from the retry time when the run already waits for one", () => {
+        const notBefore = isoAfter(SECOND_MS);
+        const run = runFixture({ notBefore });
+        const shift = deferForUsageHold(run, hold);
+
+        expect(shift?.deadlineAt.getTime()).toBe(
+            Date.parse(run.deadlineAt as string) +
+                hold.getTime() -
+                Date.parse(notBefore)
+        );
+    });
+
+    it("leaves a run that already waits past the hold", () => {
+        const run = runFixture({ notBefore: isoAfter(TEN_MINUTES_MS * 2) });
+
+        expect(deferForUsageHold(run, hold)).toBeNull();
+        expect(
+            deferForUsageHold(
+                runFixture({ notBefore: hold.toISOString() }),
+                hold
+            )
+        ).toBeNull();
     });
 });
 

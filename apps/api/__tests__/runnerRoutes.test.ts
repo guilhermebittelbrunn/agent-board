@@ -524,6 +524,28 @@ describe("POST /runner/runs/[runId]/finish", () => {
         expect(write.markdown).toContain("terminou em 12 min · 84 turnos");
     });
 
+    it("accepts the usage limit exit and notes it on the timeline", async () => {
+        finishRunMock.mockResolvedValue({
+            ok: true,
+            run: runFixture({ runnerId: "runnerA" }),
+            recorded: true,
+        });
+
+        const response = await FINISH(
+            request({ ...finish, exit: "usage_limited" }),
+            runParams()
+        );
+
+        expect(await response.json()).toEqual({ data: { recorded: true } });
+        const [, write] = appendAgentEventMock.mock.calls[0] as [
+            unknown,
+            { markdown: string },
+        ];
+        expect(write.markdown).toContain(
+            "Encerrada no limite de uso do Claude."
+        );
+    });
+
     it("writes no timeline note for a discovery run, which has no card", async () => {
         finishRunMock.mockResolvedValue({
             ok: true,

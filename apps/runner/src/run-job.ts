@@ -212,6 +212,7 @@ type SessionOutcome = {
     sessionId: string | null;
     detail: string | null;
     revoked: boolean;
+    usageResetAt: string | null;
 };
 
 type RunDirs = { worktreeDir: string; runDir: string; logsDir: string };
@@ -449,13 +450,29 @@ async function runSession(
         result.exit === "exited" &&
         result.exitCode !== null &&
         result.exitCode !== 0;
+    const usageResetAt = result.usageLimit?.resetAt ?? null;
     return {
         exit: result.exit,
         turns: result.turns,
         sessionId: result.sessionId,
-        detail: failedExit ? `Código de saída ${result.exitCode}.` : null,
+        detail: failedExit
+            ? `Código de saída ${result.exitCode}.`
+            : usageLimitDetail(result.exit, usageResetAt),
         revoked,
+        usageResetAt,
     };
+}
+
+function usageLimitDetail(
+    exit: RunnerExit,
+    usageResetAt: string | null
+): string | null {
+    if (exit !== "usage_limited") {
+        return null;
+    }
+    return usageResetAt === null
+        ? "A mensagem não disse quando o limite volta."
+        : `O limite volta em ${new Date(usageResetAt).toLocaleString("pt-BR")}.`;
 }
 
 function outcomeOfFailure(
@@ -463,7 +480,12 @@ function outcomeOfFailure(
     ctx: JobContext,
     aborted: boolean
 ): SessionOutcome {
-    const base = { turns: 0, sessionId: null, revoked: false };
+    const base = {
+        turns: 0,
+        sessionId: null,
+        revoked: false,
+        usageResetAt: null,
+    };
     if (error instanceof JobRejected) {
         return { ...base, exit: "rejected", detail: error.message };
     }
@@ -536,6 +558,9 @@ export async function runJob(
                 stage: job.stageKey,
                 outcome: "failed",
                 runnerExit: outcome.exit,
+                ...(outcome.usageResetAt === null
+                    ? {}
+                    : { usageResetAt: outcome.usageResetAt }),
                 summary: failureSummary(
                     job,
                     ctx.runner,
