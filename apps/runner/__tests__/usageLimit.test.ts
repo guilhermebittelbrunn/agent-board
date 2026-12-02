@@ -92,6 +92,19 @@ describe("readUsageLimit reset time", () => {
         ).toBe("2026-12-02T18:00:00.000Z");
     });
 
+    it('reads the older message that says "will reset at"', () => {
+        expect(
+            resetOf(
+                "Claude usage limit reached. Your limit will reset at 3pm (America/Santiago).",
+                NOW,
+                UTC
+            )
+        ).toBe("2026-12-02T18:00:00.000Z");
+        expect(resetOf("You've hit your limit · resets 3:45pm")).toBe(
+            "2026-12-02T15:45:00.000Z"
+        );
+    });
+
     it("uses the zone in parentheses over the machine's", () => {
         expect(
             resetOf(
