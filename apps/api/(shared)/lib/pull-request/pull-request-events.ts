@@ -26,6 +26,14 @@ export const pullRequestEventText = {
         `Resolução de conflitos da PR #${number} disparada por @${login} (${command}).`,
     conflictAuto: (number: number, command: string, base: string) =>
         `A PR #${number} entrou em conflito com ${base}; o board disparou a resolução (${command}).`,
+    checksAuto: (
+        number: number,
+        checks: string,
+        run: { command: string; attempt: number; max: number }
+    ) =>
+        `Checks da PR #${number} falharam (${checks}); o board disparou a correção (${run.command}), tentativa ${run.attempt} de ${run.max}.`,
+    checksLimit: (number: number, checks: string, max: number) =>
+        `Os checks da PR #${number} continuam falhando (${checks}) depois de ${max} correções automáticas. O card espera você; um push seu zera a contagem.`,
     commentLimit: (limit: number, command: string) =>
         `Limite de ${limit} ${command} por hora atingido; o comentário novo fica esperando.`,
 };

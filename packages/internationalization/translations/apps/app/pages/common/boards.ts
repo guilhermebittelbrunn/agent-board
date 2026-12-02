@@ -84,6 +84,7 @@ export const commonBoardsPageTranslations = {
                 reworkTo: "Retrabalho volta para {column}",
                 prComment: "Cada comentário roda {command}",
                 prConflict: "Conflito com a base roda {command}",
+                prChecks: "CI vermelho na PR roda {command}",
                 stageError: "Esta etapa tem um erro",
                 untitledStage: "Etapa sem título",
             },
@@ -767,6 +768,7 @@ export const commonBoardsPageTranslations = {
                 answer: "Sua vez: o agente fez perguntas. Responda abaixo para a etapa continuar.",
                 failed: "Sua vez: {column} falhou. Veja o motivo e rode de novo quando estiver pronto.",
                 rerun: "Sua vez: a etapa parou esperando você. Rode de novo para continuar.",
+                checks: "Sua vez: os checks da PR continuam falhando depois das correções automáticas. Veja na linha do tempo quais falharam, corrija e dê push; o push zera a contagem.",
                 approve:
                     "Sua vez: {column} terminou. Revise o resultado e aprove para seguir para {next}.",
                 merge: "Sua vez: a pull request está pronta. Revise e faça o merge.",
@@ -1201,6 +1203,7 @@ export const commonBoardsPageTranslations = {
                     onRework: "retrabalho",
                     onPrComment: "comentário de PR",
                     onConflict: "conflito de PR",
+                    onChecksFailed: "CI vermelho da PR",
                     pullRequest: "abertura da PR",
                 },
             },

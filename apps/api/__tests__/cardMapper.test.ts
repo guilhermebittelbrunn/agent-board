@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
     cardIdFor,
     cardMapper,
+    pullRequestDocument,
     toCardDTO,
 } from "@/(shared)/mappers/card.mapper";
 
@@ -467,6 +468,70 @@ describe("cardMapper pull request", () => {
         expect(dto.pullRequest).not.toHaveProperty("commentRunsAt");
         expect(dto.pullRequest).not.toHaveProperty("unhandledCommentAt");
         expect(JSON.stringify(dto)).not.toContain("p-secret-id");
+    });
+
+    it("reads the checks fields written by the board and stores them back", () => {
+        const card = cardMapper.toDTO({
+            id: "b__x",
+            boardId: "b",
+            slug: "x",
+            pullRequest: {
+                ...stored,
+                checksAttemptSha: "sha-1",
+                checksAttempts: 2,
+                checksRunsAt: [Timestamp.fromDate(new Date(AT))],
+                checksEscalatedSha: "sha-1",
+            },
+        });
+
+        expect(card.pullRequest).toMatchObject({
+            checksAttemptSha: "sha-1",
+            checksAttempts: 2,
+            checksRunsAt: [AT],
+            checksEscalatedSha: "sha-1",
+        });
+        if (card.pullRequest === null) {
+            throw new Error("expected a pull request");
+        }
+        expect(pullRequestDocument(card.pullRequest)).toMatchObject({
+            checksAttemptSha: "sha-1",
+            checksAttempts: 2,
+            checksRunsAt: [new Date(AT)],
+            checksEscalatedSha: "sha-1",
+        });
+    });
+
+    it("reads a document without the checks fields as zero attempts and nothing escalated", () => {
+        const card = cardMapper.toDTO({
+            id: "b__x",
+            boardId: "b",
+            slug: "x",
+            pullRequest: stored,
+        });
+
+        expect(card.pullRequest).toMatchObject({
+            checksAttemptSha: null,
+            checksAttempts: 0,
+            checksRunsAt: [],
+            checksEscalatedSha: null,
+        });
+    });
+
+    it("keeps the checks run history out of the DTO", () => {
+        const dto = toCardDTO(
+            cardMapper.toDTO({
+                id: "b__x",
+                boardId: "b",
+                slug: "x",
+                pullRequest: {
+                    ...stored,
+                    checksRunsAt: [Timestamp.fromDate(new Date(AT))],
+                },
+            })
+        );
+
+        expect(dto.pullRequest).not.toHaveProperty("checksRunsAt");
+        expect(dto.pullRequest).toHaveProperty("checksAttempts", 0);
     });
 
     it("reads the sync fields of a document written before them with their defaults", () => {

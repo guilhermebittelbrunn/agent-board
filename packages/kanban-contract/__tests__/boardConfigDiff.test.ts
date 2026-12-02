@@ -170,3 +170,16 @@ describe("diffBoardStages with onConflict", () => {
         ]);
     });
 });
+
+describe("diffBoardStages with onChecksFailed", () => {
+    it("reports a changed checks command", () => {
+        const diff = diffBoardStages(
+            [stage("pr")],
+            [stage("pr", { onChecksFailed: "/fix-checks" })]
+        );
+
+        expect(diff.changed).toEqual([
+            { key: "pr", column: "PR", fields: ["onChecksFailed"] },
+        ]);
+    });
+});

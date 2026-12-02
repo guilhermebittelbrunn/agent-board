@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+    DEFAULT_CHECK_FIX_RUNS_PER_PR,
     DEFAULT_PR_COMMENT_RUNS_PER_HOUR,
     DEFAULT_STAGE_TIMEOUT_MINUTES,
+    MAX_CHECK_FIX_RUNS_PER_PR,
     MAX_PR_COMMENT_RUNS_PER_HOUR,
     MAX_STAGE_TIMEOUT_MINUTES,
     MIN_STAGE_TIMEOUT_MINUTES,
@@ -244,6 +246,21 @@ describe("pull request stage", () => {
         expect(at(MAX_PR_COMMENT_RUNS_PER_HOUR + 1)).toBe(false);
     });
 
+    it("defaults to two checks fixes per pull request, accepts 0 to 5 and refuses 6", () => {
+        const at = (value: number) =>
+            parseBoardConfig({
+                ...minimalConfig,
+                limits: { maxCheckFixRunsPerPr: value },
+            }).success;
+
+        expect(
+            parseBoardConfig(minimalConfig).data?.limits.maxCheckFixRunsPerPr
+        ).toBe(DEFAULT_CHECK_FIX_RUNS_PER_PR);
+        expect(at(0)).toBe(true);
+        expect(at(MAX_CHECK_FIX_RUNS_PER_PR)).toBe(true);
+        expect(at(MAX_CHECK_FIX_RUNS_PER_PR + 1)).toBe(false);
+    });
+
     it("refuses a second pull request stage", () => {
         expect(
             issueRules(
@@ -316,5 +333,10 @@ describe("pull request stage settings", () => {
     it("accepts onConflict only as a slash command", () => {
         expect(parse({ onConflict: "/resolve-conflicts" }).success).toBe(true);
         expect(parse({ onConflict: "resolve" }).success).toBe(false);
+    });
+
+    it("accepts onChecksFailed only as a slash command", () => {
+        expect(parse({ onChecksFailed: "/fix-checks" }).success).toBe(true);
+        expect(parse({ onChecksFailed: "fix-checks" }).success).toBe(false);
     });
 });
