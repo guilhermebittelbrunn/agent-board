@@ -338,7 +338,9 @@ rotas da suíte antes dos testes para pagar esse custo uma vez só.
 O ambiente de cada servidor é montado a partir do `.env.example` do app (`apps/e2e/support/stackEnv.ts`).
 Toda chave que só existe nos arquivos `.env*` locais vai vazia, as credenciais do Firebase e a `ARCJET_KEY`
 vão vazias, e o bloco do emulador (`FIRESTORE_EMULATOR_HOST`, `FIREBASE_AUTH_EMULATOR_HOST`,
-`NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_HOST`, project id `demo-next-boilerplate`) é forçado. Como o Next lê
+`NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_HOST`, project id `demo-next-boilerplate`) é forçado. O `app` recebe
+também `NEXT_PUBLIC_BOARD_REFETCH_MS=1000`, para o board reler os cards a cada segundo enquanto uma etapa
+do executor de teste roda; fora do emulador essa variável é ignorada e o intervalo fica em 15 s. Como o Next lê
 `process.env` antes dos arquivos, o valor vazio vence o do `.env`. Antes de subir qualquer servidor, a config
 confere o resultado com a mesma regra do seed (`apps/api/scripts/emulatorTarget.mjs`) e recusa se ele puder
 alcançar um projeto real.
