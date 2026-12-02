@@ -1,7 +1,7 @@
 ---
 id: runner-health-check
 title: Runner avisa o board quando o login do Claude vai expirar
-status: proposed
+status: in-progress
 value: médio
 effort: M
 audience: dx
@@ -9,7 +9,7 @@ phase: 3
 area: [apps/runner, packages/kanban-contract, apps/api, apps/app]
 depends_on: []
 contends_on: [packages/kanban-contract/src/runner.ts]
-feature: null
+feature: runner-health-check
 updated: 2026-12-02
 ---
 
@@ -18,8 +18,8 @@ updated: 2026-12-02
 > **Resumo**
 > - **O quê:** o runner confere login do Claude Code, versões e ferramentas, manda o resultado ao board, e a tela de credenciais avisa antes do problema.
 > - **Por quê:** com o runner como serviço, um login expirado só aparece como etapa falha de madrugada.
-> - **Status:** `proposed` · valor médio · esforço M · dx
-> - **Próximo passo:** aguardando triagem
+> - **Status:** `in-progress` · valor médio · esforço M · dx
+> - **Próximo passo:** `/develop` (plano em `docs/features/runner-health-check/analyze/plan.md`)
 
 ## Problema
 
