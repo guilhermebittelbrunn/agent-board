@@ -22,6 +22,8 @@ import {
 import { runnerRepository } from "@/(shared)/repositories/runner.repository";
 import { userRepository } from "@/(shared)/repositories/user.repository";
 import { emitNotificationQuietly } from "./notifications";
+import { pushNotifications } from "./push-notifications";
+import { schedulePush } from "./web-push/schedule-push";
 
 type NotifiedCard = Pick<CardRecord, "id" | "slug" | "title" | "stageKey">;
 
@@ -140,8 +142,14 @@ export async function emitBoardNotifications(
                 dedupeKey: draft.dedupeKey,
             }));
     });
-    await Promise.all(
+    const results = await Promise.all(
         writes.map((write) => emitNotificationQuietly(write, now))
+    );
+    schedulePush(() =>
+        pushNotifications(
+            writes.filter((_, index) => results[index] === "created"),
+            now
+        )
     );
     return writes.length;
 }
