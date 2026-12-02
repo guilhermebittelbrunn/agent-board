@@ -5,7 +5,7 @@ task: -
 spec: preciso-que-voce-faca-melhorias
 branch: feat/preciso-que-voce-faca-melhorias
 epic: -
-updated: 2026-12-02 16:05
+updated: 2026-12-02 16:34
 ---
 
 # Pipeline: usabilidade do board, detalhe em modal ou painel e "tarefa" no lugar de "spec"
@@ -13,7 +13,7 @@ updated: 2026-12-02 16:05
 | etapa   | status  | quando           | artefato        | resumo (1 linha) |
 |---------|---------|------------------|-----------------|------------------|
 | analyze | done    | 2026-12-02 16:05 | analyze/plan.md | Cinco fatias (A: textos, rascunho, Convidar; B: cabeçalho; C: detalhes; D: modo de abrir; E: menu lateral) numa PR; modo de detalhe por `history.pushState` com provider no layout de `[id]`; só `apps/app`, i18n e uma prop opcional no `Sheet` |
-| develop | pending | -                | -               | -                |
+| develop | done    | 2026-12-02 16:34 | develop/handoff.md | Fatias A e D entregues (textos, rascunho, Convidar, modo de abrir o detalhe) e parte da C; B, resto da C e E pendentes |
 | review  | pending | -                | -               | -                |
 | test    | pending | -                | -               | -                |
 | observe | pending | -                | -               | - (opcional)     |
