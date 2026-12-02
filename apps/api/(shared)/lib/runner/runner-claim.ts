@@ -2,6 +2,7 @@ import {
     RUN_HEARTBEAT_LOST_MS,
     RUNNER_CLAIM_GRACE_MS,
     RUNNER_ONLINE_WINDOW_MS,
+    runnerHealthBlocksWork,
 } from "@repo/kanban-contract";
 import type { RunRecord } from "@/(shared)/mappers/run.mapper";
 import type { RunnerRecord } from "@/(shared)/mappers/runner.mapper";
@@ -13,6 +14,17 @@ export function isRunnerOnline(
     return (
         runner.deletedAt === null &&
         now.getTime() - Date.parse(runner.lastSeenAt) <= RUNNER_ONLINE_WINDOW_MS
+    );
+}
+
+/** Online and able to run a stage: a runner without a Claude Code login is left out. */
+export function isRunnerAvailable(
+    runner: Pick<RunnerRecord, "lastSeenAt" | "deletedAt" | "health">,
+    now: Date
+): boolean {
+    return (
+        isRunnerOnline(runner, now) &&
+        !runnerHealthBlocksWork(runner.health, now)
     );
 }
 

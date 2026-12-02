@@ -3,6 +3,8 @@ import {
     LEGACY_RUNNER_KINDS,
     RUNNER_SEEN_WRITE_INTERVAL_MS,
     type RunnerClaimInput,
+    type RunnerHealth,
+    runnerHealthBlocksWork,
 } from "@repo/kanban-contract";
 import type {
     DocumentReference,
@@ -90,20 +92,30 @@ function touchInTransaction(
 const LEGACY_REPORT: RunnerClaimInput = {
     version: null,
     kinds: [...LEGACY_RUNNER_KINDS],
+    health: null,
 };
+
+// Both sides come out of the same schema, so the keys are in the same order.
+const sameHealth = (left: RunnerHealth | null, right: RunnerHealth | null) =>
+    JSON.stringify(left) === JSON.stringify(right);
 
 const sameKinds = (left: readonly string[], right: readonly string[]) =>
     left.length === right.length && left.every((kind) => right.includes(kind));
 
-/** The version and kinds the runner reports are written only when they change, not on every poll. */
+/** The version, kinds and health the runner reports are written only when they change, not on every poll. */
 function reportPatch(
     stored: RunnerRecord,
     report: RunnerClaimInput
 ): Record<string, unknown> {
     return stored.version === report.version &&
-        sameKinds(stored.kinds, report.kinds)
+        sameKinds(stored.kinds, report.kinds) &&
+        sameHealth(stored.health, report.health)
         ? {}
-        : { version: report.version, kinds: report.kinds };
+        : {
+              version: report.version,
+              kinds: report.kinds,
+              health: report.health,
+          };
 }
 
 /** The runner behind a token whose secret matches, or why the claim is refused. */
@@ -331,6 +343,14 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
                 const stored = this.toDTO(credential.runnerId, claiming.data);
                 const reported = reportPatch(stored, report);
                 if (await this.isBusy(transaction, stored)) {
+                    touchInTransaction(transaction, runnerRef, {
+                        stored,
+                        now,
+                        extra: reported,
+                    });
+                    return null;
+                }
+                if (runnerHealthBlocksWork(report.health, now)) {
                     touchInTransaction(transaction, runnerRef, {
                         stored,
                         now,

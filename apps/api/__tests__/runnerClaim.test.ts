@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import {
     findLost,
     findUnclaimed,
+    isRunnerAvailable,
     isRunnerOnline,
     pickClaimable,
 } from "@/(shared)/lib/runner/runner-claim";
@@ -44,6 +45,55 @@ describe("isRunnerOnline", () => {
     it("never counts a revoked runner", () => {
         expect(
             isRunnerOnline(runnerFixture({ deletedAt: isoBefore(1) }), NOW)
+        ).toBe(false);
+    });
+});
+
+describe("isRunnerAvailable", () => {
+    const signedOut = {
+        claude: { installed: true, version: "2.1.321" },
+        login: {
+            status: "invalid" as const,
+            kind: "none" as const,
+            expiresAt: null,
+        },
+        git: { installed: true, version: "git" },
+        gh: { installed: true, authenticated: true },
+        node: { version: "v22" },
+    };
+    const ready = {
+        ...signedOut,
+        login: {
+            status: "valid" as const,
+            kind: "long_lived_token" as const,
+            expiresAt: null,
+        },
+    };
+
+    it("takes an online runner that is ready or reported nothing", () => {
+        expect(isRunnerAvailable(runnerFixture({ health: ready }), NOW)).toBe(
+            true
+        );
+        expect(isRunnerAvailable(runnerFixture({ health: null }), NOW)).toBe(
+            true
+        );
+    });
+
+    it("leaves out an online runner without a login", () => {
+        expect(
+            isRunnerAvailable(runnerFixture({ health: signedOut }), NOW)
+        ).toBe(false);
+    });
+
+    it("leaves out an offline runner, ready or not", () => {
+        expect(
+            isRunnerAvailable(
+                runnerFixture({
+                    health: ready,
+                    lastSeenAt: isoBefore(RUNNER_ONLINE_WINDOW_MS + 1),
+                }),
+                NOW
+            )
         ).toBe(false);
     });
 });
