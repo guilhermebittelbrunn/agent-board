@@ -1,4 +1,4 @@
-import type { RunKind } from "@repo/kanban-contract";
+import type { RunKind, RunnerHealth } from "@repo/kanban-contract";
 
 export type RunnerCurrentRunDTO = {
     kind: RunKind;
@@ -20,6 +20,8 @@ export type RunnerDTO = {
     version: string | null;
     /** The kinds of run it takes; a runner that never said takes only card stages. */
     kinds: RunKind[];
+    /** What the runner reported about its machine on its last poll; `null` for a runner older than that report. */
+    health: RunnerHealth | null;
     currentRun: RunnerCurrentRunDTO | null;
 };
 
