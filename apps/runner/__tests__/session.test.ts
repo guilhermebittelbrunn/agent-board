@@ -11,7 +11,11 @@ import {
     buildPrompt,
     deniedTools,
     FOREGROUND_SUBAGENTS_PROMPT,
+    hookSettings,
     mcpConfig,
+    protectedBranchesOf,
+    protectedBranchHookCommand,
+    protectedBranchHookConfig,
     readAllowList,
     uploadScript,
     withRunBin,
@@ -19,6 +23,7 @@ import {
 import { discoveryJobFixture, jobFixture, SECRET } from "./fixtures.ts";
 
 const SKIP_FLAG = "--dangerously-skip-permissions";
+const SETTINGS = "/r/settings.json";
 const BOARD_MODE_TOOLS = [
     "mcp__kanban",
     "Bash(agent-board-upload:*)",
@@ -52,10 +57,15 @@ describe("agent session", () => {
     });
 
     it("runs claude with the column's model, effort and turn limit, accepting edits by default", () => {
-        const args = buildAgentArgs(job, "/r/mcp.json", {
-            mode: "acceptEdits",
-            allow: ["Bash(pnpm test:*)", "Bash(git status)"],
-        });
+        const args = buildAgentArgs(
+            job,
+            "/r/mcp.json",
+            {
+                mode: "acceptEdits",
+                allow: ["Bash(pnpm test:*)", "Bash(git status)"],
+            },
+            SETTINGS
+        );
         expect(args.slice(0, 2)).toEqual(["-p", buildPrompt(job)]);
         expect(args).toEqual(
             expect.arrayContaining([
@@ -104,10 +114,15 @@ describe("agent session", () => {
     });
 
     it("allows the kanban tools and the card branch's commit and push even with no allow list", () => {
-        const args = buildAgentArgs(job, "/r/mcp.json", {
-            mode: "acceptEdits",
-            allow: [],
-        });
+        const args = buildAgentArgs(
+            job,
+            "/r/mcp.json",
+            {
+                mode: "acceptEdits",
+                allow: [],
+            },
+            SETTINGS
+        );
         expect(args.slice(args.indexOf("--allowedTools"))).toEqual([
             "--allowedTools",
             ...BOARD_MODE_TOOLS,
@@ -115,16 +130,26 @@ describe("agent session", () => {
     });
 
     it("does not repeat a rule the repository already allows", () => {
-        const args = buildAgentArgs(job, "/r/mcp.json", {
-            mode: "acceptEdits",
-            allow: ["Bash(git add:*)", "mcp__kanban"],
-        });
+        const args = buildAgentArgs(
+            job,
+            "/r/mcp.json",
+            {
+                mode: "acceptEdits",
+                allow: ["Bash(git add:*)", "mcp__kanban"],
+            },
+            SETTINGS
+        );
         expect(args.filter((arg) => arg === "mcp__kanban")).toHaveLength(1);
         expect(args.filter((arg) => arg === "Bash(git add:*)")).toHaveLength(1);
     });
 
     it("skips permission checks only when asked by name", () => {
-        const args = buildAgentArgs(job, "/r/mcp.json", { mode: "skip" });
+        const args = buildAgentArgs(
+            job,
+            "/r/mcp.json",
+            { mode: "skip" },
+            SETTINGS
+        );
         expect(args.at(-1)).toBe(SKIP_FLAG);
         expect(args).not.toContain("--permission-mode");
     });
@@ -218,10 +243,15 @@ describe("agent session", () => {
         );
         const allow = await readAllowList(dir);
         expect(allow).toEqual(["Bash(git status)"]);
-        const args = buildAgentArgs(job, "/r/mcp.json", {
-            mode: "acceptEdits",
-            allow,
-        });
+        const args = buildAgentArgs(
+            job,
+            "/r/mcp.json",
+            {
+                mode: "acceptEdits",
+                allow,
+            },
+            SETTINGS
+        );
         expect(args.slice(args.indexOf("--allowedTools"))).toEqual([
             "--allowedTools",
             ...BOARD_MODE_TOOLS,
@@ -366,10 +396,15 @@ describe("discovery session", () => {
                 discoveryJobFixture({ discovery: { webSearch: false } })
             )
         ).toEqual(["mcp__kanban"]);
-        const args = buildAgentArgs(job, "/r/mcp.json", {
-            mode: "acceptEdits",
-            allow: ["Bash(pnpm test:*)"],
-        });
+        const args = buildAgentArgs(
+            job,
+            "/r/mcp.json",
+            {
+                mode: "acceptEdits",
+                allow: ["Bash(pnpm test:*)"],
+            },
+            SETTINGS
+        );
         expect(args.slice(args.indexOf("--allowedTools"))).toEqual([
             "--allowedTools",
             "mcp__kanban",
@@ -398,10 +433,15 @@ describe("discovery session", () => {
     });
 
     it("puts --disallowedTools before the next flag, so it does not swallow it, and before --allowedTools", () => {
-        const args = buildAgentArgs(job, "/r/mcp.json", {
-            mode: "acceptEdits",
-            allow: [],
-        });
+        const args = buildAgentArgs(
+            job,
+            "/r/mcp.json",
+            {
+                mode: "acceptEdits",
+                allow: [],
+            },
+            SETTINGS
+        );
         const denied = args.indexOf("--disallowedTools");
 
         expect(args.slice(denied, denied + DENIAL_WINDOW)).toEqual([
@@ -414,7 +454,12 @@ describe("discovery session", () => {
     });
 
     it("keeps the denial when the person skipped the permission checks", () => {
-        const args = buildAgentArgs(job, "/r/mcp.json", { mode: "skip" });
+        const args = buildAgentArgs(
+            job,
+            "/r/mcp.json",
+            { mode: "skip" },
+            SETTINGS
+        );
 
         expect(args.slice(-DENIAL_WINDOW)).toEqual([
             "--disallowedTools",
@@ -425,9 +470,14 @@ describe("discovery session", () => {
     });
 
     it("adds no denial to a card session", () => {
-        const args = buildAgentArgs(jobFixture(), "/r/mcp.json", {
-            mode: "skip",
-        });
+        const args = buildAgentArgs(
+            jobFixture(),
+            "/r/mcp.json",
+            {
+                mode: "skip",
+            },
+            SETTINGS
+        );
 
         expect(args).not.toContain("--disallowedTools");
     });
@@ -441,6 +491,106 @@ describe("discovery session", () => {
         expect(isSafeJob(discoveryJobFixture({ kind: "other" as never }))).toBe(
             false
         );
+    });
+});
+
+describe("protected branch hook", () => {
+    const job = jobFixture();
+
+    it("passes the session's settings in both permission modes, before the flags that take every argument", () => {
+        for (const permissions of [
+            { mode: "acceptEdits" as const, allow: ["Bash(git push:*)"] },
+            { mode: "skip" as const },
+        ]) {
+            for (const session of [job, discoveryJobFixture()]) {
+                const args = buildAgentArgs(
+                    session,
+                    "/r/mcp.json",
+                    permissions,
+                    SETTINGS
+                );
+                const settings = args.indexOf("--settings");
+
+                expect(args[settings + 1]).toBe(SETTINGS);
+                for (const greedy of ["--disallowedTools", "--allowedTools"]) {
+                    const at = args.indexOf(greedy);
+                    if (at !== -1) {
+                        expect(settings).toBeLessThan(at);
+                    }
+                }
+            }
+        }
+    });
+
+    it("runs the hook before every Bash call and turns hooks back on", () => {
+        expect(hookSettings("node hook.ts cfg.json")).toEqual({
+            disableAllHooks: false,
+            hooks: {
+                PreToolUse: [
+                    {
+                        matcher: "Bash",
+                        hooks: [
+                            {
+                                type: "command",
+                                command: "node hook.ts cfg.json",
+                                timeout: 10,
+                            },
+                        ],
+                    },
+                ],
+            },
+        });
+    });
+
+    it("quotes every path of the hook command", () => {
+        expect(
+            protectedBranchHookCommand(
+                "/opt/my node/bin/node",
+                "/home/a b/src/protected-branch-hook.ts",
+                "/home/a b/runs/run1/protected-branch.json"
+            )
+        ).toBe(
+            "'/opt/my node/bin/node' --experimental-strip-types --disable-warning=ExperimentalWarning '/home/a b/src/protected-branch-hook.ts' '/home/a b/runs/run1/protected-branch.json'"
+        );
+    });
+
+    it("uses the board's list, and the base branch when the API does not send one", () => {
+        expect(protectedBranchesOf(job)).toEqual([
+            "main",
+            "master",
+            "production",
+            "production-backup",
+        ]);
+        expect(
+            protectedBranchesOf(
+                jobFixture({ protectedBranches: undefined as never })
+            )
+        ).toEqual(["main"]);
+        expect(
+            protectedBranchesOf(jobFixture({ protectedBranches: [] }))
+        ).toEqual(["main"]);
+    });
+
+    it("tells the hook the card, its branch and the run token", () => {
+        expect(protectedBranchHookConfig(job, "http://localhost:3002")).toEqual(
+            {
+                protectedBranches: [
+                    "main",
+                    "master",
+                    "production",
+                    "production-backup",
+                ],
+                cardBranch: "feat/search-cards",
+                kind: "card",
+                apiUrl: "http://localhost:3002",
+                runToken: job.runToken,
+                cardId: job.cardId,
+                stageKey: "analyze",
+            }
+        );
+        expect(
+            protectedBranchHookConfig(discoveryJobFixture(), "http://x").kind
+        ).toBe("discovery");
     });
 });
 

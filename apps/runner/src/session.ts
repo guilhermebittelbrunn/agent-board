@@ -1,8 +1,10 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import type { RunnerJob } from "@repo/kanban-contract";
+import type { HookConfig } from "./protected-branch-hook.ts";
 
 const TRAILING_SLASH = /\/$/;
+const HOOK_TIMEOUT_SECONDS = 10;
 
 export const RUNNER_TOKEN_ENV = "AGENT_BOARD_RUNNER_TOKEN";
 
@@ -107,7 +109,8 @@ export const FOREGROUND_SUBAGENTS_PROMPT =
 export function buildAgentArgs(
     job: RunnerJob,
     mcpConfigPath: string,
-    permissions: AgentPermissions
+    permissions: AgentPermissions,
+    settingsPath: string
 ): string[] {
     const args = [
         "-p",
@@ -125,6 +128,8 @@ export function buildAgentArgs(
         mcpConfigPath,
         "--append-system-prompt",
         FOREGROUND_SUBAGENTS_PROMPT,
+        "--settings",
+        settingsPath,
     ];
     const denied = deniedTools(job);
     // `--disallowedTools` takes every argument after it, so it comes before the next flag.
@@ -194,7 +199,7 @@ function withGitConfig(
 
 export const UPLOAD_COMMAND = "agent-board-upload";
 
-function shellQuote(value: string): string {
+export function shellQuote(value: string): string {
     return `'${value.replaceAll("'", "'\\''")}'`;
 }
 
@@ -250,6 +255,72 @@ export function mcpConfig(apiUrl: string, runToken: string): object {
                 url: `${apiUrl.replace(TRAILING_SLASH, "")}/mcp`,
                 headers: { Authorization: `Bearer ${runToken}` },
             },
+        },
+    };
+}
+
+/** The board's list; a job from an API that does not send it still protects the base branch. */
+export function protectedBranchesOf(
+    job: Pick<RunnerJob, "protectedBranches" | "repository">
+): string[] {
+    return Array.isArray(job.protectedBranches) &&
+        job.protectedBranches.length > 0
+        ? job.protectedBranches
+        : [job.repository.baseBranch];
+}
+
+/** What the protected branch hook reads at every call: the list, the card and how to reach it. */
+export function protectedBranchHookConfig(
+    job: RunnerJob,
+    apiUrl: string
+): HookConfig {
+    return {
+        protectedBranches: protectedBranchesOf(job),
+        cardBranch: job.branch,
+        kind: job.kind === "discovery" ? "discovery" : "card",
+        apiUrl,
+        runToken: job.runToken,
+        cardId: job.cardId,
+        stageKey: job.stageKey,
+    };
+}
+
+/** Runs the hook with the runner's own Node, which strips the types of the `.ts` file. */
+export function protectedBranchHookCommand(
+    nodePath: string,
+    hookScript: string,
+    configPath: string
+): string {
+    return [
+        shellQuote(nodePath),
+        "--experimental-strip-types",
+        "--disable-warning=ExperimentalWarning",
+        shellQuote(hookScript),
+        shellQuote(configPath),
+    ].join(" ");
+}
+
+/**
+ * Hooks from `--settings` add to the repository's own hooks and their deny holds with
+ * `--dangerously-skip-permissions`. A repository's `disableAllHooks: true` would also switch
+ * this one off, so the session's settings turn hooks back on.
+ */
+export function hookSettings(hookCommand: string): object {
+    return {
+        disableAllHooks: false,
+        hooks: {
+            PreToolUse: [
+                {
+                    matcher: "Bash",
+                    hooks: [
+                        {
+                            type: "command",
+                            command: hookCommand,
+                            timeout: HOOK_TIMEOUT_SECONDS,
+                        },
+                    ],
+                },
+            ],
         },
     };
 }
