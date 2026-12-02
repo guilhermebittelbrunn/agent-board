@@ -7,6 +7,9 @@ import { runCard } from "./runCardFixtures";
 const boardsDictionary =
     globalTranslations["pt-br"].apps.app.pages.common.boards;
 
+const ONE_HOUR_MS = 3_600_000;
+const USAGE_LIMIT_TEXT = /Limite do Claude/;
+
 const activeRun = (overrides: Record<string, unknown> = {}) => ({
     id: "r1",
     phase: "running" as const,
@@ -72,6 +75,24 @@ describe("CardTurnBadge actor icon", () => {
         expect(actorOf(container)?.getAttribute("data-turn-actor")).toBe(
             "agent"
         );
+    });
+
+    it("draws the robot, not a clock, while the card waits on the usage limit", () => {
+        const container = draw({
+            state: "running",
+            activeRunId: "r1",
+            activeRun: activeRun({
+                phase: "queued",
+                waitsForUsageLimit: true,
+                notBefore: new Date(Date.now() + ONE_HOUR_MS).toISOString(),
+            }),
+        });
+
+        expect(screen.getByText(USAGE_LIMIT_TEXT)).toBeTruthy();
+        expect(actorOf(container)?.getAttribute("data-turn-actor")).toBe(
+            "agent"
+        );
+        expect(container.querySelectorAll("svg")).toHaveLength(1);
     });
 
     it("draws the person when the turn is yours", () => {

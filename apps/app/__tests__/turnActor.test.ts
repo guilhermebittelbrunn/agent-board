@@ -9,6 +9,7 @@ describe("turnActor", () => {
     it("gives the agent the turns that wait on a runner", () => {
         for (const kind of [
             "running",
+            "usage_limit",
             "retry",
             "queued",
             "waiting_runner",
