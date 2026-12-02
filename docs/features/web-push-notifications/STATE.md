@@ -5,7 +5,7 @@ task: -
 spec: web-push-notifications
 branch: feat/web-push-notifications
 epic: -
-updated: 2026-12-02 10:38
+updated: 2026-12-02 11:38
 ---
 
 # Pipeline: notificação push no celular e com a aba fechada
@@ -13,7 +13,7 @@ updated: 2026-12-02 10:38
 | etapa   | status  | quando           | artefato        | resumo (1 linha) |
 |---------|---------|------------------|-----------------|------------------|
 | analyze | done    | 2026-12-02 10:38 | analyze/plan.md | Coleção `pushSubscription` por pessoa (id = SHA-256 do endpoint) e rotas `GET/POST /push-subscriptions` + `DELETE /push-subscriptions/[id]`; push de `waiting_input`, `stage_failed` e `pr_conflict` em `after()` a partir de `emitBoardNotifications`, só para notificação criada; VAPID e cifra RFC 8291 com `node:crypto`; `public/sw.js` só com `push` e `notificationclick`, `app/manifest.ts` e seção na aba Notificações da conta |
-| develop | pending | -                | -               | -                |
+| develop | done    | 2026-12-02 11:38 | develop/handoff.md | Contrato no SDK, protocolo Web Push com `node:crypto` (vetor da RFC 8291 reproduzido), rotas `/push-subscriptions`, envio em `after()` a partir de `emitBoardNotifications`, `sw.js`, manifesto e seção na aba Notificações; 4 `apiErrors` |
 | review  | pending | -                | -               | -                |
 | test    | pending | -                | -               | -                |
 | observe | pending | -                | -               | - (opcional)     |
