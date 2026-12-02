@@ -585,7 +585,23 @@ agent-board-runner register <código> --api https://<api>   # o --api fica guard
 agent-board-runner start                                    # em cada terminal, roda o próximo runner livre
 agent-board-runner list                                     # runners desta máquina e quais estão rodando
 agent-board-runner start --api http://localhost:3002        # só os runners registrados nessa API
+agent-board-runner service install                          # deixa este runner como serviço (launchd/systemd)
 ```
+
+`service install` grava um serviço de usuário para um runner já registrado: um LaunchAgent em
+`~/Library/LaunchAgents/agent-board-runner.<id>.plist` no macOS, uma unit `systemd --user` em
+`~/.config/systemd/user/agent-board-runner-<id>.service` no Linux. Ele sobe no login, volta se cair (no máximo uma
+vez por minuto) e escreve em `<home>/logs/service-<id>.log`. Com mais de um runner na máquina, passe
+`--runner <id ou nome>` e rode uma vez para cada. `service status` mostra o que está instalado, carregado e rodando;
+`service uninstall` para o serviço e o remove, e a etapa em andamento é reportada como interrompida. O comando
+recusa rodar do checkout (`pnpm --filter runner cli`) e recusa um runner que esteja aberto num terminal; pare o
+`start` antes.
+
+O serviço não herda o shell: ele grava o caminho do Node e o `PATH` do terminal em que o `install` rodou, e é por
+esse `PATH` que acha `claude` e `git`. Trocou de versão do Node (nvm), atualizou o runner com `install-bin` ou mudou
+o `PATH`? Rode `service install` de novo; o `status` avisa quando o Node gravado não existe mais. No Linux, a unit
+de usuário só sobe depois do login, a menos que você rode uma vez `loginctl enable-linger <usuário>`; o `install` e o
+`status` lembram disso quando falta.
 
 Todos os runners de uma máquina ficam na mesma pasta (`--home`, padrão `~/.agent-board-runner`), com uma credencial
 por runner em `runners/`. Cada `register` adiciona um runner, e o nome ganha um número quando o da máquina já está
