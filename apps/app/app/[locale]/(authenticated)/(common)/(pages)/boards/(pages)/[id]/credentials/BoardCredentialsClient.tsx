@@ -4,12 +4,20 @@ import { getDictionary } from "@repo/internationalization/client";
 import type { RunnerDTO, RunnerRegistrationDTO } from "@repo/sdk/src/types";
 import FormattedError from "@repo/shared/utils/helpers/formattedError";
 import { handleClientError } from "@repo/shared/utils/helpers/handleClientError";
+import {
+    CalendarClockIcon,
+    CpuIcon,
+    KeyRoundIcon,
+    PlayIcon,
+} from "lucide-react";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { env } from "@/env";
 import { Container } from "@/shared/components/ui/Container";
 import { Header } from "@/shared/components/ui/Header";
 import { PageHeader } from "@/shared/components/ui/PageHeader";
+import { SectionMenuLayout } from "@/shared/components/ui/SectionMenuLayout";
+import { SettingsSection } from "@/shared/components/ui/SettingsSection";
 import { useListRunners } from "@/shared/hooks/useListRunners";
 import { COMMON_ROUTES } from "../../../../../paths";
 import { BoardSectionNav } from "../../../(components)/BoardSectionNav";
@@ -17,6 +25,7 @@ import { RevokeRunnerDialog } from "../../../(components)/RevokeRunnerDialog";
 import { RunnerList } from "../../../(components)/RunnerList";
 import { RunnerRegistrationPanel } from "../../../(components)/RunnerRegistrationPanel";
 import { ScheduledTaskSection } from "../../../(components)/ScheduledTaskSection";
+import { SettingsHelp } from "../../../(components)/SettingsHelp";
 import { useFindBoardById } from "../../../(hooks)/useFindBoardById";
 import { useRunnerCrud } from "../../../(hooks)/useRunnerCrud";
 
@@ -133,67 +142,128 @@ export function BoardCredentialsClient() {
                 loading={isLoading}
             >
                 {board ? (
-                    <div className="grid w-full gap-x-8 gap-y-10 lg:grid-cols-[minmax(0,1fr)_17rem]">
-                        <section
-                            aria-labelledby="runners-title"
-                            className="flex min-w-0 flex-col gap-4"
+                    <>
+                        <SectionMenuLayout
+                            items={[
+                                {
+                                    key: "runners",
+                                    label: credentialsCopy.menu.runners,
+                                    icon: <CpuIcon aria-hidden />,
+                                },
+                                {
+                                    key: "execution",
+                                    label: credentialsCopy.menu.execution,
+                                    icon: <KeyRoundIcon aria-hidden />,
+                                },
+                                {
+                                    key: "scheduled",
+                                    label: credentialsCopy.menu.scheduled,
+                                    icon: <CalendarClockIcon aria-hidden />,
+                                },
+                            ]}
+                            label={credentialsCopy.menu.label}
                         >
-                            <div className="flex flex-col gap-1">
-                                <h2
-                                    className="font-semibold text-base tracking-tight"
-                                    id="runners-title"
-                                >
-                                    {credentialsCopy.runners.title}
-                                </h2>
-                                <p className="text-muted-foreground text-sm">
-                                    {credentialsCopy.runners.description}
-                                </p>
-                            </div>
-                            <RunnerList
-                                board={board}
-                                boardsDictionary={boardsDictionary}
-                                canRevoke
-                                onRevoke={setRunnerToRevoke}
-                                runners={runners}
-                            />
-                            <RunnerRegistrationPanel
-                                apiUrl={API_URL}
-                                boardsDictionary={boardsDictionary}
-                                canGenerate
-                                expired={expired}
-                                hasRunners={runners.length > 0}
-                                isGenerating={
-                                    createRegistrationMutation.isPending
-                                }
-                                onGenerate={generate}
-                                registeredName={newRunner?.name ?? null}
-                                registration={registration}
-                            />
-                        </section>
-                        <aside className="order-last flex flex-col divide-y self-start rounded-lg border bg-card text-sm lg:order-none lg:row-span-2">
-                            <div className="flex flex-col gap-2 p-4">
-                                <h2 className="font-semibold">
-                                    {credentialsCopy.howItRuns.title}
-                                </h2>
-                                <ol className="list-decimal space-y-1.5 text-pretty pl-5 text-muted-foreground marker:font-mono marker:text-xs">
-                                    <li>{credentialsCopy.howItRuns.own}</li>
-                                    <li>{credentialsCopy.howItRuns.refused}</li>
-                                </ol>
-                            </div>
-                            <div className="flex flex-col gap-2 p-4">
-                                <h2 className="font-semibold">
-                                    {credentialsCopy.secrets.title}
-                                </h2>
-                                <p className="text-pretty text-muted-foreground">
-                                    {credentialsCopy.secrets.body}
-                                </p>
-                            </div>
-                        </aside>
-                        <ScheduledTaskSection
-                            apiUrl={API_URL}
-                            board={board}
-                            boardsDictionary={boardsDictionary}
-                        />
+                            {(section) => (
+                                <>
+                                    {section === "runners" ? (
+                                        <SettingsSection
+                                            icon={<CpuIcon aria-hidden />}
+                                            title={
+                                                credentialsCopy.runners.title
+                                            }
+                                        >
+                                            <SettingsHelp
+                                                summary={
+                                                    credentialsCopy.runners
+                                                        .descriptionShort
+                                                }
+                                            >
+                                                {
+                                                    credentialsCopy.runners
+                                                        .description
+                                                }
+                                            </SettingsHelp>
+                                            <RunnerList
+                                                board={board}
+                                                boardsDictionary={
+                                                    boardsDictionary
+                                                }
+                                                canRevoke
+                                                onRevoke={setRunnerToRevoke}
+                                                runners={runners}
+                                            />
+                                            <RunnerRegistrationPanel
+                                                apiUrl={API_URL}
+                                                boardsDictionary={
+                                                    boardsDictionary
+                                                }
+                                                canGenerate
+                                                expired={expired}
+                                                hasRunners={runners.length > 0}
+                                                isGenerating={
+                                                    createRegistrationMutation.isPending
+                                                }
+                                                onGenerate={generate}
+                                                registeredName={
+                                                    newRunner?.name ?? null
+                                                }
+                                                registration={registration}
+                                            />
+                                        </SettingsSection>
+                                    ) : null}
+                                    {section === "execution" ? (
+                                        <>
+                                            <SettingsSection
+                                                icon={<PlayIcon aria-hidden />}
+                                                title={
+                                                    credentialsCopy.howItRuns
+                                                        .title
+                                                }
+                                            >
+                                                <ol className="list-decimal space-y-1.5 text-pretty pl-5 text-muted-foreground text-sm marker:font-mono marker:text-xs">
+                                                    <li>
+                                                        {
+                                                            credentialsCopy
+                                                                .howItRuns.own
+                                                        }
+                                                    </li>
+                                                    <li>
+                                                        {
+                                                            credentialsCopy
+                                                                .howItRuns
+                                                                .refused
+                                                        }
+                                                    </li>
+                                                </ol>
+                                            </SettingsSection>
+                                            <SettingsSection
+                                                icon={
+                                                    <KeyRoundIcon aria-hidden />
+                                                }
+                                                title={
+                                                    credentialsCopy.secrets
+                                                        .title
+                                                }
+                                            >
+                                                <p className="text-pretty text-muted-foreground text-sm">
+                                                    {
+                                                        credentialsCopy.secrets
+                                                            .body
+                                                    }
+                                                </p>
+                                            </SettingsSection>
+                                        </>
+                                    ) : null}
+                                    {section === "scheduled" ? (
+                                        <ScheduledTaskSection
+                                            apiUrl={API_URL}
+                                            board={board}
+                                            boardsDictionary={boardsDictionary}
+                                        />
+                                    ) : null}
+                                </>
+                            )}
+                        </SectionMenuLayout>
                         <RevokeRunnerDialog
                             boardsDictionary={boardsDictionary}
                             isPending={revokeMutation.isPending}
@@ -205,7 +275,7 @@ export function BoardCredentialsClient() {
                             }
                             runner={runnerToRevoke}
                         />
-                    </div>
+                    </>
                 ) : null}
             </Container>
         </>

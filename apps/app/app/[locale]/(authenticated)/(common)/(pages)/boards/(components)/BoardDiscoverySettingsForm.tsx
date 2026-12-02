@@ -3,6 +3,7 @@
 import { HookFormSwitch } from "@repo/design-system/components/form/hookform";
 import { Form } from "@repo/design-system/components/ui/form";
 import type { BoardViewDTO } from "@repo/sdk/src/types";
+import { TelescopeIcon } from "lucide-react";
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { Footer } from "@/shared/components/ui/Footer";
@@ -55,9 +56,12 @@ export function BoardDiscoverySettingsForm({
                       })
                     : `${fillMessage(specsCopy.path, { path: board.config.specAuthoring.path })} ${specsCopy.readOnly}`
             }
+            icon={<TelescopeIcon aria-hidden />}
             title={specsCopy.title}
         >
-            <SettingsHelp>{boardsDictionary.settings.help.specs}</SettingsHelp>
+            <SettingsHelp summary={boardsDictionary.settings.help.specs.short}>
+                {boardsDictionary.settings.help.specs.full}
+            </SettingsHelp>
             <Form {...form}>
                 <form
                     className="flex flex-col gap-4"

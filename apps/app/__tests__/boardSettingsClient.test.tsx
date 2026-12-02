@@ -5,15 +5,18 @@ import { runBoard } from "./runCardFixtures";
 
 const BOARD_ID = "agent-board-demo--sample-app";
 
-const { access } = vi.hoisted(() => ({
+const { access, nav } = vi.hoisted(() => ({
     access: { effectiveRole: "owner" as string },
+    nav: { query: "" },
 }));
 
 const settingsCopy =
     globalTranslations["pt-br"].apps.app.pages.common.boards.settings;
 
 vi.mock("next/navigation", () => ({
-    useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
+    useRouter: () => ({ push: vi.fn(), back: vi.fn(), replace: vi.fn() }),
+    usePathname: () => "/boards/x/settings",
+    useSearchParams: () => new URLSearchParams(nav.query),
     useParams: () => ({ locale: "pt-br", id: BOARD_ID }),
 }));
 vi.mock("@/shared/components/ui/Header", () => ({ Header: () => null }));
@@ -84,6 +87,7 @@ const sectionTitled = (title: string) =>
 
 beforeEach(() => {
     access.effectiveRole = "owner";
+    nav.query = "";
     globalThis.ResizeObserver ??= class {
         observe() {
             return;
@@ -99,40 +103,47 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("BoardSettingsClient", () => {
-    it("opens each section with a help note that says where the setting lives", () => {
+    it("opens on the first category with a help note that says where the setting lives", () => {
         render(<BoardSettingsClient />);
 
-        const notes = screen.getAllByRole("note");
-        const helpTexts = notes.map((note) => note.textContent ?? "");
-        for (const help of Object.values(settingsCopy.help)) {
-            expect(helpTexts.some((text) => text.includes(help))).toBe(true);
-        }
+        const note = within(sectionTitled(settingsCopy.sourceTitle)).getByRole(
+            "note"
+        );
+        expect(note.textContent).toContain(settingsCopy.help.source.short);
         expect(
-            within(sectionTitled(settingsCopy.sourceTitle)).getByRole("note")
+            within(note).getByRole("button", { name: settingsCopy.help.more })
         ).toBeTruthy();
         expect(
-            within(sectionTitled(settingsCopy.stagesTitle)).getByRole("note")
-        ).toBeTruthy();
-        expect(
-            within(sectionTitled(settingsCopy.flow.title)).getByRole("note")
-        ).toBeTruthy();
+            screen.queryByRole("region", { name: settingsCopy.stagesTitle })
+        ).toBeNull();
     });
 
-    it("places the flow section between the stage limits and the specs", () => {
+    it("shows the stage table and stage limits together in the stages category", () => {
+        nav.query = "section=stages";
         render(<BoardSettingsClient />);
 
         const titles = screen
             .getAllByRole("heading", { level: 2 })
             .map((heading) => heading.textContent);
-        const flowAt = titles.indexOf(settingsCopy.flow.title);
+        expect(titles).toEqual([
+            settingsCopy.stagesTitle,
+            settingsCopy.stageSettings.title,
+        ]);
+    });
 
-        expect(flowAt).toBeGreaterThan(0);
-        expect(titles[flowAt - 1]).toBe(settingsCopy.stageSettings.title);
-        expect(titles[flowAt + 1]).toBe(settingsCopy.specs.title);
+    it("shows only the flow section for ?section=flow", () => {
+        nav.query = "section=flow";
+        render(<BoardSettingsClient />);
+
+        const titles = screen
+            .getAllByRole("heading", { level: 2 })
+            .map((heading) => heading.textContent);
+        expect(titles).toEqual([settingsCopy.flow.title]);
     });
 
     it("leaves the flow fields read-only for someone who is not the owner", () => {
         access.effectiveRole = "operator";
+        nav.query = "section=flow";
         render(<BoardSettingsClient />);
 
         const flow = sectionTitled(settingsCopy.flow.title);
@@ -143,6 +154,10 @@ describe("BoardSettingsClient", () => {
                 ) as HTMLInputElement
             ).disabled
         ).toBe(true);
-        expect(within(flow).queryByRole("button")).toBeNull();
+        expect(
+            within(flow).queryByRole("button", {
+                name: (name) => name !== settingsCopy.help.more,
+            })
+        ).toBeNull();
     });
 });
