@@ -21,11 +21,12 @@ const mocks = vi.hoisted(() => ({
     cards: vi.fn(),
     discoveries: vi.fn(),
     cycles: vi.fn(),
+    pathname: "/pt-br/boards/b1",
 }));
 
 vi.mock("next/navigation", () => ({
     useRouter: () => ({ push: mocks.push }),
-    usePathname: () => "/pt-br/boards/b1",
+    usePathname: () => mocks.pathname,
 }));
 vi.mock("@/shared/lib/formatDisplayDateTime", () => ({
     useFormatDisplayDateTime: () => (iso: string) => `em ${iso}`,
@@ -105,6 +106,7 @@ beforeAll(() => {
 
 beforeEach(() => {
     mocks.push.mockReset();
+    mocks.pathname = "/pt-br/boards/b1";
     mocks.cards.mockReset().mockReturnValue(
         list([
             {
@@ -225,5 +227,146 @@ describe("board search", () => {
 
         expect(await screen.findByText("Busca no board")).toBeTruthy();
         expect(screen.getByText(searchCopy.partialError)).toBeTruthy();
+    });
+
+    it("names the results listbox for assistive tech", async () => {
+        draw(false);
+
+        press({ ctrlKey: true });
+
+        expect(
+            await screen.findByRole("listbox", {
+                name: searchCopy.resultsLabel,
+            })
+        ).toBeTruthy();
+    });
+
+    it("matches a title typed without accents or case", async () => {
+        mocks.cards.mockReturnValue(
+            list([
+                {
+                    slug: "revisao-de-acessos",
+                    title: "Revisão de acessos",
+                    lane: "tasks",
+                    ready: true,
+                    stageKey: null,
+                    updatedAt: "2026-12-01T10:00:00.000Z",
+                },
+            ])
+        );
+        draw(false);
+
+        press({ ctrlKey: true });
+        const input = await screen.findByPlaceholderText(
+            searchCopy.placeholder
+        );
+        fireEvent.change(input, { target: { value: "REVISAO" } });
+
+        expect(await screen.findByText("Revisão de acessos")).toBeTruthy();
+    });
+
+    it("shows the empty board copy when no list has items", async () => {
+        mocks.cards.mockReturnValue(list());
+        draw(false);
+
+        press({ ctrlKey: true });
+
+        expect(await screen.findByText(searchCopy.emptyBoard)).toBeTruthy();
+    });
+
+    it("shows the loading copy while the lists load", async () => {
+        mocks.cards.mockReturnValue({
+            data: [],
+            isLoading: true,
+            error: null,
+        });
+        draw(false);
+
+        press({ ctrlKey: true });
+
+        expect(await screen.findByText(searchCopy.loading)).toBeTruthy();
+    });
+
+    it("opens the discovery and the cycle detail on select", async () => {
+        mocks.cards.mockReturnValue(list());
+        mocks.discoveries.mockReturnValue(
+            list([
+                {
+                    id: "d1",
+                    status: "done",
+                    focus: "product",
+                    context: "Melhorar a confiança",
+                    counts: {
+                        proposals: 1,
+                        pending: 0,
+                        accepted: 1,
+                        discarded: 0,
+                    },
+                    createdAt: "2026-12-01T10:00:00.000Z",
+                },
+            ])
+        );
+        mocks.cycles.mockReturnValue(
+            list([
+                {
+                    id: "c1",
+                    status: "running",
+                    items: [{ slug: "alpha", title: "Spec do ciclo" }],
+                    startedAt: null,
+                    createdAt: "2026-12-01T10:00:00.000Z",
+                },
+            ])
+        );
+        draw(false);
+
+        press({ ctrlKey: true });
+        fireEvent.click(await screen.findByText("Melhorar a confiança"));
+        expect(mocks.push).toHaveBeenLastCalledWith(
+            expect.stringContaining("/boards/b1/discoveries/d1")
+        );
+
+        press({ ctrlKey: true });
+        fireEvent.click(await screen.findByText("Spec do ciclo"));
+        expect(mocks.push).toHaveBeenLastCalledWith(
+            expect.stringContaining("/boards/b1/cycles/c1")
+        );
+    });
+
+    it("only closes when the selected item is the current page", async () => {
+        mocks.pathname = "/pt-br/boards/b1/cards/busca-no-board";
+        draw(false);
+
+        press({ ctrlKey: true });
+        fireEvent.click(await screen.findByText("Busca no board"));
+
+        await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+        expect(mocks.push).not.toHaveBeenCalled();
+    });
+
+    it("lists the most recent items when the query is empty", async () => {
+        draw(false);
+
+        press({ ctrlKey: true });
+
+        expect(await screen.findByText("Busca no board")).toBeTruthy();
+        expect(screen.getByText(searchCopy.groups.cards)).toBeTruthy();
+    });
+
+    it("opens the first result with Enter after typing", async () => {
+        draw(false);
+
+        press({ ctrlKey: true });
+        const input = await screen.findByPlaceholderText(
+            searchCopy.placeholder
+        );
+        fireEvent.change(input, { target: { value: "busca" } });
+        await screen.findByText("Busca no board");
+        fireEvent.keyDown(input, { key: "Enter" });
+
+        await waitFor(() =>
+            expect(mocks.push).toHaveBeenCalledWith(
+                expect.stringContaining("/boards/b1/cards/busca-no-board")
+            )
+        );
     });
 });
