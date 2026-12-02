@@ -126,4 +126,35 @@ describe("BoardDetailOverlayProvider", () => {
 
         expect(screen.queryByTestId("overlay")).not.toBeNull();
     });
+
+    it("keeps the overlay open when the router path catches up with the detail", () => {
+        pathnameMock.mockReturnValue(BOARD_PATH);
+        const view = draw();
+        openCard("alpha", FIRST);
+
+        pathnameMock.mockReturnValue(FIRST);
+        view.rerender(
+            <BoardDetailOverlayProvider boardId="b">
+                <Capture />
+            </BoardDetailOverlayProvider>
+        );
+
+        expect(screen.getByTestId("overlay").textContent).toBe(FIRST);
+    });
+
+    it("shows the second detail when it replaces the first while the router path lags", () => {
+        pathnameMock.mockReturnValue(BOARD_PATH);
+        const view = draw();
+        openCard("alpha", FIRST);
+        openCard("beta", SECOND);
+
+        pathnameMock.mockReturnValue(SECOND);
+        view.rerender(
+            <BoardDetailOverlayProvider boardId="b">
+                <Capture />
+            </BoardDetailOverlayProvider>
+        );
+
+        expect(screen.getByTestId("overlay").textContent).toBe(SECOND);
+    });
 });
