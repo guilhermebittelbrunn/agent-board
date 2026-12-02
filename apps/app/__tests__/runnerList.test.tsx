@@ -133,6 +133,22 @@ describe("RunnerList", () => {
             ).toBeTruthy();
         });
 
+        it("warns about an interactive login without a date, with no empty date in the text", () => {
+            show({
+                health: health({
+                    login: {
+                        status: "valid",
+                        kind: "interactive",
+                        expiresAt: null,
+                    },
+                }),
+            });
+
+            expect(screen.getByText(copy.ready)).toBeTruthy();
+            expect(screen.getByText(copy.loginInteractiveUndated)).toBeTruthy();
+            expect(copy.loginInteractiveUndated.includes("{date}")).toBe(false);
+        });
+
         it("says an older runner does not report and shows no health badge", () => {
             show({ health: null });
 
