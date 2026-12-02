@@ -1,7 +1,7 @@
 ---
 id: pr-checks-autofix
 title: Agente corrige o CI que falhou na PR do card
-status: proposed
+status: in-progress
 value: alto
 effort: M
 audience: time
@@ -9,7 +9,7 @@ phase: 3
 area: [packages/kanban-contract, apps/api, apps/app, kit]
 depends_on: []
 contends_on: [packages/kanban-contract/src/boardConfig.ts, packages/kanban-contract/src/pullRequest.ts]
-feature: null
+feature: pr-checks-autofix
 updated: 2026-12-02
 ---
 
@@ -18,8 +18,8 @@ updated: 2026-12-02
 > **Resumo**
 > - **O quê:** checks da PR em falha disparam sozinhos um comando de correção na branch do card, com teto de tentativas.
 > - **Por quê:** hoje o card chega em Aguardando PR com CI vermelho e fica parado até alguém ler o log e arrastar o card de volta.
-> - **Status:** `proposed` · valor alto · esforço M · time
-> - **Próximo passo:** aguardando triagem
+> - **Status:** `in-progress` · valor alto · esforço M · time
+> - **Próximo passo:** `/develop`
 
 ## Problema
 
