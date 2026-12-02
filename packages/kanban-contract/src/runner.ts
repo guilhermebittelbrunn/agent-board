@@ -119,10 +119,8 @@ export const RUNNER_HEALTH_ISSUES = [
 ] as const;
 export type RunnerHealthIssue = (typeof RUNNER_HEALTH_ISSUES)[number];
 
-const BLOCKING_ISSUES: ReadonlySet<RunnerHealthIssue> = new Set([
-    "claude_missing",
-    "login_invalid",
-]);
+export const RUNNER_BLOCKING_HEALTH_ISSUES: ReadonlySet<RunnerHealthIssue> =
+    new Set(["claude_missing", "login_invalid"]);
 
 const loginEnded = (login: RunnerHealth["login"], now: Date): boolean =>
     login.expiresAt !== null && Date.parse(login.expiresAt) <= now.getTime();
@@ -161,7 +159,7 @@ export function runnerHealthBlocksWork(
     return (
         health !== null &&
         runnerHealthIssues(health, now).some((issue) =>
-            BLOCKING_ISSUES.has(issue)
+            RUNNER_BLOCKING_HEALTH_ISSUES.has(issue)
         )
     );
 }
