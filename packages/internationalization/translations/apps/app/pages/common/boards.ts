@@ -116,6 +116,7 @@ export const commonBoardsPageTranslations = {
         },
         nav: {
             label: "Seções do board",
+            menuLabel: "Escolher seção do board",
             board: "Quadro",
             cycles: "Ciclos",
             discoveries: "Descobertas",
@@ -1327,12 +1328,15 @@ export const commonBoardsPageTranslations = {
             },
             howItRuns: {
                 title: "Com que credencial cada disparo roda",
+                summary: "Cada disparo roda com uma credencial sua.",
                 own: "Um runner seu que esteja online, se o board.yml deixar a etapa rodar no runner local.",
                 refused:
                     "Se nenhum servir, o disparo é recusado e o motivo aparece no card.",
             },
             cloud: {
                 title: "Nuvem: tarefas agendadas por etapa",
+                descriptionShort:
+                    "Uma tarefa agendada do Claude Code para cada etapa.",
                 description:
                     "Uma tarefa agendada do Claude Code, com gatilho de API, para cada etapa. Quando você não tem runner online, a etapa roda nela, com o notebook fechado. O board guarda a URL e o token cifrados.",
                 disabled: "O cadastro na nuvem está desligado neste ambiente.",
@@ -1407,6 +1411,7 @@ export const commonBoardsPageTranslations = {
             },
             secrets: {
                 title: "Segredos",
+                summary: "Tokens e URLs de disparo ficam cifrados na API.",
                 body: "Tokens e URLs de disparo ficam cifrados na API. Aqui você vê só os últimos caracteres e pode remover a qualquer hora.",
             },
         },
