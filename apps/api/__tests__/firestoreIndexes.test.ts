@@ -53,6 +53,29 @@ describe("firestore.indexes.json", () => {
         });
     });
 
+    it("declares the index the board activity list depends on", () => {
+        expect(indexes).toContainEqual({
+            collectionGroup: "boardActivity",
+            queryScope: "COLLECTION",
+            fields: [
+                { fieldPath: "boardId", order: "ASCENDING" },
+                { fieldPath: "createdAt", order: "DESCENDING" },
+            ],
+        });
+    });
+
+    it.each(["boardActivity", "cardEvent"])(
+        "expires %s documents through expiresAt",
+        (collectionGroup) => {
+            expect(fieldOverrides).toContainEqual({
+                collectionGroup,
+                fieldPath: "expiresAt",
+                ttl: true,
+                indexes: [],
+            });
+        }
+    );
+
     it("declares the indexes the notification list and unread count depend on", () => {
         expect(indexes).toContainEqual({
             collectionGroup: "notification",
