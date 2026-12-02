@@ -1,7 +1,7 @@
 ---
 id: melhorar-os-elementos-visuais-no
 title: Ícone de quem age no selo de status e selo de ciclo nos cards pendentes
-status: proposed
+status: in-progress
 value: médio
 effort: M
 audience: time
@@ -9,7 +9,7 @@ phase: 2
 area: [apps/app, packages/internationalization, apps/api]
 depends_on: []
 contends_on: ["apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/BoardCardItem.tsx", "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/CardTurnBadge.tsx", "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/draftCardStatus.ts", "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/TriggerStageDialog.tsx"]
-feature: null
+feature: melhorar-os-elementos-visuais-no
 updated: 2026-12-02
 ---
 
@@ -18,8 +18,8 @@ updated: 2026-12-02
 > **Resumo**
 > - **O quê:** o selo de status de cada card ganha um ícone de robô quando a vez é da IA ("Escrevendo", "Rodando em…", "Na fila") e um ícone de pessoa quando a vez é sua ("Sua vez", "Aguardando você", "Spec pronta"). Cards de um ciclo ativo que ainda não começaram mostram o selo "Ciclo · na fila", e disparar um deles à mão pede confirmação.
 > - **Por quê:** hoje a pessoa separa "o que eu preciso fazer" de "o que eu estou esperando" lendo o texto e a cor de cada selo. E o card que está na fila de um ciclo parece um card solto em Tarefas, então dá para dispará-lo à mão e derrubar o item no ciclo.
-> - **Status:** `proposed` · valor médio · esforço M · time
-> - **Próximo passo:** `/analyze melhorar-os-elementos-visuais-no`
+> - **Status:** `in-progress` · valor médio · esforço M · time
+> - **Próximo passo:** `/develop melhorar-os-elementos-visuais-no` (plano em [`docs/features/melhorar-os-elementos-visuais-no/analyze/plan.md`](../../docs/features/melhorar-os-elementos-visuais-no/analyze/plan.md))
 
 ## Problema
 
