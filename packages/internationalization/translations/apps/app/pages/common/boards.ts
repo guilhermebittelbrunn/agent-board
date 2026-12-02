@@ -247,6 +247,8 @@ export const commonBoardsPageTranslations = {
                     stopped: "Parado por {login}.",
                     noRunner:
                         "Nenhum runner seu pegou esta etapa. Inicie o runner e rode de novo.",
+                    runnerLost:
+                        "O runner parou de responder no meio da etapa. Confira se a máquina está ligada e rode de novo.",
                     noCredential:
                         "Você não tem credencial que sirva a {column}. Veja Minhas credenciais.",
                     runnerOutdated:
@@ -647,6 +649,8 @@ export const commonBoardsPageTranslations = {
                     timeout: "Passou do tempo limite da etapa.",
                     no_runner:
                         "Nenhum runner seu pegou a descoberta a tempo. Inicie o runner e comece de novo.",
+                    runner_lost:
+                        "O runner parou de responder no meio da descoberta. Confira se a máquina está ligada e comece de novo.",
                     turn_limit: "A sessão passou do limite de turnos.",
                     agent: "O agente encerrou sem concluir.",
                     stopped: "A descoberta foi parada.",
