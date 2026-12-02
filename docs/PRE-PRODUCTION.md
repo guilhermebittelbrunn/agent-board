@@ -215,16 +215,21 @@ A chave restrita responde **403**; **400** quer dizer que ela aceita chamada de 
 - [ ] `firebase deploy --only firestore:indexes` no projeto de produção. O arquivo declara os índices de
       `user` (`reference_id` + `deletedAt`), de `card` (`boardId` + `updatedAt`) e os dois da central de
       notificações (`userId` + `createdAt` decrescente para a lista, `userId` + `readAt` para a contagem
-      de não lidas)
+      de não lidas) e o da Atividade do board (`boardActivity`: `boardId` + `createdAt` decrescente)
 - [ ] A política de TTL em `notification.expiresAt` ativa no console (Firestore → Time-to-live). O deploy
       acima envia o `fieldOverrides` com `ttl: true`; confira se o console mostra a política como ativa,
       porque o Firestore leva um tempo para criá-la
 - [ ] A política de TTL em `webhookDelivery.expiresAt` ativa no console, pelo mesmo deploy (ver
       "Expiração das entregas do webhook do GitHub" em Pendências registradas pelo pipeline)
+- [ ] As políticas de TTL em `boardActivity.expiresAt` e em `cardEvent.expiresAt` ativas no console, pelo
+      mesmo deploy. Só os eventos de ação de pessoa no card gravam `expiresAt`; comentários, perguntas e
+      relatórios ficam sem prazo
 - [ ] Os índices de `entity` e os dois de `user` (`deletedAt` + `type`, `deletedAt` + `lastAccessAt`)
       apagados no console, ou com `--force` no deploy
 
-Sem os dois índices de `notification`, a lista do sino responde `PAGINATION_INDEX_MISSING` e a contagem
+Sem o índice de `boardActivity`, a página Atividade do board responde `PAGINATION_INDEX_MISSING` (503). Sem as
+políticas de TTL em `boardActivity` e `cardEvent`, os registros passam dos 180 dias e ficam no banco: só o
+armazenamento cresce. Sem os dois índices de `notification`, a lista do sino responde `PAGINATION_INDEX_MISSING` e a contagem
 responde `NOTIFICATIONS_INDEX_MISSING`, os dois com 503. Sem a política de TTL, as notificações passam dos 90
 dias e ficam no banco: a leitura não piora, porque a lista é paginada, mas o armazenamento cresce. Sem a política
 em `webhookDelivery`, os identificadores de entrega passam dos 7 dias e ficam no banco; a deduplicação do

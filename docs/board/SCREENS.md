@@ -35,6 +35,7 @@ celular e nos dois temas (regra de ouro 11 do [`CLAUDE.md`](../../CLAUDE.md)).
 | Tela | Fonte | Specs |
 |------|-------|-------|
 | [Membros](https://claude.ai/artifact/HmEgc6dwaEXChE9y3ftSEt#artboard-Members) | [`Members`](../design/screens/Members.dc.html) ([imagem](../design/screenshots/Members.png)) | `board-members` |
+| Atividade (sem tela no desenho; segue a linha do tempo do card) | `apps/app/.../boards/(pages)/[id]/activity` | `board-activity-log` |
 | [Minhas credenciais](https://claude.ai/artifact/HmEgc6dwaEXChE9y3ftSEt#artboard-Credentials) | [`Credentials`](../design/screens/Credentials.dc.html) ([imagem](../design/screenshots/Credentials.png)) | `local-runner`, `execution-credentials`, `cloud-routines-runner` |
 | [Configuração](https://claude.ai/artifact/HmEgc6dwaEXChE9y3ftSEt#artboard-Settings) | [`Settings`](../design/screens/Settings.dc.html) ([imagem](../design/screenshots/Settings.png)) | Etapas: `board-import` e `orchestrator`. Ciclo e agenda: `cycle-runs` e `cycle-schedule`. Specs: `spec-authoring` e `spec-discovery`. Execução: `execution-credentials` e `pr-flow` |
 
