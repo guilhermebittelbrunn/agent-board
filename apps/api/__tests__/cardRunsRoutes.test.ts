@@ -319,6 +319,40 @@ const runningCard = async () =>
         Awaited<ReturnType<typeof cards.repository.findBySlug>>
     >;
 
+const minimalRun = (cardId: string) => ({
+    id: "r1",
+    boardId: BOARD_ID,
+    cardId,
+    slug: SLUG,
+    stageKey: "analyze",
+    command: "/analyze",
+    agent: null,
+    model: "opus",
+    effort: "high",
+    maxTurns: 200,
+    branch: "feat/search-cards",
+    trigger: "drag",
+    triggeredBy: { userId: PEOPLE.operator.id, login: "qa-writer" },
+    executor: "fake",
+    status: "running",
+    active: true,
+    outcome: null,
+    endReason: null,
+    stoppedBy: null,
+    queuedAt: "2026-11-26T10:00:00.000Z",
+    startedAt: "2026-11-26T10:00:00.000Z",
+    deadlineAt: "2026-11-26T10:45:00.000Z",
+    finishedAt: null,
+    sessionUrl: null,
+    turns: null,
+    runnerId: null,
+    claimedAt: null,
+    runnerFinishedAt: null,
+    createdAt: "2026-11-26T10:00:00.000Z",
+    updatedAt: "2026-11-26T10:00:00.000Z",
+    deletedAt: null,
+});
+
 describe("POST /boards/[id]/cards/[slug]/runs", () => {
     it("starts the stage as the operator and answers the card and the run", async () => {
         const card = await runningCard();
@@ -396,6 +430,48 @@ describe("POST /boards/[id]/cards/[slug]/runs", () => {
             })
         );
     });
+
+    it.each([
+        ["rerun", "rerun"],
+        ["approve", "approve_stage"],
+    ] as const)(
+        "records the %s trigger as the %s action",
+        async (runTrigger, action) => {
+            const card = await runningCard();
+            triggerStageMock.mockResolvedValue({
+                ok: true,
+                card: { ...card, lane: "stage", stageKey: "analyze" },
+                run: { ...minimalRun(card.id), trigger: runTrigger },
+            });
+
+            const response = await trigger({ stageKey: "analyze" });
+
+            expect(response.status).toBe(HTTP_STATUS.CREATED);
+            expect(recordCardActionMock).toHaveBeenCalledTimes(1);
+            expect(recordCardActionMock).toHaveBeenCalledWith(
+                expect.anything(),
+                expect.objectContaining({ stageKey: "analyze" }),
+                action
+            );
+        }
+    );
+
+    it.each(["cycle", "retry", "answer", "pr_comment"] as const)(
+        "records no action when the %s trigger is not a person's own start",
+        async (runTrigger) => {
+            const card = await runningCard();
+            triggerStageMock.mockResolvedValue({
+                ok: true,
+                card: { ...card, lane: "stage", stageKey: "analyze" },
+                run: { ...minimalRun(card.id), trigger: runTrigger },
+            });
+
+            const response = await trigger({ stageKey: "analyze" });
+
+            expect(response.status).toBe(HTTP_STATUS.CREATED);
+            expect(recordCardActionMock).not.toHaveBeenCalled();
+        }
+    );
 
     it("refuses a viewer before anything runs", async () => {
         const response = await trigger({ stageKey: "analyze" }, "reader");

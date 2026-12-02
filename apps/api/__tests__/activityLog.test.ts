@@ -87,6 +87,34 @@ describe("recordBoardActivity", () => {
         });
     });
 
+    it("does not store a detail carrying a field the contract does not know", async () => {
+        const withSecret = {
+            kind: "credential_save",
+            stageKey: "dev",
+            token: "abc123",
+        } as unknown as Parameters<typeof recordBoardActivity>[1];
+
+        await expect(
+            recordBoardActivity({ ...actor, boardId: "b1" }, withSecret)
+        ).resolves.toBeUndefined();
+
+        expect(appendMock).not.toHaveBeenCalled();
+        expect(logEventMock).toHaveBeenCalledWith(
+            "activity-log",
+            "board-activity-invalid",
+            { kind: "credential_save" }
+        );
+        expect(JSON.stringify(logEventMock.mock.calls)).not.toContain("abc123");
+    });
+
+    it("does not store a detail whose kind is unknown", async () => {
+        await recordBoardActivity({ ...actor, boardId: "b1" }, {
+            kind: "nope",
+        } as unknown as Parameters<typeof recordBoardActivity>[1]);
+
+        expect(appendMock).not.toHaveBeenCalled();
+    });
+
     it("does not throw and logs only the error name when the write fails", async () => {
         appendMock.mockRejectedValue(new Error("secret path"));
 
