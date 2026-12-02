@@ -119,16 +119,11 @@ describe("BoardDetailOverlayProvider", () => {
         expect(screen.queryByTestId("overlay")).toBeNull();
     });
 
-    // O Next só atualiza o pathname numa transição depois do pushState; no primeiro commit
-    // do overlay o pathname ainda é o da página anterior e o provider fecha o que acabou de abrir.
-    it.fails(
-        "keeps the overlay open while the router still reports the previous path",
-        () => {
-            pathnameMock.mockReturnValue(BOARD_PATH);
-            draw();
-            openCard("alpha", FIRST);
+    it("keeps the overlay open while the router still reports the previous path", () => {
+        pathnameMock.mockReturnValue(BOARD_PATH);
+        draw();
+        openCard("alpha", FIRST);
 
-            expect(screen.queryByTestId("overlay")).not.toBeNull();
-        }
-    );
+        expect(screen.queryByTestId("overlay")).not.toBeNull();
+    });
 });

@@ -67,11 +67,21 @@ export function BoardDetailOverlayProvider({
         return () => window.removeEventListener("popstate", onPopState);
     }, [update]);
 
+    const previousPathname = useRef(pathname);
     useEffect(() => {
-        if (overlay && !isSameDetailPath(overlay.href, pathname)) {
+        // The router updates the pathname in a transition after pushState, so the first commit
+        // of a fresh overlay still sees the old path; only a real path change can close it.
+        const pathnameChanged = previousPathname.current !== pathname;
+        previousPathname.current = pathname;
+        const current = overlayRef.current;
+        if (
+            pathnameChanged &&
+            current &&
+            !isSameDetailPath(current.href, pathname)
+        ) {
             update(null);
         }
-    }, [overlay, pathname, update]);
+    }, [pathname, update]);
 
     const value = useMemo(
         () => ({ overlay, open, close }),
