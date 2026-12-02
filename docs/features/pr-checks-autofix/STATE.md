@@ -5,7 +5,7 @@ task: -
 spec: pr-checks-autofix
 branch: feat/pr-checks-autofix
 epic: -
-updated: 2026-12-02 13:13
+updated: 2026-12-02 13:31
 ---
 
 # Pipeline — Agente corrige o CI que falhou na PR do card
@@ -13,7 +13,7 @@ updated: 2026-12-02 13:13
 | etapa   | status  | quando           | artefato        | resumo (1 linha) |
 |---------|---------|------------------|-----------------|------------------|
 | analyze | done    | 2026-12-02 13:13 | analyze/plan.md | `onChecksFailed` opt-in na etapa de PR; com todos os checks da cabeça assentados em falha, o board dispara `/fix-checks` (gatilho `pr_checks`) uma vez por SHA, até 2 vezes por PR (zera no push de pessoa) e depois põe o card esperando você; `get_card` traz `failedChecks` |
-| develop | pending | -                | -               | -                |
+| develop | done    | 2026-12-02 13:31 | develop/handoff.md | Contrato, API, app, i18n e docs feitos; `/fix-checks`, `apply.mjs` e allow list do `gh` ficaram de fora (escrita em `.claude/` recusada) |
 | review  | pending | -                | -               | -                |
 | test    | pending | -                | -               | -                |
 | observe | pending | -                | -               | - (opcional)     |
