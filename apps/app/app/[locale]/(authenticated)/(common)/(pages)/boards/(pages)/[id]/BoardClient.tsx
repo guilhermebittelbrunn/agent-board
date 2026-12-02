@@ -209,7 +209,7 @@ function BoardPageHeader({
             <h1 className="sr-only">
                 {board?.name ?? boardsDictionary.nav.board}
             </h1>
-            <div className="grid items-center gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,24rem)_minmax(0,1fr)]">
+            <div className="grid items-center gap-3 2xl:grid-cols-[minmax(0,1fr)_minmax(0,24rem)_minmax(0,1fr)]">
                 <div className="min-w-0 text-muted-foreground text-sm">
                     {board ? (
                         <BoardSummaryLine
@@ -219,10 +219,10 @@ function BoardPageHeader({
                         />
                     ) : null}
                 </div>
-                <div className="flex min-w-0 xl:justify-center">
+                <div className="flex min-w-0 2xl:justify-center">
                     <BoardSearchTrigger boardsDictionary={boardsDictionary} />
                 </div>
-                <div className="flex flex-wrap items-center gap-2 xl:justify-end">
+                <div className="flex flex-wrap items-center gap-2 2xl:justify-end">
                     {actions}
                 </div>
             </div>
