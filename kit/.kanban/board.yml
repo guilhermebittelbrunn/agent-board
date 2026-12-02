@@ -57,6 +57,9 @@ stages:
     onPrComment: /mediate
     # Conflito com a base: o botão "Resolver conflitos" roda este comando na branch do card.
     onConflict: /resolve-conflicts
+    # CI vermelho na PR: o board roda este comando sozinho quando todos os checks da cabeça terminam e algum
+    # falhou, uma vez por commit e até limits.maxCheckFixRunsPerPr vezes por PR (um push seu zera a conta).
+    # onChecksFailed: /fix-checks
     # Esta etapa abre a PR da branch do card (só uma etapa pode ter, e ela é a última).
     # draft: true abre como rascunho; false abre pronta para review.
     pullRequest:
@@ -82,6 +85,7 @@ limits:
   maxStageRetries: 2 # novas tentativas automáticas por etapa que falha, com espera de 30 s, 2 min e 5 min; 0 desliga
   maxTurnsPerStage: 200
   maxPrCommentRunsPerHour: 3 # /mediate por PR e por hora; 0 desliga o disparo por comentário
+  # maxCheckFixRunsPerPr: 2 # correções automáticas de CI por PR; 0 desliga
 
 environment:
   install: pnpm install --frozen-lockfile
