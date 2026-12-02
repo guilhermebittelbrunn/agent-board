@@ -8,7 +8,7 @@ const LIMIT_TEXT = [
 ];
 const EPOCH_RESET = /usage limit reached\|(\d{10,13})/i;
 const CLOCK_RESET =
-    /resets\s+(?:(mon|tue|wed|thu|fri|sat|sun)\w*\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?(?:\s*\(([^)]+)\))?/i;
+    /\bresets?\s+(?:at\s+)?(?:(mon|tue|wed|thu|fri|sat|sun)\w*\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?(?:\s*\(([^)]+)\))?/i;
 
 /** Copy of `USAGE_LIMIT_MAX_WAIT_MS` from `@repo/kanban-contract` (see `config.ts`). */
 const MAX_WAIT_DAYS = 8;
