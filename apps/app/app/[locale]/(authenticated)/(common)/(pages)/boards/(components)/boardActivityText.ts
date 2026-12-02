@@ -1,0 +1,201 @@
+import type { BoardActivityDTO } from "@repo/sdk/src/types";
+import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
+import { shortSha } from "./shortSha";
+
+type ActivityCopy = BoardsDictionary["activity"];
+
+export type BoardActivityTextContext = {
+    activityCopy: ActivityCopy;
+    rolesCopy: BoardsDictionary["roles"];
+    /** The column a stage shows in; `null` for a stage that left board.yml. */
+    columnOf: (stageKey: string) => string | null;
+};
+
+export type BoardActivityText = { headline: string; changes: string[] };
+
+const stageList = (
+    stages: { key: string; column: string }[],
+    template: string
+): string[] =>
+    stages.length === 0
+        ? []
+        : [
+              fillMessage(template, {
+                  stages: stages.map((stage) => stage.column).join(", "),
+              }),
+          ];
+
+export function describeBoardActivity(
+    activity: BoardActivityDTO,
+    context: BoardActivityTextContext
+): BoardActivityText {
+    const { activityCopy, rolesCopy, columnOf } = context;
+    const { detail } = activity;
+    const login = activity.actor.login;
+    const column = (stageKey: string) => columnOf(stageKey) ?? stageKey;
+    const flag = (value: boolean | null) => {
+        if (value === null) {
+            return activityCopy.values.fromYml;
+        }
+        return value ? activityCopy.values.on : activityCopy.values.off;
+    };
+    const change = (field: string, before: string, after: string): string =>
+        fillMessage(activityCopy.fields.change, { field, before, after });
+
+    if (detail === null) {
+        return {
+            headline: fillMessage(activityCopy.kinds.unknown, { login }),
+            changes: [],
+        };
+    }
+
+    switch (detail.kind) {
+        case "stage_settings":
+            return {
+                headline: fillMessage(activityCopy.kinds.stage_settings, {
+                    login,
+                }),
+                changes: detail.changes.map((entry) => {
+                    if (entry.field === "wipLimit") {
+                        const limit = (value: number | null) =>
+                            value === null
+                                ? activityCopy.values.noLimit
+                                : String(value);
+                        return change(
+                            fillMessage(activityCopy.fields.wipLimit, {
+                                column: column(entry.stageKey),
+                            }),
+                            limit(entry.before),
+                            limit(entry.after)
+                        );
+                    }
+                    return change(
+                        fillMessage(activityCopy.fields.approvalGate, {
+                            column: column(entry.stageKey),
+                        }),
+                        flag(entry.before),
+                        flag(entry.after)
+                    );
+                }),
+            };
+        case "flow_settings":
+            return {
+                headline: fillMessage(activityCopy.kinds.flow_settings, {
+                    login,
+                }),
+                changes: detail.changes.map((entry) => {
+                    if (entry.field === "maxStageRetries") {
+                        const retries = (value: number | null) =>
+                            value === null
+                                ? activityCopy.values.fromYml
+                                : String(value);
+                        return change(
+                            activityCopy.fields.maxStageRetries,
+                            retries(entry.before),
+                            retries(entry.after)
+                        );
+                    }
+                    return change(
+                        activityCopy.fields.autoResolveConflicts,
+                        flag(entry.before),
+                        flag(entry.after)
+                    );
+                }),
+            };
+        case "discovery_settings":
+            return {
+                headline: fillMessage(
+                    detail.webSearch.after
+                        ? activityCopy.kinds.discovery_settings_on
+                        : activityCopy.kinds.discovery_settings_off,
+                    { login }
+                ),
+                changes: [],
+            };
+        case "config_reload":
+            return {
+                headline: fillMessage(activityCopy.kinds.config_reload, {
+                    login,
+                    sha: shortSha(detail.sha),
+                }),
+                changes: [
+                    ...stageList(
+                        detail.stages.added,
+                        activityCopy.reload.added
+                    ),
+                    ...stageList(
+                        detail.stages.removed,
+                        activityCopy.reload.removed
+                    ),
+                    ...stageList(
+                        detail.stages.changed,
+                        activityCopy.reload.changed
+                    ),
+                    ...(detail.stages.moved ? [activityCopy.reload.moved] : []),
+                ],
+            };
+        case "member_invite":
+            return {
+                headline: fillMessage(activityCopy.kinds.member_invite, {
+                    login,
+                    member: detail.login,
+                    role: rolesCopy[detail.role],
+                }),
+                changes: [],
+            };
+        case "member_role":
+            return {
+                headline: fillMessage(activityCopy.kinds.member_role, {
+                    login,
+                    member: detail.login,
+                    before: rolesCopy[detail.before],
+                    after: rolesCopy[detail.after],
+                }),
+                changes: [],
+            };
+        case "member_remove":
+            return {
+                headline:
+                    detail.status === "pending"
+                        ? fillMessage(activityCopy.kinds.member_cancel_invite, {
+                              login,
+                              member: detail.login,
+                          })
+                        : fillMessage(activityCopy.kinds.member_remove, {
+                              login,
+                              member: detail.login,
+                              role: rolesCopy[detail.role],
+                          }),
+                changes: [],
+            };
+        case "credential_save":
+            return {
+                headline: fillMessage(activityCopy.kinds.credential_save, {
+                    login,
+                    column: column(detail.stageKey),
+                }),
+                changes: [],
+            };
+        case "credential_remove":
+            return {
+                headline: fillMessage(activityCopy.kinds.credential_remove, {
+                    login,
+                    column: column(detail.stageKey),
+                }),
+                changes: [],
+            };
+        case "spec_discard":
+            return {
+                headline: fillMessage(activityCopy.kinds.spec_discard, {
+                    login,
+                    title: detail.title,
+                }),
+                changes: [],
+            };
+        default:
+            return {
+                headline: fillMessage(activityCopy.kinds.unknown, { login }),
+                changes: [],
+            };
+    }
+}

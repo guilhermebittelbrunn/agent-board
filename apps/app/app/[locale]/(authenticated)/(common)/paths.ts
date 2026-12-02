@@ -48,6 +48,11 @@ export const COMMON_ROUTES = (
                     .members,
                 url: buildPath(`/boards/${encodeURIComponent(id)}/members`),
             }),
+            activity: (id: string) => ({
+                label: dictionary?.apps.app.pages.common.routes.platform.boards
+                    .activity,
+                url: buildPath(`/boards/${encodeURIComponent(id)}/activity`),
+            }),
             credentials: (id: string) => ({
                 label: dictionary?.apps.app.pages.common.routes.platform.boards
                     .credentials,

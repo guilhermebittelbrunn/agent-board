@@ -13,6 +13,7 @@ import { PageHeader } from "@/shared/components/ui/PageHeader";
 import { SettingsSection } from "@/shared/components/ui/SettingsSection";
 import { useFormatDisplayDateTime } from "@/shared/lib/formatDisplayDateTime";
 import { COMMON_ROUTES } from "../../../../../paths";
+import { activityLinkFor } from "../../../(components)/activityLinkFor";
 import { BoardDiscoverySettingsForm } from "../../../(components)/BoardDiscoverySettingsForm";
 import { BoardFlowSettingsForm } from "../../../(components)/BoardFlowSettingsForm";
 import { BoardReloadResult } from "../../../(components)/BoardReloadResult";
@@ -99,6 +100,10 @@ export function BoardSettingsClient() {
                                 settings: routes.boards.settings(id).url,
                                 members: routes.boards.members(id).url,
                                 credentials: routes.boards.credentials(id).url,
+                                activity: activityLinkFor(
+                                    board,
+                                    routes.boards.activity(id).url
+                                ),
                             }}
                         />
                         <PageHeader

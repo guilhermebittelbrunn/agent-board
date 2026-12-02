@@ -17,6 +17,17 @@ import {
     type FakeCardRepository,
 } from "./fakeCardRepository";
 
+const { recordCardActionMock, recordBoardActivityMock } = vi.hoisted(() => ({
+    recordCardActionMock: vi.fn(),
+    recordBoardActivityMock: vi.fn(),
+}));
+
+vi.mock("@/(shared)/lib/activity-log", () => ({
+    recordCardAction: (...args: unknown[]) => recordCardActionMock(...args),
+    recordBoardActivity: (...args: unknown[]) =>
+        recordBoardActivityMock(...args),
+}));
+
 const {
     resolveApiActorMock,
     findByReferenceIdMock,
@@ -175,6 +186,7 @@ beforeEach(() => {
         findByReferenceIdMock,
         getGithubClientMock,
         findBoardMock,
+        recordCardActionMock,
     ]) {
         mock.mockReset();
     }
@@ -246,6 +258,13 @@ describe("POST /boards/[id]/cards/[slug]/spec/approve for a backlog card", () =>
             },
         });
         expect(readFile).not.toHaveBeenCalled();
+        expect(recordCardActionMock).toHaveBeenCalledWith(
+            expect.objectContaining({
+                member: expect.objectContaining({ login: "qa-writer" }),
+            }),
+            expect.objectContaining({ slug: "slack-alerts", lane: "tasks" }),
+            "approve_spec"
+        );
     });
 
     it("answers 409 with one code per reason", async () => {
@@ -336,6 +355,7 @@ describe("POST /boards/[id]/cards/[slug]/spec/approve for a backlog card", () =>
 
         expect(second.status).toBe(HTTP_STATUS.CONFLICT);
         expect(await errorCode(second)).toBe("CARD_SPEC_ALREADY_APPROVED");
+        expect(recordCardActionMock).toHaveBeenCalledTimes(1);
         expect(
             cards.documents.get(cardIdFor(BOARD_ID, "slack-alerts"))
         ).toEqual(stored);

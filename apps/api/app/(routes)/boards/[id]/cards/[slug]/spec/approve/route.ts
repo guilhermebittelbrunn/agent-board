@@ -1,4 +1,5 @@
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
+import { recordCardAction } from "@/(shared)/lib/activity-log";
 import { planBacklogApproval } from "@/(shared)/lib/backlog-approval";
 import { presentCard } from "@/(shared)/lib/card-artifact-image";
 import { nextTasksOrder } from "@/(shared)/lib/card-order";
@@ -54,6 +55,7 @@ async function approveBacklogCard(card: CardRecord, ctx: BoardAuthContext) {
     if (!approved.ok) {
         return errorResponse(approved.code, approved.status);
     }
+    await recordCardAction(ctx, approved.card, "approve_spec");
     return Response.json({ data: await presentCard(approved.card) });
 }
 
@@ -121,6 +123,7 @@ export const POST = requireBoardApi<CardRouteParams>(
                 APPROVAL_REFUSAL_STATUS[approved.code]
             );
         }
+        await recordCardAction(ctx, approved.card, "approve_spec");
         return Response.json({ data: await presentCard(approved.card) });
     }
 );

@@ -15,6 +15,7 @@ import { Header } from "@/shared/components/ui/Header";
 import { PageHeader } from "@/shared/components/ui/PageHeader";
 import { useFormatDisplayDateTime } from "@/shared/lib/formatDisplayDateTime";
 import { COMMON_ROUTES } from "../../../../../paths";
+import { activityLinkFor } from "../../../(components)/activityLinkFor";
 import { BoardSectionNav } from "../../../(components)/BoardSectionNav";
 import { fillMessage } from "../../../(components)/boardConfigIssueMessage";
 import { CycleStatusBadge } from "../../../(components)/CycleStatusBadge";
@@ -125,6 +126,10 @@ export function BoardCyclesClient() {
                                 settings: routes.boards.settings(id).url,
                                 members: routes.boards.members(id).url,
                                 credentials: routes.boards.credentials(id).url,
+                                activity: activityLinkFor(
+                                    board,
+                                    routes.boards.activity(id).url
+                                ),
                             }}
                         />
                         <PageHeader
