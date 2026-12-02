@@ -7,20 +7,24 @@ a fonte do conteúdo. Contrato e frontmatter: [`README.md`](README.md). Que tela
 
 ## Ordem recomendada
 
-Estado de `main` depois da PR #29, mergeada em 2026-12-01. A auditoria de 2026-12-01 conferiu as PRs #19 a #29.
+Estado de `main` depois da PR #31, mergeada em 2026-12-01. A auditoria de 2026-12-02 conferiu as PRs #30 e #31: nenhuma
+entrega um item de corte, e a fila não mudou.
 
 | # | spec | o quê | status | valor · esforço | próximo comando |
 |---|------|-------|--------|-----------------|-----------------|
-| 1 | [`board-e2e-flow`](features/board-e2e-flow.md) | E2E do fluxo de etapas com o executor falso | `approved` | alto · M | `/analyze board-e2e-flow` |
-| 2 | [`run-heartbeat-lease`](features/run-heartbeat-lease.md) | Etapa encerrada quando o runner some, sem esperar o prazo | `approved` | médio · P | `/analyze run-heartbeat-lease` |
-| 3 | [`webhook-delivery-dedup`](features/webhook-delivery-dedup.md) | Entrega repetida do GitHub não redispara `/mediate` | `approved` | médio · P | `/analyze webhook-delivery-dedup` |
-| 4 | [`protected-branch-guard`](features/protected-branch-guard.md) | Hook de branch protegida aplicado pelo runner | `approved` | médio · P | `/analyze protected-branch-guard` |
-| 5 | [`runner-service`](features/runner-service.md) | Runner como serviço; aviso de runner fora do ar | `approved` | médio · P | `/analyze runner-service` |
 | 6 | [`runner-sandbox`](features/runner-sandbox.md) | Sandbox do Claude Code, opt-in no `board.yml` | `approved` | alto · M | `/analyze runner-sandbox` |
 | 7 | [`run-session-log`](features/run-session-log.md) | Execuções do card com o resumo da sessão (30 dias) | `approved` | alto · M | `/analyze run-session-log` |
 | 8 | [`cycle-runs`](features/cycle-runs.md) (fatia 2) | Pausar e retomar, "Mudar"/"Concordo", infra na tela, aviso de `depends_on` | `in-progress` | alto · G | `/analyze cycle-runs` |
 
-As três primeiras não disputam arquivo e podem rodar juntas (lote 1 no [`AUDIT.md`](reference/AUDIT.md#lotes-paralelos)).
+O lote 1 do [`AUDIT.md`](reference/AUDIT.md#lotes-paralelos) (`board-e2e-flow`, `run-heartbeat-lease` e
+`webhook-delivery-dedup`), a `protected-branch-guard` e a `runner-service` foram entregues neste working tree e estão
+em "Entregues"; a numeração da fila foi mantida.
+Em sequência, no mesmo working tree e sem commit entre elas, as de número 1 a 5 cabem juntas; `runner-sandbox` e
+`run-session-log` dividem arquivos com elas e ficam para depois
+([sequência no `AUDIT.md`](reference/AUDIT.md#sequência-no-mesmo-working-tree-sem-commit-entre-as-specs)). Com a
+`protected-branch-guard` entregue, a `runner-sandbox` sai do conflito com ela depois do merge de
+`feat/protected-branch-guard`. Com a `runner-service`, a sequência de 1 a 5 terminou. As duas `approved` que restam
+dividem arquivos ainda sem commit neste working tree e esperam o merge das branches da noite.
 
 ## Em andamento
 
@@ -57,11 +61,16 @@ As três primeiras não disputam arquivo e podem rodar juntas (lote 1 no [`AUDIT
 5. Marcar `review` como `done` no `STATE.md` das dez features da fase 1. Ver [A12](reference/AUDIT.md#achados-e-pendências).
 6. Corrigir as menções ao Agent SDK em `docs/board/` e pôr as specs da fase 2 na tabela do `ROADMAP.md`. Ver
    [A11 e A27](reference/AUDIT.md#achados-e-pendências).
-7. PRs do Dependabot #3, #4 e #6 seguem vermelhas; a #13 está verde. Ver [A2](reference/AUDIT.md#achados-e-pendências).
+7. PRs do Dependabot #3, #4 e #6 seguem vermelhas; #20, #21 e #22 estão verdes e esperam merge. Ver
+   [A2](reference/AUDIT.md#achados-e-pendências).
 8. Ligar o CodeQL na configuração padrão do GitHub: o repositório é público, e a licença só é exigida em
    repositório privado.
-9. Negar leitura de `~/.agent-board-runner` na sessão do agente, nas regras de permissão do runner. Item
+9. Fechar a PR #26 (`melhoras-na-visualizacao-do-board`): rodar `/spec --sync melhoras-na-visualizacao-do-board` na
+   branch dela e fazer o merge. Ver [A31](reference/AUDIT.md#achados-e-pendências).
+10. Negar leitura de `~/.agent-board-runner` na sessão do agente, nas regras de permissão do runner. Item
    antecipado da [`runner-sandbox`](features/runner-sandbox.md), que não depende do sandbox.
+11. Runner pergunta ao board se a run segue ativa ao acordar e manda heartbeat durante o clone e o install. Ver
+   [A32](reference/AUDIT.md#achados-e-pendências).
 
 ## Precisam de decisão
 
@@ -83,7 +92,7 @@ As três primeiras não disputam arquivo e podem rodar juntas (lote 1 no [`AUDIT
 
 ## Entregues
 
-23 specs arquivadas em `docs/features/<slug>/spec.md`. O board lê esta tabela para saber que uma dependência
+28 specs arquivadas em `docs/features/<slug>/spec.md`. O board lê esta tabela para saber que uma dependência
 foi entregue, então toda spec arquivada precisa de uma linha com link. Detalhes da conferência no
 [`AUDIT.md`](reference/AUDIT.md).
 
@@ -112,8 +121,13 @@ foi entregue, então toda spec arquivada precisa de uma linha com link. Detalhes
 | `fluxo-de-criacao-de-pr` | 2026-12-01 | [`docs/features/fluxo-de-criacao-de-pr/spec.md`](../docs/features/fluxo-de-criacao-de-pr/spec.md) (PR #25) |
 | `spec-discovery` | 2026-12-01 | [`docs/features/spec-discovery/spec.md`](../docs/features/spec-discovery/spec.md) (PR #27) |
 | `cloud-routines-runner` | 2026-12-01 | [`docs/features/cloud-routines-runner/spec.md`](../docs/features/cloud-routines-runner/spec.md) (PR #29) |
+| `board-e2e-flow` | 2026-12-02 | [`docs/features/board-e2e-flow/spec.md`](../docs/features/board-e2e-flow/spec.md) (branch `test/board-e2e-flow`, sem PR ainda) |
+| `run-heartbeat-lease` | 2026-12-02 | [`docs/features/run-heartbeat-lease/spec.md`](../docs/features/run-heartbeat-lease/spec.md) (branch `feat/run-heartbeat-lease`, sem PR ainda) |
+| `webhook-delivery-dedup` | 2026-12-02 | [`docs/features/webhook-delivery-dedup/spec.md`](../docs/features/webhook-delivery-dedup/spec.md) (branch `api/feat/webhook-delivery-dedup`, sem PR ainda) |
+| `protected-branch-guard` | 2026-12-02 | [`docs/features/protected-branch-guard/spec.md`](../docs/features/protected-branch-guard/spec.md) (branch `feat/protected-branch-guard`, sem PR ainda) |
+| `runner-service` | 2026-12-02 | [`docs/features/runner-service/spec.md`](../docs/features/runner-service/spec.md) (branch `feat/runner-service`, sem PR ainda) |
 
 ## Contadores
 
-`approved` 7 · `proposed` 4 · `in-progress` 1 · `deferred` 3 · `superseded` 1 · entregues 23. Última auditoria:
-2026-12-01 ([`AUDIT.md`](reference/AUDIT.md)).
+`approved` 2 · `proposed` 4 · `in-progress` 1 · `deferred` 3 · `superseded` 1 · entregues 28. Última auditoria:
+2026-12-02 ([`AUDIT.md`](reference/AUDIT.md)).
