@@ -53,6 +53,7 @@ describe("runMapper", () => {
             finishedAt: null,
             sessionUrl: null,
             turns: null,
+            lastHeartbeatAt: null,
             runnerId: null,
             claimedAt: null,
             runnerFinishedAt: null,
@@ -72,6 +73,7 @@ describe("runMapper", () => {
             startedAt: at(),
             deadlineAt: at(),
             finishedAt: at(),
+            lastHeartbeatAt: at(),
             createdAt: at(),
             updatedAt: at(),
             deletedAt: null,
@@ -84,7 +86,26 @@ describe("runMapper", () => {
             startedAt: AT,
             deadlineAt: AT,
             finishedAt: AT,
+            lastHeartbeatAt: AT,
         });
+    });
+
+    it("reads a run stored before the last heartbeat was recorded as never heard from", () => {
+        const run = runMapper.toDTO({
+            id: "r1",
+            ...NEW_RUN,
+            executor: "local",
+            status: "running",
+            active: true,
+            runnerId: "runnerA",
+            queuedAt: at(),
+            claimedAt: at(),
+            createdAt: at(),
+            updatedAt: at(),
+            deletedAt: null,
+        });
+
+        expect(run.lastHeartbeatAt).toBeNull();
     });
 
     it("reads a run dispatched to the cloud with its session link", () => {
