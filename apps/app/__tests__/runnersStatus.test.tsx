@@ -29,6 +29,7 @@ function runner(id: string, overrides: Partial<RunnerDTO> = {}): RunnerDTO {
         tokenLast4: "abcd",
         version: "1.4.0",
         kinds: ["card", "discovery"],
+        health: null,
         currentRun: null,
         ...overrides,
     };
