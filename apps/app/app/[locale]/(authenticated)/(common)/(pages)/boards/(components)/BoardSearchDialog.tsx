@@ -17,7 +17,7 @@ import {
 import { getDictionary } from "@repo/internationalization/client";
 import { CompassIcon, FileTextIcon, RepeatIcon } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
-import { type ComponentType, useMemo, useState } from "react";
+import { type ComponentType, useMemo, useRef, useState } from "react";
 import { useFormatDisplayDateTime } from "@/shared/lib/formatDisplayDateTime";
 import { COMMON_ROUTES } from "../../../paths";
 import { useFindBoardById } from "../(hooks)/useFindBoardById";
@@ -56,10 +56,26 @@ export function BoardSearchDialog({
 }: BoardSearchDialogProps) {
     const { dictionary } = getDictionary();
     const searchCopy = dictionary.apps.app.pages.common.boards.search;
+    const previouslyFocused = useRef<HTMLElement | null>(null);
     return (
         <Dialog onOpenChange={onOpenChange} open={open}>
             <DialogContent
                 className="overflow-hidden p-0"
+                onCloseAutoFocus={(event) => {
+                    // The dialog is controlled and has no DialogTrigger, so Radix has nowhere to return focus to.
+                    const target = previouslyFocused.current;
+                    previouslyFocused.current = null;
+                    if (target?.isConnected) {
+                        event.preventDefault();
+                        target.focus();
+                    }
+                }}
+                onOpenAutoFocus={() => {
+                    previouslyFocused.current =
+                        document.activeElement instanceof HTMLElement
+                            ? document.activeElement
+                            : null;
+                }}
                 showCloseButton={false}
             >
                 <DialogHeader className="sr-only">
