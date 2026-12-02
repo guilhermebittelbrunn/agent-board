@@ -124,3 +124,10 @@ Não subi o app; nada visual foi medido.
 ### Lacunas de teste conhecidas
 
 Sem teste do `BoardClient` (faixa) nem do `ScheduledTaskTable` com a ajuda; o menu compacto só é testado pelo gatilho, não pela navegação dos itens.
+
+## Rodada 4 (retrabalho do /test)
+
+- **Overlay não abria (🔴).** O efeito de `BoardDetailOverlayProvider` comparava o `href` com `usePathname()` no primeiro commit, quando o Next ainda reportava o caminho anterior, e fechava o que acabara de abrir. Agora ele só fecha quando o pathname muda para um destino diferente do `href`. O caso `it.fails` virou `it` e passa. Instrumento: `pnpm --filter app test` (142 arquivos, 1192 testes), `pnpm --filter app typecheck` e `pnpm check` limpos.
+- **Faixa do Board entre 768 e 1280 px (🟡).** A grade de três colunas só vale a partir de `xl`; abaixo disso a faixa empilha e as ações quebram linha sem corte. A verificar no `/test`: 768, 1024 e 1280 px.
+- **Não tratados:** campo de comentário abaixo da dobra a 1280x700 (🟡), foco que não volta ao card e `aria-label` do menu compacto diferente do texto visível (🟢). Seguem para o `/test` ou uma próxima rodada.
+- **A verificar no `/test` (browser):** modal e painel abrem de fato e a URL muda; Esc, arrastar com painel aberto, entradas por busca e descobertas.
