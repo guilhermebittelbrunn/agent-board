@@ -243,3 +243,31 @@ describe("completeStageInputSchema runnerExit", () => {
         ).toBe(false);
     });
 });
+
+describe("completeStageInputSchema usageResetAt", () => {
+    const base = {
+        cardId: "b1__a",
+        stage: "analyze",
+        outcome: "failed",
+        summary: "ok",
+        runnerExit: "usage_limited",
+    };
+
+    it("accepts an ISO time with offset", () => {
+        expect(
+            completeStageInputSchema.safeParse({
+                ...base,
+                usageResetAt: "2026-12-02T15:00:00-03:00",
+            }).success
+        ).toBe(true);
+    });
+
+    it("refuses text that is not an ISO time", () => {
+        expect(
+            completeStageInputSchema.safeParse({
+                ...base,
+                usageResetAt: "3:45pm",
+            }).success
+        ).toBe(false);
+    });
+});

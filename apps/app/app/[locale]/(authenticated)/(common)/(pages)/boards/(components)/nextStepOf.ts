@@ -20,11 +20,13 @@ export type NextStepInput = {
     config: Pick<BoardConfig, "stages">;
     /** `null` while the person's runners are still loading, so no "none online" too early. */
     availability: RunnerAvailability | null;
+    /** Date and time of an instant in the display zone. */
+    formatDateTime: (instant: string) => string;
 };
 
 /** One sentence for what happens next on the card. */
 export function nextStepOf(
-    { card, status, config, availability }: NextStepInput,
+    { card, status, config, availability, formatDateTime }: NextStepInput,
     boardsDictionary: BoardsDictionary
 ): NextStep {
     const stepCopy = boardsDictionary.cardDetail.nextStep;
@@ -57,6 +59,15 @@ export function nextStepOf(
                 ),
             };
         }
+        case "usage_limit":
+            return {
+                tone: "waiting",
+                needsRunner: offline,
+                message: fillMessage(
+                    offline ? stepCopy.usageLimitOffline : stepCopy.usageLimit,
+                    { column, when: formatDateTime(status.resumeAt) }
+                ),
+            };
         case "queued":
             return {
                 tone: "waiting",

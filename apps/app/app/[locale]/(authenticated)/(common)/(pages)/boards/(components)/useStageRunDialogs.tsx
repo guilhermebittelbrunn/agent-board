@@ -42,7 +42,8 @@ export function useStageRunDialogs({
     onCommand: (card: CardDTO, command: CardRunCommand) => void;
     dialogs: ReactNode;
 } {
-    const { triggerMutation, stopMutation } = useBoardCardCrud(boardId);
+    const { triggerMutation, stopMutation, runNowMutation } =
+        useBoardCardCrud(boardId);
     const { data: cycles } = useListBoardCycles(boardId);
     const [triggerRequest, setTriggerRequest] = useState<TriggerRequest | null>(
         null
@@ -85,6 +86,18 @@ export function useStageRunDialogs({
     };
 
     const onCommand = (card: CardDTO, command: CardRunCommand) => {
+        if (command === "run_now") {
+            if (runNowMutation.isPending) {
+                return;
+            }
+            runNowMutation.mutate(card, {
+                onSuccess: () =>
+                    onAnnounce?.(
+                        fillMessage(cardCopy.startedNow, { title: card.title })
+                    ),
+            });
+            return;
+        }
         if (command === "stop") {
             rememberOpener(card);
             setStopCard(card);

@@ -123,6 +123,10 @@ export const sharedUtilsTranslations = {
             CARD_RUN_ACTIVE:
                 "Este card já está rodando uma etapa. Pare a execução ou espere ela terminar.",
             CARD_RUN_NOT_ACTIVE: "Este card não está rodando nenhuma etapa.",
+            CARD_RUN_NOT_WAITING:
+                "Esta etapa já começou ou não está esperando a hora dela.",
+            CARD_RUN_NOT_OWNED:
+                "Só quem disparou a etapa pode rodar agora, porque ela usa a assinatura dessa pessoa.",
             CARD_NOT_IN_PULL_REQUEST_STAGE:
                 "Este card não está na etapa de PR do board.",
             CARD_BRANCH_INVALID:

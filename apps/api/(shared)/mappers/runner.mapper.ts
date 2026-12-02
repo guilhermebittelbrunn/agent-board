@@ -30,6 +30,8 @@ export type RunnerRecord = {
     /** What the runner reported on its last poll; `null` for a runner too old to report it. */
     version: string | null;
     kinds: RunKind[];
+    /** Until when the person's subscription is out of allowance; no run is handed out before it. */
+    usageLimitedUntil: string | null;
     createdAt: string;
     updatedAt: string;
     deletedAt: string | null;
@@ -60,6 +62,7 @@ class RunnerMapper extends Mapper<RunnerFirestoreRow, RunnerRecord> {
             currentRunId: textOrNull(record.currentRunId),
             version: textOrNull(record.version),
             kinds: toKinds(record.kinds),
+            usageLimitedUntil: instantOrNull(record.usageLimitedUntil),
             createdAt: normalizeFirestoreInstant(record.createdAt),
             updatedAt: normalizeFirestoreInstant(record.updatedAt),
             deletedAt: instantOrNull(record.deletedAt),

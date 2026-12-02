@@ -1,7 +1,19 @@
+import { readUsageLimit, type UsageLimit } from "./usage-limit.ts";
+
 export type StreamEvent =
     | { kind: "init"; sessionId: string }
-    | { kind: "assistant"; messageId: string | null; tools: string[] }
-    | { kind: "result"; costUsd: number | null; maxTurnsReached: boolean }
+    | {
+          kind: "assistant";
+          messageId: string | null;
+          tools: string[];
+          usageLimit: UsageLimit | null;
+      }
+    | {
+          kind: "result";
+          costUsd: number | null;
+          maxTurnsReached: boolean;
+          usageLimit: UsageLimit | null;
+      }
     | { kind: "other" };
 
 const asRecord = (value: unknown): Record<string, unknown> | null =>
@@ -17,12 +29,50 @@ function toolNames(message: Record<string, unknown> | null): string[] {
         .map((block) => String(block?.name ?? ""));
 }
 
+function textOf(message: Record<string, unknown> | null): string {
+    const content = Array.isArray(message?.content) ? message.content : [];
+    return content
+        .map(asRecord)
+        .filter((block) => block?.type === "text")
+        .map((block) => String(block?.text ?? ""))
+        .join("\n");
+}
+
+/** The CLI writes its own errors, such as the usage limit, as a synthetic assistant message. */
+function syntheticUsageLimit(
+    record: Record<string, unknown>,
+    message: Record<string, unknown> | null,
+    now: Date
+): UsageLimit | null {
+    const synthetic =
+        message?.model === "<synthetic>" || record.error === "rate_limit";
+    return synthetic ? readUsageLimit(textOf(message), now) : null;
+}
+
+function resultEvent(record: Record<string, unknown>, now: Date): StreamEvent {
+    return {
+        kind: "result",
+        costUsd:
+            typeof record.total_cost_usd === "number"
+                ? record.total_cost_usd
+                : null,
+        maxTurnsReached: record.subtype === "error_max_turns",
+        usageLimit:
+            record.is_error === true && typeof record.result === "string"
+                ? readUsageLimit(record.result, now)
+                : null,
+    };
+}
+
 /**
  * One line of `claude -p --output-format stream-json`. Only the main session counts:
  * subagents report with a `parent_tool_use_id`, and the CLI does not count them in its own
  * turn limit either. A line that is not JSON is ignored.
  */
-export function readStreamLine(line: string): StreamEvent | null {
+export function readStreamLine(
+    line: string,
+    now: Date = new Date()
+): StreamEvent | null {
     let parsed: unknown;
     try {
         parsed = JSON.parse(line);
@@ -44,17 +94,11 @@ export function readStreamLine(line: string): StreamEvent | null {
             kind: "assistant",
             messageId: typeof message?.id === "string" ? message.id : null,
             tools: toolNames(message),
+            usageLimit: syntheticUsageLimit(record, message, now),
         };
     }
     if (record.type === "result") {
-        return {
-            kind: "result",
-            costUsd:
-                typeof record.total_cost_usd === "number"
-                    ? record.total_cost_usd
-                    : null,
-            maxTurnsReached: record.subtype === "error_max_turns",
-        };
+        return resultEvent(record, now);
     }
     return { kind: "other" };
 }

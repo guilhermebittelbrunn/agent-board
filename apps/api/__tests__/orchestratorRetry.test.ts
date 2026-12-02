@@ -223,3 +223,88 @@ describe("completeRun after a failed stage", () => {
         expect(appendAgentEventMock).not.toHaveBeenCalled();
     });
 });
+
+describe("completeRun after a usage limit", () => {
+    const now = new Date("2026-11-30T10:00:00.000Z");
+    const TWO_HOURS_MS = 7_200_000;
+    const queuedAfterLimit = () =>
+        finishOnCardMock.mockResolvedValue({
+            ...finished(
+                {
+                    id: "r2",
+                    stageKey: "test",
+                    trigger: "usage_limit",
+                    triggeredBy: { userId: "u1", login: "octo" },
+                },
+                1
+            ),
+            nextNotBefore: new Date(now.getTime() + TWO_HOURS_MS),
+        });
+
+    it("keeps the reset time on the closed run and says when the stage comes back", async () => {
+        queuedAfterLimit();
+        const resetAt = "2026-11-30T11:55:00.000Z";
+
+        await completeRun({
+            board,
+            runId: "r1",
+            outcome: "failed",
+            endReason: "usage_limited",
+            usageResetAt: resetAt,
+            now,
+        });
+
+        expect(finishOnCardMock).toHaveBeenCalledWith(
+            expect.objectContaining({
+                close: expect.objectContaining({
+                    endReason: "usage_limited",
+                    usageResetAt: new Date(resetAt),
+                }),
+            })
+        );
+        expect(appendAgentEventMock).toHaveBeenCalledTimes(1);
+        expect(appendAgentEventMock).toHaveBeenCalledWith(
+            expect.anything(),
+            expect.objectContaining({
+                markdown:
+                    "O limite de uso do Claude acabou. A etapa roda de novo sozinha em 2 h, depois do reset, sem contar como tentativa.",
+            })
+        );
+        expect(ensurePullRequestMock).not.toHaveBeenCalled();
+    });
+
+    it("says the message gave no time when none came", async () => {
+        queuedAfterLimit();
+
+        await completeRun({
+            board,
+            runId: "r1",
+            outcome: "failed",
+            endReason: "usage_limited",
+            now,
+        });
+
+        expect(appendAgentEventMock).toHaveBeenCalledWith(
+            expect.anything(),
+            expect.objectContaining({
+                markdown: expect.stringContaining(
+                    "a mensagem não disse quando volta"
+                ),
+            })
+        );
+    });
+
+    it("writes no wait when the card ends failed", async () => {
+        finishOnCardMock.mockResolvedValue(finished(null, 1));
+
+        await completeRun({
+            board,
+            runId: "r1",
+            outcome: "failed",
+            endReason: "usage_limited",
+            now,
+        });
+
+        expect(appendAgentEventMock).not.toHaveBeenCalled();
+    });
+});
