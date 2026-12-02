@@ -10,7 +10,7 @@ area: [packages/sdk, apps/api, apps/app, packages/internationalization]
 depends_on: []
 contends_on: ["apps/api/(shared)/lib/board-notifications.ts", apps/app/shared/lib/browserNotifications.ts]
 feature: null
-updated: 2026-12-01
+updated: 2026-12-02
 ---
 
 # Notificação push no celular e com a aba fechada
@@ -33,12 +33,12 @@ O desenho já tem a tela de responder perguntas no celular (`MCard` em
 
 ## O que já existe no repo
 
-- `apps/api/(shared)/lib/board-notifications.ts:44-133` cria notificações para os membros ativos, filtradas
+- `apps/api/(shared)/lib/board-notifications.ts:44-163` cria notificações para os membros ativos, filtradas
   pela preferência de cada um; `apps/api/(shared)/lib/notifications.ts:8` e `:34` definem TTL de 90 dias e
   deduplicação por `dedupeKey`.
 - `packages/sdk/src/types/notification/notification.ts:1-12`: dez tipos, entre eles `waiting_input`,
   `stage_failed`, `pr_conflict` e `cycle_finished`.
-- `apps/app/shared/lib/browserNotifications.ts:34-50` mostra notificação do sistema com `new Notification`,
+- `apps/app/shared/lib/browserNotifications.ts:30-48` mostra notificação do sistema com `new Notification`,
   só enquanto a aba está aberta; `apps/app/shared/lib/notifications.ts:12` consulta a contagem a cada 60 s.
 - Opt-in na aba de notificações da conta.
 - **Lacuna:** não há service worker, inscrição de push, manifesto de web app nem envio pelo servidor.

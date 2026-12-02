@@ -144,6 +144,8 @@ export type RunnerJob = {
     maxTurns: number;
     branch: string;
     repository: { owner: string; name: string; baseBranch: string };
+    /** The board's `protectedBranches`: the runner refuses commits on them and pushes to them. */
+    protectedBranches: string[];
     install: string | null;
     deadlineAt: string;
     runToken: string;

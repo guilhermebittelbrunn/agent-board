@@ -49,6 +49,11 @@ const OFFLINE_BLOCK = {
     NEXT_TELEMETRY_DISABLED: "1",
 };
 
+// A one-second poll makes each stage of the fake executor reach the screen in seconds.
+const E2E_APP_BLOCK = {
+    NEXT_PUBLIC_BOARD_REFETCH_MS: "1000",
+};
+
 // Empty rather than absent: Next reads process.env before any .env file, so an empty
 // value is what keeps a real key in the local file from being loaded. The Firebase
 // client also prefers a filled NEXT_PUBLIC_FIREBASE_* config over the emulator one,
@@ -142,7 +147,8 @@ export const buildStackEnv = (
         env,
         emulatorBlock(emulators),
         OFFLINE_BLOCK,
-        crossAppUrls(app, urls)
+        crossAppUrls(app, urls),
+        app === "app" ? E2E_APP_BLOCK : {}
     );
 
     assertEmulatorTarget(app, env);

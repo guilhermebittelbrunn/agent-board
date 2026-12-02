@@ -247,6 +247,8 @@ export const commonBoardsPageTranslations = {
                     stopped: "Parado por {login}.",
                     noRunner:
                         "Nenhum runner seu pegou esta etapa. Inicie o runner e rode de novo.",
+                    runnerLost:
+                        "O runner parou de responder no meio da etapa. Confira se a máquina está ligada e rode de novo.",
                     noCredential:
                         "Você não tem credencial que sirva a {column}. Veja Minhas credenciais.",
                     runnerOutdated:
@@ -647,6 +649,8 @@ export const commonBoardsPageTranslations = {
                     timeout: "Passou do tempo limite da etapa.",
                     no_runner:
                         "Nenhum runner seu pegou a descoberta a tempo. Inicie o runner e comece de novo.",
+                    runner_lost:
+                        "O runner parou de responder no meio da descoberta. Confira se a máquina está ligada e comece de novo.",
                     turn_limit: "A sessão passou do limite de turnos.",
                     agent: "O agente encerrou sem concluir.",
                     stopped: "A descoberta foi parada.",
@@ -1215,13 +1219,17 @@ export const commonBoardsPageTranslations = {
                     title: "Deixar buscando trabalho",
                     why: "Deixe o terminal aberto. O runner consulta o board a cada 30 segundos, e a cada 2 minutos depois de 5 minutos sem trabalho, e só abre conexões de saída. Cada linha do terminal começa com o id que aparece na lista de runners.",
                 },
+                service: {
+                    title: "Deixar rodando sozinho (opcional)",
+                    why: "Instala o runner como serviço do sistema: launchd no macOS, systemd no Linux. Ele sobe sozinho quando você entra na máquina e volta se cair, sem terminal aberto. Com mais de um runner, rode uma vez para cada um com --runner <id>. No Linux, para subir antes do login, rode também loginctl enable-linger.",
+                },
                 parallel: {
                     title: "Mais de uma etapa ao mesmo tempo",
                     why: "Cada runner roda uma etapa por vez, seja de qual board for. Para rodar duas em paralelo, gere outro código, registre de novo e abra um segundo terminal com o mesmo start: ele pega o runner que estiver livre. O list mostra quais estão rodando.",
                 },
                 update: {
                     title: "Atualizar o runner",
-                    why: "Depois de atualizar o clone, instale de novo e reinicie os terminais. Um terminal já aberto segue na versão anterior até ser reiniciado.",
+                    why: "Depois de atualizar o clone, instale de novo e reinicie os terminais. Um terminal já aberto segue na versão anterior até ser reiniciado. Runner instalado como serviço: rode agent-board-runner service install de novo para ele pegar a versão nova.",
                 },
                 generate: "Gerar código",
                 generating: "Gerando…",

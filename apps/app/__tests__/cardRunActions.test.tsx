@@ -216,6 +216,17 @@ describe("cardRunReason", () => {
         ).toBe(boardsDictionary.board.card.runReason.runnerOutdated);
     });
 
+    it("says the runner stopped responding when it lost the stage", () => {
+        expect(
+            reasonOf(
+                runCard("l", {
+                    state: "failed",
+                    lastRun: lastRun({ endReason: "runner_lost" }),
+                })
+            )
+        ).toBe(boardsDictionary.board.card.runReason.runnerLost);
+    });
+
     it("shows the first line of the agent's report when the agent failed", () => {
         expect(
             reasonOf(

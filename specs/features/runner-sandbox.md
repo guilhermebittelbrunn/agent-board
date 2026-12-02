@@ -8,9 +8,9 @@ audience: confianca
 phase: 3
 area: [packages/kanban-contract, apps/runner, apps/api, apps/app, kit]
 depends_on: []
-contends_on: [apps/runner/src/session.ts, packages/kanban-contract/src/boardConfig.ts]
+contends_on: [apps/runner/src/session.ts, packages/kanban-contract/src/boardConfig.ts, packages/kanban-contract/src/runner.ts, packages/kanban-contract/src/run.ts, "apps/api/(shared)/lib/runner/runner-job.ts", kit/.kanban/board.yml]
 feature: null
-updated: 2026-12-01
+updated: 2026-12-02
 ---
 
 # Sessões do runner dentro do sandbox do Claude Code
@@ -36,13 +36,15 @@ runner esteja registrado, até alguém revogar.
 
 ## O que já existe no repo
 
-- `apps/runner/src/session.ts:107-147`: monta os argumentos do `claude -p`; não passa `--settings`.
-- `apps/runner/src/session.ts:46-64` (`boardModeTools`): libera só o push da branch do card e o merge da base;
+- `apps/runner/src/session.ts:109-152`: monta os argumentos do `claude -p`; desde a `protected-branch-guard` passa
+  `--settings` com um `settings.json` por run (`run-job.ts:318-340`, `session.ts:308-325`), onde a chave `sandbox`
+  pode entrar.
+- `apps/runner/src/session.ts:47-65` (`boardModeTools`): libera só o push da branch do card e o merge da base;
   `:135-147` soma a lista `permissions.allow` do repositório.
 - `apps/runner/src/session.ts:153-172` (`buildAgentEnv`): remove `kbl_` do ambiente; o comentário diz que "the
   agent gets the run's token, never the runner's".
 - `apps/runner/src/credentials.ts:42-56`: grava o token do runner em arquivo com modo 0600, do mesmo usuário.
-- `apps/runner/src/cli.ts:164`: a opção que pula as permissões desliga todas as checagens.
+- `apps/runner/src/cli.ts:164-166`: a opção que pula as permissões desliga todas as checagens.
 - `packages/kanban-contract/src/boardConfig.ts:113-177`: o `board.yml` não tem nada sobre sandbox ou rede.
 - **Lacuna:** nenhum isolamento de sistema de arquivos ou de rede nas sessões do runner.
 

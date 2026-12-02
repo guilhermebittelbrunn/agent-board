@@ -51,7 +51,7 @@ export const POST = requireRunnerApi<RunRouteParams>(async (req, ctx) => {
     }
     const { run } = finished;
     if (finished.recorded) {
-        if (run.kind === "card") {
+        if (run.kind === "card" && run.endReason !== "runner_lost") {
             await cardEventRepository.appendAgentEvent(
                 { id: run.cardId },
                 {

@@ -10,11 +10,16 @@ import { logEvent } from "@repo/shared/utils/helpers/log";
 import type { BoardMemberRecord } from "@/(shared)/mappers/board-member.mapper";
 import type { CardRecord } from "@/(shared)/mappers/card.mapper";
 import type { CycleRecord } from "@/(shared)/mappers/cycle.mapper";
+import type { RunnerRecord } from "@/(shared)/mappers/runner.mapper";
 import { boardRepository } from "@/(shared)/repositories/board.repository";
 import { boardMemberRepository } from "@/(shared)/repositories/board-member.repository";
 import { cardRepository } from "@/(shared)/repositories/card.repository";
 import { discoveryRepository } from "@/(shared)/repositories/discovery.repository";
-import type { FinishResult } from "@/(shared)/repositories/run.repository";
+import {
+    type FinishResult,
+    runRepository,
+} from "@/(shared)/repositories/run.repository";
+import { runnerRepository } from "@/(shared)/repositories/runner.repository";
 import { userRepository } from "@/(shared)/repositories/user.repository";
 import { emitNotificationQuietly } from "./notifications";
 
@@ -30,6 +35,8 @@ export type BoardNotificationDraft = {
     dedupeKey: string;
     card?: NotifiedCard;
     params?: Record<string, NotificationParamValue>;
+    /** Only these members, when present; the board's audience and each one's preferences still apply. */
+    recipientIds?: readonly string[];
 };
 
 type Audience = {
@@ -121,7 +128,11 @@ export async function emitBoardNotifications(
     const writes = drafts.flatMap((draft) => {
         const params = paramsFor(audience.board, draft);
         return audience.recipients
-            .filter((profile) => preferences.get(profile.id)?.[draft.type])
+            .filter(
+                (profile) =>
+                    (draft.recipientIds?.includes(profile.id) ?? true) &&
+                    preferences.get(profile.id)?.[draft.type]
+            )
             .map((profile) => ({
                 userId: profile.id,
                 type: draft.type,
@@ -231,6 +242,50 @@ export function stageResultDrafts(input: {
     return drafts;
 }
 
+const MS_PER_HOUR = 3_600_000;
+const RUNNER_OFFLINE_NOTICE_WINDOW_HOURS = 6;
+
+/** One notice per board, person and window, so a cycle stalled overnight is not one notice per stage. */
+export const RUNNER_OFFLINE_NOTICE_WINDOW_MS =
+    RUNNER_OFFLINE_NOTICE_WINDOW_HOURS * MS_PER_HOUR;
+
+export const runnerOfflineDedupeKey = (boardId: string, now: Date): string =>
+    `${boardId}_${Math.floor(now.getTime() / RUNNER_OFFLINE_NOTICE_WINDOW_MS)}`;
+
+const lastSeenRunner = (runners: RunnerRecord[]): RunnerRecord | null =>
+    runners.reduce<RunnerRecord | null>(
+        (latest, runner) =>
+            latest === null || runner.lastSeenAt > latest.lastSeenAt
+                ? runner
+                : latest,
+        null
+    );
+
+/** Only whoever triggered the run hears it: only their own runner could have taken it. */
+async function runnerOfflineDraft(input: {
+    board: Pick<BoardDTO, "id">;
+    card: NotifiedCard & Pick<CardRecord, "lastRun">;
+    runId: string;
+    now: Date;
+}): Promise<BoardNotificationDraft | null> {
+    const { lastRun } = input.card;
+    if (lastRun?.id !== input.runId || lastRun.endReason !== "no_runner") {
+        return null;
+    }
+    const run = await runRepository.findById(input.runId);
+    if (run === null) {
+        return null;
+    }
+    const runners = await runnerRepository.listByUser(run.triggeredBy.userId);
+    return {
+        type: "runner_offline",
+        dedupeKey: runnerOfflineDedupeKey(input.board.id, input.now),
+        card: { ...input.card, stageKey: lastRun.stageKey },
+        recipientIds: [run.triggeredBy.userId],
+        params: { runnerName: lastSeenRunner(runners)?.name ?? null },
+    };
+}
+
 /**
  * Called once per finished card run. Reads the card as the run left it (its `lastRun` says
  * which stage ran), then the board's audience once for every notice the run produced.
@@ -242,23 +297,39 @@ export function notifyStageResult(input: {
     runId: string;
     outcome: StageOutcome;
     result: Extract<FinishResult, { ignored: false }>;
+    now?: Date;
 }): Promise<void> {
     return quietly("stage_finished", async () => {
+        const now = input.now ?? new Date();
         const card = await cardRepository.findById(input.result.cardId);
         if (card === null) {
             return;
         }
+        const offline = await runnerOfflineDraft({
+            board: input.board,
+            card,
+            runId: input.runId,
+            now,
+        }).catch((error: unknown) => {
+            logEvent("notifications", "board-emit-failed", {
+                type: "runner_offline",
+                reason: error instanceof Error ? error.name : "unknown",
+            });
+            return null;
+        });
+        const drafts = stageResultDrafts({
+            board: input.board,
+            card,
+            runId: input.runId,
+            outcome: input.outcome,
+            retries: input.result.retries,
+            retried: input.result.next?.trigger === "retry",
+            maxStageRetries: input.maxStageRetries,
+        });
         await emitBoardNotifications(
             input.board,
-            stageResultDrafts({
-                board: input.board,
-                card,
-                runId: input.runId,
-                outcome: input.outcome,
-                retries: input.result.retries,
-                retried: input.result.next?.trigger === "retry",
-                maxStageRetries: input.maxStageRetries,
-            })
+            offline === null ? drafts : [...drafts, offline],
+            now
         );
     });
 }

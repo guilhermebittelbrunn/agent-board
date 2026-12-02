@@ -7,6 +7,8 @@ const {
     findCardMock,
     findDiscoveryMock,
     emitOnceMock,
+    findRunMock,
+    listRunnersMock,
 } = vi.hoisted(() => ({
     findBoardMock: vi.fn(),
     listMembersMock: vi.fn(),
@@ -14,6 +16,8 @@ const {
     findCardMock: vi.fn(),
     findDiscoveryMock: vi.fn(),
     emitOnceMock: vi.fn(),
+    findRunMock: vi.fn(),
+    listRunnersMock: vi.fn(),
 }));
 
 vi.mock("@/(shared)/repositories/board.repository", () => ({
@@ -29,7 +33,10 @@ vi.mock("@/(shared)/repositories/card.repository", () => ({
     cardRepository: { findById: findCardMock },
 }));
 vi.mock("@/(shared)/repositories/run.repository", () => ({
-    runRepository: {},
+    runRepository: { findById: findRunMock },
+}));
+vi.mock("@/(shared)/repositories/runner.repository", () => ({
+    runnerRepository: { listByUser: listRunnersMock },
 }));
 vi.mock("@/(shared)/repositories/discovery.repository", () => ({
     discoveryRepository: { findById: findDiscoveryMock },
@@ -44,6 +51,7 @@ const {
     notifyCycleFinished,
     notifyDiscoveryFinished,
     notifyStageResult,
+    RUNNER_OFFLINE_NOTICE_WINDOW_MS,
     stageResultType,
 } = await import("@/(shared)/lib/board-notifications");
 
@@ -81,6 +89,8 @@ const CARD = {
     state: "failed",
     lastRun: { id: "r1", stageKey: "develop" },
 };
+
+const OFFLINE_NOTICE_ID = /^runner_offline_b1_\d+_u2$/;
 
 const recipientsOf = () =>
     emitOnceMock.mock.calls.map(([record]) => record.userId);
@@ -353,6 +363,178 @@ describe("notifyStageResult", () => {
                 toStageTitle: "Revisão",
                 toLane: "stage",
             },
+        });
+    });
+
+    describe("runner_offline", () => {
+        const NOW = new Date("2026-12-02T03:00:00.000Z");
+        const NO_RUNNER_CARD = {
+            ...CARD,
+            lastRun: { id: "r1", stageKey: "develop", endReason: "no_runner" },
+        };
+        const runner = (name: string, lastSeenAt: string) => ({
+            id: `runner-${name}`,
+            userId: "u2",
+            name,
+            lastSeenAt,
+        });
+
+        const notifyNoRunner = (now = NOW) =>
+            notifyStageResult({
+                board: BOARD,
+                maxStageRetries: 2,
+                runId: "r1",
+                outcome: "failed",
+                result: finished(),
+                now,
+            });
+
+        const offlineWrites = () =>
+            emitOnceMock.mock.calls.filter(
+                ([record]) => record.type === "runner_offline"
+            );
+
+        beforeEach(() => {
+            findCardMock.mockResolvedValue(NO_RUNNER_CARD);
+            findRunMock.mockResolvedValue({
+                id: "r1",
+                triggeredBy: { userId: "u2", login: "octo" },
+            });
+            listRunnersMock.mockResolvedValue([
+                runner("desktop", "2026-12-01T10:00:00.000Z"),
+                runner("macbook", "2026-12-01T22:00:00.000Z"),
+                runner("old", "2026-11-01T10:00:00.000Z"),
+            ]);
+        });
+
+        it("avisa só quem disparou, com o runner visto por último e a coluna que rodou", async () => {
+            await notifyNoRunner();
+
+            const writes = offlineWrites();
+            expect(writes).toHaveLength(1);
+            expect(writes[0]?.[0]).toMatchObject({
+                userId: "u2",
+                params: {
+                    runnerName: "macbook",
+                    cardSlug: "login",
+                    stageTitle: "Desenvolvimento",
+                    boardName: "agent-board",
+                },
+            });
+            expect(listRunnersMock).toHaveBeenCalledWith("u2");
+            expect(
+                typesWritten().filter((t) => t === "stage_failed")
+            ).toHaveLength(2);
+        });
+
+        it("manda runnerName nulo quando quem disparou não tem runner", async () => {
+            listRunnersMock.mockResolvedValue([]);
+
+            await notifyNoRunner();
+
+            expect(offlineWrites()[0]?.[0].params.runnerName).toBeNull();
+        });
+
+        it("usa a mesma chave dentro da janela e outra na seguinte", async () => {
+            const windowStart = new Date(
+                Math.floor(NOW.getTime() / RUNNER_OFFLINE_NOTICE_WINDOW_MS) *
+                    RUNNER_OFFLINE_NOTICE_WINDOW_MS
+            );
+            await notifyNoRunner(windowStart);
+            await notifyNoRunner(
+                new Date(
+                    windowStart.getTime() + RUNNER_OFFLINE_NOTICE_WINDOW_MS - 1
+                )
+            );
+            await notifyNoRunner(
+                new Date(
+                    windowStart.getTime() + RUNNER_OFFLINE_NOTICE_WINDOW_MS
+                )
+            );
+
+            const ids = offlineWrites().map(([, id]) => id);
+            expect(ids[0]).toBe(ids[1]);
+            expect(ids[2]).not.toBe(ids[0]);
+            expect(ids[0]).toMatch(OFFLINE_NOTICE_ID);
+        });
+
+        it.each(["timeout", "runner_lost", null])(
+            "não lê run nem runner quando a execução terminou com %s",
+            async (endReason) => {
+                findCardMock.mockResolvedValue({
+                    ...CARD,
+                    lastRun: { id: "r1", stageKey: "develop", endReason },
+                });
+
+                await notifyNoRunner();
+
+                expect(findRunMock).not.toHaveBeenCalled();
+                expect(listRunnersMock).not.toHaveBeenCalled();
+                expect(offlineWrites()).toHaveLength(0);
+            }
+        );
+
+        it("ignora um lastRun de outra execução", async () => {
+            findCardMock.mockResolvedValue({
+                ...NO_RUNNER_CARD,
+                lastRun: { ...NO_RUNNER_CARD.lastRun, id: "r0" },
+            });
+
+            await notifyNoRunner();
+
+            expect(findRunMock).not.toHaveBeenCalled();
+            expect(offlineWrites()).toHaveLength(0);
+        });
+
+        it("não avisa quem disparou e já saiu do board", async () => {
+            listMembersMock.mockResolvedValue([
+                member("u1"),
+                member("u2", { status: "removed" }),
+            ]);
+
+            await notifyNoRunner();
+
+            expect(offlineWrites()).toHaveLength(0);
+            expect(recipientsOf()).toEqual(["u1"]);
+        });
+
+        it("respeita a preferência desligada de quem disparou", async () => {
+            givenProfiles((id) =>
+                id === "u2" ? { runner_offline: false } : undefined
+            );
+
+            await notifyNoRunner();
+
+            expect(offlineWrites()).toHaveLength(0);
+        });
+
+        it("segue com stage_failed quando a execução sumiu", async () => {
+            findRunMock.mockResolvedValue(null);
+
+            await notifyNoRunner();
+
+            expect(listRunnersMock).not.toHaveBeenCalled();
+            expect(offlineWrites()).toHaveLength(0);
+            expect(typesWritten()).toEqual(["stage_failed", "stage_failed"]);
+        });
+
+        it("segue com stage_failed quando a leitura da execução falha", async () => {
+            findRunMock.mockRejectedValue(new Error("RESOURCE_EXHAUSTED"));
+
+            await notifyNoRunner();
+
+            expect(listRunnersMock).not.toHaveBeenCalled();
+            expect(offlineWrites()).toHaveLength(0);
+            expect(typesWritten()).toEqual(["stage_failed", "stage_failed"]);
+        });
+
+        it("segue com stage_failed quando a leitura dos runners falha", async () => {
+            listRunnersMock.mockRejectedValue(new Error("RESOURCE_EXHAUSTED"));
+
+            await notifyNoRunner();
+
+            expect(offlineWrites()).toHaveLength(0);
+            expect(typesWritten()).toEqual(["stage_failed", "stage_failed"]);
         });
     });
 

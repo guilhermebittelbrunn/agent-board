@@ -23,6 +23,7 @@ type NotificationParams = NotificationDTO["params"];
 
 const LEVELS: Record<NotificationType, NotificationLevel> = {
     stage_failed: "error",
+    runner_offline: "warning",
     stage_finished: "info",
     waiting_input: "warning",
     card_moved: "info",
@@ -84,6 +85,7 @@ function displayParams(
         ...params,
         stageTitle: textParam(params, "stageTitle") ?? copy.unknownStage,
         toStageTitle: textParam(params, "toStageTitle") ?? laneTitle,
+        runnerName: textParam(params, "runnerName") ?? copy.unknownRunner,
     };
 }
 

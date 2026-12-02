@@ -99,6 +99,7 @@ const run = (overrides: Partial<RunRecord> = {}): RunRecord => ({
     finishedAt: null,
     sessionUrl: null,
     turns: null,
+    lastHeartbeatAt: null,
     runnerId: null,
     claimedAt: null,
     runnerFinishedAt: null,

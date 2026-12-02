@@ -1,5 +1,6 @@
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import { logEvent } from "@repo/shared/utils/helpers/log";
+import { isFirestoreQuotaError } from "@/(shared)/infra/firestore-errors";
 import { withFirestoreQuota } from "@/(shared)/lib/firestore-quota";
 import { githubWebhookSecret } from "@/(shared)/lib/github/github-app-config";
 import { githubAppNotConfiguredResponse } from "@/(shared)/lib/github/github-errors";
@@ -10,6 +11,7 @@ import {
     isPullRequestWebhook,
 } from "@/(shared)/lib/pull-request/pull-request-webhook";
 import { readCappedBody } from "@/(shared)/lib/read-capped-body";
+import { webhookDeliveryRepository } from "@/(shared)/repositories/webhook-delivery.repository";
 import { env } from "@/env";
 
 /**
@@ -28,6 +30,78 @@ function parseJson(body: Buffer): unknown {
     } catch {
         return;
     }
+}
+
+/**
+ * A failed check answers 503 like a failed card write, so the delivery stays redeliverable
+ * instead of risking a second agent run; quota errors keep their own 503.
+ */
+async function wasProcessed(
+    delivery: string,
+    event: string
+): Promise<boolean | "check-failed"> {
+    try {
+        return await webhookDeliveryRepository.isProcessed(delivery);
+    } catch (error) {
+        if (isFirestoreQuotaError(error)) {
+            throw error;
+        }
+        logEvent("github", "webhook-delivery-check-failed", {
+            event,
+            delivery,
+        });
+        return "check-failed";
+    }
+}
+
+async function recordDelivery(delivery: string, event: string): Promise<void> {
+    try {
+        await webhookDeliveryRepository.markProcessed({
+            id: delivery,
+            event,
+            now: new Date(),
+        });
+    } catch {
+        logEvent("github", "webhook-delivery-record-failed", {
+            event,
+            delivery,
+        });
+    }
+}
+
+/** Answers a `Response` when the delivery stops here, or whether it changed a card. */
+async function handlePullRequestDelivery(
+    event: string,
+    payload: unknown,
+    delivery: string | null
+): Promise<Response | boolean> {
+    const processed = delivery ? await wasProcessed(delivery, event) : false;
+    if (processed === "check-failed") {
+        return errorResponse(
+            "GITHUB_WEBHOOK_PROCESSING_FAILED",
+            HTTP_STATUS.SERVICE_UNAVAILABLE
+        );
+    }
+    if (processed) {
+        logEvent("github", "webhook-delivery-repeated", { event, delivery });
+        return Response.json({ data: { handled: false, repeated: true } });
+    }
+
+    const result = await handlePullRequestWebhook(event, payload, {
+        delivery,
+    });
+    if (!result.ok) {
+        logEvent("github", "webhook-pull-request-refused", {
+            event,
+            delivery,
+            code: result.code,
+        });
+        return errorResponse(result.code, result.status);
+    }
+    if (result.handled && delivery) {
+        await recordDelivery(delivery, event);
+    }
+    return result.handled;
 }
 
 export const POST = withFirestoreQuota(async (req: Request) => {
@@ -76,18 +150,15 @@ export const POST = withFirestoreQuota(async (req: Request) => {
 
     let handled = outcome.handled;
     if (!handled && isPullRequestWebhook(event)) {
-        const result = await handlePullRequestWebhook(event, payload, {
-            delivery,
-        });
-        if (!result.ok) {
-            logEvent("github", "webhook-pull-request-refused", {
-                event,
-                delivery,
-                code: result.code,
-            });
-            return errorResponse(result.code, result.status);
+        const result = await handlePullRequestDelivery(
+            event,
+            payload,
+            delivery
+        );
+        if (result instanceof Response) {
+            return result;
         }
-        handled = result.handled;
+        handled = result;
     }
 
     logEvent("github", "webhook-received", {

@@ -56,6 +56,8 @@ export type RunRecord = {
     finishedAt: string | null;
     sessionUrl: string | null;
     turns: number | null;
+    /** The last heartbeat of the runner on this run; `null` before the first one. */
+    lastHeartbeatAt: string | null;
     /** The local runner that claimed the run; heartbeat and finish check it. */
     runnerId: string | null;
     claimedAt: string | null;
@@ -107,6 +109,7 @@ export function newRunDocument(
         finishedAt: null,
         sessionUrl: null,
         turns: null,
+        lastHeartbeatAt: null,
         runnerId: null,
         claimedAt: null,
         runnerFinishedAt: null,
@@ -193,6 +196,7 @@ class RunMapper extends Mapper<RunFirestoreRow, RunRecord> {
             finishedAt: instantOrNull(record.finishedAt),
             sessionUrl: textOrNull(record.sessionUrl),
             turns: typeof record.turns === "number" ? record.turns : null,
+            lastHeartbeatAt: instantOrNull(record.lastHeartbeatAt),
             runnerId: textOrNull(record.runnerId),
             claimedAt: instantOrNull(record.claimedAt),
             runnerFinishedAt: instantOrNull(record.runnerFinishedAt),
