@@ -29,7 +29,7 @@ export function storeDetailOpenMode(mode: DetailOpenMode): void {
     try {
         window.localStorage.setItem(STORAGE_KEY, mode);
     } catch {
-        // Storage can be blocked; the mode then lasts only until the next change event.
+        // Storage can be blocked (private mode); the mode then stays on the default.
     }
     window.dispatchEvent(new Event(CHANGE_EVENT));
 }

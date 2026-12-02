@@ -41,10 +41,9 @@ export function BoardDetailOverlayProvider({
 
     const open = useCallback(
         (target: DetailTarget, href: string) => {
-            const state = {
-                ...window.history.state,
-                boardDetail: { target, href },
-            };
+            // Next.js only syncs usePathname for entries without its own `__NA` flag, so
+            // spreading the current state would leave the router on the previous URL.
+            const state = { boardDetail: { target, href } };
             if (overlayRef.current) {
                 window.history.replaceState(state, "", href);
             } else {

@@ -18,7 +18,6 @@ import {
 } from "@repo/design-system/components/ui/sheet";
 import { getDictionary } from "@repo/internationalization/client";
 import { Maximize2Icon, XIcon } from "lucide-react";
-import Link from "next/link";
 import { type ReactNode, useRef } from "react";
 import { useDetailOpenMode } from "@/shared/lib/detailOpenPreference";
 import { CardDetailClient } from "../(pages)/[id]/cards/[slug]/CardDetailClient";
@@ -81,13 +80,13 @@ function OverlayToolbar({
                 }}
             />
             <div className="flex items-center gap-1">
-                <Link
+                <a
                     className={buttonVariants({ size: "sm", variant: "ghost" })}
                     href={href}
                 >
                     <Maximize2Icon aria-hidden className="size-3.5" />
                     {modeCopy.openFullPage}
-                </Link>
+                </a>
                 <Button
                     aria-label={modeCopy.close}
                     onClick={onClose}
@@ -127,7 +126,11 @@ export function DetailOverlay({
     );
     const body: ReactNode = (
         <div className="min-h-0 flex-1 overflow-y-auto p-4 md:p-6">
-            <OverlayBody boardId={boardId} overlay={overlay} />
+            <OverlayBody
+                boardId={boardId}
+                key={overlay.href}
+                overlay={overlay}
+            />
         </div>
     );
 
