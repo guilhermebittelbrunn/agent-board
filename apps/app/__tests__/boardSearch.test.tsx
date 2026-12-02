@@ -6,6 +6,7 @@ import {
     screen,
     waitFor,
 } from "@testing-library/react";
+import { useState } from "react";
 import {
     afterEach,
     beforeAll,
@@ -368,5 +369,76 @@ describe("board search", () => {
                 expect.stringContaining("/boards/b1/cards/busca-no-board")
             )
         );
+    });
+});
+
+describe("board search focus", () => {
+    it("returns focus to the trigger after Escape", async () => {
+        draw(false);
+        const trigger = screen.getByRole("button", {
+            name: searchCopy.triggerAria,
+        });
+        trigger.focus();
+
+        fireEvent.click(trigger);
+        const dialog = await screen.findByRole("dialog");
+        fireEvent.keyDown(dialog, { key: "Escape" });
+
+        await waitFor(() => expect(document.activeElement).toBe(trigger));
+    });
+
+    it("returns focus to the element focused when the shortcut opened the search", async () => {
+        render(
+            <>
+                <button type="button">Outro controle</button>
+                <BoardSearchProvider boardId="b1" isApplePlatform={false}>
+                    <BoardSearchTrigger boardsDictionary={boardsDictionary} />
+                </BoardSearchProvider>
+            </>
+        );
+        const other = screen.getByRole("button", { name: "Outro controle" });
+        other.focus();
+
+        press({ ctrlKey: true });
+        await screen.findByRole("dialog");
+        press({ ctrlKey: true });
+
+        await waitFor(() => expect(document.activeElement).toBe(other));
+    });
+
+    it("closes without error when the previously focused element was removed", async () => {
+        const Harness = () => {
+            const [showEphemeral, setShowEphemeral] = useState(true);
+            return (
+                <>
+                    {showEphemeral ? (
+                        <button type="button">Efêmero</button>
+                    ) : null}
+                    <button
+                        onClick={() => setShowEphemeral(false)}
+                        type="button"
+                    >
+                        Remover
+                    </button>
+                    <BoardSearchProvider boardId="b1" isApplePlatform={false}>
+                        <BoardSearchTrigger
+                            boardsDictionary={boardsDictionary}
+                        />
+                    </BoardSearchProvider>
+                </>
+            );
+        };
+        render(<Harness />);
+        const ephemeral = screen.getByRole("button", { name: "Efêmero" });
+        ephemeral.focus();
+        press({ ctrlKey: true });
+        await screen.findByRole("dialog");
+        fireEvent.click(
+            screen.getByRole("button", { name: "Remover", hidden: true })
+        );
+        press({ ctrlKey: true });
+
+        await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+        expect(document.activeElement).not.toBe(ephemeral);
     });
 });
