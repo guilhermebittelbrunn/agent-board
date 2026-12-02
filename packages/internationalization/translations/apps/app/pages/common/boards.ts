@@ -890,7 +890,6 @@ export const commonBoardsPageTranslations = {
             taskOpen: "Pendente",
             tabs: {
                 label: "Seções do card",
-                timeline: "Linha do tempo",
                 spec: "Tarefa",
                 request: "Pedido",
                 artifacts: "Artefatos",
