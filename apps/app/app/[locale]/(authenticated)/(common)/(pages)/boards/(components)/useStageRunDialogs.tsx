@@ -85,6 +85,9 @@ export function useStageRunDialogs({
 
     const onCommand = (card: CardDTO, command: CardRunCommand) => {
         if (command === "run_now") {
+            if (runNowMutation.isPending) {
+                return;
+            }
             runNowMutation.mutate(card, {
                 onSuccess: () =>
                     onAnnounce?.(
