@@ -456,6 +456,46 @@ cadastrar uma tarefa na tela muda a linha da etapa para "Cadastrada", com os qua
 token. Na resposta do `PUT` e no documento `credential/<boardId>__<userId>__<etapa>` do Firestore, nem a URL nem o token
 aparecem em claro.
 
+### Push no celular (spec `web-push-notifications`, 2026-12-02)
+
+**O que fazer:** gerar a chave VAPID uma vez e gravá-la no ambiente da API, no gerenciador de segredos do provedor.
+Não precisa de dependência:
+
+```bash
+node -e "console.log(require('node:crypto').generateKeyPairSync('ec',{namedCurve:'prime256v1'}).privateKey.export({format:'jwk'}).d)"
+```
+
+- [ ] `WEB_PUSH_VAPID_PRIVATE_KEY` na Vercel da API (produção e, se o preview for usar push, preview).
+- [ ] `WEB_PUSH_SUBJECT` com uma URL `https:` do painel ou um `mailto:` de contato, se `NEXT_PUBLIC_APP_URL` não for
+      `https:`. A Apple exige um dos dois no `sub` do token.
+- [ ] Verificação no aparelho, com Android no Chrome e iPhone com o board na Tela de Início (iOS 16.4 ou mais novo):
+      ativar na conta (Notificações), fechar o navegador, fazer um agente chamar `ask` e conferir que o push chega e
+      que o toque abre o card na pergunta. Depois remover o dispositivo na conta e conferir que o próximo push não
+      chega.
+- [ ] No iPhone, confirmar que o login com GitHub funciona dentro do app da Tela de Início (o login abre um popup).
+      Se o popup não voltar ao app, abrir uma spec para login por redirecionamento no modo standalone.
+
+**Por quê:** a API assina cada push com a chave privada (VAPID) e cifra o corpo com as chaves do navegador; a chave
+pública sai da privada e chega ao app pelo `GET /push-subscriptions`. Só um aparelho com serviço de push real prova
+que ele aceita o que a API manda.
+
+**O que acontece sem ela:** a API sobe e o build passa. O boot imprime
+`[push] WEB_PUSH_VAPID_PRIVATE_KEY is not set: push to devices is switched off.` (ou a versão de erro, quando o valor
+não é uma chave P-256 de 32 bytes em base64url). A aba Notificações da conta fica como antes, sem a seção de
+dispositivos, e `POST /push-subscriptions` responde `503 WEB_PUSH_NOT_CONFIGURED`. O sino e o aviso do navegador com a
+aba aberta seguem iguais. No emulador do Firestore vale uma chave de desenvolvimento pública.
+
+**Trocar a chave:** toda inscrição feita com a chave antiga deixa de valer e é apagada no envio seguinte. Cada pessoa
+ativa de novo em cada dispositivo.
+
+**Como verificar:** com a API publicada, `GET /push-subscriptions` devolve `publicKey` com 87 caracteres, e a seção
+"Celular e aba fechada" aparece na conta.
+
+**Reverter:** reverter os commits da feature. A coleção `pushSubscription` fica sem leitor; apagá-la é um script
+avulso.
+
+---
+
 ### API pública para a nuvem (spec `cloud-routines-runner`)
 
 **O que fazer:** publicar a API em HTTPS e gravar a origem pública em `API_PUBLIC_URL` (`https://api.exemplo.dev`,

@@ -56,10 +56,12 @@ continua valendo: **genérico no pacote, específico no app**.
 
 ## Escopo de dados
 
-Registro que é da pessoa (runner, avatar) pertence ao perfil que o criou: o documento grava `userId` (o id
+Registro que é da pessoa (runner, dispositivo inscrito em push, avatar) pertence ao perfil que o criou: o documento grava `userId` (o id
 do documento de perfil, não o uid do Firebase Auth) e o repositório filtra por ele (ex.: `revokeOwned` em
 `runner.repository.ts`). O handler repassa `ctx.profile.id` e responde 404 quando o repositório não acha;
-ele nunca compara ids por conta própria. Fotos e avatar ficam em `uploads/<profileId>/`.
+ele nunca compara ids por conta própria. Fotos e avatar ficam em `uploads/<profileId>/`. A inscrição de push
+(`pushSubscription`) segue o mesmo escopo, com uma exceção: a remoção apaga o documento de fato, sem `deletedAt`,
+porque o endpoint guardado não tem valor de histórico.
 
 O board troca esse escopo por outro: boards, cards e execuções pertencem a um **board**, e quem alcança cada
 um é decidido pelo papel efetivo do membro (o menor entre o papel no board e a permissão no repositório do
