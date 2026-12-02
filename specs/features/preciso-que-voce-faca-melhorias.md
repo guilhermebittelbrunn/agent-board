@@ -19,7 +19,7 @@ updated: 2026-12-02
 > - **O quê:** um pacote de oito ajustes de usabilidade no app. O principal é escolher como abrir o detalhe de uma tarefa, ciclo ou descoberta (página inteira, modal ou painel lateral), com a escolha guardada no navegador. Junto vêm o detalhe reorganizado em abas com a atividade ao lado, links diretos no ciclo e na descoberta, "tarefa" no lugar de "spec" na interface, rascunho preservado no diálogo de nova tarefa, cabeçalho mais enxuto e menu lateral nas telas de configuração e de credenciais.
 > - **Por quê:** hoje todo detalhe troca de página, e voltar ao board custa um clique e a posição da rolagem. O detalhe do card esconde a spec atrás de uma aba e põe a atividade no meio da coluna principal. Fechar o diálogo de nova spec apaga o texto. O cabeçalho repete o nome do board três vezes, e as telas de configuração e de credenciais são uma pilha longa de cartões com muito texto.
 > - **Status:** `proposed` · valor alto · esforço G · time
-> - **Próximo passo:** aguardando as respostas das perguntas em aberto
+> - **Próximo passo:** `/analyze preciso-que-voce-faca-melhorias`
 
 ## Problema
 
@@ -125,8 +125,9 @@ Caminhos relativos a `apps/app/app/[locale]/(authenticated)/(common)/(pages)/boa
 **c) Descoberta**
 
 - [ ] Na lista de propostas decididas, o título de uma proposta aceita também é link para a tarefa, além do selo.
-- [ ] Um controle oculta da lista as propostas aceitas cuja tarefa já saiu de Rascunhos. A definição exata de
-      "já rodou" e o estado inicial do controle dependem da pergunta 4.
+- [ ] Um interruptor "Ocultar tarefas já iniciadas", desligado por padrão, esconde da lista as propostas
+      aceitas cuja tarefa já saiu de Rascunhos. Proposta aceita com tarefa ainda em Rascunhos, proposta
+      recusada e proposta pendente continuam visíveis.
 
 ### 3. "Tarefa" no lugar de "spec"
 
@@ -134,7 +135,8 @@ Caminhos relativos a `apps/app/app/[locale]/(authenticated)/(common)/(pages)/boa
       tabela do ciclo, mensagens de erro (`apiErrors`), toasts e `aria-label`.
 - [ ] Nomes de código, `error.code`, rotas, o `board.yml`, a pasta `specs/` do repositório e os documentos em
       `docs/` não mudam.
-- [ ] O conflito com a coluna "Tarefas" segue a resposta da pergunta 1.
+- [ ] A coluna "Tarefas" mantém o nome. Os textos ligados a ela passam a falar de tarefas aprovadas (por
+      exemplo, a dica "Specs aprovadas, na ordem do board" vira "Tarefas aprovadas, na ordem do board").
 
 ### 4. Rascunho preservado em "Nova tarefa"
 
@@ -151,7 +153,7 @@ Caminhos relativos a `apps/app/app/[locale]/(authenticated)/(common)/(pages)/boa
 - [ ] A navegação entre seções sobe para a barra superior, centralizada, em todas as seções do board.
 - [ ] Na seção Board, uma faixa logo abaixo da barra traz o status do board à esquerda (repositório, base,
       última sincronização, execuções), a busca ao centro e, à direita, Kanban/Lista, Sincronizar e Nova tarefa.
-      O desenho final segue a pergunta 2.
+      As outras seções não têm essa faixa.
 - [ ] Em telas pequenas, a navegação vira um menu compacto na barra superior e a faixa quebra em linhas.
 
 ### 6. Convite de membro
@@ -173,8 +175,8 @@ Caminhos relativos a `apps/app/app/[locale]/(authenticated)/(common)/(pages)/boa
       credenciais de execução, tarefas agendadas).
 - [ ] Parágrafos de ajuda viram frase curta mais um ícone de ajuda; passar o mouse ou focar o ícone mostra o
       texto completo. O mesmo vale para a tela de configuração.
-- [ ] Ícones visuais nos títulos, nas linhas de status e nos botões principais das duas telas. A biblioteca
-      segue a pergunta 3.
+- [ ] Ícones visuais nos títulos, nas linhas de status e nos botões principais das duas telas, todos do
+      `lucide-react`, a biblioteca que o app já usa. O pedido citava `react-icons`; ele não entra.
 
 ### Fora do corte
 
@@ -194,7 +196,7 @@ Caminhos relativos a `apps/app/app/[locale]/(authenticated)/(common)/(pages)/boa
 | `packages/sdk` | Nenhum. `CardDTO`, ciclos e descobertas já trazem o que as telas novas mostram |
 | `apps/api` | Nenhum, salvo se o filtro da descoberta precisar do estado do card e ele não vier no DTO da descoberta. O `/analyze` confere |
 | `apps/app` | Seletor e preferência do modo de detalhe; detalhe aberto como página, modal ou painel; reorganização dos detalhes de tarefa, ciclo e descoberta; rascunho em `localStorage`; cabeçalho e navegação na barra superior; menu lateral e ícones em configuração e credenciais; alinhamento do convite |
-| `packages/design-system` | Possível ajuste no `Sheet` para o painel sem bloquear a tela de trás. Dependência de ícones, se a pergunta 3 decidir pelo `react-icons` |
+| `packages/design-system` | Possível ajuste no `Sheet` para o painel sem bloquear a tela de trás. Nenhuma dependência nova: os ícones vêm do `lucide-react` |
 | `packages/internationalization` | Troca de "spec" por "tarefa" nos textos visíveis; rótulos do seletor de modo, das abas novas, do filtro da descoberta, do menu lateral e das dicas de ajuda |
 | Infra/env | Nenhuma |
 
@@ -215,8 +217,9 @@ Caminhos relativos a `apps/app/app/[locale]/(authenticated)/(common)/(pages)/boa
   ("Nova spec", "specs") quebram e precisam ser atualizados junto.
 - **Atividade com altura máxima.** Em telas baixas, um bloco de conversa curto demais esconde o campo de
   comentário. A altura máxima precisa considerar a altura da janela.
-- **Dependência nova.** Se o `react-icons` entrar, o app passa a ter duas bibliotecas de ícones com estilos
-  diferentes. A pergunta 3 trata disso.
+- **"Tarefa" em dois sentidos.** Com a coluna "Tarefas" mantida, um card em Rascunhos é uma tarefa mas não
+  está em "Tarefas". Os textos em volta da coluna precisam deixar claro que ela guarda as tarefas aprovadas,
+  na ordem do board.
 
 ## Sinais de pronto
 
@@ -228,7 +231,10 @@ Caminhos relativos a `apps/app/app/[locale]/(authenticated)/(common)/(pages)/boa
 - O detalhe de uma tarefa abre na aba Tarefa, com a spec renderizada; a atividade aparece à direita, rolada até a
   mensagem mais recente.
 - Na tabela de progresso de um ciclo, clicar no título de uma linha abre a tarefa no modo escolhido.
-- Nenhum texto visível do app contém "spec" (conferido por busca no dicionário pt-br).
+- Na descoberta, ligar "Ocultar tarefas já iniciadas" tira da lista as propostas aceitas cuja tarefa saiu de
+  Rascunhos; desligado, que é o estado inicial, a lista fica como hoje.
+- Nenhum texto visível do app contém "spec" (conferido por busca no dicionário pt-br), e a coluna continua
+  "Tarefas".
 - Escrever em "Nova tarefa", clicar fora e reabrir mostra o mesmo texto.
 - O nome do board não aparece mais como título grande nas seções; a navegação entre seções está na barra
   superior.
@@ -251,13 +257,11 @@ Caminhos relativos a `apps/app/app/[locale]/(authenticated)/(common)/(pages)/boa
 
 ## Perguntas em aberto
 
-1. **"Tarefa" e a coluna "Tarefas".** Com a troca, um card em Rascunhos também é "tarefa", mas a coluna
-   "Tarefas" é só a fila das aprovadas. **Recomendação:** renomear a coluna para "Fila". Afeta os itens 3 e 5 e
-   os sinais de pronto.
-2. **Desenho do cabeçalho.** **Recomendação:** navegação entre seções centralizada na barra superior em todas as
-   seções; na seção Board, uma faixa abaixo com status à esquerda, busca ao centro e botões à direita. Afeta o
-   item 5.
-3. **Biblioteca de ícones.** O pedido cita `react-icons`, mas o app já usa `lucide-react` em todas as telas.
-   **Recomendação:** ficar com o `lucide-react`, sem dependência nova e com um traço só. Afeta os itens 7 e 8.
-4. **Filtro da descoberta.** **Recomendação:** um interruptor "Ocultar tarefas já iniciadas", desligado por
-   padrão, que esconde as propostas aceitas cuja tarefa saiu de Rascunhos. Afeta o item 2c.
+Nenhuma. As quatro perguntas da primeira rodada foram respondidas no card em 2026-12-02:
+
+1. **Coluna "Tarefas":** mantém o nome; não vira "Fila". Aplicado no item 3 e nos riscos.
+2. **Cabeçalho:** navegação entre seções na barra superior, em todas as seções, e a faixa de status, busca e
+   botões só na seção Board. Aplicado no item 5.
+3. **Ícones:** `lucide-react`, sem dependência nova. Aplicado no item 8 e no impacto por camada.
+4. **Filtro da descoberta:** "já rodou" quer dizer que a tarefa saiu de Rascunhos; o interruptor começa
+   desligado. Aplicado no item 2c.
