@@ -8,7 +8,7 @@ audience: time
 phase: 2
 area: [apps/app, packages/internationalization, apps/api]
 depends_on: []
-contends_on: ["apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/BoardCardItem.tsx", "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/CardTurnBadge.tsx", "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/draftCardStatus.ts"]
+contends_on: ["apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/BoardCardItem.tsx", "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/CardTurnBadge.tsx", "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/draftCardStatus.ts", "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/TriggerStageDialog.tsx"]
 feature: null
 updated: 2026-12-02
 ---
@@ -16,10 +16,10 @@ updated: 2026-12-02
 # Ícone de quem age no selo de status e selo de ciclo nos cards pendentes
 
 > **Resumo**
-> - **O quê:** o selo de status de cada card ganha um ícone de robô quando a vez é da IA ("Escrevendo", "Rodando em…", "Na fila") e um ícone de pessoa quando a vez é sua ("Sua vez", "Aguardando você", "Spec pronta"). Cards que um ciclo ainda vai rodar passam a mostrar o selo de ciclo antes de a etapa disparar.
+> - **O quê:** o selo de status de cada card ganha um ícone de robô quando a vez é da IA ("Escrevendo", "Rodando em…", "Na fila") e um ícone de pessoa quando a vez é sua ("Sua vez", "Aguardando você", "Spec pronta"). Cards de um ciclo ativo que ainda não começaram mostram o selo "Ciclo · na fila", e disparar um deles à mão pede confirmação.
 > - **Por quê:** hoje a pessoa separa "o que eu preciso fazer" de "o que eu estou esperando" lendo o texto e a cor de cada selo. E o card que está na fila de um ciclo parece um card solto em Tarefas, então dá para dispará-lo à mão e derrubar o item no ciclo.
 > - **Status:** `proposed` · valor médio · esforço M · time
-> - **Próximo passo:** aguardando as respostas em "Perguntas em aberto"
+> - **Próximo passo:** `/analyze melhorar-os-elementos-visuais-no`
 
 ## Problema
 
@@ -58,6 +58,10 @@ etapa num card que já tinha passado dela.
   `CARD_RUN_ACTIVE` quando o card já tem execução ativa e não confere se o card ainda está em Tarefas.
 - `apps/app/.../boards/(hooks)/useListBoardCycles.tsx` — lista os ciclos do board; hoje só as telas de ciclo e a
   busca usam, a página do board não.
+- `packages/kanban-contract/src/cycle.ts:8` — o ciclo está ativo em `queued` ou `running`; cada item tem estado
+  próprio, e `pending` é o item que ainda não começou.
+- `apps/app/.../boards/(components)/useStageRunDialogs.tsx:26` — todo disparo de etapa, pelo board ou pelo detalhe
+  do card, já passa por uma confirmação (`TriggerStageDialog`). O aviso de ciclo entra nesse diálogo.
 - **Lacuna:** nenhum selo diz de quem é a vez por forma, só por cor e texto. O card pendente de um ciclo não tem
   marca nenhuma (achado A16 do [`AUDIT.md`](../reference/AUDIT.md#achados-e-pendências) e tarefa direta 3 do
   [`BACKLOG.md`](../BACKLOG.md#tarefas-diretas)). Esta spec absorve os dois.
@@ -74,17 +78,22 @@ etapa num card que já tinha passado dela.
 
 - [ ] O selo de status mostra um ícone de robô quando a vez é da IA: "Rodando" / "Rodando em <runner>" no board e
   "Escrevendo" nos Rascunhos. Os estados de espera da IA ("Na fila", "Esperando runner", "Nova tentativa em…")
-  seguem a resposta da pergunta 1.
+  trocam o relógio pelo robô: é a IA que vai agir, e você só espera.
 - [ ] O selo de status mostra um ícone de pessoa quando a vez é sua: "Sua vez" e "Falhou" no board, "Aguardando
   você", "Spec pronta" e "Falhou" nos Rascunhos.
 - [ ] "Parado" (ninguém tem a vez) e os selos de Concluído continuam sem ícone.
 - [ ] O ícone aparece em todo lugar que desenha o selo de status: colunas, modo lista, detalhe do card, detalhe do
   rascunho e tabela de progresso do ciclo. Cor, ponto e texto atuais ficam como estão.
 - [ ] O ícone é decorativo para leitor de tela (`aria-hidden`); o texto do selo já diz o estado.
-- [ ] O card que está num ciclo ativo e ainda não começou mostra o selo de ciclo, com o alcance da pergunta 2 e o
-  texto da pergunta 3.
-- [ ] O selo de ciclo leva à página do ciclo (`/boards/<id>/cycles/<cycleId>`).
-- [ ] Disparar à mão um card que está na fila de um ciclo segue a resposta da pergunta 4.
+- [ ] Todo card cujo item está `pending` num ciclo ativo (`queued` ou `running`) mostra o selo "Ciclo · na fila",
+  inclusive quando o ciclo inteiro está na fila atrás de outro. O card que o ciclo já está rodando continua com o
+  selo "Ciclo" de hoje.
+- [ ] O selo de ciclo leva à página do ciclo (`/boards/<id>/cycles/<cycleId>`), nos dois textos.
+- [ ] O selo "Ciclo · na fila" some quando o item deixa de estar pendente: começou, foi pulado ou o ciclo parou ou
+  terminou.
+- [ ] Disparar à mão um card que está na fila de um ciclo mostra, no diálogo de confirmação do disparo, um aviso de
+  que a spec está na fila daquele ciclo e que rodar agora a tira do fluxo dele. A pessoa pode confirmar mesmo
+  assim; a API não bloqueia o disparo.
 - [ ] Textos novos no dicionário pt-br.
 
 ### Fora do corte
@@ -99,8 +108,8 @@ etapa num card que já tinha passado dela.
 |--------|---------|
 | `packages/kanban-contract` | Nenhuma regra nova de vez: `cardTurn` continua sendo a fonte. Se a API passar a marcar o card pendente, o tipo do card ganha o campo. |
 | `packages/sdk` | Só se o card ganhar o campo de ciclo pendente. |
-| `apps/api` | Depende da forma de levar "spec num ciclo ativo" ao card: ou a página do board lê os ciclos ativos (sem mudança na API), ou a API marca o card ao criar o ciclo e desmarca ao terminar. Com a pergunta 4 respondida como "a API recusa", entra um `error.code` novo no disparo. O `/analyze` escolhe. |
-| `apps/app` | `CardTurnBadge`, `CardStateBadge`, `draftStatusBadge` e os três pontos que desenham selo de rascunho; `CycleBadge` no `BoardCardItem` e no modo lista; diálogo de disparo, se a pergunta 4 pedir aviso. |
+| `apps/api` | Depende da forma de levar "spec pendente num ciclo ativo" ao card: ou a página do board lê os ciclos ativos (sem mudança na API), ou a API marca o card ao criar o ciclo e desmarca quando o item sai de `pending`. O `/analyze` escolhe. Nenhum `error.code` novo: o disparo manual não é bloqueado. |
+| `apps/app` | `CardTurnBadge`, `CardStateBadge`, `draftStatusBadge` e os três pontos que desenham selo de rascunho; `CycleBadge` no `BoardCardItem` e no modo lista; aviso no `TriggerStageDialog`. |
 | Infra/env | Nenhuma. |
 
 ## Riscos e trade-offs
@@ -109,27 +118,33 @@ etapa num card que já tinha passado dela.
   ícone tira mais alguns pixels do nome do runner.
 - Se a página do board ler os ciclos para descobrir os pendentes, é uma consulta a mais por carregamento do board.
   Marcar o card na API evita isso, mas cria um estado que precisa ser limpo quando o ciclo para, termina ou pula o item.
-- O selo de ciclo sem bloqueio não impede o disparo manual: só avisa. O item continua podendo falhar no ciclo se a
-  pessoa ignorar o selo.
+- O disparo manual não é bloqueado, só avisado. Se a pessoa confirmar, o item ainda pode falhar no ciclo
+  (`CARD_RUN_ACTIVE`) ou rodar a primeira etapa de novo. A escolha foi deixar a decisão com quem dispara; tirar a
+  spec do ciclo pelo card fica para a fatia 2 da [`cycle-runs`](cycle-runs.md).
 
 ## Sinais de pronto
 
 - Numa coluna com cards rodando e cards esperando resposta, dá para separar os dois grupos olhando só os ícones, em
   tema claro e escuro.
 - Nos Rascunhos, "Escrevendo" tem robô e "Aguardando você" e "Spec pronta" têm pessoa.
-- Com um ciclo de três specs e `concurrency: 1`, as três mostram o selo de ciclo desde a criação do ciclo, e o selo
-  some de cada uma quando o item sai do ciclo.
-- Disparar à mão uma spec pendente de ciclo tem o comportamento escolhido na pergunta 4, coberto por teste.
+- Nos estados de espera da IA ("Na fila", "Esperando runner", "Nova tentativa em…"), o relógio deu lugar ao robô.
+- Com um ciclo de três specs e `concurrency: 1`, a primeira mostra "Ciclo" e as outras duas "Ciclo · na fila" desde a
+  criação do ciclo. Cada uma troca para "Ciclo" quando começa, e o selo de pendente some se o item for pulado ou o
+  ciclo parar.
+- Um segundo ciclo criado enquanto o primeiro roda também marca as specs dele com "Ciclo · na fila".
+- Disparar à mão uma spec pendente de ciclo mostra o aviso no diálogo de confirmação, e confirmar dispara a etapa
+  normalmente. Coberto por teste.
+
+## Decisões
+
+Respondidas no card em 2026-12-02:
+
+1. **Ícone nos estados de espera da IA:** robô no lugar do relógio.
+2. **Alcance do selo de ciclo:** todo card pendente de um ciclo ativo, inclusive de ciclo que está na fila atrás de
+   outro.
+3. **Texto do selo:** "Ciclo · na fila" para o que ainda não começou e "Ciclo" para o que já roda.
+4. **Disparo manual de card pendente de ciclo:** o diálogo de disparo avisa e pede confirmação; a API não bloqueia.
 
 ## Perguntas em aberto
 
-1. **Ícone nos estados de espera da IA** ("Na fila", "Esperando runner", "Nova tentativa em…"), que hoje usam relógio.
-   **Recomendação:** trocar o relógio pelo robô, porque é a IA que vai agir e você só espera. Afeta o primeiro item do
-   corte e os "Sinais de pronto".
-2. **Alcance do selo de ciclo.** **Recomendação:** todo card de ciclo ativo que ainda não começou, inclusive os de um
-   ciclo que está na fila atrás de outro. Afeta o sexto item do corte, o impacto na `apps/api` e os "Sinais de pronto".
-3. **Texto do selo para quem ainda não começou.** **Recomendação:** "Ciclo · na fila" para o pendente e "Ciclo" para
-   o que já roda, para diferenciar o que está programado do que está rodando. Afeta o sexto item do corte e o i18n.
-4. **Disparo manual de card pendente de ciclo.** **Recomendação:** o diálogo de disparo avisa que a spec está na fila
-   de um ciclo e pede confirmação; a API não bloqueia. Afeta o oitavo item do corte, o impacto na `apps/api` e os
-   "Riscos".
+Nenhuma.
