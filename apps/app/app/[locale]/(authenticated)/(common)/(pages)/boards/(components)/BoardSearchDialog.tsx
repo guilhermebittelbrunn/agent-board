@@ -174,6 +174,7 @@ function BoardSearchResults({
     return (
         <Command
             className="**:data-[slot=command-input-wrapper]:h-12 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground [&_[cmdk-group]]:px-2 [&_[cmdk-input]]:h-12 [&_[cmdk-item]]:px-2 [&_[cmdk-item]]:py-2.5"
+            label={searchCopy.dialogTitle}
             shouldFilter={false}
         >
             <CommandInput
@@ -181,12 +182,15 @@ function BoardSearchResults({
                 placeholder={searchCopy.placeholder}
                 value={query}
             />
-            <CommandList className="max-h-[min(60dvh,420px)]">
-                {status ? (
-                    <output className="py-6 text-center text-muted-foreground text-sm">
-                        {status}
-                    </output>
-                ) : null}
+            {status ? (
+                <output className="block py-6 text-center text-muted-foreground text-sm">
+                    {status}
+                </output>
+            ) : null}
+            <CommandList
+                className="max-h-[min(60dvh,420px)]"
+                label={searchCopy.resultsLabel}
+            >
                 {groups.map((group) =>
                     group.items.length > 0 ? (
                         <CommandGroup heading={group.heading} key={group.key}>
@@ -220,12 +224,12 @@ function BoardSearchResults({
                         </CommandGroup>
                     ) : null
                 )}
-                {hasError ? (
-                    <output className="px-3 py-3 text-muted-foreground text-xs">
-                        {searchCopy.partialError}
-                    </output>
-                ) : null}
             </CommandList>
+            {hasError ? (
+                <output className="block px-3 py-3 text-muted-foreground text-xs">
+                    {searchCopy.partialError}
+                </output>
+            ) : null}
         </Command>
     );
 }
