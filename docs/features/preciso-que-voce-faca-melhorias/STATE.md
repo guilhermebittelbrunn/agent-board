@@ -5,7 +5,7 @@ task: -
 spec: preciso-que-voce-faca-melhorias
 branch: feat/preciso-que-voce-faca-melhorias
 epic: -
-updated: 2026-12-02 16:34
+updated: 2026-12-02 17:12
 ---
 
 # Pipeline: usabilidade do board, detalhe em modal ou painel e "tarefa" no lugar de "spec"
@@ -14,7 +14,7 @@ updated: 2026-12-02 16:34
 |---------|---------|------------------|-----------------|------------------|
 | analyze | done    | 2026-12-02 16:05 | analyze/plan.md | Cinco fatias (A: textos, rascunho, Convidar; B: cabeçalho; C: detalhes; D: modo de abrir; E: menu lateral) numa PR; modo de detalhe por `history.pushState` com provider no layout de `[id]`; só `apps/app`, i18n e uma prop opcional no `Sheet` |
 | develop | done    | 2026-12-02 16:34 | develop/handoff.md | Fatias A, C, D e E entregues; B parcial (nome do board sai do título; navegação na barra superior pendente) |
-| review  | pending | -                | -               | -                |
+| review  | done    | 2026-12-02 17:12 | review/review.md | needs_rework: overlay fechava logo ao abrir (corrigido em `80f1bb12`); itens 5 (navegação na barra superior) e 8 (ajuda curta em duas seções de Credenciais) faltam e voltam ao /develop |
 | test    | pending | -                | -               | -                |
 | observe | pending | -                | -               | - (opcional)     |
 
