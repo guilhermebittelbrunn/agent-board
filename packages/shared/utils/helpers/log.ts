@@ -4,6 +4,7 @@
  */
 export type LogScope =
     | "account"
+    | "activity-log"
     | "agent"
     | "auth"
     | "credential"
