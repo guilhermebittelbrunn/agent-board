@@ -88,3 +88,12 @@ Não subi app nem browser. Nenhum smoke local.
 - Sem teste de `BoardSectionNav` com o gatilho (os testes existentes mockam a navegação).
 - Sem teste do `layout.tsx` (Server Component com `headers()`); coberto só pela função pura.
 - Sem teste de teclado dentro da lista (`Enter`, setas), que depende do `cmdk` real e do `scrollIntoView`.
+
+## Retrabalho: foco depois do Esc
+
+O `/test` mostrou que fechar a busca com `Esc` deixava o foco no `body` quando ela foi aberta pelo gatilho.
+`BoardSearchDialog.tsx` agora guarda o elemento focado em `onOpenAutoFocus` e o devolve em
+`onCloseAutoFocus`, se ele ainda estiver no documento.
+
+- Medido: `pnpm --filter app typecheck`, `pnpm check` e `pnpm --filter app test` (1117 testes) passam.
+- A verificar no `/test`: o foco volta ao botão ou à lupa depois do `Esc` e depois de escolher um resultado.
