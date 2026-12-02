@@ -1,5 +1,9 @@
 import type { BoardsDictionary } from "./boardConfigIssueMessage";
-import { type BoardScreenColumn, isRemovedStage } from "./groupCardsByColumn";
+import {
+    type BoardScreenColumn,
+    isNotReadyColumn,
+    isRemovedStage,
+} from "./groupCardsByColumn";
 
 export function boardColumnTitle(
     column: BoardScreenColumn,
@@ -8,6 +12,9 @@ export function boardColumnTitle(
     const columnsCopy = boardsDictionary.board.columns;
     if (isRemovedStage(column)) {
         return columnsCopy.removedStage;
+    }
+    if (isNotReadyColumn(column)) {
+        return boardsDictionary.board.notReady.title;
     }
     if (column.lane === "drafts") {
         return columnsCopy.drafts;

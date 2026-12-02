@@ -1,5 +1,9 @@
+import { execFile } from "node:child_process";
 import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { chmod, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 import { createRunnerApi, registerRunner } from "./api.ts";
 import {
@@ -23,6 +27,21 @@ import { acquireRunnerLock, runnerHolder } from "./lock.ts";
 import { IDLE_AFTER_MS, IDLE_POLL_MS, POLL_MS, pollForWork } from "./poll.ts";
 import type { AgentCommand } from "./run-job.ts";
 import { reportLeftovers } from "./run-job.ts";
+import {
+    type ExecResult,
+    installService,
+    pickServiceCredential,
+    SERVICE_RUNNER_ID,
+    type ServiceDeps,
+    type ServicePick,
+    type ServicePlatform,
+    type ServiceReport,
+    type ServiceTarget,
+    serviceFile,
+    servicePlatform,
+    serviceStatus,
+    uninstallService,
+} from "./service.ts";
 import type { AgentPermissions } from "./session.ts";
 import { killAgentsNow } from "./supervisor.ts";
 
@@ -51,10 +70,21 @@ export type RegisterOptions = {
 
 export type ListOptions = { command: "list"; home: string };
 
+export const SERVICE_ACTIONS = ["install", "uninstall", "status"] as const;
+
+export type ServiceOptions = {
+    command: "service";
+    action: (typeof SERVICE_ACTIONS)[number];
+    home: string;
+    /** Id, id prefix or name; required for install and uninstall when the machine has several runners. */
+    runner: string | null;
+};
+
 export type ParsedArgs =
     | StartOptions
     | RegisterOptions
     | ListOptions
+    | ServiceOptions
     | { command: "version" }
     | { command: "error"; message: string };
 
@@ -77,9 +107,11 @@ export const USAGE = [
     `                           [--repo-base <url>] [--keep-worktrees] [${SKIP_PERMISSIONS_FLAG}]`,
     "                           [--agent-command <cmd>]",
     "  agent-board-runner list [--home <dir>]",
+    "  agent-board-runner service install|uninstall|status [--runner <id|nome>] [--home <dir>]",
     "  agent-board-runner version",
     "",
     "Cada register adiciona um runner nesta máquina; cada start, num terminal novo, roda o próximo livre.",
+    "service install deixa um runner rodando como serviço do sistema (launchd no macOS, systemd no Linux).",
 ].join("\n");
 
 const error = (message: string): ParsedArgs => ({ command: "error", message });
@@ -182,6 +214,20 @@ export function parseArgs(
     if (command === "list") {
         return { command: "list", home };
     }
+    if (command === "service") {
+        const action = SERVICE_ACTIONS.find((known) => known === positional[0]);
+        if (action === undefined) {
+            return error(
+                "use service install, service uninstall ou service status"
+            );
+        }
+        return {
+            command: "service",
+            action,
+            home,
+            runner: flags.text("--runner") ?? null,
+        };
+    }
     if (command === "version" || command === "--version") {
         return { command: "version" };
     }
@@ -217,13 +263,12 @@ export function createSay(runnerId: string | null) {
 
 const say = createSay(null);
 
+const versionFile = () => path.join(import.meta.dirname, "..", "VERSION");
+
 /** Written by install-bin next to the installed copy; a run from the checkout has none. */
 export function runnerVersion(): string {
     try {
-        return readFileSync(
-            path.join(import.meta.dirname, "..", "VERSION"),
-            "utf8"
-        ).trim();
+        return readFileSync(versionFile(), "utf8").trim();
     } catch {
         return "rodando do checkout (pnpm --filter runner cli)";
     }
@@ -340,21 +385,22 @@ async function start(options: StartOptions): Promise<number> {
         log,
     });
     const controller = new AbortController();
-    process.on(
-        "SIGINT",
-        createInterruptHandler({
-            onFirst: () => {
-                log(
-                    "encerrando; uma etapa em andamento vai ser reportada como interrompida (Ctrl+C de novo sai na hora)"
-                );
-                controller.abort();
-            },
-            onForce: () => {
-                killAgentsNow();
-                process.exit(EXIT_INTERRUPTED);
-            },
-        })
-    );
+    const onInterrupt = createInterruptHandler({
+        onFirst: () => {
+            log(
+                "encerrando; uma etapa em andamento vai ser reportada como interrompida (Ctrl+C de novo sai na hora)"
+            );
+            controller.abort();
+        },
+        onForce: () => {
+            killAgentsNow();
+            process.exit(EXIT_INTERRUPTED);
+        },
+    });
+    process.on("SIGINT", onInterrupt);
+    // launchd and systemd stop a service with SIGTERM. Without this handler Node dies at once and
+    // the agent, in its own process group, outlives the runner holding the run's token.
+    process.on("SIGTERM", onInterrupt);
     log(
         `buscando trabalho em ${config.apiUrl} a cada ${options.pollIntervalMs / MS_PER_SECOND} s (${IDLE_POLL_MS / MS_PER_SECOND} s depois de ${IDLE_AFTER_MS / MS_PER_SECOND / SECONDS_PER_MINUTE} min sem trabalho)`
     );
@@ -387,6 +433,176 @@ async function start(options: StartOptions): Promise<number> {
     return 0;
 }
 
+const SERVICE_PICK_REFUSAL: Record<
+    Extract<ServicePick, { ok: false }>["reason"],
+    string
+> = {
+    ...PICK_REFUSAL,
+    needs_runner:
+        'esta máquina tem mais de um runner; informe qual com --runner <id|nome> (veja "agent-board-runner list")',
+};
+
+const SERVICE_FILE_MODE = 0o644;
+
+function execQuietly(file: string, args: string[]): Promise<ExecResult> {
+    return new Promise((resolve) => {
+        execFile(
+            file,
+            args,
+            { encoding: "utf8" },
+            (failure, stdout, stderr) => {
+                const exitCode =
+                    typeof failure?.code === "number" ? failure.code : 1;
+                resolve({
+                    code: failure === null ? 0 : exitCode,
+                    stdout,
+                    stderr: stderr || (failure?.message ?? ""),
+                });
+            }
+        );
+    });
+}
+
+function systemServiceDeps(home: string): ServiceDeps {
+    return {
+        exec: execQuietly,
+        readFile: (file) => readFile(file, "utf8").catch(() => null),
+        writeFile: async (file, content) => {
+            // launchd refuses an agent whose plist others can write; 0644 is what it expects.
+            await writeFile(file, content, { mode: SERVICE_FILE_MODE });
+            await chmod(file, SERVICE_FILE_MODE);
+        },
+        rm: (file) => rm(file, { force: true }),
+        mkdir: async (dir, mode) => {
+            await mkdir(dir, { recursive: true, mode });
+        },
+        exists: existsSync,
+        holder: (runnerId) => runnerHolder(home, runnerId),
+        sleep: (ms) => sleep(ms),
+        uid: process.getuid?.() ?? 0,
+        user: os.userInfo().username,
+        homedir: os.homedir(),
+        xdgConfigHome: process.env.XDG_CONFIG_HOME,
+    };
+}
+
+const targetOf = (
+    platform: ServicePlatform,
+    home: string,
+    credential: Pick<RunnerConfig, "runnerId" | "name">
+): ServiceTarget => ({
+    platform,
+    home,
+    runnerId: credential.runnerId,
+    runnerName: credential.name,
+});
+
+const printReport = (report: ServiceReport): number => {
+    for (const line of report.lines) {
+        say(line);
+    }
+    return report.ok ? 0 : 1;
+};
+
+async function serviceStatusOfAll(
+    platform: ServicePlatform,
+    options: ServiceOptions,
+    credentials: RunnerConfig[],
+    deps: ServiceDeps
+): Promise<number> {
+    if (credentials.length === 0) {
+        say(`nenhum runner registrado em ${options.home}`);
+        return 0;
+    }
+    for (const credential of credentials) {
+        printReport(
+            await serviceStatus(
+                targetOf(platform, options.home, credential),
+                deps
+            )
+        );
+    }
+    return 0;
+}
+
+/**
+ * A revoked runner loses its credential on its next start, but its service is still there,
+ * restarting; the id the person reads in the service name is enough to remove it.
+ */
+function orphanTarget(
+    platform: ServicePlatform,
+    options: ServiceOptions,
+    credentials: RunnerConfig[],
+    deps: ServiceDeps
+): ServiceTarget | null {
+    const wanted = options.runner;
+    if (
+        options.action !== "uninstall" ||
+        wanted === null ||
+        !SERVICE_RUNNER_ID.test(wanted) ||
+        credentials.some(
+            (credential) =>
+                shortRunnerId(credential.runnerId) === shortRunnerId(wanted)
+        )
+    ) {
+        return null;
+    }
+    const target = targetOf(platform, options.home, {
+        runnerId: wanted,
+        name: wanted,
+    });
+    return deps.exists(serviceFile(target, deps)) ? target : null;
+}
+
+async function service(options: ServiceOptions): Promise<number> {
+    const platform = servicePlatform(process.platform);
+    if (platform === null) {
+        say("service só existe no macOS e no Linux");
+        return 1;
+    }
+    const deps = systemServiceDeps(options.home);
+    const credentials = await listCredentials(options.home);
+    if (options.action === "status" && options.runner === null) {
+        return serviceStatusOfAll(platform, options, credentials, deps);
+    }
+    const pick = pickServiceCredential(credentials, options.runner);
+    if (!pick.ok) {
+        const orphan =
+            pick.reason === "not_found" || pick.reason === "none"
+                ? orphanTarget(platform, options, credentials, deps)
+                : null;
+        if (orphan !== null) {
+            return printReport(await uninstallService(orphan, deps));
+        }
+        say(SERVICE_PICK_REFUSAL[pick.reason]);
+        return 1;
+    }
+    const target = targetOf(platform, options.home, pick.credential);
+    if (options.action === "status") {
+        return printReport(await serviceStatus(target, deps));
+    }
+    if (options.action === "uninstall") {
+        return printReport(await uninstallService(target, deps));
+    }
+    if (!existsSync(versionFile())) {
+        say(
+            "o serviço precisa da cópia instalada do runner, não do checkout: rode pnpm --filter runner install-bin e depois agent-board-runner service install"
+        );
+        return 1;
+    }
+    return printReport(
+        await installService(
+            {
+                ...target,
+                nodePath: process.execPath,
+                cliPath: path.join(import.meta.dirname, "cli.ts"),
+                pathEnv: process.env.PATH ?? "/usr/bin:/bin",
+            },
+            deps
+        )
+    );
+}
+
 export function main(argv: string[]): Promise<number> {
     const parsed = parseArgs(argv);
     if (parsed.command === "error") {
@@ -399,6 +615,9 @@ export function main(argv: string[]): Promise<number> {
     }
     if (parsed.command === "register") {
         return register(parsed);
+    }
+    if (parsed.command === "service") {
+        return service(parsed);
     }
     return parsed.command === "list" ? list(parsed) : start(parsed);
 }

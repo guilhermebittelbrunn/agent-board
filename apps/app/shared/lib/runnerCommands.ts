@@ -6,6 +6,7 @@
 export const RUNNER_SETUP_COMMANDS = {
     install: "pnpm install && pnpm --filter runner install-bin",
     start: "agent-board-runner start",
+    service: "agent-board-runner service install",
     list: "agent-board-runner list",
     update: "git pull && pnpm install && pnpm --filter runner install-bin",
 } as const;

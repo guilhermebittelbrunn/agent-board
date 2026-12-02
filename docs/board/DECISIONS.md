@@ -111,7 +111,7 @@ preview. Os dois têm mitigação barata se entrarem desde o MVP.
 | Risco | Mitigação |
 |-------|-----------|
 | Tarefas agendadas e Managed Agents estão em preview/beta; a API pode mudar | Cada executor atrás de um adapter; o board não depende de nenhum deles |
-| Agente sem supervisão commita onde não deve | Hook `PreToolUse` de branch protegida, ruleset no GitHub, nunca merge automático, limite de turnos por etapa |
+| Agente sem supervisão commita onde não deve | O runner passa a toda sessão, por `--settings`, um hook `PreToolUse` que recusa commit em branch protegida, envio para ela e envio forçado, com a lista `protectedBranches` do `board.yml`; vale também com `--dangerously-skip-permissions` e avisa o card. O mesmo `--settings` fixa `disableAllHooks: false`, então os hooks que o repositório desligou voltam a rodar nessas sessões. O hook lê texto e deixa passar quando falha (alias, `sh -c`, arquivo de configuração ilegível), por isso o ruleset no GitHub continua sendo a proteção do lado do servidor. Além disso, nunca merge automático e limite de turnos por etapa |
 | Injeção de prompt via spec, comentário de PR ou ClickUp | Conteúdo do card tratado como dado; o disparo leva só campos esperados (card, slug, etapa); as tarefas agendadas já marcam o texto do disparo como não confiável |
 | Loop review ↔ develop queimando tokens | No máximo duas voltas; na terceira o card para em *aguardando você*; limite de turnos por etapa |
 | Cards em paralelo conflitando (i18n, lockfile) | Limite WIP por coluna e rebase antes do review |

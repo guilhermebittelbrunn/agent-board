@@ -76,6 +76,11 @@ export const commonAccountPageTranslations = {
                     label: "Etapa falhou",
                     description: "Uma etapa terminou em falha e o card parou.",
                 },
+                runner_offline: {
+                    label: "Runner fora do ar",
+                    description:
+                        "Uma etapa que você disparou ficou sem runner para rodar.",
+                },
                 waiting_input: {
                     label: "Agente com perguntas",
                     description: "Um agente espera a sua resposta.",

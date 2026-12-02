@@ -1,4 +1,5 @@
 import {
+    RUN_HEARTBEAT_LOST_MS,
     RUNNER_CLAIM_GRACE_MS,
     RUNNER_ONLINE_WINDOW_MS,
 } from "@repo/kanban-contract";
@@ -63,5 +64,24 @@ export function findUnclaimed(runs: RunRecord[], now: Date): RunRecord[] {
             run.runnerId === null &&
             run.startedAt !== null &&
             now.getTime() - waitsUntil(run) >= RUNNER_CLAIM_GRACE_MS
+    );
+}
+
+/**
+ * Claimed local runs whose runner stopped sending heartbeats: the machine slept or the process
+ * died. The runner only starts the heartbeat once the agent session is up, after cloning and
+ * installing dependencies, which can take longer than the window; so a run counts as lost only
+ * after its first heartbeat, and the stage deadline covers a runner that dies before it.
+ */
+export function findLost(runs: RunRecord[], now: Date): RunRecord[] {
+    return runs.filter(
+        (run) =>
+            run.active &&
+            run.status === "running" &&
+            run.executor === "local" &&
+            run.runnerId !== null &&
+            run.lastHeartbeatAt !== null &&
+            now.getTime() - Date.parse(run.lastHeartbeatAt) >
+                RUN_HEARTBEAT_LOST_MS
     );
 }

@@ -36,12 +36,16 @@ import {
     type AgentPermissions,
     buildAgentArgs,
     buildAgentEnv,
+    hookSettings,
     mcpConfig,
+    protectedBranchHookCommand,
+    protectedBranchHookConfig,
     readAllowList,
     UPLOAD_COMMAND,
     uploadScript,
     withRunBin,
 } from "./session.ts";
+import { provideStageCommand } from "./stage-command.ts";
 import { type HeartbeatAnswer, superviseAgent } from "./supervisor.ts";
 
 export type AgentCommand = { command: string; args: string[] };
@@ -70,6 +74,10 @@ export type JobResult = {
 
 const COST_DECIMALS = 4;
 const PRIVATE_FILE_MODE = 0o600;
+const PROTECTED_BRANCH_HOOK = path.join(
+    import.meta.dirname,
+    "protected-branch-hook.ts"
+);
 const PRIVATE_EXECUTABLE_MODE = 0o700;
 const MS_PER_SECOND = 1000;
 const SECONDS_PER_MINUTE = 60;
@@ -268,6 +276,28 @@ async function resolvePermissions(
     return { mode: "acceptEdits", allow };
 }
 
+async function logStageCommand(
+    job: RunnerJob,
+    ctx: JobContext,
+    worktreeDir: string
+): Promise<void> {
+    const base = job.repository.baseBranch;
+    const source = await provideStageCommand({
+        worktreeDir,
+        command: job.command,
+        baseBranch: base,
+    });
+    if (source === "base") {
+        ctx.log(
+            `${job.command} não existe na branch ${job.branch}; a sessão usa o de origin/${base}`
+        );
+    } else if (source === "missing") {
+        ctx.log(
+            `aviso: ${job.command} não existe na branch ${job.branch} nem em origin/${base}; a sessão vai receber o nome como texto livre`
+        );
+    }
+}
+
 async function writeUploadScript(
     job: RunnerJob,
     ctx: JobContext,
@@ -283,6 +313,30 @@ async function writeUploadScript(
     );
     await chmod(file, PRIVATE_EXECUTABLE_MODE);
     return binDir;
+}
+
+/** The protected branch hook's config and the `--settings` file that runs it, both beside `mcp.json`. */
+async function writeHookSettings(
+    job: RunnerJob,
+    ctx: JobContext,
+    dirs: RunDirs
+): Promise<string> {
+    const configFile = path.join(dirs.runDir, "protected-branch.json");
+    await writeFile(
+        configFile,
+        JSON.stringify(protectedBranchHookConfig(job, ctx.apiUrl)),
+        { mode: PRIVATE_FILE_MODE }
+    );
+    const settingsFile = path.join(dirs.runDir, "settings.json");
+    const command = protectedBranchHookCommand(
+        process.execPath,
+        PROTECTED_BRANCH_HOOK,
+        configFile
+    );
+    await writeFile(settingsFile, JSON.stringify(hookSettings(command)), {
+        mode: PRIVATE_FILE_MODE,
+    });
+    return settingsFile;
 }
 
 /** Install, MCP config and the agent session, in the worktree that is already on the branch. */
@@ -321,6 +375,10 @@ async function runSession(
             mode: PRIVATE_FILE_MODE,
         }
     );
+    const settingsFile = await writeHookSettings(job, ctx, dirs);
+    if (job.kind === "card") {
+        await logStageCommand(job, ctx, dirs.worktreeDir);
+    }
     const permissions = await resolvePermissions(ctx, dirs.worktreeDir);
     const activity = createActivityLog(dirs.worktreeDir);
     const sessionStartedAt = Date.now();
@@ -332,7 +390,10 @@ async function runSession(
     let revoked = false;
     const result = await superviseAgent({
         command: ctx.agent.command,
-        args: [...ctx.agent.args, ...buildAgentArgs(job, mcpFile, permissions)],
+        args: [
+            ...ctx.agent.args,
+            ...buildAgentArgs(job, mcpFile, permissions, settingsFile),
+        ],
         cwd: dirs.worktreeDir,
         env,
         maxTurns: job.maxTurns,

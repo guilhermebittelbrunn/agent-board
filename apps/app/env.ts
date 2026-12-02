@@ -19,6 +19,8 @@ export const env = createEnv({
         // bucket and the emulator origin is allowed in the image policy.
         NEXT_PUBLIC_FIREBASE_STORAGE_EMULATOR_HOST: z.string().optional(),
         NEXT_PUBLIC_GA_MEASUREMENT_ID: z.string().optional(),
+        // Only read on the emulator: how often the board polls while a stage runs, in ms.
+        NEXT_PUBLIC_BOARD_REFETCH_MS: z.string().optional(),
     },
     runtimeEnv: {
         NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN:
@@ -31,5 +33,6 @@ export const env = createEnv({
             process.env.NEXT_PUBLIC_FIREBASE_STORAGE_EMULATOR_HOST,
         NEXT_PUBLIC_GA_MEASUREMENT_ID:
             process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID,
+        NEXT_PUBLIC_BOARD_REFETCH_MS: process.env.NEXT_PUBLIC_BOARD_REFETCH_MS,
     },
 });

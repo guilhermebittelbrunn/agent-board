@@ -2,7 +2,10 @@
  * Sends a signed GitHub webhook about a card's pull request to the local API, so the pull
  * request flow can be walked on the emulator without a GitHub App:
  *
- *   node scripts/github-webhook.mjs <boardId> <slug> <event> [--login <login>] [--app <slug>]
+ *   node scripts/github-webhook.mjs <boardId> <slug> <event> [--login <login>] [--app <slug>] [--delivery <id>]
+ *
+ * `--delivery` resends a fixed delivery id, which is how a redelivery from GitHub looks;
+ * without it every call is a new delivery.
  *
  * The API and this script must share GITHUB_WEBHOOK_SECRET; generate one for the session
  * (`export GITHUB_WEBHOOK_SECRET=$(openssl rand -hex 32)`) before starting the API. Only
@@ -18,7 +21,7 @@ import {
 } from "./githubWebhookPayload.mjs";
 
 const USAGE = [
-    "Usage: node scripts/github-webhook.mjs <boardId> <slug> <event> [--login <login>] [--app <slug>]",
+    "Usage: node scripts/github-webhook.mjs <boardId> <slug> <event> [--login <login>] [--app <slug>] [--delivery <id>]",
     `Events: ${WEBHOOK_EVENTS.join(", ")}`,
 ].join("\n");
 
@@ -51,6 +54,7 @@ const option = (name, fallback) => {
 };
 const login = option("--login", "qa-pr-flow");
 const app = option("--app", "github-actions");
+const delivery = option("--delivery", crypto.randomUUID());
 const [boardId, slug, kind] = args;
 if (!(boardId && slug && WEBHOOK_EVENTS.includes(kind))) {
     process.stderr.write(`${USAGE}\n`);
@@ -88,7 +92,7 @@ const response = await fetch(`${apiUrl}/github/webhook`, {
     headers: {
         "content-type": "application/json",
         "x-github-event": event,
-        "x-github-delivery": crypto.randomUUID(),
+        "x-github-delivery": delivery,
         "x-hub-signature-256": signWebhook(payload, secret),
     },
     body: payload,

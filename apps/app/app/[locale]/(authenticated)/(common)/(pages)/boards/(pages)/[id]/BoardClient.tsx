@@ -39,12 +39,13 @@ import {
 } from "../../(components)/CardRunControls";
 import { DraftCardControls } from "../../(components)/DraftCardControls";
 import {
+    hasCardOnBoard as boardHasCard,
     type GroupedBoard,
     groupCardsByColumn,
 } from "../../(components)/groupCardsByColumn";
 import { countRuns } from "../../(components)/hasActiveRun";
 import { NewSpecDialog } from "../../(components)/NewSpecDialog";
-import { NotReadyCards } from "../../(components)/NotReadyCards";
+import type { NotReadyActions } from "../../(components)/NotReadyCards";
 import { useStageRunDialogs } from "../../(components)/useStageRunDialogs";
 import { useBoardCardCrud } from "../../(hooks)/useBoardCardCrud";
 import { useFindBoardById } from "../../(hooks)/useFindBoardById";
@@ -89,9 +90,13 @@ function BoardScreen({
     onApproveSpec,
     onNewDraft,
 }: BoardScreenProps) {
-    const hasCardOnBoard = grouped.columns.some(
-        (column) => column.cards.length > 0
-    );
+    const hasCardOnBoard = boardHasCard(grouped);
+    const notReady: NotReadyActions = {
+        backlog: board.config.backlog,
+        canApprove: canPrioritize,
+        approvingSlug,
+        onApprove: onApproveSpec,
+    };
 
     return (
         <div className="flex w-full min-w-0 flex-col gap-6">
@@ -138,6 +143,7 @@ function BoardScreen({
                         canTrigger={canTrigger && board.executor !== null}
                         cardHref={cardHref}
                         columns={grouped.columns}
+                        notReady={notReady}
                         onMove={onMove}
                         onReorder={onReorder}
                     />
@@ -148,6 +154,7 @@ function BoardScreen({
                         canTrigger={canTrigger && board.executor !== null}
                         cardHref={cardHref}
                         columns={grouped.columns}
+                        notReady={notReady}
                         onMove={onMove}
                         onNewDraft={onNewDraft}
                         onReorder={onReorder}
@@ -182,17 +189,6 @@ function BoardScreen({
                     />
                 )}
             </section>
-            {hasCardOnBoard && grouped.notReady.length > 0 ? (
-                <NotReadyCards
-                    approvingSlug={approvingSlug}
-                    backlog={board.config.backlog}
-                    boardsDictionary={boardsDictionary}
-                    canApprove={canPrioritize}
-                    cardHref={cardHref}
-                    cards={grouped.notReady}
-                    onApprove={onApproveSpec}
-                />
-            ) : null}
         </div>
     );
 }
@@ -353,8 +349,7 @@ export function BoardClient({ initialView }: { initialView: BoardViewMode }) {
         () => (board ? groupCardsByColumn(cards, board.config) : null),
         [board, cards]
     );
-    const hasCardOnBoard =
-        grouped?.columns.some((column) => column.cards.length > 0) ?? false;
+    const hasCardOnBoard = grouped ? boardHasCard(grouped) : false;
     const cardHref = (slug: string) => routes.boards.card(id, slug).url;
     const specDrafts = useSpecDrafts({
         boardId: id,

@@ -22,6 +22,19 @@ function isGitRef(value: string): boolean {
     );
 }
 
+/** An API from before the list does not send it; when it comes, every entry has to be a branch name. */
+function hasSafeProtectedBranches(job: RunnerJob): boolean {
+    const branches: unknown = job.protectedBranches;
+    return (
+        branches === undefined ||
+        (Array.isArray(branches) &&
+            branches.length > 0 &&
+            branches.every(
+                (branch) => typeof branch === "string" && isGitRef(branch)
+            ))
+    );
+}
+
 /** Owner and name become folders under the runner's home, so `.` and `..` are refused. */
 function isRepoPart(value: string): boolean {
     return REPO_PART.test(value) && value !== "." && value !== "..";
@@ -46,6 +59,7 @@ export function isSafeJob(job: RunnerJob): boolean {
         job.maxTurns > 0 &&
         isGitRef(job.branch) &&
         isGitRef(job.repository.baseBranch) &&
+        hasSafeProtectedBranches(job) &&
         isRepoPart(job.repository.owner) &&
         isRepoPart(job.repository.name) &&
         !Number.isNaN(Date.parse(job.deadlineAt)) &&

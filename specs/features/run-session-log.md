@@ -8,9 +8,9 @@ audience: time
 phase: 2
 area: [packages/kanban-contract, packages/sdk, apps/api, apps/runner, apps/app, packages/internationalization]
 depends_on: []
-contends_on: [packages/kanban-contract/src/runner.ts, apps/runner/src/run-job.ts, "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(pages)/[id]/cards/[slug]/CardDetailClient.tsx"]
+contends_on: [packages/kanban-contract/src/runner.ts, apps/runner/src/run-job.ts, "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(pages)/[id]/cards/[slug]/CardDetailClient.tsx", "apps/api/app/(routes)/runner/runs/[runId]/heartbeat/route.ts", apps/runner/src/supervisor.ts]
 feature: null
-updated: 2026-12-01
+updated: 2026-12-02
 ---
 
 # Execuções do card com o registro da sessão do agente
@@ -36,7 +36,8 @@ fica difícil de diagnosticar.
 
 - `apps/runner/src/session.ts:107-147` chama `claude -p` com `--output-format stream-json --verbose`; o
   stream inteiro já passa pelo runner.
-- `apps/runner/src/supervisor.ts:65` e `:108` gravam stdout e stderr em `logs/<runId>.jsonl`, sem rotação e
+- `apps/runner/src/supervisor.ts:65`, `:106` e `:124` gravam stdout e stderr em `logs/<runId>.jsonl`
+  (caminho em `apps/runner/src/run-job.ts:386`), sem rotação e
   sem envio à API.
 - `apps/runner/src/activity.ts` resume a atividade no terminal; `apps/runner/src/turns.ts:49-57` lê
   `total_cost_usd` e só o mostra no terminal.

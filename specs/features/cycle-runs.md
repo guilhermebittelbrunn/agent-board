@@ -10,7 +10,7 @@ area: [packages/kanban-contract, packages/sdk, apps/api, apps/app, kit]
 depends_on: [orchestrator, agent-contract, pr-flow]
 contends_on: [packages/kanban-contract/src/cardState.ts, packages/kanban-contract/src/agentContract.ts]
 feature: cycle-runs
-updated: 2026-11-29
+updated: 2026-12-02
 ---
 
 # Ciclo — levar uma ou várias specs de ponta a ponta
@@ -118,9 +118,9 @@ Fatia 1, conferida no código da branch:
 
 - Novo ciclo com ordem e opções: `cycleOptionsSchema` com `CYCLE_UNTIL`, `CYCLE_ON_FAILURE` e `CYCLE_CONCURRENCY` (`packages/kanban-contract/src/cycle.ts:34-50`), tela `CycleSpecPicker.tsx` e rota `boards/[id]/cycles/route.ts`.
 - Fila de ciclos: status `queued` (`cycle.ts:8-13`) e `advanceCycle` (`cycle.ts:169`).
-- Etapas com `--cycle`: `apps/runner/src/session.ts:32`; `ask` recusado com `AGENT_ASK_IN_CYCLE` (`apps/api/(shared)/lib/agent-contract/agent-tools.ts:132`).
-- `decisions` no `complete_stage`: `agentContract.ts:80`.
-- Aprovação do plano pulada dentro do ciclo: `packages/kanban-contract/src/cardState.ts:104` (opção `cycle` declarada na linha 35).
+- Etapas com `--cycle`: `apps/runner/src/session.ts:35`; `ask` recusado com `AGENT_ASK_IN_CYCLE` (`apps/api/(shared)/lib/agent-contract/agent-tools.ts:135`).
+- `decisions` no `complete_stage`: `agentContract.ts:94`.
+- Aprovação do plano pulada dentro do ciclo: `packages/kanban-contract/src/cardState.ts:103` e `:124` (opção `cycle` declarada na linha 36).
 - Tela do ciclo com andamento, decisões e atividade: `CycleDetailClient.tsx`, `CycleProgressTable.tsx`, `CycleDecisions.tsx`, `CycleActivity.tsx`.
 - Parar o ciclo: `cycles/[cycleId]/stop/route.ts` e `StopCycleDialog.tsx`.
 

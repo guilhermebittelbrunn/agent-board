@@ -1,16 +1,16 @@
 ---
 id: board-e2e-flow
 title: Teste E2E do fluxo principal do board
-status: approved
+status: done
 value: alto
 effort: M
 audience: dx
 phase: 2
-area: [apps/e2e, apps/api]
+area: [apps/e2e, apps/api, apps/app]
 depends_on: []
 contends_on: [.github/workflows/ci.yml]
-feature: null
-updated: 2026-12-01
+feature: board-e2e-flow
+updated: 2026-12-02
 ---
 
 # Teste E2E do fluxo principal do board
@@ -18,8 +18,8 @@ updated: 2026-12-01
 > **Resumo**
 > - **O quê:** uma suíte Playwright que importa um board no emulador, move um card por Análise, Executando, Revisando e Testando com o executor falso, responde uma pergunta, vê uma falha virar nova tentativa e termina em Aguardando PR.
 > - **Por quê:** hoje nenhum teste E2E abre um board. O fluxo que o board existe para fazer só é percorrido à mão, no `/test` de cada feature, e uma regressão em mover ou disparar etapa passa pelo CI verde.
-> - **Status:** `approved` · valor alto · esforço M · dx
-> - **Próximo passo:** `/analyze board-e2e-flow` (aprovada pelo usuário em 2026-12-01)
+> - **Status:** `done` · valor alto · esforço M · dx. Entregue em 2026-12-02 na feature `board-e2e-flow`, branch proposta `test/board-e2e-flow`.
+> - **Próximo passo:** commit e PR da branch. Fica de fora o runner real com o `stub-agent`, que é outra spec.
 
 ## Problema
 
@@ -28,14 +28,14 @@ escuro. Nenhuma toca board, card, etapa, ciclo ou PR. Com quatro PRs mergeadas e
 #28), várias delas mexendo no orquestrador e no card, a única proteção do fluxo inteiro são os testes de rota
 e a passada manual do `analista-qa`, que só percorre o que a feature tocou.
 
-O [`CLAUDE.md`](../../CLAUDE.md) já diz que a suíte E2E é a rede de regressão dos fluxos críticos; o fluxo
+O [`CLAUDE.md`](../../../CLAUDE.md) já diz que a suíte E2E é a rede de regressão dos fluxos críticos; o fluxo
 mais crítico não está nela.
 
 ## O que já existe no repo
 
 - `apps/e2e/tests/`: `signIn.spec.ts`, `githubSignIn.spec.ts`, `accountSettings.spec.ts`, `a11yDark.spec.ts`,
   mais `global.setup.ts`, que zera os emuladores com `apps/api/scripts/seed-emulator.mjs`.
-- `apps/api/(shared)/lib/orchestrator/executor.ts:30-60` e `fake-executor.ts`: no emulador, um executor falso
+- `apps/api/(shared)/lib/orchestrator/executor.ts:65-93` e `fake-executor.ts`: no emulador, um executor falso
   segue um roteiro gravado por card (coleção `fakeExecutorScript`) e escreve na timeline.
 - `apps/api/scripts/fake-executor.mjs`: grava esse roteiro.
 - `apps/api/(shared)/lib/github/github-client.ts:132`: no emulador, o cliente do GitHub é o
@@ -48,20 +48,20 @@ mais crítico não está nela.
 
 ## Referências
 
-- [`docs/review-checklist.md`](../../docs/review-checklist.md) §6 e a regra de ouro 11 do `CLAUDE.md`: a E2E
+- [`docs/review-checklist.md`](../../review-checklist.md) §6 e a regra de ouro 11 do `CLAUDE.md`: a E2E
   confere que o fluxo funciona; tema e layout continuam com o `agent-browser` no `/test`.
 - [Playwright: Best Practices](https://playwright.dev/docs/best-practices) (coletado em 2026-12-01): testar o
   comportamento visível ao usuário e isolar cada teste com o próprio estado.
 
 ## Proposta — corte de MVP
 
-- [ ] Um teste E2E que entra como dono, importa um repositório do cliente falso do GitHub e vê as colunas do
+- [x] Um teste E2E que entra como dono, importa um repositório do cliente falso do GitHub e vê as colunas do
   `board.yml`.
-- [ ] Mover um card de Tarefas para Análise dispara a etapa com o executor falso; o card passa pelas etapas até
+- [x] Mover um card de Tarefas para Análise dispara a etapa com o executor falso; o card passa pelas etapas até
   Aguardando PR, e a timeline mostra o relatório de cada uma.
-- [ ] Um roteiro com `needs_input`: o card mostra a pergunta, a resposta é enviada pela tela e a etapa segue.
-- [ ] Um roteiro com falha: o card mostra a nova tentativa agendada e depois o sucesso.
-- [ ] Um membro `viewer` abre o mesmo board e não vê os controles de disparo.
+- [x] Um roteiro com `needs_input`: o card mostra a pergunta, a resposta é enviada pela tela e a etapa segue.
+- [x] Um roteiro com falha: o card mostra a nova tentativa agendada e depois o sucesso.
+- [x] Um membro `viewer` abre o mesmo board e não vê os controles de disparo.
 
 ### Fora do corte
 
@@ -74,8 +74,8 @@ mais crítico não está nela.
 |--------|---------|
 | `packages/kanban-contract` | Nenhum |
 | `packages/sdk` | Nenhum |
-| `apps/api` | Talvez um seed de board e roteiro do executor falso para o E2E; só no emulador |
-| `apps/app` | Nenhum, salvo seletor acessível que falte |
+| `apps/api` | Comando `due` no script do executor falso, que antecipa a nova tentativa; só no emulador |
+| `apps/app` | Intervalo de polling da tela lido de `NEXT_PUBLIC_BOARD_REFETCH_MS`, só no emulador (ver a nota de entrega) |
 | `apps/e2e` | Specs novas e o setup do board |
 | Infra/env | Tempo do job `e2e` no CI |
 
@@ -94,3 +94,22 @@ mais crítico não está nela.
 
 - Acelerar o tick e o polling no emulador por variável de ambiente? — **recomendação:** sim, só com
   `isEmulated()`, como o executor falso já faz.
+
+## Nota de entrega (2026-12-02)
+
+Conferido no código do working tree pelo `/spec --sync board-e2e-flow`, depois do `/test`.
+
+- Os cinco itens do corte estão em `apps/e2e/tests/boardFlow.spec.ts`: import do `sample-app` com as colunas do
+  `board.yml` (`:113-141`), caminho feliz até Aguardando PR com o relatório de cada etapa (`:143-158`), pergunta
+  respondida pela tela com a resposta na timeline (`:160-198`), `viewer` sem o menu de mover (`:200-227`) e falha
+  com nova tentativa, sem os controles de execução para o `viewer`, até o sucesso (`:229-267`).
+- Apoio: `apps/e2e/support/board.ts`, `fakeExecutor.ts` e `githubSignIn.ts`; comando `due` em
+  `apps/api/scripts/fake-executor.mjs:7-25`; polling da tela em
+  `apps/app/.../boards/(components)/hasActiveRun.ts:5-26`, com 15 s fora do emulador ou sem a variável e mínimo de
+  500 ms; a suíte E2E põe 1000 ms (`apps/e2e/support/stackEnv.ts:54`).
+- `/test`: cinco rodadas verdes seguidas da `boardFlow` (pior caso 143 s, teto de 240 s), suíte E2E 25 de 25, e a
+  quebra proposital de Revisando para Testando derrubou o caminho feliz, como o sinal de pronto pede. Fica sem
+  medir o tempo do job `e2e` no GitHub Actions (teto de 8 min), que só uma run no CI mostra.
+- Deriva, a spec estava errada: a tabela de impacto dizia "Nenhum" para `apps/app`, mas a recomendação da própria
+  spec (acelerar o polling no emulador por variável) mora no app, porque o tick do orquestrador só roda quando a
+  tela lê o board. No `apps/api`, o "seed de board" virou o comando `due`. A tabela acima já mostra o que foi feito.

@@ -1,8 +1,11 @@
+import { globalTranslations } from "@repo/internationalization/translations/global";
 import { parseBoardConfig } from "@repo/kanban-contract";
 import type { CardDTO } from "@repo/sdk/src/types";
 import { describe, expect, it } from "vitest";
+import { boardColumnTitle } from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/boardColumnTitle";
 import {
     groupCardsByColumn,
+    hasCardOnBoard,
     moveTargetOf,
     reorderedSlugs,
 } from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/groupCardsByColumn";
@@ -54,6 +57,9 @@ const card = (slug: string, overrides: Partial<CardDTO> = {}): CardDTO => ({
     ...overrides,
 });
 
+const boardsDictionary =
+    globalTranslations["pt-br"].apps.app.pages.common.boards;
+
 const slugsByColumn = (cards: CardDTO[]) =>
     groupCardsByColumn(cards, config).columns.map(
         ({ column, cards: inColumn }) => [
@@ -80,7 +86,7 @@ describe("groupCardsByColumn", () => {
         ]);
     });
 
-    it("keeps cards that are not ready out of the columns", () => {
+    it("puts the cards that are not ready in a column between Drafts and Tasks", () => {
         const grouped = groupCardsByColumn(
             [
                 card("ready"),
@@ -90,13 +96,44 @@ describe("groupCardsByColumn", () => {
             config
         );
 
+        expect(grouped.columns.map(({ column }) => column.id)).toEqual([
+            "drafts",
+            "not-ready",
+            "tasks",
+            "stage:analyze",
+            "stage:develop",
+            "done",
+        ]);
         expect(grouped.columns[1]?.cards.map((item) => item.slug)).toEqual([
+            "proposed",
+            "orphan",
+        ]);
+        expect(grouped.columns[2]?.cards.map((item) => item.slug)).toEqual([
             "ready",
         ]);
         expect(grouped.notReady.map((item) => item.slug)).toEqual([
             "proposed",
             "orphan",
         ]);
+    });
+
+    it("leaves the not-ready column out when every card is ready", () => {
+        expect(slugsByColumn([card("ready")]).map(([id]) => id)).not.toContain(
+            "not-ready"
+        );
+    });
+
+    it("gives the not-ready column no drop target and the title of the card page", () => {
+        const notReady = groupCardsByColumn(
+            [card("proposed", { ready: false })],
+            config
+        ).columns[1];
+
+        expect(notReady?.column.id).toBe("not-ready");
+        expect(notReady && moveTargetOf(notReady.column)).toBeNull();
+        expect(
+            notReady && boardColumnTitle(notReady.column, boardsDictionary)
+        ).toBe("Não prontas");
     });
 
     it("lists drafts newest first, in a column nobody drops into", () => {
@@ -156,6 +193,26 @@ describe("groupCardsByColumn", () => {
         });
         expect(removed?.cards.map((item) => item.slug)).toEqual(["lost"]);
         expect(removed && moveTargetOf(removed.column)).toBeNull();
+    });
+});
+
+describe("hasCardOnBoard", () => {
+    it("ignores the not-ready column", () => {
+        const onlyNotReady = groupCardsByColumn(
+            [card("proposed", { ready: false })],
+            config
+        );
+
+        expect(hasCardOnBoard(onlyNotReady)).toBe(false);
+    });
+
+    it("is true once a ready card is on the board", () => {
+        const withReady = groupCardsByColumn(
+            [card("proposed", { ready: false }), card("ready")],
+            config
+        );
+
+        expect(hasCardOnBoard(withReady)).toBe(true);
     });
 });
 

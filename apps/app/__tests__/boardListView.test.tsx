@@ -79,6 +79,13 @@ const CARDS = [
     }),
 ];
 
+const notReady = {
+    backlog: { approvableStatus: "proposed", doneStatus: "done" },
+    canApprove: true,
+    approvingSlug: null,
+    onApprove: vi.fn(),
+};
+
 const draw = (canPrioritize = true, canTrigger = true, cards = CARDS) => {
     const onMove = vi.fn();
     const onReorder = vi.fn();
@@ -89,6 +96,7 @@ const draw = (canPrioritize = true, canTrigger = true, cards = CARDS) => {
             canTrigger={canTrigger}
             cardHref={(slug) => `/boards/b/cards/${slug}`}
             columns={groupCardsByColumn(cards, config).columns}
+            notReady={notReady}
             onMove={onMove}
             onReorder={onReorder}
         />
@@ -98,6 +106,9 @@ const draw = (canPrioritize = true, canTrigger = true, cards = CARDS) => {
 
 const LEADING_TEXT = /^[^\d]+/;
 const TASKS_TITLE = /^Tarefas/;
+const NOT_READY_TITLE = /^Não prontas/;
+const WAITING_GROUP = /Aguardando/;
+const SECTIONS_BEFORE_TASKS = 3;
 const DONE_TITLE = /^Concluído/;
 const CARD_MENU_TRIGGER = /^Ações de/;
 
@@ -242,5 +253,55 @@ describe("BoardListView", () => {
         fireEvent.error(screen.getByRole("img"));
 
         expect(screen.queryByRole("img")).toBeNull();
+    });
+});
+
+describe("BoardListView not-ready section", () => {
+    const pending = card("pending", {
+        ready: false,
+        title: "Spec pendente",
+        spec: {
+            path: "specs/pending.md",
+            sha: "x",
+            status: "proposed",
+            ref: null,
+        },
+    });
+
+    it("sits between Drafts and Tasks, open, with the group titles and no row menu", () => {
+        draw(true, true, [pending]);
+
+        const trigger = screen.getByRole("button", { name: NOT_READY_TITLE });
+        expect(trigger.getAttribute("aria-expanded")).toBe("true");
+        expect(
+            screen
+                .getAllByRole("heading", { level: 2 })
+                .map((heading) => heading.textContent?.match(LEADING_TEXT)?.[0])
+                .slice(0, SECTIONS_BEFORE_TASKS)
+        ).toEqual(["Rascunhos", "Não prontas", "Tarefas"]);
+        expect(
+            screen.getByRole("heading", { level: 3, name: WAITING_GROUP })
+        ).toBeTruthy();
+        expect(
+            screen.queryByRole("button", { name: CARD_MENU_TRIGGER })
+        ).toBeNull();
+    });
+
+    it("is absent when every card is ready", () => {
+        draw();
+
+        expect(
+            screen.queryByRole("button", { name: NOT_READY_TITLE })
+        ).toBeNull();
+    });
+
+    it("approves a spec from its row", () => {
+        draw(true, true, [pending]);
+
+        fireEvent.click(
+            screen.getByRole("button", { name: "Aprovar Spec pendente" })
+        );
+
+        expect(notReady.onApprove).toHaveBeenCalledWith(pending);
     });
 });

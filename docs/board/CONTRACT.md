@@ -208,6 +208,10 @@ Regras que o board aplica:
   `no_credential` quando a etapa não aceita o runner local e com `no_runner` quando um runner online serviria. Um
   `run` local que nenhum runner pegou em 4 minutos também termina com `no_runner`. O disparo faz a mesma escolha antes
   de entrar na fila e recusa com `409 RUN_NO_CREDENTIAL_FOR_STAGE` ou `503 RUN_EXECUTOR_UNAVAILABLE`.
+- Um `run` local cujo runner já mandou heartbeat e fica 3 minutos sem mandar outro termina com `runner_lost` e volta
+  para a fila como nova tentativa. Antes do primeiro heartbeat (clone e instalação de dependências) só o prazo da
+  etapa vale. O runner que voltar depois disso recebe `active: false` no heartbeat, e o aviso de fim dele não entra na
+  linha do tempo do card.
 - "Parar" chega à máquina pelo heartbeat, a cada 30 segundos.
 - O `claim` confere o token do runner na própria transação, sobre a mesma leitura do runner; um poll sem trabalho
   custa duas leituras. O runner consulta a cada 30 segundos e passa a 2 minutos depois de 5 minutos sem trabalho.

@@ -23,6 +23,10 @@ export const notificationsTranslations = {
                 title: "Etapa falhou",
                 body: "{cardTitle} parou em {stageTitle} no board {boardName}.",
             },
+            runner_offline: {
+                title: "Runner fora do ar",
+                body: "{cardTitle} esperou um runner em {stageTitle} e nenhum seu estava online, no board {boardName}. Suba {runnerName} com agent-board-runner start, ou deixe ele como serviço com agent-board-runner service install.",
+            },
             stage_finished: {
                 title: "Etapa concluída",
                 body: "{cardTitle} terminou {stageTitle} no board {boardName}.",
@@ -69,5 +73,6 @@ export const notificationsTranslations = {
             body: "Há uma atualização em um dos seus boards.",
         },
         unknownStage: "a etapa",
+        unknownRunner: "o seu runner",
     },
 };

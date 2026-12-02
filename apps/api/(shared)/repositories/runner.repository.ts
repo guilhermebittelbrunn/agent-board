@@ -465,10 +465,18 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
                 if (run === null || run.runnerId !== runner.id) {
                     return { ok: false, code: "RUNNER_RUN_MISMATCH" };
                 }
-                if (run.active) {
-                    transaction.update(ref, { turns, updatedAt: now });
+                if (!run.active) {
+                    return { ok: true, run: { ...run, turns } };
                 }
-                return { ok: true, run: { ...run, turns } };
+                transaction.update(ref, {
+                    turns,
+                    lastHeartbeatAt: now,
+                    updatedAt: now,
+                });
+                return {
+                    ok: true,
+                    run: { ...run, turns, lastHeartbeatAt: now.toISOString() },
+                };
             }
         );
     }

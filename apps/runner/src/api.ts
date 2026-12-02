@@ -86,10 +86,17 @@ export function registerRunner(
     });
 }
 
-/** What the runner tells the board on every poll, so it only gets the runs it knows how to run. */
+export const MAX_VERSION_LENGTH = 100;
+
+/**
+ * What the runner tells the board on every poll, so it only gets the runs it knows how to run.
+ * The board refuses the whole claim when the version is longer than it accepts, and a version
+ * installed from a branch with a long name gets there.
+ */
 export function claimRequest(version: string | null): RunnerClaimRequest {
+    const sent = version?.trim().slice(0, MAX_VERSION_LENGTH).trim() ?? "";
     return {
-        ...(version === null ? {} : { version }),
+        ...(sent === "" ? {} : { version: sent }),
         kinds: [...RUN_KINDS] as RunKind[],
     };
 }

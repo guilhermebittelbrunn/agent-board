@@ -45,6 +45,7 @@ describe("RunnerRegistrationPanel", () => {
             registerCopy.install,
             registerCopy.registerStep,
             registerCopy.startStep,
+            registerCopy.service,
             registerCopy.parallel,
             registerCopy.update,
         ]) {
@@ -55,6 +56,9 @@ describe("RunnerRegistrationPanel", () => {
             screen.getByText("pnpm install && pnpm --filter runner install-bin")
         ).toBeTruthy();
         expect(screen.getByText("agent-board-runner start")).toBeTruthy();
+        expect(
+            screen.getByText("agent-board-runner service install")
+        ).toBeTruthy();
         expect(screen.getByText(registerCopy.registerStep.hint)).toBeTruthy();
     });
 
@@ -82,6 +86,7 @@ describe("RunnerRegistrationPanel", () => {
         ).toBeTruthy();
         expect(screen.queryByText(registerCopy.install.why)).toBeNull();
         expect(screen.getByText(registerCopy.startStep.why)).toBeTruthy();
+        expect(screen.getByText(registerCopy.service.why)).toBeTruthy();
 
         fireEvent.click(
             screen.getByRole("button", { name: registerCopy.firstTime })

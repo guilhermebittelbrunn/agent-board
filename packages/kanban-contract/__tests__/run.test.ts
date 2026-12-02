@@ -165,12 +165,13 @@ describe("cardRunActions", () => {
 });
 
 describe("isRetryableFailure", () => {
-    it("repeats an agent failure, a failed dispatch, a timeout and a run no runner took", () => {
+    it("repeats an agent failure, a failed dispatch, a timeout, a run no runner took and a run whose runner went silent", () => {
         for (const endReason of [
             "agent",
             "dispatch_failed",
             "timeout",
             "no_runner",
+            "runner_lost",
         ] as const) {
             expect(isRetryableFailure("failed", endReason)).toBe(true);
         }

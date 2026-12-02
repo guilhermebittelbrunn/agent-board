@@ -80,6 +80,26 @@ describe("describeNotification", () => {
         expect(body).toContain(notificationsCopy.lanes.done);
     });
 
+    it("nomeia o runner de quem disparou no aviso de runner fora do ar", () => {
+        const { title, body } = describeNotification(notificationsCopy, {
+            type: "runner_offline",
+            params: { ...FULL_PARAMS, runnerName: "macbook" },
+        });
+
+        expect(title).toBe(notificationsCopy.types.runner_offline.title);
+        expect(body).toContain("Suba macbook com agent-board-runner start");
+        expect(body).toContain("agent-board-runner service install");
+    });
+
+    it("usa o texto genérico quando quem disparou não tem runner", () => {
+        const { body } = describeNotification(notificationsCopy, {
+            type: "runner_offline",
+            params: { ...FULL_PARAMS, runnerName: null },
+        });
+
+        expect(body).toContain(`Suba ${notificationsCopy.unknownRunner} com`);
+    });
+
     it("cai no texto genérico para um tipo desconhecido", () => {
         expect(
             describeNotification(notificationsCopy, {
@@ -93,6 +113,7 @@ describe("describeNotification", () => {
 describe("notificationHref", () => {
     it.each([
         ["stage_failed", "/pt-br/boards/b1/cards/login"],
+        ["runner_offline", "/pt-br/boards/b1/cards/login"],
         ["pr_conflict", "/pt-br/boards/b1/cards/login"],
         ["discovery_finished", "/pt-br/boards/b1/discoveries/d1"],
         ["cycle_finished", "/pt-br/boards/b1/cycles/c1"],
@@ -122,6 +143,7 @@ describe("notificationLevel", () => {
     it("trata falha como erro e o desconhecido como informação", () => {
         expect(notificationLevel("stage_failed")).toBe("error");
         expect(notificationLevel("pr_conflict")).toBe("warning");
+        expect(notificationLevel("runner_offline")).toBe("warning");
         expect(notificationLevel("welcome")).toBe("info");
     });
 });
