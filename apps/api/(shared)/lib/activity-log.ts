@@ -1,4 +1,8 @@
-import type { BoardActivityDetail, CardAction } from "@repo/kanban-contract";
+import {
+    type BoardActivityDetail,
+    boardActivityDetailSchema,
+    type CardAction,
+} from "@repo/kanban-contract";
 import type { UserDTO } from "@repo/sdk/src/types";
 import { logEvent } from "@repo/shared/utils/helpers/log";
 import type { BoardMemberRecord } from "../mappers/board-member.mapper";
@@ -16,10 +20,8 @@ const personOf = (actor: Actor) => ({
     login: actor.member.login,
 });
 
-/**
- * Both writers swallow failures: the person's action has already happened, and a 500 would
- * make the app undo on screen a change that went through.
- */
+// Both writers swallow failures: the person's action has already happened, and a 500 would
+// make the app undo on screen a change that went through.
 
 /** The card as it sits after the action: its lane and stage file the event under the right group. */
 export async function recordCardAction(
@@ -46,16 +48,24 @@ export async function recordCardAction(
     }
 }
 
+/** A detail carrying a field the contract does not know, a secret included, is never stored. */
 export async function recordBoardActivity(
     actor: Actor & { boardId: string },
     detail: BoardActivityDetail,
     now: Date = new Date()
 ): Promise<void> {
+    const parsed = boardActivityDetailSchema.safeParse(detail);
+    if (!parsed.success) {
+        logEvent("activity-log", "board-activity-invalid", {
+            kind: detail.kind,
+        });
+        return;
+    }
     try {
         await boardActivityRepository.append({
             boardId: actor.boardId,
             actor: personOf(actor),
-            detail,
+            detail: parsed.data,
             now,
         });
     } catch (error) {
