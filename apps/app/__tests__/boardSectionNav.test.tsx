@@ -1,5 +1,5 @@
 import { globalTranslations } from "@repo/internationalization/translations/global";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { BoardSectionNav } from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/BoardSectionNav";
 import { Header } from "@/shared/components/ui/Header";
@@ -46,6 +46,35 @@ describe("BoardSectionNav", () => {
             name: boardsDictionary.nav.menuLabel,
         });
         expect(trigger.textContent).toContain(boardsDictionary.nav.members);
+    });
+});
+
+describe("BoardSectionNav compact menu", () => {
+    it("lists every section as a link with the active one marked", () => {
+        render(
+            <BoardSectionNav
+                active="members"
+                boardId="board-1"
+                boardsDictionary={boardsDictionary}
+            />
+        );
+
+        fireEvent.pointerDown(
+            screen.getByRole("button", {
+                name: boardsDictionary.nav.menuLabel,
+            }),
+            { button: 0, ctrlKey: false }
+        );
+
+        const items = screen.getAllByRole("menuitem");
+        expect(items).toHaveLength(SECTION_COUNT);
+        const members = items.find(
+            (item) => item.textContent === boardsDictionary.nav.members
+        );
+        expect(members?.getAttribute("href")).toContain("board-1/members");
+        expect(
+            items.filter((item) => item.getAttribute("aria-current") === "page")
+        ).toHaveLength(1);
     });
 });
 
