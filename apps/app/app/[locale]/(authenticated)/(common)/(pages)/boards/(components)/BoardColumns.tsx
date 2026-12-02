@@ -6,6 +6,7 @@ import { BoardCardItem } from "./BoardCardItem";
 import { BoardColumn } from "./BoardColumn";
 import type { BoardsDictionary } from "./boardConfigIssueMessage";
 import { CardMoveMenu, type MoveDestination } from "./CardMoveMenu";
+import type { CardCycleLink } from "./cardCycleMark";
 import { emptyHintOf } from "./emptyHintOf";
 import {
     type BoardScreenColumn,
@@ -31,6 +32,8 @@ type BoardColumnsProps = {
     onReorder: (card: CardDTO, slugs: string[], index: number) => void;
     /** Opens the new spec dialog from the Drafts column; absent for who cannot start one. */
     onNewDraft?: () => void;
+    /** The cycle link drawn on each card that a cycle runs or queues. */
+    cycleLinkOf?: (card: CardDTO) => CardCycleLink | null;
     notReady: NotReadyActions;
 };
 
@@ -48,6 +51,7 @@ type ColumnCardProps = {
     href: string;
     canDrop: boolean;
     runControls: ReactNode;
+    cycleLink: CardCycleLink | null;
     onDragStart: () => void;
     onDragEnd: () => void;
     onDropOnCard: () => void;
@@ -67,6 +71,7 @@ function ColumnCard({
     href,
     canDrop,
     runControls,
+    cycleLink,
     onDragStart,
     onDragEnd,
     onDropOnCard,
@@ -95,6 +100,7 @@ function ColumnCard({
             <BoardCardItem
                 boardsDictionary={boardsDictionary}
                 card={card}
+                cycleLink={cycleLink}
                 draggable={canMove}
                 href={href}
                 isDragging={isDragging}
@@ -145,6 +151,7 @@ export function BoardColumns({
     onMove,
     onReorder,
     onNewDraft,
+    cycleLinkOf,
     notReady,
 }: BoardColumnsProps) {
     const [dragging, setDragging] = useState<CardDTO | null>(null);
@@ -254,6 +261,7 @@ export function BoardColumns({
                                     canPrioritize={canPrioritize}
                                     canTrigger={canTrigger}
                                     card={card}
+                                    cycleLink={cycleLinkOf?.(card) ?? null}
                                     grouped={grouped}
                                     href={cardHref(card.slug)}
                                     index={index}

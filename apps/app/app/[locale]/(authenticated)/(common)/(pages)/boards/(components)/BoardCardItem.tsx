@@ -9,6 +9,8 @@ import Link from "next/link";
 import type { DragEvent, ReactNode } from "react";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import { CardTurnBadge } from "./CardTurnBadge";
+import { CycleBadge } from "./CycleBadge";
+import type { CardCycleLink } from "./cardCycleMark";
 
 type BoardCardItemProps = {
     card: CardDTO;
@@ -21,6 +23,8 @@ type BoardCardItemProps = {
     menu: ReactNode;
     /** State, reason and run buttons; replaces the bare state badge when given. */
     runControls?: ReactNode;
+    /** The cycle that runs the card or holds it in its queue. */
+    cycleLink?: CardCycleLink | null;
     onDragStart: (event: DragEvent<HTMLElement>) => void;
     onDragEnd: () => void;
     onDragOver?: (event: DragEvent<HTMLElement>) => void;
@@ -75,24 +79,6 @@ function PullRequestLine({
         );
     }
     return null;
-}
-
-/** The card runs inside a cycle, which decides for it until it leaves. */
-function CycleBadge({
-    card,
-    boardsDictionary,
-}: {
-    card: CardDTO;
-    boardsDictionary: BoardsDictionary;
-}) {
-    if (card.cycleId === null) {
-        return null;
-    }
-    return (
-        <Badge className="self-start" variant="neutral">
-            {boardsDictionary.board.card.cycleBadge}
-        </Badge>
-    );
 }
 
 /** The state and flags of a card that has no run controls; nothing for a plain card in Done. */
@@ -169,6 +155,7 @@ export function BoardCardItem({
     boardsDictionary,
     menu,
     runControls,
+    cycleLink,
     onDragStart,
     onDragEnd,
     onDragOver,
@@ -222,7 +209,10 @@ export function BoardCardItem({
                 />
             ) : null}
             {position === null ? runControls : null}
-            <CycleBadge boardsDictionary={boardsDictionary} card={card} />
+            <CycleBadge
+                boardsDictionary={boardsDictionary}
+                link={cycleLink ?? null}
+            />
             <CardMeta
                 boardsDictionary={boardsDictionary}
                 card={card}
