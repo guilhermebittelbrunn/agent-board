@@ -5,6 +5,7 @@ export type TurnActor = "agent" | "person" | null;
 
 const OF_TURN: Record<CardTurnStatus["kind"], TurnActor> = {
     running: "agent",
+    usage_limit: "agent",
     retry: "agent",
     queued: "agent",
     waiting_runner: "agent",

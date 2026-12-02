@@ -75,7 +75,7 @@ export function CardTurnBadge({ card, boardsDictionary }: CardTurnBadgeProps) {
         case "usage_limit":
             return (
                 <Badge {...dataAttributes} variant="warning">
-                    <ClockIcon aria-hidden />
+                    <TurnActorIcon actor={cardTurnActor(status.kind)} />
                     <span suppressHydrationWarning>
                         {fillMessage(cardCopy.turn.usageLimit, {
                             time: formatTime(status.resumeAt),
