@@ -126,6 +126,7 @@ export function PushDeviceList({
                                     onRemove(toRemove);
                                 }
                             }}
+                            variant="destructive"
                         >
                             {pushCopy.removeDialog.confirm}
                         </AlertDialogAction>
