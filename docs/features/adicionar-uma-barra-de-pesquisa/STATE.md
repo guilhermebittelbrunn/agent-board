@@ -5,7 +5,7 @@ task: -
 spec: adicionar-uma-barra-de-pesquisa
 branch: feat/adicionar-uma-barra-de-pesquisa
 epic: -
-updated: 2026-12-02 10:37
+updated: 2026-12-02 10:47
 ---
 
 # Pipeline: busca no board com atalho de teclado
@@ -13,7 +13,7 @@ updated: 2026-12-02 10:37
 | etapa   | status  | quando           | artefato        | resumo (1 linha) |
 |---------|---------|------------------|-----------------|------------------|
 | analyze | done    | 2026-12-02 10:37 | analyze/plan.md | Busca montada num `layout.tsx` novo em `boards/(pages)/[id]/` (atalho `⌘K`/`Ctrl+K` nas dez telas), campo/lupa na `BoardSectionNav`, `Dialog` + `Command` com filtro próprio sem acento, listas lidas só com o diálogo aberto; só `apps/app` e i18n |
-| develop | pending | -                | -               | -                |
+| develop | done    | 2026-12-02 10:47 | develop/handoff.md | Provider, diálogo e gatilho da busca (`⌘K`/`Ctrl+K`), `layout.tsx` em `[id]`, filtro puro sem acento e bloco `search` no i18n; typecheck, `pnpm check` e testes do app passam |
 | review  | pending | -                | -               | -                |
 | test    | pending | -                | -               | -                |
 | observe | pending | -                | -               | - (opcional)     |
