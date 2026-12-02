@@ -1,0 +1,25 @@
+---
+slug: preciso-que-voce-faca-melhorias
+title: Usabilidade do board, detalhe em modal ou painel e "tarefa" no lugar de "spec"
+task: -
+spec: preciso-que-voce-faca-melhorias
+branch: feat/preciso-que-voce-faca-melhorias
+epic: -
+updated: 2026-12-02 16:05
+---
+
+# Pipeline: usabilidade do board, detalhe em modal ou painel e "tarefa" no lugar de "spec"
+
+| etapa   | status  | quando           | artefato        | resumo (1 linha) |
+|---------|---------|------------------|-----------------|------------------|
+| analyze | done    | 2026-12-02 16:05 | analyze/plan.md | Cinco fatias (A: textos, rascunho, Convidar; B: cabeçalho; C: detalhes; D: modo de abrir; E: menu lateral) numa PR; modo de detalhe por `history.pushState` com provider no layout de `[id]`; só `apps/app`, i18n e uma prop opcional no `Sheet` |
+| develop | pending | -                | -               | -                |
+| review  | pending | -                | -               | -                |
+| test    | pending | -                | -               | -                |
+| observe | pending | -                | -               | - (opcional)     |
+
+## Notas
+
+- Análise em modo board: as decisões técnicas estão em "Decisões tomadas sem você" no plano (D1 a D12); nenhuma pergunta de produto ficou aberta.
+- Nenhuma mudança em `@repo/kanban-contract`, `@repo/sdk`, `apps/api`, Firestore ou env. O filtro da descoberta usa `cardSlug` da proposta e a lista de cards que o app já carrega.
+- Rotas interceptadas do Next.js foram descartadas: não deixam honrar o modo "Página inteira" sem navegação dura.
