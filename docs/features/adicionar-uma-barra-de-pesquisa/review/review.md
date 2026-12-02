@@ -138,3 +138,115 @@ Nada bloqueante. Não há achado que exija reimplementar.
 
 Os três foram enviados para `origin/feat/adicionar-uma-barra-de-pesquisa`. A aprovação de commit e de push
 veio do próprio disparo pelo board.
+
+## Rodada 2: retrabalho do foco depois do `Esc`
+
+Escopo: o commit `93df238e` (`BoardSearchDialog.tsx`, mais 18 linhas) e o handoff do retrabalho. O resto do
+diff já tinha sido revisado na rodada 1; desde então só entraram os testes do `/test`
+(`apps/app/__tests__/boardSearch.test.tsx`) e os artefatos da feature. A base `origin/main` não andou.
+
+### Branch
+
+`feat/adicionar-uma-barra-de-pesquisa`, reutilizada, sem renomear (no modo board o nome vem do board).
+Regex de validação do nome: passou (`branch OK`).
+
+### Como o conserto funciona
+
+No `DialogContentModal` do Radix (`@radix-ui/react-dialog` 1.3.1, via `radix-ui` 1.8.1), o
+`onCloseAutoFocus` é composto com um handler interno que sempre chama `event.preventDefault()` e foca
+`context.triggerRef.current`. Este diálogo é controlado e não tem `DialogTrigger`, então o `triggerRef` é
+nulo, e o `preventDefault` também impede o `FocusScope` de devolver o foco ao elemento que ele mesmo tinha
+guardado. Por isso o foco caía no `body`.
+
+O conserto guarda `document.activeElement` em `onOpenAutoFocus` e o devolve em `onCloseAutoFocus`. O
+`composeEventHandlers` chama primeiro o handler da tela; quando ele chama `preventDefault`, o handler do
+Radix não roda. Quando o elemento guardado saiu do documento (`isConnected` falso), a tela não intervém e o
+Radix segue como antes, deixando o foco onde estiver.
+
+Conferido lendo o código do Radix:
+
+- `onOpenAutoFocus` roda no efeito de montagem do `FocusScope`, antes de o foco entrar no diálogo, então
+  `document.activeElement` ainda é o gatilho (clique ou `Enter`) ou o elemento que tinha foco quando o
+  atalho foi usado. Como a tela não chama `preventDefault` ali, o campo da busca continua recebendo o foco.
+- `onUnmountAutoFocus` roda num `setTimeout(0)` depois de o conteúdo desmontar, ao fim da animação de saída.
+  Vale para os três jeitos de fechar: `Esc`, clique fora e `⌘K`/`Ctrl+K` com a busca aberta. Todos passam
+  por `onOpenChange(false)`.
+- Os dois handlers passam por `useCallbackRef` no `FocusScope`, então as funções inline não fazem o efeito
+  rodar de novo a cada render.
+- No `StrictMode` do App Router em dev, o efeito com o `container` preenchido roda uma vez só (na montagem
+  simulada o `container` ainda é `null`), então o handler de fechar não dispara no meio da abertura.
+- Reabrir durante a animação de saída mantém o mesmo conteúdo montado; nenhum dos handlers roda e o
+  elemento guardado continua valendo.
+- Sem risco de hidratação: o `useRef` começa `null` e os dois handlers só rodam no cliente.
+
+O comentário em `BoardSearchDialog.tsx:65` explica uma restrição do Radix e não cita o fluxo; fica.
+
+### Achados
+
+| Severidade | Onde | Problema | Ação |
+|---|---|---|---|
+| ✅ | `BOARDS/(components)/BoardSearchDialog.tsx:64-78` | Retorno do foco para `Esc`, clique fora e atalho de novo, com guarda para elemento removido. A ordem de composição com o handler do Radix está certa. | Nenhuma. |
+| 🟢 | `BoardSearchDialog.tsx:172-177` | Ao escolher um resultado, `onClose()` roda antes de `router.push`. O foco volta ao gatilho da página antiga se ela ainda estiver montada quando o timeout do Radix dispara, e cai no `body` quando a página nova a substitui. A `BoardSectionNav` é renderizada por cada tela, não pelo layout, então o gatilho é outro nó depois da navegação. Não quebra nada, mas a posição do foco depois de navegar não é o gatilho. | Sem mudança. Vai para o `/test` (item 3 abaixo). |
+| 🟢 | `BoardSearchDialog.tsx:73-78` | No Safari e no Firefox do macOS, clicar num `<button>` não dá foco a ele. Aberta por clique nesses navegadores, a busca guarda o `body` e devolve o foco ao `body`. É o comportamento nativo da plataforma. | Registrado, sem mudança. |
+| 👁 | `apps/app/__tests__/boardSearch.test.tsx:179` | O teste "closes with Escape" confere que o diálogo some, mas nenhum teste confere para onde o foco vai. O retrabalho não trouxe teste. | Lacuna para o `/test`. |
+
+Nada bloqueante. Nenhum achado exige reimplementar.
+
+### Correções aplicadas
+
+Nenhuma. O código do retrabalho está correto como entregue.
+
+### Raio de impacto
+
+Só `BoardSearchDialog.tsx`. Nenhuma prop, tipo ou chave de i18n mudou; `BoardSearchProvider` e
+`BoardSearchTrigger` não foram tocados.
+
+### Verificar no `/test`
+
+1. Gatilho com teclado: `Tab` até o campo "Buscar", `Enter`, `Esc`. Esperado: `document.activeElement` é o
+   botão do gatilho, com anel de foco visível. Repetir em 390 px com a lupa.
+2. Atalho com foco num elemento da página: focar uma aba da `BoardSectionNav` (ou um campo da tela de
+   configurações), `Ctrl+K`, `Esc`. Esperado: o foco volta à aba (ou ao campo, sem selecionar o texto).
+   Repetir fechando com clique no fundo escuro e com `Ctrl+K` de novo.
+3. Escolher um resultado de outra tela: abrir pelo gatilho, escolher um card. Esperado: a navegação
+   acontece, nenhum erro no console, a página nova não rola para outro lugar. Anotar onde o foco termina
+   (`body` é aceitável). Escolher o item da tela atual: a busca fecha e o foco volta ao gatilho.
+4. Rodar o item 1 em `pnpm dev` (`StrictMode` ativo). A leitura do código diz que funciona igual; a medição
+   confirma.
+
+### Lacunas de teste
+
+- Nova: falta teste de foco em `boardSearch.test.tsx`. No jsdom dá para focar o gatilho, clicar, disparar
+  `Escape` e esperar (`waitFor`) `document.activeElement` igual ao botão; o timeout do Radix roda com
+  timers reais.
+- Sem teste de `BoardSectionNav` com o gatilho: continua aberta.
+- Sem teste do `layout.tsx`: continua fora de escopo para Vitest.
+- Sem teste de teclado na lista (`Enter`, setas): continua aberta como teste; o `/test` da rodada 1 mediu o
+  comportamento no browser.
+- Nome acessível do listbox: continua aberta.
+
+### Decisões tomadas sem perguntar
+
+- Foco depois de navegar por um resultado fica onde o Radix deixar (gatilho antigo e depois `body`), sem
+  código extra para mirar algo da página nova. Regra: `least_impact`; o critério de aceite só pede o retorno
+  ao fechar com `Esc`.
+
+### Gates
+
+- `pnpm --filter app typecheck`: sem erros.
+- `pnpm check`: `Checked 1172 files in 658ms. No fixes applied`.
+- `pnpm --filter api test apiErrorCodes`: não rodou; o retrabalho não toca i18n.
+- Suíte Vitest não rodada aqui. O handoff do retrabalho mediu `pnpm --filter app test` com 1117 testes
+  passando, e esta rodada não mudou código.
+
+### Plano de commits
+
+1. `docs(features): adicionar-uma-barra-de-pesquisa review round 2`
+   `docs/features/adicionar-uma-barra-de-pesquisa/review/review.md`,
+   `docs/features/adicionar-uma-barra-de-pesquisa/STATE.md`
+
+### Commits da rodada 2
+
+A rodada não mudou código, então o único commit é este registro da revisão
+(`docs(features): adicionar-uma-barra-de-pesquisa review round 2`), enviado para
+`origin/feat/adicionar-uma-barra-de-pesquisa` junto com o push da etapa.
