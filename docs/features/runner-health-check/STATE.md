@@ -5,7 +5,7 @@ task: -
 spec: runner-health-check
 branch: feat/runner-health-check
 epic: -
-updated: 2026-12-02 16:05
+updated: 2026-12-02 16:08
 ---
 
 # Pipeline: runner avisa o board quando o login do Claude vai expirar
@@ -14,7 +14,7 @@ updated: 2026-12-02 16:05
 |---------|---------|------------------|-----------------|------------------|
 | analyze | done    | 2026-12-02 15:37 | analyze/plan.md | `doctor` e checagem periódica no runner (`claude auth status --json`, git, gh, Node), `health` opcional no poll, runner sem login fora da escolha de executor (`no_executor`/`no_runner`), selo "Pronto"/"Não pronto" em Minhas credenciais e `claude setup-token` no `SETUP.md` |
 | develop | done    | 2026-12-02 16:05 | develop/handoff.md | Contrato, `health.ts` do runner com `doctor` e monitor, `claim` que não entrega etapa a runner sem login, `isRunnerAvailable` na escolha de executor, selo na `RunnerList`, textos e docs; testes do plano verdes |
-| review  | pending | -                | -               | -                |
+| review  | done    | 2026-12-02 16:09 | review/review.md | Sem bloqueante; três correções (aviso de login interativo sem data, conjunto de bloqueio exportado pelo contrato, tempo de liberação no `SETUP.md`) e oito itens para o `/test` medir |
 | test    | pending | -                | -               | -                |
 | observe | pending | -                | -               | - (opcional)     |
 
