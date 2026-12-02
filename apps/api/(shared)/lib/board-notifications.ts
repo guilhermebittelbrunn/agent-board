@@ -185,8 +185,12 @@ type StageResultType = Extract<
 export function stageResultType(input: {
     outcome: StageOutcome;
     retried: boolean;
+    waitingUsageLimit?: boolean;
     cardState: CardRecord["state"];
 }): StageResultType | null {
+    if (input.waitingUsageLimit) {
+        return null;
+    }
     if (input.retried) {
         return "retry_scheduled";
     }
@@ -207,6 +211,7 @@ export function stageResultDrafts(input: {
     outcome: StageOutcome;
     retries: number;
     retried: boolean;
+    waitingUsageLimit?: boolean;
     maxStageRetries: number;
 }): BoardNotificationDraft[] {
     const { card } = input;
@@ -219,6 +224,7 @@ export function stageResultDrafts(input: {
     const type = stageResultType({
         outcome: input.outcome,
         retried: input.retried,
+        waitingUsageLimit: input.waitingUsageLimit,
         cardState: card.state,
     });
     if (type !== null) {
@@ -332,6 +338,7 @@ export function notifyStageResult(input: {
             outcome: input.outcome,
             retries: input.result.retries,
             retried: input.result.next?.trigger === "retry",
+            waitingUsageLimit: input.result.next?.trigger === "usage_limit",
             maxStageRetries: input.maxStageRetries,
         });
         await emitBoardNotifications(

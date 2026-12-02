@@ -8,6 +8,8 @@ const PREVIOUS_FAILURE: Partial<Record<RunEndReason, string>> = {
     runner_lost: "o runner parou de responder na execução anterior",
 };
 
+const MINUTES_PER_HOUR = 60;
+
 const MS_PER_SECOND = 1000;
 const SECONDS_PER_MINUTE = 60;
 
@@ -16,9 +18,16 @@ function waitText(waitMs: number): string {
     if (seconds === 0) {
         return "agora";
     }
-    return seconds < SECONDS_PER_MINUTE
-        ? `em ${seconds} s`
-        : `em ${Math.round(seconds / SECONDS_PER_MINUTE)} min`;
+    if (seconds < SECONDS_PER_MINUTE) {
+        return `em ${seconds} s`;
+    }
+    const minutes = Math.round(seconds / SECONDS_PER_MINUTE);
+    if (minutes <= MINUTES_PER_HOUR) {
+        return `em ${minutes} min`;
+    }
+    const rest = minutes % MINUTES_PER_HOUR;
+    const hours = Math.floor(minutes / MINUTES_PER_HOUR);
+    return rest === 0 ? `em ${hours} h` : `em ${hours} h ${rest} min`;
 }
 
 export const stageRetryText = (input: {
@@ -28,3 +37,11 @@ export const stageRetryText = (input: {
     waitMs: number;
 }): string =>
     `Tentativa ${input.attempt} de ${input.max}: ${PREVIOUS_FAILURE[input.endReason] ?? "a execução anterior falhou"}. O board dispara a etapa de novo ${waitText(input.waitMs)}.`;
+
+export const usageLimitWaitText = (input: {
+    known: boolean;
+    waitMs: number;
+}): string =>
+    input.known
+        ? `O limite de uso do Claude acabou. A etapa roda de novo sozinha ${waitText(input.waitMs)}, depois do reset, sem contar como tentativa.`
+        : `O limite de uso do Claude acabou e a mensagem não disse quando volta. O board tenta a etapa de novo ${waitText(input.waitMs)}, uma vez, sem contar como tentativa.`;

@@ -15,6 +15,8 @@ const REASON: Record<RunnerExit, string> = {
     error: "O runner encerrou a sessão por um erro.",
     rejected:
         "O runner recusou o trabalho: ele veio num formato que esta versão do runner não conhece. Atualize o runner com `pnpm --filter runner install-bin`.",
+    usage_limited:
+        "A assinatura do Claude chegou ao limite de uso e a sessão parou.",
 };
 
 export type RunnerIdentity = { name: string; id: string };
@@ -42,8 +44,12 @@ export function failureSummary(
     exit: RunnerExit,
     detail: string | null = null
 ): string {
+    const heading =
+        exit === "usage_limited"
+            ? `### ${job.command} — parou no limite de uso do Claude`
+            : `### ${job.command} — falhou no runner ${runnerLabel(runner)}`;
     return [
-        `### ${job.command} — falhou no runner ${runnerLabel(runner)}`,
+        heading,
         "",
         `**O que foi feito:** ${REASON[exit]}${detail ? ` ${detail}` : ""}`,
         "**Decisões tomadas sem você:** nenhuma.",

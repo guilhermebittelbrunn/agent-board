@@ -8,7 +8,7 @@ import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import { CardTurnBadge } from "./CardTurnBadge";
 import { cardRunReason } from "./cardRunReason";
 
-export type CardRunCommand = "rerun" | "approve" | "stop";
+export type CardRunCommand = "rerun" | "approve" | "stop" | "run_now";
 
 type CardRunControlsProps = {
     card: CardDTO;
@@ -23,6 +23,54 @@ type CardRunControlsProps = {
     /** A spec draft shows its own writing status instead of the card state. */
     showState?: boolean;
 };
+
+type RunActionsCopy = BoardsDictionary["board"]["card"]["runActions"];
+
+/** While a usage limit wait lasts, "Parar" reads as cancelling the wait and "Rodar agora" appears. */
+function runButtons(
+    actions: ReturnType<typeof cardRunActions>,
+    actionsCopy: RunActionsCopy,
+    waitsForUsageLimit: boolean
+) {
+    return [
+        actions.approve
+            ? {
+                  command: "approve" as const,
+                  label: actionsCopy.approve,
+                  aria: actionsCopy.approveAria,
+                  variant: "default" as const,
+              }
+            : null,
+        actions.rerun
+            ? {
+                  command: "rerun" as const,
+                  label: actionsCopy.rerun,
+                  aria: actionsCopy.rerunAria,
+                  variant: "outline" as const,
+              }
+            : null,
+        actions.stop && waitsForUsageLimit
+            ? {
+                  command: "run_now" as const,
+                  label: actionsCopy.runNow,
+                  aria: actionsCopy.runNowAria,
+                  variant: "default" as const,
+              }
+            : null,
+        actions.stop
+            ? {
+                  command: "stop" as const,
+                  label: waitsForUsageLimit
+                      ? actionsCopy.cancelWait
+                      : actionsCopy.stop,
+                  aria: waitsForUsageLimit
+                      ? actionsCopy.cancelWaitAria
+                      : actionsCopy.stopAria,
+                  variant: "outline" as const,
+              }
+            : null,
+    ].filter((button) => button !== null);
+}
 
 /** State, rework loop, why the card stopped and the run buttons, on the board and the card. */
 export function CardRunControls({
@@ -41,32 +89,10 @@ export function CardRunControls({
         executorAvailable: board.executor !== null,
     });
     const reason = cardRunReason(card, board.config, boardsDictionary);
-    const buttons = [
-        actions.approve
-            ? {
-                  command: "approve" as const,
-                  label: actionsCopy.approve,
-                  aria: actionsCopy.approveAria,
-                  variant: "default" as const,
-              }
-            : null,
-        actions.rerun
-            ? {
-                  command: "rerun" as const,
-                  label: actionsCopy.rerun,
-                  aria: actionsCopy.rerunAria,
-                  variant: "outline" as const,
-              }
-            : null,
-        actions.stop
-            ? {
-                  command: "stop" as const,
-                  label: actionsCopy.stop,
-                  aria: actionsCopy.stopAria,
-                  variant: "outline" as const,
-              }
-            : null,
-    ].filter((button) => button !== null);
+    const waitsForUsageLimit =
+        card.activeRun?.waitsForUsageLimit === true &&
+        card.activeRun.notBefore !== null;
+    const buttons = runButtons(actions, actionsCopy, waitsForUsageLimit);
 
     return (
         <div className="flex flex-col gap-2">

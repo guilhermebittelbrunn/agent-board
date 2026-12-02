@@ -1,4 +1,5 @@
 import path from "node:path";
+import { readUsageLimit } from "./usage-limit.ts";
 
 const MAX_DETAIL = 120;
 const MAX_TEXT = 160;
@@ -158,6 +159,19 @@ function parse(line: string): Json | null {
     }
 }
 
+function resultLines(record: Json): string[] {
+    if (record.subtype === "success" && record.is_error !== true) {
+        return [];
+    }
+    const limit =
+        record.is_error === true
+            ? readUsageLimit(text(record.result), new Date())
+            : null;
+    return limit === null
+        ? [`  ✗ sessão terminou com ${text(record.subtype)}`]
+        : ["  ✗ limite de uso do Claude atingido"];
+}
+
 /**
  * Turns the session's stream-json into lines a person can follow in the runner's terminal:
  * which tool ran and on what, what the subagents are doing, permission denials and tool errors.
@@ -180,9 +194,7 @@ export function createActivityLog(worktreeDir: string) {
                 case "system":
                     return systemLines(record, state);
                 case "result":
-                    return record.subtype === "success"
-                        ? []
-                        : [`  ✗ sessão terminou com ${text(record.subtype)}`];
+                    return resultLines(record);
                 default:
                     return [];
             }
