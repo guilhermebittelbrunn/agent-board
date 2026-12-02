@@ -9,6 +9,7 @@ import Link from "next/link";
 import { useEffect, useId } from "react";
 import { useListRunners } from "@/shared/hooks/useListRunners";
 import { useNow } from "@/shared/hooks/useNow";
+import { useFormatDisplayDateTime } from "@/shared/lib/formatDisplayDateTime";
 import { runnerAvailability } from "@/shared/lib/runnerAvailability";
 import { RUNNER_SETUP_COMMANDS } from "@/shared/lib/runnerCommands";
 import type { BoardsDictionary } from "./boardConfigIssueMessage";
@@ -67,6 +68,7 @@ export function CardNextStep({
             refetch();
         }
     }, [runKey, refetch]);
+    const formatDateTime = useFormatDisplayDateTime();
     const status = cardTurnStatus(card, now);
     const step = nextStepOf(
         {
@@ -74,6 +76,7 @@ export function CardNextStep({
             status,
             config,
             availability: isSuccess ? runnerAvailability(runners) : null,
+            formatDateTime,
         },
         boardsDictionary
     );
