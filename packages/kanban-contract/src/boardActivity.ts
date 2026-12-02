@@ -143,7 +143,7 @@ const stagesDiffSchema = z
     })
     .strict();
 
-/** Each object is `.strict()`, so a write that slips in another field is refused, a secret included. */
+/** Each object is `.strict()`: the writer drops a detail with any other field, a secret included, and a stored record that stops matching reads as `null`. */
 export const boardActivityDetailSchema = z.discriminatedUnion("kind", [
     z
         .object({
