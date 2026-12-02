@@ -219,7 +219,9 @@ export function planTrigger(
 }
 
 const isPullRequestTrigger = (trigger: RunTrigger | undefined): boolean =>
-    trigger === "pr_comment" || trigger === "pr_conflict";
+    trigger === "pr_comment" ||
+    trigger === "pr_conflict" ||
+    trigger === "pr_checks";
 
 function planPullRequestRun(
     card: CardRecord,
@@ -230,7 +232,27 @@ function planPullRequestRun(
     if (trigger === "pr_comment") {
         return planPrCommentRun(card, stage, now);
     }
+    if (trigger === "pr_checks") {
+        return planPrChecksRun(card, stage);
+    }
     return trigger === "pr_conflict" ? planPrConflictRun(card, stage) : null;
+}
+
+/** The board already marked the head when it claimed the attempt, so the plan leaves the pull request as it is. */
+function planPrChecksRun(
+    card: CardRecord,
+    stage: StageConfig
+): { command: string } | null {
+    if (
+        stage.pullRequest === undefined ||
+        stage.onChecksFailed === undefined ||
+        card.lane !== "stage" ||
+        card.stageKey !== stage.key ||
+        card.pullRequest?.state !== "open"
+    ) {
+        return null;
+    }
+    return { command: stage.onChecksFailed };
 }
 
 /**
