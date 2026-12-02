@@ -271,8 +271,10 @@ bloqueie o merge, alguém precisa ligar isto **uma vez por repositório**:
 Confira ao final abrindo uma PR com um erro deliberado (um `console.log` basta, o Biome trata como erro):
 o botão de merge tem de ficar bloqueado.
 
-> Enquanto isso não estiver ligado, a regra de nunca commitar em `main` é garantida só pelo hook local
-> `.claude/hooks/block-protected-branch-write.sh`, que não existe num clone sem o ferramental de IA.
+> Enquanto isso não estiver ligado, a regra de nunca commitar em `main` depende de hook. Nas sessões do
+> runner, o próprio runner aplica o hook com a lista `protectedBranches` do board, em qualquer repositório.
+> Fora delas, vale só o hook local `.claude/hooks/block-protected-branch-write.sh`, que não existe num clone
+> sem o ferramental de IA.
 
 ## Testes E2E (Playwright)
 
