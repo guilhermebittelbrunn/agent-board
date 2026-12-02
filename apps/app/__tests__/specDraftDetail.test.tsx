@@ -2,7 +2,7 @@ import { globalTranslations } from "@repo/internationalization/translations/glob
 import type { BoardRole } from "@repo/kanban-contract";
 import type { BoardViewDTO, CardDTO } from "@repo/sdk/src/types";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { runBoard, runCard } from "./runCardFixtures";
 
@@ -106,6 +106,7 @@ const draw = (role: BoardRole, card = draft()) => {
                 card={card}
                 onDiscarded={vi.fn()}
                 onRunCommand={vi.fn()}
+                questions={null}
             />
         </QueryClientProvider>
     );
@@ -127,18 +128,27 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("SpecDraftDetail", () => {
-    it("shows the request, its attachment, the branch and the draft from the card branch", () => {
+    it("shows the branch and the draft from the card branch, with the request in its own tab", () => {
         draw("operator");
+
+        expect(screen.getByText("feat/aviso-no-slack")).toBeTruthy();
+        expect(screen.getByText("Aviso no Slack")).toBeTruthy();
+        expect(screen.getByText("Tarefa pronta")).toBeTruthy();
+        expect(screen.queryByText("Parado")).toBeNull();
+        expect(screen.queryByText("Seu pedido")).toBeNull();
+    });
+
+    it("shows the request and its attachment in the Request tab", () => {
+        draw("operator");
+        fireEvent.mouseDown(screen.getByRole("tab", { name: "Pedido" }), {
+            button: 0,
+        });
 
         expect(screen.getByText("Seu pedido")).toBeTruthy();
         expect(
             screen.getByText("Quero aviso no Slack quando um card parar")
         ).toBeTruthy();
         expect(screen.getByText("conversa.png")).toBeTruthy();
-        expect(screen.getByText("feat/aviso-no-slack")).toBeTruthy();
-        expect(screen.getByText("Aviso no Slack")).toBeTruthy();
-        expect(screen.getByText("Tarefa pronta")).toBeTruthy();
-        expect(screen.queryByText("Parado")).toBeNull();
     });
 
     it("gives an operator approve and discard", () => {
@@ -153,7 +163,7 @@ describe("SpecDraftDetail", () => {
 
         expect(screen.queryByRole("button", { name: APPROVE })).toBeNull();
         expect(screen.queryByRole("button", { name: DISCARD })).toBeNull();
-        expect(screen.getByText("Seu pedido")).toBeTruthy();
+        expect(screen.getByRole("tab", { name: "Pedido" })).toBeTruthy();
     });
 
     it("says the draft is not on the branch yet when the file is missing", () => {

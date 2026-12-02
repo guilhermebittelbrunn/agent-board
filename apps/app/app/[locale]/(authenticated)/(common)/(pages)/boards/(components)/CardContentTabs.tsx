@@ -1,0 +1,74 @@
+"use client";
+
+import {
+    Tabs,
+    TabsContent,
+    TabsList,
+    TabsTrigger,
+} from "@repo/design-system/components/ui/tabs";
+import type { BoardViewDTO, CardDTO } from "@repo/sdk/src/types";
+import type { ReactNode } from "react";
+import { useListCardEvents } from "../(hooks)/useListCardEvents";
+import type { BoardsDictionary } from "./boardConfigIssueMessage";
+import { CardArtifacts } from "./CardArtifacts";
+import { RequestPanel } from "./RequestPanel";
+
+type CardContentTabsProps = {
+    board: BoardViewDTO;
+    card: CardDTO;
+    boardsDictionary: BoardsDictionary;
+    /** Content of the Task tab: the spec as the repository holds it. */
+    task: ReactNode;
+};
+
+export function CardContentTabs({
+    board,
+    card,
+    boardsDictionary,
+    task,
+}: CardContentTabsProps) {
+    const tabsCopy = boardsDictionary.cardDetail.tabs;
+    const { data: events } = useListCardEvents(board.id, card.slug);
+
+    return (
+        <Tabs className="min-w-0 gap-0" defaultValue="task">
+            <TabsList
+                aria-label={tabsCopy.label}
+                className="w-full justify-start rounded-none border-border border-b px-0"
+                variant="line"
+            >
+                <TabsTrigger className="flex-none" value="task">
+                    {tabsCopy.spec}
+                </TabsTrigger>
+                {card.request ? (
+                    <TabsTrigger className="flex-none" value="request">
+                        {tabsCopy.request}
+                    </TabsTrigger>
+                ) : null}
+                <TabsTrigger className="flex-none" value="artifacts">
+                    {tabsCopy.artifacts}
+                </TabsTrigger>
+            </TabsList>
+            <TabsContent className="pt-5" value="task">
+                {task}
+            </TabsContent>
+            {card.request ? (
+                <TabsContent className="pt-5" value="request">
+                    <RequestPanel
+                        boardsDictionary={boardsDictionary}
+                        card={card}
+                    />
+                </TabsContent>
+            ) : null}
+            <TabsContent className="pt-5" value="artifacts">
+                <CardArtifacts
+                    boardsDictionary={boardsDictionary}
+                    config={board.config}
+                    events={events}
+                    name={board.repository.name}
+                    owner={board.repository.owner}
+                />
+            </TabsContent>
+        </Tabs>
+    );
+}

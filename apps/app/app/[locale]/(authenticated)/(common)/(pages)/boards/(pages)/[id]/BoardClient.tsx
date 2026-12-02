@@ -12,7 +12,6 @@ import { useParams, useRouter } from "next/navigation";
 import { type ReactNode, useMemo, useState } from "react";
 import { Container } from "@/shared/components/ui/Container";
 import { Header } from "@/shared/components/ui/Header";
-import { PageHeader } from "@/shared/components/ui/PageHeader";
 import type { BoardViewMode } from "@/shared/lib/boardViewMode";
 import { storeBoardViewMode } from "@/shared/lib/boardViewPreference";
 import { COMMON_ROUTES } from "../../../../paths";
@@ -210,25 +209,29 @@ function BoardPageHeader({
     boardsDictionary,
 }: BoardPageHeaderProps) {
     return (
-        <div className="flex flex-col gap-5">
+        <div className="flex flex-col gap-4">
             <BoardSectionNav
                 active="board"
                 boardsDictionary={boardsDictionary}
                 links={links}
             />
-            <PageHeader
-                actions={actions}
-                description={
-                    board ? (
+            <h1 className="sr-only">
+                {board?.name ?? boardsDictionary.nav.board}
+            </h1>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="min-w-0 text-muted-foreground text-sm">
+                    {board ? (
                         <BoardSummaryLine
                             board={board}
                             boardsDictionary={boardsDictionary}
                             runs={runs}
                         />
-                    ) : undefined
-                }
-                title={board?.name ?? boardsDictionary.nav.board}
-            />
+                    ) : null}
+                </div>
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
+                    {actions}
+                </div>
+            </div>
         </div>
     );
 }

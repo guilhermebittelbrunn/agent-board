@@ -10,7 +10,7 @@ export type CardEventGroupLabel =
 export type CardEventGroup = {
     id: string;
     label: CardEventGroupLabel;
-    /** Newest first. */
+    /** Oldest first. */
     events: CardEventViewDTO[];
 };
 
@@ -38,7 +38,7 @@ function labelOf(
 }
 
 /**
- * Groups the timeline by stage, newest group on top. Consecutive events of one stage form
+ * Groups the timeline by stage, oldest group first. Consecutive events of one stage form
  * a group; a stage that comes back after another one (a rework loop) opens a new group,
  * numbered by how many times that stage ran before.
  */
@@ -66,9 +66,9 @@ export function groupCardEvents(
         });
     }
 
-    return groups.reverse().map(({ id, label, events: grouped }) => ({
+    return groups.map(({ id, label, events: grouped }) => ({
         id,
         label,
-        events: [...grouped].reverse(),
+        events: grouped,
     }));
 }

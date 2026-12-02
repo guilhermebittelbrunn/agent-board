@@ -1,14 +1,17 @@
 "use client";
 
+import { cn } from "@repo/design-system/lib/utils";
 import { getDictionary } from "@repo/internationalization/client";
 import { canTriggerStages } from "@repo/kanban-contract";
+import type { BoardViewDTO, CycleDetailDTO } from "@repo/sdk/src/types";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { Container } from "@/shared/components/ui/Container";
 import { Header } from "@/shared/components/ui/Header";
 import { COMMON_ROUTES } from "../../../../../../paths";
+import type { BoardsDictionary } from "../../../../(components)/boardConfigIssueMessage";
 import { CycleActivity } from "../../../../(components)/CycleActivity";
-import { CycleDecisions } from "../../../../(components)/CycleDecisions";
+import { CycleDecisionTabs } from "../../../../(components)/CycleDecisionTabs";
 import { CycleProgressTable } from "../../../../(components)/CycleProgressTable";
 import { CycleSummary } from "../../../../(components)/CycleSummary";
 import { cycleCounters } from "../../../../(components)/cycleCounters";
@@ -23,6 +26,41 @@ import { StopCycleDialog } from "../../../../(components)/StopCycleDialog";
 import { useBoardCycleCrud } from "../../../../(hooks)/useBoardCycleCrud";
 import { useFindBoardById } from "../../../../(hooks)/useFindBoardById";
 import { useFindBoardCycleById } from "../../../../(hooks)/useFindBoardCycleById";
+
+function CycleConversation({
+    board,
+    boardsDictionary,
+    detail,
+    embedded,
+}: {
+    board: BoardViewDTO;
+    boardsDictionary: BoardsDictionary;
+    detail: CycleDetailDTO;
+    embedded: boolean;
+}) {
+    return (
+        <div
+            className={cn(
+                "grid min-w-0 gap-8",
+                !embedded && "lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start"
+            )}
+        >
+            <CycleDecisionTabs
+                boardsDictionary={boardsDictionary}
+                config={board.config}
+                cycle={detail.cycle}
+                decisions={detail.decisions}
+            />
+            <CycleActivity
+                activity={detail.activity}
+                boardsDictionary={boardsDictionary}
+                config={board.config}
+                cycle={detail.cycle}
+                placement={embedded ? "stacked" : "aside"}
+            />
+        </div>
+    );
+}
 
 type CycleDetailClientProps = {
     embedded?: { boardId: string; cycleId: string };
@@ -85,30 +123,12 @@ export function CycleDetailClient({ embedded }: CycleDetailClientProps = {}) {
                         stages={stages}
                     />
                 )}
-                <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
-                    <CycleDecisions
-                        boardsDictionary={boardsDictionary}
-                        config={board.config}
-                        cycle={detail.cycle}
-                        decisions={detail.decisions}
-                        variant="all"
-                    />
-                    <div className="flex min-w-0 flex-col gap-8">
-                        <CycleDecisions
-                            boardsDictionary={boardsDictionary}
-                            config={board.config}
-                            cycle={detail.cycle}
-                            decisions={detail.decisions}
-                            variant="review"
-                        />
-                        <CycleActivity
-                            activity={detail.activity}
-                            boardsDictionary={boardsDictionary}
-                            config={board.config}
-                            cycle={detail.cycle}
-                        />
-                    </div>
-                </div>
+                <CycleConversation
+                    board={board}
+                    boardsDictionary={boardsDictionary}
+                    detail={detail}
+                    embedded={Boolean(embedded)}
+                />
                 <StopCycleDialog
                     boardsDictionary={boardsDictionary}
                     isPending={stopCycleMutation.isPending}
