@@ -9,6 +9,7 @@ import {
     activeRunRefetchOnFocus,
     countRuns,
     hasActiveRun,
+    resolveActiveRunRefetchMs,
 } from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/hasActiveRun";
 
 describe("hasActiveRun", () => {
@@ -43,6 +44,27 @@ describe("hasActiveRun", () => {
 
 describe("polling intervals", () => {
     const FIFTEEN_SECONDS_MS = 15_000;
+    const ONE_SECOND_MS = 1000;
+
+    it("polls at the configured interval only on the emulator", () => {
+        expect(resolveActiveRunRefetchMs("1000", true)).toBe(ONE_SECOND_MS);
+        expect(resolveActiveRunRefetchMs("1000", false)).toBe(
+            FIFTEEN_SECONDS_MS
+        );
+        expect(resolveActiveRunRefetchMs(undefined, true)).toBe(
+            FIFTEEN_SECONDS_MS
+        );
+    });
+
+    it.each(["", "abc", "0", "-5", "200", "1500.5"])(
+        "keeps 15 s on the emulator for %j",
+        (raw) => {
+            expect(resolveActiveRunRefetchMs(raw, true)).toBe(
+                FIFTEEN_SECONDS_MS
+            );
+        }
+    );
+
     it("reads the board and the card every 15 s while something runs", () => {
         expect(ACTIVE_RUN_REFETCH_MS).toBe(FIFTEEN_SECONDS_MS);
     });
