@@ -12,6 +12,7 @@ import BoardDraftActions from "../actions/boardDraft/action";
 import BoardMemberActions from "../actions/boardMember/action";
 import FileActions from "../actions/file/action";
 import NotificationActions from "../actions/notification/action";
+import PushSubscriptionActions from "../actions/pushSubscription/action";
 import RunnerActions from "../actions/runner/action";
 import BaseClient, { type Config } from "./base";
 
@@ -29,6 +30,7 @@ export class Client extends BaseClient {
     notification!: NotificationActions;
     account!: AccountActions;
     runner!: RunnerActions;
+    pushSubscription!: PushSubscriptionActions;
 
     constructor(config: Config) {
         super(config);
@@ -45,5 +47,6 @@ export class Client extends BaseClient {
         this.file = new FileActions(this);
         this.notification = new NotificationActions(this);
         this.runner = new RunnerActions(this);
+        this.pushSubscription = new PushSubscriptionActions(this);
     }
 }

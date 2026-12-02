@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { fake } = await vi.hoisted(async () => {
     const { createFakeFirestore } = await import("./fakeFirestore");
@@ -14,6 +14,7 @@ const { notifyStageResult } = await import(
 
 const AT = new Date("2026-11-30T12:00:00.000Z");
 const MEMBERS = ["u1", "u2"];
+const PUSH_PRIVATE_KEY = "QhDGPjk6jtX0FKUg8KdGG_I9agSldQFdKcLNRUVm_sU";
 
 const BOARD = {
     id: "b1",
@@ -71,9 +72,27 @@ function seedBoard() {
     }
 }
 
+const RESULT = {
+    ignored: false,
+    cardId: "b1__login",
+    lane: "stage",
+    retries: 0,
+    nextRunId: null,
+    next: null,
+    cycle: null,
+} as const;
+
+const settleBackgroundWork = () =>
+    new Promise<void>((resolve) => setTimeout(resolve, 0));
+
 beforeEach(() => {
     fake.reset();
     seedBoard();
+    vi.stubEnv("WEB_PUSH_VAPID_PRIVATE_KEY", PUSH_PRIVATE_KEY);
+});
+
+afterEach(() => {
+    vi.unstubAllEnvs();
 });
 
 describe("notifyStageResult read budget", () => {
@@ -83,16 +102,9 @@ describe("notifyStageResult read budget", () => {
             maxStageRetries: 2,
             runId: "r1",
             outcome: "success",
-            result: {
-                ignored: false,
-                cardId: "b1__login",
-                lane: "stage",
-                retries: 0,
-                nextRunId: null,
-                next: null,
-                cycle: null,
-            },
+            result: RESULT,
         });
+        await settleBackgroundWork();
 
         expect(fake.reads).toEqual([
             "card/b1__login",
@@ -110,5 +122,48 @@ describe("notifyStageResult read budget", () => {
             "notification/stage_finished_r1_u1",
             "notification/stage_finished_r1_u2",
         ]);
+    });
+
+    it("soma uma consulta de inscrições quando o aviso vai também para o celular", async () => {
+        fake.seed("card/b1__login", {
+            ...fake.documents.get("card/b1__login"),
+            state: "waiting_input",
+        });
+
+        await notifyStageResult({
+            board: BOARD,
+            maxStageRetries: 2,
+            runId: "r1",
+            outcome: "success",
+            result: RESULT,
+        });
+        await settleBackgroundWork();
+
+        expect(fake.reads).toEqual([
+            "card/b1__login",
+            "boardMember?query",
+            "user/u1",
+            "user/u2",
+            "pushSubscription?query",
+        ]);
+    });
+
+    it("não lê inscrição nenhuma sem a chave VAPID", async () => {
+        vi.stubEnv("WEB_PUSH_VAPID_PRIVATE_KEY", "");
+        fake.seed("card/b1__login", {
+            ...fake.documents.get("card/b1__login"),
+            state: "waiting_input",
+        });
+
+        await notifyStageResult({
+            board: BOARD,
+            maxStageRetries: 2,
+            runId: "r1",
+            outcome: "success",
+            result: RESULT,
+        });
+        await settleBackgroundWork();
+
+        expect(fake.reads).not.toContain("pushSubscription?query");
     });
 });
