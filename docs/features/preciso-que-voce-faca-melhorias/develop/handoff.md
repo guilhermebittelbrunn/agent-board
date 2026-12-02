@@ -1,6 +1,6 @@
 # Handoff do develop: usabilidade do board
 
-Entrega parcial. Saíram as fatias A (textos, rascunho, Convidar) e D (modo de abrir o detalhe), mais dois pedaços da C (links no ciclo e na descoberta, filtro da descoberta). Ficaram de fora a B (cabeçalho), o resto da C (abas e atividade em bloco de conversa) e a E (menu lateral e ajuda por ícone). Motivo: o plano é grande e esta rodada priorizou o modo de abrir o detalhe, que era o pedido principal.
+Entrega quase completa: A, C, D e E feitas; B só em parte (falta mover a navegação para a barra superior).
 
 `B/` = `apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/`.
 
@@ -32,18 +32,23 @@ Nenhum. Só o texto de `apiErrors` mudou ("spec" para "tarefa"); `pnpm --filter 
 - "Cancelar" em Nova tarefa também guarda o texto (igual a fechar fora); só "Descartar rascunho" apaga.
 - Troca "spec" para "tarefa" feita por script só nos valores (chaves e `{spec}` ficam), mais um ajuste manual em `CYCLE_SPECS_INVALID` ("não está aprovada em Tarefas"). Não revisei cada frase para concordância além do `grep` final; a gramática é a mesma porque "spec" e "tarefa" são femininos.
 
+## Segunda rodada (fatias B parcial, C e E)
+
+- **C:** abas Tarefa/Pedido/Artefatos (`CardContentTabs`), perguntas pendentes acima das abas (`CardPendingQuestions`), bloco de conversa (`ActivityPanel`, `CardActivityPanel`) com ordem cronológica e rolagem até o fim, mesmo arranjo no rascunho; no ciclo, abas Decisões/Para revisar (`CycleDecisionTabs`, `cycleDecisionFilters`) e atividade na mesma casca. `cardDetail.timeline.title` passou a "Atividade".
+- **E:** `SectionMenuLayout` (`?section=`), aplicado em Configuração e Credenciais; ícones; `SettingsHelp` com `summary` + tooltip. Em Credenciais só `runners` usa a ajuda curta; `execution` e `scheduled` seguem com texto simples. `RunnerList` sem ícone de status (o `Badge` com `dot` já cumpre).
+- **B (parcial):** o nome do board saiu do título visível e virou `h1` `sr-only` em `BoardClient`; resumo à esquerda e ações à direita na mesma linha.
+
 ## Pendências (não feito)
 
-- B: `BoardTopbar`, `BoardStatusStrip`, prop `center` no `Header`, `h1` `sr-only`. `grep -rn heading apps/e2e` mostra só usos em `accountSettings.spec.ts`, nenhum procura o título do board; a mudança da B não deve quebrar o E2E, mas não rodei a suíte.
-- C: abas Tarefa/Pedido/Artefatos, `CardActivityPanel`, ordem cronológica em `groupCardEvents`/`CardTimeline`, abas Decisões/Para revisar no ciclo, mesmo arranjo no rascunho.
-- E: `SectionMenuLayout`, `?section=` em Configuração e Credenciais, ícones, `SettingsHelp` com frase curta e tooltip.
-- Overlay: o detalhe do card não ganhou layout próprio para largura estreita além do que já tinha (a grade de 2 colunas é `lg:`, mas o overlay não reduz o viewport; no modal largo ele pode mostrar duas colunas).
+- B: `BoardTopbar` (navegação entre seções na barra superior em todas as telas), prop `center` no `Header`, busca ao centro da faixa, menu compacto em telas pequenas. A navegação continua no corpo da página, como antes.
+- Testes sem cobertura: `ActivityPanel`, `CardContentTabs`, `settingsHelp`, `BoardDetailOverlayProvider`, `DetailOverlay`, `NewSpecDialog` com rascunho, `DecidedProposalList`.
+- Overlay: sem layout próprio para largura estreita além da grade `lg:`.
 
 ## Validação (comandos)
 
 - `pnpm --filter app typecheck` equivalente: `cd apps/app && npx tsc --noEmit` sem erros.
 - `pnpm check` sem erros (após `pnpm fix`).
-- `cd apps/app && npx vitest run`: 132 arquivos, 1140 testes passando.
+- `cd apps/app && npx vitest run`: 133 arquivos, 1152 testes passando.
 - `pnpm --filter @repo/internationalization typecheck` e `pnpm --filter @repo/design-system typecheck` sem erros.
 - `pnpm --filter api test apiErrorCodes`: 2 passando.
 - `grep -rniE '\bspecs?\b' packages/internationalization/translations` só sobra em chave e em `{spec}` (placeholder).
@@ -70,3 +75,11 @@ Nada abaixo foi medido; não subi o app.
 ## Lacunas de teste conhecidas
 
 Sem teste para `BoardDetailOverlayProvider` (popstate, `replaceState` no segundo `open`), `DetailOverlay` (painel sem `[data-slot=sheet-overlay]`), `NewSpecDialog` com rascunho (fechar e reabrir, descartar, criar limpa) e `DecidedProposalList` (título é link, interruptor). O plano pedia esses; ficaram para o `/test` ou uma próxima rodada.
+
+## A verificar no `/test` (segunda rodada)
+
+- Atividade: rolada até o fim ao abrir, campo de comentário visível em tela baixa, altura máxima, claro/escuro, 390 px; no overlay desce para baixo das abas.
+- Aba Pedido só aparece quando o card tem pedido; Artefatos na aba.
+- Ciclo: contagens das abas Decisões e Para revisar batem com a lista.
+- Configuração e Credenciais: menu lateral em `md+`, seleção em < `md`, `?section=` inválido cai na primeira, recarregar mantém a categoria, tooltip de ajuda abre com mouse e teclado.
+- Board sem o nome como título visível; o `h1` `sr-only` existe.
