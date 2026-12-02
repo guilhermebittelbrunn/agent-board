@@ -1,7 +1,7 @@
 ---
 id: usage-limit-pause
 title: Etapa espera o limite da assinatura voltar em vez de falhar
-status: proposed
+status: in-progress
 value: alto
 effort: M
 audience: time
@@ -9,7 +9,7 @@ phase: 3
 area: [apps/runner, apps/api, packages/kanban-contract, apps/app]
 depends_on: []
 contends_on: [packages/kanban-contract/src/run.ts]
-feature: null
+feature: usage-limit-pause
 updated: 2026-12-02
 ---
 
@@ -18,8 +18,8 @@ updated: 2026-12-02
 > **Resumo**
 > - **O quê:** o runner reconhece o limite de uso da assinatura do Claude e o board segura a etapa até a hora de reset, sem contar como falha.
 > - **Por quê:** à noite, um limite atingido derruba o card e gasta as tentativas automáticas em minutos; de manhã a fila está parada.
-> - **Status:** `proposed` · valor alto · esforço M · time
-> - **Próximo passo:** aguardando triagem
+> - **Status:** `in-progress` · valor alto · esforço M · time
+> - **Próximo passo:** `/develop` (plano em `docs/features/usage-limit-pause/analyze/plan.md`)
 
 ## Problema
 
