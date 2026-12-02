@@ -580,6 +580,11 @@ export const commonBoardsPageTranslations = {
                         "Decisões de produto que o agente tomou sozinho e marcou para você conferir.",
                     empty: "Nenhuma decisão de produto para revisar.",
                 },
+                tabs: {
+                    label: "Seções do ciclo",
+                    decisions: "Decisões ({count})",
+                    review: "Para revisar ({count})",
+                },
                 activity: {
                     title: "Atividade",
                     empty: "Nenhuma atividade ainda.",
@@ -887,6 +892,7 @@ export const commonBoardsPageTranslations = {
                 label: "Seções do card",
                 timeline: "Linha do tempo",
                 spec: "Tarefa",
+                request: "Pedido",
                 artifacts: "Artefatos",
             },
             questions: {
@@ -909,7 +915,7 @@ export const commonBoardsPageTranslations = {
                 readOnly: "Só quem pode disparar etapas responde às perguntas.",
             },
             timeline: {
-                title: "Linha do tempo",
+                title: "Atividade",
                 commentLabel: "Comentar no card",
                 commentPlaceholder:
                     "Visível para todos os membros. Agentes leem como contexto, não como instrução.",
@@ -1136,13 +1142,35 @@ export const commonBoardsPageTranslations = {
                 saved: "Configuração das descobertas salva.",
                 readOnly: "Só o dono do board muda esta opção.",
             },
+            menu: {
+                label: "Categoria",
+                source: "Arquivo do board",
+                stages: "Etapas",
+                flow: "Fluxo",
+                discovery: "Descoberta",
+            },
             help: {
-                source: "O board lê colunas, comandos, modelos e limites do .kanban/board.yml na branch base. Depois de fazer o commit de uma mudança no arquivo, clique em Recarregar configuração para aplicar.",
-                stages: "Cada coluna é uma etapa do board.yml: o comando, o agente, o modelo e para onde o card volta no retrabalho. Para mudar, edite o arquivo e recarregue.",
-                stageSettings:
-                    "Estes valores ficam salvos no board, não no board.yml, e continuam valendo quando a configuração é recarregada.",
-                specs: "O caminho da tarefa vem do board.yml. A pesquisa na web é escolha do board e fica salva aqui.",
-                flow: "Quando uma etapa falha por erro do agente, por tempo esgotado ou porque nenhum runner a pegou, o board tenta de novo sozinho, esperando 30 s, 2 min e 5 min entre as tentativas. O que você muda aqui vale só para este board e passa por cima do board.yml.",
+                more: "Mais sobre esta seção",
+                source: {
+                    short: "A configuração vem do .kanban/board.yml.",
+                    full: "O board lê colunas, comandos, modelos e limites do .kanban/board.yml na branch base. Depois de fazer o commit de uma mudança no arquivo, clique em Recarregar configuração para aplicar.",
+                },
+                stages: {
+                    short: "Cada coluna é uma etapa do board.yml.",
+                    full: "Cada coluna é uma etapa do board.yml: o comando, o agente, o modelo e para onde o card volta no retrabalho. Para mudar, edite o arquivo e recarregue.",
+                },
+                stageSettings: {
+                    short: "Estes valores ficam salvos no board.",
+                    full: "Estes valores ficam salvos no board, não no board.yml, e continuam valendo quando a configuração é recarregada.",
+                },
+                specs: {
+                    short: "O caminho da tarefa vem do board.yml.",
+                    full: "O caminho da tarefa vem do board.yml. A pesquisa na web é escolha do board e fica salva aqui.",
+                },
+                flow: {
+                    short: "O board tenta de novo sozinho quando uma etapa falha.",
+                    full: "Quando uma etapa falha por erro do agente, por tempo esgotado ou porque nenhum runner a pegou, o board tenta de novo sozinho, esperando 30 s, 2 min e 5 min entre as tentativas. O que você muda aqui vale só para este board e passa por cima do board.yml.",
+                },
             },
             flow: {
                 title: "Fluxo",
@@ -1212,10 +1240,18 @@ export const commonBoardsPageTranslations = {
             description:
                 "Quando você dispara uma etapa, ela roda com uma credencial sua. O board nunca usa a sua credencial para o que outra pessoa disparou.",
             loadError: "Não foi possível carregar os seus runners.",
+            menu: {
+                label: "Categoria",
+                runners: "Runners",
+                execution: "Como as execuções rodam",
+                scheduled: "Tarefas agendadas",
+            },
             runners: {
                 title: "Runners locais",
                 description:
                     "Rodam na sua máquina, com o seu login do Claude. Servem para etapas que precisam de emulador, browser ou credenciais de dev.",
+                descriptionShort:
+                    "Rodam na sua máquina, com o seu login do Claude.",
                 empty: "Nenhum runner registrado.",
                 online: "Online",
                 offline: "Offline",
