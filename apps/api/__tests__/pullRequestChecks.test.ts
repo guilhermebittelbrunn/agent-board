@@ -10,7 +10,7 @@ import type { CardRecord } from "@/(shared)/mappers/card.mapper";
 
 const { stored, chooseMock, triggerMock, appendMock, listSuitesMock } =
     vi.hoisted(() => ({
-        stored: { card: null as unknown },
+        stored: { card: null as unknown, retryWith: null as unknown },
         chooseMock: vi.fn(),
         triggerMock: vi.fn(),
         appendMock: vi.fn(),
@@ -49,7 +49,12 @@ vi.mock("@/(shared)/repositories/card.repository", () => ({
                 state?: string;
             } | null
         ) => {
-            const current = stored.card as CardRecord;
+            let current = stored.card as CardRecord;
+            if (stored.retryWith !== null) {
+                update(current);
+                current = stored.retryWith as CardRecord;
+                stored.card = current;
+            }
             const patch = update(current);
             if (patch !== null) {
                 stored.card = {
@@ -152,6 +157,7 @@ beforeEach(() => {
     for (const mock of [chooseMock, triggerMock, appendMock, listSuitesMock]) {
         mock.mockReset();
     }
+    stored.retryWith = null;
     chooseMock.mockResolvedValue({ ok: true, executor: "local" });
     listSuitesMock.mockResolvedValue([suite("failure")]);
     triggerMock.mockImplementation(() =>
@@ -326,5 +332,57 @@ describe("fixChecksAutomatically", () => {
             await fixChecksAutomatically(board, stored.card as CardRecord, NOW)
         ).toBe(false);
         expect(appendMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("does not start a run when the transaction retries and the head is already claimed", async () => {
+        const current = card();
+        stored.retryWith = {
+            ...current,
+            pullRequest: pullRequest({ checksAttemptSha: "sha1" }),
+        };
+
+        expect(await fix(current)).toBe(false);
+        expect(triggerMock).not.toHaveBeenCalled();
+        expect(appendMock).not.toHaveBeenCalled();
+    });
+
+    it("does not announce the limit twice when the transaction retries and the head is already escalated", async () => {
+        const current = card({
+            pullRequest: pullRequest({ checksAttempts: 2 }),
+        });
+        stored.retryWith = {
+            ...current,
+            pullRequest: pullRequest({
+                checksAttempts: 2,
+                checksEscalatedSha: "sha1",
+            }),
+        };
+
+        expect(await fix(current)).toBe(false);
+        expect(appendMock).not.toHaveBeenCalled();
+    });
+
+    it("does not read GitHub at the limit when the card is not idle", async () => {
+        const failed = card({
+            state: "failed",
+            pullRequest: pullRequest({ checksAttempts: 2 }),
+        });
+
+        expect(await fix(failed)).toBe(false);
+        expect(listSuitesMock).not.toHaveBeenCalled();
+        expect(appendMock).not.toHaveBeenCalled();
+    });
+
+    it("does not run again for a head that was escalated", async () => {
+        const escalated = card({
+            state: "waiting_input",
+            pullRequest: pullRequest({
+                checksAttempts: 2,
+                checksEscalatedSha: "sha1",
+            }),
+        });
+
+        expect(await fix(escalated)).toBe(false);
+        expect(triggerMock).not.toHaveBeenCalled();
     });
 });
