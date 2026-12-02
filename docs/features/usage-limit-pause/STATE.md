@@ -5,7 +5,7 @@ task: -
 spec: usage-limit-pause
 branch: feat/usage-limit-pause
 epic: -
-updated: 2026-12-02 14:54
+updated: 2026-12-02 15:05
 ---
 
 # Pipeline: etapa espera o limite da assinatura voltar em vez de falhar
@@ -14,7 +14,7 @@ updated: 2026-12-02 14:54
 |---------|---------|------------------|-----------------|------------------|
 | analyze | done    | 2026-12-02 14:28 | analyze/plan.md | Motivo `usage_limited` e disparo `usage_limit` no contrato; parser de limite no runner; espera pelo `notBefore` sem gastar tentativa (60 min uma vez sem hora); trava `usageLimitedUntil` nos runners da pessoa com adiamento no `claim`; rota `run-now`; selo e botões no card |
 | develop | done    | 2026-12-02 14:54 | develop/handoff.md | Motivo `usage_limited` ponta a ponta: parser no runner, espera com `notBefore` sem gastar tentativa, trava `usageLimitedUntil` nos runners da pessoa, rota `run-now`, selo e botões no card; gates verdes |
-| review  | pending | -                | -               | -                |
+| review  | done    | 2026-12-02 15:02 | review/review.md | Sem bloqueante; parser passa a ler "will reset at" e "Rodar agora" ganha trava de duplo clique; selo sem data para reset além de 24 h fica para decisão |
 | test    | pending | -                | -               | -                |
 | observe | pending | -                | -               | - (opcional)     |
 
