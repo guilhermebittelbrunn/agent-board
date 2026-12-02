@@ -5,7 +5,7 @@ task: -
 spec: adicionar-uma-barra-de-pesquisa
 branch: feat/adicionar-uma-barra-de-pesquisa
 epic: -
-updated: 2026-12-02 11:29
+updated: 2026-12-02 11:57
 ---
 
 # Pipeline: busca no board com atalho de teclado
@@ -15,7 +15,7 @@ updated: 2026-12-02 11:29
 | analyze | done    | 2026-12-02 10:37 | analyze/plan.md | Busca montada num `layout.tsx` novo em `boards/(pages)/[id]/` (atalho `⌘K`/`Ctrl+K` nas dez telas), campo/lupa na `BoardSectionNav`, `Dialog` + `Command` com filtro próprio sem acento, listas lidas só com o diálogo aberto; só `apps/app` e i18n |
 | develop | done    | 2026-12-02 10:47 | develop/handoff.md | Provider, diálogo e gatilho da busca (`⌘K`/`Ctrl+K`), `layout.tsx` em `[id]`, filtro puro sem acento e bloco `search` no i18n; typecheck, `pnpm check` e testes do app passam |
 | review  | done    | 2026-12-02 11:29 | review/review.md | Rodada 2: retorno do foco depois do `Esc` correto (compõe com o handler do Radix, guarda elemento removido); nada bloqueante, sem correção; falta teste de foco |
-| test    | blocked | 2026-12-02 11:19 | test/criterios-aceite.md | 34 testes de busca e pnpm test do root passam; browser confirma o fluxo, mas o foco não volta ao gatilho depois do Esc (defeito menor); report.md não gravado pela etapa |
+| test    | done    | 2026-12-02 11:57 | test/report.md | Foco volta ao gatilho depois do Esc (medido no browser e em 3 testes novos); 1120 testes do app e `pnpm test` do root passam; 10 telas, claro, escuro e 390 px conferidos |
 | observe | pending | -                | -               | - (opcional)     |
 
 ## Notas

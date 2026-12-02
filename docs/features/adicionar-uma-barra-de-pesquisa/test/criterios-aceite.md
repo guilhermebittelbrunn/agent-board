@@ -1,22 +1,28 @@
 # Critérios de Aceite (Checklist)
 
 Legenda: ✅ passou · ❌ falhou · 🔒 não verificado. O meio de cada verificação está no `report.md`.
-Contas usadas: `qa-search@example.com` (login do emulador). Senha e dados de dev não ficam neste arquivo.
+Conta usada: `qa-search@example.com` (login do emulador, perfil criado pelo popup do GitHub). Nenhuma senha foi
+usada nem gravada. Os dados da passada existiam só nos emuladores da pilha própria.
 
 - [x] **Atalho abre e alterna a busca em qualquer tela do board (✅)**
   `⌘K` abre a busca no macOS e `Ctrl+K` nos demais sistemas. Apertar o atalho com a busca aberta fecha.
-  Funcionou no quadro, no detalhe da descoberta, nos membros e no detalhe do ciclo, que não tem campo na
-  navegação. Com agente de usuário de Mac, `Ctrl+K` não abre nada, para não tirar o `Ctrl+K` do macOS nos
+  Medido nas dez telas de `/boards/<id>` que abri (quadro, ciclos, novo ciclo, descobertas, membros,
+  configuração, credenciais, detalhe do card, detalhe do ciclo e da descoberta): o atalho abriu em todas, e o
+  campo "Buscar" não existe em novo ciclo nem no detalhe do card. O Chromium da passada se identifica como Mac: `Ctrl+K` não abriu nada e `Meta+K` abriu, para não tirar o `Ctrl+K` do macOS nos
   campos de texto. `Ctrl+Shift+K` e `Ctrl+Alt+K` também não abrem (teste de componente).
 
 - [x] **Esc fecha a busca (✅)**
   `Esc` fecha o diálogo com o texto digitado ou sem ele. Ao reabrir, o campo volta vazio, porque o conteúdo é
   desmontado. Verificado no browser e em teste de componente.
 
-- [ ] **Esc devolve o foco a quem o tinha antes (❌)**
-  Abrindo pelo gatilho com o teclado (foco no botão, `Enter`) e fechando com `Esc`, o foco cai no `body` e
-  não volta ao gatilho. Quem navega por teclado perde a posição na página. Aberta pelo atalho, o foco já
-  estava no `body`, então ali o comportamento é o esperado. Defeito de código, correção sugerida no relatório.
+- [x] **Esc devolve o foco a quem o tinha antes (✅)**
+  Medido na rodada 2, depois da correção. Aberta pelo gatilho com `Enter` e fechada com `Esc`, o foco volta ao
+  botão "Buscar", com o anel de foco visível (`:focus-visible` verdadeiro, `box-shadow` de 2 px). Em 390 px o
+  foco volta à lupa. Aberta pelo atalho com o foco numa aba da navegação ("Membros"), `Esc` devolve o foco à
+  aba; fechar com o atalho de novo ou com clique fora também devolve (aba "Descobertas" e "Ciclos"). Depois de
+  escolher um resultado de outra tela, o foco termina no `body` da página nova, o que é aceitável. Três
+  testes de componente cobrem o gatilho, o elemento da página e o elemento removido; os dois primeiros
+  falham contra o código anterior à correção.
 
 - [x] **Campo na navegação das seções, lupa no celular (✅)**
   Nas sete telas com `BoardSectionNav` aparece à direita das abas um campo "Buscar" com o atalho escrito
@@ -47,18 +53,19 @@ Contas usadas: `qa-search@example.com` (login do emulador). Senha e dados de dev
 - [x] **Enter abre o primeiro resultado, clique abre o item (✅)**
   Depois de digitar, o primeiro item vem destacado e `Enter` navega para ele (card, descoberta ou ciclo). O
   diálogo fecha. Escolher o item da página em que a pessoa já está só fecha a busca, sem navegar de novo.
-  No dev a primeira compilação da rota de card levou mais de 60 s, e a navegação só terminou depois disso.
+  Medido de novo: "atalhos tecl" + `Enter` abriu `/cards/keyboard-shortcuts` e "confianca" + `Enter` abriu o detalhe da descoberta.
 
 - [x] **Setas percorrem os grupos (✅)**
   Com a lista aberta, `ArrowDown` move o destaque do primeiro item para os seguintes, passando de um grupo
-  para o outro. Conferido no browser até o terceiro card.
+  para o outro. Medido no browser: seis `ArrowDown` a partir do primeiro card chegaram ao item do grupo Ciclos.
 
 - [x] **Sem texto, os mais recentes de cada grupo (✅)**
   Campo vazio mostra até 5 itens por grupo, ordenados pela atualização mais recente. Com texto o limite é
   8 por grupo. Testes de lógica cobrem os dois limites e a ordem.
 
 - [x] **Estado vazio e estado de carregamento (✅)**
-  Sem resultado aparece "Nada encontrado para "zzzz"." centralizado, com respiro vertical. Board sem
+  Sem resultado aparece "Nada encontrado para "zzzz"." centralizado, com respiro vertical (`display: block`,
+  `text-align: center`, 24 px de padding, 68 px de altura, medidos no browser). Board sem
   nenhum item mostra "Este board ainda não tem cards, descobertas nem ciclos." Enquanto as listas carregam
   aparece "Carregando…". Os avisos ficam fora do listbox.
 
@@ -69,21 +76,24 @@ Contas usadas: `qa-search@example.com` (login do emulador). Senha e dados de dev
 
 - [x] **Leitura só com a busca aberta (✅)**
   Com a busca fechada nenhum hook de lista roda (teste). No browser, na tela de membros, abrir a busca
-  disparou uma leitura de ciclos; fechar e reabrir logo depois não disparou nenhuma. Cards e descobertas
-  não foram lidos porque o cache de 60 s ainda valia.
+  disparou uma leitura de descobertas e outra de ciclos; fechar e reabrir logo depois não disparou nenhuma.
+  Não apareceu leitura de cards, o que não consegui explicar pela medição. Um minuto com a busca fechada
+  não foi medido; a garantia é o teste de que nenhum hook roda fechado.
 
 - [x] **Acessibilidade do diálogo (✅)**
   O diálogo tem título "Buscar no board", o campo é um combobox nomeado e a lista é um listbox chamado
-  "Resultados da busca". Os avisos de estado são irmãos do listbox. O teste confere o nome do listbox. A
-  varredura com axe não foi rodada.
+  "Resultados da busca" (`aria-label` lido no DOM). Os `<output>` ficam fora do listbox (0 dentro). O teste
+  confere o nome do listbox. A varredura com axe não foi rodada, então a regra `aria-required-children` está
+  atendida pela estrutura, não por medição da ferramenta.
 
 - [x] **Sem mismatch de hidratação no rótulo do atalho (✅)**
-  O rótulo vem do agente de usuário no servidor. O log do app não tem aviso de hidratação, e o console do
-  browser não registrou erro ao abrir as telas do board.
+  O rótulo vem do agente de usuário no servidor. O console do browser, depois de abrir as dez telas, só trouxe um aviso
+  de `scroll-behavior: smooth` no `<html>`, que não é da busca. Nenhum aviso de hidratação.
 
 - [x] **Tema claro e escuro (✅)**
   Campo, `Kbd`, item destacado, texto esmaecido e estados vazios ficam legíveis nos dois temas, em desktop e
-  em celular, a olho nu nas capturas. A razão de contraste não foi medida.
+  em celular, a olho nu nas capturas. O texto esmaecido do estado vazio mede `lab(66,4 0,2 2,7)` sobre fundo
+  `lab(8,96 0,12 1,53)` no escuro; a razão de contraste não foi calculada.
 
 - [x] **Acesso por papel (✅)**
   A busca só lê as listas que as telas já leem, protegidas pelos guards da API (`requireBoardApi`). Não há
@@ -91,9 +101,9 @@ Contas usadas: `qa-search@example.com` (login do emulador). Senha e dados de dev
   não tocou.
 
 - [ ] **Alinhamento do sublinhado da aba ativa em 390 px (🔒)**
-  Medido: a aba ativa termina em 148,5 px e a navegação em 149 px, meio pixel de diferença. É o desvio que a
-  revisão previa, sem efeito visível nas capturas. Sem referência de antes da mudança para comparar, fica
-  como observação e não como defeito.
+  Medido de novo: a aba ativa termina em 148,5 px e a navegação em 149 px, meio pixel de diferença. É o desvio
+  que a revisão previa, sem efeito visível nas capturas. Sem referência de antes da mudança para comparar,
+  fica como observação e não como defeito.
 
 - [ ] **`Ctrl+K` no Firefox (🔒)**
   Só há Chromium no ambiente. O código chama `preventDefault` só com o modificador certo e o foco na página;
@@ -118,5 +128,6 @@ board `sample-app`, sincronizar o backlog, iniciar uma descoberta e um ciclo com
 8. No detalhe do card e no detalhe do ciclo, use o atalho. Esperado: abre, mesmo sem campo na navegação.
 9. Reduza para 390 px. Esperado: lupa de 40 px no lugar do campo; resultados sem a coluna de data.
 10. Alterne tema claro e escuro e repita 1 e 6. Esperado: texto e destaque legíveis.
-11. Foque o campo "Buscar" com `Tab`, `Enter`, `Esc`. Esperado: foco volta ao campo (hoje cai no `body`).
+11. Foque o campo "Buscar" com `Tab`, `Enter`, `Esc`. Esperado: foco volta ao campo, com anel visível. Repita com
+    foco numa aba da navegação, `⌘K`/`Ctrl+K`, `Esc`: o foco volta à aba. Em 390 px, o foco volta à lupa.
 12. No Firefox, com o foco na página, `Ctrl+K`. Esperado: abre a busca, não a barra do navegador.
