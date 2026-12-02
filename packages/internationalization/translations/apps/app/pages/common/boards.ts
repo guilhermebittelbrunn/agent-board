@@ -1193,6 +1193,25 @@ export const commonBoardsPageTranslations = {
                     "O terminal do runner mostra este mesmo id em cada linha.",
                 revoke: "Revogar",
                 revokeAria: "Revogar o runner {name} (id {id})",
+                health: {
+                    ready: "Pronto",
+                    blocked: "Não pronto",
+                    unknown:
+                        "Esta versão do runner não informa se está pronta. Atualize com pnpm --filter runner install-bin.",
+                    issues: {
+                        claude_missing:
+                            "Claude Code não encontrado no PATH do runner.",
+                        login_invalid:
+                            "Sem login válido do Claude Code. O board não manda etapas para este runner até você entrar de novo com claude auth login ou configurar um token com claude setup-token.",
+                        login_interactive:
+                            "Login interativo do Claude, válido no máximo até {date}. Para o runner como serviço, gere um token de longa duração com claude setup-token.",
+                        git_missing: "git não encontrado no PATH do runner.",
+                        gh_missing:
+                            "GitHub CLI (gh) não encontrado no PATH do runner.",
+                        gh_unauthenticated:
+                            "GitHub CLI (gh) sem login. Rode gh auth login.",
+                    },
+                },
             },
             register: {
                 title: "Ligar um runner nesta máquina",
