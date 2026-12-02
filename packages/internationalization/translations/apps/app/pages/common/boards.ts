@@ -123,6 +123,27 @@ export const commonBoardsPageTranslations = {
             members: "Membros",
             credentials: "Minhas credenciais",
         },
+        search: {
+            trigger: "Buscar",
+            triggerAria: "Buscar cards, descobertas e ciclos deste board",
+            shortcutMac: "⌘ K",
+            shortcutOther: "Ctrl K",
+            dialogTitle: "Buscar no board",
+            dialogDescription:
+                "Digite parte do título de um card, do foco ou do contexto de uma descoberta, ou de uma spec de um ciclo.",
+            placeholder: "Buscar cards, descobertas e ciclos…",
+            groups: {
+                cards: "Cards",
+                discoveries: "Descobertas",
+                cycles: "Ciclos",
+            },
+            loading: "Carregando…",
+            empty: 'Nada encontrado para "{query}".',
+            emptyBoard:
+                "Este board ainda não tem cards, descobertas nem ciclos.",
+            partialError:
+                "Parte dos resultados não carregou. Feche e abra a busca para tentar de novo.",
+        },
         board: {
             loadError: "Não foi possível carregar o quadro.",
             base: "base",
