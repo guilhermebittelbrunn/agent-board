@@ -5,7 +5,7 @@ task: -
 spec: board-activity-log
 branch: feat/board-activity-log
 epic: -
-updated: 2026-12-02 15:31
+updated: 2026-12-02 16:30
 ---
 
 # Pipeline: registro de quem fez o quê no board
@@ -13,7 +13,7 @@ updated: 2026-12-02 15:31
 | etapa   | status  | quando           | artefato        | resumo (1 linha) |
 |---------|---------|------------------|-----------------|------------------|
 | analyze | done    | 2026-12-02 15:31 | analyze/plan.md | Evento `action` no `cardEvent` (mover, disparar, rodar de novo, aprovar etapa, parar, aprovar e descartar spec) e coleção `boardActivity` gravada nas rotas de configuração, membros, credenciais, recarga e descarte de spec; `GET /boards/:id/activity` paginado com `manageMembers`; página Atividade com aba só para mantenedor ou acima; `expiresAt` de 180 dias e TTL nas duas coleções |
-| develop | pending | -                | -               | -                |
+| develop | done    | 2026-12-02 16:30 | develop/handoff.md | Contrato, SDK, API (gravação nas rotas, repositório, rota `GET activity`, índice e TTL), app (página Atividade, aba, eventos `action` na timeline) e i18n implementados; typecheck, `pnpm check` e testes passam; o que falta medir está em "A verificar no `/test`" |
 | review  | pending | -                | -               | -                |
 | test    | pending | -                | -               | -                |
 | observe | pending | -                | -               | - (opcional)     |
