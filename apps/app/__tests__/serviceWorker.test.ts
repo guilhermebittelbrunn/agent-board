@@ -138,6 +138,46 @@ describe("sw.js", () => {
         expect(openWindow).not.toHaveBeenCalled();
     });
 
+    it("opens a new window with the path, without focusing, when navigate rejects for a window the worker does not control", async () => {
+        const navigate = vi.fn(() => Promise.reject(new TypeError("no")));
+        const focus = vi.fn(() => Promise.resolve());
+        const { listeners, openWindow } = loadWorker([
+            { url: `${ORIGIN}/pt-br/boards`, navigate, focus },
+        ]);
+        const click = clickEvent("/pt-br/boards/b1/cards/login");
+
+        listeners.get("notificationclick")?.(click.event);
+        await click.settled();
+
+        expect(navigate).toHaveBeenCalledWith(
+            `${ORIGIN}/pt-br/boards/b1/cards/login`
+        );
+        expect(focus).not.toHaveBeenCalled();
+        expect(openWindow).toHaveBeenCalledWith(
+            `${ORIGIN}/pt-br/boards/b1/cards/login`
+        );
+    });
+
+    it("focuses the window navigate returns instead of the original one", async () => {
+        const returnedFocus = vi.fn(() => Promise.resolve());
+        const originalFocus = vi.fn(() => Promise.resolve());
+        const { listeners, openWindow } = loadWorker([
+            {
+                url: `${ORIGIN}/pt-br/boards`,
+                navigate: () => Promise.resolve({ focus: returnedFocus }),
+                focus: originalFocus,
+            },
+        ]);
+        const click = clickEvent("/pt-br/boards/b1/cards/login");
+
+        listeners.get("notificationclick")?.(click.event);
+        await click.settled();
+
+        expect(returnedFocus).toHaveBeenCalled();
+        expect(originalFocus).not.toHaveBeenCalled();
+        expect(openWindow).not.toHaveBeenCalled();
+    });
+
     it("opens a new window when no window of the panel is open", async () => {
         const { listeners, openWindow } = loadWorker();
         const click = clickEvent("/pt-br/boards/b1/cards/login");
