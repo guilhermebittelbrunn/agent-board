@@ -4,6 +4,13 @@ import { Badge } from "@repo/design-system/components/ui/badge";
 import { Button } from "@repo/design-system/components/ui/button";
 import { shortRunnerId } from "@repo/kanban-contract";
 import type { BoardDTO, RunnerDTO } from "@repo/sdk/src/types";
+import {
+    CircleDashedIcon,
+    ClockAlertIcon,
+    PlayIcon,
+    WifiIcon,
+    WifiOffIcon,
+} from "lucide-react";
 import { useFormatDisplayDateTime } from "@/shared/lib/formatDisplayDateTime";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import { stageColumnName } from "./stageColumnName";
@@ -55,6 +62,17 @@ function activityLine(
     return runnersCopy.idle;
 }
 
+function ActivityIcon({ runner }: { runner: RunnerDTO }) {
+    const className = "size-3.5 shrink-0 text-muted-foreground";
+    if (runner.currentRun) {
+        return <PlayIcon aria-hidden className={className} />;
+    }
+    if (!runner.online) {
+        return <ClockAlertIcon aria-hidden className={className} />;
+    }
+    return <CircleDashedIcon aria-hidden className={className} />;
+}
+
 export function RunnerList({
     runners,
     board,
@@ -102,12 +120,21 @@ export function RunnerList({
                                 pulse={runner.currentRun !== null}
                                 variant={runner.online ? "success" : "neutral"}
                             >
+                                {runner.online ? (
+                                    <WifiIcon aria-hidden className="size-3" />
+                                ) : (
+                                    <WifiOffIcon
+                                        aria-hidden
+                                        className="size-3"
+                                    />
+                                )}
                                 {runner.online
                                     ? runnersCopy.online
                                     : runnersCopy.offline}
                             </Badge>
                         </div>
-                        <p className="text-sm">
+                        <p className="flex items-center gap-1.5 text-sm">
+                            <ActivityIcon runner={runner} />
                             {activityLine(
                                 runner,
                                 board,

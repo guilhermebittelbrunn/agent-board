@@ -20,6 +20,7 @@ import { SectionMenuLayout } from "@/shared/components/ui/SectionMenuLayout";
 import { SettingsSection } from "@/shared/components/ui/SettingsSection";
 import { useListRunners } from "@/shared/hooks/useListRunners";
 import { COMMON_ROUTES } from "../../../../../paths";
+import { BoardSearchTrigger } from "../../../(components)/BoardSearchTrigger";
 import { BoardSectionNav } from "../../../(components)/BoardSectionNav";
 import { RevokeRunnerDialog } from "../../../(components)/RevokeRunnerDialog";
 import { RunnerList } from "../../../(components)/RunnerList";
@@ -112,23 +113,24 @@ export function BoardCredentialsClient() {
                         href: routes.boards.list.url,
                     },
                 ]}
+                center={
+                    <BoardSectionNav
+                        active="credentials"
+                        boardId={id}
+                        boardsDictionary={boardsDictionary}
+                    />
+                }
                 page={board?.name ?? credentialsCopy.title}
+                sideElement={
+                    <BoardSearchTrigger
+                        boardsDictionary={boardsDictionary}
+                        compact
+                    />
+                }
             />
             <Container
                 header={
                     <div className="flex flex-col gap-4">
-                        <BoardSectionNav
-                            active="credentials"
-                            boardsDictionary={boardsDictionary}
-                            links={{
-                                board: routes.boards.detail(id).url,
-                                cycles: routes.boards.cycles(id).url,
-                                discoveries: routes.boards.discoveries(id).url,
-                                settings: routes.boards.settings(id).url,
-                                members: routes.boards.members(id).url,
-                                credentials: routes.boards.credentials(id).url,
-                            }}
-                        />
                         <PageHeader
                             description={credentialsCopy.description}
                             title={credentialsCopy.title}
@@ -220,21 +222,21 @@ export function BoardCredentialsClient() {
                                                         .title
                                                 }
                                             >
-                                                <ol className="list-decimal space-y-1.5 text-pretty pl-5 text-muted-foreground text-sm marker:font-mono marker:text-xs">
-                                                    <li>
-                                                        {
-                                                            credentialsCopy
-                                                                .howItRuns.own
-                                                        }
-                                                    </li>
-                                                    <li>
-                                                        {
-                                                            credentialsCopy
-                                                                .howItRuns
-                                                                .refused
-                                                        }
-                                                    </li>
-                                                </ol>
+                                                <SettingsHelp
+                                                    summary={
+                                                        credentialsCopy
+                                                            .howItRuns.summary
+                                                    }
+                                                >
+                                                    {
+                                                        credentialsCopy
+                                                            .howItRuns.own
+                                                    }{" "}
+                                                    {
+                                                        credentialsCopy
+                                                            .howItRuns.refused
+                                                    }
+                                                </SettingsHelp>
                                             </SettingsSection>
                                             <SettingsSection
                                                 icon={
@@ -245,12 +247,17 @@ export function BoardCredentialsClient() {
                                                         .title
                                                 }
                                             >
-                                                <p className="text-pretty text-muted-foreground text-sm">
+                                                <SettingsHelp
+                                                    summary={
+                                                        credentialsCopy.secrets
+                                                            .summary
+                                                    }
+                                                >
                                                     {
                                                         credentialsCopy.secrets
                                                             .body
                                                     }
-                                                </p>
+                                                </SettingsHelp>
                                             </SettingsSection>
                                         </>
                                     ) : null}
