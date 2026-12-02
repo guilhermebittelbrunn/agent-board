@@ -81,6 +81,7 @@ async function claim(
     const updated = await cardRepository.updatePullRequest(
         card.id,
         (stored) => {
+            marked = false;
             const current = stored.pullRequest;
             if (
                 current === null ||
@@ -231,7 +232,11 @@ export async function fixChecksAutomatically(
             maxAttempts,
             now,
         });
-    if (decide(pullRequest) === null) {
+    const stored = decide(pullRequest);
+    if (
+        stored === null ||
+        (stored.kind === "escalate" && card.state !== "idle")
+    ) {
         return false;
     }
     const fresh = await readHeadChecks(board, pullRequest.headSha);
