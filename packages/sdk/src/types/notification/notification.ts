@@ -1,5 +1,6 @@
 export const NOTIFICATION_TYPES = [
     "stage_failed",
+    "runner_offline",
     "stage_finished",
     "waiting_input",
     "card_moved",
@@ -31,6 +32,8 @@ type CardParams = BoardParams & {
  */
 export type NotificationParamsByType = {
     stage_failed: CardParams;
+    /** `runnerName`: the triggerer's most recently seen runner; `null` when that person has none. */
+    runner_offline: CardParams & { runnerName: string | null };
     stage_finished: CardParams;
     waiting_input: CardParams;
     card_moved: CardParams & {
@@ -83,6 +86,7 @@ export type NotificationPreferences = Record<NotificationType, boolean> & {
 
 export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
     stage_failed: true,
+    runner_offline: true,
     stage_finished: false,
     waiting_input: true,
     card_moved: false,
