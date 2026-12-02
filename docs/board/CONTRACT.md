@@ -190,7 +190,7 @@ fala com a API em HTTP; os tipos das respostas estão em `packages/kanban-contra
 | Rota | Autenticação | O que faz |
 |------|--------------|-----------|
 | `POST /runner/register` | o código de registro | `{ code, name }` → `{ runnerId, name, token }`. O código é gerado em "Minhas credenciais", vale 10 minutos e serve uma vez |
-| `POST /runner/claim` | `Bearer kbl_…` | `{ version?, kinds? }` → `{ job }` com o próximo `run` local de quem registrou o runner, de um tipo que está em `kinds`, ou `{ job: null }`. Atualiza o último contato |
+| `POST /runner/claim` | `Bearer kbl_…` | `{ version?, kinds?, health? }` → `{ job }` com o próximo `run` local de quem registrou o runner, de um tipo que está em `kinds`, ou `{ job: null }`. Atualiza o último contato |
 | `POST /runner/runs/<runId>/heartbeat` | `Bearer kbl_…` | `{ turns }` → `{ active }`. `active: false` quer dizer que o `run` foi parado no board e o runner encerra a sessão |
 | `POST /runner/runs/<runId>/finish` | `Bearer kbl_…` | `{ turns, durationMs, exit, sessionId? }`. Libera o runner e grava na linha do tempo quanto a etapa levou. Repetido, não grava nada |
 
@@ -218,6 +218,11 @@ Regras que o board aplica:
 - No corpo do `claim` o runner diz a versão e os tipos de `run` que sabe rodar (`card`, `discovery`). O board grava
   os dois no runner só quando mudam e só entrega `run` de um tipo da lista. Um runner anterior a esse corpo manda
   `{}` e conta como `kinds: ["card"]`: uma descoberta espera por um runner que saiba rodá-la.
+- No corpo do `claim` o runner também manda `health`: Claude Code (instalado e versão), login (`status`, `kind`,
+  `expiresAt`), `git`, `gh` e Node, sem token, e-mail ou organização. O board grava o campo só quando muda. Um runner
+  que manda `health` com o Claude ausente ou sem login válido não recebe `run` e não conta como executor: o disparo
+  responde `503 RUN_EXECUTOR_UNAVAILABLE` e a fila termina a run com `no_runner`. Um resumo malformado é ignorado, e um
+  runner que não manda o campo conta como pronto.
 - Quando o runner pega o `run`, o card passa de "esperando runner" para "rodando" (`activeRun.phase`) com o nome do
   runner, na mesma transação.
 - Uma nova tentativa automática só é entregue depois do `notBefore` dela, e os 4 minutos sem runner contam a partir
