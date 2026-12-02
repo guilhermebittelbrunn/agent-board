@@ -18,6 +18,7 @@ import { COMMON_ROUTES } from "../../../../../paths";
 import { BoardSectionNav } from "../../../(components)/BoardSectionNav";
 import { fillMessage } from "../../../(components)/boardConfigIssueMessage";
 import { CycleStatusBadge } from "../../../(components)/CycleStatusBadge";
+import { useOpenDetail } from "../../../(components)/useOpenDetail";
 import { useFindBoardById } from "../../../(hooks)/useFindBoardById";
 import { useListBoardCycles } from "../../../(hooks)/useListBoardCycles";
 
@@ -25,6 +26,7 @@ export function BoardCyclesClient() {
     const params = useParams<{ id: string }>();
     const id = typeof params.id === "string" ? params.id : "";
     const formatDateTime = useFormatDisplayDateTime();
+    const { onDetailClick } = useOpenDetail();
     const {
         data: board,
         isLoading: isBoardLoading,
@@ -58,6 +60,10 @@ export function BoardCyclesClient() {
                 <Link
                     className="whitespace-nowrap rounded-xs font-medium tabular-nums underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
                     href={routes.boards.cycle(id, cycle.id).url}
+                    onClick={onDetailClick(
+                        { kind: "cycle", cycleId: cycle.id },
+                        routes.boards.cycle(id, cycle.id).url
+                    )}
                 >
                     {cycle.startedAt === null
                         ? fillMessage(listCopy.queuedAt, {

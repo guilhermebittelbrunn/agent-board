@@ -31,7 +31,7 @@ import { handleClientError } from "@repo/shared/utils/helpers/handleClientError"
 import { useQueryClient } from "@tanstack/react-query";
 import { GitBranch } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, useContext, useEffect, useRef } from "react";
 import { Container } from "@/shared/components/ui/Container";
 import { Header } from "@/shared/components/ui/Header";
 import { LoadErrorState } from "@/shared/components/ui/LoadErrorState";
@@ -56,6 +56,13 @@ import {
 import { CardTimeline } from "../../../../(components)/CardTimeline";
 import { CardTurnBadge } from "../../../../(components)/CardTurnBadge";
 import { blockerMessage } from "../../../../(components)/cardBlockerMessage";
+import { DetailModeSwitch } from "../../../../(components)/DetailModeSwitch";
+import { DetailOverlayContext } from "../../../../(components)/detailOverlayContext";
+import {
+    EmbeddedDetail,
+    loadErrorMessage,
+    routeParamOf,
+} from "../../../../(components)/EmbeddedDetail";
 import { githubFileUrl } from "../../../../(components)/githubFileUrl";
 import { groupCardsByColumn } from "../../../../(components)/groupCardsByColumn";
 import { SpecDraftDetail } from "../../../../(components)/SpecDraftDetail";
@@ -423,9 +430,7 @@ function CardActivity({
         ref: card.branch ?? board.config.baseBranch,
         documentPath: "",
     };
-    const loadError = error
-        ? handleClientError(new FormattedError(error, locale))
-        : null;
+    const loadError = loadErrorMessage(error, locale);
 
     return (
         <>
@@ -615,10 +620,14 @@ function headerMetaOf(
     );
 }
 
-export function CardDetailClient() {
+type CardDetailClientProps = {
+    embedded?: { boardId: string; slug: string };
+};
+
+export function CardDetailClient({ embedded }: CardDetailClientProps = {}) {
     const params = useParams<{ id: string; slug: string }>();
-    const id = typeof params.id === "string" ? params.id : "";
-    const slug = typeof params.slug === "string" ? params.slug : "";
+    const id = routeParamOf(embedded?.boardId, params.id);
+    const slug = routeParamOf(embedded?.slug, params.slug);
     const {
         data: board,
         isLoading: isBoardLoading,
@@ -645,12 +654,60 @@ export function CardDetailClient() {
         queryClient.getQueryData<CardDTO[]>(queryKeys.boards.cards(id)) ??
         (card ? [card] : []);
     const router = useRouter();
+    const overlay = useContext(DetailOverlayContext);
     const { onCommand, dialogs } = useStageRunDialogs({
         boardId: id,
         board,
         cards: boardCards,
         boardsDictionary,
     });
+
+    const onDiscarded = () => {
+        if (embedded && overlay) {
+            overlay.close();
+            return;
+        }
+        router.push(routes.boards.detail(id).url);
+    };
+    const body =
+        board && card ? (
+            <CardPageBody
+                board={board}
+                boardsDictionary={boardsDictionary}
+                card={card}
+                onDiscarded={onDiscarded}
+                onRunCommand={onCommand}
+            />
+        ) : (
+            <CardDetailSkeleton />
+        );
+    const shownError =
+        loadError ??
+        (isLoading || (board && card) ? null : detailCopy.loadError);
+
+    if (embedded) {
+        return (
+            <>
+                <EmbeddedDetail
+                    error={shownError}
+                    header={
+                        <PageHeader
+                            description={headerMetaOf(
+                                board,
+                                card,
+                                boardsDictionary
+                            )}
+                            title={title}
+                        />
+                    }
+                    isLoading={false}
+                >
+                    {body}
+                </EmbeddedDetail>
+                {dialogs}
+            </>
+        );
+    }
 
     return (
         <>
@@ -670,6 +727,11 @@ export function CardDetailClient() {
             <Container
                 header={
                     <PageHeader
+                        actions={
+                            <DetailModeSwitch
+                                boardsDictionary={boardsDictionary}
+                            />
+                        }
                         description={headerMetaOf(
                             board,
                             card,
@@ -678,24 +740,9 @@ export function CardDetailClient() {
                         title={title}
                     />
                 }
-                loadError={
-                    loadError ??
-                    (isLoading || (board && card) ? null : detailCopy.loadError)
-                }
+                loadError={shownError}
             >
-                {board && card ? (
-                    <CardPageBody
-                        board={board}
-                        boardsDictionary={boardsDictionary}
-                        card={card}
-                        onDiscarded={() =>
-                            router.push(routes.boards.detail(id).url)
-                        }
-                        onRunCommand={onCommand}
-                    />
-                ) : (
-                    <CardDetailSkeleton />
-                )}
+                {body}
             </Container>
             {dialogs}
         </>

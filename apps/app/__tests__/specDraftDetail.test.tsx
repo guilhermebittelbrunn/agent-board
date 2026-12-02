@@ -30,7 +30,7 @@ const { SpecDraftDetail } = await import(
 
 const boardsDictionary =
     globalTranslations["pt-br"].apps.app.pages.common.boards;
-const APPROVE = "Aprovar spec e mandar para Tarefas";
+const APPROVE = "Aprovar tarefa e mandar para Tarefas";
 const DISCARD = "Descartar rascunho";
 
 const board = (role: BoardRole) =>
@@ -137,7 +137,7 @@ describe("SpecDraftDetail", () => {
         expect(screen.getByText("conversa.png")).toBeTruthy();
         expect(screen.getByText("feat/aviso-no-slack")).toBeTruthy();
         expect(screen.getByText("Aviso no Slack")).toBeTruthy();
-        expect(screen.getByText("Spec pronta")).toBeTruthy();
+        expect(screen.getByText("Tarefa pronta")).toBeTruthy();
         expect(screen.queryByText("Parado")).toBeNull();
     });
 

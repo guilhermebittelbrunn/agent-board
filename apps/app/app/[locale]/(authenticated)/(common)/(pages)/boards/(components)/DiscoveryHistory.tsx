@@ -7,6 +7,7 @@ import { useFormatDisplayDateTime } from "@/shared/lib/formatDisplayDateTime";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import { DiscoveryStatusBadge } from "./DiscoveryStatusBadge";
 import { countsLine, focusLine } from "./discoveryLabels";
+import { useOpenDetail } from "./useOpenDetail";
 
 type DiscoveryHistoryProps = {
     discoveries: DiscoveryDTO[];
@@ -33,6 +34,7 @@ export function DiscoveryHistory({
     discoveryUrl,
 }: DiscoveryHistoryProps) {
     const formatDateTime = useFormatDisplayDateTime();
+    const { onDetailClick } = useOpenDetail();
     const copy = boardsDictionary.discoveries;
 
     return (
@@ -77,6 +79,13 @@ export function DiscoveryHistory({
                                         )}
                                         className={`${ITEM_CLASS} outline-none transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring`}
                                         href={discoveryUrl(discovery.id)}
+                                        onClick={onDetailClick(
+                                            {
+                                                kind: "discovery",
+                                                discoveryId: discovery.id,
+                                            },
+                                            discoveryUrl(discovery.id)
+                                        )}
                                     >
                                         {body}
                                     </Link>

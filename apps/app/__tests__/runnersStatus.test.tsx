@@ -144,7 +144,7 @@ describe("RunnersStatus", () => {
         fireEvent.click(trigger());
 
         expect(
-            screen.getByText("Desatualizado: não pega descobertas de specs")
+            screen.getByText("Desatualizado: não pega descobertas de tarefas")
         ).toBeTruthy();
         expect(
             screen.getByText("Versão antiga, sem relatório de versão")

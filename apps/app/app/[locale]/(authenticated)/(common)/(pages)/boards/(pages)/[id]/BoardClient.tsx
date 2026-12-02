@@ -46,6 +46,7 @@ import {
 import { countRuns } from "../../(components)/hasActiveRun";
 import { NewSpecDialog } from "../../(components)/NewSpecDialog";
 import type { NotReadyActions } from "../../(components)/NotReadyCards";
+import { useOpenDetail } from "../../(components)/useOpenDetail";
 import { useStageRunDialogs } from "../../(components)/useStageRunDialogs";
 import { useBoardCardCrud } from "../../(hooks)/useBoardCardCrud";
 import { useFindBoardById } from "../../(hooks)/useFindBoardById";
@@ -255,6 +256,7 @@ function useSpecDrafts({
     cardHref: (slug: string) => string;
 }) {
     const router = useRouter();
+    const { openDetail } = useOpenDetail();
     const [isOpen, setIsOpen] = useState(false);
     const { approveSpecMutation } = useSpecDraftCrud(boardId);
     const open = canTrigger ? () => setIsOpen(true) : undefined;
@@ -277,7 +279,11 @@ function useSpecDrafts({
                     boardsDictionary={boardsDictionary}
                     onCreated={(slug) => {
                         setIsOpen(false);
-                        router.push(cardHref(slug));
+                        if (
+                            !openDetail({ kind: "card", slug }, cardHref(slug))
+                        ) {
+                            router.push(cardHref(slug));
+                        }
                     }}
                     onOpenChange={setIsOpen}
                     open={isOpen}

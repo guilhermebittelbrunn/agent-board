@@ -40,7 +40,7 @@ vi.mock("@repo/design-system/hooks/useAlert", () => ({
 
 const boardsDictionary =
     globalTranslations["pt-br"].apps.app.pages.common.boards;
-const SUBMIT = "Começar a spec";
+const SUBMIT = "Começar a tarefa";
 const ATTACH = "Anexar print, PDF ou texto";
 
 const board = (overrides: Partial<BoardViewDTO> = {}) =>
@@ -211,7 +211,7 @@ describe("NewSpecDialog", () => {
         );
 
         expect(screen.getByRole("alert").textContent).toBe(
-            "No máximo 5 anexos por spec."
+            "No máximo 5 anexos por tarefa."
         );
         expect(screen.queryByText("a.png")).toBeNull();
     });

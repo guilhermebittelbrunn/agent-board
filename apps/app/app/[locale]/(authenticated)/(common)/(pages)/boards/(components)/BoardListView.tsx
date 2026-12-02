@@ -27,6 +27,7 @@ import {
 import { type NotReadyActions, NotReadyCards } from "./NotReadyCards";
 import { SpecStatusBadge } from "./SpecStatusBadge";
 import { useMovedCardMenuFocus } from "./useMovedCardMenuFocus";
+import { useOpenDetail } from "./useOpenDetail";
 
 type BoardListViewProps = {
     columns: GroupedColumn[];
@@ -107,6 +108,7 @@ function ListCardRow({
     onMove,
     onReorder,
 }: ListCardRowProps) {
+    const { onDetailClick } = useOpenDetail();
     const isTasks = grouped.column.lane === "tasks";
     const canMove =
         canPrioritize && card.activeRunId === null && card.lane !== "drafts";
@@ -137,6 +139,10 @@ function ListCardRow({
                     className="min-w-0 break-words rounded-xs font-medium text-[13px] leading-5 outline-none hover:underline hover:underline-offset-2 focus-visible:ring-2 focus-visible:ring-ring"
                     data-card-link={card.id}
                     href={href}
+                    onClick={onDetailClick(
+                        { kind: "card", slug: card.slug },
+                        href
+                    )}
                 >
                     {card.title}
                 </Link>

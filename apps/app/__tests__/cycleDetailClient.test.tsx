@@ -177,7 +177,7 @@ describe("tela do ciclo", () => {
             screen.queryByRole("button", { name: "Parar o ciclo" })
         ).toBeNull();
         expect(
-            screen.getByText("Todas as specs saíram do ciclo.")
+            screen.getByText("Todas as tarefas saíram do ciclo.")
         ).toBeTruthy();
     });
 
