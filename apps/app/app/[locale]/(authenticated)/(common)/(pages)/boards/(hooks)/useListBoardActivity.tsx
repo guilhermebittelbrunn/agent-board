@@ -6,7 +6,7 @@ import { queryKeys } from "@/shared/lib/queryKeys";
 
 export const BOARD_ACTIVITY_PAGE_SIZE = 20;
 
-export function fetchBoardActivity(
+export function fetchBoardActivityList(
     boardId: string | undefined,
     query?: PageQuery
 ): Promise<PageDTO<BoardActivityDTO>> {
@@ -20,7 +20,7 @@ export function useListBoardActivity(boardId: string | undefined) {
     const query = useAuthorizedInfiniteQuery({
         queryKey: queryKeys.boards.activity(boardId ?? ""),
         queryFn: ({ pageParam }: { pageParam: string | null }) =>
-            fetchBoardActivity(boardId, {
+            fetchBoardActivityList(boardId, {
                 limit: BOARD_ACTIVITY_PAGE_SIZE,
                 cursor: pageParam,
             }),
