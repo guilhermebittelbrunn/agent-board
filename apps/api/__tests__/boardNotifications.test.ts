@@ -278,6 +278,15 @@ describe("stageResultType", () => {
             { outcome: "needs_rework", retried: false, cardState: "queued" },
             null,
         ],
+        [
+            {
+                outcome: "failed",
+                retried: false,
+                waitingUsageLimit: true,
+                cardState: "queued",
+            },
+            null,
+        ],
     ] as const)("%o → %s", (input, expected) => {
         expect(stageResultType(input)).toBe(expected);
     });

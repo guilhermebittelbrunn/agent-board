@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { createTurnCounter, readStreamLine } from "../src/turns.ts";
 
+const QUARTER_TO_FOUR = /T\d\d:45:00\.000Z$/;
+
 const assistant = (id: string | null, parent: string | null = null) =>
     JSON.stringify({
         type: "assistant",
@@ -39,6 +41,7 @@ describe("turn counting", () => {
             kind: "assistant",
             messageId: "m1",
             tools: ["Bash"],
+            usageLimit: null,
         });
         expect(
             readStreamLine(
@@ -48,7 +51,75 @@ describe("turn counting", () => {
                     total_cost_usd: 0.5,
                 })
             )
-        ).toEqual({ kind: "result", costUsd: 0.5, maxTurnsReached: true });
+        ).toEqual({
+            kind: "result",
+            costUsd: 0.5,
+            maxTurnsReached: true,
+            usageLimit: null,
+        });
         expect(readStreamLine("{oops")).toBeNull();
+    });
+});
+
+describe("usage limit in the stream", () => {
+    const NOW = new Date("2026-12-02T15:00:00.000Z");
+    const LIMIT_TEXT = "You've hit your session limit · resets 3:45pm";
+    const synthetic = JSON.stringify({
+        type: "assistant",
+        parent_tool_use_id: null,
+        error: "rate_limit",
+        message: {
+            id: "m9",
+            model: "<synthetic>",
+            content: [{ type: "text", text: LIMIT_TEXT }],
+        },
+    });
+    const resultOf = (overrides: Record<string, unknown>) =>
+        JSON.stringify({ type: "result", subtype: "success", ...overrides });
+
+    it("reads the limit from an error result", () => {
+        const event = readStreamLine(
+            resultOf({ is_error: true, result: LIMIT_TEXT }),
+            NOW
+        );
+
+        expect(event).toMatchObject({
+            kind: "result",
+            usageLimit: {
+                resetAt: expect.stringMatching(QUARTER_TO_FOUR),
+            },
+        });
+    });
+
+    it("reads the limit from the CLI's synthetic assistant message", () => {
+        expect(readStreamLine(synthetic, NOW)).toMatchObject({
+            kind: "assistant",
+            usageLimit: { resetAt: expect.any(String) },
+        });
+    });
+
+    it("leaves an ordinary result and a normal assistant message alone", () => {
+        expect(
+            readStreamLine(resultOf({ is_error: false, result: "Done" }), NOW)
+        ).toMatchObject({ usageLimit: null });
+        expect(
+            readStreamLine(
+                resultOf({ is_error: false, result: LIMIT_TEXT }),
+                NOW
+            )
+        ).toMatchObject({ usageLimit: null });
+        expect(
+            readStreamLine(
+                JSON.stringify({
+                    type: "assistant",
+                    parent_tool_use_id: null,
+                    message: {
+                        id: "m1",
+                        content: [{ type: "text", text: LIMIT_TEXT }],
+                    },
+                }),
+                NOW
+            )
+        ).toMatchObject({ usageLimit: null });
     });
 });

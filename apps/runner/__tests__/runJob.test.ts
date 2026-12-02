@@ -17,6 +17,8 @@ const scripts = path.resolve(
 );
 const STUB = path.join(scripts, "stub-agent.mjs");
 const FIXTURE = path.join(scripts, "fixture-repo.mjs");
+const MS_PER_SECOND = 1000;
+const TWO_HOURS_SECONDS = 7200;
 const RUNNER_TOKEN = `kbl_runnerA_${SECRET}`;
 
 type Call = {
@@ -83,6 +85,7 @@ afterEach(async () => {
     calls.length = 0;
     completed = false;
     Reflect.deleteProperty(process.env, "STUB_OUTCOME");
+    Reflect.deleteProperty(process.env, "STUB_USAGE_LIMIT");
     Reflect.deleteProperty(process.env, "AGENT_BOARD_RUNNER_TOKEN");
     if (root !== "") {
         await rm(root, { recursive: true, force: true });
@@ -160,6 +163,43 @@ describe("runJob with the stub agent and a local bare repository", () => {
         expect(closing?.body.runnerExit).toBe("exited");
         expect(String(closing?.body.summary)).toContain(
             "O agente terminou sem chamar complete_stage."
+        );
+    });
+});
+
+describe("runJob when the subscription's usage limit ends the session", () => {
+    it("closes the stage as usage limited, with the reset time", async () => {
+        const resetEpoch =
+            Math.floor(Date.now() / MS_PER_SECOND) + TWO_HOURS_SECONDS;
+        process.env.STUB_USAGE_LIMIT = `Claude AI usage limit reached|${resetEpoch}`;
+
+        const { result } = await run();
+
+        expect(result.exit).toBe("usage_limited");
+        const [closing] = toolCalls("complete_stage");
+        expect(closing?.body).toMatchObject({
+            outcome: "failed",
+            runnerExit: "usage_limited",
+            usageResetAt: new Date(resetEpoch * MS_PER_SECOND).toISOString(),
+        });
+        const summary = String(closing?.body.summary);
+        expect(summary).toContain("parou no limite de uso do Claude");
+        expect(summary).toContain("O limite volta em");
+        const finish = calls.find((call) => call.path.endsWith("/finish"));
+        expect(finish?.body.exit).toBe("usage_limited");
+    });
+
+    it("sends no reset time when the message has none", async () => {
+        process.env.STUB_USAGE_LIMIT = "You've hit your limit";
+
+        const { result } = await run();
+
+        expect(result.exit).toBe("usage_limited");
+        const [closing] = toolCalls("complete_stage");
+        expect(closing?.body.runnerExit).toBe("usage_limited");
+        expect(closing?.body).not.toHaveProperty("usageResetAt");
+        expect(String(closing?.body.summary)).toContain(
+            "A mensagem não disse quando o limite volta."
         );
     });
 });

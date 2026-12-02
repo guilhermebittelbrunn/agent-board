@@ -101,6 +101,9 @@ function failureReason(
     if (lastRun.endReason === "agent") {
         return runSummaryHeadline(lastRun.summary);
     }
+    if (lastRun.endReason === "usage_limited") {
+        return reasonCopy.usageLimited;
+    }
     if (lastRun.endReason === "no_credential") {
         return fillMessage(reasonCopy.noCredential, {
             column: columnOf(config, lastRun, boardsDictionary),
