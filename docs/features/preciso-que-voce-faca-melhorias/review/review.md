@@ -221,3 +221,113 @@ Varredura de segredo em `docs/features/preciso-que-voce-faca-melhorias/`: nada e
 ## Commits realizados
 
 A segunda rodada não mexeu em código, então só este registro foi commitado: `docs(features): preciso-que-voce-faca-melhorias review`, com o `review.md` e o `STATE.md`. O commit foi enviado para `origin/feat/preciso-que-voce-faca-melhorias` no fim da etapa, como o modo board prevê.
+
+---
+
+# Rodada 3 (depois do retrabalho pedido pelo /test)
+
+Escopo: `git diff 6c032d54..HEAD -- apps packages`. O código de produção mudou em dois arquivos no commit `2cd7b82b` (`BoardDetailOverlayProvider.tsx` e `BoardClient.tsx`). O resto do intervalo são os testes do QA (`afb073aa`) e documentação. O diff total contra `origin/main` foi consultado para o raio de impacto.
+
+## Veredito
+
+Sem bloqueante. Pela leitura do código, a correção do overlay resolve o defeito 🔴 do QA e é o mesmo patch que ele validou no browser. A correção da faixa do Board deixava 1280 px de fora, porque `xl:` vale a partir de 1280 px inclusive. Ajustei o breakpoint para `2xl:` nesta rodada. As duas coisas ainda precisam ser medidas no `/test`.
+
+## Branch
+
+- `feat/preciso-que-voce-faca-melhorias`, nomeada pelo board e reutilizada, como manda o modo board. Não é protegida. Não renomeei nem criei outra.
+
+## O defeito 🔴: overlay que não abria
+
+`B/` = `apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/`.
+
+Li o `app-router.js` do Next 16.4.6 instalado (`node_modules/.pnpm/next@16.4.6…/next/dist/client/components/app-router.js`) para conferir as premissas do provider:
+
+- O `pushState` e o `replaceState` são substituídos pelo Next. Quando o `data` não traz `__NA`, ele copia `__NA` e a árvore do estado atual para o novo registro e chama `restore` com a URL nova. Isso atualiza o `usePathname` sem buscar a rota, então o board continua renderizado embaixo do overlay. Quando o `data` já traz `__NA`, ele pula o `restore`. O comentário de `open` (`B/(components)/BoardDetailOverlayProvider.tsx:44`) descreve isso corretamente.
+- O `restore` termina em `completeTraverseNavigation`, com `preserveCustomHistoryState: true`. O `HistoryUpdater` regrava o registro com `__NA`, mas mantém o `boardDetail`. Assim o Voltar e o Avançar encontram o estado do detalhe.
+- O `restore` é despachado na fila do roteador e o novo pathname chega num render posterior ao `setOverlay`. Essa é a causa do defeito: o efeito antigo rodava com `overlay` já preenchido e o pathname ainda antigo, e chamava `update(null)`.
+
+O efeito novo (`B/(components)/BoardDetailOverlayProvider.tsx:70`) depende só de `pathname`, compara com o valor anterior guardado numa ref e lê o overlay por `overlayRef`, que `open` atualiza de forma síncrona antes de qualquer render. Os caminhos que percorri:
+
+| Caminho | Resultado lendo o código |
+|---|---|
+| Abrir um detalhe a partir do board | O primeiro commit não muda o pathname e o efeito não roda. Quando o pathname chega ao `href`, `isSameDetailPath` é verdadeiro e o overlay fica. Se o React juntar as duas atualizações no mesmo commit, o resultado é o mesmo. |
+| Abrir um segundo detalhe por cima (`replaceState`) | A ref já aponta para o novo `href` quando o pathname muda, e o overlay fica. |
+| Fechar (X, Esc, Voltar) | `history.back()` dispara `popstate` sem `boardDetail` e o overlay fecha. Quando o pathname volta para o board, a ref já é `null` e nada acontece. |
+| Avançar até um registro de detalhe | O `popstate` traz o `boardDetail` e o Next restaura o pathname do detalhe. O overlay reabre e fica. |
+| Navegar para outra tela com o overlay aberto | O pathname muda para um destino diferente do `href` e o overlay fecha. |
+| Montagem e StrictMode | A ref nasce com o pathname inicial e as duas execuções do efeito veem o mesmo valor. Nada fecha. |
+| "Abrir em página inteira" | É um `<a href>` comum (`B/(components)/DetailOverlay.tsx:83`) e o modo "página" usa `window.location.assign`. Os dois recarregam a página e não passam pelo provider. |
+
+Não achei loop: `update` não altera o pathname e o efeito não chama `pushState`. Também não achei caminho em que o detalhe continue sem abrir. Sobram dois comportamentos para julgar no browser, listados em "Verificar no `/test`": o Voltar depois de sair do overlay por um link reabre o overlay daquele detalhe, e chamar `open` com o mesmo caminho da página atual abre o overlay por cima da página inteira do mesmo detalhe. Nenhum dos dois é defeito do retrabalho; o segundo nem tem gatilho conhecido na interface hoje.
+
+## Achados
+
+| Sev. | Arquivo:linha | Problema | Ação |
+|---|---|---|---|
+| ✅ | `B/(components)/BoardDetailOverlayProvider.tsx:70` | O efeito só fecha o overlay quando o pathname muda para um caminho diferente do `href`. É o patch que o QA validou no browser. O comentário explica uma armadilha real do roteador e não cita artefato do fluxo. | Nenhuma. |
+| 🟡 | `B/(pages)/[id]/BoardClient.tsx:212` | O retrabalho trocou `md:` por `xl:` na grade de três colunas, mas `xl` vale a partir de 1280 px inclusive. Nessa largura a grade fica igual à que o QA mediu quebrando (ações em duas linhas, Nova tarefa descendo). Só a 1440 px ele mediu as três partes cabendo. | Corrigido: `2xl:` nas três classes (grade, `justify-center` da busca e `justify-end` das ações). De 768 a 1535 px a faixa empilha, no mesmo layout que o retrabalho já usava abaixo de 1280 px. |
+| 🟡 | `B/(components)/ActivityPanel.tsx` | Campo de comentário abaixo da dobra a 1280x700 na página inteira (achado do QA). O retrabalho não tratou. | Registrado. Continua aberto. |
+| 🟢 | `B/(components)/DetailOverlay.tsx` | O foco não volta ao card ao fechar, e o tooltip do seletor de modo abre sozinho e consome o primeiro Esc (achado do QA). Não tratado. | Registrado. Continua aberto. |
+| 🟢 | `B/(components)/BoardSectionNav.tsx:81` | O `aria-label` do gatilho do menu compacto é diferente do texto visível (WCAG 2.5.3). Vem da rodada 2 e foi confirmado pelo QA. | Registrado. Continua aberto. |
+
+Checklist sem outros achados no intervalo: nenhum texto de interface novo, nenhuma chave de i18n, nenhum `error.code`, nenhuma chamada à API. Os testes novos do QA importam de `vitest` explicitamente e mocam só as bordas (`next/navigation` e o `DetailOverlay`).
+
+### Decisão tomada sem o dono do board
+
+- Breakpoint da faixa: `2xl:` (1536 px, breakpoint padrão do Tailwind) em vez de um valor arbitrário como `min-[1440px]:`. Os breakpoints do design system são os padrão, e o QA só mediu as três partes cabendo a 1440 px. Com um valor fixo próximo desse limite, qualquer texto maior nas ações volta a quebrar a faixa. O custo é empilhar também entre 1280 e 1535 px, onde antes a faixa tinha três colunas.
+
+## Raio de impacto
+
+- `BoardDetailOverlayProvider` só é montado no layout de `[id]`. A assinatura do contexto (`overlay`, `open`, `close`) não mudou, então nenhum consumidor precisa de ajuste.
+- A faixa do `BoardClient` é local à seção Board. Nenhum seletor em `apps/e2e` nem nenhum teste depende das classes da grade.
+- Sem mudança em `@repo/sdk`, `apps/api`, `@repo/kanban-contract`, `@repo/design-system`, i18n, Firestore ou env.
+
+## Verificar no `/test`
+
+Ordenado por risco. Nenhum item foi medido nesta revisão.
+
+1. Overlay abre e fica aberto, em modal e em painel. Repro: board do seed, escolher "Modal" no seletor de modo, clicar no título de um card. A URL vira a do card e o modal aparece e continua na tela depois de alguns segundos. Repetir em "Painel".
+2. Histórico. Com o overlay aberto: Voltar fecha e a URL volta ao board; Avançar reabre o mesmo detalhe. Abrir um card, clicar num ciclo dentro dele (o conteúdo troca) e conferir que um único Voltar fecha o overlay.
+3. Sair do overlay por um link. Com o overlay aberto, clicar numa seção da barra superior (por exemplo Membros): o overlay fecha e a tela muda. Depois, Voltar: hoje o overlay do card reabre sobre o board. Julgar se isso é aceitável.
+4. Faixa do Board a 768, 1024, 1280, 1440 e 1536 px. Abaixo de 1536 px as três partes empilham (status, busca, ações), sem botão cortado e sem rolagem horizontal. A partir de 1536 px, três colunas com a busca ao centro e as ações numa linha. A 390 px a busca vira só a lupa.
+5. Itens herdados que dependiam do overlay e ficaram 🔒 na rodada anterior do `/test`: entrada pela busca (Ctrl/Cmd+K), pela Nova tarefa recém-criada e pela lista de descobertas; descartar rascunho dentro do overlay fecha o overlay; trocar de card volta à aba Tarefa; arrastar card com o painel aberto.
+6. Esc no modal e retorno do foco, para atualizar os achados 🟢 em aberto.
+
+## Lacunas de teste
+
+- `BoardDetailOverlayProvider`: fechada em parte pelos testes do QA (`boardDetailOverlayProvider.test.tsx`). O caso do pathname atrasado está coberto. Continua aberta a sequência completa: pathname atrasado, depois chegando ao `href`, com a asserção de que o overlay continua aberto. Também falta `replaceState` enquanto o pathname ainda está atrasado.
+- `DetailOverlay`, `NewSpecDialog` com rascunho, `DecidedProposalList`, `ActivityPanel`/`CardContentTabs`, `settingsHelp`, `ScheduledTaskTable` com a ajuda e a navegação do menu compacto: fechadas pelos testes do QA em `afb073aa`.
+- Faixa do `BoardClient`: aberta, mas não cabe em teste unitário (é layout). A cobertura é a medição do item 4 acima.
+
+## Decisões em aberto
+
+Nenhuma.
+
+## Gates
+
+- `pnpm --filter app typecheck`: 0 erros.
+- `pnpm check`: limpo, 1203 arquivos.
+- `pnpm --filter api test apiErrorCodes`: não rodado. O intervalo não toca i18n nem `error.code`, e o QA mediu 2 testes passando no mesmo código.
+- Suíte Vitest não rodada (é do `/test`). O número mais recente é do handoff: 142 arquivos e 1192 testes passando. A correção desta rodada só troca classes do Tailwind.
+
+## Pendências
+
+- A base não entrou na branch. O merge de `origin/main` conflitou em 10 arquivos de `apps/app` e foi abortado: `BoardSectionNav.tsx`, `RunnerList.tsx`, `BoardClient.tsx`, `BoardCredentialsClient.tsx`, `BoardCyclesClient.tsx`, `BoardDiscoveriesClient.tsx`, `DiscoveryDetailClient.tsx`, `BoardMembersClient.tsx`, `BoardSettingsClient.tsx` e `__tests__/boardSectionNav.test.tsx`. A `main` trouxe `817ee3d9 feat(app): show card actions on timeline and add board activity page`, entre outros. `git merge-base --is-ancestor origin/main HEAD` confirma que a base não está na branch. O conflito precisa ser resolvido antes da PR, provavelmente com `/resolve-conflicts`.
+- Achados em aberto: o campo de comentário abaixo da dobra (🟡), o foco que não volta ao card e o tooltip que consome o primeiro Esc (🟢), e o `aria-label` do menu compacto (🟢).
+
+## Plano de commits
+
+1. `fix(app): stack the board strip until the 2xl breakpoint`
+   - `apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(pages)/[id]/BoardClient.tsx`
+2. `docs(features): preciso-que-voce-faca-melhorias review`
+   - `docs/features/preciso-que-voce-faca-melhorias/review/review.md`
+   - `docs/features/preciso-que-voce-faca-melhorias/STATE.md`
+
+Varredura de segredo em `docs/features/preciso-que-voce-faca-melhorias/`: nada encontrado. O único e-mail citado é uma conta do emulador em `example.com`.
+
+## Commits realizados
+
+- `20ff1018` fix(app): stack the board strip until the 2xl breakpoint
+- `docs(features): preciso-que-voce-faca-melhorias review`, com este arquivo e o `STATE.md`
+
+Os dois commits foram enviados para `origin/feat/preciso-que-voce-faca-melhorias` no fim da etapa, com o disparo do board como aprovação.
