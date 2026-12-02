@@ -5,7 +5,7 @@ task: -
 spec: web-push-notifications
 branch: feat/web-push-notifications
 epic: -
-updated: 2026-12-02 12:15
+updated: 2026-12-02 12:17
 ---
 
 # Pipeline: notificação push no celular e com a aba fechada
@@ -16,7 +16,7 @@ updated: 2026-12-02 12:15
 | develop | done    | 2026-12-02 11:38 | develop/handoff.md | Contrato no SDK, protocolo Web Push com `node:crypto` (vetor da RFC 8291 reproduzido), rotas `/push-subscriptions`, envio em `after()` a partir de `emitBoardNotifications`, `sw.js`, manifesto e seção na aba Notificações; 4 `apiErrors` |
 | review  | done    | 2026-12-02 11:49 | review/review.md | Sem bloqueante; corrigidos o clique do worker em aba sem controle (`openWindow` quando `navigate()` rejeita), o import de `node:crypto` no boot do Edge, redirect no envio e o botão destrutivo da remoção; gates estáticos ok |
 | test    | done    | 2026-12-02 12:15 | test/report.md | Suítes api 1816, app 1112, i18n 33, emulador 175 passam; item a item do review medido no emulador (rotas, 503, `[push] sent gone=1` em `after()`, claro/escuro/375 px); 🟡 aviso Edge de `node:crypto` no build persiste; aparelho real fica 🔒 |
-| observe | pending | -                | -               | - (opcional)     |
+| observe | done    | 2026-12-02 12:17 | observacao.md   | Resumo de 3 parágrafos para QA/PO/CTO: push com a aba fechada e toque abre o card na pergunta; pendências: `WEB_PUSH_VAPID_PRIVATE_KEY` na Vercel e teste em aparelho real |
 
 ## Notas
 
