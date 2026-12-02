@@ -71,6 +71,7 @@ function dotTone(event: CardEventViewDTO, pendingEventId: string | null) {
                 : AGENT_DOT;
         case "comment":
         case "answer":
+        case "action":
             return PERSON_DOT;
         default:
             return AGENT_DOT;
@@ -87,6 +88,15 @@ function authorName(event: CardEventViewDTO): string {
 
 function headline(event: CardEventViewDTO, timelineCopy: TimelineCopy): string {
     const login = authorName(event);
+    if (event.type === "action") {
+        return fillMessage(timelineCopy.actions[event.action], {
+            login,
+            lane:
+                event.lane === "done"
+                    ? timelineCopy.groups.done
+                    : timelineCopy.groups.tasks,
+        });
+    }
     if (event.type === "comment") {
         return fillMessage(timelineCopy.commented, { login });
     }
@@ -206,6 +216,8 @@ function EventBody({
     const timelineCopy = detailCopy.timeline;
 
     switch (event.type) {
+        case "action":
+            return null;
         case "update":
             return <SpecMarkdown content={event.markdown} links={links} />;
         case "comment":
