@@ -132,6 +132,7 @@ export const commonBoardsPageTranslations = {
             dialogDescription:
                 "Digite parte do título de um card, do foco ou do contexto de uma descoberta, ou de uma spec de um ciclo.",
             placeholder: "Buscar cards, descobertas e ciclos…",
+            resultsLabel: "Resultados da busca",
             groups: {
                 cards: "Cards",
                 discoveries: "Descobertas",
