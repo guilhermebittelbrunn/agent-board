@@ -45,6 +45,7 @@ export const RUN_TRIGGERS = [
     "transition",
     "pr_comment",
     "pr_conflict",
+    "pr_checks",
     "cycle",
     "retry",
     "discovery",

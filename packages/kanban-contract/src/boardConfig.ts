@@ -14,6 +14,8 @@ export const MIN_STAGE_TIMEOUT_MINUTES = 5;
 export const MAX_STAGE_TIMEOUT_MINUTES = 240;
 export const DEFAULT_PR_COMMENT_RUNS_PER_HOUR = 3;
 export const MAX_PR_COMMENT_RUNS_PER_HOUR = 20;
+export const DEFAULT_CHECK_FIX_RUNS_PER_PR = 2;
+export const MAX_CHECK_FIX_RUNS_PER_PR = 5;
 
 export const DEFAULT_PROTECTED_BRANCHES = [
     "main",
@@ -72,6 +74,7 @@ export const stageConfigSchema = z.object({
     onRework: z.string().regex(STAGE_KEY).optional(),
     onPrComment: z.string().regex(SLASH_COMMAND).optional(),
     onConflict: z.string().regex(SLASH_COMMAND).optional(),
+    onChecksFailed: z.string().regex(SLASH_COMMAND).optional(),
     pullRequest: stagePullRequestSchema.optional(),
 });
 
@@ -167,6 +170,12 @@ export const boardConfigSchema = z
                     .min(0)
                     .max(MAX_PR_COMMENT_RUNS_PER_HOUR)
                     .default(DEFAULT_PR_COMMENT_RUNS_PER_HOUR),
+                maxCheckFixRunsPerPr: z
+                    .number()
+                    .int()
+                    .min(0)
+                    .max(MAX_CHECK_FIX_RUNS_PER_PR)
+                    .default(DEFAULT_CHECK_FIX_RUNS_PER_PR),
             })
             .prefault({}),
         environment: z
