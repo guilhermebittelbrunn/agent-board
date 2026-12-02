@@ -8,6 +8,7 @@ import { useState } from "react";
 import { Container } from "@/shared/components/ui/Container";
 import { Header } from "@/shared/components/ui/Header";
 import { COMMON_ROUTES } from "../../../../../../paths";
+import { BoardSearchTrigger } from "../../../../(components)/BoardSearchTrigger";
 import { BoardSectionNav } from "../../../../(components)/BoardSectionNav";
 import { DetailModeSwitch } from "../../../../(components)/DetailModeSwitch";
 import { DiscardProposalDialog } from "../../../../(components)/DiscardProposalDialog";
@@ -141,7 +142,20 @@ export function DiscoveryDetailClient({
                         href: routes.boards.discoveries(id).url,
                     },
                 ]}
+                center={
+                    <BoardSectionNav
+                        active="discoveries"
+                        boardId={id}
+                        boardsDictionary={boardsDictionary}
+                    />
+                }
                 page={routes.boards.discovery(id, discoveryId).label}
+                sideElement={
+                    <BoardSearchTrigger
+                        boardsDictionary={boardsDictionary}
+                        compact
+                    />
+                }
             />
             <Container
                 header={
@@ -151,18 +165,6 @@ export function DiscoveryDetailClient({
                                 boardsDictionary={boardsDictionary}
                             />
                         </div>
-                        <BoardSectionNav
-                            active="discoveries"
-                            boardsDictionary={boardsDictionary}
-                            links={{
-                                board: routes.boards.detail(id).url,
-                                cycles: routes.boards.cycles(id).url,
-                                discoveries: routes.boards.discoveries(id).url,
-                                settings: routes.boards.settings(id).url,
-                                members: routes.boards.members(id).url,
-                                credentials: routes.boards.credentials(id).url,
-                            }}
-                        />
                     </div>
                 }
                 loadError={shownError}

@@ -1,0 +1,73 @@
+import { globalTranslations } from "@repo/internationalization/translations/global";
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+import { BoardSectionNav } from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/BoardSectionNav";
+import { Header } from "@/shared/components/ui/Header";
+
+const boardsDictionary =
+    globalTranslations["pt-br"].apps.app.pages.common.boards;
+const SECTION_COUNT = 6;
+
+afterEach(cleanup);
+
+describe("BoardSectionNav", () => {
+    it("links every section of the board and marks the active one", () => {
+        render(
+            <BoardSectionNav
+                active="cycles"
+                boardId="board-1"
+                boardsDictionary={boardsDictionary}
+            />
+        );
+
+        const links = screen.getAllByRole("link");
+        expect(links).toHaveLength(SECTION_COUNT);
+        for (const link of links) {
+            expect(link.getAttribute("href")).toContain("board-1");
+        }
+        const current = links.filter(
+            (link) => link.getAttribute("aria-current") === "page"
+        );
+        expect(current.map((link) => link.textContent)).toEqual([
+            boardsDictionary.nav.cycles,
+        ]);
+    });
+
+    it("offers a compact menu trigger named after the active section", () => {
+        render(
+            <BoardSectionNav
+                active="members"
+                boardId="board-1"
+                boardsDictionary={boardsDictionary}
+            />
+        );
+
+        const trigger = screen.getByRole("button", {
+            name: boardsDictionary.nav.menuLabel,
+        });
+        expect(trigger.textContent).toContain(boardsDictionary.nav.members);
+    });
+});
+
+describe("Header", () => {
+    it("renders the center slot between the breadcrumb and the side element", () => {
+        render(
+            <Header
+                center={<span>center-slot</span>}
+                page="Page"
+                sideElement={<span>side-slot</span>}
+            />
+        );
+
+        const header = screen.getByRole("banner");
+        expect(header.className).toContain("grid");
+        expect(screen.getByText("center-slot")).toBeTruthy();
+        expect(screen.getByText("side-slot")).toBeTruthy();
+    });
+
+    it("keeps the flex layout without a center slot", () => {
+        render(<Header page="Page" />);
+
+        expect(screen.getByRole("banner").className).not.toContain("grid");
+    });
+});

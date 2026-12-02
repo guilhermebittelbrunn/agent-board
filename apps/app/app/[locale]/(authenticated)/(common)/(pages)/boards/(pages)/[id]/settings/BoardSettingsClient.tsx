@@ -25,6 +25,7 @@ import { COMMON_ROUTES } from "../../../../../paths";
 import { BoardDiscoverySettingsForm } from "../../../(components)/BoardDiscoverySettingsForm";
 import { BoardFlowSettingsForm } from "../../../(components)/BoardFlowSettingsForm";
 import { BoardReloadResult } from "../../../(components)/BoardReloadResult";
+import { BoardSearchTrigger } from "../../../(components)/BoardSearchTrigger";
 import { BoardSectionNav } from "../../../(components)/BoardSectionNav";
 import { BoardStageSettingsForm } from "../../../(components)/BoardStageSettingsForm";
 import { BoardStagesTable } from "../../../(components)/BoardStagesTable";
@@ -153,23 +154,24 @@ export function BoardSettingsClient() {
                         href: routes.boards.list.url,
                     },
                 ]}
+                center={
+                    <BoardSectionNav
+                        active="settings"
+                        boardId={id}
+                        boardsDictionary={boardsDictionary}
+                    />
+                }
                 page={board?.name ?? settingsCopy.title}
+                sideElement={
+                    <BoardSearchTrigger
+                        boardsDictionary={boardsDictionary}
+                        compact
+                    />
+                }
             />
             <Container
                 header={
                     <div className="flex flex-col gap-4">
-                        <BoardSectionNav
-                            active="settings"
-                            boardsDictionary={boardsDictionary}
-                            links={{
-                                board: routes.boards.detail(id).url,
-                                cycles: routes.boards.cycles(id).url,
-                                discoveries: routes.boards.discoveries(id).url,
-                                settings: routes.boards.settings(id).url,
-                                members: routes.boards.members(id).url,
-                                credentials: routes.boards.credentials(id).url,
-                            }}
-                        />
                         <PageHeader
                             description={settingsCopy.subtitle}
                             title={settingsCopy.title}

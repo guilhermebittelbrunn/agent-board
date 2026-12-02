@@ -18,10 +18,8 @@ import { COMMON_ROUTES } from "../../../../paths";
 import { BoardBacklogEmpty } from "../../(components)/BoardBacklogEmpty";
 import { BoardColumns } from "../../(components)/BoardColumns";
 import { BoardListView } from "../../(components)/BoardListView";
-import {
-    type BoardSection,
-    BoardSectionNav,
-} from "../../(components)/BoardSectionNav";
+import { BoardSearchTrigger } from "../../(components)/BoardSearchTrigger";
+import { BoardSectionNav } from "../../(components)/BoardSectionNav";
 import { BoardSummaryLine } from "../../(components)/BoardSummaryLine";
 import { BoardSyncButton } from "../../(components)/BoardSyncButton";
 import { BoardSyncSkipped } from "../../(components)/BoardSyncSkipped";
@@ -197,7 +195,6 @@ type BoardPageHeaderProps = {
     board: BoardViewDTO | undefined;
     runs: { running: number; queued: number };
     actions: ReactNode;
-    links: Record<BoardSection, string>;
     boardsDictionary: BoardsDictionary;
 };
 
@@ -205,20 +202,14 @@ function BoardPageHeader({
     board,
     runs,
     actions,
-    links,
     boardsDictionary,
 }: BoardPageHeaderProps) {
     return (
         <div className="flex flex-col gap-4">
-            <BoardSectionNav
-                active="board"
-                boardsDictionary={boardsDictionary}
-                links={links}
-            />
             <h1 className="sr-only">
                 {board?.name ?? boardsDictionary.nav.board}
             </h1>
-            <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="grid items-center gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,24rem)_minmax(0,1fr)]">
                 <div className="min-w-0 text-muted-foreground text-sm">
                     {board ? (
                         <BoardSummaryLine
@@ -228,7 +219,10 @@ function BoardPageHeader({
                         />
                     ) : null}
                 </div>
-                <div className="flex shrink-0 flex-wrap items-center gap-2">
+                <div className="flex min-w-0 justify-center">
+                    <BoardSearchTrigger boardsDictionary={boardsDictionary} />
+                </div>
+                <div className="flex flex-wrap items-center gap-2 md:justify-end">
                     {actions}
                 </div>
             </div>
@@ -420,6 +414,13 @@ export function BoardClient({ initialView }: { initialView: BoardViewMode }) {
                         href: routes.boards.list.url,
                     },
                 ]}
+                center={
+                    <BoardSectionNav
+                        active="board"
+                        boardId={id}
+                        boardsDictionary={boardsDictionary}
+                    />
+                }
                 page={board?.name ?? boardsDictionary.nav.board}
             />
             <Container
@@ -439,14 +440,6 @@ export function BoardClient({ initialView }: { initialView: BoardViewMode }) {
                         )}
                         board={board}
                         boardsDictionary={boardsDictionary}
-                        links={{
-                            board: routes.boards.detail(id).url,
-                            cycles: routes.boards.cycles(id).url,
-                            discoveries: routes.boards.discoveries(id).url,
-                            members: routes.boards.members(id).url,
-                            credentials: routes.boards.credentials(id).url,
-                            settings: routes.boards.settings(id).url,
-                        }}
                         runs={countRuns(cards)}
                     />
                 }

@@ -15,6 +15,7 @@ type HeaderProps = {
     breadcrumbs?: { label: string; href: string }[];
     children?: ReactNode;
     sideElement?: ReactNode;
+    center?: ReactNode;
 };
 
 export const Header = ({
@@ -22,8 +23,16 @@ export const Header = ({
     page,
     children,
     sideElement,
+    center,
 }: HeaderProps) => (
-    <header className={cn(PAGE_TOPBAR_CLASS, "justify-between")}>
+    <header
+        className={cn(
+            PAGE_TOPBAR_CLASS,
+            center
+                ? "grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]"
+                : "justify-between"
+        )}
+    >
         <Breadcrumb className="min-w-0">
             <BreadcrumbList className="flex-nowrap gap-1.5 sm:gap-2">
                 {breadcrumbs?.map((breadcrumb, index) => (
@@ -51,7 +60,8 @@ export const Header = ({
                 </BreadcrumbItem>
             </BreadcrumbList>
         </Breadcrumb>
-        {sideElement && (
+        {center}
+        {(sideElement || center) && (
             <div className="flex shrink-0 items-center justify-end gap-2">
                 {sideElement}
             </div>
