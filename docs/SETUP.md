@@ -609,7 +609,8 @@ usa, e a tela "Minhas credenciais" mostra o que o runner em execução enxerga.
 O runner confere Claude Code, login, `git`, `gh` e Node ao subir, a cada 6 horas e depois de um intervalo de mais de
 10 minutos entre dois polls, e manda o resumo no `claim`, sem token, e-mail ou organização. Sem Claude Code ou sem
 login válido ele segue ligado mas não pega etapas, e o board o trata como sem runner disponível; entrar de novo com
-`claude auth login` libera o runner em até 5 minutos, sem reiniciar. Login interativo, `git` ausente e `gh` ausente ou
+`claude auth login` libera o runner sem reiniciar: a checagem volta a cada 5 minutos e roda no poll seguinte, que
+com o runner parado acontece a cada 2 minutos, então a liberação leva até 7 minutos. Login interativo, `git` ausente e `gh` ausente ou
 sem login são só avisos.
 
 O serviço não herda o shell: ele grava o caminho do Node e o `PATH` do terminal em que o `install` rodou, e é por
