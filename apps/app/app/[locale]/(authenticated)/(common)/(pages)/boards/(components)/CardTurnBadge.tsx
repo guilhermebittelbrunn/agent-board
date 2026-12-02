@@ -3,7 +3,6 @@
 import { Badge } from "@repo/design-system/components/ui/badge";
 import { displayCardState } from "@repo/kanban-contract";
 import type { CardDTO } from "@repo/sdk/src/types";
-import { ClockIcon } from "lucide-react";
 import { useNow } from "@/shared/hooks/useNow";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import { CardStateBadge } from "./CardStateBadge";
@@ -13,6 +12,8 @@ import {
     needsClock,
     retryWhen,
 } from "./cardTurnStatus";
+import { TurnActorIcon } from "./TurnActorIcon";
+import { cardTurnActor } from "./turnActor";
 
 const RETRY_TICK_MS = 5000;
 
@@ -59,6 +60,7 @@ export function CardTurnBadge({ card, boardsDictionary }: CardTurnBadgeProps) {
                     pulse
                     variant="info"
                 >
+                    <TurnActorIcon actor={cardTurnActor(status.kind)} />
                     <span className="truncate">
                         {status.runnerName
                             ? fillMessage(cardCopy.turn.running, {
@@ -73,7 +75,7 @@ export function CardTurnBadge({ card, boardsDictionary }: CardTurnBadgeProps) {
         case "waiting_runner":
             return (
                 <Badge {...dataAttributes} variant="neutral">
-                    <ClockIcon aria-hidden />
+                    <TurnActorIcon actor={cardTurnActor(status.kind)} />
                     <span suppressHydrationWarning>
                         {waitingLabel(status, boardsDictionary)}
                     </span>
@@ -87,6 +89,7 @@ export function CardTurnBadge({ card, boardsDictionary }: CardTurnBadgeProps) {
                     dot
                     variant="warning"
                 >
+                    <TurnActorIcon actor={cardTurnActor(status.kind)} />
                     {cardCopy.turn.yourTurn}
                 </Badge>
             );

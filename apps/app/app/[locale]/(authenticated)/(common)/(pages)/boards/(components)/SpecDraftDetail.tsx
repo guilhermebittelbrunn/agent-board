@@ -28,6 +28,8 @@ import { DraftAttachmentList } from "./DraftAttachmentList";
 import { draftStatusBadge } from "./draftCardStatus";
 import { ApproveSpecButton, DiscardDraftButton } from "./SpecDraftActions";
 import { SpecMarkdown } from "./SpecMarkdown";
+import { TurnActorIcon } from "./TurnActorIcon";
+import { draftTurnActor } from "./turnActor";
 
 type SpecDraftDetailProps = {
     board: BoardViewDTO;
@@ -207,6 +209,9 @@ export function SpecDraftDetail({
                     <div className="flex min-w-0 flex-col gap-1.5">
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm">
                             <Badge dot variant={badge.variant}>
+                                <TurnActorIcon
+                                    actor={draftTurnActor(draftStatus(card))}
+                                />
                                 {badge.label}
                             </Badge>
                             <span className="text-muted-foreground">
