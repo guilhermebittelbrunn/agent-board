@@ -183,6 +183,13 @@ export const sharedUtilsTranslations = {
             RUNNER_CODE_INVALID:
                 "Código inválido ou vencido. Gere outro no board.",
             RUNNER_NOT_FOUND: "Runner não encontrado.",
+            WEB_PUSH_NOT_CONFIGURED:
+                "Os avisos no celular estão desligados neste ambiente.",
+            PUSH_ENDPOINT_NOT_ALLOWED:
+                "Este navegador usa um serviço de avisos que o painel não aceita.",
+            PUSH_SUBSCRIPTION_LIMIT_REACHED:
+                "Você já tem 10 dispositivos. Remova um para ativar outro.",
+            PUSH_SUBSCRIPTION_NOT_FOUND: "Dispositivo não encontrado.",
             RUNNER_RUN_MISMATCH: "Esta execução não pertence a este runner.",
             AGENT_TOKEN_INVALID: "Token de execução inválido.",
             AGENT_TOKEN_EXPIRED: "O token desta execução expirou.",
