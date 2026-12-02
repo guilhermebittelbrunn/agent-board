@@ -1,0 +1,22 @@
+---
+slug: board-activity-log
+title: Registro de quem fez o quê no board
+task: -
+spec: board-activity-log
+branch: feat/board-activity-log
+epic: -
+updated: 2026-12-02 15:31
+---
+
+# Pipeline: registro de quem fez o quê no board
+
+| etapa   | status  | quando           | artefato        | resumo (1 linha) |
+|---------|---------|------------------|-----------------|------------------|
+| analyze | done    | 2026-12-02 15:31 | analyze/plan.md | Evento `action` no `cardEvent` (mover, disparar, rodar de novo, aprovar etapa, parar, aprovar e descartar spec) e coleção `boardActivity` gravada nas rotas de configuração, membros, credenciais, recarga e descarte de spec; `GET /boards/:id/activity` paginado com `manageMembers`; página Atividade com aba só para mantenedor ou acima; `expiresAt` de 180 dias e TTL nas duas coleções |
+| develop | pending | -                | -               | -                |
+| review  | pending | -                | -               | -                |
+| test    | pending | -                | -               | -                |
+| observe | pending | -                | -               | - (opcional)     |
+
+## Notas
+- Publicar em produção o índice `boardActivity (boardId, createdAt desc)` e as políticas de TTL em `boardActivity.expiresAt` e `cardEvent.expiresAt` (entra em `docs/PRE-PRODUCTION.md` no `/develop`).
