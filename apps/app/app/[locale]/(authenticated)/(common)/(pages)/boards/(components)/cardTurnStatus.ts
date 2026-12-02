@@ -7,7 +7,12 @@ import {
 import type { CardDTO } from "@repo/sdk/src/types";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 
-export type YourTurnReason = "answer" | "rerun" | "approve" | "merge";
+export type YourTurnReason =
+    | "answer"
+    | "rerun"
+    | "approve"
+    | "merge"
+    | "checks";
 
 /** Whose move it is on the card, with what the screen needs to say it. */
 export type CardTurnStatus =
@@ -34,6 +39,15 @@ function yourTurnReason(card: CardDTO): YourTurnReason {
     }
     if (isAwaitingApproval(card)) {
         return "approve";
+    }
+    const { pullRequest } = card;
+    if (
+        card.state === "waiting_input" &&
+        pullRequest !== null &&
+        pullRequest.headSha !== null &&
+        pullRequest.checksEscalatedSha === pullRequest.headSha
+    ) {
+        return "checks";
     }
     return card.state === "waiting_input" ? "rerun" : "merge";
 }

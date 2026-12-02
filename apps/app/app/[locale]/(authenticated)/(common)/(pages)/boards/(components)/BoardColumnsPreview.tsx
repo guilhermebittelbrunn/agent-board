@@ -19,6 +19,7 @@ type PreviewStage = {
     onRework: string | null;
     onPrComment: string | null;
     onConflict: string | null;
+    onChecksFailed: string | null;
 };
 
 type BoardColumnsPreviewProps = {
@@ -43,6 +44,7 @@ function previewStages(
             onRework: stage.onRework ?? null,
             onPrComment: stage.onPrComment ?? null,
             onConflict: stage.onConflict ?? null,
+            onChecksFailed: stage.onChecksFailed ?? null,
         }));
     }
     return (rawStages ?? []).map((stage) => ({
@@ -51,6 +53,7 @@ function previewStages(
         approval: null,
         onPrComment: null,
         onConflict: null,
+        onChecksFailed: null,
     }));
 }
 
@@ -132,6 +135,13 @@ function StageColumnCard({
                 <span className="text-muted-foreground text-xs">
                     {fillMessage(columnsCopy.prConflict, {
                         command: stage.onConflict,
+                    })}
+                </span>
+            ) : null}
+            {stage.onChecksFailed ? (
+                <span className="text-muted-foreground text-xs">
+                    {fillMessage(columnsCopy.prChecks, {
+                        command: stage.onChecksFailed,
                     })}
                 </span>
             ) : null}
