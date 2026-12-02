@@ -1220,6 +1220,8 @@ export const commonBoardsPageTranslations = {
                     blocked: "Não pronto",
                     unknown:
                         "Esta versão do runner não informa se está pronta. Atualize com pnpm --filter runner install-bin.",
+                    loginInteractiveUndated:
+                        "Login interativo do Claude, que termina em poucos dias. Para o runner como serviço, gere um token de longa duração com claude setup-token.",
                     issues: {
                         claude_missing:
                             "Claude Code não encontrado no PATH do runner.",
