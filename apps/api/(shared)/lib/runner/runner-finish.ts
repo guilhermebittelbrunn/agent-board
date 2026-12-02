@@ -18,6 +18,7 @@ const EXIT_NOTE: Record<RunnerExit, string | null> = {
     error: "Encerrada por um erro no runner.",
     rejected:
         "Recusada pelo runner: o trabalho veio num formato que esta versão do runner não conhece.",
+    usage_limited: "Encerrada no limite de uso do Claude.",
 };
 
 export function formatDuration(durationMs: number): string {
