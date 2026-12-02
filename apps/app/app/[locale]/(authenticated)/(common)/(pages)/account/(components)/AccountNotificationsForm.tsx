@@ -27,6 +27,7 @@ import {
 
 const TYPE_ORDER: NotificationType[] = [
     "stage_failed",
+    "runner_offline",
     "waiting_input",
     "pr_opened",
     "pr_conflict",
