@@ -1,7 +1,7 @@
 ---
 id: preciso-que-voce-faca-melhorias
 title: Usabilidade do board, detalhes em modal ou painel e "tarefa" no lugar de "spec"
-status: proposed
+status: in-progress
 value: alto
 effort: G
 audience: time
@@ -9,7 +9,7 @@ phase: 3
 area: [apps/app, packages/internationalization, packages/design-system]
 depends_on: []
 contends_on: ["apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/BoardSectionNav.tsx", "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(pages)/[id]/cards/[slug]/CardDetailClient.tsx", "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(pages)/[id]/BoardClient.tsx"]
-feature: null
+feature: preciso-que-voce-faca-melhorias
 updated: 2026-12-02
 ---
 
@@ -18,8 +18,8 @@ updated: 2026-12-02
 > **Resumo**
 > - **O quê:** um pacote de oito ajustes de usabilidade no app. O principal é escolher como abrir o detalhe de uma tarefa, ciclo ou descoberta (página inteira, modal ou painel lateral), com a escolha guardada no navegador. Junto vêm o detalhe reorganizado em abas com a atividade ao lado, links diretos no ciclo e na descoberta, "tarefa" no lugar de "spec" na interface, rascunho preservado no diálogo de nova tarefa, cabeçalho mais enxuto e menu lateral nas telas de configuração e de credenciais.
 > - **Por quê:** hoje todo detalhe troca de página, e voltar ao board custa um clique e a posição da rolagem. O detalhe do card esconde a spec atrás de uma aba e põe a atividade no meio da coluna principal. Fechar o diálogo de nova spec apaga o texto. O cabeçalho repete o nome do board três vezes, e as telas de configuração e de credenciais são uma pilha longa de cartões com muito texto.
-> - **Status:** `proposed` · valor alto · esforço G · time
-> - **Próximo passo:** `/analyze preciso-que-voce-faca-melhorias`
+> - **Status:** `in-progress` · valor alto · esforço G · time · feature `preciso-que-voce-faca-melhorias`
+> - **Próximo passo:** `/develop preciso-que-voce-faca-melhorias` (plano em `docs/features/preciso-que-voce-faca-melhorias/analyze/plan.md`)
 
 ## Problema
 
