@@ -25,9 +25,16 @@ async function openOrFocus(href) {
     const open = windows.find(
         (client) => new URL(client.url).origin === self.location.origin
     );
-    if (open) {
-        await open.navigate(href);
-        await open.focus();
+    // navigate() rejects for a window this worker does not control yet, such as the tab that
+    // subscribed before any reload; that one gets a new window instead.
+    const navigated = open
+        ? await open.navigate(href).then(
+              (client) => client ?? open,
+              () => null
+          )
+        : null;
+    if (navigated) {
+        await navigated.focus();
         return;
     }
     await self.clients.openWindow(href);
