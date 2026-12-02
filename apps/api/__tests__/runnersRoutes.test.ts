@@ -119,6 +119,32 @@ describe("GET /runners", () => {
         });
         expect(body.data.every((runner) => runner.online)).toBe(true);
     });
+
+    it("returns the health a runner reported, and null for one that did not", async () => {
+        const health = {
+            claude: { installed: true, version: "2.1.321" },
+            login: {
+                status: "valid",
+                kind: "interactive",
+                expiresAt: "2026-12-11T07:15:31.364Z",
+            },
+            git: { installed: true, version: "git" },
+            gh: { installed: true, authenticated: true },
+            node: { version: "v22" },
+        } as const;
+        listByUserMock.mockResolvedValue([
+            runnerFixture({ id: "reported", health }),
+            runnerFixture({ id: "older" }),
+        ]);
+
+        const response = await LIST(request("octo"));
+        const body = (await response.json()) as { data: RunnerDTO[] };
+
+        expect(body.data.find((r) => r.id === "reported")?.health).toEqual(
+            health
+        );
+        expect(body.data.find((r) => r.id === "older")?.health).toBeNull();
+    });
 });
 
 describe("DELETE /runners/[id]", () => {

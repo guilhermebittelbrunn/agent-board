@@ -1,4 +1,7 @@
-import { RUNNER_SEEN_WRITE_INTERVAL_MS } from "@repo/kanban-contract";
+import {
+    RUNNER_SEEN_WRITE_INTERVAL_MS,
+    type RunnerHealth,
+} from "@repo/kanban-contract";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { fake } = await vi.hoisted(async () => {
@@ -74,7 +77,34 @@ function seedRun(id: string, extra: Record<string, unknown> = {}) {
 const CURRENT_REPORT = {
     version: "abc1234",
     kinds: ["card" as const, "discovery" as const],
+    health: null,
 };
+
+const READY_HEALTH: RunnerHealth = {
+    claude: { installed: true, version: "2.1.321 (Claude Code)" },
+    login: {
+        status: "valid" as const,
+        kind: "long_lived_token" as const,
+        expiresAt: null,
+    },
+    git: { installed: true, version: "git version 2.47.1" },
+    gh: { installed: true, authenticated: true },
+    node: { version: "v22.12.0" },
+};
+
+const BLOCKED_HEALTH: RunnerHealth = {
+    ...READY_HEALTH,
+    login: {
+        status: "invalid" as const,
+        kind: "none" as const,
+        expiresAt: null,
+    },
+};
+
+const healthReport = (health: RunnerHealth | null) => ({
+    ...CURRENT_REPORT,
+    health,
+});
 
 const runnerWrites = () =>
     fake.writes.filter((write) => write.path === "runner/runnerA");
@@ -156,6 +186,76 @@ describe("runnerRepository.claimNext", () => {
             CURRENT_REPORT
         );
         expect(runnerWrites()).toHaveLength(1);
+    });
+
+    it("returns nothing to a runner without a login, without reading the run queue, and records its health once", async () => {
+        seedRunner();
+        seedRun("run1");
+        const report = healthReport(BLOCKED_HEALTH);
+
+        expect(
+            await runnerRepository.claimNext(credential(), mint, NOW, report)
+        ).toBeNull();
+        expect(fake.reads).toEqual(["runner/runnerA"]);
+        expect(runnerWrites()).toHaveLength(1);
+        expect(runnerWrites()[0]?.data).toMatchObject({
+            health: BLOCKED_HEALTH,
+        });
+        expect(fake.writes.some((write) => write.path === "run/run1")).toBe(
+            false
+        );
+
+        seedRunner({
+            health: BLOCKED_HEALTH,
+            version: "abc1234",
+            kinds: report.kinds,
+        });
+        fake.writes.length = 0;
+        await runnerRepository.claimNext(credential(), mint, NOW, report);
+        expect(runnerWrites()).toHaveLength(0);
+    });
+
+    it("does not write the health again while it stays the same, and writes it when it changes", async () => {
+        seedRunner({
+            health: READY_HEALTH,
+            version: "abc1234",
+            kinds: CURRENT_REPORT.kinds,
+        });
+
+        await runnerRepository.claimNext(
+            credential(),
+            mint,
+            NOW,
+            healthReport(READY_HEALTH)
+        );
+        expect(runnerWrites()).toHaveLength(0);
+
+        await runnerRepository.claimNext(
+            credential(),
+            mint,
+            NOW,
+            healthReport({
+                ...READY_HEALTH,
+                gh: { installed: true, authenticated: false },
+            })
+        );
+        expect(runnerWrites()).toHaveLength(1);
+    });
+
+    it("keeps giving runs to a runner that sends no health", async () => {
+        seedRunner();
+        seedRun("run1");
+
+        const claimed = await runnerRepository.claimNext(
+            credential(),
+            mint,
+            NOW,
+            CURRENT_REPORT
+        );
+
+        expect(
+            claimed !== null && "run" in claimed ? claimed.run.id : null
+        ).toBe("run1");
     });
 
     it("gives a discovery only to a runner that reported it knows discoveries", async () => {

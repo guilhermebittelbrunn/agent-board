@@ -92,7 +92,7 @@ afterEach(async () => {
     }
 });
 
-async function run(job = jobFixture()) {
+async function run(job = jobFixture(), blockedReason?: string) {
     root = await mkdtemp(path.join(os.tmpdir(), "runner-job-"));
     const repos = path.join(root, "repos");
     execFileSync(process.execPath, [FIXTURE, repos]);
@@ -109,6 +109,7 @@ async function run(job = jobFixture()) {
         api: createRunnerApi(apiUrl, RUNNER_TOKEN),
         log: () => null,
         signal: new AbortController().signal,
+        blockedReason,
     });
     return { result, repos, home };
 }
@@ -164,6 +165,28 @@ describe("runJob with the stub agent and a local bare repository", () => {
         expect(String(closing?.body.summary)).toContain(
             "O agente terminou sem chamar complete_stage."
         );
+    });
+});
+
+describe("runJob on a machine that cannot run the stage", () => {
+    it("closes the stage as failed with the reason, without cloning or opening a session", async () => {
+        const reason = "O login do Claude Code nesta máquina não é válido.";
+
+        const { result, repos, home } = await run(jobFixture(), reason);
+
+        expect(result.exit).toBe("error");
+        const [closing] = toolCalls("complete_stage");
+        expect(closing?.body.outcome).toBe("failed");
+        expect(String(closing?.body.summary)).toContain(reason);
+        expect(toolCalls("post_update")).toEqual([]);
+        expect(await readdir(path.join(home, "runs")).catch(() => [])).toEqual(
+            []
+        );
+        expect(
+            existsSync(path.join(home, "repos")) ||
+                existsSync(path.join(home, "worktrees"))
+        ).toBe(false);
+        expect(existsSync(repos)).toBe(true);
     });
 });
 

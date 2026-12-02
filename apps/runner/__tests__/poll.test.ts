@@ -1,5 +1,7 @@
+import type { RunnerHealth } from "@repo/kanban-contract";
 import { describe, expect, it, vi } from "vitest";
 import { ApiError, type RunnerApi } from "../src/api.ts";
+import type { HealthMonitor } from "../src/health.ts";
 import {
     failureBackoff,
     failureMessage,
@@ -9,6 +11,7 @@ import {
     POLL_MS,
     pollForWork,
 } from "../src/poll.ts";
+import { jobFixture } from "./fixtures.ts";
 
 const UNAUTHORIZED = 401;
 const POLLS_BEFORE_CTRL_C = 3;
@@ -77,6 +80,75 @@ describe("pollForWork", () => {
 
         await pollForWork(options(api, controller.signal));
         expect(polls).toBe(2);
+    });
+});
+
+const blockedHealth = (): RunnerHealth => ({
+    claude: { installed: true, version: "2.1.321" },
+    login: { status: "invalid", kind: "none", expiresAt: null },
+    git: { installed: true, version: "git" },
+    gh: { installed: true, authenticated: true },
+    node: { version: "v22" },
+});
+
+describe("pollForWork with a health monitor", () => {
+    it("asks the monitor before every claim", async () => {
+        const controller = new AbortController();
+        const refreshIfDue = vi.fn(() => Promise.resolve(blockedHealth()));
+        const monitor: HealthMonitor = {
+            current: () => null,
+            refreshIfDue,
+        };
+        let polls = 0;
+        const api = apiWith(() => {
+            polls += 1;
+            if (polls === 2) {
+                controller.abort();
+            }
+            return Promise.resolve({ job: null });
+        });
+
+        await pollForWork({
+            ...options(api, controller.signal),
+            health: monitor,
+        });
+
+        expect(refreshIfDue).toHaveBeenCalledTimes(2);
+    });
+
+    it("hands a job received while blocked to runJob with the reason, which closes it as failed", async () => {
+        const controller = new AbortController();
+        const tool = vi.fn((_token: string, _name: string, _input: unknown) =>
+            Promise.resolve({})
+        );
+        const finish = vi.fn(() => Promise.resolve({ recorded: true }));
+        const api: RunnerApi = {
+            claim: vi
+                .fn()
+                .mockResolvedValueOnce({ job: jobFixture() })
+                .mockImplementation(() => {
+                    controller.abort();
+                    return Promise.resolve({ job: null });
+                }),
+            heartbeat: vi.fn(),
+            finish,
+            tool,
+        };
+
+        await pollForWork({
+            ...options(api, controller.signal),
+            health: {
+                current: () => blockedHealth(),
+                refreshIfDue: () => Promise.resolve(blockedHealth()),
+            },
+        });
+
+        const closing = tool.mock.calls.find(
+            ([, name]) => name === "complete_stage"
+        );
+        expect(closing?.[2]).toMatchObject({ outcome: "failed" });
+        expect(JSON.stringify(closing?.[2])).toContain("claude auth login");
+        expect(finish).toHaveBeenCalledTimes(1);
     });
 });
 

@@ -50,6 +50,31 @@ describe("parseArgs and --permission-mode", () => {
     });
 });
 
+describe("parseArgs for doctor", () => {
+    it("reads the command without flags", () => {
+        expect(parseArgs(["doctor"], {}, "/w")).toEqual({ command: "doctor" });
+    });
+
+    it("marks a start with --agent-command as not using Claude", () => {
+        expect(
+            parseArgs(
+                [
+                    "start",
+                    "--repo-base",
+                    "file:///r",
+                    "--agent-command",
+                    "node stub.mjs",
+                ],
+                {},
+                "/w"
+            )
+        ).toMatchObject({ command: "start", agentIsClaude: false });
+        expect(parseArgs(["start"], {}, "/w")).toMatchObject({
+            agentIsClaude: true,
+        });
+    });
+});
+
 describe("parseArgs for service", () => {
     it.each(["install", "uninstall", "status"] as const)(
         "reads service %s with --runner and --home",

@@ -21,6 +21,13 @@ import {
     removeCredential,
     saveCredential,
 } from "./credentials.ts";
+import {
+    BLOCKED_NOTICE,
+    blocksWork,
+    checkHealth,
+    createHealthMonitor,
+    describeHealth,
+} from "./health.ts";
 import { createInterruptHandler } from "./interrupt.ts";
 import { sweepLeftoverRuns } from "./leftovers.ts";
 import { acquireRunnerLock, runnerHolder } from "./lock.ts";
@@ -56,6 +63,8 @@ export type StartOptions = {
     repoBase: string;
     keepWorktrees: boolean;
     agent: AgentCommand;
+    /** False under `--agent-command`, where a stub stands in for Claude and there is no login to check. */
+    agentIsClaude: boolean;
     permissions: AgentPermissions;
 };
 
@@ -69,6 +78,8 @@ export type RegisterOptions = {
 };
 
 export type ListOptions = { command: "list"; home: string };
+
+export type DoctorOptions = { command: "doctor" };
 
 export const SERVICE_ACTIONS = ["install", "uninstall", "status"] as const;
 
@@ -84,6 +95,7 @@ export type ParsedArgs =
     | StartOptions
     | RegisterOptions
     | ListOptions
+    | DoctorOptions
     | ServiceOptions
     | { command: "version" }
     | { command: "error"; message: string };
@@ -108,10 +120,12 @@ export const USAGE = [
     "                           [--agent-command <cmd>]",
     "  agent-board-runner list [--home <dir>]",
     "  agent-board-runner service install|uninstall|status [--runner <id|nome>] [--home <dir>]",
+    "  agent-board-runner doctor",
     "  agent-board-runner version",
     "",
     "Cada register adiciona um runner nesta máquina; cada start, num terminal novo, roda o próximo livre.",
     "service install deixa um runner rodando como serviço do sistema (launchd no macOS, systemd no Linux).",
+    "doctor confere Claude Code, login, git, gh e Node nesta máquina.",
 ].join("\n");
 
 const error = (message: string): ParsedArgs => ({ command: "error", message });
@@ -193,6 +207,7 @@ function parseStart(flags: Flags, home: string, cwd: string): ParsedArgs {
         repoBase,
         keepWorktrees: flags.has("--keep-worktrees"),
         agent: { command: agentBin, args: agentArgs },
+        agentIsClaude: agentCommand === undefined,
         permissions: flags.has(SKIP_PERMISSIONS_FLAG)
             ? { mode: "skip" }
             : { mode: "acceptEdits", allow: [] },
@@ -213,6 +228,9 @@ export function parseArgs(
     }
     if (command === "list") {
         return { command: "list", home };
+    }
+    if (command === "doctor") {
+        return { command: "doctor" };
     }
     if (command === "service") {
         const action = SERVICE_ACTIONS.find((known) => known === positional[0]);
@@ -360,12 +378,19 @@ async function start(options: StartOptions): Promise<number> {
     }
     const log = createSay(config.runnerId);
     const runner = { name: config.name, id: config.runnerId };
-    const api = createRunnerApi(
-        config.apiUrl,
-        config.token,
-        fetch,
-        runnerVersion()
-    );
+    const monitor = createHealthMonitor({
+        check: () =>
+            checkHealth(
+                healthDeps(),
+                options.agentIsClaude ? options.agent.command : null
+            ),
+        now: Date.now,
+        log,
+    });
+    const api = createRunnerApi(config.apiUrl, config.token, fetch, {
+        version: runnerVersion(),
+        health: monitor.current,
+    });
     if (options.permissions.mode === "skip") {
         process.stderr.write(
             [
@@ -379,6 +404,7 @@ async function start(options: StartOptions): Promise<number> {
     }
     log(`${describeRunner(config)} · pasta ${options.home}`);
     log(`versão ${runnerVersion()}`);
+    await monitor.refreshIfDue();
     await reportLeftovers(await sweepLeftoverRuns(runnerPaths(options.home)), {
         api,
         runner,
@@ -413,6 +439,7 @@ async function start(options: StartOptions): Promise<number> {
         permissions: options.permissions,
         keepWorktrees: options.keepWorktrees,
         api,
+        health: monitor,
         log,
         pollIntervalMs: options.pollIntervalMs,
         signal: controller.signal,
@@ -444,12 +471,16 @@ const SERVICE_PICK_REFUSAL: Record<
 
 const SERVICE_FILE_MODE = 0o644;
 
-function execQuietly(file: string, args: string[]): Promise<ExecResult> {
+function execQuietly(
+    file: string,
+    args: string[],
+    timeoutMs?: number
+): Promise<ExecResult> {
     return new Promise((resolve) => {
         execFile(
             file,
             args,
-            { encoding: "utf8" },
+            { encoding: "utf8", timeout: timeoutMs },
             (failure, stdout, stderr) => {
                 const exitCode =
                     typeof failure?.code === "number" ? failure.code : 1;
@@ -461,6 +492,28 @@ function execQuietly(file: string, args: string[]): Promise<ExecResult> {
             }
         );
     });
+}
+
+const healthDeps = () => ({
+    exec: execQuietly,
+    nodeVersion: process.version,
+    now: Date.now,
+});
+
+async function doctor(): Promise<number> {
+    const health = await checkHealth(healthDeps(), "claude");
+    const now = Date.now();
+    for (const line of describeHealth(health, now)) {
+        say(line);
+    }
+    const blocked = blocksWork(health, now);
+    if (blocked) {
+        say(BLOCKED_NOTICE);
+    }
+    say(
+        "o serviço usa o PATH gravado no service install; a tela Minhas credenciais mostra o que o runner em execução enxerga"
+    );
+    return blocked ? 1 : 0;
 }
 
 function systemServiceDeps(home: string): ServiceDeps {
@@ -618,6 +671,9 @@ export function main(argv: string[]): Promise<number> {
     }
     if (parsed.command === "service") {
         return service(parsed);
+    }
+    if (parsed.command === "doctor") {
+        return doctor();
     }
     return parsed.command === "list" ? list(parsed) : start(parsed);
 }

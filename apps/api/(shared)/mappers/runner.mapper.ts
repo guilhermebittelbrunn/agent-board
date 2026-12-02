@@ -2,6 +2,8 @@ import {
     LEGACY_RUNNER_KINDS,
     RUN_KINDS,
     type RunKind,
+    type RunnerHealth,
+    runnerHealthSchema,
 } from "@repo/kanban-contract";
 import type { RunnerDTO } from "@repo/sdk/src/types";
 import type { AllOptional } from "@repo/shared/utils";
@@ -30,6 +32,8 @@ export type RunnerRecord = {
     /** What the runner reported on its last poll; `null` for a runner too old to report it. */
     version: string | null;
     kinds: RunKind[];
+    /** The last health report; `null` for a runner older than that report. */
+    health: RunnerHealth | null;
     /** Until when the person's subscription is out of allowance; no run is handed out before it. */
     usageLimitedUntil: string | null;
     createdAt: string;
@@ -50,6 +54,11 @@ function toKinds(value: unknown): RunKind[] {
     return kinds.length > 0 ? kinds : [...LEGACY_RUNNER_KINDS];
 }
 
+const toHealth = (value: unknown): RunnerHealth | null => {
+    const parsed = runnerHealthSchema.safeParse(value);
+    return parsed.success ? parsed.data : null;
+};
+
 class RunnerMapper extends Mapper<RunnerFirestoreRow, RunnerRecord> {
     toDTO(row: RunnerFirestoreRow): RunnerRecord {
         const { id, ...record } = row;
@@ -62,6 +71,7 @@ class RunnerMapper extends Mapper<RunnerFirestoreRow, RunnerRecord> {
             currentRunId: textOrNull(record.currentRunId),
             version: textOrNull(record.version),
             kinds: toKinds(record.kinds),
+            health: toHealth(record.health),
             usageLimitedUntil: instantOrNull(record.usageLimitedUntil),
             createdAt: normalizeFirestoreInstant(record.createdAt),
             updatedAt: normalizeFirestoreInstant(record.updatedAt),
@@ -97,6 +107,7 @@ export function toRunnerDTO(
         tokenLast4: runner.tokenLast4,
         version: runner.version,
         kinds: runner.kinds,
+        health: runner.health,
         currentRun: currentRun?.active
             ? {
                   kind: currentRun.kind,

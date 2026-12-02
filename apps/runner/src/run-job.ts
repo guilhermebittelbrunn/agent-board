@@ -61,6 +61,8 @@ export type JobContext = {
     api: RunnerApi;
     log: (line: string) => void;
     signal: AbortSignal;
+    /** Set when the machine cannot run the stage; the run is closed as failed with this text. */
+    blockedReason?: string;
     heartbeatIntervalMs?: number;
     killGraceMs?: number;
 };
@@ -522,6 +524,9 @@ export async function runJob(
             throw new JobRejected(
                 "O trabalho recebido tem campos fora do formato esperado."
             );
+        }
+        if (ctx.blockedReason !== undefined) {
+            throw new StepFailed(ctx.blockedReason);
         }
         await reportLeftovers(await sweepLeftoverRuns(paths), ctx);
         await ensurePrivateDir(paths.worktrees);

@@ -12,7 +12,7 @@ import type { BoardDTO } from "@repo/sdk/src/types";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import { logEvent } from "@repo/shared/utils/helpers/log";
 import { notifyCycleFinished } from "@/(shared)/lib/board-notifications";
-import { isRunnerOnline } from "@/(shared)/lib/runner/runner-claim";
+import { isRunnerAvailable } from "@/(shared)/lib/runner/runner-claim";
 import type { CardRecord } from "@/(shared)/mappers/card.mapper";
 import type {
     CycleItemRecord,
@@ -50,7 +50,7 @@ const isCycleCandidate = (card: CardRecord | undefined): card is CardRecord =>
 
 async function onlineRunnerCount(userId: string, now: Date): Promise<number> {
     const runners = await runnerRepository.listByUser(userId);
-    return runners.filter((runner) => isRunnerOnline(runner, now)).length;
+    return runners.filter((runner) => isRunnerAvailable(runner, now)).length;
 }
 
 /**

@@ -3,6 +3,8 @@ import {
     LEGACY_RUNNER_KINDS,
     RUNNER_SEEN_WRITE_INTERVAL_MS,
     type RunnerClaimInput,
+    type RunnerHealth,
+    runnerHealthBlocksWork,
 } from "@repo/kanban-contract";
 import type {
     DocumentReference,
@@ -94,20 +96,30 @@ function touchInTransaction(
 const LEGACY_REPORT: RunnerClaimInput = {
     version: null,
     kinds: [...LEGACY_RUNNER_KINDS],
+    health: null,
 };
+
+// Both sides come out of the same schema, so the keys are in the same order.
+const sameHealth = (left: RunnerHealth | null, right: RunnerHealth | null) =>
+    JSON.stringify(left) === JSON.stringify(right);
 
 const sameKinds = (left: readonly string[], right: readonly string[]) =>
     left.length === right.length && left.every((kind) => right.includes(kind));
 
-/** The version and kinds the runner reports are written only when they change, not on every poll. */
+/** The version, kinds and health the runner reports are written only when they change, not on every poll. */
 function reportPatch(
     stored: RunnerRecord,
     report: RunnerClaimInput
 ): Record<string, unknown> {
     return stored.version === report.version &&
-        sameKinds(stored.kinds, report.kinds)
+        sameKinds(stored.kinds, report.kinds) &&
+        sameHealth(stored.health, report.health)
         ? {}
-        : { version: report.version, kinds: report.kinds };
+        : {
+              version: report.version,
+              kinds: report.kinds,
+              health: report.health,
+          };
 }
 
 /** The runner behind a token whose secret matches, or why the claim is refused. */
@@ -334,7 +346,9 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
                 }
                 const stored = this.toDTO(credential.runnerId, claiming.data);
                 const reported = reportPatch(stored, report);
-                if (await this.isBusy(transaction, stored)) {
+                if (
+                    await this.isUnavailable(transaction, stored, report, now)
+                ) {
                     touchInTransaction(transaction, runnerRef, {
                         stored,
                         now,
@@ -524,6 +538,18 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
     }
 
     /** A runner still on a live run gets nothing: one run at a time is kept here, not only in the CLI. */
+    private async isUnavailable(
+        transaction: Transaction,
+        stored: RunnerRecord,
+        report: RunnerClaimInput,
+        now: Date
+    ): Promise<boolean> {
+        return (
+            (await this.isBusy(transaction, stored)) ||
+            runnerHealthBlocksWork(report.health, now)
+        );
+    }
+
     private async isBusy(
         transaction: Transaction,
         stored: RunnerRecord

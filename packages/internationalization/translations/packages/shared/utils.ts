@@ -171,7 +171,7 @@ export const sharedUtilsTranslations = {
                 "Duas specs ao mesmo tempo precisam de dois runners seus online.",
             CYCLE_NOT_ACTIVE: "Este ciclo já terminou.",
             RUN_EXECUTOR_UNAVAILABLE:
-                "Nenhum runner seu está online. Inicie o runner e tente de novo.",
+                "Nenhum runner seu está online e pronto. Inicie o runner ou veja em Minhas credenciais o que falta, e tente de novo.",
             RUN_NO_CREDENTIAL_FOR_STAGE:
                 "Nenhuma credencial sua serve a esta etapa. Veja Minhas credenciais.",
             CREDENTIALS_ENCRYPTION_NOT_CONFIGURED:
