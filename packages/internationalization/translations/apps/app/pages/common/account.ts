@@ -96,7 +96,7 @@ export const commonAccountPageTranslations = {
                 },
                 discovery_finished: {
                     label: "Descoberta concluída",
-                    description: "Uma descoberta de specs terminou.",
+                    description: "Uma descoberta de tarefas terminou.",
                 },
                 cycle_finished: {
                     label: "Ciclo encerrado",

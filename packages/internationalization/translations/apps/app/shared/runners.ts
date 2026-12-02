@@ -13,10 +13,10 @@ export const runnersTranslations = {
         idle: "Livre, esperando trabalho",
         offlineIdle: "Desligado",
         running: "Rodando {slug} · {stage}",
-        runningDiscovery: "Rodando uma descoberta de specs",
+        runningDiscovery: "Rodando uma descoberta de tarefas",
         version: "Versão {version}",
         versionUnknown: "Versão antiga, sem relatório de versão",
-        outdated: "Desatualizado: não pega descobertas de specs",
+        outdated: "Desatualizado: não pega descobertas de tarefas",
         updateHint: "Para atualizar, rode no clone do agent-board:",
         startHint:
             "Nenhum runner online. Para as etapas rodarem, inicie um no terminal da sua máquina:",
