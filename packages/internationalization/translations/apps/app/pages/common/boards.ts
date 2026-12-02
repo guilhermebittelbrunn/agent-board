@@ -121,6 +121,7 @@ export const commonBoardsPageTranslations = {
             discoveries: "Descobertas",
             settings: "Configuração",
             members: "Membros",
+            activity: "Atividade",
             credentials: "Minhas credenciais",
         },
         search: {
@@ -931,6 +932,16 @@ export const commonBoardsPageTranslations = {
                     artifact: "Artefato",
                     report: "Relatório da etapa",
                     comment: "Comentário",
+                    action: "Ação",
+                },
+                actions: {
+                    move: "{login} moveu para {lane}",
+                    trigger: "{login} disparou a etapa",
+                    rerun: "{login} rodou a etapa de novo",
+                    approve_stage: "{login} aprovou a etapa",
+                    stop: "{login} parou a etapa",
+                    approve_spec: "{login} aprovou a spec",
+                    discard_spec: "{login} descartou a spec",
                 },
                 outcomes: {
                     success: "Concluída",
@@ -959,6 +970,57 @@ export const commonBoardsPageTranslations = {
                     unavailable:
                         "O link do print expirou. Recarregue a página.",
                 },
+            },
+        },
+        activity: {
+            title: "Atividade",
+            subtitle:
+                "Mudanças de configuração, membros, credenciais e recargas do board.yml. Cada registro fica guardado por {days} dias.",
+            loadError: "Não foi possível carregar a atividade.",
+            loadMore: "Carregar mais",
+            listLabel: "Registros de atividade",
+            empty: {
+                title: "Nenhuma mudança registrada",
+                body: "Quando alguém mudar a configuração, os membros ou as credenciais deste board, aparece aqui.",
+            },
+            kinds: {
+                stage_settings: "{login} mudou a configuração das etapas",
+                flow_settings: "{login} mudou o fluxo do board",
+                discovery_settings_on:
+                    "{login} ligou a busca na web das descobertas",
+                discovery_settings_off:
+                    "{login} desligou a busca na web das descobertas",
+                config_reload: "{login} recarregou o board.yml ({sha})",
+                member_invite: "{login} convidou {member} como {role}",
+                member_role:
+                    "{login} mudou o papel de {member}: {before} → {after}",
+                member_remove: "{login} removeu {member} ({role})",
+                member_cancel_invite: "{login} cancelou o convite de {member}",
+                credential_save: "{login} salvou a tarefa agendada de {column}",
+                credential_remove:
+                    "{login} removeu a tarefa agendada de {column}",
+                spec_discard: '{login} descartou a spec "{title}"',
+                unknown:
+                    "{login} fez uma mudança que esta versão não sabe mostrar",
+            },
+            fields: {
+                wipLimit: "Limite de WIP de {column}",
+                approvalGate: "Aprovação antes de {column}",
+                maxStageRetries: "Novas tentativas por etapa",
+                autoResolveConflicts: "Resolver conflitos sozinho",
+                change: "{field}: {before} → {after}",
+            },
+            values: {
+                noLimit: "sem limite",
+                fromYml: "o valor do board.yml",
+                on: "ligado",
+                off: "desligado",
+            },
+            reload: {
+                added: "Etapas adicionadas: {stages}",
+                removed: "Etapas removidas: {stages}",
+                changed: "Etapas alteradas: {stages}",
+                moved: "A ordem das colunas mudou",
             },
         },
         members: {
