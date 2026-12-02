@@ -30,6 +30,7 @@ export async function sendWebPush(
             body: new Uint8Array(
                 encryptPushPayload(Buffer.from(payload), target)
             ),
+            redirect: "error",
             signal: AbortSignal.timeout(PUSH_TIMEOUT_MS),
         });
         if (response.ok) {
