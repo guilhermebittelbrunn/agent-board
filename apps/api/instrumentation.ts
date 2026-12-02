@@ -87,6 +87,38 @@ function warnOnCredentialsKey(): void {
 }
 
 /**
+ * Push to devices is opt-in: without a usable VAPID key the account screen hides the option
+ * and subscribing answers `WEB_PUSH_NOT_CONFIGURED`. The value is never logged. Imported on
+ * demand because the key check uses `node:crypto`, which the Edge build of this file lacks.
+ */
+async function warnOnDisabledWebPush(): Promise<void> {
+    const { webPushConfigState } = await import(
+        "@/(shared)/lib/web-push/web-push-config"
+    );
+    const { status } = webPushConfigState({
+        WEB_PUSH_VAPID_PRIVATE_KEY: process.env.WEB_PUSH_VAPID_PRIVATE_KEY,
+        WEB_PUSH_SUBJECT: process.env.WEB_PUSH_SUBJECT,
+        NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
+    });
+
+    if (status === "emulator") {
+        console.warn(
+            "[push] WEB_PUSH_VAPID_PRIVATE_KEY is not set: signing pushes with the emulator-only key."
+        );
+    }
+    if (status === "absent") {
+        console.warn(
+            "[push] WEB_PUSH_VAPID_PRIVATE_KEY is not set: push to devices is switched off."
+        );
+    }
+    if (status === "invalid") {
+        console.error(
+            "[push] WEB_PUSH_VAPID_PRIVATE_KEY is not a P-256 private key (32 bytes, base64url): push to devices is switched off."
+        );
+    }
+}
+
+/**
  * Firestore is this API's database and it is reached with a service account, so a missing
  * credential is a configuration error, not a runtime state to degrade into. `env.ts` cannot
  * cover this: it skips validation in development and is only evaluated by the modules that
@@ -110,6 +142,7 @@ async function prepareServer(): Promise<void> {
     warnOnDisabledRateLimit();
     warnOnGithubAppMode();
     warnOnCredentialsKey();
+    await warnOnDisabledWebPush();
 
     const { getFirestoreAdmin } = await import("@repo/auth/server");
     getFirestoreAdmin();

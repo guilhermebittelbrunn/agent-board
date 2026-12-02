@@ -27,6 +27,10 @@ const { CardTurnBadge } = await import(
 const boardsDictionary =
     globalTranslations["pt-br"].apps.app.pages.common.boards;
 const RUNNING_SENTENCE = /O runner mac-studio está rodando Análise/;
+const TWO_HOURS_MS = 7_200_000;
+const TWO_MINUTES_MS = 120_000;
+const USAGE_LIMIT_BADGE = /^Limite do Claude · volta às \d{1,2}:\d{2}/;
+const RETRY_BADGE = /^Nova tentativa em/;
 const NOW = Date.parse("2026-11-30T12:00:00.000Z");
 
 const activeRun = (overrides: Partial<CardActiveRun> = {}): CardActiveRun => ({
@@ -82,6 +86,7 @@ function stepFor(
             status: cardTurnStatus(card, NOW),
             config: RUN_CONFIG,
             availability,
+            formatDateTime: (instant) => `em ${instant}`,
         },
         boardsDictionary
     );
@@ -120,6 +125,45 @@ describe("cardTurnStatus", () => {
                 NOW
             )
         ).toEqual({ kind: "retry", inMs: 30_000 });
+    });
+
+    it("tells a usage limit wait from a retry", () => {
+        const resumeAt = "2026-11-30T14:00:00.000Z";
+        const waiting = live({
+            phase: "waiting_runner",
+            runnerName: null,
+            notBefore: resumeAt,
+            waitsForUsageLimit: true,
+        });
+
+        expect(cardTurnStatus(waiting, NOW)).toEqual({
+            kind: "usage_limit",
+            resumeAt,
+        });
+        expect(
+            cardTurnStatus(
+                live({
+                    phase: "waiting_runner",
+                    runnerName: null,
+                    notBefore: resumeAt,
+                }),
+                NOW
+            ).kind
+        ).toBe("retry");
+    });
+
+    it("waits for a runner once the usage limit wait has passed", () => {
+        expect(
+            cardTurnStatus(
+                live({
+                    phase: "waiting_runner",
+                    runnerName: null,
+                    notBefore: "2026-11-30T11:00:00.000Z",
+                    waitsForUsageLimit: true,
+                }),
+                NOW
+            ).kind
+        ).toBe("waiting_runner");
     });
 
     it("waits for a runner once the retry time has passed", () => {
@@ -291,6 +335,28 @@ describe("nextStepOf", () => {
         );
     });
 
+    it("says the usage limit is over, when the stage returns and that it is no attempt", () => {
+        const waiting = live({
+            phase: "waiting_runner",
+            runnerName: null,
+            notBefore: "2026-11-30T14:00:00.000Z",
+            waitsForUsageLimit: true,
+        });
+
+        expect(
+            stepFor(waiting, { online: 1, busy: 0, tone: "free" }).message
+        ).toBe(
+            "O limite de uso do Claude acabou. Análise roda de novo sozinha em em 2026-11-30T14:00:00.000Z, e isso não conta como tentativa. Se o limite já voltou, use Rodar agora."
+        );
+        const offline = stepFor(waiting, {
+            online: 0,
+            busy: 0,
+            tone: "offline",
+        });
+        expect(offline.needsRunner).toBe(true);
+        expect(offline.message).toContain("nenhum runner seu está online");
+    });
+
     it("names the finished and the next column for an approval", () => {
         expect(
             stepFor(
@@ -331,6 +397,39 @@ describe("CardTurnBadge", () => {
         expect(
             container.querySelector(".motion-safe\\:animate-pulse")
         ).toBeNull();
+    });
+
+    it("shows the hour a usage limit wait ends", () => {
+        const inTwoHours = new Date(Date.now() + TWO_HOURS_MS).toISOString();
+        render(
+            <CardTurnBadge
+                boardsDictionary={boardsDictionary}
+                card={live({
+                    phase: "waiting_runner",
+                    runnerName: null,
+                    notBefore: inTwoHours,
+                    waitsForUsageLimit: true,
+                })}
+            />
+        );
+        expect(screen.getByText(USAGE_LIMIT_BADGE)).toBeTruthy();
+    });
+
+    it("keeps Nova tentativa for a plain retry", () => {
+        const inTwoMinutes = new Date(
+            Date.now() + TWO_MINUTES_MS
+        ).toISOString();
+        render(
+            <CardTurnBadge
+                boardsDictionary={boardsDictionary}
+                card={live({
+                    phase: "queued",
+                    runnerName: null,
+                    notBefore: inTwoMinutes,
+                })}
+            />
+        );
+        expect(screen.getByText(RETRY_BADGE)).toBeTruthy();
     });
 
     it("shows Sua vez on a card with a question", () => {

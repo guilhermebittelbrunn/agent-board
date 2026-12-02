@@ -29,6 +29,11 @@ export const env = createEnv({
         // Public origin of this API as a cloud session reaches it. Without it the cloud
         // executor stays off and stages run as before.
         API_PUBLIC_URL: z.url().optional(),
+        // Private VAPID key (P-256 `d`, base64url, 32 bytes); the public key is derived from it.
+        // Without it, push to devices stays off and the account screen hides the option.
+        WEB_PUSH_VAPID_PRIVATE_KEY: z.string().optional(),
+        // `sub` of the VAPID token: a mailto: or https: URL. Falls back to NEXT_PUBLIC_APP_URL.
+        WEB_PUSH_SUBJECT: z.string().optional(),
     },
     // Redeclared even though `core()` already provides it: `skipValidation` makes
     // createEnv answer with this module's own `runtimeEnv` and drop everything inherited,
@@ -51,6 +56,9 @@ export const env = createEnv({
         CREDENTIALS_ENCRYPTION_KEY:
             process.env.CREDENTIALS_ENCRYPTION_KEY || undefined,
         API_PUBLIC_URL: process.env.API_PUBLIC_URL || undefined,
+        WEB_PUSH_VAPID_PRIVATE_KEY:
+            process.env.WEB_PUSH_VAPID_PRIVATE_KEY || undefined,
+        WEB_PUSH_SUBJECT: process.env.WEB_PUSH_SUBJECT || undefined,
         NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
     },
     skipValidation: process.env.NODE_ENV === "development",

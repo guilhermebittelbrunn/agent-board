@@ -26,6 +26,8 @@ import {
     type StageExecutorKind,
     type StageOutcome,
     truncateRunSummary,
+    usageLimitResumeAt,
+    waitsForUsageLimit,
 } from "@repo/kanban-contract";
 import type { BoardDTO, BoardStageSettingsDTO } from "@repo/sdk/src/types";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
@@ -364,9 +366,11 @@ export type CompletionPlan = {
     };
     next: {
         stage: StageConfig;
-        trigger: "transition" | "pr_comment" | "retry";
+        trigger: "transition" | "pr_comment" | "retry" | "usage_limit";
         command?: string;
     } | null;
+    /** When the next run may start, for a wait the plan decides itself. */
+    resumeAt?: Date | null;
     /** How the card's cycle item ended with this result; `null` outside a cycle or while it goes on. */
     cycleItem: CycleItemResult | null;
 };
@@ -478,6 +482,39 @@ function planSpecCompletion(
     );
 }
 
+/** The same stage again after the reset; the retry count stays and a spec draft stays in Drafts. */
+function planUsageLimitWait(
+    input: {
+        card: Pick<CardRecord, "reworkLoops" | "retries">;
+        run: Pick<RunRecord, "stageKey"> & Partial<Pick<RunRecord, "command">>;
+        usageResetAt?: string | null;
+        now: Date;
+    },
+    stage: StageConfig,
+    cycle: CompletionCycle | null
+): CompletionPlan {
+    const { card, run } = input;
+    const sameCommand =
+        run.command === undefined || run.command === stage.command;
+    return withCycleItem(
+        {
+            card: {
+                lane: run.stageKey === SPEC_STAGE_KEY ? "drafts" : "stage",
+                stageKey: run.stageKey,
+                state: "queued",
+                reworkLoops: card.reworkLoops,
+                retries: card.retries,
+            },
+            next: sameCommand
+                ? { stage, trigger: "usage_limit" }
+                : { stage, trigger: "usage_limit", command: run.command },
+            resumeAt: usageLimitResumeAt(input.usageResetAt ?? null, input.now),
+        },
+        cycle,
+        false
+    );
+}
+
 /** A stage whose key left board.yml fails the card instead of throwing. */
 function planUnknownStage(
     card: Pick<CardRecord, "reworkLoops" | "retries">,
@@ -572,9 +609,11 @@ function nextRunAfter(
  */
 export function planCompletion(input: {
     card: Pick<CardRecord, "state" | "reworkLoops" | "retries" | "pullRequest">;
-    run: Pick<RunRecord, "stageKey"> & Partial<Pick<RunRecord, "command">>;
+    run: Pick<RunRecord, "stageKey"> &
+        Partial<Pick<RunRecord, "command" | "trigger">>;
     outcome: StageOutcome;
     endReason: RunEndReason;
+    usageResetAt?: string | null;
     config: BoardConfig;
     stageSettings: BoardStageSettingsDTO;
     now: Date;
@@ -585,6 +624,20 @@ export function planCompletion(input: {
     const cycleStartsRuns = cycle === null || cycle.status === "running";
     const retryable =
         cycleStartsRuns && isRetryableFailure(input.outcome, input.endReason);
+    const usageStage = findStageConfig(config, run.stageKey);
+    if (
+        cycleStartsRuns &&
+        usageStage !== undefined &&
+        input.outcome === "failed" &&
+        input.endReason === "usage_limited" &&
+        waitsForUsageLimit({
+            resetAt: input.usageResetAt ?? null,
+            now: input.now,
+            previousTrigger: run.trigger,
+        })
+    ) {
+        return planUsageLimitWait(input, usageStage, cycle);
+    }
     if (run.stageKey === SPEC_STAGE_KEY) {
         return planSpecCompletion(input, retryable);
     }
@@ -668,6 +721,8 @@ export type RunClose = {
     outcome: StageOutcome | null;
     endReason: RunEndReason;
     stoppedBy: RunPerson | null;
+    /** The reset time the CLI reported with a usage limit; kept on the run document. */
+    usageResetAt?: Date | null;
 };
 
 export function lastRunOf(

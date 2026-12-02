@@ -22,6 +22,8 @@ import {
 import { runnerRepository } from "@/(shared)/repositories/runner.repository";
 import { userRepository } from "@/(shared)/repositories/user.repository";
 import { emitNotificationQuietly } from "./notifications";
+import { pushNotifications } from "./push-notifications";
+import { schedulePush } from "./web-push/schedule-push";
 
 type NotifiedCard = Pick<CardRecord, "id" | "slug" | "title" | "stageKey">;
 
@@ -140,8 +142,14 @@ export async function emitBoardNotifications(
                 dedupeKey: draft.dedupeKey,
             }));
     });
-    await Promise.all(
+    const results = await Promise.all(
         writes.map((write) => emitNotificationQuietly(write, now))
+    );
+    schedulePush(() =>
+        pushNotifications(
+            writes.filter((_, index) => results[index] === "created"),
+            now
+        )
     );
     return writes.length;
 }
@@ -177,8 +185,12 @@ type StageResultType = Extract<
 export function stageResultType(input: {
     outcome: StageOutcome;
     retried: boolean;
+    waitingUsageLimit?: boolean;
     cardState: CardRecord["state"];
 }): StageResultType | null {
+    if (input.waitingUsageLimit) {
+        return null;
+    }
     if (input.retried) {
         return "retry_scheduled";
     }
@@ -199,6 +211,7 @@ export function stageResultDrafts(input: {
     outcome: StageOutcome;
     retries: number;
     retried: boolean;
+    waitingUsageLimit?: boolean;
     maxStageRetries: number;
 }): BoardNotificationDraft[] {
     const { card } = input;
@@ -211,6 +224,7 @@ export function stageResultDrafts(input: {
     const type = stageResultType({
         outcome: input.outcome,
         retried: input.retried,
+        waitingUsageLimit: input.waitingUsageLimit,
         cardState: card.state,
     });
     if (type !== null) {
@@ -324,6 +338,7 @@ export function notifyStageResult(input: {
             outcome: input.outcome,
             retries: input.result.retries,
             retried: input.result.next?.trigger === "retry",
+            waitingUsageLimit: input.result.next?.trigger === "usage_limit",
             maxStageRetries: input.maxStageRetries,
         });
         await emitBoardNotifications(

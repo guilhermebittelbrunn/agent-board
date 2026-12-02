@@ -18,6 +18,7 @@ import { type ReactNode, useEffect, useId } from "react";
 import { AccountNotificationsForm } from "./AccountNotificationsForm";
 import { AccountPreferencesForm } from "./AccountPreferencesForm";
 import { AccountProfileForm } from "./AccountProfileForm";
+import { AccountPushDevices } from "./AccountPushDevices";
 import {
     type AccountTabValue,
     accountTabHref,
@@ -77,7 +78,12 @@ export function AccountTabs({ account }: AccountTabsProps) {
     const sectionContent: Record<AccountTabValue, ReactNode> = {
         profile: <AccountProfileForm account={account} />,
         preferences: <AccountPreferencesForm account={account} />,
-        notifications: <AccountNotificationsForm account={account} />,
+        notifications: (
+            <>
+                <AccountNotificationsForm account={account} />
+                <AccountPushDevices />
+            </>
+        ),
     };
 
     return (

@@ -22,6 +22,7 @@ const {
     findWithTokenMock,
     findBoardMock,
     completeRunMock,
+    holdForUsageMock,
     getGithubClientMock,
     cardStore,
     eventStore,
@@ -33,6 +34,7 @@ const {
     findWithTokenMock: vi.fn(),
     findBoardMock: vi.fn(),
     completeRunMock: vi.fn(),
+    holdForUsageMock: vi.fn(),
     getGithubClientMock: vi.fn(),
     cardStore: { current: null as FakeCardRepository | null },
     eventStore: { current: null as FakeCardEventRepository | null },
@@ -55,6 +57,12 @@ vi.mock("@/(shared)/lib/storage", () => ({
 vi.mock("@/(shared)/repositories/run.repository", () => ({
     runRepository: {
         findWithToken: (...args: unknown[]) => findWithTokenMock(...args),
+    },
+}));
+
+vi.mock("@/(shared)/repositories/runner.repository", () => ({
+    runnerRepository: {
+        holdForUsage: (...args: unknown[]) => holdForUsageMock(...args),
     },
 }));
 
@@ -98,6 +106,7 @@ const BOARD_ID = "agent-board-demo--sample-app";
 const SLUG = "search-cards";
 const CARD_ID = `${BOARD_ID}__${SLUG}`;
 const RUN_ID = "run1";
+const TWO_HOURS_MS = 7_200_000;
 const SHA_LENGTH = 40;
 const TOKEN = `kbr_${RUN_ID}_${RUN_SECRET}`;
 const SHA = "a".repeat(SHA_LENGTH);
@@ -137,6 +146,7 @@ const runRecord = (overrides: Record<string, unknown> = {}) => ({
     active: true,
     deadlineAt: "2099-01-01T00:00:00.000Z",
     cycleId: null,
+    triggeredBy: { userId: "u1", login: "octo" },
     ...overrides,
 });
 
@@ -190,6 +200,7 @@ beforeEach(() => {
         findWithTokenMock,
         findBoardMock,
         completeRunMock,
+        holdForUsageMock,
         getGithubClientMock,
         storageOnMock,
         readObjectMock,
@@ -504,6 +515,56 @@ describe("agent tools", () => {
         expect(completeRunMock).toHaveBeenLastCalledWith(
             expect.objectContaining({ endReason: "agent" })
         );
+    });
+
+    it("holds the person's runners and closes the run as usage limited, with the reset time", async () => {
+        const resetAt = new Date(Date.now() + TWO_HOURS_MS).toISOString();
+        await call("complete_stage", {
+            ...ref,
+            outcome: "failed",
+            summary: "### Limite",
+            runnerExit: "usage_limited",
+            usageResetAt: resetAt,
+        });
+
+        expect(holdForUsageMock).toHaveBeenCalledTimes(1);
+        expect(holdForUsageMock.mock.calls[0]?.[0]).toBe("u1");
+        expect(
+            (holdForUsageMock.mock.calls[0]?.[1] as Date).getTime()
+        ).toBeGreaterThan(Date.parse(resetAt));
+        expect(completeRunMock).toHaveBeenLastCalledWith(
+            expect.objectContaining({
+                endReason: "usage_limited",
+                usageResetAt: resetAt,
+            })
+        );
+    });
+
+    it("does not hold any runner for other exits", async () => {
+        await call("complete_stage", {
+            ...ref,
+            outcome: "failed",
+            summary: "### Falha",
+            runnerExit: "error",
+        });
+
+        expect(holdForUsageMock).not.toHaveBeenCalled();
+    });
+
+    it("refuses a reset time that is not an ISO instant", async () => {
+        const response = await call("complete_stage", {
+            ...ref,
+            outcome: "failed",
+            summary: "### Limite",
+            runnerExit: "usage_limited",
+            usageResetAt: "3:45pm",
+        });
+
+        expect(await errorOf(response)).toMatchObject({
+            status: HTTP_STATUS.BAD_REQUEST,
+            code: "VALIDATION_FAILED",
+        });
+        expect(completeRunMock).not.toHaveBeenCalled();
     });
 
     it("records a job the runner refused as an outdated runner, with the report", async () => {

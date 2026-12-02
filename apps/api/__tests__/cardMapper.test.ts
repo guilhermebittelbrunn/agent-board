@@ -322,7 +322,15 @@ describe("cardMapper", () => {
             claimedAt: AT,
             startedAt: AT,
             notBefore: null,
+            waitsForUsageLimit: false,
         });
+        expect(
+            cardMapper.toDTO({
+                id: "b__x",
+                activeRunId: "r2",
+                activeRun: { ...activeRun, waitsForUsageLimit: true },
+            }).activeRun?.waitsForUsageLimit
+        ).toBe(true);
         expect(
             cardMapper.toDTO({ id: "b__x", activeRunId: "r3", activeRun })
                 .activeRun

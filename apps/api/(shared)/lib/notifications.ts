@@ -16,6 +16,15 @@ export type EmitNotificationInput = {
     dedupeKey?: string;
 };
 
+/** The id the stored notification gets; `null` when it has no dedupe key and Firestore picks one. */
+export function notificationDocumentId(
+    input: EmitNotificationInput
+): string | null {
+    return input.dedupeKey
+        ? `${input.type}_${input.dedupeKey}_${input.userId}`
+        : null;
+}
+
 /** Server-only: the owner always comes from a profile the server resolved, never from a client. */
 export function emitNotification(
     input: EmitNotificationInput,
@@ -31,9 +40,7 @@ export function emitNotification(
                 now.getTime() + NOTIFICATION_RETENTION_DAYS * MS_PER_DAY
             ),
         },
-        input.dedupeKey
-            ? `${input.type}_${input.dedupeKey}_${input.userId}`
-            : null
+        notificationDocumentId(input)
     );
 }
 
@@ -41,14 +48,15 @@ export function emitNotification(
 export async function emitNotificationQuietly(
     input: EmitNotificationInput,
     now?: Date
-): Promise<void> {
+): Promise<"created" | "duplicate" | "failed"> {
     try {
-        await emitNotification(input, now);
+        return await emitNotification(input, now);
     } catch (error) {
         // Only the error name: a Firestore message echoes document paths and payloads.
         logEvent("notifications", "emit-failed", {
             type: input.type,
             reason: error instanceof Error ? error.name : "unknown",
         });
+        return "failed";
     }
 }

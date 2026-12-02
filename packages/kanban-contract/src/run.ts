@@ -28,6 +28,7 @@ export const RUN_END_REASONS = [
     "cloud_unauthorized",
     "cloud_rate_limited",
     "runner_lost",
+    "usage_limited",
 ] as const;
 export type RunEndReason = (typeof RUN_END_REASONS)[number];
 
@@ -49,6 +50,7 @@ export const RUN_TRIGGERS = [
     "cycle",
     "retry",
     "discovery",
+    "usage_limit",
 ] as const;
 export type RunTrigger = (typeof RUN_TRIGGERS)[number];
 
@@ -69,6 +71,48 @@ export function isRetryableFailure(
     endReason: RunEndReason
 ): boolean {
     return outcome === "failed" && RETRYABLE_END_REASONS.has(endReason);
+}
+
+const FIVE_MINUTES_MS = 300_000;
+const ONE_HOUR_MS = 3_600_000;
+const EIGHT_DAYS_MS = 691_200_000;
+const USAGE_LIMIT_MARGIN_MS = FIVE_MINUTES_MS;
+const USAGE_LIMIT_FALLBACK_WAIT_MS = ONE_HOUR_MS;
+/** The weekly allowance resets within a week; anything further is not a reset time. */
+export const USAGE_LIMIT_MAX_WAIT_MS = EIGHT_DAYS_MS;
+
+/** A reset time still ahead of `now`; a past or unparsable one counts as unknown. */
+function futureReset(resetAt: string | null, now: Date): number | null {
+    const at = resetAt === null ? Number.NaN : Date.parse(resetAt);
+    return Number.isFinite(at) && at > now.getTime() ? at : null;
+}
+
+/** When a stage stopped by the subscription's usage limit runs again. */
+export function usageLimitResumeAt(resetAt: string | null, now: Date): Date {
+    const reset = futureReset(resetAt, now);
+    const wait =
+        reset === null
+            ? USAGE_LIMIT_FALLBACK_WAIT_MS
+            : Math.min(
+                  reset - now.getTime() + USAGE_LIMIT_MARGIN_MS,
+                  USAGE_LIMIT_MAX_WAIT_MS
+              );
+    return new Date(now.getTime() + wait);
+}
+
+/**
+ * Without a reset time the board waits once; a run that came from that wait and hit the limit
+ * again, still without a time, fails like any other stage instead of looping.
+ */
+export function waitsForUsageLimit(input: {
+    resetAt: string | null;
+    now: Date;
+    previousTrigger: RunTrigger | undefined;
+}): boolean {
+    return (
+        futureReset(input.resetAt, input.now) !== null ||
+        input.previousTrigger !== "usage_limit"
+    );
 }
 
 const FIRST_RETRY_WAIT_MS = 30_000;
@@ -148,6 +192,8 @@ export type CardActiveRun = {
     startedAt: string | null;
     /** A retry does not start before this instant. */
     notBefore: string | null;
+    /** The wait is the subscription's usage limit, not a retry. */
+    waitsForUsageLimit?: boolean;
 };
 
 type StageSettings = BoardConfig["stages"][number];

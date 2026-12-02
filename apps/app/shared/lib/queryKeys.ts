@@ -57,6 +57,10 @@ export const queryKeys = {
         unreadCount: () =>
             [...queryKeys.notifications.all, "unreadCount"] as const,
     },
+    pushSubscriptions: {
+        all: ["pushSubscriptions"] as const,
+        list: () => [...queryKeys.pushSubscriptions.all, "list"] as const,
+    },
     runners: {
         all: ["runners"] as const,
         list: () => [...queryKeys.runners.all, "list"] as const,

@@ -306,6 +306,7 @@ function toActiveRun(
         claimedAt: instantOrNull(run.claimedAt),
         startedAt: instantOrNull(run.startedAt),
         notBefore: instantOrNull(run.notBefore),
+        waitsForUsageLimit: run.waitsForUsageLimit === true,
     };
 }
 

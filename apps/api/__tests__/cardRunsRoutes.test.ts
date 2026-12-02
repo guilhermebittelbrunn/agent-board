@@ -30,11 +30,13 @@ const {
     cardStore,
     triggerStageMock,
     stopRunMock,
+    runNowMock,
     getStageExecutorMock,
     updateStageSettingsMock,
     chooseExecutorForMock,
     ensurePullRequestMock,
 } = vi.hoisted(() => ({
+    runNowMock: vi.fn(),
     ensurePullRequestMock: vi.fn(),
     chooseExecutorForMock: vi.fn(),
     triggerStageMock: vi.fn(),
@@ -116,6 +118,10 @@ vi.mock("@/(shared)/lib/orchestrator/orchestrator", () => ({
     stopRun: (...args: unknown[]) => stopRunMock(...args),
 }));
 
+vi.mock("@/(shared)/lib/orchestrator/run-now", () => ({
+    runWaitingStageNow: (...args: unknown[]) => runNowMock(...args),
+}));
+
 vi.mock("@/(shared)/lib/pull-request/pull-request-open", () => ({
     ensurePullRequest: (...args: unknown[]) => ensurePullRequestMock(...args),
 }));
@@ -144,6 +150,9 @@ const { POST: TRIGGER } = await import(
 );
 const { POST: STOP } = await import(
     "@/app/(routes)/boards/[id]/cards/[slug]/stop/route"
+);
+const { POST: RUN_NOW } = await import(
+    "@/app/(routes)/boards/[id]/cards/[slug]/run-now/route"
 );
 const { POST: OPEN_PULL_REQUEST } = await import(
     "@/app/(routes)/boards/[id]/cards/[slug]/pull-request/route"
@@ -239,6 +248,8 @@ const trigger = (body: unknown, as: Person = "operator") =>
     TRIGGER(request(as, { method: "POST", body }), cardContext(SLUG));
 const stop = (as: Person = "operator") =>
     STOP(request(as, { method: "POST" }), cardContext(SLUG));
+const runNow = (as: Person = "operator") =>
+    RUN_NOW(request(as, { method: "POST" }), cardContext(SLUG));
 const saveStageSettings = (body: unknown, as: Person = "owner") =>
     STAGE_SETTINGS(request(as, { method: "PATCH", body }), boardContext);
 
@@ -251,6 +262,7 @@ beforeEach(() => {
         recordBacklogSyncMock,
         triggerStageMock,
         stopRunMock,
+        runNowMock,
         getStageExecutorMock,
         updateStageSettingsMock,
         chooseExecutorForMock,
@@ -493,6 +505,44 @@ describe("POST /boards/[id]/cards/[slug]/stop", () => {
 
         expect(response.status).toBe(HTTP_STATUS.FORBIDDEN);
         expect(stopRunMock).not.toHaveBeenCalled();
+    });
+});
+
+describe("POST /boards/[id]/cards/[slug]/run-now", () => {
+    it("starts the waiting run as the operator", async () => {
+        const card = await runningCard();
+        runNowMock.mockResolvedValue({ ok: true, card });
+
+        const response = await runNow();
+
+        expect(response.status).toBe(HTTP_STATUS.OK);
+        expect(await dataOf<CardDTO>(response)).toMatchObject({ slug: SLUG });
+        expect(runNowMock).toHaveBeenCalledWith(
+            expect.objectContaining({
+                slug: SLUG,
+                by: { userId: PEOPLE.operator.id, login: "qa-writer" },
+            })
+        );
+    });
+
+    it.each([
+        ["CARD_RUN_NOT_ACTIVE", HTTP_STATUS.CONFLICT],
+        ["CARD_RUN_NOT_WAITING", HTTP_STATUS.CONFLICT],
+        ["CARD_RUN_NOT_OWNED", HTTP_STATUS.FORBIDDEN],
+    ])("passes %s through as %i", async (code, status) => {
+        runNowMock.mockResolvedValue({ ok: false, code, status });
+
+        const response = await runNow();
+
+        expect(response.status).toBe(status);
+        expect(await errorCode(response)).toBe(code);
+    });
+
+    it("refuses a viewer", async () => {
+        const response = await runNow("reader");
+
+        expect(response.status).toBe(HTTP_STATUS.FORBIDDEN);
+        expect(runNowMock).not.toHaveBeenCalled();
     });
 });
 

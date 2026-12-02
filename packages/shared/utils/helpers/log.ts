@@ -10,6 +10,7 @@ export type LogScope =
     | "github"
     | "notifications"
     | "orchestrator"
+    | "push"
     | "request"
     | "runner"
     | "security"

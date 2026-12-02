@@ -264,6 +264,7 @@ export const commonBoardsPageTranslations = {
                 triggered: "{title}: {column} disparada.",
                 queued: "{title} entrou na fila de {column}.",
                 stopped: "{title}: execução parada.",
+                startedNow: "{title} vai rodar agora.",
                 runReason: {
                     timeout: "O agente não respondeu em {minutes} min.",
                     turnLimit: "A sessão passou do limite de {turns} turnos.",
@@ -281,6 +282,8 @@ export const commonBoardsPageTranslations = {
                         "A tarefa agendada de {column} recusou o disparo. Troque o token em Minhas credenciais.",
                     cloudRateLimited:
                         "A tarefa agendada de {column} passou do limite de disparos por hora. Rode de novo mais tarde.",
+                    usageLimited:
+                        "O limite de uso do Claude não voltou depois da espera. Rode de novo quando ele voltar.",
                     awaitingApproval: "Plano pronto · aguarda sua aprovação",
                     awaitingMerge: "Aguardando o merge",
                 },
@@ -300,6 +303,10 @@ export const commonBoardsPageTranslations = {
                     stopAria: "Parar: {title}",
                     approve: "Aprovar e seguir",
                     approveAria: "Aprovar e seguir: {title}",
+                    runNow: "Rodar agora",
+                    runNowAria: "Rodar agora: {title}",
+                    cancelWait: "Cancelar espera",
+                    cancelWaitAria: "Cancelar espera: {title}",
                 },
                 states: {
                     idle: "Parado",
@@ -312,6 +319,7 @@ export const commonBoardsPageTranslations = {
                     running: "Rodando em {runner}",
                     waitingRunner: "Esperando runner",
                     retry: "Nova tentativa {when}",
+                    usageLimit: "Limite do Claude · volta às {time}",
                     inSeconds: "em {seconds} s",
                     inMinutes: "em {minutes} min",
                     yourTurn: "Sua vez",
@@ -678,6 +686,8 @@ export const commonBoardsPageTranslations = {
                     turn_limit: "A sessão passou do limite de turnos.",
                     agent: "O agente encerrou sem concluir.",
                     stopped: "A descoberta foi parada.",
+                    usage_limited:
+                        "A assinatura do Claude chegou ao limite de uso. Comece a descoberta de novo depois que ele voltar.",
                     dispatch_failed:
                         "O board não conseguiu entregar a descoberta ao runner.",
                     no_credential:
@@ -751,6 +761,10 @@ export const commonBoardsPageTranslations = {
                 retry: "Nova tentativa de {column} {when}. Um runner seu pega a etapa quando chegar a hora.",
                 retryOffline:
                     "Nova tentativa de {column} {when}, mas nenhum runner seu está online. Inicie um no terminal:",
+                usageLimit:
+                    "O limite de uso do Claude acabou. {column} roda de novo sozinha em {when}, e isso não conta como tentativa. Se o limite já voltou, use Rodar agora.",
+                usageLimitOffline:
+                    "O limite de uso do Claude acabou. {column} roda de novo em {when}, mas nenhum runner seu está online. Inicie um no terminal:",
                 answer: "Sua vez: o agente fez perguntas. Responda abaixo para a etapa continuar.",
                 failed: "Sua vez: {column} falhou. Veja o motivo e rode de novo quando estiver pronto.",
                 rerun: "Sua vez: a etapa parou esperando você. Rode de novo para continuar.",

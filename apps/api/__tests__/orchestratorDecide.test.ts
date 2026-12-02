@@ -1387,3 +1387,120 @@ describe("promotedPhase", () => {
         expect(promotedPhase(null)).toBe("waiting_runner");
     });
 });
+
+describe("planCompletion on a usage limit", () => {
+    const RESET = "2026-11-26T13:00:00.000Z";
+    const MINUTE_MS = 60_000;
+    const FIVE_MINUTES_MS = 300_000;
+    const limited = (
+        overrides: {
+            stageKey?: string;
+            retries?: number;
+            usageResetAt?: string | null;
+            trigger?: RunRecord["trigger"];
+            command?: string;
+            cycleStatus?: "running" | "stopped";
+        } = {}
+    ) =>
+        planCompletion({
+            card: {
+                state: "running",
+                reworkLoops: 1,
+                retries: overrides.retries ?? 1,
+                pullRequest: null,
+            },
+            run: {
+                stageKey: overrides.stageKey ?? "develop",
+                trigger: overrides.trigger,
+                command: overrides.command,
+            },
+            outcome: "failed",
+            endReason: "usage_limited",
+            usageResetAt: overrides.usageResetAt,
+            config,
+            stageSettings: {},
+            now: NOW,
+            cycle: overrides.cycleStatus
+                ? ({
+                      status: overrides.cycleStatus,
+                      options: { until: "pull_request" },
+                  } as never)
+                : null,
+        });
+
+    it("queues the same stage again after the reset, without spending a retry", () => {
+        const plan = limited({ usageResetAt: RESET });
+
+        expect(plan.card).toEqual({
+            lane: "stage",
+            stageKey: "develop",
+            state: "queued",
+            reworkLoops: 1,
+            retries: 1,
+        });
+        expect(plan.next).toMatchObject({
+            stage: { key: "develop" },
+            trigger: "usage_limit",
+        });
+        expect(plan.resumeAt?.getTime()).toBe(
+            Date.parse(RESET) + FIVE_MINUTES_MS
+        );
+        expect(plan.cycleItem).toBeNull();
+    });
+
+    it("waits an hour when the message gave no time", () => {
+        const plan = limited({ usageResetAt: null, trigger: "drag" });
+
+        expect(plan.resumeAt?.getTime()).toBe(NOW.getTime() + 60 * MINUTE_MS);
+    });
+
+    it("fails the card when the wait itself ended at the limit with no time", () => {
+        const plan = limited({ usageResetAt: null, trigger: "usage_limit" });
+
+        expect(plan.next).toBeNull();
+        expect(plan.card).toMatchObject({ state: "failed", retries: 1 });
+    });
+
+    it("keeps waiting when the wait ended at the limit and the message gave a time", () => {
+        const plan = limited({ usageResetAt: RESET, trigger: "usage_limit" });
+
+        expect(plan.next?.trigger).toBe("usage_limit");
+    });
+
+    it("keeps a spec draft in Drafts", () => {
+        const plan = limited({ stageKey: "spec", usageResetAt: RESET });
+
+        expect(plan.card).toMatchObject({ lane: "drafts", state: "queued" });
+        expect(plan.next).toMatchObject({
+            stage: { key: "spec" },
+            trigger: "usage_limit",
+        });
+    });
+
+    it("repeats the command of a pull request comment run", () => {
+        const plan = limited({
+            usageResetAt: RESET,
+            command: "/mediate",
+        });
+
+        expect(plan.next).toMatchObject({
+            trigger: "usage_limit",
+            command: "/mediate",
+        });
+    });
+
+    it("keeps a running cycle item going", () => {
+        const plan = limited({ usageResetAt: RESET, cycleStatus: "running" });
+
+        expect(plan.next?.trigger).toBe("usage_limit");
+        expect(plan.cycleItem).toBeNull();
+    });
+
+    it("starts nothing in a cycle that was stopped", () => {
+        const plan = limited({ usageResetAt: RESET, cycleStatus: "stopped" });
+
+        expect(plan.next).toBeNull();
+        expect(plan.card.state).toBe("failed");
+        expect(plan.cycleItem).toBe("failed");
+    });
+});
