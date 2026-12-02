@@ -177,6 +177,39 @@ describe("completeRun after a failed stage", () => {
         );
     });
 
+    it("says the runner stopped responding when it lost the previous run", async () => {
+        const now = new Date("2026-11-30T10:00:00.000Z");
+        finishOnCardMock.mockResolvedValue({
+            ...finished(
+                {
+                    id: "r2",
+                    stageKey: "test",
+                    trigger: "retry",
+                    triggeredBy: { userId: "u1", login: "octo" },
+                },
+                1
+            ),
+            nextNotBefore: new Date(now.getTime() + FIRST_RETRY_WAIT_MS),
+        });
+
+        await completeRun({
+            board,
+            runId: "r1",
+            outcome: "failed",
+            endReason: "runner_lost",
+            now,
+        });
+
+        expect(appendAgentEventMock).toHaveBeenCalledWith(
+            expect.anything(),
+            expect.objectContaining({
+                markdown: expect.stringContaining(
+                    "o runner parou de responder na execução anterior."
+                ),
+            })
+        );
+    });
+
     it("writes no attempt when the card stays failed", async () => {
         finishOnCardMock.mockResolvedValue(finished(null, 1));
 

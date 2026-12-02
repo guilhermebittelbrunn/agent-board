@@ -1,9 +1,11 @@
 import {
+    RUN_HEARTBEAT_LOST_MS,
     RUNNER_CLAIM_GRACE_MS,
     RUNNER_ONLINE_WINDOW_MS,
 } from "@repo/kanban-contract";
 import { describe, expect, it } from "vitest";
 import {
+    findLost,
     findUnclaimed,
     isRunnerOnline,
     pickClaimable,
@@ -130,5 +132,70 @@ describe("findUnclaimed", () => {
             }),
         ];
         expect(findUnclaimed(runs, NOW)).toEqual([]);
+    });
+});
+
+describe("findLost", () => {
+    const claimed = (
+        overrides: Parameters<typeof runFixture>[0] = {}
+    ): ReturnType<typeof runFixture> =>
+        runFixture({
+            runnerId: "runnerA",
+            claimedAt: isoBefore(TEN_MINUTES_MS),
+            updatedAt: isoBefore(TEN_MINUTES_MS),
+            ...overrides,
+        });
+
+    it("ends a claimed local run silent for more than three minutes, not at three", () => {
+        const silent = claimed({
+            id: "silent",
+            lastHeartbeatAt: isoBefore(RUN_HEARTBEAT_LOST_MS + 1),
+        });
+        const edge = claimed({
+            id: "edge",
+            lastHeartbeatAt: isoBefore(RUN_HEARTBEAT_LOST_MS),
+        });
+
+        expect(findLost([silent, edge], NOW).map((run) => run.id)).toEqual([
+            "silent",
+        ]);
+    });
+
+    it("keeps a run whose runner sent a heartbeat recently", () => {
+        expect(
+            findLost([claimed({ lastHeartbeatAt: isoBefore(RECENT_MS) })], NOW)
+        ).toEqual([]);
+    });
+
+    it("leaves unclaimed, fake, cloud, finished and queued runs alone", () => {
+        const silent = isoBefore(TEN_MINUTES_MS);
+        const runs = [
+            claimed({ id: "unclaimed", runnerId: null, claimedAt: null }),
+            claimed({ id: "fake", executor: "fake", lastHeartbeatAt: silent }),
+            claimed({
+                id: "cloud",
+                executor: "cloud",
+                lastHeartbeatAt: silent,
+            }),
+            claimed({
+                id: "finished",
+                active: false,
+                status: "finished",
+                lastHeartbeatAt: silent,
+            }),
+            claimed({
+                id: "queued",
+                status: "queued",
+                lastHeartbeatAt: silent,
+            }),
+        ];
+
+        expect(findLost(runs, NOW)).toEqual([]);
+    });
+
+    it("waits for the first heartbeat, however long the runner takes to prepare", () => {
+        const preparing = claimed({ id: "preparing", lastHeartbeatAt: null });
+
+        expect(findLost([preparing], NOW)).toEqual([]);
     });
 });
