@@ -13,7 +13,13 @@ export type RemovedStageColumn = {
     removed: true;
 };
 
-export type BoardScreenColumn = BoardColumn | RemovedStageColumn;
+/** Tasks cards whose spec is not ready yet: a column only the screen has, which nobody drops into. */
+export type NotReadyColumn = { id: "not-ready"; lane: "notReady" };
+
+export type BoardScreenColumn =
+    | BoardColumn
+    | RemovedStageColumn
+    | NotReadyColumn;
 
 export type GroupedColumn = { column: BoardScreenColumn; cards: CardDTO[] };
 
@@ -38,6 +44,10 @@ export const isRemovedStage = (
     column: BoardScreenColumn
 ): column is RemovedStageColumn => "removed" in column;
 
+export const isNotReadyColumn = (
+    column: BoardScreenColumn
+): column is NotReadyColumn => column.lane === "notReady";
+
 /**
  * Splits the cards into the columns of the board. A card whose stage left `board.yml`
  * gets a column of its own before Done instead of disappearing.
@@ -60,7 +70,14 @@ export function groupCardsByColumn(
         }
     }
 
+    const notReady = cards
+        .filter((card) => card.lane === "tasks" && !card.ready)
+        .sort(byOrder);
+
     const cardsOf = (column: BoardScreenColumn): CardDTO[] => {
+        if (isNotReadyColumn(column)) {
+            return notReady;
+        }
         if (column.lane === "drafts") {
             return cards
                 .filter((card) => card.lane === "drafts")
@@ -82,9 +99,14 @@ export function groupCardsByColumn(
             .sort(byMovedAt);
     };
 
-    const done = columns.at(-1) as BoardColumn;
+    const [drafts, ...rest] = columns;
+    const done = rest.at(-1) as BoardColumn;
     const ordered: BoardScreenColumn[] = [
-        ...columns.slice(0, -1),
+        drafts,
+        ...(notReady.length > 0
+            ? [{ id: "not-ready", lane: "notReady" } as const]
+            : []),
+        ...rest.slice(0, -1),
         ...removedStages.map(
             (stageKey): RemovedStageColumn => ({
                 id: `removed:${stageKey}`,
@@ -98,11 +120,15 @@ export function groupCardsByColumn(
 
     return {
         columns: ordered.map((column) => ({ column, cards: cardsOf(column) })),
-        notReady: cards
-            .filter((card) => card.lane === "tasks" && !card.ready)
-            .sort(byOrder),
+        notReady,
     };
 }
+
+/** Whether a column other than "Não prontas" has a card; the empty board panel shows otherwise. */
+export const hasCardOnBoard = (grouped: GroupedBoard): boolean =>
+    grouped.columns.some(
+        ({ column, cards }) => !isNotReadyColumn(column) && cards.length > 0
+    );
 
 /** Tasks and Done take a move; entering a stage column triggers that stage. */
 export type ColumnTarget =
@@ -111,10 +137,14 @@ export type ColumnTarget =
 
 /**
  * What dropping a card in this column asks for, `null` for a column nobody can drop into:
- * a removed stage, and Drafts, which only takes cards born there.
+ * a removed stage, "Não prontas", and Drafts, which only takes cards born there.
  */
 export function moveTargetOf(column: BoardScreenColumn): ColumnTarget | null {
-    if (isRemovedStage(column) || column.lane === "drafts") {
+    if (
+        isRemovedStage(column) ||
+        isNotReadyColumn(column) ||
+        column.lane === "drafts"
+    ) {
         return null;
     }
     if (column.lane === "stage") {

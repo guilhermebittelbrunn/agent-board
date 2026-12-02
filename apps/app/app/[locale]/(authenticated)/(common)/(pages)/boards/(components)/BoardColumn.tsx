@@ -6,7 +6,20 @@ import { PlusIcon } from "lucide-react";
 import { type DragEvent, type ReactNode, useId } from "react";
 import { boardColumnTitle } from "./boardColumnTitle";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
-import { type BoardScreenColumn, isRemovedStage } from "./groupCardsByColumn";
+import {
+    type BoardScreenColumn,
+    isNotReadyColumn,
+    isRemovedStage,
+} from "./groupCardsByColumn";
+
+const COLUMN_MAX_HEIGHT = "md:max-h-[max(24rem,calc(100dvh-18rem))]";
+
+function columnBodyTag(column: BoardScreenColumn): "div" | "ol" | "ul" {
+    if (isNotReadyColumn(column)) {
+        return "div";
+    }
+    return column.lane === "tasks" ? "ol" : "ul";
+}
 
 type BoardColumnProps = {
     column: BoardScreenColumn;
@@ -57,6 +70,7 @@ function ColumnSubtitle({
         drafts: columnsCopy.draftsHint,
         tasks: columnsCopy.tasksHint,
         done: columnsCopy.doneHint,
+        notReady: columnsCopy.notReadyHint,
     } as const;
     return (
         <span className="text-muted-foreground text-xs leading-snug">
@@ -79,7 +93,7 @@ export function BoardColumn({
 }: BoardColumnProps) {
     const titleId = useId();
     const title = boardColumnTitle(column, boardsDictionary);
-    const ListTag = column.lane === "tasks" ? "ol" : "ul";
+    const BodyTag = columnBodyTag(column);
 
     return (
         // biome-ignore lint/a11y/noNoninteractiveElementInteractions: the column is only a drop zone for mouse dragging; the card menu moves cards by keyboard
@@ -87,6 +101,7 @@ export function BoardColumn({
             aria-labelledby={titleId}
             className={cn(
                 "flex w-[min(20rem,calc(100vw-3rem))] shrink-0 snap-start flex-col gap-2 rounded-lg bg-muted/50 p-1.5 md:w-72 dark:bg-muted/30",
+                COLUMN_MAX_HEIGHT,
                 isDropTarget &&
                     "-outline-offset-2 bg-signal/5 outline-dashed outline-2 outline-signal dark:bg-signal/10"
             )}
@@ -95,7 +110,7 @@ export function BoardColumn({
             onDragOver={onDragOver}
             onDrop={onDrop}
         >
-            <header className="flex min-h-11 items-start gap-2 px-1.5 pt-1">
+            <header className="flex min-h-11 shrink-0 items-start gap-2 px-1.5 pt-1">
                 <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <h2
                         className="flex items-baseline gap-1.5 font-semibold text-[13px] leading-5"
@@ -140,7 +155,9 @@ export function BoardColumn({
                     {emptyHint}
                 </div>
             ) : (
-                <ListTag className="flex flex-col gap-1.5">{children}</ListTag>
+                <BodyTag className="flex flex-col gap-1.5 md:min-h-0 md:flex-1 md:overflow-y-auto md:p-0.5">
+                    {children}
+                </BodyTag>
             )}
         </section>
     );

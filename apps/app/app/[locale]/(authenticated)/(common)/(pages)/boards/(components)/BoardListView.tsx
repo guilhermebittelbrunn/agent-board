@@ -21,8 +21,10 @@ import { emptyHintOf } from "./emptyHintOf";
 import {
     type BoardScreenColumn,
     type GroupedColumn,
+    isNotReadyColumn,
     reorderedSlugs,
 } from "./groupCardsByColumn";
+import { type NotReadyActions, NotReadyCards } from "./NotReadyCards";
 import { SpecStatusBadge } from "./SpecStatusBadge";
 import { useMovedCardMenuFocus } from "./useMovedCardMenuFocus";
 
@@ -34,6 +36,7 @@ type BoardListViewProps = {
     cardHref: (slug: string) => string;
     onMove: (card: CardDTO, destination: MoveDestination) => void;
     onReorder: (card: CardDTO, slugs: string[], index: number) => void;
+    notReady: NotReadyActions;
 };
 
 type ListCardRowProps = {
@@ -162,6 +165,76 @@ function ListCardRow({
     );
 }
 
+type SectionBodyProps = {
+    grouped: GroupedColumn;
+    isFirstStage: boolean;
+    screenColumns: BoardScreenColumn[];
+    canPrioritize: boolean;
+    canTrigger: boolean;
+    boardsDictionary: BoardsDictionary;
+    cardHref: (slug: string) => string;
+    onMove: (card: CardDTO, destination: MoveDestination) => void;
+    onReorder: (card: CardDTO, index: number) => void;
+    notReady: NotReadyActions;
+};
+
+function SectionBody({
+    grouped,
+    isFirstStage,
+    screenColumns,
+    canPrioritize,
+    canTrigger,
+    boardsDictionary,
+    cardHref,
+    onMove,
+    onReorder,
+    notReady,
+}: SectionBodyProps) {
+    const { column, cards } = grouped;
+    if (isNotReadyColumn(column)) {
+        return (
+            <NotReadyCards
+                boardsDictionary={boardsDictionary}
+                cardHref={cardHref}
+                cards={cards}
+                {...notReady}
+            />
+        );
+    }
+    if (cards.length === 0) {
+        return (
+            <div className="flex items-center justify-center text-balance rounded-md border border-border border-dashed px-3 py-4 text-center text-muted-foreground text-xs">
+                {emptyHintOf(
+                    column,
+                    isFirstStage,
+                    canPrioritize,
+                    boardsDictionary
+                )}
+            </div>
+        );
+    }
+    const ListTag = column.lane === "tasks" ? "ol" : "ul";
+    return (
+        <ListTag className="flex flex-col divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
+            {cards.map((card, index) => (
+                <ListCardRow
+                    boardsDictionary={boardsDictionary}
+                    canPrioritize={canPrioritize}
+                    canTrigger={canTrigger}
+                    card={card}
+                    grouped={grouped}
+                    href={cardHref(card.slug)}
+                    index={index}
+                    key={card.id}
+                    onMove={(destination) => onMove(card, destination)}
+                    onReorder={(target) => onReorder(card, target)}
+                    screenColumns={screenColumns}
+                />
+            ))}
+        </ListTag>
+    );
+}
+
 function ListSection({
     grouped,
     isFirstStage,
@@ -172,6 +245,7 @@ function ListSection({
     cardHref,
     onMove,
     onReorder,
+    notReady,
 }: {
     grouped: GroupedColumn;
     isFirstStage: boolean;
@@ -182,11 +256,11 @@ function ListSection({
     cardHref: (slug: string) => string;
     onMove: (card: CardDTO, destination: MoveDestination) => void;
     onReorder: (card: CardDTO, index: number) => void;
+    notReady: NotReadyActions;
 }) {
     const titleId = useId();
     const { column, cards } = grouped;
     const count = cards.length;
-    const ListTag = column.lane === "tasks" ? "ol" : "ul";
     const columnsCopy = boardsDictionary.board.columns;
 
     return (
@@ -218,38 +292,18 @@ function ListSection({
                     </CollapsibleTrigger>
                 </h2>
                 <CollapsibleContent>
-                    {count === 0 ? (
-                        <div className="flex items-center justify-center text-balance rounded-md border border-border border-dashed px-3 py-4 text-center text-muted-foreground text-xs">
-                            {emptyHintOf(
-                                column,
-                                isFirstStage,
-                                canPrioritize,
-                                boardsDictionary
-                            )}
-                        </div>
-                    ) : (
-                        <ListTag className="flex flex-col divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
-                            {cards.map((card, index) => (
-                                <ListCardRow
-                                    boardsDictionary={boardsDictionary}
-                                    canPrioritize={canPrioritize}
-                                    canTrigger={canTrigger}
-                                    card={card}
-                                    grouped={grouped}
-                                    href={cardHref(card.slug)}
-                                    index={index}
-                                    key={card.id}
-                                    onMove={(destination) =>
-                                        onMove(card, destination)
-                                    }
-                                    onReorder={(target) =>
-                                        onReorder(card, target)
-                                    }
-                                    screenColumns={screenColumns}
-                                />
-                            ))}
-                        </ListTag>
-                    )}
+                    <SectionBody
+                        boardsDictionary={boardsDictionary}
+                        canPrioritize={canPrioritize}
+                        canTrigger={canTrigger}
+                        cardHref={cardHref}
+                        grouped={grouped}
+                        isFirstStage={isFirstStage}
+                        notReady={notReady}
+                        onMove={onMove}
+                        onReorder={onReorder}
+                        screenColumns={screenColumns}
+                    />
                 </CollapsibleContent>
             </section>
         </Collapsible>
@@ -265,6 +319,7 @@ export function BoardListView({
     cardHref,
     onMove,
     onReorder,
+    notReady,
 }: BoardListViewProps) {
     const { containerRef, setFocusTarget } = useMovedCardMenuFocus(columns);
     const screenColumns = columns.map(({ column }) => column);
@@ -285,6 +340,7 @@ export function BoardListView({
                     grouped={grouped}
                     isFirstStage={grouped.column.id === firstStageId}
                     key={grouped.column.id}
+                    notReady={notReady}
                     onMove={(card, destination) => {
                         setFocusTarget({
                             cardId: card.id,
