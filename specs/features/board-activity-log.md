@@ -1,7 +1,7 @@
 ---
 id: board-activity-log
 title: Registro de quem fez o quê no board
-status: proposed
+status: in-progress
 value: médio
 effort: M
 audience: confianca
@@ -9,8 +9,8 @@ phase: 2
 area: [packages/kanban-contract, packages/sdk, apps/api, apps/app, packages/internationalization]
 depends_on: []
 contends_on: [packages/kanban-contract/src/cardEvent.ts]
-feature: null
-updated: 2026-12-01
+feature: board-activity-log
+updated: 2026-12-02
 ---
 
 # Registro de quem fez o quê no board
@@ -18,8 +18,8 @@ updated: 2026-12-01
 > **Resumo**
 > - **O quê:** as ações de pessoas que mudam o rumo de um card (mover, disparar, parar, rodar de novo, aprovar ou descartar spec) entram na timeline do card com autor e hora, e as que mudam o board (configuração de etapa e fluxo, membros e papéis, credenciais, recarga do `board.yml`) entram numa página de atividade do board.
 > - **Por quê:** com operadores disparando com a própria credencial, o board já gasta assinatura de mais de uma pessoa, e hoje não dá para saber quem moveu um card, quem mudou o limite de WIP ou quem tirou um membro.
-> - **Status:** `proposed` · valor médio · esforço M · confianca
-> - **Próximo passo:** triada em 2026-12-01, segue `proposed` até aprovação
+> - **Status:** `in-progress` · valor médio · esforço M · confianca
+> - **Próximo passo:** `/develop` da feature `board-activity-log`, plano em `docs/features/board-activity-log/analyze/plan.md`
 
 ## Problema
 
