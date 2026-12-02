@@ -1,7 +1,7 @@
 ---
 id: adicionar-uma-barra-de-pesquisa
 title: Busca no board com atalho de teclado
-status: proposed
+status: in-progress
 value: médio
 effort: P
 audience: time
@@ -9,7 +9,7 @@ phase: 3
 area: [apps/app, packages/internationalization]
 depends_on: []
 contends_on: ["apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/BoardSectionNav.tsx"]
-feature: null
+feature: adicionar-uma-barra-de-pesquisa
 updated: 2026-12-02
 ---
 
@@ -18,8 +18,8 @@ updated: 2026-12-02
 > **Resumo**
 > - **O quê:** uma busca aberta por `⌘K`/`Ctrl+K` ou por um campo na navegação do board, que acha cards, descobertas e ciclos do board aberto, mostra um ícone por tipo e, ao escolher um resultado, abre a página dele.
 > - **Por quê:** hoje, para chegar a um card, a pessoa rola as colunas ou a lista; para uma descoberta ou um ciclo, abre a seção e procura na tabela. Com dezenas de cards isso toma tempo a cada clique.
-> - **Status:** `proposed` · valor médio · esforço P · time
-> - **Próximo passo:** `/analyze adicionar-uma-barra-de-pesquisa`
+> - **Status:** `in-progress` · valor médio · esforço P · time
+> - **Próximo passo:** `/develop adicionar-uma-barra-de-pesquisa`
 
 ## Problema
 
