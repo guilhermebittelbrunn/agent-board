@@ -228,6 +228,9 @@ A chave restrita responde **403**; **400** quer dizer que ela aceita chamada de 
 - [ ] As políticas de TTL em `boardActivity.expiresAt` e em `cardEvent.expiresAt` ativas no console, pelo
       mesmo deploy. Só os eventos de ação de pessoa no card gravam `expiresAt`; comentários, perguntas e
       relatórios ficam sem prazo
+- [ ] A política de TTL em `runSession.expiresAt` ativa no console, pelo mesmo deploy. Sem ela, os registros
+      de sessão passam dos 30 dias e só o armazenamento cresce. O emulador não aplica TTL, então a exclusão só
+      se confere em produção
 - [ ] Os índices de `entity` e os dois de `user` (`deletedAt` + `type`, `deletedAt` + `lastAccessAt`)
       apagados no console, ou com `--force` no deploy
 
