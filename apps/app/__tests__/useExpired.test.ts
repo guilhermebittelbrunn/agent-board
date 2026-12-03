@@ -65,4 +65,22 @@ describe("useExpired", () => {
 
         expect(result.current).toBe(false);
     });
+
+    it("treats an unparseable expiry as not expired", () => {
+        const { result } = renderHook(() => useExpired("not-a-date"));
+        act(() => {
+            vi.advanceTimersByTime(TEN_MINUTES_S * SECOND_MS);
+        });
+        expect(result.current).toBe(false);
+    });
+
+    it("keeps an expiry beyond the timer ceiling as not expired", () => {
+        const { result } = renderHook(() =>
+            useExpired("2027-01-15T12:00:00.000Z")
+        );
+        act(() => {
+            vi.advanceTimersByTime(TEN_MINUTES_S * SECOND_MS);
+        });
+        expect(result.current).toBe(false);
+    });
 });

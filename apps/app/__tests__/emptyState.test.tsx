@@ -30,4 +30,20 @@ describe("EmptyState", () => {
         ).toBeTruthy();
         expect(screen.getByRole("button", { name: "Novo ciclo" })).toBeTruthy();
     });
+
+    it("com ação e sem título, mostra a descrição e a ação", () => {
+        const { container } = render(
+            <EmptyState
+                action={<button type="button">Gerar código</button>}
+                description="Nenhum runner registrado."
+            />
+        );
+
+        expect(container.firstElementChild?.tagName).toBe("DIV");
+        expect(container.querySelectorAll("p")).toHaveLength(1);
+        expect(screen.getByText("Nenhum runner registrado.")).toBeTruthy();
+        expect(
+            screen.getByRole("button", { name: "Gerar código" })
+        ).toBeTruthy();
+    });
 });
