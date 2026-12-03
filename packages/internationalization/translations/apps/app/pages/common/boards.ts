@@ -172,6 +172,8 @@ export const commonBoardsPageTranslations = {
                     description:
                         "Nada novo começa enquanto o board estiver pausado: arrastos, novas tentativas, comentários de PR e ciclos entram na fila e esperam você retomar.",
                     stopRuns: "Parar também as execuções em andamento",
+                    stopRunsHintOne:
+                        "1 rodando agora. Ela para como se você parasse o card.",
                     stopRunsHint:
                         "{count} rodando agora. Elas param como se você parasse cada card.",
                     cancel: "Cancelar",
@@ -1037,6 +1039,8 @@ export const commonBoardsPageTranslations = {
                     "{login} removeu a tarefa agendada de {column}",
                 spec_discard: '{login} descartou a spec "{title}"',
                 dispatch_pause: "{login} pausou os disparos do board",
+                dispatch_pause_stopped_one:
+                    "{login} pausou os disparos e parou 1 execução",
                 dispatch_pause_stopped:
                     "{login} pausou os disparos e parou {count} execuções",
                 dispatch_resume: "{login} retomou os disparos do board",
