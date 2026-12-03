@@ -19,9 +19,25 @@ export function useFillViewport(ref: RefObject<HTMLElement | null>) {
         window.addEventListener("resize", measure);
         const observer = new ResizeObserver(measure);
         observer.observe(document.body);
+        for (
+            let node: HTMLElement | null = element;
+            node && node !== document.body;
+            node = node.parentElement
+        ) {
+            for (
+                let sibling = node.previousElementSibling;
+                sibling;
+                sibling = sibling.previousElementSibling
+            ) {
+                observer.observe(sibling);
+            }
+        }
+        const mutations = new MutationObserver(measure);
+        mutations.observe(document.body, { childList: true, subtree: true });
         return () => {
             window.removeEventListener("resize", measure);
             observer.disconnect();
+            mutations.disconnect();
         };
     }, [ref]);
 }
