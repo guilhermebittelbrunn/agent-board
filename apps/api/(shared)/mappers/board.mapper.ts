@@ -1,6 +1,9 @@
 import {
+    type BoardColumnColors,
     type BoardConfig,
     type BoardFlowOverrides,
+    boardColumns,
+    columnColorSchema,
     MAX_STAGE_RETRIES,
     parseBoardConfig,
     resolveFlowSettings,
@@ -31,6 +34,7 @@ export type BoardRecordInput = Omit<
     | "configSource"
     | "backlogSync"
     | "stageSettings"
+    | "columnColors"
     | "discoverySettings"
     | "flowSettings"
 > & {
@@ -154,6 +158,25 @@ function toBacklogSync(value: unknown): BoardBacklogSyncDTO | null {
 
 const MIN_WIP_LIMIT = 1;
 
+/** Only the columns `board.yml` still declares, and only colors the palette knows. */
+export function toColumnColors(
+    value: unknown,
+    config: BoardConfig | undefined
+): BoardColumnColors {
+    const stored = asRecord(value);
+    const colors: BoardColumnColors = {};
+    if (!config) {
+        return colors;
+    }
+    for (const column of boardColumns(config)) {
+        const parsed = columnColorSchema.safeParse(stored[column.id]);
+        if (parsed.success) {
+            colors[column.id] = parsed.data;
+        }
+    }
+    return colors;
+}
+
 /**
  * Only the stages `board.yml` still declares, and the approval gate only where the stage
  * lets the board choose: `required` always asks and `none` never does.
@@ -237,6 +260,7 @@ class BoardMapper extends Mapper<BoardFirestoreRow, BoardDTO> {
             },
             backlogSync: toBacklogSync(record.backlogSync),
             stageSettings: toStageSettings(record.stageSettings, config),
+            columnColors: toColumnColors(record.columnColors, config),
             discoverySettings: toDiscoverySettings(record.discoverySettings),
             flowSettings: resolveFlowSettings(
                 config,
