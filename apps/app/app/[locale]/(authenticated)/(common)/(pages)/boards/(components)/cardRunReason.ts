@@ -95,6 +95,9 @@ function failureReason(
     if (lastRun.endReason === "usage_limited") {
         return reasonCopy.usageLimited;
     }
+    if (lastRun.endReason === "sandbox_unavailable") {
+        return reasonCopy.sandboxUnavailable;
+    }
     if (lastRun.endReason === "no_credential") {
         return fillMessage(reasonCopy.noCredential, {
             column: columnOf(config, lastRun, boardsDictionary),
