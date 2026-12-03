@@ -1,7 +1,7 @@
 ---
 id: board-dispatch-pause
 title: Pausar todos os disparos do board com um botão
-status: proposed
+status: in-progress
 value: médio
 effort: M
 audience: confianca
@@ -9,8 +9,8 @@ phase: 3
 area: [packages/kanban-contract, packages/sdk, apps/api, apps/app]
 depends_on: []
 contends_on: ["apps/api/(shared)/lib/orchestrator/orchestrator.ts"]
-feature: null
-updated: 2026-12-02
+feature: board-dispatch-pause
+updated: 2026-12-03
 ---
 
 # Pausar todos os disparos do board com um botão
@@ -18,8 +18,8 @@ updated: 2026-12-02
 > **Resumo**
 > - **O quê:** um interruptor por board que segura na fila todo disparo novo até alguém retomar e, se a pessoa marcar, para as execuções em andamento.
 > - **Por quê:** quando os agentes começam a errar em série, hoje é preciso parar card a card, e enquanto isso retentativas e comentários de PR continuam abrindo execuções.
-> - **Status:** `proposed` · valor médio · esforço M · confianca
-> - **Próximo passo:** aprovar a spec e rodar `/analyze board-dispatch-pause`
+> - **Status:** `in-progress` · valor médio · esforço M · confianca
+> - **Próximo passo:** `/develop` (plano em `docs/features/board-dispatch-pause/analyze/plan.md`)
 
 ## Problema
 
