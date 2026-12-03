@@ -12,6 +12,7 @@ import {
 } from "@repo/design-system/components/ui/sheet";
 import { getDictionary } from "@repo/internationalization/client";
 import { MenuIcon } from "lucide-react";
+import { usePathname } from "next/navigation";
 import { useState } from "react";
 import NotificationsBell from "@/shared/components/notifications/NotificationsBell";
 import RunnersStatus from "@/shared/components/runners/RunnersStatus";
@@ -24,6 +25,13 @@ export function MobileNavMenu({ boardId }: { boardId: string | null }) {
     const menuCopy = dictionary.apps.app.pages.common.boards.nav.mobileMenu;
     const [open, setOpen] = useState(false);
     const { count } = useUnreadNotificationsCount();
+    const pathname = usePathname();
+
+    const [openedAt, setOpenedAt] = useState(pathname);
+    if (openedAt !== pathname) {
+        setOpenedAt(pathname);
+        setOpen(false);
+    }
 
     return (
         <Sheet onOpenChange={setOpen} open={open}>
