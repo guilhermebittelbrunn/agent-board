@@ -284,7 +284,7 @@ export function NewSpecDialog({
                         </span>
                     </div>
                 ) : null}
-                <div className="-m-6 grid max-h-[90dvh] gap-4 overflow-y-auto p-6">
+                <div className="-m-5 grid max-h-[90dvh] gap-4 overflow-y-auto p-5">
                     <DialogHeader>
                         <DialogTitle>{newSpecCopy.title}</DialogTitle>
                         <DialogDescription>
