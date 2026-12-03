@@ -5,13 +5,16 @@ import { getDictionary } from "@repo/internationalization/client";
 import type { CardDTO } from "@repo/sdk/src/types";
 import type { BoardsDictionary } from "./boardConfigIssueMessage";
 import { DraftAttachmentList } from "./DraftAttachmentList";
+import { type SpecLinkBase, SpecMarkdown } from "./SpecMarkdown";
 
 export function RequestPanel({
     card,
     boardsDictionary,
+    links,
 }: {
     card: CardDTO;
     boardsDictionary: BoardsDictionary;
+    links: SpecLinkBase;
 }) {
     const { locale } = getDictionary();
     const detailCopy = boardsDictionary.drafts.detail;
@@ -24,9 +27,7 @@ export function RequestPanel({
             <h2 className="font-medium text-muted-foreground text-xs">
                 {detailCopy.request}
             </h2>
-            <p className="max-w-[70ch] whitespace-pre-wrap break-words text-sm leading-6">
-                {request.text}
-            </p>
+            <SpecMarkdown content={request.text} links={links} />
             {request.attachments.length > 0 ? (
                 <div className="flex flex-col gap-1.5">
                     <h3 className="font-medium text-muted-foreground text-xs">

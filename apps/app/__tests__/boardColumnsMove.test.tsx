@@ -103,6 +103,7 @@ const draw = (canPrioritize = true, canTrigger = true, cards = CARDS) => {
             canPrioritize={canPrioritize}
             canTrigger={canTrigger}
             cardHref={(slug) => `/boards/b/cards/${slug}`}
+            columnColors={{}}
             columns={groupCardsByColumn(cards, config).columns}
             notReady={notReady}
             onMove={onMove}
@@ -351,6 +352,7 @@ describe("CardMoveMenu", () => {
         const columnsOf = (cards: CardDTO[]) =>
             groupCardsByColumn(cards, config).columns;
         const props = {
+            columnColors: {},
             boardsDictionary,
             canPrioritize: true,
             canTrigger: true,
@@ -394,6 +396,7 @@ describe("BoardColumns moved card entrance", () => {
         groupCardsByColumn(cards, config).columns;
     const props = {
         boardsDictionary,
+        columnColors: {},
         canPrioritize: true,
         canTrigger: true,
         cardHref: (slug: string) => `/boards/b/cards/${slug}`,

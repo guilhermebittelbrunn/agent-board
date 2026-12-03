@@ -39,8 +39,11 @@ export function SectionMenuLayout({
 
     return (
         <div className="grid w-full gap-6 md:grid-cols-[14rem_minmax(0,1fr)] md:gap-8">
-            <nav aria-label={label} className="hidden md:block">
-                <ul className="sticky top-4 flex flex-col gap-1">
+            <nav
+                aria-label={label}
+                className="hidden md:sticky md:top-[calc(3.5rem+1rem)] md:block md:self-start"
+            >
+                <ul className="flex flex-col gap-1">
                     {items.map((item) => (
                         <li key={item.key}>
                             <button
@@ -76,7 +79,7 @@ export function SectionMenuLayout({
                     value={active}
                 />
             </div>
-            <div className="flex min-w-0 flex-col gap-6">
+            <div className="flex min-w-0 max-w-3xl flex-col gap-6">
                 {children(active)}
             </div>
         </div>

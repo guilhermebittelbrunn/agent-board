@@ -1,6 +1,7 @@
 import type { BoardFlowOverrides, RunPerson } from "@repo/kanban-contract";
 import type {
     BoardBacklogSyncDTO,
+    BoardColumnColorsDTO,
     BoardDiscoverySettingsDTO,
     BoardDTO,
     BoardStageSettingsDTO,
@@ -242,12 +243,17 @@ class BoardRepository extends BaseRepository<BoardDTO> {
 
     async updateStageSettings(
         id: string,
-        stageSettings: BoardStageSettingsDTO
+        stageSettings: BoardStageSettingsDTO,
+        columnColors?: BoardColumnColorsDTO
     ): Promise<BoardDTO | null> {
         await this.db
             .collection(this.table)
             .doc(id)
-            .update({ stageSettings, updatedAt: new Date() });
+            .update({
+                stageSettings,
+                ...(columnColors ? { columnColors } : {}),
+                updatedAt: new Date(),
+            });
         return this.findById(id);
     }
 

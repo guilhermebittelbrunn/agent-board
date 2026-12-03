@@ -11,12 +11,11 @@ import { PlusIcon } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Container } from "@/shared/components/ui/Container";
-import { Header } from "@/shared/components/ui/Header";
 import { PageHeader } from "@/shared/components/ui/PageHeader";
 import { useFormatDisplayDateTime } from "@/shared/lib/formatDisplayDateTime";
 import { COMMON_ROUTES } from "../../../../../paths";
+import { BoardBreadcrumb } from "../../../(components)/BoardBreadcrumb";
 import { BoardSearchTrigger } from "../../../(components)/BoardSearchTrigger";
-import { BoardSectionNav } from "../../../(components)/BoardSectionNav";
 import { fillMessage } from "../../../(components)/boardConfigIssueMessage";
 import { CycleStatusBadge } from "../../../(components)/CycleStatusBadge";
 import { useOpenDetail } from "../../../(components)/useOpenDetail";
@@ -109,68 +108,53 @@ export function BoardCyclesClient() {
     ];
 
     return (
-        <>
-            <Header
-                breadcrumbs={[
-                    {
-                        label: routes.boards.list.label,
-                        href: routes.boards.list.url,
-                    },
-                ]}
-                center={
-                    <BoardSectionNav
-                        active="cycles"
-                        board={board}
+        <Container
+            header={
+                <div className="flex flex-col gap-4">
+                    <BoardBreadcrumb
                         boardId={id}
-                        boardsDictionary={boardsDictionary}
+                        boardName={board?.name}
+                        side={
+                            <BoardSearchTrigger
+                                boardsDictionary={boardsDictionary}
+                                compact
+                            />
+                        }
+                        trail={[{ label: boardsDictionary.nav.cycles }]}
                     />
-                }
-                page={board?.name ?? listCopy.title}
-                sideElement={
-                    <BoardSearchTrigger
-                        boardsDictionary={boardsDictionary}
-                        compact
+                    <PageHeader
+                        actions={
+                            canTrigger ? (
+                                <Link
+                                    className={buttonVariants()}
+                                    href={routes.boards.newCycle(id).url}
+                                >
+                                    <PlusIcon aria-hidden />
+                                    {listCopy.newCycle}
+                                </Link>
+                            ) : null
+                        }
+                        description={listCopy.description}
+                        title={listCopy.title}
                     />
-                }
-            />
-            <Container
-                header={
-                    <div className="flex flex-col gap-4">
-                        <PageHeader
-                            actions={
-                                canTrigger ? (
-                                    <Link
-                                        className={buttonVariants()}
-                                        href={routes.boards.newCycle(id).url}
-                                    >
-                                        <PlusIcon aria-hidden />
-                                        {listCopy.newCycle}
-                                    </Link>
-                                ) : null
-                            }
-                            description={listCopy.description}
-                            title={listCopy.title}
-                        />
-                    </div>
-                }
-                loadError={
-                    loadError ??
-                    (board || isLoading ? null : cyclesCopy.loadError)
-                }
-                loading={isLoading}
-            >
-                {board ? (
-                    <Table<CycleDTO>
-                        columns={columns}
-                        dataSource={cycles}
-                        locale={{ emptyText: listCopy.empty }}
-                        onRefresh={() => refetch()}
-                        pagination={false}
-                        refreshLoading={isFetching}
-                        rowKey={(row) => row.id}
-                    />
-                ) : null}
-            </Container>
-        </>
+                </div>
+            }
+            loadError={
+                loadError ?? (board || isLoading ? null : cyclesCopy.loadError)
+            }
+            loading={isLoading}
+        >
+            {board ? (
+                <Table<CycleDTO>
+                    columns={columns}
+                    dataSource={cycles}
+                    locale={{ emptyText: listCopy.empty }}
+                    onRefresh={() => refetch()}
+                    pagination={false}
+                    refreshLoading={isFetching}
+                    rowKey={(row) => row.id}
+                />
+            ) : null}
+        </Container>
     );
 }

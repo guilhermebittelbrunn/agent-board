@@ -1,5 +1,6 @@
 "use client";
 
+import type { ColumnColor } from "@repo/kanban-contract";
 import type { CardDTO } from "@repo/sdk/src/types";
 import {
     type DragEvent,
@@ -19,6 +20,7 @@ import { BoardColumn } from "./BoardColumn";
 import type { BoardsDictionary } from "./boardConfigIssueMessage";
 import { CardMoveMenu, type MoveDestination } from "./CardMoveMenu";
 import type { CardCycleLink } from "./cardCycleMark";
+import { columnColorOf } from "./columnColor";
 import { emptyHintOf } from "./emptyHintOf";
 import {
     type BoardScreenColumn,
@@ -29,11 +31,13 @@ import {
     reorderedSlugs,
 } from "./groupCardsByColumn";
 import { type NotReadyActions, NotReadyCards } from "./NotReadyCards";
+import { useFillViewport } from "./useFillViewport";
 import { useMovedCardMenuFocus } from "./useMovedCardMenuFocus";
 import { useScreenColumns } from "./useScreenColumns";
 
 type BoardColumnsProps = {
     columns: GroupedColumn[];
+    columnColors: Record<string, ColumnColor>;
     canPrioritize: boolean;
     /** Can trigger and an executor exists: stage columns take drops. */
     canTrigger: boolean;
@@ -185,6 +189,7 @@ const MemoizedColumnCard = memo(ColumnCard);
  */
 export function BoardColumns({
     columns,
+    columnColors,
     canPrioritize,
     canTrigger,
     boardsDictionary,
@@ -207,6 +212,7 @@ export function BoardColumns({
         }))
     );
     const { containerRef, setFocusTarget } = useMovedCardMenuFocus(columns);
+    useFillViewport(containerRef);
     const screenColumns = useScreenColumns(columns);
     const firstStageId = screenColumns.find(
         (column) => column.lane === "stage"
@@ -297,7 +303,7 @@ export function BoardColumns({
 
     return (
         <div
-            className="relative flex snap-x snap-mandatory items-start gap-3 overflow-x-auto overscroll-x-contain pb-3 md:snap-none"
+            className="md:-mb-4 relative flex snap-x snap-mandatory items-start gap-3 overflow-x-auto overscroll-x-contain pb-3 md:h-[calc(100dvh-var(--board-top,18rem)-1rem)] md:snap-none md:items-stretch"
             ref={containerRef}
         >
             {columns.map(({ cards }, columnIndex) => {
@@ -305,6 +311,7 @@ export function BoardColumns({
                 return (
                     <BoardColumn
                         boardsDictionary={boardsDictionary}
+                        color={columnColorOf(column.id, columnColors)}
                         column={column}
                         count={cards.length}
                         emptyHint={emptyHintOf(

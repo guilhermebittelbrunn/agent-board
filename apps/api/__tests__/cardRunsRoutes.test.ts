@@ -196,6 +196,7 @@ const boardWith = (config: unknown = VALID_CONFIG) => ({
     },
     backlogSync: null,
     stageSettings: {},
+    columnColors: {},
     createdAt: "2026-11-25T10:00:00.000Z",
     updatedAt: "2026-11-25T10:00:00.000Z",
     deletedAt: null,
@@ -668,10 +669,14 @@ describe("PATCH /boards/[id]/stage-settings", () => {
         const data = await dataOf<BoardViewDTO>(response);
 
         expect(response.status).toBe(HTTP_STATUS.OK);
-        expect(updateStageSettingsMock).toHaveBeenCalledWith(BOARD_ID, {
-            analyze: { wipLimit: 1, approvalGate: true },
-            develop: { wipLimit: null, approvalGate: false },
-        });
+        expect(updateStageSettingsMock).toHaveBeenCalledWith(
+            BOARD_ID,
+            {
+                analyze: { wipLimit: 1, approvalGate: true },
+                develop: { wipLimit: null, approvalGate: false },
+            },
+            undefined
+        );
         expect(data.stageSettings.analyze).toEqual({
             wipLimit: 1,
             approvalGate: true,
@@ -698,6 +703,48 @@ describe("PATCH /boards/[id]/stage-settings", () => {
                 ],
             }
         );
+    });
+
+    it("stores column colors for a fixed lane and a stage, and records the change", async () => {
+        const colors = { drafts: "amber", "stage:analyze": "violet" };
+        const response = await saveStageSettings({ stages: {}, colors });
+
+        expect(response.status).toBe(HTTP_STATUS.OK);
+        expect(updateStageSettingsMock).toHaveBeenCalledWith(
+            BOARD_ID,
+            {},
+            colors
+        );
+        expect(recordBoardActivityMock).toHaveBeenCalledWith(
+            expect.objectContaining({ boardId: BOARD_ID }),
+            {
+                kind: "stage_settings",
+                changes: [
+                    {
+                        columnId: "drafts",
+                        field: "color",
+                        before: null,
+                        after: "amber",
+                    },
+                    {
+                        columnId: "stage:analyze",
+                        field: "color",
+                        before: null,
+                        after: "violet",
+                    },
+                ],
+            }
+        );
+    });
+
+    it("refuses a color outside the palette and a column outside board.yml", async () => {
+        for (const colors of [{ drafts: "red" }, { "stage:deploy": "blue" }]) {
+            const response = await saveStageSettings({ stages: {}, colors });
+
+            expect(response.status).toBe(HTTP_STATUS.BAD_REQUEST);
+            expect(await errorCode(response)).toBe("VALIDATION_FAILED");
+        }
+        expect(updateStageSettingsMock).not.toHaveBeenCalled();
     });
 
     it("records nothing when the settings did not change", async () => {

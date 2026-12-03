@@ -27,6 +27,7 @@ const config = {
 const context: SearchItemContext = {
     boardsDictionary,
     config,
+    columnColors: { tasks: "teal" },
     formatDateTime: (iso) => `em ${iso}`,
     href: (kind, key) => `/${kind}/${key}`,
 };
@@ -71,6 +72,7 @@ const searchable = (text: string, recency: string): BoardSearchItem => ({
     value: `card:${text}`,
     title: text,
     subtitle: null,
+    subtitleColor: null,
     meta: null,
     searchText: normalizeSearchText(text),
     recency,
@@ -141,6 +143,7 @@ describe("search items", () => {
             value: "card:busca",
             title: "Busca no board",
             subtitle: boardsDictionary.board.columns.tasks,
+            subtitleColor: "teal",
             href: "/card/busca",
         });
     });

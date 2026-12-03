@@ -2,9 +2,11 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { HookFormInput } from "@repo/design-system/components/form/hookform/hookformInput";
+import { HookFormSelect } from "@repo/design-system/components/form/hookform/hookformSelect";
 import { HookFormSwitch } from "@repo/design-system/components/form/hookform/hookformSwitch";
 import { Form } from "@repo/design-system/components/ui/form";
 import { getDictionary } from "@repo/internationalization/client";
+import { COLUMN_COLORS } from "@repo/kanban-contract";
 import type { BoardViewDTO } from "@repo/sdk/src/types";
 import { SlidersHorizontalIcon } from "lucide-react";
 import { useEffect, useMemo } from "react";
@@ -20,6 +22,7 @@ import {
     toStageSettingsRequest,
 } from "../(validations)/stageSettingsSchema";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
+import { columnColorClass } from "./columnColor";
 import { SettingsHelp } from "./SettingsHelp";
 
 type BoardStageSettingsFormProps = {
@@ -48,9 +51,40 @@ export function BoardStageSettingsForm({
         [dictionary]
     );
     const initialValues = useMemo(
-        () => stageSettingsFormValues(board.config, board.stageSettings),
-        [board.config, board.stageSettings]
+        () =>
+            stageSettingsFormValues(
+                board.config,
+                board.stageSettings,
+                board.columnColors
+            ),
+        [board.config, board.stageSettings, board.columnColors]
     );
+    const colorOptions = useMemo(
+        () =>
+            COLUMN_COLORS.map((color) => ({
+                value: color,
+                label: boardsDictionary.board.columnColors.names[color],
+                icon: (
+                    <span
+                        aria-hidden
+                        className={`size-3.5 rounded-full border ${columnColorClass(color)}`}
+                    />
+                ),
+            })),
+        [boardsDictionary.board.columnColors.names]
+    );
+    const columnLabels = useMemo(() => {
+        const columnsCopy = boardsDictionary.board.columns;
+        return [
+            { id: "drafts", label: columnsCopy.drafts },
+            { id: "tasks", label: columnsCopy.tasks },
+            ...board.config.stages.map((stage) => ({
+                id: `stage:${stage.key}`,
+                label: stage.column,
+            })),
+            { id: "done", label: columnsCopy.done },
+        ];
+    }, [board.config.stages, boardsDictionary.board.columns]);
     const form = useForm<StageSettingsFormValues>({
         resolver: zodResolver(schema),
         defaultValues: initialValues,
@@ -62,7 +96,9 @@ export function BoardStageSettingsForm({
 
     const onSubmit = async (values: StageSettingsFormValues) => {
         try {
-            await onSave(toStageSettingsRequest(values));
+            await onSave(
+                toStageSettingsRequest(values, board.config, board.columnColors)
+            );
         } catch {
             // The mutation already showed the error; the values stay for a retry.
         }
@@ -87,6 +123,26 @@ export function BoardStageSettingsForm({
                     noValidate
                     onSubmit={form.handleSubmit(onSubmit)}
                 >
+                    <fieldset className="flex flex-col gap-3">
+                        <legend className="font-medium text-sm">
+                            {settingsCopy.colors.title}
+                        </legend>
+                        <p className="text-muted-foreground text-sm">
+                            {settingsCopy.colors.description}
+                        </p>
+                        <div className="grid gap-3 sm:grid-cols-2">
+                            {columnLabels.map(({ id, label }) => (
+                                <HookFormSelect<StageSettingsFormValues>
+                                    disabled={!canEdit}
+                                    key={id}
+                                    label={label}
+                                    name={`colors.${id}`}
+                                    options={colorOptions}
+                                    searchable={false}
+                                />
+                            ))}
+                        </div>
+                    </fieldset>
                     <ul className="flex flex-col divide-y">
                         {board.config.stages.map((stage, index) => (
                             <li

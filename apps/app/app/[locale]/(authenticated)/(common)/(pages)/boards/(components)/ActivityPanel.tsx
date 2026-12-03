@@ -3,14 +3,23 @@
 import { cn } from "@repo/design-system/lib/utils";
 import { type ReactNode, useEffect, useRef } from "react";
 
+const PLACEMENT_CLASS = {
+    aside: "max-h-[70dvh] lg:sticky lg:top-4 lg:max-h-[calc(100dvh-10rem)]",
+    stacked: "max-h-[70dvh]",
+    side: "max-h-[70dvh] md:max-h-[calc(90dvh-8rem)]",
+} as const;
+
 type ActivityPanelProps = {
     title: string;
     children: ReactNode;
     footer?: ReactNode;
     /** The list scrolls to its end whenever this value changes. */
     scrollKey: string | number;
-    /** `aside` sticks beside the main column from `lg` up; `stacked` always flows below it. */
-    placement?: "aside" | "stacked";
+    /**
+     * `aside` sticks beside the main column from `lg` up; `stacked` always flows below it;
+     * `side` fills a side rail that already sticks, from `md` up.
+     */
+    placement?: "aside" | "stacked" | "side";
 };
 
 export function ActivityPanel({
@@ -34,9 +43,7 @@ export function ActivityPanel({
         <section
             className={cn(
                 "flex min-h-80 min-w-0 flex-col rounded-xl border bg-card",
-                placement === "aside"
-                    ? "max-h-[70dvh] lg:sticky lg:top-4 lg:max-h-[calc(100dvh-10rem)]"
-                    : "max-h-[70dvh]"
+                PLACEMENT_CLASS[placement]
             )}
         >
             <h2 className="border-b px-4 py-3 font-semibold text-sm tracking-tight">

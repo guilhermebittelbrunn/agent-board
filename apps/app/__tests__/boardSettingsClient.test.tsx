@@ -161,4 +161,56 @@ describe("BoardSettingsClient", () => {
             })
         ).toBeNull();
     });
+
+    it("lists Members and Activity in the menu for a maintainer or above", () => {
+        render(<BoardSettingsClient />);
+
+        const menu = screen.getByRole("navigation", {
+            name: settingsCopy.menu.label,
+        });
+        expect(
+            within(menu).getByRole("button", {
+                name: settingsCopy.menu.members,
+            })
+        ).toBeTruthy();
+        expect(
+            within(menu).getByRole("button", {
+                name: settingsCopy.menu.activity,
+            })
+        ).toBeTruthy();
+    });
+
+    it("keeps Activity out of the menu for who cannot read it", () => {
+        access.effectiveRole = "operator";
+        render(<BoardSettingsClient />);
+
+        const menu = screen.getByRole("navigation", {
+            name: settingsCopy.menu.label,
+        });
+        expect(
+            within(menu).getByRole("button", {
+                name: settingsCopy.menu.members,
+            })
+        ).toBeTruthy();
+        expect(
+            within(menu).queryByRole("button", {
+                name: settingsCopy.menu.activity,
+            })
+        ).toBeNull();
+    });
+
+    it("disables the column color selects for who cannot configure the board", () => {
+        access.effectiveRole = "operator";
+        nav.query = "section=stages";
+        render(<BoardSettingsClient />);
+
+        const colors = screen.getByRole("group", {
+            name: settingsCopy.stageSettings.colors.title,
+        });
+        const selects = within(colors).getAllByRole("combobox");
+        expect(selects.length).toBeGreaterThan(0);
+        for (const select of selects) {
+            expect((select as HTMLButtonElement).disabled).toBe(true);
+        }
+    });
 });

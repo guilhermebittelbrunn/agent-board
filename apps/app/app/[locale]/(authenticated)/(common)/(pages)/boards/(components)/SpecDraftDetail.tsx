@@ -40,7 +40,7 @@ type SpecDraftDetailProps = {
     /** Pending questions of the card, rendered by the page above the tabs. */
     questions: ReactNode;
     /** Timeline of the card, rendered by the page. */
-    activity: ReactNode;
+    activity?: ReactNode;
     /** Detail opened in the overlay: the activity always flows below the tabs. */
     embedded?: boolean;
     onRunCommand: (card: CardDTO, command: CardRunCommand) => void;
@@ -273,7 +273,7 @@ export function SpecDraftDetail({
                         }
                     />
                 </div>
-                <div className="min-w-0">{activity}</div>
+                {activity ? <div className="min-w-0">{activity}</div> : null}
             </div>
         </div>
     );

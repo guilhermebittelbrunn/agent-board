@@ -6,7 +6,8 @@ import {
     CollapsibleContent,
     CollapsibleTrigger,
 } from "@repo/design-system/components/ui/collapsible";
-import { draftStatus } from "@repo/kanban-contract";
+import { cn } from "@repo/design-system/lib/utils";
+import { type ColumnColor, draftStatus } from "@repo/kanban-contract";
 import type { CardDTO } from "@repo/sdk/src/types";
 import { ChevronDownIcon } from "lucide-react";
 import Link from "next/link";
@@ -19,6 +20,7 @@ import { CardMoveMenu, type MoveDestination } from "./CardMoveMenu";
 import { CardTurnBadge } from "./CardTurnBadge";
 import { CycleBadge } from "./CycleBadge";
 import type { CardCycleLink } from "./cardCycleMark";
+import { columnColorClass, columnColorOf } from "./columnColor";
 import { draftStatusBadge } from "./draftCardStatus";
 import { emptyHintOf } from "./emptyHintOf";
 import {
@@ -37,6 +39,7 @@ import { useScreenColumns } from "./useScreenColumns";
 
 type BoardListViewProps = {
     columns: GroupedColumn[];
+    columnColors: Record<string, ColumnColor>;
     canPrioritize: boolean;
     canTrigger: boolean;
     boardsDictionary: BoardsDictionary;
@@ -268,7 +271,10 @@ function SectionBody({
     );
 }
 
-function ListSection(props: SectionBodyProps) {
+function ListSection({
+    color,
+    ...props
+}: SectionBodyProps & { color: ColumnColor | null }) {
     const { column, cards, boardsDictionary } = props;
     const titleId = useId();
     const count = cards.length;
@@ -282,7 +288,14 @@ function ListSection(props: SectionBodyProps) {
             >
                 <h2 className="font-semibold text-[13px]" id={titleId}>
                     <CollapsibleTrigger className="group flex h-8 w-full items-center gap-1.5 rounded-md px-2 text-left outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring [&[data-state=open]>svg]:rotate-180">
-                        {boardColumnTitle(column, boardsDictionary)}
+                        <span
+                            className={cn(
+                                "rounded-md px-2 py-0.5",
+                                columnColorClass(color)
+                            )}
+                        >
+                            {boardColumnTitle(column, boardsDictionary)}
+                        </span>
                         <span
                             aria-hidden
                             className="font-normal text-muted-foreground text-xs tabular-nums"
@@ -313,6 +326,7 @@ function ListSection(props: SectionBodyProps) {
 /** The board as one collapsible section per column; moving and reordering go through each row's menu. */
 export function BoardListView({
     columns,
+    columnColors,
     canPrioritize,
     canTrigger,
     boardsDictionary,
@@ -368,6 +382,7 @@ export function BoardListView({
                         canTrigger={canTrigger}
                         cardHref={cardHref}
                         cards={cards}
+                        color={columnColorOf(column.id, columnColors)}
                         column={column}
                         cycleLinkOf={cycleLinkOf}
                         isFirstStage={column.id === firstStageId}

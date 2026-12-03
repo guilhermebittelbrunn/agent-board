@@ -10,7 +10,11 @@ import {
 } from "@repo/design-system/components/ui/empty";
 import { cn } from "@repo/design-system/lib/utils";
 import { getDictionary } from "@repo/internationalization/client";
-import { canPrioritizeCards, canTriggerStages } from "@repo/kanban-contract";
+import {
+    canPrioritizeCards,
+    canTriggerStages,
+    resolveColumnColors,
+} from "@repo/kanban-contract";
 import type { BoardViewDTO, CardDTO } from "@repo/sdk/src/types";
 import FormattedError from "@repo/shared/utils/helpers/formattedError";
 import { handleClientError } from "@repo/shared/utils/helpers/handleClientError";
@@ -22,6 +26,7 @@ import { Container } from "@/shared/components/ui/Container";
 import { Header } from "@/shared/components/ui/Header";
 import { LoadErrorState } from "@/shared/components/ui/LoadErrorState";
 import { PageHeader } from "@/shared/components/ui/PageHeader";
+import { useDetailOpenMode } from "@/shared/lib/detailOpenPreference";
 import { useFormatDisplayDateTime } from "@/shared/lib/formatDisplayDateTime";
 import { queryKeys } from "@/shared/lib/queryKeys";
 import { COMMON_ROUTES } from "../../../../../../paths";
@@ -42,6 +47,11 @@ import {
 } from "../../../../(components)/CardRunControls";
 import { CardTurnBadge } from "../../../../(components)/CardTurnBadge";
 import { blockerMessage } from "../../../../(components)/cardBlockerMessage";
+import {
+    columnColorClass,
+    columnColorOf,
+} from "../../../../(components)/columnColor";
+import { DetailHistoryAside } from "../../../../(components)/DetailHistoryAside";
 import { DetailModeSwitch } from "../../../../(components)/DetailModeSwitch";
 import { DetailOverlayContext } from "../../../../(components)/detailOverlayContext";
 import {
@@ -68,16 +78,41 @@ type CardSectionProps = {
     boardsDictionary: BoardsDictionary;
 };
 
+function columnOfCard(board: BoardViewDTO, card: CardDTO) {
+    const { columns } = groupCardsByColumn([card], board.config);
+    return columns.find((grouped) => grouped.cards.length > 0)?.column;
+}
+
 function columnTitleOf(
     board: BoardViewDTO,
     card: CardDTO,
     boardsDictionary: BoardsDictionary
 ): string {
-    const { columns } = groupCardsByColumn([card], board.config);
-    const column = columns.find((grouped) => grouped.cards.length > 0)?.column;
+    const column = columnOfCard(board, card);
     return column
         ? boardColumnTitle(column, boardsDictionary)
         : boardsDictionary.board.notReady.title;
+}
+
+function ColumnChip({ board, card, boardsDictionary }: CardSectionProps) {
+    const column = columnOfCard(board, card);
+    const color = column
+        ? columnColorOf(
+              column.id,
+              resolveColumnColors(board.config, board.columnColors)
+          )
+        : null;
+    return (
+        <span
+            className={cn(
+                "w-fit rounded-md",
+                color && "px-2 py-0.5 font-medium text-[13px]",
+                columnColorClass(color)
+            )}
+        >
+            {columnTitleOf(board, card, boardsDictionary)}
+        </span>
+    );
 }
 
 const LINK_CLASS =
@@ -116,10 +151,13 @@ function CardHeaderMeta({ board, card, boardsDictionary }: CardSectionProps) {
             {card.orphan ? (
                 <Badge variant="outline">{cardCopy.orphan}</Badge>
             ) : null}
-            <span>
-                {fillMessage(boardsDictionary.cardDetail.inColumn, {
-                    column: columnTitleOf(board, card, boardsDictionary),
-                })}
+            <span className="inline-flex items-center gap-1.5">
+                {boardsDictionary.cardDetail.inColumnLabel}
+                <ColumnChip
+                    board={board}
+                    boardsDictionary={boardsDictionary}
+                    card={card}
+                />
             </span>
             {card.branch ? (
                 <span className="inline-flex min-w-0 items-center gap-1">
@@ -146,11 +184,7 @@ function CardRunRow({
     onRunCommand: (card: CardDTO, command: CardRunCommand) => void;
 }) {
     if (card.doneBySync) {
-        return (
-            <p className="max-w-[70ch] text-muted-foreground text-sm">
-                {boardsDictionary.cardDetail.doneBySync}
-            </p>
-        );
+        return null;
     }
     return (
         <div className="not-has-[button,p,span]:hidden">
@@ -159,6 +193,7 @@ function CardRunRow({
                 boardsDictionary={boardsDictionary}
                 canTrigger={canTriggerStages(board.access.effectiveRole)}
                 card={card}
+                inline
                 onCommand={onRunCommand}
                 showOrphan={false}
                 showState={false}
@@ -167,7 +202,12 @@ function CardRunRow({
     );
 }
 
-function CardDetails({ board, card, boardsDictionary }: CardSectionProps) {
+function CardDetails({
+    board,
+    card,
+    boardsDictionary,
+    credentialsHref,
+}: CardSectionProps & { credentialsHref: string }) {
     const detailCopy = boardsDictionary.cardDetail;
     const formatDateTime = useFormatDisplayDateTime();
     const { approveSpecMutation } = useSpecDraftCrud(board.id);
@@ -181,9 +221,21 @@ function CardDetails({ board, card, boardsDictionary }: CardSectionProps) {
 
     return (
         <AsidePanel title={detailCopy.details}>
+            <CardNextStep
+                boardsDictionary={boardsDictionary}
+                card={card}
+                config={board.config}
+                credentialsHref={credentialsHref}
+            />
             <dl className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-3 gap-y-2.5 text-sm">
                 <dt className="text-muted-foreground">{detailCopy.column}</dt>
-                <dd>{columnTitleOf(board, card, boardsDictionary)}</dd>
+                <dd>
+                    <ColumnChip
+                        board={board}
+                        boardsDictionary={boardsDictionary}
+                        card={card}
+                    />
+                </dd>
                 <dt className="text-muted-foreground">{detailCopy.branch}</dt>
                 <dd
                     className="break-all font-mono text-xs leading-5"
@@ -346,14 +398,22 @@ function CardPageBody({
     card,
     boardsDictionary,
     embedded,
-    onRunCommand,
     onDiscarded,
+    onRunCommand,
 }: CardSectionProps & {
     embedded: boolean;
     onRunCommand: (card: CardDTO, command: CardRunCommand) => void;
     onDiscarded: () => void;
 }) {
     const { dictionary, locale } = getDictionary();
+    const mode = useDetailOpenMode();
+    const sideBySide = embedded && mode === "modal";
+    let activityPlacement: "aside" | "stacked" | "side" = "aside";
+    if (sideBySide) {
+        activityPlacement = "side";
+    } else if (embedded) {
+        activityPlacement = "stacked";
+    }
     const questions = (
         <CardPendingQuestions
             board={board}
@@ -361,18 +421,20 @@ function CardPageBody({
             card={card}
         />
     );
-    const activityPlacement = embedded ? "stacked" : "aside";
+    const activity = (
+        <CardActivityPanel
+            board={board}
+            boardsDictionary={boardsDictionary}
+            card={card}
+            placement={activityPlacement}
+        />
+    );
+    const sideLayout =
+        "md:grid md:grid-cols-[minmax(0,1fr)_auto] md:items-start";
     if (card.lane === "drafts") {
-        return (
+        const draft = (
             <SpecDraftDetail
-                activity={
-                    <CardActivityPanel
-                        board={board}
-                        boardsDictionary={boardsDictionary}
-                        card={card}
-                        placement={activityPlacement}
-                    />
-                }
+                activity={sideBySide ? undefined : activity}
                 board={board}
                 boardsDictionary={boardsDictionary}
                 card={card}
@@ -382,15 +444,62 @@ function CardPageBody({
                 questions={questions}
             />
         );
+        return sideBySide ? (
+            <div className={cn("flex flex-col gap-6", sideLayout, "md:gap-6")}>
+                {draft}
+                <DetailHistoryAside>{activity}</DetailHistoryAside>
+            </div>
+        ) : (
+            draft
+        );
     }
-    const activity = (
-        <CardActivityPanel
-            board={board}
-            boardsDictionary={boardsDictionary}
-            card={card}
-            placement={activityPlacement}
-        />
+    const main = (
+        <div className="flex min-w-0 flex-col gap-6">
+            <CardDetails
+                board={board}
+                boardsDictionary={boardsDictionary}
+                card={card}
+                credentialsHref={
+                    COMMON_ROUTES(dictionary, locale).boards.credentials(
+                        board.id
+                    ).url
+                }
+            />
+            {sideBySide ? (
+                <CardPullRequest
+                    board={board}
+                    boardsDictionary={boardsDictionary}
+                    card={card}
+                />
+            ) : null}
+            {card.doneBySync ? (
+                <p className="max-w-[70ch] text-muted-foreground text-sm">
+                    {boardsDictionary.cardDetail.doneBySync}
+                </p>
+            ) : null}
+            {questions}
+            <CardContentTabs
+                board={board}
+                boardsDictionary={boardsDictionary}
+                card={card}
+                task={
+                    <SpecSection
+                        board={board}
+                        boardsDictionary={boardsDictionary}
+                        card={card}
+                    />
+                }
+            />
+        </div>
     );
+    if (sideBySide) {
+        return (
+            <div className={cn("flex flex-col gap-6", sideLayout, "md:gap-6")}>
+                {main}
+                <DetailHistoryAside>{activity}</DetailHistoryAside>
+            </div>
+        );
+    }
     return (
         <div
             className={cn(
@@ -399,44 +508,9 @@ function CardPageBody({
                     "lg:grid-cols-[minmax(0,1fr)_19rem] lg:items-start xl:grid-cols-[minmax(0,1fr)_21rem]"
             )}
         >
-            <div className="flex min-w-0 flex-col gap-6">
-                <CardNextStep
-                    boardsDictionary={boardsDictionary}
-                    card={card}
-                    config={board.config}
-                    credentialsHref={
-                        COMMON_ROUTES(dictionary, locale).boards.credentials(
-                            board.id
-                        ).url
-                    }
-                />
-                <CardRunRow
-                    board={board}
-                    boardsDictionary={boardsDictionary}
-                    card={card}
-                    onRunCommand={onRunCommand}
-                />
-                {questions}
-                <CardContentTabs
-                    board={board}
-                    boardsDictionary={boardsDictionary}
-                    card={card}
-                    task={
-                        <SpecSection
-                            board={board}
-                            boardsDictionary={boardsDictionary}
-                            card={card}
-                        />
-                    }
-                />
-            </div>
+            {main}
             <aside className="flex min-w-0 flex-col gap-4">
                 <CardPullRequest
-                    board={board}
-                    boardsDictionary={boardsDictionary}
-                    card={card}
-                />
-                <CardDetails
                     board={board}
                     boardsDictionary={boardsDictionary}
                     card={card}
@@ -460,6 +534,25 @@ function headerMetaOf(
             board={board}
             boardsDictionary={boardsDictionary}
             card={card}
+        />
+    );
+}
+
+function headerActionsOf(
+    board: BoardViewDTO | undefined,
+    card: CardDTO | undefined,
+    boardsDictionary: BoardsDictionary,
+    onRunCommand: (target: CardDTO, command: CardRunCommand) => void
+): ReactNode {
+    if (!(board && card) || card.lane === "drafts") {
+        return;
+    }
+    return (
+        <CardRunRow
+            board={board}
+            boardsDictionary={boardsDictionary}
+            card={card}
+            onRunCommand={onRunCommand}
         />
     );
 }
@@ -532,6 +625,12 @@ export function CardDetailClient({ embedded }: CardDetailClientProps = {}) {
                     error={shownError}
                     header={
                         <PageHeader
+                            actions={headerActionsOf(
+                                board,
+                                card,
+                                boardsDictionary,
+                                onCommand
+                            )}
                             description={headerMetaOf(
                                 board,
                                 card,
@@ -573,9 +672,17 @@ export function CardDetailClient({ embedded }: CardDetailClientProps = {}) {
                 header={
                     <PageHeader
                         actions={
-                            <DetailModeSwitch
-                                boardsDictionary={boardsDictionary}
-                            />
+                            <>
+                                {headerActionsOf(
+                                    board,
+                                    card,
+                                    boardsDictionary,
+                                    onCommand
+                                )}
+                                <DetailModeSwitch
+                                    boardsDictionary={boardsDictionary}
+                                />
+                            </>
                         }
                         description={headerMetaOf(
                             board,
