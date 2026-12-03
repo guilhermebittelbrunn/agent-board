@@ -154,7 +154,7 @@ export function moveTargetOf(column: BoardScreenColumn): ColumnTarget | null {
 }
 
 export const isCardInColumn = (
-    card: CardDTO,
+    card: Pick<CardDTO, "lane" | "stageKey">,
     column: BoardScreenColumn
 ): boolean =>
     card.lane === column.lane &&

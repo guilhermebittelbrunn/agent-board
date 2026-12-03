@@ -196,6 +196,17 @@ describe("cardRunReason on a usage limit", () => {
             "O limite de uso do Claude não voltou depois da espera. Rode de novo quando ele voltar."
         );
     });
+
+    it("says the runner's machine does not run the sandbox the board asks for", () => {
+        const card = runCard("sandbox", {
+            state: "failed",
+            lastRun: lastRun({ endReason: "sandbox_unavailable" }),
+        });
+
+        expect(cardRunReason(card, RUN_CONFIG, boardsDictionary)).toBe(
+            "Esta máquina não roda o sandbox que o board pede. Veja o motivo na linha do tempo e rode de novo."
+        );
+    });
 });
 
 describe("cardRunReason", () => {

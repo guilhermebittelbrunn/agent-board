@@ -8,6 +8,7 @@ import {
     fillMessage,
     stageIndexOf,
 } from "./boardConfigIssueMessage";
+import { specStatusLabel } from "./SpecStatusBadge";
 
 type PreviewStage = {
     key: string | null;
@@ -184,7 +185,10 @@ export function BoardColumnsPreview({
                         {config ? (
                             <span className="text-muted-foreground text-xs">
                                 {fillMessage(columnsCopy.backlog.body, {
-                                    status: config.backlog.readyStatus,
+                                    status: specStatusLabel(
+                                        config.backlog.readyStatus,
+                                        boardsDictionary
+                                    ),
                                     index: config.backlog.index,
                                 })}
                             </span>

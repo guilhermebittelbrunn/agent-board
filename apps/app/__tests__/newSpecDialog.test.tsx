@@ -40,7 +40,7 @@ vi.mock("@repo/design-system/hooks/useAlert", () => ({
 
 const boardsDictionary =
     globalTranslations["pt-br"].apps.app.pages.common.boards;
-const SUBMIT = "Começar a spec";
+const SUBMIT = "Começar a tarefa";
 const ATTACH = "Anexar print, PDF ou texto";
 
 const board = (overrides: Partial<BoardViewDTO> = {}) =>
@@ -111,6 +111,23 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("NewSpecDialog", () => {
+    it("draws no form while closed", () => {
+        render(
+            <QueryClientProvider client={new QueryClient()}>
+                <NewSpecDialog
+                    board={board()}
+                    boardsDictionary={boardsDictionary}
+                    onCreated={vi.fn()}
+                    onOpenChange={vi.fn()}
+                    open={false}
+                />
+            </QueryClientProvider>
+        );
+
+        expect(document.querySelector("form")).toBeNull();
+        expect(screen.queryByRole("dialog")).toBeNull();
+    });
+
     it("creates a text-only draft and hands the slug back", async () => {
         createMock.mockResolvedValue({
             card: runCard("aviso-no-slack", { lane: "drafts" }),
@@ -211,7 +228,7 @@ describe("NewSpecDialog", () => {
         );
 
         expect(screen.getByRole("alert").textContent).toBe(
-            "No máximo 5 anexos por spec."
+            "No máximo 5 anexos por tarefa."
         );
         expect(screen.queryByText("a.png")).toBeNull();
     });

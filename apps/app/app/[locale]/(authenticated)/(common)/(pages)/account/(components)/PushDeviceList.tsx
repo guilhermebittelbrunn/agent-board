@@ -15,6 +15,7 @@ import { Button } from "@repo/design-system/components/ui/button";
 import { getDictionary } from "@repo/internationalization/client";
 import type { PushSubscriptionDTO } from "@repo/sdk/src/types";
 import { useState } from "react";
+import { EmptyState } from "@/shared/components/ui/EmptyState";
 import { useFormatDisplayDateTime } from "@/shared/lib/formatDisplayDateTime";
 
 type PushDeviceListProps = {
@@ -50,11 +51,7 @@ export function PushDeviceList({
     };
 
     if (devices.length === 0) {
-        return (
-            <p className="rounded-lg border border-dashed px-4 py-3 text-muted-foreground text-sm">
-                {pushCopy.devicesEmpty}
-            </p>
-        );
+        return <EmptyState description={pushCopy.devicesEmpty} />;
     }
 
     return (

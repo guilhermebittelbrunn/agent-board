@@ -10,7 +10,7 @@ area: [packages/kanban-contract, apps/api, apps/app, kit]
 depends_on: []
 contends_on: [packages/kanban-contract/src/boardConfig.ts, packages/kanban-contract/src/pullRequest.ts]
 feature: pr-checks-autofix
-updated: 2026-12-02
+updated: 2026-12-03
 ---
 
 # Agente corrige o CI que falhou na PR do card
@@ -18,8 +18,8 @@ updated: 2026-12-02
 > **Resumo**
 > - **O quê:** checks da PR em falha disparam sozinhos um comando de correção na branch do card, com teto de tentativas.
 > - **Por quê:** hoje o card chega em Aguardando PR com CI vermelho e fica parado até alguém ler o log e arrastar o card de volta.
-> - **Status:** `in-progress` · valor alto · esforço M · time
-> - **Próximo passo:** `/develop`
+> - **Status:** `in-progress` · valor alto · esforço M · time. A PR #35 entregou o gatilho, o teto e o `failedChecks` no `get_card`; falta o comando `/fix-checks` no kit, então o gatilho não tem o que rodar e `onChecksFailed` segue comentado nos dois `board.yml`.
+> - **Próximo passo:** `/analyze pr-checks-autofix` para a fatia 2 (ver "Entrega parcial").
 
 ## Problema
 
@@ -27,10 +27,10 @@ O board já reage a conflito com a base (`onConflict`) e a comentário de revis�
 
 ## O que já existe no repo
 
-- `packages/kanban-contract/src/pullRequest.ts:206-216` — `check_suite_completed` atualiza `checks` da PR.
-- `packages/kanban-contract/src/pullRequest.ts:289-307` — `summarizeChecks` devolve `failure` quando algum check falhou.
-- `packages/kanban-contract/src/boardConfig.ts:59-74` — `onConflict` como comando opcional da etapa de PR; `pruneConflictRuns` e `canRunPrComment` (`pullRequest.ts:275-288`) limitam disparos por janela.
-- `apps/api/(shared)/lib/orchestrator/orchestrator.ts:329` — `onPullRequestComment` é o modelo de disparo vindo de evento da PR.
+- `packages/kanban-contract/src/pullRequest.ts:215-225` — `check_suite_completed` atualiza `checks` da PR.
+- `packages/kanban-contract/src/pullRequest.ts:403-421` — `summarizeChecks` devolve `failure` quando algum check falhou.
+- `packages/kanban-contract/src/boardConfig.ts:65-80` — `onConflict` (`:76`) como comando opcional da etapa de PR; `pruneConflictRuns` (`pullRequest.ts:284`) e `canRunPrComment` (`pullRequest.ts:394-400`) limitam disparos por janela.
+- `apps/api/(shared)/lib/orchestrator/orchestrator.ts:359` — `onPullRequestComment` é o modelo de disparo vindo de evento da PR.
 - **Lacuna:** nenhum gatilho para checks em falha; o agente não recebe o nome nem o resumo do check que quebrou.
 
 ## Referências
@@ -77,3 +77,26 @@ O board já reage a conflito com a base (`onConflict`) e a comentário de revis�
 
 - Ligado por padrão no kit ou opt-in? — **recomendação:** opt-in, com o comando já presente no kit.
 - Teto padrão? — **recomendação:** 2 tentativas por PR, zerando quando uma pessoa dá push.
+
+## Entrega parcial
+
+Conferida no código em 2026-12-03 pelo `/spec --sync`, depois do merge da PR #35 (`66ccbee`). Quatro dos seis itens do
+corte estão no código; a spec fica `in-progress` e não é arquivada.
+
+| item do corte | situação | evidência |
+|---------------|----------|-----------|
+| `onChecksFailed` opcional | entregue, desligado | `boardConfig.ts:77`; comentado em `.kanban/board.yml:61` e `kit/.kanban/board.yml:63` |
+| disparo `pr_checks` uma vez por SHA, com os checks assentados | entregue | `pullRequest.ts:337-372`; reivindicação em transação em `apps/api/(shared)/lib/pull-request-checks.ts:74-124`; webhook em `pull-request-webhook.ts:268-269` e sync em `tick-safely.ts:40` |
+| teto por PR e "esperando você" | entregue | `boardConfig.ts:17` (`DEFAULT_CHECK_FIX_RUNS_PER_PR = 2`); `pull-request-checks.ts:104-108`; push de pessoa zera em `pull-request-webhook.ts:248` |
+| `failedChecks` no `get_card` | entregue | `apps/api/(shared)/lib/agent-contract/agent-card-view.ts:174-183` |
+| comando de correção de CI no kit | ausente | não há `fix-checks` em `.claude/commands/`, `kit/.claude/commands/` nem `kit/commands/`; `kit/apply.mjs:17` copia só `resolve-conflicts.md` |
+| linha do tempo com disparo e resultado | parcial | o disparo e o estouro do teto entram (`pull-request-checks.ts:166-177`, `:190-197`); o resultado da run de correção não, e o texto está fixo em português na API (`pull-request-events.ts:29-36`) |
+
+O que a fatia 2 precisa entregar: o `/fix-checks` em `kit/.claude/commands/` e em `.claude/commands/`, a cópia dele pelo
+`apply.mjs`, a permissão de `gh run view` na lista do runner, o registro do resultado da run na linha do tempo e um card
+de exemplo `qa-pr-checks-failing` no emulador. Sem o comando, ligar `onChecksFailed` dispara algo que nenhum repositório
+importado tem; o board de exemplo do emulador já liga o campo (`github-sample-repositories.ts:70`).
+
+Deriva aceita como melhor que o texto: o disparo usa `failedChecks` (exclui `cancelled` e `action_required`) em vez de
+`summarizeChecks === "failure"`, tem um fusível de 10 disparos por dia por board, pula PR em conflito, card dentro de
+ciclo e card com run ativa, e o teto virou `limits.maxCheckFixRunsPerPr` do board em vez de campo da etapa.

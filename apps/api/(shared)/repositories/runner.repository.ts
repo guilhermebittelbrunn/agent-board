@@ -60,7 +60,7 @@ export type RunnerRunCheck =
     | { ok: true; run: RunRecord }
     | { ok: false; code: "RUNNER_RUN_MISMATCH" };
 
-export type RunnerFinishWrite = { turns: number };
+export type RunnerFinishWrite = { turns: number; sandboxed: boolean | null };
 
 export type RunnerFinishResult =
     | { ok: true; run: RunRecord; recorded: boolean }
@@ -622,6 +622,7 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
                 }
                 transaction.update(ref, {
                     turns: write.turns,
+                    sandboxed: write.sandboxed,
                     runnerFinishedAt: now,
                     updatedAt: now,
                 });
@@ -636,6 +637,7 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
                     run: {
                         ...run,
                         turns: write.turns,
+                        sandboxed: write.sandboxed,
                         runnerFinishedAt: now.toISOString(),
                     },
                     recorded: true,

@@ -1,4 +1,5 @@
 import type { RunnerJob } from "@repo/kanban-contract";
+import { isSafeSandbox } from "./sandbox.ts";
 
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const ID = /^[A-Za-z0-9_-]{1,200}$/;
@@ -60,6 +61,7 @@ export function isSafeJob(job: RunnerJob): boolean {
         isGitRef(job.branch) &&
         isGitRef(job.repository.baseBranch) &&
         hasSafeProtectedBranches(job) &&
+        isSafeSandbox(job.sandbox) &&
         isRepoPart(job.repository.owner) &&
         isRepoPart(job.repository.name) &&
         !Number.isNaN(Date.parse(job.deadlineAt)) &&

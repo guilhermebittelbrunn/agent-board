@@ -24,6 +24,7 @@ export type CardTurnStatus =
     | { kind: "waiting_runner" }
     | { kind: "your_turn"; reason: YourTurnReason }
     | { kind: "failed" }
+    | { kind: "pull_request_open" }
     | { kind: "none"; state: CardState };
 
 const SECOND_MS = 1000;
@@ -91,7 +92,19 @@ export function cardTurnStatus(
             ? { kind: "failed" }
             : { kind: "your_turn", reason: yourTurnReason(card) };
     }
-    return { kind: "none", state: displayCardState(card) };
+    return waitsOnPullRequest(card)
+        ? { kind: "pull_request_open" }
+        : { kind: "none", state: displayCardState(card) };
+}
+
+/** Stopped in a stage with an open pull request that is not ready to merge yet. */
+function waitsOnPullRequest(card: CardDTO): boolean {
+    return (
+        card.lane === "stage" &&
+        card.state === "idle" &&
+        card.activeRunId === null &&
+        card.pullRequest?.state === "open"
+    );
 }
 
 /** "em 30 s" up to a minute, then whole minutes rounded up, so it never reads "em 0 min". */

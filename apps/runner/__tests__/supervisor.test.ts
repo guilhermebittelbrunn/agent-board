@@ -155,4 +155,31 @@ describe("superviseAgent", () => {
         });
         expect(result.exit).toBe("deadline");
     });
+
+    it("stops with an error, without throwing, when the session log cannot be written", async () => {
+        const dir = await mkdtemp(path.join(os.tmpdir(), "runner-supervisor-"));
+        dirs.push(dir);
+        const result = await superviseAgent({
+            command: process.execPath,
+            args: ["-e", script(1, true)],
+            cwd: dir,
+            env: { PATH: process.env.PATH },
+            maxTurns: MAX_TURNS,
+            deadlineAt: new Date(Date.now() + MINUTE_MS),
+            heartbeat: () => Promise.resolve({ active: true }),
+            logFile: path.join(dir, "missing", "run.jsonl"),
+            signal: new AbortController().signal,
+            heartbeatIntervalMs: 50,
+            killGraceMs: 500,
+        });
+
+        expect(result.exit).toBe("error");
+        expect(result.logFailure).toBe("ENOENT");
+    });
+
+    it("reports no log failure when the log is written", async () => {
+        const { result } = await supervise(TURNS, false);
+
+        expect(result.logFailure).toBeNull();
+    });
 });

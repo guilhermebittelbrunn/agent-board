@@ -29,6 +29,7 @@ export const RUN_END_REASONS = [
     "cloud_rate_limited",
     "runner_lost",
     "usage_limited",
+    "sandbox_unavailable",
 ] as const;
 export type RunEndReason = (typeof RUN_END_REASONS)[number];
 

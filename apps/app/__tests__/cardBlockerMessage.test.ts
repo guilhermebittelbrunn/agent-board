@@ -37,7 +37,7 @@ describe("blockerMessage", () => {
 
     it("says the status, the dependency and where it is missing", () => {
         expect(message({ reason: "status_blocked", status: "deferred" })).toBe(
-            "Bloqueada: status deferred"
+            "Bloqueada: status Adiada"
         );
         expect(
             message({
@@ -45,7 +45,7 @@ describe("blockerMessage", () => {
                 slug: "slack-alerts",
                 status: "proposed",
             })
-        ).toBe("Depende de slack-alerts (proposed)");
+        ).toBe("Depende de slack-alerts (Proposta)");
         expect(
             message({
                 reason: "dependency_pending",
@@ -56,5 +56,11 @@ describe("blockerMessage", () => {
         expect(
             message({ reason: "dependency_missing", slug: "ghost-spec" })
         ).toBe("Depende de ghost-spec, que não está no backlog");
+    });
+
+    it("keeps a status the contract does not know as the file wrote it", () => {
+        expect(message({ reason: "status_blocked", status: "parked" })).toBe(
+            "Bloqueada: status parked"
+        );
     });
 });

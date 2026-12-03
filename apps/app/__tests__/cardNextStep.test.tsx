@@ -62,6 +62,23 @@ const lastRun = (overrides: Partial<CardLastRun> = {}): CardLastRun => ({
     ...overrides,
 });
 
+const openPullRequestCard = (
+    pullRequest: Partial<
+        NonNullable<ReturnType<typeof runCard>["pullRequest"]>
+    > = {}
+) =>
+    runCard("pr", {
+        stageKey: "develop",
+        pullRequest: {
+            state: "open",
+            headSha: "sha-1",
+            checksEscalatedSha: null,
+            checksSummary: "pending",
+            mergeability: "blocked",
+            ...pullRequest,
+        } as ReturnType<typeof runCard>["pullRequest"],
+    });
+
 const live = (run: Partial<CardActiveRun>) =>
     runCard("live", {
         state: "running",
@@ -324,6 +341,21 @@ describe("cardTurnStatus", () => {
         });
     });
 
+    it("waits on an open pull request that cannot be merged yet", () => {
+        expect(cardTurnStatus(openPullRequestCard(), NOW)).toEqual({
+            kind: "pull_request_open",
+        });
+        expect(
+            cardTurnStatus(openPullRequestCard({ state: "closed" }), NOW).kind
+        ).toBe("none");
+        expect(
+            cardTurnStatus(
+                { ...live({}), pullRequest: openPullRequestCard().pullRequest },
+                NOW
+            ).kind
+        ).toBe("running");
+    });
+
     it("has nothing pending on an idle card", () => {
         expect(cardTurnStatus(runCard("calm"), NOW)).toEqual({
             kind: "none",
@@ -453,12 +485,45 @@ describe("nextStepOf", () => {
         );
     });
 
+    it("says the open pull request waits for the checks and the merge", () => {
+        const step = stepFor(openPullRequestCard());
+        expect(step.tone).toBe("waiting");
+        expect(step.message).toBe(
+            boardsDictionary.cardDetail.nextStep.pullRequestOpen
+        );
+    });
+
     it("says nothing is pending on an idle card", () => {
         expect(stepFor(runCard("calm")).message).toBe("Nada pendente agora.");
     });
 });
 
 describe("CardTurnBadge", () => {
+    it("shows PR aberta with a dot on a card that waits on its pull request", () => {
+        render(
+            <CardTurnBadge
+                boardsDictionary={boardsDictionary}
+                card={openPullRequestCard()}
+            />
+        );
+        const badge = screen
+            .getByText("PR aberta")
+            .closest('[data-slot="badge"]');
+        expect(badge?.getAttribute("data-card-turn")).toBe("pull_request_open");
+        expect(badge?.querySelector("span[aria-hidden]")).not.toBeNull();
+    });
+
+    it("shows a dot on a stopped card too", () => {
+        render(
+            <CardTurnBadge
+                boardsDictionary={boardsDictionary}
+                card={runCard("calm")}
+            />
+        );
+        const badge = screen.getByText("Parado");
+        expect(badge.querySelector("span[aria-hidden]")).not.toBeNull();
+    });
+
     it("shows the runner on a running card", () => {
         render(
             <CardTurnBadge
@@ -633,5 +698,28 @@ describe("CardNextStep", () => {
             intervalMs: 15_000,
         });
         expect(refetch.mock.calls.length).toBeGreaterThan(callsWhileWaiting);
+    });
+
+    it("does not refetch the runners on mount or when the run and the turn stay the same", () => {
+        const refetch = vi.fn();
+        listRunnersMock.mockReturnValue({
+            data: [runner()],
+            isSuccess: true,
+            refetch,
+        });
+        const draw = (card: ReturnType<typeof live>) => (
+            <CardNextStep
+                boardsDictionary={boardsDictionary}
+                card={card}
+                config={RUN_CONFIG}
+                credentialsHref="/pt-br/boards/b/credentials"
+            />
+        );
+        const view = render(draw(live({})));
+        view.rerender(draw(live({})));
+        cleanup();
+        render(draw(live({})));
+
+        expect(refetch).not.toHaveBeenCalled();
     });
 });

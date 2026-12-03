@@ -120,6 +120,21 @@ intenção/critério mais profundo. Um foco explícito (slug/caminho/descrição
    quebrar (antes × depois). Mudança em `packages/sdk` ou `packages/design-system` atinge **todos** os
    apps — liste os consumidores.
 3. **Bugs genéricos**: rode a skill nativa `/code-review` (correção/simplificação/eficiência).
+   - **Segurança — skill `security-audit`**, sempre que o diff tocar guard, papel efetivo
+     (`resolveEffectiveRole`), sessão/cookie, token ou segredo cifrado, webhook do GitHub, contrato dos
+     agentes (HTTP/MCP, `runToken`), runner, upload, `firestore.rules`/`storage.rules` ou conteúdo de card
+     que chega a um agente. Use o **modo guidance** sobre o diff e o raio de impacto: ache a fronteira de
+     confiança, quem é o principal afetado e a menor correção. **Não** rode o full audit (ele cria diretório
+     de saída fora do repo e exige sandbox) e **não** execute código do alvo — você não executa o produto.
+     Achado confirmado por leitura entra na tabela com severidade; o que depende de execução vai para
+     "Verificar no `/test`" com o repro. Diff sem nenhuma dessas superfícies: registre "sem superfície de
+     segurança" e siga.
+   - **UI — skills `web-design-guidelines` e `review-animations`**, quando o diff tocar `apps/app` ou
+     `packages/design-system`: revisão por `arquivo:linha` (acessibilidade, foco, `aria-*`, estados,
+     motion), só por leitura. O que só se vê com a tela de pé vai para "Verificar no `/test`".
+     A `review-animations` não pode ser chamada pela Skill tool (`disable-model-invocation`): leia
+     `.claude/skills/review-animations/SKILL.md` e o `STANDARDS.md` ao lado e aplique os dez padrões a
+     cada animação do diff. Diff sem motion: pule.
 4. **Convenções do repo**: aplique o
    [`docs/review-checklist.md`](../../docs/review-checklist.md) — **é a fonte única** das invariantes
    (transversal, `apps/api`, `apps/app`, `packages`, i18n, testes, execução).

@@ -1,6 +1,6 @@
 # Plano: runner local
 
-Spec de origem: [`specs/features/local-runner.md`](../../../../specs/features/local-runner.md), status `proposed` quando
+Spec de origem: [`specs/features/local-runner.md`](../spec.md), status `proposed` quando
 o `/cycle` a executou (o usuário pediu o máximo de tarefas nesta branch; a spec não foi aprovada por ele). Depende
 do `agent-contract`, que está sendo implementado ao mesmo tempo a partir de
 [`docs/features/agent-contract/analyze/plan.md`](../../agent-contract/analyze/plan.md). Este plano parte do working tree

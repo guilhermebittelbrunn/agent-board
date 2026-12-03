@@ -1,6 +1,6 @@
 # Plano — Escrever spec com um agente, a partir de texto e anexos
 
-- **Spec de origem:** [`specs/features/spec-authoring.md`](../../../../specs/features/spec-authoring.md) (`approved`, fase 2)
+- **Spec de origem:** [`specs/features/spec-authoring.md`](../spec.md) (`approved`, fase 2)
 - **Dependências:** `orchestrator`, `agent-contract` e `card-timeline`, entregues em `main`
 - **Modo:** rodada autônoma do `/cycle`. Nenhuma pergunta foi feita; as decisões estão na seção "Perguntas em aberto", com a alternativa descartada.
 

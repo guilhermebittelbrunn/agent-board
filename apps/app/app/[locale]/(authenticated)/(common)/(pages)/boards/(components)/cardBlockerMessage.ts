@@ -1,5 +1,6 @@
 import type { CardBlocker } from "@repo/sdk/src/types";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
+import { specStatusLabel } from "./SpecStatusBadge";
 
 const FRONTMATTER_ERROR_KEY = {
     yaml_invalid: "yamlInvalid",
@@ -31,13 +32,15 @@ export function blockerMessage(
                   });
         }
         case "status_blocked":
-            return fillMessage(copy.statusBlocked, { status: blocker.status });
+            return fillMessage(copy.statusBlocked, {
+                status: specStatusLabel(blocker.status, boardsDictionary),
+            });
         case "dependency_pending":
             return blocker.status === null
                 ? fillMessage(copy.dependencyUnreadable, { slug: blocker.slug })
                 : fillMessage(copy.dependencyPending, {
                       slug: blocker.slug,
-                      status: blocker.status,
+                      status: specStatusLabel(blocker.status, boardsDictionary),
                   });
         case "dependency_missing":
             return fillMessage(copy.dependencyMissing, { slug: blocker.slug });

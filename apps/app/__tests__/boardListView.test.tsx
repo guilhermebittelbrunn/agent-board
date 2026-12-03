@@ -91,7 +91,12 @@ const notReady = {
     onApprove: vi.fn(),
 };
 
-const draw = (canPrioritize = true, canTrigger = true, cards = CARDS) => {
+const draw = (
+    canPrioritize = true,
+    canTrigger = true,
+    cards = CARDS,
+    cycleLinkOf?: (target: CardDTO) => { href: string; pending: boolean } | null
+) => {
     const onMove = vi.fn();
     const onReorder = vi.fn();
     render(
@@ -101,6 +106,7 @@ const draw = (canPrioritize = true, canTrigger = true, cards = CARDS) => {
             canTrigger={canTrigger}
             cardHref={(slug) => `/boards/b/cards/${slug}`}
             columns={groupCardsByColumn(cards, config).columns}
+            cycleLinkOf={cycleLinkOf}
             notReady={notReady}
             onMove={onMove}
             onReorder={onReorder}
@@ -109,6 +115,7 @@ const draw = (canPrioritize = true, canTrigger = true, cards = CARDS) => {
     return { onMove, onReorder };
 };
 
+const CYCLE_BADGE = /^Ciclo/;
 const LEADING_TEXT = /^[^\d]+/;
 const TASKS_TITLE = /^Tarefas/;
 const NOT_READY_TITLE = /^Não prontas/;
@@ -129,6 +136,39 @@ const openMenuOf = async (title: string) => {
 };
 
 describe("BoardListView", () => {
+    it("links a row to the cycle that queues or runs it", () => {
+        draw(true, true, CARDS, (target) =>
+            target.slug === "search"
+                ? { href: "/boards/b/cycles/c1", pending: true }
+                : null
+        );
+
+        const badge = screen.getByRole("link", { name: "Ciclo · na fila" });
+        expect(badge.getAttribute("href")).toBe("/boards/b/cycles/c1");
+        expect(screen.getAllByRole("link", { name: CYCLE_BADGE })).toHaveLength(
+            1
+        );
+    });
+
+    it("draws a robot on a card a runner is running", () => {
+        draw(true, true, [
+            ...CARDS,
+            card("busy", {
+                lane: "stage",
+                stageKey: "analyze",
+                state: "running",
+                activeRunId: "r1",
+            }),
+        ]);
+
+        const running = screen
+            .getByRole("link", { name: "Título busy" })
+            .closest("li");
+        expect(
+            running?.querySelector("[data-turn-actor='agent']")
+        ).not.toBeNull();
+    });
+
     it("draws one section per column, in the order of the board", () => {
         draw();
 

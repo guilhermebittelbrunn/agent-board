@@ -113,6 +113,12 @@ export function nextStepOf(
                           })
                         : stepCopy[status.reason],
             };
+        case "pull_request_open":
+            return {
+                tone: "waiting",
+                needsRunner: false,
+                message: stepCopy.pullRequestOpen,
+            };
         default:
             return { tone: "none", needsRunner: false, message: stepCopy.none };
     }

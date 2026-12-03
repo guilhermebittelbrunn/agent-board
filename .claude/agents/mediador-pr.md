@@ -124,7 +124,14 @@ o vocabulário fechado — use exatamente estes rótulos:
 Regras de decisão:
 
 - **`✅ Corrigido`** só quando a mudança é segura, pequena e exatamente o que o comentário pede — não invente
-  comportamento novo, não expanda escopo.
+  comportamento novo, não expanda escopo. A correção segue a skill **`ponytail`** (a menor mudança que
+  resolve o ponto, sem refactor de carona).
+- **Skills por assunto do comentário**, para validar antes de decidir o status:
+  - segurança (guard, sessão, segredo, webhook, contrato dos agentes, runner, regras) → **`security-audit`**
+    em modo guidance, só sobre o trecho citado;
+  - UI, acessibilidade ou motion → **`web-design-guidelines`** e as regras de
+    `.claude/skills/review-animations/SKILL.md` (lidas do arquivo; a Skill tool não invoca essa);
+  - copy de UI → **`i18n-sync`** quando a correção cria ou muda chave do dicionário.
 - **`📦 Fora de escopo` / `⏳ Decisão pendente`** → **não decida sozinho**: sem edição de código, com
   recomendação registrada.
 - **`❌ Não procede`** é resposta legítima e esperada — discorde com educação e evidência; não aceite um

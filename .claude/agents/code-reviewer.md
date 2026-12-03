@@ -44,10 +44,16 @@ então só a metade da conversa se aplica:
 4. **Raio de impacto**: para cada símbolo público alterado (DTO/tipo do SDK, action, rota, `error.code`,
    chave de i18n, prop de componente do design system), busque os usos com `rg`. Mudança em
    `packages/sdk` ou `packages/design-system` atinge **todos** os apps — liste os consumidores.
-5. Rode `pnpm check` se ajudar a flagrar Biome/Ultracite (**não** aplique `fix`). Se o diff tocou i18n,
+5. **Segurança e UI, por leitura**: diff que toca guard, sessão, segredo, webhook, contrato dos agentes,
+   runner ou regras do Firestore/Storage → skill `security-audit` em **modo guidance** (nunca o full audit,
+   nunca executar código do alvo). Diff que toca `apps/app` ou `packages/design-system` →
+   `web-design-guidelines` e `review-animations` (esta por leitura de
+   `.claude/skills/review-animations/SKILL.md` + `STANDARDS.md`, porque a Skill tool não a invoca). Mesmo
+   critério do `revisor-codigo`.
+6. Rode `pnpm check` se ajudar a flagrar Biome/Ultracite (**não** aplique `fix`). Se o diff tocou i18n,
    rode `pnpm --filter api test apiErrorCodes` (cobertura do `apiErrors`) — é o esquecimento mais
    comum.
-6. Reporte no formato da seção 8 do checklist, agrupando por severidade e **citando `arquivo:linha`** + a
+7. Reporte no formato da seção 8 do checklist, agrupando por severidade e **citando `arquivo:linha`** + a
    regra violada.
 
 ## O que não fecha por leitura vira "Verificar no `/test`"

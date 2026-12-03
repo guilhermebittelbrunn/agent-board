@@ -6,7 +6,7 @@ import { type BoardConfig, cardTurn } from "@repo/kanban-contract";
 import type { CardDTO } from "@repo/sdk/src/types";
 import { ClockIcon } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useId } from "react";
+import { useEffect, useId, useRef } from "react";
 import { useListRunners } from "@/shared/hooks/useListRunners";
 import { useNow } from "@/shared/hooks/useNow";
 import { useFormatDisplayDateTime } from "@/shared/lib/formatDisplayDateTime";
@@ -64,10 +64,14 @@ export function CardNextStep({
     });
     const runKey = `${card.activeRunId ?? ""}:${turn}`;
 
+    const lastRunKey = useRef(runKey);
+
     useEffect(() => {
-        if (runKey) {
-            refetch();
+        if (lastRunKey.current === runKey) {
+            return;
         }
+        lastRunKey.current = runKey;
+        refetch();
     }, [runKey, refetch]);
     const formatDateTime = useFormatDisplayDateTime();
     const dispatchPaused = useBoardDispatchPause(card.boardId) !== null;

@@ -11,7 +11,7 @@ import {
     ToggleGroup,
     ToggleGroupItem,
 } from "@repo/design-system/components/ui/toggle-group";
-import type { ReactNode } from "react";
+import { type ReactNode, useId } from "react";
 import type { FieldValues, Path } from "react-hook-form";
 
 export type ToggleOption = {
@@ -33,7 +33,7 @@ type DiscoveryToggleFieldProps<T extends FieldValues> = {
 };
 
 const GROUP_CLASS =
-    "w-full flex-wrap justify-start gap-1 rounded-lg bg-muted p-1";
+    "w-fit max-w-full flex-wrap justify-start gap-1 rounded-lg bg-muted p-1";
 const ITEM_CLASS =
     "rounded-md px-3 text-[13px] data-[state=on]:bg-background data-[state=on]:shadow-xs";
 
@@ -49,16 +49,18 @@ export function DiscoveryToggleField<T extends FieldValues>({
     error,
 }: DiscoveryToggleFieldProps<T>) {
     const read = parse ?? ((raw: string) => raw);
+    const labelId = useId();
 
     return (
         <FormField
             name={name}
             render={({ field, fieldState }) => (
                 <FormItem>
-                    <FormLabel>{label}</FormLabel>
+                    <FormLabel id={labelId}>{label}</FormLabel>
                     <FormControl>
                         {mode === "multiple" ? (
                             <ToggleGroup
+                                aria-labelledby={labelId}
                                 className={GROUP_CLASS}
                                 disabled={disabled}
                                 onValueChange={(next) =>
@@ -80,6 +82,7 @@ export function DiscoveryToggleField<T extends FieldValues>({
                             </ToggleGroup>
                         ) : (
                             <ToggleGroup
+                                aria-labelledby={labelId}
                                 className={GROUP_CLASS}
                                 disabled={disabled}
                                 onValueChange={(next) => {

@@ -189,7 +189,7 @@ describe("BoardActivityItem", () => {
         renderItem({ kind: "spec_discard", slug: "login", title: "Login" });
 
         expect(
-            screen.getByText('joao-pm descartou a spec "Login"')
+            screen.getByText('joao-pm descartou a tarefa "Login"')
         ).toBeTruthy();
     });
 

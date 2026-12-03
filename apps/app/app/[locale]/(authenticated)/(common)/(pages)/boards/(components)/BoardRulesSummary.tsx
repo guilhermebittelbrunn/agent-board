@@ -12,6 +12,22 @@ type BoardRulesSummaryProps = {
     boardsDictionary: BoardsDictionary;
 };
 
+function sandboxValue(
+    sandbox: BoardConfig["sandbox"],
+    rulesCopy: BoardsDictionary["wizard"]["rules"]
+): string {
+    const extraDomains = sandbox.allowedDomains.length;
+    if (!sandbox.enabled) {
+        return rulesCopy.sandboxOff;
+    }
+    if (extraDomains === 0) {
+        return rulesCopy.sandboxOnNone;
+    }
+    return extraDomains === 1
+        ? rulesCopy.sandboxOnOne
+        : fillMessage(rulesCopy.sandboxOn, { count: extraDomains });
+}
+
 export function BoardRulesSummary({
     config,
     flowSettings,
@@ -56,6 +72,11 @@ export function BoardRulesSummary({
             label: rulesCopy.setup,
             value: config.environment.setupScript ?? rulesCopy.none,
             mono: Boolean(config.environment.setupScript),
+        },
+        {
+            label: rulesCopy.sandbox,
+            value: sandboxValue(config.sandbox, rulesCopy),
+            mono: false,
         },
     ];
 

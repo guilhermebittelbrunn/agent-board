@@ -399,6 +399,8 @@ describe("start against a board that refuses the runner's token", () => {
                     "start",
                     "--home",
                     home,
+                    "--min-free-disk",
+                    "0",
                 ],
                 { env: { PATH: process.env.PATH ?? "" } }
             );
@@ -476,6 +478,8 @@ describe("start stopped by the service manager", () => {
                 "start",
                 "--home",
                 home,
+                "--min-free-disk",
+                "0",
             ],
             { env: { PATH: process.env.PATH ?? "" } }
         );

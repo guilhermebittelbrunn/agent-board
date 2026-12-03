@@ -4,6 +4,7 @@ import { Button } from "@repo/design-system/components/ui/button";
 import { cn } from "@repo/design-system/lib/utils";
 import { PlusIcon } from "lucide-react";
 import { type DragEvent, type ReactNode, useId } from "react";
+import { useBoardDragStore } from "../(stores)/boardDragStore";
 import { boardColumnTitle } from "./boardColumnTitle";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import {
@@ -25,7 +26,6 @@ type BoardColumnProps = {
     column: BoardScreenColumn;
     count: number;
     emptyHint: string;
-    isDropTarget: boolean;
     boardsDictionary: BoardsDictionary;
     children: ReactNode;
     /** Shown on the Drafts column to whoever can start a spec draft. */
@@ -47,6 +47,7 @@ function ColumnSubtitle({
         return (
             <span
                 className="truncate font-mono text-[11px] text-muted-foreground"
+                title={column.stageKey}
                 translate="no"
             >
                 {column.stageKey}
@@ -54,15 +55,18 @@ function ColumnSubtitle({
         );
     }
     if (column.lane === "stage") {
+        const effort =
+            boardsDictionary.effort[
+                column.effort as keyof BoardsDictionary["effort"]
+            ] ?? column.effort;
+        const config = `${column.command} · ${column.model} · ${effort}`;
         return (
             <span
                 className="truncate font-mono text-[11px] text-muted-foreground"
+                title={config}
                 translate="no"
             >
-                {column.command} · {column.model} ·{" "}
-                {boardsDictionary.effort[
-                    column.effort as keyof BoardsDictionary["effort"]
-                ] ?? column.effort}
+                {config}
             </span>
         );
     }
@@ -83,7 +87,6 @@ export function BoardColumn({
     column,
     count,
     emptyHint,
-    isDropTarget,
     boardsDictionary,
     children,
     onAdd,
@@ -92,6 +95,9 @@ export function BoardColumn({
     onDrop,
 }: BoardColumnProps) {
     const titleId = useId();
+    const isDropTarget = useBoardDragStore(
+        (state) => state.dropColumnId === column.id
+    );
     const title = boardColumnTitle(column, boardsDictionary);
     const BodyTag = columnBodyTag(column);
 
@@ -100,7 +106,7 @@ export function BoardColumn({
         <section
             aria-labelledby={titleId}
             className={cn(
-                "flex w-[min(20rem,calc(100vw-3rem))] shrink-0 snap-start flex-col gap-2 rounded-lg bg-muted/50 p-1.5 md:w-72 dark:bg-muted/30",
+                "flex w-[min(20rem,calc(100vw-3rem))] shrink-0 snap-start flex-col gap-2 rounded-lg bg-muted/50 p-1.5 transition-[background-color,outline-color] duration-150 ease-(--ease-out) md:w-72 dark:bg-muted/30",
                 COLUMN_MAX_HEIGHT,
                 isDropTarget &&
                     "-outline-offset-2 bg-signal/5 outline-dashed outline-2 outline-signal dark:bg-signal/10"
@@ -116,7 +122,9 @@ export function BoardColumn({
                         className="flex items-baseline gap-1.5 font-semibold text-[13px] leading-5"
                         id={titleId}
                     >
-                        <span className="truncate">{title}</span>
+                        <span className="truncate" title={title}>
+                            {title}
+                        </span>
                         <span
                             aria-hidden
                             className="font-normal text-muted-foreground text-xs tabular-nums"
