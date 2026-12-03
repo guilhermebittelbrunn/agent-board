@@ -1,12 +1,13 @@
 "use client";
 
-import { ActionsMenu, Table } from "@repo/design-system/components/ui";
+import { ActionsMenu } from "@repo/design-system/components/ui/action-menu";
 import {
     Avatar,
     AvatarFallback,
     AvatarImage,
 } from "@repo/design-system/components/ui/avatar";
 import { Badge } from "@repo/design-system/components/ui/badge";
+import { Table } from "@repo/design-system/components/ui/table";
 import { BOARD_ROLES, type BoardRole } from "@repo/kanban-contract";
 import type { BoardMemberDTO } from "@repo/sdk/src/types";
 import { EditIcon } from "lucide-react";
