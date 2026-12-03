@@ -5,7 +5,7 @@ task: -
 spec: melhorias-na-ui-1-melhorias
 branch: feat/melhorias-na-ui-1-melhorias
 epic: -
-updated: 2026-12-03 14:37
+updated: 2026-12-03 15:12
 ---
 
 # Pipeline: navegação na barra superior, colunas com cor, detalhe com histórico lateral e guia de uso
@@ -13,7 +13,7 @@ updated: 2026-12-03 14:37
 | etapa   | status  | quando           | artefato        | resumo (1 linha) |
 |---------|---------|------------------|-----------------|------------------|
 | analyze | done    | 2026-12-03 14:37 | analyze/plan.md | Sete frentes em 16 commits (contrato → SDK → API → design-system → app → i18n → e2e); cor por coluna num mapa `columnColors` por id de coluna, gravado pelo mesmo `PATCH stage-settings`; barra global lê o board por `useParams` |
-| develop | pending | -                | -               | -                |
+| develop | done    | 2026-12-03 15:12 | develop/handoff.md | Sete frentes implementadas (contrato, SDK, API, tokens, app, i18n, e2e); typecheck, lint e testes passam, nada verificado no navegador |
 | review  | pending | -                | -               | -                |
 | test    | pending | -                | -               | -                |
 | observe | pending | -                | -               | - (opcional)     |
