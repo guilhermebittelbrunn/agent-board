@@ -889,6 +889,63 @@ export const commonBoardsPageTranslations = {
                 timeline: "Linha do tempo",
                 spec: "Spec",
                 artifacts: "Artefatos",
+                runs: "Execuções",
+            },
+            runs: {
+                empty: "Nenhuma execução neste card ainda.",
+                attempt: "Tentativa {n}",
+                runner: "Runner {name}",
+                runnerUnknown: "Runner {id}",
+                noRunner: "Sem runner",
+                startedAt: "Início {date}",
+                notStarted: "Não começou",
+                turns: "{count} turnos",
+                turnsOne: "1 turno",
+                durationUnits: {
+                    seconds: "{s} s",
+                    minutes: "{m} min {s} s",
+                    hours: "{h} h {m} min",
+                },
+                status: {
+                    queued: "Na fila",
+                    running: "Rodando",
+                },
+                outcome: {
+                    success: "Concluída",
+                    failed: "Falhou",
+                    needs_input: "Parou com perguntas",
+                    needs_rework: "Pediu retrabalho",
+                },
+                endReason: {
+                    agent: "Fechada pelo agente",
+                    timeout: "Passou do prazo",
+                    dispatch_failed: "Não deu para disparar",
+                    stopped: "Parada no board",
+                    no_runner: "Nenhum runner pegou",
+                    no_credential: "Sem credencial",
+                    turn_limit: "Limite de turnos",
+                    runner_outdated: "Runner desatualizado",
+                    cloud_unauthorized: "Nuvem sem autorização",
+                    cloud_rate_limited: "Limite da nuvem",
+                    runner_lost: "Runner parou de responder",
+                    usage_limited: "Limite de uso do Claude",
+                },
+                session: {
+                    title: "Registro da sessão",
+                    subagent: "subagente",
+                    truncated:
+                        "Os {count} eventos mais antigos saíram do registro para caber no limite.",
+                    live: "Atualiza a cada 15 s enquanto a etapa roda.",
+                    empty: {
+                        cloud: "Execuções na nuvem não enviam registro da sessão.",
+                        notSent: "Esta execução não enviou registro da sessão.",
+                        waiting:
+                            "Aguardando o primeiro lote do runner, enviado a cada 30 s.",
+                        expired:
+                            "O registro desta execução expirou: ele fica guardado por 30 dias.",
+                        none: "Nenhum registro para esta execução.",
+                    },
+                },
             },
             questions: {
                 titleOne: "A etapa {stage} parou com 1 pergunta",
