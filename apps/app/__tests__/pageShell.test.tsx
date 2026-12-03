@@ -103,7 +103,23 @@ describe("Container com cabeçalho de página", () => {
             </Container>
         );
 
-        expect(container.firstElementChild?.className).toContain("max-w-4xl");
+        const narrow = container.querySelector(".max-w-4xl");
+        expect(narrow?.textContent).toBe("conteúdo");
+        expect(
+            container.firstElementChild?.className.includes("max-w-4xl")
+        ).toBe(false);
+    });
+
+    it("deixa o cabeçalho fora da largura estreita", () => {
+        const { container } = render(
+            <Container header={header} width="narrow">
+                conteúdo
+            </Container>
+        );
+
+        const heading = screen.getByRole("heading", { level: 1 });
+        expect(heading.closest(".max-w-4xl")).toBeNull();
+        expect(container.querySelector(".max-w-4xl")).not.toBeNull();
     });
 });
 
@@ -135,6 +151,18 @@ describe("PageSkeleton", () => {
         );
 
         expect(skeletonBody).toBe(page.firstElementChild?.className);
+    });
+
+    it("limita só o corpo da carga com width narrow, como o Container", () => {
+        const { container } = render(
+            <PageSkeleton width="narrow">
+                <p>tabela</p>
+            </PageSkeleton>
+        );
+
+        const narrow = container.querySelector(".max-w-4xl");
+        expect(narrow?.textContent).toBe("tabela");
+        expect(narrow?.querySelector('[data-slot="skeleton"]')).toBeNull();
     });
 
     it("só reserva descrição e ações quando a tela tem", () => {

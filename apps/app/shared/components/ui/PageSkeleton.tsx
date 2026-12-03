@@ -28,12 +28,7 @@ export function PageSkeleton({
             <div className={PAGE_TOPBAR_CLASS}>
                 <Skeleton className="h-3.5 w-40" />
             </div>
-            <div
-                className={cn(
-                    PAGE_BODY_CLASS,
-                    width === "narrow" && PAGE_NARROW_CLASS
-                )}
-            >
+            <div className={PAGE_BODY_CLASS}>
                 <div
                     className={cn(
                         "flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between",
@@ -54,7 +49,11 @@ export function PageSkeleton({
                         <Skeleton className="h-8 w-28 rounded-md" />
                     ) : null}
                 </div>
-                {children}
+                {width === "narrow" ? (
+                    <div className={PAGE_NARROW_CLASS}>{children}</div>
+                ) : (
+                    children
+                )}
             </div>
         </>
     );
