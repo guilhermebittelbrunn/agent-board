@@ -10,6 +10,7 @@ import {
     shortRunnerId,
 } from "@repo/kanban-contract";
 import type { BoardDTO, RunnerDTO } from "@repo/sdk/src/types";
+import { EmptyState } from "@/shared/components/ui/EmptyState";
 import { useFormatDisplayDateTime } from "@/shared/lib/formatDisplayDateTime";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import { stageColumnName } from "./stageColumnName";
@@ -101,7 +102,7 @@ function HealthBadge({
     }
     const copy = dictionary.credentials.runners.health;
     return (
-        <Badge variant={blocked ? "destructive" : "success"}>
+        <Badge dot variant={blocked ? "destructive" : "success"}>
             {blocked ? copy.blocked : copy.ready}
         </Badge>
     );
@@ -154,11 +155,7 @@ export function RunnerList({
     const now = new Date();
 
     if (runners.length === 0) {
-        return (
-            <p className="rounded-lg border border-dashed px-4 py-3 text-muted-foreground text-sm">
-                {runnersCopy.empty}
-            </p>
-        );
+        return <EmptyState description={runnersCopy.empty} />;
     }
 
     return (

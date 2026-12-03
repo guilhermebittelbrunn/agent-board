@@ -1,7 +1,6 @@
 import {
     type BoardConfig,
     type CardLastRun,
-    findPullRequestStage,
     isAwaitingApproval,
     runSummaryHeadline,
 } from "@repo/kanban-contract";
@@ -34,14 +33,6 @@ export function cardRunReason(
         return fillMessage(reasonCopy.stopped, {
             login: lastRun.stoppedByLogin ?? "",
         });
-    }
-    const waitsForMerge =
-        card.state === "idle" &&
-        lastRun.outcome === "success" &&
-        card.pullRequest?.state === "open" &&
-        card.stageKey === findPullRequestStage(config)?.key;
-    if (waitsForMerge) {
-        return reasonCopy.awaitingMerge;
     }
     if (card.state !== "failed") {
         return null;
