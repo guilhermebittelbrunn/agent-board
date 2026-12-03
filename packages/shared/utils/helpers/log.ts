@@ -4,12 +4,14 @@
  */
 export type LogScope =
     | "account"
+    | "activity-log"
     | "agent"
     | "auth"
     | "credential"
     | "github"
     | "notifications"
     | "orchestrator"
+    | "push"
     | "request"
     | "runner"
     | "security"

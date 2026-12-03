@@ -3,13 +3,18 @@ import { RUN_END_REASONS, STAGE_EXECUTOR_KINDS } from "../src/run";
 import {
     endReasonOfRunnerExit,
     formatRunnerCode,
+    MAX_RUNNER_VERSION_LENGTH,
     RUNNER_CLAIM_GRACE_MS,
     RUNNER_HEARTBEAT_MS,
     RUNNER_IDLE_POLL_MS,
     RUNNER_ONLINE_WINDOW_MS,
     RUNNER_POLL_MS,
+    type RunnerHealth,
     runnerClaimSchema,
     runnerFinishSchema,
+    runnerHealthBlocksWork,
+    runnerHealthIssues,
+    runnerHealthSchema,
     runnerHeartbeatSchema,
     runnerRegisterSchema,
 } from "../src/runner";
@@ -131,6 +136,7 @@ describe("runnerClaimSchema", () => {
         expect(runnerClaimSchema.parse({})).toEqual({
             version: null,
             kinds: ["card"],
+            health: null,
         });
     });
 
@@ -140,7 +146,11 @@ describe("runnerClaimSchema", () => {
                 version: " abc1234 ",
                 kinds: ["card", "discovery", "card"],
             })
-        ).toEqual({ version: "abc1234", kinds: ["card", "discovery"] });
+        ).toEqual({
+            version: "abc1234",
+            kinds: ["card", "discovery"],
+            health: null,
+        });
     });
 
     it("refuses a kind the board does not know or an empty list", () => {
@@ -151,10 +161,130 @@ describe("runnerClaimSchema", () => {
     });
 });
 
+const NOW = new Date("2026-12-02T12:00:00.000Z");
+
+const readyHealth = (): RunnerHealth => ({
+    claude: { installed: true, version: "2.1.321 (Claude Code)" },
+    login: { status: "valid", kind: "long_lived_token", expiresAt: null },
+    git: { installed: true, version: "git version 2.47.1" },
+    gh: { installed: true, authenticated: true },
+    node: { version: "v22.12.0" },
+});
+
+describe("runnerClaimSchema health", () => {
+    it("keeps the health report a runner sends", () => {
+        const health = readyHealth();
+        expect(runnerClaimSchema.parse({ health }).health).toEqual(health);
+    });
+
+    it("turns a malformed report into null instead of refusing the poll", () => {
+        const parsed = runnerClaimSchema.safeParse({
+            version: "abc",
+            health: { claude: { installed: "yes" } },
+        });
+        expect(parsed.success).toBe(true);
+        expect(parsed.data?.health).toBeNull();
+        expect(parsed.data?.version).toBe("abc");
+    });
+
+    it("turns a version longer than the limit into null", () => {
+        const health = readyHealth();
+        health.git.version = "x".repeat(MAX_RUNNER_VERSION_LENGTH + 1);
+        expect(runnerClaimSchema.parse({ health }).health).toBeNull();
+    });
+
+    it("drops keys the report does not name", () => {
+        const parsed = runnerHealthSchema.parse({
+            ...readyHealth(),
+            email: "someone@example.com",
+            login: { ...readyHealth().login, token: "secret" },
+        });
+        expect(parsed).toEqual(readyHealth());
+    });
+});
+
+describe("runnerHealthIssues", () => {
+    it("lists nothing for a machine that is ready", () => {
+        expect(runnerHealthIssues(readyHealth(), NOW)).toEqual([]);
+    });
+
+    it("warns about an interactive login", () => {
+        const health = readyHealth();
+        health.login.kind = "interactive";
+        expect(runnerHealthIssues(health, NOW)).toEqual(["login_interactive"]);
+    });
+
+    it("reports an invalid login and one whose date passed", () => {
+        const invalid = readyHealth();
+        invalid.login = { status: "invalid", kind: "none", expiresAt: null };
+        expect(runnerHealthIssues(invalid, NOW)).toEqual(["login_invalid"]);
+        const ended = readyHealth();
+        ended.login = {
+            status: "valid",
+            kind: "interactive",
+            expiresAt: "2026-12-02T11:59:59.000Z",
+        };
+        expect(runnerHealthIssues(ended, NOW)).toEqual(["login_invalid"]);
+    });
+
+    it("reports a missing Claude Code without also judging the login", () => {
+        const health = readyHealth();
+        health.claude = { installed: false, version: null };
+        health.login = { status: "unknown", kind: "other", expiresAt: null };
+        expect(runnerHealthIssues(health, NOW)).toEqual(["claude_missing"]);
+    });
+
+    it("reports git and gh problems", () => {
+        const health = readyHealth();
+        health.git = { installed: false, version: null };
+        health.gh = { installed: true, authenticated: false };
+        expect(runnerHealthIssues(health, NOW)).toEqual([
+            "git_missing",
+            "gh_unauthenticated",
+        ]);
+        health.gh = { installed: false, authenticated: false };
+        expect(runnerHealthIssues(health, NOW)).toEqual([
+            "git_missing",
+            "gh_missing",
+        ]);
+    });
+});
+
+describe("runnerHealthBlocksWork", () => {
+    it("does not block a runner that sent no report", () => {
+        expect(runnerHealthBlocksWork(null, NOW)).toBe(false);
+    });
+
+    it("blocks on a missing Claude Code and on an invalid or ended login", () => {
+        const missing = readyHealth();
+        missing.claude = { installed: false, version: null };
+        expect(runnerHealthBlocksWork(missing, NOW)).toBe(true);
+        const invalid = readyHealth();
+        invalid.login.status = "invalid";
+        expect(runnerHealthBlocksWork(invalid, NOW)).toBe(true);
+        const ended = readyHealth();
+        ended.login.expiresAt = "2026-12-01T00:00:00.000Z";
+        expect(runnerHealthBlocksWork(ended, NOW)).toBe(true);
+    });
+
+    it("does not block on an unknown login, an interactive login or a gh problem", () => {
+        const unknown = readyHealth();
+        unknown.login = { status: "unknown", kind: "other", expiresAt: null };
+        expect(runnerHealthBlocksWork(unknown, NOW)).toBe(false);
+        const interactive = readyHealth();
+        interactive.login.kind = "interactive";
+        expect(runnerHealthBlocksWork(interactive, NOW)).toBe(false);
+        const noGh = readyHealth();
+        noGh.gh = { installed: false, authenticated: false };
+        expect(runnerHealthBlocksWork(noGh, NOW)).toBe(false);
+    });
+});
+
 describe("endReasonOfRunnerExit", () => {
     it("tells an outdated runner and a turn limit from other failures", () => {
         expect(endReasonOfRunnerExit("rejected")).toBe("runner_outdated");
         expect(endReasonOfRunnerExit("turn_limit")).toBe("turn_limit");
+        expect(endReasonOfRunnerExit("usage_limited")).toBe("usage_limited");
         expect(endReasonOfRunnerExit("error")).toBe("agent");
         expect(endReasonOfRunnerExit(undefined)).toBe("agent");
     });

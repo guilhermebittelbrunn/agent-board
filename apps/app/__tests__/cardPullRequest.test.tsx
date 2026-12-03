@@ -42,6 +42,7 @@ vi.mock(
 
 vi.mock("@/shared/lib/formatDisplayDateTime", () => ({
     useFormatDisplayDateTime: () => (value: string) => `em-${value}`,
+    useFormatDisplayTime: () => (value: string) => `as-${value}`,
 }));
 
 const PULL_REQUEST_LINE = /PR #12/;

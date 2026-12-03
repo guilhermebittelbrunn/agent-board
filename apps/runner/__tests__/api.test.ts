@@ -1,5 +1,6 @@
 import {
     RUN_KINDS as BOARD_RUN_KINDS,
+    type RunnerHealth,
     runnerClaimSchema,
 } from "@repo/kanban-contract";
 import { describe, expect, it } from "vitest";
@@ -26,7 +27,51 @@ describe("claimRequest", () => {
     });
 });
 
+const readyHealth = (): RunnerHealth => ({
+    claude: { installed: true, version: "2.1.321 (Claude Code)" },
+    login: { status: "valid", kind: "long_lived_token", expiresAt: null },
+    git: { installed: true, version: "git version 2.47.1" },
+    gh: { installed: true, authenticated: true },
+    node: { version: "v22.12.0" },
+});
+
+describe("claimRequest health", () => {
+    it("carries the health report when there is one and omits it otherwise", () => {
+        const health = readyHealth();
+        expect(claimRequest("abc1234", health).health).toEqual(health);
+        expect(claimRequest("abc1234", null)).not.toHaveProperty("health");
+        expect(
+            runnerClaimSchema.parse(claimRequest(null, health)).health
+        ).toEqual(health);
+    });
+});
+
 describe("createRunnerApi", () => {
+    it("sends the health the monitor holds at the moment of each claim", async () => {
+        const bodies: Record<string, unknown>[] = [];
+        const fakeFetch = ((_url: string, init?: RequestInit) => {
+            bodies.push(JSON.parse(String(init?.body)));
+            return Promise.resolve(
+                new Response(JSON.stringify({ data: { job: null } }), {
+                    status: 200,
+                })
+            );
+        }) as typeof fetch;
+        let current: RunnerHealth | null = null;
+        const api = createRunnerApi(
+            "http://localhost:3002",
+            "kbl_token",
+            fakeFetch,
+            { version: null, health: () => current }
+        );
+        await api.claim();
+        current = readyHealth();
+        await api.claim();
+
+        expect(bodies[0]).not.toHaveProperty("health");
+        expect(bodies[1]?.health).toEqual(readyHealth());
+    });
+
     it("sends the version and kinds on every claim", async () => {
         const bodies: unknown[] = [];
         const fakeFetch = ((_url: string, init?: RequestInit) => {
@@ -42,7 +87,7 @@ describe("createRunnerApi", () => {
             "http://localhost:3002",
             "kbl_token",
             fakeFetch,
-            "abc1234"
+            { version: "abc1234", health: () => null }
         );
         await api.claim();
         await api.claim();

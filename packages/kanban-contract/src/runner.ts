@@ -4,6 +4,8 @@ import { RUN_KINDS, type RunEndReason, type RunKind } from "./run";
 
 export const RUNNER_TOKEN_PREFIX = "kbl_";
 const MINUTE_MS = 60_000;
+const HOUR_MS = 60 * MINUTE_MS;
+const HEALTH_INTERVAL_HOURS = 6;
 const CODE_TTL_MINUTES = 10;
 const CLAIM_GRACE_MINUTES = 4;
 const MAX_TYPED_CODE_LENGTH = 32;
@@ -21,6 +23,8 @@ export const RUNNER_ONLINE_WINDOW_MS = 180_000;
  * idle poll, so an online runner claims the run before it is closed.
  */
 export const RUNNER_CLAIM_GRACE_MS = CLAIM_GRACE_MINUTES * MINUTE_MS;
+/** The runner checks Claude Code, git and gh this often, and again when its clock jumps. */
+export const RUNNER_HEALTH_INTERVAL_MS = HEALTH_INTERVAL_HOURS * HOUR_MS;
 /** `lastSeenAt` is written at most this often, so polling does not cost one write per call. */
 export const RUNNER_SEEN_WRITE_INTERVAL_MS = 30_000;
 
@@ -65,18 +69,109 @@ export const RUNNER_EXITS = [
     "stopped",
     "error",
     "rejected",
+    "usage_limited",
 ] as const;
 export type RunnerExit = (typeof RUNNER_EXITS)[number];
 
 export const MAX_RUNNER_VERSION_LENGTH = 100;
 const MAX_REPORTED_KINDS = 10;
 
+export const RUNNER_LOGIN_STATUSES = ["valid", "invalid", "unknown"] as const;
+export type RunnerLoginStatus = (typeof RUNNER_LOGIN_STATUSES)[number];
+
+/** `interactive` is the claude.ai sign-in, which ends in days; `long_lived_token` comes from `claude setup-token`. */
+export const RUNNER_LOGIN_KINDS = [
+    "interactive",
+    "long_lived_token",
+    "api_key",
+    "other",
+    "none",
+] as const;
+export type RunnerLoginKind = (typeof RUNNER_LOGIN_KINDS)[number];
+
+const toolVersion = z
+    .string()
+    .trim()
+    .min(1)
+    .max(MAX_RUNNER_VERSION_LENGTH)
+    .nullable();
+
+/** What a runner reports about its machine. Named fields only: no token, e-mail or organization. */
+export const runnerHealthSchema = z.object({
+    claude: z.object({ installed: z.boolean(), version: toolVersion }),
+    login: z.object({
+        status: z.enum(RUNNER_LOGIN_STATUSES),
+        kind: z.enum(RUNNER_LOGIN_KINDS),
+        expiresAt: z.iso.datetime().nullable(),
+    }),
+    git: z.object({ installed: z.boolean(), version: toolVersion }),
+    gh: z.object({ installed: z.boolean(), authenticated: z.boolean() }),
+    node: z.object({ version: toolVersion }),
+});
+export type RunnerHealth = z.infer<typeof runnerHealthSchema>;
+
+export const RUNNER_HEALTH_ISSUES = [
+    "claude_missing",
+    "login_invalid",
+    "login_interactive",
+    "git_missing",
+    "gh_missing",
+    "gh_unauthenticated",
+] as const;
+export type RunnerHealthIssue = (typeof RUNNER_HEALTH_ISSUES)[number];
+
+export const RUNNER_BLOCKING_HEALTH_ISSUES: ReadonlySet<RunnerHealthIssue> =
+    new Set(["claude_missing", "login_invalid"]);
+
+const loginEnded = (login: RunnerHealth["login"], now: Date): boolean =>
+    login.expiresAt !== null && Date.parse(login.expiresAt) <= now.getTime();
+
+export function runnerHealthIssues(
+    health: RunnerHealth,
+    now: Date
+): RunnerHealthIssue[] {
+    const issues: RunnerHealthIssue[] = [];
+    if (!health.claude.installed) {
+        issues.push("claude_missing");
+    } else if (
+        health.login.status === "invalid" ||
+        loginEnded(health.login, now)
+    ) {
+        issues.push("login_invalid");
+    } else if (health.login.kind === "interactive") {
+        issues.push("login_interactive");
+    }
+    if (!health.git.installed) {
+        issues.push("git_missing");
+    }
+    if (!health.gh.installed) {
+        issues.push("gh_missing");
+    } else if (!health.gh.authenticated) {
+        issues.push("gh_unauthenticated");
+    }
+    return issues;
+}
+
+/** A runner older than the report sends no health and keeps taking work. */
+export function runnerHealthBlocksWork(
+    health: RunnerHealth | null,
+    now: Date
+): boolean {
+    return (
+        health !== null &&
+        runnerHealthIssues(health, now).some((issue) =>
+            RUNNER_BLOCKING_HEALTH_ISSUES.has(issue)
+        )
+    );
+}
+
 /** What a runner sent before it said which kinds of run it knows: only card stages. */
 export const LEGACY_RUNNER_KINDS: readonly RunKind[] = ["card"];
 
 /**
  * The runner's poll. A runner older than this body sends `{}` and keeps getting only card
- * stages, so a kind of run it does not know waits for a runner that does.
+ * stages, so a kind of run it does not know waits for a runner that does. A malformed health
+ * report becomes `null` instead of refusing the poll.
  */
 export const runnerClaimSchema = z
     .object({
@@ -91,10 +186,12 @@ export const runnerClaimSchema = z
             .min(1)
             .max(MAX_REPORTED_KINDS)
             .optional(),
+        health: runnerHealthSchema.optional().catch(undefined),
     })
     .transform((input) => ({
         version: input.version ?? null,
         kinds: [...new Set(input.kinds ?? LEGACY_RUNNER_KINDS)],
+        health: input.health ?? null,
     }));
 export type RunnerClaimRequest = z.input<typeof runnerClaimSchema>;
 export type RunnerClaimInput = z.infer<typeof runnerClaimSchema>;
@@ -106,8 +203,8 @@ export type RunnerClaimInput = z.infer<typeof runnerClaimSchema>;
 export function endReasonOfRunnerExit(
     runnerExit: RunnerExit | undefined
 ): RunEndReason {
-    if (runnerExit === "turn_limit") {
-        return "turn_limit";
+    if (runnerExit === "turn_limit" || runnerExit === "usage_limited") {
+        return runnerExit;
     }
     return runnerExit === "rejected" ? "runner_outdated" : "agent";
 }

@@ -489,7 +489,11 @@ describe("POST /boards/:id/cycles", () => {
 
     it("asks for two online runners to run two specs at once", async () => {
         runnersMock.mockResolvedValue([
-            { lastSeenAt: new Date().toISOString(), deletedAt: null },
+            {
+                lastSeenAt: new Date().toISOString(),
+                deletedAt: null,
+                health: null,
+            },
         ]);
         expect(
             await errorOf(await create(["alpha", "beta"], { concurrency: 2 }))

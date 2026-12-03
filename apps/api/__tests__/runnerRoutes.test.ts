@@ -304,11 +304,36 @@ describe("POST /runner/claim", () => {
         expect(claimNextMock.mock.calls[0]?.[3]).toEqual({
             version: "abc1234",
             kinds: ["card", "discovery"],
+            health: null,
         });
         expect(claimNextMock.mock.calls[1]?.[3]).toEqual({
             version: null,
             kinds: ["card"],
+            health: null,
         });
+    });
+
+    it("passes the health report along, and treats a malformed one as absent instead of refusing the poll", async () => {
+        claimNextMock.mockResolvedValue(null);
+        const health = {
+            claude: { installed: true, version: "2.1.321" },
+            login: {
+                status: "valid",
+                kind: "long_lived_token",
+                expiresAt: null,
+            },
+            git: { installed: true, version: "git" },
+            gh: { installed: true, authenticated: true },
+            node: { version: "v22" },
+        };
+
+        const ok = await CLAIM(request({ health }));
+        const bad = await CLAIM(request({ health: { claude: "yes" } }));
+
+        expect(ok.status).toBe(HTTP_STATUS.OK);
+        expect(claimNextMock.mock.calls[0]?.[3].health).toEqual(health);
+        expect(bad.status).toBe(HTTP_STATUS.OK);
+        expect(claimNextMock.mock.calls[1]?.[3].health).toBeNull();
     });
 
     it("answers 400 VALIDATION_FAILED for a kind the board does not know", async () => {
@@ -497,6 +522,28 @@ describe("POST /runner/runs/[runId]/finish", () => {
         expect(write.type).toBe("update");
         expect(write.runId).toBe("run1");
         expect(write.markdown).toContain("terminou em 12 min · 84 turnos");
+    });
+
+    it("accepts the usage limit exit and notes it on the timeline", async () => {
+        finishRunMock.mockResolvedValue({
+            ok: true,
+            run: runFixture({ runnerId: "runnerA" }),
+            recorded: true,
+        });
+
+        const response = await FINISH(
+            request({ ...finish, exit: "usage_limited" }),
+            runParams()
+        );
+
+        expect(await response.json()).toEqual({ data: { recorded: true } });
+        const [, write] = appendAgentEventMock.mock.calls[0] as [
+            unknown,
+            { markdown: string },
+        ];
+        expect(write.markdown).toContain(
+            "Encerrada no limite de uso do Claude."
+        );
     });
 
     it("writes no timeline note for a discovery run, which has no card", async () => {

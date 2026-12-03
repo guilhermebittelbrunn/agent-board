@@ -94,6 +94,8 @@ export const completeStageInputSchema = z.object({
     decisions: z.array(stageDecisionSchema).max(MAX_STAGE_DECISIONS).optional(),
     /** Sent by the runner when it closes the stage for the agent; tells a turn limit from other failures. */
     runnerExit: z.enum(RUNNER_EXITS).optional(),
+    /** Sent with `runnerExit: "usage_limited"` when the CLI said when the allowance comes back. */
+    usageResetAt: z.iso.datetime({ offset: true }).optional(),
 });
 
 export const getAttachmentInputSchema = z.object({

@@ -10,6 +10,7 @@ import { useState } from "react";
 import { Container } from "@/shared/components/ui/Container";
 import { Header } from "@/shared/components/ui/Header";
 import { COMMON_ROUTES } from "../../../../../../paths";
+import { activityLinkFor } from "../../../../(components)/activityLinkFor";
 import { BoardSectionNav } from "../../../../(components)/BoardSectionNav";
 import { DiscardProposalDialog } from "../../../../(components)/DiscardProposalDialog";
 import { DiscoveryDetailHeader } from "../../../../(components)/DiscoveryDetailHeader";
@@ -84,6 +85,10 @@ export function DiscoveryDetailClient() {
                             settings: routes.boards.settings(id).url,
                             members: routes.boards.members(id).url,
                             credentials: routes.boards.credentials(id).url,
+                            activity: activityLinkFor(
+                                board,
+                                routes.boards.activity(id).url
+                            ),
                         }}
                     />
                 }

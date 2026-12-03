@@ -110,6 +110,8 @@ Só na `apps/api`. Opcional, e string vazia conta como ausente.
 | Var | Para quê |
 |-----|----------|
 | `CREDENTIALS_ENCRYPTION_KEY` | 32 bytes aleatórios em base64 (`openssl rand -base64 32`). Cifra a Fire URL e o token das tarefas agendadas que cada membro cadastra em "Minhas credenciais". |
+| `WEB_PUSH_VAPID_PRIVATE_KEY` | Chave privada VAPID (P-256, 32 bytes em base64url) que assina o push para os dispositivos; a pública sai dela. Opcional: sem ela a seção "Celular e aba fechada" da conta fica escondida. Como gerar em [`PRE-PRODUCTION.md`](PRE-PRODUCTION.md). |
+| `WEB_PUSH_SUBJECT` | `sub` do token VAPID, uma URL `https:` ou um `mailto:`. Opcional: cai para `NEXT_PUBLIC_APP_URL`. |
 | `API_PUBLIC_URL` | Origem HTTPS pública da API, como a sessão na nuvem a alcança (`https://api.exemplo.dev`). Vai no texto de disparo como `apiUrl`. |
 
 Com `FIRESTORE_EMULATOR_HOST` preenchido e a variável vazia, a API usa uma chave fixa de desenvolvimento, que só
@@ -586,6 +588,7 @@ agent-board-runner start                                    # em cada terminal, 
 agent-board-runner list                                     # runners desta máquina e quais estão rodando
 agent-board-runner start --api http://localhost:3002        # só os runners registrados nessa API
 agent-board-runner service install                          # deixa este runner como serviço (launchd/systemd)
+agent-board-runner doctor                                   # confere Claude Code, login, git, gh e Node
 ```
 
 `service install` grava um serviço de usuário para um runner já registrado: um LaunchAgent em
@@ -596,6 +599,21 @@ vez por minuto) e escreve em `<home>/logs/service-<id>.log`. Com mais de um runn
 `service uninstall` para o serviço e o remove, e a etapa em andamento é reportada como interrompida. O comando
 recusa rodar do checkout (`pnpm --filter runner cli`) e recusa um runner que esteja aberto num terminal; pare o
 `start` antes.
+
+O login interativo do Claude Code termina em poucos dias e o serviço não tem ninguém para entrar de novo. Antes do
+`service install`, gere um token de um ano com `claude setup-token` e coloque o valor em
+`~/.claude/settings.json`, no bloco `"env": { "CLAUDE_CODE_OAUTH_TOKEN": "<token>" }`. O Claude Code lê esse
+arquivo não importa como foi aberto, então o serviço enxerga o token sem que ele vá para o plist ou para a unit.
+Deixe o arquivo só para o seu usuário (`chmod 600 ~/.claude/settings.json`). O token vale para todo uso do Claude
+Code nessa conta da máquina, não só para o runner. `agent-board-runner doctor` mostra o tipo de login que a máquina
+usa, e a tela "Minhas credenciais" mostra o que o runner em execução enxerga.
+
+O runner confere Claude Code, login, `git`, `gh` e Node ao subir, a cada 6 horas e depois de um intervalo de mais de
+10 minutos entre dois polls, e manda o resumo no `claim`, sem token, e-mail ou organização. Sem Claude Code ou sem
+login válido ele segue ligado mas não pega etapas, e o board o trata como sem runner disponível; entrar de novo com
+`claude auth login` libera o runner sem reiniciar: a checagem volta a cada 5 minutos e roda no poll seguinte, que
+com o runner parado acontece a cada 2 minutos, então a liberação leva até 7 minutos. Login interativo, `git` ausente e `gh` ausente ou
+sem login são só avisos.
 
 O serviço não herda o shell: ele grava o caminho do Node e o `PATH` do terminal em que o `install` rodou, e é por
 esse `PATH` que acha `claude` e `git`. Trocou de versão do Node (nvm), atualizou o runner com `install-bin` ou mudou

@@ -19,6 +19,9 @@ vi.mock("@/(shared)/lib/github/github-client", () => ({
     getGithubClient: () => null,
 }));
 vi.mock("@/(shared)/lib/orchestrator/orchestrator", () => ({}));
+vi.mock("@/(shared)/lib/pull-request/pull-request-checks", () => ({
+    fixChecksAutomatically: vi.fn(),
+}));
 vi.mock("@/(shared)/repositories/board.repository", () => ({
     boardRepository: {},
 }));

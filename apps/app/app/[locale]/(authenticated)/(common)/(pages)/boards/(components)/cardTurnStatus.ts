@@ -7,11 +7,17 @@ import {
 import type { CardDTO } from "@repo/sdk/src/types";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 
-export type YourTurnReason = "answer" | "rerun" | "approve" | "merge";
+export type YourTurnReason =
+    | "answer"
+    | "rerun"
+    | "approve"
+    | "merge"
+    | "checks";
 
 /** Whose move it is on the card, with what the screen needs to say it. */
 export type CardTurnStatus =
     | { kind: "running"; runnerName: string | null }
+    | { kind: "usage_limit"; resumeAt: string }
     | { kind: "retry"; inMs: number }
     | { kind: "queued" }
     | { kind: "waiting_runner" }
@@ -35,7 +41,32 @@ function yourTurnReason(card: CardDTO): YourTurnReason {
     if (isAwaitingApproval(card)) {
         return "approve";
     }
+    const { pullRequest } = card;
+    if (
+        card.state === "waiting_input" &&
+        pullRequest !== null &&
+        pullRequest.headSha !== null &&
+        pullRequest.checksEscalatedSha === pullRequest.headSha
+    ) {
+        return "checks";
+    }
     return card.state === "waiting_input" ? "rerun" : "merge";
+}
+
+function waitingRunnerStatus(
+    run: ReturnType<typeof liveRun>,
+    now: number
+): CardTurnStatus {
+    const notBefore = run?.notBefore ? Date.parse(run.notBefore) : null;
+    if (run?.notBefore && notBefore !== null && notBefore > now) {
+        return run.waitsForUsageLimit
+            ? { kind: "usage_limit", resumeAt: run.notBefore }
+            : { kind: "retry", inMs: notBefore - now };
+    }
+    if (run?.phase === "queued" && notBefore === null) {
+        return { kind: "queued" };
+    }
+    return { kind: "waiting_runner" };
 }
 
 export function cardTurnStatus(card: CardDTO, now: number): CardTurnStatus {
@@ -45,14 +76,7 @@ export function cardTurnStatus(card: CardDTO, now: number): CardTurnStatus {
         return { kind: "running", runnerName: run?.runnerName ?? null };
     }
     if (turn === "waiting_runner") {
-        const notBefore = run?.notBefore ? Date.parse(run.notBefore) : null;
-        if (notBefore !== null && notBefore > now) {
-            return { kind: "retry", inMs: notBefore - now };
-        }
-        if (run?.phase === "queued" && notBefore === null) {
-            return { kind: "queued" };
-        }
-        return { kind: "waiting_runner" };
+        return waitingRunnerStatus(run, now);
     }
     if (turn === "you") {
         return card.state === "failed" && card.pendingAsk === null

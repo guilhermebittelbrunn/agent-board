@@ -11,7 +11,8 @@
  * one proposal naming the state of its checkout, commits nothing and closes the stage.
  *
  * Env: STUB_TURNS (default 3), STUB_OUTCOME or STUB_OUTCOME_<STAGE> (success, needs_input,
- * needs_rework, failed, none), STUB_HANG=1 to wait for a signal.
+ * needs_rework, failed, none), STUB_HANG=1 to wait for a signal, STUB_USAGE_LIMIT=<message> to end
+ * the session the way the CLI does when the subscription's allowance runs out.
  */
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -136,6 +137,17 @@ const stage = view.run.stageKey;
 const ref = { cardId, stage };
 
 emitTurns("mcp__kanban__get_card");
+
+if (process.env.STUB_USAGE_LIMIT) {
+    emit({
+        type: "result",
+        subtype: "success",
+        is_error: true,
+        result: process.env.STUB_USAGE_LIMIT,
+        session_id: sessionId,
+    });
+    process.exit(1);
+}
 
 if (process.env.STUB_HANG === "1") {
     await new Promise(() => setInterval(() => null, HANG_TICK_MS));

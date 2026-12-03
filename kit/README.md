@@ -68,6 +68,14 @@ Duas chaves da etapa controlam isso: `onConflict` (comando do botão "Resolver c
 `/resolve-conflicts`) e `pullRequest.mergeMethod` (`merge`, `squash` ou `rebase`; padrão `merge`). Sem
 `onConflict`, o card mostra o conflito e o link para o GitHub, sem botão.
 
+`onChecksFailed` liga a correção automática de CI: quando todos os checks da cabeça da PR terminam e algum
+falha, o board roda o comando, uma vez por commit e até `limits.maxCheckFixRunsPerPr` vezes por PR (padrão 2;
+um push seu zera a conta). Depois do teto, o card espera você. O kit deixa a chave comentada no `board.yml`
+porque ainda não traz o comando `/fix-checks`, e o `apply.mjs` não o copia. Só ligue a chave depois de ter o
+comando em `.claude/commands/` do repositório: sem ele, o board dispara uma execução que não tem o que rodar.
+O comando previsto usa `gh run list`, `gh run view` e `gh pr checks`, só leitura, que precisam estar na allow
+list do `.claude/settings.json` do repositório.
+
 Só uma etapa pode ter `pullRequest`, e ela tem de ser a última. Um board importado antes dessa chave
 existir continua levando o card a Concluído quando a última etapa termina, até alguém acrescentar
 `pullRequest` ao `board.yml` e recarregar o board na tela Configuração.

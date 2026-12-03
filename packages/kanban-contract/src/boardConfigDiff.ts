@@ -11,6 +11,7 @@ export const STAGE_FIELDS = [
     "onRework",
     "onPrComment",
     "onConflict",
+    "onChecksFailed",
     "pullRequest",
 ] as const;
 

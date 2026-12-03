@@ -1,9 +1,11 @@
 import { setTimeout as sleep } from "node:timers/promises";
+import type { RunnerHealth } from "@repo/kanban-contract";
 import {
     isFirestoreQuotaExceeded,
     isUnauthorized,
     type RunnerApi,
 } from "./api.ts";
+import { blocksWork, type HealthMonitor } from "./health.ts";
 import { type JobContext, runJob } from "./run-job.ts";
 
 /**
@@ -16,9 +18,12 @@ export const IDLE_POLL_MS = 120_000;
 export const IDLE_AFTER_MS = 300_000;
 const MAX_BACKOFF_MS = IDLE_POLL_MS;
 const MS_PER_SECOND = 1000;
+const BLOCKED_REASON =
+    "O login do Claude Code nesta máquina não é válido. Rode claude auth login, ou claude setup-token para o runner como serviço.";
 
-export type PollOptions = Omit<JobContext, "signal"> & {
+export type PollOptions = Omit<JobContext, "signal" | "blockedReason"> & {
     api: RunnerApi;
+    health?: HealthMonitor;
     pollIntervalMs: number;
     /** Ends polling; a run in progress is stopped and reported as interrupted. */
     signal: AbortSignal;
@@ -37,6 +42,11 @@ const wait = (ms: number, signal: AbortSignal) =>
 export const nextIdleWait = (idleForMs: number, baseMs: number): number =>
     idleForMs >= IDLE_AFTER_MS ? Math.max(baseMs, IDLE_POLL_MS) : baseMs;
 
+const blockedReasonOf = (
+    health: RunnerHealth | null,
+    at: number
+): string | undefined => (blocksWork(health, at) ? BLOCKED_REASON : undefined);
+
 export const failureBackoff = (failures: number, baseMs: number): number =>
     Math.min(MAX_BACKOFF_MS, baseMs * 2 ** failures);
 
@@ -54,6 +64,7 @@ export async function pollForWork(options: PollOptions): Promise<PollEnd> {
     let failures = 0;
     let idleSince = now();
     while (!options.signal.aborted) {
+        const health = (await options.health?.refreshIfDue()) ?? null;
         let job: Awaited<ReturnType<RunnerApi["claim"]>>["job"];
         try {
             job = (await options.api.claim()).job;
@@ -81,7 +92,10 @@ export async function pollForWork(options: PollOptions): Promise<PollEnd> {
         options.log(
             `pegou ${job.command} ${job.slug} · etapa ${job.stageKey} · branch ${job.branch} · ${job.model}/${job.effort} · até ${job.maxTurns} turnos · run ${job.runId}`
         );
-        const result = await runJob(job, options);
+        const result = await runJob(job, {
+            ...options,
+            blockedReason: blockedReasonOf(health, now()),
+        });
         idleSince = now();
         if (result.revoked) {
             return { reason: "refused", code: "RUNNER_REVOKED" };

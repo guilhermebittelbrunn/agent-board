@@ -1,7 +1,8 @@
-import type {
-    Answer,
-    ArtifactImageType,
-    CardEventAuthor,
+import {
+    type Answer,
+    type ArtifactImageType,
+    boardActivityExpiresAt,
+    type CardEventAuthor,
 } from "@repo/kanban-contract";
 import type { CardEventDTO } from "@repo/sdk/src/types";
 import { type AnswerRefusal, planAnswer } from "@/(shared)/lib/card-events";
@@ -198,6 +199,35 @@ class CardEventRepository extends BaseRepository<CardEventDTO> {
         return written
             ? { ok: true, event: this.toDTO(ref.id, document) }
             : { ok: false, code: "AGENT_RUN_CLOSED" };
+    }
+
+    /**
+     * Writes what a person did to the card. The card's `updatedAt` moves in the same
+     * transaction, which is how a screen already showing the card learns of the event.
+     */
+    async appendPersonAction(
+        write: CardEventWrite & { type: "action" }
+    ): Promise<CardEventDTO> {
+        const ref = this.db.collection(this.table).doc();
+        const at = new Date();
+        const document = {
+            ...cardEventDocument({
+                ...write,
+                expiresAt: boardActivityExpiresAt(at),
+            }),
+            createdAt: at,
+            updatedAt: at,
+            deletedAt: null,
+        };
+        await this.db.runTransaction((transaction) => {
+            transaction.set(ref, document);
+            transaction.update(this.cardRef(write.cardId), { updatedAt: at });
+            bumpBoardInTransaction(transaction, this.db, write.boardId, {
+                now: at,
+            });
+            return Promise.resolve();
+        });
+        return this.toDTO(ref.id, document);
     }
 
     /** An id for an event written later, so a file can be stored under it first. */

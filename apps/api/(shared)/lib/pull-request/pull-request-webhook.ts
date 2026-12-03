@@ -4,6 +4,7 @@ import {
     PULL_REQUEST_REVIEW_STATES,
     type PullRequestEvent,
     type PullRequestReviewState,
+    personPushPatch,
 } from "@repo/kanban-contract";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import { logEvent } from "@repo/shared/utils/helpers/log";
@@ -17,6 +18,7 @@ import {
     pullRequestEventSchema,
     pullRequestReviewEventSchema,
 } from "@/(shared)/validation/github-webhook.schema";
+import { fixChecksAutomatically } from "./pull-request-checks";
 import { recordPullRequestClosed } from "./pull-request-closure";
 
 export const PULL_REQUEST_WEBHOOK_EVENTS = [
@@ -239,9 +241,16 @@ async function applyToCard(
                 return null;
             }
             wasOpen = stored.pullRequest.state === "open";
-            return {
-                pullRequest: applyPullRequestEvent(stored.pullRequest, event),
-            };
+            const next = applyPullRequestEvent(stored.pullRequest, event);
+            if (event.kind !== "synchronize" || stored.activeRunId !== null) {
+                return { pullRequest: next };
+            }
+            return personPushPatch({
+                state: stored.state,
+                pendingAsk: stored.pendingAsk,
+                pullRequest: next,
+                previousHeadSha: stored.pullRequest.headSha,
+            });
         }
     );
     if (updated === null) {
@@ -256,6 +265,8 @@ async function applyToCard(
         });
     } else if (isPrCommentTrigger(event)) {
         await onPullRequestComment(board, card.id, now);
+    } else if (event.kind === "check_suite_completed") {
+        await fixChecksAutomatically(board, updated, now);
     }
     return true;
 }

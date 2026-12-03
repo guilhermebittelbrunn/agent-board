@@ -47,6 +47,10 @@ vi.mock("@/(shared)/repositories/run.repository", () => ({
     },
 }));
 
+vi.mock("@/(shared)/repositories/runner.repository", () => ({
+    runnerRepository: { holdForUsage: vi.fn() },
+}));
+
 vi.mock("@/(shared)/repositories/board.repository", () => ({
     boardRepository: {
         findById: () =>

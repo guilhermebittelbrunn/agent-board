@@ -70,6 +70,8 @@ export const runnerFixture = (
     currentRunId: null,
     version: null,
     kinds: ["card", "discovery"],
+    health: null,
+    usageLimitedUntil: null,
     createdAt: isoBefore(DAY_MS),
     updatedAt: isoBefore(RECENT_MS),
     deletedAt: null,
