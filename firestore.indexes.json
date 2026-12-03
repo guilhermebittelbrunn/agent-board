@@ -95,6 +95,17 @@
       "fieldPath": "expiresAt",
       "ttl": true,
       "indexes": []
+    },
+    {
+      "collectionGroup": "runSession",
+      "fieldPath": "expiresAt",
+      "ttl": true,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "runSession",
+      "fieldPath": "events",
+      "indexes": []
     }
   ]
 }

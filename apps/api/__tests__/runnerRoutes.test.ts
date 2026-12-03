@@ -89,6 +89,7 @@ const { POST: FINISH } = await import(
     "@/app/(routes)/runner/runs/[runId]/finish/route"
 );
 
+const HEARTBEAT_TURNS = 3;
 const TOKEN = `kbl_runnerA_${RUN_SECRET}`;
 const RUNNER_TOKEN_SHAPE = /^kbl_runnerA_[A-Za-z0-9_-]{43}$/;
 const SHA256_HEX = /^[0-9a-f]{64}$/;
@@ -486,6 +487,67 @@ describe("POST /runner/runs/[runId]/heartbeat", () => {
         expect(await response.json()).toEqual({ data: { active: false } });
     });
 
+    it("passes the session batch on and answers the last sequence kept", async () => {
+        recordTurnsMock.mockResolvedValue({
+            ok: true,
+            run: runFixture(),
+            sessionSeq: 2,
+        });
+        const session = {
+            events: [
+                {
+                    seq: 1,
+                    at: "2026-11-26T10:00:00.000Z",
+                    kind: "text",
+                    text: "ok",
+                },
+                {
+                    seq: 2,
+                    at: "2026-11-26T10:00:01.000Z",
+                    kind: "tool",
+                    name: "Bash",
+                    detail: "",
+                    subagent: false,
+                },
+            ],
+        };
+
+        const response = await HEARTBEAT(
+            request({ turns: HEARTBEAT_TURNS, session }),
+            runParams()
+        );
+
+        expect(await response.json()).toEqual({
+            data: { active: true, sessionSeq: 2 },
+        });
+        expect(recordTurnsMock).toHaveBeenCalledWith(
+            expect.anything(),
+            "run1",
+            { turns: HEARTBEAT_TURNS, session },
+            expect.any(Date)
+        );
+    });
+
+    it("keeps answering when the session batch is malformed", async () => {
+        recordTurnsMock.mockResolvedValue({
+            ok: true,
+            run: runFixture({ active: false, status: "stopped" }),
+            sessionSeq: null,
+        });
+
+        const response = await HEARTBEAT(
+            request({
+                turns: HEARTBEAT_TURNS,
+                session: { events: [{ seq: 0 }] },
+            }),
+            runParams()
+        );
+
+        expect(response.status).toBe(HTTP_STATUS.OK);
+        expect(await response.json()).toEqual({ data: { active: false } });
+        expect(recordTurnsMock.mock.calls[0][2].session).toBeUndefined();
+    });
+
     it("refuses negative turns", async () => {
         const response = await HEARTBEAT(request({ turns: -1 }), runParams());
 
@@ -496,6 +558,31 @@ describe("POST /runner/runs/[runId]/heartbeat", () => {
 
 describe("POST /runner/runs/[runId]/finish", () => {
     const finish = { turns: 84, durationMs: 720_000, exit: "exited" };
+
+    it("passes the session tail to the repository", async () => {
+        finishRunMock.mockResolvedValue({
+            ok: true,
+            run: runFixture({ runnerId: "runnerA" }),
+            recorded: true,
+        });
+        const session = {
+            events: [
+                {
+                    seq: 7,
+                    at: "2026-11-26T10:00:00.000Z",
+                    kind: "text",
+                    text: "fim",
+                },
+            ],
+        };
+
+        await FINISH(request({ ...finish, session }), runParams());
+
+        expect(finishRunMock.mock.calls[0][2]).toEqual({
+            turns: 84,
+            session,
+        });
+    });
 
     it("writes one timeline note, and none for a repeated finish", async () => {
         finishRunMock.mockResolvedValueOnce({

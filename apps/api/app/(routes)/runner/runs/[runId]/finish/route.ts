@@ -40,7 +40,7 @@ export const POST = requireRunnerApi<RunRouteParams>(async (req, ctx) => {
     const finished = await runnerRepository.finishRun(
         ctx.runner,
         ctx.params.runId,
-        { turns: parsed.value.turns },
+        { turns: parsed.value.turns, session: parsed.value.session },
         ctx.now
     );
     if (!finished.ok) {

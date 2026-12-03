@@ -247,6 +247,22 @@ class RunRepository extends BaseRepository<RunRecord> {
         );
     }
 
+    /** Equality on `cardId` only, so no composite index; a card holds a few dozen runs. */
+    async listByCard(cardId: string): Promise<RunRecord[]> {
+        const snapshot = await this.db
+            .collection(this.table)
+            .where("cardId", "==", cardId)
+            .get();
+        return snapshot.docs
+            .map((docSnap) =>
+                this.toDTO(
+                    docSnap.id,
+                    docSnap.data() as Record<string, unknown>
+                )
+            )
+            .filter((run) => run.deletedAt === null);
+    }
+
     /**
      * Sets the board's live run count from the runs themselves, for a board written before
      * the count existed or after a script wrote runs directly. Answers the count written.
