@@ -276,15 +276,34 @@ Depois, **cada subtarefa roda o pipeline completo**: `/develop <subtask> → /re
 
 ## Skills usadas pelo pipeline
 
-Catálogo completo em [`AI-WORKFLOW.md`](AI-WORKFLOW.md). As que o fluxo aciona diretamente:
+Toda skill de `.claude/skills/` tem pelo menos um agent dono. A regra de cada uma (escopo, o que não fazer,
+precedência sobre as regras do repo) está no arquivo do agent; a origem das skills de terceiros está em
+[`AI-WORKFLOW.md`](AI-WORKFLOW.md).
 
-| Skill | Onde entra |
-|-------|-----------|
-| `/new-crud` · `/new-api-route` | `/develop` — scaffolding do slice |
-| `/i18n-sync` | `/develop` — toda chave de UI e todo `error.code` novo |
-| `/write-tests` | `/develop` e `/test` |
-| `agent-browser` | `/test` — e2e (exclusivo do `analista-qa`) |
-| `humanizer` · `caveman` | todos — arquivo humanizado, conversa comprimida |
-| `/code-review` | `/review` — passada genérica de bugs/simplificação |
-| `brainstorming` | antes do `/develop`, quando a tarefa cria UI nova |
-| `/security-review` | após o `/review`, em mudanças de auth, permissão ou dados |
+| Skill | Agent | Etapa | Quando |
+|-------|-------|-------|--------|
+| `humanizer` · `caveman` | todos | todas | Sempre: arquivo humanizado, conversa comprimida |
+| `spec-audit` | `estrategista-produto` | `/spec --sync` | Fechamento de spec e auditoria do backlog |
+| `founder-brand` | `estrategista-produto` | `/spec` | Spec com copy visível; só voz e promessa |
+| `brainstorming` | `planejador-tarefa` | `/analyze` | UI nova ou reformulada, antes do plano fechar |
+| `impeccable` (`shape`) | `planejador-tarefa` | `/analyze` | Forma da tela, modo Operate |
+| `hallmark` | `planejador-tarefa`, `desenvolvedor` | `/analyze`, `/develop` | Tela ou componente novo, escopo App screens/Component |
+| `ui-design` | `planejador-tarefa` | `/analyze` | Playbook `operate`; referência Uizze só com o MCP |
+| `improve-animations` | `planejador-tarefa` | `/analyze` | Tarefa com motion ou de polimento; achados vão para o `plan.md` |
+| `ponytail` | `desenvolvedor`, `mediador-pr` | `/develop`, `/mediate` | Sempre que escreve código |
+| `/new-crud` · `/new-api-route` | `desenvolvedor` | `/develop` | Scaffolding do slice |
+| `/i18n-sync` | `desenvolvedor`, `mediador-pr` | `/develop`, `/mediate` | Toda chave de UI e todo `error.code` novo |
+| `vercel-react-best-practices` | `desenvolvedor` | `/develop` | Componente e data fetching |
+| `frontend-design` · `ui-ux-pro-max` · `anti-ui-slop` · `emil-design-eng` · `design-taste-frontend` | `desenvolvedor` | `/develop` | Tela ou componente novo/reformulado, sobre os tokens do design system |
+| `animation-vocabulary` | `desenvolvedor` | `/develop` | Efeito de motion descrito sem nome no plano |
+| `/code-review` | `revisor-codigo`, `code-reviewer` | `/review` | Passada genérica de bugs e simplificação |
+| `security-audit` | `revisor-codigo`, `code-reviewer`, `mediador-pr` | `/review`, `/mediate` | Modo guidance, quando o diff ou o comentário toca guard, sessão, segredo, webhook, contrato dos agentes, runner ou regras |
+| `web-design-guidelines` · `review-animations` | `revisor-codigo`, `code-reviewer`, `mediador-pr` | `/review`, `/mediate` | UI, por leitura. A `review-animations` é lida do arquivo: a Skill tool não a invoca |
+| `/write-tests` | `desenvolvedor`, `analista-qa` | `/develop`, `/test` | Teste mais barato que prova o comportamento |
+| `agent-browser` | `analista-qa` | `/test` | Toda entrega com superfície de runtime |
+| `impeccable` (`critique` + `audit`) | `analista-qa` | `/test` | Na passada do `agent-browser`, quando o diff tem UI; achado alto é defeito |
+| `hallmark` (`sloplint --scope app`) | `analista-qa` | `/test` | Mesma passada, com o app de pé |
+| `/security-review` | loop principal | depois do `/review` | Passada avulsa em mudança de auth, permissão ou dados |
+
+`animation-vocabulary`, `emil-design-eng` e `improve-animations` respondem só com uma saudação quando
+chamadas sem pergunta. O agent as invoca já com o efeito, a interação ou a área a auditar.

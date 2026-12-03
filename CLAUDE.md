@@ -183,4 +183,9 @@ interativas, commit e push por etapa, relatório no card): [`.claude/rules/board
   - `anti-ui-slop`, `ui-design` (Uizze): contrato de design, estados obrigatórios e checagem final. O MCP pago da Uizze é opcional.
   - `web-design-guidelines` (Vercel): revisão por `arquivo:linha` contra as regras em `references/command.md`.
   - `founder-brand` (Founder Skill): voz, promessa e identidade visual da marca. As outras skills do pacote, de negócio, não entraram.
+- **Do pipeline** (terceiros; origem e regras de uso em [`docs/AI-WORKFLOW.md`](docs/AI-WORKFLOW.md)):
+  - `ponytail` — no `/develop`: a menor mudança que resolve a tarefa inteira. As regras do repo vencem a skill.
+  - `hallmark` — no `/analyze` e no `/develop`, em tela ou componente novo, junto com as skills de design. Escopo App screens sobre os tokens do design system.
+  - `impeccable` — no `/test`: `critique` + `audit` na passada do `agent-browser`.
+  - `security-audit` — no `/review` e no `code-reviewer`, em modo guidance, quando o diff toca superfície de segurança.
 - Skills globais úteis: `/code-review`, `/security-review`, `/verify`.
