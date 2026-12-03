@@ -2,7 +2,12 @@
 
 import { Button } from "@repo/design-system/components/ui/button";
 import { getDictionary } from "@repo/internationalization/client";
-import { canPrioritizeCards, canTriggerStages } from "@repo/kanban-contract";
+import {
+    type ColumnColor,
+    canPrioritizeCards,
+    canTriggerStages,
+    resolveColumnColors,
+} from "@repo/kanban-contract";
 import type { BoardViewDTO, CardDTO } from "@repo/sdk/src/types";
 import FormattedError from "@repo/shared/utils/helpers/formattedError";
 import { handleClientError } from "@repo/shared/utils/helpers/handleClientError";
@@ -11,17 +16,15 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { type ReactNode, useCallback, useMemo, useState } from "react";
 import { Container } from "@/shared/components/ui/Container";
-import { Header } from "@/shared/components/ui/Header";
 import type { BoardViewMode } from "@/shared/lib/boardViewMode";
 import { storeBoardViewMode } from "@/shared/lib/boardViewPreference";
 import { COMMON_ROUTES } from "../../../../paths";
 import { BoardAnnouncer } from "../../(components)/BoardAnnouncer";
 import { BoardBacklogEmpty } from "../../(components)/BoardBacklogEmpty";
+import { BoardBreadcrumb } from "../../(components)/BoardBreadcrumb";
 import { BoardColumns } from "../../(components)/BoardColumns";
 import { BoardListView } from "../../(components)/BoardListView";
 import { BoardSearchTrigger } from "../../(components)/BoardSearchTrigger";
-import { BoardSectionNav } from "../../(components)/BoardSectionNav";
-import { BoardSummaryLine } from "../../(components)/BoardSummaryLine";
 import { BoardSyncButton } from "../../(components)/BoardSyncButton";
 import { BoardSyncSkipped } from "../../(components)/BoardSyncSkipped";
 import { BoardViewToggle } from "../../(components)/BoardViewToggle";
@@ -46,7 +49,6 @@ import {
     type GroupedBoard,
     groupCardsByColumn,
 } from "../../(components)/groupCardsByColumn";
-import { countRuns } from "../../(components)/hasActiveRun";
 import { NewSpecDialogHost } from "../../(components)/NewSpecDialogHost";
 import type { NotReadyActions } from "../../(components)/NotReadyCards";
 import { StageRunDialogs } from "../../(components)/StageRunDialogs";
@@ -63,6 +65,7 @@ type BoardScreenProps = {
     view: BoardViewMode;
     board: BoardViewDTO;
     grouped: GroupedBoard;
+    columnColors: Record<string, ColumnColor>;
     canPrioritize: boolean;
     canTrigger: boolean;
     syncButton: ReactNode;
@@ -83,6 +86,7 @@ function BoardScreen({
     view,
     board,
     grouped,
+    columnColors,
     canPrioritize,
     canTrigger,
     syncButton,
@@ -185,6 +189,7 @@ function BoardScreen({
                         canPrioritize={canPrioritize}
                         canTrigger={canTrigger && board.executor !== null}
                         cardHref={cardHref}
+                        columnColors={columnColors}
                         columns={grouped.columns}
                         cycleLinkOf={cycleLinkOf}
                         notReady={notReady}
@@ -197,6 +202,7 @@ function BoardScreen({
                         canPrioritize={canPrioritize}
                         canTrigger={canTrigger && board.executor !== null}
                         cardHref={cardHref}
+                        columnColors={columnColors}
                         columns={grouped.columns}
                         cycleLinkOf={cycleLinkOf}
                         notReady={notReady}
@@ -213,36 +219,29 @@ function BoardScreen({
 
 type BoardPageHeaderProps = {
     board: BoardViewDTO | undefined;
-    runs: { running: number; queued: number };
+    boardId: string;
     actions: ReactNode;
     boardsDictionary: BoardsDictionary;
 };
 
 function BoardPageHeader({
     board,
-    runs,
+    boardId,
     actions,
     boardsDictionary,
 }: BoardPageHeaderProps) {
     return (
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-3">
             <h1 className="sr-only">
                 {board?.name ?? boardsDictionary.nav.board}
             </h1>
-            <div className="grid items-center gap-3 2xl:grid-cols-[minmax(0,1fr)_minmax(0,24rem)_minmax(0,1fr)]">
-                <div className="min-w-0 text-muted-foreground text-sm">
-                    {board ? (
-                        <BoardSummaryLine
-                            board={board}
-                            boardsDictionary={boardsDictionary}
-                            runs={runs}
-                        />
-                    ) : null}
-                </div>
-                <div className="flex min-w-0 2xl:justify-center">
+            <BoardBreadcrumb boardId={boardId} boardName={board?.name} />
+            <div className="flex items-center gap-2 2xl:grid 2xl:grid-cols-[minmax(0,1fr)_minmax(0,24rem)_minmax(0,1fr)]">
+                <div className="hidden 2xl:block" />
+                <div className="flex min-w-0 flex-1 2xl:justify-center">
                     <BoardSearchTrigger boardsDictionary={boardsDictionary} />
                 </div>
-                <div className="flex flex-wrap items-center gap-2 2xl:justify-end">
+                <div className="flex shrink-0 items-center gap-2 2xl:justify-end">
                     {actions}
                 </div>
             </div>
@@ -281,11 +280,14 @@ function useSpecDrafts({
         open,
         button: open ? (
             <Button
+                aria-label={boardsDictionary.drafts.newSpec.open}
                 icon={<PlusIcon aria-hidden />}
                 onClick={open}
                 type="button"
             >
-                {boardsDictionary.drafts.newSpec.open}
+                <span className="hidden md:inline">
+                    {boardsDictionary.drafts.newSpec.open}
+                </span>
             </Button>
         ) : null,
         approvingSlug: approveSpecMutation.isPending
@@ -306,7 +308,7 @@ function headerActions(
         return null;
     }
     return (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center gap-2">
             {viewToggle}
             {sync}
             {newSpecButton}
@@ -353,6 +355,11 @@ export function BoardClient({ initialView }: { initialView: BoardViewMode }) {
         [board, cards]
     );
     const hasCardOnBoard = grouped ? boardHasCard(grouped) : false;
+    const columnColors = useMemo(
+        () =>
+            board ? resolveColumnColors(board.config, board.columnColors) : {},
+        [board]
+    );
     const cardHref = useCallback(
         (slug: string) =>
             COMMON_ROUTES(dictionary, locale).boards.card(id, slug).url,
@@ -390,6 +397,7 @@ export function BoardClient({ initialView }: { initialView: BoardViewMode }) {
             boardsDictionary={boardsDictionary}
             isPending={syncMutation.isPending}
             onSync={() => syncMutation.mutate()}
+            syncedAt={board?.backlogSync?.syncedAt ?? null}
         />
     ) : null;
 
@@ -425,23 +433,6 @@ export function BoardClient({ initialView }: { initialView: BoardViewMode }) {
 
     return (
         <>
-            <Header
-                breadcrumbs={[
-                    {
-                        label: routes.boards.list.label,
-                        href: routes.boards.list.url,
-                    },
-                ]}
-                center={
-                    <BoardSectionNav
-                        active="board"
-                        board={board}
-                        boardId={id}
-                        boardsDictionary={boardsDictionary}
-                    />
-                }
-                page={board?.name ?? boardsDictionary.nav.board}
-            />
             <Container
                 header={
                     <BoardPageHeader
@@ -458,8 +449,8 @@ export function BoardClient({ initialView }: { initialView: BoardViewMode }) {
                             hasCardOnBoard
                         )}
                         board={board}
+                        boardId={id}
                         boardsDictionary={boardsDictionary}
-                        runs={countRuns(cards)}
                     />
                 }
                 loadError={
@@ -476,6 +467,7 @@ export function BoardClient({ initialView }: { initialView: BoardViewMode }) {
                         canPrioritize={canPrioritize}
                         canTrigger={canTrigger}
                         cardHref={cardHref}
+                        columnColors={columnColors}
                         credentialsHref={routes.boards.credentials(id).url}
                         cycleLinkOf={cycleLinkOf}
                         grouped={grouped}

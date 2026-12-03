@@ -100,6 +100,7 @@ const draw = (
             canPrioritize={canPrioritize}
             canTrigger={canTrigger}
             cardHref={(slug) => `/boards/b/cards/${slug}`}
+            columnColors={{}}
             columns={groupCardsByColumn(cards, config).columns}
             cycleLinkOf={cycleLinkOf}
             notReady={notReady}

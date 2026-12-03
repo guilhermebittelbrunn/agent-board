@@ -14,7 +14,9 @@ import {
     DialogHeader,
     DialogTitle,
 } from "@repo/design-system/components/ui/dialog";
+import { cn } from "@repo/design-system/lib/utils";
 import { getDictionary } from "@repo/internationalization/client";
+import { resolveColumnColors } from "@repo/kanban-contract";
 import { CompassIcon, FileTextIcon, RepeatIcon } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -40,6 +42,7 @@ import {
     discoverySearchItems,
     filterSearchItems,
 } from "./boardSearchItems";
+import { columnColorClass } from "./columnColor";
 import { detailTargetOf } from "./detailOverlayContext";
 import { useOpenDetail } from "./useOpenDetail";
 
@@ -120,11 +123,18 @@ function BoardSearchResults({
     const discoveries = useListBoardDiscoveries(boardId);
     const cycles = useListBoardCycles(boardId);
 
+    const columnColors = useMemo(
+        () =>
+            board ? resolveColumnColors(board.config, board.columnColors) : {},
+        [board]
+    );
+
     const allGroups = useMemo(() => {
         const routes = COMMON_ROUTES(dictionary, locale);
         const context = {
             boardsDictionary,
             config: board?.config ?? null,
+            columnColors,
             formatDateTime,
             href: (kind: BoardSearchKind, key: string) => {
                 if (kind === "card") {
@@ -158,6 +168,7 @@ function BoardSearchResults({
         boardId,
         boardsDictionary,
         cards.data,
+        columnColors,
         cycles.data,
         dictionary,
         discoveries.data,
@@ -244,7 +255,16 @@ function BoardSearchResults({
                                                 {item.title}
                                             </span>
                                             {item.subtitle ? (
-                                                <span className="truncate text-muted-foreground text-xs">
+                                                <span
+                                                    className={cn(
+                                                        "truncate text-muted-foreground text-xs",
+                                                        item.subtitleColor &&
+                                                            "w-fit max-w-full rounded-sm px-1.5 py-0.5 font-medium",
+                                                        columnColorClass(
+                                                            item.subtitleColor
+                                                        )
+                                                    )}
+                                                >
                                                     {item.subtitle}
                                                 </span>
                                             ) : null}

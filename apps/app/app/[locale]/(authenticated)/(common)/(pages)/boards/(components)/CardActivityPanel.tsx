@@ -17,7 +17,7 @@ type CardActivityPanelProps = {
     board: BoardViewDTO;
     card: CardDTO;
     boardsDictionary: BoardsDictionary;
-    placement?: "aside" | "stacked";
+    placement?: "aside" | "stacked" | "side";
 };
 
 /**

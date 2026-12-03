@@ -57,6 +57,12 @@ export function CardContentTabs({
                     <RequestPanel
                         boardsDictionary={boardsDictionary}
                         card={card}
+                        links={{
+                            owner: board.repository.owner,
+                            name: board.repository.name,
+                            ref: card.branch ?? board.config.baseBranch,
+                            documentPath: "",
+                        }}
                     />
                 </TabsContent>
             ) : null}

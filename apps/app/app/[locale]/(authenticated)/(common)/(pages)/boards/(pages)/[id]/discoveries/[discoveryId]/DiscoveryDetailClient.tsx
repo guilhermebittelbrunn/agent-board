@@ -6,10 +6,9 @@ import type { DiscoveryProposalDTO } from "@repo/sdk/src/types";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { Container } from "@/shared/components/ui/Container";
-import { Header } from "@/shared/components/ui/Header";
 import { COMMON_ROUTES } from "../../../../../../paths";
+import { BoardBreadcrumb } from "../../../../(components)/BoardBreadcrumb";
 import { BoardSearchTrigger } from "../../../../(components)/BoardSearchTrigger";
-import { BoardSectionNav } from "../../../../(components)/BoardSectionNav";
 import { DetailModeSwitch } from "../../../../(components)/DetailModeSwitch";
 import { DiscardProposalDialog } from "../../../../(components)/DiscardProposalDialog";
 import { DiscoveryDetailHeader } from "../../../../(components)/DiscoveryDetailHeader";
@@ -131,36 +130,31 @@ export function DiscoveryDetailClient({
 
     return (
         <>
-            <Header
-                breadcrumbs={[
-                    {
-                        label: routes.boards.list.label,
-                        href: routes.boards.list.url,
-                    },
-                    {
-                        label: board?.name ?? copy.detail.back,
-                        href: routes.boards.discoveries(id).url,
-                    },
-                ]}
-                center={
-                    <BoardSectionNav
-                        active="discoveries"
-                        board={board}
-                        boardId={id}
-                        boardsDictionary={boardsDictionary}
-                    />
-                }
-                page={routes.boards.discovery(id, discoveryId).label}
-                sideElement={
-                    <BoardSearchTrigger
-                        boardsDictionary={boardsDictionary}
-                        compact
-                    />
-                }
-            />
             <Container
                 header={
                     <div className="flex flex-col gap-3">
+                        <BoardBreadcrumb
+                            boardId={id}
+                            boardName={board?.name}
+                            side={
+                                <BoardSearchTrigger
+                                    boardsDictionary={boardsDictionary}
+                                    compact
+                                />
+                            }
+                            trail={[
+                                {
+                                    label: boardsDictionary.nav.discoveries,
+                                    href: routes.boards.discoveries(id).url,
+                                },
+                                {
+                                    label: routes.boards.discovery(
+                                        id,
+                                        discoveryId
+                                    ).label,
+                                },
+                            ]}
+                        />
                         <div className="flex justify-end">
                             <DetailModeSwitch
                                 boardsDictionary={boardsDictionary}

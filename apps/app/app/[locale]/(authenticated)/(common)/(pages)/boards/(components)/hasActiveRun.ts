@@ -50,13 +50,3 @@ export const activeRunRefetchInterval = (
 export const activeRunRefetchOnFocus = (
     data: Pick<CardDTO, "state"> | Pick<CardDTO, "state">[] | undefined
 ): "always" | false => (hasActiveRun(data) ? "always" : false);
-
-export function countRuns(cards: readonly Pick<CardDTO, "state">[]): {
-    running: number;
-    queued: number;
-} {
-    return {
-        running: cards.filter((card) => card.state === "running").length,
-        queued: cards.filter((card) => card.state === "queued").length,
-    };
-}

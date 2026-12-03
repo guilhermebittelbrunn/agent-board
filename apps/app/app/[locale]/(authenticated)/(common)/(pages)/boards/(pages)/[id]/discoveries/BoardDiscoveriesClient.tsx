@@ -6,12 +6,11 @@ import FormattedError from "@repo/shared/utils/helpers/formattedError";
 import { handleClientError } from "@repo/shared/utils/helpers/handleClientError";
 import { useParams } from "next/navigation";
 import { Container } from "@/shared/components/ui/Container";
-import { Header } from "@/shared/components/ui/Header";
 import { PageHeader } from "@/shared/components/ui/PageHeader";
 import { useListRunners } from "@/shared/hooks/useListRunners";
 import { COMMON_ROUTES } from "../../../../../paths";
+import { BoardBreadcrumb } from "../../../(components)/BoardBreadcrumb";
 import { BoardSearchTrigger } from "../../../(components)/BoardSearchTrigger";
-import { BoardSectionNav } from "../../../(components)/BoardSectionNav";
 import { DiscoveryHistory } from "../../../(components)/DiscoveryHistory";
 import { NewDiscoveryForm } from "../../../(components)/NewDiscoveryForm";
 import { useFindBoardById } from "../../../(hooks)/useFindBoardById";
@@ -48,66 +47,52 @@ export function BoardDiscoveriesClient() {
     const runnerName = runners.find((runner) => runner.online)?.name ?? null;
 
     return (
-        <>
-            <Header
-                breadcrumbs={[
-                    {
-                        label: routes.boards.list.label,
-                        href: routes.boards.list.url,
-                    },
-                ]}
-                center={
-                    <BoardSectionNav
-                        active="discoveries"
-                        board={board}
+        <Container
+            header={
+                <div className="flex flex-col gap-4">
+                    <BoardBreadcrumb
                         boardId={id}
-                        boardsDictionary={boardsDictionary}
+                        boardName={board?.name}
+                        side={
+                            <BoardSearchTrigger
+                                boardsDictionary={boardsDictionary}
+                                compact
+                            />
+                        }
+                        trail={[{ label: boardsDictionary.nav.discoveries }]}
                     />
-                }
-                page={board?.name ?? copy.title}
-                sideElement={
-                    <BoardSearchTrigger
-                        boardsDictionary={boardsDictionary}
-                        compact
+                    <PageHeader
+                        description={copy.subtitle}
+                        title={copy.title}
                     />
-                }
-            />
-            <Container
-                header={
-                    <div className="flex flex-col gap-4">
-                        <PageHeader
-                            description={copy.subtitle}
-                            title={copy.title}
+                </div>
+            }
+            loadError={
+                loadError ?? (board || isLoading ? null : copy.loadError)
+            }
+            loading={isLoading}
+        >
+            {board ? (
+                <div className="grid w-full items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+                    {canTrigger ? (
+                        <NewDiscoveryForm
+                            board={board}
+                            boardsDictionary={boardsDictionary}
+                            hasLiveDiscovery={hasLiveDiscovery}
+                            runnerName={runnerName}
+                        />
+                    ) : null}
+                    <div className={canTrigger ? "" : "lg:col-span-2"}>
+                        <DiscoveryHistory
+                            boardsDictionary={boardsDictionary}
+                            discoveries={discoveries}
+                            discoveryUrl={(discoveryId) =>
+                                routes.boards.discovery(id, discoveryId).url
+                            }
                         />
                     </div>
-                }
-                loadError={
-                    loadError ?? (board || isLoading ? null : copy.loadError)
-                }
-                loading={isLoading}
-            >
-                {board ? (
-                    <div className="grid w-full items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
-                        {canTrigger ? (
-                            <NewDiscoveryForm
-                                board={board}
-                                boardsDictionary={boardsDictionary}
-                                hasLiveDiscovery={hasLiveDiscovery}
-                                runnerName={runnerName}
-                            />
-                        ) : null}
-                        <div className={canTrigger ? "" : "lg:col-span-2"}>
-                            <DiscoveryHistory
-                                boardsDictionary={boardsDictionary}
-                                discoveries={discoveries}
-                                discoveryUrl={(discoveryId) =>
-                                    routes.boards.discovery(id, discoveryId).url
-                                }
-                            />
-                        </div>
-                    </div>
-                ) : null}
-            </Container>
-        </>
+                </div>
+            ) : null}
+        </Container>
     );
 }

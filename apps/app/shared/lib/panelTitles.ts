@@ -45,6 +45,8 @@ export const PANEL_PAGE_TITLES = {
         dictionary.apps.app.pages.common.routes.platform.boards.discoveries,
     "/boards/[id]/discoveries/[discoveryId]": (dictionary: Dictionary) =>
         dictionary.apps.app.pages.common.routes.platform.boards.discovery,
+    "/help": (dictionary: Dictionary) =>
+        dictionary.apps.app.pages.common.help.title,
     "/account": (dictionary: Dictionary) =>
         dictionary.apps.app.pages.common.account.title,
 } as const;

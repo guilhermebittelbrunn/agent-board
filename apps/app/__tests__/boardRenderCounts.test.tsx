@@ -178,6 +178,7 @@ const draw = () => {
                     canPrioritize
                     canTrigger
                     cardHref={cardHref}
+                    columnColors={{}}
                     columns={groupCardsByColumn(cards, config).columns}
                     notReady={notReady}
                     onMove={onMove}
