@@ -5,7 +5,7 @@ task: -
 spec: board-dispatch-pause
 branch: feat/board-dispatch-pause
 epic: -
-updated: 2026-12-03 10:18
+updated: 2026-12-03 10:42
 ---
 
 # Pipeline: pausar todos os disparos do board com um botão
@@ -13,7 +13,7 @@ updated: 2026-12-03 10:18
 | etapa   | status  | quando           | artefato        | resumo (1 linha) |
 |---------|---------|------------------|-----------------|------------------|
 | analyze | done    | 2026-12-03 10:18 | analyze/plan.md | `board.dispatchPause` (quem e quando) lido no `pick` da transação de `promote`; rotas `POST /boards/:id/pause` e `/resume` para `operator`+; parada em lote com `stopRun`; um disparo por card para comentários acumulados; faixa, botão com confirmação e selo "Board pausado" |
-| develop | pending | -                | -               | -                |
+| develop | done    | 2026-12-03 10:42 | develop/handoff.md | Pausa de disparos implementada de contrato a i18n e docs; typecheck, `pnpm check` e testes verdes; caso de emulador escrito e não rodado (JDK 17) |
 | review  | pending | -                | -               | -                |
 | test    | pending | -                | -               | -                |
 | observe | pending | -                | -               | - (opcional)     |
