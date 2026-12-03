@@ -1,4 +1,5 @@
 import type {
+    BoardColumnColors,
     CardActiveRun,
     CardLastRun,
     RunEndReason,
@@ -48,4 +49,9 @@ export type BoardStageSettingDTO = {
     approvalGate: boolean;
 };
 export type BoardStageSettingsDTO = Record<string, BoardStageSettingDTO>;
-export type UpdateBoardStageSettingsRequest = { stages: BoardStageSettingsDTO };
+export type BoardColumnColorsDTO = BoardColumnColors;
+/** `colors` absent keeps the stored colors; present replaces the whole map. */
+export type UpdateBoardStageSettingsRequest = {
+    stages: BoardStageSettingsDTO;
+    colors?: BoardColumnColorsDTO;
+};
