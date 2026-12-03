@@ -96,6 +96,12 @@ const VALID_DETAILS: BoardActivityDetail[] = [
         kind: "stage_settings",
         changes: [
             { stageKey: "dev", field: "wipLimit", before: null, after: 2 },
+            {
+                columnId: "drafts",
+                field: "color",
+                before: null,
+                after: "amber",
+            },
         ],
     },
     {

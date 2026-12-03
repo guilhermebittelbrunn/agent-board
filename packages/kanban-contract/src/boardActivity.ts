@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { BoardStagesDiff } from "./boardConfigDiff";
+import { type ColumnColorChange, columnColorSchema } from "./columnColors";
 import type { BoardFlowOverrides } from "./flowSettings";
 import {
     BOARD_ROLES,
@@ -41,7 +42,8 @@ export type StageSettingChange =
           field: "approvalGate";
           before: boolean;
           after: boolean;
-      };
+      }
+    | ColumnColorChange;
 
 export type FlowSettingChange =
     | {
@@ -103,6 +105,14 @@ const stageSettingChangeSchema = z.discriminatedUnion("field", [
             field: z.literal("approvalGate"),
             before: z.boolean(),
             after: z.boolean(),
+        })
+        .strict(),
+    z
+        .object({
+            columnId: text,
+            field: z.literal("color"),
+            before: columnColorSchema.nullable(),
+            after: columnColorSchema.nullable(),
         })
         .strict(),
 ]);
