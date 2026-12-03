@@ -64,10 +64,46 @@ describe("boardMapper.toDTO", () => {
                     yml: true,
                 },
             },
+            dispatchPause: null,
             createdAt: CREATED,
             updatedAt: CREATED,
             deletedAt: null,
         });
+    });
+});
+
+describe("boardMapper.toDTO dispatchPause", () => {
+    const pausedBy = { userId: "u1", login: "octo" };
+
+    it.each([
+        ["missing", undefined],
+        ["null", null],
+        ["not an object", "paused"],
+        ["without pausedAt", { pausedBy }],
+        ["without pausedBy", { pausedAt: new Date(CREATED) }],
+        [
+            "with a non string login",
+            {
+                pausedAt: new Date(CREATED),
+                pausedBy: { userId: "u1", login: 3 },
+            },
+        ],
+    ])("reads %s as not paused", (_label, dispatchPause) => {
+        expect(
+            boardMapper.toDTO({ id: "b", dispatchPause }).dispatchPause
+        ).toBe(null);
+    });
+
+    it("reads a stored pause with its instant as ISO and who paused", () => {
+        const dto = boardMapper.toDTO({
+            id: "b",
+            dispatchPause: {
+                pausedAt: Timestamp.fromDate(new Date(CREATED)),
+                pausedBy: { ...pausedBy, extra: "dropped" },
+            },
+        });
+
+        expect(dto.dispatchPause).toEqual({ pausedAt: CREATED, pausedBy });
     });
 });
 

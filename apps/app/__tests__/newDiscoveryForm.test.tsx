@@ -12,6 +12,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NewDiscoveryForm } from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/NewDiscoveryForm";
 import { runBoard } from "./runCardFixtures";
 
+vi.mock(
+    "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(hooks)/useBoardDispatchPause",
+    () => ({ useBoardDispatchPause: () => null })
+);
+
 const { createMock, successAlertMock, errorAlertMock } = vi.hoisted(() => ({
     createMock: vi.fn(),
     successAlertMock: vi.fn(),

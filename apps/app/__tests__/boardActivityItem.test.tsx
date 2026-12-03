@@ -193,6 +193,31 @@ describe("BoardActivityItem", () => {
         ).toBeTruthy();
     });
 
+    it("reads a pause with and without stopped runs, and the resume", () => {
+        renderItem({ kind: "dispatch_pause", stoppedRuns: 0 });
+        expect(
+            screen.getByText("joao-pm pausou os disparos do board")
+        ).toBeTruthy();
+        cleanup();
+
+        renderItem({ kind: "dispatch_pause", stoppedRuns: 1 });
+        expect(
+            screen.getByText("joao-pm pausou os disparos e parou 1 execução")
+        ).toBeTruthy();
+        cleanup();
+
+        renderItem({ kind: "dispatch_pause", stoppedRuns: 2 });
+        expect(
+            screen.getByText("joao-pm pausou os disparos e parou 2 execuções")
+        ).toBeTruthy();
+        cleanup();
+
+        renderItem({ kind: "dispatch_resume" });
+        expect(
+            screen.getByText("joao-pm retomou os disparos do board")
+        ).toBeTruthy();
+    });
+
     it("reads a detail the contract no longer matches as generic text", () => {
         renderItem(null);
 

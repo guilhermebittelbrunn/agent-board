@@ -13,6 +13,7 @@ export * from "./cardState";
 export * from "./credential";
 export * from "./cycle";
 export * from "./discovery";
+export * from "./dispatchPause";
 export * from "./firestoreQuota";
 export * from "./flowSettings";
 export * from "./identity";

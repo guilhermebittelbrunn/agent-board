@@ -9,6 +9,7 @@ import type {
     BoardBacklogSyncDTO,
     BoardConfigSourceDTO,
     BoardDiscoverySettingsDTO,
+    BoardDispatchPauseDTO,
     BoardDTO,
     BoardRepositoryDTO,
     BoardStageSettingsDTO,
@@ -33,6 +34,7 @@ export type BoardRecordInput = Omit<
     | "stageSettings"
     | "discoverySettings"
     | "flowSettings"
+    | "dispatchPause"
 > & {
     configSource: Omit<BoardConfigSourceDTO, "readAt"> & { readAt: Date };
 };
@@ -208,6 +210,26 @@ export function toFlowOverrides(value: unknown): BoardFlowOverrides {
     };
 }
 
+/** Missing or malformed reads as not paused, so a board written before the pause dispatches as usual. */
+export function toDispatchPause(value: unknown): BoardDispatchPauseDTO | null {
+    if (value === null || typeof value !== "object") {
+        return null;
+    }
+    const stored = value as Record<string, unknown>;
+    const by = asRecord(stored.pausedBy);
+    if (
+        stored.pausedAt == null ||
+        typeof by.userId !== "string" ||
+        typeof by.login !== "string"
+    ) {
+        return null;
+    }
+    return {
+        pausedAt: normalizeFirestoreInstant(stored.pausedAt),
+        pausedBy: { userId: by.userId, login: by.login },
+    };
+}
+
 class BoardMapper extends Mapper<BoardFirestoreRow, BoardDTO> {
     toDTO(row: BoardFirestoreRow): BoardDTO {
         const { id, ...record } = row;
@@ -242,6 +264,7 @@ class BoardMapper extends Mapper<BoardFirestoreRow, BoardDTO> {
                 config,
                 toFlowOverrides(record.flowSettings)
             ),
+            dispatchPause: toDispatchPause(record.dispatchPause),
             createdAt: normalizeFirestoreInstant(record.createdAt),
             updatedAt: normalizeFirestoreInstant(record.updatedAt),
             deletedAt:

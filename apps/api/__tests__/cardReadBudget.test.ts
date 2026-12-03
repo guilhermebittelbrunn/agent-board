@@ -149,6 +149,8 @@ const { GET: DETAIL } = await import(
 
 const BOARD_ID = "agent-board-demo--sample-app";
 const OVERLAP_MS = 60_000;
+const KNOWN_REVISION = 41;
+const NEWER_REVISION = 42;
 const SINCE = "2026-11-29T20:10:00.000Z";
 const AT = new Date("2026-11-26T10:00:00.000Z");
 const BOARD = {
@@ -166,6 +168,7 @@ const BOARD = {
     },
     config: {},
     stageSettings: {},
+    dispatchPause: null,
 };
 const OWNER_PROFILE = {
     id: "p-owner",
@@ -228,6 +231,7 @@ type ListBody = {
         at: string;
         mode: string;
         removedSlugs: string[];
+        dispatchPause?: unknown;
     };
 };
 
@@ -303,6 +307,32 @@ describe("GET /boards/[id]/cards read budget", () => {
         expect(listActiveMock).not.toHaveBeenCalled();
         expect(cardReads()).toBe(0);
     });
+
+    it.each([
+        ["unchanged", KNOWN_REVISION, `?revision=41&since=${SINCE}`],
+        ["changes", NEWER_REVISION, `?revision=41&since=${SINCE}`],
+        ["full", NEWER_REVISION, ""],
+    ])(
+        "answers the board's pause in the %s mode",
+        async (mode, revision, query) => {
+            const dispatchPause = {
+                pausedAt: "2026-12-03T13:20:00.000Z",
+                pausedBy: { userId: "p-owner", login: "octo" },
+            };
+            boardWith(
+                { revision, activeRunCount: 0 },
+                { ...BOARD, dispatchPause }
+            );
+
+            const paused = (await (await list(query)).json()) as ListBody;
+            boardWith({ revision, activeRunCount: 0 });
+            const running = (await (await list(query)).json()) as ListBody;
+
+            expect(paused.meta.mode).toBe(mode);
+            expect(paused.meta.dispatchPause).toEqual(dispatchPause);
+            expect(running.meta.dispatchPause).toBeNull();
+        }
+    );
 
     it("adds only the live run query when the board has a live run", async () => {
         boardWith({ revision: 41, activeRunCount: 1 });
