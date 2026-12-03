@@ -80,4 +80,39 @@ describe("NotFoundPage home action", () => {
             "Ir para o início"
         );
     });
+
+    it("takes title, description and action from the caller, inside the panel shell", async () => {
+        cookieValueMock.mockReturnValue("pt-br");
+
+        const { container, getByRole } = render(
+            await NotFoundPage({
+                title: "Board não encontrado",
+                description: "Sem acesso.",
+                action: <a href="/pt-br/boards">Voltar aos boards</a>,
+                embedded: true,
+            })
+        );
+
+        expect(getByRole("heading", { level: 1 }).textContent).toBe(
+            "Board não encontrado"
+        );
+        expect(container.textContent).toContain("Sem acesso.");
+        expect(container.querySelector("a")?.getAttribute("href")).toBe(
+            "/pt-br/boards"
+        );
+        expect(container.querySelector("main")).toBeNull();
+        expect(homePathMock).not.toHaveBeenCalled();
+    });
+
+    it("keeps its own landmark and copy without props", async () => {
+        cookieValueMock.mockReturnValue("pt-br");
+        homePathMock.mockResolvedValue("/pt-br");
+
+        const { container } = await renderPage();
+
+        expect(container.querySelector("main")).not.toBeNull();
+        expect(container.querySelector("h1")?.textContent).toBe(
+            "Página não encontrada"
+        );
+    });
 });

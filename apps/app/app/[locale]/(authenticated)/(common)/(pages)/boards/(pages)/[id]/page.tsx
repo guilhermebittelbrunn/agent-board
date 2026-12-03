@@ -5,6 +5,7 @@ import {
 } from "@tanstack/react-query";
 import { getServerApiClient } from "@/lib/server/apiServerClient";
 import { resolvePreferredBoardView } from "@/lib/server/boardViewMode";
+import { notFoundIfMissing } from "@/lib/server/notFoundIfMissing";
 import { panelPageMetadata } from "@/lib/server/panelMetadata";
 import { queryKeys } from "@/shared/lib/queryKeys";
 import { BoardClient } from "./BoardClient";
@@ -48,6 +49,8 @@ export default async function BoardPage({ params }: BoardPageProps) {
             ]);
         }
     }
+
+    notFoundIfMissing(queryClient, queryKeys.boards.detail(id));
 
     return (
         <HydrationBoundary state={dehydrate(queryClient)}>
