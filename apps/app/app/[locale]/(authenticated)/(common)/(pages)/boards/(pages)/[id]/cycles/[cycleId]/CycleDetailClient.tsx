@@ -7,6 +7,7 @@ import { handleClientError } from "@repo/shared/utils/helpers/handleClientError"
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { Container } from "@/shared/components/ui/Container";
+import { EmptyState } from "@/shared/components/ui/EmptyState";
 import { Header } from "@/shared/components/ui/Header";
 import { COMMON_ROUTES } from "../../../../../../paths";
 import { CycleActivity } from "../../../../(components)/CycleActivity";
@@ -87,9 +88,11 @@ export function CycleDetailClient() {
                             onStop={() => setIsStopOpen(true)}
                         />
                         {detail.cycle.status === "queued" ? (
-                            <p className="rounded-lg border border-dashed px-4 py-3 text-muted-foreground text-sm">
-                                {cyclesCopy.detail.progress.queuedHint}
-                            </p>
+                            <EmptyState
+                                description={
+                                    cyclesCopy.detail.progress.queuedHint
+                                }
+                            />
                         ) : (
                             <CycleProgressTable
                                 boardsDictionary={boardsDictionary}
@@ -120,8 +123,15 @@ export function CycleDetailClient() {
                                 <CycleActivity
                                     activity={detail.activity}
                                     boardsDictionary={boardsDictionary}
+                                    cards={detail.cards}
                                     config={board.config}
                                     cycle={detail.cycle}
+                                    links={{
+                                        owner: board.repository.owner,
+                                        name: board.repository.name,
+                                        ref: board.config.baseBranch,
+                                        documentPath: "",
+                                    }}
                                 />
                             </div>
                         </div>
