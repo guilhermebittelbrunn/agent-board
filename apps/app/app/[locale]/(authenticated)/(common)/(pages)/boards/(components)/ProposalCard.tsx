@@ -40,7 +40,9 @@ export function ProposalCard({
                 <h3 className="text-pretty font-semibold text-base">
                     {proposal.title}
                 </h3>
-                <Badge variant="warning">{copy.status.pending}</Badge>
+                <Badge dot variant="warning">
+                    {copy.status.pending}
+                </Badge>
             </div>
             <p className="text-pretty text-sm">{proposal.summary}</p>
             <div

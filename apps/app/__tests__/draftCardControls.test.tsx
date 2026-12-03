@@ -60,7 +60,43 @@ const draw = (card: CardDTO, canApprove = true) => {
 
 afterEach(cleanup);
 
+const actorOf = () =>
+    document
+        .querySelector("[data-turn-actor]")
+        ?.getAttribute("data-turn-actor");
+
 describe("DraftCardControls", () => {
+    it("tells who has the turn by icon", () => {
+        draw(draft({ state: "running", activeRunId: "run-2" }));
+        expect(actorOf()).toBe("agent");
+
+        cleanup();
+        draw(
+            draft({
+                state: "waiting_input",
+                pendingAsk: { eventId: "e1", stageKey: "spec", count: 1 },
+            })
+        );
+        expect(actorOf()).toBe("person");
+
+        cleanup();
+        draw(draft({ lastRun: SUCCESSFUL_ROUND }));
+        expect(actorOf()).toBe("person");
+
+        cleanup();
+        draw(
+            draft({
+                state: "failed",
+                lastRun: { ...SUCCESSFUL_ROUND, outcome: "failed" },
+            })
+        );
+        expect(actorOf()).toBe("person");
+
+        cleanup();
+        draw(draft());
+        expect(actorOf()).toBeUndefined();
+    });
+
     it("shows Escrevendo while the round runs, with no action", () => {
         draw(draft({ state: "running", activeRunId: "run-2" }));
 

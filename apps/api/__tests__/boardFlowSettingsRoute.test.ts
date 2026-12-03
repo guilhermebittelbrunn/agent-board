@@ -7,6 +7,17 @@ import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import type { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+const { recordCardActionMock, recordBoardActivityMock } = vi.hoisted(() => ({
+    recordCardActionMock: vi.fn(),
+    recordBoardActivityMock: vi.fn(),
+}));
+
+vi.mock("@/(shared)/lib/activity-log", () => ({
+    recordCardAction: (...args: unknown[]) => recordCardActionMock(...args),
+    recordBoardActivity: (...args: unknown[]) =>
+        recordBoardActivityMock(...args),
+}));
+
 const { access, boardState, updateFlowMock } = vi.hoisted(() => ({
     access: { role: "owner" as string },
     boardState: {
@@ -71,6 +82,7 @@ const params = () => ({ params: Promise.resolve({ id: BOARD_ID }) });
 
 beforeEach(() => {
     access.role = "owner";
+    recordBoardActivityMock.mockReset();
     updateFlowMock.mockReset();
     updateFlowMock.mockResolvedValue({ id: BOARD_ID });
 });
@@ -87,6 +99,25 @@ describe("PATCH /boards/[id]/flow-settings", () => {
             maxStageRetries: 0,
             autoResolveConflicts: false,
         });
+        expect(recordBoardActivityMock).toHaveBeenCalledWith(
+            expect.objectContaining({ boardId: BOARD_ID }),
+            {
+                kind: "flow_settings",
+                changes: [
+                    {
+                        field: "autoResolveConflicts",
+                        before: null,
+                        after: false,
+                    },
+                ],
+            }
+        );
+    });
+
+    it("records nothing when the value sent is the one already stored", async () => {
+        await route.PATCH(patch({ maxStageRetries: 0 }), params());
+
+        expect(recordBoardActivityMock).not.toHaveBeenCalled();
     });
 
     it("clears an override with null, so board.yml applies again", async () => {
@@ -96,6 +127,13 @@ describe("PATCH /boards/[id]/flow-settings", () => {
             maxStageRetries: null,
             autoResolveConflicts: null,
         });
+        expect(recordBoardActivityMock).toHaveBeenCalledWith(
+            expect.anything(),
+            {
+                kind: "flow_settings",
+                changes: [{ field: "maxStageRetries", before: 0, after: null }],
+            }
+        );
     });
 
     it.each([
@@ -110,6 +148,7 @@ describe("PATCH /boards/[id]/flow-settings", () => {
         expect(response.status).toBe(HTTP_STATUS.BAD_REQUEST);
         expect((await response.json()).error.code).toBe("VALIDATION_FAILED");
         expect(updateFlowMock).not.toHaveBeenCalled();
+        expect(recordBoardActivityMock).not.toHaveBeenCalled();
     });
 
     it("refuses a role that cannot configure the board", async () => {

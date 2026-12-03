@@ -1,0 +1,163 @@
+"use client";
+
+import type { BoardViewDTO, CardDTO } from "@repo/sdk/src/types";
+import { useEffect, useRef, useSyncExternalStore } from "react";
+import { useBoardCardCrud } from "../(hooks)/useBoardCardCrud";
+import { useListBoardCycles } from "../(hooks)/useListBoardCycles";
+import { useBoardAnnouncerStore } from "../(stores)/boardAnnouncerStore";
+import { useStageRunDialogStore } from "../(stores)/stageRunDialogStore";
+import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
+import { restoreRunDialogFocus } from "./runDialogFocus";
+import { StopRunDialog } from "./StopRunDialog";
+import { stageColumnName } from "./stageColumnName";
+import { type TriggerRequest, TriggerStageDialog } from "./TriggerStageDialog";
+
+type StageRunDialogsProps = {
+    boardId: string;
+    board: BoardViewDTO | undefined;
+    cards: readonly CardDTO[];
+    boardsDictionary: BoardsDictionary;
+};
+
+const hosts: symbol[] = [];
+const hostListeners = new Set<() => void>();
+
+function notifyHosts() {
+    for (const listener of hostListeners) {
+        listener();
+    }
+}
+
+function subscribeHosts(listener: () => void) {
+    hostListeners.add(listener);
+    return () => {
+        hostListeners.delete(listener);
+    };
+}
+
+/**
+ * The dialogs read one shared store, so a card detail opened over the board would draw them
+ * twice. Only the instance mounted last (the one on top) draws them.
+ */
+function useIsTopHost(): boolean {
+    const hostRef = useRef<symbol | null>(null);
+    if (hostRef.current === null) {
+        hostRef.current = Symbol("stage-run-dialogs");
+    }
+    const host = hostRef.current;
+    useEffect(() => {
+        hosts.push(host);
+        notifyHosts();
+        return () => {
+            hosts.splice(hosts.indexOf(host), 1);
+            notifyHosts();
+        };
+    }, [host]);
+    return useSyncExternalStore(
+        subscribeHosts,
+        () => hosts.at(-1) === host,
+        () => false
+    );
+}
+
+/**
+ * Every stage run starts and stops through a confirmation. The board and the card detail
+ * share these dialogs, so a drag, "run again", "approve" and "stop" read the same anywhere.
+ * They live as long as the screen, so leaving it clears the dialog and the announcement
+ * instead of carrying them to the next board.
+ */
+export function StageRunDialogs({
+    boardId,
+    board,
+    cards,
+    boardsDictionary,
+}: StageRunDialogsProps) {
+    const { triggerMutation, stopMutation } = useBoardCardCrud(boardId);
+    const { data: cycles } = useListBoardCycles(boardId);
+    const trigger = useStageRunDialogStore((state) => state.trigger);
+    const stopCard = useStageRunDialogStore((state) => state.stopCard);
+    const close = useStageRunDialogStore((state) => state.close);
+    const announce = useBoardAnnouncerStore((state) => state.announce);
+    const cardCopy = boardsDictionary.board.card;
+    const isTopHost = useIsTopHost();
+
+    useEffect(
+        () => () => {
+            useStageRunDialogStore.getState().reset();
+            useBoardAnnouncerStore.getState().reset();
+        },
+        []
+    );
+
+    if (!(board && isTopHost)) {
+        return null;
+    }
+
+    const onCloseAutoFocus = (event: Event) => {
+        const opener = useStageRunDialogStore.getState().takeOpener();
+        if (opener === null) {
+            return;
+        }
+        event.preventDefault();
+        requestAnimationFrame(() =>
+            restoreRunDialogFocus(opener.cardId, opener.element)
+        );
+    };
+
+    const columnOf = (stageKey: string | null) =>
+        stageColumnName(board.config, stageKey, boardsDictionary) ?? "";
+
+    const confirmTrigger = (request: TriggerRequest) =>
+        triggerMutation.mutate(
+            { card: request.card, stageKey: request.stageKey },
+            {
+                onSuccess: (result) => {
+                    close();
+                    announce(
+                        fillMessage(
+                            result.run.status === "queued"
+                                ? cardCopy.queued
+                                : cardCopy.triggered,
+                            {
+                                title: request.card.title,
+                                column: columnOf(request.stageKey),
+                            }
+                        )
+                    );
+                },
+                onError: close,
+            }
+        );
+
+    const confirmStop = (card: CardDTO) =>
+        stopMutation.mutate(card, {
+            onSettled: close,
+            onSuccess: () =>
+                announce(fillMessage(cardCopy.stopped, { title: card.title })),
+        });
+
+    return (
+        <>
+            <TriggerStageDialog
+                board={board}
+                boardsDictionary={boardsDictionary}
+                cards={cards}
+                cycles={cycles}
+                isPending={triggerMutation.isPending}
+                onCancel={close}
+                onCloseAutoFocus={onCloseAutoFocus}
+                onConfirm={confirmTrigger}
+                request={trigger}
+            />
+            <StopRunDialog
+                boardsDictionary={boardsDictionary}
+                card={stopCard}
+                column={columnOf(stopCard?.stageKey ?? null)}
+                isPending={stopMutation.isPending}
+                onCancel={close}
+                onCloseAutoFocus={onCloseAutoFocus}
+                onConfirm={confirmStop}
+            />
+        </>
+    );
+}

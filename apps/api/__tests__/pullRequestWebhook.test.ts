@@ -5,14 +5,21 @@ import {
     type FakeCardRepository,
 } from "./fakeCardRepository";
 
-const { cardStore, findBoardMock, appendMock, settleMock, commentMock } =
-    vi.hoisted(() => ({
-        cardStore: { current: null as FakeCardRepository | null },
-        findBoardMock: vi.fn(),
-        appendMock: vi.fn(),
-        settleMock: vi.fn(),
-        commentMock: vi.fn(),
-    }));
+const {
+    cardStore,
+    findBoardMock,
+    appendMock,
+    settleMock,
+    commentMock,
+    checksMock,
+} = vi.hoisted(() => ({
+    cardStore: { current: null as FakeCardRepository | null },
+    findBoardMock: vi.fn(),
+    appendMock: vi.fn(),
+    settleMock: vi.fn(),
+    commentMock: vi.fn(),
+    checksMock: vi.fn(),
+}));
 
 // Not `importActual`: the real module reads `@/env`, which validates every variable.
 vi.mock("@/(shared)/lib/board-notifications", () => ({
@@ -56,6 +63,10 @@ vi.mock("@/(shared)/repositories/card-event.repository", () => ({
 vi.mock("@/(shared)/lib/orchestrator/orchestrator", () => ({
     settlePullRequest: (...args: unknown[]) => settleMock(...args),
     onPullRequestComment: (...args: unknown[]) => commentMock(...args),
+}));
+
+vi.mock("@/(shared)/lib/pull-request/pull-request-checks", () => ({
+    fixChecksAutomatically: (...args: unknown[]) => checksMock(...args),
 }));
 
 const { handlePullRequestWebhook, parsePullRequestWebhook } = await import(
@@ -290,6 +301,7 @@ describe("handlePullRequestWebhook", () => {
             appendMock,
             settleMock,
             commentMock,
+            checksMock,
         ]) {
             mock.mockReset();
         }
@@ -389,6 +401,60 @@ describe("handlePullRequestWebhook", () => {
                 at: AT,
             },
         ]);
+    });
+
+    it("hands the card to the automatic checks fix when a check suite completes", async () => {
+        const id = seedWithPullRequest();
+
+        await handle("check_suite", checkSuitePayload("failure"));
+        await handle("issue_comment", commentPayload());
+
+        expect(checksMock).toHaveBeenCalledTimes(1);
+        expect(checksMock).toHaveBeenCalledWith(
+            board,
+            expect.objectContaining({ id }),
+            NOW
+        );
+    });
+
+    describe("a push", () => {
+        const seedEscalated = (activeRunId: string | null) => {
+            const id = seedWithPullRequest();
+            const document = cards.documents.get(id) as Record<string, unknown>;
+            cards.documents.set(id, {
+                ...document,
+                state: "waiting_input",
+                activeRunId,
+                pendingAsk: null,
+                pullRequest: {
+                    ...(document.pullRequest as Record<string, unknown>),
+                    checksAttempts: 2,
+                    checksEscalatedSha: "sha-1",
+                },
+            });
+            return id;
+        };
+
+        it("resets the attempts and releases an escalated card when no run is active", async () => {
+            const id = seedEscalated(null);
+
+            await handle("pull_request", pullRequestPayload("synchronize"));
+
+            const card = await cards.repository.findById(id);
+            expect(card?.pullRequest?.checksAttempts).toBe(0);
+            expect(card?.pullRequest?.headSha).toBe("sha-2");
+            expect(card?.state).toBe("idle");
+        });
+
+        it("keeps the attempts while a run is active, since the agent pushes during its run", async () => {
+            const id = seedEscalated("run-1");
+
+            await handle("pull_request", pullRequestPayload("synchronize"));
+
+            const card = await cards.repository.findById(id);
+            expect(card?.pullRequest?.checksAttempts).toBe(2);
+            expect(card?.state).toBe("waiting_input");
+        });
     });
 
     it("ignores an event from another installation", async () => {

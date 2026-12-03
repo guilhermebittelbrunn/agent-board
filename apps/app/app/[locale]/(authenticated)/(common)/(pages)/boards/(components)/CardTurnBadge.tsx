@@ -3,8 +3,9 @@
 import { Badge } from "@repo/design-system/components/ui/badge";
 import { displayCardState } from "@repo/kanban-contract";
 import type { CardDTO } from "@repo/sdk/src/types";
-import { ClockIcon } from "lucide-react";
+import { GitPullRequestIcon } from "lucide-react";
 import { useNow } from "@/shared/hooks/useNow";
+import { useFormatDisplayTime } from "@/shared/lib/formatDisplayDateTime";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import { CardStateBadge } from "./CardStateBadge";
 import {
@@ -13,6 +14,8 @@ import {
     needsClock,
     retryWhen,
 } from "./cardTurnStatus";
+import { TurnActorIcon } from "./TurnActorIcon";
+import { cardTurnActor } from "./turnActor";
 
 const RETRY_TICK_MS = 5000;
 
@@ -42,6 +45,7 @@ function waitingLabel(
 /** The card state told as whose move it is: the runner's, a runner yet to come, or yours. */
 export function CardTurnBadge({ card, boardsDictionary }: CardTurnBadgeProps) {
     const now = useNow(needsClock(card) ? RETRY_TICK_MS : null);
+    const formatTime = useFormatDisplayTime();
     const status = cardTurnStatus(card, now);
     const cardCopy = boardsDictionary.board.card;
     const dataAttributes = {
@@ -59,6 +63,7 @@ export function CardTurnBadge({ card, boardsDictionary }: CardTurnBadgeProps) {
                     pulse
                     variant="info"
                 >
+                    <TurnActorIcon actor={cardTurnActor(status.kind)} />
                     <span className="truncate">
                         {status.runnerName
                             ? fillMessage(cardCopy.turn.running, {
@@ -68,12 +73,23 @@ export function CardTurnBadge({ card, boardsDictionary }: CardTurnBadgeProps) {
                     </span>
                 </Badge>
             );
+        case "usage_limit":
+            return (
+                <Badge {...dataAttributes} variant="warning">
+                    <TurnActorIcon actor={cardTurnActor(status.kind)} />
+                    <span suppressHydrationWarning>
+                        {fillMessage(cardCopy.turn.usageLimit, {
+                            time: formatTime(status.resumeAt),
+                        })}
+                    </span>
+                </Badge>
+            );
         case "retry":
         case "queued":
         case "waiting_runner":
             return (
                 <Badge {...dataAttributes} variant="neutral">
-                    <ClockIcon aria-hidden />
+                    <TurnActorIcon actor={cardTurnActor(status.kind)} />
                     <span suppressHydrationWarning>
                         {waitingLabel(status, boardsDictionary)}
                     </span>
@@ -87,7 +103,15 @@ export function CardTurnBadge({ card, boardsDictionary }: CardTurnBadgeProps) {
                     dot
                     variant="warning"
                 >
+                    <TurnActorIcon actor={cardTurnActor(status.kind)} />
                     {cardCopy.turn.yourTurn}
+                </Badge>
+            );
+        case "pull_request_open":
+            return (
+                <Badge {...dataAttributes} dot variant="neutral">
+                    <GitPullRequestIcon aria-hidden />
+                    {cardCopy.turn.pullRequestOpen}
                 </Badge>
             );
         case "failed":

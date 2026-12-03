@@ -36,12 +36,18 @@ function matches(data: Data, filter: Filter): boolean {
             ? left > right
             : false;
     }
+    if (filter.op === "in") {
+        return (
+            Array.isArray(filter.value) &&
+            filter.value.map(comparable).includes(left)
+        );
+    }
     throw new Error(`fake Firestore does not support ${filter.op}`);
 }
 
 /**
  * Just enough of the Admin Firestore surface for a repository under test: documents by path,
- * equality and `>` filters, transactions and batches applied on commit. Every read and every
+ * equality, `in` and `>` filters, transactions and batches applied on commit. Every read and every
  * write is recorded, so a test can count what a call costs.
  */
 export function createFakeFirestore() {

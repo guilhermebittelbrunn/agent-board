@@ -1,4 +1,4 @@
-import type { CardPullRequest } from "@repo/kanban-contract";
+import type { CardPullRequest, CardState } from "@repo/kanban-contract";
 import { normalizeFirestoreInstant } from "@repo/shared/utils";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import type { QuerySnapshot } from "firebase-admin/firestore";
@@ -40,6 +40,8 @@ export type CardPullRequestPatch = {
     pullRequestError?: { code: string; at: Date } | null;
     /** The check that the screen shows as "checked at"; moves the board revision with the rest. */
     pullRequestSyncedAt?: Date;
+    /** Only the board's own hand-offs on the pull request stage: escalating or releasing the card. */
+    state?: Extract<CardState, "waiting_input" | "idle">;
 };
 
 export type CardMoveResult =
@@ -93,6 +95,28 @@ const boardIdOf = (data: Record<string, unknown>): string =>
 
 /** `null` when the query cannot run because its composite index is not deployed. */
 export type CardChanges = { live: CardRecord[]; removedSlugs: string[] } | null;
+
+function pullRequestPatchFields(
+    patch: CardPullRequestPatch
+): Record<string, unknown> {
+    return {
+        ...(patch.pullRequest === undefined
+            ? {}
+            : {
+                  pullRequest:
+                      patch.pullRequest === null
+                          ? null
+                          : pullRequestDocument(patch.pullRequest),
+              }),
+        ...(patch.pullRequestError === undefined
+            ? {}
+            : { pullRequestError: patch.pullRequestError }),
+        ...(patch.pullRequestSyncedAt === undefined
+            ? {}
+            : { pullRequestSyncedAt: patch.pullRequestSyncedAt }),
+        ...(patch.state === undefined ? {} : { state: patch.state }),
+    };
+}
 
 class CardRepository extends BaseRepository<CardRecord> {
     constructor() {
@@ -253,20 +277,7 @@ class CardRepository extends BaseRepository<CardRecord> {
                 return true;
             }
             transaction.update(ref, {
-                ...(patch.pullRequest === undefined
-                    ? {}
-                    : {
-                          pullRequest:
-                              patch.pullRequest === null
-                                  ? null
-                                  : pullRequestDocument(patch.pullRequest),
-                      }),
-                ...(patch.pullRequestError === undefined
-                    ? {}
-                    : { pullRequestError: patch.pullRequestError }),
-                ...(patch.pullRequestSyncedAt === undefined
-                    ? {}
-                    : { pullRequestSyncedAt: patch.pullRequestSyncedAt }),
+                ...pullRequestPatchFields(patch),
                 updatedAt: new Date(),
             });
             bumpBoardInTransaction(transaction, this.db, boardIdOf(data), {

@@ -27,26 +27,13 @@ import { RunnerList } from "../../../(components)/RunnerList";
 import { RunnerRegistrationPanel } from "../../../(components)/RunnerRegistrationPanel";
 import { ScheduledTaskSection } from "../../../(components)/ScheduledTaskSection";
 import { SettingsHelp } from "../../../(components)/SettingsHelp";
+import { useExpired } from "../../../(hooks)/useExpired";
 import { useFindBoardById } from "../../../(hooks)/useFindBoardById";
 import { useRunnerCrud } from "../../../(hooks)/useRunnerCrud";
 
 const API_URL = env.NEXT_PUBLIC_API_URL ?? "";
 
-const CLOCK_TICK_MS = 1000;
-
 type OpenRegistration = RunnerRegistrationDTO & { knownIds: string[] };
-
-function useNow(active: boolean): number {
-    const [now, setNow] = useState(() => Date.now());
-    useEffect(() => {
-        if (!active) {
-            return;
-        }
-        const timer = setInterval(() => setNow(Date.now()), CLOCK_TICK_MS);
-        return () => clearInterval(timer);
-    }, [active]);
-    return now;
-}
 
 export function BoardCredentialsClient() {
     const params = useParams<{ id: string }>();
@@ -57,9 +44,7 @@ export function BoardCredentialsClient() {
     const [runnerToRevoke, setRunnerToRevoke] = useState<RunnerDTO | null>(
         null
     );
-    const now = useNow(registration !== null);
-    const expired =
-        registration !== null && Date.parse(registration.expiresAt) <= now;
+    const expired = useExpired(registration?.expiresAt ?? null);
 
     const {
         data: board,
@@ -116,6 +101,7 @@ export function BoardCredentialsClient() {
                 center={
                     <BoardSectionNav
                         active="credentials"
+                        board={board}
                         boardId={id}
                         boardsDictionary={boardsDictionary}
                     />

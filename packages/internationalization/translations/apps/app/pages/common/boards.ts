@@ -1,5 +1,19 @@
 export const commonBoardsPageTranslations = {
     "pt-br": {
+        notFound: {
+            board: {
+                title: "Board não encontrado",
+                description:
+                    "O board não existe ou você não tem acesso ao repositório dele no GitHub.",
+                action: "Voltar aos boards",
+            },
+            card: {
+                title: "Card não encontrado",
+                description:
+                    "O card não está mais neste board ou o endereço está errado.",
+                action: "Voltar ao quadro",
+            },
+        },
         list: {
             title: "Meus boards",
             subtitle:
@@ -73,7 +87,7 @@ export const commonBoardsPageTranslations = {
                 title: "Colunas que o board vai montar",
                 backlog: {
                     title: "Tarefas",
-                    body: "Tarefas {status} de {index}",
+                    body: "Tarefas com o status {status} em {index}",
                 },
                 done: {
                     title: "Concluído",
@@ -84,6 +98,7 @@ export const commonBoardsPageTranslations = {
                 reworkTo: "Retrabalho volta para {column}",
                 prComment: "Cada comentário roda {command}",
                 prConflict: "Conflito com a base roda {command}",
+                prChecks: "CI vermelho na PR roda {command}",
                 stageError: "Esta etapa tem um erro",
                 untitledStage: "Etapa sem título",
             },
@@ -100,6 +115,11 @@ export const commonBoardsPageTranslations = {
                 protectedBranches: "Branches protegidas",
                 setup: "Preparo do ambiente",
                 none: "—",
+                sandbox: "Sandbox das sessões",
+                sandboxOff: "Desligado",
+                sandboxOnNone: "Ligado",
+                sandboxOnOne: "Ligado · 1 domínio extra",
+                sandboxOn: "Ligado · {count} domínios extras",
             },
             footer: {
                 cancel: "Cancelar",
@@ -122,6 +142,7 @@ export const commonBoardsPageTranslations = {
             discoveries: "Descobertas",
             settings: "Configuração",
             members: "Membros",
+            activity: "Atividade",
             credentials: "Minhas credenciais",
         },
         detailMode: {
@@ -187,7 +208,7 @@ export const commonBoardsPageTranslations = {
                 tasksHint: "Tarefas aprovadas, na ordem do board",
                 notReadyHint: "Tarefas fora da fila de Tarefas",
                 done: "Concluído",
-                doneHint: "Terminados",
+                doneHint: "Depois do merge",
                 removedStage: "Etapa removida",
                 removedStageHint: "Etapa que saiu do board.yml",
                 countOne: "1 card",
@@ -196,7 +217,7 @@ export const commonBoardsPageTranslations = {
                     drafts: "Nenhum rascunho. Use Nova tarefa para descrever o que você quer construir.",
                     tasks: "As tarefas aprovadas aparecem aqui, na ordem do backlog.",
                     firstStage: "Arraste um card de Tarefas para cá.",
-                    other: "Nenhum card",
+                    other: "Os cards chegam aqui quando a etapa anterior termina.",
                 },
             },
             emptyBacklog: {
@@ -267,12 +288,14 @@ export const commonBoardsPageTranslations = {
                 orphan: "Tarefa removida",
                 doneBySync: "Entregue no repositório",
                 cycleBadge: "Ciclo",
+                cycleBadgePending: "Ciclo · na fila",
                 cover: "Print mais recente de {title}",
                 reworkLoop: "Volta {loop} de {max}",
                 retryAttempt: "Tentativa {attempt} de {max}",
                 triggered: "{title}: {column} disparada.",
                 queued: "{title} entrou na fila de {column}.",
                 stopped: "{title}: execução parada.",
+                startedNow: "{title} vai rodar agora.",
                 runReason: {
                     timeout: "O agente não respondeu em {minutes} min.",
                     turnLimit: "A sessão passou do limite de {turns} turnos.",
@@ -290,8 +313,11 @@ export const commonBoardsPageTranslations = {
                         "A tarefa agendada de {column} recusou o disparo. Troque o token em Minhas credenciais.",
                     cloudRateLimited:
                         "A tarefa agendada de {column} passou do limite de disparos por hora. Rode de novo mais tarde.",
+                    usageLimited:
+                        "O limite de uso do Claude não voltou depois da espera. Rode de novo quando ele voltar.",
+                    sandboxUnavailable:
+                        "Esta máquina não roda o sandbox que o board pede. Veja o motivo na linha do tempo e rode de novo.",
                     awaitingApproval: "Plano pronto · aguarda sua aprovação",
-                    awaitingMerge: "Aguardando o merge",
                 },
                 pullRequest: {
                     open: "PR #{number}",
@@ -309,6 +335,10 @@ export const commonBoardsPageTranslations = {
                     stopAria: "Parar: {title}",
                     approve: "Aprovar e seguir",
                     approveAria: "Aprovar e seguir: {title}",
+                    runNow: "Rodar agora",
+                    runNowAria: "Rodar agora: {title}",
+                    cancelWait: "Cancelar espera",
+                    cancelWaitAria: "Cancelar espera: {title}",
                 },
                 states: {
                     idle: "Parado",
@@ -321,9 +351,11 @@ export const commonBoardsPageTranslations = {
                     running: "Rodando em {runner}",
                     waitingRunner: "Esperando runner",
                     retry: "Nova tentativa {when}",
+                    usageLimit: "Limite do Claude · volta às {time}",
                     inSeconds: "em {seconds} s",
                     inMinutes: "em {minutes} min",
                     yourTurn: "Sua vez",
+                    pullRequestOpen: "PR aberta",
                 },
             },
         },
@@ -427,6 +459,8 @@ export const commonBoardsPageTranslations = {
             branch: "Branch do card",
             limit: "Limite",
             turns: "{count} turnos",
+            cyclePending:
+                "Esta tarefa está na fila de um ciclo. Rodar agora tira ela do fluxo do ciclo: quando chegar a vez dela, o ciclo dispara a primeira etapa de novo ou conta a tarefa como falha.",
             wipFull:
                 "A coluna {column} já tem o máximo de cards rodando ({wip}). O card entra na fila e começa quando uma vaga abrir.",
             fakeExecutor: "Executor de teste: o resultado é simulado.",
@@ -444,7 +478,7 @@ export const commonBoardsPageTranslations = {
                 description:
                     "Um ciclo leva as tarefas escolhidas da Análise até Testando ou até a PR, sem parar para perguntar. As decisões que o agente tomar sozinho ficam anotadas no ciclo.",
                 newCycle: "Novo ciclo",
-                empty: "Nenhum ciclo ainda.",
+                empty: "Nenhum ciclo ainda. Use Novo ciclo para escolher as tarefas.",
                 specsCount: "{count} tarefas",
                 specsCountOne: "1 tarefa",
                 columns: {
@@ -458,7 +492,7 @@ export const commonBoardsPageTranslations = {
             status: {
                 queued: "Na fila",
                 running: "Rodando",
-                finished: "Terminado",
+                finished: "Concluído",
                 stopped: "Parado",
             },
             endReason: {
@@ -467,13 +501,13 @@ export const commonBoardsPageTranslations = {
                 item_failed: "Parou porque uma tarefa falhou.",
             },
             itemStatus: {
-                pending: "aguardando a vez",
-                running: "rodando",
-                done: "pronta",
-                waiting_input: "aguardando você",
-                failed: "falhou",
-                skipped: "pulada",
-                stopped: "parada",
+                pending: "Aguardando a vez",
+                running: "Rodando",
+                done: "Pronta",
+                waiting_input: "Aguardando você",
+                failed: "Falhou",
+                skipped: "Pulada",
+                stopped: "Parada",
             },
             until: {
                 testing: "até Testando",
@@ -492,7 +526,7 @@ export const commonBoardsPageTranslations = {
                 viewCurrent: "Ver ciclo atual",
                 specs: {
                     title: "Tarefas do ciclo",
-                    hint: "Toque para escolher. O ciclo segue a ordem em que você escolheu.",
+                    hint: "Escolha as tarefas na ordem em que devem rodar.",
                     empty: "Nenhuma tarefa pronta em Tarefas. Só entram tarefas aprovadas que não estão rodando nem em outro ciclo.",
                     position: "{position}ª no ciclo",
                 },
@@ -516,6 +550,7 @@ export const commonBoardsPageTranslations = {
                 footer: "Roda nos seus runners. As PRs abrem como o board.yml manda; o merge é seu.",
                 submit: "Iniciar ciclo com {count} tarefas",
                 submitOne: "Iniciar ciclo com 1 tarefa",
+                submitNone: "Escolha ao menos uma tarefa",
                 cancel: "Cancelar",
                 created: "Ciclo iniciado.",
                 queued: "Ciclo na fila.",
@@ -696,6 +731,8 @@ export const commonBoardsPageTranslations = {
                     turn_limit: "A sessão passou do limite de turnos.",
                     agent: "O agente encerrou sem concluir.",
                     stopped: "A descoberta foi parada.",
+                    usage_limited:
+                        "A assinatura do Claude chegou ao limite de uso. Comece a descoberta de novo depois que ele voltar.",
                     dispatch_failed:
                         "O board não conseguiu entregar a descoberta ao runner.",
                     no_credential:
@@ -706,6 +743,8 @@ export const commonBoardsPageTranslations = {
                         "A tarefa agendada recusou o disparo. Troque o token em Minhas credenciais.",
                     cloud_rate_limited:
                         "A tarefa agendada passou do limite de disparos por hora. Rode de novo mais tarde.",
+                    sandbox_unavailable:
+                        "A máquina do runner não roda o sandbox que o board pede. Veja o motivo e comece de novo.",
                 },
                 decided: "Já decididas",
                 hideStarted: "Ocultar tarefas já iniciadas",
@@ -772,12 +811,19 @@ export const commonBoardsPageTranslations = {
                 retry: "Nova tentativa de {column} {when}. Um runner seu pega a etapa quando chegar a hora.",
                 retryOffline:
                     "Nova tentativa de {column} {when}, mas nenhum runner seu está online. Inicie um no terminal:",
+                usageLimit:
+                    "O limite de uso do Claude acabou. {column} roda de novo sozinha em {when}, e isso não conta como tentativa. Se o limite já voltou, use Rodar agora.",
+                usageLimitOffline:
+                    "O limite de uso do Claude acabou. {column} roda de novo em {when}, mas nenhum runner seu está online. Inicie um no terminal:",
                 answer: "Sua vez: o agente fez perguntas. Responda abaixo para a etapa continuar.",
                 failed: "Sua vez: {column} falhou. Veja o motivo e rode de novo quando estiver pronto.",
                 rerun: "Sua vez: a etapa parou esperando você. Rode de novo para continuar.",
+                checks: "Sua vez: os checks da PR continuam falhando depois das correções automáticas. Veja na linha do tempo quais falharam, corrija e dê push; o push zera a contagem.",
                 approve:
                     "Sua vez: {column} terminou. Revise o resultado e aprove para seguir para {next}.",
                 merge: "Sua vez: a pull request está pronta. Revise e faça o merge.",
+                pullRequestOpen:
+                    "A PR está aberta e espera os checks e o merge. O card vai para Concluído depois do merge.",
                 none: "Nada pendente agora.",
                 unknownStage: "a etapa",
             },
@@ -953,6 +999,16 @@ export const commonBoardsPageTranslations = {
                     artifact: "Artefato",
                     report: "Relatório da etapa",
                     comment: "Comentário",
+                    action: "Ação",
+                },
+                actions: {
+                    move: "{login} moveu para {lane}",
+                    trigger: "{login} disparou a etapa",
+                    rerun: "{login} rodou a etapa de novo",
+                    approve_stage: "{login} aprovou a etapa",
+                    stop: "{login} parou a etapa",
+                    approve_spec: "{login} aprovou a tarefa",
+                    discard_spec: "{login} descartou a tarefa",
                 },
                 outcomes: {
                     success: "Concluída",
@@ -981,6 +1037,57 @@ export const commonBoardsPageTranslations = {
                     unavailable:
                         "O link do print expirou. Recarregue a página.",
                 },
+            },
+        },
+        activity: {
+            title: "Atividade",
+            subtitle:
+                "Mudanças de configuração, membros, credenciais e recargas do board.yml. Cada registro fica guardado por {days} dias.",
+            loadError: "Não foi possível carregar a atividade.",
+            loadMore: "Carregar mais",
+            listLabel: "Registros de atividade",
+            empty: {
+                title: "Nenhuma mudança registrada",
+                body: "Quando alguém mudar a configuração, os membros ou as credenciais deste board, aparece aqui.",
+            },
+            kinds: {
+                stage_settings: "{login} mudou a configuração das etapas",
+                flow_settings: "{login} mudou o fluxo do board",
+                discovery_settings_on:
+                    "{login} ligou a busca na web das descobertas",
+                discovery_settings_off:
+                    "{login} desligou a busca na web das descobertas",
+                config_reload: "{login} recarregou o board.yml ({sha})",
+                member_invite: "{login} convidou {member} como {role}",
+                member_role:
+                    "{login} mudou o papel de {member}: {before} → {after}",
+                member_remove: "{login} removeu {member} ({role})",
+                member_cancel_invite: "{login} cancelou o convite de {member}",
+                credential_save: "{login} salvou a tarefa agendada de {column}",
+                credential_remove:
+                    "{login} removeu a tarefa agendada de {column}",
+                spec_discard: '{login} descartou a tarefa "{title}"',
+                unknown:
+                    "{login} fez uma mudança que esta versão não sabe mostrar",
+            },
+            fields: {
+                wipLimit: "Limite de WIP de {column}",
+                approvalGate: "Aprovação antes de {column}",
+                maxStageRetries: "Novas tentativas por etapa",
+                autoResolveConflicts: "Resolver conflitos sozinho",
+                change: "{field}: {before} → {after}",
+            },
+            values: {
+                noLimit: "sem limite",
+                fromYml: "o valor do board.yml",
+                on: "ligado",
+                off: "desligado",
+            },
+            reload: {
+                added: "Etapas adicionadas: {stages}",
+                removed: "Etapas removidas: {stages}",
+                changed: "Etapas alteradas: {stages}",
+                moved: "A ordem das colunas mudou",
             },
         },
         members: {
@@ -1103,6 +1210,13 @@ export const commonBoardsPageTranslations = {
             reload: "Recarregar configuração",
             sourceTitle: "Arquivo do board",
             stagesTitle: "Etapas",
+            sandbox: {
+                title: "Sandbox das sessões",
+                status: "Situação",
+                on: "Ligado",
+                off: "Desligado",
+                domains: "Domínios liberados além dos padrões",
+            },
             loadError: "Não foi possível carregar o board.",
             table: {
                 column: "Coluna",
@@ -1158,6 +1272,10 @@ export const commonBoardsPageTranslations = {
                 stages: {
                     short: "Cada coluna é uma etapa do board.yml.",
                     full: "Cada coluna é uma etapa do board.yml: o comando, o agente, o modelo e para onde o card volta no retrabalho. Para mudar, edite o arquivo e recarregue.",
+                },
+                sandbox: {
+                    short: "O sandbox limita o que os comandos do agente acessam.",
+                    full: "Ligado, os comandos do agente só escrevem no worktree e só acessam GitHub, o registro do npm, o board e os domínios do board.yml. Desligado, só as ferramentas de leitura do agente ficam proibidas de abrir a pasta de credenciais do runner e ~/.ssh; ligado, o sistema bloqueia qualquer leitura delas. Para mudar, edite o bloco sandbox do board.yml e recarregue.",
                 },
                 stageSettings: {
                     short: "Estes valores ficam salvos no board.",
@@ -1231,6 +1349,7 @@ export const commonBoardsPageTranslations = {
                     onRework: "retrabalho",
                     onPrComment: "comentário de PR",
                     onConflict: "conflito de PR",
+                    onChecksFailed: "CI vermelho da PR",
                     pullRequest: "abertura da PR",
                 },
             },
@@ -1267,6 +1386,27 @@ export const commonBoardsPageTranslations = {
                     "O terminal do runner mostra este mesmo id em cada linha.",
                 revoke: "Revogar",
                 revokeAria: "Revogar o runner {name} (id {id})",
+                health: {
+                    ready: "Pronto",
+                    blocked: "Não pronto",
+                    unknown:
+                        "Esta versão do runner não informa se está pronta. Atualize com pnpm --filter runner install-bin.",
+                    loginInteractiveUndated:
+                        "Login interativo do Claude, que termina em poucos dias. Para o runner como serviço, gere um token de longa duração com claude setup-token.",
+                    issues: {
+                        claude_missing:
+                            "Claude Code não encontrado no PATH do runner.",
+                        login_invalid:
+                            "Sem login válido do Claude Code. O board não manda etapas para este runner até você entrar de novo com claude auth login ou configurar um token com claude setup-token.",
+                        login_interactive:
+                            "Login interativo do Claude, válido no máximo até {date}. Para o runner como serviço, gere um token de longa duração com claude setup-token.",
+                        git_missing: "git não encontrado no PATH do runner.",
+                        gh_missing:
+                            "GitHub CLI (gh) não encontrado no PATH do runner.",
+                        gh_unauthenticated:
+                            "GitHub CLI (gh) sem login. Rode gh auth login.",
+                    },
+                },
             },
             register: {
                 title: "Ligar um runner nesta máquina",

@@ -2,6 +2,7 @@ import {
     RUN_HEARTBEAT_LOST_MS,
     RUNNER_CLAIM_GRACE_MS,
     RUNNER_ONLINE_WINDOW_MS,
+    runnerHealthBlocksWork,
 } from "@repo/kanban-contract";
 import type { RunRecord } from "@/(shared)/mappers/run.mapper";
 import type { RunnerRecord } from "@/(shared)/mappers/runner.mapper";
@@ -16,12 +17,55 @@ export function isRunnerOnline(
     );
 }
 
+/** Online and able to run a stage: a runner without a Claude Code login is left out. */
+export function isRunnerAvailable(
+    runner: Pick<RunnerRecord, "lastSeenAt" | "deletedAt" | "health">,
+    now: Date
+): boolean {
+    return (
+        isRunnerOnline(runner, now) &&
+        !runnerHealthBlocksWork(runner.health, now)
+    );
+}
+
 /** Before its retry time a run is not claimed, and the claim grace only counts from then. */
 const waitsUntil = (run: Pick<RunRecord, "startedAt" | "notBefore">): number =>
     Math.max(
         run.startedAt === null ? 0 : Date.parse(run.startedAt),
         run.notBefore === null ? 0 : Date.parse(run.notBefore)
     );
+
+/** The hold still in force on this runner, if any. */
+export function activeUsageHold(
+    runner: Pick<RunnerRecord, "usageLimitedUntil">,
+    now: Date
+): Date | null {
+    if (runner.usageLimitedUntil === null) {
+        return null;
+    }
+    const until = Date.parse(runner.usageLimitedUntil);
+    return until > now.getTime() ? new Date(until) : null;
+}
+
+/**
+ * A run that would start before the hold ends starts when it ends instead, and keeps its whole
+ * stage time: the deadline moves by the same amount. `null` when it already waits past the hold.
+ */
+export function deferForUsageHold(
+    run: Pick<RunRecord, "startedAt" | "notBefore" | "deadlineAt">,
+    hold: Date
+): { notBefore: Date; deadlineAt: Date } | null {
+    const waitsFrom = waitsUntil(run);
+    if (run.deadlineAt === null || waitsFrom >= hold.getTime()) {
+        return null;
+    }
+    return {
+        notBefore: hold,
+        deadlineAt: new Date(
+            Date.parse(run.deadlineAt) + hold.getTime() - waitsFrom
+        ),
+    };
+}
 
 /**
  * The oldest local run this runner may take: started, unclaimed, still inside its deadline,

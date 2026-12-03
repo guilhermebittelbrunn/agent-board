@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { HookFormTextarea } from "@repo/design-system/components/form/hookform";
+import { HookFormTextarea } from "@repo/design-system/components/form/hookform/hookformTextarea";
 import { Button } from "@repo/design-system/components/ui/button";
 import {
     Dialog,
@@ -52,6 +52,7 @@ type NewSpecDialogProps = {
     boardsDictionary: BoardsDictionary;
     onOpenChange: (open: boolean) => void;
     onCreated: (slug: string) => void;
+    onCloseAutoFocus?: (event: Event) => void;
 };
 
 const DRAFT_SAVE_DELAY_MS = 300;
@@ -100,6 +101,7 @@ export function NewSpecDialog({
     boardsDictionary,
     onOpenChange,
     onCreated,
+    onCloseAutoFocus,
 }: NewSpecDialogProps) {
     const { dictionary, locale } = getDictionary();
     const newSpecCopy = boardsDictionary.drafts.newSpec;
@@ -260,7 +262,10 @@ export function NewSpecDialog({
             }}
             open={open}
         >
-            <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
+            <DialogContent
+                className="max-h-[90dvh] overflow-y-auto sm:max-w-xl"
+                onCloseAutoFocus={onCloseAutoFocus}
+            >
                 <DialogHeader>
                     <DialogTitle>{newSpecCopy.title}</DialogTitle>
                     <DialogDescription>

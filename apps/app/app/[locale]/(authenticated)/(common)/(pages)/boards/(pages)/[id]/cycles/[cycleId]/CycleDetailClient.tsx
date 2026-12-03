@@ -7,6 +7,7 @@ import type { BoardViewDTO, CycleDetailDTO } from "@repo/sdk/src/types";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { Container } from "@/shared/components/ui/Container";
+import { EmptyState } from "@/shared/components/ui/EmptyState";
 import { Header } from "@/shared/components/ui/Header";
 import { COMMON_ROUTES } from "../../../../../../paths";
 import type { BoardsDictionary } from "../../../../(components)/boardConfigIssueMessage";
@@ -54,8 +55,15 @@ function CycleConversation({
             <CycleActivity
                 activity={detail.activity}
                 boardsDictionary={boardsDictionary}
+                cards={detail.cards}
                 config={board.config}
                 cycle={detail.cycle}
+                links={{
+                    owner: board.repository.owner,
+                    name: board.repository.name,
+                    ref: board.config.baseBranch,
+                    documentPath: "",
+                }}
                 placement={embedded ? "stacked" : "aside"}
             />
         </div>
@@ -112,9 +120,9 @@ export function CycleDetailClient({ embedded }: CycleDetailClientProps = {}) {
                     onStop={() => setIsStopOpen(true)}
                 />
                 {detail.cycle.status === "queued" ? (
-                    <p className="rounded-lg border border-dashed px-4 py-3 text-muted-foreground text-sm">
-                        {cyclesCopy.detail.progress.queuedHint}
-                    </p>
+                    <EmptyState
+                        description={cyclesCopy.detail.progress.queuedHint}
+                    />
                 ) : (
                     <CycleProgressTable
                         boardsDictionary={boardsDictionary}

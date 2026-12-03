@@ -28,6 +28,7 @@ export const jobFixture = (overrides: Partial<RunnerJob> = {}): RunnerJob => ({
     runToken: `kbr_run1_${SECRET}`,
     cycleId: null,
     discovery: null,
+    sandbox: { enabled: false, allowedDomains: [] },
     ...overrides,
 });
 

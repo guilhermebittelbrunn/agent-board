@@ -145,6 +145,7 @@ export function DiscoveryDetailClient({
                 center={
                     <BoardSectionNav
                         active="discoveries"
+                        board={board}
                         boardId={id}
                         boardsDictionary={boardsDictionary}
                     />

@@ -1,6 +1,6 @@
 # Plano: busca no board com atalho de teclado
 
-Spec de origem: [`specs/features/adicionar-uma-barra-de-pesquisa.md`](../../../../specs/features/adicionar-uma-barra-de-pesquisa.md),
+Spec de origem: [`spec.md`](../spec.md),
 aprovada no board. O problema, o corte de MVP, o "Fora do corte" e as quatro respostas da spec são decisão de
 produto e este plano não os reabre. Ele responde o **como**. A análise rodou em modo board dentro de um ciclo,
 sem ninguém no teclado: as decisões técnicas seguiram a escada `.claude/cycle-policy.md` → spec → padrão do repo →

@@ -78,6 +78,39 @@ describe("BoardSectionNav compact menu", () => {
     });
 });
 
+describe("BoardSectionNav activity tab", () => {
+    it("hides the Activity tab from who may not read it", () => {
+        render(
+            <BoardSectionNav
+                active="board"
+                board={{ access: { effectiveRole: "viewer" } } as never}
+                boardId="board-1"
+                boardsDictionary={boardsDictionary}
+            />
+        );
+
+        expect(screen.queryByText(boardsDictionary.nav.activity)).toBeNull();
+        expect(screen.getAllByRole("link")).toHaveLength(SECTION_COUNT);
+    });
+
+    it("shows the Activity tab with its link to who may read it", () => {
+        render(
+            <BoardSectionNav
+                active="activity"
+                board={{ access: { effectiveRole: "owner" } } as never}
+                boardId="board-1"
+                boardsDictionary={boardsDictionary}
+            />
+        );
+
+        const tab = screen
+            .getAllByRole("link")
+            .find((link) => link.textContent === boardsDictionary.nav.activity);
+        expect(tab?.getAttribute("href")).toContain("board-1/activity");
+        expect(tab?.getAttribute("aria-current")).toBe("page");
+    });
+});
+
 describe("Header", () => {
     it("renders the center slot between the breadcrumb and the side element", () => {
         render(

@@ -3,6 +3,7 @@
 import { isDiscoveryLive } from "@repo/kanban-contract";
 import type { DiscoveryDTO } from "@repo/sdk/src/types";
 import Link from "next/link";
+import { EmptyState } from "@/shared/components/ui/EmptyState";
 import { useFormatDisplayDateTime } from "@/shared/lib/formatDisplayDateTime";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import { DiscoveryStatusBadge } from "./DiscoveryStatusBadge";
@@ -41,9 +42,7 @@ export function DiscoveryHistory({
         <section className="flex flex-col gap-3">
             <h2 className="font-semibold text-base">{copy.history.title}</h2>
             {discoveries.length === 0 ? (
-                <p className="rounded-lg border border-dashed px-4 py-3 text-muted-foreground text-sm">
-                    {copy.history.empty}
-                </p>
+                <EmptyState description={copy.history.empty} />
             ) : (
                 <ul className="flex flex-col gap-2">
                     {discoveries.map((discovery) => {

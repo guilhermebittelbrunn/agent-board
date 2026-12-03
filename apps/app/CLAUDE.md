@@ -25,6 +25,14 @@ Regras de escopo para a aplicação do usuário (landing pública, telas do boar
 - No **mesmo ficheiro** do hook, exporte sempre uma função imperativa (`fetchBoardMembers`, `findBoardById`, …) que chama o `apiClient`/SDK. Se faltarem parâmetros obrigatórios, essa função pode devolver `undefined`; o `useQuery` correspondente deve usar `enabled` coerente com esses parâmetros.
 - Em CRUDs, mutations de **toggle de `enabled`** só atualizam cache (`setQueryData` na lista e na query por id, fazendo merge de `enabled` quando a API devolve só `{ id }`), **sem** `invalidateQueries`, salvo regra explícita do produto.
 
+## Estado de interface (Zustand)
+
+- Store só para estado de interface que mais de um componente lê ou escreve e que muda com frequência: arraste, diálogo aberto, anúncio para leitor de tela, busca aberta. Dado do servidor, cache e otimismo ficam no React Query; estado de um componente só fica em `useState`.
+- Uma store por feature, em `(stores)/` ao lado de `(hooks)/` e `(components)/` (ex.: `boards/(stores)/boardDragStore.ts`, hook `useBoardDragStore`). Store usada por mais de uma feature vai para `shared/stores/`. Nada de store global do app.
+- Leitura sempre por seletor: `useBoardDragStore((state) => state.dropColumnId === columnId)`. Seletor que devolve objeto ou array usa `useShallow`. Valor que só um handler usa sai de `useXStore.getState()` dentro do handler, sem assinatura.
+- Store de board volta ao inicial com `reset()` no cleanup de um efeito do componente que monta a tela, para o estado de um board não aparecer em outro.
+- Store que nasce vazia pode ser `create()` no módulo. Store que recebe valor do servidor usa `createStore` dentro de um provider (`useState(() => createStore(...))`), para não compartilhar estado entre requisições no SSR (ex.: `boardSearchStore.tsx`). No teste, zere com `useXStore.setState(useXStore.getInitialState(), true)` no `beforeEach`; sem middleware (`persist`, `devtools`).
+
 ## Tabelas e listas
 
 - Busca em memória sobre `dataSource` + botão de atualizar: use o **`Table`** do design system com `searchFields`, `onRefresh` e `refreshLoading` em vez de duplicar toolbar + `useMemo` filter em cada página.
@@ -94,6 +102,7 @@ Regras de escopo para a aplicação do usuário (landing pública, telas do boar
 ## 404
 
 - UI de rota não encontrada: **`NotFoundPage`** (RSC) + `app/not-found.tsx` (não há `not-found` sob `[locale]`); textos em `apps.app.pages.common.notFound`; botão "início" com `href` resolvido no servidor (`resolveNotFoundHomePath`: com sessão → `/{locale}/boards`, sem sessão → `/{locale}`).
+- Recurso inexistente dentro do board: a página chama `notFoundIfMissing(queryClient, ...keys)` (`lib/server/notFoundIfMissing.ts`) depois do prefetch. Ele lê o erro que já está no cache e chama `notFound()` quando a API respondeu 404, sem requisição a mais; 500 continua no `LoadErrorState`. O segmento tem `not-found.tsx` próprio (`boards/(pages)/[id]/not-found.tsx` e `.../cards/[slug]/not-found.tsx`) com `NotFoundPage embedded` e a ação de volta ao pai; ciclo e descoberta caem no do board.
 
 ## Validação visual
 

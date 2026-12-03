@@ -17,6 +17,7 @@ import { handleClientError } from "@repo/shared/utils/helpers/handleClientError"
 import { useQueryClient } from "@tanstack/react-query";
 import { GitBranch } from "lucide-react";
 import { type ReactNode, useEffect, useRef } from "react";
+import { EmptyState } from "@/shared/components/ui/EmptyState";
 import { LoadErrorState } from "@/shared/components/ui/LoadErrorState";
 import { useFormatDisplayDateTime } from "@/shared/lib/formatDisplayDateTime";
 import { queryKeys } from "@/shared/lib/queryKeys";
@@ -29,6 +30,8 @@ import { type CardRunCommand, CardRunControls } from "./CardRunControls";
 import { draftStatusBadge } from "./draftCardStatus";
 import { ApproveSpecButton, DiscardDraftButton } from "./SpecDraftActions";
 import { SpecMarkdown } from "./SpecMarkdown";
+import { TurnActorIcon } from "./TurnActorIcon";
+import { draftTurnActor } from "./turnActor";
 
 type SpecDraftDetailProps = {
     board: BoardViewDTO;
@@ -97,11 +100,11 @@ function DraftSpecPanel({
         );
     } else if (spec?.content == null) {
         body = (
-            <p className="rounded-md border border-border border-dashed p-4 text-muted-foreground text-sm">
-                {fillMessage(detailCopy.draftMissing, {
+            <EmptyState
+                description={fillMessage(detailCopy.draftMissing, {
                     branch: card.branch ?? "",
                 })}
-            </p>
+            />
         );
     } else {
         body = (
@@ -163,7 +166,8 @@ export function SpecDraftDetail({
         (event) =>
             event.type === "question" && event.stageKey === SPEC_STAGE_KEY
     ).length;
-    const badge = draftStatusBadge(draftStatus(card), boardsDictionary);
+    const status = draftStatus(card);
+    const badge = draftStatusBadge(status, boardsDictionary);
 
     return (
         <div className="flex w-full min-w-0 flex-col gap-6">
@@ -172,6 +176,7 @@ export function SpecDraftDetail({
                     <div className="flex min-w-0 flex-col gap-1.5">
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm">
                             <Badge dot variant={badge.variant}>
+                                <TurnActorIcon actor={draftTurnActor(status)} />
                                 {badge.label}
                             </Badge>
                             <span className="text-muted-foreground">

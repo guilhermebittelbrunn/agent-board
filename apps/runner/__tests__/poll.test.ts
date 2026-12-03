@@ -1,14 +1,19 @@
+import type { RunnerHealth } from "@repo/kanban-contract";
 import { describe, expect, it, vi } from "vitest";
 import { ApiError, type RunnerApi } from "../src/api.ts";
+import type { HealthMonitor } from "../src/health.ts";
 import {
     failureBackoff,
     failureMessage,
     IDLE_AFTER_MS,
     IDLE_POLL_MS,
+    lowDiskMessage,
+    MIN_FREE_DISK_BYTES,
     nextIdleWait,
     POLL_MS,
     pollForWork,
 } from "../src/poll.ts";
+import { jobFixture } from "./fixtures.ts";
 
 const UNAUTHORIZED = 401;
 const POLLS_BEFORE_CTRL_C = 3;
@@ -77,6 +82,75 @@ describe("pollForWork", () => {
 
         await pollForWork(options(api, controller.signal));
         expect(polls).toBe(2);
+    });
+});
+
+const blockedHealth = (): RunnerHealth => ({
+    claude: { installed: true, version: "2.1.321" },
+    login: { status: "invalid", kind: "none", expiresAt: null },
+    git: { installed: true, version: "git" },
+    gh: { installed: true, authenticated: true },
+    node: { version: "v22" },
+});
+
+describe("pollForWork with a health monitor", () => {
+    it("asks the monitor before every claim", async () => {
+        const controller = new AbortController();
+        const refreshIfDue = vi.fn(() => Promise.resolve(blockedHealth()));
+        const monitor: HealthMonitor = {
+            current: () => null,
+            refreshIfDue,
+        };
+        let polls = 0;
+        const api = apiWith(() => {
+            polls += 1;
+            if (polls === 2) {
+                controller.abort();
+            }
+            return Promise.resolve({ job: null });
+        });
+
+        await pollForWork({
+            ...options(api, controller.signal),
+            health: monitor,
+        });
+
+        expect(refreshIfDue).toHaveBeenCalledTimes(2);
+    });
+
+    it("hands a job received while blocked to runJob with the reason, which closes it as failed", async () => {
+        const controller = new AbortController();
+        const tool = vi.fn((_token: string, _name: string, _input: unknown) =>
+            Promise.resolve({})
+        );
+        const finish = vi.fn(() => Promise.resolve({ recorded: true }));
+        const api: RunnerApi = {
+            claim: vi
+                .fn()
+                .mockResolvedValueOnce({ job: jobFixture() })
+                .mockImplementation(() => {
+                    controller.abort();
+                    return Promise.resolve({ job: null });
+                }),
+            heartbeat: vi.fn(),
+            finish,
+            tool,
+        };
+
+        await pollForWork({
+            ...options(api, controller.signal),
+            health: {
+                current: () => blockedHealth(),
+                refreshIfDue: () => Promise.resolve(blockedHealth()),
+            },
+        });
+
+        const closing = tool.mock.calls.find(
+            ([, name]) => name === "complete_stage"
+        );
+        expect(closing?.[2]).toMatchObject({ outcome: "failed" });
+        expect(JSON.stringify(closing?.[2])).toContain("claude auth login");
+        expect(finish).toHaveBeenCalledTimes(1);
     });
 });
 
@@ -174,5 +248,70 @@ describe("poll intervals", () => {
         expect(lines).toEqual([
             "cota do Firestore esgotada; nova tentativa em 60 s",
         ]);
+    });
+
+    it("does not claim while the disk is nearly full, and claims again once space is freed", async () => {
+        const controller = new AbortController();
+        const lines: string[] = [];
+        const waits: number[] = [];
+        const LOW_DISK_CHECKS = 2;
+        let checks = 0;
+        const claim = vi.fn(() => {
+            controller.abort();
+            return Promise.resolve({ job: null });
+        });
+
+        await pollForWork({
+            ...options(apiWith(claim), controller.signal),
+            log: (line: string) => {
+                lines.push(line);
+            },
+            sleep: (ms) => {
+                waits.push(ms);
+                return Promise.resolve();
+            },
+            freeDiskBytes: () => {
+                checks += 1;
+                return Promise.resolve(
+                    checks <= LOW_DISK_CHECKS ? 0 : MIN_FREE_DISK_BYTES
+                );
+            },
+        });
+
+        expect(claim).toHaveBeenCalledTimes(1);
+        expect(waits.slice(0, LOW_DISK_CHECKS)).toEqual([
+            IDLE_POLL_MS,
+            IDLE_POLL_MS,
+        ]);
+        expect(lines).toEqual([
+            lowDiskMessage("/nowhere", 0, MIN_FREE_DISK_BYTES),
+            "espaço em disco liberado; voltando a buscar trabalho",
+        ]);
+    });
+
+    it("says how much is free and the minimum it waits for", () => {
+        const HALF_GIB = 536_870_912;
+        expect(lowDiskMessage("/runner", HALF_GIB, MIN_FREE_DISK_BYTES)).toBe(
+            "pouco espaço em disco: 0.5 GiB livres em /runner, abaixo de 5.0 GiB; o runner não pega trabalho até liberar espaço"
+        );
+    });
+
+    it("never reads the disk when the minimum is 0", async () => {
+        const controller = new AbortController();
+        const freeDiskBytes = vi.fn(() => Promise.resolve(0));
+        const claim = vi.fn(() => {
+            controller.abort();
+            return Promise.resolve({ job: null });
+        });
+
+        await pollForWork({
+            ...options(apiWith(claim), controller.signal),
+            minFreeDiskBytes: 0,
+            freeDiskBytes,
+            sleep: () => Promise.resolve(),
+        });
+
+        expect(freeDiskBytes).not.toHaveBeenCalled();
+        expect(claim).toHaveBeenCalledTimes(1);
     });
 });

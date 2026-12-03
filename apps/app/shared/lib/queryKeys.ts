@@ -23,6 +23,8 @@ export const queryKeys = {
             [...queryKeys.boards.all, "preview", repository] as const,
         members: (id: string) =>
             [...queryKeys.boards.all, "members", id] as const,
+        activity: (id: string) =>
+            [...queryKeys.boards.all, "activity", id] as const,
         credentials: (id: string) =>
             [...queryKeys.boards.all, "credentials", id] as const,
         cards: (id: string) => [...queryKeys.boards.all, "cards", id] as const,
@@ -56,6 +58,10 @@ export const queryKeys = {
         list: () => [...queryKeys.notifications.all, "list"] as const,
         unreadCount: () =>
             [...queryKeys.notifications.all, "unreadCount"] as const,
+    },
+    pushSubscriptions: {
+        all: ["pushSubscriptions"] as const,
+        list: () => [...queryKeys.pushSubscriptions.all, "list"] as const,
     },
     runners: {
         all: ["runners"] as const,

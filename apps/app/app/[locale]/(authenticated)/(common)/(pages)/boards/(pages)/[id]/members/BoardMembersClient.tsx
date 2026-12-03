@@ -83,6 +83,7 @@ export function BoardMembersClient() {
                 center={
                     <BoardSectionNav
                         active="members"
+                        board={board}
                         boardId={id}
                         boardsDictionary={boardsDictionary}
                     />

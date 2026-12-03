@@ -42,7 +42,7 @@ A permissão de um membro vem de `GET /repos/{owner}/{repo}/collaborators/{usern
 | Papel | O que pode fazer | Exige no GitHub |
 |-------|------------------|-----------------|
 | `owner` | Tudo, mais configurar colunas e a API key do board, e excluir o board | `admin` |
-| `maintainer` | Convidar e remover membros, editar colunas e a agenda de ciclos | `maintain` |
+| `maintainer` | Convidar e remover membros, editar colunas e a agenda de ciclos, ver a Atividade do board | `maintain` |
 | `operator` | Escrever, descobrir e aprovar specs, priorizar e arrastar cards (dispara a etapa), rodar ciclos, responder perguntas | `write` |
 | `viewer` | Ver board, cards, ciclos e relatórios; comentar | `read` |
 

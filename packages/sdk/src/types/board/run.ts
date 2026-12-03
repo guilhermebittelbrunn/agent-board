@@ -35,6 +35,8 @@ export type RunDTO = {
     startedAt: string | null;
     deadlineAt: string | null;
     finishedAt: string | null;
+    /** Whether the runner opened the session in the Claude Code sandbox; `null` when it did not say. */
+    sandboxed: boolean | null;
 };
 
 export type TriggerStageRequest = { stageKey: string };

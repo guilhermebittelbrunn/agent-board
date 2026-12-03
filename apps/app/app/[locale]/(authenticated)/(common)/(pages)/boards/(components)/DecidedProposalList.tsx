@@ -63,12 +63,13 @@ function DecidedProposalRow({
                     href={cardUrl(acceptedSlug)}
                     onClick={openCard(acceptedSlug)}
                 >
-                    <Badge variant="success">
+                    <Badge dot variant="success">
                         {copy.proposal.status.accepted}
                     </Badge>
                 </Link>
             ) : (
                 <Badge
+                    dot
                     variant={
                         proposal.status === "accepted" ? "success" : "neutral"
                     }

@@ -59,6 +59,7 @@ export function BoardDiscoveriesClient() {
                 center={
                     <BoardSectionNav
                         active="discoveries"
+                        board={board}
                         boardId={id}
                         boardsDictionary={boardsDictionary}
                     />

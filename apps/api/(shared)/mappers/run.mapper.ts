@@ -63,6 +63,8 @@ export type RunRecord = {
     claimedAt: string | null;
     /** Set by the runner's finish, once, so a repeated finish writes nothing. */
     runnerFinishedAt: string | null;
+    /** Reported by the runner's finish; `null` when no runner said (older runner, fake or cloud). */
+    sandboxed: boolean | null;
     /** A retry waits until this instant before it starts or is claimed. */
     notBefore: string | null;
     createdAt: string;
@@ -113,6 +115,7 @@ export function newRunDocument(
         runnerId: null,
         claimedAt: null,
         runnerFinishedAt: null,
+        sandboxed: null,
         notBefore,
         tokenHash: null,
         tokenExpiresAt: null,
@@ -200,6 +203,8 @@ class RunMapper extends Mapper<RunFirestoreRow, RunRecord> {
             runnerId: textOrNull(record.runnerId),
             claimedAt: instantOrNull(record.claimedAt),
             runnerFinishedAt: instantOrNull(record.runnerFinishedAt),
+            sandboxed:
+                typeof record.sandboxed === "boolean" ? record.sandboxed : null,
             notBefore: instantOrNull(record.notBefore),
             createdAt: normalizeFirestoreInstant(record.createdAt),
             updatedAt: normalizeFirestoreInstant(record.updatedAt),
@@ -256,5 +261,6 @@ export function toRunDTO(run: RunRecord): RunDTO {
         startedAt: run.startedAt,
         deadlineAt: run.deadlineAt,
         finishedAt: run.finishedAt,
+        sandboxed: run.sandboxed,
     };
 }

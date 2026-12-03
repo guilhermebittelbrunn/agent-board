@@ -9,6 +9,8 @@ import Link from "next/link";
 import type { DragEvent, ReactNode } from "react";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import { CardTurnBadge } from "./CardTurnBadge";
+import { CycleBadge } from "./CycleBadge";
+import type { CardCycleLink } from "./cardCycleMark";
 import { useOpenDetail } from "./useOpenDetail";
 
 type BoardCardItemProps = {
@@ -18,10 +20,14 @@ type BoardCardItemProps = {
     position: number | null;
     draggable: boolean;
     isDragging: boolean;
+    /** Just moved here from another column on this screen; plays the entrance once. */
+    hasArrived?: boolean;
     boardsDictionary: BoardsDictionary;
     menu: ReactNode;
     /** State, reason and run buttons; replaces the bare state badge when given. */
     runControls?: ReactNode;
+    /** The cycle that runs the card or holds it in its queue. */
+    cycleLink?: CardCycleLink | null;
     onDragStart: (event: DragEvent<HTMLElement>) => void;
     onDragEnd: () => void;
     onDragOver?: (event: DragEvent<HTMLElement>) => void;
@@ -76,24 +82,6 @@ function PullRequestLine({
         );
     }
     return null;
-}
-
-/** The card runs inside a cycle, which decides for it until it leaves. */
-function CycleBadge({
-    card,
-    boardsDictionary,
-}: {
-    card: CardDTO;
-    boardsDictionary: BoardsDictionary;
-}) {
-    if (card.cycleId === null) {
-        return null;
-    }
-    return (
-        <Badge className="self-start" variant="neutral">
-            {boardsDictionary.board.card.cycleBadge}
-        </Badge>
-    );
 }
 
 /** The state and flags of a card that has no run controls; nothing for a plain card in Done. */
@@ -167,9 +155,11 @@ export function BoardCardItem({
     position,
     draggable,
     isDragging,
+    hasArrived = false,
     boardsDictionary,
     menu,
     runControls,
+    cycleLink,
     onDragStart,
     onDragEnd,
     onDragOver,
@@ -185,7 +175,9 @@ export function BoardCardItem({
             className={cn(
                 "gap-2 rounded-md p-3 transition-[opacity,scale,border-color] duration-150 ease-(--ease-out)",
                 draggable &&
-                    "cursor-grab hover:border-foreground/20 active:cursor-grabbing",
+                    "cursor-grab select-none hover:border-foreground/20 active:cursor-grabbing",
+                hasArrived &&
+                    "motion-safe:fade-in-0 motion-safe:zoom-in-98 motion-safe:animate-in",
                 isDragging && "scale-[0.98] opacity-50",
                 shownState === "failed" &&
                     "border-destructive/50 shadow-[inset_2px_0_0_var(--color-destructive)] hover:border-destructive/70",
@@ -216,6 +208,7 @@ export function BoardCardItem({
                         { kind: "card", slug: card.slug },
                         href
                     )}
+                    title={card.title}
                 >
                     {card.title}
                 </Link>
@@ -228,7 +221,10 @@ export function BoardCardItem({
                 />
             ) : null}
             {position === null ? runControls : null}
-            <CycleBadge boardsDictionary={boardsDictionary} card={card} />
+            <CycleBadge
+                boardsDictionary={boardsDictionary}
+                link={cycleLink ?? null}
+            />
             <CardMeta
                 boardsDictionary={boardsDictionary}
                 card={card}

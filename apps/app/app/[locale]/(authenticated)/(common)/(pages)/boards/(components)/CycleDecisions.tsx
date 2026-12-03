@@ -4,6 +4,7 @@ import { Badge } from "@repo/design-system/components/ui/badge";
 import { cn } from "@repo/design-system/lib/utils";
 import type { BoardConfig } from "@repo/kanban-contract";
 import type { CycleDecisionDTO, CycleDTO } from "@repo/sdk/src/types";
+import { EmptyState } from "@/shared/components/ui/EmptyState";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import { productDecisionsOf } from "./cycleDecisionFilters";
 import { stageColumnName } from "./stageColumnName";
@@ -62,9 +63,11 @@ export function CycleDecisions({
                 ) : null}
             </div>
             {shown.length === 0 ? (
-                <p className="rounded-lg border border-dashed px-4 py-3 text-muted-foreground text-sm">
-                    {isReview ? reviewCopy.empty : decisionsCopy.empty}
-                </p>
+                <EmptyState
+                    description={
+                        isReview ? reviewCopy.empty : decisionsCopy.empty
+                    }
+                />
             ) : (
                 <ul
                     className={cn(

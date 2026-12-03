@@ -23,7 +23,7 @@ export const commonAccountPageTranslations = {
             emailDescription:
                 "Endereço usado para entrar e para receber os avisos da conta.",
             displayName: "Nome de exibição",
-            displayNamePlaceholder: "Como você quer ser chamado",
+            displayNamePlaceholder: "Como você quer ser chamado…",
             phone: "Telefone",
             phonePlaceholder: "+55 51 99999-0000",
             email: "E-mail",
@@ -132,6 +132,42 @@ export const commonAccountPageTranslations = {
                 request: "Permitir no navegador",
             },
             save: "Salvar notificações",
+            push: {
+                title: "Celular e aba fechada",
+                description:
+                    "Perguntas dos agentes, etapas que falharam e PRs em conflito chegam como aviso do sistema, mesmo com o painel fechado. Valem as escolhas de Avisos dos boards.",
+                subscribe: "Receber no celular e com a aba fechada",
+                subscribing: "Ativando…",
+                thisDeviceOn: "Este dispositivo recebe os avisos.",
+                homeScreen:
+                    "No iPhone e no iPad, adicione o painel à Tela de Início (Compartilhar, Adicionar à Tela de Início) e ative por lá.",
+                unsupported:
+                    "Este navegador não recebe avisos com o painel fechado.",
+                denied: "O navegador bloqueou os avisos deste painel. Libere nas configurações do site e tente de novo.",
+                loading: "Carregando dispositivos…",
+                devicesTitle: "Dispositivos inscritos",
+                devicesEmpty: "Nenhum dispositivo recebe avisos ainda.",
+                thisDevice: "Este dispositivo",
+                deviceLabel: "{browser} no {os}",
+                deviceLabelNoOs: "{browser}",
+                unknownBrowser: "Navegador desconhecido",
+                since: "Desde {date}",
+                remove: "Remover",
+                removeLabel: "Remover {device}",
+                removeDialog: {
+                    title: "Remover dispositivo?",
+                    description:
+                        "{device} deixa de receber avisos. Para voltar, ative de novo nele.",
+                    confirm: "Remover",
+                    cancel: "Cancelar",
+                },
+                messages: {
+                    subscribed: "Este dispositivo vai receber os avisos.",
+                    removed: "Dispositivo removido.",
+                    subscribeFailed:
+                        "Não foi possível ativar neste navegador. Tente de novo.",
+                },
+            },
         },
         messages: {
             profileUpdated: "Perfil atualizado.",

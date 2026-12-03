@@ -18,7 +18,27 @@ const EXIT_NOTE: Record<RunnerExit, string | null> = {
     error: "Encerrada por um erro no runner.",
     rejected:
         "Recusada pelo runner: o trabalho veio num formato que esta versão do runner não conhece.",
+    usage_limited: "Encerrada no limite de uso do Claude.",
+    sandbox_unavailable:
+        "Recusada pelo runner: a máquina não roda o sandbox que o board pede.",
 };
+
+/**
+ * A current runner leaves `sandboxed` out only when the session never opened (refused or
+ * failed before it), which says nothing about its version.
+ */
+function sandboxNote(
+    input: RunnerFinishInput,
+    boardWantsSandbox: boolean
+): string | null {
+    if (input.sandboxed !== undefined) {
+        return input.sandboxed ? "Sessão com sandbox." : "Sessão sem sandbox.";
+    }
+    const sessionOpened = input.sessionId !== undefined || input.turns > 0;
+    return boardWantsSandbox && sessionOpened
+        ? "O board pede sandbox, mas este runner não informou se usou: atualize o runner."
+        : null;
+}
 
 export function formatDuration(durationMs: number): string {
     const seconds = Math.round(durationMs / MS_PER_SECOND);
@@ -35,7 +55,8 @@ export function formatDuration(durationMs: number): string {
 export function finishMarkdown(
     run: Pick<RunRecord, "command">,
     runner: Pick<RunnerRecord, "id" | "name">,
-    input: RunnerFinishInput
+    input: RunnerFinishInput,
+    boardWantsSandbox = false
 ): string {
     const turnsLabel = input.turns === 1 ? "turno" : "turnos";
     const lines = [
@@ -44,6 +65,10 @@ export function finishMarkdown(
     const note = EXIT_NOTE[input.exit];
     if (note !== null) {
         lines.push("", note);
+    }
+    const sandbox = sandboxNote(input, boardWantsSandbox);
+    if (sandbox !== null) {
+        lines.push("", sandbox);
     }
     if (input.sessionId !== undefined) {
         lines.push("", `Sessão local: \`${input.sessionId}\``);

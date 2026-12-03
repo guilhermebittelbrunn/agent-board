@@ -20,6 +20,17 @@ import {
     type FakeCardRepository,
 } from "./fakeCardRepository";
 
+const { recordCardActionMock, recordBoardActivityMock } = vi.hoisted(() => ({
+    recordCardActionMock: vi.fn(),
+    recordBoardActivityMock: vi.fn(),
+}));
+
+vi.mock("@/(shared)/lib/activity-log", () => ({
+    recordCardAction: (...args: unknown[]) => recordCardActionMock(...args),
+    recordBoardActivity: (...args: unknown[]) =>
+        recordBoardActivityMock(...args),
+}));
+
 const {
     resolveApiActorMock,
     findByReferenceIdMock,
@@ -30,11 +41,13 @@ const {
     cardStore,
     triggerStageMock,
     stopRunMock,
+    runNowMock,
     getStageExecutorMock,
     updateStageSettingsMock,
     chooseExecutorForMock,
     ensurePullRequestMock,
 } = vi.hoisted(() => ({
+    runNowMock: vi.fn(),
     ensurePullRequestMock: vi.fn(),
     chooseExecutorForMock: vi.fn(),
     triggerStageMock: vi.fn(),
@@ -116,6 +129,10 @@ vi.mock("@/(shared)/lib/orchestrator/orchestrator", () => ({
     stopRun: (...args: unknown[]) => stopRunMock(...args),
 }));
 
+vi.mock("@/(shared)/lib/orchestrator/run-now", () => ({
+    runWaitingStageNow: (...args: unknown[]) => runNowMock(...args),
+}));
+
 vi.mock("@/(shared)/lib/pull-request/pull-request-open", () => ({
     ensurePullRequest: (...args: unknown[]) => ensurePullRequestMock(...args),
 }));
@@ -144,6 +161,9 @@ const { POST: TRIGGER } = await import(
 );
 const { POST: STOP } = await import(
     "@/app/(routes)/boards/[id]/cards/[slug]/stop/route"
+);
+const { POST: RUN_NOW } = await import(
+    "@/app/(routes)/boards/[id]/cards/[slug]/run-now/route"
 );
 const { POST: OPEN_PULL_REQUEST } = await import(
     "@/app/(routes)/boards/[id]/cards/[slug]/pull-request/route"
@@ -175,6 +195,7 @@ const boardWith = (config: unknown = VALID_CONFIG) => ({
         readAt: "",
     },
     backlogSync: null,
+    stageSettings: {},
     createdAt: "2026-11-25T10:00:00.000Z",
     updatedAt: "2026-11-25T10:00:00.000Z",
     deletedAt: null,
@@ -239,6 +260,8 @@ const trigger = (body: unknown, as: Person = "operator") =>
     TRIGGER(request(as, { method: "POST", body }), cardContext(SLUG));
 const stop = (as: Person = "operator") =>
     STOP(request(as, { method: "POST" }), cardContext(SLUG));
+const runNow = (as: Person = "operator") =>
+    RUN_NOW(request(as, { method: "POST" }), cardContext(SLUG));
 const saveStageSettings = (body: unknown, as: Person = "owner") =>
     STAGE_SETTINGS(request(as, { method: "PATCH", body }), boardContext);
 
@@ -251,10 +274,13 @@ beforeEach(() => {
         recordBacklogSyncMock,
         triggerStageMock,
         stopRunMock,
+        runNowMock,
         getStageExecutorMock,
         updateStageSettingsMock,
         chooseExecutorForMock,
         ensurePullRequestMock,
+        recordCardActionMock,
+        recordBoardActivityMock,
     ]) {
         mock.mockReset();
     }
@@ -304,6 +330,40 @@ const runningCard = async () =>
     (await cards.repository.findBySlug(BOARD_ID, SLUG)) as NonNullable<
         Awaited<ReturnType<typeof cards.repository.findBySlug>>
     >;
+
+const minimalRun = (cardId: string) => ({
+    id: "r1",
+    boardId: BOARD_ID,
+    cardId,
+    slug: SLUG,
+    stageKey: "analyze",
+    command: "/analyze",
+    agent: null,
+    model: "opus",
+    effort: "high",
+    maxTurns: 200,
+    branch: "feat/search-cards",
+    trigger: "drag",
+    triggeredBy: { userId: PEOPLE.operator.id, login: "qa-writer" },
+    executor: "fake",
+    status: "running",
+    active: true,
+    outcome: null,
+    endReason: null,
+    stoppedBy: null,
+    queuedAt: "2026-11-26T10:00:00.000Z",
+    startedAt: "2026-11-26T10:00:00.000Z",
+    deadlineAt: "2026-11-26T10:45:00.000Z",
+    finishedAt: null,
+    sessionUrl: null,
+    turns: null,
+    runnerId: null,
+    claimedAt: null,
+    runnerFinishedAt: null,
+    createdAt: "2026-11-26T10:00:00.000Z",
+    updatedAt: "2026-11-26T10:00:00.000Z",
+    deletedAt: null,
+});
 
 describe("POST /boards/[id]/cards/[slug]/runs", () => {
     it("starts the stage as the operator and answers the card and the run", async () => {
@@ -356,6 +416,13 @@ describe("POST /boards/[id]/cards/[slug]/runs", () => {
         const data = await dataOf<TriggerStageResultDTO>(response);
 
         expect(response.status).toBe(HTTP_STATUS.CREATED);
+        expect(recordCardActionMock).toHaveBeenCalledWith(
+            expect.objectContaining({
+                member: expect.objectContaining({ login: "qa-writer" }),
+            }),
+            expect.objectContaining({ stageKey: "analyze", lane: "stage" }),
+            "trigger"
+        );
         expect(data.card).toMatchObject({
             state: "running",
             activeRunId: "r1",
@@ -375,6 +442,48 @@ describe("POST /boards/[id]/cards/[slug]/runs", () => {
             })
         );
     });
+
+    it.each([
+        ["rerun", "rerun"],
+        ["approve", "approve_stage"],
+    ] as const)(
+        "records the %s trigger as the %s action",
+        async (runTrigger, action) => {
+            const card = await runningCard();
+            triggerStageMock.mockResolvedValue({
+                ok: true,
+                card: { ...card, lane: "stage", stageKey: "analyze" },
+                run: { ...minimalRun(card.id), trigger: runTrigger },
+            });
+
+            const response = await trigger({ stageKey: "analyze" });
+
+            expect(response.status).toBe(HTTP_STATUS.CREATED);
+            expect(recordCardActionMock).toHaveBeenCalledTimes(1);
+            expect(recordCardActionMock).toHaveBeenCalledWith(
+                expect.anything(),
+                expect.objectContaining({ stageKey: "analyze" }),
+                action
+            );
+        }
+    );
+
+    it.each(["cycle", "retry", "answer", "pr_comment"] as const)(
+        "records no action when the %s trigger is not a person's own start",
+        async (runTrigger) => {
+            const card = await runningCard();
+            triggerStageMock.mockResolvedValue({
+                ok: true,
+                card: { ...card, lane: "stage", stageKey: "analyze" },
+                run: { ...minimalRun(card.id), trigger: runTrigger },
+            });
+
+            const response = await trigger({ stageKey: "analyze" });
+
+            expect(response.status).toBe(HTTP_STATUS.CREATED);
+            expect(recordCardActionMock).not.toHaveBeenCalled();
+        }
+    );
 
     it("refuses a viewer before anything runs", async () => {
         const response = await trigger({ stageKey: "analyze" }, "reader");
@@ -442,6 +551,7 @@ describe("POST /boards/[id]/cards/[slug]/runs", () => {
 
         expect(response.status).toBe(HTTP_STATUS.CONFLICT);
         expect(await errorCode(response)).toBe("CARD_RUN_ACTIVE");
+        expect(recordCardActionMock).not.toHaveBeenCalled();
     });
 
     it("refuses a body without a valid stage key", async () => {
@@ -466,6 +576,11 @@ describe("POST /boards/[id]/cards/[slug]/stop", () => {
         const response = await stop();
 
         expect(response.status).toBe(HTTP_STATUS.OK);
+        expect(recordCardActionMock).toHaveBeenCalledWith(
+            expect.anything(),
+            expect.objectContaining({ stageKey: "analyze" }),
+            "stop"
+        );
         expect(await dataOf<CardDTO>(response)).toMatchObject({ slug: SLUG });
         expect(stopRunMock).toHaveBeenCalledWith(
             expect.objectContaining({
@@ -486,6 +601,7 @@ describe("POST /boards/[id]/cards/[slug]/stop", () => {
 
         expect(response.status).toBe(HTTP_STATUS.CONFLICT);
         expect(await errorCode(response)).toBe("CARD_RUN_NOT_ACTIVE");
+        expect(recordCardActionMock).not.toHaveBeenCalled();
     });
 
     it("refuses a viewer", async () => {
@@ -493,6 +609,44 @@ describe("POST /boards/[id]/cards/[slug]/stop", () => {
 
         expect(response.status).toBe(HTTP_STATUS.FORBIDDEN);
         expect(stopRunMock).not.toHaveBeenCalled();
+    });
+});
+
+describe("POST /boards/[id]/cards/[slug]/run-now", () => {
+    it("starts the waiting run as the operator", async () => {
+        const card = await runningCard();
+        runNowMock.mockResolvedValue({ ok: true, card });
+
+        const response = await runNow();
+
+        expect(response.status).toBe(HTTP_STATUS.OK);
+        expect(await dataOf<CardDTO>(response)).toMatchObject({ slug: SLUG });
+        expect(runNowMock).toHaveBeenCalledWith(
+            expect.objectContaining({
+                slug: SLUG,
+                by: { userId: PEOPLE.operator.id, login: "qa-writer" },
+            })
+        );
+    });
+
+    it.each([
+        ["CARD_RUN_NOT_ACTIVE", HTTP_STATUS.CONFLICT],
+        ["CARD_RUN_NOT_WAITING", HTTP_STATUS.CONFLICT],
+        ["CARD_RUN_NOT_OWNED", HTTP_STATUS.FORBIDDEN],
+    ])("passes %s through as %i", async (code, status) => {
+        runNowMock.mockResolvedValue({ ok: false, code, status });
+
+        const response = await runNow();
+
+        expect(response.status).toBe(status);
+        expect(await errorCode(response)).toBe(code);
+    });
+
+    it("refuses a viewer", async () => {
+        const response = await runNow("reader");
+
+        expect(response.status).toBe(HTTP_STATUS.FORBIDDEN);
+        expect(runNowMock).not.toHaveBeenCalled();
     });
 });
 
@@ -524,6 +678,34 @@ describe("PATCH /boards/[id]/stage-settings", () => {
         });
         expect(data.access.effectiveRole).toBe("owner");
         expect(data.executor).toBe("fake");
+        expect(recordBoardActivityMock).toHaveBeenCalledWith(
+            expect.objectContaining({ boardId: BOARD_ID }),
+            {
+                kind: "stage_settings",
+                changes: [
+                    {
+                        stageKey: "analyze",
+                        field: "wipLimit",
+                        before: null,
+                        after: 1,
+                    },
+                    {
+                        stageKey: "analyze",
+                        field: "approvalGate",
+                        before: false,
+                        after: true,
+                    },
+                ],
+            }
+        );
+    });
+
+    it("records nothing when the settings did not change", async () => {
+        await saveStageSettings({
+            stages: { analyze: { wipLimit: null, approvalGate: false } },
+        });
+
+        expect(recordBoardActivityMock).not.toHaveBeenCalled();
     });
 
     it("refuses an operator", async () => {
@@ -535,6 +717,7 @@ describe("PATCH /boards/[id]/stage-settings", () => {
         expect(response.status).toBe(HTTP_STATUS.FORBIDDEN);
         expect(await errorCode(response)).toBe("BOARD_ROLE_INSUFFICIENT");
         expect(updateStageSettingsMock).not.toHaveBeenCalled();
+        expect(recordBoardActivityMock).not.toHaveBeenCalled();
     });
 
     it("refuses a limit outside 1 to 20 and a stage outside board.yml", async () => {

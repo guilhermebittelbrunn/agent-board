@@ -118,7 +118,7 @@ describe("BoardSettingsClient", () => {
         ).toBeNull();
     });
 
-    it("shows the stage table and stage limits together in the stages category", () => {
+    it("shows the stage table, the sandbox and stage limits together in the stages category", () => {
         nav.query = "section=stages";
         render(<BoardSettingsClient />);
 
@@ -127,6 +127,7 @@ describe("BoardSettingsClient", () => {
             .map((heading) => heading.textContent);
         expect(titles).toEqual([
             settingsCopy.stagesTitle,
+            settingsCopy.sandbox.title,
             settingsCopy.stageSettings.title,
         ]);
     });

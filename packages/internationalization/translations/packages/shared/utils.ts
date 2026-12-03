@@ -60,7 +60,7 @@ export const sharedUtilsTranslations = {
             FIRESTORE_QUOTA_EXCEEDED:
                 "A cota diária de leituras do banco acabou. O board volta quando ela zerar.",
             GITHUB_APP_PERMISSION_MISSING:
-                "O GitHub App do board não tem permissão para abrir pull requests neste repositório. Peça a quem administra o App para conceder Pull requests: Read and write.",
+                "O GitHub App do board não tem permissão para fazer isso neste repositório. Peça a quem administra o App para conceder Contents e Pull requests em Read and write e aceitar o pedido na instalação.",
             GITHUB_PULL_REQUEST_REJECTED:
                 "O GitHub recusou a PR. Confira se a branch do card está no repositório e tem commits que a base não tem.",
             PULL_REQUEST_NOT_OPEN: "A PR do card não está aberta.",
@@ -123,6 +123,10 @@ export const sharedUtilsTranslations = {
             CARD_RUN_ACTIVE:
                 "Este card já está rodando uma etapa. Pare a execução ou espere ela terminar.",
             CARD_RUN_NOT_ACTIVE: "Este card não está rodando nenhuma etapa.",
+            CARD_RUN_NOT_WAITING:
+                "Esta etapa já começou ou não está esperando a hora dela.",
+            CARD_RUN_NOT_OWNED:
+                "Só quem disparou a etapa pode rodar agora, porque ela usa a assinatura dessa pessoa.",
             CARD_NOT_IN_PULL_REQUEST_STAGE:
                 "Este card não está na etapa de PR do board.",
             CARD_BRANCH_INVALID:
@@ -167,7 +171,7 @@ export const sharedUtilsTranslations = {
                 "Duas tarefas ao mesmo tempo precisam de dois runners seus online.",
             CYCLE_NOT_ACTIVE: "Este ciclo já terminou.",
             RUN_EXECUTOR_UNAVAILABLE:
-                "Nenhum runner seu está online. Inicie o runner e tente de novo.",
+                "Nenhum runner seu está online e pronto. Inicie o runner ou veja em Minhas credenciais o que falta, e tente de novo.",
             RUN_NO_CREDENTIAL_FOR_STAGE:
                 "Nenhuma credencial sua serve a esta etapa. Veja Minhas credenciais.",
             CREDENTIALS_ENCRYPTION_NOT_CONFIGURED:
@@ -183,6 +187,13 @@ export const sharedUtilsTranslations = {
             RUNNER_CODE_INVALID:
                 "Código inválido ou vencido. Gere outro no board.",
             RUNNER_NOT_FOUND: "Runner não encontrado.",
+            WEB_PUSH_NOT_CONFIGURED:
+                "Os avisos no celular estão desligados neste ambiente.",
+            PUSH_ENDPOINT_NOT_ALLOWED:
+                "Este navegador usa um serviço de avisos que o painel não aceita.",
+            PUSH_SUBSCRIPTION_LIMIT_REACHED:
+                "Você já tem 10 dispositivos. Remova um para ativar outro.",
+            PUSH_SUBSCRIPTION_NOT_FOUND: "Dispositivo não encontrado.",
             RUNNER_RUN_MISMATCH: "Esta execução não pertence a este runner.",
             AGENT_TOKEN_INVALID: "Token de execução inválido.",
             AGENT_TOKEN_EXPIRED: "O token desta execução expirou.",

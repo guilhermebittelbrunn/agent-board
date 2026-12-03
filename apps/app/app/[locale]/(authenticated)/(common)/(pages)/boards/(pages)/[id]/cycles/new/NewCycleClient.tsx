@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { HookFormRadioGroup } from "@repo/design-system/components/form/hookform";
+import { HookFormRadioGroup } from "@repo/design-system/components/form/hookform/hookformRadioGroup";
 import {
     Alert,
     AlertDescription,
@@ -51,6 +51,15 @@ import {
 const RUNNERS_FOR_TWO = 2;
 
 type NewCycleCopy = BoardsDictionary["cycles"]["new"];
+
+function submitLabelOf(count: number, newCopy: NewCycleCopy): string {
+    if (count === 0) {
+        return newCopy.submitNone;
+    }
+    return count === 1
+        ? newCopy.submitOne
+        : fillMessage(newCopy.submit, { count });
+}
 
 function QueuedNotice({
     href,
@@ -277,14 +286,14 @@ export function NewCycleClient() {
                             </p>
                             <Footer
                                 backLabel={newCopy.cancel}
-                                confirmLabel={
-                                    slugs.length === 1
-                                        ? newCopy.submitOne
-                                        : fillMessage(newCopy.submit, {
-                                              count: slugs.length,
-                                          })
+                                confirmLabel={submitLabelOf(
+                                    slugs.length,
+                                    newCopy
+                                )}
+                                disabled={
+                                    createCycleMutation.isPending ||
+                                    slugs.length === 0
                                 }
-                                disabled={createCycleMutation.isPending}
                                 isLoading={createCycleMutation.isPending}
                             />
                         </form>

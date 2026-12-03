@@ -27,6 +27,7 @@ import {
 import Link from "next/link";
 import { useMyAccount } from "@/shared/hooks/useMyAccount";
 import { withLocalePath } from "@/shared/lib/localePath";
+import { unsubscribeThisDevice } from "@/shared/lib/webPush";
 
 export default function ProfileDropdown() {
     const { user, signOut } = useAuth();
@@ -114,7 +115,13 @@ export default function ProfileDropdown() {
                 </DropdownMenuGroup>
                 <DropdownMenuSeparator />
                 <DropdownMenuGroup>
-                    <DropdownMenuItem onClick={() => signOut.mutate()}>
+                    <DropdownMenuItem
+                        onClick={() => {
+                            unsubscribeThisDevice().finally(() =>
+                                signOut.mutate()
+                            );
+                        }}
+                    >
                         <LogOutIcon className="text-muted-foreground" />
                         <span>{profileDropdown.signOut}</span>
                     </DropdownMenuItem>

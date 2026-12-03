@@ -1,5 +1,9 @@
 import { globalTranslations } from "@repo/internationalization/translations/global";
-import { parseBoardConfig } from "@repo/kanban-contract";
+import {
+    parseBoardConfig,
+    RUNNER_HEALTH_ISSUES,
+    type RunnerHealth,
+} from "@repo/kanban-contract";
 import type { RunnerDTO } from "@repo/sdk/src/types";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -30,6 +34,7 @@ const runner = (id: string): RunnerDTO => ({
     tokenLast4: "uIOY",
     version: null,
     kinds: ["card", "discovery"],
+    health: null,
     currentRun: null,
 });
 
@@ -57,5 +62,118 @@ describe("RunnerList", () => {
                 name: "Revogar o runner Guilhermes-MacBook-Air (id 1weWj1)",
             })
         ).toBeTruthy();
+    });
+
+    describe("health", () => {
+        const health = (
+            overrides: Partial<RunnerHealth> = {}
+        ): RunnerHealth => ({
+            claude: { installed: true, version: "2.1.321" },
+            login: {
+                status: "valid",
+                kind: "long_lived_token",
+                expiresAt: null,
+            },
+            git: { installed: true, version: "git" },
+            gh: { installed: true, authenticated: true },
+            node: { version: "v22" },
+            ...overrides,
+        });
+        const copy = boardsDictionary.credentials.runners.health;
+
+        const show = (overrides: Partial<RunnerDTO>) =>
+            render(
+                <RunnerList
+                    board={{ id: "b", config: parsedConfig.data }}
+                    boardsDictionary={boardsDictionary}
+                    canRevoke
+                    onRevoke={() => null}
+                    runners={[{ ...runner("r1"), ...overrides }]}
+                />
+            );
+
+        it("shows Ready for a runner with a long-lived token and no lines", () => {
+            show({ health: health() });
+
+            expect(screen.getByText(copy.ready)).toBeTruthy();
+            expect(screen.queryByText(copy.blocked)).toBeNull();
+            expect(screen.queryByText(copy.unknown)).toBeNull();
+        });
+
+        it("shows Not ready and the invalid login line", () => {
+            show({
+                health: health({
+                    login: { status: "invalid", kind: "none", expiresAt: null },
+                }),
+            });
+
+            expect(screen.getByText(copy.blocked)).toBeTruthy();
+            expect(screen.getByText(copy.issues.login_invalid)).toBeTruthy();
+        });
+
+        it("warns about an interactive login with its date and still shows Ready", () => {
+            show({
+                health: health({
+                    login: {
+                        status: "valid",
+                        kind: "interactive",
+                        expiresAt: "2099-12-11T07:15:31.364Z",
+                    },
+                }),
+            });
+
+            expect(screen.getByText(copy.ready)).toBeTruthy();
+            expect(
+                screen.getByText(
+                    copy.issues.login_interactive.replace(
+                        "{date}",
+                        "2099-12-11T07:15:31.364Z"
+                    )
+                )
+            ).toBeTruthy();
+        });
+
+        it("warns about an interactive login without a date, with no empty date in the text", () => {
+            show({
+                health: health({
+                    login: {
+                        status: "valid",
+                        kind: "interactive",
+                        expiresAt: null,
+                    },
+                }),
+            });
+
+            expect(screen.getByText(copy.ready)).toBeTruthy();
+            expect(screen.getByText(copy.loginInteractiveUndated)).toBeTruthy();
+            expect(copy.loginInteractiveUndated.includes("{date}")).toBe(false);
+        });
+
+        it("says an older runner does not report and shows no health badge", () => {
+            show({ health: null });
+
+            expect(screen.getByText(copy.unknown)).toBeTruthy();
+            expect(screen.queryByText(copy.ready)).toBeNull();
+            expect(screen.queryByText(copy.blocked)).toBeNull();
+        });
+
+        it("shows no health for an offline runner", () => {
+            show({
+                online: false,
+                health: health({
+                    login: { status: "invalid", kind: "none", expiresAt: null },
+                }),
+            });
+
+            expect(screen.queryByText(copy.blocked)).toBeNull();
+            expect(screen.queryByText(copy.issues.login_invalid)).toBeNull();
+            expect(screen.queryByText(copy.unknown)).toBeNull();
+        });
+
+        it("has copy for every issue the contract can list", () => {
+            for (const issue of RUNNER_HEALTH_ISSUES) {
+                expect(copy.issues[issue].length).toBeGreaterThan(0);
+            }
+        });
     });
 });

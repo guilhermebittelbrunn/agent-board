@@ -1,0 +1,128 @@
+"use client";
+
+import { Button } from "@repo/design-system/components/ui/button";
+import { getDictionary } from "@repo/internationalization/client";
+import { BOARD_ACTIVITY_RETENTION_DAYS } from "@repo/kanban-contract";
+import FormattedError from "@repo/shared/utils/helpers/formattedError";
+import { handleClientError } from "@repo/shared/utils/helpers/handleClientError";
+import { useParams } from "next/navigation";
+import { Container } from "@/shared/components/ui/Container";
+import { EmptyState } from "@/shared/components/ui/EmptyState";
+import { Header } from "@/shared/components/ui/Header";
+import { PageHeader } from "@/shared/components/ui/PageHeader";
+import { COMMON_ROUTES } from "../../../../../paths";
+import { BoardActivityItem } from "../../../(components)/BoardActivityItem";
+import { BoardSearchTrigger } from "../../../(components)/BoardSearchTrigger";
+import { BoardSectionNav } from "../../../(components)/BoardSectionNav";
+import { fillMessage } from "../../../(components)/boardConfigIssueMessage";
+import { stageColumnName } from "../../../(components)/stageColumnName";
+import { useFindBoardById } from "../../../(hooks)/useFindBoardById";
+import { useListBoardActivity } from "../../../(hooks)/useListBoardActivity";
+
+export function BoardActivityClient() {
+    const params = useParams<{ id: string }>();
+    const id = typeof params.id === "string" ? params.id : "";
+    const {
+        data: board,
+        isLoading: isBoardLoading,
+        error: boardError,
+    } = useFindBoardById(id);
+    const activity = useListBoardActivity(id);
+    const { dictionary, locale } = getDictionary();
+    const routes = COMMON_ROUTES(dictionary, locale);
+    const boardsDictionary = dictionary.apps.app.pages.common.boards;
+    const activityCopy = boardsDictionary.activity;
+
+    const error = boardError ?? activity.error;
+    const loadError = error
+        ? handleClientError(new FormattedError(error, locale))
+        : null;
+    const isLoading = isBoardLoading || activity.isLoading;
+
+    const context = {
+        activityCopy,
+        rolesCopy: boardsDictionary.roles,
+        columnOf: (stageKey: string) =>
+            board
+                ? stageColumnName(board.config, stageKey, boardsDictionary)
+                : null,
+    };
+
+    return (
+        <>
+            <Header
+                breadcrumbs={[
+                    {
+                        label: routes.boards.list.label,
+                        href: routes.boards.list.url,
+                    },
+                ]}
+                center={
+                    <BoardSectionNav
+                        active="activity"
+                        board={board}
+                        boardId={id}
+                        boardsDictionary={boardsDictionary}
+                    />
+                }
+                page={board?.name ?? activityCopy.title}
+                sideElement={
+                    <BoardSearchTrigger
+                        boardsDictionary={boardsDictionary}
+                        compact
+                    />
+                }
+            />
+            <Container
+                header={
+                    <div className="flex flex-col gap-4">
+                        <PageHeader
+                            description={fillMessage(activityCopy.subtitle, {
+                                days: BOARD_ACTIVITY_RETENTION_DAYS,
+                            })}
+                            title={activityCopy.title}
+                        />
+                    </div>
+                }
+                loadError={
+                    loadError ??
+                    (board || isLoading ? null : activityCopy.loadError)
+                }
+                loading={isLoading}
+            >
+                {activity.data.length === 0 ? (
+                    <EmptyState
+                        description={activityCopy.empty.body}
+                        title={activityCopy.empty.title}
+                    />
+                ) : (
+                    <div className="flex w-full flex-col gap-4">
+                        <ol
+                            aria-label={activityCopy.listLabel}
+                            className="flex flex-col gap-5"
+                        >
+                            {activity.data.map((entry) => (
+                                <BoardActivityItem
+                                    activity={entry}
+                                    context={context}
+                                    key={entry.id}
+                                />
+                            ))}
+                        </ol>
+                        {activity.hasNextPage ? (
+                            <Button
+                                className="self-start"
+                                disabled={activity.isFetchingNextPage}
+                                loading={activity.isFetchingNextPage}
+                                onClick={() => activity.fetchNextPage()}
+                                variant="outline"
+                            >
+                                {activityCopy.loadMore}
+                            </Button>
+                        ) : null}
+                    </div>
+                )}
+            </Container>
+        </>
+    );
+}

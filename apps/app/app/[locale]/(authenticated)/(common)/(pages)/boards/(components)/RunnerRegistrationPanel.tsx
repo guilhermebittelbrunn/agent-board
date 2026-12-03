@@ -168,7 +168,7 @@ export function RunnerRegistrationPanel({
                         {registerCopy.firstTime}
                         <ChevronDownIcon
                             aria-hidden
-                            className="size-4 shrink-0 text-muted-foreground transition-transform duration-200 ease-(--ease-out)"
+                            className="size-4 shrink-0 text-muted-foreground transition-transform duration-150 ease-(--ease-out)"
                         />
                     </CollapsibleTrigger>
                     <CollapsibleContent>{firstSteps}</CollapsibleContent>

@@ -63,6 +63,7 @@ export type CardPullRequestDTO = Omit<
     | "unhandledCommentAt"
     | "nodeId"
     | "conflictRunsAt"
+    | "checksRunsAt"
 > & {
     checksSummary: PullRequestChecksSummary;
     reviewsSummary: PullRequestReviewState | null;

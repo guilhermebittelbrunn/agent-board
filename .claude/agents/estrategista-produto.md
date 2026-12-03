@@ -66,6 +66,11 @@ Produzir um lote de specs novas a partir de lacunas reais.
 4. **Cruze inventário × mercado** e liste as lacunas. Para cada uma, decida: spec nova, atualização de spec
    existente, ou descarte (com o motivo em uma linha, no retorno).
 5. **Escreva as specs** a partir de [`specs/reference/TEMPLATE.md`](../../specs/reference/TEMPLATE.md), status `proposed`.
+   Spec que define copy visível ao usuário (landing, entrada, estados vazios, mensagens de erro, nome de
+   tela) passa pela skill **`founder-brand`**, só na parte de **voz e promessa**: o tom da copy fica na
+   spec, coerente com a direção da [`design-overhaul`](../../docs/features/design-overhaul/spec.md). O
+   resto da skill (nome do negócio, marca registrada, domínio, logo, paleta) não se aplica a este repo, e
+   ela não exige os arquivos `founder/*.md`: o brief é a própria spec.
 6. **Atualize o `specs/BACKLOG.md`** (a fila em uma página, sem evidência de auditoria).
 
 Calibre o lote: **6 a 12 specs** numa descoberta ampla. Mais que isso vira ruído que ninguém lê.

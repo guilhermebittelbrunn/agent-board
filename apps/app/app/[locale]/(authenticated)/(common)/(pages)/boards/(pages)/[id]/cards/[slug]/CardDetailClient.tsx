@@ -53,6 +53,7 @@ import { groupCardsByColumn } from "../../../../(components)/groupCardsByColumn"
 import { SpecDraftDetail } from "../../../../(components)/SpecDraftDetail";
 import { SpecMarkdown } from "../../../../(components)/SpecMarkdown";
 import { SpecStatusBadge } from "../../../../(components)/SpecStatusBadge";
+import { StageRunDialogs } from "../../../../(components)/StageRunDialogs";
 import { shortSha } from "../../../../(components)/shortSha";
 import { useStageRunDialogs } from "../../../../(components)/useStageRunDialogs";
 import { useFindBoardById } from "../../../../(hooks)/useFindBoardById";
@@ -498,12 +499,7 @@ export function CardDetailClient({ embedded }: CardDetailClientProps = {}) {
         (card ? [card] : []);
     const router = useRouter();
     const overlay = useContext(DetailOverlayContext);
-    const { onCommand, dialogs } = useStageRunDialogs({
-        boardId: id,
-        board,
-        cards: boardCards,
-        boardsDictionary,
-    });
+    const { onCommand } = useStageRunDialogs({ boardId: id, boardsDictionary });
 
     const onDiscarded = () => {
         if (embedded && overlay) {
@@ -548,7 +544,12 @@ export function CardDetailClient({ embedded }: CardDetailClientProps = {}) {
                 >
                     {body}
                 </EmbeddedDetail>
-                {dialogs}
+                <StageRunDialogs
+                    board={board}
+                    boardId={id}
+                    boardsDictionary={boardsDictionary}
+                    cards={boardCards}
+                />
             </>
         );
     }
@@ -588,7 +589,12 @@ export function CardDetailClient({ embedded }: CardDetailClientProps = {}) {
             >
                 {body}
             </Container>
-            {dialogs}
+            <StageRunDialogs
+                board={board}
+                boardId={id}
+                boardsDictionary={boardsDictionary}
+                cards={boardCards}
+            />
         </>
     );
 }

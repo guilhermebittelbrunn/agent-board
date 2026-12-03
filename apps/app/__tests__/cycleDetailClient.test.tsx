@@ -6,6 +6,7 @@ import {
     render,
     screen,
     waitFor,
+    within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RUN_CONFIG, runCard } from "./runCardFixtures";
@@ -34,6 +35,7 @@ vi.mock(
             data: {
                 id: BOARD_ID,
                 name: "sample-app",
+                repository: { owner: "acme", name: "sample-app" },
                 config: RUN_CONFIG,
                 access: {
                     role: state.role,
@@ -195,5 +197,72 @@ describe("tela do ciclo", () => {
         expect(
             screen.getByText("O andamento aparece quando o ciclo começar.")
         ).toBeTruthy();
+    });
+
+    it("desenha o markdown inline da primeira linha da atividade", () => {
+        state.detail = {
+            ...detailOf(),
+            activity: [
+                {
+                    eventId: "a1",
+                    slug: "alpha",
+                    stageKey: "develop",
+                    type: "update",
+                    at: "2026-11-27T10:03:00.000Z",
+                    markdown:
+                        "Executor: `/analyze alpha` na **branch** [base](docs/x.md)\nresto",
+                },
+            ],
+        };
+        const { container } = render(<CycleDetailClient />);
+
+        expect(container.querySelector("code")?.textContent).toBe(
+            "/analyze alpha"
+        );
+        expect(container.querySelector("strong")?.textContent).toBe("branch");
+        expect(
+            screen.getByRole("link", { name: "base" }).getAttribute("href")
+        ).toBe("https://github.com/acme/sample-app/blob/feat/alpha/docs/x.md");
+        expect(screen.queryByText("resto", { exact: false })).toBeNull();
+    });
+
+    it("resolve o link da atividade na branch base quando o card não tem branch", () => {
+        state.detail = {
+            ...detailOf(),
+            cards: [
+                runCard("alpha", {
+                    stageKey: "develop",
+                    cycleId: CYCLE_ID,
+                    branch: null,
+                }),
+            ],
+            activity: [
+                {
+                    eventId: "a1",
+                    slug: "alpha",
+                    stageKey: "develop",
+                    type: "update",
+                    at: "2026-11-27T10:03:00.000Z",
+                    markdown: "Plano em [docs](docs/x.md)",
+                },
+            ],
+        };
+        render(<CycleDetailClient />);
+
+        expect(
+            screen.getByRole("link", { name: "docs" }).getAttribute("href")
+        ).toBe(
+            `https://github.com/acme/sample-app/blob/${RUN_CONFIG.baseBranch}/docs/x.md`
+        );
+    });
+
+    it("mostra o estado de cada spec como selo com ponto", () => {
+        render(<CycleDetailClient />);
+
+        const rowHeader = screen.getByRole("rowheader");
+        const badge = within(rowHeader).getByText("Rodando", {
+            selector: '[data-slot="badge"]',
+        });
+        expect(badge.querySelector("span[aria-hidden]")).not.toBeNull();
     });
 });

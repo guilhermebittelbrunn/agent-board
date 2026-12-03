@@ -9,6 +9,9 @@ import { RUN_CONFIG, runBoard, runCard } from "./runCardFixtures";
 const boardsDictionary =
     globalTranslations["pt-br"].apps.app.pages.common.boards;
 
+const TWO_HOURS_MS = 7_200_000;
+const ONE_MINUTE_MS = 60_000;
+
 const lastRun = (overrides: Partial<CardLastRun> = {}): CardLastRun => ({
     id: "r1",
     stageKey: "analyze",
@@ -55,6 +58,56 @@ describe("CardRunControls", () => {
             screen.getByRole("button", { name: "Parar: Título live" })
         );
         expect(onCommand).toHaveBeenCalledWith(card, "stop");
+    });
+
+    it("offers Rodar agora and Cancelar espera while the usage limit wait lasts", () => {
+        const card = runCard("limit", {
+            state: "queued",
+            activeRunId: "r2",
+            activeRun: {
+                id: "r2",
+                phase: "waiting_runner",
+                runnerName: null,
+                claimedAt: null,
+                startedAt: null,
+                notBefore: new Date(Date.now() + TWO_HOURS_MS).toISOString(),
+                waitsForUsageLimit: true,
+            },
+        });
+        const { onCommand } = draw(card);
+
+        expect(buttonNames()).toEqual(["Rodar agora", "Cancelar espera"]);
+        fireEvent.click(
+            screen.getByRole("button", { name: "Rodar agora: Título limit" })
+        );
+        expect(onCommand).toHaveBeenLastCalledWith(card, "run_now");
+        fireEvent.click(
+            screen.getByRole("button", {
+                name: "Cancelar espera: Título limit",
+            })
+        );
+        expect(onCommand).toHaveBeenLastCalledWith(card, "stop");
+    });
+
+    it("keeps Parar alone on a plain retry wait", () => {
+        draw(
+            runCard("retry", {
+                state: "queued",
+                activeRunId: "r2",
+                activeRun: {
+                    id: "r2",
+                    phase: "queued",
+                    runnerName: null,
+                    claimedAt: null,
+                    startedAt: null,
+                    notBefore: new Date(
+                        Date.now() + ONE_MINUTE_MS
+                    ).toISOString(),
+                },
+            })
+        );
+
+        expect(buttonNames()).toEqual(["Parar"]);
     });
 
     it("offers to run a failed card again, with the timeout as the reason", () => {
@@ -124,6 +177,30 @@ describe("CardRunControls", () => {
         cleanup();
         draw(failed, { executor: null });
         expect(buttonNames()).toEqual([]);
+    });
+});
+
+describe("cardRunReason on a usage limit", () => {
+    it("says the limit did not come back after the wait", () => {
+        const card = runCard("limit", {
+            state: "failed",
+            lastRun: lastRun({ endReason: "usage_limited" }),
+        });
+
+        expect(cardRunReason(card, RUN_CONFIG, boardsDictionary)).toBe(
+            "O limite de uso do Claude não voltou depois da espera. Rode de novo quando ele voltar."
+        );
+    });
+
+    it("says the runner's machine does not run the sandbox the board asks for", () => {
+        const card = runCard("sandbox", {
+            state: "failed",
+            lastRun: lastRun({ endReason: "sandbox_unavailable" }),
+        });
+
+        expect(cardRunReason(card, RUN_CONFIG, boardsDictionary)).toBe(
+            "Esta máquina não roda o sandbox que o board pede. Veja o motivo na linha do tempo e rode de novo."
+        );
     });
 });
 

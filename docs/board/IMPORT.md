@@ -40,6 +40,8 @@ Schema: `packages/kanban-contract/src/boardConfig.ts`. Modelo comentado: [`kit/.
 | `stages[].onRework` | — | Etapa **anterior** para onde o card volta em `needs_rework` |
 | `stages[].onPrComment` | — | Comando disparado a cada comentário novo na PR |
 | `stages[].pullRequest.autoResolveConflicts` | `true` | Com a PR em conflito com a base, o board roda o `onConflict` sozinho, uma vez por commit da PR. A Configuração do board pode desligar |
+| `stages[].onChecksFailed` | — | Comando que o board roda sozinho quando os checks da cabeça da PR terminam e algum falha, uma vez por commit |
+| `limits.maxCheckFixRunsPerPr` | `2` | Correções automáticas de CI por PR, de 0 a 5; um push de pessoa zera a conta; 0 desliga |
 | `specAuthoring.command` | `/spec` | Comando da coluna Rascunhos, que escreve a spec a partir do pedido |
 | `specAuthoring.agent` | `estrategista-produto` | Autor dos eventos da escrita no card |
 | `specAuthoring.model` / `effort` | `opus` / `high` | Modelo e esforço da escrita |

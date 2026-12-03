@@ -179,17 +179,23 @@ describe("tela Novo ciclo", () => {
         });
     });
 
-    it("não envia sem spec escolhida e mostra a mensagem do dicionário", async () => {
+    it("desabilita o envio sem spec escolhida e conta as specs no rótulo", () => {
         render(<NewCycleClient />);
 
-        fireEvent.click(
-            screen.getByRole("button", { name: "Iniciar ciclo com 0 tarefas" })
-        );
+        const empty = screen.getByRole("button", {
+            name: "Escolha ao menos uma tarefa",
+        }) as HTMLButtonElement;
+        expect(empty.disabled).toBe(true);
+        expect(screen.queryByText("0 tarefas", { exact: false })).toBeNull();
 
-        expect(
-            await screen.findByText("Escolha pelo menos uma tarefa.")
-        ).toBeTruthy();
+        fireEvent.click(empty);
         expect(mutateMock).not.toHaveBeenCalled();
+
+        fireEvent.click(specButton("alpha") as HTMLElement);
+        const one = screen.getByRole("button", {
+            name: "Iniciar ciclo com 1 tarefa",
+        }) as HTMLButtonElement;
+        expect(one.disabled).toBe(false);
     });
 
     it("avisa que o ciclo entra na fila quando outro está rodando", () => {

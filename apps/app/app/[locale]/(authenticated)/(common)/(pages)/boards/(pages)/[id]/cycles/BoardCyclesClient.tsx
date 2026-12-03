@@ -1,7 +1,7 @@
 "use client";
 
-import { Table } from "@repo/design-system/components/ui";
 import { buttonVariants } from "@repo/design-system/components/ui/button";
+import { Table } from "@repo/design-system/components/ui/table";
 import { getDictionary } from "@repo/internationalization/client";
 import { canTriggerStages } from "@repo/kanban-contract";
 import type { CycleDTO } from "@repo/sdk/src/types";
@@ -120,6 +120,7 @@ export function BoardCyclesClient() {
                 center={
                     <BoardSectionNav
                         active="cycles"
+                        board={board}
                         boardId={id}
                         boardsDictionary={boardsDictionary}
                     />

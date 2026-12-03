@@ -105,10 +105,15 @@ function CycleCounterGrid({
                     role="progressbar"
                 >
                     <div
-                        className="h-full rounded-full bg-success transition-[width] duration-300 ease-(--ease-out)"
-                        style={{ width: `${percent}%` }}
+                        className="h-full w-full origin-left rounded-full bg-success transition-transform duration-200 ease-(--ease-out)"
+                        style={{
+                            transform: `scaleX(${percent / FULL_PERCENT})`,
+                        }}
                     />
                 </div>
+                <p aria-live="polite" className="sr-only">
+                    {`${reached} / ${total}`} {reachedLabel}
+                </p>
             </Counter>
             <Counter
                 label={detailCopy.counters.decisions}

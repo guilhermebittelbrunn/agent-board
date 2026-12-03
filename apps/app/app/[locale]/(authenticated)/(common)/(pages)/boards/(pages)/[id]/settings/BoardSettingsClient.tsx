@@ -10,6 +10,7 @@ import {
     FileCode2Icon,
     LayersIcon,
     RefreshCwIcon,
+    ShieldCheckIcon,
     TelescopeIcon,
     WorkflowIcon,
 } from "lucide-react";
@@ -25,6 +26,7 @@ import { COMMON_ROUTES } from "../../../../../paths";
 import { BoardDiscoverySettingsForm } from "../../../(components)/BoardDiscoverySettingsForm";
 import { BoardFlowSettingsForm } from "../../../(components)/BoardFlowSettingsForm";
 import { BoardReloadResult } from "../../../(components)/BoardReloadResult";
+import { BoardSandboxSummary } from "../../../(components)/BoardSandboxSummary";
 import { BoardSearchTrigger } from "../../../(components)/BoardSearchTrigger";
 import { BoardSectionNav } from "../../../(components)/BoardSectionNav";
 import { BoardStageSettingsForm } from "../../../(components)/BoardStageSettingsForm";
@@ -157,6 +159,7 @@ export function BoardSettingsClient() {
                 center={
                     <BoardSectionNav
                         active="settings"
+                        board={board}
                         boardId={id}
                         boardsDictionary={boardsDictionary}
                     />
@@ -246,6 +249,27 @@ export function BoardSettingsClient() {
                                                     boardsDictionary
                                                 }
                                                 config={board.config}
+                                            />
+                                        </SettingsSection>
+                                        <SettingsSection
+                                            icon={
+                                                <ShieldCheckIcon aria-hidden />
+                                            }
+                                            title={settingsCopy.sandbox.title}
+                                        >
+                                            <SettingsHelp
+                                                summary={
+                                                    settingsCopy.help.sandbox
+                                                        .short
+                                                }
+                                            >
+                                                {settingsCopy.help.sandbox.full}
+                                            </SettingsHelp>
+                                            <BoardSandboxSummary
+                                                boardsDictionary={
+                                                    boardsDictionary
+                                                }
+                                                sandbox={board.config.sandbox}
                                             />
                                         </SettingsSection>
                                         <BoardStageSettingsForm

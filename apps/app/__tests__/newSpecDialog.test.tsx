@@ -111,6 +111,23 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("NewSpecDialog", () => {
+    it("draws no form while closed", () => {
+        render(
+            <QueryClientProvider client={new QueryClient()}>
+                <NewSpecDialog
+                    board={board()}
+                    boardsDictionary={boardsDictionary}
+                    onCreated={vi.fn()}
+                    onOpenChange={vi.fn()}
+                    open={false}
+                />
+            </QueryClientProvider>
+        );
+
+        expect(document.querySelector("form")).toBeNull();
+        expect(screen.queryByRole("dialog")).toBeNull();
+    });
+
     it("creates a text-only draft and hands the slug back", async () => {
         createMock.mockResolvedValue({
             card: runCard("aviso-no-slack", { lane: "drafts" }),

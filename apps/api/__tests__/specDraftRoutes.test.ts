@@ -26,6 +26,17 @@ const ATTACHMENT_PATH_RE =
     /^uploads\/[A-Za-z0-9_-]{1,128}\/[0-9a-f-]{36}\.(jpg|png|webp|pdf|txt|md)$/;
 const EXTENSION_RE = /\.[a-z]+$/;
 
+const { recordCardActionMock, recordBoardActivityMock } = vi.hoisted(() => ({
+    recordCardActionMock: vi.fn(),
+    recordBoardActivityMock: vi.fn(),
+}));
+
+vi.mock("@/(shared)/lib/activity-log", () => ({
+    recordCardAction: (...args: unknown[]) => recordCardActionMock(...args),
+    recordBoardActivity: (...args: unknown[]) =>
+        recordBoardActivityMock(...args),
+}));
+
 const {
     resolveApiActorMock,
     findByReferenceIdMock,
@@ -270,6 +281,8 @@ beforeEach(() => {
         putObjectMock,
         readObjectMetadataMock,
         parseUploadedAttachmentMock,
+        recordCardActionMock,
+        recordBoardActivityMock,
     ]) {
         mock.mockReset();
     }
@@ -552,6 +565,11 @@ describe("POST /boards/[id]/cards/[slug]/spec/approve", () => {
             spec: { status: "approved", ref: `feat/${DRAFT}` },
             specApproval: { userId: PEOPLE.operator.id, login: "qa-writer" },
         });
+        expect(recordCardActionMock).toHaveBeenCalledWith(
+            expect.anything(),
+            expect.objectContaining({ lane: "tasks" }),
+            "approve_spec"
+        );
     });
 
     it("refuses while a question is open or a run is live", async () => {
@@ -616,6 +634,19 @@ describe("POST /boards/[id]/cards/[slug]/spec/discard", () => {
         expect(
             await cards.repository.isIdTaken(cardIdFor(BOARD_ID, DRAFT))
         ).toBe(true);
+        expect(recordCardActionMock).toHaveBeenCalledWith(
+            expect.anything(),
+            expect.objectContaining({ slug: DRAFT }),
+            "discard_spec"
+        );
+        expect(recordBoardActivityMock).toHaveBeenCalledWith(
+            expect.objectContaining({ boardId: BOARD_ID }),
+            {
+                kind: "spec_discard",
+                slug: DRAFT,
+                title: expect.any(String),
+            }
+        );
     });
 
     it("refuses while a run is live", async () => {
@@ -625,6 +656,8 @@ describe("POST /boards/[id]/cards/[slug]/spec/discard", () => {
 
         expect(response.status).toBe(HTTP_STATUS.CONFLICT);
         expect(await errorCode(response)).toBe("CARD_RUN_ACTIVE");
+        expect(recordCardActionMock).not.toHaveBeenCalled();
+        expect(recordBoardActivityMock).not.toHaveBeenCalled();
     });
 
     it("refuses a card outside Drafts", async () => {
