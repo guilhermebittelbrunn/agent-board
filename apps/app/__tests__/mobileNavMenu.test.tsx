@@ -2,10 +2,13 @@ import { globalTranslations } from "@repo/internationalization/translations/glob
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { unreadMock } = vi.hoisted(() => ({ unreadMock: vi.fn() }));
+const { unreadMock, pathnameState } = vi.hoisted(() => ({
+    unreadMock: vi.fn(),
+    pathnameState: { current: "/pt-br/boards/b1" },
+}));
 
 vi.mock("next/navigation", () => ({
-    usePathname: () => "/pt-br/boards/b1",
+    usePathname: () => pathnameState.current,
 }));
 vi.mock("@/shared/hooks/useUnreadNotificationsCount", () => ({
     useUnreadNotificationsCount: () => unreadMock(),
@@ -29,7 +32,10 @@ const menuCopy =
     globalTranslations["pt-br"].apps.app.pages.common.boards.nav.mobileMenu;
 const navCopy = globalTranslations["pt-br"].apps.app.pages.common.boards.nav;
 
-beforeEach(() => unreadMock.mockReturnValue({ count: 0, latestCount: 0 }));
+beforeEach(() => {
+    unreadMock.mockReturnValue({ count: 0, latestCount: 0 });
+    pathnameState.current = "/pt-br/boards/b1";
+});
 afterEach(cleanup);
 
 describe("MobileNavMenu", () => {
@@ -60,5 +66,25 @@ describe("MobileNavMenu", () => {
 
         expect(screen.queryByRole("link", { name: navCopy.cycles })).toBeNull();
         expect(screen.getByTestId("profile")).toBeTruthy();
+    });
+
+    it("closes the panel when the route changes", () => {
+        const { rerender } = render(<MobileNavMenu boardId="b1" />);
+        fireEvent.click(screen.getByRole("button", { name: menuCopy.open }));
+        expect(screen.getByRole("dialog")).toBeTruthy();
+
+        pathnameState.current = "/pt-br/help";
+        rerender(<MobileNavMenu boardId="b1" />);
+
+        expect(screen.queryByRole("dialog")).toBeNull();
+    });
+
+    it("keeps the panel open when a re-render does not change the route", () => {
+        const { rerender } = render(<MobileNavMenu boardId="b1" />);
+        fireEvent.click(screen.getByRole("button", { name: menuCopy.open }));
+
+        rerender(<MobileNavMenu boardId="b1" />);
+
+        expect(screen.getByRole("dialog")).toBeTruthy();
     });
 });
