@@ -465,6 +465,13 @@ function CardPageBody({
                     ).url
                 }
             />
+            {sideBySide ? (
+                <CardPullRequest
+                    board={board}
+                    boardsDictionary={boardsDictionary}
+                    card={card}
+                />
+            ) : null}
             {card.doneBySync ? (
                 <p className="max-w-[70ch] text-muted-foreground text-sm">
                     {boardsDictionary.cardDetail.doneBySync}
