@@ -3,6 +3,7 @@
 import type { BoardViewDTO, CardDTO } from "@repo/sdk/src/types";
 import { useEffect } from "react";
 import { useBoardCardCrud } from "../(hooks)/useBoardCardCrud";
+import { useListBoardCycles } from "../(hooks)/useListBoardCycles";
 import { useBoardAnnouncerStore } from "../(stores)/boardAnnouncerStore";
 import { useStageRunDialogStore } from "../(stores)/stageRunDialogStore";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
@@ -31,6 +32,7 @@ export function StageRunDialogs({
     boardsDictionary,
 }: StageRunDialogsProps) {
     const { triggerMutation, stopMutation } = useBoardCardCrud(boardId);
+    const { data: cycles } = useListBoardCycles(boardId);
     const trigger = useStageRunDialogStore((state) => state.trigger);
     const stopCard = useStageRunDialogStore((state) => state.stopCard);
     const close = useStageRunDialogStore((state) => state.close);
@@ -98,6 +100,7 @@ export function StageRunDialogs({
                 board={board}
                 boardsDictionary={boardsDictionary}
                 cards={cards}
+                cycles={cycles}
                 isPending={triggerMutation.isPending}
                 onCancel={close}
                 onCloseAutoFocus={onCloseAutoFocus}

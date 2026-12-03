@@ -54,7 +54,11 @@ import {
     withRunBin,
 } from "./session.ts";
 import { provideStageCommand } from "./stage-command.ts";
-import { type HeartbeatAnswer, superviseAgent } from "./supervisor.ts";
+import {
+    type HeartbeatAnswer,
+    type SupervisorResult,
+    superviseAgent,
+} from "./supervisor.ts";
 
 export type AgentCommand = { command: string; args: string[] };
 
@@ -503,6 +507,11 @@ async function runSession(
             `custo informado pela sessão: US$ ${result.costUsd.toFixed(COST_DECIMALS)}`
         );
     }
+    if (result.logFailure !== null) {
+        ctx.log(
+            `etapa interrompida: não deu para gravar o log da sessão (${result.logFailure})${diskFullHint(result.logFailure)}`
+        );
+    }
     const failedExit =
         result.exit === "exited" &&
         result.exitCode !== null &&
@@ -512,13 +521,29 @@ async function runSession(
         exit: result.exit,
         turns: result.turns,
         sessionId: result.sessionId,
-        detail: failedExit
-            ? `Código de saída ${result.exitCode}.`
-            : usageLimitDetail(result.exit, usageResetAt),
+        detail: stageDetail(result, failedExit, usageResetAt),
         revoked,
         usageResetAt,
         sandboxed: sandbox.enabled,
     };
+}
+
+function diskFullHint(logFailure: string): string {
+    return logFailure === "ENOSPC" ? "; o disco desta máquina está cheio" : "";
+}
+
+function stageDetail(
+    result: SupervisorResult,
+    failedExit: boolean,
+    usageResetAt: string | null
+): string | null {
+    if (result.logFailure !== null) {
+        return `O runner não conseguiu gravar o log da sessão (${result.logFailure})${diskFullHint(result.logFailure)}.`;
+    }
+    if (failedExit) {
+        return `Código de saída ${result.exitCode}.`;
+    }
+    return usageLimitDetail(result.exit, usageResetAt);
 }
 
 function usageLimitDetail(

@@ -19,6 +19,13 @@ vi.mock(
     })
 );
 
+vi.mock(
+    "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(hooks)/useListBoardCycles",
+    () => ({
+        useListBoardCycles: () => ({ data: [] }),
+    })
+);
+
 const { useStageRunDialogs } = await import(
     "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/useStageRunDialogs"
 );

@@ -14,8 +14,9 @@ import {
     findStageConfig,
     resolveBranchName,
 } from "@repo/kanban-contract";
-import type { BoardViewDTO, CardDTO } from "@repo/sdk/src/types";
+import type { BoardViewDTO, CardDTO, CycleDTO } from "@repo/sdk/src/types";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
+import { cardCycleMark, pendingCycleBySlug } from "./cardCycleMark";
 import { stageColumnName } from "./stageColumnName";
 
 export type TriggerKind = "drag" | "rerun" | "approve";
@@ -31,6 +32,8 @@ type TriggerStageDialogProps = {
     board: Pick<BoardViewDTO, "config" | "executor" | "stageSettings">;
     /** Every card of the board, to tell whether the column is at its limit. */
     cards: readonly CardDTO[];
+    /** The board's cycles, to warn when the card waits in the queue of one. */
+    cycles?: readonly CycleDTO[];
     isPending: boolean;
     boardsDictionary: BoardsDictionary;
     onConfirm: (request: TriggerRequest) => void;
@@ -67,11 +70,35 @@ function isColumnFull(
     return running >= wipLimit;
 }
 
+function CycleQueueNotice({
+    request,
+    cycles,
+    message,
+}: {
+    request: TriggerRequest | null;
+    cycles: readonly CycleDTO[] | undefined;
+    message: string;
+}) {
+    const isPending =
+        request !== null &&
+        cardCycleMark(request.card, pendingCycleBySlug(cycles ?? []))
+            ?.pending === true;
+    if (!isPending) {
+        return null;
+    }
+    return (
+        <p className="text-pretty rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-sm">
+            {message}
+        </p>
+    );
+}
+
 /** Confirms a stage run before it starts, showing what the agent will run and where. */
 export function TriggerStageDialog({
     request,
     board,
     cards,
+    cycles,
     isPending,
     boardsDictionary,
     onConfirm,
@@ -186,6 +213,11 @@ export function TriggerStageDialog({
                         })}
                     </p>
                 ) : null}
+                <CycleQueueNotice
+                    cycles={cycles}
+                    message={triggerCopy.cyclePending}
+                    request={request}
+                />
                 {board.executor === "fake" ? (
                     <p className="text-muted-foreground text-xs">
                         {triggerCopy.fakeExecutor}

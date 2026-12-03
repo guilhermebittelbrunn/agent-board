@@ -10,6 +10,8 @@ import type { CardDTO } from "@repo/sdk/src/types";
 import Link from "next/link";
 import type { BoardsDictionary } from "./boardConfigIssueMessage";
 import { draftOriginLine, draftStatusBadge } from "./draftCardStatus";
+import { TurnActorIcon } from "./TurnActorIcon";
+import { draftTurnActor } from "./turnActor";
 
 type DraftCardControlsProps = {
     card: CardDTO;
@@ -37,6 +39,7 @@ export function DraftCardControls({
         <div className="flex flex-col gap-2">
             <div className="flex flex-wrap items-center gap-1">
                 <Badge dot pulse={status === "writing"} variant={badge.variant}>
+                    <TurnActorIcon actor={draftTurnActor(status)} />
                     {badge.label}
                 </Badge>
             </div>

@@ -331,6 +331,23 @@ describe("parseArgs", () => {
         });
     });
 
+    it("waits for 5 GiB free by default, takes another minimum and refuses a negative one", () => {
+        const GIB = 1_073_741_824;
+        const DEFAULT_MIN_GIB = 5;
+        expect(parseArgs(["start"], env, "/w")).toMatchObject({
+            minFreeDiskBytes: DEFAULT_MIN_GIB * GIB,
+        });
+        expect(
+            parseArgs(["start", "--min-free-disk", "0"], env, "/w")
+        ).toMatchObject({ minFreeDiskBytes: 0 });
+        expect(
+            parseArgs(["start", "--min-free-disk", "-1"], env, "/w")
+        ).toEqual({
+            command: "error",
+            message: "--min-free-disk precisa ser um número de GiB >= 0",
+        });
+    });
+
     it("turns permission checks off only with the explicit flag", () => {
         expect(parseArgs(["start", SKIP_FLAG], env, "/w")).toMatchObject({
             permissions: { mode: "skip" },

@@ -278,6 +278,7 @@ export const commonBoardsPageTranslations = {
                 orphan: "Spec removida",
                 doneBySync: "Entregue no repositório",
                 cycleBadge: "Ciclo",
+                cycleBadgePending: "Ciclo · na fila",
                 cover: "Print mais recente de {title}",
                 reworkLoop: "Volta {loop} de {max}",
                 retryAttempt: "Tentativa {attempt} de {max}",
@@ -444,6 +445,8 @@ export const commonBoardsPageTranslations = {
             branch: "Branch do card",
             limit: "Limite",
             turns: "{count} turnos",
+            cyclePending:
+                "Esta spec está na fila de um ciclo. Rodar agora tira ela do fluxo do ciclo: quando chegar a vez dela, o ciclo dispara a primeira etapa de novo ou conta a spec como falha.",
             wipFull:
                 "A coluna {column} já tem o máximo de cards rodando ({wip}). O card entra na fila e começa quando uma vaga abrir.",
             fakeExecutor: "Executor de teste: o resultado é simulado.",

@@ -17,6 +17,8 @@ import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import { CardCoverThumbnail } from "./CardCoverThumbnail";
 import { CardMoveMenu, type MoveDestination } from "./CardMoveMenu";
 import { CardTurnBadge } from "./CardTurnBadge";
+import { CycleBadge } from "./CycleBadge";
+import type { CardCycleLink } from "./cardCycleMark";
 import { draftStatusBadge } from "./draftCardStatus";
 import { emptyHintOf } from "./emptyHintOf";
 import {
@@ -27,6 +29,8 @@ import {
 } from "./groupCardsByColumn";
 import { type NotReadyActions, NotReadyCards } from "./NotReadyCards";
 import { SpecStatusBadge } from "./SpecStatusBadge";
+import { TurnActorIcon } from "./TurnActorIcon";
+import { draftTurnActor } from "./turnActor";
 import { useMovedCardMenuFocus } from "./useMovedCardMenuFocus";
 import { useScreenColumns } from "./useScreenColumns";
 
@@ -38,6 +42,7 @@ type BoardListViewProps = {
     cardHref: (slug: string) => string;
     onMove: (card: CardDTO, destination: MoveDestination) => void;
     onReorder: (card: CardDTO, slugs: string[], index: number) => void;
+    cycleLinkOf?: (card: CardDTO) => CardCycleLink | null;
     notReady: NotReadyActions;
 };
 
@@ -54,15 +59,18 @@ type ListCardRowProps = {
     canTrigger: boolean;
     boardsDictionary: BoardsDictionary;
     href: string;
+    cycleLinkOf?: (card: CardDTO) => CardCycleLink | null;
     onMoveCard: MoveCard;
     onReorderCard: ReorderCard;
 };
 
 function RowBadges({
     card,
+    cycleLink,
     boardsDictionary,
 }: {
     card: CardDTO;
+    cycleLink: CardCycleLink | null;
     boardsDictionary: BoardsDictionary;
 }) {
     const cardCopy = boardsDictionary.board.card;
@@ -75,6 +83,7 @@ function RowBadges({
                 pulse={status === "writing"}
                 variant={badge.variant}
             >
+                <TurnActorIcon actor={draftTurnActor(status)} />
                 {badge.label}
             </Badge>
         );
@@ -94,6 +103,7 @@ function RowBadges({
                     card={card}
                 />
             )}
+            <CycleBadge boardsDictionary={boardsDictionary} link={cycleLink} />
             {card.orphan ? (
                 <Badge variant="outline">{cardCopy.orphan}</Badge>
             ) : null}
@@ -111,6 +121,7 @@ function ListCardRow({
     canTrigger,
     boardsDictionary,
     href,
+    cycleLinkOf,
     onMoveCard,
     onReorderCard,
 }: ListCardRowProps) {
@@ -149,7 +160,11 @@ function ListCardRow({
                 </Link>
             </div>
             <div className="flex flex-wrap items-center gap-1">
-                <RowBadges boardsDictionary={boardsDictionary} card={card} />
+                <RowBadges
+                    boardsDictionary={boardsDictionary}
+                    card={card}
+                    cycleLink={cycleLinkOf?.(card) ?? null}
+                />
             </div>
             {canMove ? (
                 <span className="contents" data-card-menu={card.id}>
@@ -183,6 +198,7 @@ type SectionBodyProps = {
     cardHref: (slug: string) => string;
     onMoveCard: MoveCard;
     onReorderCard: ReorderCard;
+    cycleLinkOf?: (card: CardDTO) => CardCycleLink | null;
     notReady: NotReadyActions;
 };
 
@@ -197,6 +213,7 @@ function SectionBody({
     cardHref,
     onMoveCard,
     onReorderCard,
+    cycleLinkOf,
     notReady,
 }: SectionBodyProps) {
     if (isNotReadyColumn(column)) {
@@ -232,6 +249,7 @@ function SectionBody({
                     card={card}
                     column={column}
                     columnSize={cards.length}
+                    cycleLinkOf={cycleLinkOf}
                     href={cardHref(card.slug)}
                     index={index}
                     key={card.id}
@@ -295,6 +313,7 @@ export function BoardListView({
     cardHref,
     onMove,
     onReorder,
+    cycleLinkOf,
     notReady,
 }: BoardListViewProps) {
     const { containerRef, setFocusTarget } = useMovedCardMenuFocus(columns);
@@ -344,6 +363,7 @@ export function BoardListView({
                         cardHref={cardHref}
                         cards={cards}
                         column={column}
+                        cycleLinkOf={cycleLinkOf}
                         isFirstStage={column.id === firstStageId}
                         key={column.id}
                         notReady={notReady}

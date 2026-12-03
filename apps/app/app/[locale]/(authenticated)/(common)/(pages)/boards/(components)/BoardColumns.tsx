@@ -18,6 +18,7 @@ import { BoardCardItem } from "./BoardCardItem";
 import { BoardColumn } from "./BoardColumn";
 import type { BoardsDictionary } from "./boardConfigIssueMessage";
 import { CardMoveMenu, type MoveDestination } from "./CardMoveMenu";
+import type { CardCycleLink } from "./cardCycleMark";
 import { emptyHintOf } from "./emptyHintOf";
 import {
     type BoardScreenColumn,
@@ -44,6 +45,8 @@ type BoardColumnsProps = {
     onReorder: (card: CardDTO, slugs: string[], index: number) => void;
     /** Opens the new spec dialog from the Drafts column; absent for who cannot start one. */
     onNewDraft?: () => void;
+    /** The cycle link drawn on each card that a cycle runs or queues. */
+    cycleLinkOf?: (card: CardDTO) => CardCycleLink | null;
     notReady: NotReadyActions;
 };
 
@@ -74,6 +77,7 @@ type ColumnCardProps = {
     boardsDictionary: BoardsDictionary;
     href: string;
     renderRunControls?: (card: CardDTO) => ReactNode;
+    cycleLinkOf?: (card: CardDTO) => CardCycleLink | null;
     onCardDragStart: (card: CardDTO) => void;
     onDragEnd: () => void;
     onDropOnCard: (column: BoardScreenColumn, index: number) => void;
@@ -92,6 +96,7 @@ function ColumnCard({
     boardsDictionary,
     href,
     renderRunControls,
+    cycleLinkOf,
     onCardDragStart,
     onDragEnd,
     onDropOnCard,
@@ -128,6 +133,7 @@ function ColumnCard({
             <BoardCardItem
                 boardsDictionary={boardsDictionary}
                 card={card}
+                cycleLink={cycleLinkOf?.(card) ?? null}
                 draggable={canMove}
                 hasArrived={hasArrived}
                 href={href}
@@ -187,6 +193,7 @@ export function BoardColumns({
     onMove,
     onReorder,
     onNewDraft,
+    cycleLinkOf,
     notReady,
 }: BoardColumnsProps) {
     const { start, over, leave, arrive, end, reset } = useBoardDragStore(
@@ -346,6 +353,7 @@ export function BoardColumns({
                                     card={card}
                                     column={column}
                                     columnSize={cards.length}
+                                    cycleLinkOf={cycleLinkOf}
                                     href={cardHref(card.slug)}
                                     index={index}
                                     key={card.id}

@@ -42,6 +42,11 @@ import {
     type CardRunCommand,
     CardRunControls,
 } from "../../(components)/CardRunControls";
+import {
+    type CardCycleLink,
+    cardCycleMark,
+    pendingCycleBySlug,
+} from "../../(components)/cardCycleMark";
 import { DraftCardControls } from "../../(components)/DraftCardControls";
 import {
     hasCardOnBoard as boardHasCard,
@@ -56,6 +61,7 @@ import { useStageRunDialogs } from "../../(components)/useStageRunDialogs";
 import { useBoardCardCrud } from "../../(hooks)/useBoardCardCrud";
 import { useFindBoardById } from "../../(hooks)/useFindBoardById";
 import { useListBoardCards } from "../../(hooks)/useListBoardCards";
+import { useListBoardCycles } from "../../(hooks)/useListBoardCycles";
 import { useSpecDraftCrud } from "../../(hooks)/useSpecDraftCrud";
 import { useBoardAnnouncerStore } from "../../(stores)/boardAnnouncerStore";
 import { useStageRunDialogStore } from "../../(stores)/stageRunDialogStore";
@@ -69,6 +75,7 @@ type BoardScreenProps = {
     syncButton: ReactNode;
     boardsDictionary: BoardsDictionary;
     cardHref: (slug: string) => string;
+    cycleLinkOf: (card: CardDTO) => CardCycleLink | null;
     credentialsHref: string;
     onMove: (card: CardDTO, destination: MoveDestination) => void;
     onReorder: (card: CardDTO, slugs: string[], index: number) => void;
@@ -88,6 +95,7 @@ function BoardScreen({
     syncButton,
     boardsDictionary,
     cardHref,
+    cycleLinkOf,
     credentialsHref,
     onMove,
     onReorder,
@@ -185,6 +193,7 @@ function BoardScreen({
                         canTrigger={canTrigger && board.executor !== null}
                         cardHref={cardHref}
                         columns={grouped.columns}
+                        cycleLinkOf={cycleLinkOf}
                         notReady={notReady}
                         onMove={onMove}
                         onReorder={onReorder}
@@ -196,6 +205,7 @@ function BoardScreen({
                         canTrigger={canTrigger && board.executor !== null}
                         cardHref={cardHref}
                         columns={grouped.columns}
+                        cycleLinkOf={cycleLinkOf}
                         notReady={notReady}
                         onMove={onMove}
                         onNewDraft={onNewDraft}
@@ -324,6 +334,7 @@ export function BoardClient({ initialView }: { initialView: BoardViewMode }) {
         isLoading: areCardsLoading,
         error: cardsError,
     } = useListBoardCards(id);
+    const { data: cycles } = useListBoardCycles(id);
     const { syncMutation, reorderMutation, moveMutation } =
         useBoardCardCrud(id);
     const [view, setView] = useState(initialView);
@@ -353,6 +364,22 @@ export function BoardClient({ initialView }: { initialView: BoardViewMode }) {
         (slug: string) =>
             COMMON_ROUTES(dictionary, locale).boards.card(id, slug).url,
         [dictionary, locale, id]
+    );
+    const pendingCycles = useMemo(() => pendingCycleBySlug(cycles), [cycles]);
+    const cycleLinkOf = useCallback(
+        (card: CardDTO): CardCycleLink | null => {
+            const mark = cardCycleMark(card, pendingCycles);
+            return mark
+                ? {
+                      href: COMMON_ROUTES(dictionary, locale).boards.cycle(
+                          id,
+                          mark.cycleId
+                      ).url,
+                      pending: mark.pending,
+                  }
+                : null;
+        },
+        [dictionary, locale, id, pendingCycles]
     );
     const specDrafts = useSpecDrafts({
         boardId: id,
@@ -461,6 +488,7 @@ export function BoardClient({ initialView }: { initialView: BoardViewMode }) {
                         canTrigger={canTrigger}
                         cardHref={cardHref}
                         credentialsHref={routes.boards.credentials(id).url}
+                        cycleLinkOf={cycleLinkOf}
                         grouped={grouped}
                         onApproveSpec={specDrafts.approve}
                         onMove={moveCard}
