@@ -898,7 +898,7 @@ describe("board counters against the Firestore emulator", () => {
         await runnerRepository.recordTurns(
             { id: "no-runner" },
             triggered.run.id,
-            HEARTBEAT_TURNS,
+            { turns: HEARTBEAT_TURNS },
             now
         );
         expect((await countersOf(board.id)).revision).toBe(

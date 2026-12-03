@@ -53,6 +53,7 @@ import {
     uploadScript,
     withRunBin,
 } from "./session.ts";
+import { createSessionLog, type SessionLog } from "./session-log.ts";
 import { provideStageCommand } from "./stage-command.ts";
 import {
     type HeartbeatAnswer,
@@ -390,7 +391,7 @@ async function runSession(
     job: RunnerJob,
     ctx: JobContext,
     dirs: RunDirs,
-    repoDir: string
+    { repoDir, sessionLog }: { repoDir: string; sessionLog: SessionLog }
 ): Promise<SessionOutcome> {
     const sandbox = sandboxOf(job);
     if (job.kind === "card") {
@@ -470,7 +471,16 @@ async function runSession(
                 );
             }
             try {
-                return await ctx.api.heartbeat(job.runId, current);
+                const batch = sessionLog.pending();
+                const answer = await ctx.api.heartbeat(
+                    job.runId,
+                    current,
+                    batch
+                );
+                if (batch) {
+                    sessionLog.ack(answer.sessionSeq, batch);
+                }
+                return answer;
             } catch (error) {
                 if (
                     error instanceof ApiError &&
@@ -488,6 +498,7 @@ async function runSession(
             for (const described of activity.describe(line)) {
                 ctx.log(described);
             }
+            sessionLog.observe(line);
         },
         onStderr: (text) => {
             for (const line of text.split(LINE_BREAK)) {
@@ -603,6 +614,7 @@ export async function runJob(
         logsDir: paths.logs,
     };
     const startedAt = Date.now();
+    const sessionLog = createSessionLog({ worktreeDir: dirs.worktreeDir });
     let repoDir: string | null = null;
     let outcome: SessionOutcome;
 
@@ -634,7 +646,7 @@ export async function runJob(
         if (ctx.signal.aborted) {
             throw new StepFailed("Interrompida antes de a sessão começar.");
         }
-        outcome = await runSession(job, ctx, dirs, repoDir);
+        outcome = await runSession(job, ctx, dirs, { repoDir, sessionLog });
     } catch (error) {
         outcome = outcomeOfFailure(error, ctx, ctx.signal.aborted);
     }
@@ -659,6 +671,7 @@ export async function runJob(
             .catch(tellBoard(ctx));
     }
     const durationMs = Date.now() - startedAt;
+    const tail = sessionLog.tail();
     await ctx.api
         .finish(job.runId, {
             turns: outcome.turns,
@@ -670,6 +683,7 @@ export async function runJob(
             ...(outcome.sandboxed === null
                 ? {}
                 : { sandboxed: outcome.sandboxed }),
+            ...(tail === null ? {} : { session: tail }),
         })
         .catch(tellBoard(ctx));
 

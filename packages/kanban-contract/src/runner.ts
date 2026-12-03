@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { StageConfig } from "./boardConfig";
 import { RUN_KINDS, type RunEndReason, type RunKind } from "./run";
+import { runnerSessionBatchSchema } from "./sessionLog";
 
 export const RUNNER_TOKEN_PREFIX = "kbl_";
 const MINUTE_MS = 60_000;
@@ -216,6 +217,7 @@ export function endReasonOfRunnerExit(
 
 export const runnerHeartbeatSchema = z.object({
     turns: z.number().int().min(0),
+    session: runnerSessionBatchSchema.optional().catch(undefined),
 });
 export type RunnerHeartbeatInput = z.infer<typeof runnerHeartbeatSchema>;
 
@@ -226,6 +228,7 @@ export const runnerFinishSchema = z.object({
     sessionId: z.string().regex(SESSION_ID).optional(),
     /** Absent when the session never opened, or the runner predates the sandbox. */
     sandboxed: z.boolean().optional(),
+    session: runnerSessionBatchSchema.optional().catch(undefined),
 });
 export type RunnerFinishInput = z.infer<typeof runnerFinishSchema>;
 
@@ -265,5 +268,6 @@ export type RunnerRegisterResult = {
     token: string;
 };
 export type RunnerClaimResult = { job: RunnerJob | null };
-export type RunnerHeartbeatResult = { active: boolean };
+/** `sessionSeq`: the last session event the board kept; an API without it ignored the batch. */
+export type RunnerHeartbeatResult = { active: boolean; sessionSeq?: number };
 export type RunnerFinishResult = { recorded: boolean };

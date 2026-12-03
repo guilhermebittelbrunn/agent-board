@@ -12,7 +12,7 @@ auditoria de 2026-12-03 arquivou seis specs entregues pelas PRs #26 e #33 a #38.
 
 | # | spec | o quê | status | valor · esforço | próximo comando |
 |---|------|-------|--------|-----------------|-----------------|
-| 1 | [`run-session-log`](features/run-session-log.md) | Execuções do card com o resumo da sessão (30 dias) | `approved` | alto · M | `/analyze run-session-log` |
+| 1 | [`run-session-log`](features/run-session-log.md) | Execuções do card com o resumo da sessão (30 dias) | `in-progress` | alto · M | `/develop run-session-log` |
 | 2 | [`pr-checks-autofix`](features/pr-checks-autofix.md) (fatia 2) | O comando `/fix-checks` no kit e o resultado da correção na linha do tempo | `in-progress` | alto · M (fatia 2 pequena) | `/analyze pr-checks-autofix` |
 | 3 | [`cycle-runs`](features/cycle-runs.md) (fatia 2) | Pausar e retomar, "Mudar"/"Concordo", infra na tela, aviso de `depends_on` | `in-progress` | alto · G | `/analyze cycle-runs` |
 

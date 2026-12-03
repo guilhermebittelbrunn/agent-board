@@ -1,7 +1,9 @@
-import { parseBoardConfig } from "@repo/kanban-contract";
+import { parseBoardConfig, shortRunnerId } from "@repo/kanban-contract";
 import type {
     BoardViewDTO,
     CardDTO,
+    CardRunDTO,
+    RunSessionDTO,
     TriggerStageResultDTO,
 } from "@repo/sdk/src/types";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
@@ -11,6 +13,8 @@ import type { GithubClient } from "@/(shared)/lib/github/github-client";
 import { createGithubFakeClient } from "@/(shared)/lib/github/github-fake-client";
 import { createGithubPermissionCache } from "@/(shared)/lib/github/github-permission-cache";
 import { SAMPLE_BOARD_CONFIGS } from "@/(shared)/lib/github/github-sample-repositories";
+import type { RunRecord } from "@/(shared)/mappers/run.mapper";
+import type { RunSessionRecord } from "@/(shared)/mappers/run-session.mapper";
 import {
     createFakeBoardMemberRepository,
     type FakeBoardMemberRepository,
@@ -46,7 +50,13 @@ const {
     updateStageSettingsMock,
     chooseExecutorForMock,
     ensurePullRequestMock,
+    listRunsByCardMock,
+    findRunMock,
+    findSessionMock,
 } = vi.hoisted(() => ({
+    listRunsByCardMock: vi.fn(),
+    findRunMock: vi.fn(),
+    findSessionMock: vi.fn(),
     runNowMock: vi.fn(),
     ensurePullRequestMock: vi.fn(),
     chooseExecutorForMock: vi.fn(),
@@ -119,6 +129,19 @@ vi.mock("@/(shared)/repositories/card.repository", () => ({
     cardRepository: proxyTo(cardStore),
 }));
 
+vi.mock("@/(shared)/repositories/run.repository", () => ({
+    runRepository: {
+        listByCard: (...args: unknown[]) => listRunsByCardMock(...args),
+        findById: (...args: unknown[]) => findRunMock(...args),
+    },
+}));
+
+vi.mock("@/(shared)/repositories/run-session.repository", () => ({
+    runSessionRepository: {
+        findById: (...args: unknown[]) => findSessionMock(...args),
+    },
+}));
+
 // The board reads apply timeouts first; that is the orchestrator's, covered on its own.
 vi.mock("@/(shared)/lib/orchestrator/tick-safely", () => ({
     tickSafely: () => Promise.resolve(),
@@ -158,6 +181,12 @@ vi.mock("@/(shared)/lib/orchestrator/executor-choice", () => ({
 
 const { POST: TRIGGER } = await import(
     "@/app/(routes)/boards/[id]/cards/[slug]/runs/route"
+);
+const { GET: LIST_RUNS } = await import(
+    "@/app/(routes)/boards/[id]/cards/[slug]/runs/route"
+);
+const { GET: FIND_SESSION } = await import(
+    "@/app/(routes)/boards/[id]/cards/[slug]/runs/[runId]/session/route"
 );
 const { POST: STOP } = await import(
     "@/app/(routes)/boards/[id]/cards/[slug]/stop/route"
@@ -282,6 +311,9 @@ beforeEach(() => {
         ensurePullRequestMock,
         recordCardActionMock,
         recordBoardActivityMock,
+        listRunsByCardMock,
+        findRunMock,
+        findSessionMock,
     ]) {
         mock.mockReset();
     }
@@ -830,5 +862,192 @@ describe("POST /boards/[id]/cards/[slug]/pull-request", () => {
         expect(response.status).toBe(HTTP_STATUS.NOT_FOUND);
         expect(await errorCode(response)).toBe("CARD_NOT_FOUND");
         expect(ensurePullRequestMock).not.toHaveBeenCalled();
+    });
+});
+
+const QUEUED_AT = "2026-12-03T10:00:00.000Z";
+const CLAIMED_AT = "2026-12-03T10:01:00.000Z";
+const SESSION_AT = "2026-12-03T10:02:00.000Z";
+const FINISHED_AT = "2026-12-03T10:11:00.000Z";
+const RETRY_QUEUED_AT = "2026-12-03T10:20:00.000Z";
+const RETRY_CLAIMED_AT = "2026-12-03T10:21:00.000Z";
+const RETRY_FINISHED_AT = "2026-12-03T10:31:00.000Z";
+const RUN_TURNS = 12;
+const TEN_MINUTES_MS = 600_000;
+
+const runRecord = (overrides: Partial<RunRecord> = {}): RunRecord =>
+    ({
+        id: "run1",
+        kind: "card",
+        boardId: BOARD_ID,
+        cardId: `${BOARD_ID}__${SLUG}`,
+        slug: SLUG,
+        stageKey: "develop",
+        command: "/develop",
+        trigger: "drag",
+        executor: "local",
+        status: "finished",
+        outcome: "success",
+        endReason: "agent",
+        runnerId: "runnerAbcdefghij",
+        runnerName: "macbook",
+        queuedAt: QUEUED_AT,
+        claimedAt: CLAIMED_AT,
+        startedAt: CLAIMED_AT,
+        finishedAt: FINISHED_AT,
+        turns: RUN_TURNS,
+        deletedAt: null,
+        ...overrides,
+    }) as RunRecord;
+
+const sessionRecord = (
+    overrides: Partial<RunSessionRecord> = {}
+): RunSessionRecord => ({
+    id: "run1",
+    runId: "run1",
+    boardId: BOARD_ID,
+    cardId: `${BOARD_ID}__${SLUG}`,
+    slug: SLUG,
+    stageKey: "develop",
+    events: [{ seq: 1, at: SESSION_AT, kind: "text", text: "ok" }],
+    lastSeq: 1,
+    droppedCount: 0,
+    truncated: false,
+    closedAt: FINISHED_AT,
+    expiresAt: "2027-01-02T10:00:00.000Z",
+    createdAt: SESSION_AT,
+    updatedAt: FINISHED_AT,
+    deletedAt: null,
+    ...overrides,
+});
+
+const listRuns = (as: Person = "owner", slug = SLUG) =>
+    LIST_RUNS(request(as), cardContext(slug));
+const findSession = (runId: string, as: Person = "owner", slug = SLUG) =>
+    FIND_SESSION(request(as), {
+        params: { id: BOARD_ID, slug, runId },
+    });
+
+describe("GET /boards/[id]/cards/[slug]/runs", () => {
+    it("lists the card's runs newest first with attempt, duration and runner", async () => {
+        listRunsByCardMock.mockResolvedValue([
+            runRecord({ id: "a", trigger: "drag", queuedAt: QUEUED_AT }),
+            runRecord({
+                id: "b",
+                trigger: "retry",
+                queuedAt: RETRY_QUEUED_AT,
+                claimedAt: RETRY_CLAIMED_AT,
+                finishedAt: RETRY_FINISHED_AT,
+                runnerName: null,
+            }),
+            runRecord({ id: "other", boardId: "another-board" }),
+        ]);
+
+        const response = await listRuns("reader");
+        const data = await dataOf<CardRunDTO[]>(response);
+
+        expect(response.status).toBe(HTTP_STATUS.OK);
+        expect(data.map((run) => run.id)).toEqual(["b", "a"]);
+        expect(data.map((run) => run.attempt)).toEqual([2, 1]);
+        expect(data[1]).toMatchObject({
+            durationMs: TEN_MINUTES_MS,
+            runnerName: "macbook",
+            runnerShortId: shortRunnerId("runnerAbcdefghij"),
+        });
+        expect(data[0].runnerName).toBeNull();
+        expect(data[0].runnerShortId).not.toBeNull();
+    });
+
+    it("has no duration while the run has not finished", async () => {
+        listRunsByCardMock.mockResolvedValue([
+            runRecord({ status: "running", finishedAt: null }),
+        ]);
+
+        const data = await dataOf<CardRunDTO[]>(await listRuns());
+
+        expect(data[0].durationMs).toBeNull();
+    });
+
+    it("answers CARD_NOT_FOUND for a slug that does not exist", async () => {
+        const response = await listRuns("owner", "missing-card");
+
+        expect(response.status).toBe(HTTP_STATUS.NOT_FOUND);
+        expect(await errorCode(response)).toBe("CARD_NOT_FOUND");
+    });
+
+    it("answers 404 to someone who is not a member", async () => {
+        const response = await listRuns("stranger");
+
+        expect(response.status).toBe(HTTP_STATUS.NOT_FOUND);
+    });
+});
+
+describe("GET /boards/[id]/cards/[slug]/runs/[runId]/session", () => {
+    it("returns the stored session to a viewer", async () => {
+        findSessionMock.mockResolvedValue(sessionRecord());
+
+        const response = await findSession("run1", "reader");
+        const data = await dataOf<RunSessionDTO>(response);
+
+        expect(response.status).toBe(HTTP_STATUS.OK);
+        expect(data).toMatchObject({
+            runId: "run1",
+            recorded: true,
+            closed: true,
+            truncated: false,
+        });
+        expect(data.events).toHaveLength(1);
+    });
+
+    it("answers RUN_NOT_FOUND for a session of another board or another card", async () => {
+        for (const stored of [
+            sessionRecord({ boardId: "another-board" }),
+            sessionRecord({ slug: "another-card" }),
+        ]) {
+            findSessionMock.mockResolvedValue(stored);
+
+            const response = await findSession("run1");
+
+            expect(response.status).toBe(HTTP_STATUS.NOT_FOUND);
+            expect(await errorCode(response)).toBe("RUN_NOT_FOUND");
+        }
+    });
+
+    it("answers RUN_NOT_FOUND for an id that is not a usable document id", async () => {
+        const response = await findSession("a/b");
+
+        expect(await errorCode(response)).toBe("RUN_NOT_FOUND");
+        expect(findSessionMock).not.toHaveBeenCalled();
+    });
+
+    it("answers recorded: false for a run of the card with no session", async () => {
+        findSessionMock.mockResolvedValue(null);
+        findRunMock.mockResolvedValue(runRecord());
+
+        const response = await findSession("run1");
+        const data = await dataOf<RunSessionDTO>(response);
+
+        expect(response.status).toBe(HTTP_STATUS.OK);
+        expect(data).toMatchObject({
+            runId: "run1",
+            recorded: false,
+            events: [],
+            closed: false,
+        });
+    });
+
+    it("answers RUN_NOT_FOUND when the run belongs to another board or card", async () => {
+        findSessionMock.mockResolvedValue(null);
+        for (const found of [
+            null,
+            runRecord({ boardId: "another-board" }),
+            runRecord({ slug: "another-card" }),
+        ]) {
+            findRunMock.mockResolvedValue(found);
+
+            const response = await findSession("run1");
+
+            expect(await errorCode(response)).toBe("RUN_NOT_FOUND");
+        }
     });
 });

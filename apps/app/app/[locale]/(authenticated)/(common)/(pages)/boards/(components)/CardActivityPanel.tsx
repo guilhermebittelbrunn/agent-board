@@ -38,6 +38,9 @@ export function useRefetchEventsWhenCardChanges(
         queryClient.invalidateQueries({
             queryKey: queryKeys.boards.cardEvents(boardId, card.slug),
         });
+        queryClient.invalidateQueries({
+            queryKey: queryKeys.boards.cardRuns(boardId, card.slug),
+        });
     }, [boardId, card.slug, card.updatedAt, queryClient]);
 }
 

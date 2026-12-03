@@ -580,7 +580,7 @@ pnpm --filter runner cli start --home "$TMP/home" --repo-base "file://$TMP/repos
 Com o runner ligado, arrastar um card para uma etapa faz o diálogo dizer "Roda no seu runner local.". O agente de
 teste lê o card, posta um evento, commita um arquivo em `docs/features/<slug>/runner-smoke/` e faz push para o
 repositório bare, e fecha a etapa. As variáveis `STUB_OUTCOME` (ou `STUB_OUTCOME_<ETAPA>`: `success`, `needs_input`,
-`needs_rework`, `failed`, `none`), `STUB_TURNS` e `STUB_HANG=1` mudam o comportamento dele. Para o limite de turnos,
+`needs_rework`, `failed`, `none`), `STUB_TURNS`, `STUB_HANG=1` e `STUB_SESSION=1` (cada turno ganha texto, `Bash` com descrição e chamada de subagente, com um token do runner, um do GitHub e uma linha `API_KEY=` montados em tempo de execução para provar a máscara) mudam o comportamento dele. Para o limite de turnos,
 use `STUB_TURNS` acima do `maxTurnsPerStage` junto com `STUB_HANG=1`, senão o agente termina antes de o runner
 encerrá-lo.
 

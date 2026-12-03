@@ -60,6 +60,31 @@ describe("runMapper", () => {
         });
     });
 
+    it("reads a run stored before the runner name was kept as having no name", () => {
+        const run = runMapper.toDTO({
+            id: "r1",
+            ...NEW_RUN,
+            runnerId: "runnerA",
+            queuedAt: at(),
+            createdAt: at(),
+            updatedAt: at(),
+            deletedAt: null,
+        });
+
+        expect(run.runnerName).toBeNull();
+        expect(
+            runMapper.toDTO({
+                id: "r1",
+                ...NEW_RUN,
+                runnerName: "macbook",
+                queuedAt: at(),
+                createdAt: at(),
+                updatedAt: at(),
+                deletedAt: null,
+            }).runnerName
+        ).toBe("macbook");
+    });
+
     it("turns Firestore timestamps into ISO strings", () => {
         const run = runMapper.toDTO({
             id: "r1",

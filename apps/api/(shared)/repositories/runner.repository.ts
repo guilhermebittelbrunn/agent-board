@@ -4,6 +4,7 @@ import {
     RUNNER_SEEN_WRITE_INTERVAL_MS,
     type RunnerClaimInput,
     type RunnerHealth,
+    type RunnerSessionBatch,
     runnerHealthBlocksWork,
 } from "@repo/kanban-contract";
 import type {
@@ -29,6 +30,10 @@ import {
 } from "../mappers/runner.mapper";
 import { BaseRepository } from "./base.repository";
 import { bumpBoardInTransaction } from "./board-revision";
+import {
+    runSessionRef,
+    writeSessionInTransaction,
+} from "./run-session.repository";
 
 export type RunnerWithToken = {
     runner: RunnerRecord;
@@ -56,11 +61,20 @@ export type ClaimCredential = {
     matches: (tokenHash: string | null) => boolean;
 };
 
-export type RunnerRunCheck =
-    | { ok: true; run: RunRecord }
+export type RunnerHeartbeatCheck =
+    | { ok: true; run: RunRecord; sessionSeq: number | null }
     | { ok: false; code: "RUNNER_RUN_MISMATCH" };
 
-export type RunnerFinishWrite = { turns: number; sandboxed: boolean | null };
+export type RunnerHeartbeatWrite = {
+    turns: number;
+    session?: RunnerSessionBatch;
+};
+
+export type RunnerFinishWrite = {
+    turns: number;
+    sandboxed: boolean | null;
+    session?: RunnerSessionBatch;
+};
 
 export type RunnerFinishResult =
     | { ok: true; run: RunRecord; recorded: boolean }
@@ -399,6 +413,7 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
                 const { token, tokenHash } = mint(run.id);
                 transaction.update(this.runRef(run.id), {
                     runnerId: stored.id,
+                    runnerName: stored.name,
                     claimedAt: now,
                     tokenHash,
                     tokenExpiresAt: new Date(run.deadlineAt),
@@ -566,30 +581,51 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
     async recordTurns(
         runner: Pick<RunnerRecord, "id">,
         runId: string,
-        turns: number,
+        write: RunnerHeartbeatWrite,
         now: Date
-    ): Promise<RunnerRunCheck> {
+    ): Promise<RunnerHeartbeatCheck> {
+        const { turns, session } = write;
         if (!isUsableDocumentId(runId)) {
             return { ok: false, code: "RUNNER_RUN_MISMATCH" };
         }
         const ref = this.runRef(runId);
         return await this.db.runTransaction(
-            async (transaction): Promise<RunnerRunCheck> => {
+            async (transaction): Promise<RunnerHeartbeatCheck> => {
                 const run = this.toRun(await transaction.get(ref));
                 if (run === null || run.runnerId !== runner.id) {
                     return { ok: false, code: "RUNNER_RUN_MISMATCH" };
                 }
-                if (!run.active) {
-                    return { ok: true, run: { ...run, turns } };
+                // The agent closes the stage before its session ends, so the last events
+                // arrive after the run went inactive; only the runner's finish shuts them out.
+                const sessionRef =
+                    session && run.runnerFinishedAt === null
+                        ? runSessionRef(this.db, runId)
+                        : null;
+                const stored = sessionRef
+                    ? await transaction.get(sessionRef)
+                    : null;
+                if (run.active) {
+                    transaction.update(ref, {
+                        turns,
+                        lastHeartbeatAt: now,
+                        updatedAt: now,
+                    });
                 }
-                transaction.update(ref, {
-                    turns,
-                    lastHeartbeatAt: now,
-                    updatedAt: now,
-                });
+                const sessionSeq =
+                    sessionRef && stored && session
+                        ? writeSessionInTransaction(transaction, sessionRef, {
+                              run,
+                              stored,
+                              events: session.events,
+                              now,
+                          })
+                        : null;
                 return {
                     ok: true,
-                    run: { ...run, turns, lastHeartbeatAt: now.toISOString() },
+                    run: run.active
+                        ? { ...run, turns, lastHeartbeatAt: now.toISOString() }
+                        : { ...run, turns },
+                    sessionSeq,
                 };
             }
         );
@@ -620,11 +656,20 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
                 if (run.runnerFinishedAt !== null) {
                     return { ok: true, run, recorded: false };
                 }
+                const sessionRef = runSessionRef(this.db, runId);
+                const stored = await transaction.get(sessionRef);
                 transaction.update(ref, {
                     turns: write.turns,
                     sandboxed: write.sandboxed,
                     runnerFinishedAt: now,
                     updatedAt: now,
+                });
+                writeSessionInTransaction(transaction, sessionRef, {
+                    run,
+                    stored,
+                    events: write.session?.events ?? [],
+                    close: true,
+                    now,
                 });
                 if (runnerData?.currentRunId === runId) {
                     transaction.update(runnerRef, {

@@ -170,6 +170,7 @@ export const sharedUtilsTranslations = {
             CYCLE_RUNNERS_UNAVAILABLE:
                 "Duas tarefas ao mesmo tempo precisam de dois runners seus online.",
             CYCLE_NOT_ACTIVE: "Este ciclo já terminou.",
+            RUN_NOT_FOUND: "Execução não encontrada neste card.",
             RUN_EXECUTOR_UNAVAILABLE:
                 "Nenhum runner seu está online e pronto. Inicie o runner ou veja em Minhas credenciais o que falta, e tente de novo.",
             RUN_NO_CREDENTIAL_FOR_STAGE:
