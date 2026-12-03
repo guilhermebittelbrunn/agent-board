@@ -723,6 +723,19 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
   do merge.
 - **A57 — Cópias do kit já divergem.** `kit/commands/mediate.md` tem uma frase sobre a PR do `get_card` que
   `.claude/commands/mediate.md:8` não tem. Registrado na `kit-updates`, que é quem cria o teste de sincronia.
+- **A58 — Achados baixos da `runner-sandbox`.** O relatório da etapa recusada repete "O board pede sandbox" em duas
+  frases seguidas (`apps/runner/src/report.ts:20-21` e `run-job.ts:107-108`) e manda ver o log local, que nada acrescenta
+  nessa recusa. A lista de domínios da Configuração usa `text-[13px]` e `break-all`
+  (`BoardSandboxSummary.tsx:33`), que corta o domínio no meio a 390 px. A página `BoardSettingsClient` não tem teste
+  com a seção nova; foi percorrida só no browser. Pequeno.
+- **A59 — Brechas de leitura e de versão fora do corte da `runner-sandbox`.** Runner anterior ao sandbox pega o job de
+  um board com sandbox e roda sem ele (`runner-job.ts:39-42` manda o bloco, e nada recusa o claim); o aviso aparece só
+  na nota de fim (`runner-finish.ts:39`). O runner não confere a versão do Claude Code, e abaixo da 2.1.285 um
+  `.claude/settings.json` do repositório soma `excludedCommands`, `allowWrite` e `allowedDomains` ao bloco do runner
+  (registrado no `PRE-PRODUCTION.md`). `deniedReadPaths` (`apps/runner/src/sandbox.ts:95-108`) não cobre `repos/` e
+  `worktrees/` de outros boards, nem `~/.claude/.credentials.json`, `~/.config/gh` e `~/.aws`; no Linux, com
+  `github.com` liberado, a credencial da assinatura pode sair. Decisões em aberto 1, 2 e 4 do `review.md` da feature.
+  Recomendação: uma spec só, antes de ligar o sandbox num board real.
 
 ## Entregues
 
@@ -918,6 +931,50 @@ detalhe de cada item do corte está na "Nota de entrega" de cada spec.
 - **Efeito na fila:** nenhuma spec tinha `depends_on` nesta. Com o merge, `packages/design-system/styles/globals.css` e
   `apps/app/package.json` saem do `contends_on`, e quem mexer em busca, arraste ou diálogos do quadro passa a seguir a
   convenção de stores.
+
+### `runner-sandbox` — 2026-12-03
+
+- **Como:** pipeline completo pelo `/cycle` na branch `feat/ui-ux-polish`, com o código ainda no working tree no
+  fechamento (o `/review` commita logo depois). Fechada pelo `/spec --sync runner-sandbox` e arquivada com `git mv` em
+  [`docs/features/runner-sandbox/spec.md`](../../docs/features/runner-sandbox/spec.md). Sem PR ainda; até o merge,
+  nada disso está em `main`.
+- **Corte, 5 de 5:**
+  1. Bloco opcional no `board.yml`: `sandboxConfigSchema` em `packages/kanban-contract/src/boardConfig.ts:39-47`,
+     ligado no schema em `:209`, desligado por padrão. A API manda o bloco no job (`runner-job.ts:39-42`); o runner
+     escreve `enabled`, `failIfUnavailable` e o resto em `sandboxSettings` (`apps/runner/src/sandbox.ts:131-162`) e o
+     passa pelo `--settings` (`session.ts:316-320`, `run-job.ts:426-433`). Máquina sem suporte fecha a etapa com
+     `sandbox_unavailable` antes de clonar (`run-job.ts:111-124`, `:549`, `:593`), com o motivo de `sandboxSupport`
+     (`sandbox.ts:63-88`) e sem nova tentativa (`kanban-contract/src/runner.ts:73`, `:210`; `run.ts:32`).
+  2. Leitura negada sempre: `readDenyRules` (`sandbox.ts:114-120`) entra em `--disallowedTools` em toda sessão,
+     inclusive com `--dangerously-skip-permissions` (`session.ts:93-99`, `:142-144`); com sandbox, também em
+     `filesystem.denyRead` (`sandbox.ts:152-153`). Cobre `runners/`, `runs/`, `logs/`, `config.json` e `~/.ssh`.
+  3. Rede: `SANDBOX_BASE_DOMAINS` (GitHub e registro do npm) mais os domínios do `board.yml`
+     (`boardConfig.ts:31-37`, `:283-288`); o runner soma o host da API (`sandbox.ts:143-151`).
+  4. Registro: `sandboxed` no `finish` (`runner.ts:228`, `run-job.ts:520`, `:645-647`), na run
+     (`run.mapper.ts:206-207`, `runner.repository.ts:625`, rota `finish/route.ts:50`) e no `RunDTO`
+     (`packages/sdk/src/types/board/run.ts:39`). O card mostra na linha do tempo (`report.ts:69-71`,
+     `runner-finish.ts:30-40`) e o motivo da recusa (`cardRunReason.ts:98-99`).
+  5. Kit: bloco comentado em `kit/.kanban/board.yml:95-102`.
+- **`/test`:** 9 de 10 critérios passaram e 1 ficou parcial. Suítes: kanban-contract 464, api 1944, runner 302, app
+  1291, emulador 180. Seis sessões reais do `claude` 2.1.321 confirmaram leitura negada, rede recusada fora da lista,
+  commit e push `file://` dentro do sandbox, `.git/config` e `hooks/` só leitura e que o repositório não desliga o
+  sandbox. 🔒 push ao GitHub com o `gh`, `agent-board-upload` contra a API publicada, uma etapa `/develop` inteira com
+  sandbox, home atrás de link simbólico no macOS e Linux sem `bwrap`/`socat` fora do unitário. Os três primeiros estão
+  na seção "Sandbox das sessões do runner" do `PRE-PRODUCTION.md`.
+- **Deriva, aceita no plano:** a recusa de `--dangerously-skip-permissions` com sandbox é por etapa
+  (`run-job.ts:115-117`), não na partida do runner como a spec recomendava e como a seção "Deriva" de 2026-12-03 deste
+  arquivo previa em `cli.ts`; um runner atende vários boards. O sandbox aparece na linha do tempo, não num selo da
+  execução. A leitura negada e o bloco ficaram mais largos que o corte (`runs/`, `logs/`, `config.json`,
+  `allowUnsandboxedCommands: false`, `strictAllowlist`, `denyWrite` no `.git` do clone), e a Configuração e o
+  assistente ganharam o estado do sandbox (`BoardSandboxSummary.tsx`, `BoardRulesSummary.tsx:77-78`).
+- **Depois do `/test`:** a copy da seção e do kit prometia que "ligado ou não" o agente não lê a pasta do runner; foi
+  reescrita para dizer que, desligado, só as ferramentas de leitura ficam proibidas (`boards.ts:1237-1238`,
+  `kit/.kanban/board.yml:95-99`).
+- **Achados:** A58 (baixos, tarefa direta 9 do `BACKLOG.md`, no lugar da antiga "negar leitura de
+  `~/.agent-board-runner`", que esta entrega cumpriu) e A59 (brechas fora do corte, em "Precisam de decisão"). Nenhuma
+  spec nova.
+- **Efeito na fila:** nenhuma spec tinha `depends_on` nesta. A `run-session-log` dividia `runner.ts`, `run-job.ts` e
+  `run.mapper.ts` com ela e fica liberada depois do merge de `feat/ui-ux-polish`, ou em sequência na mesma branch.
 
 ### `firestore-read-budget` — 2026-11-29
 

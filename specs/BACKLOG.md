@@ -7,18 +7,17 @@ a fonte do conteúdo. Contrato e frontmatter: [`README.md`](README.md). Que tela
 
 ## Ordem recomendada
 
-Estado de `main` depois da PR #38, mergeada em 2026-12-02, mais a `ui-ux-polish` na branch `feat/ui-ux-polish`. A
+Estado de `main` depois da PR #38, mergeada em 2026-12-02, mais a `ui-ux-polish` e a `runner-sandbox` na branch `feat/ui-ux-polish`. A
 auditoria de 2026-12-03 arquivou seis specs entregues pelas PRs #26 e #33 a #38.
 
 | # | spec | o quê | status | valor · esforço | próximo comando |
 |---|------|-------|--------|-----------------|-----------------|
-| 1 | [`runner-sandbox`](features/runner-sandbox.md) | Sandbox do Claude Code, opt-in no `board.yml` | `approved` | alto · M | `/analyze runner-sandbox` |
-| 2 | [`run-session-log`](features/run-session-log.md) | Execuções do card com o resumo da sessão (30 dias) | `approved` | alto · M | `/analyze run-session-log` |
-| 3 | [`pr-checks-autofix`](features/pr-checks-autofix.md) (fatia 2) | O comando `/fix-checks` no kit e o resultado da correção na linha do tempo | `in-progress` | alto · M (fatia 2 pequena) | `/analyze pr-checks-autofix` |
-| 4 | [`cycle-runs`](features/cycle-runs.md) (fatia 2) | Pausar e retomar, "Mudar"/"Concordo", infra na tela, aviso de `depends_on` | `in-progress` | alto · G | `/analyze cycle-runs` |
+| 1 | [`run-session-log`](features/run-session-log.md) | Execuções do card com o resumo da sessão (30 dias) | `approved` | alto · M | `/analyze run-session-log` |
+| 2 | [`pr-checks-autofix`](features/pr-checks-autofix.md) (fatia 2) | O comando `/fix-checks` no kit e o resultado da correção na linha do tempo | `in-progress` | alto · M (fatia 2 pequena) | `/analyze pr-checks-autofix` |
+| 3 | [`cycle-runs`](features/cycle-runs.md) (fatia 2) | Pausar e retomar, "Mudar"/"Concordo", infra na tela, aviso de `depends_on` | `in-progress` | alto · G | `/analyze cycle-runs` |
 
-`runner-sandbox` e `run-session-log` alteram os mesmos arquivos do runner e do contrato: em workspaces paralelos, uma
-espera a outra; numa branch só, rodam em sequência ([lotes no `AUDIT.md`](reference/AUDIT.md#lotes-paralelos)).
+`run-session-log` altera os mesmos arquivos do runner e do contrato que a `runner-sandbox` mudou: está liberada depois
+do merge de `feat/ui-ux-polish`, ou na mesma branch, em sequência ([lotes no `AUDIT.md`](reference/AUDIT.md#lotes-paralelos)).
 
 ## Em andamento
 
@@ -61,8 +60,8 @@ espera a outra; numa branch só, rodam em sequência ([lotes no `AUDIT.md`](refe
    [A2](reference/AUDIT.md#achados-e-pendências).
 8. Ligar o CodeQL na configuração padrão do GitHub: o repositório é público, e a licença só é exigida em
    repositório privado.
-9. Negar leitura de `~/.agent-board-runner` na sessão do agente, nas regras de permissão do runner. Sai junto com a
-   [`runner-sandbox`](features/runner-sandbox.md) se ela for feita antes.
+9. Achados baixos da `runner-sandbox`: frase repetida no relatório da recusa por sandbox, `text-[13px]` e `break-all`
+   na lista de domínios da Configuração, teste da página com a seção nova. Ver [A58](reference/AUDIT.md#achados-e-pendências).
 10. Runner pergunta ao board se a run segue ativa ao acordar e manda heartbeat durante o clone e o install. Ver
    [A32](reference/AUDIT.md#achados-e-pendências).
 11. Diálogo "Descartar proposta" da descoberta devolve o foco a quem abriu. Ver
@@ -101,6 +100,11 @@ espera a outra; numa branch só, rodam em sequência ([lotes no `AUDIT.md`](refe
   detalhe do card já faz ([A52](reference/AUDIT.md#achados-e-pendências)).
 - `flow-metrics` volta a `proposed`? A dependência foi entregue. **Recomendação:** sim, com a nota de que as ações de
   pessoas estão no `cardEvent` e a contagem pede um índice novo.
+- Brechas que ficaram fora da `runner-sandbox`: runner anterior ao sandbox roda sem ele num board que pede (o aviso só
+  vem na nota de fim); o runner não confere a versão do Claude Code (abaixo da 2.1.285 o repositório afrouxa o
+  sandbox); no Linux a sessão lê `~/.claude/.credentials.json`, `~/.config/gh` e `~/.aws`; `repos/` e `worktrees/` de
+  outros boards seguem legíveis. **Recomendação:** juntar numa spec só, escrita antes de ligar o sandbox num board real
+  ([A59](reference/AUDIT.md#achados-e-pendências)).
 - Rascunho `board-dispatch-pause` parado numa branch sem PR. **Recomendação:** trazer para `specs/` como `proposed`
   ([A49](reference/AUDIT.md#achados-e-pendências)).
 
@@ -113,7 +117,7 @@ espera a outra; numa branch só, rodam em sequência ([lotes no `AUDIT.md`](refe
 
 ## Entregues
 
-35 specs arquivadas em `docs/features/<slug>/spec.md`. O board lê esta tabela para saber que uma dependência
+36 specs arquivadas em `docs/features/<slug>/spec.md`. O board lê esta tabela para saber que uma dependência
 foi entregue, então toda spec arquivada precisa de uma linha com link. Detalhes da conferência no
 [`AUDIT.md`](reference/AUDIT.md).
 
@@ -148,6 +152,7 @@ foi entregue, então toda spec arquivada precisa de uma linha com link. Detalhes
 | `protected-branch-guard` | 2026-12-02 | [`docs/features/protected-branch-guard/spec.md`](../docs/features/protected-branch-guard/spec.md) (PR #32) |
 | `runner-service` | 2026-12-02 | [`docs/features/runner-service/spec.md`](../docs/features/runner-service/spec.md) (PR #32) |
 | `ui-ux-polish` | 2026-12-03 | [`docs/features/ui-ux-polish/spec.md`](../docs/features/ui-ux-polish/spec.md) (branch `feat/ui-ux-polish`, sem PR ainda) |
+| `runner-sandbox` | 2026-12-03 | [`docs/features/runner-sandbox/spec.md`](../docs/features/runner-sandbox/spec.md) (branch `feat/ui-ux-polish`, sem PR ainda) |
 | `melhoras-na-visualizacao-do-board` | 2026-12-03 | [`docs/features/melhoras-na-visualizacao-do-board/spec.md`](../docs/features/melhoras-na-visualizacao-do-board/spec.md) (PR #26) |
 | `adicionar-uma-barra-de-pesquisa` | 2026-12-03 | [`docs/features/adicionar-uma-barra-de-pesquisa/spec.md`](../docs/features/adicionar-uma-barra-de-pesquisa/spec.md) (PR #33) |
 | `web-push-notifications` | 2026-12-03 | [`docs/features/web-push-notifications/spec.md`](../docs/features/web-push-notifications/spec.md) (PR #34) |
@@ -157,5 +162,5 @@ foi entregue, então toda spec arquivada precisa de uma linha com link. Detalhes
 
 ## Contadores
 
-`approved` 2 · `proposed` 2 · `in-progress` 2 · `deferred` 3 · `superseded` 1 · entregues 35. Última auditoria:
+`approved` 1 · `proposed` 2 · `in-progress` 2 · `deferred` 3 · `superseded` 1 · entregues 36. Última auditoria:
 2026-12-03 ([`AUDIT.md`](reference/AUDIT.md)).
