@@ -2,6 +2,8 @@ import { Badge } from "@repo/design-system/components/ui/badge";
 import type { CardState } from "@repo/kanban-contract";
 import type { ComponentProps } from "react";
 import type { BoardsDictionary } from "./boardConfigIssueMessage";
+import { TurnActorIcon } from "./TurnActorIcon";
+import { cardStateActor } from "./turnActor";
 
 type CardStateBadgeProps = {
     state: CardState;
@@ -27,6 +29,7 @@ export function CardStateBadge({
             pulse={state === "running"}
             variant={VARIANT_OF[state]}
         >
+            <TurnActorIcon actor={cardStateActor(state)} />
             {boardsDictionary.board.card.states[state]}
         </Badge>
     );

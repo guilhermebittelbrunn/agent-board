@@ -3,6 +3,7 @@
 import type { BoardViewDTO, CardDTO } from "@repo/sdk/src/types";
 import { type ReactNode, useRef, useState } from "react";
 import { useBoardCardCrud } from "../(hooks)/useBoardCardCrud";
+import { useListBoardCycles } from "../(hooks)/useListBoardCycles";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import type { CardRunCommand } from "./CardRunControls";
 import { restoreRunDialogFocus } from "./runDialogFocus";
@@ -43,6 +44,7 @@ export function useStageRunDialogs({
 } {
     const { triggerMutation, stopMutation, runNowMutation } =
         useBoardCardCrud(boardId);
+    const { data: cycles } = useListBoardCycles(boardId);
     const [triggerRequest, setTriggerRequest] = useState<TriggerRequest | null>(
         null
     );
@@ -143,6 +145,7 @@ export function useStageRunDialogs({
                 board={board}
                 boardsDictionary={boardsDictionary}
                 cards={cards}
+                cycles={cycles}
                 isPending={triggerMutation.isPending}
                 onCancel={() => setTriggerRequest(null)}
                 onCloseAutoFocus={onCloseAutoFocus}
