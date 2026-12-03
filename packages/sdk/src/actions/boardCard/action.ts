@@ -10,11 +10,13 @@ import type {
     CardIfChangedDTO,
     CardListCursor,
     CardListMeta,
+    CardRunDTO,
     CardSpecContentDTO,
     CardSyncResultDTO,
     MoveCardRequest,
     PullRequestActionRequest,
     ReorderCardsRequest,
+    RunSessionDTO,
     TriggerStageRequest,
     TriggerStageResultDTO,
 } from "../../types";
@@ -146,6 +148,28 @@ export default class BoardCardActions {
             Response<CardEventViewDTO[]>
         >({
             url: `${cardPath(boardId, slug)}/events`,
+            method: "GET",
+        });
+
+        return data.data;
+    }
+
+    async listRuns(boardId: string, slug: string): Promise<CardRunDTO[]> {
+        const { data } = await this.client.request<Response<CardRunDTO[]>>({
+            url: `${cardPath(boardId, slug)}/runs`,
+            method: "GET",
+        });
+
+        return data.data;
+    }
+
+    async findRunSession(
+        boardId: string,
+        slug: string,
+        runId: string
+    ): Promise<RunSessionDTO> {
+        const { data } = await this.client.request<Response<RunSessionDTO>>({
+            url: `${cardPath(boardId, slug)}/runs/${encodeURIComponent(runId)}/session`,
             method: "GET",
         });
 

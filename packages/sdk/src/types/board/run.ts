@@ -2,6 +2,7 @@ import type {
     CardActiveRun,
     CardLastRun,
     RunEndReason,
+    RunSessionEvent,
     RunStatus,
     RunTrigger,
     StageConfig,
@@ -47,3 +48,38 @@ export type BoardStageSettingDTO = {
 };
 export type BoardStageSettingsDTO = Record<string, BoardStageSettingDTO>;
 export type UpdateBoardStageSettingsRequest = { stages: BoardStageSettingsDTO };
+
+export type RunSessionEventDTO = RunSessionEvent;
+
+export type CardRunDTO = {
+    id: string;
+    stageKey: string;
+    command: string;
+    trigger: RunTrigger;
+    /** 1 on the first run of a stage; each `retry` run adds one. */
+    attempt: number;
+    executor: StageExecutorKind | null;
+    status: RunStatus;
+    outcome: StageOutcome | null;
+    endReason: RunEndReason | null;
+    runnerName: string | null;
+    runnerShortId: string | null;
+    queuedAt: string;
+    startedAt: string | null;
+    finishedAt: string | null;
+    /** `null` until the run finishes. */
+    durationMs: number | null;
+    turns: number | null;
+};
+
+export type RunSessionDTO = {
+    runId: string;
+    /** `false` when no session document exists for the run. */
+    recorded: boolean;
+    events: RunSessionEventDTO[];
+    truncated: boolean;
+    droppedCount: number;
+    /** The runner already sent the end of the run. */
+    closed: boolean;
+    expiresAt: string | null;
+};
