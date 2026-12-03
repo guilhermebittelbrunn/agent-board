@@ -4,7 +4,8 @@ Spec de origem: [`specs/features/runner-parallel-slots.md`](../../../../specs/fe
 (aprovada no board, valor médio, esforço M, fase 3). Plano feito em modo board, sem ninguém no teclado. O problema,
 o corte de MVP e as duas decisões da spec (padrão de 1 vaga no `service install`; `/test` em paralelo permitido,
 apoiado na busca de porta livre) não são rediscutidos aqui. As decisões técnicas que este plano tomou estão em
-"Decisões tomadas sem você"; o que é de produto está em "Perguntas em aberto".
+"Decisões tomadas sem você". As duas perguntas de produto foram respondidas no board em 2026-12-03 e estão em
+"Respostas do board".
 
 ## Etapa 1: análise
 
@@ -226,7 +227,7 @@ Nova função `onlineSlots(runners)` no mesmo arquivo, usada pelo formulário de
 - Com `slots > 1`: uma linha "{busy} de {slots} vagas ocupadas" e, abaixo, uma linha por run em andamento com a
   copy que já existe (`busy` / `busyDiscovery`). Sem run, a linha de ocupação mostra "0 de {slots} vagas
   ocupadas" se online; offline mantém "Sem contato desde {date}".
-- Com `slots = 1`: igual a hoje, sem a linha de ocupação (pergunta 1 em aberto; o blueprint segue a recomendação).
+- Com `slots = 1`: igual a hoje, sem a linha de ocupação (resposta 1 do board).
 - O `Badge` pulsa quando há ao menos um run.
 
 `RunnersStatus.tsx` (navbar): `RunnerActivity` vira uma lista de links, um por run, com as copies `running` e
@@ -963,21 +964,21 @@ valendo do lado do orquestrador).
     terminarem (o heartbeat de cada uma recebe a revogação) e só então sai. Regra: padrão do repo (hoje o runner
     também só sai depois da run).
 
+## Respostas do board
+
+Respondidas em 2026-12-03. As duas seguem a recomendação, e o blueprint acima já estava escrito assim; nada no
+plano mudou por causa delas.
+
+1. **Runner de 1 vaga mostra a linha de ocupação em "Minhas credenciais"?** Não. A linha "X de N vagas ocupadas"
+   só aparece quando o runner tem mais de 1 vaga; com 1, a tela fica como hoje (seção 5.3, `RunnerList.tsx`
+   renderiza a linha só com `runner.slots > 1`; critério "Ocupação na página de credenciais").
+2. **Como a página de credenciais apresenta o `--slots`?** Só com uma frase na intro do registro (chave
+   `credentials.register.intro`, texto na seção 5.4). Os comandos mostrados no painel não mudam, e o comando
+   `start --slots 2` fica no `USAGE` da CLI e no `docs/SETUP.md` (seção 10.7).
+
 ## Perguntas em aberto
 
-### Produto
-
-1. **Runner de 1 vaga mostra a linha de ocupação em "Minhas credenciais"?**
-   - (a) Não: a linha "X de N vagas ocupadas" só aparece quando o runner tem mais de 1 vaga; com 1, a tela fica
-     como hoje. **Recomendada**: não muda nada para quem não usa `--slots`.
-   - (b) Sim, sempre: "1 de 1 vaga ocupada" / "0 de 1 vaga ocupada" em todo runner online.
-   - (c) Só quando há etapa em andamento, para qualquer número de vagas.
-
-2. **Como a página de credenciais apresenta o `--slots`?**
-   - (a) Só uma frase na intro do registro ("uma de cada vez, ou até 4 ao mesmo tempo com --slots"), sem mudar os
-     comandos mostrados. **Recomendada**: corrige o texto que ficaria falso sem aumentar o painel.
-   - (b) A frase e mais um comando copiável, `agent-board-runner start --slots 2`, no passo de iniciar.
-   - (c) Nada na tela; o `--slots` fica só no `USAGE` da CLI e no `docs/SETUP.md`.
+Nenhuma.
 
 ## Referências não lidas
 

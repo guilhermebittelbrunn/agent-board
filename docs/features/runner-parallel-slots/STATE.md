@@ -5,7 +5,7 @@ task: -
 spec: runner-parallel-slots
 branch: feat/runner-parallel-slots
 epic: -
-updated: 2026-12-03 19:47
+updated: 2026-12-03 20:35
 ---
 
 # Pipeline: um runner roda mais de uma etapa ao mesmo tempo
@@ -20,6 +20,7 @@ updated: 2026-12-03 19:47
 
 ## Notas
 
-- Plano feito em modo board, sem ninguém no teclado. Duas perguntas de produto ficaram em "Perguntas em aberto" do
-  plano, cada uma com a recomendação que o blueprint já segue; as decisões técnicas estão em "Decisões tomadas sem
-  você".
+- Plano feito em modo board, sem ninguém no teclado. As decisões técnicas estão em "Decisões tomadas sem você".
+- 2026-12-03: as duas perguntas de produto foram respondidas no board, ambas pela recomendação (linha de ocupação
+  só com mais de 1 vaga; `--slots` aparece só numa frase da intro do registro). Estão em "Respostas do board" no
+  plano, que não precisou mudar o blueprint. Próximo passo: `/develop`.
