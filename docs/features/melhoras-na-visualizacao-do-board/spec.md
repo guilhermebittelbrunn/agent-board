@@ -1,7 +1,7 @@
 ---
 id: melhoras-na-visualizacao-do-board
 title: '"Não prontas" vira coluna do board'
-status: in-progress
+status: done
 value: médio
 effort: P
 audience: time
@@ -10,7 +10,7 @@ area: [apps/app, packages/internationalization]
 depends_on: []
 contends_on: ["apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/groupCardsByColumn.ts", "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/NotReadyCards.tsx", "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(pages)/[id]/BoardClient.tsx"]
 feature: melhoras-na-visualizacao-do-board
-updated: 2026-11-30
+updated: 2026-12-03
 ---
 
 # "Não prontas" vira coluna do board
@@ -18,8 +18,8 @@ updated: 2026-11-30
 > **Resumo**
 > - **O quê:** as specs do backlog que ainda não entram na fila passam a ter uma coluna própria no kanban e uma seção própria no modo lista, em vez de uma seção recolhida embaixo do board.
 > - **Por quê:** com muitos cards, as colunas crescem e "Não prontas" vai parar no fim da página, onde ninguém rola até ver. Quem precisa aprovar uma spec não sabe que ela está esperando.
-> - **Status:** `in-progress` · valor médio · esforço P · time
-> - **Próximo passo:** `/develop melhoras-na-visualizacao-do-board`
+> - **Status:** `done` em 2026-12-03 · valor médio · esforço P · time. Entregue pela PR #26 (merge `78a3ac6`, 2026-12-02).
+> - **Próximo passo:** nenhum nesta spec.
 
 ## Problema
 
@@ -60,11 +60,11 @@ O resto do board é organizado por coluna: cada etapa tem a sua, com título e c
 
 ## Referências
 
-- Specs fora da fila e aprovação pelo painel: [`backlog-approval`](backlog-approval.md).
-- Modo lista e agrupamento das não prontas: [`melhorar-a-organizacao-de-status`](melhorar-a-organizacao-de-status.md).
-- Regra de prontidão: [`docs/board/IMPORT.md`](../../docs/board/IMPORT.md), passo 6.
-- Referência visual do board: [`docs/design/README.md`](../../docs/design/README.md) e
-  [`docs/board/SCREENS.md`](../../docs/board/SCREENS.md).
+- Specs fora da fila e aprovação pelo painel: [`backlog-approval`](../backlog-approval/spec.md).
+- Modo lista e agrupamento das não prontas: [`melhorar-a-organizacao-de-status`](../melhorar-a-organizacao-de-status/spec.md).
+- Regra de prontidão: [`docs/board/IMPORT.md`](../../board/IMPORT.md), passo 6.
+- Referência visual do board: [`docs/design/README.md`](../../design/README.md) e
+  [`docs/board/SCREENS.md`](../../board/SCREENS.md).
 
 ## Proposta — corte de MVP
 
@@ -139,3 +139,27 @@ Respondidas no board em 2026-11-29.
 ## Perguntas em aberto
 
 Nenhuma.
+
+## Entrega
+
+Conferida em 2026-12-03 pelo `/spec --sync` completo. A PR #26 foi mergeada em 2026-12-02 (`78a3ac6`) sem o fechamento
+na branch, e a spec ficou em `specs/` como `in-progress` (achado A31). Os nove itens do corte estão no código. Caminhos
+relativos a `apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/`:
+
+- Coluna derivada `NotReadyColumn` entre Rascunhos e Tarefas, só quando há card: `(components)/groupCardsByColumn.ts:17`,
+  `:103-108` e `:106`; título e contagem em `BoardColumn.tsx:130-148`.
+- Seção de baixo removida: `(pages)/[id]/BoardClient.tsx:180-207` só tem as colunas.
+- Grupos por motivo, Entregues recolhida: `NotReadyCards.tsx:128-158`. Aprovar leva ao fim de Tarefas
+  (`apps/api/app/(routes)/boards/[id]/cards/[slug]/spec/approve/route.ts:39`).
+- Sem arraste nem menu de mover: `groupCardsByColumn.ts:141-148`.
+- Modo lista com a seção aberta: `BoardListView.tsx:202-209` e `:254`. Página do card com a coluna "Não prontas":
+  `(pages)/[id]/cards/[slug]/CardDetailClient.tsx:81-90`.
+- Altura máxima com rolagem interna: `BoardColumn.tsx:16`, `:111` e `:166`.
+
+O `/test` passou com 806 testes no app, 1232 na API e o `pnpm test` da raiz. Ficaram 🔒 o arraste real com mouse até o
+fim de Tarefas cheia (limite do Chromium headless) e o sumiço da coluna depois de aprovar o último card, provado só em
+teste de unidade. 🟡 sem bloqueio: com o aviso de arquivos do backlog que não viraram card, o desconto de 18rem da altura
+máxima fica curto e a página rola 131 px.
+
+Desvio: entrou a chave `notReadyHint` (`boards.ts:194`), um subtítulo curto no cabeçalho da coluna; a spec previa
+nenhuma chave nova. As âncoras de "O que já existe no repo" descrevem o código antes da entrega.

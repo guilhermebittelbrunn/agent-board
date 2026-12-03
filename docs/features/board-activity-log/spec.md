@@ -1,7 +1,7 @@
 ---
 id: board-activity-log
 title: Registro de quem fez o quê no board
-status: in-progress
+status: done
 value: médio
 effort: M
 audience: confianca
@@ -10,7 +10,7 @@ area: [packages/kanban-contract, packages/sdk, apps/api, apps/app, packages/inte
 depends_on: []
 contends_on: [packages/kanban-contract/src/cardEvent.ts]
 feature: board-activity-log
-updated: 2026-12-02
+updated: 2026-12-03
 ---
 
 # Registro de quem fez o quê no board
@@ -18,8 +18,8 @@ updated: 2026-12-02
 > **Resumo**
 > - **O quê:** as ações de pessoas que mudam o rumo de um card (mover, disparar, parar, rodar de novo, aprovar ou descartar spec) entram na timeline do card com autor e hora, e as que mudam o board (configuração de etapa e fluxo, membros e papéis, credenciais, recarga do `board.yml`) entram numa página de atividade do board.
 > - **Por quê:** com operadores disparando com a própria credencial, o board já gasta assinatura de mais de uma pessoa, e hoje não dá para saber quem moveu um card, quem mudou o limite de WIP ou quem tirou um membro.
-> - **Status:** `in-progress` · valor médio · esforço M · confianca
-> - **Próximo passo:** `/develop` da feature `board-activity-log`, plano em `docs/features/board-activity-log/analyze/plan.md`
+> - **Status:** `done` em 2026-12-03 · valor médio · esforço M · confianca. Entregue pela PR #37 (merge `72a12ba`, 2026-12-02).
+> - **Próximo passo:** nenhum nesta spec. Antes de valer em produção: publicar o índice `boardActivity` e ligar o TTL das duas coleções (`docs/PRE-PRODUCTION.md`). Com ela entregue, a `flow-metrics` perde o motivo do adiamento.
 
 ## Problema
 
@@ -41,15 +41,15 @@ menor: um registro para as poucas pessoas de um board pessoal saberem o que mudo
   login, com autor "board".
 - Rotas sem rastro: `flow-settings`, `stage-settings`, `discovery-settings`, `reload`, `members/[memberId]`,
   `credentials/scheduled-tasks/[stageKey]`, `spec/approve`, `spec/discard`, `stop`.
-- [`DECISIONS.md`](../../docs/board/DECISIONS.md#decisões-tomadas): "trilha de auditoria" está entre o que saiu do
+- [`DECISIONS.md`](../../board/DECISIONS.md#decisões-tomadas): "trilha de auditoria" está entre o que saiu do
   core; o roadmap põe "auditoria com tela própria" na fase 4.
 - **Lacuna:** evento de ação humana no card e registro de mudanças no board.
 
 ## Referências
 
-- [`ROADMAP.md`](../../docs/board/ROADMAP.md): fase 2 com convites e papel `operator`; fase 4 com auditoria
+- [`ROADMAP.md`](../../board/ROADMAP.md): fase 2 com convites e papel `operator`; fase 4 com auditoria
   completa. Esta spec é a parte mínima que a fase 2 já pede, não a tela de auditoria da fase 4.
-- [`ACCESS.md`](../../docs/board/ACCESS.md): papéis e capacidades.
+- [`ACCESS.md`](../../board/ACCESS.md): papéis e capacidades.
 - [About the audit log for your organization](https://docs.github.com/en/organizations/keeping-your-organization-secure/managing-security-settings-for-your-organization/reviewing-the-audit-log-for-your-organization)
   (GitHub Docs, coletado em 2026-12-01): o registro "includes details such as who performed the action, what the action was, and when it was performed". Usado só como
   referência de quais campos uma linha precisa; o escopo aqui é menor.
@@ -94,3 +94,36 @@ menor: um registro para as poucas pessoas de um board pessoal saberem o que mudo
 
 - Por quanto tempo guardar? — **recomendação:** 180 dias, o bastante para a medição dos gates da `flow-metrics`.
 - Quem vê a página Atividade? — **recomendação:** `maintainer` ou acima, quem já pode mexer em membros.
+
+## Entrega
+
+Conferida em 2026-12-03 pelo `/spec --sync` completo, depois do merge da PR #37 (`72a12ba`). Os quatro itens do corte
+estão no código:
+
+- Ações de pessoas na linha do tempo do card: tipo `action` e `CARD_ACTIONS` em `packages/kanban-contract/src/cardEvent.ts:13`
+  e `:17-26`, gravados por `apps/api/(shared)/lib/activity-log.ts:27-49` nas rotas de mover (`move/route.ts:64`), disparar,
+  rodar de novo e aprovar etapa (`runs/route.ts:56-58`), parar (`stop/route.ts:22`), aprovar spec (`spec/approve/route.ts:58`)
+  e descartar spec (`spec/discard/route.ts:41`). A tela mostra autor e hora em `CardEventItem.tsx:83-106`.
+- Página Atividade com configuração, membros, credenciais e recarga do `board.yml`, mais nova primeiro e paginada:
+  dez tipos em `boardActivity.ts:18-29`, rota `apps/api/app/(routes)/boards/[id]/activity/route.ts:8-43`, índice em
+  `firestore.indexes.json:60` e página com "carregar mais" em `BoardActivityClient.tsx:95-114`. A credencial entra só com
+  o `stageKey`, sem o segredo.
+- Página só para `maintainer` ou acima: `requireBoardApi("manageMembers")` na rota e aba condicionada em
+  `activityLinkFor.ts:9`.
+- Expiração em 180 dias: `boardActivity.ts:11`, `expiresAt` gravado em `board-activity.repository.ts:47` e
+  `card-event.repository.ts:216`, TTL declarado em `firestore.indexes.json:88-97`.
+
+O `/test` passou com 1155 testes no app, 1790 na API, 419 no contrato e 180 no emulador, com o app percorrido em claro,
+escuro e 390 px com quatro papéis. Ficaram 🔒 o índice e o TTL reais em produção, o descarte de spec e a recarga com
+mudança no `board.yml` vistos no app, e as linhas de membro e de configuração de fluxo e descoberta na Atividade. 🟡:
+um card aberto em outra aba só atualiza a linha do tempo enquanto há run ativa, e "disparou a etapa" aparece depois da
+atualização do executor.
+
+Desvios, todos aceitos no `/review`:
+
+- Acima do pedido: "aprovou a etapa" como ação do card e o convite de membro (`members/route.ts:61`) na Atividade.
+- Aprovar spec vai só para a linha do tempo do card; descartar vai para o card e para a Atividade.
+- No `cardEvent`, só os eventos de ação ganham `expiresAt`; comentários, perguntas e relatórios não expiram.
+- Falha ao gravar o registro não derruba a ação, e o `detail` é validado antes de gravar, o que descarta campo a mais.
+- A afirmação de "O que já existe no repo" de que o `cardEvent` não tem tipo para ação humana descreve o código antes
+  da entrega.

@@ -1,6 +1,6 @@
 # Plano: etapa espera o limite da assinatura voltar em vez de falhar
 
-- **Spec:** [`specs/features/usage-limit-pause.md`](../../../../specs/features/usage-limit-pause.md) (aprovada no board; o arquivo ainda diz `proposed`)
+- **Spec:** [`spec.md`](../spec.md) (aprovada no board; o arquivo ainda diz `proposed`)
 - **Fase do roadmap:** 3, Automação (gate G4: uma semana de backlog sem intervenção)
 - **Branch:** `feat/usage-limit-pause` (criada pelo board)
 - **Modo:** análise dentro de um ciclo; ninguém respondeu perguntas, as decisões estão na seção 12

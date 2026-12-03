@@ -1,6 +1,6 @@
 # Plano: login com GitHub
 
-Spec: [`specs/features/github-sign-in.md`](../../../../specs/features/github-sign-in.md) (status `proposed`,
+Spec: [`specs/features/github-sign-in.md`](../spec.md) (status `proposed`,
 executada a pedido do usuário dentro do `/cycle`; a aprovação continua com ele). Roda na mesma branch da
 `github-app-integration`, que está implementada e ainda não commitada no working tree.
 

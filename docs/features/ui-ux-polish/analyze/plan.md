@@ -1,6 +1,6 @@
 # Plano: ui-ux-polish
 
-Spec de origem: [`specs/features/ui-ux-polish.md`](../../../../specs/features/ui-ux-polish.md) (status `approved`, escopo
+Spec de origem: [`specs/features/ui-ux-polish.md`](../spec.md) (status `approved`, escopo
 ampliado em 2026-12-02). Esta é a segunda versão do plano: a primeira cobria só os 25 achados do levantamento
 visual; esta soma o pente fino de código no `apps/app` e no `packages/design-system`, a adoção do Zustand e as
 melhorias que a auditoria achou. As decisões da primeira versão sobre V1 a V12 continuam valendo.

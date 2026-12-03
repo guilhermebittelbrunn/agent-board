@@ -7,84 +7,85 @@ a fonte do conteúdo. Contrato e frontmatter: [`README.md`](README.md). Que tela
 
 ## Ordem recomendada
 
-Estado de `main` depois da PR #31, mergeada em 2026-12-01. A auditoria de 2026-12-02 conferiu as PRs #30 e #31: nenhuma
-entrega um item de corte, e a fila não mudou.
+Estado de `main` depois da PR #38, mergeada em 2026-12-02, mais a `ui-ux-polish` na branch `feat/ui-ux-polish`. A
+auditoria de 2026-12-03 arquivou seis specs entregues pelas PRs #26 e #33 a #38.
 
 | # | spec | o quê | status | valor · esforço | próximo comando |
 |---|------|-------|--------|-----------------|-----------------|
-| 6 | [`runner-sandbox`](features/runner-sandbox.md) | Sandbox do Claude Code, opt-in no `board.yml` | `approved` | alto · M | `/analyze runner-sandbox` |
-| 7 | [`run-session-log`](features/run-session-log.md) | Execuções do card com o resumo da sessão (30 dias) | `approved` | alto · M | `/analyze run-session-log` |
-| 8 | [`cycle-runs`](features/cycle-runs.md) (fatia 2) | Pausar e retomar, "Mudar"/"Concordo", infra na tela, aviso de `depends_on` | `in-progress` | alto · G | `/analyze cycle-runs` |
+| 1 | [`runner-sandbox`](features/runner-sandbox.md) | Sandbox do Claude Code, opt-in no `board.yml` | `approved` | alto · M | `/analyze runner-sandbox` |
+| 2 | [`run-session-log`](features/run-session-log.md) | Execuções do card com o resumo da sessão (30 dias) | `approved` | alto · M | `/analyze run-session-log` |
+| 3 | [`pr-checks-autofix`](features/pr-checks-autofix.md) (fatia 2) | O comando `/fix-checks` no kit e o resultado da correção na linha do tempo | `in-progress` | alto · M (fatia 2 pequena) | `/analyze pr-checks-autofix` |
+| 4 | [`cycle-runs`](features/cycle-runs.md) (fatia 2) | Pausar e retomar, "Mudar"/"Concordo", infra na tela, aviso de `depends_on` | `in-progress` | alto · G | `/analyze cycle-runs` |
 
-O lote 1 do [`AUDIT.md`](reference/AUDIT.md#lotes-paralelos) (`board-e2e-flow`, `run-heartbeat-lease` e
-`webhook-delivery-dedup`), a `protected-branch-guard` e a `runner-service` foram entregues neste working tree e estão
-em "Entregues"; a numeração da fila foi mantida.
-Em sequência, no mesmo working tree e sem commit entre elas, as de número 1 a 5 cabem juntas; `runner-sandbox` e
-`run-session-log` dividem arquivos com elas e ficam para depois
-([sequência no `AUDIT.md`](reference/AUDIT.md#sequência-no-mesmo-working-tree-sem-commit-entre-as-specs)). Com a
-`protected-branch-guard` entregue, a `runner-sandbox` sai do conflito com ela depois do merge de
-`feat/protected-branch-guard`. Com a `runner-service`, a sequência de 1 a 5 terminou. As duas `approved` que restam
-dividem arquivos ainda sem commit neste working tree e esperam o merge das branches da noite.
+`runner-sandbox` e `run-session-log` alteram os mesmos arquivos do runner e do contrato: em workspaces paralelos, uma
+espera a outra; numa branch só, rodam em sequência ([lotes no `AUDIT.md`](reference/AUDIT.md#lotes-paralelos)).
 
 ## Em andamento
 
 | spec | o quê | situação |
 |------|-------|----------|
+| [`pr-checks-autofix`](features/pr-checks-autofix.md) | CI vermelho da PR dispara uma correção | Gatilho, teto e checks no `get_card` em `main` desde a PR #35; falta o `/fix-checks`, sem feature aberta |
 | [`cycle-runs`](features/cycle-runs.md) | Várias specs da Análise à PR sem parar | Fatia 1 em `main` desde a PR #12; a fatia 2 não tem feature aberta |
 
 ## Aguardando triagem
 
 | spec | o quê | quem colhe | fase | valor · esforço | bloqueada por |
 |------|-------|-----------|------|-----------------|---------------|
-| [`web-push-notifications`](features/web-push-notifications.md) | Push no celular e com a aba fechada | time | 3 | médio · M | nada; falta aprovar |
 | [`kit-updates`](features/kit-updates.md) | Kit com versão, atualização e teste de sincronia | dx | 2 | médio · M | nada; falta aprovar |
-| [`board-activity-log`](features/board-activity-log.md) | Quem moveu, disparou e mudou a configuração | confianca | 2 | médio · M | nada; falta aprovar |
-| [`cycle-schedule`](features/cycle-schedule.md) | O ciclo começa sozinho à noite. Gate 4 | time | 3 | médio · P | fatia 2 da `cycle-runs` |
+| [`cycle-schedule`](features/cycle-schedule.md) | O ciclo começa sozinho à noite. Gate 4 | time | 3 | médio · P | fatia 2 da `cycle-runs`; em produção, um relógio externo |
 
 ## Adiadas e substituídas
 
 | spec | status | motivo |
 |------|--------|--------|
+| [`flow-metrics`](features/flow-metrics.md) | `deferred` | Esperava a `board-activity-log`, entregue em 2026-12-02. Falta decidir se volta a `proposed`. |
 | [`clickup-import`](features/clickup-import.md) | `deferred` | A fonte do backlog é `specs/`; reavaliar depois da fase 2. |
 | [`github-actions-runner`](features/github-actions-runner.md) | `deferred` | Runner local e nuvem cobrem o MVP. |
-| [`flow-metrics`](features/flow-metrics.md) | `deferred` | Aguarda `board-activity-log`, que grava as ações humanas que ela conta. |
 | [`schedules-and-budgets`](features/schedules-and-budgets.md) | `superseded` | Custos e orçamento saíram do escopo; a agenda virou [`cycle-schedule`](features/cycle-schedule.md). |
 
 ## Tarefas diretas
 
-1. Plural "1 specs" e linha do erro de YAML uma acima, em "Não prontas". Ver [A22 e A23](reference/AUDIT.md#achados-e-pendências).
+1. Linha do erro de YAML uma acima, em "Não prontas". Ver [A23](reference/AUDIT.md#achados-e-pendências).
 2. Juntar os dois campos do status de entregue em `deliveredStatus`, aceitando `doneStatus` como sinônimo por um
    tempo (decisão de 2026-12-01). Ver [A24](reference/AUDIT.md#achados-e-pendências).
-3. Selo "Ciclo" no card pendente de um ciclo em andamento. Ver [A16](reference/AUDIT.md#achados-e-pendências).
+3. Selo "Ciclo" no card pendente de um ciclo em andamento: está na PR #39, aberta. Ver
+   [A16 e A56](reference/AUDIT.md#achados-e-pendências).
 4. GitHub App: conferir `Pull requests: Read and write` e `Contents: Read and write`, assinar os quatro eventos e
-   levar um card de teste até Aguardando PR (item 5 do `docs/PRE-PRODUCTION.md`). Ver [A15](reference/AUDIT.md#achados-e-pendências).
-5. Marcar `review` como `done` no `STATE.md` das dez features da fase 1. Ver [A12](reference/AUDIT.md#achados-e-pendências).
-6. Corrigir as menções ao Agent SDK em `docs/board/` e pôr as specs da fase 2 na tabela do `ROADMAP.md`. Ver
-   [A11 e A27](reference/AUDIT.md#achados-e-pendências).
-7. PRs do Dependabot #3, #4 e #6 seguem vermelhas; #20, #21 e #22 estão verdes e esperam merge. Ver
+   levar um card de teste até Aguardando PR. A PR #40 marca as duas permissões. Ver
+   [A15](reference/AUDIT.md#achados-e-pendências).
+5. Marcar `review` como `done` no `STATE.md` das dez features da fase 1 e da `firestore-read-budget`. Ver
+   [A12](reference/AUDIT.md#achados-e-pendências).
+6. Corrigir as menções ao Agent SDK em `docs/board/` e pôr as specs da fase 2 e da fase 3 nas tabelas do
+   `ROADMAP.md`. Ver [A11 e A27](reference/AUDIT.md#achados-e-pendências).
+7. PRs do Dependabot #4 e #6 seguem vermelhas; #20 e #21 estão verdes e esperam merge. Ver
    [A2](reference/AUDIT.md#achados-e-pendências).
 8. Ligar o CodeQL na configuração padrão do GitHub: o repositório é público, e a licença só é exigida em
    repositório privado.
-9. Fechar a PR #26 (`melhoras-na-visualizacao-do-board`): rodar `/spec --sync melhoras-na-visualizacao-do-board` na
-   branch dela e fazer o merge. Ver [A31](reference/AUDIT.md#achados-e-pendências).
-10. Negar leitura de `~/.agent-board-runner` na sessão do agente, nas regras de permissão do runner. Item
-   antecipado da [`runner-sandbox`](features/runner-sandbox.md), que não depende do sandbox.
-11. Runner pergunta ao board se a run segue ativa ao acordar e manda heartbeat durante o clone e o install. Ver
+9. Negar leitura de `~/.agent-board-runner` na sessão do agente, nas regras de permissão do runner. Sai junto com a
+   [`runner-sandbox`](features/runner-sandbox.md) se ela for feita antes.
+10. Runner pergunta ao board se a run segue ativa ao acordar e manda heartbeat durante o clone e o install. Ver
    [A32](reference/AUDIT.md#achados-e-pendências).
-12. Diálogo "Descartar proposta" da descoberta devolve o foco a quem abriu, como o "Nova spec" já faz. Ver
+11. Diálogo "Descartar proposta" da descoberta devolve o foco a quem abriu. Ver
    [A42](reference/AUDIT.md#achados-e-pendências).
-13. Foco do teclado se perde quando o poll move o card focado para outra coluna. Ver
+12. Foco do teclado se perde quando o poll move o card focado para outra coluna. Ver
    [A43](reference/AUDIT.md#achados-e-pendências).
-14. 404 de ciclo e de descoberta com texto próprio e "Voltar" para o board, em vez da copy do 404 do board. Ver
+13. 404 de ciclo e de descoberta com texto próprio e "Voltar" para o board. Ver
    [A44](reference/AUDIT.md#achados-e-pendências).
-15. Achados baixos da `ui-ux-polish`: ⌘K na página de 404, link de voltar com 20 px a 390 px, ponta da barra do ciclo,
+14. Achados baixos da `ui-ux-polish`: ⌘K na página de 404, link de voltar com 20 px a 390 px, ponta da barra do ciclo,
    "Não prontas" com rolagem própria, e V15, V17, V19, V20 e V23 do levantamento. Ver
    [A45](reference/AUDIT.md#achados-e-pendências).
-16. Regra de lint que impeça importar os barrels `components/ui` e `components/form/hookform` do design system no app.
+15. Regra de lint que impeça importar os barrels `components/ui` e `components/form/hookform` do design system no app.
    Ver [A46](reference/AUDIT.md#achados-e-pendências).
-17. Fade do card movido também na visão Lista. Ver [A47](reference/AUDIT.md#achados-e-pendências).
-18. R8: separar sessão e ações no contexto do `AuthProvider` para o valor ficar estável. Ver
-   [A48](reference/AUDIT.md#achados-e-pendências).
+16. Fade do card movido também na visão Lista, depois do merge da PR #39. Ver
+   [A47](reference/AUDIT.md#achados-e-pendências).
+17. R8: separar sessão e ações no contexto do `AuthProvider`. Ver [A48](reference/AUDIT.md#achados-e-pendências).
+18. Busca do board com gatilho visível no detalhe do card, no detalhe do ciclo e em Novo ciclo, para quem está no
+   celular. Ver [A50](reference/AUDIT.md#achados-e-pendências).
+19. Tirar o aviso de `node:crypto` no Edge Runtime do build da API. Ver [A51](reference/AUDIT.md#achados-e-pendências).
+20. Contar como disponível só o runner pronto no cabeçalho de runners, em Novo ciclo e em Descobertas. Ver
+   [A53](reference/AUDIT.md#achados-e-pendências).
+21. Texto "Interrompida no runner" sem "Ctrl+C" quando o runner parou por `SIGTERM`, e os comandos do passo 5 com
+   formatação de código. Ver [A40 e A41](reference/AUDIT.md#achados-e-pendências).
 
 ## Precisam de decisão
 
@@ -92,10 +93,16 @@ dividem arquivos ainda sem commit neste working tree e esperam o merge das branc
   o `DELETE` da própria linha para qualquer membro.
 - Ciclo parado por falha: com `onFailure: stop` e duas specs ao mesmo tempo, o próximo ciclo da fila começa antes de
   a spec viva terminar a etapa. **Recomendação:** rever na fatia 2 da `cycle-runs`.
-- Contraste de 2,82:1 do ponto verde de checks no tema escuro. **Recomendação:** corrigir junto com a tarefa direta 3.
+- Contraste de 2,82:1 do ponto verde de checks no tema escuro. **Recomendação:** corrigir junto com a PR #39.
 - Três ajustes vistos na `spec-authoring`: o assistente de criação do quadro não mostra Rascunhos, clicar fora do
   diálogo Nova spec descarta o texto e arquivos pequenos aparecem como "1 kB". **Recomendação:** corrigir o segundo
   como tarefa direta.
+- Selo de limite de uso com reset além de 24 horas mostra só a hora. **Recomendação:** data e hora nesse caso, como o
+  detalhe do card já faz ([A52](reference/AUDIT.md#achados-e-pendências)).
+- `flow-metrics` volta a `proposed`? A dependência foi entregue. **Recomendação:** sim, com a nota de que as ações de
+  pessoas estão no `cardEvent` e a contagem pede um índice novo.
+- Rascunho `board-dispatch-pause` parado numa branch sem PR. **Recomendação:** trazer para `specs/` como `proposed`
+  ([A49](reference/AUDIT.md#achados-e-pendências)).
 
 ## Decisões de 2026-12-01
 
@@ -106,7 +113,7 @@ dividem arquivos ainda sem commit neste working tree e esperam o merge das branc
 
 ## Entregues
 
-29 specs arquivadas em `docs/features/<slug>/spec.md`. O board lê esta tabela para saber que uma dependência
+35 specs arquivadas em `docs/features/<slug>/spec.md`. O board lê esta tabela para saber que uma dependência
 foi entregue, então toda spec arquivada precisa de uma linha com link. Detalhes da conferência no
 [`AUDIT.md`](reference/AUDIT.md).
 
@@ -135,14 +142,20 @@ foi entregue, então toda spec arquivada precisa de uma linha com link. Detalhes
 | `fluxo-de-criacao-de-pr` | 2026-12-01 | [`docs/features/fluxo-de-criacao-de-pr/spec.md`](../docs/features/fluxo-de-criacao-de-pr/spec.md) (PR #25) |
 | `spec-discovery` | 2026-12-01 | [`docs/features/spec-discovery/spec.md`](../docs/features/spec-discovery/spec.md) (PR #27) |
 | `cloud-routines-runner` | 2026-12-01 | [`docs/features/cloud-routines-runner/spec.md`](../docs/features/cloud-routines-runner/spec.md) (PR #29) |
-| `board-e2e-flow` | 2026-12-02 | [`docs/features/board-e2e-flow/spec.md`](../docs/features/board-e2e-flow/spec.md) (branch `test/board-e2e-flow`, sem PR ainda) |
-| `run-heartbeat-lease` | 2026-12-02 | [`docs/features/run-heartbeat-lease/spec.md`](../docs/features/run-heartbeat-lease/spec.md) (branch `feat/run-heartbeat-lease`, sem PR ainda) |
-| `webhook-delivery-dedup` | 2026-12-02 | [`docs/features/webhook-delivery-dedup/spec.md`](../docs/features/webhook-delivery-dedup/spec.md) (branch `api/feat/webhook-delivery-dedup`, sem PR ainda) |
-| `protected-branch-guard` | 2026-12-02 | [`docs/features/protected-branch-guard/spec.md`](../docs/features/protected-branch-guard/spec.md) (branch `feat/protected-branch-guard`, sem PR ainda) |
-| `runner-service` | 2026-12-02 | [`docs/features/runner-service/spec.md`](../docs/features/runner-service/spec.md) (branch `feat/runner-service`, sem PR ainda) |
+| `board-e2e-flow` | 2026-12-02 | [`docs/features/board-e2e-flow/spec.md`](../docs/features/board-e2e-flow/spec.md) (PR #32) |
+| `run-heartbeat-lease` | 2026-12-02 | [`docs/features/run-heartbeat-lease/spec.md`](../docs/features/run-heartbeat-lease/spec.md) (PR #32) |
+| `webhook-delivery-dedup` | 2026-12-02 | [`docs/features/webhook-delivery-dedup/spec.md`](../docs/features/webhook-delivery-dedup/spec.md) (PR #32) |
+| `protected-branch-guard` | 2026-12-02 | [`docs/features/protected-branch-guard/spec.md`](../docs/features/protected-branch-guard/spec.md) (PR #32) |
+| `runner-service` | 2026-12-02 | [`docs/features/runner-service/spec.md`](../docs/features/runner-service/spec.md) (PR #32) |
 | `ui-ux-polish` | 2026-12-03 | [`docs/features/ui-ux-polish/spec.md`](../docs/features/ui-ux-polish/spec.md) (branch `feat/ui-ux-polish`, sem PR ainda) |
+| `melhoras-na-visualizacao-do-board` | 2026-12-03 | [`docs/features/melhoras-na-visualizacao-do-board/spec.md`](../docs/features/melhoras-na-visualizacao-do-board/spec.md) (PR #26) |
+| `adicionar-uma-barra-de-pesquisa` | 2026-12-03 | [`docs/features/adicionar-uma-barra-de-pesquisa/spec.md`](../docs/features/adicionar-uma-barra-de-pesquisa/spec.md) (PR #33) |
+| `web-push-notifications` | 2026-12-03 | [`docs/features/web-push-notifications/spec.md`](../docs/features/web-push-notifications/spec.md) (PR #34) |
+| `usage-limit-pause` | 2026-12-03 | [`docs/features/usage-limit-pause/spec.md`](../docs/features/usage-limit-pause/spec.md) (PR #36) |
+| `board-activity-log` | 2026-12-03 | [`docs/features/board-activity-log/spec.md`](../docs/features/board-activity-log/spec.md) (PR #37) |
+| `runner-health-check` | 2026-12-03 | [`docs/features/runner-health-check/spec.md`](../docs/features/runner-health-check/spec.md) (PR #38) |
 
 ## Contadores
 
-`approved` 2 · `proposed` 4 · `in-progress` 1 · `deferred` 3 · `superseded` 1 · entregues 29. Última auditoria:
-2026-12-02 ([`AUDIT.md`](reference/AUDIT.md)).
+`approved` 2 · `proposed` 2 · `in-progress` 2 · `deferred` 3 · `superseded` 1 · entregues 35. Última auditoria:
+2026-12-03 ([`AUDIT.md`](reference/AUDIT.md)).

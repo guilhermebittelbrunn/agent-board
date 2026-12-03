@@ -1,6 +1,6 @@
 # Plano: App só com o board, área do usuário no cabeçalho e landing simples
 
-- **Spec:** [`specs/features/app-cleanup.md`](../../../../specs/features/app-cleanup.md) (status `approved`)
+- **Spec:** [`specs/features/app-cleanup.md`](../spec.md) (status `approved`)
 - **Branch atual:** `guilhermebittelbrunn/chore-overnight-cycle-specs` (a `spec-authoring` foi entregue nela). Quem decide a branch desta entrega é o `/review`.
 - **Modo:** rodada autônoma do `/cycle`. Nenhuma pergunta foi feita; as decisões estão em "Perguntas em aberto", cada uma com a alternativa descartada.
 

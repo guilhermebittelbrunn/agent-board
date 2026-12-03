@@ -1,7 +1,7 @@
 ---
 id: usage-limit-pause
 title: Etapa espera o limite da assinatura voltar em vez de falhar
-status: in-progress
+status: done
 value: alto
 effort: M
 audience: time
@@ -10,7 +10,7 @@ area: [apps/runner, apps/api, packages/kanban-contract, apps/app]
 depends_on: []
 contends_on: [packages/kanban-contract/src/run.ts]
 feature: usage-limit-pause
-updated: 2026-12-02
+updated: 2026-12-03
 ---
 
 # Etapa espera o limite da assinatura voltar em vez de falhar
@@ -18,8 +18,8 @@ updated: 2026-12-02
 > **Resumo**
 > - **O quê:** o runner reconhece o limite de uso da assinatura do Claude e o board segura a etapa até a hora de reset, sem contar como falha.
 > - **Por quê:** à noite, um limite atingido derruba o card e gasta as tentativas automáticas em minutos; de manhã a fila está parada.
-> - **Status:** `in-progress` · valor alto · esforço M · time
-> - **Próximo passo:** `/develop` (plano em `docs/features/usage-limit-pause/analyze/plan.md`)
+> - **Status:** `done` em 2026-12-03 · valor alto · esforço M · time. Entregue pela PR #36 (merge `50b609f`, 2026-12-02).
+> - **Próximo passo:** nenhum nesta spec. Falta decidir se o selo mostra a data quando o reset passa de 24 horas (ver "Entrega").
 
 ## Problema
 
@@ -78,3 +78,37 @@ Nenhuma bloqueia a spec; as duas têm recomendação e podem ser fechadas no `/a
 
 - Sem hora na mensagem, quanto esperar? **Recomendação:** 60 minutos, uma vez, e depois falha comum. Afeta o terceiro item do corte.
 - O ciclo pausa inteiro ou só a spec afetada? **Recomendação:** só as etapas da mesma credencial. Afeta o quarto item do corte.
+
+## Entrega
+
+Conferida em 2026-12-03 pelo `/spec --sync` completo, depois do merge da PR #36 (`50b609f`). Os cinco itens do corte
+estão no código:
+
+- O runner reconhece o fim por limite de uso e extrai a hora de reset: `apps/runner/src/usage-limit.ts:3-11` e
+  `:170-189`, lido do stream em `turns.ts:42-50` e `:60-63`, `supervisor.ts:146-156` e `run-job.ts:453-463`.
+- A run fecha com `usage_limited` e a hora, sem gastar tentativa: `packages/kanban-contract/src/run.ts:31` e `:53`, fora
+  de `RETRYABLE_END_REASONS` (`:57-63`); `usageResetAt` em `agentContract.ts:98`; decisão em
+  `apps/api/(shared)/lib/orchestrator/decide.ts:627-639`.
+- Reagendamento depois do reset com margem de 5 minutos, ou espera fixa de 60 minutos uma única vez sem hora:
+  `run.ts:76-116`.
+- Enquanto espera, os runners da pessoa não pegam outra etapa: `usageLimitedUntil` gravado em
+  `runner.repository.ts:473-489` e adiamento no `claim` em `:370-379` e `runner-claim.ts:39-60`.
+- Selo com a hora e as ações "Rodar agora" e "Cancelar espera": `CardTurnBadge.tsx:73-83`, `CardRunControls.tsx:29-67`,
+  rota `apps/api/app/(routes)/boards/[id]/cards/[slug]/run-now/route.ts`.
+
+O `/test` passou com 1132 testes no app, 1794 na API, 254 no runner e 175 no emulador, com o selo e os dois botões
+percorridos em claro, escuro e 390 px. Ficaram 🔒 o formato real da mensagem de limite da CLI (as fixtures saem da doc
+de erros do Claude Code; nenhum dos 108 logs locais tem um limite) e a verificação de ponta a ponta com runner e API
+reais. 🟡 para decisão: com reset além de 24 horas, o selo mostra só a hora (`CardTurnBadge.tsx:79`), enquanto o
+detalhe do card mostra data e hora (`nextStepOf.ts:68`). O `/review` recomendou data e hora nesse caso.
+
+Desvios em relação ao texto da spec:
+
+- A trava vale para todos os runners da pessoa (`userId`), não para uma credencial, e adia o `notBefore` das runs na
+  fila em vez de só recusá-las.
+- A copy ficou "Limite do Claude · volta às HH:MM", mais curta que a da spec.
+- O código HTTP 429 não é lido diretamente; a detecção depende do texto ou de `error: "rate_limit"`.
+- Depois do segundo limite sem hora, o card falha com `usage_limited` sem nova tentativa automática. Teto de 8 dias
+  para a hora de reset.
+- A run em espera ocupa uma vaga do `wipLimit` da etapa durante a espera, aceito no `/review`.
+- As âncoras de "O que já existe no repo" descrevem o código antes da entrega.

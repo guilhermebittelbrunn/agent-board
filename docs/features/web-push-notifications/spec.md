@@ -1,7 +1,7 @@
 ---
 id: web-push-notifications
 title: Notificação push no celular e com a aba fechada
-status: in-progress
+status: done
 value: médio
 effort: M
 audience: time
@@ -10,7 +10,7 @@ area: [packages/sdk, apps/api, apps/app, packages/internationalization]
 depends_on: []
 contends_on: ["apps/api/(shared)/lib/board-notifications.ts", apps/app/shared/lib/browserNotifications.ts]
 feature: web-push-notifications
-updated: 2026-12-02
+updated: 2026-12-03
 ---
 
 # Notificação push no celular e com a aba fechada
@@ -18,8 +18,8 @@ updated: 2026-12-02
 > **Resumo**
 > - **O quê:** as notificações que o board já gera (pergunta esperando, etapa falhou, PR aberta) chegam como push do navegador mesmo com a aba fechada, inclusive no celular com o board adicionado à tela inicial.
 > - **Por quê:** a pergunta de um agente só destrava o card quando alguém vê. Hoje o aviso depende de uma aba aberta no notebook, justamente o que o G3 e o G4 tiram da equação.
-> - **Status:** `in-progress` · valor médio · esforço M · time
-> - **Próximo passo:** `/develop` (plano em `docs/features/web-push-notifications/analyze/plan.md`)
+> - **Status:** `done` em 2026-12-03 · valor médio · esforço M · time. Entregue pela PR #34 (merge `998fa9e`, 2026-12-02).
+> - **Próximo passo:** nenhum nesta spec. Antes de valer em produção: `WEB_PUSH_VAPID_PRIVATE_KEY` e `WEB_PUSH_SUBJECT` na Vercel da API e o teste em aparelho real (`docs/PRE-PRODUCTION.md`).
 
 ## Problema
 
@@ -29,7 +29,7 @@ novo. A central de notificações existe, mas só funciona com o app aberto: o s
 bolso, nada chega, e o card fica parado até a pessoa abrir o board por conta própria.
 
 O desenho já tem a tela de responder perguntas no celular (`MCard` em
-[`SCREENS.md`](../../docs/board/SCREENS.md)); falta o aviso que leva a pessoa até ela.
+[`SCREENS.md`](../../board/SCREENS.md)); falta o aviso que leva a pessoa até ela.
 
 ## O que já existe no repo
 
@@ -97,3 +97,34 @@ O desenho já tem a tela de responder perguntas no celular (`MCard` em
 
 - Quais tipos entram no MVP? — **recomendação:** `waiting_input`, `stage_failed` e `pr_conflict`, os três que
   param um card até alguém agir.
+
+## Entrega
+
+Conferida em 2026-12-03 pelo `/spec --sync` completo, depois do merge da PR #34 (`998fa9e`). Os quatro itens do corte
+estão no código:
+
+- Assinar, listar e remover aparelhos na conta: `apps/app/app/[locale]/(authenticated)/(common)/(pages)/account/(components)/AccountPushDevices.tsx:68-80`
+  e `PushDeviceList.tsx:83-128`; SDK em `packages/sdk/src/actions/pushSubscription/action.ts:9`; rotas
+  `apps/api/app/(routes)/push-subscriptions/route.ts:19` e `:36` e `[id]/route.ts:10`, com `requireSessionApi`.
+- Push de `waiting_input`, `stage_failed` e `pr_conflict` respeitando as preferências: `packages/sdk/src/types/notification/push.ts:4-8`,
+  `apps/api/(shared)/lib/board-notifications.ts:133-136` e `:148-153`; o toque abre o card (`push-notifications.ts:62-74`,
+  `apps/app/public/sw.js:43-59`).
+- Manifesto `standalone` em `apps/app/app/manifest.ts:15`, com a dica para a Tela de Início do iPhone.
+- Assinatura expirada (404/410) apagada no envio seguinte: `apps/api/(shared)/lib/web-push/web-push-send.ts:6-7`, `:41` e
+  `push-notifications.ts:127-138`.
+
+O `/test` passou com 1816 testes na API, 1112 no app e 175 no emulador, e mediu o `[push] sent gone=1` dentro do `after()`.
+Ficaram 🔒 o clique numa notificação real, a remoção da assinatura no logout com push real e o aparelho de verdade
+(Android Chrome e iPhone), que estão no `docs/PRE-PRODUCTION.md`. 🟡 ainda aberto: o build da API avisa que `node:crypto`
+não existe no Edge Runtime, porque o `import()` de `warnOnDisabledWebPush` (`apps/api/instrumentation.ts:95`) fica fora
+do bloco `NEXT_RUNTIME === "nodejs"`.
+
+Desvios, todos aceitos no `/review`:
+
+- As chaves VAPID vivem só na API (`apps/api/env.ts:34-36`); a chave pública é derivada no servidor e vai no `GET`. Nada
+  entrou no `keys.ts` do app, como a spec previa.
+- O protocolo Web Push foi escrito com `node:crypto` (`web-push-crypto.ts`), sem o pacote `web-push`, pela política de
+  não adicionar dependência.
+- Acima do pedido: teto de 10 aparelhos (`PUSH_SUBSCRIPTION_LIMIT_REACHED`), limpeza das assinaturas feitas com outra
+  chave VAPID, remoção da assinatura no logout e aviso no boot quando o push está desligado.
+- A spec conta dez tipos de notificação; o código tem onze (`packages/sdk/src/types/notification/notification.ts:1-13`).

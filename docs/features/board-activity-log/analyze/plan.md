@@ -1,6 +1,6 @@
 # Plano: registro de quem fez o quê no board
 
-- Spec: [`specs/features/board-activity-log.md`](../../../../specs/features/board-activity-log.md) (aprovada no board)
+- Spec: [`spec.md`](../spec.md) (aprovada no board)
 - Branch: `feat/board-activity-log`
 - Ordem do slice: `packages/kanban-contract` → `packages/sdk` → `apps/api` → `apps/app` → `packages/internationalization`
 

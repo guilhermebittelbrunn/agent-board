@@ -1,6 +1,6 @@
 # Plano: notificação push no celular e com a aba fechada
 
-> Spec: [`specs/features/web-push-notifications.md`](../../../../specs/features/web-push-notifications.md) ·
+> Spec: [`spec.md`](../spec.md) ·
 > Branch: `feat/web-push-notifications` · Slug: `web-push-notifications`
 
 ## Etapa 1: análise

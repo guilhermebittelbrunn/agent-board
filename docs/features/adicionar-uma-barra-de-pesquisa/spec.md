@@ -1,7 +1,7 @@
 ---
 id: adicionar-uma-barra-de-pesquisa
 title: Busca no board com atalho de teclado
-status: in-progress
+status: done
 value: médio
 effort: P
 audience: time
@@ -10,7 +10,7 @@ area: [apps/app, packages/internationalization]
 depends_on: []
 contends_on: ["apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/BoardSectionNav.tsx"]
 feature: adicionar-uma-barra-de-pesquisa
-updated: 2026-12-02
+updated: 2026-12-03
 ---
 
 # Busca no board com atalho de teclado
@@ -18,8 +18,8 @@ updated: 2026-12-02
 > **Resumo**
 > - **O quê:** uma busca aberta por `⌘K`/`Ctrl+K` ou por um campo na navegação do board, que acha cards, descobertas e ciclos do board aberto, mostra um ícone por tipo e, ao escolher um resultado, abre a página dele.
 > - **Por quê:** hoje, para chegar a um card, a pessoa rola as colunas ou a lista; para uma descoberta ou um ciclo, abre a seção e procura na tabela. Com dezenas de cards isso toma tempo a cada clique.
-> - **Status:** `in-progress` · valor médio · esforço P · time
-> - **Próximo passo:** `/develop adicionar-uma-barra-de-pesquisa`
+> - **Status:** `done` em 2026-12-03 · valor médio · esforço P · time. Entregue pela PR #33 (merge `a3947ba`, 2026-12-02).
+> - **Próximo passo:** nenhum nesta spec. Os 🔒 (Firefox, teclado não latino) estão na seção "Entrega".
 
 ## Problema
 
@@ -38,7 +38,7 @@ rolar e abrir seção por seção.
 - `apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(hooks)/useListBoardCards.tsx`: a lista
   de cards do board já fica em cache no React Query, com leitura incremental por revisão
   (`fetchBoardCards`). Cada `CardDTO` tem `slug`, `title`, `lane`, `stageKey` e `state`
-  (`packages/sdk/src/types/board/card.ts:84-104`).
+  (`packages/sdk/src/types/board/card.ts:84-105`).
 - `.../(hooks)/useListBoardDiscoveries.tsx` e `.../(hooks)/useListBoardCycles.tsx`: listas completas de
   descobertas e ciclos do board, sem paginação (`apps/api/(shared)/repositories/discovery.repository.ts:72`,
   `apps/api/(shared)/repositories/cycle.repository.ts:91`).
@@ -135,3 +135,31 @@ Nenhuma. Decisões tomadas em 2026-12-02:
 3. **Gatilho visível:** campo compacto na navegação do board, com o atalho ao lado; ícone no celular.
 4. **Rótulo de descoberta e ciclo:** descoberta pelo foco e pelo contexto, com a data; ciclo pelos títulos
    das specs que ele leva, com a data e o status.
+
+## Entrega
+
+Conferida em 2026-12-03 pelo `/spec --sync` completo, depois do merge da PR #33 (`a3947ba`). O fechamento na branch
+não rodou, então a auditoria arquivou a spec. Os nove itens do corte estão no código. Caminhos abaixo relativos a
+`apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/`:
+
+- Atalho `⌘K`/`Ctrl+K` em `(components)/BoardSearchProvider.tsx:22-39`, montado para todas as telas do board em
+  `(pages)/[id]/layout.tsx:17`; a plataforma vem do servidor (`apps/app/lib/server/shortcutPlatform.ts:6`).
+- Campo na navegação em `(components)/BoardSectionNav.tsx:133` e `BoardSearchTrigger.tsx:25-37`, com só a lupa abaixo de `sm`.
+- Três grupos com ícone por tipo em `BoardSearchDialog.tsx:48-55` e `:115-152`; regras de busca e rótulos de card,
+  descoberta e ciclo em `boardSearchItems.ts:42-66`, `:84`, `:98-111` e `:125-141`.
+- Consulta vazia com os itens mais recentes (`boardSearchItems.ts:153-157`) e estado vazio (`BoardSearchDialog.tsx:188-199`).
+- Nenhuma rota nova; textos em `packages/internationalization/translations/apps/app/pages/common/boards.ts:142-163`.
+
+O `/test` passou com 1120 testes no app, nas dez telas, em claro, escuro e 390 px. Ficaram 🔒: `Ctrl+K` no Firefox (só
+havia Chromium), teclado com layout não latino (o atalho compara `event.key`) e meio pixel no sublinhado da aba ativa a
+390 px.
+
+Desvios em relação ao texto da spec:
+
+- A spec dizia que a `BoardSectionNav` aparece em todas as telas do board. Ela não aparece no detalhe do card, no
+  detalhe do ciclo nem em Novo ciclo; nessas três o plano deixou só o atalho (decisão D2). No celular, sem teclado,
+  essas telas ficam sem como abrir a busca. A spec estava errada sobre a navegação; a lacuna no celular fica
+  registrada no `AUDIT.md`.
+- Acima do pedido: busca sem acento, ciclo também pelo slug, estados de carregando, board vazio e erro parcial, e
+  limite de 5 resultados sem texto e 8 com texto. A coluna de data e status some abaixo de `sm`.
+- As âncoras de "O que já existe no repo" descrevem o código antes da entrega e não foram atualizadas.
