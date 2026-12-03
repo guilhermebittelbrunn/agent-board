@@ -54,7 +54,7 @@ export function writeSessionInTransaction(
     if (current?.closedAt) {
         return current.lastSeq;
     }
-    if (current === null && events.length === 0 && !input.close) {
+    if (current === null && events.length === 0) {
         return null;
     }
 
