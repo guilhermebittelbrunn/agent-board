@@ -6,6 +6,11 @@ import { CardRunControls } from "@/app/[locale]/(authenticated)/(common)/(pages)
 import { cardRunReason } from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/cardRunReason";
 import { RUN_CONFIG, runBoard, runCard } from "./runCardFixtures";
 
+vi.mock(
+    "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(hooks)/useBoardDispatchPause",
+    () => ({ useBoardDispatchPause: () => null })
+);
+
 const boardsDictionary =
     globalTranslations["pt-br"].apps.app.pages.common.boards;
 

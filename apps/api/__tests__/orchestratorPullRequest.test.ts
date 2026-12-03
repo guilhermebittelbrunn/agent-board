@@ -11,15 +11,15 @@ import {
     type FakeCardRepository,
 } from "./fakeCardRepository";
 
-const { cardStore, calls, appendMock, ensureMock, finishMock } = vi.hoisted(
-    () => ({
+const { cardStore, calls, appendMock, ensureMock, finishMock, findRunMock } =
+    vi.hoisted(() => ({
         cardStore: { current: null as FakeCardRepository | null },
         calls: [] as string[],
         appendMock: vi.fn(),
         ensureMock: vi.fn(),
         finishMock: vi.fn(),
-    })
-);
+        findRunMock: vi.fn(),
+    }));
 
 vi.mock("@/(shared)/lib/board-notifications", () => ({
     notifyStageResult: vi.fn(),
@@ -80,7 +80,7 @@ vi.mock("@/(shared)/repositories/run.repository", () => ({
             calls.push("pump");
             return Promise.resolve([]);
         },
-        findById: () => Promise.resolve({ id: "run-new" }),
+        findById: (...args: unknown[]) => findRunMock(...args),
     },
 }));
 
@@ -180,9 +180,10 @@ beforeEach(() => {
     cards = createFakeCardRepository();
     cardStore.current = cards;
     calls.length = 0;
-    for (const mock of [appendMock, ensureMock, finishMock]) {
+    for (const mock of [appendMock, ensureMock, finishMock, findRunMock]) {
         mock.mockReset();
     }
+    findRunMock.mockResolvedValue({ id: "run-new" });
     appendMock.mockResolvedValue({ ok: true });
     ensureMock.mockResolvedValue({ ok: true });
 });
@@ -245,6 +246,61 @@ describe("onPullRequestComment", () => {
                 ?.unhandledCommentAt
         ).toBe(NOW.toISOString());
         expect(appendMock).not.toHaveBeenCalled();
+    });
+
+    it("leaves no follow-up when the card's live run is a comment run that has not started", async () => {
+        const id = seed("search-cards", {
+            activeRunId: "run-1",
+            activeRun: { id: "run-1", phase: "queued" },
+        });
+        findRunMock.mockResolvedValue({
+            id: "run-1",
+            trigger: "pr_comment",
+            status: "queued",
+        });
+
+        await onPullRequestComment(board, id, NOW);
+
+        expect(findRunMock).toHaveBeenCalledWith("run-1");
+        expect(calls).not.toContain("enqueue:/mediate");
+        expect(
+            (await cards.repository.findById(id))?.pullRequest
+                ?.unhandledCommentAt
+        ).toBeNull();
+    });
+
+    it("keeps the comment waiting when the queued run is not a comment run", async () => {
+        const id = seed("search-cards", {
+            activeRunId: "run-1",
+            activeRun: { id: "run-1", phase: "queued" },
+        });
+        findRunMock.mockResolvedValue({
+            id: "run-1",
+            trigger: "drag",
+            status: "queued",
+        });
+
+        await onPullRequestComment(board, id, NOW);
+
+        expect(
+            (await cards.repository.findById(id))?.pullRequest
+                ?.unhandledCommentAt
+        ).toBe(NOW.toISOString());
+    });
+
+    it("keeps the comment waiting for a comment run that already started", async () => {
+        const id = seed("search-cards", {
+            activeRunId: "run-1",
+            activeRun: { id: "run-1", phase: "running" },
+        });
+
+        await onPullRequestComment(board, id, NOW);
+
+        expect(findRunMock).not.toHaveBeenCalled();
+        expect(
+            (await cards.repository.findById(id))?.pullRequest
+                ?.unhandledCommentAt
+        ).toBe(NOW.toISOString());
     });
 
     it("writes the limit on the timeline once and keeps the comment waiting", async () => {

@@ -17,6 +17,13 @@ const counts = vi.hoisted(() => ({
 }));
 
 vi.mock(
+    "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(hooks)/useBoardDispatchPause",
+    () => ({
+        useBoardDispatchPause: () => null,
+    })
+);
+
+vi.mock(
     "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/BoardCardItem",
     async (importOriginal) => {
         const actual =

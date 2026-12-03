@@ -1,4 +1,4 @@
-import type { BoardFlowOverrides } from "@repo/kanban-contract";
+import type { BoardFlowOverrides, RunPerson } from "@repo/kanban-contract";
 import type {
     BoardBacklogSyncDTO,
     BoardColumnColorsDTO,
@@ -80,6 +80,66 @@ class BoardRepository extends BaseRepository<BoardDTO> {
             }
             transaction.update(ref, { pullRequestCheckedAt: now });
             return true;
+        });
+    }
+
+    /** Leaves an already paused board as it is, so who paused and when stay the first ones. */
+    async pauseDispatches(
+        id: string,
+        by: RunPerson,
+        now: Date
+    ): Promise<{ board: BoardDTO; changed: boolean } | null> {
+        if (!isUsableDocumentId(id)) {
+            return null;
+        }
+        const ref = this.db.collection(this.table).doc(id);
+        return await this.db.runTransaction(async (transaction) => {
+            const snapshot = await transaction.get(ref);
+            const data = snapshot.data();
+            if (!(snapshot.exists && data) || data.deletedAt != null) {
+                return null;
+            }
+            const board = this.toDTO(snapshot.id, data);
+            if (board.dispatchPause !== null) {
+                return { board, changed: false };
+            }
+            transaction.update(ref, {
+                dispatchPause: { pausedAt: now, pausedBy: by },
+                updatedAt: now,
+            });
+            return {
+                board: {
+                    ...board,
+                    dispatchPause: {
+                        pausedAt: now.toISOString(),
+                        pausedBy: by,
+                    },
+                },
+                changed: true,
+            };
+        });
+    }
+
+    async resumeDispatches(
+        id: string,
+        now: Date
+    ): Promise<{ board: BoardDTO; changed: boolean } | null> {
+        if (!isUsableDocumentId(id)) {
+            return null;
+        }
+        const ref = this.db.collection(this.table).doc(id);
+        return await this.db.runTransaction(async (transaction) => {
+            const snapshot = await transaction.get(ref);
+            const data = snapshot.data();
+            if (!(snapshot.exists && data) || data.deletedAt != null) {
+                return null;
+            }
+            const board = this.toDTO(snapshot.id, data);
+            if (board.dispatchPause === null) {
+                return { board, changed: false };
+            }
+            transaction.update(ref, { dispatchPause: null, updatedAt: now });
+            return { board: { ...board, dispatchPause: null }, changed: true };
         });
     }
 

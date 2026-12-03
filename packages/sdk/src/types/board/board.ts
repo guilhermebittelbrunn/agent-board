@@ -1,6 +1,7 @@
 import type {
     BoardConfig,
     BoardConfigIssue,
+    BoardDispatchPause,
     BoardFlowSettings,
     BoardFlowSettingsInput,
     BoardStagesDiff,
@@ -45,10 +46,15 @@ export type BoardDTO = {
     discoverySettings: BoardDiscoverySettingsDTO;
     /** Retries and automatic conflict resolution in effect, and whether each comes from board.yml or the board. */
     flowSettings: BoardFlowSettingsDTO;
+    /** `null` while the board dispatches; set while every new run waits in the queue. */
+    dispatchPause: BoardDispatchPauseDTO | null;
     createdAt: string;
     updatedAt: string;
     deletedAt: string | null;
 };
+
+export type BoardDispatchPauseDTO = BoardDispatchPause;
+export type PauseBoardDispatchesRequest = { stopRuns: boolean };
 
 export type BoardFlowSettingsDTO = BoardFlowSettings;
 /** `null` on a key clears the board's choice and board.yml applies again. */
