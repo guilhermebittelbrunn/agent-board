@@ -115,6 +115,11 @@ export const commonBoardsPageTranslations = {
                 protectedBranches: "Branches protegidas",
                 setup: "Preparo do ambiente",
                 none: "—",
+                sandbox: "Sandbox das sessões",
+                sandboxOff: "Desligado",
+                sandboxOnNone: "Ligado",
+                sandboxOnOne: "Ligado · 1 domínio extra",
+                sandboxOn: "Ligado · {count} domínios extras",
             },
             footer: {
                 cancel: "Cancelar",
@@ -299,6 +304,8 @@ export const commonBoardsPageTranslations = {
                         "A tarefa agendada de {column} passou do limite de disparos por hora. Rode de novo mais tarde.",
                     usageLimited:
                         "O limite de uso do Claude não voltou depois da espera. Rode de novo quando ele voltar.",
+                    sandboxUnavailable:
+                        "Esta máquina não roda o sandbox que o board pede. Veja o motivo na linha do tempo e rode de novo.",
                     awaitingApproval: "Plano pronto · aguarda sua aprovação",
                 },
                 pullRequest: {
@@ -714,6 +721,8 @@ export const commonBoardsPageTranslations = {
                         "A tarefa agendada recusou o disparo. Troque o token em Minhas credenciais.",
                     cloud_rate_limited:
                         "A tarefa agendada passou do limite de disparos por hora. Rode de novo mais tarde.",
+                    sandbox_unavailable:
+                        "A máquina do runner não roda o sandbox que o board pede. Veja o motivo e comece de novo.",
                 },
                 decided: "Já decididas",
             },
@@ -1176,6 +1185,13 @@ export const commonBoardsPageTranslations = {
             reload: "Recarregar configuração",
             sourceTitle: "Arquivo do board",
             stagesTitle: "Etapas",
+            sandbox: {
+                title: "Sandbox das sessões",
+                status: "Situação",
+                on: "Ligado",
+                off: "Desligado",
+                domains: "Domínios liberados além dos padrões",
+            },
             loadError: "Não foi possível carregar o board.",
             table: {
                 column: "Coluna",
@@ -1218,6 +1234,8 @@ export const commonBoardsPageTranslations = {
             help: {
                 source: "O board lê colunas, comandos, modelos e limites do .kanban/board.yml na branch base. Depois de fazer o commit de uma mudança no arquivo, clique em Recarregar configuração para aplicar.",
                 stages: "Cada coluna é uma etapa do board.yml: o comando, o agente, o modelo e para onde o card volta no retrabalho. Para mudar, edite o arquivo e recarregue.",
+                sandbox:
+                    "Ligado, os comandos do agente só escrevem no worktree e só acessam GitHub, o registro do npm, o board e os domínios do board.yml. Desligado, só as ferramentas de leitura do agente ficam proibidas de abrir a pasta de credenciais do runner e ~/.ssh; ligado, o sistema bloqueia qualquer leitura delas. Para mudar, edite o bloco sandbox do board.yml e recarregue.",
                 stageSettings:
                     "Estes valores ficam salvos no board, não no board.yml, e continuam valendo quando a configuração é recarregada.",
                 specs: "O caminho da spec vem do board.yml. A pesquisa na web é escolha do board e fica salva aqui.",
