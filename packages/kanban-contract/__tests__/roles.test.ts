@@ -5,6 +5,7 @@ import {
     canCommentOnCards,
     canGrantRole,
     canManageMembers,
+    canPauseDispatches,
     canPrioritizeCards,
     canTriggerStages,
     canViewBoard,
@@ -55,6 +56,14 @@ describe("permissions", () => {
         expect(canTriggerStages("viewer")).toBe(false);
         expect(canTriggerStages("operator")).toBe(true);
         expect(canTriggerStages(null)).toBe(false);
+    });
+
+    it("lets only operators and above pause dispatches", () => {
+        expect(canPauseDispatches(null)).toBe(false);
+        expect(canPauseDispatches("viewer")).toBe(false);
+        expect(canPauseDispatches("operator")).toBe(true);
+        expect(canPauseDispatches("maintainer")).toBe(true);
+        expect(canPauseDispatches("owner")).toBe(true);
     });
 
     it("lets maintainers manage members", () => {
