@@ -566,6 +566,31 @@ Reconferidos um a um em 2026-12-02, no código de `4f2b49e`, no GitHub e no `doc
   `runner-service`: `--runner <id>`, `loginctl enable-linger` e `agent-board-runner service install` aparecem como
   texto comum em `translations/apps/app/pages/common/boards.ts:1224` e `:1232`. O dicionário guarda texto puro; o
   conserto passa por separar o comando em campo próprio ou renderizar trechos de código no `SetupStep`.
+- **A42 — O diálogo "Descartar proposta" da descoberta deixa o foco no `body` depois de Esc.** Visto no `/test` da
+  `ui-ux-polish`; o defeito não veio daquele diff. O conserto segue o do "Nova spec": guardar quem abriu e passar
+  `onCloseAutoFocus` ao `DiscardProposalDialog`.
+- **A43 — O foco do teclado cai no `body` quando o poll move o card focado.** Visto no reteste da `ui-ux-polish`,
+  com o foco em "Parar: <card>" enquanto o executor de teste levava o card de Análise para Testando. Médio para quem
+  usa teclado. Não foi comparado com `main`.
+- **A44 — Ciclo ou descoberta inexistente mostra o 404 do board.** A página diz "Board não encontrado" e oferece
+  "Voltar aos boards", num board que existe. Origem: `boards/(pages)/[id]/not-found.tsx` e a chave do board passada
+  ao `notFoundIfMissing` em `cycles/[cycleId]/page.tsx:42` e em `discoveries/[discoveryId]/page.tsx:43`. Médio.
+- **A45 — Achados baixos da `ui-ux-polish`.** Do `/test`: ⌘K abre a busca na página de 404 do board
+  (`boards/(pages)/[id]/layout.tsx:17`); o link "‹ <pai>" tem 20 px de altura a 390 px (`Header.tsx`); a barra do
+  ciclo com `rounded-full` perde a ponta em percentual baixo (`CycleSummary.tsx:108`); "Não prontas" tem rolagem
+  própria e o título quebra em duas linhas (`NotReadyCards.tsx`). Do levantamento, continuam V15, V17, V19, V20 e
+  V23. A seção 1.7 do `docs/features/ui-ux-polish/analyze/plan.md` guarda o resto da fila (V10, V13, V14, V16, V18,
+  V21, V22, V24, V25, R12 a R14, crossfade do selo, landing), com duas candidatas a spec: alvos de toque no design
+  system (V16, V18) e modo de exibição do quadro na URL (V25).
+- **A46 — Nada impede que os barrels do design system voltem ao app.** A `ui-ux-polish` trocou os imports de
+  `components/ui` e `components/form/hookform` por caminho direto para tirar o `react-day-picker` do chunk do quadro;
+  o `optimizePackageImports` não resolveu. Uma regra do Biome (`noRestrictedImports` nos consumidores) trava isso.
+- **A47 — O fade do card movido toca só no quadro.** A visão Lista também remonta a linha movida e ficou sem a
+  animação, por decisão do `/develop` da `ui-ux-polish`.
+- **A48 — R8: o valor do `AuthProvider` muda a cada render.** Ele carrega `signIn` e `signOut`, que são resultado de
+  `useMutation` e mudam a cada render no TanStack Query 5.90, então um `useMemo` não ajuda. Resolver exige separar
+  sessão e ações no contexto, o que muda o `useAuth` usado por `SignInForm`, `ApiAuthProvider`, `ProfileDropdown`,
+  `useSignedInRedirect` e dois testes.
 
 ## Entregues
 
@@ -719,6 +744,32 @@ detalhe de cada item do corte está na "Nota de entrega" de cada spec.
   `board-notifications.ts` com ela e sai desse conflito depois do merge de `feat/runner-service`. As `approved` que
   restam, `runner-sandbox` e `run-session-log`, não dividem arquivo com esta, mas colidem com as anteriores da noite
   (`session.ts`, `runner.ts`, `run.ts`, `runner-job.ts`, `run-job.ts`), ainda sem commit.
+
+### `ui-ux-polish` — 2026-12-03
+
+- **Como:** pipeline completo na branch `feat/ui-ux-polish`, com retrabalho depois do primeiro `/test` (foco do
+  "Nova spec", commit `297d594`). Fechada pelo `/spec --sync ui-ux-polish` e arquivada com `git mv` em
+  [`docs/features/ui-ux-polish/spec.md`](../../docs/features/ui-ux-polish/spec.md). Sem PR ainda; até o merge, nada
+  disso está em `main`.
+- **Corte, 8 de 8:** levantamento em `analyze/visual-baseline.md` (25 achados); auditoria de código e fila nas seções
+  1.4 a 1.7 do `analyze/plan.md`; `zustand` em `apps/app/package.json:37` e quatro stores em `boards/(stores)/`
+  (`boardDragStore.ts:23`, `boardAnnouncerStore.ts:9`, `stageRunDialogStore.ts:38`, `boardSearchStore.tsx:15`); cards
+  com `memo` (`BoardColumns.tsx:173`) e colunas lendo por seletor (`BoardColumn.tsx:98`); convenção em
+  `apps/app/CLAUDE.md:28-34` e `docs/review-checklist.md:117-122`; foco do "Nova spec" restaurado
+  (`NewSpecDialogHost.tsx:28-29`, `NewSpecDialog.tsx:224`); copy em quatro arquivos de `packages/internationalization`.
+- **`/test`:** 24 de 25 critérios passaram; 🔒 trocar de board no meio do arraste (um board só no emulador), e ainda
+  "Rodar agora", logout, toque, VoiceOver e rede lenta. Renders de card antes e depois, medidos com o mesmo teste em
+  `origin/main`: `dragstart` 50 → 1, `dragover` em três colunas 150 → 0, `drop` 50 → 1, poll 50 → 1. A busca passou de
+  5 montagens dos itens em cinco teclas para 0. `react-day-picker` (49.758 B) fora do chunk do quadro. No reteste, app
+  com 1286 testes e typecheck limpo.
+- **Deriva, a implementação divergiu e o usuário aceitou:** as páginas de 404 respondem HTTP 200 com `noindex`,
+  porque o `loading.tsx` começa o streaming antes do `notFound()`; o critério foi ajustado. O R8 não entrou (A48) e
+  `packages/auth` ficou intocado, embora o plano previsse uma linha ali. O fade do card movido ficou só no quadro
+  (A47).
+- **Achados:** A42 a A48, que viraram as tarefas diretas 12 a 18 do `BACKLOG.md`. Nenhuma spec nova.
+- **Efeito na fila:** nenhuma spec tinha `depends_on` nesta. Com o merge, `packages/design-system/styles/globals.css` e
+  `apps/app/package.json` saem do `contends_on`, e quem mexer em busca, arraste ou diálogos do quadro passa a seguir a
+  convenção de stores.
 
 ### `firestore-read-budget` — 2026-11-29
 

@@ -1,7 +1,7 @@
 ---
 id: ui-ux-polish
 title: Pente fino de UI/UX e performance de renderização do board
-status: approved
+status: done
 value: alto
 effort: G
 audience: time
@@ -10,7 +10,7 @@ area: [apps/app, packages/design-system, packages/internationalization]
 depends_on: []
 contends_on: [packages/design-system/styles/globals.css, apps/app/package.json]
 feature: ui-ux-polish
-updated: 2026-12-02
+updated: 2026-12-03
 ---
 
 # Pente fino de UI/UX e performance de renderização do board
@@ -18,8 +18,8 @@ updated: 2026-12-02
 > **Resumo**
 > - **O quê:** um pente fino no app inteiro com as skills de design, de planejamento e a `vercel-react-best-practices`, a correção dos achados de UI/UX e de renderização, e a adoção do Zustand para o estado de interface compartilhado no cliente, sem trocar a direção visual entregue pela `design-overhaul`.
 > - **Por quê:** a `design-overhaul` montou o sistema visual em 2026-11-29. Depois dela entraram seis features com tela nova (atividade, ciclos, descobertas, health check do runner, checks da PR, barra de pesquisa), cada uma desenhada sozinha. Ninguém olhou o app inteiro de uma vez desde então.
-> - **Status:** `approved` · valor alto · esforço G · time · escopo ampliado em 2026-12-02
-> - **Próximo passo:** `/analyze ui-ux-polish`, que começa pelo levantamento
+> - **Status:** `done` em 2026-12-03 · valor alto · esforço G · time. Corte entregue na branch `feat/ui-ux-polish`; a página de 404 responde HTTP 200, e o usuário aceitou (ver "Entrega").
+> - **Próximo passo:** nenhum nesta spec. Os achados baixos, o R8 e os defeitos de foco vistos no `/test` viraram as tarefas diretas 12 a 18 do [`BACKLOG.md`](../../../specs/BACKLOG.md#tarefas-diretas) e o A42 a A48 do [`AUDIT.md`](../../../specs/reference/AUDIT.md#achados-e-pendências).
 
 ## Problema
 
@@ -57,14 +57,14 @@ dezenas de cards, isso pesa a cada tecla digitada na busca.
 
 ## Proposta — corte de MVP
 
-- [ ] Levantamento de todas as telas com sessão e da tela de entrada, em claro, escuro e celular, registrado em `docs/features/ui-ux-polish/analyze/` com achado, tela, `arquivo:linha` e severidade. Feito em `visual-baseline.md`.
-- [ ] Auditoria de código do `apps/app` e do `packages/design-system` com a `vercel-react-best-practices` (waterfall, bundle, RSC, re-render), a `improve-animations` (motion) e a `web-design-guidelines` (acessibilidade), somada ao levantamento visual.
-- [ ] Achados agrupados por padrão (estado vazio, erro, carregamento, foco, contraste, densidade, selo de status, copy, motion, re-render, bundle) em vez de tela a tela, para a correção cair no componente compartilhado quando der.
-- [ ] Zustand adotado para o estado de interface compartilhado no cliente: busca e filtros do quadro primeiro, depois o que a auditoria apontar (seleção, painéis, preferências de exibição). Dado do servidor continua no React Query. Cada store com seletores, para o componente só re-renderizar quando a fatia que ele lê muda.
-- [ ] A convenção nova (quando usar store, onde mora, como testar) registrada em `apps/app/CLAUDE.md` e no `review-checklist.md`.
-- [ ] Correção dos achados altos e médios de UI/UX, motion e renderização que cabem em componente compartilhado ou em ajuste local, sem tela nova e sem mudar fluxo.
-- [ ] Toda copy nova ou alterada passa pelo dicionário pt-br.
-- [ ] Os achados baixos e os que mudam fluxo ficam listados como próximas specs ou tarefas diretas.
+- [x] Levantamento de todas as telas com sessão e da tela de entrada, em claro, escuro e celular, registrado em `docs/features/ui-ux-polish/analyze/` com achado, tela, `arquivo:linha` e severidade. Feito em `visual-baseline.md`.
+- [x] Auditoria de código do `apps/app` e do `packages/design-system` com a `vercel-react-best-practices` (waterfall, bundle, RSC, re-render), a `improve-animations` (motion) e a `web-design-guidelines` (acessibilidade), somada ao levantamento visual.
+- [x] Achados agrupados por padrão (estado vazio, erro, carregamento, foco, contraste, densidade, selo de status, copy, motion, re-render, bundle) em vez de tela a tela, para a correção cair no componente compartilhado quando der.
+- [x] Zustand adotado para o estado de interface compartilhado no cliente: busca e filtros do quadro primeiro, depois o que a auditoria apontar (seleção, painéis, preferências de exibição). Dado do servidor continua no React Query. Cada store com seletores, para o componente só re-renderizar quando a fatia que ele lê muda.
+- [x] A convenção nova (quando usar store, onde mora, como testar) registrada em `apps/app/CLAUDE.md` e no `review-checklist.md`.
+- [x] Correção dos achados altos e médios de UI/UX, motion e renderização que cabem em componente compartilhado ou em ajuste local, sem tela nova e sem mudar fluxo.
+- [x] Toda copy nova ou alterada passa pelo dicionário pt-br.
+- [x] Os achados baixos e os que mudam fluxo ficam listados como próximas specs ou tarefas diretas.
 
 ### Fora do corte
 
@@ -105,3 +105,42 @@ dezenas de cards, isso pesa a cada tecla digitada na busca.
 ## Perguntas em aberto
 
 - Incluir a landing pública no levantamento? — **recomendação:** só registrar, sem corrigir nesta fatia.
+
+## Entrega
+
+Fechada em 2026-12-03 pelo `/spec --sync ui-ux-polish`, na branch `feat/ui-ux-polish`, antes da PR. O plano dividiu
+o trabalho em quatro fatias (Zustand e busca, levantamento visual, renderização e bundle, motion e acessibilidade), e
+as quatro estão nesta branch. Os oito itens do corte estão no código ou nos artefatos:
+
+- Levantamento visual com 25 achados em `docs/features/ui-ux-polish/analyze/visual-baseline.md`.
+- Auditoria de código com `vercel-react-best-practices`, `improve-animations` e `web-design-guidelines` nas seções
+  1.4 a 1.6 do `analyze/plan.md`, agrupada por padrão, e a fila no 1.7.
+- `zustand` `^5.1.0` em `apps/app/package.json:37` e quatro stores em `boards/(stores)/`: `boardDragStore.ts:23`,
+  `boardAnnouncerStore.ts:9`, `stageRunDialogStore.ts:38` e `boardSearchStore.tsx:15` (`createStore` num provider,
+  porque recebe valor do servidor). Os cards do quadro usam `memo` (`BoardColumns.tsx:173`) e as colunas leem a
+  store por seletor (`BoardColumn.tsx:98`).
+- A convenção está em `apps/app/CLAUDE.md:28-34` e em três itens do `docs/review-checklist.md:117-122`.
+- Altos e médios do levantamento corrigidos: V1 a V9 e V12 sumiram na passada do `/test`, e o V11 entrou em parte,
+  como o plano previa. O foco do "Nova spec" volta a quem abriu o diálogo (`NewSpecDialogHost.tsx:28-29`,
+  `NewSpecDialog.tsx:224`).
+- Copy nova no dicionário: quatro arquivos de `packages/internationalization` no diff.
+- Achados baixos e os que mudam fluxo listados no 1.7 do plano e na "Fila" do `review/review.md`.
+
+O `/test` mediu a renderização antes e depois com o mesmo teste rodado em `origin/main`: no `dragstart`, os renders
+de card caíram de 50 para 1; no `dragover` em três colunas, de 150 para 0; e a busca, que refazia os itens a cada
+tecla (5 chamadas em cinco valores), passou a montá-los uma vez (0). O `react-day-picker` (49.758 B) saiu do chunk do
+quadro. Dos 25 critérios de aceite, 24 passaram e um ficou 🔒 (trocar de board no meio do arraste, sem segundo board
+no emulador). No reteste de 2026-12-03, a suíte do app passou com 1286 testes.
+
+Desvios em relação ao que a spec e o plano diziam:
+
+- As URLs de board, card, ciclo e descoberta inexistentes respondem HTTP 200 com `noindex`, não 404. A página certa
+  aparece; o status vem do `loading.tsx` que começa o streaming antes do `notFound()`. O usuário aceitou o 200 e o
+  critério foi ajustado.
+- O R8 (`useMemo` no valor do `AuthProvider`) não entrou: o valor carrega o resultado de `useMutation`, que muda a
+  cada render, e resolver exige mudar a forma do `useAuth`. O plano previa uma linha em `packages/auth`, que ficou
+  intocado.
+- O fade do card movido toca só no quadro, não na Lista.
+- O `/test` achou um médio fora do levantamento: ciclo e descoberta inexistentes mostram o texto e a saída do 404 do
+  board. O usuário deixou para a fila.
+

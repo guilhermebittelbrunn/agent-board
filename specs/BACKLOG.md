@@ -31,7 +31,6 @@ dividem arquivos ainda sem commit neste working tree e esperam o merge das branc
 | spec | o quê | situação |
 |------|-------|----------|
 | [`cycle-runs`](features/cycle-runs.md) | Várias specs da Análise à PR sem parar | Fatia 1 em `main` desde a PR #12; a fatia 2 não tem feature aberta |
-| [`ui-ux-polish`](features/ui-ux-polish.md) | Revisão geral de UI/UX com as skills de design | Aprovada em 2026-12-02; levantamento visual em andamento na branch das skills do pipeline |
 
 ## Aguardando triagem
 
@@ -72,6 +71,20 @@ dividem arquivos ainda sem commit neste working tree e esperam o merge das branc
    antecipado da [`runner-sandbox`](features/runner-sandbox.md), que não depende do sandbox.
 11. Runner pergunta ao board se a run segue ativa ao acordar e manda heartbeat durante o clone e o install. Ver
    [A32](reference/AUDIT.md#achados-e-pendências).
+12. Diálogo "Descartar proposta" da descoberta devolve o foco a quem abriu, como o "Nova spec" já faz. Ver
+   [A42](reference/AUDIT.md#achados-e-pendências).
+13. Foco do teclado se perde quando o poll move o card focado para outra coluna. Ver
+   [A43](reference/AUDIT.md#achados-e-pendências).
+14. 404 de ciclo e de descoberta com texto próprio e "Voltar" para o board, em vez da copy do 404 do board. Ver
+   [A44](reference/AUDIT.md#achados-e-pendências).
+15. Achados baixos da `ui-ux-polish`: ⌘K na página de 404, link de voltar com 20 px a 390 px, ponta da barra do ciclo,
+   "Não prontas" com rolagem própria, e V15, V17, V19, V20 e V23 do levantamento. Ver
+   [A45](reference/AUDIT.md#achados-e-pendências).
+16. Regra de lint que impeça importar os barrels `components/ui` e `components/form/hookform` do design system no app.
+   Ver [A46](reference/AUDIT.md#achados-e-pendências).
+17. Fade do card movido também na visão Lista. Ver [A47](reference/AUDIT.md#achados-e-pendências).
+18. R8: separar sessão e ações no contexto do `AuthProvider` para o valor ficar estável. Ver
+   [A48](reference/AUDIT.md#achados-e-pendências).
 
 ## Precisam de decisão
 
@@ -93,7 +106,7 @@ dividem arquivos ainda sem commit neste working tree e esperam o merge das branc
 
 ## Entregues
 
-28 specs arquivadas em `docs/features/<slug>/spec.md`. O board lê esta tabela para saber que uma dependência
+29 specs arquivadas em `docs/features/<slug>/spec.md`. O board lê esta tabela para saber que uma dependência
 foi entregue, então toda spec arquivada precisa de uma linha com link. Detalhes da conferência no
 [`AUDIT.md`](reference/AUDIT.md).
 
@@ -127,8 +140,9 @@ foi entregue, então toda spec arquivada precisa de uma linha com link. Detalhes
 | `webhook-delivery-dedup` | 2026-12-02 | [`docs/features/webhook-delivery-dedup/spec.md`](../docs/features/webhook-delivery-dedup/spec.md) (branch `api/feat/webhook-delivery-dedup`, sem PR ainda) |
 | `protected-branch-guard` | 2026-12-02 | [`docs/features/protected-branch-guard/spec.md`](../docs/features/protected-branch-guard/spec.md) (branch `feat/protected-branch-guard`, sem PR ainda) |
 | `runner-service` | 2026-12-02 | [`docs/features/runner-service/spec.md`](../docs/features/runner-service/spec.md) (branch `feat/runner-service`, sem PR ainda) |
+| `ui-ux-polish` | 2026-12-03 | [`docs/features/ui-ux-polish/spec.md`](../docs/features/ui-ux-polish/spec.md) (branch `feat/ui-ux-polish`, sem PR ainda) |
 
 ## Contadores
 
-`approved` 2 · `proposed` 4 · `in-progress` 1 · `deferred` 3 · `superseded` 1 · entregues 28. Última auditoria:
+`approved` 2 · `proposed` 4 · `in-progress` 1 · `deferred` 3 · `superseded` 1 · entregues 29. Última auditoria:
 2026-12-02 ([`AUDIT.md`](reference/AUDIT.md)).
