@@ -103,6 +103,7 @@ const run = (overrides: Partial<RunRecord> = {}): RunRecord => ({
     runnerId: null,
     claimedAt: null,
     runnerFinishedAt: null,
+    sandboxed: null,
     notBefore: null,
     createdAt: "2026-11-26T09:00:00.000Z",
     updatedAt: "2026-11-26T09:00:00.000Z",
