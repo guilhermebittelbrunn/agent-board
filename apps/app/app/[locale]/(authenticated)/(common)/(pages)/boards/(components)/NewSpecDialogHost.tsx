@@ -22,10 +22,21 @@ export function NewSpecDialogHost({
     const open = useStageRunDialogStore((state) => state.newSpecOpen);
     const setOpen = useStageRunDialogStore((state) => state.setNewSpecOpen);
 
+    // The dialog opens from the store, without a Radix trigger, so Radix sends the focus
+    // to the body on close unless the opener is focused here.
+    const onCloseAutoFocus = (event: Event) => {
+        const opener = useStageRunDialogStore.getState().takeNewSpecOpener();
+        if (opener instanceof HTMLElement && opener.isConnected) {
+            event.preventDefault();
+            opener.focus();
+        }
+    };
+
     return (
         <NewSpecDialog
             board={board}
             boardsDictionary={boardsDictionary}
+            onCloseAutoFocus={onCloseAutoFocus}
             onCreated={(slug) => {
                 setOpen(false);
                 router.push(cardHref(slug));

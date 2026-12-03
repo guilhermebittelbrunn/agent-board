@@ -46,6 +46,7 @@ type NewSpecDialogProps = {
     boardsDictionary: BoardsDictionary;
     onOpenChange: (open: boolean) => void;
     onCreated: (slug: string) => void;
+    onCloseAutoFocus?: (event: Event) => void;
 };
 
 let pickCounter = 0;
@@ -92,6 +93,7 @@ export function NewSpecDialog({
     boardsDictionary,
     onOpenChange,
     onCreated,
+    onCloseAutoFocus,
 }: NewSpecDialogProps) {
     const { dictionary, locale } = getDictionary();
     const newSpecCopy = boardsDictionary.drafts.newSpec;
@@ -217,7 +219,10 @@ export function NewSpecDialog({
             }}
             open={open}
         >
-            <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
+            <DialogContent
+                className="max-h-[90dvh] overflow-y-auto sm:max-w-xl"
+                onCloseAutoFocus={onCloseAutoFocus}
+            >
                 <DialogHeader>
                     <DialogTitle>{newSpecCopy.title}</DialogTitle>
                     <DialogDescription>
