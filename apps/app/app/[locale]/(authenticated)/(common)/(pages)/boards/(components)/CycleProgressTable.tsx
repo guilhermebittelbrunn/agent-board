@@ -1,15 +1,18 @@
 import { Badge } from "@repo/design-system/components/ui/badge";
 import type { CycleItemStatus, StageConfig } from "@repo/kanban-contract";
 import { CheckIcon, GitPullRequestIcon } from "lucide-react";
+import Link from "next/link";
 import type { ComponentProps } from "react";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import { CardStateBadge } from "./CardStateBadge";
 import type { CycleProgressCell, CycleProgressRow } from "./cycleProgress";
+import { useOpenDetail } from "./useOpenDetail";
 
 type CycleProgressTableProps = {
     rows: CycleProgressRow[];
     stages: readonly Pick<StageConfig, "key" | "column">[];
     boardsDictionary: BoardsDictionary;
+    cardUrl?: (slug: string) => string;
 };
 
 const ITEM_STATUS_VARIANT: Record<
@@ -86,7 +89,9 @@ export function CycleProgressTable({
     rows,
     stages,
     boardsDictionary,
+    cardUrl,
 }: CycleProgressTableProps) {
+    const { onDetailClick } = useOpenDetail();
     const progressCopy = boardsDictionary.cycles.detail.progress;
     const itemStatus = boardsDictionary.cycles.itemStatus;
 
@@ -127,7 +132,23 @@ export function CycleProgressTable({
                                         <span className="text-muted-foreground tabular-nums">
                                             {row.position}.
                                         </span>{" "}
-                                        {row.title}
+                                        {cardUrl ? (
+                                            <Link
+                                                className="rounded-xs underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                                                href={cardUrl(row.slug)}
+                                                onClick={onDetailClick(
+                                                    {
+                                                        kind: "card",
+                                                        slug: row.slug,
+                                                    },
+                                                    cardUrl(row.slug)
+                                                )}
+                                            >
+                                                {row.title}
+                                            </Link>
+                                        ) : (
+                                            row.title
+                                        )}
                                     </span>
                                     <Badge
                                         className="mt-1"

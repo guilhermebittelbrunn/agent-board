@@ -11,6 +11,7 @@ import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import { CardTurnBadge } from "./CardTurnBadge";
 import { CycleBadge } from "./CycleBadge";
 import type { CardCycleLink } from "./cardCycleMark";
+import { useOpenDetail } from "./useOpenDetail";
 
 type BoardCardItemProps = {
     card: CardDTO;
@@ -164,6 +165,7 @@ export function BoardCardItem({
     onDragOver,
     onDrop,
 }: BoardCardItemProps) {
+    const { onDetailClick } = useOpenDetail();
     const cardCopy = boardsDictionary.board.card;
     const shownState = displayCardState(card);
     const awaitsYou = shownState !== "failed" && cardTurn(card) === "you";
@@ -202,6 +204,10 @@ export function BoardCardItem({
                     data-card-link={card.id}
                     draggable={false}
                     href={href}
+                    onClick={onDetailClick(
+                        { kind: "card", slug: card.slug },
+                        href
+                    )}
                     title={card.title}
                 >
                     {card.title}

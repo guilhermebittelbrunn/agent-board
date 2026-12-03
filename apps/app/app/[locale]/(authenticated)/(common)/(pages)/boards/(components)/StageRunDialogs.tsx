@@ -1,7 +1,7 @@
 "use client";
 
 import type { BoardViewDTO, CardDTO } from "@repo/sdk/src/types";
-import { useEffect } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { useBoardCardCrud } from "../(hooks)/useBoardCardCrud";
 import { useListBoardCycles } from "../(hooks)/useListBoardCycles";
 import { useBoardAnnouncerStore } from "../(stores)/boardAnnouncerStore";
@@ -18,6 +18,47 @@ type StageRunDialogsProps = {
     cards: readonly CardDTO[];
     boardsDictionary: BoardsDictionary;
 };
+
+const hosts: symbol[] = [];
+const hostListeners = new Set<() => void>();
+
+function notifyHosts() {
+    for (const listener of hostListeners) {
+        listener();
+    }
+}
+
+function subscribeHosts(listener: () => void) {
+    hostListeners.add(listener);
+    return () => {
+        hostListeners.delete(listener);
+    };
+}
+
+/**
+ * The dialogs read one shared store, so a card detail opened over the board would draw them
+ * twice. Only the instance mounted last (the one on top) draws them.
+ */
+function useIsTopHost(): boolean {
+    const hostRef = useRef<symbol | null>(null);
+    if (hostRef.current === null) {
+        hostRef.current = Symbol("stage-run-dialogs");
+    }
+    const host = hostRef.current;
+    useEffect(() => {
+        hosts.push(host);
+        notifyHosts();
+        return () => {
+            hosts.splice(hosts.indexOf(host), 1);
+            notifyHosts();
+        };
+    }, [host]);
+    return useSyncExternalStore(
+        subscribeHosts,
+        () => hosts.at(-1) === host,
+        () => false
+    );
+}
 
 /**
  * Every stage run starts and stops through a confirmation. The board and the card detail
@@ -38,6 +79,7 @@ export function StageRunDialogs({
     const close = useStageRunDialogStore((state) => state.close);
     const announce = useBoardAnnouncerStore((state) => state.announce);
     const cardCopy = boardsDictionary.board.card;
+    const isTopHost = useIsTopHost();
 
     useEffect(
         () => () => {
@@ -47,7 +89,7 @@ export function StageRunDialogs({
         []
     );
 
-    if (!board) {
+    if (!(board && isTopHost)) {
         return null;
     }
 

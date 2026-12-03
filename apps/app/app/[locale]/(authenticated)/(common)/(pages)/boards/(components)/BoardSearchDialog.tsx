@@ -40,6 +40,8 @@ import {
     discoverySearchItems,
     filterSearchItems,
 } from "./boardSearchItems";
+import { detailTargetOf } from "./detailOverlayContext";
+import { useOpenDetail } from "./useOpenDetail";
 
 type BoardSearchDialogProps = {
     boardId: string;
@@ -107,6 +109,7 @@ function BoardSearchResults({
     const [query, setQuery] = useState("");
     const deferredQuery = useDeferredValue(query);
     const router = useRouter();
+    const { openDetail } = useOpenDetail();
     const pathname = usePathname();
     const formatDateTime = useFormatDisplayDateTime();
     const { dictionary, locale } = getDictionary();
@@ -180,7 +183,11 @@ function BoardSearchResults({
 
     const select = (item: BoardSearchItem) => {
         onClose();
-        if (item.href !== pathname) {
+        if (item.href === pathname) {
+            return;
+        }
+        const key = item.value.slice(item.value.indexOf(":") + 1);
+        if (!openDetail(detailTargetOf(item.kind, key), item.href)) {
             router.push(item.href);
         }
     };

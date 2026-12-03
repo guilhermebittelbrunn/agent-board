@@ -1,30 +1,83 @@
 "use client";
 
+import { cn } from "@repo/design-system/lib/utils";
 import { getDictionary } from "@repo/internationalization/client";
 import { canTriggerStages } from "@repo/kanban-contract";
-import FormattedError from "@repo/shared/utils/helpers/formattedError";
-import { handleClientError } from "@repo/shared/utils/helpers/handleClientError";
+import type { BoardViewDTO, CycleDetailDTO } from "@repo/sdk/src/types";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { Container } from "@/shared/components/ui/Container";
 import { EmptyState } from "@/shared/components/ui/EmptyState";
 import { Header } from "@/shared/components/ui/Header";
 import { COMMON_ROUTES } from "../../../../../../paths";
+import type { BoardsDictionary } from "../../../../(components)/boardConfigIssueMessage";
 import { CycleActivity } from "../../../../(components)/CycleActivity";
-import { CycleDecisions } from "../../../../(components)/CycleDecisions";
+import { CycleDecisionTabs } from "../../../../(components)/CycleDecisionTabs";
 import { CycleProgressTable } from "../../../../(components)/CycleProgressTable";
 import { CycleSummary } from "../../../../(components)/CycleSummary";
 import { cycleCounters } from "../../../../(components)/cycleCounters";
 import { cycleProgress } from "../../../../(components)/cycleProgress";
+import { DetailModeSwitch } from "../../../../(components)/DetailModeSwitch";
+import {
+    EmbeddedDetail,
+    loadErrorMessage,
+    routeParamOf,
+} from "../../../../(components)/EmbeddedDetail";
 import { StopCycleDialog } from "../../../../(components)/StopCycleDialog";
 import { useBoardCycleCrud } from "../../../../(hooks)/useBoardCycleCrud";
 import { useFindBoardById } from "../../../../(hooks)/useFindBoardById";
 import { useFindBoardCycleById } from "../../../../(hooks)/useFindBoardCycleById";
 
-export function CycleDetailClient() {
+function CycleConversation({
+    board,
+    boardsDictionary,
+    detail,
+    embedded,
+}: {
+    board: BoardViewDTO;
+    boardsDictionary: BoardsDictionary;
+    detail: CycleDetailDTO;
+    embedded: boolean;
+}) {
+    return (
+        <div
+            className={cn(
+                "grid min-w-0 gap-8",
+                !embedded && "lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start"
+            )}
+        >
+            <CycleDecisionTabs
+                boardsDictionary={boardsDictionary}
+                config={board.config}
+                cycle={detail.cycle}
+                decisions={detail.decisions}
+            />
+            <CycleActivity
+                activity={detail.activity}
+                boardsDictionary={boardsDictionary}
+                cards={detail.cards}
+                config={board.config}
+                cycle={detail.cycle}
+                links={{
+                    owner: board.repository.owner,
+                    name: board.repository.name,
+                    ref: board.config.baseBranch,
+                    documentPath: "",
+                }}
+                placement={embedded ? "stacked" : "aside"}
+            />
+        </div>
+    );
+}
+
+type CycleDetailClientProps = {
+    embedded?: { boardId: string; cycleId: string };
+};
+
+export function CycleDetailClient({ embedded }: CycleDetailClientProps = {}) {
     const params = useParams<{ id: string; cycleId: string }>();
-    const id = typeof params.id === "string" ? params.id : "";
-    const cycleId = typeof params.cycleId === "string" ? params.cycleId : "";
+    const id = routeParamOf(embedded?.boardId, params.id);
+    const cycleId = routeParamOf(embedded?.cycleId, params.cycleId);
     const { dictionary, locale } = getDictionary();
     const routes = COMMON_ROUTES(dictionary, locale);
     const boardsDictionary = dictionary.apps.app.pages.common.boards;
@@ -44,12 +97,67 @@ export function CycleDetailClient() {
     const { stopCycleMutation } = useBoardCycleCrud(id);
 
     const error = boardError ?? cycleError;
-    const loadError = error
-        ? handleClientError(new FormattedError(error, locale))
-        : null;
     const isLoading = isBoardLoading || isCycleLoading;
+    const shownError =
+        loadErrorMessage(error, locale) ??
+        (detail || isLoading ? null : cyclesCopy.detail.notFound);
     const canTrigger = canTriggerStages(board?.access.effectiveRole ?? null);
     const stages = board?.config.stages ?? [];
+
+    const content =
+        detail && board ? (
+            <div className="flex w-full min-w-0 flex-col gap-8">
+                <CycleSummary
+                    boardsDictionary={boardsDictionary}
+                    canStop={canTrigger}
+                    counters={cycleCounters(
+                        detail.cycle,
+                        detail.cards,
+                        detail.decisions,
+                        new Date()
+                    )}
+                    cycle={detail.cycle}
+                    onStop={() => setIsStopOpen(true)}
+                />
+                {detail.cycle.status === "queued" ? (
+                    <EmptyState
+                        description={cyclesCopy.detail.progress.queuedHint}
+                    />
+                ) : (
+                    <CycleProgressTable
+                        boardsDictionary={boardsDictionary}
+                        cardUrl={(slug) => routes.boards.card(id, slug).url}
+                        rows={cycleProgress(detail.cycle, detail.cards, stages)}
+                        stages={stages}
+                    />
+                )}
+                <CycleConversation
+                    board={board}
+                    boardsDictionary={boardsDictionary}
+                    detail={detail}
+                    embedded={Boolean(embedded)}
+                />
+                <StopCycleDialog
+                    boardsDictionary={boardsDictionary}
+                    isPending={stopCycleMutation.isPending}
+                    onCancel={() => setIsStopOpen(false)}
+                    onConfirm={() =>
+                        stopCycleMutation.mutate(detail.cycle.id, {
+                            onSettled: () => setIsStopOpen(false),
+                        })
+                    }
+                    open={isStopOpen}
+                />
+            </div>
+        ) : null;
+
+    if (embedded) {
+        return (
+            <EmbeddedDetail error={shownError} isLoading={isLoading}>
+                {content}
+            </EmbeddedDetail>
+        );
+    }
 
     return (
         <>
@@ -67,87 +175,15 @@ export function CycleDetailClient() {
                 page={routes.boards.cycle(id, cycleId).label}
             />
             <Container
-                loadError={
-                    loadError ??
-                    (detail || isLoading ? null : cyclesCopy.detail.notFound)
+                header={
+                    <div className="flex justify-end">
+                        <DetailModeSwitch boardsDictionary={boardsDictionary} />
+                    </div>
                 }
+                loadError={shownError}
                 loading={isLoading}
             >
-                {detail && board ? (
-                    <div className="flex w-full min-w-0 flex-col gap-8">
-                        <CycleSummary
-                            boardsDictionary={boardsDictionary}
-                            canStop={canTrigger}
-                            counters={cycleCounters(
-                                detail.cycle,
-                                detail.cards,
-                                detail.decisions,
-                                new Date()
-                            )}
-                            cycle={detail.cycle}
-                            onStop={() => setIsStopOpen(true)}
-                        />
-                        {detail.cycle.status === "queued" ? (
-                            <EmptyState
-                                description={
-                                    cyclesCopy.detail.progress.queuedHint
-                                }
-                            />
-                        ) : (
-                            <CycleProgressTable
-                                boardsDictionary={boardsDictionary}
-                                rows={cycleProgress(
-                                    detail.cycle,
-                                    detail.cards,
-                                    stages
-                                )}
-                                stages={stages}
-                            />
-                        )}
-                        <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
-                            <CycleDecisions
-                                boardsDictionary={boardsDictionary}
-                                config={board.config}
-                                cycle={detail.cycle}
-                                decisions={detail.decisions}
-                                variant="all"
-                            />
-                            <div className="flex min-w-0 flex-col gap-8">
-                                <CycleDecisions
-                                    boardsDictionary={boardsDictionary}
-                                    config={board.config}
-                                    cycle={detail.cycle}
-                                    decisions={detail.decisions}
-                                    variant="review"
-                                />
-                                <CycleActivity
-                                    activity={detail.activity}
-                                    boardsDictionary={boardsDictionary}
-                                    cards={detail.cards}
-                                    config={board.config}
-                                    cycle={detail.cycle}
-                                    links={{
-                                        owner: board.repository.owner,
-                                        name: board.repository.name,
-                                        ref: board.config.baseBranch,
-                                        documentPath: "",
-                                    }}
-                                />
-                            </div>
-                        </div>
-                        <StopCycleDialog
-                            boardsDictionary={boardsDictionary}
-                            isPending={stopCycleMutation.isPending}
-                            onCancel={() => setIsStopOpen(false)}
-                            onConfirm={() =>
-                                stopCycleMutation.mutate(detail.cycle.id, {
-                                    onSettled: () => setIsStopOpen(false),
-                                })
-                            }
-                            open={isStopOpen}
-                        />
-                    </div>
-                ) : null}
+                {content}
             </Container>
         </>
     );

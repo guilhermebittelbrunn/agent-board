@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useStageRunDialogStore } from "../(stores)/stageRunDialogStore";
 import type { BoardsDictionary } from "./boardConfigIssueMessage";
 import { NewSpecDialog } from "./NewSpecDialog";
+import { useOpenDetail } from "./useOpenDetail";
 
 type NewSpecDialogHostProps = {
     board: BoardViewDTO;
@@ -19,6 +20,7 @@ export function NewSpecDialogHost({
     cardHref,
 }: NewSpecDialogHostProps) {
     const router = useRouter();
+    const { openDetail } = useOpenDetail();
     const open = useStageRunDialogStore((state) => state.newSpecOpen);
     const setOpen = useStageRunDialogStore((state) => state.setNewSpecOpen);
 
@@ -39,7 +41,9 @@ export function NewSpecDialogHost({
             onCloseAutoFocus={onCloseAutoFocus}
             onCreated={(slug) => {
                 setOpen(false);
-                router.push(cardHref(slug));
+                if (!openDetail({ kind: "card", slug }, cardHref(slug))) {
+                    router.push(cardHref(slug));
+                }
             }}
             onOpenChange={setOpen}
             open={open}

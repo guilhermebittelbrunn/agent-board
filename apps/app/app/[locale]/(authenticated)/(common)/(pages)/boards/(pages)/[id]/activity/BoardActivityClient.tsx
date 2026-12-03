@@ -11,8 +11,8 @@ import { EmptyState } from "@/shared/components/ui/EmptyState";
 import { Header } from "@/shared/components/ui/Header";
 import { PageHeader } from "@/shared/components/ui/PageHeader";
 import { COMMON_ROUTES } from "../../../../../paths";
-import { activityLinkFor } from "../../../(components)/activityLinkFor";
 import { BoardActivityItem } from "../../../(components)/BoardActivityItem";
+import { BoardSearchTrigger } from "../../../(components)/BoardSearchTrigger";
 import { BoardSectionNav } from "../../../(components)/BoardSectionNav";
 import { fillMessage } from "../../../(components)/boardConfigIssueMessage";
 import { stageColumnName } from "../../../(components)/stageColumnName";
@@ -57,27 +57,25 @@ export function BoardActivityClient() {
                         href: routes.boards.list.url,
                     },
                 ]}
+                center={
+                    <BoardSectionNav
+                        active="activity"
+                        board={board}
+                        boardId={id}
+                        boardsDictionary={boardsDictionary}
+                    />
+                }
                 page={board?.name ?? activityCopy.title}
+                sideElement={
+                    <BoardSearchTrigger
+                        boardsDictionary={boardsDictionary}
+                        compact
+                    />
+                }
             />
             <Container
                 header={
                     <div className="flex flex-col gap-4">
-                        <BoardSectionNav
-                            active="activity"
-                            boardsDictionary={boardsDictionary}
-                            links={{
-                                board: routes.boards.detail(id).url,
-                                cycles: routes.boards.cycles(id).url,
-                                discoveries: routes.boards.discoveries(id).url,
-                                settings: routes.boards.settings(id).url,
-                                members: routes.boards.members(id).url,
-                                credentials: routes.boards.credentials(id).url,
-                                activity: activityLinkFor(
-                                    board,
-                                    routes.boards.activity(id).url
-                                ),
-                            }}
-                        />
                         <PageHeader
                             description={fillMessage(activityCopy.subtitle, {
                                 days: BOARD_ACTIVITY_RETENTION_DAYS,

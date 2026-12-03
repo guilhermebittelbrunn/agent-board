@@ -9,24 +9,17 @@ import { handleClientError } from "@repo/shared/utils/helpers/handleClientError"
 import { PlusIcon, TriangleAlertIcon } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import {
-    type ComponentProps,
-    type ReactNode,
-    useCallback,
-    useMemo,
-    useState,
-} from "react";
+import { type ReactNode, useCallback, useMemo, useState } from "react";
 import { Container } from "@/shared/components/ui/Container";
 import { Header } from "@/shared/components/ui/Header";
-import { PageHeader } from "@/shared/components/ui/PageHeader";
 import type { BoardViewMode } from "@/shared/lib/boardViewMode";
 import { storeBoardViewMode } from "@/shared/lib/boardViewPreference";
 import { COMMON_ROUTES } from "../../../../paths";
-import { activityLinkFor } from "../../(components)/activityLinkFor";
 import { BoardAnnouncer } from "../../(components)/BoardAnnouncer";
 import { BoardBacklogEmpty } from "../../(components)/BoardBacklogEmpty";
 import { BoardColumns } from "../../(components)/BoardColumns";
 import { BoardListView } from "../../(components)/BoardListView";
+import { BoardSearchTrigger } from "../../(components)/BoardSearchTrigger";
 import { BoardSectionNav } from "../../(components)/BoardSectionNav";
 import { BoardSummaryLine } from "../../(components)/BoardSummaryLine";
 import { BoardSyncButton } from "../../(components)/BoardSyncButton";
@@ -222,7 +215,6 @@ type BoardPageHeaderProps = {
     board: BoardViewDTO | undefined;
     runs: { running: number; queued: number };
     actions: ReactNode;
-    links: ComponentProps<typeof BoardSectionNav>["links"];
     boardsDictionary: BoardsDictionary;
 };
 
@@ -230,29 +222,30 @@ function BoardPageHeader({
     board,
     runs,
     actions,
-    links,
     boardsDictionary,
 }: BoardPageHeaderProps) {
     return (
-        <div className="flex flex-col gap-5">
-            <BoardSectionNav
-                active="board"
-                boardsDictionary={boardsDictionary}
-                links={links}
-            />
-            <PageHeader
-                actions={actions}
-                description={
-                    board ? (
+        <div className="flex flex-col gap-4">
+            <h1 className="sr-only">
+                {board?.name ?? boardsDictionary.nav.board}
+            </h1>
+            <div className="grid items-center gap-3 2xl:grid-cols-[minmax(0,1fr)_minmax(0,24rem)_minmax(0,1fr)]">
+                <div className="min-w-0 text-muted-foreground text-sm">
+                    {board ? (
                         <BoardSummaryLine
                             board={board}
                             boardsDictionary={boardsDictionary}
                             runs={runs}
                         />
-                    ) : undefined
-                }
-                title={board?.name ?? boardsDictionary.nav.board}
-            />
+                    ) : null}
+                </div>
+                <div className="flex min-w-0 2xl:justify-center">
+                    <BoardSearchTrigger boardsDictionary={boardsDictionary} />
+                </div>
+                <div className="flex flex-wrap items-center gap-2 2xl:justify-end">
+                    {actions}
+                </div>
+            </div>
         </div>
     );
 }
@@ -439,6 +432,14 @@ export function BoardClient({ initialView }: { initialView: BoardViewMode }) {
                         href: routes.boards.list.url,
                     },
                 ]}
+                center={
+                    <BoardSectionNav
+                        active="board"
+                        board={board}
+                        boardId={id}
+                        boardsDictionary={boardsDictionary}
+                    />
+                }
                 page={board?.name ?? boardsDictionary.nav.board}
             />
             <Container
@@ -458,18 +459,6 @@ export function BoardClient({ initialView }: { initialView: BoardViewMode }) {
                         )}
                         board={board}
                         boardsDictionary={boardsDictionary}
-                        links={{
-                            board: routes.boards.detail(id).url,
-                            cycles: routes.boards.cycles(id).url,
-                            discoveries: routes.boards.discoveries(id).url,
-                            members: routes.boards.members(id).url,
-                            credentials: routes.boards.credentials(id).url,
-                            activity: activityLinkFor(
-                                board,
-                                routes.boards.activity(id).url
-                            ),
-                            settings: routes.boards.settings(id).url,
-                        }}
                         runs={countRuns(cards)}
                     />
                 }

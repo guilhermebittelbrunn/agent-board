@@ -144,7 +144,7 @@ describe("NotReadyCards", () => {
         renderList([delivered]);
 
         const trigger = screen.getByRole("button", { name: DELIVERED_TITLE });
-        expect(within(trigger).getByText("1 spec")).toBeTruthy();
+        expect(within(trigger).getByText("1 tarefa")).toBeTruthy();
         expect(screen.queryByText("Fork enxuto")).toBeNull();
 
         fireEvent.click(trigger);

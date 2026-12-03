@@ -165,7 +165,7 @@ describe("tela Novo ciclo", () => {
         fireEvent.click(specButton("gamma") as HTMLElement);
         fireEvent.click(specButton("alpha") as HTMLElement);
         fireEvent.click(
-            screen.getByRole("button", { name: "Iniciar ciclo com 2 specs" })
+            screen.getByRole("button", { name: "Iniciar ciclo com 2 tarefas" })
         );
 
         await waitFor(() => expect(mutateMock).toHaveBeenCalledTimes(1));
@@ -183,17 +183,17 @@ describe("tela Novo ciclo", () => {
         render(<NewCycleClient />);
 
         const empty = screen.getByRole("button", {
-            name: "Escolha ao menos uma spec",
+            name: "Escolha ao menos uma tarefa",
         }) as HTMLButtonElement;
         expect(empty.disabled).toBe(true);
-        expect(screen.queryByText("0 specs", { exact: false })).toBeNull();
+        expect(screen.queryByText("0 tarefas", { exact: false })).toBeNull();
 
         fireEvent.click(empty);
         expect(mutateMock).not.toHaveBeenCalled();
 
         fireEvent.click(specButton("alpha") as HTMLElement);
         const one = screen.getByRole("button", {
-            name: "Iniciar ciclo com 1 spec",
+            name: "Iniciar ciclo com 1 tarefa",
         }) as HTMLButtonElement;
         expect(one.disabled).toBe(false);
     });
@@ -222,7 +222,7 @@ describe("tela Novo ciclo", () => {
 
         expect(
             screen.getByText(
-                "Duas specs ao mesmo tempo precisam de dois runners seus online. Agora você tem 1."
+                "Duas tarefas ao mesmo tempo precisam de dois runners seus online. Agora você tem 1."
             )
         ).toBeTruthy();
     });

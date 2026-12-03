@@ -6,6 +6,7 @@ import { HookFormSwitch } from "@repo/design-system/components/form/hookform/hoo
 import { Form } from "@repo/design-system/components/ui/form";
 import { getDictionary } from "@repo/internationalization/client";
 import type { BoardViewDTO } from "@repo/sdk/src/types";
+import { SlidersHorizontalIcon } from "lucide-react";
 import { useEffect, useMemo } from "react";
 import { useForm } from "react-hook-form";
 import { Footer } from "@/shared/components/ui/Footer";
@@ -72,10 +73,13 @@ export function BoardStageSettingsForm({
             description={
                 canEdit ? settingsCopy.description : settingsCopy.readOnly
             }
+            icon={<SlidersHorizontalIcon aria-hidden />}
             title={settingsCopy.title}
         >
-            <SettingsHelp>
-                {boardsDictionary.settings.help.stageSettings}
+            <SettingsHelp
+                summary={boardsDictionary.settings.help.stageSettings.short}
+            >
+                {boardsDictionary.settings.help.stageSettings.full}
             </SettingsHelp>
             <Form {...form}>
                 <form

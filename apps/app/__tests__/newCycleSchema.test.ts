@@ -16,7 +16,7 @@ describe("new cycle form", () => {
 
         expect(result.success).toBe(false);
         expect(result.error?.issues[0]?.message).toBe(
-            "Escolha pelo menos uma spec."
+            "Escolha pelo menos uma tarefa."
         );
     });
 
@@ -28,7 +28,7 @@ describe("new cycle form", () => {
         const result = schema.safeParse({ ...NEW_CYCLE_DEFAULTS, slugs });
 
         expect(result.error?.issues[0]?.message).toBe(
-            `Um ciclo leva no máximo ${MAX_CYCLE_SPECS} specs.`
+            `Um ciclo leva no máximo ${MAX_CYCLE_SPECS} tarefas.`
         );
     });
 

@@ -6,6 +6,7 @@ import type { BoardConfig } from "@repo/kanban-contract";
 import type { CycleDecisionDTO, CycleDTO } from "@repo/sdk/src/types";
 import { EmptyState } from "@/shared/components/ui/EmptyState";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
+import { productDecisionsOf } from "./cycleDecisionFilters";
 import { stageColumnName } from "./stageColumnName";
 
 type CycleDecisionsProps = {
@@ -15,6 +16,8 @@ type CycleDecisionsProps = {
     boardsDictionary: BoardsDictionary;
     /** `review` lists only the product decisions, under their own title. */
     variant: "all" | "review";
+    /** The title is dropped when a tab already names the list. */
+    hideTitle?: boolean;
 };
 
 /**
@@ -27,14 +30,13 @@ export function CycleDecisions({
     config,
     boardsDictionary,
     variant,
+    hideTitle = false,
 }: CycleDecisionsProps) {
     const detailCopy = boardsDictionary.cycles.detail;
     const decisionsCopy = detailCopy.decisions;
     const reviewCopy = detailCopy.review;
     const shown =
-        variant === "review"
-            ? decisions.filter((decision) => decision.product)
-            : decisions;
+        variant === "review" ? productDecisionsOf(decisions) : decisions;
     const titleOf = new Map(cycle.items.map((item) => [item.slug, item.title]));
 
     const isReview = variant === "review";
@@ -42,14 +44,18 @@ export function CycleDecisions({
     return (
         <section className="flex flex-col gap-3">
             <div className="flex flex-col gap-1">
-                <h2 className="flex items-center gap-2 font-semibold text-base tracking-tight">
-                    {isReview ? reviewCopy.title : decisionsCopy.title}
-                    {shown.length > 0 ? (
-                        <Badge variant={isReview ? "warning" : "neutral"}>
-                            <span className="tabular-nums">{shown.length}</span>
-                        </Badge>
-                    ) : null}
-                </h2>
+                {hideTitle ? null : (
+                    <h2 className="flex items-center gap-2 font-semibold text-base tracking-tight">
+                        {isReview ? reviewCopy.title : decisionsCopy.title}
+                        {shown.length > 0 ? (
+                            <Badge variant={isReview ? "warning" : "neutral"}>
+                                <span className="tabular-nums">
+                                    {shown.length}
+                                </span>
+                            </Badge>
+                        ) : null}
+                    </h2>
+                )}
                 {isReview ? (
                     <p className="text-pretty text-muted-foreground text-sm">
                         {reviewCopy.description}

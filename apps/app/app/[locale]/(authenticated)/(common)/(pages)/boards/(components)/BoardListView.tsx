@@ -32,6 +32,7 @@ import { SpecStatusBadge } from "./SpecStatusBadge";
 import { TurnActorIcon } from "./TurnActorIcon";
 import { draftTurnActor } from "./turnActor";
 import { useMovedCardMenuFocus } from "./useMovedCardMenuFocus";
+import { useOpenDetail } from "./useOpenDetail";
 import { useScreenColumns } from "./useScreenColumns";
 
 type BoardListViewProps = {
@@ -125,6 +126,7 @@ function ListCardRow({
     onMoveCard,
     onReorderCard,
 }: ListCardRowProps) {
+    const { onDetailClick } = useOpenDetail();
     const isTasks = column.lane === "tasks";
     const canMove =
         canPrioritize && card.activeRunId === null && card.lane !== "drafts";
@@ -155,6 +157,10 @@ function ListCardRow({
                     className="min-w-0 break-words rounded-xs font-medium text-[13px] leading-5 outline-none hover:underline hover:underline-offset-2 focus-visible:ring-2 focus-visible:ring-ring"
                     data-card-link={card.id}
                     href={href}
+                    onClick={onDetailClick(
+                        { kind: "card", slug: card.slug },
+                        href
+                    )}
                 >
                     {card.title}
                 </Link>

@@ -135,12 +135,18 @@ describe("tela do ciclo", () => {
         render(<CycleDetailClient />);
 
         expect(screen.getByRole("table")).toBeTruthy();
-        expect(screen.getAllByText("Nome da coleção no singular")).toHaveLength(
-            1
+        const decisionsTab = screen.getByRole("tab", { name: "Decisões (2)" });
+        expect(decisionsTab.getAttribute("aria-selected")).toBe("true");
+        expect(screen.getByText("Nome da coleção no singular")).toBeTruthy();
+        expect(screen.getByText("Rótulo do botão em português")).toBeTruthy();
+
+        fireEvent.mouseDown(
+            screen.getByRole("tab", { name: "Para revisar (1)" }),
+            { button: 0 }
         );
-        expect(
-            screen.getAllByText("Rótulo do botão em português")
-        ).toHaveLength(2);
+
+        expect(screen.queryByText("Nome da coleção no singular")).toBeNull();
+        expect(screen.getByText("Rótulo do botão em português")).toBeTruthy();
     });
 
     it("para o ciclo pelo diálogo de confirmação", async () => {
@@ -179,7 +185,7 @@ describe("tela do ciclo", () => {
             screen.queryByRole("button", { name: "Parar o ciclo" })
         ).toBeNull();
         expect(
-            screen.getByText("Todas as specs saíram do ciclo.")
+            screen.getByText("Todas as tarefas saíram do ciclo.")
         ).toBeTruthy();
     });
 

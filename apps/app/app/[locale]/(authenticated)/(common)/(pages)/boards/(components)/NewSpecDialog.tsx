@@ -12,11 +12,12 @@ import {
     DialogTitle,
 } from "@repo/design-system/components/ui/dialog";
 import { Form } from "@repo/design-system/components/ui/form";
+import useAlert from "@repo/design-system/hooks/useAlert";
 import { getDictionary } from "@repo/internationalization/client";
 import { ATTACHMENTS_PER_DRAFT } from "@repo/kanban-contract";
 import type { BoardViewDTO, UploadedAttachmentDTO } from "@repo/sdk/src/types";
 import { PaperclipIcon } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useSpecDraftCrud } from "../(hooks)/useSpecDraftCrud";
 import {
@@ -31,6 +32,11 @@ import {
     DraftAttachmentList,
     type DraftAttachmentStatus,
 } from "./DraftAttachmentList";
+import {
+    clearDraftText,
+    readDraftText,
+    storeDraftText,
+} from "./newSpecDraftStorage";
 
 type PickedAttachment = {
     key: string;
@@ -48,6 +54,8 @@ type NewSpecDialogProps = {
     onCreated: (slug: string) => void;
     onCloseAutoFocus?: (event: Event) => void;
 };
+
+const DRAFT_SAVE_DELAY_MS = 300;
 
 let pickCounter = 0;
 const nextKey = () => {
@@ -105,6 +113,7 @@ export function NewSpecDialog({
         resolver: zodResolver(schema),
         defaultValues: { text: "" },
     });
+    const { infoAlert } = useAlert();
     const [attachments, setAttachments] = useState<PickedAttachment[]>([]);
     const [pickError, setPickError] = useState<string | null>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
@@ -116,8 +125,41 @@ export function NewSpecDialog({
         createDraftMutation.isPending;
     const canSubmit = board.executor !== null && !isBusy;
 
+    const draftText = form.watch("text");
+
+    useEffect(() => {
+        if (open) {
+            form.reset({ text: readDraftText(board.id) ?? "" });
+        }
+    }, [open, board.id, form]);
+
+    useEffect(() => {
+        if (!open) {
+            return;
+        }
+        const timer = window.setTimeout(
+            () => storeDraftText(board.id, draftText),
+            DRAFT_SAVE_DELAY_MS
+        );
+        return () => window.clearTimeout(timer);
+    }, [open, board.id, draftText]);
+
     const reset = () => {
         form.reset({ text: "" });
+        setAttachments([]);
+        setPickError(null);
+    };
+
+    const discardDraft = () => {
+        clearDraftText(board.id);
+        reset();
+    };
+
+    const closeKeepingText = () => {
+        storeDraftText(board.id, form.getValues("text"));
+        if (attachments.length > 0) {
+            infoAlert(newSpecCopy.attachmentsNotKept);
+        }
         setAttachments([]);
         setPickError(null);
     };
@@ -200,6 +242,7 @@ export function NewSpecDialog({
                 text: values.text,
                 attachments: uploaded.map(({ path, name }) => ({ path, name })),
             });
+            clearDraftText(board.id);
             reset();
             onCreated(result.card.slug);
         } catch {
@@ -211,7 +254,7 @@ export function NewSpecDialog({
         <Dialog
             onOpenChange={(next) => {
                 if (!(next || isBusy)) {
-                    reset();
+                    closeKeepingText();
                 }
                 if (!isBusy) {
                     onOpenChange(next);
@@ -327,10 +370,21 @@ export function NewSpecDialog({
                             boardsDictionary={boardsDictionary}
                         />
                         <DialogFooter>
+                            {draftText.trim() === "" ? null : (
+                                <Button
+                                    className="sm:mr-auto"
+                                    disabled={isBusy}
+                                    onClick={discardDraft}
+                                    type="button"
+                                    variant="ghost"
+                                >
+                                    {newSpecCopy.discardDraft}
+                                </Button>
+                            )}
                             <Button
                                 disabled={isBusy}
                                 onClick={() => {
-                                    reset();
+                                    closeKeepingText();
                                     onOpenChange(false);
                                 }}
                                 type="button"
