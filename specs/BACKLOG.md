@@ -13,7 +13,7 @@ entrega um item de corte, e a fila não mudou.
 | # | spec | o quê | status | valor · esforço | próximo comando |
 |---|------|-------|--------|-----------------|-----------------|
 | 6 | [`runner-sandbox`](features/runner-sandbox.md) | Sandbox do Claude Code, opt-in no `board.yml` | `approved` | alto · M | `/analyze runner-sandbox` |
-| 7 | [`run-session-log`](features/run-session-log.md) | Execuções do card com o resumo da sessão (30 dias) | `approved` | alto · M | `/analyze run-session-log` |
+| 7 | [`run-session-log`](features/run-session-log.md) | Execuções do card com o resumo da sessão (30 dias) | `in-progress` | alto · M | `/develop run-session-log` |
 | 8 | [`cycle-runs`](features/cycle-runs.md) (fatia 2) | Pausar e retomar, "Mudar"/"Concordo", infra na tela, aviso de `depends_on` | `in-progress` | alto · G | `/analyze cycle-runs` |
 
 O lote 1 do [`AUDIT.md`](reference/AUDIT.md#lotes-paralelos) (`board-e2e-flow`, `run-heartbeat-lease` e
