@@ -1,7 +1,7 @@
 ---
 id: runner-parallel-slots
 title: Um runner roda mais de uma etapa ao mesmo tempo
-status: proposed
+status: in-progress
 value: médio
 effort: M
 audience: time
@@ -9,8 +9,8 @@ phase: 3
 area: [apps/runner, packages/kanban-contract, apps/api, apps/app]
 depends_on: []
 contends_on: [apps/runner/src/poll.ts]
-feature: null
-updated: 2026-12-02
+feature: runner-parallel-slots
+updated: 2026-12-03
 ---
 
 # Um runner roda mais de uma etapa ao mesmo tempo
@@ -18,8 +18,8 @@ updated: 2026-12-02
 > **Resumo**
 > - **O quê:** o runner ganha um número de vagas, e cada vaga roda uma etapa no próprio worktree.
 > - **Por quê:** um ciclo com três specs na mesma máquina roda uma etapa por vez, e o WIP das colunas não muda nada.
-> - **Status:** `proposed` · valor médio · esforço M · time
-> - **Próximo passo:** aguardando triagem
+> - **Status:** `in-progress` · valor médio · esforço M · time
+> - **Próximo passo:** `/develop` (plano em `docs/features/runner-parallel-slots/analyze/plan.md`)
 
 ## Problema
 
