@@ -572,7 +572,7 @@ Testes que esperam "Parado" sem ponto, "Aguardando o merge" ou "Iniciar ciclo co
   A 390 px, toda página com trilha mostra o pai imediato como link com ícone de voltar e nome acessível "Voltar para <pai>". No card, o link leva ao quadro do board. A lista de boards, sem trilha, continua mostrando o título. No desktop a trilha completa não muda.
 
 - [ ] **404 de board e de card**
-  `/boards/<id-inexistente>` (ou sem acesso) responde 404 e mostra título, explicação e "Voltar aos boards", sem abas, sem trilha do board e sem código de erro. `/boards/<id>/cards/<slug-inexistente>` mostra o texto de card com "Voltar ao quadro" apontando para o board. Ciclo e descoberta inexistentes caem no 404 do board. Erro 500 no prefetch não vira 404: a página carrega e mostra o `LoadErrorState`.
+  `/boards/<id-inexistente>` (ou sem acesso) mostra título, explicação e "Voltar aos boards", sem abas, sem trilha do board e sem código de erro. `/boards/<id>/cards/<slug-inexistente>` mostra o texto de card com "Voltar ao quadro" apontando para o board. Ciclo e descoberta inexistentes caem no 404 do board. Erro 500 no prefetch não vira 404: a página carrega e mostra o `LoadErrorState`. O status HTTP dessas URLs é 200: toda rota do board fica dentro de um `loading.tsx`, então o Next já começou a transmitir a resposta quando a página chama `notFound()`, e a partir daí ele só troca o conteúdo pela página de 404 e marca `noindex`. Como o app é privado e nenhum robô chega lá, o 200 com `noindex` é aceito.
 
 - [ ] **Status de spec traduzidos**
   A prévia das colunas no novo board e os cards não prontos dizem o status em português ("Aprovada", "Adiada", "Proposta"). Status que o contrato não conhece aparece como está no arquivo, sem quebrar a frase.
@@ -811,7 +811,7 @@ Reduced motion pelo `agent-browser` com emulação de `prefers-reduced-motion`.
 | Diálogos | disparar, parar e Nova spec no quadro, na Lista e no card | abre, fecha, foco volta ao card, anúncio no leitor |
 | Trocar de aba | Quadro, Ciclos, Descobertas, Membros, Configuração, Atividade, Credenciais | navegação com a mesma largura; nada cortado |
 | Voltar no celular | 390 px no card, na configuração e no novo ciclo | "‹ <pai>" leva ao pai |
-| 404 | `/pt-br/boards/nao-existe`, `/pt-br/boards/<id>/cards/nao-existe` | página 404 sem abas nem UUID; HTTP 404 |
+| 404 | `/pt-br/boards/nao-existe`, `/pt-br/boards/<id>/cards/nao-existe` | página 404 sem abas nem UUID; HTTP 200 com `noindex` (ver o critério do 404) |
 | Status traduzidos | wizard de novo board, "Não prontas" com spec `deferred` ou dependência `proposed` | sem status em inglês |
 | Atividade do ciclo | detalhe do ciclo depois do disparo | comando em `code` |
 | Vazios | board recém-importado, ciclo sem decisões, Credenciais sem runner, coluna de etapa vazia | mesma caixa no topo; coluna explica |

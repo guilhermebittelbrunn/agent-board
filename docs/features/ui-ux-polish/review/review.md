@@ -305,4 +305,69 @@ Branch `feat/ui-ux-polish`, criada a partir de `guilhermebittelbrunn/claude-feat
 - `9c81afb` docs(specs): add ui-ux-polish spec
 - `docs(features): ui-ux-polish`, este arquivo e o resto de `docs/features/ui-ux-polish/`, como último commit.
 
-Os commits ainda não foram enviados ao remoto.
+Os 18 commits foram enviados com `git push -u origin feat/ui-ux-polish`, com a aprovação do usuário.
+
+## Retrabalho após o /test
+
+O `/test` (`test/report.md`, seção "Defeitos") voltou com dois defeitos. O usuário decidiu um caminho para
+cada um.
+
+### 404 com HTTP 200: aceito, só a documentação mudou
+
+As URLs de board, card, ciclo e descoberta inexistentes respondem 200. A página de 404 aparece e a resposta
+leva `noindex`. Toda rota do board fica dentro de um `loading.tsx`, então o Next já começou a transmitir a
+resposta quando a página chama `notFound()`. Daí em diante ele só troca o conteúdo. O app é privado e nenhum
+robô chega a essas URLs, então o usuário aceitou o 200 e o código ficou como estava.
+
+O que mudou:
+
+- `test/criterios-aceite.md`: o critério do 404 diz que o status é 200 com `noindex` e por quê.
+- `analyze/plan.md`: o critério do 404 deixou de afirmar a resposta 404, e a linha do 404 na tabela de
+  validação (§8) diz "HTTP 200 com `noindex`".
+- `apps/app/CLAUDE.md`: sem mudança. A seção 404 fala do status da resposta da API, não do status HTTP da
+  página.
+
+### "Nova spec" sem devolver o foco: corrigido
+
+O diálogo abre pela store, sem gatilho do Radix. Ao fechar, o Radix mandava o foco para o `body`. O teste
+novo reproduziu o defeito antes da correção: os três casos falharam, com `document.activeElement` no
+`body`.
+
+A correção:
+
+- `boards/(stores)/stageRunDialogStore.ts`: `openNewSpec` guarda `document.activeElement` em
+  `newSpecOpener`, e `takeNewSpecOpener()` o devolve uma vez e limpa o campo. O `reset()` também limpa.
+- `boards/(components)/NewSpecDialog.tsx`: aceita `onCloseAutoFocus` e o repassa ao `DialogContent`.
+- `boards/(components)/NewSpecDialogHost.tsx`: o handler de `onCloseAutoFocus` pega o elemento guardado. Se
+  ele ainda estiver no documento, cancela o foco padrão e foca o elemento. Se não estiver, deixa o
+  comportamento do Radix. O `restoreRunDialogFocus` não serviu, porque procura o caminho de volta por um card,
+  e o "Nova spec" não abre de card nenhum.
+- `apps/app/__tests__/newSpecDialogFocus.test.tsx` (novo): abre pelo botão e fecha por Esc e por Cancelar,
+  conferindo `document.activeElement`. Um terceiro caso remove o elemento que abriu antes de fechar e confere
+  que o foco não vai para ele e que a store não guarda mais nada.
+
+A causa que o QA levantou foi confirmada: os testes falharam sem a correção e passaram com ela. O que o jsdom
+não prova é o caminho pelo "+" da coluna Rascunhos no browser. Ele usa o mesmo `openNewSpec`, então a próxima
+passada do `/test` deve conferir esse botão também.
+
+### Testes e gates do retrabalho
+
+| comando | resultado |
+|---|---|
+| `pnpm --filter app exec vitest run __tests__/newSpecDialogFocus.test.tsx` antes da correção | 3 testes, 3 falhando (foco no `body`) |
+| `pnpm --filter app exec vitest run __tests__/{newSpecDialogFocus,newSpecDialog,boardRenderCounts,emptyState}.test.tsx __tests__/{stageRunDialogStore,useExpired}.test.ts` | 6 arquivos, 35 testes, passando |
+| `pnpm --filter app typecheck` | sem erro |
+| `pnpm check` | nenhum erro |
+
+### Fila
+
+Ficam fora desta feature, por decisão do usuário:
+
+- `DiscardProposalDialog` (descoberta): o foco também vai para o `body` depois de Esc. O defeito não veio
+  deste diff, e a correção segue o mesmo padrão do "Nova spec".
+- Achados médios e baixos do Impeccable no `test/report.md`:
+  - 404 de ciclo e descoberta mostra o texto e a saída do 404 do board;
+  - ⌘K abre a busca na página de 404 do board (`boards/(pages)/[id]/layout.tsx:17`);
+  - o link de voltar tem 20 px de altura a 390 px, abaixo do alvo de toque de 44 px (`Header.tsx`);
+  - a barra do ciclo com `rounded-full` perde a ponta em percentual baixo (`CycleSummary.tsx:108`);
+  - "Não prontas" com rolagem própria e o título "Dependências não entregues" em duas linhas (`NotReadyCards.tsx`).
