@@ -53,6 +53,7 @@ import {
     type CardRunCommand,
     CardRunControls,
 } from "../../../../(components)/CardRunControls";
+import { CardRuns } from "../../../../(components)/CardRuns";
 import { CardTimeline } from "../../../../(components)/CardTimeline";
 import { CardTurnBadge } from "../../../../(components)/CardTurnBadge";
 import { blockerMessage } from "../../../../(components)/cardBlockerMessage";
@@ -385,6 +386,9 @@ function useRefetchEventsWhenCardChanges(boardId: string, card: CardDTO) {
         queryClient.invalidateQueries({
             queryKey: queryKeys.boards.cardEvents(boardId, card.slug),
         });
+        queryClient.invalidateQueries({
+            queryKey: queryKeys.boards.cardRuns(boardId, card.slug),
+        });
     }, [boardId, card.slug, card.updatedAt, queryClient]);
 }
 
@@ -465,6 +469,9 @@ function CardActivity({
                             {detailCopy.tabs.artifacts}
                         </TabsTrigger>
                     )}
+                    <TabsTrigger className="flex-none" value="runs">
+                        {detailCopy.tabs.runs}
+                    </TabsTrigger>
                 </TabsList>
                 <TabsContent className="pt-5" value="timeline">
                     <CardTimeline
@@ -510,6 +517,13 @@ function CardActivity({
                         />
                     </TabsContent>
                 )}
+                <TabsContent className="pt-5" value="runs">
+                    <CardRuns
+                        board={board}
+                        boardsDictionary={boardsDictionary}
+                        card={card}
+                    />
+                </TabsContent>
             </Tabs>
             {pendingQuestions && canAnswer ? (
                 <div aria-hidden className="h-16 md:hidden" />
