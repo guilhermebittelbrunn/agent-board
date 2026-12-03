@@ -113,3 +113,15 @@ Telas tocadas e o que as skills decidiram, sem validação visual:
 - Diálogo de nova tarefa: destaque pontilhado em `signal` com `pointer-events-none`; fallback de `prefers-reduced-motion` não se aplica (sem animação nova).
 - Detalhe: transição de largura do histórico só com `motion-safe`, 200 ms `ease-out`; recolher por botão com `aria-expanded` e `aria-controls`.
 - Ajuda: `Accordion` do design system, estados de carregando, vazio e erro não se aplicam (texto estático do dicionário).
+
+## Retrabalho após o `/test`
+
+Corrigidos os quatro defeitos do relatório de teste e feito o merge de `origin/main`.
+
+- `useFillViewport` observa também os irmãos acima do quadro e as mudanças no DOM, então `--board-top` acompanha o aviso do backlog que aparece depois de Sincronizar.
+- `MobileNavMenu` fecha o painel quando a rota muda.
+- `NewSpecDialog`: a rolagem passou para um contêiner interno, e a camada de soltar arquivo cobre o diálogo inteiro.
+- `BoardColumn`: contagem com `opacity-85` em vez de `opacity-70`.
+- Merge da `main` com um conflito em `BoardClient.tsx` (resolvido mantendo `canPauseDispatches` e as cores); `countRuns` voltou a `hasActiveRun.ts`.
+
+Instrumentos: `pnpm check` limpo, `pnpm turbo run typecheck` 13 de 13, `pnpm --filter app test` 1462 testes passando. Sem medição no navegador: contraste da contagem, camada com diálogo rolado, `--board-top` após Sincronizar e fechamento do painel ficam para o `/test`.
