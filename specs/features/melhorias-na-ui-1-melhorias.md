@@ -6,7 +6,7 @@ value: alto
 effort: G
 audience: time
 phase: 3
-area: [apps/app, packages/internationalization, packages/design-system]
+area: [apps/app, apps/api, packages/kanban-contract, packages/sdk, packages/internationalization, packages/design-system]
 depends_on: []
 contends_on: ["apps/app/shared/components/ui/Navbar.tsx", "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/BoardSectionNav.tsx", "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(pages)/[id]/cards/[slug]/CardDetailClient.tsx"]
 feature: null
@@ -16,10 +16,10 @@ updated: 2026-12-03
 # Navegação na barra superior, colunas com cor, detalhe da tarefa com histórico lateral e guia de uso
 
 > **Resumo**
-> - **O quê:** um pacote de ajustes de interface em sete frentes. As seções do board passam para a barra superior (no celular, um botão flutuante abre um menu lateral) e a linha de resumo sob o título dá lugar ao breadcrumb. As colunas do kanban ocupam a altura da tela e ganham uma cor por status. O diálogo de nova tarefa aceita arquivos arrastados em qualquer ponto e perde os avisos. O detalhe da tarefa abre com "Detalhes" no topo, o histórico numa coluna lateral recolhível e o pedido renderizado como markdown. Membros e Atividade entram no menu lateral da Configuração. O bloco "Como as execuções rodam" vira um guia de perguntas e respostas sobre o board.
+> - **O quê:** um pacote de ajustes de interface em sete frentes. As seções do board passam para a barra superior (no celular, um botão flutuante abre um menu lateral) e a linha de resumo sob o título dá lugar ao breadcrumb. As colunas do kanban ocupam a altura da tela e ganham uma cor por status, escolhida na Configuração. O diálogo de nova tarefa aceita arquivos arrastados em qualquer ponto e perde os avisos. O detalhe da tarefa abre com "Detalhes" no topo, o histórico numa coluna lateral recolhível e o pedido renderizado como markdown. Membros e Atividade entram no menu lateral da Configuração. O bloco "Como as execuções rodam" vira uma página Ajuda, com perguntas e respostas sobre o board, aberta pelo menu do usuário.
 > - **Por quê:** hoje o board gasta duas faixas de cabeçalho antes da primeira coluna, num monitor de 27" as colunas param no meio da tela e a barra de rolagem horizontal aparece cedo, no celular os controles ocupam três linhas, e no detalhe da tarefa a informação mais consultada (em que etapa está, quem está rodando, a tentativa atual) fica espalhada.
 > - **Status:** `proposed` · valor alto · esforço G · time
-> - **Próximo passo:** aguardando as respostas das perguntas em aberto (cor das colunas, lugar do guia, conteúdo do menu no celular)
+> - **Próximo passo:** `/analyze melhorias-na-ui-1-melhorias`. As três perguntas em aberto foram respondidas em 2026-12-03.
 
 ## Problema
 
@@ -41,6 +41,7 @@ As colunas não têm cor, então o nome do status atual, onde aparece fora do ka
 - `.../boards/(components)/BoardSummaryLine.tsx:15` — a linha "repositório · base · sincronizado em · N rodando · N na fila", montada em `BoardPageHeader` (`.../boards/(pages)/[id]/BoardClient.tsx:226`), num grid com a busca e as ações.
 - `.../boards/(components)/BoardColumn.tsx:16` — `COLUMN_MAX_HEIGHT = "md:max-h-[max(24rem,calc(100dvh-18rem))]"`: o desconto de 18rem é fixo, não acompanha a altura real do cabeçalho. Largura fixa `md:w-72` (linha 109); o contêiner rola na horizontal em `BoardColumns.tsx:300`.
 - `.../boards/(components)/BoardColumn.tsx:109` — o fundo da coluna é `bg-muted/50` para todas; o título não tem cor. O contrato não tem campo de cor: `stageConfigSchema` em `packages/kanban-contract/src/boardConfig.ts:87` só traz nome, chave, comando e regras; as raias fixas (Rascunhos, Tarefas, Concluído) estão em `packages/kanban-contract/src/boardLanes.ts:18`.
+- `apps/api/app/(routes)/boards/[id]/stage-settings/route.ts:13` — a Configuração já grava ajustes por etapa fora do `board.yml`: limite de cartões e aprovação, salvos no board no Firestore, editáveis só por quem pode configurar (`requireBoardApi("configure")`), com a mudança registrada na Atividade (`diffStageSettings`, `packages/kanban-contract/src/boardActivity.ts:208`). A rota recusa chave que não seja de uma etapa do `board.yml` (linha 22), então as raias fixas não têm onde guardar ajuste hoje.
 - `.../boards/(components)/BoardViewToggle.tsx` e `BoardSyncButton.tsx` — controles da barra do board, com texto visível em todas as larguras.
 - `.../boards/(components)/NewSpecDialog.tsx:313` — anexos só por `<input type="file">`; o texto do diálogo inclui `steps.read/ask/write` e `runsOn` (`packages/internationalization/translations/apps/app/pages/common/boards.ts:402-407`), e o botão diz "Começar a tarefa" (linha 413).
 - `.../boards/(components)/DetailModeSwitch.tsx:41` — seletor de modo (página, modal, painel) feito de `ToggleGroupItem` dentro de `Tooltip`. Ao abrir o modal, o foco inicial cai no primeiro item e a dica aparece sem o ponteiro estar lá. O seletor e o botão de tela cheia (`DetailOverlay.tsx:87`) aparecem também no celular.
@@ -66,7 +67,7 @@ As colunas não têm cor, então o nome do status atual, onde aparece fora do ka
 - [ ] O horário da última sincronização do backlog passa para a dica do botão Sincronizar.
 - [ ] No kanban, as colunas crescem até o fim da janela, seja qual for a altura do monitor, e a barra de rolagem horizontal fica colada no rodapé da área do board. A rolagem horizontal só aparece quando as colunas não cabem na largura.
 - [ ] Dentro de um board, as seções aparecem centralizadas na barra superior global, na mesma faixa dos itens do usuário. Fora de um board (lista de boards, novo board, conta), a barra fica como hoje. A segunda faixa de cabeçalho deixa de existir nas páginas do board.
-- [ ] No celular, as seções ficam atrás de um botão flutuante de menu no canto superior direito, com margem para as bordas. O botão abre um menu lateral. O conteúdo desse menu depende da pergunta 3.
+- [ ] No celular, a barra superior mostra só a marca. Um botão flutuante de menu no canto superior direito, com margem para as bordas, abre um menu lateral com as seções do board (quando a pessoa está num board) e os itens do usuário: runners, notificações, tema e perfil. Fora de um board, o menu traz só os itens do usuário.
 - [ ] No celular, a alternância de visualização e o botão Sincronizar mostram só o ícone (com nome acessível), e a busca fica na mesma linha deles.
 
 **2. Diálogo de nova tarefa**
@@ -86,9 +87,11 @@ As colunas não têm cor, então o nome do status atual, onde aparece fora do ka
 
 **4. Cor por status**
 
-- [ ] Cada coluna tem uma cor, aplicada ao fundo do título da coluna, com contraste legível nos temas claro e escuro.
+- [ ] Cada coluna tem uma cor, aplicada ao fundo do título da coluna, com contraste legível nos temas claro e escuro. Vale para as etapas do `board.yml` e para as raias fixas (Rascunhos, Tarefas, Concluído).
+- [ ] A cor é escolhida na Configuração, na seção Etapas, a partir de uma paleta fixa de cores nomeadas. Cada cor da paleta tem um par claro e escuro com contraste conferido, então não existe escolha que deixe o título ilegível.
+- [ ] Enquanto ninguém escolhe, cada coluna recebe uma cor padrão da paleta pela posição, para o board já abrir colorido.
+- [ ] A escolha vale para o board inteiro e fica guardada junto dos outros ajustes por etapa da Configuração, sem mexer no `board.yml`. Só quem pode configurar o board altera; os demais veem a cor sem poder mudar. A mudança aparece na Atividade, como as de limite e aprovação.
 - [ ] A mesma cor marca o nome do status atual onde ele aparece fora do kanban: na visão Lista, no detalhe da tarefa e nos resultados da busca.
-- [ ] A origem da cor depende da pergunta 1.
 
 **5. Membros e Atividade na Configuração**
 
@@ -101,32 +104,35 @@ As colunas não têm cor, então o nome do status atual, onde aparece fora do ka
 **7. Guia de uso**
 
 - [ ] "Como as execuções rodam" sai de "Minhas credenciais".
-- [ ] Um guia de perguntas e respostas explica o board: o que é cada coluna, como uma tarefa anda de etapa, o que fazer quando o agente pergunta, o que são runner, ciclo e descoberta, por que uma etapa não começou e quem pode fazer o quê. O conteúdo atual de "Como as execuções rodam" entra como uma das respostas. O lugar do guia depende da pergunta 2.
+- [ ] Um guia de perguntas e respostas explica o board: o que é cada coluna, como uma tarefa anda de etapa, o que fazer quando o agente pergunta, o que são runner, ciclo e descoberta, por que uma etapa não começou e quem pode fazer o quê. O conteúdo atual de "Como as execuções rodam" entra como uma das respostas.
+- [ ] O guia é uma página Ajuda própria, aberta por um item do menu do usuário na barra superior. Ela não depende de board: abre do mesmo jeito dentro e fora de um.
 
 ### Fora do corte
 
-- Cor editável por pessoa ou por board pela interface, se a resposta da pergunta 1 for a paleta fixa.
+- Cor livre (código hex ou seletor de cor) e cor por pessoa: a escolha é da paleta e vale para todos do board.
+- Cor declarada no `board.yml`.
 - Recolher o histórico também no modo painel e na página inteira: o pedido cita só o modal.
 - Busca dentro do guia e conteúdo do guia gerado a partir de `docs/board/`: o texto fica no dicionário pt-br, como o resto da interface.
-- Qualquer mudança em `apps/api`: Membros e Atividade mudam de lugar na interface, mas as rotas e os guards continuam os mesmos.
+- Mudança nas rotas de membros e atividade: Membros e Atividade mudam de lugar na interface, mas as rotas e os guards continuam os mesmos. A única mudança em `apps/api` é a da cor.
 
 ## Impacto por camada
 
 | Camada | Impacto |
 |--------|---------|
-| `packages/kanban-contract` | Nenhum com a paleta fixa. Com cor no `board.yml`, um campo opcional por etapa e a validação no schema. |
-| `packages/sdk` | Nenhum. |
-| `apps/api` | Nenhum. As rotas de membros e atividade e os guards ficam iguais. |
-| `apps/app` | Barra global ciente do board, menu lateral no celular, cabeçalho do board, colunas, diálogo de nova tarefa, detalhe da tarefa, Configuração, Credenciais e o guia. |
-| `packages/design-system` | Possível token de cor por status, com par claro e escuro. |
-| `packages/internationalization` | Textos do guia, "Criar", nomes acessíveis dos ícones no celular, dica de sincronização; saem `steps`, `runsOn` e o item `execution` do menu de credenciais. |
+| `packages/kanban-contract` | A paleta de cores nomeadas, a cor padrão por posição e a cor como ajuste opcional por coluna (etapas e raias fixas), com a mudança de cor entrando no registro da Atividade. |
+| `packages/sdk` | O tipo dos ajustes por etapa e o corpo da gravação passam a levar a cor. |
+| `apps/api` | A gravação dos ajustes da Configuração aceita e valida a cor, inclusive para as raias fixas, e registra a mudança na Atividade. As rotas de membros e atividade e os guards ficam iguais. |
+| `apps/app` | Barra global ciente do board, menu lateral no celular, cabeçalho do board, colunas, diálogo de nova tarefa, detalhe da tarefa, Configuração (com a escolha de cor), Credenciais e a página Ajuda. |
+| `packages/design-system` | Tokens da paleta de status, com par claro e escuro. |
+| `packages/internationalization` | Textos da Ajuda, nomes das cores, "Criar", nomes acessíveis dos ícones no celular, dica de sincronização, item Ajuda do menu do usuário; saem `steps`, `runsOn` e o item `execution` do menu de credenciais. |
 | Infra/env | Nenhuma. |
 
 ## Riscos e trade-offs
 
 - A barra global hoje é igual em todo o app. Fazer ela conhecer o board atual exige que o layout do board entregue os dados de navegação para cima, o que mexe num componente usado em todas as páginas.
 - Tirar a segunda faixa de cabeçalho mexe nas sete páginas do board de uma vez, e na spec `preciso-que-voce-faca-melhorias`, que mudou os mesmos arquivos.
-- Botão flutuante no canto superior direito disputa espaço com o perfil e as notificações no celular. A pergunta 3 resolve isso.
+- No celular, notificações e perfil saem da barra e vão para o menu lateral. O aviso de notificação nova precisa continuar visível no botão flutuante, senão some da tela.
+- A cor é o único ajuste por coluna que também vale para as raias fixas. A gravação de ajustes hoje recusa qualquer chave fora das etapas do `board.yml` e precisa passar a aceitar as raias. Se uma etapa sair do `board.yml`, a cor dela fica órfã, como já acontece com limite e aprovação.
 - Cor como único sinal de status não serve a quem não distingue cores. O nome do status continua escrito ao lado.
 - Com colunas que preenchem a largura, um board com poucas etapas fica com colunas muito largas. A largura precisa de um teto.
 - A suíte E2E encontra as seções pela navegação atual; os seletores mudam.
@@ -135,16 +141,25 @@ As colunas não têm cor, então o nome do status atual, onde aparece fora do ka
 
 - Num monitor de 2560×1440, o kanban mostra as colunas até o rodapé da janela, sem faixa vazia abaixo e sem barra horizontal quando as colunas cabem.
 - Nas páginas do board, no desktop, há uma só barra no topo, com as seções no centro, e o breadcrumb aparece onde estava a linha de resumo.
-- No celular (390 px), o botão flutuante abre o menu lateral com as seções; a busca, a visualização e a sincronização cabem numa linha.
+- No celular (390 px), a barra mostra só a marca, o botão flutuante abre o menu lateral com as seções e os itens do usuário, e a busca, a visualização e a sincronização cabem numa linha.
 - Arrastar um PDF para o meio do diálogo de nova tarefa o anexa.
 - Abrir o detalhe em modal não mostra nenhuma dica; o histórico aparece à direita e some com um clique, e continua recolhido ao abrir outra tarefa.
 - O pedido com títulos e listas em markdown aparece formatado na aba "Pedido".
-- Cada coluna tem cor no título, e a mesma cor aparece no status da tarefa na visão Lista e no detalhe, nos dois temas.
+- Um board recém-importado já mostra cada coluna com cor no título. Quem pode configurar troca a cor de Rascunhos e de uma etapa na Configuração; a nova cor aparece no kanban, no status da tarefa na visão Lista e no detalhe, nos dois temas, e a troca aparece na Atividade. Quem só lê vê as cores sem poder mudar.
 - Membros e Atividade estão no menu lateral da Configuração, e a Atividade continua invisível para quem não pode lê-la.
-- O guia responde ao menos as perguntas listadas no item 7.
+- O item Ajuda do menu do usuário abre o guia, dentro e fora de um board, e ele responde ao menos as perguntas listadas no item 7.
+
+## Decisões tomadas sem você
+
+- **As raias fixas também ganham cor editável.** O pedido diz "cada status/coluna", e Rascunhos, Tarefas e Concluído são colunas como as outras na tela. Aplicado no item 4 e nos riscos.
+- **A cor sai de uma paleta fixa, não de um seletor livre.** Com cor livre, uma escolha ruim deixa o título ilegível num dos temas; a paleta vem com o par claro e escuro já conferido. Aplicado no item 4 e em "Fora do corte".
+- **Cada coluna nasce com uma cor padrão pela posição**, para o board já abrir colorido sem ninguém configurar nada.
+- **Quem altera a cor é quem pode configurar o board, e a troca entra na Atividade**, igual aos outros ajustes por etapa da Configuração.
 
 ## Perguntas em aberto
 
-1. **De onde vem a cor de cada coluna?** Afeta o item 4 e a linha de `kanban-contract` em "Impacto por camada". — **recomendação:** paleta fixa no app, por tipo de coluna e posição da etapa, sem mudar o `board.yml`.
-2. **Onde fica o guia de uso?** Afeta o item 7. — **recomendação:** uma página "Ajuda" própria, aberta pelo menu do usuário na barra superior, válida para qualquer board.
-3. **O que vai no menu lateral do celular?** Afeta o item 1 (menu no celular) e o risco do botão flutuante. — **recomendação:** as seções do board e os itens do usuário (runners, notificações, tema e perfil), com a barra superior do celular mostrando só a marca.
+Nenhuma. As três perguntas da primeira rodada foram respondidas no card em 2026-12-03:
+
+1. **Cor das colunas:** escolhida na Configuração. Aplicado no item 4, no impacto por camada e nos riscos.
+2. **Lugar do guia:** uma página Ajuda aberta pelo menu do usuário. Aplicado no item 7.
+3. **Menu no celular:** seções do board e itens do usuário, com a barra superior mostrando só a marca. Aplicado no item 1 e nos riscos.
