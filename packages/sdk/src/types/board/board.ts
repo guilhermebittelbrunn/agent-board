@@ -1,6 +1,7 @@
 import type {
     BoardConfig,
     BoardConfigIssue,
+    BoardDispatchPause,
     BoardFlowSettings,
     BoardFlowSettingsInput,
     BoardStagesDiff,
@@ -9,7 +10,7 @@ import type {
 import type { BoardBacklogSyncDTO } from "./card";
 import type { BoardDiscoverySettingsDTO } from "./discovery";
 import type { BoardViewDTO } from "./member";
-import type { BoardStageSettingsDTO } from "./run";
+import type { BoardColumnColorsDTO, BoardStageSettingsDTO } from "./run";
 
 export type BoardRepositoryDTO = {
     installationId: number;
@@ -39,14 +40,21 @@ export type BoardDTO = {
     backlogSync: BoardBacklogSyncDTO | null;
     /** The board's own choices per stage key; a stage without an entry has no limit nor gate. */
     stageSettings: BoardStageSettingsDTO;
+    /** Color per column id (`drafts`, `tasks`, `done`, `stage:<key>`); a column without an entry takes the palette color of its position. */
+    columnColors: BoardColumnColorsDTO;
     /** Whether a discovery may search the web; on until the owner turns it off. */
     discoverySettings: BoardDiscoverySettingsDTO;
     /** Retries and automatic conflict resolution in effect, and whether each comes from board.yml or the board. */
     flowSettings: BoardFlowSettingsDTO;
+    /** `null` while the board dispatches; set while every new run waits in the queue. */
+    dispatchPause: BoardDispatchPauseDTO | null;
     createdAt: string;
     updatedAt: string;
     deletedAt: string | null;
 };
+
+export type BoardDispatchPauseDTO = BoardDispatchPause;
+export type PauseBoardDispatchesRequest = { stopRuns: boolean };
 
 export type BoardFlowSettingsDTO = BoardFlowSettings;
 /** `null` on a key clears the board's choice and board.yml applies again. */

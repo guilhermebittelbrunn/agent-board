@@ -251,6 +251,28 @@ describe("runMapper", () => {
     });
 });
 
+describe("run sandboxed", () => {
+    it("starts unknown and keeps only a boolean the runner reported", () => {
+        const fresh = runMapper.toDTO({
+            id: "r1",
+            ...newRunDocument(NEW_RUN, new Date(AT)),
+        });
+        expect(fresh.sandboxed).toBeNull();
+        expect(toRunDTO(fresh).sandboxed).toBeNull();
+
+        const stored = (sandboxed: unknown) =>
+            runMapper.toDTO({
+                id: "r1",
+                ...newRunDocument(NEW_RUN, new Date(AT)),
+                sandboxed,
+            }).sandboxed;
+        expect(stored(true)).toBe(true);
+        expect(stored(false)).toBe(false);
+        expect(stored("yes")).toBeNull();
+        expect(stored(undefined)).toBeNull();
+    });
+});
+
 describe("run agent token", () => {
     const SHA256_HEX_LENGTH = 64;
     const TOKEN_HASH = "f".repeat(SHA256_HEX_LENGTH);

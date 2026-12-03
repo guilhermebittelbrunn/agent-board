@@ -96,6 +96,12 @@ const VALID_DETAILS: BoardActivityDetail[] = [
         kind: "stage_settings",
         changes: [
             { stageKey: "dev", field: "wipLimit", before: null, after: 2 },
+            {
+                columnId: "drafts",
+                field: "color",
+                before: null,
+                after: "amber",
+            },
         ],
     },
     {
@@ -119,7 +125,22 @@ const VALID_DETAILS: BoardActivityDetail[] = [
     { kind: "credential_save", stageKey: "dev" },
     { kind: "credential_remove", stageKey: "dev" },
     { kind: "spec_discard", slug: "login", title: "Login" },
+    { kind: "dispatch_pause", stoppedRuns: 3 },
+    { kind: "dispatch_resume" },
 ];
+
+describe("dispatch_pause", () => {
+    it("accepts zero stopped runs", () => {
+        expect(
+            boardActivityDetailSchema.safeParse({
+                kind: "dispatch_pause",
+                stoppedRuns: 0,
+            }).success
+        ).toBe(true);
+    });
+});
+
+const FRACTIONAL_COUNT = 1.5;
 
 describe("boardActivityDetailSchema", () => {
     it("covers every kind in the sample set", () => {
@@ -145,6 +166,33 @@ describe("boardActivityDetailSchema", () => {
                 kind: "credential_save",
                 stageKey: "dev",
                 token: "secret",
+            }).success
+        ).toBe(false);
+    });
+
+    it("refuses a negative or fractional count of stopped runs", () => {
+        for (const stoppedRuns of [-1, FRACTIONAL_COUNT]) {
+            expect(
+                boardActivityDetailSchema.safeParse({
+                    kind: "dispatch_pause",
+                    stoppedRuns,
+                }).success
+            ).toBe(false);
+        }
+    });
+
+    it("refuses an extra field on the dispatch kinds", () => {
+        expect(
+            boardActivityDetailSchema.safeParse({
+                kind: "dispatch_pause",
+                stoppedRuns: 0,
+                login: "ana",
+            }).success
+        ).toBe(false);
+        expect(
+            boardActivityDetailSchema.safeParse({
+                kind: "dispatch_resume",
+                stoppedRuns: 0,
             }).success
         ).toBe(false);
     });

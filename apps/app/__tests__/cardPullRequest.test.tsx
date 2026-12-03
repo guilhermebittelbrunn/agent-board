@@ -12,6 +12,11 @@ import { CardPullRequest } from "@/app/[locale]/(authenticated)/(common)/(pages)
 import { cardRunReason } from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/cardRunReason";
 import { runCard } from "./runCardFixtures";
 
+vi.mock(
+    "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(hooks)/useBoardDispatchPause",
+    () => ({ useBoardDispatchPause: () => null })
+);
+
 const { mutateMock, pending, actions } = vi.hoisted(() => {
     const action = () => ({ mutate: vi.fn(), isPending: false });
     return {
@@ -603,7 +608,7 @@ describe("BoardCardItem pull request line", () => {
 });
 
 describe("cardRunReason on the pull request stage", () => {
-    it("says the card waits for the merge after its command succeeded", () => {
+    it("leaves the open pull request to the turn badge, without a loose line", () => {
         const card = prCard({
             pullRequest: pullRequest(),
             lastRun: {
@@ -617,15 +622,6 @@ describe("cardRunReason on the pull request stage", () => {
             },
         });
 
-        expect(cardRunReason(card, PR_CONFIG, boardsDictionary)).toBe(
-            "Aguardando o merge"
-        );
-        expect(
-            cardRunReason(
-                { ...card, pullRequest: null },
-                PR_CONFIG,
-                boardsDictionary
-            )
-        ).toBeNull();
+        expect(cardRunReason(card, PR_CONFIG, boardsDictionary)).toBeNull();
     });
 });

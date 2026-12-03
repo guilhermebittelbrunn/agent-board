@@ -5,7 +5,15 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RUN_CONFIG, runCard } from "./runCardFixtures";
 
-const { listRunnersMock } = vi.hoisted(() => ({ listRunnersMock: vi.fn() }));
+const { listRunnersMock, boardPause } = vi.hoisted(() => ({
+    listRunnersMock: vi.fn(),
+    boardPause: { current: null as unknown },
+}));
+
+vi.mock(
+    "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(hooks)/useBoardDispatchPause",
+    () => ({ useBoardDispatchPause: () => boardPause.current })
+);
 
 vi.mock("@/shared/hooks/useListRunners", () => ({
     useListRunners: (options: unknown) => listRunnersMock(options),
@@ -54,6 +62,23 @@ const lastRun = (overrides: Partial<CardLastRun> = {}): CardLastRun => ({
     ...overrides,
 });
 
+const openPullRequestCard = (
+    pullRequest: Partial<
+        NonNullable<ReturnType<typeof runCard>["pullRequest"]>
+    > = {}
+) =>
+    runCard("pr", {
+        stageKey: "develop",
+        pullRequest: {
+            state: "open",
+            headSha: "sha-1",
+            checksEscalatedSha: null,
+            checksSummary: "pending",
+            mergeability: "blocked",
+            ...pullRequest,
+        } as ReturnType<typeof runCard>["pullRequest"],
+    });
+
 const live = (run: Partial<CardActiveRun>) =>
     runCard("live", {
         state: "running",
@@ -95,8 +120,82 @@ function stepFor(
 
 beforeEach(() => {
     listRunnersMock.mockReset();
+    boardPause.current = null;
 });
 afterEach(cleanup);
+
+const PAUSED = { dispatchPaused: true };
+const FUTURE_NOT_BEFORE = "2026-11-30T12:30:00.000Z";
+
+describe("cardTurnStatus with the board paused", () => {
+    it.each([
+        ["a queued run", { phase: "queued" as const, runnerName: null }],
+        [
+            "a retry still waiting",
+            {
+                phase: "queued" as const,
+                runnerName: null,
+                notBefore: FUTURE_NOT_BEFORE,
+            },
+        ],
+        [
+            "a usage limit wait",
+            {
+                phase: "queued" as const,
+                runnerName: null,
+                notBefore: FUTURE_NOT_BEFORE,
+                waitsForUsageLimit: true,
+            },
+        ],
+    ])("shows %s as paused", (_label, run) => {
+        expect(cardTurnStatus(live(run), NOW, PAUSED)).toEqual({
+            kind: "dispatch_paused",
+        });
+    });
+
+    it("keeps the state of a run that already left the queue", () => {
+        expect(
+            cardTurnStatus(
+                live({ phase: "waiting_runner", runnerName: null }),
+                NOW,
+                PAUSED
+            )
+        ).toEqual({ kind: "waiting_runner" });
+        expect(cardTurnStatus(live({}), NOW, PAUSED)).toEqual({
+            kind: "running",
+            runnerName: "mac-studio",
+        });
+    });
+
+    it("keeps the queued state when the board is not paused", () => {
+        expect(
+            cardTurnStatus(live({ phase: "queued", runnerName: null }), NOW, {
+                dispatchPaused: false,
+            })
+        ).toEqual({ kind: "queued" });
+    });
+
+    it("tells the column starts when someone resumes", () => {
+        const card = live({ phase: "queued", runnerName: null });
+        const step = nextStepOf(
+            {
+                card,
+                status: cardTurnStatus(card, NOW, PAUSED),
+                config: RUN_CONFIG,
+                availability: null,
+                formatDateTime: (instant) => instant,
+            },
+            boardsDictionary
+        );
+
+        expect(step).toEqual({
+            tone: "waiting",
+            needsRunner: false,
+            message:
+                "Os disparos deste board estão pausados. Análise começa quando alguém retomar.",
+        });
+    });
+});
 
 describe("cardTurnStatus", () => {
     it("is the runner's turn once a runner claimed the run", () => {
@@ -242,6 +341,21 @@ describe("cardTurnStatus", () => {
         });
     });
 
+    it("waits on an open pull request that cannot be merged yet", () => {
+        expect(cardTurnStatus(openPullRequestCard(), NOW)).toEqual({
+            kind: "pull_request_open",
+        });
+        expect(
+            cardTurnStatus(openPullRequestCard({ state: "closed" }), NOW).kind
+        ).toBe("none");
+        expect(
+            cardTurnStatus(
+                { ...live({}), pullRequest: openPullRequestCard().pullRequest },
+                NOW
+            ).kind
+        ).toBe("running");
+    });
+
     it("has nothing pending on an idle card", () => {
         expect(cardTurnStatus(runCard("calm"), NOW)).toEqual({
             kind: "none",
@@ -371,12 +485,45 @@ describe("nextStepOf", () => {
         );
     });
 
+    it("says the open pull request waits for the checks and the merge", () => {
+        const step = stepFor(openPullRequestCard());
+        expect(step.tone).toBe("waiting");
+        expect(step.message).toBe(
+            boardsDictionary.cardDetail.nextStep.pullRequestOpen
+        );
+    });
+
     it("says nothing is pending on an idle card", () => {
         expect(stepFor(runCard("calm")).message).toBe("Nada pendente agora.");
     });
 });
 
 describe("CardTurnBadge", () => {
+    it("shows PR aberta with a dot on a card that waits on its pull request", () => {
+        render(
+            <CardTurnBadge
+                boardsDictionary={boardsDictionary}
+                card={openPullRequestCard()}
+            />
+        );
+        const badge = screen
+            .getByText("PR aberta")
+            .closest('[data-slot="badge"]');
+        expect(badge?.getAttribute("data-card-turn")).toBe("pull_request_open");
+        expect(badge?.querySelector("span[aria-hidden]")).not.toBeNull();
+    });
+
+    it("shows a dot on a stopped card too", () => {
+        render(
+            <CardTurnBadge
+                boardsDictionary={boardsDictionary}
+                card={runCard("calm")}
+            />
+        );
+        const badge = screen.getByText("Parado");
+        expect(badge.querySelector("span[aria-hidden]")).not.toBeNull();
+    });
+
     it("shows the runner on a running card", () => {
         render(
             <CardTurnBadge
@@ -431,6 +578,24 @@ describe("CardTurnBadge", () => {
             />
         );
         expect(screen.getByText(RETRY_BADGE)).toBeTruthy();
+    });
+
+    it("shows Board pausado on a queued card while the board is paused", () => {
+        boardPause.current = {
+            pausedAt: "2026-12-03T13:20:00.000Z",
+            pausedBy: { userId: "u1", login: "octo" },
+        };
+        const { container } = render(
+            <CardTurnBadge
+                boardsDictionary={boardsDictionary}
+                card={live({ phase: "queued", runnerName: null })}
+            />
+        );
+
+        expect(screen.getByText("Board pausado")).toBeTruthy();
+        expect(
+            container.querySelector('[data-card-turn="dispatch_paused"]')
+        ).not.toBeNull();
     });
 
     it("shows Sua vez on a card with a question", () => {
@@ -533,5 +698,28 @@ describe("CardNextStep", () => {
             intervalMs: 15_000,
         });
         expect(refetch.mock.calls.length).toBeGreaterThan(callsWhileWaiting);
+    });
+
+    it("does not refetch the runners on mount or when the run and the turn stay the same", () => {
+        const refetch = vi.fn();
+        listRunnersMock.mockReturnValue({
+            data: [runner()],
+            isSuccess: true,
+            refetch,
+        });
+        const draw = (card: ReturnType<typeof live>) => (
+            <CardNextStep
+                boardsDictionary={boardsDictionary}
+                card={card}
+                config={RUN_CONFIG}
+                credentialsHref="/pt-br/boards/b/credentials"
+            />
+        );
+        const view = render(draw(live({})));
+        view.rerender(draw(live({})));
+        cleanup();
+        render(draw(live({})));
+
+        expect(refetch).not.toHaveBeenCalled();
     });
 });

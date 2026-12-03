@@ -23,7 +23,7 @@ export const commonAccountPageTranslations = {
             emailDescription:
                 "Endereço usado para entrar e para receber os avisos da conta.",
             displayName: "Nome de exibição",
-            displayNamePlaceholder: "Como você quer ser chamado",
+            displayNamePlaceholder: "Como você quer ser chamado…",
             phone: "Telefone",
             phonePlaceholder: "+55 51 99999-0000",
             email: "E-mail",
@@ -96,7 +96,7 @@ export const commonAccountPageTranslations = {
                 },
                 discovery_finished: {
                     label: "Descoberta concluída",
-                    description: "Uma descoberta de specs terminou.",
+                    description: "Uma descoberta de tarefas terminou.",
                 },
                 cycle_finished: {
                     label: "Ciclo encerrado",

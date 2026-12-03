@@ -262,6 +262,29 @@ sessão segue sem conseguir ler o card nem fechar a etapa. Qualquer outro comand
 tende a falhar. A opção `--dangerously-skip-permissions` do runner desliga todas as checagens e imprime um aviso ao
 iniciar.
 
+Leitura negada em toda sessão: o runner passa em `--disallowedTools` as regras `Read` das pastas `runners/`,
+`runs/` e `logs/` e do arquivo `config.json` dentro da home do runner (a de `--home` ou
+`AGENT_BOARD_RUNNER_HOME`, quando houver), mais `~/.ssh`. Elas valem em qualquer modo de permissão, inclusive com
+`--dangerously-skip-permissions`. O limite: sem sandbox, isso bloqueia a ferramenta Read (e Grep e Glob), não um
+`cat` pelo Bash. O que segura o Bash sem sandbox é só a lista `permissions.allow` do repositório.
+
+Sandbox (`sandbox` no `board.yml`, desligado por padrão): com `sandbox.enabled: true`, o job leva
+`sandbox.allowedDomains` (GitHub, `registry.npmjs.org` e os domínios extras do board), e o runner escreve no
+`--settings` da sessão o bloco `sandbox` do Claude Code com `failIfUnavailable: true`,
+`allowUnsandboxedCommands: false`, a rede limitada a esses domínios mais o host da API do board (com
+`strictAllowlist: true`, que recusa host fora da lista em vez de pedir aprovação), `denyRead` das mesmas pastas,
+`allowRead` do `bin` da execução (onde fica o `agent-board-upload`) e `allowWrite` do `.git` do clone, onde o
+`git commit` do worktree grava. O `config` e o `hooks/` desse `.git` ficam em `denyWrite`: o runner roda git no
+clone fora do sandbox, e um hook ou um `core.fsmonitor` gravado ali rodaria com o acesso dele. Por isso a sessão
+não grava o upstream de um `git push -u`. Antes de abrir a sessão, o runner recusa a etapa com
+`runnerExit: "sandbox_unavailable"` quando foi iniciado com `--dangerously-skip-permissions` (que rodaria fora do
+sandbox o que ele recusa) ou quando a máquina não tem o sandbox: no macOS, `/usr/bin/sandbox-exec`; no Linux,
+`bwrap` e `socat` no `PATH`; outra plataforma não tem. O board registra `sandbox_unavailable`, que não repete
+sozinho. O `finish` informa `sandboxed: true` ou `false` quando a sessão abriu, e a linha do tempo diz "Sessão com
+sandbox." ou "Sessão sem sandbox.". Um runner anterior ao sandbox ignora o bloco e roda sem ele; quando o board pede
+sandbox e o runner não informa, a nota pede para atualizar o runner. Hooks e servidores MCP do repositório rodam
+fora do sandbox.
+
 Um runner encerrado no meio de uma etapa (processo morto, máquina desligada) deixa a pasta da execução para trás.
 Quando ele volta, a limpeza mata o que sobrou do agente, apaga o worktree e fecha a etapa no board com
 `complete_stage` `failed`, usando o token da própria execução. Se o prazo da etapa já passou, o board recusa o token

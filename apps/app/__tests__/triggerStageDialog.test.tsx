@@ -1,4 +1,5 @@
 import { globalTranslations } from "@repo/internationalization/translations/global";
+import type { CycleDTO } from "@repo/sdk/src/types";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
@@ -21,6 +22,7 @@ const draw = ({
     } as TriggerRequest,
     board = runBoard(),
     cards = [] as ReturnType<typeof runCard>[],
+    cycles = [] as CycleDTO[],
 } = {}) => {
     const onConfirm = vi.fn();
     const onCancel = vi.fn();
@@ -29,6 +31,7 @@ const draw = ({
             board={board}
             boardsDictionary={boardsDictionary}
             cards={cards}
+            cycles={cycles}
             isPending={false}
             onCancel={onCancel}
             onConfirm={onConfirm}
@@ -37,6 +40,18 @@ const draw = ({
     );
     return { onConfirm, onCancel, request };
 };
+
+const CYCLE_WARNING = /está na fila de um ciclo/;
+
+const cycleOf = (
+    status: CycleDTO["status"],
+    itemStatus: CycleDTO["items"][number]["status"]
+) =>
+    ({
+        id: "c1",
+        status,
+        items: [{ slug: "search", title: "Search", status: itemStatus }],
+    }) as CycleDTO;
 
 afterEach(cleanup);
 
@@ -111,5 +126,57 @@ describe("TriggerStageDialog", () => {
                 "“Título search” entra em Análise. O agente roda a etapa na branch do card e escreve o resultado no card."
             )
         ).toBeTruthy();
+    });
+
+    it("warns when the card waits in the queue of an active cycle", () => {
+        draw({ cycles: [cycleOf("running", "pending")] });
+
+        expect(screen.getByText(CYCLE_WARNING)).toBeTruthy();
+    });
+
+    it("warns on a rerun of a card still pending in a cycle", () => {
+        draw({
+            cycles: [cycleOf("queued", "pending")],
+            request: {
+                card: runCard("search"),
+                stageKey: "analyze",
+                kind: "rerun",
+            },
+        });
+
+        expect(screen.getByText(CYCLE_WARNING)).toBeTruthy();
+    });
+
+    it("still triggers on confirm with the cycle warning on screen", () => {
+        const { onConfirm, request } = draw({
+            cycles: [cycleOf("running", "pending")],
+        });
+
+        fireEvent.click(
+            screen.getByRole("button", { name: "Disparar Análise" })
+        );
+        expect(onConfirm).toHaveBeenCalledWith(request);
+    });
+
+    it("does not warn once the item started or the cycle ended", () => {
+        draw({ cycles: [cycleOf("running", "running")] });
+        expect(screen.queryByText(CYCLE_WARNING)).toBeNull();
+
+        cleanup();
+        draw({ cycles: [cycleOf("finished", "pending")] });
+        expect(screen.queryByText(CYCLE_WARNING)).toBeNull();
+    });
+
+    it("does not warn for a card that the cycle already runs", () => {
+        draw({
+            cycles: [cycleOf("running", "pending")],
+            request: {
+                card: runCard("search", { cycleId: "c1" }),
+                stageKey: "analyze",
+                kind: "rerun",
+            },
+        });
+
+        expect(screen.queryByText(CYCLE_WARNING)).toBeNull();
     });
 });

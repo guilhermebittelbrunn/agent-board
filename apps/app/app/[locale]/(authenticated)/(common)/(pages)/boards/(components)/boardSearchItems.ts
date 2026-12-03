@@ -1,6 +1,7 @@
-import type { BoardConfig } from "@repo/kanban-contract";
+import type { BoardConfig, ColumnColor } from "@repo/kanban-contract";
 import type { CardDTO, CycleDTO, DiscoveryDTO } from "@repo/sdk/src/types";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
+import { cardColumnId, columnColorOf } from "./columnColor";
 import { discoveryStatusText, focusLine } from "./discoveryLabels";
 import { stageColumnName } from "./stageColumnName";
 
@@ -11,6 +12,8 @@ export type BoardSearchItem = {
     value: string;
     title: string;
     subtitle: string | null;
+    /** Color of the column named in `subtitle`; only cards have one. */
+    subtitleColor: ColumnColor | null;
     meta: string | null;
     searchText: string;
     recency: string;
@@ -20,6 +23,7 @@ export type BoardSearchItem = {
 export type SearchItemContext = {
     boardsDictionary: BoardsDictionary;
     config: Pick<BoardConfig, "stages"> | null;
+    columnColors: Record<string, ColumnColor>;
     formatDateTime: (iso: string) => string;
     href: (kind: BoardSearchKind, key: string) => string;
 };
@@ -80,6 +84,10 @@ export function cardSearchItems(
             value: `card:${card.slug}`,
             title: card.title,
             subtitle,
+            subtitleColor: columnColorOf(
+                cardColumnId(card) ?? "",
+                context.columnColors
+            ),
             meta: null,
             searchText: normalizeSearchText(`${card.title} ${card.slug}`),
             recency: card.updatedAt,
@@ -102,6 +110,7 @@ export function discoverySearchItems(
             value: `discovery:${discovery.id}`,
             title,
             subtitle: contextText.length > 0 ? contextText : null,
+            subtitleColor: null,
             meta: [
                 context.formatDateTime(discovery.createdAt),
                 discoveryStatusText(discovery, copy),
@@ -134,6 +143,7 @@ export function cycleSearchItems(
                     : fillMessage(cyclesCopy.list.specsCount, {
                           count: cycle.items.length,
                       }),
+            subtitleColor: null,
             meta: [
                 context.formatDateTime(cycle.startedAt ?? cycle.createdAt),
                 cyclesCopy.status[cycle.status],

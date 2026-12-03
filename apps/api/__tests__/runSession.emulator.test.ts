@@ -191,7 +191,7 @@ describe("run session in the runner's transactions", () => {
         const finished = await runnerRepository.finishRun(
             RUNNER,
             runId,
-            { turns: 2, session: { events: [tool(2)] } },
+            { turns: 2, sandboxed: null, session: { events: [tool(2)] } },
             AT
         );
         const late = await runnerRepository.recordTurns(
@@ -216,7 +216,12 @@ describe("run session in the runner's transactions", () => {
     it("creates no session when the run finishes without events", async () => {
         const runId = await seedRun();
 
-        await runnerRepository.finishRun(RUNNER, runId, { turns: 1 }, AT);
+        await runnerRepository.finishRun(
+            RUNNER,
+            runId,
+            { turns: 1, sandboxed: null },
+            AT
+        );
 
         expect(await sessionOf(runId)).toBeUndefined();
     });

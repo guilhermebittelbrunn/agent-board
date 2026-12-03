@@ -1,6 +1,6 @@
 # Plano: Coluna Aguardando PR (abrir, acompanhar e concluir)
 
-- Spec: [`specs/features/pr-flow.md`](../../../../specs/features/pr-flow.md) (status `approved`, fase 2)
+- Spec: [`specs/features/pr-flow.md`](../spec.md) (status `approved`, fase 2)
 - Slug: `pr-flow`
 - Data: 2026-11-27, rodada autônoma do `/cycle` (nenhuma pergunta feita; decisões em "Perguntas em aberto")
 - Base de código: branch `guilhermebittelbrunn/chore-overnight-cycle-specs`, já com `spec-authoring` e `app-cleanup`

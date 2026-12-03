@@ -12,6 +12,11 @@ import { parseRunnerFinish } from "@/(shared)/validation/runner.schema";
 
 type RunRouteParams = { runId: string };
 
+async function asksForSandbox(boardId: string): Promise<boolean> {
+    const board = await boardRepository.findById(boardId);
+    return board?.config.sandbox.enabled ?? false;
+}
+
 /**
  * The board only closes a run past its deadline when someone reads it. A cycle runs while
  * nobody looks, so the runner reporting the deadline is what moves it on.
@@ -40,7 +45,11 @@ export const POST = requireRunnerApi<RunRouteParams>(async (req, ctx) => {
     const finished = await runnerRepository.finishRun(
         ctx.runner,
         ctx.params.runId,
-        { turns: parsed.value.turns, session: parsed.value.session },
+        {
+            turns: parsed.value.turns,
+            sandboxed: parsed.value.sandboxed ?? null,
+            session: parsed.value.session,
+        },
         ctx.now
     );
     if (!finished.ok) {
@@ -52,6 +61,9 @@ export const POST = requireRunnerApi<RunRouteParams>(async (req, ctx) => {
     const { run } = finished;
     if (finished.recorded) {
         if (run.kind === "card" && run.endReason !== "runner_lost") {
+            const boardWantsSandbox =
+                parsed.value.sandboxed === undefined &&
+                (await asksForSandbox(run.boardId));
             await cardEventRepository.appendAgentEvent(
                 { id: run.cardId },
                 {
@@ -61,7 +73,12 @@ export const POST = requireRunnerApi<RunRouteParams>(async (req, ctx) => {
                     lane: "stage",
                     type: "update",
                     author: { kind: "agent", name: run.agent ?? run.command },
-                    markdown: finishMarkdown(run, ctx.runner, parsed.value),
+                    markdown: finishMarkdown(
+                        run,
+                        ctx.runner,
+                        parsed.value,
+                        boardWantsSandbox
+                    ),
                     runId: run.id,
                     cycleId: run.cycleId,
                 }

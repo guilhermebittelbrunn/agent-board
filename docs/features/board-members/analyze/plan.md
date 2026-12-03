@@ -1,6 +1,6 @@
 # Plano: membros, convites e papéis do board
 
-Spec de origem: [`specs/features/board-members.md`](../../../../specs/features/board-members.md) (status
+Spec de origem: [`specs/features/board-members.md`](../spec.md) (status
 `proposed`; executada no `/cycle` a pedido do usuário, sem aprovação formal). Depende de `board-import`, que
 depende de `github-app-integration` e `github-sign-in`. As três estão no working tree, sem commit.
 

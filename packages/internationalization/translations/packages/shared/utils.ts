@@ -100,7 +100,7 @@ export const sharedUtilsTranslations = {
             BOARD_MEMBER_CHANGE_FORBIDDEN:
                 "Você não pode mudar o dono, a si mesmo nem quem tem papel acima do seu.",
             BOARD_BACKLOG_SOURCE_MANUAL:
-                "Este board usa backlog manual; não há specs para sincronizar.",
+                "Este board usa backlog manual; não há tarefas para sincronizar.",
             BOARD_BACKLOG_INDEX_NOT_FOUND:
                 "O índice do backlog não foi encontrado na branch base do repositório.",
             BOARD_RELOAD_STAGE_HAS_CARDS:
@@ -132,29 +132,29 @@ export const sharedUtilsTranslations = {
             CARD_BRANCH_INVALID:
                 "Não foi possível montar uma branch válida para este card. Confira o branchPattern do board.yml.",
             CARD_DRAFT_NOT_APPROVED:
-                "Este card ainda é um rascunho. Aprove a spec para ele entrar em Tarefas.",
+                "Este card ainda é um rascunho. Aprove a tarefa para ele entrar em Tarefas.",
             CARD_NOT_DRAFT: "Este card não está mais em Rascunhos.",
             CARD_SPEC_NOT_READY:
-                "A spec ainda não está pronta: espere a rodada terminar e responda às perguntas abertas.",
+                "A tarefa ainda não está pronta: espere a rodada terminar e responda às perguntas abertas.",
             CARD_SPEC_DRAFT_MISSING:
-                "O rascunho da spec não está na branch do card. Rode a escrita de novo.",
+                "O rascunho da tarefa não está na branch do card. Rode a escrita de novo.",
             CARD_SPEC_DRAFT_INVALID:
-                "O rascunho da spec não tem um cabeçalho válido com o id deste card. Rode a escrita de novo.",
+                "O rascunho da tarefa não tem um cabeçalho válido com o id deste card. Rode a escrita de novo.",
             CARD_NOT_IN_TASKS:
                 "Este card já saiu de Tarefas; não há o que aprovar.",
             CARD_SPEC_ORPHAN:
-                "A spec saiu do índice do backlog. Sincronize depois de devolvê-la ao índice.",
-            CARD_SPEC_ALREADY_APPROVED: "Esta spec já foi aprovada.",
+                "A tarefa saiu do índice do backlog. Sincronize depois de devolvê-la ao índice.",
+            CARD_SPEC_ALREADY_APPROVED: "Esta tarefa já foi aprovada.",
             CARD_SPEC_FRONTMATTER_INVALID:
-                "O frontmatter da spec não abre. Corrija o arquivo no repositório e sincronize.",
+                "O frontmatter da tarefa não abre. Corrija o arquivo no repositório e sincronize.",
             CARD_SPEC_STATUS_BLOCKED:
-                "O status desta spec não pode ser aprovado pelo painel. Mude o status no repositório.",
+                "O status desta tarefa não pode ser aprovado pelo painel. Mude o status no repositório.",
             CARD_SPEC_DEPENDENCY_PENDING:
-                "Uma dependência desta spec ainda não foi entregue.",
+                "Uma dependência desta tarefa ainda não foi entregue.",
             CARD_SPEC_DEPENDENCY_MISSING:
-                "Uma dependência desta spec não está no índice do backlog.",
+                "Uma dependência desta tarefa não está no índice do backlog.",
             CARD_SPEC_STATUS_NOT_APPROVABLE:
-                "Só specs com o status aprovável do board podem ser aprovadas pelo painel.",
+                "Só tarefas com o status aprovável do board podem ser aprovadas pelo painel.",
             SPEC_DRAFT_ATTACHMENT_INVALID:
                 "Um dos anexos não foi encontrado ou não é seu. Remova e envie de novo.",
             SPEC_DRAFT_ATTACHMENT_TYPE_NOT_ALLOWED:
@@ -162,13 +162,13 @@ export const sharedUtilsTranslations = {
             SPEC_DRAFT_ATTACHMENT_TOO_LARGE:
                 "O anexo passa do tamanho máximo de 3 MB.",
             SPEC_DRAFT_SLUG_UNAVAILABLE:
-                "Já existem specs com nomes parecidos com este pedido. Mude o começo do texto e tente de novo.",
+                "Já existem tarefas com nomes parecidos com este pedido. Mude o começo do texto e tente de novo.",
             CYCLE_NOT_FOUND: "Ciclo não encontrado.",
             CYCLE_SPECS_INVALID:
-                "Alguma spec escolhida não está pronta em Tarefas ou já está rodando. Atualize a página e escolha de novo.",
-            CYCLE_SPEC_BUSY: "Alguma spec escolhida já está em outro ciclo.",
+                "Alguma tarefa escolhida não está aprovada em Tarefas ou já está rodando. Atualize a página e escolha de novo.",
+            CYCLE_SPEC_BUSY: "Alguma tarefa escolhida já está em outro ciclo.",
             CYCLE_RUNNERS_UNAVAILABLE:
-                "Duas specs ao mesmo tempo precisam de dois runners seus online.",
+                "Duas tarefas ao mesmo tempo precisam de dois runners seus online.",
             CYCLE_NOT_ACTIVE: "Este ciclo já terminou.",
             RUN_NOT_FOUND: "Execução não encontrada neste card.",
             RUN_EXECUTOR_UNAVAILABLE:

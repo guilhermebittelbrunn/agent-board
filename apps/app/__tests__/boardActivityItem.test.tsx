@@ -10,6 +10,8 @@ const boardsDictionary =
 const context = {
     activityCopy: boardsDictionary.activity,
     rolesCopy: boardsDictionary.roles,
+    lanesCopy: boardsDictionary.board.columns,
+    colorNames: boardsDictionary.board.columnColors.names,
     columnOf: (stageKey: string) =>
         stageKey === "develop" ? "Executando" : null,
 };
@@ -32,6 +34,33 @@ const renderItem = (detail: BoardActivityDTO["detail"]) =>
 afterEach(cleanup);
 
 describe("BoardActivityItem", () => {
+    it("reads a color change on a fixed lane and on a stage, automatic as text", () => {
+        renderItem({
+            kind: "stage_settings",
+            changes: [
+                {
+                    columnId: "drafts",
+                    field: "color",
+                    before: null,
+                    after: "amber",
+                },
+                {
+                    columnId: "stage:develop",
+                    field: "color",
+                    before: "blue",
+                    after: null,
+                },
+            ],
+        });
+
+        expect(
+            screen.getByText("Cor de Rascunhos: automática → Âmbar")
+        ).toBeTruthy();
+        expect(
+            screen.getByText("Cor de Executando: Azul → automática")
+        ).toBeTruthy();
+    });
+
     it("reads a WIP limit change with the column name and no limit as text", () => {
         renderItem({
             kind: "stage_settings",
@@ -189,7 +218,32 @@ describe("BoardActivityItem", () => {
         renderItem({ kind: "spec_discard", slug: "login", title: "Login" });
 
         expect(
-            screen.getByText('joao-pm descartou a spec "Login"')
+            screen.getByText('joao-pm descartou a tarefa "Login"')
+        ).toBeTruthy();
+    });
+
+    it("reads a pause with and without stopped runs, and the resume", () => {
+        renderItem({ kind: "dispatch_pause", stoppedRuns: 0 });
+        expect(
+            screen.getByText("joao-pm pausou os disparos do board")
+        ).toBeTruthy();
+        cleanup();
+
+        renderItem({ kind: "dispatch_pause", stoppedRuns: 1 });
+        expect(
+            screen.getByText("joao-pm pausou os disparos e parou 1 execução")
+        ).toBeTruthy();
+        cleanup();
+
+        renderItem({ kind: "dispatch_pause", stoppedRuns: 2 });
+        expect(
+            screen.getByText("joao-pm pausou os disparos e parou 2 execuções")
+        ).toBeTruthy();
+        cleanup();
+
+        renderItem({ kind: "dispatch_resume" });
+        expect(
+            screen.getByText("joao-pm retomou os disparos do board")
         ).toBeTruthy();
     });
 

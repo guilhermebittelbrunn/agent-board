@@ -561,6 +561,34 @@ vencido em até 24 horas, sem garantia de prazo.
 
 ---
 
+### Sandbox das sessões do runner (spec `runner-sandbox`, 2026-12-03)
+
+- [ ] API em produção antes de qualquer runner atualizado
+- [ ] `bubblewrap` e `socat` nas máquinas Linux com runner de board com sandbox
+- [ ] Claude Code 2.1.285 ou mais novo nas máquinas com runner de board com sandbox
+- [ ] Uma etapa de `/develop` real com `sandbox.enabled: true` terminando com sucesso
+
+**O que fazer:** publicar a API primeiro e só depois rodar `pnpm --filter runner install-bin` em cada máquina. Em
+toda máquina Linux que vá rodar etapas de um board com sandbox, `apt-get install bubblewrap socat` (no macOS não
+precisa de nada). Depois ligar `sandbox.enabled: true` no `.kanban/board.yml` do board, recarregar a configuração e
+rodar uma etapa de `/develop` comum.
+
+**Por quê:** a API antiga recusa com 400 o `runnerExit` e o `exit` `sandbox_unavailable`, e o card ficaria
+"rodando" até o prazo. Sem `bwrap` e `socat`, o runner recusa a etapa de um board com sandbox. A etapa real mede o
+que os testes não medem: `git commit` e `git push` dentro do sandbox, o `gh` como helper de credencial, o
+`agent-board-upload` e o `pnpm` da sessão.
+
+**O que acontece sem isso:** boards sem o bloco `sandbox` funcionam como antes. Num board com sandbox, a máquina sem
+o pré-requisito fecha a etapa com o motivo "Esta máquina não roda o sandbox que o board pede", sem nova tentativa.
+Num Claude Code anterior à 2.1.285, o `.claude/settings.json` do repositório ainda consegue afrouxar o sandbox
+(`excludedCommands`, `allowWrite`, `allowedDomains`), e o runner não confere a versão.
+
+**Como verificar:** a linha do tempo do card mostra "Sessão com sandbox." e a etapa fecha com `success`. Se o
+`git push` falhar com erro de credencial, a correção prevista é `excludedCommands: ["git push *"]` no bloco que o
+runner escreve.
+
+---
+
 ## Ordem na primeira ida a produção
 
 Projeto Firebase → service account → build passa → `CORS_ORIGIN` → deploy da API → publicar rules e

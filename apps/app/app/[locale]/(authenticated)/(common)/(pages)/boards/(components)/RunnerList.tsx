@@ -10,6 +10,14 @@ import {
     shortRunnerId,
 } from "@repo/kanban-contract";
 import type { BoardDTO, RunnerDTO } from "@repo/sdk/src/types";
+import {
+    CircleDashedIcon,
+    ClockAlertIcon,
+    PlayIcon,
+    WifiIcon,
+    WifiOffIcon,
+} from "lucide-react";
+import { EmptyState } from "@/shared/components/ui/EmptyState";
 import { useFormatDisplayDateTime } from "@/shared/lib/formatDisplayDateTime";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import { stageColumnName } from "./stageColumnName";
@@ -61,6 +69,17 @@ function activityLine(
     return runnersCopy.idle;
 }
 
+function ActivityIcon({ runner }: { runner: RunnerDTO }) {
+    const className = "size-3.5 shrink-0 text-muted-foreground";
+    if (runner.currentRun) {
+        return <PlayIcon aria-hidden className={className} />;
+    }
+    if (!runner.online) {
+        return <ClockAlertIcon aria-hidden className={className} />;
+    }
+    return <CircleDashedIcon aria-hidden className={className} />;
+}
+
 function healthOf(runner: RunnerDTO, now: Date) {
     if (!(runner.online && runner.health)) {
         return { issues: [], blocked: false };
@@ -101,7 +120,7 @@ function HealthBadge({
     }
     const copy = dictionary.credentials.runners.health;
     return (
-        <Badge variant={blocked ? "destructive" : "success"}>
+        <Badge dot variant={blocked ? "destructive" : "success"}>
             {blocked ? copy.blocked : copy.ready}
         </Badge>
     );
@@ -154,11 +173,7 @@ export function RunnerList({
     const now = new Date();
 
     if (runners.length === 0) {
-        return (
-            <p className="rounded-lg border border-dashed px-4 py-3 text-muted-foreground text-sm">
-                {runnersCopy.empty}
-            </p>
-        );
+        return <EmptyState description={runnersCopy.empty} />;
     }
 
     return (
@@ -194,6 +209,17 @@ export function RunnerList({
                                         runner.online ? "success" : "neutral"
                                     }
                                 >
+                                    {runner.online ? (
+                                        <WifiIcon
+                                            aria-hidden
+                                            className="size-3"
+                                        />
+                                    ) : (
+                                        <WifiOffIcon
+                                            aria-hidden
+                                            className="size-3"
+                                        />
+                                    )}
                                     {runner.online
                                         ? runnersCopy.online
                                         : runnersCopy.offline}
@@ -204,7 +230,8 @@ export function RunnerList({
                                     runner={runner}
                                 />
                             </div>
-                            <p className="text-sm">
+                            <p className="flex items-center gap-1.5 text-sm">
+                                <ActivityIcon runner={runner} />
                                 {activityLine(
                                     runner,
                                     board,

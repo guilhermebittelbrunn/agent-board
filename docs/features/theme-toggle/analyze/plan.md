@@ -1,6 +1,6 @@
 # Plano: tema claro e escuro no board
 
-Spec de origem: [`specs/features/theme-toggle.md`](../../../../specs/features/theme-toggle.md) (status `proposed`
+Spec de origem: [`specs/features/theme-toggle.md`](../spec.md) (status `proposed`
 quando o `/cycle` a executou, a pedido do usuário). Depende de `card-backlog`, que tem só o plano
 (`docs/features/card-backlog/analyze/plan.md`) e vai ser implementada antes desta. Este plano parte do working
 tree de 2026-11-26, com `github-app-integration`, `github-sign-in`, `board-import` e `board-members`

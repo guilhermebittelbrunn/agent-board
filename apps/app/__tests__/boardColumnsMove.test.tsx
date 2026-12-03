@@ -13,6 +13,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { BoardColumns } from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/BoardColumns";
 import { groupCardsByColumn } from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/groupCardsByColumn";
 
+vi.mock(
+    "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(hooks)/useBoardDispatchPause",
+    () => ({ useBoardDispatchPause: () => null })
+);
+
 const boardsDictionary =
     globalTranslations["pt-br"].apps.app.pages.common.boards;
 
@@ -98,6 +103,7 @@ const draw = (canPrioritize = true, canTrigger = true, cards = CARDS) => {
             canPrioritize={canPrioritize}
             canTrigger={canTrigger}
             cardHref={(slug) => `/boards/b/cards/${slug}`}
+            columnColors={{}}
             columns={groupCardsByColumn(cards, config).columns}
             notReady={notReady}
             onMove={onMove}
@@ -346,6 +352,7 @@ describe("CardMoveMenu", () => {
         const columnsOf = (cards: CardDTO[]) =>
             groupCardsByColumn(cards, config).columns;
         const props = {
+            columnColors: {},
             boardsDictionary,
             canPrioritize: true,
             canTrigger: true,
@@ -377,6 +384,63 @@ describe("CardMoveMenu", () => {
             { name: "Ações de Título shortcuts" }
         );
         await waitFor(() => expect(document.activeElement).toBe(trigger));
+    });
+});
+
+describe("BoardColumns moved card entrance", () => {
+    const ENTRANCE = "motion-safe:animate-in";
+    const cardClassOf = (title: string) =>
+        screen.getByRole("link", { name: title }).closest('[data-slot="card"]')
+            ?.className ?? "";
+    const columnsOf = (cards: CardDTO[]) =>
+        groupCardsByColumn(cards, config).columns;
+    const props = {
+        boardsDictionary,
+        columnColors: {},
+        canPrioritize: true,
+        canTrigger: true,
+        cardHref: (slug: string) => `/boards/b/cards/${slug}`,
+        notReady,
+        onMove: vi.fn(),
+        onReorder: vi.fn(),
+    };
+    const runningBackInTasks = CARDS.map((item) =>
+        item.slug === "running"
+            ? { ...item, lane: "tasks" as const, stageKey: null, order: 3 }
+            : item
+    );
+
+    it("plays only on the card dropped in another column on this screen", () => {
+        const { rerender } = render(
+            <BoardColumns {...props} columns={columnsOf(CARDS)} />
+        );
+        const transfer = dataTransfer();
+        fireEvent.dragStart(draggableOf("Título running"), {
+            dataTransfer: transfer,
+        });
+        fireEvent.drop(draggableOf("Título search"), {
+            dataTransfer: transfer,
+        });
+        expect(cardClassOf("Título running")).not.toContain(ENTRANCE);
+
+        rerender(
+            <BoardColumns {...props} columns={columnsOf(runningBackInTasks)} />
+        );
+
+        expect(cardClassOf("Título running")).toContain(ENTRANCE);
+        expect(cardClassOf("Título search")).not.toContain(ENTRANCE);
+    });
+
+    it("stays still when the poll moves a card", () => {
+        const { rerender } = render(
+            <BoardColumns {...props} columns={columnsOf(CARDS)} />
+        );
+
+        rerender(
+            <BoardColumns {...props} columns={columnsOf(runningBackInTasks)} />
+        );
+
+        expect(cardClassOf("Título running")).not.toContain(ENTRANCE);
     });
 });
 

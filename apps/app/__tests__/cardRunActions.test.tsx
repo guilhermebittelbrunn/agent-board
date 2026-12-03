@@ -6,6 +6,11 @@ import { CardRunControls } from "@/app/[locale]/(authenticated)/(common)/(pages)
 import { cardRunReason } from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/cardRunReason";
 import { RUN_CONFIG, runBoard, runCard } from "./runCardFixtures";
 
+vi.mock(
+    "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(hooks)/useBoardDispatchPause",
+    () => ({ useBoardDispatchPause: () => null })
+);
+
 const boardsDictionary =
     globalTranslations["pt-br"].apps.app.pages.common.boards;
 
@@ -189,6 +194,17 @@ describe("cardRunReason on a usage limit", () => {
 
         expect(cardRunReason(card, RUN_CONFIG, boardsDictionary)).toBe(
             "O limite de uso do Claude não voltou depois da espera. Rode de novo quando ele voltar."
+        );
+    });
+
+    it("says the runner's machine does not run the sandbox the board asks for", () => {
+        const card = runCard("sandbox", {
+            state: "failed",
+            lastRun: lastRun({ endReason: "sandbox_unavailable" }),
+        });
+
+        expect(cardRunReason(card, RUN_CONFIG, boardsDictionary)).toBe(
+            "Esta máquina não roda o sandbox que o board pede. Veja o motivo na linha do tempo e rode de novo."
         );
     });
 });

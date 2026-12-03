@@ -49,6 +49,13 @@ if (!mcp.mcpServers?.kanban?.url?.endsWith("/mcp")) {
     fail("--mcp-config não aponta para /mcp");
 }
 
+if (process.env.STUB_SETTINGS_COPY) {
+    writeFileSync(
+        process.env.STUB_SETTINGS_COPY,
+        readFileSync(flagValue("--settings") ?? "", "utf8")
+    );
+}
+
 const prompt = flagValue("-p") ?? "";
 const [command, slug] = prompt.split(" ");
 

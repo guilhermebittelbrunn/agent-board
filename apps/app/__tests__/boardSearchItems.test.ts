@@ -27,6 +27,7 @@ const config = {
 const context: SearchItemContext = {
     boardsDictionary,
     config,
+    columnColors: { tasks: "teal" },
     formatDateTime: (iso) => `em ${iso}`,
     href: (kind, key) => `/${kind}/${key}`,
 };
@@ -71,6 +72,7 @@ const searchable = (text: string, recency: string): BoardSearchItem => ({
     value: `card:${text}`,
     title: text,
     subtitle: null,
+    subtitleColor: null,
     meta: null,
     searchText: normalizeSearchText(text),
     recency,
@@ -141,6 +143,7 @@ describe("search items", () => {
             value: "card:busca",
             title: "Busca no board",
             subtitle: boardsDictionary.board.columns.tasks,
+            subtitleColor: "teal",
             href: "/card/busca",
         });
     });
@@ -161,7 +164,7 @@ describe("search items", () => {
         const [item] = cycleSearchItems([cycle()], context);
 
         expect(item.title).toBe("Primeira spec, Segunda spec");
-        expect(item.subtitle).toBe("2 specs");
+        expect(item.subtitle).toBe("2 tarefas");
         expect(item.meta).toBe("em 2026-12-01T10:00:00.000Z · Rodando");
         expect(
             cycleSearchItems(
@@ -174,7 +177,7 @@ describe("search items", () => {
                 context
             )[0]
         ).toMatchObject({
-            subtitle: "1 spec",
+            subtitle: "1 tarefa",
             meta: "em 2026-12-02T00:00:00.000Z · Rodando",
         });
     });

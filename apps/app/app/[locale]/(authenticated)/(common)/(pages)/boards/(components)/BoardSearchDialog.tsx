@@ -14,16 +14,25 @@ import {
     DialogHeader,
     DialogTitle,
 } from "@repo/design-system/components/ui/dialog";
+import { cn } from "@repo/design-system/lib/utils";
 import { getDictionary } from "@repo/internationalization/client";
+import { resolveColumnColors } from "@repo/kanban-contract";
 import { CompassIcon, FileTextIcon, RepeatIcon } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
-import { type ComponentType, useMemo, useRef, useState } from "react";
+import {
+    type ComponentType,
+    useDeferredValue,
+    useMemo,
+    useRef,
+    useState,
+} from "react";
 import { useFormatDisplayDateTime } from "@/shared/lib/formatDisplayDateTime";
 import { COMMON_ROUTES } from "../../../paths";
 import { useFindBoardById } from "../(hooks)/useFindBoardById";
 import { useListBoardCards } from "../(hooks)/useListBoardCards";
 import { useListBoardCycles } from "../(hooks)/useListBoardCycles";
 import { useListBoardDiscoveries } from "../(hooks)/useListBoardDiscoveries";
+import { useBoardSearchStore } from "../(stores)/boardSearchStore";
 import { fillMessage } from "./boardConfigIssueMessage";
 import {
     type BoardSearchItem,
@@ -33,11 +42,12 @@ import {
     discoverySearchItems,
     filterSearchItems,
 } from "./boardSearchItems";
+import { columnColorClass } from "./columnColor";
+import { detailTargetOf } from "./detailOverlayContext";
+import { useOpenDetail } from "./useOpenDetail";
 
 type BoardSearchDialogProps = {
     boardId: string;
-    open: boolean;
-    onOpenChange: (open: boolean) => void;
 };
 
 const KIND_ICON: Record<
@@ -49,16 +59,14 @@ const KIND_ICON: Record<
     cycle: RepeatIcon,
 };
 
-export function BoardSearchDialog({
-    boardId,
-    open,
-    onOpenChange,
-}: BoardSearchDialogProps) {
+export function BoardSearchDialog({ boardId }: BoardSearchDialogProps) {
+    const open = useBoardSearchStore((state) => state.open) ?? false;
+    const setOpen = useBoardSearchStore((state) => state.setOpen);
     const { dictionary } = getDictionary();
     const searchCopy = dictionary.apps.app.pages.common.boards.search;
     const previouslyFocused = useRef<HTMLElement | null>(null);
     return (
-        <Dialog onOpenChange={onOpenChange} open={open}>
+        <Dialog onOpenChange={setOpen ?? undefined} open={open}>
             <DialogContent
                 className="overflow-hidden p-0"
                 onCloseAutoFocus={(event) => {
@@ -86,7 +94,7 @@ export function BoardSearchDialog({
                 </DialogHeader>
                 <BoardSearchResults
                     boardId={boardId}
-                    onClose={() => onOpenChange(false)}
+                    onClose={() => setOpen?.(false)}
                 />
             </DialogContent>
         </Dialog>
@@ -102,7 +110,9 @@ function BoardSearchResults({
     onClose: () => void;
 }) {
     const [query, setQuery] = useState("");
+    const deferredQuery = useDeferredValue(query);
     const router = useRouter();
+    const { openDetail } = useOpenDetail();
     const pathname = usePathname();
     const formatDateTime = useFormatDisplayDateTime();
     const { dictionary, locale } = getDictionary();
@@ -113,11 +123,18 @@ function BoardSearchResults({
     const discoveries = useListBoardDiscoveries(boardId);
     const cycles = useListBoardCycles(boardId);
 
-    const groups = useMemo(() => {
+    const columnColors = useMemo(
+        () =>
+            board ? resolveColumnColors(board.config, board.columnColors) : {},
+        [board]
+    );
+
+    const allGroups = useMemo(() => {
         const routes = COMMON_ROUTES(dictionary, locale);
         const context = {
             boardsDictionary,
             config: board?.config ?? null,
+            columnColors,
             formatDateTime,
             href: (kind: BoardSearchKind, key: string) => {
                 if (kind === "card") {
@@ -145,23 +162,29 @@ function BoardSearchResults({
                 heading: searchCopy.groups.cycles,
                 all: cycleSearchItems(cycles.data, context),
             },
-        ].map((group) => ({
-            ...group,
-            items: filterSearchItems(group.all, query),
-        }));
+        ];
     }, [
         board?.config,
         boardId,
         boardsDictionary,
         cards.data,
+        columnColors,
         cycles.data,
         dictionary,
         discoveries.data,
         formatDateTime,
         locale,
-        query,
         searchCopy.groups,
     ]);
+
+    const groups = useMemo(
+        () =>
+            allGroups.map((group) => ({
+                ...group,
+                items: filterSearchItems(group.all, deferredQuery),
+            })),
+        [allGroups, deferredQuery]
+    );
 
     const hasMatches = groups.some((group) => group.items.length > 0);
     const hasItems = groups.some((group) => group.all.length > 0);
@@ -171,7 +194,11 @@ function BoardSearchResults({
 
     const select = (item: BoardSearchItem) => {
         onClose();
-        if (item.href !== pathname) {
+        if (item.href === pathname) {
+            return;
+        }
+        const key = item.value.slice(item.value.indexOf(":") + 1);
+        if (!openDetail(detailTargetOf(item.kind, key), item.href)) {
             router.push(item.href);
         }
     };
@@ -181,7 +208,9 @@ function BoardSearchResults({
         if (isLoading) {
             status = searchCopy.loading;
         } else if (hasItems) {
-            status = fillMessage(searchCopy.empty, { query: query.trim() });
+            status = fillMessage(searchCopy.empty, {
+                query: deferredQuery.trim(),
+            });
         } else if (!hasError) {
             status = searchCopy.emptyBoard;
         }
@@ -194,8 +223,10 @@ function BoardSearchResults({
             shouldFilter={false}
         >
             <CommandInput
+                autoComplete="off"
                 onValueChange={setQuery}
                 placeholder={searchCopy.placeholder}
+                spellCheck={false}
                 value={query}
             />
             {status ? (
@@ -224,7 +255,16 @@ function BoardSearchResults({
                                                 {item.title}
                                             </span>
                                             {item.subtitle ? (
-                                                <span className="truncate text-muted-foreground text-xs">
+                                                <span
+                                                    className={cn(
+                                                        "truncate text-muted-foreground text-xs",
+                                                        item.subtitleColor &&
+                                                            "w-fit max-w-full rounded-sm px-1.5 py-0.5 font-medium",
+                                                        columnColorClass(
+                                                            item.subtitleColor
+                                                        )
+                                                    )}
+                                                >
                                                     {item.subtitle}
                                                 </span>
                                             ) : null}

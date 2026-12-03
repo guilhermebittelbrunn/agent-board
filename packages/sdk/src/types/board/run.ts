@@ -1,4 +1,5 @@
 import type {
+    BoardColumnColors,
     CardActiveRun,
     CardLastRun,
     RunEndReason,
@@ -36,6 +37,8 @@ export type RunDTO = {
     startedAt: string | null;
     deadlineAt: string | null;
     finishedAt: string | null;
+    /** Whether the runner opened the session in the Claude Code sandbox; `null` when it did not say. */
+    sandboxed: boolean | null;
 };
 
 export type TriggerStageRequest = { stageKey: string };
@@ -47,7 +50,12 @@ export type BoardStageSettingDTO = {
     approvalGate: boolean;
 };
 export type BoardStageSettingsDTO = Record<string, BoardStageSettingDTO>;
-export type UpdateBoardStageSettingsRequest = { stages: BoardStageSettingsDTO };
+export type BoardColumnColorsDTO = BoardColumnColors;
+/** `colors` absent keeps the stored colors; present replaces the whole map. */
+export type UpdateBoardStageSettingsRequest = {
+    stages: BoardStageSettingsDTO;
+    colors?: BoardColumnColorsDTO;
+};
 
 export type RunSessionEventDTO = RunSessionEvent;
 

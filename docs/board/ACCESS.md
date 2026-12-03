@@ -43,7 +43,7 @@ A permissão de um membro vem de `GET /repos/{owner}/{repo}/collaborators/{usern
 |-------|------------------|-----------------|
 | `owner` | Tudo, mais configurar colunas e a API key do board, e excluir o board | `admin` |
 | `maintainer` | Convidar e remover membros, editar colunas e a agenda de ciclos, ver a Atividade do board | `maintain` |
-| `operator` | Escrever, descobrir e aprovar specs, priorizar e arrastar cards (dispara a etapa), rodar ciclos, responder perguntas | `write` |
+| `operator` | Escrever, descobrir e aprovar specs, priorizar e arrastar cards (dispara a etapa), rodar ciclos, responder perguntas, pausar e retomar os disparos do board | `write` |
 | `viewer` | Ver board, cards, ciclos e relatórios; comentar | `read` |
 
 **Papel efetivo = o maior papel que não passa do papel no board nem da permissão no GitHub** (`resolveEffectiveRole`). Exemplos: `operator` com `read` no GitHub vira `viewer`; `owner` com `write` vira `operator`; quem perdeu o repositório perde o board.

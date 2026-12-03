@@ -1,13 +1,12 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import {
-    HookFormInput,
-    HookFormSelect,
-} from "@repo/design-system/components/form/hookform";
+import { HookFormInput } from "@repo/design-system/components/form/hookform/hookformInput";
+import { HookFormSelect } from "@repo/design-system/components/form/hookform/hookformSelect";
 import { Button } from "@repo/design-system/components/ui/button";
 import { Card } from "@repo/design-system/components/ui/card";
 import { Form } from "@repo/design-system/components/ui/form";
+import { Label } from "@repo/design-system/components/ui/label";
 import { getDictionary } from "@repo/internationalization/client";
 import type { InvitableBoardRole } from "@repo/kanban-contract";
 import { useMemo } from "react";
@@ -85,13 +84,21 @@ export function InviteMemberForm({
                             required
                             searchable={false}
                         />
-                        <Button
-                            className="justify-self-start md:mt-[1.375rem]"
-                            loading={isSubmitting}
-                            type="submit"
-                        >
-                            {inviteCopy.submit}
-                        </Button>
+                        <div className="grid gap-2">
+                            <Label
+                                aria-hidden
+                                className="invisible hidden md:block"
+                            >
+                                {inviteCopy.role}
+                            </Label>
+                            <Button
+                                className="justify-self-start"
+                                loading={isSubmitting}
+                                type="submit"
+                            >
+                                {inviteCopy.submit}
+                            </Button>
+                        </div>
                     </div>
                     <p className="text-pretty text-muted-foreground text-xs">
                         {inviteCopy.hint}

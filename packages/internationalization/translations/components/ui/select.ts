@@ -1,6 +1,6 @@
 export const selectTranslations = {
     "pt-br": {
-        searchPlaceholder: "Buscar...",
+        searchPlaceholder: "Buscar…",
         emptyMessage: "Nenhuma opção encontrada.",
     },
 };

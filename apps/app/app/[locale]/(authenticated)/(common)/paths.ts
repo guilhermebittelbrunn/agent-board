@@ -88,6 +88,10 @@ export const COMMON_ROUTES = (
                 ),
             }),
         },
+        help: {
+            label: dictionary?.apps.app.pages.common.help.title,
+            url: buildPath("/help"),
+        },
         account: {
             root: {
                 label: dictionary?.apps.app.pages.common.account.title,

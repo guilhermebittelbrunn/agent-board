@@ -51,8 +51,8 @@ const EXPECTED: Record<CardAction, string> = {
     rerun: "joao-pm rodou a etapa de novo",
     approve_stage: "joao-pm aprovou a etapa",
     stop: "joao-pm parou a etapa",
-    approve_spec: "joao-pm aprovou a spec",
-    discard_spec: "joao-pm descartou a spec",
+    approve_spec: "joao-pm aprovou a tarefa",
+    discard_spec: "joao-pm descartou a tarefa",
 };
 
 describe("CardEventItem action events", () => {

@@ -17,6 +17,7 @@ export const commonRoutesTranslations = {
                 discovery: "Descoberta",
             },
         },
+        help: "Ajuda",
         serviceUnavailable: "Serviço indisponível",
     },
 };

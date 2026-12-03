@@ -72,6 +72,7 @@ export type RunnerHeartbeatWrite = {
 
 export type RunnerFinishWrite = {
     turns: number;
+    sandboxed: boolean | null;
     session?: RunnerSessionBatch;
 };
 
@@ -659,6 +660,7 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
                 const stored = await transaction.get(sessionRef);
                 transaction.update(ref, {
                     turns: write.turns,
+                    sandboxed: write.sandboxed,
                     runnerFinishedAt: now,
                     updatedAt: now,
                 });
@@ -680,6 +682,7 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
                     run: {
                         ...run,
                         turns: write.turns,
+                        sandboxed: write.sandboxed,
                         runnerFinishedAt: now.toISOString(),
                     },
                     recorded: true,

@@ -23,6 +23,13 @@ const mocks = vi.hoisted(() => ({
     discoveries: vi.fn(),
     cycles: vi.fn(),
     pathname: "/pt-br/boards/b1",
+    formatDateTime: (iso: string) => `em ${iso}`,
+    board: {
+        data: { config: { stages: [] }, columnColors: {} },
+        isLoading: false,
+        error: null,
+    },
+    cardSearchItems: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -30,16 +37,23 @@ vi.mock("next/navigation", () => ({
     usePathname: () => mocks.pathname,
 }));
 vi.mock("@/shared/lib/formatDisplayDateTime", () => ({
-    useFormatDisplayDateTime: () => (iso: string) => `em ${iso}`,
+    useFormatDisplayDateTime: () => mocks.formatDateTime,
 }));
+vi.mock(
+    "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/boardSearchItems",
+    async (importOriginal) => {
+        const actual =
+            await importOriginal<
+                typeof import("@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/boardSearchItems")
+            >();
+        mocks.cardSearchItems.mockImplementation(actual.cardSearchItems);
+        return { ...actual, cardSearchItems: mocks.cardSearchItems };
+    }
+);
 vi.mock(
     "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(hooks)/useFindBoardById",
     () => ({
-        useFindBoardById: () => ({
-            data: { config: { stages: [] } },
-            isLoading: false,
-            error: null,
-        }),
+        useFindBoardById: () => mocks.board,
     })
 );
 vi.mock(
@@ -200,6 +214,22 @@ describe("board search", () => {
             expect.stringContaining("/boards/b1/cards/busca-no-board")
         );
         await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    });
+
+    it("builds the items once and only filters them while typing", async () => {
+        draw(false);
+
+        press({ ctrlKey: true });
+        const input = await screen.findByPlaceholderText(
+            searchCopy.placeholder
+        );
+        mocks.cardSearchItems.mockClear();
+        for (const value of ["b", "bu", "bus", "busc", "busca"]) {
+            fireEvent.change(input, { target: { value } });
+        }
+
+        expect(await screen.findByText("Busca no board")).toBeTruthy();
+        expect(mocks.cardSearchItems).not.toHaveBeenCalled();
     });
 
     it("shows the empty copy with the typed text", async () => {

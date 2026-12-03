@@ -2,6 +2,7 @@
 
 import { Badge } from "@repo/design-system/components/ui/badge";
 import { Button } from "@repo/design-system/components/ui/button";
+import { cn } from "@repo/design-system/lib/utils";
 import { cardRunActions, effectiveLimits } from "@repo/kanban-contract";
 import type { BoardViewDTO, CardDTO } from "@repo/sdk/src/types";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
@@ -22,6 +23,8 @@ type CardRunControlsProps = {
     showOrphan?: boolean;
     /** A spec draft shows its own writing status instead of the card state. */
     showState?: boolean;
+    /** Badges and buttons share one right-aligned row, with the reason under it. */
+    inline?: boolean;
 };
 
 type RunActionsCopy = BoardsDictionary["board"]["card"]["runActions"];
@@ -81,6 +84,7 @@ export function CardRunControls({
     onCommand,
     showOrphan = true,
     showState = true,
+    inline = false,
 }: CardRunControlsProps) {
     const cardCopy = boardsDictionary.board.card;
     const actionsCopy = cardCopy.runActions;
@@ -94,61 +98,88 @@ export function CardRunControls({
         card.activeRun.notBefore !== null;
     const buttons = runButtons(actions, actionsCopy, waitsForUsageLimit);
 
+    const badges = (
+        <>
+            {showState ? (
+                <CardTurnBadge
+                    boardsDictionary={boardsDictionary}
+                    card={card}
+                />
+            ) : null}
+            {card.lane === "stage" && card.reworkLoops > 0 ? (
+                <Badge className="tabular-nums" variant="neutral">
+                    {fillMessage(cardCopy.reworkLoop, {
+                        loop: card.reworkLoops,
+                        max: board.config.limits.maxReworkLoops,
+                    })}
+                </Badge>
+            ) : null}
+            {card.retries > 0 && card.activeRunId !== null ? (
+                <Badge className="tabular-nums" variant="neutral">
+                    {fillMessage(cardCopy.retryAttempt, {
+                        attempt: card.retries + 1,
+                        max: effectiveLimits(board).maxStageRetries + 1,
+                    })}
+                </Badge>
+            ) : null}
+            {showOrphan && card.orphan ? (
+                <Badge variant="outline">{cardCopy.orphan}</Badge>
+            ) : null}
+        </>
+    );
+    const buttonRow =
+        buttons.length > 0 ? (
+            <div
+                className={cn(
+                    "flex flex-wrap gap-1.5",
+                    inline && "justify-end"
+                )}
+                data-run-controls={card.id}
+            >
+                {buttons.map((button) => (
+                    <Button
+                        aria-label={fillMessage(button.aria, {
+                            title: card.title,
+                        })}
+                        key={button.command}
+                        onClick={() => onCommand(card, button.command)}
+                        size="sm"
+                        type="button"
+                        variant={button.variant}
+                    >
+                        {button.label}
+                    </Button>
+                ))}
+            </div>
+        ) : null;
+    const reasonText = reason ? (
+        <p
+            className={cn(
+                "text-pretty text-muted-foreground text-xs leading-snug",
+                inline && "max-w-xs text-right"
+            )}
+        >
+            {reason}
+        </p>
+    ) : null;
+
+    if (inline) {
+        return (
+            <div className="flex flex-col items-end gap-2">
+                <div className="flex flex-wrap items-center justify-end gap-1.5">
+                    {badges}
+                    {buttonRow}
+                </div>
+                {reasonText}
+            </div>
+        );
+    }
+
     return (
         <div className="flex flex-col gap-2">
-            <div className="flex flex-wrap items-center gap-1">
-                {showState ? (
-                    <CardTurnBadge
-                        boardsDictionary={boardsDictionary}
-                        card={card}
-                    />
-                ) : null}
-                {card.lane === "stage" && card.reworkLoops > 0 ? (
-                    <Badge className="tabular-nums" variant="neutral">
-                        {fillMessage(cardCopy.reworkLoop, {
-                            loop: card.reworkLoops,
-                            max: board.config.limits.maxReworkLoops,
-                        })}
-                    </Badge>
-                ) : null}
-                {card.retries > 0 && card.activeRunId !== null ? (
-                    <Badge className="tabular-nums" variant="neutral">
-                        {fillMessage(cardCopy.retryAttempt, {
-                            attempt: card.retries + 1,
-                            max: effectiveLimits(board).maxStageRetries + 1,
-                        })}
-                    </Badge>
-                ) : null}
-                {showOrphan && card.orphan ? (
-                    <Badge variant="outline">{cardCopy.orphan}</Badge>
-                ) : null}
-            </div>
-            {reason ? (
-                <p className="text-pretty text-muted-foreground text-xs leading-snug">
-                    {reason}
-                </p>
-            ) : null}
-            {buttons.length > 0 ? (
-                <div
-                    className="flex flex-wrap gap-1.5"
-                    data-run-controls={card.id}
-                >
-                    {buttons.map((button) => (
-                        <Button
-                            aria-label={fillMessage(button.aria, {
-                                title: card.title,
-                            })}
-                            key={button.command}
-                            onClick={() => onCommand(card, button.command)}
-                            size="sm"
-                            type="button"
-                            variant={button.variant}
-                        >
-                            {button.label}
-                        </Button>
-                    ))}
-                </div>
-            ) : null}
+            <div className="flex flex-wrap items-center gap-1">{badges}</div>
+            {reasonText}
+            {buttonRow}
         </div>
     );
 }
