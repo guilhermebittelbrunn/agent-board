@@ -200,4 +200,23 @@ describe("createSessionLog", () => {
             RUN_SESSION_MAX_EVENTS + 10
         );
     });
+
+    it("keeps pending and tail batches under 64 KiB when the text is multi-byte", () => {
+        const session = log();
+        for (let index = 0; index < 100; index++) {
+            session.observe(assistant([said("漢".repeat(500))]), NOW);
+        }
+        const size = (batch: { events: unknown[] } | null) =>
+            new TextEncoder().encode(JSON.stringify(batch)).length;
+
+        const pending = session.pending();
+        const tail = session.tail();
+
+        expect(size(pending)).toBeLessThan(64 * 1024);
+        expect(size(tail)).toBeLessThan(64 * 1024);
+        expect(pending?.events.length).toBeLessThan(100);
+        expect(pending?.events[0].seq).toBe(1);
+        expect(tail?.events.at(-1)?.seq).toBe(100);
+        expect(tail?.events[0].seq).toBeGreaterThan(1);
+    });
 });
