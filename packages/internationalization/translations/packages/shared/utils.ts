@@ -60,7 +60,7 @@ export const sharedUtilsTranslations = {
             FIRESTORE_QUOTA_EXCEEDED:
                 "A cota diária de leituras do banco acabou. O board volta quando ela zerar.",
             GITHUB_APP_PERMISSION_MISSING:
-                "O GitHub App do board não tem permissão para abrir pull requests neste repositório. Peça a quem administra o App para conceder Pull requests: Read and write.",
+                "O GitHub App do board não tem permissão para fazer isso neste repositório. Peça a quem administra o App para conceder Contents e Pull requests em Read and write e aceitar o pedido na instalação.",
             GITHUB_PULL_REQUEST_REJECTED:
                 "O GitHub recusou a PR. Confira se a branch do card está no repositório e tem commits que a base não tem.",
             PULL_REQUEST_NOT_OPEN: "A PR do card não está aberta.",

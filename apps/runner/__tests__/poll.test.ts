@@ -7,6 +7,8 @@ import {
     failureMessage,
     IDLE_AFTER_MS,
     IDLE_POLL_MS,
+    lowDiskMessage,
+    MIN_FREE_DISK_BYTES,
     nextIdleWait,
     POLL_MS,
     pollForWork,
@@ -246,5 +248,70 @@ describe("poll intervals", () => {
         expect(lines).toEqual([
             "cota do Firestore esgotada; nova tentativa em 60 s",
         ]);
+    });
+
+    it("does not claim while the disk is nearly full, and claims again once space is freed", async () => {
+        const controller = new AbortController();
+        const lines: string[] = [];
+        const waits: number[] = [];
+        const LOW_DISK_CHECKS = 2;
+        let checks = 0;
+        const claim = vi.fn(() => {
+            controller.abort();
+            return Promise.resolve({ job: null });
+        });
+
+        await pollForWork({
+            ...options(apiWith(claim), controller.signal),
+            log: (line: string) => {
+                lines.push(line);
+            },
+            sleep: (ms) => {
+                waits.push(ms);
+                return Promise.resolve();
+            },
+            freeDiskBytes: () => {
+                checks += 1;
+                return Promise.resolve(
+                    checks <= LOW_DISK_CHECKS ? 0 : MIN_FREE_DISK_BYTES
+                );
+            },
+        });
+
+        expect(claim).toHaveBeenCalledTimes(1);
+        expect(waits.slice(0, LOW_DISK_CHECKS)).toEqual([
+            IDLE_POLL_MS,
+            IDLE_POLL_MS,
+        ]);
+        expect(lines).toEqual([
+            lowDiskMessage("/nowhere", 0, MIN_FREE_DISK_BYTES),
+            "espaço em disco liberado; voltando a buscar trabalho",
+        ]);
+    });
+
+    it("says how much is free and the minimum it waits for", () => {
+        const HALF_GIB = 536_870_912;
+        expect(lowDiskMessage("/runner", HALF_GIB, MIN_FREE_DISK_BYTES)).toBe(
+            "pouco espaço em disco: 0.5 GiB livres em /runner, abaixo de 5.0 GiB; o runner não pega trabalho até liberar espaço"
+        );
+    });
+
+    it("never reads the disk when the minimum is 0", async () => {
+        const controller = new AbortController();
+        const freeDiskBytes = vi.fn(() => Promise.resolve(0));
+        const claim = vi.fn(() => {
+            controller.abort();
+            return Promise.resolve({ job: null });
+        });
+
+        await pollForWork({
+            ...options(apiWith(claim), controller.signal),
+            minFreeDiskBytes: 0,
+            freeDiskBytes,
+            sleep: () => Promise.resolve(),
+        });
+
+        expect(freeDiskBytes).not.toHaveBeenCalled();
+        expect(claim).toHaveBeenCalledTimes(1);
     });
 });

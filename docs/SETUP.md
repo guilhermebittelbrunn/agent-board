@@ -69,13 +69,29 @@ Usado por `apps/app` (sign-in no cliente, sessão).
 | `NEXT_PUBLIC_APP_URL` | `app`, `api` | URL do painel. |
 | `CORS_ORIGIN` | `api` | **Lista de origens separada por vírgula** (`https://app.example.com`) autorizadas a chamar a API pelo browser. **Obrigatória em produção**: sem ela (ou com valor vazio) o processo da API imprime `[boot] CORS_ORIGIN is required in production…` e sai com código 1 (`apps/api/instrumentation.ts`). Fora de produção, vazia = `http://localhost:3000`. **Não existe coringa.** Requisição sem header `Origin` (servidor→servidor, prefetch RSC) passa sem cabeçalho de CORS, exceto escrita (`POST`/`PUT`/`PATCH`/`DELETE`) que leva o cookie `access-token` sem `Authorization`: essa recebe `403 AUTH_FORBIDDEN_ORIGIN`. Origem fora da lista também recebe `403 AUTH_FORBIDDEN_ORIGIN`. |
 
-> ⚠️ **Preview deploys**: os dois apps pulam o build fora de produção. O `ignoreCommand` do `vercel.json`
-> roda `scripts/skip-ci.js`, que só deixa buildar quando `VERCEL_ENV` é `production`, porque as
-> credenciais do Firebase ficam só no ambiente Production da Vercel. Para ter preview, configure o
-> ambiente Preview com um projeto Firebase separado e tire essa checagem dos dois scripts. Aí entra outra
-> armadilha: o domínio efêmero (`*.vercel.app`) não está em `CORS_ORIGIN` e o browser será recusado.
-> Acrescente a origem do preview à variável do ambiente de preview, como nos *Authorized domains* do
-> Firebase.
+> ⚠️ **Deploy só pela branch `production`**: a Vercel só cria deploy a partir dela. O
+> `git.deploymentEnabled` dos dois `vercel.json` desliga o deploy automático de qualquer outra branch,
+> `main` incluída, então abrir, atualizar ou mergear uma PR na `main` não gasta deploy. As PRs dos cards se
+> acumulam na `main` e uma PR `main → production` leva todas juntas num único deploy por projeto.
+>
+> O motivo é a cota do plano Hobby, de 100 deploys por dia na conta. Cada etapa do board dá push na branch
+> do card, e cada push gerava um deploy em cada um dos dois projetos. O `ignoreCommand` cancelava o build,
+> mas o deploy já tinha sido criado e contava na cota, até a Vercel responder
+> `api-deployments-free-per-day`.
+>
+> A configuração vale para o commit que chega à Vercel. Uma branch criada antes dela continua gerando
+> deploy até receber a `main`, o que o board faz no começo de cada etapa.
+>
+> Na Vercel, a branch de produção de cada projeto (`agent-board-app` e `agent-board-api`) tem de ser
+> `production`: Settings → Environments → Production → Branch Tracking (no painel antigo, Settings → Git →
+> Production Branch). Sem isso, o push na `production` vira preview e nada vai ao ar.
+>
+> O `ignoreCommand` continua como segunda trava: `scripts/skip-ci.js` só deixa buildar quando
+> `VERCEL_ENV` é `production`, porque as credenciais do Firebase ficam só no ambiente Production. Para ter
+> preview, configure o ambiente Preview com um projeto Firebase separado, libere a branch em
+> `git.deploymentEnabled` e tire essa checagem dos dois scripts. O domínio efêmero (`*.vercel.app`) não está
+> em `CORS_ORIGIN` e o browser será recusado: acrescente a origem do preview à variável do ambiente de
+> preview e aos *Authorized domains* do Firebase.
 
 ### GitHub App do board · `apps/api/env.ts`
 Só na `apps/api`. As três são opcionais até a ida a produção, e string vazia conta como ausente.
@@ -257,7 +273,8 @@ bloqueie o merge, alguém precisa ligar isto **uma vez por repositório**:
 
 1. Abra uma PR qualquer e deixe o workflow rodar ao menos uma vez — o GitHub só lista um check depois de
    tê-lo visto executar.
-2. `Settings` → `Branches` → `Add branch ruleset` (ou `Add rule` no modelo clássico), alvo `main`.
+2. `Settings` → `Branches` → `Add branch ruleset` (ou `Add rule` no modelo clássico), alvo `main` e
+   `production`. A `production` é a branch que a Vercel publica, e só recebe código por PR vindo da `main`.
 3. Marque:
    - **Require a pull request before merging** — é o que fecha o push direto em `main`.
    - **Require status checks to pass before merging** e, na busca, selecione **`verify`**, **`e2e`**,

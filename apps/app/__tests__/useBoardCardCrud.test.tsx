@@ -488,7 +488,9 @@ describe("useBoardCardCrud", () => {
         });
 
         expect(errorAlertMock).toHaveBeenCalledWith(
-            expect.stringContaining("Pull requests: Read and write")
+            expect.stringContaining(
+                "Contents e Pull requests em Read and write"
+            )
         );
     });
 
