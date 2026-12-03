@@ -7,6 +7,7 @@ import type {
     RunnerHealth,
     RunnerHeartbeatResult,
     RunnerRegisterResult,
+    RunnerSessionBatch,
 } from "@repo/kanban-contract";
 import { RUN_KINDS } from "./job.ts";
 
@@ -62,7 +63,11 @@ async function call<T>(
 
 export type RunnerApi = {
     claim(): Promise<RunnerClaimResult>;
-    heartbeat(runId: string, turns: number): Promise<RunnerHeartbeatResult>;
+    heartbeat(
+        runId: string,
+        turns: number,
+        session?: RunnerSessionBatch | null
+    ): Promise<RunnerHeartbeatResult>;
     finish(
         runId: string,
         input: RunnerFinishInput
@@ -129,12 +134,12 @@ export function createRunnerApi(
                 token,
                 claimRequest(report.version, report.health())
             ),
-        heartbeat: (runId, turns) =>
+        heartbeat: (runId, turns, session) =>
             call(
                 fetchImpl,
                 `${base}/runner/runs/${encodeURIComponent(runId)}/heartbeat`,
                 token,
-                { turns }
+                session ? { turns, session } : { turns }
             ),
         finish: (runId, input) =>
             call(

@@ -1,8 +1,14 @@
 import {
+    RUN_SESSION_BATCH_MAX as BOARD_BATCH_MAX,
+    RUN_SESSION_MAX_EVENTS as BOARD_MAX_EVENTS,
     FIRESTORE_QUOTA_EXCEEDED as BOARD_QUOTA_CODE,
     RUN_KINDS as BOARD_RUN_KINDS,
+    RUN_SESSION_TEXT_MAX as BOARD_TEXT_MAX,
+    RUN_SESSION_TOOL_DETAIL_MAX as BOARD_TOOL_DETAIL_MAX,
+    RUN_SESSION_TOOL_NAME_MAX as BOARD_TOOL_NAME_MAX,
     USAGE_LIMIT_MAX_WAIT_MS as BOARD_USAGE_LIMIT_MAX_WAIT_MS,
     MAX_RUNNER_VERSION_LENGTH,
+    maskSessionSecrets,
     RUNNER_HEALTH_INTERVAL_MS,
     RUNNER_HEARTBEAT_MS,
     RUNNER_IDLE_AFTER_MS,
@@ -20,6 +26,14 @@ import {
 } from "../src/health.ts";
 import { RUN_KINDS } from "../src/job.ts";
 import { IDLE_AFTER_MS, IDLE_POLL_MS, POLL_MS } from "../src/poll.ts";
+import {
+    maskSecrets,
+    RUN_SESSION_BATCH_MAX,
+    RUN_SESSION_MAX_EVENTS,
+    RUN_SESSION_TEXT_MAX,
+    RUN_SESSION_TOOL_DETAIL_MAX,
+    RUN_SESSION_TOOL_NAME_MAX,
+} from "../src/secret-mask.ts";
 import { DEFAULT_HEARTBEAT_MS } from "../src/supervisor.ts";
 import { USAGE_LIMIT_MAX_WAIT_MS } from "../src/usage-limit.ts";
 
@@ -93,6 +107,41 @@ describe("copies of the board contract", () => {
             expect(blocksWork(health, now.getTime())).toBe(
                 runnerHealthBlocksWork(health, now)
             );
+        }
+    });
+});
+
+const LONG_PAIRS = 25;
+
+describe("copies of the session log contract", () => {
+    it("keeps the same limits as the board", () => {
+        expect(RUN_SESSION_BATCH_MAX).toBe(BOARD_BATCH_MAX);
+        expect(RUN_SESSION_MAX_EVENTS).toBe(BOARD_MAX_EVENTS);
+        expect(RUN_SESSION_TEXT_MAX).toBe(BOARD_TEXT_MAX);
+        expect(RUN_SESSION_TOOL_DETAIL_MAX).toBe(BOARD_TOOL_DETAIL_MAX);
+        expect(RUN_SESSION_TOOL_NAME_MAX).toBe(BOARD_TOOL_NAME_MAX);
+    });
+
+    it("masks the same text as the board", () => {
+        const long = "A1".repeat(LONG_PAIRS);
+        const inputs = [
+            `kb${"l"}_${long}`,
+            `kb${"r"}_run1_${long}`,
+            `gh${"p"}_${long}`,
+            `github${"_pat_"}${long}`,
+            `sk${"-ant-"}${long}`,
+            `AK${"IA"}ABCDEFGHIJ012345`,
+            `AI${"za"}${long}`,
+            `xo${"xb"}-1234567890-abcdef`,
+            `ey${"J"}${long}.${long}.${long}`,
+            `Authorization: Bearer ${long}`,
+            "API_KEY=abcdefgh1234 e url?token=abcdefgh1234&x=1",
+            "password: hunter2hunter2",
+            `-----BEGIN PRIVATE KEY-----\n${long}`,
+            "texto comum sem segredo, token: curto",
+        ];
+        for (const input of inputs) {
+            expect(maskSecrets(input)).toBe(maskSessionSecrets(input));
         }
     });
 });

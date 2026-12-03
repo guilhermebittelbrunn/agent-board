@@ -86,6 +86,7 @@ afterEach(async () => {
     completed = false;
     Reflect.deleteProperty(process.env, "STUB_OUTCOME");
     Reflect.deleteProperty(process.env, "STUB_USAGE_LIMIT");
+    Reflect.deleteProperty(process.env, "STUB_SESSION");
     Reflect.deleteProperty(process.env, "AGENT_BOARD_RUNNER_TOKEN");
     if (root !== "") {
         await rm(root, { recursive: true, force: true });
@@ -165,6 +166,44 @@ describe("runJob with the stub agent and a local bare repository", () => {
         expect(String(closing?.body.summary)).toContain(
             "O agente terminou sem chamar complete_stage."
         );
+    });
+});
+
+describe("runJob and the session summary", () => {
+    const finishBody = () =>
+        calls.find((call) => call.path.endsWith("/finish"))?.body as {
+            session?: { events: Record<string, unknown>[] };
+        };
+
+    it("sends the tail of the session with the finish, masked and without subagent text", async () => {
+        process.env.STUB_SESSION = "1";
+
+        await run();
+
+        const events = finishBody().session?.events ?? [];
+        const serialized = JSON.stringify(events);
+        expect(events.length).toBeGreaterThan(0);
+        expect(events.map((event) => event.seq)).toEqual(
+            events.map((_event, index) => index + 1)
+        );
+        expect(events.some((event) => event.subagent === true)).toBe(true);
+        expect(serialized).toContain("***");
+        expect(serialized).not.toContain("kbr_");
+        expect(serialized).not.toContain("ghp_");
+        expect(serialized).not.toContain("API_KEY=c3");
+        expect(serialized).not.toContain("Texto do subagente");
+        expect(serialized).toContain("<b>x</b>");
+    });
+
+    it("sends only the tool calls when the agent printed no text", async () => {
+        await run();
+
+        const events = finishBody().session?.events ?? [];
+        expect(events.map((event) => event.kind)).toEqual([
+            "tool",
+            "tool",
+            "tool",
+        ]);
     });
 });
 

@@ -1,0 +1,203 @@
+/** biome-ignore-all lint/style/noMagicNumbers: sequence numbers, counts and sizes are the fixtures of these cases; naming each one would hide what the case proves. */
+import { describe, expect, it } from "vitest";
+import {
+    RUN_SESSION_MAX_EVENTS,
+    RUN_SESSION_TEXT_MAX,
+    RUN_SESSION_TOOL_DETAIL_MAX,
+} from "../src/secret-mask.ts";
+import { createSessionLog } from "../src/session-log.ts";
+
+const WORKTREE = "/work/tree";
+const NOW = new Date("2026-12-03T13:20:05.120Z");
+
+const assistant = (content: unknown[], parent: string | null = null) =>
+    JSON.stringify({
+        type: "assistant",
+        parent_tool_use_id: parent,
+        message: { id: "m1", content },
+    });
+const toolUse = (name: string, input: unknown = {}) => ({
+    type: "tool_use",
+    id: "t1",
+    name,
+    input,
+});
+const said = (value: string) => ({ type: "text", text: value });
+
+const log = (home?: string) =>
+    createSessionLog({ worktreeDir: WORKTREE, home });
+
+describe("createSessionLog", () => {
+    it("keeps the main agent's tool calls and text, in order", () => {
+        const session = log();
+        session.observe(
+            assistant([
+                said("Vou rodar os testes."),
+                toolUse("Bash", { description: "Rodar os testes" }),
+            ]),
+            NOW
+        );
+
+        expect(session.pending()?.events).toEqual([
+            {
+                seq: 1,
+                at: NOW.toISOString(),
+                kind: "text",
+                text: "Vou rodar os testes.",
+            },
+            {
+                seq: 2,
+                at: NOW.toISOString(),
+                kind: "tool",
+                name: "Bash",
+                detail: "Rodar os testes",
+                subagent: false,
+            },
+        ]);
+    });
+
+    it("marks a subagent's tool call and drops its text", () => {
+        const session = log();
+        session.observe(
+            assistant(
+                [
+                    toolUse("Read", { file_path: `${WORKTREE}/src/a.ts` }),
+                    said("fala do subagente"),
+                ],
+                "tool_1"
+            ),
+            NOW
+        );
+
+        expect(session.pending()?.events).toEqual([
+            expect.objectContaining({
+                kind: "tool",
+                name: "Read",
+                detail: "src/a.ts",
+                subagent: true,
+            }),
+        ]);
+    });
+
+    it("ignores tool results, system and result lines and lines that are not JSON", () => {
+        const session = log();
+        for (const line of [
+            JSON.stringify({
+                type: "user",
+                message: { content: [{ type: "tool_result", content: "x" }] },
+            }),
+            JSON.stringify({ type: "system", subtype: "init" }),
+            JSON.stringify({ type: "result", subtype: "success" }),
+            "not json {",
+            "",
+        ]) {
+            session.observe(line, NOW);
+        }
+
+        expect(session.pending()).toBeNull();
+    });
+
+    it("masks secrets and the home folder before cutting", () => {
+        const session = log("/Users/guilherme");
+        const token = `gh${"p"}_${"A1".repeat(20)}`;
+        const padding = "x".repeat(RUN_SESSION_TEXT_MAX - 10);
+        session.observe(
+            assistant([
+                said(`${padding} ${token}`),
+                toolUse("Bash", {
+                    command: `cat /Users/guilherme/a.txt ${token}`,
+                }),
+            ]),
+            NOW
+        );
+
+        const serialized = JSON.stringify(session.pending());
+        expect(serialized).not.toContain(token);
+        expect(serialized).not.toContain("ghp_");
+        expect(serialized).not.toContain("/Users/guilherme");
+        expect(serialized).toContain("~/a.txt");
+    });
+
+    it("cuts text and detail at their limits", () => {
+        const session = log();
+        session.observe(
+            assistant([
+                said("a".repeat(RUN_SESSION_TEXT_MAX * 2)),
+                toolUse("Bash", {
+                    command: "b".repeat(RUN_SESSION_TOOL_DETAIL_MAX * 2),
+                }),
+            ]),
+            NOW
+        );
+
+        const [text, tool] = session.pending()?.events ?? [];
+        expect(text.kind === "text" && text.text.length).toBe(
+            RUN_SESSION_TEXT_MAX
+        );
+        expect(tool.kind === "tool" && tool.detail.length).toBe(
+            RUN_SESSION_TOOL_DETAIL_MAX
+        );
+    });
+
+    it("confirms what the board kept and keeps the rest", () => {
+        const session = log();
+        for (let index = 0; index < 5; index++) {
+            session.observe(assistant([toolUse("Bash")]), NOW);
+        }
+        const sent = session.pending();
+        if (!sent) {
+            throw new Error("expected a batch");
+        }
+
+        session.ack(3, sent);
+
+        expect(session.pending()?.events.map((event) => event.seq)).toEqual([
+            4, 5,
+        ]);
+    });
+
+    it("takes the batch as delivered when the board sends no sequence", () => {
+        const session = log();
+        session.observe(assistant([toolUse("Bash"), toolUse("Read")]), NOW);
+        const sent = session.pending();
+        if (!sent) {
+            throw new Error("expected a batch");
+        }
+
+        session.ack(undefined, sent);
+
+        expect(session.pending()).toBeNull();
+    });
+
+    it("resends the same events when nothing was confirmed", () => {
+        const session = log();
+        session.observe(assistant([toolUse("Bash")]), NOW);
+
+        expect(session.pending()).toEqual(session.pending());
+        expect(session.pending()?.events).toHaveLength(1);
+    });
+
+    it("sends the oldest hundred as pending and the newest hundred as tail", () => {
+        const session = log();
+        for (let index = 0; index < 150; index++) {
+            session.observe(assistant([toolUse("Bash")]), NOW);
+        }
+
+        expect(session.pending()?.events[0].seq).toBe(1);
+        expect(session.pending()?.events).toHaveLength(100);
+        expect(session.tail()?.events[0].seq).toBe(51);
+        expect(session.tail()?.events.at(-1)?.seq).toBe(150);
+    });
+
+    it("holds at most 600 events, dropping the oldest, and leaves the gap in seq", () => {
+        const session = log();
+        for (let index = 0; index < RUN_SESSION_MAX_EVENTS + 10; index++) {
+            session.observe(assistant([toolUse("Bash")]), NOW);
+        }
+
+        expect(session.pending()?.events[0].seq).toBe(11);
+        expect(session.tail()?.events.at(-1)?.seq).toBe(
+            RUN_SESSION_MAX_EVENTS + 10
+        );
+    });
+});
