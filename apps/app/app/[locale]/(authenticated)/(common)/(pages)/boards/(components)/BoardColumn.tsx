@@ -136,7 +136,7 @@ export function BoardColumn({
                         </span>
                         <span
                             aria-hidden
-                            className="font-normal text-xs tabular-nums opacity-70"
+                            className="font-normal text-xs tabular-nums opacity-85"
                         >
                             {count}
                         </span>
