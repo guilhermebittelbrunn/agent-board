@@ -136,14 +136,18 @@ export const commonBoardsPageTranslations = {
         },
         nav: {
             label: "Seções do board",
-            menuLabel: "Escolher seção do board",
             board: "Quadro",
             cycles: "Ciclos",
             discoveries: "Descobertas",
             settings: "Configuração",
-            members: "Membros",
-            activity: "Atividade",
             credentials: "Minhas credenciais",
+            mobileMenu: {
+                open: "Abrir menu",
+                title: "Menu",
+                description: "Seções do board e itens da sua conta.",
+                sections: "Seções do board",
+                you: "Sua conta",
+            },
         },
         detailMode: {
             label: "Como abrir os detalhes",
@@ -153,6 +157,10 @@ export const commonBoardsPageTranslations = {
             panel: "Painel lateral",
             openFullPage: "Abrir em página inteira",
             close: "Fechar detalhes",
+            history: {
+                collapse: "Recolher histórico",
+                expand: "Mostrar histórico",
+            },
         },
         search: {
             trigger: "Buscar",
@@ -178,7 +186,6 @@ export const commonBoardsPageTranslations = {
         },
         board: {
             loadError: "Não foi possível carregar o quadro.",
-            base: "base",
             syncedAt: "Backlog sincronizado em {date}",
             neverSynced: "Backlog ainda não sincronizado",
             sync: "Sincronizar backlog",
@@ -186,7 +193,18 @@ export const commonBoardsPageTranslations = {
             syncSummary:
                 "Backlog sincronizado: {created} criados, {updated} atualizados, {orphaned} órfãos.",
             columnsLabel: "Colunas do quadro",
-            summaryRuns: "{running} rodando · {queued} na fila",
+            columnColors: {
+                names: {
+                    slate: "Ardósia",
+                    blue: "Azul",
+                    violet: "Violeta",
+                    teal: "Petróleo",
+                    green: "Verde",
+                    amber: "Âmbar",
+                    orange: "Laranja",
+                    rose: "Rosa",
+                },
+            },
             noExecutor:
                 "Nenhum runner seu está online, então as etapas não podem ser disparadas.",
             noExecutorLink: "Registre ou inicie um runner",
@@ -399,19 +417,13 @@ export const commonBoardsPageTranslations = {
                 uploading: "Enviando…",
                 uploaded: "Enviado",
                 retry: "Tentar de novo",
-                steps: {
-                    read: "O agente lê o pedido, os anexos e o código do repositório.",
-                    ask: "Quando faltar informação, ele pergunta aqui no card, até 4 perguntas por rodada.",
-                    write: "A tarefa é gravada na branch do card a cada rodada. Você aprova quando estiver pronta.",
-                },
-                runsOn: "Roda no seu runner · {model} · {effort}",
-                runsOnFake: "Executor de teste · o resultado é simulado",
+                dropHint: "Solte para anexar",
                 cancel: "Cancelar",
                 discardDraft: "Descartar rascunho",
                 attachmentsNotKept:
                     "Os anexos não ficam guardados; o texto sim.",
-                submit: "Começar a tarefa",
-                submitting: "Começando…",
+                submit: "Criar",
+                submitting: "Criando…",
                 created:
                     "Rascunho criado. O agente começou a escrever a tarefa.",
                 createdNotQueued:
@@ -921,7 +933,7 @@ export const commonBoardsPageTranslations = {
             loadError: "Não foi possível carregar o card.",
             specLoadError: "Não foi possível ler a tarefa no GitHub.",
             details: "Detalhes",
-            inColumn: "em {column}",
+            inColumnLabel: "em",
             column: "Coluna",
             state: "Estado",
             branch: "Branch",
@@ -1073,6 +1085,7 @@ export const commonBoardsPageTranslations = {
             fields: {
                 wipLimit: "Limite de WIP de {column}",
                 approvalGate: "Aprovação antes de {column}",
+                color: "Cor de {column}",
                 maxStageRetries: "Novas tentativas por etapa",
                 autoResolveConflicts: "Resolver conflitos sozinho",
                 change: "{field}: {before} → {after}",
@@ -1082,6 +1095,7 @@ export const commonBoardsPageTranslations = {
                 fromYml: "o valor do board.yml",
                 on: "ligado",
                 off: "desligado",
+                automatic: "automática",
             },
             reload: {
                 added: "Etapas adicionadas: {stages}",
@@ -1228,9 +1242,14 @@ export const commonBoardsPageTranslations = {
                 empty: "Nenhuma etapa no board.yml.",
             },
             stageSettings: {
-                title: "Limites e aprovação",
+                title: "Limites, aprovação e cores",
                 description:
-                    "Quantos cards cada etapa roda ao mesmo tempo e onde o board pede aprovação antes de seguir.",
+                    "Quantos cards cada etapa roda ao mesmo tempo, onde o board pede aprovação antes de seguir e a cor de cada coluna.",
+                colors: {
+                    title: "Cor das colunas",
+                    description:
+                        "A cor marca o título da coluna no quadro e o nome do status na lista, no detalhe e na busca.",
+                },
                 stage: "Etapa",
                 wipLimit: "Limite de cards",
                 wipLimitLabel: "Limite de cards em {column}",
@@ -1241,10 +1260,10 @@ export const commonBoardsPageTranslations = {
                 approval: "Aprovação",
                 approvalAlways: "Sempre",
                 approvalNever: "Não exige",
-                save: "Salvar limites e aprovação",
-                saved: "Limites e aprovação salvos.",
+                save: "Salvar alterações",
+                saved: "Alterações salvas.",
                 wipLimitInvalid: "Use um número inteiro de 1 a 20.",
-                readOnly: "Só o dono do board muda limites e aprovação.",
+                readOnly: "Só o dono do board muda limites, aprovação e cores.",
             },
             specs: {
                 title: "Tarefas",
@@ -1262,6 +1281,8 @@ export const commonBoardsPageTranslations = {
                 stages: "Etapas",
                 flow: "Fluxo",
                 discovery: "Descoberta",
+                members: "Membros",
+                activity: "Atividade",
             },
             help: {
                 more: "Mais sobre esta seção",
@@ -1362,7 +1383,6 @@ export const commonBoardsPageTranslations = {
             menu: {
                 label: "Categoria",
                 runners: "Runners",
-                execution: "Como as execuções rodam",
                 scheduled: "Tarefas agendadas",
             },
             runners: {
@@ -1466,13 +1486,6 @@ export const commonBoardsPageTranslations = {
                 cancel: "Cancelar",
                 success: "Runner revogado.",
             },
-            howItRuns: {
-                title: "Com que credencial cada disparo roda",
-                summary: "Cada disparo roda com uma credencial sua.",
-                own: "Um runner seu que esteja online, se o board.yml deixar a etapa rodar no runner local.",
-                refused:
-                    "Se nenhum servir, o disparo é recusado e o motivo aparece no card.",
-            },
             cloud: {
                 title: "Nuvem: tarefas agendadas por etapa",
                 descriptionShort:
@@ -1548,11 +1561,6 @@ export const commonBoardsPageTranslations = {
                     cancel: "Cancelar",
                     removed: "Tarefa agendada de {stage} removida.",
                 },
-            },
-            secrets: {
-                title: "Segredos",
-                summary: "Tokens e URLs de disparo ficam cifrados na API.",
-                body: "Tokens e URLs de disparo ficam cifrados na API. Aqui você vê só os últimos caracteres e pode remover a qualquer hora.",
             },
         },
     },
