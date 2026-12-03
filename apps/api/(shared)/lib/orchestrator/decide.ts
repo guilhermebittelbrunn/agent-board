@@ -762,9 +762,14 @@ export function pickPromotions(
     options: {
         now?: Date;
         startsEarly?: (run: RunRecord) => boolean;
+        /** A paused board promotes nothing; its runs wait in the queue until it resumes. */
+        paused?: boolean;
     } = {}
 ): RunRecord[] {
-    const { now = new Date(), startsEarly } = options;
+    const { now = new Date(), startsEarly, paused = false } = options;
+    if (paused) {
+        return [];
+    }
     const live = runs.filter((run) => run.active);
     const promoted: RunRecord[] = [];
     const stageKeys = new Set(live.map((run) => run.stageKey));

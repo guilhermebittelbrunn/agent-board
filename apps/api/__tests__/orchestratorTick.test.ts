@@ -23,7 +23,9 @@ const {
     listActiveMock,
     reconcileMock,
     setSessionUrlMock,
+    storedBoard,
 } = vi.hoisted(() => ({
+    storedBoard: { dispatchPause: null as unknown },
     setSessionUrlMock: vi.fn(),
     cloud: { kind: "cloud", dispatch: vi.fn(), cancel: vi.fn() },
     listActiveMock: vi.fn(),
@@ -98,7 +100,10 @@ vi.mock("@/(shared)/repositories/run.repository", () => ({
                 input
                     .pick(
                         store.runs.filter((run) => run.active),
-                        { stageSettings: {} }
+                        {
+                            stageSettings: {},
+                            dispatchPause: storedBoard.dispatchPause,
+                        }
                     )
                     .map((run) => run.id)
             );
@@ -137,7 +142,9 @@ vi.mock("@/(shared)/lib/orchestrator/executor-choice", () => ({
     chooseExecutorFor: vi.fn(),
 }));
 
-const { tick } = await import("@/(shared)/lib/orchestrator/orchestrator");
+const { pumpBoard, tick } = await import(
+    "@/(shared)/lib/orchestrator/orchestrator"
+);
 
 const config = parseBoardConfig(SAMPLE_BOARD_CONFIGS.valid).data;
 if (config === undefined) {
@@ -158,6 +165,7 @@ const board = {
 } as unknown as Parameters<typeof tick>[0];
 
 beforeEach(() => {
+    storedBoard.dispatchPause = null;
     store.runs = [];
     store.closed = [];
     for (const mock of [
@@ -528,5 +536,55 @@ describe("tick with the board counters", () => {
 
         expect(listActiveMock).toHaveBeenCalledTimes(1);
         expect(reconcileMock).not.toHaveBeenCalled();
+    });
+});
+
+describe("pumpBoard with a paused board", () => {
+    const queuedRun = () =>
+        runFixture({
+            id: "q",
+            status: "queued",
+            executor: null,
+            startedAt: null,
+        });
+    const pause = {
+        pausedAt: NOW.toISOString(),
+        pausedBy: { userId: "u1", login: "octo" },
+    };
+
+    it("reads no runs and picks no executor when the board it was given is paused", async () => {
+        store.runs = [queuedRun()];
+
+        await pumpBoard({ ...board, dispatchPause: pause }, NOW);
+
+        expect(listActiveMock).not.toHaveBeenCalled();
+        expect(executorsMock).not.toHaveBeenCalled();
+        expect(store.runs[0]?.status).toBe("queued");
+    });
+
+    it("starts nothing when the board it was given is stale but the stored one is paused", async () => {
+        store.runs = [queuedRun()];
+        storedBoard.dispatchPause = pause;
+        executorsMock.mockResolvedValue(
+            new Map([["q", { ok: true, executor: "local" }]])
+        );
+
+        await pumpBoard(board, NOW);
+
+        expect(executorsMock).toHaveBeenCalledTimes(1);
+        expect(store.runs[0]?.status).toBe("queued");
+        expect(local.dispatch).not.toHaveBeenCalled();
+    });
+
+    it("starts the queued run once the stored board is not paused", async () => {
+        store.runs = [queuedRun()];
+        executorsMock.mockResolvedValue(
+            new Map([["q", { ok: true, executor: "local" }]])
+        );
+
+        await pumpBoard(board, NOW);
+
+        expect(store.runs[0]?.status).toBe("running");
+        expect(local.dispatch).toHaveBeenCalledTimes(1);
     });
 });

@@ -1,4 +1,5 @@
 import { githubLoginSchema } from "@repo/kanban-contract";
+import type { PauseBoardDispatchesRequest } from "@repo/sdk/src/types";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import { z } from "zod";
 
@@ -25,6 +26,8 @@ const createBoardSchema = z.object({ repository: repositoryFullNameSchema });
 const boardPreviewQuerySchema = z.object({
     repository: repositoryFullNameSchema,
 });
+
+const pauseDispatchesSchema = z.object({ stopRuns: z.boolean() }).strict();
 
 export type CreateBoardInput = z.infer<typeof createBoardSchema>;
 export type BoardPreviewQuery = z.infer<typeof boardPreviewQuerySchema>;
@@ -53,6 +56,15 @@ export function parseBoardPreviewQuery(
     const parsed = boardPreviewQuerySchema.safeParse({
         repository: params.get("repository") ?? undefined,
     });
+    return parsed.success
+        ? { ok: true, value: parsed.data }
+        : validationFailed();
+}
+
+export function parsePauseDispatches(
+    body: unknown
+): Parsed<PauseBoardDispatchesRequest> {
+    const parsed = pauseDispatchesSchema.safeParse(body);
     return parsed.success
         ? { ok: true, value: parsed.data }
         : validationFailed();

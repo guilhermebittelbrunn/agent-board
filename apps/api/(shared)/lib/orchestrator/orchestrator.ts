@@ -57,7 +57,7 @@ export type Board = Pick<
     BoardDTO,
     "id" | "config" | "repository" | "stageSettings"
 > &
-    Partial<Pick<BoardDTO, "flowSettings">>;
+    Partial<Pick<BoardDTO, "flowSettings" | "dispatchPause">>;
 
 export type TriggerResult =
     | OrchestratorRefusal
@@ -351,6 +351,17 @@ export async function settlePullRequest(
     });
 }
 
+/** A comment run that has not started reads every comment on the pull request when it does, so a later comment needs no follow-up. */
+async function isCommentRunStillQueued(
+    card: Pick<CardRecord, "activeRunId" | "activeRun">
+): Promise<boolean> {
+    if (card.activeRunId === null || card.activeRun?.phase !== "queued") {
+        return false;
+    }
+    const live = await runRepository.findById(card.activeRunId);
+    return live?.trigger === "pr_comment" && live.status === "queued";
+}
+
 /**
  * A new comment or review on the card's pull request runs the comment command. With a run
  * still live, or the hourly limit reached, the comment is kept as waiting: the end of the
@@ -390,6 +401,9 @@ export async function onPullRequestComment(
         if (started.ok || started.code !== "CARD_RUN_ACTIVE") {
             return;
         }
+    }
+    if (await isCommentRunStillQueued(card)) {
+        return;
     }
     await cardRepository.updatePullRequest(card.id, (stored) =>
         stored.pullRequest?.state === "open"
@@ -505,6 +519,9 @@ function endReasonOfRefusal(
  * know the kind of run.
  */
 export async function pumpBoard(board: Board, now: Date): Promise<void> {
+    if (board.dispatchPause) {
+        return;
+    }
     const live = await runRepository.listActiveByBoard(board.id);
     const queued = live.filter((run) => run.status === "queued");
     if (queued.length === 0) {
@@ -518,6 +535,7 @@ export async function pumpBoard(board: Board, now: Date): Promise<void> {
         pick: (runs, stored) =>
             pickPromotions(runs, stored.stageSettings, {
                 now,
+                paused: Boolean(stored.dispatchPause),
                 startsEarly: (run) => {
                     const choice = choices.get(run.id);
                     return choice?.ok === true && choice.executor === "local";

@@ -822,6 +822,19 @@ describe("pickPromotions", () => {
         }),
     ];
 
+    it("promotes nothing while the board is paused, with a free slot or a due retry", () => {
+        const now = new Date("2026-11-26T10:00:00.000Z");
+        const due = run({ id: "due", notBefore: "2026-11-26T09:59:59.000Z" });
+
+        expect(pickPromotions(runs, {}, { paused: true })).toEqual([]);
+        expect(pickPromotions([due], {}, { now, paused: true })).toEqual([]);
+        expect(
+            pickPromotions([due], {}, { now, paused: false }).map(
+                (picked) => picked.id
+            )
+        ).toEqual(["due"]);
+    });
+
     it("holds a retry until its time, unless its executor waits for the time itself", () => {
         const now = new Date("2026-11-26T10:00:00.000Z");
         const retry = run({
