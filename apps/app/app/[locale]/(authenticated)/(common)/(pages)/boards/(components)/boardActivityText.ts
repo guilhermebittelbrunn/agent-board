@@ -192,22 +192,21 @@ export function describeBoardActivity(
                 }),
                 changes: [],
             };
-        case "dispatch_pause":
+        case "dispatch_pause": {
+            let template = activityCopy.kinds.dispatch_pause_stopped;
+            if (detail.stoppedRuns === 0) {
+                template = activityCopy.kinds.dispatch_pause;
+            } else if (detail.stoppedRuns === 1) {
+                template = activityCopy.kinds.dispatch_pause_stopped_one;
+            }
             return {
-                headline:
-                    detail.stoppedRuns > 0
-                        ? fillMessage(
-                              activityCopy.kinds.dispatch_pause_stopped,
-                              {
-                                  login,
-                                  count: detail.stoppedRuns,
-                              }
-                          )
-                        : fillMessage(activityCopy.kinds.dispatch_pause, {
-                              login,
-                          }),
+                headline: fillMessage(template, {
+                    login,
+                    count: detail.stoppedRuns,
+                }),
                 changes: [],
             };
+        }
         case "dispatch_resume":
             return {
                 headline: fillMessage(activityCopy.kinds.dispatch_resume, {

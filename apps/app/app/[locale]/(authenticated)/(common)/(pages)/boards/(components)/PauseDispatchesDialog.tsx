@@ -70,9 +70,11 @@ export function PauseDispatchesDialog({
                         </Label>
                         {runningCount > 0 ? (
                             <p className="text-muted-foreground text-sm">
-                                {fillMessage(dialogCopy.stopRunsHint, {
-                                    count: runningCount,
-                                })}
+                                {runningCount === 1
+                                    ? dialogCopy.stopRunsHintOne
+                                    : fillMessage(dialogCopy.stopRunsHint, {
+                                          count: runningCount,
+                                      })}
                             </p>
                         ) : null}
                     </div>
