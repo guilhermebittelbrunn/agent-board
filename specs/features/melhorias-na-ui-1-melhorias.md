@@ -1,7 +1,7 @@
 ---
 id: melhorias-na-ui-1-melhorias
 title: Navegação na barra superior, colunas com cor, detalhe da tarefa com histórico lateral e guia de uso
-status: proposed
+status: in-progress
 value: alto
 effort: G
 audience: time
@@ -9,7 +9,7 @@ phase: 3
 area: [apps/app, apps/api, packages/kanban-contract, packages/sdk, packages/internationalization, packages/design-system]
 depends_on: []
 contends_on: ["apps/app/shared/components/ui/Navbar.tsx", "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/BoardSectionNav.tsx", "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(pages)/[id]/cards/[slug]/CardDetailClient.tsx"]
-feature: null
+feature: melhorias-na-ui-1-melhorias
 updated: 2026-12-03
 ---
 
@@ -18,8 +18,8 @@ updated: 2026-12-03
 > **Resumo**
 > - **O quê:** um pacote de ajustes de interface em sete frentes. As seções do board passam para a barra superior (no celular, um botão flutuante abre um menu lateral) e a linha de resumo sob o título dá lugar ao breadcrumb. As colunas do kanban ocupam a altura da tela e ganham uma cor por status, escolhida na Configuração. O diálogo de nova tarefa aceita arquivos arrastados em qualquer ponto e perde os avisos. O detalhe da tarefa abre com "Detalhes" no topo, o histórico numa coluna lateral recolhível e o pedido renderizado como markdown. Membros e Atividade entram no menu lateral da Configuração. O bloco "Como as execuções rodam" vira uma página Ajuda, com perguntas e respostas sobre o board, aberta pelo menu do usuário.
 > - **Por quê:** hoje o board gasta duas faixas de cabeçalho antes da primeira coluna, num monitor de 27" as colunas param no meio da tela e a barra de rolagem horizontal aparece cedo, no celular os controles ocupam três linhas, e no detalhe da tarefa a informação mais consultada (em que etapa está, quem está rodando, a tentativa atual) fica espalhada.
-> - **Status:** `proposed` · valor alto · esforço G · time
-> - **Próximo passo:** `/analyze melhorias-na-ui-1-melhorias`. As três perguntas em aberto foram respondidas em 2026-12-03.
+> - **Status:** `in-progress` · valor alto · esforço G · time · feature [`melhorias-na-ui-1-melhorias`](../../docs/features/melhorias-na-ui-1-melhorias/STATE.md)
+> - **Próximo passo:** `/develop melhorias-na-ui-1-melhorias`. O plano está em [`analyze/plan.md`](../../docs/features/melhorias-na-ui-1-melhorias/analyze/plan.md).
 
 ## Problema
 
