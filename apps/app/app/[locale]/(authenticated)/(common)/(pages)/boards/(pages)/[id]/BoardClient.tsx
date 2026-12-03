@@ -341,12 +341,15 @@ function useDispatchPauseControls({
         button:
             board && canPause && !board.dispatchPause ? (
                 <Button
+                    aria-label={boardsDictionary.board.dispatchPause.pause}
                     icon={<PauseIcon aria-hidden />}
                     onClick={() => setIsOpen(true)}
                     type="button"
                     variant="outline"
                 >
-                    {boardsDictionary.board.dispatchPause.pause}
+                    <span className="hidden md:inline">
+                        {boardsDictionary.board.dispatchPause.pause}
+                    </span>
                 </Button>
             ) : null,
         dialog: canPause ? (
