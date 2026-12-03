@@ -21,6 +21,7 @@ export * from "./roles";
 export * from "./run";
 export * from "./runner";
 export * from "./scheduledTask";
+export * from "./sessionLog";
 export * from "./specAuthoring";
 export * from "./specBacklog";
 export * from "./specStatus";

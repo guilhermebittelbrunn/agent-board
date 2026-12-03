@@ -289,3 +289,41 @@ describe("endReasonOfRunnerExit", () => {
         expect(endReasonOfRunnerExit(undefined)).toBe("agent");
     });
 });
+
+describe("session batch in heartbeat and finish", () => {
+    const malformed = { events: [{ seq: 0, kind: "tool" }] };
+
+    it("turns a malformed session into undefined without refusing the turns", () => {
+        const heartbeat = runnerHeartbeatSchema.safeParse({
+            turns: 3,
+            session: malformed,
+        });
+        expect(heartbeat.success).toBe(true);
+        expect(heartbeat.data).toEqual({ turns: 3, session: undefined });
+
+        const finish = runnerFinishSchema.safeParse({
+            turns: 3,
+            durationMs: 10,
+            exit: "exited",
+            session: malformed,
+        });
+        expect(finish.success).toBe(true);
+        expect(finish.data?.session).toBeUndefined();
+    });
+
+    it("keeps a valid session", () => {
+        const session = {
+            events: [
+                {
+                    seq: 1,
+                    at: "2026-12-03T13:20:05.120Z",
+                    kind: "text",
+                    text: "ok",
+                },
+            ],
+        };
+        expect(
+            runnerHeartbeatSchema.parse({ turns: 1, session }).session
+        ).toEqual(session);
+    });
+});
