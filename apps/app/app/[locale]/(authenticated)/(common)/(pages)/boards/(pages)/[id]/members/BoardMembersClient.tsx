@@ -18,6 +18,7 @@ import { PageHeader } from "@/shared/components/ui/PageHeader";
 import { COMMON_ROUTES } from "../../../../../paths";
 import { BoardMembersTable } from "../../../(components)/BoardMembersTable";
 import { BoardRolesGuide } from "../../../(components)/BoardRolesGuide";
+import { BoardSearchTrigger } from "../../../(components)/BoardSearchTrigger";
 import { BoardSectionNav } from "../../../(components)/BoardSectionNav";
 import { ChangeMemberRoleDialog } from "../../../(components)/ChangeMemberRoleDialog";
 import { InviteMemberForm } from "../../../(components)/InviteMemberForm";
@@ -79,26 +80,25 @@ export function BoardMembersClient() {
                         href: routes.boards.list.url,
                     },
                 ]}
+                center={
+                    <BoardSectionNav
+                        active="members"
+                        board={board}
+                        boardId={id}
+                        boardsDictionary={boardsDictionary}
+                    />
+                }
                 page={board?.name ?? membersCopy.title}
+                sideElement={
+                    <BoardSearchTrigger
+                        boardsDictionary={boardsDictionary}
+                        compact
+                    />
+                }
             />
             <Container
                 header={
                     <div className="flex flex-col gap-4">
-                        <BoardSectionNav
-                            active="members"
-                            boardsDictionary={boardsDictionary}
-                            links={{
-                                board: routes.boards.detail(id).url,
-                                cycles: routes.boards.cycles(id).url,
-                                discoveries: routes.boards.discoveries(id).url,
-                                settings: routes.boards.settings(id).url,
-                                members: routes.boards.members(id).url,
-                                credentials: routes.boards.credentials(id).url,
-                                activity: canManage
-                                    ? routes.boards.activity(id).url
-                                    : undefined,
-                            }}
-                        />
                         <PageHeader
                             description={membersCopy.subtitle}
                             title={membersCopy.title}

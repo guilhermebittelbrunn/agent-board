@@ -70,6 +70,7 @@ export const RUNNER_EXITS = [
     "error",
     "rejected",
     "usage_limited",
+    "sandbox_unavailable",
 ] as const;
 export type RunnerExit = (typeof RUNNER_EXITS)[number];
 
@@ -203,7 +204,11 @@ export type RunnerClaimInput = z.infer<typeof runnerClaimSchema>;
 export function endReasonOfRunnerExit(
     runnerExit: RunnerExit | undefined
 ): RunEndReason {
-    if (runnerExit === "turn_limit" || runnerExit === "usage_limited") {
+    if (
+        runnerExit === "turn_limit" ||
+        runnerExit === "usage_limited" ||
+        runnerExit === "sandbox_unavailable"
+    ) {
         return runnerExit;
     }
     return runnerExit === "rejected" ? "runner_outdated" : "agent";
@@ -219,6 +224,8 @@ export const runnerFinishSchema = z.object({
     durationMs: z.number().int().min(0),
     exit: z.enum(RUNNER_EXITS),
     sessionId: z.string().regex(SESSION_ID).optional(),
+    /** Absent when the session never opened, or the runner predates the sandbox. */
+    sandboxed: z.boolean().optional(),
 });
 export type RunnerFinishInput = z.infer<typeof runnerFinishSchema>;
 
@@ -248,6 +255,8 @@ export type RunnerJob = {
     runToken: string;
     cycleId: string | null;
     discovery: { webSearch: boolean } | null;
+    /** `allowedDomains` already holds the base domains; the runner adds the board's API host. */
+    sandbox: { enabled: boolean; allowedDomains: string[] };
 };
 
 export type RunnerRegisterResult = {

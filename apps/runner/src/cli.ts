@@ -31,7 +31,14 @@ import {
 import { createInterruptHandler } from "./interrupt.ts";
 import { sweepLeftoverRuns } from "./leftovers.ts";
 import { acquireRunnerLock, runnerHolder } from "./lock.ts";
-import { IDLE_AFTER_MS, IDLE_POLL_MS, POLL_MS, pollForWork } from "./poll.ts";
+import {
+    BYTES_PER_GIB,
+    IDLE_AFTER_MS,
+    IDLE_POLL_MS,
+    MIN_FREE_DISK_GIB,
+    POLL_MS,
+    pollForWork,
+} from "./poll.ts";
 import type { AgentCommand } from "./run-job.ts";
 import { reportLeftovers } from "./run-job.ts";
 import {
@@ -60,6 +67,8 @@ export type StartOptions = {
     /** Only runners registered against this API; one machine may serve production and a local board. */
     apiUrl: string | null;
     pollIntervalMs: number;
+    /** Below this much free space, the runner claims nothing; `0` turns the check off. */
+    minFreeDiskBytes: number;
     repoBase: string;
     keepWorktrees: boolean;
     agent: AgentCommand;
@@ -116,7 +125,7 @@ export const USAGE = [
     "uso:",
     "  agent-board-runner register <código> [--api <url>] [--name <nome>] [--home <dir>]",
     "  agent-board-runner start [--runner <id|nome>] [--api <url>] [--home <dir>] [--poll-interval <s>]",
-    `                           [--repo-base <url>] [--keep-worktrees] [${SKIP_PERMISSIONS_FLAG}]`,
+    `                           [--min-free-disk <GiB>] [--repo-base <url>] [--keep-worktrees] [${SKIP_PERMISSIONS_FLAG}]`,
     "                           [--agent-command <cmd>]",
     "  agent-board-runner list [--home <dir>]",
     "  agent-board-runner service install|uninstall|status [--runner <id|nome>] [--home <dir>]",
@@ -189,6 +198,12 @@ function parseStart(flags: Flags, home: string, cwd: string): ParsedArgs {
     if (!(Number.isFinite(seconds) && seconds >= 1)) {
         return error("--poll-interval precisa ser um número de segundos >= 1");
     }
+    const minFreeGib = Number(
+        flags.text("--min-free-disk") ?? MIN_FREE_DISK_GIB
+    );
+    if (!(Number.isFinite(minFreeGib) && minFreeGib >= 0)) {
+        return error("--min-free-disk precisa ser um número de GiB >= 0");
+    }
     const repoBase = flags.text("--repo-base") ?? DEFAULT_REPO_BASE;
     const agentCommand = flags.text("--agent-command");
     if (agentCommand !== undefined && !repoBase.startsWith("file://")) {
@@ -204,6 +219,7 @@ function parseStart(flags: Flags, home: string, cwd: string): ParsedArgs {
         runner: flags.text("--runner") ?? null,
         apiUrl: flags.text("--api") ?? null,
         pollIntervalMs: seconds * MS_PER_SECOND,
+        minFreeDiskBytes: minFreeGib * BYTES_PER_GIB,
         repoBase,
         keepWorktrees: flags.has("--keep-worktrees"),
         agent: { command: agentBin, args: agentArgs },
@@ -442,6 +458,7 @@ async function start(options: StartOptions): Promise<number> {
         health: monitor,
         log,
         pollIntervalMs: options.pollIntervalMs,
+        minFreeDiskBytes: options.minFreeDiskBytes,
         signal: controller.signal,
     });
     if (end.reason === "refused" && end.code === "RUNNER_REVOKED") {

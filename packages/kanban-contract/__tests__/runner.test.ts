@@ -102,6 +102,18 @@ describe("runner finish and heartbeat", () => {
             }).exit
         ).toBe("exited");
     });
+
+    it("keeps whether the session ran in the sandbox, and accepts a runner that does not say", () => {
+        const finished = { turns: 3, durationMs: 1000, exit: "exited" };
+        expect(
+            runnerFinishSchema.parse({ ...finished, sandboxed: true }).sandboxed
+        ).toBe(true);
+        expect(runnerFinishSchema.parse(finished).sandboxed).toBeUndefined();
+        expect(
+            runnerFinishSchema.safeParse({ ...finished, sandboxed: "yes" })
+                .success
+        ).toBe(false);
+    });
 });
 
 describe("runner kinds and reasons", () => {
@@ -285,6 +297,9 @@ describe("endReasonOfRunnerExit", () => {
         expect(endReasonOfRunnerExit("rejected")).toBe("runner_outdated");
         expect(endReasonOfRunnerExit("turn_limit")).toBe("turn_limit");
         expect(endReasonOfRunnerExit("usage_limited")).toBe("usage_limited");
+        expect(endReasonOfRunnerExit("sandbox_unavailable")).toBe(
+            "sandbox_unavailable"
+        );
         expect(endReasonOfRunnerExit("error")).toBe("agent");
         expect(endReasonOfRunnerExit(undefined)).toBe("agent");
     });

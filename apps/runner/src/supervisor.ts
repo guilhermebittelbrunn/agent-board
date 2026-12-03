@@ -16,6 +16,8 @@ export type SupervisorResult = {
     costUsd: number | null;
     /** What the CLI said when the subscription's allowance ran out; `null` otherwise. */
     usageLimit: UsageLimit | null;
+    /** Why the session log could not be written (`ENOSPC` on a full disk); `null` otherwise. */
+    logFailure: string | null;
 };
 
 export type SupervisorInput = {
@@ -109,6 +111,7 @@ export function superviseAgent(
     let reason: RunnerExit | null = null;
     let costUsd: number | null = null;
     let sessionLimit: UsageLimit | null = null;
+    let logFailure: string | null = null;
     let killTimer: NodeJS.Timeout | null = null;
 
     const signalGroup = (name: NodeJS.Signals) => {
@@ -134,6 +137,13 @@ export function superviseAgent(
         );
         killTimer.unref();
     };
+
+    // Without a listener, a failed write (a full disk) throws out of the runner and leaves the
+    // detached agent running unsupervised. Every write the session makes next fails the same way.
+    log.on("error", (error: NodeJS.ErrnoException) => {
+        logFailure ??= error.code ?? error.message;
+        stop("error");
+    });
 
     const lines = createInterface({ input: child.stdout });
     lines.on("line", (line) => {
@@ -219,6 +229,7 @@ export function superviseAgent(
                 exitCode,
                 costUsd,
                 usageLimit: closing.usageLimit,
+                logFailure,
             });
         };
         child.on("error", () => finish(null, true));

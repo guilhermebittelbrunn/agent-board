@@ -145,6 +145,9 @@ Ao autorizar, instrua o `analista-qa` a:
   "compilou e serviu";
 - conferir **light + dark + mobile** e salvar **todos** os screenshots em
   `docs/features/<slug>/test/e2e/` com nomes ordenados;
+- em diff com UI, aplicar o `impeccable` (`critique` + `audit`, modo Operate) nas telas tocadas, na mesma
+  passada do `agent-browser`: achado alto é defeito, médio e baixo vão para a seção "Qualidade visual" do
+  `report.md` (passo 5, item 4.1 do agent);
 - ⚠️ rodar os comandos do `agent-browser` **estritamente em sequência** (chamadas concorrentes travam o
   daemon e os screenshots saem da aba errada).
 

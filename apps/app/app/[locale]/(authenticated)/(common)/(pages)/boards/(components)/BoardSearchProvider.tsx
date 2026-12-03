@@ -1,23 +1,11 @@
 "use client";
 
+import { type ReactNode, useEffect } from "react";
 import {
-    createContext,
-    type ReactNode,
-    useContext,
-    useEffect,
-    useMemo,
-    useState,
-} from "react";
+    BoardSearchStoreProvider,
+    useBoardSearchStore,
+} from "../(stores)/boardSearchStore";
 import { BoardSearchDialog } from "./BoardSearchDialog";
-
-type BoardSearchContextValue = {
-    openSearch: () => void;
-    isApplePlatform: boolean;
-};
-
-const BoardSearchContext = createContext<BoardSearchContextValue | null>(null);
-
-export const useBoardSearch = () => useContext(BoardSearchContext);
 
 type BoardSearchProviderProps = {
     boardId: string;
@@ -25,12 +13,11 @@ type BoardSearchProviderProps = {
     children: ReactNode;
 };
 
-export function BoardSearchProvider({
-    boardId,
-    isApplePlatform,
-    children,
-}: BoardSearchProviderProps) {
-    const [open, setOpen] = useState(false);
+function BoardSearchShortcut() {
+    const isApplePlatform = useBoardSearchStore(
+        (state) => state.isApplePlatform
+    );
+    const toggle = useBoardSearchStore((state) => state.toggle);
 
     useEffect(() => {
         const handleKeyDown = (event: KeyboardEvent) => {
@@ -46,25 +33,25 @@ export function BoardSearchProvider({
                 return;
             }
             event.preventDefault();
-            setOpen((current) => !current);
+            toggle?.();
         };
         window.addEventListener("keydown", handleKeyDown);
         return () => window.removeEventListener("keydown", handleKeyDown);
-    }, [isApplePlatform]);
+    }, [isApplePlatform, toggle]);
 
-    const value = useMemo(
-        () => ({ openSearch: () => setOpen(true), isApplePlatform }),
-        [isApplePlatform]
-    );
+    return null;
+}
 
+export function BoardSearchProvider({
+    boardId,
+    isApplePlatform,
+    children,
+}: BoardSearchProviderProps) {
     return (
-        <BoardSearchContext.Provider value={value}>
+        <BoardSearchStoreProvider isApplePlatform={isApplePlatform}>
             {children}
-            <BoardSearchDialog
-                boardId={boardId}
-                onOpenChange={setOpen}
-                open={open}
-            />
-        </BoardSearchContext.Provider>
+            <BoardSearchShortcut />
+            <BoardSearchDialog boardId={boardId} />
+        </BoardSearchStoreProvider>
     );
 }

@@ -3,10 +3,12 @@
 import { isDiscoveryLive } from "@repo/kanban-contract";
 import type { DiscoveryDTO } from "@repo/sdk/src/types";
 import Link from "next/link";
+import { EmptyState } from "@/shared/components/ui/EmptyState";
 import { useFormatDisplayDateTime } from "@/shared/lib/formatDisplayDateTime";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import { DiscoveryStatusBadge } from "./DiscoveryStatusBadge";
 import { countsLine, focusLine } from "./discoveryLabels";
+import { useOpenDetail } from "./useOpenDetail";
 
 type DiscoveryHistoryProps = {
     discoveries: DiscoveryDTO[];
@@ -33,15 +35,14 @@ export function DiscoveryHistory({
     discoveryUrl,
 }: DiscoveryHistoryProps) {
     const formatDateTime = useFormatDisplayDateTime();
+    const { onDetailClick } = useOpenDetail();
     const copy = boardsDictionary.discoveries;
 
     return (
         <section className="flex flex-col gap-3">
             <h2 className="font-semibold text-base">{copy.history.title}</h2>
             {discoveries.length === 0 ? (
-                <p className="rounded-lg border border-dashed px-4 py-3 text-muted-foreground text-sm">
-                    {copy.history.empty}
-                </p>
+                <EmptyState description={copy.history.empty} />
             ) : (
                 <ul className="flex flex-col gap-2">
                     {discoveries.map((discovery) => {
@@ -77,6 +78,13 @@ export function DiscoveryHistory({
                                         )}
                                         className={`${ITEM_CLASS} outline-none transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring`}
                                         href={discoveryUrl(discovery.id)}
+                                        onClick={onDetailClick(
+                                            {
+                                                kind: "discovery",
+                                                discoveryId: discovery.id,
+                                            },
+                                            discoveryUrl(discovery.id)
+                                        )}
                                     >
                                         {body}
                                     </Link>

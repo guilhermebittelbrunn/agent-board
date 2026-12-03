@@ -42,7 +42,7 @@ export default function ResponsiveImage({
             style={{ width, height }}
         >
             {isLoading && (
-                <div className="absolute inset-0 animate-pulse bg-linear-to-r from-gray-200 via-gray-300 to-gray-200 dark:from-gray-700 dark:via-gray-600 dark:to-gray-700" />
+                <div className="absolute inset-0 bg-muted motion-safe:animate-pulse" />
             )}
 
             {hasError && (
@@ -69,7 +69,7 @@ export default function ResponsiveImage({
                     alt={alt}
                     fill
                     className={cn(
-                        'w-full object-cover transition-opacity duration-300',
+                        'w-full object-cover transition-opacity duration-200',
                         isLoading ? 'opacity-0' : 'opacity-100',
                     )}
                     priority={priority}

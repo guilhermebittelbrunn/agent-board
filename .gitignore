@@ -302,6 +302,12 @@ docs/features/**/screenshots/
 docs/features/**/test/e2e/
 # Logs das execuções agendadas do /cycle
 .claude/cycle-logs/
+# Estado local das skills de design: binário baixado pelo launcher do Impeccable, capturas e
+# o log de rotação do Hallmark. São de uma execução, não do repositório.
+.claude/skills/impeccable/scripts/bin/
+.impeccable/
+.impeccable-live/
+.hallmark/
 
 # Firebase emulators — debug logs and the downloaded JAR/UI cache
 firebase-debug.log

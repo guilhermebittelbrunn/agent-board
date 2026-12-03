@@ -3,6 +3,7 @@
 import { Badge } from "@repo/design-system/components/ui/badge";
 import { Card } from "@repo/design-system/components/ui/card";
 import { Skeleton } from "@repo/design-system/components/ui/skeleton";
+import { cn } from "@repo/design-system/lib/utils";
 import { getDictionary } from "@repo/internationalization/client";
 import {
     canPrioritizeCards,
@@ -16,6 +17,7 @@ import { handleClientError } from "@repo/shared/utils/helpers/handleClientError"
 import { useQueryClient } from "@tanstack/react-query";
 import { GitBranch } from "lucide-react";
 import { type ReactNode, useEffect, useRef } from "react";
+import { EmptyState } from "@/shared/components/ui/EmptyState";
 import { LoadErrorState } from "@/shared/components/ui/LoadErrorState";
 import { useFormatDisplayDateTime } from "@/shared/lib/formatDisplayDateTime";
 import { queryKeys } from "@/shared/lib/queryKeys";
@@ -23,18 +25,24 @@ import { useFindCardSpecBySlug } from "../(hooks)/useFindCardSpecBySlug";
 import { useListCardEvents } from "../(hooks)/useListCardEvents";
 import { useSpecDraftCrud } from "../(hooks)/useSpecDraftCrud";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
+import { CardContentTabs } from "./CardContentTabs";
 import { type CardRunCommand, CardRunControls } from "./CardRunControls";
-import { DraftAttachmentList } from "./DraftAttachmentList";
 import { draftStatusBadge } from "./draftCardStatus";
 import { ApproveSpecButton, DiscardDraftButton } from "./SpecDraftActions";
 import { SpecMarkdown } from "./SpecMarkdown";
+import { TurnActorIcon } from "./TurnActorIcon";
+import { draftTurnActor } from "./turnActor";
 
 type SpecDraftDetailProps = {
     board: BoardViewDTO;
     card: CardDTO;
     boardsDictionary: BoardsDictionary;
-    /** Questions and timeline of the card, rendered by the page. */
+    /** Pending questions of the card, rendered by the page above the tabs. */
+    questions: ReactNode;
+    /** Timeline of the card, rendered by the page. */
     activity: ReactNode;
+    /** Detail opened in the overlay: the activity always flows below the tabs. */
+    embedded?: boolean;
     onRunCommand: (card: CardDTO, command: CardRunCommand) => void;
     onDiscarded: () => void;
 };
@@ -92,11 +100,11 @@ function DraftSpecPanel({
         );
     } else if (spec?.content == null) {
         body = (
-            <p className="rounded-md border border-border border-dashed p-4 text-muted-foreground text-sm">
-                {fillMessage(detailCopy.draftMissing, {
+            <EmptyState
+                description={fillMessage(detailCopy.draftMissing, {
                     branch: card.branch ?? "",
                 })}
-            </p>
+            />
         );
     } else {
         body = (
@@ -131,57 +139,17 @@ function DraftSpecPanel({
     );
 }
 
-function RequestPanel({
-    card,
-    boardsDictionary,
-}: {
-    card: CardDTO;
-    boardsDictionary: BoardsDictionary;
-}) {
-    const { locale } = getDictionary();
-    const detailCopy = boardsDictionary.drafts.detail;
-    const request = card.request;
-    if (request === null) {
-        return null;
-    }
-    return (
-        <Card className="gap-3 p-4 sm:p-5">
-            <h2 className="font-medium text-muted-foreground text-xs">
-                {detailCopy.request}
-            </h2>
-            <p className="max-w-[70ch] whitespace-pre-wrap break-words text-sm leading-6">
-                {request.text}
-            </p>
-            {request.attachments.length > 0 ? (
-                <div className="flex flex-col gap-1.5">
-                    <h3 className="font-medium text-muted-foreground text-xs">
-                        {detailCopy.attachments}
-                    </h3>
-                    <DraftAttachmentList
-                        boardsDictionary={boardsDictionary}
-                        items={request.attachments.map((attachment) => ({
-                            key: attachment.id,
-                            name: attachment.name,
-                            size: attachment.size,
-                            contentType: attachment.contentType,
-                        }))}
-                        locale={locale}
-                    />
-                </div>
-            ) : null}
-        </Card>
-    );
-}
-
 /**
- * The page of a card in Drafts: the request and the questions on one side, the draft as
- * the agent last pushed it on the other, with approve and discard.
+ * The page of a card in Drafts: questions and the tabs (draft, request, artifacts) in the
+ * main column, the conversation beside them, with approve and discard.
  */
 export function SpecDraftDetail({
     board,
     card,
     boardsDictionary,
+    questions,
     activity,
+    embedded = false,
     onRunCommand,
     onDiscarded,
 }: SpecDraftDetailProps) {
@@ -198,7 +166,8 @@ export function SpecDraftDetail({
         (event) =>
             event.type === "question" && event.stageKey === SPEC_STAGE_KEY
     ).length;
-    const badge = draftStatusBadge(draftStatus(card), boardsDictionary);
+    const status = draftStatus(card);
+    const badge = draftStatusBadge(status, boardsDictionary);
 
     return (
         <div className="flex w-full min-w-0 flex-col gap-6">
@@ -207,6 +176,7 @@ export function SpecDraftDetail({
                     <div className="flex min-w-0 flex-col gap-1.5">
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm">
                             <Badge dot variant={badge.variant}>
+                                <TurnActorIcon actor={draftTurnActor(status)} />
                                 {badge.label}
                             </Badge>
                             <span className="text-muted-foreground">
@@ -265,33 +235,45 @@ export function SpecDraftDetail({
                     />
                 </div>
             </div>
-            <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-2 lg:items-start">
+            <div
+                className={cn(
+                    "grid min-w-0 grid-cols-1 gap-6",
+                    !embedded &&
+                        "lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] lg:items-start"
+                )}
+            >
                 <div className="flex min-w-0 flex-col gap-6">
-                    <RequestPanel
-                        boardsDictionary={boardsDictionary}
-                        card={card}
-                    />
-                    {activity}
-                </div>
-                <div className="min-w-0">
-                    <DraftSpecPanel
-                        actions={
-                            canDecide ? (
-                                <ApproveSpecButton
-                                    boardsDictionary={boardsDictionary}
-                                    card={card}
-                                    isPending={approveSpecMutation.isPending}
-                                    onApprove={(target) =>
-                                        approveSpecMutation.mutate(target)
-                                    }
-                                />
-                            ) : null
-                        }
+                    {questions}
+                    <CardContentTabs
                         board={board}
                         boardsDictionary={boardsDictionary}
                         card={card}
+                        task={
+                            <DraftSpecPanel
+                                actions={
+                                    canDecide ? (
+                                        <ApproveSpecButton
+                                            boardsDictionary={boardsDictionary}
+                                            card={card}
+                                            isPending={
+                                                approveSpecMutation.isPending
+                                            }
+                                            onApprove={(target) =>
+                                                approveSpecMutation.mutate(
+                                                    target
+                                                )
+                                            }
+                                        />
+                                    ) : null
+                                }
+                                board={board}
+                                boardsDictionary={boardsDictionary}
+                                card={card}
+                            />
+                        }
                     />
                 </div>
+                <div className="min-w-0">{activity}</div>
             </div>
         </div>
     );

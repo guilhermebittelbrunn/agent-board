@@ -10,7 +10,7 @@ import { Header } from "@/shared/components/ui/Header";
 import { PageHeader } from "@/shared/components/ui/PageHeader";
 import { useListRunners } from "@/shared/hooks/useListRunners";
 import { COMMON_ROUTES } from "../../../../../paths";
-import { activityLinkFor } from "../../../(components)/activityLinkFor";
+import { BoardSearchTrigger } from "../../../(components)/BoardSearchTrigger";
 import { BoardSectionNav } from "../../../(components)/BoardSectionNav";
 import { DiscoveryHistory } from "../../../(components)/DiscoveryHistory";
 import { NewDiscoveryForm } from "../../../(components)/NewDiscoveryForm";
@@ -56,27 +56,25 @@ export function BoardDiscoveriesClient() {
                         href: routes.boards.list.url,
                     },
                 ]}
+                center={
+                    <BoardSectionNav
+                        active="discoveries"
+                        board={board}
+                        boardId={id}
+                        boardsDictionary={boardsDictionary}
+                    />
+                }
                 page={board?.name ?? copy.title}
+                sideElement={
+                    <BoardSearchTrigger
+                        boardsDictionary={boardsDictionary}
+                        compact
+                    />
+                }
             />
             <Container
                 header={
                     <div className="flex flex-col gap-4">
-                        <BoardSectionNav
-                            active="discoveries"
-                            boardsDictionary={boardsDictionary}
-                            links={{
-                                board: routes.boards.detail(id).url,
-                                cycles: routes.boards.cycles(id).url,
-                                discoveries: routes.boards.discoveries(id).url,
-                                settings: routes.boards.settings(id).url,
-                                members: routes.boards.members(id).url,
-                                credentials: routes.boards.credentials(id).url,
-                                activity: activityLinkFor(
-                                    board,
-                                    routes.boards.activity(id).url
-                                ),
-                            }}
-                        />
                         <PageHeader
                             description={copy.subtitle}
                             title={copy.title}

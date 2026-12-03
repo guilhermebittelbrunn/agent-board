@@ -103,8 +103,8 @@ gera.
 ### 5. GitHub App do board
 
 - [x] GitHub App criado na conta ou organização dona dos repositórios (Settings → Developer settings → GitHub Apps → New GitHub App). É um App próprio do board, separado do Claude GitHub App
-- [x] Permissões de repositório: Metadata (read), Contents (read), Pull requests (read & write), Issues (read), Checks (read)
-- [ ] Subir **Contents** de `Read` para `Read and write` (Permissions & events → Repository permissions). O
+- [x] Permissões de repositório: Metadata (read), Contents (read & write), Pull requests (read & write), Issues (read), Checks (read)
+- [x] Subir **Contents** de `Read` para `Read and write` (Permissions & events → Repository permissions). O
   merge e o "Atualizar com a base" da PR dependem dela. Cada instalação tem de aceitar a permissão nova
   (Settings → Applications → Installed GitHub Apps → Review request); até lá os dois respondem
   `GITHUB_APP_PERMISSION_MISSING`. Risco e mitigação (instalação repositório a repositório, proteção na
@@ -112,7 +112,7 @@ gera.
 - [ ] Conferir que o token de instalação aceita a mutation GraphQL `markPullRequestReadyForReview` com
   `Pull requests: write` (a documentação do GitHub diz que sim; não medido)
 - [x] Nenhum evento extra marcado. O `installation_repositories` chega a todo GitHub App sem precisar assinar
-- [ ] Conferir no App (Permissions & events → Repository permissions) que `Pull requests` está mesmo em
+- [x] Conferir no App (Permissions & events → Repository permissions) que `Pull requests` está mesmo em
   `Read and write`. O item acima foi marcado antes de existir código que escrevesse no GitHub; até a
   `pr-flow`, nada mediu. Se precisar mudar, cada instalação tem de aceitar a permissão nova (a conta dona
   recebe o pedido em Settings → Applications → Installed GitHub Apps → Review request); até lá o card mostra
@@ -179,10 +179,14 @@ para o log.
 Sem a chave, o limite de requisições é um no-op explícito e a API avisa uma vez no boot. Detalhe em
 [`SECURITY.md`](SECURITY.md#limite-de-requisições).
 
-### 7. Branch protection na `main`
+### 7. Branch protection na `main` e na `production`
 
 - [x] Exigir os checks `verify`, `e2e`, `secrets` e `audit` do CI antes do merge
 - [x] Ligar, em Settings → Code security, Dependabot alerts, Dependabot security updates, secret scanning e push protection
+- [x] Criar a branch `production` a partir da `main` e incluí-la no mesmo ruleset da `main`
+- [x] Na Vercel, trocar a branch de produção dos dois projetos de `main` para `production`. Enquanto isso não
+  acontecer, nada vai ao ar: os `vercel.json` desligam o deploy de qualquer outra branch (ver
+  [`SETUP.md`](SETUP.md#urls-entre-os-apps))
 
 O CI sinaliza e não bloqueia enquanto a proteção não existir. O `e2e` só aparece na busca do ruleset depois
 de rodar numa PR, e é pulado (o que conta como sucesso) em PR que só mexe em documentação. O modo board
@@ -253,11 +257,21 @@ Referências: [PITR](https://docs.cloud.google.com/firestore/native/docs/pitr) e
 
 ### 12. Cloud Storage — só se for usar upload de arquivo
 
-- [ ] Storage ativado no projeto (exige plano **Blaze**, ou seja, cartão)
-- [ ] `FIREBASE_STORAGE_BUCKET` (`apps/api`) e `NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET` (`apps/app`) com o mesmo valor, local **e** na Vercel
-- [ ] `roles/storage.objectAdmin` concedido à service account
-- [ ] `storage.rules` publicado
-- [ ] Verificado que o objeto **não** abre sem assinatura
+- [x] Storage ativado no projeto (exige plano **Blaze**, ou seja, cartão). O `agent-board-prod-uluz` está no
+  Blaze pela mesma conta de faturamento do `next-boilerplate-prod`, com alerta de orçamento de R$ 10. O
+  bucket é `agent-board-prod-uluz.firebasestorage.app`, em `us-east1`.
+- [x] `FIREBASE_STORAGE_BUCKET` (`apps/api`) e `NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET` (`apps/app`) com o mesmo
+  valor na Vercel (Production). Só valem a partir do próximo deploy da `production`: a variável
+  `NEXT_PUBLIC_` entra no build. O ambiente local continua no emulador.
+- [x] Permissão da service account no bucket: a `firebase-adminsdk-fbsvc@…` já herda do projeto o papel
+  `roles/storage.admin`, que cobre o `roles/storage.objectAdmin`. Não foi preciso binding novo.
+- [x] Regras publicadas: o modo produção do console já grava `allow read, write: if false`, a mesma regra do
+  `storage.rules`. O próximo `deploy --only storage` só troca os comentários.
+- [x] Verificado que o objeto **não** abre sem assinatura: 403 em `storage.googleapis.com` e em
+  `firebasestorage.googleapis.com`, tanto na listagem quanto no objeto.
+
+Com o Blaze, o Firestore deixa de travar na cota gratuita (50 mil leituras e 20 mil gravações por dia) e
+passa a cobrar o excedente. O alerta de orçamento só avisa por e-mail; não corta nada.
 
 Sem as variáveis, o app sobe, `POST /files` responde `503 STORAGE_NOT_CONFIGURED` e os formulários mantêm o
 campo de URL de imagem. A franquia gratuita do Cloud Storage só existe em `us-central1`, `us-east1` e
@@ -541,6 +555,34 @@ Nenhuma leitura fica mais cara, porque a consulta é por id.
 aparece como ativa (o Firestore leva um tempo para criá-la). Uma semana depois da primeira entrega de PR em produção,
 a coleção não deve ter documento com `expiresAt` mais de um dia no passado: o Firestore costuma apagar o documento
 vencido em até 24 horas, sem garantia de prazo.
+
+---
+
+### Sandbox das sessões do runner (spec `runner-sandbox`, 2026-12-03)
+
+- [ ] API em produção antes de qualquer runner atualizado
+- [ ] `bubblewrap` e `socat` nas máquinas Linux com runner de board com sandbox
+- [ ] Claude Code 2.1.285 ou mais novo nas máquinas com runner de board com sandbox
+- [ ] Uma etapa de `/develop` real com `sandbox.enabled: true` terminando com sucesso
+
+**O que fazer:** publicar a API primeiro e só depois rodar `pnpm --filter runner install-bin` em cada máquina. Em
+toda máquina Linux que vá rodar etapas de um board com sandbox, `apt-get install bubblewrap socat` (no macOS não
+precisa de nada). Depois ligar `sandbox.enabled: true` no `.kanban/board.yml` do board, recarregar a configuração e
+rodar uma etapa de `/develop` comum.
+
+**Por quê:** a API antiga recusa com 400 o `runnerExit` e o `exit` `sandbox_unavailable`, e o card ficaria
+"rodando" até o prazo. Sem `bwrap` e `socat`, o runner recusa a etapa de um board com sandbox. A etapa real mede o
+que os testes não medem: `git commit` e `git push` dentro do sandbox, o `gh` como helper de credencial, o
+`agent-board-upload` e o `pnpm` da sessão.
+
+**O que acontece sem isso:** boards sem o bloco `sandbox` funcionam como antes. Num board com sandbox, a máquina sem
+o pré-requisito fecha a etapa com o motivo "Esta máquina não roda o sandbox que o board pede", sem nova tentativa.
+Num Claude Code anterior à 2.1.285, o `.claude/settings.json` do repositório ainda consegue afrouxar o sandbox
+(`excludedCommands`, `allowWrite`, `allowedDomains`), e o runner não confere a versão.
+
+**Como verificar:** a linha do tempo do card mostra "Sessão com sandbox." e a etapa fecha com `success`. Se o
+`git push` falhar com erro de credencial, a correção prevista é `excludedCommands: ["git push *"]` no bloco que o
+runner escreve.
 
 ---
 

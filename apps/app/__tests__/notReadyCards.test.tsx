@@ -120,7 +120,7 @@ describe("NotReadyCards", () => {
         const button = screen.getByRole("button", {
             name: "Aprovar Avisos de ciclo",
         });
-        const reason = screen.getByText("Depende de open (proposed)");
+        const reason = screen.getByText("Depende de open (Proposta)");
 
         expect((button as HTMLButtonElement).disabled).toBe(true);
         expect(button.getAttribute("aria-describedby")).toBe(reason.id);
@@ -130,21 +130,21 @@ describe("NotReadyCards", () => {
         renderList([deferred]);
 
         expect(screen.queryByRole("button", { name: APPROVE_NAME })).toBeNull();
-        expect(screen.getByText("Bloqueada: status deferred")).toBeTruthy();
+        expect(screen.getByText("Bloqueada: status Adiada")).toBeTruthy();
     });
 
     it("shows no button without permission, but keeps the reason", () => {
         renderList([open, waiting], { canApprove: false });
 
         expect(screen.queryByRole("button", { name: APPROVE_NAME })).toBeNull();
-        expect(screen.getByText("Depende de open (proposed)")).toBeTruthy();
+        expect(screen.getByText("Depende de open (Proposta)")).toBeTruthy();
     });
 
     it("starts the delivered group closed, with its count visible", () => {
         renderList([delivered]);
 
         const trigger = screen.getByRole("button", { name: DELIVERED_TITLE });
-        expect(within(trigger).getByText("1 spec")).toBeTruthy();
+        expect(within(trigger).getByText("1 tarefa")).toBeTruthy();
         expect(screen.queryByText("Fork enxuto")).toBeNull();
 
         fireEvent.click(trigger);

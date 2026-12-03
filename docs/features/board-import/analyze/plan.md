@@ -1,6 +1,6 @@
 # Plano: criar board importando um repositório
 
-Spec de origem: [`specs/features/board-import.md`](../../../../specs/features/board-import.md) (status
+Spec de origem: [`specs/features/board-import.md`](../spec.md) (status
 `proposed`; executada no `/cycle` a pedido do usuário, sem aprovação formal). Depende de
 `github-app-integration` e `github-sign-in`, as duas implementadas no working tree e ainda sem commit.
 

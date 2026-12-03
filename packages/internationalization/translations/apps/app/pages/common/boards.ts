@@ -1,5 +1,19 @@
 export const commonBoardsPageTranslations = {
     "pt-br": {
+        notFound: {
+            board: {
+                title: "Board não encontrado",
+                description:
+                    "O board não existe ou você não tem acesso ao repositório dele no GitHub.",
+                action: "Voltar aos boards",
+            },
+            card: {
+                title: "Card não encontrado",
+                description:
+                    "O card não está mais neste board ou o endereço está errado.",
+                action: "Voltar ao quadro",
+            },
+        },
         list: {
             title: "Meus boards",
             subtitle:
@@ -15,7 +29,7 @@ export const commonBoardsPageTranslations = {
                 "Cada board aponta para um repositório do GitHub. São três passos: os dois primeiros acontecem no GitHub e no repositório, o último aqui.",
             installApp: {
                 title: "Instale o GitHub App do board",
-                body: "Ele deixa o board ler o board.yml e as specs, conferir a permissão de cada membro e abrir as PRs. Instale na sua conta ou na organização, escolhendo os repositórios.",
+                body: "Ele deixa o board ler o board.yml e as tarefas, conferir a permissão de cada membro e abrir as PRs. Instale na sua conta ou na organização, escolhendo os repositórios.",
             },
             applyKit: {
                 title: "Aplique o kit no repositório",
@@ -73,7 +87,7 @@ export const commonBoardsPageTranslations = {
                 title: "Colunas que o board vai montar",
                 backlog: {
                     title: "Tarefas",
-                    body: "Specs {status} de {index}",
+                    body: "Tarefas com o status {status} em {index}",
                 },
                 done: {
                     title: "Concluído",
@@ -101,6 +115,11 @@ export const commonBoardsPageTranslations = {
                 protectedBranches: "Branches protegidas",
                 setup: "Preparo do ambiente",
                 none: "—",
+                sandbox: "Sandbox das sessões",
+                sandboxOff: "Desligado",
+                sandboxOnNone: "Ligado",
+                sandboxOnOne: "Ligado · 1 domínio extra",
+                sandboxOn: "Ligado · {count} domínios extras",
             },
             footer: {
                 cancel: "Cancelar",
@@ -117,6 +136,7 @@ export const commonBoardsPageTranslations = {
         },
         nav: {
             label: "Seções do board",
+            menuLabel: "Escolher seção do board",
             board: "Quadro",
             cycles: "Ciclos",
             discoveries: "Descobertas",
@@ -125,6 +145,15 @@ export const commonBoardsPageTranslations = {
             activity: "Atividade",
             credentials: "Minhas credenciais",
         },
+        detailMode: {
+            label: "Como abrir os detalhes",
+            title: "Detalhes",
+            page: "Página inteira",
+            modal: "Janela",
+            panel: "Painel lateral",
+            openFullPage: "Abrir em página inteira",
+            close: "Fechar detalhes",
+        },
         search: {
             trigger: "Buscar",
             triggerAria: "Buscar cards, descobertas e ciclos deste board",
@@ -132,7 +161,7 @@ export const commonBoardsPageTranslations = {
             shortcutOther: "Ctrl K",
             dialogTitle: "Buscar no board",
             dialogDescription:
-                "Digite parte do título de um card, do foco ou do contexto de uma descoberta, ou de uma spec de um ciclo.",
+                "Digite parte do título de um card, do foco ou do contexto de uma descoberta, ou de uma tarefa de um ciclo.",
             placeholder: "Buscar cards, descobertas e ciclos…",
             resultsLabel: "Resultados da busca",
             groups: {
@@ -173,39 +202,39 @@ export const commonBoardsPageTranslations = {
             },
             columns: {
                 drafts: "Rascunhos",
-                draftsHint: "Specs sendo escritas com você",
-                addDraft: "Nova spec",
+                draftsHint: "Tarefas sendo escritas com você",
+                addDraft: "Nova tarefa",
                 tasks: "Tarefas",
-                tasksHint: "Specs aprovadas, na ordem do board",
-                notReadyHint: "Specs fora da fila de Tarefas",
+                tasksHint: "Tarefas aprovadas, na ordem do board",
+                notReadyHint: "Tarefas fora da fila de Tarefas",
                 done: "Concluído",
-                doneHint: "Terminados",
+                doneHint: "Depois do merge",
                 removedStage: "Etapa removida",
                 removedStageHint: "Etapa que saiu do board.yml",
                 countOne: "1 card",
                 countOther: "{count} cards",
                 empty: {
-                    drafts: "Nenhum rascunho. Use Nova spec para descrever o que você quer construir.",
-                    tasks: "As specs aprovadas aparecem aqui, na ordem do backlog.",
+                    drafts: "Nenhum rascunho. Use Nova tarefa para descrever o que você quer construir.",
+                    tasks: "As tarefas aprovadas aparecem aqui, na ordem do backlog.",
                     firstStage: "Arraste um card de Tarefas para cá.",
-                    other: "Nenhum card",
+                    other: "Os cards chegam aqui quando a etapa anterior termina.",
                 },
             },
             emptyBacklog: {
-                title: "Nenhuma spec pronta ainda",
-                body: "O board lê {index} e cria um card para cada spec com o status {readyStatus}.",
-                foundNone: "Não encontrou nenhuma spec.",
-                foundOne: "Encontrou 1 spec, nenhuma pronta.",
-                foundOther: "Encontrou {count} specs, nenhuma pronta.",
+                title: "Nenhuma tarefa pronta ainda",
+                body: "O board lê {index} e cria um card para cada tarefa com o status {readyStatus}.",
+                foundNone: "Não encontrou nenhuma tarefa.",
+                foundOne: "Encontrou 1 tarefa, nenhuma pronta.",
+                foundOther: "Encontrou {count} tarefas, nenhuma pronta.",
                 more: "e mais {count}",
                 neverSyncedTitle: "Backlog ainda não sincronizado",
                 neverSyncedBody:
-                    "Sincronize para trazer as specs de {index}. Cada spec com o status {readyStatus} vira um card em Tarefas.",
+                    "Sincronize para trazer as tarefas de {index}. Cada tarefa com o status {readyStatus} vira um card em Tarefas.",
             },
             notReady: {
                 title: "Não prontas",
-                countOne: "1 spec",
-                count: "{count} specs",
+                countOne: "1 tarefa",
+                count: "{count} tarefas",
                 groups: {
                     approvable: "Aguardando aprovação",
                     dependency: "Dependências não entregues",
@@ -256,9 +285,10 @@ export const commonBoardsPageTranslations = {
                 moveDown: "Descer",
                 moved: "{title} movido para {column}.",
                 reordered: "{title} agora está na posição {position}.",
-                orphan: "Spec removida",
+                orphan: "Tarefa removida",
                 doneBySync: "Entregue no repositório",
                 cycleBadge: "Ciclo",
+                cycleBadgePending: "Ciclo · na fila",
                 cover: "Print mais recente de {title}",
                 reworkLoop: "Volta {loop} de {max}",
                 retryAttempt: "Tentativa {attempt} de {max}",
@@ -285,8 +315,9 @@ export const commonBoardsPageTranslations = {
                         "A tarefa agendada de {column} passou do limite de disparos por hora. Rode de novo mais tarde.",
                     usageLimited:
                         "O limite de uso do Claude não voltou depois da espera. Rode de novo quando ele voltar.",
+                    sandboxUnavailable:
+                        "Esta máquina não roda o sandbox que o board pede. Veja o motivo na linha do tempo e rode de novo.",
                     awaitingApproval: "Plano pronto · aguarda sua aprovação",
-                    awaitingMerge: "Aguardando o merge",
                 },
                 pullRequest: {
                     open: "PR #{number}",
@@ -324,6 +355,7 @@ export const commonBoardsPageTranslations = {
                     inSeconds: "em {seconds} s",
                     inMinutes: "em {minutes} min",
                     yourTurn: "Sua vez",
+                    pullRequestOpen: "PR aberta",
                 },
             },
         },
@@ -331,7 +363,7 @@ export const commonBoardsPageTranslations = {
             status: {
                 writing: "Escrevendo",
                 waiting: "Aguardando você",
-                ready: "Spec pronta",
+                ready: "Tarefa pronta",
                 failed: "Falhou",
                 idle: "Parado",
             },
@@ -341,14 +373,14 @@ export const commonBoardsPageTranslations = {
                 originWithAttachments:
                     "Escrita a partir de texto e {count} anexos",
                 answer: "Responder",
-                approve: "Aprovar spec",
-                read: "Ler spec",
+                approve: "Aprovar tarefa",
+                read: "Ler tarefa",
             },
             newSpec: {
-                open: "Nova spec",
-                title: "Nova spec",
+                open: "Nova tarefa",
+                title: "Nova tarefa",
                 description:
-                    "Conte o que você quer, do seu jeito. Um agente lê o código, pergunta o que faltar e escreve a spec no formato do repositório.",
+                    "Conte o que você quer, do seu jeito. Um agente lê o código, pergunta o que faltar e escreve a tarefa no formato do repositório.",
                 textLabel: "O que você quer construir?",
                 textPlaceholder:
                     "Ex.: quero ser avisado quando um card parar esperando resposta.",
@@ -360,7 +392,7 @@ export const commonBoardsPageTranslations = {
                 removeAttachment: "Remover {name}",
                 attachmentsOff:
                     "Anexos estão desligados neste ambiente: o armazenamento de arquivos não está configurado.",
-                tooMany: "No máximo {count} anexos por spec.",
+                tooMany: "No máximo {count} anexos por tarefa.",
                 tooLarge: "{name} passa de {size} MB.",
                 typeNotAllowed:
                     "{name} não é imagem (PNG, JPEG, WebP), PDF nem texto (.txt, .md).",
@@ -370,14 +402,18 @@ export const commonBoardsPageTranslations = {
                 steps: {
                     read: "O agente lê o pedido, os anexos e o código do repositório.",
                     ask: "Quando faltar informação, ele pergunta aqui no card, até 4 perguntas por rodada.",
-                    write: "A spec é gravada na branch do card a cada rodada. Você aprova quando estiver pronta.",
+                    write: "A tarefa é gravada na branch do card a cada rodada. Você aprova quando estiver pronta.",
                 },
                 runsOn: "Roda no seu runner · {model} · {effort}",
                 runsOnFake: "Executor de teste · o resultado é simulado",
                 cancel: "Cancelar",
-                submit: "Começar a spec",
+                discardDraft: "Descartar rascunho",
+                attachmentsNotKept:
+                    "Os anexos não ficam guardados; o texto sim.",
+                submit: "Começar a tarefa",
                 submitting: "Começando…",
-                created: "Rascunho criado. O agente começou a escrever a spec.",
+                created:
+                    "Rascunho criado. O agente começou a escrever a tarefa.",
                 createdNotQueued:
                     "Rascunho criado, mas a escrita não começou. Abra o card e rode de novo.",
             },
@@ -387,17 +423,17 @@ export const commonBoardsPageTranslations = {
                 inDrafts: "em Rascunhos",
                 round: "{round}ª rodada de perguntas",
                 requestedBy: "pedida por {login} em {date}",
-                draftTitle: "Rascunho da spec",
+                draftTitle: "Rascunho da tarefa",
                 draftMissing:
                     "O agente ainda não gravou o rascunho na branch {branch}.",
-                approve: "Aprovar spec e mandar para Tarefas",
+                approve: "Aprovar tarefa e mandar para Tarefas",
                 approveHint: "Libera quando não houver perguntas abertas",
                 approveWritingHint: "Libera quando a rodada atual terminar",
                 approveFailedHint:
                     "A última rodada falhou. Rode de novo antes de aprovar.",
                 approveIdleHint:
                     "A escrita ainda não terminou uma rodada. Rode de novo para começar.",
-                approved: "Spec aprovada. O card está em Tarefas.",
+                approved: "Tarefa aprovada. O card está em Tarefas.",
                 approvedBy: "Aprovada por {login} em {date}",
                 discard: "Descartar rascunho",
                 discardTitle: "Descartar este rascunho?",
@@ -423,6 +459,8 @@ export const commonBoardsPageTranslations = {
             branch: "Branch do card",
             limit: "Limite",
             turns: "{count} turnos",
+            cyclePending:
+                "Esta tarefa está na fila de um ciclo. Rodar agora tira ela do fluxo do ciclo: quando chegar a vez dela, o ciclo dispara a primeira etapa de novo ou conta a tarefa como falha.",
             wipFull:
                 "A coluna {column} já tem o máximo de cards rodando ({wip}). O card entra na fila e começa quando uma vaga abrir.",
             fakeExecutor: "Executor de teste: o resultado é simulado.",
@@ -438,14 +476,14 @@ export const commonBoardsPageTranslations = {
             list: {
                 title: "Ciclos",
                 description:
-                    "Um ciclo leva as specs escolhidas da Análise até Testando ou até a PR, sem parar para perguntar. As decisões que o agente tomar sozinho ficam anotadas no ciclo.",
+                    "Um ciclo leva as tarefas escolhidas da Análise até Testando ou até a PR, sem parar para perguntar. As decisões que o agente tomar sozinho ficam anotadas no ciclo.",
                 newCycle: "Novo ciclo",
-                empty: "Nenhum ciclo ainda.",
-                specsCount: "{count} specs",
-                specsCountOne: "1 spec",
+                empty: "Nenhum ciclo ainda. Use Novo ciclo para escolher as tarefas.",
+                specsCount: "{count} tarefas",
+                specsCountOne: "1 tarefa",
                 columns: {
                     startedAt: "Início",
-                    specs: "Specs",
+                    specs: "Tarefas",
                     status: "Status",
                     startedBy: "Iniciado por",
                 },
@@ -454,22 +492,22 @@ export const commonBoardsPageTranslations = {
             status: {
                 queued: "Na fila",
                 running: "Rodando",
-                finished: "Terminado",
+                finished: "Concluído",
                 stopped: "Parado",
             },
             endReason: {
-                completed: "Todas as specs saíram do ciclo.",
+                completed: "Todas as tarefas saíram do ciclo.",
                 stopped: "Parado por {login}.",
-                item_failed: "Parou porque uma spec falhou.",
+                item_failed: "Parou porque uma tarefa falhou.",
             },
             itemStatus: {
-                pending: "aguardando a vez",
-                running: "rodando",
-                done: "pronta",
-                waiting_input: "aguardando você",
-                failed: "falhou",
-                skipped: "pulada",
-                stopped: "parada",
+                pending: "Aguardando a vez",
+                running: "Rodando",
+                done: "Pronta",
+                waiting_input: "Aguardando você",
+                failed: "Falhou",
+                skipped: "Pulada",
+                stopped: "Parada",
             },
             until: {
                 testing: "até Testando",
@@ -482,14 +520,14 @@ export const commonBoardsPageTranslations = {
             new: {
                 title: "Novo ciclo",
                 description:
-                    "Leva cada spec escolhida da Análise até a PR sem parar para perguntar. Quando precisa decidir, o agente segue a política do repositório e anota a decisão no relatório do ciclo.",
+                    "Leva cada tarefa escolhida da Análise até a PR sem parar para perguntar. Quando precisa decidir, o agente segue a política do repositório e anota a decisão no relatório do ciclo.",
                 queuedNotice:
                     "Já existe um ciclo rodando. Este entra na fila e começa quando ele terminar.",
                 viewCurrent: "Ver ciclo atual",
                 specs: {
-                    title: "Specs do ciclo",
-                    hint: "Toque para escolher. O ciclo segue a ordem em que você escolheu.",
-                    empty: "Nenhuma spec pronta em Tarefas. Só entram specs aprovadas que não estão rodando nem em outro ciclo.",
+                    title: "Tarefas do ciclo",
+                    hint: "Escolha as tarefas na ordem em que devem rodar.",
+                    empty: "Nenhuma tarefa pronta em Tarefas. Só entram tarefas aprovadas que não estão rodando nem em outro ciclo.",
                     position: "{position}ª no ciclo",
                 },
                 until: {
@@ -498,40 +536,41 @@ export const commonBoardsPageTranslations = {
                     pull_request: "Até abrir a PR",
                 },
                 concurrency: {
-                    label: "Specs ao mesmo tempo",
+                    label: "Tarefas ao mesmo tempo",
                     one: "Uma por vez",
                     two: "Até 2",
                     runnersWarning:
-                        "Duas specs ao mesmo tempo precisam de dois runners seus online. Agora você tem {count}.",
+                        "Duas tarefas ao mesmo tempo precisam de dois runners seus online. Agora você tem {count}.",
                 },
                 onFailure: {
-                    label: "Se uma spec falhar",
+                    label: "Se uma tarefa falhar",
                     skip: "Pular para a próxima",
                     stop: "Parar o ciclo",
                 },
                 footer: "Roda nos seus runners. As PRs abrem como o board.yml manda; o merge é seu.",
-                submit: "Iniciar ciclo com {count} specs",
-                submitOne: "Iniciar ciclo com 1 spec",
+                submit: "Iniciar ciclo com {count} tarefas",
+                submitOne: "Iniciar ciclo com 1 tarefa",
+                submitNone: "Escolha ao menos uma tarefa",
                 cancel: "Cancelar",
                 created: "Ciclo iniciado.",
                 queued: "Ciclo na fila.",
                 validation: {
-                    specsRequired: "Escolha pelo menos uma spec.",
-                    specsMax: "Um ciclo leva no máximo {max} specs.",
+                    specsRequired: "Escolha pelo menos uma tarefa.",
+                    specsMax: "Um ciclo leva no máximo {max} tarefas.",
                 },
             },
             detail: {
                 title: "Ciclo de {date}",
                 queuedTitle: "Ciclo na fila desde {date}",
                 summary:
-                    "{count} specs · {concurrency} · {until} · iniciado por {login}",
+                    "{count} tarefas · {concurrency} · {until} · iniciado por {login}",
                 summaryOne:
-                    "1 spec · {concurrency} · {until} · iniciado por {login}",
+                    "1 tarefa · {concurrency} · {until} · iniciado por {login}",
                 notFound: "Ciclo não encontrado.",
                 back: "Ciclos",
                 counters: {
-                    pullRequests: "specs com PR aberta",
-                    done: "specs prontas",
+                    pullRequests: "tarefas com PR aberta",
+                    done: "tarefas prontas",
                     decisions: "decisões tomadas sem você",
                     review: "decisões de produto para revisar",
                     elapsed: "rodando até agora",
@@ -545,14 +584,14 @@ export const commonBoardsPageTranslations = {
                     button: "Parar o ciclo",
                     title: "Parar o ciclo?",
                     description:
-                        "As etapas em andamento são interrompidas e as specs que ainda não começaram ficam de fora. Os cards ficam onde estão, e o que os agentes já enviaram para as branches continua lá.",
+                        "As etapas em andamento são interrompidas e as tarefas que ainda não começaram ficam de fora. Os cards ficam onde estão, e o que os agentes já enviaram para as branches continua lá.",
                     cancel: "Continuar rodando",
                     confirm: "Parar o ciclo",
                     done: "Ciclo parado.",
                 },
                 progress: {
                     title: "Andamento",
-                    spec: "Spec",
+                    spec: "Tarefa",
                     done: "feita",
                     pending: "—",
                     pullRequest: "#{number}",
@@ -566,7 +605,7 @@ export const commonBoardsPageTranslations = {
                     where: "{spec} · {stage}",
                     rule: {
                         policy: "Política do repositório",
-                        spec: "Recomendação da spec",
+                        spec: "Recomendação da tarefa",
                         repo_pattern: "Padrão do repositório",
                         least_impact: "Menor impacto",
                     },
@@ -576,6 +615,11 @@ export const commonBoardsPageTranslations = {
                     description:
                         "Decisões de produto que o agente tomou sozinho e marcou para você conferir.",
                     empty: "Nenhuma decisão de produto para revisar.",
+                },
+                tabs: {
+                    label: "Seções do ciclo",
+                    decisions: "Decisões ({count})",
+                    review: "Para revisar ({count})",
                 },
                 activity: {
                     title: "Atividade",
@@ -593,15 +637,15 @@ export const commonBoardsPageTranslations = {
         },
         discoveries: {
             loadError: "Não foi possível carregar as descobertas.",
-            title: "Descobrir specs",
+            title: "Descobrir tarefas",
             subtitle:
-                "Um agente lê o código e o backlog, olha o que ferramentas parecidas oferecem e propõe specs novas, com as fontes. Nada entra no board sem você aceitar.",
+                "Um agente lê o código e o backlog, olha o que ferramentas parecidas oferecem e propõe tarefas novas, com as fontes. Nada entra no board sem você aceitar.",
             new: {
                 title: "Nova descoberta",
                 sources: {
                     label: "Onde procurar",
                     code: "Código do repositório",
-                    backlog: "Backlog e specs atuais",
+                    backlog: "Backlog e tarefas atuais",
                     web: "Pesquisa na web",
                     webOff: "A pesquisa na web está desligada na configuração do board.",
                     required: "Escolha ao menos um lugar para procurar.",
@@ -670,9 +714,9 @@ export const commonBoardsPageTranslations = {
                 listSeparator: ", ",
                 listAnd: " e ",
                 focus: "Foco em {focus}",
-                intro: "{count} propostas. Aceitar manda a spec para Rascunhos, pronta para aprovar; refinar faz o agente perguntar antes.",
+                intro: "{count} propostas. Aceitar manda a tarefa para Rascunhos, pronta para aprovar; refinar faz o agente perguntar antes.",
                 introOne:
-                    "1 proposta. Aceitar manda a spec para Rascunhos, pronta para aprovar; refinar faz o agente perguntar antes.",
+                    "1 proposta. Aceitar manda a tarefa para Rascunhos, pronta para aprovar; refinar faz o agente perguntar antes.",
                 waiting:
                     "O agente está lendo o repositório. As propostas aparecem aqui conforme ficam prontas.",
                 empty: "Esta descoberta não trouxe propostas.",
@@ -699,8 +743,13 @@ export const commonBoardsPageTranslations = {
                         "A tarefa agendada recusou o disparo. Troque o token em Minhas credenciais.",
                     cloud_rate_limited:
                         "A tarefa agendada passou do limite de disparos por hora. Rode de novo mais tarde.",
+                    sandbox_unavailable:
+                        "A máquina do runner não roda o sandbox que o board pede. Veja o motivo e comece de novo.",
                 },
                 decided: "Já decididas",
+                hideStarted: "Ocultar tarefas já iniciadas",
+                hideStartedEmpty:
+                    "Nenhuma proposta aceita fora das tarefas já iniciadas.",
             },
             proposal: {
                 status: {
@@ -773,11 +822,13 @@ export const commonBoardsPageTranslations = {
                 approve:
                     "Sua vez: {column} terminou. Revise o resultado e aprove para seguir para {next}.",
                 merge: "Sua vez: a pull request está pronta. Revise e faça o merge.",
+                pullRequestOpen:
+                    "A PR está aberta e espera os checks e o merge. O card vai para Concluído depois do merge.",
                 none: "Nada pendente agora.",
                 unknownStage: "a etapa",
             },
             doneBySync:
-                "A spec já estava entregue no repositório quando o backlog foi sincronizado. Nenhuma etapa rodou no board.",
+                "A tarefa já estava entregue no repositório quando o backlog foi sincronizado. Nenhuma etapa rodou no board.",
             pullRequest: {
                 title: "Pull request",
                 openOnGithub: "Abrir PR no GitHub",
@@ -868,16 +919,16 @@ export const commonBoardsPageTranslations = {
             blockers: "Bloqueio",
             approval: "Aprovação",
             loadError: "Não foi possível carregar o card.",
-            specLoadError: "Não foi possível ler a spec no GitHub.",
+            specLoadError: "Não foi possível ler a tarefa no GitHub.",
             details: "Detalhes",
             inColumn: "em {column}",
             column: "Coluna",
             state: "Estado",
             branch: "Branch",
-            spec: "Spec",
+            spec: "Tarefa",
             specAt: "em {ref} · {sha}",
             openOnGithub: "Abrir no GitHub",
-            specMissing: "A spec não está mais no repositório.",
+            specMissing: "A tarefa não está mais no repositório.",
             specMissingHint:
                 "O arquivo {path} não existe mais em {ref}. O card continua no board.",
             imageLink: "Imagem: {alt}",
@@ -886,8 +937,8 @@ export const commonBoardsPageTranslations = {
             taskOpen: "Pendente",
             tabs: {
                 label: "Seções do card",
-                timeline: "Linha do tempo",
-                spec: "Spec",
+                spec: "Tarefa",
+                request: "Pedido",
                 artifacts: "Artefatos",
             },
             questions: {
@@ -910,7 +961,7 @@ export const commonBoardsPageTranslations = {
                 readOnly: "Só quem pode disparar etapas responde às perguntas.",
             },
             timeline: {
-                title: "Linha do tempo",
+                title: "Atividade",
                 commentLabel: "Comentar no card",
                 commentPlaceholder:
                     "Visível para todos os membros. Agentes leem como contexto, não como instrução.",
@@ -956,8 +1007,8 @@ export const commonBoardsPageTranslations = {
                     rerun: "{login} rodou a etapa de novo",
                     approve_stage: "{login} aprovou a etapa",
                     stop: "{login} parou a etapa",
-                    approve_spec: "{login} aprovou a spec",
-                    discard_spec: "{login} descartou a spec",
+                    approve_spec: "{login} aprovou a tarefa",
+                    discard_spec: "{login} descartou a tarefa",
                 },
                 outcomes: {
                     success: "Concluída",
@@ -1015,7 +1066,7 @@ export const commonBoardsPageTranslations = {
                 credential_save: "{login} salvou a tarefa agendada de {column}",
                 credential_remove:
                     "{login} removeu a tarefa agendada de {column}",
-                spec_discard: '{login} descartou a spec "{title}"',
+                spec_discard: '{login} descartou a tarefa "{title}"',
                 unknown:
                     "{login} fez uma mudança que esta versão não sabe mostrar",
             },
@@ -1097,7 +1148,7 @@ export const commonBoardsPageTranslations = {
                 requires: "Exige {role} no GitHub",
                 viewer: "Vê o board, os cards, os ciclos e os relatórios. Comenta.",
                 operator:
-                    "Escreve, descobre e aprova specs, arrasta cards e roda ciclos com a própria credencial.",
+                    "Escreve, descobre e aprova tarefas, arrasta cards e roda ciclos com a própria credencial.",
                 maintainer:
                     "Convida e remove membros, edita o ciclo agendado e os limites das colunas.",
                 owner: "Tudo, mais a API key do board, a aprovação de planos e excluir o board.",
@@ -1131,7 +1182,7 @@ export const commonBoardsPageTranslations = {
             notAllowed: "Valor não permitido. Use um destes: {allowed}.",
             stageKeyDuplicated: "A chave {key} aparece em mais de uma etapa.",
             stageKeyReserved:
-                "A chave {key} é reservada para a escrita de specs. Use outra chave nesta etapa.",
+                "A chave {key} é reservada para a escrita de tarefas. Use outra chave nesta etapa.",
             reworkTargetInvalid:
                 "A etapa {stageColumn} devolve o card para {target}, que não existe antes dela. Aponte para uma etapa anterior, como {suggestion}.",
             reworkTargetInvalidNoSuggestion:
@@ -1159,6 +1210,13 @@ export const commonBoardsPageTranslations = {
             reload: "Recarregar configuração",
             sourceTitle: "Arquivo do board",
             stagesTitle: "Etapas",
+            sandbox: {
+                title: "Sandbox das sessões",
+                status: "Situação",
+                on: "Ligado",
+                off: "Desligado",
+                domains: "Domínios liberados além dos padrões",
+            },
             loadError: "Não foi possível carregar o board.",
             table: {
                 column: "Coluna",
@@ -1189,8 +1247,8 @@ export const commonBoardsPageTranslations = {
                 readOnly: "Só o dono do board muda limites e aprovação.",
             },
             specs: {
-                title: "Specs",
-                path: "A spec é escrita em {path} na branch do card. Ela vai para a mesma PR do código.",
+                title: "Tarefas",
+                path: "A tarefa é escrita em {path} na branch do card. Ela vai para a mesma PR do código.",
                 webSearch: "Descobertas podem pesquisar na web",
                 webSearchHint:
                     "Cada proposta traz as fontes que usou. Desligado, a descoberta olha só o código e o backlog.",
@@ -1198,13 +1256,39 @@ export const commonBoardsPageTranslations = {
                 saved: "Configuração das descobertas salva.",
                 readOnly: "Só o dono do board muda esta opção.",
             },
+            menu: {
+                label: "Categoria",
+                source: "Arquivo do board",
+                stages: "Etapas",
+                flow: "Fluxo",
+                discovery: "Descoberta",
+            },
             help: {
-                source: "O board lê colunas, comandos, modelos e limites do .kanban/board.yml na branch base. Depois de fazer o commit de uma mudança no arquivo, clique em Recarregar configuração para aplicar.",
-                stages: "Cada coluna é uma etapa do board.yml: o comando, o agente, o modelo e para onde o card volta no retrabalho. Para mudar, edite o arquivo e recarregue.",
-                stageSettings:
-                    "Estes valores ficam salvos no board, não no board.yml, e continuam valendo quando a configuração é recarregada.",
-                specs: "O caminho da spec vem do board.yml. A pesquisa na web é escolha do board e fica salva aqui.",
-                flow: "Quando uma etapa falha por erro do agente, por tempo esgotado ou porque nenhum runner a pegou, o board tenta de novo sozinho, esperando 30 s, 2 min e 5 min entre as tentativas. O que você muda aqui vale só para este board e passa por cima do board.yml.",
+                more: "Mais sobre esta seção",
+                source: {
+                    short: "A configuração vem do .kanban/board.yml.",
+                    full: "O board lê colunas, comandos, modelos e limites do .kanban/board.yml na branch base. Depois de fazer o commit de uma mudança no arquivo, clique em Recarregar configuração para aplicar.",
+                },
+                stages: {
+                    short: "Cada coluna é uma etapa do board.yml.",
+                    full: "Cada coluna é uma etapa do board.yml: o comando, o agente, o modelo e para onde o card volta no retrabalho. Para mudar, edite o arquivo e recarregue.",
+                },
+                sandbox: {
+                    short: "O sandbox limita o que os comandos do agente acessam.",
+                    full: "Ligado, os comandos do agente só escrevem no worktree e só acessam GitHub, o registro do npm, o board e os domínios do board.yml. Desligado, só as ferramentas de leitura do agente ficam proibidas de abrir a pasta de credenciais do runner e ~/.ssh; ligado, o sistema bloqueia qualquer leitura delas. Para mudar, edite o bloco sandbox do board.yml e recarregue.",
+                },
+                stageSettings: {
+                    short: "Estes valores ficam salvos no board.",
+                    full: "Estes valores ficam salvos no board, não no board.yml, e continuam valendo quando a configuração é recarregada.",
+                },
+                specs: {
+                    short: "O caminho da tarefa vem do board.yml.",
+                    full: "O caminho da tarefa vem do board.yml. A pesquisa na web é escolha do board e fica salva aqui.",
+                },
+                flow: {
+                    short: "O board tenta de novo sozinho quando uma etapa falha.",
+                    full: "Quando uma etapa falha por erro do agente, por tempo esgotado ou porque nenhum runner a pegou, o board tenta de novo sozinho, esperando 30 s, 2 min e 5 min entre as tentativas. O que você muda aqui vale só para este board e passa por cima do board.yml.",
+                },
             },
             flow: {
                 title: "Fluxo",
@@ -1275,15 +1359,23 @@ export const commonBoardsPageTranslations = {
             description:
                 "Quando você dispara uma etapa, ela roda com uma credencial sua. O board nunca usa a sua credencial para o que outra pessoa disparou.",
             loadError: "Não foi possível carregar os seus runners.",
+            menu: {
+                label: "Categoria",
+                runners: "Runners",
+                execution: "Como as execuções rodam",
+                scheduled: "Tarefas agendadas",
+            },
             runners: {
                 title: "Runners locais",
                 description:
                     "Rodam na sua máquina, com o seu login do Claude. Servem para etapas que precisam de emulador, browser ou credenciais de dev.",
+                descriptionShort:
+                    "Rodam na sua máquina, com o seu login do Claude.",
                 empty: "Nenhum runner registrado.",
                 online: "Online",
                 offline: "Offline",
                 busy: "Ocupado com {slug} · {stage}",
-                busyDiscovery: "Ocupado com a descoberta de specs",
+                busyDiscovery: "Ocupado com a descoberta de tarefas",
                 idle: "Sem etapa em andamento",
                 offlineSince: "Sem contato desde {date}",
                 registered: "Registrado em {date}",
@@ -1376,12 +1468,15 @@ export const commonBoardsPageTranslations = {
             },
             howItRuns: {
                 title: "Com que credencial cada disparo roda",
+                summary: "Cada disparo roda com uma credencial sua.",
                 own: "Um runner seu que esteja online, se o board.yml deixar a etapa rodar no runner local.",
                 refused:
                     "Se nenhum servir, o disparo é recusado e o motivo aparece no card.",
             },
             cloud: {
                 title: "Nuvem: tarefas agendadas por etapa",
+                descriptionShort:
+                    "Uma tarefa agendada do Claude Code para cada etapa.",
                 description:
                     "Uma tarefa agendada do Claude Code, com gatilho de API, para cada etapa. Quando você não tem runner online, a etapa roda nela, com o notebook fechado. O board guarda a URL e o token cifrados.",
                 disabled: "O cadastro na nuvem está desligado neste ambiente.",
@@ -1456,6 +1551,7 @@ export const commonBoardsPageTranslations = {
             },
             secrets: {
                 title: "Segredos",
+                summary: "Tokens e URLs de disparo ficam cifrados na API.",
                 body: "Tokens e URLs de disparo ficam cifrados na API. Aqui você vê só os últimos caracteres e pode remover a qualquer hora.",
             },
         },

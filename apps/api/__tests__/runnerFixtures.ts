@@ -52,6 +52,7 @@ export const runFixture = (overrides: Partial<RunRecord> = {}): RunRecord => ({
     runnerId: null,
     claimedAt: null,
     runnerFinishedAt: null,
+    sandboxed: null,
     notBefore: null,
     createdAt: isoBefore(MINUTE_MS),
     updatedAt: isoBefore(HALF_MINUTE_MS),

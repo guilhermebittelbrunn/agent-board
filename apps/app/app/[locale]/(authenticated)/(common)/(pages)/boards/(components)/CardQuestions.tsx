@@ -1,10 +1,8 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import {
-    HookFormRadioGroup,
-    HookFormTextarea,
-} from "@repo/design-system/components/form/hookform";
+import { HookFormRadioGroup } from "@repo/design-system/components/form/hookform/hookformRadioGroup";
+import { HookFormTextarea } from "@repo/design-system/components/form/hookform/hookformTextarea";
 import { Badge } from "@repo/design-system/components/ui/badge";
 import { Button } from "@repo/design-system/components/ui/button";
 import { Card } from "@repo/design-system/components/ui/card";

@@ -16,7 +16,7 @@ import { runCard } from "./runCardFixtures";
 
 const boardsDictionary =
     globalTranslations["pt-br"].apps.app.pages.common.boards;
-const APPROVE = "Aprovar spec e mandar para Tarefas";
+const APPROVE = "Aprovar tarefa e mandar para Tarefas";
 
 const SUCCESSFUL_ROUND = {
     id: "run-1",

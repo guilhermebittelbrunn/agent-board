@@ -96,7 +96,20 @@ A descrição e os comentários quase sempre apontam para o material que **é a 
    configuração/upload que ainda não existe? Nunca conclua "é só refatorar" sem checar a infraestrutura
    de suporte.
 8. **Se a tarefa envolve UI nova ou reformulada**, considere acionar a skill `brainstorming` (design antes
-   de implementar) e registre a direção visual no plano. O fluxo a percorrer com `agent-browser` é
+   de implementar) e registre a direção visual no plano. Para desenhar a tela, use o `impeccable` com o
+   comando `shape` (planejar UX/UI antes do código, modo **Operate**) e o `hallmark` no escopo **App
+   screens**: o plano traz, por tela, a linha `Tela · <o objeto principal> · estados: carregando, vazio,
+   erro, cheio` e os componentes do `@repo/design-system` que ela reutiliza. A direção da
+   [`design-overhaul`](../../docs/features/design-overhaul/spec.md) é o sistema travado: nada de deal de
+   tema nem troca de paleta, fonte ou acento.
+   - **`ui-design`** — playbook `reference/operate.md` (produto e dashboard) para a forma de cada tela. A
+     busca de referências da Uizze (`find_ui_references`) é paga e opcional: sem o MCP, siga só os
+     playbooks e diga no plano que não houve referência visual.
+   - **`improve-animations`** — quando a tarefa toca motion (transição, popover, toast, drag, entrada de
+     lista) ou é de polimento visual: faça a auditoria de motion da área e traga as correções escolhidas
+     para o blueprint do `plan.md`, com curva, duração e arquivo. **Não** grave a pasta `plans/` que a
+     skill propõe; o plano da tarefa é o `analyze/plan.md`. Invoque com a pergunta concreta (a área a
+     auditar), porque sem argumento ela só responde a saudação inicial. O fluxo a percorrer com `agent-browser` é
    **encomendado** aqui (§8 do guia) e executado pelo `analista-qa` no `/test`; preveja nos critérios.
 
 ## Épicos (tarefas com subtarefas)

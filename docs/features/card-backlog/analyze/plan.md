@@ -1,6 +1,6 @@
 # Plano: cards a partir do backlog de specs e board com colunas
 
-Spec de origem: [`specs/features/card-backlog.md`](../../../../specs/features/card-backlog.md) (status `proposed`
+Spec de origem: [`specs/features/card-backlog.md`](../spec.md) (status `proposed`
 quando o `/cycle` a executou, a pedido do usuário). Depende de `board-import` e `board-members`, que estão no
 working tree sem commit, junto com `github-app-integration` e `github-sign-in`. Este plano parte do código como
 está no working tree em 2026-11-26.

@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { HookFormTextarea } from "@repo/design-system/components/form/hookform";
+import { HookFormTextarea } from "@repo/design-system/components/form/hookform/hookformTextarea";
 import { Button } from "@repo/design-system/components/ui/button";
 import {
     Empty,
@@ -33,8 +33,6 @@ type CardTimelineProps = {
     config: BoardConfig;
     links: SpecLinkBase;
     pendingEventId: string | null;
-    canComment: boolean;
-    onComment: (markdown: string) => Promise<unknown>;
     actions: CardEventActions;
     boardsDictionary: BoardsDictionary;
 };
@@ -75,7 +73,7 @@ function groupTitle(
     }
 }
 
-function CommentForm({
+export function CardCommentForm({
     onComment,
     timelineCopy,
 }: {
@@ -158,8 +156,6 @@ export function CardTimeline({
     config,
     links,
     pendingEventId,
-    canComment,
-    onComment,
     actions,
     boardsDictionary,
 }: CardTimelineProps) {
@@ -223,15 +219,5 @@ export function CardTimeline({
         });
     })();
 
-    return (
-        <div className="flex min-w-0 flex-col gap-8">
-            {canComment ? (
-                <CommentForm
-                    onComment={onComment}
-                    timelineCopy={timelineCopy}
-                />
-            ) : null}
-            {content}
-        </div>
-    );
+    return <div className="flex min-w-0 flex-col gap-6">{content}</div>;
 }

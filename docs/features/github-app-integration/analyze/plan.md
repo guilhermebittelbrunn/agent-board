@@ -1,6 +1,6 @@
 # Plano: integração com o GitHub App do board
 
-- **Spec:** [`specs/features/github-app-integration.md`](../../../../specs/features/github-app-integration.md) (`proposed`; executada a pedido explícito do usuário, sem aprovação formal)
+- **Spec:** [`specs/features/github-app-integration.md`](../spec.md) (`proposed`; executada a pedido explícito do usuário, sem aprovação formal)
 - **Fase do roadmap:** 1, item 2 ([`docs/board/ROADMAP.md`](../../../board/ROADMAP.md))
 - **Apps:** só `apps/api`, mais uma linha em `packages/shared` (escopo de log) e as traduções de `apiErrors` em `packages/internationalization`
 - **Rodada:** `/cycle` autônomo, tarefa 1 de 3. A tarefa 3 (`board-import`) consome o cliente definido aqui.
