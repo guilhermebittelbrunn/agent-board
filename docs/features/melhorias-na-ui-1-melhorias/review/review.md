@@ -146,3 +146,124 @@ Artefatos varridos: sem senha, token, chave ou e-mail de pessoa.
 - `docs(features): melhorias-na-ui-1-melhorias review`, com este arquivo e o `STATE.md`
 
 Os dois commits foram enviados para `origin/feat/melhorias-na-ui-1-melhorias` no fim da etapa, disparada pelo board.
+
+---
+
+# Segunda revisão (após retrabalho)
+
+Modo board, dentro de um ciclo. Escopo: `git diff f5d0c149..HEAD -- apps packages`, ou seja, os quatro commits de retrabalho (`bba211f4`, `f971df35`, `2d007be4`, `6450663c`) e o merge de `origin/main` (`af472c29`, que trouxe `board-dispatch-pause`). A revisão leu o código e rodou só os gates estáticos.
+
+## Branch
+
+`feat/melhorias-na-ui-1-melhorias`, nomeada pelo board e reutilizada. Base `origin/main`, já mesclada. Regex do padrão de branch: passou. Nada renomeado nem criado.
+
+## Defeitos do `/test` e a correção de cada um
+
+| Defeito | Correção no código | Veredito por leitura |
+|---|---|---|
+| 1. `--board-top` velho depois de Sincronizar | `useFillViewport.ts:22-36`: o `ResizeObserver` passa a observar os irmãos anteriores de cada ancestral do quadro, e um `MutationObserver` em `document.body` (`childList`, `subtree`) mede de novo quando um elemento entra ou sai. | Plausível. O aviso do backlog e o banner de pausa são renderizados de forma condicional acima das colunas, e a entrada deles no DOM dispara o `MutationObserver`. Sem teste automático do caminho novo. |
+| 2. Painel do celular continua aberto ao ir para `/help` | `MobileNavMenu.tsx:28-34`: guarda o `pathname` da abertura e fecha o `Sheet` quando ele muda, com o padrão de ajuste de estado durante o render. | Plausível. Navegar para a mesma rota ou trocar só a query não fecha; os links de seção já fecham pelo `onNavigate`. |
+| 3. Camada de soltar arquivo não cobre o diálogo rolado | `NewSpecDialog.tsx:273,287`: o `DialogContent` deixa de rolar (`overflow-hidden`) e a rolagem vai para um `div` interno; a camada `absolute inset-0` fica presa ao `DialogContent`, que é `fixed`. | Plausível, com um ajuste aplicado aqui (ver Achados). |
+| 4. Contagem da coluna abaixo de 4,5:1 no tema claro | `BoardColumn.tsx:139`: `opacity-70` virou `opacity-85`. Tailwind 4.1 aceita a classe. | Plausível: com o título em 9,9 a 10,2:1, 85% de opacidade deve passar de 4,5:1, mas é estimativa. Precisa de medição. |
+
+## Merge em `BoardClient.tsx`
+
+Conferido contra `origin/main` e contra `f5d0c149`.
+
+- Da pausa de disparos, nada se perdeu: `canPauseDispatches`, `useDispatchPauseControls` (botão, `PauseDispatchesDialog`, `resume`), `BoardDispatchPauseBanner` no `BoardScreen`, `pauseButton` em `headerActions` e as props `canPause`, `isResuming` e `onResume`. `countRuns` voltou a `hasActiveRun.ts:54` e o diálogo usa `countRuns(cards ?? []).running` (`BoardClient.tsx:367`).
+- Desta feature, também nada: sem `<Header>`, `BoardBreadcrumb` no `BoardPageHeader`, `BoardSummaryLine` fora, `columnColors` via `resolveColumnColors` passado ao kanban e à Lista, `syncedAt` no `BoardSyncButton` para o tooltip, botão Nova tarefa só com ícone no celular e linha de ações sem `flex-wrap`.
+- Os outros arquivos tocados pelos dois lados (`board.mapper.ts`, `board.repository.ts`, `boardActivity.ts`, `board.ts` do SDK, `boardActivityText.ts`, `boards.ts` do i18n e fixtures de teste) mesclaram somando as duas mudanças, sem perda.
+
+## Achados
+
+### 🔴 Bloqueante
+
+Nenhum.
+
+### 🟡 Atenção
+
+| Arquivo:linha | Problema | Ação |
+|---|---|---|
+| `BoardClient.tsx:343` | O botão "Pausar disparos", vindo da `main`, mostrava o texto em qualquer largura. Esta feature deixou as ações do cabeçalho sem `flex-wrap` e só com ícone no celular; a 390 px, com visualização, sincronizar, pausar e nova tarefa na mesma linha, o rótulo longo empurrava a linha para fora da tela. | Corrigido: `aria-label` com o mesmo texto e rótulo em `hidden md:inline`, igual ao botão Nova tarefa. O nome acessível continua "Pausar disparos", que é o que `boardDispatchPause.test.tsx` procura. |
+| `NewSpecDialog.tsx:287` | O contêiner de rolagem usava `-m-6 p-6`, mas o `DialogContent` do design system tem `p-5`. O contêiner passava 4 px para fora da área visível em cada lado, e a barra de rolagem e o fim do conteúdo ficavam parcialmente cortados pelo `overflow-hidden`. | Corrigido: `-m-5 p-5`. |
+| `apps/app/__tests__/hasActiveRun.test.ts` | `countRuns` voltou ao código, mas o caso de teste apagado junto com ela não voltou. | Corrigido: o arquivo voltou a ser igual ao da `main`, e a branch deixa de mexer nele. |
+
+### 🟢 Sugestão
+
+| Arquivo:linha | Observação |
+|---|---|
+| `useFillViewport.ts:35` | O `MutationObserver` cobre o `body` inteiro. Cada lote de mudança no DOM (polling de cards, toasts, tooltips) chama `getBoundingClientRect` e `setProperty`. O custo é um layout por lote e o valor quase nunca muda; comparar antes de gravar evitaria a escrita. Não mexi. |
+| `useFillViewport.ts:22` | Os irmãos observados são os que existem na montagem. Um irmão que entra depois é medido quando entra, mas uma mudança de tamanho posterior dele só é pega se o `body` ou a janela mudarem. |
+| `NewSpecDialog.tsx:287` | Com a rolagem interna, o botão de fechar do diálogo fica parado no canto e o conteúdo rola por baixo dele. |
+
+### ✅ OK
+
+- i18n: o delta do retrabalho não adiciona texto; o `aria-label` novo usa `board.dispatchPause.pause`, que já existe.
+- Comentários: nenhum novo cita etapa ou artefato do fluxo.
+- Motion (`review-animations`): o retrabalho não cria nem altera animação.
+- Segurança: o delta do retrabalho não toca guard, sessão, token nem conteúdo de card. A pausa de disparos veio da `main` já revisada na PR dela.
+
+### 👁 Verificar no `/test`
+
+1. `--board-top` depois de Sincronizar, com o aviso do backlog aparecendo: medir `getBoundingClientRect().top` das colunas e o valor de `--board-top` (devem bater) e a distância da borda inferior ao rodapé, sem recarregar. Repetir pausando os disparos: o banner aparece acima das colunas e a altura tem de acompanhar.
+2. A 390 px, abrir o painel, abrir o menu do perfil, escolher "Ajuda": o painel fecha. Repetir com uma seção do board.
+3. Diálogo de nova tarefa a 420 px de altura, rolado até o fim: arrastar um arquivo e conferir que a camada cobre o diálogo inteiro; conferir que a barra de rolagem não fica cortada na borda.
+4. Contagem nas colunas coloridas no tema claro e no escuro, nas 8 cores, com `getComputedStyle`: 4,5:1 ou mais.
+5. A 390 px, como dono, com cards no board: visualização, sincronizar, pausar e nova tarefa na mesma linha sem rolagem horizontal; o botão de pausa só com o ícone e com nome acessível "Pausar disparos".
+6. Pausa de disparos de ponta a ponta nesta branch: pausar com uma execução rodando (o diálogo diz "1 rodando agora"), banner, retomar.
+
+## Correções aplicadas
+
+- `apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(pages)/[id]/BoardClient.tsx`: botão "Pausar disparos" com `aria-label` e rótulo visível só de `md` em diante.
+- `apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/NewSpecDialog.tsx`: contêiner de rolagem com `-m-5 p-5`, igual ao `p-5` do `DialogContent`.
+- `apps/app/__tests__/hasActiveRun.test.ts`: caso de teste de `countRuns` restaurado, arquivo idêntico ao da `main`.
+
+## Lacunas de teste
+
+- `useFillViewport`: **aberta**. `useFillViewport.test.tsx` cobre medida inicial, `resize` e limpeza; não cobre o irmão observado nem o `MutationObserver`.
+- `MobileNavMenu` fechando ao mudar de rota: **aberta**, sem teste.
+- `countRuns`: **fechada aqui** (caso restaurado).
+- `BoardBreadcrumb`, layout lado a lado do detalhe com PR, `PATCH stage-settings` com `colors` só com mock: seguem como o relatório de teste deixou (abertas, a última fora de escopo).
+- Merge de `origin/main`: **fechada** pelo retrabalho. `CLAUDE.md` desatualizado: **aberta**, fora do que esta etapa edita.
+
+## Decisões tomadas sem você
+
+| Decisão | Regra | Produto? |
+|---|---|---|
+| Botão de pausar só com ícone no celular, como os outros botões do cabeçalho. | `repo_pattern` | não |
+| Alinhar o contêiner de rolagem ao `p-5` do `DialogContent`. | `least_impact` | não |
+| Restaurar o teste de `countRuns` a partir da `main` em vez de deixar a lacuna para o `/test`: é desfazer uma remoção, não criar teste. | `least_impact` | não |
+| Não mexer no custo do `MutationObserver` em `useFillViewport`; fica como sugestão. | `least_impact` | não |
+
+## Gates
+
+| Comando | Resultado |
+|---|---|
+| `pnpm --filter app typecheck` | passou, sem erros |
+| `pnpm check` | passou, 1339 arquivos, nenhuma correção |
+| `pnpm --filter api test apiErrorCodes` | não rodado: o delta não toca i18n de erro. O handoff do retrabalho registra o typecheck dos 13 workspaces depois do merge. |
+
+Suítes Vitest não rodadas aqui. Número do handoff do retrabalho: app com 1462 testes passando.
+
+## Plano de commits
+
+1. `fix(app): show only the icon of the pause dispatches button on mobile`
+   - `apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(pages)/[id]/BoardClient.tsx`
+2. `fix(app): align the new task dialog scroll area with the dialog padding`
+   - `apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/NewSpecDialog.tsx`
+3. `test(app): restore the countRuns case`
+   - `apps/app/__tests__/hasActiveRun.test.ts`
+4. `docs(features): melhorias-na-ui-1-melhorias review`
+   - `docs/features/melhorias-na-ui-1-melhorias/review/review.md`
+   - `docs/features/melhorias-na-ui-1-melhorias/STATE.md`
+
+Artefatos varridos: sem senha, token, chave ou e-mail de pessoa.
+
+## Commits realizados
+
+- `5d5e0de0` fix(app): show only the icon of the pause dispatches button on mobile
+- `6dba6193` fix(app): align the new task dialog scroll area with the dialog padding
+- `99704f21` test(app): restore the countRuns case
+- docs(features): melhorias-na-ui-1-melhorias review (este registro e o `STATE.md`)
+
+Antes do commit, `vitest run` em `hasActiveRun.test.ts` e `boardDispatchPause` passou com 22 testes. Os quatro commits foram enviados para `origin/feat/melhorias-na-ui-1-melhorias` no modo board.
