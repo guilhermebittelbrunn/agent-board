@@ -41,7 +41,7 @@ const answer = (
     cards: CardDTO[]
 ): CardChangesDTO => ({
     cards,
-    meta: { revision: 7, at: AT, mode, removedSlugs: [] },
+    meta: { revision: 7, at: AT, mode, removedSlugs: [], dispatchPause: null },
 });
 
 const wrapper = ({ children }: { children: ReactNode }) => (

@@ -12,6 +12,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { BoardListView } from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/BoardListView";
 import { groupCardsByColumn } from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/groupCardsByColumn";
 
+vi.mock(
+    "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(hooks)/useBoardDispatchPause",
+    () => ({ useBoardDispatchPause: () => null })
+);
+
 const boardsDictionary =
     globalTranslations["pt-br"].apps.app.pages.common.boards;
 

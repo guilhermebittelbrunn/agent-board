@@ -74,6 +74,12 @@ export function nextStepOf(
                 needsRunner: false,
                 message: fillMessage(stepCopy.queued, { column }),
             };
+        case "dispatch_paused":
+            return {
+                tone: "waiting",
+                needsRunner: false,
+                message: fillMessage(stepCopy.dispatchPaused, { column }),
+            };
         case "waiting_runner": {
             let template = stepCopy.waitingRunner;
             if (offline) {

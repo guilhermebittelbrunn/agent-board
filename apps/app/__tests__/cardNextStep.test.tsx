@@ -5,7 +5,15 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RUN_CONFIG, runCard } from "./runCardFixtures";
 
-const { listRunnersMock } = vi.hoisted(() => ({ listRunnersMock: vi.fn() }));
+const { listRunnersMock, boardPause } = vi.hoisted(() => ({
+    listRunnersMock: vi.fn(),
+    boardPause: { current: null as unknown },
+}));
+
+vi.mock(
+    "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(hooks)/useBoardDispatchPause",
+    () => ({ useBoardDispatchPause: () => boardPause.current })
+);
 
 vi.mock("@/shared/hooks/useListRunners", () => ({
     useListRunners: (options: unknown) => listRunnersMock(options),
@@ -95,8 +103,82 @@ function stepFor(
 
 beforeEach(() => {
     listRunnersMock.mockReset();
+    boardPause.current = null;
 });
 afterEach(cleanup);
+
+const PAUSED = { dispatchPaused: true };
+const FUTURE_NOT_BEFORE = "2026-11-30T12:30:00.000Z";
+
+describe("cardTurnStatus with the board paused", () => {
+    it.each([
+        ["a queued run", { phase: "queued" as const, runnerName: null }],
+        [
+            "a retry still waiting",
+            {
+                phase: "queued" as const,
+                runnerName: null,
+                notBefore: FUTURE_NOT_BEFORE,
+            },
+        ],
+        [
+            "a usage limit wait",
+            {
+                phase: "queued" as const,
+                runnerName: null,
+                notBefore: FUTURE_NOT_BEFORE,
+                waitsForUsageLimit: true,
+            },
+        ],
+    ])("shows %s as paused", (_label, run) => {
+        expect(cardTurnStatus(live(run), NOW, PAUSED)).toEqual({
+            kind: "dispatch_paused",
+        });
+    });
+
+    it("keeps the state of a run that already left the queue", () => {
+        expect(
+            cardTurnStatus(
+                live({ phase: "waiting_runner", runnerName: null }),
+                NOW,
+                PAUSED
+            )
+        ).toEqual({ kind: "waiting_runner" });
+        expect(cardTurnStatus(live({}), NOW, PAUSED)).toEqual({
+            kind: "running",
+            runnerName: "mac-studio",
+        });
+    });
+
+    it("keeps the queued state when the board is not paused", () => {
+        expect(
+            cardTurnStatus(live({ phase: "queued", runnerName: null }), NOW, {
+                dispatchPaused: false,
+            })
+        ).toEqual({ kind: "queued" });
+    });
+
+    it("tells the column starts when someone resumes", () => {
+        const card = live({ phase: "queued", runnerName: null });
+        const step = nextStepOf(
+            {
+                card,
+                status: cardTurnStatus(card, NOW, PAUSED),
+                config: RUN_CONFIG,
+                availability: null,
+                formatDateTime: (instant) => instant,
+            },
+            boardsDictionary
+        );
+
+        expect(step).toEqual({
+            tone: "waiting",
+            needsRunner: false,
+            message:
+                "Os disparos deste board estão pausados. Análise começa quando alguém retomar.",
+        });
+    });
+});
 
 describe("cardTurnStatus", () => {
     it("is the runner's turn once a runner claimed the run", () => {
@@ -431,6 +513,24 @@ describe("CardTurnBadge", () => {
             />
         );
         expect(screen.getByText(RETRY_BADGE)).toBeTruthy();
+    });
+
+    it("shows Board pausado on a queued card while the board is paused", () => {
+        boardPause.current = {
+            pausedAt: "2026-12-03T13:20:00.000Z",
+            pausedBy: { userId: "u1", login: "octo" },
+        };
+        const { container } = render(
+            <CardTurnBadge
+                boardsDictionary={boardsDictionary}
+                card={live({ phase: "queued", runnerName: null })}
+            />
+        );
+
+        expect(screen.getByText("Board pausado")).toBeTruthy();
+        expect(
+            container.querySelector('[data-card-turn="dispatch_paused"]')
+        ).not.toBeNull();
     });
 
     it("shows Sua vez on a card with a question", () => {

@@ -192,6 +192,29 @@ export function describeBoardActivity(
                 }),
                 changes: [],
             };
+        case "dispatch_pause":
+            return {
+                headline:
+                    detail.stoppedRuns > 0
+                        ? fillMessage(
+                              activityCopy.kinds.dispatch_pause_stopped,
+                              {
+                                  login,
+                                  count: detail.stoppedRuns,
+                              }
+                          )
+                        : fillMessage(activityCopy.kinds.dispatch_pause, {
+                              login,
+                          }),
+                changes: [],
+            };
+        case "dispatch_resume":
+            return {
+                headline: fillMessage(activityCopy.kinds.dispatch_resume, {
+                    login,
+                }),
+                changes: [],
+            };
         default:
             return {
                 headline: fillMessage(activityCopy.kinds.unknown, { login }),

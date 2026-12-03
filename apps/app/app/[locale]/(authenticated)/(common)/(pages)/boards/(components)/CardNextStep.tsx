@@ -12,6 +12,7 @@ import { useNow } from "@/shared/hooks/useNow";
 import { useFormatDisplayDateTime } from "@/shared/lib/formatDisplayDateTime";
 import { runnerAvailability } from "@/shared/lib/runnerAvailability";
 import { RUNNER_SETUP_COMMANDS } from "@/shared/lib/runnerCommands";
+import { useBoardDispatchPause } from "../(hooks)/useBoardDispatchPause";
 import type { BoardsDictionary } from "./boardConfigIssueMessage";
 import { cardTurnStatus, needsClock } from "./cardTurnStatus";
 import { type NextStepTone, nextStepOf } from "./nextStepOf";
@@ -69,7 +70,8 @@ export function CardNextStep({
         }
     }, [runKey, refetch]);
     const formatDateTime = useFormatDisplayDateTime();
-    const status = cardTurnStatus(card, now);
+    const dispatchPaused = useBoardDispatchPause(card.boardId) !== null;
+    const status = cardTurnStatus(card, now, { dispatchPaused });
     const step = nextStepOf(
         {
             card,
