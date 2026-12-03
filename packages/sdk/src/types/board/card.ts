@@ -9,6 +9,7 @@ import type {
     PullRequestChecksSummary,
     PullRequestReviewState,
 } from "@repo/kanban-contract";
+import type { BoardDispatchPauseDTO } from "./board";
 import type { CardActiveRunDTO, CardLastRunDTO, RunDTO } from "./run";
 
 export type {
@@ -146,6 +147,8 @@ export type CardListMeta = {
     mode: "full" | "changes" | "unchanged";
     /** Cards deleted since the cursor, sent only in `changes`. */
     removedSlugs: string[];
+    /** The board's pause as of this read, so an open board learns about it while it polls. */
+    dispatchPause: BoardDispatchPauseDTO | null;
 };
 
 export type CardChangesDTO = { cards: CardDTO[]; meta: CardListMeta };
