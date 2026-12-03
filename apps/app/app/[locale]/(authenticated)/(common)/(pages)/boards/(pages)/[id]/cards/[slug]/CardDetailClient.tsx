@@ -61,6 +61,7 @@ import { groupCardsByColumn } from "../../../../(components)/groupCardsByColumn"
 import { SpecDraftDetail } from "../../../../(components)/SpecDraftDetail";
 import { SpecMarkdown } from "../../../../(components)/SpecMarkdown";
 import { SpecStatusBadge } from "../../../../(components)/SpecStatusBadge";
+import { StageRunDialogs } from "../../../../(components)/StageRunDialogs";
 import { shortSha } from "../../../../(components)/shortSha";
 import { useStageRunDialogs } from "../../../../(components)/useStageRunDialogs";
 import { useCardEventCrud } from "../../../../(hooks)/useCardEventCrud";
@@ -645,12 +646,7 @@ export function CardDetailClient() {
         queryClient.getQueryData<CardDTO[]>(queryKeys.boards.cards(id)) ??
         (card ? [card] : []);
     const router = useRouter();
-    const { onCommand, dialogs } = useStageRunDialogs({
-        boardId: id,
-        board,
-        cards: boardCards,
-        boardsDictionary,
-    });
+    const { onCommand } = useStageRunDialogs({ boardId: id, boardsDictionary });
 
     return (
         <>
@@ -697,7 +693,12 @@ export function CardDetailClient() {
                     <CardDetailSkeleton />
                 )}
             </Container>
-            {dialogs}
+            <StageRunDialogs
+                board={board}
+                boardId={id}
+                boardsDictionary={boardsDictionary}
+                cards={boardCards}
+            />
         </>
     );
 }
