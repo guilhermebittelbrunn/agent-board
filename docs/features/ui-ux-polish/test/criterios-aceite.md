@@ -18,7 +18,7 @@ está em [`report.md`](report.md).
   No teste de contagem (6 colunas, 10 cards por coluna): iniciar o arraste re-renderiza só o card arrastado; passar sobre três colunas não re-renderiza card nenhum; soltar re-renderiza o card e as duas colunas envolvidas; um poll que muda um card re-renderiza só esse card. Anunciar uma ação e abrir a confirmação de disparo pela store não re-renderizam coluna nem card.
 
 - [ ] **Diálogos de disparo, parada e Nova spec devolvem o foco**
-  Disparar, parar e "Rodar agora", abertos pelo arraste, pelo menu "⋯" ou pelos botões do card, devolvem o foco ao card (ou ao controle do card que abriu o diálogo) ao fechar com Esc, Cancelar ou depois de confirmar. O diálogo "Nova spec", aberto pelo botão do cabeçalho ou pelo "+" de Rascunhos, devolve o foco ao botão que o abriu. Duplo clique em "Rodar agora" durante o envio não dispara duas vezes.
+  Disparar, parar e "Rodar agora", abertos pelo arraste, pelo menu "⋯" ou pelos botões do card, devolvem o foco ao card (ou ao controle do card que abriu o diálogo) ao fechar com Esc, Cancelar ou depois de confirmar. O diálogo "Nova spec", aberto pelo botão do cabeçalho ou pelo "+" de Rascunhos, devolve o foco ao botão que o abriu ao fechar com Esc, Cancelar ou Fechar, com o anel de foco visível em claro e escuro. Se o botão saiu da página antes de o diálogo fechar, o foco não volta para ele e a store descarta a referência. Duplo clique em "Rodar agora" durante o envio não dispara duas vezes.
 
 - [ ] **Anúncios do leitor de tela**
   Mover, reordenar, disparar e parar geram um anúncio numa região `aria-live="polite"`, com o mesmo texto de antes (por exemplo, "Busca por texto nos cards: Análise disparada."). O anúncio não re-renderiza o quadro.

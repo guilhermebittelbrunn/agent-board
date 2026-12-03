@@ -177,12 +177,12 @@ F4:
 | Soltar fora do quadro e trocar de board limpam o arraste | 🔒 | unit e leitura; sem segundo board |
 | Busca ⌘K em todas as abas | ✅ | e2e + unit |
 | Renderização do quadro só toca o que mudou | ✅ | unit (contagem antes e depois) |
-| Diálogos de disparo, parada e Nova spec devolvem o foco | ❌ | e2e: disparo e parada ok; Nova spec deixa o foco no `body`; Rodar agora 🔒 |
+| Diálogos de disparo, parada e Nova spec devolvem o foco | ✅ (reteste) | e2e: Nova spec (7 casos), disparo e parada ok + unit `newSpecDialogFocus`; Rodar agora 🔒. Ver "Reteste após o retrabalho" |
 | Anúncios do leitor de tela | ✅ | e2e (texto da região) + unit; voz 🔒 |
 | Poll sem piscar os outros cards | ✅ | unit + e2e (sem animação no card do poll) |
 | Cabeçalho na largura cheia | ✅ | e2e (medida a 1440 px) |
 | Voltar no celular | ✅ | e2e a 390 px |
-| 404 de board e de card | ❌ | e2e: página certa, mas `curl -i` dá 200 nas quatro URLs |
+| 404 de board e de card | ✅ (critério ajustado) | e2e: página certa, `curl -i` dá 200 com `noindex` nas quatro URLs; o usuário aceitou o 200 |
 | Erro que não é 404 continua no estado de erro | ✅ | unit + leitura; browser 🔒 |
 | Status de spec traduzidos | ✅ | e2e |
 | Atividade do ciclo com markdown e links na branch do card | ✅ | e2e (`code`) + unit (links) |
@@ -381,3 +381,76 @@ Novas desta etapa:
 Nada em projeto real. A conta `qa-ui-ux-polish@example.com` (login `qa-polish`), o board, os cards, o ciclo e a
 descoberta existiram só no emulador e sumiram com o `stack:down`. Nenhuma senha foi usada: o login foi pelo
 popup do GitHub do Auth emulator.
+
+## Reteste após o retrabalho
+
+Reteste de 2026-12-03, focado no commit `297d594` (foco do "Nova spec"). O 404 com HTTP 200 foi aceito pelo
+usuário e não foi medido de novo; a linha dele na tabela de critérios agora diz "critério ajustado".
+
+### Testes
+
+| comando | resultado |
+|---|---|
+| `pnpm --filter app test` | 151 arquivos, 1286 testes, todos passando (138 s) |
+| `pnpm --filter app typecheck` | sem erro |
+
+Sem `--force`. O `pnpm check` e o `pnpm test` da raiz não rodaram de novo: o retrabalho mexeu só em
+`apps/app`, e o `/review` mediu o `pnpm check` depois da correção.
+
+### Foco do "Nova spec" no browser
+
+Pilha própria no emulador, conta `qa-ui-ux-polish@example.com` criada pelo popup do GitHub do Auth emulator,
+board `agent-board-demo/sample-app`. Cada caso abriu o diálogo com Enter no botão focado e fechou só pelo
+teclado (Esc, ou Tab até o botão e Enter). Depois de fechar, li `document.activeElement`:
+
+| abriu por | fechou por | tema | `document.activeElement` depois de fechar |
+|---|---|---|---|
+| botão "Nova spec" do cabeçalho | Esc | escuro | `BUTTON` "Nova spec", fora da região "Colunas do quadro" |
+| botão "Nova spec" do cabeçalho | Cancelar | escuro | o mesmo botão do cabeçalho |
+| botão "Nova spec" do cabeçalho | Fechar | escuro | o mesmo botão do cabeçalho, com o anel de foco visível |
+| "+" de Rascunhos | Esc | escuro | `BUTTON` "Nova spec" dentro da região "Colunas do quadro" (o "+") |
+| "+" de Rascunhos | Cancelar | escuro | o "+" de Rascunhos |
+| "+" de Rascunhos | Fechar | escuro | o "+" de Rascunhos |
+| "+" de Rascunhos | Esc | claro | o "+" de Rascunhos, com o anel de foco visível |
+
+Ao abrir, o foco foi para o campo "O que você quer construir?" (`TEXTAREA`) nos sete casos. O defeito da
+passada anterior, foco no `body`, não apareceu mais. O caso do botão que sai da página antes de o diálogo
+fechar ficou só no teste unitário (`newSpecDialogFocus.test.tsx`), porque a UI não oferece um jeito de
+remover o botão com o diálogo aberto.
+
+### Regressão do disparo e da parada
+
+- Disparo: "⋯" de "Tema escuro" pelo teclado, "Mover para Análise", diálogo "Disparar a etapa Análise?",
+  Esc. O foco voltou para "Ações de Tema escuro". Confirmando o disparo, o foco foi para "Parar: Tema
+  escuro", o controle do mesmo card na coluna Análise.
+- Parada: "Parar: Atalhos de teclado no quadro" com Enter abriu o diálogo com o foco em "Continuar
+  rodando"; Esc devolveu o foco para "Parar: Atalhos de teclado no quadro".
+
+Os dois continuam como na passada anterior.
+
+### Observação fora do escopo do retrabalho
+
+Com o foco em "Parar: Tema escuro", o executor de teste levou o card de Análise para Testando em poucos
+segundos, e o foco caiu no `body` quando o card apareceu na outra coluna. Quem navega por teclado perde a
+posição quando o poll move o card focado. Não é regressão do `297d594`, nenhum critério desta feature cobre
+esse caso e não comparei com o `main`. Fica como follow-up de severidade média para teclado; não bloqueia.
+
+### Critério reavaliado
+
+"Diálogos de disparo, parada e Nova spec devolvem o foco" passou de FALHOU para PASS, por e2e (os sete casos do "Nova spec", o disparo
+e a parada acima) e pelo teste unitário. "Rodar agora" continua 🔒, como antes. Das lacunas novas da passada anterior, "teste de foco do Nova spec" e "decisão sobre o status do 404" estão **fechadas**; as demais continuam abertas.
+
+### Ambiente
+
+- `pnpm stack:up` com JDK 21 no `PATH`: app em `http://localhost:62531`, API em `62532`, Auth emulator
+  `62533`, Firestore `62534`, Storage `62536`; reserva de 62531 a 62538. Nenhuma porta fixa foi usada.
+- `pnpm stack:down`: "pilha derrubada; portas 62531, 62532, 62533, 62534, 62535, 62536, 62537, 62538
+  liberadas". `nc -z` nas oito portas: todas fechadas.
+- Apaguei os `apps/app/AGENTS.md` e `apps/api/AGENTS.md` que o `next dev` gerou. Nada foi gravado em
+  `.claude/skills/`; o `git status` voltou limpo, com exceção destes dois arquivos de documentação.
+- Prints em `test/e2e/r01` a `r06` (ignorados pelo `.gitignore`). Fora do modo board, nada foi enviado.
+
+### Estado de dev alterado
+
+Nada em projeto real. A conta, o board e os cards existiram só no emulador e sumiram com o `stack:down`.
+Nenhuma senha foi usada.

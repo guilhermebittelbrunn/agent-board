@@ -5,7 +5,7 @@ task: -
 spec: ui-ux-polish
 branch: feat/ui-ux-polish
 epic: -
-updated: 2026-12-02 23:19
+updated: 2026-12-03 08:42
 ---
 
 # Pipeline: Pente fino de UI/UX e performance de renderização do board
@@ -15,7 +15,7 @@ updated: 2026-12-02 23:19
 | analyze | done    | 2026-12-02 21:07 | analyze/plan.md       | 4 fatias (F1 Zustand e busca, F2 levantamento visual, F3 renderização e bundle, F4 motion e acessibilidade); 4 stores; 6 perguntas |
 | develop | done    | 2026-12-02 22:00 | develop/handoff.md | F1–F4 concluídas |
 | review  | done    | 2026-12-02 22:19 | review/review.md | 3 correções (useExpired, EmptyState, links do ciclo), print solto removido da skill; branch aprovada feat/ui-ux-polish; decisões respondidas pelo usuário |
-| test    | blocked | 2026-12-02 23:19 | test/criterios-aceite.md, test/report.md | Suíte verde (root 14/14). Bloqueado: 404 responde HTTP 200 e "Nova spec" não devolve o foco. O `report.md` foi gravado pelo orquestrador, porque o harness recusou a escrita no subagent |
+| test    | done    | 2026-12-03 08:42 | test/criterios-aceite.md, test/report.md | Reteste do retrabalho: app 1286/1286, typecheck ok; "Nova spec" devolve o foco nos 7 casos (cabeçalho e "+", Esc/Cancelar/Fechar, claro e escuro); disparo e parada sem regressão; 404 com 200 aceito pelo usuário |
 | observe | pending | -                | -                     | - (opcional)     |
 
 ## Notas
