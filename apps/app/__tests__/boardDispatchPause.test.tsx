@@ -11,6 +11,7 @@ vi.mock("@/shared/lib/formatDisplayDateTime", () => ({
 const boardsDictionary =
     globalTranslations["pt-br"].apps.app.pages.common.boards;
 const RUNNING_HINT = /^2 rodando agora/;
+const RUNNING_HINT_ONE = /^1 rodando agora\. Ela para como/;
 const RUNNING_ANYWHERE = /rodando agora/;
 const PAUSE = {
     pausedAt: "2026-12-03T13:20:00.000Z",
@@ -107,6 +108,12 @@ describe("PauseDispatchesDialog", () => {
 
         expect(screen.getByText(RUNNING_HINT)).toBeTruthy();
         expect(onConfirm).toHaveBeenCalledWith(true);
+    });
+
+    it("uses the singular hint when a single run is running", () => {
+        drawDialog({ runningCount: 1 });
+
+        expect(screen.getByText(RUNNING_HINT_ONE)).toBeTruthy();
     });
 
     it("leaves out the running count when nothing runs", () => {

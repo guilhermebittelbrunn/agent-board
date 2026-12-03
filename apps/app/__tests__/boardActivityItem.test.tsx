@@ -200,6 +200,12 @@ describe("BoardActivityItem", () => {
         ).toBeTruthy();
         cleanup();
 
+        renderItem({ kind: "dispatch_pause", stoppedRuns: 1 });
+        expect(
+            screen.getByText("joao-pm pausou os disparos e parou 1 execução")
+        ).toBeTruthy();
+        cleanup();
+
         renderItem({ kind: "dispatch_pause", stoppedRuns: 2 });
         expect(
             screen.getByText("joao-pm pausou os disparos e parou 2 execuções")
