@@ -15,6 +15,27 @@ import {
 
 type Json = Record<string, unknown>;
 
+// The API refuses request bodies above 100 KiB. A heartbeat refused for its size never moves the
+// run's last heartbeat, and the board would take a live run for a lost one, so a batch stays well
+// under that even when every event carries multi-byte or escaped text.
+const BYTES_PER_KIB = 1024;
+const BATCH_MAX_KIB = 64;
+const BATCH_MAX_BYTES = BATCH_MAX_KIB * BYTES_PER_KIB;
+const encoder = new TextEncoder();
+
+function withinBatchBytes(events: RunSessionEvent[]): RunSessionEvent[] {
+    const kept: RunSessionEvent[] = [];
+    let bytes = 0;
+    for (const event of events) {
+        bytes += encoder.encode(JSON.stringify(event)).length + 1;
+        if (kept.length > 0 && bytes > BATCH_MAX_BYTES) {
+            break;
+        }
+        kept.push(event);
+    }
+    return kept;
+}
+
 const asRecord = (value: unknown): Json | null =>
     value !== null && typeof value === "object" ? (value as Json) : null;
 
@@ -125,12 +146,20 @@ export function createSessionLog(input: {
         pending() {
             return events.length === 0
                 ? null
-                : { events: events.slice(0, RUN_SESSION_BATCH_MAX) };
+                : {
+                      events: withinBatchBytes(
+                          events.slice(0, RUN_SESSION_BATCH_MAX)
+                      ),
+                  };
         },
         tail() {
             return events.length === 0
                 ? null
-                : { events: events.slice(-RUN_SESSION_BATCH_MAX) };
+                : {
+                      events: withinBatchBytes(
+                          events.slice(-RUN_SESSION_BATCH_MAX).reverse()
+                      ).reverse(),
+                  };
         },
         ack(seq, sent) {
             const confirmed = seq ?? sent.events.at(-1)?.seq ?? 0;
