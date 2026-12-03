@@ -2,6 +2,7 @@
 
 import { cn } from "@repo/design-system/lib/utils";
 import type { CardDTO } from "@repo/sdk/src/types";
+import { EmptyState } from "@/shared/components/ui/EmptyState";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 
 type CycleSpecPickerProps = {
@@ -35,11 +36,7 @@ export function CycleSpecPicker({
     const specsCopy = boardsDictionary.cycles.new.specs;
 
     if (cards.length === 0) {
-        return (
-            <p className="text-pretty rounded-lg border border-dashed px-4 py-3 text-muted-foreground text-sm">
-                {specsCopy.empty}
-            </p>
-        );
+        return <EmptyState description={specsCopy.empty} />;
     }
 
     return (

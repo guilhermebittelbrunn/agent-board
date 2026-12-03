@@ -1,6 +1,6 @@
 "use client";
 
-import { HookFormSwitch } from "@repo/design-system/components/form/hookform";
+import { HookFormSwitch } from "@repo/design-system/components/form/hookform/hookformSwitch";
 import { Form } from "@repo/design-system/components/ui/form";
 import type { BoardViewDTO } from "@repo/sdk/src/types";
 import { useEffect } from "react";

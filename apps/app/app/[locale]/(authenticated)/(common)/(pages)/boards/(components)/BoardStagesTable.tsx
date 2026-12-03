@@ -1,6 +1,6 @@
 "use client";
 
-import { Table } from "@repo/design-system/components/ui";
+import { Table } from "@repo/design-system/components/ui/table";
 import type { BoardConfig, StageConfig } from "@repo/kanban-contract";
 import type { BoardsDictionary } from "./boardConfigIssueMessage";
 

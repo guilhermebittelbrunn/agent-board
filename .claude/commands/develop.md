@@ -61,6 +61,10 @@ Invoque o subagent **`desenvolvedor`** (Agent tool, `subagent_type: "desenvolved
   (guard + Zod + repo/mapper) → `apps/app` (hooks, formulário, tabela, prefetch RSC) →
   `packages/internationalization` (chaves pt-br + `apiErrors`);
 - usar as skills do repo quando couber (`/new-crud`, `/new-api-route`, `/i18n-sync`, `/write-tests`);
+- seguir a `ponytail` (nível `full`) em toda a implementação, abaixo do plano e das regras do repo;
+- em tela ou componente novo/reformulado, passar pelas skills de design antes do JSX: `hallmark` (escopo
+  App screens/Component, sobre os tokens do design system), `frontend-design`, `ui-ux-pro-max`,
+  `anti-ui-slop` e `emil-design-eng` (seção "Tela ou componente" do agent);
 - rodar `pnpm --filter <app> typecheck`, `pnpm check` e, se adicionou `error.code`,
   `pnpm --filter api test apiErrorCodes`;
 - fazer no máximo um **smoke local** para se desbloquear: abrir o que acabou de escrever e saber se dá

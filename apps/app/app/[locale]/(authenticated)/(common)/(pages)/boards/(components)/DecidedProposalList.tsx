@@ -46,12 +46,13 @@ export function DecidedProposalList({
                                 className="shrink-0 rounded-xs outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                 href={cardUrl(proposal.cardSlug)}
                             >
-                                <Badge variant="success">
+                                <Badge dot variant="success">
                                     {copy.proposal.status.accepted}
                                 </Badge>
                             </Link>
                         ) : (
                             <Badge
+                                dot
                                 variant={
                                     proposal.status === "accepted"
                                         ? "success"

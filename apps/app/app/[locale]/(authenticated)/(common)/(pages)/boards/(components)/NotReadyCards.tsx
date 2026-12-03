@@ -110,7 +110,7 @@ function GroupTitle({
     return (
         <>
             {notReadyCopy.groups[group.key]}
-            <span className="font-normal text-muted-foreground text-xs tabular-nums">
+            <span className="whitespace-nowrap font-normal text-muted-foreground text-xs tabular-nums">
                 {count === 1
                     ? notReadyCopy.countOne
                     : fillMessage(notReadyCopy.count, { count })}
@@ -149,7 +149,7 @@ export function NotReadyCards({
                             />
                             <ChevronDownIcon
                                 aria-hidden
-                                className="size-4 transition-transform"
+                                className="size-4 transition-transform duration-150 ease-(--ease-out)"
                             />
                         </CollapsibleTrigger>
                         <CollapsibleContent>

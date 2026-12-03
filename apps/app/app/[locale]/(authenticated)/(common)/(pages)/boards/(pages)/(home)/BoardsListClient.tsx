@@ -1,11 +1,11 @@
 "use client";
 
-import { Button } from "@repo/design-system/components/ui/button";
+import { buttonVariants } from "@repo/design-system/components/ui/button";
 import { getDictionary } from "@repo/internationalization/client";
 import FormattedError from "@repo/shared/utils/helpers/formattedError";
 import { handleClientError } from "@repo/shared/utils/helpers/handleClientError";
 import { PlusIcon } from "lucide-react";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { Container } from "@/shared/components/ui/Container";
 import { Header } from "@/shared/components/ui/Header";
 import { PageHeader } from "@/shared/components/ui/PageHeader";
@@ -16,7 +16,6 @@ import { useListBoards } from "../../(hooks)/useListBoards";
 
 export function BoardsListClient() {
     const { data: boards, isLoading, error } = useListBoards();
-    const router = useRouter();
     const { dictionary, locale } = getDictionary();
     const routes = COMMON_ROUTES(dictionary, locale);
     const boardsDictionary = dictionary.apps.app.pages.common.boards;
@@ -29,13 +28,10 @@ export function BoardsListClient() {
     const isEmpty = !(isLoading || loadError) && boards.length === 0;
 
     const newBoardButton = (
-        <Button
-            onClick={() => router.push(routes.boards.create.url)}
-            type="button"
-        >
+        <Link className={buttonVariants()} href={routes.boards.create.url}>
             <PlusIcon aria-hidden />
             <span className="sr-only sm:not-sr-only">{listCopy.newBoard}</span>
-        </Button>
+        </Link>
     );
 
     return (

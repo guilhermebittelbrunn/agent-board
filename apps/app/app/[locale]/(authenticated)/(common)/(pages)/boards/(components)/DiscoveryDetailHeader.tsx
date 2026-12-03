@@ -4,6 +4,7 @@ import { Badge } from "@repo/design-system/components/ui/badge";
 import type { DiscoveryDetailDTO } from "@repo/sdk/src/types";
 import { useFormatDisplayDateTime } from "@/shared/lib/formatDisplayDateTime";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
+import { DiscoveryStatusBadge } from "./DiscoveryStatusBadge";
 import { focusLine, sourcesLine } from "./discoveryLabels";
 
 type DiscoveryDetailHeaderProps = {
@@ -46,6 +47,12 @@ export function DiscoveryDetailHeader({
                     when: formatDateTime(discovery.createdAt),
                 })}
             </h1>
+            <p aria-live="polite" className="sr-only">
+                <DiscoveryStatusBadge
+                    boardsDictionary={boardsDictionary}
+                    discovery={discovery}
+                />
+            </p>
             <div className="flex flex-wrap gap-2">
                 <Badge variant="secondary">
                     {sourcesLine(discovery.sources, copy)}

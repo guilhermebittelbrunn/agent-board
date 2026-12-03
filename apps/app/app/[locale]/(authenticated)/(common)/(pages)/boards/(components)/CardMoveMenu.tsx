@@ -3,7 +3,7 @@
 import {
     type ActionMenuItem,
     ActionsMenu,
-} from "@repo/design-system/components/ui";
+} from "@repo/design-system/components/ui/action-menu";
 import type { CardDTO } from "@repo/sdk/src/types";
 import {
     ArrowDownIcon,

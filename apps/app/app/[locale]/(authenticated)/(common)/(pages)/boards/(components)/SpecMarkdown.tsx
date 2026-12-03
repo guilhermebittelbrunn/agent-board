@@ -3,7 +3,7 @@ import { cn } from "@repo/design-system/lib/utils";
 import { getDictionary } from "@repo/internationalization/client";
 import { folderOf, resolveRepoPath } from "@repo/kanban-contract";
 import { marked, type Token, type Tokens } from "marked";
-import type { ReactNode } from "react";
+import { type ReactNode, useMemo } from "react";
 import { fillMessage } from "./boardConfigIssueMessage";
 import { githubFileUrl } from "./githubFileUrl";
 
@@ -324,10 +324,10 @@ function renderBlocks(
  * runs; every token becomes a React element, so raw HTML shows as text and no string
  * reaches the DOM as markup.
  */
-export function SpecMarkdown({ content, links, className }: SpecMarkdownProps) {
+function renderContextFor(links: SpecLinkBase): RenderContext {
     const { dictionary } = getDictionary();
     const detailCopy = dictionary.apps.app.pages.common.boards.cardDetail;
-    const ctx: RenderContext = {
+    return {
         links,
         imageLabel: (alt) =>
             alt
@@ -336,7 +336,14 @@ export function SpecMarkdown({ content, links, className }: SpecMarkdownProps) {
         taskLabel: (checked) =>
             checked ? detailCopy.taskDone : detailCopy.taskOpen,
     };
-    const tokens = marked.lexer(content, { gfm: true });
+}
+
+export function SpecMarkdown({ content, links, className }: SpecMarkdownProps) {
+    const ctx = renderContextFor(links);
+    const tokens = useMemo(
+        () => marked.lexer(content, { gfm: true }),
+        [content]
+    );
 
     return (
         <div
@@ -347,5 +354,19 @@ export function SpecMarkdown({ content, links, className }: SpecMarkdownProps) {
         >
             {renderBlocks(tokens, ctx)}
         </div>
+    );
+}
+
+/** One line of markdown with inline marks only (code, emphasis, links), for a list entry. */
+export function SpecInlineMarkdown({
+    content,
+    links,
+}: {
+    content: string;
+    links: SpecLinkBase;
+}) {
+    return renderInline(
+        marked.Lexer.lexInline(content, { gfm: true }),
+        renderContextFor(links)
     );
 }

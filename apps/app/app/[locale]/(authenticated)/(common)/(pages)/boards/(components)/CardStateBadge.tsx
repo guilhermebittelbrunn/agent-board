@@ -25,7 +25,7 @@ export function CardStateBadge({
     return (
         <Badge
             data-card-state={state}
-            dot={state !== "idle"}
+            dot
             pulse={state === "running"}
             variant={VARIANT_OF[state]}
         >

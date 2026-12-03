@@ -1,6 +1,7 @@
-import { cn } from "@repo/design-system/lib/utils";
+import { Badge } from "@repo/design-system/components/ui/badge";
 import type { CycleItemStatus, StageConfig } from "@repo/kanban-contract";
 import { CheckIcon, GitPullRequestIcon } from "lucide-react";
+import type { ComponentProps } from "react";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import { CardStateBadge } from "./CardStateBadge";
 import type { CycleProgressCell, CycleProgressRow } from "./cycleProgress";
@@ -11,14 +12,17 @@ type CycleProgressTableProps = {
     boardsDictionary: BoardsDictionary;
 };
 
-const ITEM_STATUS_TONE: Record<CycleItemStatus, string> = {
-    pending: "text-muted-foreground",
-    running: "text-signal",
-    done: "text-success",
-    waiting_input: "text-warning",
-    failed: "text-destructive",
-    skipped: "text-muted-foreground",
-    stopped: "text-muted-foreground",
+const ITEM_STATUS_VARIANT: Record<
+    CycleItemStatus,
+    ComponentProps<typeof Badge>["variant"]
+> = {
+    pending: "neutral",
+    running: "info",
+    done: "success",
+    waiting_input: "warning",
+    failed: "destructive",
+    skipped: "neutral",
+    stopped: "neutral",
 };
 
 function ProgressCell({
@@ -125,14 +129,16 @@ export function CycleProgressTable({
                                         </span>{" "}
                                         {row.title}
                                     </span>
-                                    <span
-                                        className={cn(
-                                            "text-xs",
-                                            ITEM_STATUS_TONE[row.status]
-                                        )}
+                                    <Badge
+                                        className="mt-1"
+                                        dot
+                                        pulse={row.status === "running"}
+                                        variant={
+                                            ITEM_STATUS_VARIANT[row.status]
+                                        }
                                     >
                                         {itemStatus[row.status]}
-                                    </span>
+                                    </Badge>
                                 </th>
                                 {row.cells.map((cell, index) => (
                                     <td

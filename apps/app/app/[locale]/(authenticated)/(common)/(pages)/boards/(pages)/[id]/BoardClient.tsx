@@ -8,8 +8,14 @@ import FormattedError from "@repo/shared/utils/helpers/formattedError";
 import { handleClientError } from "@repo/shared/utils/helpers/handleClientError";
 import { PlusIcon, TriangleAlertIcon } from "lucide-react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
-import { type ComponentProps, type ReactNode, useMemo, useState } from "react";
+import { useParams } from "next/navigation";
+import {
+    type ComponentProps,
+    type ReactNode,
+    useCallback,
+    useMemo,
+    useState,
+} from "react";
 import { Container } from "@/shared/components/ui/Container";
 import { Header } from "@/shared/components/ui/Header";
 import { PageHeader } from "@/shared/components/ui/PageHeader";
@@ -17,6 +23,7 @@ import type { BoardViewMode } from "@/shared/lib/boardViewMode";
 import { storeBoardViewMode } from "@/shared/lib/boardViewPreference";
 import { COMMON_ROUTES } from "../../../../paths";
 import { activityLinkFor } from "../../(components)/activityLinkFor";
+import { BoardAnnouncer } from "../../(components)/BoardAnnouncer";
 import { BoardBacklogEmpty } from "../../(components)/BoardBacklogEmpty";
 import { BoardColumns } from "../../(components)/BoardColumns";
 import { BoardListView } from "../../(components)/BoardListView";
@@ -47,14 +54,17 @@ import {
     groupCardsByColumn,
 } from "../../(components)/groupCardsByColumn";
 import { countRuns } from "../../(components)/hasActiveRun";
-import { NewSpecDialog } from "../../(components)/NewSpecDialog";
+import { NewSpecDialogHost } from "../../(components)/NewSpecDialogHost";
 import type { NotReadyActions } from "../../(components)/NotReadyCards";
+import { StageRunDialogs } from "../../(components)/StageRunDialogs";
 import { useStageRunDialogs } from "../../(components)/useStageRunDialogs";
 import { useBoardCardCrud } from "../../(hooks)/useBoardCardCrud";
 import { useFindBoardById } from "../../(hooks)/useFindBoardById";
 import { useListBoardCards } from "../../(hooks)/useListBoardCards";
 import { useListBoardCycles } from "../../(hooks)/useListBoardCycles";
 import { useSpecDraftCrud } from "../../(hooks)/useSpecDraftCrud";
+import { useBoardAnnouncerStore } from "../../(stores)/boardAnnouncerStore";
+import { useStageRunDialogStore } from "../../(stores)/stageRunDialogStore";
 
 type BoardScreenProps = {
     view: BoardViewMode;
@@ -62,7 +72,6 @@ type BoardScreenProps = {
     grouped: GroupedBoard;
     canPrioritize: boolean;
     canTrigger: boolean;
-    announcement: string;
     syncButton: ReactNode;
     boardsDictionary: BoardsDictionary;
     cardHref: (slug: string) => string;
@@ -83,7 +92,6 @@ function BoardScreen({
     grouped,
     canPrioritize,
     canTrigger,
-    announcement,
     syncButton,
     boardsDictionary,
     cardHref,
@@ -97,6 +105,44 @@ function BoardScreen({
     onNewDraft,
 }: BoardScreenProps) {
     const hasCardOnBoard = boardHasCard(grouped);
+    const renderRunControls = useCallback(
+        (card: CardDTO) => {
+            if (card.lane === "done") {
+                return null;
+            }
+            if (card.lane === "drafts") {
+                return (
+                    <DraftCardControls
+                        boardsDictionary={boardsDictionary}
+                        canApprove={canPrioritize}
+                        card={card}
+                        href={cardHref(card.slug)}
+                        isApproving={approvingSlug === card.slug}
+                        onApprove={onApproveSpec}
+                    />
+                );
+            }
+            return (
+                <CardRunControls
+                    board={board}
+                    boardsDictionary={boardsDictionary}
+                    canTrigger={canTrigger}
+                    card={card}
+                    onCommand={onRunCommand}
+                />
+            );
+        },
+        [
+            approvingSlug,
+            board,
+            boardsDictionary,
+            canPrioritize,
+            canTrigger,
+            cardHref,
+            onApproveSpec,
+            onRunCommand,
+        ]
+    );
     const notReady: NotReadyActions = {
         backlog: board.config.backlog,
         canApprove: canPrioritize,
@@ -106,9 +152,7 @@ function BoardScreen({
 
     return (
         <div className="flex w-full min-w-0 flex-col gap-6">
-            <p aria-live="polite" className="sr-only">
-                {announcement}
-            </p>
+            <BoardAnnouncer />
             {canTrigger && board.executor === null ? (
                 <p className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-sm">
                     <TriangleAlertIcon
@@ -166,34 +210,7 @@ function BoardScreen({
                         onMove={onMove}
                         onNewDraft={onNewDraft}
                         onReorder={onReorder}
-                        renderRunControls={(card) => {
-                            if (card.lane === "done") {
-                                return null;
-                            }
-                            if (card.lane === "drafts") {
-                                return (
-                                    <DraftCardControls
-                                        boardsDictionary={boardsDictionary}
-                                        canApprove={canPrioritize}
-                                        card={card}
-                                        href={cardHref(card.slug)}
-                                        isApproving={
-                                            approvingSlug === card.slug
-                                        }
-                                        onApprove={onApproveSpec}
-                                    />
-                                );
-                            }
-                            return (
-                                <CardRunControls
-                                    board={board}
-                                    boardsDictionary={boardsDictionary}
-                                    canTrigger={canTrigger}
-                                    card={card}
-                                    onCommand={onRunCommand}
-                                />
-                            );
-                        }}
+                        renderRunControls={renderRunControls}
                     />
                 )}
             </section>
@@ -248,24 +265,24 @@ function boardPermissions(board: BoardViewDTO | undefined) {
     };
 }
 
-/** The "New spec" entry points, the dialog behind them and approving a draft from its card. */
+/** The "New spec" entry points and approving a draft from its card; the dialog is `NewSpecDialogHost`. */
 function useSpecDrafts({
     boardId,
-    board,
     canTrigger,
     boardsDictionary,
-    cardHref,
 }: {
     boardId: string;
-    board: BoardViewDTO | undefined;
     canTrigger: boolean;
     boardsDictionary: BoardsDictionary;
-    cardHref: (slug: string) => string;
 }) {
-    const router = useRouter();
-    const [isOpen, setIsOpen] = useState(false);
+    const openNewSpec = useStageRunDialogStore((state) => state.openNewSpec);
     const { approveSpecMutation } = useSpecDraftCrud(boardId);
-    const open = canTrigger ? () => setIsOpen(true) : undefined;
+    const { mutate: approveSpec } = approveSpecMutation;
+    const open = canTrigger ? openNewSpec : undefined;
+    const approve = useCallback(
+        (card: CardDTO) => approveSpec(card),
+        [approveSpec]
+    );
 
     return {
         open,
@@ -278,23 +295,10 @@ function useSpecDrafts({
                 {boardsDictionary.drafts.newSpec.open}
             </Button>
         ) : null,
-        dialog:
-            board && canTrigger ? (
-                <NewSpecDialog
-                    board={board}
-                    boardsDictionary={boardsDictionary}
-                    onCreated={(slug) => {
-                        setIsOpen(false);
-                        router.push(cardHref(slug));
-                    }}
-                    onOpenChange={setIsOpen}
-                    open={isOpen}
-                />
-            ) : null,
         approvingSlug: approveSpecMutation.isPending
             ? (approveSpecMutation.variables?.slug ?? null)
             : null,
-        approve: (card: CardDTO) => approveSpecMutation.mutate(card),
+        approve,
     };
 }
 
@@ -333,7 +337,6 @@ export function BoardClient({ initialView }: { initialView: BoardViewMode }) {
     const { data: cycles } = useListBoardCycles(id);
     const { syncMutation, reorderMutation, moveMutation } =
         useBoardCardCrud(id);
-    const [announcement, setAnnouncement] = useState("");
     const [view, setView] = useState(initialView);
     const { dictionary, locale } = getDictionary();
     const routes = COMMON_ROUTES(dictionary, locale);
@@ -347,35 +350,41 @@ export function BoardClient({ initialView }: { initialView: BoardViewMode }) {
     const isLoading = isBoardLoading || areCardsLoading;
 
     const { canPrioritize, canTrigger } = boardPermissions(board);
-    const { requestTrigger, onCommand, dialogs } = useStageRunDialogs({
-        boardId: id,
-        board,
-        cards,
-        boardsDictionary,
-        onAnnounce: setAnnouncement,
-    });
+    const { onCommand } = useStageRunDialogs({ boardId: id, boardsDictionary });
+    const requestTrigger = useStageRunDialogStore(
+        (state) => state.requestTrigger
+    );
+    const announce = useBoardAnnouncerStore((state) => state.announce);
     const grouped = useMemo(
         () => (board ? groupCardsByColumn(cards, board.config) : null),
         [board, cards]
     );
     const hasCardOnBoard = grouped ? boardHasCard(grouped) : false;
-    const cardHref = (slug: string) => routes.boards.card(id, slug).url;
+    const cardHref = useCallback(
+        (slug: string) =>
+            COMMON_ROUTES(dictionary, locale).boards.card(id, slug).url,
+        [dictionary, locale, id]
+    );
     const pendingCycles = useMemo(() => pendingCycleBySlug(cycles), [cycles]);
-    const cycleLinkOf = (card: CardDTO): CardCycleLink | null => {
-        const mark = cardCycleMark(card, pendingCycles);
-        return mark
-            ? {
-                  href: routes.boards.cycle(id, mark.cycleId).url,
-                  pending: mark.pending,
-              }
-            : null;
-    };
+    const cycleLinkOf = useCallback(
+        (card: CardDTO): CardCycleLink | null => {
+            const mark = cardCycleMark(card, pendingCycles);
+            return mark
+                ? {
+                      href: COMMON_ROUTES(dictionary, locale).boards.cycle(
+                          id,
+                          mark.cycleId
+                      ).url,
+                      pending: mark.pending,
+                  }
+                : null;
+        },
+        [dictionary, locale, id, pendingCycles]
+    );
     const specDrafts = useSpecDrafts({
         boardId: id,
-        board,
         canTrigger,
         boardsDictionary,
-        cardHref,
     });
 
     const changeView = (next: BoardViewMode) => {
@@ -393,14 +402,14 @@ export function BoardClient({ initialView }: { initialView: BoardViewMode }) {
 
     const moveCard = (card: CardDTO, { column, target }: MoveDestination) => {
         if (target.lane === "stage") {
-            requestTrigger(card, target.stageKey, "drag");
+            requestTrigger({ card, stageKey: target.stageKey, kind: "drag" });
             return;
         }
         moveMutation.mutate(
             { card, target },
             {
                 onSuccess: () =>
-                    setAnnouncement(
+                    announce(
                         fillMessage(boardCopy.card.moved, {
                             title: card.title,
                             column: boardColumnTitle(column, boardsDictionary),
@@ -413,7 +422,7 @@ export function BoardClient({ initialView }: { initialView: BoardViewMode }) {
     const reorderCard = (card: CardDTO, slugs: string[], index: number) =>
         reorderMutation.mutate(slugs, {
             onSuccess: () =>
-                setAnnouncement(
+                announce(
                     fillMessage(boardCopy.card.reordered, {
                         title: card.title,
                         position: index + 1,
@@ -472,7 +481,6 @@ export function BoardClient({ initialView }: { initialView: BoardViewMode }) {
             >
                 {board && grouped ? (
                     <BoardScreen
-                        announcement={announcement}
                         approvingSlug={specDrafts.approvingSlug}
                         board={board}
                         boardsDictionary={boardsDictionary}
@@ -492,8 +500,19 @@ export function BoardClient({ initialView }: { initialView: BoardViewMode }) {
                     />
                 ) : null}
             </Container>
-            {dialogs}
-            {specDrafts.dialog}
+            <StageRunDialogs
+                board={board}
+                boardId={id}
+                boardsDictionary={boardsDictionary}
+                cards={cards}
+            />
+            {board && canTrigger ? (
+                <NewSpecDialogHost
+                    board={board}
+                    boardsDictionary={boardsDictionary}
+                    cardHref={cardHref}
+                />
+            ) : null}
         </>
     );
 }

@@ -2,6 +2,7 @@
 
 import { getDictionary } from "@repo/internationalization/client";
 import { normalizeFirestoreInstant } from "@repo/shared/utils";
+import { useCallback } from "react";
 import { useDisplayTimeZone } from "@/shared/providers/DisplayTimeZoneProvider";
 
 function localeToBcp47(locale: string): string {
@@ -50,13 +51,18 @@ export function formatDisplayTime(
 /** Time formatter bound to the display zone, so server render and hydration print the same text. */
 export function useFormatDisplayTime() {
     const timeZone = useDisplayTimeZone();
-    return (input: string | Date | unknown) =>
-        formatDisplayTime(input, timeZone);
+    return useCallback(
+        (input: string | Date | unknown) => formatDisplayTime(input, timeZone),
+        [timeZone]
+    );
 }
 
 /** Formatter bound to the display zone, so server render and hydration print the same text. */
 export function useFormatDisplayDateTime() {
     const timeZone = useDisplayTimeZone();
-    return (input: string | Date | unknown) =>
-        formatDisplayDateTime(input, timeZone);
+    return useCallback(
+        (input: string | Date | unknown) =>
+            formatDisplayDateTime(input, timeZone),
+        [timeZone]
+    );
 }

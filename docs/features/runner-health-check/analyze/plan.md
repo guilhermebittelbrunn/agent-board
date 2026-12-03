@@ -1,6 +1,6 @@
 # Plano: runner avisa o board quando o login do Claude vai expirar
 
-- Spec: [`specs/features/runner-health-check.md`](../../../../specs/features/runner-health-check.md) (aprovada no board)
+- Spec: [`spec.md`](../spec.md) (aprovada no board)
 - Branch: `feat/runner-health-check` (já criada pelo board)
 - Achado de origem: A38 em `specs/reference/AUDIT.md:552-556`
 - Plano feito dentro de um ciclo, sem perguntas. Cada ponto que seria pergunta está na seção 13, já com a decisão aplicada.

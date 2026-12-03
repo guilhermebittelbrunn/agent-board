@@ -11,6 +11,7 @@ const OF_TURN: Record<CardTurnStatus["kind"], TurnActor> = {
     waiting_runner: "agent",
     your_turn: "person",
     failed: "person",
+    pull_request_open: null,
     none: null,
 };
 

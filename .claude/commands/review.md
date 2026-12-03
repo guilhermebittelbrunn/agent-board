@@ -92,6 +92,9 @@ profunda) — não cole esse conteúdo no prompt. Peça para:
 - rodar **só os gates estáticos**: `pnpm --filter <app> typecheck`, `pnpm check` e, se tocou i18n ou
   adicionou `error.code`, a cobertura do `apiErrors` (`pnpm --filter api test apiErrorCodes`). **Sem `--force`** — o cache do turbo vale
   aqui, o gate com cache sai em ~300 ms contra ~50 s e o número é o mesmo;
+- aplicar a skill `security-audit` em **modo guidance** quando o diff tocar guard, sessão, segredo, webhook,
+  contrato dos agentes, runner ou regras do Firestore/Storage, e `web-design-guidelines` +
+  `review-animations` quando tocar UI — as duas só por leitura (passo 3 do agent);
 - **não executar o produto**: subir app, dirigir `agent-browser` e tirar screenshot é do `analista-qa`, no
   `/test` (§7 de [`docs/review-checklist.md`](../../docs/review-checklist.md));
 - transformar em lista **"Verificar no `/test`"** toda afirmação de comportamento do handoff que ele

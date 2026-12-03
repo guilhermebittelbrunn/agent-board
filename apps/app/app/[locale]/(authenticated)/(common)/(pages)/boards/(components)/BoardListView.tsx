@@ -10,7 +10,8 @@ import { draftStatus } from "@repo/kanban-contract";
 import type { CardDTO } from "@repo/sdk/src/types";
 import { ChevronDownIcon } from "lucide-react";
 import Link from "next/link";
-import { useId } from "react";
+import { memo, useCallback, useId } from "react";
+import { useLatest } from "@/shared/hooks/useLatest";
 import { boardColumnTitle } from "./boardColumnTitle";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import { CardCoverThumbnail } from "./CardCoverThumbnail";
@@ -31,6 +32,7 @@ import { SpecStatusBadge } from "./SpecStatusBadge";
 import { TurnActorIcon } from "./TurnActorIcon";
 import { draftTurnActor } from "./turnActor";
 import { useMovedCardMenuFocus } from "./useMovedCardMenuFocus";
+import { useScreenColumns } from "./useScreenColumns";
 
 type BoardListViewProps = {
     columns: GroupedColumn[];
@@ -44,18 +46,22 @@ type BoardListViewProps = {
     notReady: NotReadyActions;
 };
 
+type MoveCard = (card: CardDTO, destination: MoveDestination) => void;
+type ReorderCard = (card: CardDTO, columnId: string, index: number) => void;
+
 type ListCardRowProps = {
     card: CardDTO;
     index: number;
-    grouped: GroupedColumn;
+    column: BoardScreenColumn;
+    columnSize: number;
     screenColumns: BoardScreenColumn[];
     canPrioritize: boolean;
     canTrigger: boolean;
     boardsDictionary: BoardsDictionary;
     href: string;
-    cycleLink: CardCycleLink | null;
-    onMove: (destination: MoveDestination) => void;
-    onReorder: (index: number) => void;
+    cycleLinkOf?: (card: CardDTO) => CardCycleLink | null;
+    onMoveCard: MoveCard;
+    onReorderCard: ReorderCard;
 };
 
 function RowBadges({
@@ -108,17 +114,18 @@ function RowBadges({
 function ListCardRow({
     card,
     index,
-    grouped,
+    column,
+    columnSize,
     screenColumns,
     canPrioritize,
     canTrigger,
     boardsDictionary,
     href,
-    cycleLink,
-    onMove,
-    onReorder,
+    cycleLinkOf,
+    onMoveCard,
+    onReorderCard,
 }: ListCardRowProps) {
-    const isTasks = grouped.column.lane === "tasks";
+    const isTasks = column.lane === "tasks";
     const canMove =
         canPrioritize && card.activeRunId === null && card.lane !== "drafts";
 
@@ -156,7 +163,7 @@ function ListCardRow({
                 <RowBadges
                     boardsDictionary={boardsDictionary}
                     card={card}
-                    cycleLink={cycleLink}
+                    cycleLink={cycleLinkOf?.(card) ?? null}
                 />
             </div>
             {canMove ? (
@@ -166,13 +173,11 @@ function ListCardRow({
                         canTrigger={canTrigger}
                         card={card}
                         columns={screenColumns}
-                        onMove={onMove}
-                        onReorder={onReorder}
-                        queue={
-                            isTasks
-                                ? { index, size: grouped.cards.length }
-                                : null
+                        onMove={(destination) => onMoveCard(card, destination)}
+                        onReorder={(target) =>
+                            onReorderCard(card, column.id, target)
                         }
+                        queue={isTasks ? { index, size: columnSize } : null}
                     />
                 </span>
             ) : null}
@@ -180,34 +185,37 @@ function ListCardRow({
     );
 }
 
+const MemoizedListCardRow = memo(ListCardRow);
+
 type SectionBodyProps = {
-    grouped: GroupedColumn;
+    column: BoardScreenColumn;
+    cards: CardDTO[];
     isFirstStage: boolean;
     screenColumns: BoardScreenColumn[];
     canPrioritize: boolean;
     canTrigger: boolean;
     boardsDictionary: BoardsDictionary;
     cardHref: (slug: string) => string;
-    onMove: (card: CardDTO, destination: MoveDestination) => void;
-    onReorder: (card: CardDTO, index: number) => void;
+    onMoveCard: MoveCard;
+    onReorderCard: ReorderCard;
     cycleLinkOf?: (card: CardDTO) => CardCycleLink | null;
     notReady: NotReadyActions;
 };
 
 function SectionBody({
-    grouped,
+    column,
+    cards,
     isFirstStage,
     screenColumns,
     canPrioritize,
     canTrigger,
     boardsDictionary,
     cardHref,
-    onMove,
-    onReorder,
+    onMoveCard,
+    onReorderCard,
     cycleLinkOf,
     notReady,
 }: SectionBodyProps) {
-    const { column, cards } = grouped;
     if (isNotReadyColumn(column)) {
         return (
             <NotReadyCards
@@ -234,18 +242,19 @@ function SectionBody({
     return (
         <ListTag className="flex flex-col divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
             {cards.map((card, index) => (
-                <ListCardRow
+                <MemoizedListCardRow
                     boardsDictionary={boardsDictionary}
                     canPrioritize={canPrioritize}
                     canTrigger={canTrigger}
                     card={card}
-                    cycleLink={cycleLinkOf?.(card) ?? null}
-                    grouped={grouped}
+                    column={column}
+                    columnSize={cards.length}
+                    cycleLinkOf={cycleLinkOf}
                     href={cardHref(card.slug)}
                     index={index}
                     key={card.id}
-                    onMove={(destination) => onMove(card, destination)}
-                    onReorder={(target) => onReorder(card, target)}
+                    onMoveCard={onMoveCard}
+                    onReorderCard={onReorderCard}
                     screenColumns={screenColumns}
                 />
             ))}
@@ -253,33 +262,9 @@ function SectionBody({
     );
 }
 
-function ListSection({
-    grouped,
-    isFirstStage,
-    screenColumns,
-    canPrioritize,
-    canTrigger,
-    boardsDictionary,
-    cardHref,
-    onMove,
-    onReorder,
-    cycleLinkOf,
-    notReady,
-}: {
-    grouped: GroupedColumn;
-    isFirstStage: boolean;
-    screenColumns: BoardScreenColumn[];
-    canPrioritize: boolean;
-    canTrigger: boolean;
-    boardsDictionary: BoardsDictionary;
-    cardHref: (slug: string) => string;
-    onMove: (card: CardDTO, destination: MoveDestination) => void;
-    onReorder: (card: CardDTO, index: number) => void;
-    cycleLinkOf?: (card: CardDTO) => CardCycleLink | null;
-    notReady: NotReadyActions;
-}) {
+function ListSection(props: SectionBodyProps) {
+    const { column, cards, boardsDictionary } = props;
     const titleId = useId();
-    const { column, cards } = grouped;
     const count = cards.length;
     const columnsCopy = boardsDictionary.board.columns;
 
@@ -312,19 +297,7 @@ function ListSection({
                     </CollapsibleTrigger>
                 </h2>
                 <CollapsibleContent>
-                    <SectionBody
-                        boardsDictionary={boardsDictionary}
-                        canPrioritize={canPrioritize}
-                        canTrigger={canTrigger}
-                        cardHref={cardHref}
-                        cycleLinkOf={cycleLinkOf}
-                        grouped={grouped}
-                        isFirstStage={isFirstStage}
-                        notReady={notReady}
-                        onMove={onMove}
-                        onReorder={onReorder}
-                        screenColumns={screenColumns}
-                    />
+                    <SectionBody {...props} />
                 </CollapsibleContent>
             </section>
         </Collapsible>
@@ -344,53 +317,62 @@ export function BoardListView({
     notReady,
 }: BoardListViewProps) {
     const { containerRef, setFocusTarget } = useMovedCardMenuFocus(columns);
-    const screenColumns = columns.map(({ column }) => column);
-    const tasksQueue =
-        columns.find(({ column }) => column.lane === "tasks")?.cards ?? [];
+    const screenColumns = useScreenColumns(columns);
     const firstStageId = screenColumns.find(
         (column) => column.lane === "stage"
     )?.id;
+    const latest = useLatest({ columns, onMove, onReorder });
+
+    const onMoveCard = useCallback(
+        (card: CardDTO, destination: MoveDestination) => {
+            setFocusTarget({
+                cardId: card.id,
+                columnId: destination.column.id,
+                index: null,
+            });
+            latest.current.onMove(card, destination);
+        },
+        [latest, setFocusTarget]
+    );
+
+    const onReorderCard = useCallback(
+        (card: CardDTO, columnId: string, index: number) => {
+            const { columns: current, onReorder: reorder } = latest.current;
+            const tasksQueue =
+                current.find(({ column }) => column.lane === "tasks")?.cards ??
+                [];
+            const slugs = reorderedSlugs(tasksQueue, card.slug, index);
+            if (!slugs) {
+                return;
+            }
+            setFocusTarget({ cardId: card.id, columnId, index });
+            reorder(card, slugs, index);
+        },
+        [latest, setFocusTarget]
+    );
 
     return (
         <div className="flex flex-col gap-3" ref={containerRef}>
-            {columns.map((grouped) => (
-                <ListSection
-                    boardsDictionary={boardsDictionary}
-                    canPrioritize={canPrioritize}
-                    canTrigger={canTrigger}
-                    cardHref={cardHref}
-                    cycleLinkOf={cycleLinkOf}
-                    grouped={grouped}
-                    isFirstStage={grouped.column.id === firstStageId}
-                    key={grouped.column.id}
-                    notReady={notReady}
-                    onMove={(card, destination) => {
-                        setFocusTarget({
-                            cardId: card.id,
-                            columnId: destination.column.id,
-                            index: null,
-                        });
-                        onMove(card, destination);
-                    }}
-                    onReorder={(card, target) => {
-                        const slugs = reorderedSlugs(
-                            tasksQueue,
-                            card.slug,
-                            target
-                        );
-                        if (!slugs) {
-                            return;
-                        }
-                        setFocusTarget({
-                            cardId: card.id,
-                            columnId: grouped.column.id,
-                            index: target,
-                        });
-                        onReorder(card, slugs, target);
-                    }}
-                    screenColumns={screenColumns}
-                />
-            ))}
+            {columns.map(({ cards }, columnIndex) => {
+                const column = screenColumns[columnIndex];
+                return (
+                    <ListSection
+                        boardsDictionary={boardsDictionary}
+                        canPrioritize={canPrioritize}
+                        canTrigger={canTrigger}
+                        cardHref={cardHref}
+                        cards={cards}
+                        column={column}
+                        cycleLinkOf={cycleLinkOf}
+                        isFirstStage={column.id === firstStageId}
+                        key={column.id}
+                        notReady={notReady}
+                        onMoveCard={onMoveCard}
+                        onReorderCard={onReorderCard}
+                        screenColumns={screenColumns}
+                    />
+                );
+            })}
         </div>
     );
 }

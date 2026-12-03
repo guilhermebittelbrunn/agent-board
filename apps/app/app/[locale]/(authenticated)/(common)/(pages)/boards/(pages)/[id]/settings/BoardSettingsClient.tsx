@@ -17,6 +17,7 @@ import { activityLinkFor } from "../../../(components)/activityLinkFor";
 import { BoardDiscoverySettingsForm } from "../../../(components)/BoardDiscoverySettingsForm";
 import { BoardFlowSettingsForm } from "../../../(components)/BoardFlowSettingsForm";
 import { BoardReloadResult } from "../../../(components)/BoardReloadResult";
+import { BoardSandboxSummary } from "../../../(components)/BoardSandboxSummary";
 import { BoardSectionNav } from "../../../(components)/BoardSectionNav";
 import { BoardStageSettingsForm } from "../../../(components)/BoardStageSettingsForm";
 import { BoardStagesTable } from "../../../(components)/BoardStagesTable";
@@ -165,6 +166,15 @@ export function BoardSettingsClient() {
                             <BoardStagesTable
                                 boardsDictionary={boardsDictionary}
                                 config={board.config}
+                            />
+                        </SettingsSection>
+                        <SettingsSection title={settingsCopy.sandbox.title}>
+                            <SettingsHelp>
+                                {settingsCopy.help.sandbox}
+                            </SettingsHelp>
+                            <BoardSandboxSummary
+                                boardsDictionary={boardsDictionary}
+                                sandbox={board.config.sandbox}
                             />
                         </SettingsSection>
                         <BoardStageSettingsForm

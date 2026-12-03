@@ -1,5 +1,19 @@
 export const commonBoardsPageTranslations = {
     "pt-br": {
+        notFound: {
+            board: {
+                title: "Board não encontrado",
+                description:
+                    "O board não existe ou você não tem acesso ao repositório dele no GitHub.",
+                action: "Voltar aos boards",
+            },
+            card: {
+                title: "Card não encontrado",
+                description:
+                    "O card não está mais neste board ou o endereço está errado.",
+                action: "Voltar ao quadro",
+            },
+        },
         list: {
             title: "Meus boards",
             subtitle:
@@ -73,7 +87,7 @@ export const commonBoardsPageTranslations = {
                 title: "Colunas que o board vai montar",
                 backlog: {
                     title: "Tarefas",
-                    body: "Specs {status} de {index}",
+                    body: "Specs com o status {status} em {index}",
                 },
                 done: {
                     title: "Concluído",
@@ -101,6 +115,11 @@ export const commonBoardsPageTranslations = {
                 protectedBranches: "Branches protegidas",
                 setup: "Preparo do ambiente",
                 none: "—",
+                sandbox: "Sandbox das sessões",
+                sandboxOff: "Desligado",
+                sandboxOnNone: "Ligado",
+                sandboxOnOne: "Ligado · 1 domínio extra",
+                sandboxOn: "Ligado · {count} domínios extras",
             },
             footer: {
                 cancel: "Cancelar",
@@ -179,7 +198,7 @@ export const commonBoardsPageTranslations = {
                 tasksHint: "Specs aprovadas, na ordem do board",
                 notReadyHint: "Specs fora da fila de Tarefas",
                 done: "Concluído",
-                doneHint: "Terminados",
+                doneHint: "Depois do merge",
                 removedStage: "Etapa removida",
                 removedStageHint: "Etapa que saiu do board.yml",
                 countOne: "1 card",
@@ -188,7 +207,7 @@ export const commonBoardsPageTranslations = {
                     drafts: "Nenhum rascunho. Use Nova spec para descrever o que você quer construir.",
                     tasks: "As specs aprovadas aparecem aqui, na ordem do backlog.",
                     firstStage: "Arraste um card de Tarefas para cá.",
-                    other: "Nenhum card",
+                    other: "Os cards chegam aqui quando a etapa anterior termina.",
                 },
             },
             emptyBacklog: {
@@ -286,8 +305,9 @@ export const commonBoardsPageTranslations = {
                         "A tarefa agendada de {column} passou do limite de disparos por hora. Rode de novo mais tarde.",
                     usageLimited:
                         "O limite de uso do Claude não voltou depois da espera. Rode de novo quando ele voltar.",
+                    sandboxUnavailable:
+                        "Esta máquina não roda o sandbox que o board pede. Veja o motivo na linha do tempo e rode de novo.",
                     awaitingApproval: "Plano pronto · aguarda sua aprovação",
-                    awaitingMerge: "Aguardando o merge",
                 },
                 pullRequest: {
                     open: "PR #{number}",
@@ -325,6 +345,7 @@ export const commonBoardsPageTranslations = {
                     inSeconds: "em {seconds} s",
                     inMinutes: "em {minutes} min",
                     yourTurn: "Sua vez",
+                    pullRequestOpen: "PR aberta",
                 },
             },
         },
@@ -443,7 +464,7 @@ export const commonBoardsPageTranslations = {
                 description:
                     "Um ciclo leva as specs escolhidas da Análise até Testando ou até a PR, sem parar para perguntar. As decisões que o agente tomar sozinho ficam anotadas no ciclo.",
                 newCycle: "Novo ciclo",
-                empty: "Nenhum ciclo ainda.",
+                empty: "Nenhum ciclo ainda. Use Novo ciclo para escolher as specs.",
                 specsCount: "{count} specs",
                 specsCountOne: "1 spec",
                 columns: {
@@ -457,7 +478,7 @@ export const commonBoardsPageTranslations = {
             status: {
                 queued: "Na fila",
                 running: "Rodando",
-                finished: "Terminado",
+                finished: "Concluído",
                 stopped: "Parado",
             },
             endReason: {
@@ -466,13 +487,13 @@ export const commonBoardsPageTranslations = {
                 item_failed: "Parou porque uma spec falhou.",
             },
             itemStatus: {
-                pending: "aguardando a vez",
-                running: "rodando",
-                done: "pronta",
-                waiting_input: "aguardando você",
-                failed: "falhou",
-                skipped: "pulada",
-                stopped: "parada",
+                pending: "Aguardando a vez",
+                running: "Rodando",
+                done: "Pronta",
+                waiting_input: "Aguardando você",
+                failed: "Falhou",
+                skipped: "Pulada",
+                stopped: "Parada",
             },
             until: {
                 testing: "até Testando",
@@ -491,7 +512,7 @@ export const commonBoardsPageTranslations = {
                 viewCurrent: "Ver ciclo atual",
                 specs: {
                     title: "Specs do ciclo",
-                    hint: "Toque para escolher. O ciclo segue a ordem em que você escolheu.",
+                    hint: "Escolha as specs na ordem em que devem rodar.",
                     empty: "Nenhuma spec pronta em Tarefas. Só entram specs aprovadas que não estão rodando nem em outro ciclo.",
                     position: "{position}ª no ciclo",
                 },
@@ -515,6 +536,7 @@ export const commonBoardsPageTranslations = {
                 footer: "Roda nos seus runners. As PRs abrem como o board.yml manda; o merge é seu.",
                 submit: "Iniciar ciclo com {count} specs",
                 submitOne: "Iniciar ciclo com 1 spec",
+                submitNone: "Escolha ao menos uma spec",
                 cancel: "Cancelar",
                 created: "Ciclo iniciado.",
                 queued: "Ciclo na fila.",
@@ -702,6 +724,8 @@ export const commonBoardsPageTranslations = {
                         "A tarefa agendada recusou o disparo. Troque o token em Minhas credenciais.",
                     cloud_rate_limited:
                         "A tarefa agendada passou do limite de disparos por hora. Rode de novo mais tarde.",
+                    sandbox_unavailable:
+                        "A máquina do runner não roda o sandbox que o board pede. Veja o motivo e comece de novo.",
                 },
                 decided: "Já decididas",
             },
@@ -776,6 +800,8 @@ export const commonBoardsPageTranslations = {
                 approve:
                     "Sua vez: {column} terminou. Revise o resultado e aprove para seguir para {next}.",
                 merge: "Sua vez: a pull request está pronta. Revise e faça o merge.",
+                pullRequestOpen:
+                    "A PR está aberta e espera os checks e o merge. O card vai para Concluído depois do merge.",
                 none: "Nada pendente agora.",
                 unknownStage: "a etapa",
             },
@@ -1162,6 +1188,13 @@ export const commonBoardsPageTranslations = {
             reload: "Recarregar configuração",
             sourceTitle: "Arquivo do board",
             stagesTitle: "Etapas",
+            sandbox: {
+                title: "Sandbox das sessões",
+                status: "Situação",
+                on: "Ligado",
+                off: "Desligado",
+                domains: "Domínios liberados além dos padrões",
+            },
             loadError: "Não foi possível carregar o board.",
             table: {
                 column: "Coluna",
@@ -1204,6 +1237,8 @@ export const commonBoardsPageTranslations = {
             help: {
                 source: "O board lê colunas, comandos, modelos e limites do .kanban/board.yml na branch base. Depois de fazer o commit de uma mudança no arquivo, clique em Recarregar configuração para aplicar.",
                 stages: "Cada coluna é uma etapa do board.yml: o comando, o agente, o modelo e para onde o card volta no retrabalho. Para mudar, edite o arquivo e recarregue.",
+                sandbox:
+                    "Ligado, os comandos do agente só escrevem no worktree e só acessam GitHub, o registro do npm, o board e os domínios do board.yml. Desligado, só as ferramentas de leitura do agente ficam proibidas de abrir a pasta de credenciais do runner e ~/.ssh; ligado, o sistema bloqueia qualquer leitura delas. Para mudar, edite o bloco sandbox do board.yml e recarregue.",
                 stageSettings:
                     "Estes valores ficam salvos no board, não no board.yml, e continuam valendo quando a configuração é recarregada.",
                 specs: "O caminho da spec vem do board.yml. A pesquisa na web é escolha do board e fica salva aqui.",

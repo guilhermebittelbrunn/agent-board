@@ -3,6 +3,7 @@
 import { Badge } from "@repo/design-system/components/ui/badge";
 import { displayCardState } from "@repo/kanban-contract";
 import type { CardDTO } from "@repo/sdk/src/types";
+import { GitPullRequestIcon } from "lucide-react";
 import { useNow } from "@/shared/hooks/useNow";
 import { useFormatDisplayTime } from "@/shared/lib/formatDisplayDateTime";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
@@ -104,6 +105,13 @@ export function CardTurnBadge({ card, boardsDictionary }: CardTurnBadgeProps) {
                 >
                     <TurnActorIcon actor={cardTurnActor(status.kind)} />
                     {cardCopy.turn.yourTurn}
+                </Badge>
+            );
+        case "pull_request_open":
+            return (
+                <Badge {...dataAttributes} dot variant="neutral">
+                    <GitPullRequestIcon aria-hidden />
+                    {cardCopy.turn.pullRequestOpen}
                 </Badge>
             );
         case "failed":

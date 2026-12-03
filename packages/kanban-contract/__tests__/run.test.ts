@@ -189,6 +189,7 @@ describe("isRetryableFailure", () => {
             "cloud_rate_limited",
             "stopped",
             "usage_limited",
+            "sandbox_unavailable",
         ] as const) {
             expect(isRetryableFailure("failed", endReason)).toBe(false);
         }

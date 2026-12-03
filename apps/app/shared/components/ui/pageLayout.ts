@@ -4,7 +4,7 @@ export const PAGE_TOPBAR_CLASS = `flex h-12 shrink-0 items-center gap-2 ${PAGE_G
 
 export const PAGE_BODY_CLASS = `flex max-w-full flex-1 flex-col gap-0 pb-8 ${PAGE_GUTTER_CLASS}`;
 
-export const PAGE_NARROW_CLASS = "w-full max-w-4xl";
+export const PAGE_NARROW_CLASS = "flex w-full max-w-4xl flex-1 flex-col";
 
 export const PAGE_HEADER_SPACING_CLASS = "pt-1 pb-6";
 

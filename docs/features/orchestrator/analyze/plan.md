@@ -1,6 +1,6 @@
 # Plano: orquestrador de etapas (estados, fila e transições)
 
-Spec de origem: [`specs/features/orchestrator.md`](../../../../specs/features/orchestrator.md), status `proposed`
+Spec de origem: [`specs/features/orchestrator.md`](../spec.md), status `proposed`
 quando o `/cycle` a executou (o usuário pediu o máximo de tarefas nesta branch; a spec não foi aprovada por
 ele). Depende de `card-timeline`, que está sendo implementada ao mesmo tempo a partir de
 `docs/features/card-timeline/analyze/plan.md`. Este plano parte do working tree de 2026-11-26 (tarefas 1 a 6
