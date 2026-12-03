@@ -161,6 +161,23 @@ export const commonBoardsPageTranslations = {
             noExecutor:
                 "Nenhum runner seu está online, então as etapas não podem ser disparadas.",
             noExecutorLink: "Registre ou inicie um runner",
+            dispatchPause: {
+                pause: "Pausar disparos",
+                resume: "Retomar",
+                banner: "Disparos pausados por {login} em {date}. As etapas novas esperam na fila até alguém retomar.",
+                paused: "Disparos pausados.",
+                resumed: "Disparos retomados.",
+                dialog: {
+                    title: "Pausar os disparos deste board?",
+                    description:
+                        "Nada novo começa enquanto o board estiver pausado: arrastos, novas tentativas, comentários de PR e ciclos entram na fila e esperam você retomar.",
+                    stopRuns: "Parar também as execuções em andamento",
+                    stopRunsHint:
+                        "{count} rodando agora. Elas param como se você parasse cada card.",
+                    cancel: "Cancelar",
+                    confirm: "Pausar disparos",
+                },
+            },
             skipped: {
                 title: "Arquivos do backlog que não viraram card",
                 more: "e mais {count}",
@@ -324,6 +341,7 @@ export const commonBoardsPageTranslations = {
                     inSeconds: "em {seconds} s",
                     inMinutes: "em {minutes} min",
                     yourTurn: "Sua vez",
+                    dispatchPaused: "Board pausado",
                 },
             },
         },
@@ -773,6 +791,8 @@ export const commonBoardsPageTranslations = {
                 approve:
                     "Sua vez: {column} terminou. Revise o resultado e aprove para seguir para {next}.",
                 merge: "Sua vez: a pull request está pronta. Revise e faça o merge.",
+                dispatchPaused:
+                    "Os disparos deste board estão pausados. {column} começa quando alguém retomar.",
                 none: "Nada pendente agora.",
                 unknownStage: "a etapa",
             },
@@ -1016,6 +1036,10 @@ export const commonBoardsPageTranslations = {
                 credential_remove:
                     "{login} removeu a tarefa agendada de {column}",
                 spec_discard: '{login} descartou a spec "{title}"',
+                dispatch_pause: "{login} pausou os disparos do board",
+                dispatch_pause_stopped:
+                    "{login} pausou os disparos e parou {count} execuções",
+                dispatch_resume: "{login} retomou os disparos do board",
                 unknown:
                     "{login} fez uma mudança que esta versão não sabe mostrar",
             },
