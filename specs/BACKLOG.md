@@ -31,6 +31,7 @@ dividem arquivos ainda sem commit neste working tree e esperam o merge das branc
 | spec | o quê | situação |
 |------|-------|----------|
 | [`cycle-runs`](features/cycle-runs.md) | Várias specs da Análise à PR sem parar | Fatia 1 em `main` desde a PR #12; a fatia 2 não tem feature aberta |
+| [`ui-ux-polish`](features/ui-ux-polish.md) | Revisão geral de UI/UX com as skills de design | Aprovada em 2026-12-02; levantamento visual em andamento na branch das skills do pipeline |
 
 ## Aguardando triagem
 
