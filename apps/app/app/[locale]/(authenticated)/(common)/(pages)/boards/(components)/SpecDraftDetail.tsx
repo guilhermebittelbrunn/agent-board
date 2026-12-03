@@ -16,6 +16,7 @@ import { handleClientError } from "@repo/shared/utils/helpers/handleClientError"
 import { useQueryClient } from "@tanstack/react-query";
 import { GitBranch } from "lucide-react";
 import { type ReactNode, useEffect, useRef } from "react";
+import { EmptyState } from "@/shared/components/ui/EmptyState";
 import { LoadErrorState } from "@/shared/components/ui/LoadErrorState";
 import { useFormatDisplayDateTime } from "@/shared/lib/formatDisplayDateTime";
 import { queryKeys } from "@/shared/lib/queryKeys";
@@ -92,11 +93,11 @@ function DraftSpecPanel({
         );
     } else if (spec?.content == null) {
         body = (
-            <p className="rounded-md border border-border border-dashed p-4 text-muted-foreground text-sm">
-                {fillMessage(detailCopy.draftMissing, {
+            <EmptyState
+                description={fillMessage(detailCopy.draftMissing, {
                     branch: card.branch ?? "",
                 })}
-            </p>
+            />
         );
     } else {
         body = (

@@ -1,20 +1,13 @@
 "use client";
 
 import { Button } from "@repo/design-system/components/ui/button";
-import {
-    Empty,
-    EmptyDescription,
-    EmptyHeader,
-    EmptyMedia,
-    EmptyTitle,
-} from "@repo/design-system/components/ui/empty";
 import { getDictionary } from "@repo/internationalization/client";
 import { BOARD_ACTIVITY_RETENTION_DAYS } from "@repo/kanban-contract";
 import FormattedError from "@repo/shared/utils/helpers/formattedError";
 import { handleClientError } from "@repo/shared/utils/helpers/handleClientError";
-import { HistoryIcon } from "lucide-react";
 import { useParams } from "next/navigation";
 import { Container } from "@/shared/components/ui/Container";
+import { EmptyState } from "@/shared/components/ui/EmptyState";
 import { Header } from "@/shared/components/ui/Header";
 import { PageHeader } from "@/shared/components/ui/PageHeader";
 import { COMMON_ROUTES } from "../../../../../paths";
@@ -100,17 +93,10 @@ export function BoardActivityClient() {
                 loading={isLoading}
             >
                 {activity.data.length === 0 ? (
-                    <Empty>
-                        <EmptyHeader>
-                            <EmptyMedia variant="icon">
-                                <HistoryIcon aria-hidden />
-                            </EmptyMedia>
-                            <EmptyTitle>{activityCopy.empty.title}</EmptyTitle>
-                            <EmptyDescription>
-                                {activityCopy.empty.body}
-                            </EmptyDescription>
-                        </EmptyHeader>
-                    </Empty>
+                    <EmptyState
+                        description={activityCopy.empty.body}
+                        title={activityCopy.empty.title}
+                    />
                 ) : (
                     <div className="flex w-full flex-col gap-4">
                         <ol
