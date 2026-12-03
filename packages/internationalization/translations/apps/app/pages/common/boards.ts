@@ -1,5 +1,19 @@
 export const commonBoardsPageTranslations = {
     "pt-br": {
+        notFound: {
+            board: {
+                title: "Board não encontrado",
+                description:
+                    "O board não existe ou você não tem acesso ao repositório dele no GitHub.",
+                action: "Voltar aos boards",
+            },
+            card: {
+                title: "Card não encontrado",
+                description:
+                    "O card não está mais neste board ou o endereço está errado.",
+                action: "Voltar ao quadro",
+            },
+        },
         list: {
             title: "Meus boards",
             subtitle:
@@ -73,7 +87,7 @@ export const commonBoardsPageTranslations = {
                 title: "Colunas que o board vai montar",
                 backlog: {
                     title: "Tarefas",
-                    body: "Specs {status} de {index}",
+                    body: "Specs com o status {status} em {index}",
                 },
                 done: {
                     title: "Concluído",
@@ -179,7 +193,7 @@ export const commonBoardsPageTranslations = {
                 tasksHint: "Specs aprovadas, na ordem do board",
                 notReadyHint: "Specs fora da fila de Tarefas",
                 done: "Concluído",
-                doneHint: "Terminados",
+                doneHint: "Depois do merge",
                 removedStage: "Etapa removida",
                 removedStageHint: "Etapa que saiu do board.yml",
                 countOne: "1 card",
@@ -188,7 +202,7 @@ export const commonBoardsPageTranslations = {
                     drafts: "Nenhum rascunho. Use Nova spec para descrever o que você quer construir.",
                     tasks: "As specs aprovadas aparecem aqui, na ordem do backlog.",
                     firstStage: "Arraste um card de Tarefas para cá.",
-                    other: "Nenhum card",
+                    other: "Os cards chegam aqui quando a etapa anterior termina.",
                 },
             },
             emptyBacklog: {
@@ -286,7 +300,6 @@ export const commonBoardsPageTranslations = {
                     usageLimited:
                         "O limite de uso do Claude não voltou depois da espera. Rode de novo quando ele voltar.",
                     awaitingApproval: "Plano pronto · aguarda sua aprovação",
-                    awaitingMerge: "Aguardando o merge",
                 },
                 pullRequest: {
                     open: "PR #{number}",
@@ -324,6 +337,7 @@ export const commonBoardsPageTranslations = {
                     inSeconds: "em {seconds} s",
                     inMinutes: "em {minutes} min",
                     yourTurn: "Sua vez",
+                    pullRequestOpen: "PR aberta",
                 },
             },
         },
@@ -440,7 +454,7 @@ export const commonBoardsPageTranslations = {
                 description:
                     "Um ciclo leva as specs escolhidas da Análise até Testando ou até a PR, sem parar para perguntar. As decisões que o agente tomar sozinho ficam anotadas no ciclo.",
                 newCycle: "Novo ciclo",
-                empty: "Nenhum ciclo ainda.",
+                empty: "Nenhum ciclo ainda. Use Novo ciclo para escolher as specs.",
                 specsCount: "{count} specs",
                 specsCountOne: "1 spec",
                 columns: {
@@ -454,7 +468,7 @@ export const commonBoardsPageTranslations = {
             status: {
                 queued: "Na fila",
                 running: "Rodando",
-                finished: "Terminado",
+                finished: "Concluído",
                 stopped: "Parado",
             },
             endReason: {
@@ -463,13 +477,13 @@ export const commonBoardsPageTranslations = {
                 item_failed: "Parou porque uma spec falhou.",
             },
             itemStatus: {
-                pending: "aguardando a vez",
-                running: "rodando",
-                done: "pronta",
-                waiting_input: "aguardando você",
-                failed: "falhou",
-                skipped: "pulada",
-                stopped: "parada",
+                pending: "Aguardando a vez",
+                running: "Rodando",
+                done: "Pronta",
+                waiting_input: "Aguardando você",
+                failed: "Falhou",
+                skipped: "Pulada",
+                stopped: "Parada",
             },
             until: {
                 testing: "até Testando",
@@ -488,7 +502,7 @@ export const commonBoardsPageTranslations = {
                 viewCurrent: "Ver ciclo atual",
                 specs: {
                     title: "Specs do ciclo",
-                    hint: "Toque para escolher. O ciclo segue a ordem em que você escolheu.",
+                    hint: "Escolha as specs na ordem em que devem rodar.",
                     empty: "Nenhuma spec pronta em Tarefas. Só entram specs aprovadas que não estão rodando nem em outro ciclo.",
                     position: "{position}ª no ciclo",
                 },
@@ -512,6 +526,7 @@ export const commonBoardsPageTranslations = {
                 footer: "Roda nos seus runners. As PRs abrem como o board.yml manda; o merge é seu.",
                 submit: "Iniciar ciclo com {count} specs",
                 submitOne: "Iniciar ciclo com 1 spec",
+                submitNone: "Escolha ao menos uma spec",
                 cancel: "Cancelar",
                 created: "Ciclo iniciado.",
                 queued: "Ciclo na fila.",
@@ -773,6 +788,8 @@ export const commonBoardsPageTranslations = {
                 approve:
                     "Sua vez: {column} terminou. Revise o resultado e aprove para seguir para {next}.",
                 merge: "Sua vez: a pull request está pronta. Revise e faça o merge.",
+                pullRequestOpen:
+                    "A PR está aberta e espera os checks e o merge. O card vai para Concluído depois do merge.",
                 none: "Nada pendente agora.",
                 unknownStage: "a etapa",
             },
