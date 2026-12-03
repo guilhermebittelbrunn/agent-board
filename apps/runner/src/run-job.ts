@@ -33,14 +33,22 @@ import {
     startNote,
 } from "./report.ts";
 import {
+    type JobSandbox,
+    onPath,
+    type SandboxSupport,
+    sandboxOf,
+    sandboxSettings,
+    sandboxSupport,
+} from "./sandbox.ts";
+import {
     type AgentPermissions,
     buildAgentArgs,
     buildAgentEnv,
-    hookSettings,
     mcpConfig,
     protectedBranchHookCommand,
     protectedBranchHookConfig,
     readAllowList,
+    sessionSettings,
     UPLOAD_COMMAND,
     uploadScript,
     withRunBin,
@@ -65,6 +73,8 @@ export type JobContext = {
     blockedReason?: string;
     heartbeatIntervalMs?: number;
     killGraceMs?: number;
+    /** Whether this machine runs the Claude Code sandbox; tests answer without looking. */
+    checkSandbox?: () => SandboxSupport;
 };
 
 export type JobResult = {
@@ -90,6 +100,28 @@ class StepFailed extends Error {}
 
 /** The board sent a job this runner does not know how to run safely; only an update fixes it. */
 class JobRejected extends Error {}
+
+/** The board asks for the sandbox and this runner cannot give it; trying again changes nothing. */
+class SandboxUnavailable extends Error {}
+
+const SKIP_WITH_SANDBOX =
+    "O board pede sandbox e este runner roda com --dangerously-skip-permissions; inicie o runner sem essa opção.";
+
+/** `--dangerously-skip-permissions` would run a command the sandbox refuses outside it, without asking. */
+function assertSandboxReady(sandbox: JobSandbox, ctx: JobContext): void {
+    if (!sandbox.enabled) {
+        return;
+    }
+    if (ctx.permissions.mode === "skip") {
+        throw new SandboxUnavailable(SKIP_WITH_SANDBOX);
+    }
+    const support = (
+        ctx.checkSandbox ?? (() => sandboxSupport(process.platform, onPath))
+    )();
+    if (!support.ok) {
+        throw new SandboxUnavailable(support.reason);
+    }
+}
 
 function runShell(
     command: string,
@@ -213,6 +245,8 @@ type SessionOutcome = {
     detail: string | null;
     revoked: boolean;
     usageResetAt: string | null;
+    /** `null` when the session never opened. */
+    sandboxed: boolean | null;
 };
 
 type RunDirs = { worktreeDir: string; runDir: string; logsDir: string };
@@ -319,10 +353,11 @@ async function writeUploadScript(
 }
 
 /** The protected branch hook's config and the `--settings` file that runs it, both beside `mcp.json`. */
-async function writeHookSettings(
+async function writeSessionSettings(
     job: RunnerJob,
     ctx: JobContext,
-    dirs: RunDirs
+    dirs: RunDirs,
+    sandbox: object | null
 ): Promise<string> {
     const configFile = path.join(dirs.runDir, "protected-branch.json");
     await writeFile(
@@ -336,9 +371,13 @@ async function writeHookSettings(
         PROTECTED_BRANCH_HOOK,
         configFile
     );
-    await writeFile(settingsFile, JSON.stringify(hookSettings(command)), {
-        mode: PRIVATE_FILE_MODE,
-    });
+    await writeFile(
+        settingsFile,
+        JSON.stringify(sessionSettings(command, sandbox)),
+        {
+            mode: PRIVATE_FILE_MODE,
+        }
+    );
     return settingsFile;
 }
 
@@ -346,14 +385,16 @@ async function writeHookSettings(
 async function runSession(
     job: RunnerJob,
     ctx: JobContext,
-    dirs: RunDirs
+    dirs: RunDirs,
+    repoDir: string
 ): Promise<SessionOutcome> {
+    const sandbox = sandboxOf(job);
     if (job.kind === "card") {
         await ctx.api
             .tool(job.runToken, "post_update", {
                 cardId: job.cardId,
                 stage: job.stageKey,
-                markdown: startNote(job, ctx.runner),
+                markdown: startNote(job, ctx.runner, sandbox.enabled),
             })
             .catch(tellBoard(ctx));
     }
@@ -378,7 +419,20 @@ async function runSession(
             mode: PRIVATE_FILE_MODE,
         }
     );
-    const settingsFile = await writeHookSettings(job, ctx, dirs);
+    const settingsFile = await writeSessionSettings(
+        job,
+        ctx,
+        dirs,
+        sandbox.enabled
+            ? sandboxSettings({
+                  home: ctx.home,
+                  runDir: dirs.runDir,
+                  gitCommonDir: path.join(repoDir, ".git"),
+                  apiUrl: ctx.apiUrl,
+                  allowedDomains: sandbox.allowedDomains,
+              })
+            : null
+    );
     if (job.kind === "card") {
         await logStageCommand(job, ctx, dirs.worktreeDir);
     }
@@ -395,7 +449,10 @@ async function runSession(
         command: ctx.agent.command,
         args: [
             ...ctx.agent.args,
-            ...buildAgentArgs(job, mcpFile, permissions, settingsFile),
+            ...buildAgentArgs(job, mcpFile, permissions, {
+                settingsPath: settingsFile,
+                runnerHome: ctx.home,
+            }),
         ],
         cwd: dirs.worktreeDir,
         env,
@@ -460,6 +517,7 @@ async function runSession(
             : usageLimitDetail(result.exit, usageResetAt),
         revoked,
         usageResetAt,
+        sandboxed: sandbox.enabled,
     };
 }
 
@@ -485,7 +543,11 @@ function outcomeOfFailure(
         sessionId: null,
         revoked: false,
         usageResetAt: null,
+        sandboxed: null,
     };
+    if (error instanceof SandboxUnavailable) {
+        return { ...base, exit: "sandbox_unavailable", detail: error.message };
+    }
     if (error instanceof JobRejected) {
         return { ...base, exit: "rejected", detail: error.message };
     }
@@ -528,6 +590,7 @@ export async function runJob(
         if (ctx.blockedReason !== undefined) {
             throw new StepFailed(ctx.blockedReason);
         }
+        assertSandboxReady(sandboxOf(job), ctx);
         await reportLeftovers(await sweepLeftoverRuns(paths), ctx);
         await ensurePrivateDir(paths.worktrees);
         await ensurePrivateDir(dirs.runDir);
@@ -546,7 +609,7 @@ export async function runJob(
         if (ctx.signal.aborted) {
             throw new StepFailed("Interrompida antes de a sessão começar.");
         }
-        outcome = await runSession(job, ctx, dirs);
+        outcome = await runSession(job, ctx, dirs, repoDir);
     } catch (error) {
         outcome = outcomeOfFailure(error, ctx, ctx.signal.aborted);
     }
@@ -579,6 +642,9 @@ export async function runJob(
             ...(outcome.sessionId === null
                 ? {}
                 : { sessionId: outcome.sessionId }),
+            ...(outcome.sandboxed === null
+                ? {}
+                : { sandboxed: outcome.sandboxed }),
         })
         .catch(tellBoard(ctx));
 
