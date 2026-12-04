@@ -17,8 +17,9 @@ Um GitHub App próprio, separado do Claude GitHub App (que as sessões do Claude
 | Contents: read & write | Ler `.kanban/board.yml`, `specs/` e `docs/features/`; atualizar a branch da PR com a base (`PUT /repos/{o}/{r}/pulls/{n}/update-branch`) e fazer o merge (`PUT /repos/{o}/{r}/pulls/{n}/merge`) |
 | Pull requests: read & write | Abrir a PR do card na coluna Aguardando PR (`POST /repos/{o}/{r}/pulls`), ler a PR por número ou por branch, tirar o rascunho (mutation GraphQL `markPullRequestReadyForReview`) e conferir se está atrás da base |
 | Issues: read | Comentários gerais da PR |
-| Checks: read | Estado do CI da PR |
-| Webhooks | `pull_request`, `pull_request_review`, `issue_comment`, `check_suite` (estado da PR do card) e `installation_repositories` (chega sem assinar). `member` e `pull_request_review_comment` ficam de fora: o primeiro exige Administration, e o segundo repetiria cada comentário que já chega dentro do `pull_request_review` |
+| Checks: read | Estado do CI da PR (suítes dos GitHub Apps) |
+| Commit statuses: read | Estado do CI que não é suíte, como o deploy da Vercel (`GET /repos/{o}/{r}/commits/{sha}/status`). Sem ela o GitHub responde 403 e o board segue só com as suítes |
+| Webhooks | `pull_request`, `pull_request_review`, `issue_comment`, `check_suite` e `status` (estado da PR do card) e `installation_repositories` (chega sem assinar). `member` e `pull_request_review_comment` ficam de fora: o primeiro exige Administration, e o segundo repetiria cada comentário que já chega dentro do `pull_request_review` |
 
 Sem `Pull requests: write` no repositório, o GitHub responde 403 ao criar a PR. O board grava
 `GITHUB_APP_PERMISSION_MISSING` no card, que mostra o erro e o botão "Tentar de novo"
