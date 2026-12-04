@@ -48,6 +48,11 @@ export function canTriggerStages(role: BoardRole | null): boolean {
     return role !== null && boardRank(role) >= boardRank("operator");
 }
 
+/** Pausing and resuming hold every stage of the board, so it takes the role that triggers one. */
+export function canPauseDispatches(role: BoardRole | null): boolean {
+    return role !== null && boardRank(role) >= boardRank("operator");
+}
+
 /** Sync the backlog, reorder Tasks and move cards between columns without triggering a stage. */
 export function canPrioritizeCards(role: BoardRole | null): boolean {
     return role !== null && boardRank(role) >= boardRank("operator");

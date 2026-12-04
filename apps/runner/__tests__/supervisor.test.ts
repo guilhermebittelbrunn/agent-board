@@ -53,6 +53,58 @@ async function supervise(
     return { result, log: await readFile(logFile, "utf8") };
 }
 
+const limitScript = (withResult: boolean) => `
+const reset = Math.floor(Date.now() / 1000) + 7200;
+const emit = (r) => process.stdout.write(JSON.stringify(r) + "\\n");
+emit({ type: "system", subtype: "init", session_id: "sess-1" });
+emit({ type: "assistant", parent_tool_use_id: null, message: { id: "m1", content: [] } });
+emit({ type: "assistant", parent_tool_use_id: null, error: "rate_limit", message: { id: "m2", model: "<synthetic>", content: [{ type: "text", text: "Claude AI usage limit reached|" + reset }] } });
+${withResult ? 'emit({ type: "result", subtype: "success", is_error: true, result: "Claude AI usage limit reached|" + reset });' : ""}
+process.exit(1);
+`;
+
+async function superviseLimit(withResult: boolean) {
+    const dir = await mkdtemp(path.join(os.tmpdir(), "runner-supervisor-"));
+    dirs.push(dir);
+    return await superviseAgent({
+        command: process.execPath,
+        args: ["-e", limitScript(withResult)],
+        cwd: dir,
+        env: { PATH: process.env.PATH },
+        maxTurns: MAX_TURNS,
+        deadlineAt: new Date(Date.now() + MINUTE_MS),
+        heartbeat: () => Promise.resolve({ active: true }),
+        logFile: path.join(dir, "run.jsonl"),
+        signal: new AbortController().signal,
+        heartbeatIntervalMs: 50,
+        killGraceMs: 500,
+    });
+}
+
+describe("superviseAgent on a usage limit", () => {
+    it("ends as usage limited when the result line says so", async () => {
+        const result = await superviseLimit(true);
+
+        expect(result.exit).toBe("usage_limited");
+        expect(result.usageLimit).toEqual({
+            resetAt: expect.any(String),
+        });
+    });
+
+    it("ends as usage limited when only the CLI's message and a failing exit say so", async () => {
+        const result = await superviseLimit(false);
+
+        expect(result.exit).toBe("usage_limited");
+        expect(result.exitCode).toBe(1);
+    });
+
+    it("reports no limit for a session that exits on its own", async () => {
+        const { result } = await supervise(TURNS, false);
+
+        expect(result.usageLimit).toBeNull();
+    });
+});
+
 describe("superviseAgent", () => {
     it("reports a session that exits on its own, with turns, session and cost", async () => {
         const { result, log } = await supervise(TURNS, false);
@@ -102,5 +154,32 @@ describe("superviseAgent", () => {
             deadlineAt: new Date(Date.now() + SHORT_MS),
         });
         expect(result.exit).toBe("deadline");
+    });
+
+    it("stops with an error, without throwing, when the session log cannot be written", async () => {
+        const dir = await mkdtemp(path.join(os.tmpdir(), "runner-supervisor-"));
+        dirs.push(dir);
+        const result = await superviseAgent({
+            command: process.execPath,
+            args: ["-e", script(1, true)],
+            cwd: dir,
+            env: { PATH: process.env.PATH },
+            maxTurns: MAX_TURNS,
+            deadlineAt: new Date(Date.now() + MINUTE_MS),
+            heartbeat: () => Promise.resolve({ active: true }),
+            logFile: path.join(dir, "missing", "run.jsonl"),
+            signal: new AbortController().signal,
+            heartbeatIntervalMs: 50,
+            killGraceMs: 500,
+        });
+
+        expect(result.exit).toBe("error");
+        expect(result.logFailure).toBe("ENOENT");
+    });
+
+    it("reports no log failure when the log is written", async () => {
+        const { result } = await supervise(TURNS, false);
+
+        expect(result.logFailure).toBeNull();
     });
 });

@@ -4,8 +4,10 @@ import type {
     RunnerClaimResult,
     RunnerFinishInput,
     RunnerFinishResult,
+    RunnerHealth,
     RunnerHeartbeatResult,
     RunnerRegisterResult,
+    RunnerSessionBatch,
 } from "@repo/kanban-contract";
 import { RUN_KINDS } from "./job.ts";
 
@@ -61,7 +63,11 @@ async function call<T>(
 
 export type RunnerApi = {
     claim(): Promise<RunnerClaimResult>;
-    heartbeat(runId: string, turns: number): Promise<RunnerHeartbeatResult>;
+    heartbeat(
+        runId: string,
+        turns: number,
+        session?: RunnerSessionBatch | null
+    ): Promise<RunnerHeartbeatResult>;
     finish(
         runId: string,
         input: RunnerFinishInput
@@ -93,30 +99,47 @@ export const MAX_VERSION_LENGTH = 100;
  * The board refuses the whole claim when the version is longer than it accepts, and a version
  * installed from a branch with a long name gets there.
  */
-export function claimRequest(version: string | null): RunnerClaimRequest {
+export function claimRequest(
+    version: string | null,
+    health: RunnerHealth | null = null
+): RunnerClaimRequest {
     const sent = version?.trim().slice(0, MAX_VERSION_LENGTH).trim() ?? "";
     return {
         ...(sent === "" ? {} : { version: sent }),
         kinds: [...RUN_KINDS] as RunKind[],
+        ...(health === null ? {} : { health }),
     };
 }
+
+/** What each poll says about this runner: its version and the health the monitor holds right then. */
+export type ClaimReport = {
+    version: string | null;
+    health: () => RunnerHealth | null;
+};
+
+const NO_REPORT: ClaimReport = { version: null, health: () => null };
 
 export function createRunnerApi(
     apiUrl: string,
     token: string,
     fetchImpl: Fetch = fetch,
-    version: string | null = null
+    report: ClaimReport = NO_REPORT
 ): RunnerApi {
     const base = trim(apiUrl);
-    const claimBody = claimRequest(version);
     return {
-        claim: () => call(fetchImpl, `${base}/runner/claim`, token, claimBody),
-        heartbeat: (runId, turns) =>
+        claim: () =>
+            call(
+                fetchImpl,
+                `${base}/runner/claim`,
+                token,
+                claimRequest(report.version, report.health())
+            ),
+        heartbeat: (runId, turns, session) =>
             call(
                 fetchImpl,
                 `${base}/runner/runs/${encodeURIComponent(runId)}/heartbeat`,
                 token,
-                { turns }
+                session ? { turns, session } : { turns }
             ),
         finish: (runId, input) =>
             call(

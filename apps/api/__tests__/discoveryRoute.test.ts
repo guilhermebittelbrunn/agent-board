@@ -10,6 +10,17 @@ import type { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { DiscoveryRecord } from "@/(shared)/mappers/discovery.mapper";
 
+const { recordCardActionMock, recordBoardActivityMock } = vi.hoisted(() => ({
+    recordCardActionMock: vi.fn(),
+    recordBoardActivityMock: vi.fn(),
+}));
+
+vi.mock("@/(shared)/lib/activity-log", () => ({
+    recordCardAction: (...args: unknown[]) => recordCardActionMock(...args),
+    recordBoardActivity: (...args: unknown[]) =>
+        recordBoardActivityMock(...args),
+}));
+
 const {
     access,
     boardState,
@@ -174,6 +185,7 @@ beforeEach(() => {
         findInBoardMock,
         findByIdMock,
         updateSettingsMock,
+        recordBoardActivityMock,
     ]) {
         mock.mockReset();
     }
@@ -354,6 +366,25 @@ describe("PATCH /boards/[id]/discovery-settings", () => {
         expect((await response.json()).data.discoverySettings).toEqual({
             webSearch: false,
         });
+        expect(recordBoardActivityMock).toHaveBeenCalledWith(
+            expect.objectContaining({ boardId: BOARD_ID }),
+            {
+                kind: "discovery_settings",
+                webSearch: { before: true, after: false },
+            }
+        );
+    });
+
+    it("records nothing when the value did not change", async () => {
+        access.role = "owner";
+        updateSettingsMock.mockResolvedValue({
+            id: BOARD_ID,
+            discoverySettings: { webSearch: true },
+        });
+
+        await settingsRoute.PATCH(patch({ webSearch: true }), params());
+
+        expect(recordBoardActivityMock).not.toHaveBeenCalled();
     });
 
     it("refuses a role below owner", async () => {
@@ -366,6 +397,7 @@ describe("PATCH /boards/[id]/discovery-settings", () => {
 
         expect(response.status).toBe(HTTP_STATUS.FORBIDDEN);
         expect(updateSettingsMock).not.toHaveBeenCalled();
+        expect(recordBoardActivityMock).not.toHaveBeenCalled();
     });
 
     it("refuses a body that is not a boolean", async () => {

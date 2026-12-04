@@ -40,7 +40,10 @@ vi.mock("@repo/design-system/hooks/useAlert", () => ({
 
 const boardsDictionary =
     globalTranslations["pt-br"].apps.app.pages.common.boards;
-const SUBMIT = "Começar a spec";
+const SUBMIT = "Criar";
+const AGENT_STEPS_COPY = /O agente lê o pedido/;
+const FAKE_EXECUTOR_COPY = /Executor de teste/;
+const RUNNER_COPY = /Roda no seu runner/;
 const ATTACH = "Anexar print, PDF ou texto";
 
 const board = (overrides: Partial<BoardViewDTO> = {}) =>
@@ -111,6 +114,23 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("NewSpecDialog", () => {
+    it("draws no form while closed", () => {
+        render(
+            <QueryClientProvider client={new QueryClient()}>
+                <NewSpecDialog
+                    board={board()}
+                    boardsDictionary={boardsDictionary}
+                    onCreated={vi.fn()}
+                    onOpenChange={vi.fn()}
+                    open={false}
+                />
+            </QueryClientProvider>
+        );
+
+        expect(document.querySelector("form")).toBeNull();
+        expect(screen.queryByRole("dialog")).toBeNull();
+    });
+
     it("creates a text-only draft and hands the slug back", async () => {
         createMock.mockResolvedValue({
             card: runCard("aviso-no-slack", { lane: "drafts" }),
@@ -211,7 +231,7 @@ describe("NewSpecDialog", () => {
         );
 
         expect(screen.getByRole("alert").textContent).toBe(
-            "No máximo 5 anexos por spec."
+            "No máximo 5 anexos por tarefa."
         );
         expect(screen.queryByText("a.png")).toBeNull();
     });
@@ -228,6 +248,47 @@ describe("NewSpecDialog", () => {
         expect(screen.getByRole("alert").textContent).toBe(
             "grande.png passa de 3 MB."
         );
+    });
+
+    it("attaches a file dropped anywhere on the dialog, with a highlight while it is over", () => {
+        draw();
+        const dialog = screen.getByRole("dialog");
+        const pdf = file("anexo.pdf", "application/pdf");
+        const transfer = { types: ["Files"], files: [pdf], dropEffect: "" };
+
+        fireEvent.dragEnter(dialog, { dataTransfer: transfer });
+        expect(screen.getByTestId("new-spec-drop-overlay")).toBeTruthy();
+
+        fireEvent.drop(dialog, { dataTransfer: transfer });
+
+        expect(screen.queryByTestId("new-spec-drop-overlay")).toBeNull();
+        expect(screen.getByText("anexo.pdf")).toBeTruthy();
+    });
+
+    it("shows the picker's error for a refused dropped file", () => {
+        draw();
+        const dialog = screen.getByRole("dialog");
+        const transfer = {
+            types: ["Files"],
+            files: [file("setup.exe", "application/x-msdownload")],
+        };
+
+        fireEvent.drop(dialog, { dataTransfer: transfer });
+
+        expect(screen.getByRole("alert").textContent).toBe(
+            "setup.exe não é imagem (PNG, JPEG, WebP), PDF nem texto (.txt, .md)."
+        );
+    });
+
+    it("ignores a drag that carries no file and a drop when attachments are off", () => {
+        draw(board({ storageAvailable: false }));
+        const dialog = screen.getByRole("dialog");
+
+        fireEvent.dragEnter(dialog, {
+            dataTransfer: { types: ["Files"], files: [] },
+        });
+
+        expect(screen.queryByTestId("new-spec-drop-overlay")).toBeNull();
     });
 
     it("accepts a .md file whose type the browser left empty", () => {
@@ -261,12 +322,12 @@ describe("NewSpecDialog", () => {
         ).toBeTruthy();
     });
 
-    it("says the fake executor simulates the result", () => {
+    it("does not explain the agent steps nor which runner will run", () => {
         draw();
 
-        expect(
-            screen.getByText("Executor de teste · o resultado é simulado")
-        ).toBeTruthy();
+        expect(screen.queryByText(AGENT_STEPS_COPY)).toBeNull();
+        expect(screen.queryByText(FAKE_EXECUTOR_COPY)).toBeNull();
+        expect(screen.queryByText(RUNNER_COPY)).toBeNull();
     });
 
     it("keeps the text when creating the draft fails", async () => {

@@ -1,5 +1,6 @@
 import { canChangeMember, canGrantRole } from "@repo/kanban-contract";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
+import { recordBoardActivity } from "@/(shared)/lib/activity-log";
 import { parseRequestJson } from "@/(shared)/lib/parse-request-json";
 import {
     type BoardMemberRecord,
@@ -71,6 +72,17 @@ export const PATCH = requireBoardApi<MemberRouteParams>(
         }
 
         await boardMemberRepository.updateRole(lookup.target.id, role);
+        if (lookup.target.role !== role) {
+            await recordBoardActivity(
+                { ...ctx, boardId: ctx.board.id },
+                {
+                    kind: "member_role",
+                    login: lookup.target.login,
+                    before: lookup.target.role,
+                    after: role,
+                }
+            );
+        }
         const updated: BoardMemberRecord = {
             ...lookup.target,
             role,
@@ -90,6 +102,15 @@ export const DELETE = requireBoardApi<MemberRouteParams>(
             return lookup.response;
         }
         await boardMemberRepository.remove(lookup.target.id);
+        await recordBoardActivity(
+            { ...ctx, boardId: ctx.board.id },
+            {
+                kind: "member_remove",
+                login: lookup.target.login,
+                role: lookup.target.role,
+                status: lookup.target.status,
+            }
+        );
         return new Response(null, { status: 204 });
     }
 );

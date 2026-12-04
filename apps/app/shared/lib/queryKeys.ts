@@ -23,6 +23,8 @@ export const queryKeys = {
             [...queryKeys.boards.all, "preview", repository] as const,
         members: (id: string) =>
             [...queryKeys.boards.all, "members", id] as const,
+        activity: (id: string) =>
+            [...queryKeys.boards.all, "activity", id] as const,
         credentials: (id: string) =>
             [...queryKeys.boards.all, "credentials", id] as const,
         cards: (id: string) => [...queryKeys.boards.all, "cards", id] as const,
@@ -32,6 +34,10 @@ export const queryKeys = {
             [...queryKeys.boards.cards(id), "spec", slug] as const,
         cardEvents: (id: string, slug: string) =>
             [...queryKeys.boards.cards(id), "events", slug] as const,
+        cardRuns: (id: string, slug: string) =>
+            [...queryKeys.boards.cards(id), "runs", slug] as const,
+        cardRunSession: (id: string, slug: string, runId: string) =>
+            [...queryKeys.boards.cardRuns(id, slug), runId] as const,
         /** What the screen knows of the board's cards, sent back to read only what changed. */
         cardsCursors: () => [...queryKeys.boards.all, "cardsCursor"] as const,
         cardsCursor: (id: string) =>
@@ -56,6 +62,10 @@ export const queryKeys = {
         list: () => [...queryKeys.notifications.all, "list"] as const,
         unreadCount: () =>
             [...queryKeys.notifications.all, "unreadCount"] as const,
+    },
+    pushSubscriptions: {
+        all: ["pushSubscriptions"] as const,
+        list: () => [...queryKeys.pushSubscriptions.all, "list"] as const,
     },
     runners: {
         all: ["runners"] as const,

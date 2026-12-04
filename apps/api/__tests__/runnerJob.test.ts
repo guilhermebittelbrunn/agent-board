@@ -1,4 +1,4 @@
-import { parseBoardConfig } from "@repo/kanban-contract";
+import { parseBoardConfig, SANDBOX_BASE_DOMAINS } from "@repo/kanban-contract";
 import { describe, expect, it } from "vitest";
 import { SAMPLE_BOARD_CONFIGS } from "@/(shared)/lib/github/github-sample-repositories";
 import { toRunnerJob } from "@/(shared)/lib/runner/runner-job";
@@ -41,5 +41,37 @@ describe("toRunnerJob", () => {
         );
 
         expect(job.protectedBranches).toEqual(["develop", "release"]);
+    });
+
+    it("sends the sandbox off with the base domains when the board does not ask", () => {
+        const job = toRunnerJob(
+            runFixture(),
+            { repository, config: parsed.data } as never,
+            "kbr_run1_secret"
+        );
+
+        expect(job.sandbox).toEqual({
+            enabled: false,
+            allowedDomains: [...SANDBOX_BASE_DOMAINS],
+        });
+    });
+
+    it("sends the board's extra domains after the base ones", () => {
+        const job = toRunnerJob(
+            runFixture(),
+            {
+                repository,
+                config: {
+                    ...parsed.data,
+                    sandbox: { enabled: true, allowedDomains: ["pypi.org"] },
+                },
+            } as never,
+            "kbr_run1_secret"
+        );
+
+        expect(job.sandbox).toEqual({
+            enabled: true,
+            allowedDomains: [...SANDBOX_BASE_DOMAINS, "pypi.org"],
+        });
     });
 });

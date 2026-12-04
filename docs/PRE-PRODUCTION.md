@@ -103,8 +103,8 @@ gera.
 ### 5. GitHub App do board
 
 - [x] GitHub App criado na conta ou organização dona dos repositórios (Settings → Developer settings → GitHub Apps → New GitHub App). É um App próprio do board, separado do Claude GitHub App
-- [x] Permissões de repositório: Metadata (read), Contents (read), Pull requests (read & write), Issues (read), Checks (read)
-- [ ] Subir **Contents** de `Read` para `Read and write` (Permissions & events → Repository permissions). O
+- [x] Permissões de repositório: Metadata (read), Contents (read & write), Pull requests (read & write), Issues (read), Checks (read)
+- [x] Subir **Contents** de `Read` para `Read and write` (Permissions & events → Repository permissions). O
   merge e o "Atualizar com a base" da PR dependem dela. Cada instalação tem de aceitar a permissão nova
   (Settings → Applications → Installed GitHub Apps → Review request); até lá os dois respondem
   `GITHUB_APP_PERMISSION_MISSING`. Risco e mitigação (instalação repositório a repositório, proteção na
@@ -112,7 +112,7 @@ gera.
 - [ ] Conferir que o token de instalação aceita a mutation GraphQL `markPullRequestReadyForReview` com
   `Pull requests: write` (a documentação do GitHub diz que sim; não medido)
 - [x] Nenhum evento extra marcado. O `installation_repositories` chega a todo GitHub App sem precisar assinar
-- [ ] Conferir no App (Permissions & events → Repository permissions) que `Pull requests` está mesmo em
+- [x] Conferir no App (Permissions & events → Repository permissions) que `Pull requests` está mesmo em
   `Read and write`. O item acima foi marcado antes de existir código que escrevesse no GitHub; até a
   `pr-flow`, nada mediu. Se precisar mudar, cada instalação tem de aceitar a permissão nova (a conta dona
   recebe o pedido em Settings → Applications → Installed GitHub Apps → Review request); até lá o card mostra
@@ -179,10 +179,14 @@ para o log.
 Sem a chave, o limite de requisições é um no-op explícito e a API avisa uma vez no boot. Detalhe em
 [`SECURITY.md`](SECURITY.md#limite-de-requisições).
 
-### 7. Branch protection na `main`
+### 7. Branch protection na `main` e na `production`
 
 - [x] Exigir os checks `verify`, `e2e`, `secrets` e `audit` do CI antes do merge
 - [x] Ligar, em Settings → Code security, Dependabot alerts, Dependabot security updates, secret scanning e push protection
+- [x] Criar a branch `production` a partir da `main` e incluí-la no mesmo ruleset da `main`
+- [x] Na Vercel, trocar a branch de produção dos dois projetos de `main` para `production`. Enquanto isso não
+  acontecer, nada vai ao ar: os `vercel.json` desligam o deploy de qualquer outra branch (ver
+  [`SETUP.md`](SETUP.md#urls-entre-os-apps))
 
 O CI sinaliza e não bloqueia enquanto a proteção não existir. O `e2e` só aparece na busca do ruleset depois
 de rodar numa PR, e é pulado (o que conta como sucesso) em PR que só mexe em documentação. O modo board
@@ -215,16 +219,24 @@ A chave restrita responde **403**; **400** quer dizer que ela aceita chamada de 
 - [ ] `firebase deploy --only firestore:indexes` no projeto de produção. O arquivo declara os índices de
       `user` (`reference_id` + `deletedAt`), de `card` (`boardId` + `updatedAt`) e os dois da central de
       notificações (`userId` + `createdAt` decrescente para a lista, `userId` + `readAt` para a contagem
-      de não lidas)
+      de não lidas) e o da Atividade do board (`boardActivity`: `boardId` + `createdAt` decrescente)
 - [ ] A política de TTL em `notification.expiresAt` ativa no console (Firestore → Time-to-live). O deploy
       acima envia o `fieldOverrides` com `ttl: true`; confira se o console mostra a política como ativa,
       porque o Firestore leva um tempo para criá-la
 - [ ] A política de TTL em `webhookDelivery.expiresAt` ativa no console, pelo mesmo deploy (ver
       "Expiração das entregas do webhook do GitHub" em Pendências registradas pelo pipeline)
+- [ ] As políticas de TTL em `boardActivity.expiresAt` e em `cardEvent.expiresAt` ativas no console, pelo
+      mesmo deploy. Só os eventos de ação de pessoa no card gravam `expiresAt`; comentários, perguntas e
+      relatórios ficam sem prazo
+- [ ] A política de TTL em `runSession.expiresAt` ativa no console, pelo mesmo deploy. Sem ela, os registros
+      de sessão passam dos 30 dias e só o armazenamento cresce. O emulador não aplica TTL, então a exclusão só
+      se confere em produção
 - [ ] Os índices de `entity` e os dois de `user` (`deletedAt` + `type`, `deletedAt` + `lastAccessAt`)
       apagados no console, ou com `--force` no deploy
 
-Sem os dois índices de `notification`, a lista do sino responde `PAGINATION_INDEX_MISSING` e a contagem
+Sem o índice de `boardActivity`, a página Atividade do board responde `PAGINATION_INDEX_MISSING` (503). Sem as
+políticas de TTL em `boardActivity` e `cardEvent`, os registros passam dos 180 dias e ficam no banco: só o
+armazenamento cresce. Sem os dois índices de `notification`, a lista do sino responde `PAGINATION_INDEX_MISSING` e a contagem
 responde `NOTIFICATIONS_INDEX_MISSING`, os dois com 503. Sem a política de TTL, as notificações passam dos 90
 dias e ficam no banco: a leitura não piora, porque a lista é paginada, mas o armazenamento cresce. Sem a política
 em `webhookDelivery`, os identificadores de entrega passam dos 7 dias e ficam no banco; a deduplicação do
@@ -248,11 +260,21 @@ Referências: [PITR](https://docs.cloud.google.com/firestore/native/docs/pitr) e
 
 ### 12. Cloud Storage — só se for usar upload de arquivo
 
-- [ ] Storage ativado no projeto (exige plano **Blaze**, ou seja, cartão)
-- [ ] `FIREBASE_STORAGE_BUCKET` (`apps/api`) e `NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET` (`apps/app`) com o mesmo valor, local **e** na Vercel
-- [ ] `roles/storage.objectAdmin` concedido à service account
-- [ ] `storage.rules` publicado
-- [ ] Verificado que o objeto **não** abre sem assinatura
+- [x] Storage ativado no projeto (exige plano **Blaze**, ou seja, cartão). O `agent-board-prod-uluz` está no
+  Blaze pela mesma conta de faturamento do `next-boilerplate-prod`, com alerta de orçamento de R$ 10. O
+  bucket é `agent-board-prod-uluz.firebasestorage.app`, em `us-east1`.
+- [x] `FIREBASE_STORAGE_BUCKET` (`apps/api`) e `NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET` (`apps/app`) com o mesmo
+  valor na Vercel (Production). Só valem a partir do próximo deploy da `production`: a variável
+  `NEXT_PUBLIC_` entra no build. O ambiente local continua no emulador.
+- [x] Permissão da service account no bucket: a `firebase-adminsdk-fbsvc@…` já herda do projeto o papel
+  `roles/storage.admin`, que cobre o `roles/storage.objectAdmin`. Não foi preciso binding novo.
+- [x] Regras publicadas: o modo produção do console já grava `allow read, write: if false`, a mesma regra do
+  `storage.rules`. O próximo `deploy --only storage` só troca os comentários.
+- [x] Verificado que o objeto **não** abre sem assinatura: 403 em `storage.googleapis.com` e em
+  `firebasestorage.googleapis.com`, tanto na listagem quanto no objeto.
+
+Com o Blaze, o Firestore deixa de travar na cota gratuita (50 mil leituras e 20 mil gravações por dia) e
+passa a cobrar o excedente. O alerta de orçamento só avisa por e-mail; não corta nada.
 
 Sem as variáveis, o app sobe, `POST /files` responde `503 STORAGE_NOT_CONFIGURED` e os formulários mantêm o
 campo de URL de imagem. A franquia gratuita do Cloud Storage só existe em `us-central1`, `us-east1` e
@@ -456,6 +478,46 @@ cadastrar uma tarefa na tela muda a linha da etapa para "Cadastrada", com os qua
 token. Na resposta do `PUT` e no documento `credential/<boardId>__<userId>__<etapa>` do Firestore, nem a URL nem o token
 aparecem em claro.
 
+### Push no celular (spec `web-push-notifications`, 2026-12-02)
+
+**O que fazer:** gerar a chave VAPID uma vez e gravá-la no ambiente da API, no gerenciador de segredos do provedor.
+Não precisa de dependência:
+
+```bash
+node -e "console.log(require('node:crypto').generateKeyPairSync('ec',{namedCurve:'prime256v1'}).privateKey.export({format:'jwk'}).d)"
+```
+
+- [ ] `WEB_PUSH_VAPID_PRIVATE_KEY` na Vercel da API (produção e, se o preview for usar push, preview).
+- [ ] `WEB_PUSH_SUBJECT` com uma URL `https:` do painel ou um `mailto:` de contato, se `NEXT_PUBLIC_APP_URL` não for
+      `https:`. A Apple exige um dos dois no `sub` do token.
+- [ ] Verificação no aparelho, com Android no Chrome e iPhone com o board na Tela de Início (iOS 16.4 ou mais novo):
+      ativar na conta (Notificações), fechar o navegador, fazer um agente chamar `ask` e conferir que o push chega e
+      que o toque abre o card na pergunta. Depois remover o dispositivo na conta e conferir que o próximo push não
+      chega.
+- [ ] No iPhone, confirmar que o login com GitHub funciona dentro do app da Tela de Início (o login abre um popup).
+      Se o popup não voltar ao app, abrir uma spec para login por redirecionamento no modo standalone.
+
+**Por quê:** a API assina cada push com a chave privada (VAPID) e cifra o corpo com as chaves do navegador; a chave
+pública sai da privada e chega ao app pelo `GET /push-subscriptions`. Só um aparelho com serviço de push real prova
+que ele aceita o que a API manda.
+
+**O que acontece sem ela:** a API sobe e o build passa. O boot imprime
+`[push] WEB_PUSH_VAPID_PRIVATE_KEY is not set: push to devices is switched off.` (ou a versão de erro, quando o valor
+não é uma chave P-256 de 32 bytes em base64url). A aba Notificações da conta fica como antes, sem a seção de
+dispositivos, e `POST /push-subscriptions` responde `503 WEB_PUSH_NOT_CONFIGURED`. O sino e o aviso do navegador com a
+aba aberta seguem iguais. No emulador do Firestore vale uma chave de desenvolvimento pública.
+
+**Trocar a chave:** toda inscrição feita com a chave antiga deixa de valer e é apagada no envio seguinte. Cada pessoa
+ativa de novo em cada dispositivo.
+
+**Como verificar:** com a API publicada, `GET /push-subscriptions` devolve `publicKey` com 87 caracteres, e a seção
+"Celular e aba fechada" aparece na conta.
+
+**Reverter:** reverter os commits da feature. A coleção `pushSubscription` fica sem leitor; apagá-la é um script
+avulso.
+
+---
+
 ### API pública para a nuvem (spec `cloud-routines-runner`)
 
 **O que fazer:** publicar a API em HTTPS e gravar a origem pública em `API_PUBLIC_URL` (`https://api.exemplo.dev`,
@@ -496,6 +558,34 @@ Nenhuma leitura fica mais cara, porque a consulta é por id.
 aparece como ativa (o Firestore leva um tempo para criá-la). Uma semana depois da primeira entrega de PR em produção,
 a coleção não deve ter documento com `expiresAt` mais de um dia no passado: o Firestore costuma apagar o documento
 vencido em até 24 horas, sem garantia de prazo.
+
+---
+
+### Sandbox das sessões do runner (spec `runner-sandbox`, 2026-12-03)
+
+- [ ] API em produção antes de qualquer runner atualizado
+- [ ] `bubblewrap` e `socat` nas máquinas Linux com runner de board com sandbox
+- [ ] Claude Code 2.1.285 ou mais novo nas máquinas com runner de board com sandbox
+- [ ] Uma etapa de `/develop` real com `sandbox.enabled: true` terminando com sucesso
+
+**O que fazer:** publicar a API primeiro e só depois rodar `pnpm --filter runner install-bin` em cada máquina. Em
+toda máquina Linux que vá rodar etapas de um board com sandbox, `apt-get install bubblewrap socat` (no macOS não
+precisa de nada). Depois ligar `sandbox.enabled: true` no `.kanban/board.yml` do board, recarregar a configuração e
+rodar uma etapa de `/develop` comum.
+
+**Por quê:** a API antiga recusa com 400 o `runnerExit` e o `exit` `sandbox_unavailable`, e o card ficaria
+"rodando" até o prazo. Sem `bwrap` e `socat`, o runner recusa a etapa de um board com sandbox. A etapa real mede o
+que os testes não medem: `git commit` e `git push` dentro do sandbox, o `gh` como helper de credencial, o
+`agent-board-upload` e o `pnpm` da sessão.
+
+**O que acontece sem isso:** boards sem o bloco `sandbox` funcionam como antes. Num board com sandbox, a máquina sem
+o pré-requisito fecha a etapa com o motivo "Esta máquina não roda o sandbox que o board pede", sem nova tentativa.
+Num Claude Code anterior à 2.1.285, o `.claude/settings.json` do repositório ainda consegue afrouxar o sandbox
+(`excludedCommands`, `allowWrite`, `allowedDomains`), e o runner não confere a versão.
+
+**Como verificar:** a linha do tempo do card mostra "Sessão com sandbox." e a etapa fecha com `success`. Se o
+`git push` falhar com erro de credencial, a correção prevista é `excludedCommands: ["git push *"]` no bloco que o
+runner escreve.
 
 ---
 

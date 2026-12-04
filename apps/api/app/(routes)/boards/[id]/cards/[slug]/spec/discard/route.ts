@@ -1,4 +1,8 @@
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
+import {
+    recordBoardActivity,
+    recordCardAction,
+} from "@/(shared)/lib/activity-log";
 import { cardRepository } from "@/(shared)/repositories/card.repository";
 import { requireBoardApi } from "@/app/(guards)/board";
 
@@ -34,6 +38,11 @@ export const POST = requireBoardApi<CardRouteParams>(
                 { status: DISCARD_REFUSAL_STATUS[refusal] }
             );
         }
+        await recordCardAction(ctx, card, "discard_spec");
+        await recordBoardActivity(
+            { ...ctx, boardId: ctx.board.id },
+            { kind: "spec_discard", slug: card.slug, title: card.title }
+        );
         return new Response(null, { status: NO_CONTENT });
     }
 );

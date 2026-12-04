@@ -1,11 +1,26 @@
 "use client";
 
+import type { ColumnColor } from "@repo/kanban-contract";
 import type { CardDTO } from "@repo/sdk/src/types";
-import { type DragEvent, type ReactNode, useState } from "react";
+import {
+    type DragEvent,
+    memo,
+    type ReactNode,
+    useCallback,
+    useEffect,
+} from "react";
+import { useShallow } from "zustand/react/shallow";
+import { useLatest } from "@/shared/hooks/useLatest";
+import {
+    type DraggedCard,
+    useBoardDragStore,
+} from "../(stores)/boardDragStore";
 import { BoardCardItem } from "./BoardCardItem";
 import { BoardColumn } from "./BoardColumn";
 import type { BoardsDictionary } from "./boardConfigIssueMessage";
 import { CardMoveMenu, type MoveDestination } from "./CardMoveMenu";
+import type { CardCycleLink } from "./cardCycleMark";
+import { columnColorOf } from "./columnColor";
 import { emptyHintOf } from "./emptyHintOf";
 import {
     type BoardScreenColumn,
@@ -16,10 +31,13 @@ import {
     reorderedSlugs,
 } from "./groupCardsByColumn";
 import { type NotReadyActions, NotReadyCards } from "./NotReadyCards";
+import { useFillViewport } from "./useFillViewport";
 import { useMovedCardMenuFocus } from "./useMovedCardMenuFocus";
+import { useScreenColumns } from "./useScreenColumns";
 
 type BoardColumnsProps = {
     columns: GroupedColumn[];
+    columnColors: Record<string, ColumnColor>;
     canPrioritize: boolean;
     /** Can trigger and an executor exists: stage columns take drops. */
     canTrigger: boolean;
@@ -31,49 +49,73 @@ type BoardColumnsProps = {
     onReorder: (card: CardDTO, slugs: string[], index: number) => void;
     /** Opens the new spec dialog from the Drafts column; absent for who cannot start one. */
     onNewDraft?: () => void;
+    /** The cycle link drawn on each card that a cycle runs or queues. */
+    cycleLinkOf?: (card: CardDTO) => CardCycleLink | null;
     notReady: NotReadyActions;
 };
 
 const DRAG_TYPE = "text/plain";
 
+function canDropOn(
+    dragging: DraggedCard | null,
+    column: BoardScreenColumn,
+    canTrigger: boolean
+): boolean {
+    return (
+        dragging !== null &&
+        moveTargetOf(column) !== null &&
+        (column.lane !== "stage" || canTrigger) &&
+        (column.lane === "tasks" || !isCardInColumn(dragging, column))
+    );
+}
+
 type ColumnCardProps = {
     card: CardDTO;
     index: number;
-    grouped: GroupedColumn;
+    column: BoardScreenColumn;
+    /** How many cards the column holds; the Tasks menu uses it for the queue position. */
+    columnSize: number;
     screenColumns: BoardScreenColumn[];
     canPrioritize: boolean;
     canTrigger: boolean;
-    isDragging: boolean;
     boardsDictionary: BoardsDictionary;
     href: string;
-    canDrop: boolean;
-    runControls: ReactNode;
-    onDragStart: () => void;
+    renderRunControls?: (card: CardDTO) => ReactNode;
+    cycleLinkOf?: (card: CardDTO) => CardCycleLink | null;
+    onCardDragStart: (card: CardDTO) => void;
     onDragEnd: () => void;
-    onDropOnCard: () => void;
-    onMove: (destination: MoveDestination) => void;
-    onReorder: (index: number) => void;
+    onDropOnCard: (column: BoardScreenColumn, index: number) => void;
+    onMoveCard: (card: CardDTO, destination: MoveDestination) => void;
+    onReorderCard: (card: CardDTO, columnId: string, index: number) => void;
 };
 
 function ColumnCard({
     card,
     index,
-    grouped,
+    column,
+    columnSize,
     screenColumns,
     canPrioritize,
     canTrigger,
-    isDragging,
     boardsDictionary,
     href,
-    canDrop,
-    runControls,
-    onDragStart,
+    renderRunControls,
+    cycleLinkOf,
+    onCardDragStart,
     onDragEnd,
     onDropOnCard,
-    onMove,
-    onReorder,
+    onMoveCard,
+    onReorderCard,
 }: ColumnCardProps) {
-    const isTasks = grouped.column.lane === "tasks";
+    const isDragging = useBoardDragStore(
+        (state) => state.dragging?.id === card.id
+    );
+    const hasArrived = useBoardDragStore(
+        (state) =>
+            state.arrived?.cardId === card.id &&
+            state.arrived.columnId === column.id
+    );
+    const isTasks = column.lane === "tasks";
     const isRunning = card.activeRunId !== null;
     const canMove = canPrioritize && !isRunning && card.lane !== "drafts";
     const menu = canMove ? (
@@ -83,9 +125,9 @@ function ColumnCard({
                 canTrigger={canTrigger}
                 card={card}
                 columns={screenColumns}
-                onMove={onMove}
-                onReorder={onReorder}
-                queue={isTasks ? { index, size: grouped.cards.length } : null}
+                onMove={(destination) => onMoveCard(card, destination)}
+                onReorder={(target) => onReorderCard(card, column.id, target)}
+                queue={isTasks ? { index, size: columnSize } : null}
             />
         </span>
     ) : null;
@@ -95,7 +137,9 @@ function ColumnCard({
             <BoardCardItem
                 boardsDictionary={boardsDictionary}
                 card={card}
+                cycleLink={cycleLinkOf?.(card) ?? null}
                 draggable={canMove}
+                hasArrived={hasArrived}
                 href={href}
                 isDragging={isDragging}
                 menu={menu}
@@ -103,7 +147,13 @@ function ColumnCard({
                 onDragOver={
                     isTasks
                         ? (event: DragEvent<HTMLElement>) => {
-                              if (canDrop) {
+                              if (
+                                  canDropOn(
+                                      useBoardDragStore.getState().dragging,
+                                      column,
+                                      canTrigger
+                                  )
+                              ) {
                                   event.preventDefault();
                               }
                           }
@@ -112,23 +162,25 @@ function ColumnCard({
                 onDragStart={(event) => {
                     event.dataTransfer.effectAllowed = "move";
                     event.dataTransfer.setData(DRAG_TYPE, card.slug);
-                    onDragStart();
+                    onCardDragStart(card);
                 }}
                 onDrop={
                     isTasks
                         ? (event: DragEvent<HTMLElement>) => {
                               event.preventDefault();
                               event.stopPropagation();
-                              onDropOnCard();
+                              onDropOnCard(column, index);
                           }
                         : undefined
                 }
                 position={isTasks ? index + 1 : null}
-                runControls={runControls}
+                runControls={renderRunControls?.(card)}
             />
         </li>
     );
 }
+
+const MemoizedColumnCard = memo(ColumnCard);
 
 /**
  * The columns of the board. The mouse drags with the browser's native drag and drop; the
@@ -137,6 +189,7 @@ function ColumnCard({
  */
 export function BoardColumns({
     columns,
+    columnColors,
     canPrioritize,
     canTrigger,
     boardsDictionary,
@@ -145,69 +198,120 @@ export function BoardColumns({
     onMove,
     onReorder,
     onNewDraft,
+    cycleLinkOf,
     notReady,
 }: BoardColumnsProps) {
-    const [dragging, setDragging] = useState<CardDTO | null>(null);
-    const [dropColumnId, setDropColumnId] = useState<string | null>(null);
+    const { start, over, leave, arrive, end, reset } = useBoardDragStore(
+        useShallow((state) => ({
+            start: state.start,
+            over: state.over,
+            leave: state.leave,
+            arrive: state.arrive,
+            end: state.end,
+            reset: state.reset,
+        }))
+    );
     const { containerRef, setFocusTarget } = useMovedCardMenuFocus(columns);
-    const screenColumns = columns.map(({ column }) => column);
-    const tasksQueue =
-        columns.find(({ column }) => column.lane === "tasks")?.cards ?? [];
+    useFillViewport(containerRef);
+    const screenColumns = useScreenColumns(columns);
     const firstStageId = screenColumns.find(
         (column) => column.lane === "stage"
     )?.id;
+    const latest = useLatest({ columns, canTrigger, onMove, onReorder });
 
-    const endDrag = () => {
-        setDragging(null);
-        setDropColumnId(null);
-    };
+    useEffect(() => reset, [reset]);
 
-    const reorderTo = (card: CardDTO, index: number): boolean => {
-        const slugs = reorderedSlugs(tasksQueue, card.slug, index);
-        if (slugs) {
-            onReorder(card, slugs, index);
-        }
-        return slugs !== null;
-    };
+    const reorderTo = useCallback(
+        (card: CardDTO, index: number): boolean => {
+            const { columns: current, onReorder: reorder } = latest.current;
+            const tasksQueue =
+                current.find(({ column }) => column.lane === "tasks")?.cards ??
+                [];
+            const slugs = reorderedSlugs(tasksQueue, card.slug, index);
+            if (slugs) {
+                reorder(card, slugs, index);
+            }
+            return slugs !== null;
+        },
+        [latest]
+    );
 
-    const dropOn = (grouped: GroupedColumn, index: number | null) => {
-        const card = dragging;
-        endDrag();
-        if (!card) {
-            return;
-        }
-        const { column } = grouped;
-        if (column.lane === "tasks" && card.lane === "tasks") {
-            reorderTo(card, index ?? tasksQueue.length - 1);
-            return;
-        }
-        const target = moveTargetOf(column);
-        if (
-            target &&
-            !isCardInColumn(card, column) &&
-            (target.lane !== "stage" || canTrigger)
-        ) {
-            onMove(card, { column, target });
-        }
-    };
+    const dropOn = useCallback(
+        (column: BoardScreenColumn, index: number | null) => {
+            const { dragging } = useBoardDragStore.getState();
+            end();
+            const {
+                columns: current,
+                canTrigger: canTriggerNow,
+                onMove: move,
+            } = latest.current;
+            const cards = current.flatMap((item) => item.cards);
+            const card =
+                dragging && cards.find((item) => item.id === dragging.id);
+            if (!card) {
+                return;
+            }
+            if (column.lane === "tasks" && card.lane === "tasks") {
+                const queueSize =
+                    current.find((item) => item.column.lane === "tasks")?.cards
+                        .length ?? 0;
+                reorderTo(card, index ?? queueSize - 1);
+                return;
+            }
+            const target = moveTargetOf(column);
+            if (
+                target &&
+                !isCardInColumn(card, column) &&
+                (target.lane !== "stage" || canTriggerNow)
+            ) {
+                arrive(card.id, column.id);
+                move(card, { column, target });
+            }
+        },
+        [arrive, end, latest, reorderTo]
+    );
 
-    const canDropOn = (grouped: GroupedColumn) =>
-        dragging !== null &&
-        moveTargetOf(grouped.column) !== null &&
-        (grouped.column.lane !== "stage" || canTrigger) &&
-        (grouped.column.lane === "tasks" ||
-            !isCardInColumn(dragging, grouped.column));
+    const onCardDragStart = useCallback(
+        (card: CardDTO) => {
+            setFocusTarget(null);
+            start(card);
+        },
+        [setFocusTarget, start]
+    );
+
+    const onMoveCard = useCallback(
+        (card: CardDTO, destination: MoveDestination) => {
+            setFocusTarget({
+                cardId: card.id,
+                columnId: destination.column.id,
+                index: null,
+            });
+            arrive(card.id, destination.column.id);
+            latest.current.onMove(card, destination);
+        },
+        [arrive, latest, setFocusTarget]
+    );
+
+    const onReorderCard = useCallback(
+        (card: CardDTO, columnId: string, index: number) => {
+            if (reorderTo(card, index)) {
+                setFocusTarget({ cardId: card.id, columnId, index });
+            }
+        },
+        [reorderTo, setFocusTarget]
+    );
 
     return (
         <div
-            className="relative flex snap-x snap-mandatory items-start gap-3 overflow-x-auto overscroll-x-contain pb-3 md:snap-none"
+            className="md:-mb-4 relative flex snap-x snap-mandatory items-start gap-3 overflow-x-auto overscroll-x-contain pb-3 md:h-[calc(100dvh-var(--board-top,18rem)-1rem)] md:snap-none md:items-stretch"
             ref={containerRef}
         >
-            {columns.map((grouped) => {
-                const { column, cards } = grouped;
+            {columns.map(({ cards }, columnIndex) => {
+                const column = screenColumns[columnIndex];
                 return (
                     <BoardColumn
                         boardsDictionary={boardsDictionary}
+                        color={columnColorOf(column.id, columnColors)}
                         column={column}
                         count={cards.length}
                         emptyHint={emptyHintOf(
@@ -216,27 +320,28 @@ export function BoardColumns({
                             canPrioritize,
                             boardsDictionary
                         )}
-                        isDropTarget={dropColumnId === column.id}
                         key={column.id}
                         onAdd={
                             column.lane === "drafts" ? onNewDraft : undefined
                         }
-                        onDragLeave={() =>
-                            setDropColumnId((current) =>
-                                current === column.id ? null : current
-                            )
-                        }
+                        onDragLeave={() => leave(column.id)}
                         onDragOver={(event) => {
-                            if (!canDropOn(grouped)) {
+                            if (
+                                !canDropOn(
+                                    useBoardDragStore.getState().dragging,
+                                    column,
+                                    canTrigger
+                                )
+                            ) {
                                 return;
                             }
                             event.preventDefault();
                             event.dataTransfer.dropEffect = "move";
-                            setDropColumnId(column.id);
+                            over(column.id);
                         }}
                         onDrop={(event) => {
                             event.preventDefault();
-                            dropOn(grouped, null);
+                            dropOn(column, null);
                         }}
                     >
                         {isNotReadyColumn(column) ? (
@@ -248,41 +353,23 @@ export function BoardColumns({
                             />
                         ) : (
                             cards.map((card, index) => (
-                                <ColumnCard
+                                <MemoizedColumnCard
                                     boardsDictionary={boardsDictionary}
-                                    canDrop={canDropOn(grouped)}
                                     canPrioritize={canPrioritize}
                                     canTrigger={canTrigger}
                                     card={card}
-                                    grouped={grouped}
+                                    column={column}
+                                    columnSize={cards.length}
+                                    cycleLinkOf={cycleLinkOf}
                                     href={cardHref(card.slug)}
                                     index={index}
-                                    isDragging={dragging?.id === card.id}
                                     key={card.id}
-                                    onDragEnd={endDrag}
-                                    onDragStart={() => {
-                                        setFocusTarget(null);
-                                        setDragging(card);
-                                    }}
-                                    onDropOnCard={() => dropOn(grouped, index)}
-                                    onMove={(destination) => {
-                                        setFocusTarget({
-                                            cardId: card.id,
-                                            columnId: destination.column.id,
-                                            index: null,
-                                        });
-                                        onMove(card, destination);
-                                    }}
-                                    onReorder={(target) => {
-                                        if (reorderTo(card, target)) {
-                                            setFocusTarget({
-                                                cardId: card.id,
-                                                columnId: column.id,
-                                                index: target,
-                                            });
-                                        }
-                                    }}
-                                    runControls={renderRunControls?.(card)}
+                                    onCardDragStart={onCardDragStart}
+                                    onDragEnd={end}
+                                    onDropOnCard={dropOn}
+                                    onMoveCard={onMoveCard}
+                                    onReorderCard={onReorderCard}
+                                    renderRunControls={renderRunControls}
                                     screenColumns={screenColumns}
                                 />
                             ))

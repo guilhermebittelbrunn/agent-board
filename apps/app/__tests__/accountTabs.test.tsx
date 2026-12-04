@@ -76,6 +76,10 @@ vi.mock(
     "@/app/[locale]/(authenticated)/(common)/(pages)/account/(components)/AccountNotificationsForm",
     () => ({ AccountNotificationsForm: stub("notifications") })
 );
+vi.mock(
+    "@/app/[locale]/(authenticated)/(common)/(pages)/account/(components)/AccountPushDevices",
+    () => ({ AccountPushDevices: stub("push") })
+);
 
 async function loadAccountTabs() {
     vi.resetModules();

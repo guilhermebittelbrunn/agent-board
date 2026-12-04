@@ -9,6 +9,7 @@ const {
     emitOnceMock,
     findRunMock,
     listRunnersMock,
+    pushNotificationsMock,
 } = vi.hoisted(() => ({
     findBoardMock: vi.fn(),
     listMembersMock: vi.fn(),
@@ -18,6 +19,7 @@ const {
     emitOnceMock: vi.fn(),
     findRunMock: vi.fn(),
     listRunnersMock: vi.fn(),
+    pushNotificationsMock: vi.fn(),
 }));
 
 vi.mock("@/(shared)/repositories/board.repository", () => ({
@@ -43,6 +45,9 @@ vi.mock("@/(shared)/repositories/discovery.repository", () => ({
 }));
 vi.mock("@/(shared)/repositories/notification.repository", () => ({
     notificationRepository: { emitOnce: emitOnceMock },
+}));
+vi.mock("@/(shared)/lib/push-notifications", () => ({
+    pushNotifications: (...args: unknown[]) => pushNotificationsMock(...args),
 }));
 
 const {
@@ -112,7 +117,13 @@ beforeEach(() => {
     givenProfiles();
     findCardMock.mockResolvedValue(CARD);
     emitOnceMock.mockResolvedValue("created");
+    pushNotificationsMock.mockResolvedValue(undefined);
 });
+
+const pushedRecipients = () =>
+    (pushNotificationsMock.mock.calls[0]?.[0] as { userId: string }[]).map(
+        (written) => written.userId
+    );
 
 describe("emitBoardNotifications", () => {
     it("notifica os membros que alcançam o board e aceitam o tipo, com o nome do board e a coluna", async () => {
@@ -237,6 +248,40 @@ describe("emitBoardNotifications", () => {
         ).resolves.toBe(2);
         expect(emitOnceMock).toHaveBeenCalledTimes(2);
     });
+
+    it("manda ao push só o que foi gravado agora, sem o duplicado nem o que falhou", async () => {
+        listMembersMock.mockResolvedValue([
+            member("u1"),
+            member("u2"),
+            member("u3"),
+        ]);
+        emitOnceMock
+            .mockResolvedValueOnce("duplicate")
+            .mockRejectedValueOnce(new Error("firestore down"))
+            .mockResolvedValueOnce("created");
+
+        await emitBoardNotifications(BOARD, [
+            { type: "waiting_input", dedupeKey: "r1", card: CARD },
+        ]);
+
+        expect(pushNotificationsMock).toHaveBeenCalledTimes(1);
+        expect(pushedRecipients()).toEqual(["u3"]);
+        expect(pushNotificationsMock.mock.calls[0]?.[0][0]).toMatchObject({
+            type: "waiting_input",
+            dedupeKey: "r1",
+            params: { boardId: "b1", cardSlug: "login" },
+        });
+    });
+
+    it("não manda push de um aviso duplicado", async () => {
+        emitOnceMock.mockResolvedValue("duplicate");
+
+        await emitBoardNotifications(BOARD, [
+            { type: "stage_failed", dedupeKey: "r1", card: CARD },
+        ]);
+
+        expect(pushedRecipients()).toEqual([]);
+    });
 });
 
 describe("notifyBoardQuietly", () => {
@@ -276,6 +321,15 @@ describe("stageResultType", () => {
         ],
         [
             { outcome: "needs_rework", retried: false, cardState: "queued" },
+            null,
+        ],
+        [
+            {
+                outcome: "failed",
+                retried: false,
+                waitingUsageLimit: true,
+                cardState: "queued",
+            },
             null,
         ],
     ] as const)("%o → %s", (input, expected) => {

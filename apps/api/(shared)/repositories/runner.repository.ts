@@ -3,6 +3,9 @@ import {
     LEGACY_RUNNER_KINDS,
     RUNNER_SEEN_WRITE_INTERVAL_MS,
     type RunnerClaimInput,
+    type RunnerHealth,
+    type RunnerSessionBatch,
+    runnerHealthBlocksWork,
 } from "@repo/kanban-contract";
 import type {
     DocumentReference,
@@ -10,7 +13,11 @@ import type {
     Transaction,
 } from "firebase-admin/firestore";
 import { isUsableDocumentId } from "@/(shared)/lib/pagination";
-import { pickClaimable } from "@/(shared)/lib/runner/runner-claim";
+import {
+    activeUsageHold,
+    deferForUsageHold,
+    pickClaimable,
+} from "@/(shared)/lib/runner/runner-claim";
 import db from "../infra/database";
 import { activeRunDocument, CARD_TABLE } from "../mappers/card.mapper";
 import { RUN_TABLE, type RunRecord, runMapper } from "../mappers/run.mapper";
@@ -23,6 +30,10 @@ import {
 } from "../mappers/runner.mapper";
 import { BaseRepository } from "./base.repository";
 import { bumpBoardInTransaction } from "./board-revision";
+import {
+    runSessionRef,
+    writeSessionInTransaction,
+} from "./run-session.repository";
 
 export type RunnerWithToken = {
     runner: RunnerRecord;
@@ -50,11 +61,20 @@ export type ClaimCredential = {
     matches: (tokenHash: string | null) => boolean;
 };
 
-export type RunnerRunCheck =
-    | { ok: true; run: RunRecord }
+export type RunnerHeartbeatCheck =
+    | { ok: true; run: RunRecord; sessionSeq: number | null }
     | { ok: false; code: "RUNNER_RUN_MISMATCH" };
 
-export type RunnerFinishWrite = { turns: number };
+export type RunnerHeartbeatWrite = {
+    turns: number;
+    session?: RunnerSessionBatch;
+};
+
+export type RunnerFinishWrite = {
+    turns: number;
+    sandboxed: boolean | null;
+    session?: RunnerSessionBatch;
+};
 
 export type RunnerFinishResult =
     | { ok: true; run: RunRecord; recorded: boolean }
@@ -90,20 +110,30 @@ function touchInTransaction(
 const LEGACY_REPORT: RunnerClaimInput = {
     version: null,
     kinds: [...LEGACY_RUNNER_KINDS],
+    health: null,
 };
+
+// Both sides come out of the same schema, so the keys are in the same order.
+const sameHealth = (left: RunnerHealth | null, right: RunnerHealth | null) =>
+    JSON.stringify(left) === JSON.stringify(right);
 
 const sameKinds = (left: readonly string[], right: readonly string[]) =>
     left.length === right.length && left.every((kind) => right.includes(kind));
 
-/** The version and kinds the runner reports are written only when they change, not on every poll. */
+/** The version, kinds and health the runner reports are written only when they change, not on every poll. */
 function reportPatch(
     stored: RunnerRecord,
     report: RunnerClaimInput
 ): Record<string, unknown> {
     return stored.version === report.version &&
-        sameKinds(stored.kinds, report.kinds)
+        sameKinds(stored.kinds, report.kinds) &&
+        sameHealth(stored.health, report.health)
         ? {}
-        : { version: report.version, kinds: report.kinds };
+        : {
+              version: report.version,
+              kinds: report.kinds,
+              health: report.health,
+          };
 }
 
 /** The runner behind a token whose secret matches, or why the claim is refused. */
@@ -330,7 +360,9 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
                 }
                 const stored = this.toDTO(credential.runnerId, claiming.data);
                 const reported = reportPatch(stored, report);
-                if (await this.isBusy(transaction, stored)) {
+                if (
+                    await this.isUnavailable(transaction, stored, report, now)
+                ) {
                     touchInTransaction(transaction, runnerRef, {
                         stored,
                         now,
@@ -346,10 +378,21 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
                         .where("runnerId", "==", null)
                         .where("triggeredBy.userId", "==", stored.userId)
                 );
+                const claimable = candidates.docs.map((docSnap) =>
+                    runMapper.toDTO({ id: docSnap.id, ...docSnap.data() })
+                );
+                const hold = activeUsageHold(stored, now);
+                if (hold !== null) {
+                    await this.deferForHold(transaction, claimable, hold, now);
+                    touchInTransaction(transaction, runnerRef, {
+                        stored,
+                        now,
+                        extra: reported,
+                    });
+                    return null;
+                }
                 const run = pickClaimable(
-                    candidates.docs.map((docSnap) =>
-                        runMapper.toDTO({ id: docSnap.id, ...docSnap.data() })
-                    ),
+                    claimable,
                     { ...stored, kinds: report.kinds },
                     now
                 );
@@ -370,6 +413,7 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
                 const { token, tokenHash } = mint(run.id);
                 transaction.update(this.runRef(run.id), {
                     runnerId: stored.id,
+                    runnerName: stored.name,
                     claimedAt: now,
                     tokenHash,
                     tokenExpiresAt: new Date(run.deadlineAt),
@@ -397,6 +441,79 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
                     token,
                 };
             }
+        );
+    }
+
+    /** Runs waiting for a runner start only after the hold; their cards say why. */
+    private async deferForHold(
+        transaction: Transaction,
+        runs: RunRecord[],
+        hold: Date,
+        now: Date
+    ): Promise<void> {
+        const deferred = runs.flatMap((run) => {
+            const shift = deferForUsageHold(run, hold);
+            return shift === null ? [] : [{ run, shift }];
+        });
+        const cardRefs = await Promise.all(
+            deferred.map(({ run }) => this.cardOfRun(transaction, run))
+        );
+        deferred.forEach(({ run, shift }, index) => {
+            transaction.update(this.runRef(run.id), {
+                notBefore: shift.notBefore,
+                deadlineAt: shift.deadlineAt,
+                updatedAt: now,
+            });
+            const cardRef = cardRefs[index];
+            if (cardRef === null || cardRef === undefined) {
+                return;
+            }
+            transaction.update(cardRef, {
+                activeRun: activeRunDocument({
+                    id: run.id,
+                    phase: "waiting_runner",
+                    runnerName: null,
+                    claimedAt: null,
+                    startedAt: run.startedAt,
+                    notBefore: shift.notBefore.toISOString(),
+                    waitsForUsageLimit: true,
+                }),
+                updatedAt: now,
+            });
+            bumpBoardInTransaction(transaction, this.db, run.boardId, { now });
+        });
+    }
+
+    /** Every runner of the person waits for the subscription to come back; a later hold wins. */
+    async holdForUsage(userId: string, until: Date, now: Date): Promise<void> {
+        const runners = await this.listByUser(userId);
+        await Promise.all(
+            runners
+                .filter(
+                    (runner) =>
+                        runner.usageLimitedUntil === null ||
+                        Date.parse(runner.usageLimitedUntil) < until.getTime()
+                )
+                .map((runner) =>
+                    this.db
+                        .collection(this.table)
+                        .doc(runner.id)
+                        .update({ usageLimitedUntil: until, updatedAt: now })
+                )
+        );
+    }
+
+    async clearUsageHold(userId: string, now: Date): Promise<void> {
+        const runners = await this.listByUser(userId);
+        await Promise.all(
+            runners
+                .filter((runner) => runner.usageLimitedUntil !== null)
+                .map((runner) =>
+                    this.db
+                        .collection(this.table)
+                        .doc(runner.id)
+                        .update({ usageLimitedUntil: null, updatedAt: now })
+                )
         );
     }
 
@@ -436,6 +553,18 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
     }
 
     /** A runner still on a live run gets nothing: one run at a time is kept here, not only in the CLI. */
+    private async isUnavailable(
+        transaction: Transaction,
+        stored: RunnerRecord,
+        report: RunnerClaimInput,
+        now: Date
+    ): Promise<boolean> {
+        return (
+            (await this.isBusy(transaction, stored)) ||
+            runnerHealthBlocksWork(report.health, now)
+        );
+    }
+
     private async isBusy(
         transaction: Transaction,
         stored: RunnerRecord
@@ -452,30 +581,51 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
     async recordTurns(
         runner: Pick<RunnerRecord, "id">,
         runId: string,
-        turns: number,
+        write: RunnerHeartbeatWrite,
         now: Date
-    ): Promise<RunnerRunCheck> {
+    ): Promise<RunnerHeartbeatCheck> {
+        const { turns, session } = write;
         if (!isUsableDocumentId(runId)) {
             return { ok: false, code: "RUNNER_RUN_MISMATCH" };
         }
         const ref = this.runRef(runId);
         return await this.db.runTransaction(
-            async (transaction): Promise<RunnerRunCheck> => {
+            async (transaction): Promise<RunnerHeartbeatCheck> => {
                 const run = this.toRun(await transaction.get(ref));
                 if (run === null || run.runnerId !== runner.id) {
                     return { ok: false, code: "RUNNER_RUN_MISMATCH" };
                 }
-                if (!run.active) {
-                    return { ok: true, run: { ...run, turns } };
+                // The agent closes the stage before its session ends, so the last events
+                // arrive after the run went inactive; only the runner's finish shuts them out.
+                const sessionRef =
+                    session && run.runnerFinishedAt === null
+                        ? runSessionRef(this.db, runId)
+                        : null;
+                const stored = sessionRef
+                    ? await transaction.get(sessionRef)
+                    : null;
+                if (run.active) {
+                    transaction.update(ref, {
+                        turns,
+                        lastHeartbeatAt: now,
+                        updatedAt: now,
+                    });
                 }
-                transaction.update(ref, {
-                    turns,
-                    lastHeartbeatAt: now,
-                    updatedAt: now,
-                });
+                const sessionSeq =
+                    sessionRef && stored && session
+                        ? writeSessionInTransaction(transaction, sessionRef, {
+                              run,
+                              stored,
+                              events: session.events,
+                              now,
+                          })
+                        : null;
                 return {
                     ok: true,
-                    run: { ...run, turns, lastHeartbeatAt: now.toISOString() },
+                    run: run.active
+                        ? { ...run, turns, lastHeartbeatAt: now.toISOString() }
+                        : { ...run, turns },
+                    sessionSeq,
                 };
             }
         );
@@ -506,10 +656,20 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
                 if (run.runnerFinishedAt !== null) {
                     return { ok: true, run, recorded: false };
                 }
+                const sessionRef = runSessionRef(this.db, runId);
+                const stored = await transaction.get(sessionRef);
                 transaction.update(ref, {
                     turns: write.turns,
+                    sandboxed: write.sandboxed,
                     runnerFinishedAt: now,
                     updatedAt: now,
+                });
+                writeSessionInTransaction(transaction, sessionRef, {
+                    run,
+                    stored,
+                    events: write.session?.events ?? [],
+                    close: true,
+                    now,
                 });
                 if (runnerData?.currentRunId === runId) {
                     transaction.update(runnerRef, {
@@ -522,6 +682,7 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
                     run: {
                         ...run,
                         turns: write.turns,
+                        sandboxed: write.sandboxed,
                         runnerFinishedAt: now.toISOString(),
                     },
                     recorded: true,

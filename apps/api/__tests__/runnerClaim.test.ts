@@ -5,8 +5,11 @@ import {
 } from "@repo/kanban-contract";
 import { describe, expect, it } from "vitest";
 import {
+    activeUsageHold,
+    deferForUsageHold,
     findLost,
     findUnclaimed,
+    isRunnerAvailable,
     isRunnerOnline,
     pickClaimable,
 } from "@/(shared)/lib/runner/runner-claim";
@@ -44,6 +47,55 @@ describe("isRunnerOnline", () => {
     it("never counts a revoked runner", () => {
         expect(
             isRunnerOnline(runnerFixture({ deletedAt: isoBefore(1) }), NOW)
+        ).toBe(false);
+    });
+});
+
+describe("isRunnerAvailable", () => {
+    const signedOut = {
+        claude: { installed: true, version: "2.1.321" },
+        login: {
+            status: "invalid" as const,
+            kind: "none" as const,
+            expiresAt: null,
+        },
+        git: { installed: true, version: "git" },
+        gh: { installed: true, authenticated: true },
+        node: { version: "v22" },
+    };
+    const ready = {
+        ...signedOut,
+        login: {
+            status: "valid" as const,
+            kind: "long_lived_token" as const,
+            expiresAt: null,
+        },
+    };
+
+    it("takes an online runner that is ready or reported nothing", () => {
+        expect(isRunnerAvailable(runnerFixture({ health: ready }), NOW)).toBe(
+            true
+        );
+        expect(isRunnerAvailable(runnerFixture({ health: null }), NOW)).toBe(
+            true
+        );
+    });
+
+    it("leaves out an online runner without a login", () => {
+        expect(
+            isRunnerAvailable(runnerFixture({ health: signedOut }), NOW)
+        ).toBe(false);
+    });
+
+    it("leaves out an offline runner, ready or not", () => {
+        expect(
+            isRunnerAvailable(
+                runnerFixture({
+                    health: ready,
+                    lastSeenAt: isoBefore(RUNNER_ONLINE_WINDOW_MS + 1),
+                }),
+                NOW
+            )
         ).toBe(false);
     });
 });
@@ -88,6 +140,57 @@ describe("pickClaimable", () => {
 
         expect(pickClaimable(waiting, runner, NOW)).toBeNull();
         expect(pickClaimable(due, runner, NOW)?.id).toBe("run1");
+    });
+});
+
+describe("activeUsageHold", () => {
+    it("returns the hold while it is ahead, and nothing once it passed", () => {
+        expect(
+            activeUsageHold({ usageLimitedUntil: isoAfter(RECENT_MS) }, NOW)
+        ).toEqual(new Date(isoAfter(RECENT_MS)));
+        expect(
+            activeUsageHold({ usageLimitedUntil: isoBefore(SECOND_MS) }, NOW)
+        ).toBeNull();
+        expect(activeUsageHold({ usageLimitedUntil: null }, NOW)).toBeNull();
+    });
+});
+
+describe("deferForUsageHold", () => {
+    const hold = new Date(isoAfter(TEN_MINUTES_MS));
+
+    it("moves the start to the hold and the deadline by the same amount", () => {
+        const run = runFixture();
+        const waitsFrom = Date.parse(run.startedAt as string);
+        const shift = deferForUsageHold(run, hold);
+
+        expect(shift?.notBefore).toEqual(hold);
+        expect(shift?.deadlineAt.getTime()).toBe(
+            Date.parse(run.deadlineAt as string) + hold.getTime() - waitsFrom
+        );
+    });
+
+    it("counts from the retry time when the run already waits for one", () => {
+        const notBefore = isoAfter(SECOND_MS);
+        const run = runFixture({ notBefore });
+        const shift = deferForUsageHold(run, hold);
+
+        expect(shift?.deadlineAt.getTime()).toBe(
+            Date.parse(run.deadlineAt as string) +
+                hold.getTime() -
+                Date.parse(notBefore)
+        );
+    });
+
+    it("leaves a run that already waits past the hold", () => {
+        const run = runFixture({ notBefore: isoAfter(TEN_MINUTES_MS * 2) });
+
+        expect(deferForUsageHold(run, hold)).toBeNull();
+        expect(
+            deferForUsageHold(
+                runFixture({ notBefore: hold.toISOString() }),
+                hold
+            )
+        ).toBeNull();
     });
 });
 

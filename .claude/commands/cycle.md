@@ -130,7 +130,8 @@ saber disso para não reprovar o que não é código.
 ## Passo 3 — `/develop`
 
 Acione o **`desenvolvedor`** com o caminho do plano. Ordem do slice vertical: `packages/sdk` → `apps/api` →
-`apps/app` → `packages/internationalization`.
+`apps/app` → `packages/internationalization`. Como no `/develop`, ele segue a `ponytail` e, em tela nova ou
+reformulada, as skills de design da seção "Tela ou componente" do agent.
 
 Além das obrigações normais do `/develop`, o prompt carrega três coisas:
 
@@ -152,7 +153,8 @@ Acione o **`revisor-codigo`**. Ele aplica o [`review-checklist.md`](../../docs/r
 
 Ele roda **só os gates estáticos** — `pnpm check`, `typecheck`, cobertura do `apiErrors`, **sem `--force`** (o
 cache do turbo vale: ~300 ms contra ~50 s, mesmo número). Não sobe app, não dirige `agent-browser`, não
-tira screenshot.
+tira screenshot. Lê o diff com a `security-audit` (modo guidance) quando ele toca superfície de segurança,
+e com `web-design-guidelines` quando toca UI.
 
 Duas instruções que só existem no modo loop:
 
@@ -180,6 +182,8 @@ Acione o **`analista-qa`**: critérios de aceite no formato §9.1, testes dos wo
   de erro e vazio, light + dark + mobile. ⚠️ `agent-browser` **estritamente em sequência**
   (chamadas concorrentes travam o daemon e o screenshot sai da aba errada). Diff sem superfície de runtime
   — só teste, documentação, `specs/`, tooling — não abre browser nenhum; registre o motivo no `report.md`.
+  Com UI no diff, a mesma passada aplica o `impeccable` (`critique` + `audit`): achado alto volta ao
+  Passo 4 como defeito.
 - **Teste no nível mais barato que prova o comportamento.** Rodada sem ninguém olhando é onde nasce o
   teste caro por precaução. Teste que exige processo externo de pé (emulador, app servindo) só quando a
   **infra for o objeto do teste** — e com o motivo escrito no `report.md`. Gates **sem `--force`**.

@@ -1,12 +1,17 @@
 import { describe, expect, it } from "vitest";
 import {
+    DEFAULT_CHECK_FIX_RUNS_PER_PR,
     DEFAULT_PR_COMMENT_RUNS_PER_HOUR,
     DEFAULT_STAGE_TIMEOUT_MINUTES,
+    MAX_CHECK_FIX_RUNS_PER_PR,
     MAX_PR_COMMENT_RUNS_PER_HOUR,
+    MAX_SANDBOX_DOMAINS,
     MAX_STAGE_TIMEOUT_MINUTES,
     MIN_STAGE_TIMEOUT_MINUTES,
     parseBoardConfig,
     resolveBranchName,
+    SANDBOX_BASE_DOMAINS,
+    sandboxAllowedDomains,
 } from "../src/boardConfig";
 import { toBoardConfigIssues } from "../src/boardConfigIssues";
 
@@ -244,6 +249,21 @@ describe("pull request stage", () => {
         expect(at(MAX_PR_COMMENT_RUNS_PER_HOUR + 1)).toBe(false);
     });
 
+    it("defaults to two checks fixes per pull request, accepts 0 to 5 and refuses 6", () => {
+        const at = (value: number) =>
+            parseBoardConfig({
+                ...minimalConfig,
+                limits: { maxCheckFixRunsPerPr: value },
+            }).success;
+
+        expect(
+            parseBoardConfig(minimalConfig).data?.limits.maxCheckFixRunsPerPr
+        ).toBe(DEFAULT_CHECK_FIX_RUNS_PER_PR);
+        expect(at(0)).toBe(true);
+        expect(at(MAX_CHECK_FIX_RUNS_PER_PR)).toBe(true);
+        expect(at(MAX_CHECK_FIX_RUNS_PER_PR + 1)).toBe(false);
+    });
+
     it("refuses a second pull request stage", () => {
         expect(
             issueRules(
@@ -316,5 +336,88 @@ describe("pull request stage settings", () => {
     it("accepts onConflict only as a slash command", () => {
         expect(parse({ onConflict: "/resolve-conflicts" }).success).toBe(true);
         expect(parse({ onConflict: "resolve" }).success).toBe(false);
+    });
+
+    it("accepts onChecksFailed only as a slash command", () => {
+        expect(parse({ onChecksFailed: "/fix-checks" }).success).toBe(true);
+        expect(parse({ onChecksFailed: "fix-checks" }).success).toBe(false);
+    });
+});
+
+describe("sandbox", () => {
+    const withSandbox = (sandbox: unknown) =>
+        parseBoardConfig({ ...minimalConfig, sandbox });
+
+    it("is off with no extra domains when the block is absent", () => {
+        expect(parseBoardConfig(minimalConfig).data?.sandbox).toEqual({
+            enabled: false,
+            allowedDomains: [],
+        });
+    });
+
+    it("accepts a plain host, a wildcard and a host with port", () => {
+        const result = withSandbox({
+            enabled: true,
+            allowedDomains: ["pypi.org", "*.npmjs.org", "localhost:8080"],
+        });
+        expect(result.success).toBe(true);
+        expect(result.data?.sandbox.enabled).toBe(true);
+    });
+
+    it("refuses a domain with scheme, path or space as bad_format", () => {
+        for (const domain of [
+            "https://pypi.org",
+            "pypi.org/simple",
+            "py pi.org",
+        ]) {
+            const input = {
+                ...minimalConfig,
+                sandbox: { enabled: true, allowedDomains: [domain] },
+            };
+            const result = parseBoardConfig(input);
+            expect(result.success).toBe(false);
+            expect(
+                result.error && toBoardConfigIssues(result.error, input)
+            ).toEqual([
+                {
+                    path: "sandbox.allowedDomains[0]",
+                    rule: "bad_format",
+                    params: {},
+                },
+            ]);
+        }
+    });
+
+    it("refuses more domains than the limit as too_big", () => {
+        const input = {
+            ...minimalConfig,
+            sandbox: {
+                allowedDomains: Array.from(
+                    { length: MAX_SANDBOX_DOMAINS + 1 },
+                    (_, index) => `host${index}.example.com`
+                ),
+            },
+        };
+        const result = parseBoardConfig(input);
+        expect(
+            result.error && toBoardConfigIssues(result.error, input)
+        ).toEqual([
+            {
+                path: "sandbox.allowedDomains",
+                rule: "too_big",
+                params: { maximum: MAX_SANDBOX_DOMAINS },
+            },
+        ]);
+    });
+
+    it("joins the base domains with the board ones, once each", () => {
+        const config = withSandbox({
+            enabled: true,
+            allowedDomains: ["github.com", "pypi.org"],
+        }).data;
+        expect(config && sandboxAllowedDomains(config)).toEqual([
+            ...SANDBOX_BASE_DOMAINS,
+            "pypi.org",
+        ]);
     });
 });

@@ -114,6 +114,12 @@ responsabilidade da revisão e do deploy da Vercel.
 - [ ] Bearer do `apiClient` só pelo `ApiAuthProvider`; hook de dado autenticado usa `useAuthorizedQuery`
       — ver [`AUTH-PANEL.md`](AUTH-PANEL.md).
 - [ ] Nome de arquivo de módulo de feature em camelCase; componente exportado em PascalCase.
+- [ ] Store Zustand só guarda estado de interface (arraste, diálogo, anúncio, busca aberta). Resposta da
+      API, cache e otimismo ficam no React Query.
+- [ ] Store lida sempre por seletor; ler a store inteira (`useXStore()`) é erro. Seletor que devolve
+      objeto ou array usa `useShallow`; valor usado só em handler vem de `getState()`.
+- [ ] Store de board tem `reset()` chamado no cleanup da tela; store que recebe valor do servidor é criada
+      num provider (`createStore` + `useState`), nunca no módulo.
 
 ## 3. `packages/*`
 

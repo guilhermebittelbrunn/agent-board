@@ -19,6 +19,7 @@ import {
 import { getDictionary } from "@repo/internationalization/client";
 import {
     ChevronDownIcon,
+    CircleHelpIcon,
     CookieIcon,
     LogOutIcon,
     SlidersHorizontalIcon,
@@ -27,6 +28,7 @@ import {
 import Link from "next/link";
 import { useMyAccount } from "@/shared/hooks/useMyAccount";
 import { withLocalePath } from "@/shared/lib/localePath";
+import { unsubscribeThisDevice } from "@/shared/lib/webPush";
 
 export default function ProfileDropdown() {
     const { user, signOut } = useAuth();
@@ -98,6 +100,12 @@ export default function ProfileDropdown() {
                             <span>{accountTabs.preferences}</span>
                         </Link>
                     </DropdownMenuItem>
+                    <DropdownMenuItem asChild>
+                        <Link href={withLocalePath(locale, "/help")}>
+                            <CircleHelpIcon className="text-muted-foreground" />
+                            <span>{profileDropdown.help}</span>
+                        </Link>
+                    </DropdownMenuItem>
                     {cookieConsent.available ? (
                         <DropdownMenuItem
                             onClick={cookieConsent.openPreferences}
@@ -114,7 +122,13 @@ export default function ProfileDropdown() {
                 </DropdownMenuGroup>
                 <DropdownMenuSeparator />
                 <DropdownMenuGroup>
-                    <DropdownMenuItem onClick={() => signOut.mutate()}>
+                    <DropdownMenuItem
+                        onClick={() => {
+                            unsubscribeThisDevice().finally(() =>
+                                signOut.mutate()
+                            );
+                        }}
+                    >
                         <LogOutIcon className="text-muted-foreground" />
                         <span>{profileDropdown.signOut}</span>
                     </DropdownMenuItem>

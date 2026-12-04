@@ -22,7 +22,11 @@ export type ServiceSpec = ServiceTarget & {
 export type ExecResult = { code: number; stdout: string; stderr: string };
 
 export type ServiceDeps = {
-    exec: (file: string, args: string[]) => Promise<ExecResult>;
+    exec: (
+        file: string,
+        args: string[],
+        timeoutMs?: number
+    ) => Promise<ExecResult>;
     readFile: (file: string) => Promise<string | null>;
     writeFile: (file: string, content: string) => Promise<void>;
     rm: (file: string) => Promise<void>;

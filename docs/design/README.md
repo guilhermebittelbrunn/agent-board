@@ -100,8 +100,9 @@ fontes do desenho (Sora nos títulos, Inter no texto) ou fica com a `--font-sans
   credenciais · Configuração), estado do runner, botão de tema e avatar.
 - **Card no quadro:** a coluna é a etapa; o estado vai num selo. Na fila; rodando, com a última atualização e
   os turnos; aguardando você, com borda de aviso e botão Responder; falhou, com borda de erro, o motivo e
-  Rodar de novo; plano pronto, com Aprovar e seguir; volta de retrabalho; selo do ciclo. Nenhum card mostra
-  valor ou custo.
+  Rodar de novo; plano pronto, com Aprovar e seguir; volta de retrabalho; selo do ciclo ("Ciclo" ou "Ciclo ·
+  na fila"). O selo de estado leva um robô quando a vez é da IA e uma pessoa quando é sua. Nenhum card
+  mostra valor ou custo.
 - **Sem faixa colorida na borda esquerda dos cards.** O estado fica no selo e na cor da borda.
 - **Perguntas dos agentes:** até 4 por rodada, cada uma com 2 a 4 opções e a recomendada marcada; "Escrever
   outra resposta" abre um campo livre.

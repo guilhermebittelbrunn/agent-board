@@ -12,6 +12,17 @@ import {
     type FakeBoardMemberRepository,
 } from "./fakeBoardMemberRepository";
 
+const { recordCardActionMock, recordBoardActivityMock } = vi.hoisted(() => ({
+    recordCardActionMock: vi.fn(),
+    recordBoardActivityMock: vi.fn(),
+}));
+
+vi.mock("@/(shared)/lib/activity-log", () => ({
+    recordCardAction: (...args: unknown[]) => recordCardActionMock(...args),
+    recordBoardActivity: (...args: unknown[]) =>
+        recordBoardActivityMock(...args),
+}));
+
 const {
     resolveApiActorMock,
     findByReferenceIdMock,
@@ -240,6 +251,7 @@ beforeEach(() => {
         findByReferenceIdMock,
         getGithubClientMock,
         findBoardMock,
+        recordBoardActivityMock,
     ]) {
         mock.mockReset();
     }
@@ -318,6 +330,23 @@ describe("PUT /boards/[id]/credentials/scheduled-tasks/[stageKey]", () => {
         ).toBe(JSON.stringify({ fireUrl: FIRE_URL, token: TOKEN }));
     });
 
+    it("records only the stage key, never the URL or the token", async () => {
+        await save("operator", "analyze", { fireUrl: FIRE_URL, token: TOKEN });
+
+        expect(recordBoardActivityMock).toHaveBeenCalledTimes(1);
+        const [, detail] = recordBoardActivityMock.mock.calls[0] ?? [];
+        expect(detail).toEqual({
+            kind: "credential_save",
+            stageKey: "analyze",
+        });
+        expect(
+            JSON.stringify(recordBoardActivityMock.mock.calls)
+        ).not.toContain(TOKEN);
+        expect(
+            JSON.stringify(recordBoardActivityMock.mock.calls)
+        ).not.toContain("trig_01ABCDEFGH");
+    });
+
     it("answers 503 CREDENTIALS_ENCRYPTION_NOT_CONFIGURED without a usable key", async () => {
         envStub.CREDENTIALS_ENCRYPTION_KEY = "not-a-key";
 
@@ -331,6 +360,7 @@ describe("PUT /boards/[id]/credentials/scheduled-tasks/[stageKey]", () => {
             "CREDENTIALS_ENCRYPTION_NOT_CONFIGURED"
         );
         expect(credentialStore.size).toBe(0);
+        expect(recordBoardActivityMock).not.toHaveBeenCalled();
     });
 
     it("answers 404 CREDENTIAL_STAGE_NOT_FOUND for a stage the board does not have", async () => {
@@ -485,6 +515,10 @@ describe("DELETE /boards/[id]/credentials/scheduled-tasks/[stageKey]", () => {
         );
         expect(stored?.sealed).toBeNull();
         expect(stored?.deletedAt).not.toBeNull();
+        expect(recordBoardActivityMock).toHaveBeenLastCalledWith(
+            expect.objectContaining({ boardId: BOARD_ID }),
+            { kind: "credential_remove", stageKey: "analyze" }
+        );
     });
 
     it("answers 404 CREDENTIAL_NOT_FOUND for another person's task", async () => {
@@ -497,5 +531,6 @@ describe("DELETE /boards/[id]/credentials/scheduled-tasks/[stageKey]", () => {
 
         expect(response.status).toBe(HTTP_STATUS.NOT_FOUND);
         expect(await errorCode(response)).toBe("CREDENTIAL_NOT_FOUND");
+        expect(recordBoardActivityMock).toHaveBeenCalledTimes(1);
     });
 });

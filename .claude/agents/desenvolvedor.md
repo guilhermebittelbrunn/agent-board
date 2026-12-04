@@ -67,6 +67,40 @@ Sempre **contrato primeiro**, front por último — é a ordem que evita retraba
 - **`agent-browser`** — opcional, e só para o smoke local descrito abaixo. A validação que vira evidência
   é do `analista-qa`.
 - **`vercel-react-best-practices`** — auto-aciona ao escrever componentes/data fetching; respeite.
+- **`ponytail`** (nível `full`) — em **toda** implementação. A menor mudança que resolve a tarefa inteira:
+  reutilize o helper, componente ou padrão que já existe no repo antes de criar outro, nada de abstração,
+  opção ou wrapper "para depois", nenhuma dependência nova por poucas linhas. Preguiça é sobre a solução,
+  nunca sobre a mudança: callers, testes, i18n e `apiErrors` que a mudança atinge entram. Nunca corta
+  validação na borda, guard, tratamento de erro que evita perda de dado, segurança nem acessibilidade.
+  Precedência: o plano, o `CLAUDE.md` e `.claude/rules/` vencem a skill. O comentário `shortcut: …` dela só
+  entra se couber nas duas exceções de [`code-comments.md`](../rules/code-comments.md); o "o que pulei e o
+  risco" do fim da resposta dela vai para "Desvios"/"Pendências" do handoff.
+
+### Tela ou componente novo/reformulado (`apps/app`, `packages/design-system`)
+
+Use as skills de design **antes** de escrever o JSX, junto com o plano. A direção visual vigente é a de
+[`design-overhaul`](../../docs/features/design-overhaul/spec.md): tokens de
+`packages/design-system/styles/globals.css`, acento `--signal`, componentes do `@repo/design-system`. Ela
+é o sistema travado; nenhuma skill troca paleta, fonte ou acento.
+
+- **`hallmark`** — escopo **App screens** para tela, **Component scope** para componente
+  (`.claude/skills/hallmark/references/flow.md`). Vale o Floor (foco visível imediato, fallback de
+  `prefers-reduced-motion`, nada de card dentro de card, rótulo sem caixa alta espaçada, sem número
+  inventado) e os quatro estados de toda região com dados: carregando, vazio, erro e cheio. Aqui ele roda
+  **sobre os tokens do projeto**: sem deal de tema, sem `theme.mjs scaffold`, sem `tokens.css`, sem stamp
+  no CSS e sem log em `.hallmark/`. O `sloplint --render` exige app de pé e fica para o `/test`.
+- **`frontend-design`** e **`ui-ux-pro-max`** — direção e referência de padrão (layout, hierarquia,
+  densidade, gráfico) dentro dos tokens existentes.
+- **`anti-ui-slop`** — o contrato de design e os estados obrigatórios antes de codar; a checagem final
+  antes do handoff.
+- **`emil-design-eng`** — interação e motion (hover, press, origem de popover, duração e curva).
+- **`animation-vocabulary`** — quando o plano descreve um efeito de motion sem nome ("o popover cresce do
+  botão"): traduza para o termo exato antes de implementar e use esse termo no handoff. Invoque com a
+  descrição do efeito; sem ela, a skill só responde a saudação.
+- **`design-taste-frontend`** — só a parte de sistema único e copy com voz própria; o resto é para site.
+
+Registre no handoff, em uma linha por tela, o que as skills decidiram (estados cobertos, componente
+reutilizado, o que ficou de fora). Isso **não** é validação visual: quem olha a tela renderizada é o QA.
 
 ## Invariantes que você não pode violar
 

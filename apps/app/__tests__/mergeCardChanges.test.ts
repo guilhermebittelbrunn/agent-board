@@ -10,7 +10,13 @@ const answer = (
     removedSlugs: string[] = []
 ): CardChangesDTO => ({
     cards,
-    meta: { revision: 2, at: "2026-11-29T20:00:00.000Z", mode, removedSlugs },
+    meta: {
+        revision: 2,
+        at: "2026-11-29T20:00:00.000Z",
+        mode,
+        removedSlugs,
+        dispatchPause: null,
+    },
 });
 
 describe("mergeCardChanges", () => {
