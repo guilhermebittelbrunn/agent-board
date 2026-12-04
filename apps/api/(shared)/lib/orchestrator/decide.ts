@@ -615,6 +615,8 @@ function settledByUnfixableChecks(
     const { pullRequest } = input.card;
     return input.checksUnfixable === true &&
         pullRequest !== null &&
+        pullRequest.headSha ===
+            (pullRequest.checksAttemptSha ?? pullRequest.headSha) &&
         positionStageKey === input.run.stageKey
         ? settleUnfixableChecks(pullRequest)
         : null;
