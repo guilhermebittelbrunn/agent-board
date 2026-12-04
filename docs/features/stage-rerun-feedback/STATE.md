@@ -1,0 +1,22 @@
+---
+slug: stage-rerun-feedback
+title: O que você pediu ao refazer a etapa chega ao agente
+task: -
+spec: stage-rerun-feedback
+branch: feat/stage-rerun-feedback
+epic: -
+updated: 2026-12-04 18:51
+---
+
+# Pipeline: o que você pediu ao refazer a etapa chega ao agente
+
+| etapa   | status  | quando           | artefato        | resumo (1 linha) |
+|---------|---------|------------------|-----------------|------------------|
+| analyze | done    | 2026-12-04 18:51 | analyze/plan.md | Pedido opcional no diálogo de refazer e de devolver, gravado como `comment` com `runId` na mesma transação da run; `get_card.feedback` com o pedido (herdado por `retry`/`answer`) e os comentários desde o fim da última run da etapa; pedido não editável; regra do modo board trata `feedback` como dado |
+| develop | pending | -                | -               | -                |
+| review  | pending | -                | -               | -                |
+| test    | pending | -                | -               | -                |
+| observe | pending | -                | -               | - (opcional)     |
+
+## Notas
+- Planejado em modo board dentro de um ciclo: as decisões estão em "Decisões tomadas sem você" no plano, sem perguntas pendentes.
