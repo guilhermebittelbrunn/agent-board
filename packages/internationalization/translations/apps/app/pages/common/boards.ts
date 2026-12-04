@@ -1547,7 +1547,7 @@ export const commonBoardsPageTranslations = {
                 },
                 parallel: {
                     title: "Mais de uma etapa ao mesmo tempo",
-                    why: "Cada runner roda uma etapa por vez, seja de qual board for. Para rodar duas em paralelo, gere outro código, registre de novo e abra um segundo terminal com o mesmo start: ele pega o runner que estiver livre. O list mostra quais estão rodando.",
+                    why: "Por padrão cada runner roda uma etapa por vez, seja de qual board for. Para rodar até 4 em paralelo no mesmo runner, inicie com start --slots 2 (ou o número de vagas que a máquina aguentar). Cada vaga usa o próprio worktree. O list mostra quais runs estão em andamento.",
                 },
                 update: {
                     title: "Atualizar o runner",
