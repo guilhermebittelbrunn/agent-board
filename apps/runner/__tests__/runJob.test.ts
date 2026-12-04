@@ -175,6 +175,34 @@ describe("runJob with the stub agent and a local bare repository", () => {
     });
 });
 
+describe("runJob log lines", () => {
+    it("prefixes every line with the card and the short run id, install output included", async () => {
+        const lines: string[] = [];
+
+        await run(jobFixture({ install: "echo installing-deps" }), undefined, {
+            log: (line) => lines.push(line),
+        });
+
+        expect(lines.length).toBeGreaterThan(0);
+        expect(
+            lines.every((line) => line.startsWith("[search-cards · run1] "))
+        ).toBe(true);
+        expect(lines).toContain("[search-cards · run1]   installing-deps");
+    });
+
+    it("labels a discovery by name instead of a slug", async () => {
+        const lines: string[] = [];
+
+        await run(discoveryJobFixture({ runId: "disc42xyz" }), undefined, {
+            log: (line) => lines.push(line),
+        });
+
+        expect(
+            lines.every((line) => line.startsWith("[descoberta · disc42] "))
+        ).toBe(true);
+    });
+});
+
 describe("runJob and the session summary", () => {
     const finishBody = () =>
         calls.find((call) => call.path.endsWith("/finish"))?.body as {

@@ -103,11 +103,14 @@ async function readRunFile(runDir: string): Promise<LeftoverRun | null> {
 }
 
 /**
- * A run belongs to a live runner when the process that wrote its pid file still exists and is
- * not this one: this process runs one job at a time, so any older run of its own is a leftover.
- * Several runners may share one home, and their runs are left alone.
+ * A run belongs to a live runner when the process that wrote its pid file still exists. For
+ * this process that means the run is one of the `liveRuns` it is running right now; an older run
+ * of its own is a leftover. Several runners may share one home, and their runs are left alone.
  */
-async function ownedByLiveRunner(runDir: string): Promise<boolean> {
+async function ownedByLiveRunner(
+    runDir: string,
+    liveRuns: ReadonlySet<string>
+): Promise<boolean> {
     const pid = await readPid(path.join(runDir, RUNNER_PID_FILE));
     if (pid === null) {
         const info = await stat(runDir).catch(() => null);
@@ -115,7 +118,10 @@ async function ownedByLiveRunner(runDir: string): Promise<boolean> {
             info !== null && Date.now() - info.mtimeMs < MISSING_PID_GRACE_MS
         );
     }
-    return pid !== process.pid && isAlive(pid);
+    if (pid === process.pid) {
+        return liveRuns.has(path.basename(runDir));
+    }
+    return isAlive(pid);
 }
 
 /**
@@ -123,15 +129,18 @@ async function ownedByLiveRunner(runDir: string): Promise<boolean> {
  * agent's process group, which still holds the run token, the `mcp.json` with that token and
  * the run's worktree folder. Returns what it cleaned, with what is needed to tell the board.
  */
-export async function sweepLeftoverRuns(paths: {
-    runs: string;
-    worktrees: string;
-}): Promise<Leftover[]> {
+export async function sweepLeftoverRuns(
+    paths: {
+        runs: string;
+        worktrees: string;
+    },
+    liveRuns: ReadonlySet<string> = new Set()
+): Promise<Leftover[]> {
     const runIds = await readdir(paths.runs).catch(() => [] as string[]);
     const cleaned: Leftover[] = [];
     for (const runId of runIds) {
         const runDir = path.join(paths.runs, runId);
-        if (await ownedByLiveRunner(runDir)) {
+        if (await ownedByLiveRunner(runDir, liveRuns)) {
             continue;
         }
         const agentPid = await readPid(path.join(runDir, AGENT_PID_FILE));
@@ -178,6 +187,7 @@ export async function releaseBranchWorktrees(input: {
     worktreesDir: string;
     runsDir: string;
     branch: string;
+    liveRuns?: ReadonlySet<string>;
 }): Promise<void> {
     const listed = await runGit({
         args: ["worktree", "list", "--porcelain"],
@@ -191,7 +201,10 @@ export async function releaseBranchWorktrees(input: {
         const runId = path.basename(location);
         if (
             (await canonical(path.dirname(location))) !== ownFolder ||
-            (await ownedByLiveRunner(path.join(input.runsDir, runId)))
+            (await ownedByLiveRunner(
+                path.join(input.runsDir, runId),
+                input.liveRuns ?? new Set()
+            ))
         ) {
             continue;
         }

@@ -1,5 +1,6 @@
 import {
     RUN_KINDS as BOARD_RUN_KINDS,
+    RUNNER_MAX_SLOTS,
     type RunnerHealth,
     runnerClaimSchema,
 } from "@repo/kanban-contract";
@@ -15,8 +16,21 @@ describe("claimRequest", () => {
         expect(claimRequest("abc1234")).toEqual({
             version: "abc1234",
             kinds: [...BOARD_RUN_KINDS],
+            slots: 1,
         });
-        expect(claimRequest(null)).toEqual({ kinds: [...BOARD_RUN_KINDS] });
+        expect(claimRequest(null)).toEqual({
+            kinds: [...BOARD_RUN_KINDS],
+            slots: 1,
+        });
+    });
+
+    it("tells the board how many slots the runner has", () => {
+        const slots = RUNNER_MAX_SLOTS - 1;
+        expect(claimRequest(null, null, slots).slots).toBe(slots);
+        expect(
+            runnerClaimSchema.parse(claimRequest(null, null, RUNNER_MAX_SLOTS))
+                .slots
+        ).toBe(RUNNER_MAX_SLOTS);
     });
 
     it("cuts a version longer than the board accepts instead of having the claim refused", () => {
@@ -93,9 +107,31 @@ describe("createRunnerApi", () => {
         await api.claim();
 
         expect(bodies).toEqual([
-            { version: "abc1234", kinds: ["card", "discovery"] },
-            { version: "abc1234", kinds: ["card", "discovery"] },
+            { version: "abc1234", kinds: ["card", "discovery"], slots: 1 },
+            { version: "abc1234", kinds: ["card", "discovery"], slots: 1 },
         ]);
+    });
+
+    it("sends the slots the runner was started with", async () => {
+        const bodies: unknown[] = [];
+        const fakeFetch = ((_url: string, init?: RequestInit) => {
+            bodies.push(JSON.parse(String(init?.body)));
+            return Promise.resolve(
+                new Response(JSON.stringify({ data: { job: null } }), {
+                    status: 200,
+                })
+            );
+        }) as typeof fetch;
+
+        const api = createRunnerApi(
+            "http://localhost:3002",
+            "kbl_token",
+            fakeFetch,
+            { version: null, health: () => null, slots: 3 }
+        );
+        await api.claim();
+
+        expect(bodies[0]).toMatchObject({ slots: 3 });
     });
 });
 
