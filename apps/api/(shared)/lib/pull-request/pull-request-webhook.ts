@@ -17,6 +17,7 @@ import {
     issueCommentEventSchema,
     pullRequestEventSchema,
     pullRequestReviewEventSchema,
+    statusEventSchema,
 } from "@/(shared)/validation/github-webhook.schema";
 import { fixChecksAutomatically } from "./pull-request-checks";
 import { recordPullRequestClosed } from "./pull-request-closure";
@@ -26,16 +27,21 @@ export const PULL_REQUEST_WEBHOOK_EVENTS = [
     "pull_request_review",
     "issue_comment",
     "check_suite",
+    "status",
 ] as const;
 
 export const isPullRequestWebhook = (event: string): boolean =>
     (PULL_REQUEST_WEBHOOK_EVENTS as readonly string[]).includes(event);
 
-/** A webhook reduced to the cards it touches; one check suite can cover several pull requests. */
+/**
+ * A webhook reduced to the cards it touches; one check suite can cover several pull requests.
+ * A commit status carries no pull request number, so `headSha` finds the cards instead.
+ */
 export type ParsedPullRequestWebhook = {
     repositoryFullName: string;
     installationId: number | null;
     numbers: number[];
+    headSha?: string;
     event: PullRequestEvent;
 };
 
@@ -194,6 +200,31 @@ function parseCheckSuite(
     };
 }
 
+function parseStatus(
+    payload: unknown,
+    at: string
+): ParsedPullRequestWebhook | "invalid" {
+    const parsed = statusEventSchema.safeParse(payload);
+    if (!parsed.success) {
+        return "invalid";
+    }
+    const status = parsed.data;
+    return {
+        repositoryFullName: status.repository.full_name,
+        installationId: status.installation?.id ?? null,
+        numbers: [],
+        headSha: status.sha,
+        event: {
+            kind: "commit_status",
+            context: status.context,
+            state: status.state,
+            description: status.description ?? null,
+            headSha: status.sha,
+            at,
+        },
+    };
+}
+
 /**
  * `null` when the event does not concern a card (an action the board ignores, a comment on
  * an issue, a suite without pull requests); `"invalid"` when the payload is not the shape
@@ -214,6 +245,8 @@ export function parsePullRequestWebhook(
             return parseIssueComment(payload, at);
         case "check_suite":
             return parseCheckSuite(payload, at);
+        case "status":
+            return parseStatus(payload, at);
         default:
             return null;
     }
@@ -265,10 +298,25 @@ async function applyToCard(
         });
     } else if (isPrCommentTrigger(event)) {
         await onPullRequestComment(board, card.id, now);
-    } else if (event.kind === "check_suite_completed") {
+    } else if (
+        event.kind === "check_suite_completed" ||
+        event.kind === "commit_status"
+    ) {
         await fixChecksAutomatically(board, updated, now);
     }
     return true;
+}
+
+async function openPullRequestNumbersAt(
+    boardId: string,
+    headSha: string
+): Promise<number[]> {
+    const cards = await cardRepository.listByBoard(boardId);
+    return cards.flatMap(({ pullRequest }) =>
+        pullRequest?.state === "open" && pullRequest.headSha === headSha
+            ? [pullRequest.number]
+            : []
+    );
 }
 
 /**
@@ -304,8 +352,12 @@ export async function handlePullRequestWebhook(
         ) {
             return { ok: true, handled: false };
         }
+        const numbers =
+            parsed.headSha === undefined
+                ? parsed.numbers
+                : await openPullRequestNumbersAt(board.id, parsed.headSha);
         let handled = false;
-        for (const number of parsed.numbers) {
+        for (const number of numbers) {
             handled =
                 (await applyToCard(board, number, parsed.event, now)) ||
                 handled;

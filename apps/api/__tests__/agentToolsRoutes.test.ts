@@ -830,6 +830,11 @@ describe("get_card", () => {
                     check("success", "sha-2", "lint"),
                     check("failure", "sha-1", "stale"),
                     check("cancelled", "sha-2", "docs"),
+                    {
+                        ...check("failure", "sha-2", "Vercel – app"),
+                        source: "status",
+                        description: "Rate limited",
+                    },
                 ],
             },
         });
@@ -840,7 +845,22 @@ describe("get_card", () => {
 
         expect(view.pullRequest.headSha).toBe("sha-2");
         expect(view.pullRequest.failedChecks).toEqual([
-            { app: "ci", name: "ci", conclusion: "failure", headSha: "sha-2" },
+            {
+                app: "ci",
+                name: "ci",
+                conclusion: "failure",
+                headSha: "sha-2",
+                source: "suite",
+                description: null,
+            },
+            {
+                app: "Vercel – app",
+                name: "Vercel – app",
+                conclusion: "failure",
+                headSha: "sha-2",
+                source: "status",
+                description: "Rate limited",
+            },
         ]);
     });
 

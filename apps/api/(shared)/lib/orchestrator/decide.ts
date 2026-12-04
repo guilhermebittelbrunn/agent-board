@@ -25,6 +25,7 @@ import {
     type StageDispatch,
     type StageExecutorKind,
     type StageOutcome,
+    settleUnfixableChecks,
     truncateRunSummary,
     usageLimitResumeAt,
     waitsForUsageLimit,
@@ -603,6 +604,22 @@ function nextRunAfter(
         : { stage: nextStage, trigger: "retry", command: run.command };
 }
 
+function settledByUnfixableChecks(
+    input: {
+        card: Pick<CardRecord, "pullRequest">;
+        run: Pick<RunRecord, "stageKey">;
+        checksUnfixable?: boolean;
+    },
+    positionStageKey: string | null
+): CardPullRequest | null {
+    const { pullRequest } = input.card;
+    return input.checksUnfixable === true &&
+        pullRequest !== null &&
+        positionStageKey === input.run.stageKey
+        ? settleUnfixableChecks(pullRequest)
+        : null;
+}
+
 /**
  * Where a stage result takes the card. This is the only caller of `resolveTransition` in
  * the API: an agent's report, a timeout and a failed dispatch all come through here.
@@ -614,6 +631,8 @@ export function planCompletion(input: {
     outcome: StageOutcome;
     endReason: RunEndReason;
     usageResetAt?: string | null;
+    /** A checks run that found nothing to fix; it gives its attempt back. */
+    checksUnfixable?: boolean;
     config: BoardConfig;
     stageSettings: BoardStageSettingsDTO;
     now: Date;
@@ -697,6 +716,7 @@ export function planCompletion(input: {
         position.state === "queued"
             ? config.stages.find((stage) => stage.key === position.stageKey)
             : undefined;
+    const unfixableSettled = settledByUnfixableChecks(input, position.stageKey);
     return withCycleItem(
         {
             card: {
@@ -705,6 +725,9 @@ export function planCompletion(input: {
                 state: position.state,
                 reworkLoops: position.reworkLoops,
                 retries: position.retries,
+                ...(unfixableSettled === null
+                    ? {}
+                    : { pullRequest: unfixableSettled }),
             },
             next:
                 nextStage === undefined

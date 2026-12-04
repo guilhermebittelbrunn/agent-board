@@ -990,6 +990,42 @@ describe("pull request comment runs", () => {
             now: NOW,
         });
 
+    it("gives the attempt back when a checks run finds nothing to fix", () => {
+        const plan = planCompletion({
+            card: {
+                state: "running",
+                reworkLoops: 0,
+                retries: 0,
+                pullRequest: openPullRequest({
+                    checksAttempts: 1,
+                    checksAttemptSha: "sha",
+                }),
+            },
+            run: { stageKey: "pr", trigger: "pr_checks" },
+            endReason: "agent",
+            outcome: "needs_input",
+            checksUnfixable: true,
+            config,
+            stageSettings: {},
+            now: NOW,
+        });
+
+        expect(plan.card.state).toBe("waiting_input");
+        expect(plan.card.pullRequest).toMatchObject({
+            checksAttempts: 0,
+            checksEscalatedSha: "sha",
+        });
+    });
+
+    it("leaves the pull request alone when the run pushed", () => {
+        const plan = finish(
+            openPullRequest({ checksAttempts: 1 }),
+            "needs_input"
+        );
+
+        expect(plan.card.pullRequest).toBeUndefined();
+    });
+
     it("runs /mediate when a comment waited for the run to end", () => {
         const plan = finish(
             openPullRequest({ unhandledCommentAt: "2026-11-26T09:59:00.000Z" })
