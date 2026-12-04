@@ -89,6 +89,7 @@ const { POST: FINISH } = await import(
     "@/app/(routes)/runner/runs/[runId]/finish/route"
 );
 
+const HEARTBEAT_TURNS = 3;
 const TOKEN = `kbl_runnerA_${RUN_SECRET}`;
 const RUNNER_TOKEN_SHAPE = /^kbl_runnerA_[A-Za-z0-9_-]{43}$/;
 const SHA256_HEX = /^[0-9a-f]{64}$/;
@@ -261,6 +262,9 @@ describe("runner guard", () => {
     });
 });
 
+const REPORTED_SLOTS = 3;
+const TOO_MANY_SLOTS = 5;
+
 describe("POST /runner/claim", () => {
     it("answers job: null when there is nothing to run or the runner is busy", async () => {
         claimNextMock.mockResolvedValue(null);
@@ -305,12 +309,26 @@ describe("POST /runner/claim", () => {
             version: "abc1234",
             kinds: ["card", "discovery"],
             health: null,
+            slots: 1,
         });
         expect(claimNextMock.mock.calls[1]?.[3]).toEqual({
             version: null,
             kinds: ["card"],
             health: null,
+            slots: 1,
         });
+    });
+
+    it("passes the slots the runner reports and refuses a number outside 1 to 4", async () => {
+        claimNextMock.mockResolvedValue(null);
+
+        await CLAIM(request({ slots: REPORTED_SLOTS }));
+        expect(claimNextMock.mock.calls[0]?.[3]).toMatchObject({
+            slots: REPORTED_SLOTS,
+        });
+
+        const response = await CLAIM(request({ slots: TOO_MANY_SLOTS }));
+        expect(response.status).toBe(HTTP_STATUS.BAD_REQUEST);
     });
 
     it("passes the health report along, and treats a malformed one as absent instead of refusing the poll", async () => {
@@ -486,6 +504,67 @@ describe("POST /runner/runs/[runId]/heartbeat", () => {
         expect(await response.json()).toEqual({ data: { active: false } });
     });
 
+    it("passes the session batch on and answers the last sequence kept", async () => {
+        recordTurnsMock.mockResolvedValue({
+            ok: true,
+            run: runFixture(),
+            sessionSeq: 2,
+        });
+        const session = {
+            events: [
+                {
+                    seq: 1,
+                    at: "2026-11-26T10:00:00.000Z",
+                    kind: "text",
+                    text: "ok",
+                },
+                {
+                    seq: 2,
+                    at: "2026-11-26T10:00:01.000Z",
+                    kind: "tool",
+                    name: "Bash",
+                    detail: "",
+                    subagent: false,
+                },
+            ],
+        };
+
+        const response = await HEARTBEAT(
+            request({ turns: HEARTBEAT_TURNS, session }),
+            runParams()
+        );
+
+        expect(await response.json()).toEqual({
+            data: { active: true, sessionSeq: 2 },
+        });
+        expect(recordTurnsMock).toHaveBeenCalledWith(
+            expect.anything(),
+            "run1",
+            { turns: HEARTBEAT_TURNS, session },
+            expect.any(Date)
+        );
+    });
+
+    it("keeps answering when the session batch is malformed", async () => {
+        recordTurnsMock.mockResolvedValue({
+            ok: true,
+            run: runFixture({ active: false, status: "stopped" }),
+            sessionSeq: null,
+        });
+
+        const response = await HEARTBEAT(
+            request({
+                turns: HEARTBEAT_TURNS,
+                session: { events: [{ seq: 0 }] },
+            }),
+            runParams()
+        );
+
+        expect(response.status).toBe(HTTP_STATUS.OK);
+        expect(await response.json()).toEqual({ data: { active: false } });
+        expect(recordTurnsMock.mock.calls[0][2].session).toBeUndefined();
+    });
+
     it("refuses negative turns", async () => {
         const response = await HEARTBEAT(request({ turns: -1 }), runParams());
 
@@ -496,6 +575,32 @@ describe("POST /runner/runs/[runId]/heartbeat", () => {
 
 describe("POST /runner/runs/[runId]/finish", () => {
     const finish = { turns: 84, durationMs: 720_000, exit: "exited" };
+
+    it("passes the session tail to the repository", async () => {
+        finishRunMock.mockResolvedValue({
+            ok: true,
+            run: runFixture({ runnerId: "runnerA" }),
+            recorded: true,
+        });
+        const session = {
+            events: [
+                {
+                    seq: 7,
+                    at: "2026-11-26T10:00:00.000Z",
+                    kind: "text",
+                    text: "fim",
+                },
+            ],
+        };
+
+        await FINISH(request({ ...finish, session }), runParams());
+
+        expect(finishRunMock.mock.calls[0][2]).toEqual({
+            turns: 84,
+            sandboxed: null,
+            session,
+        });
+    });
 
     it("writes one timeline note, and none for a repeated finish", async () => {
         finishRunMock.mockResolvedValueOnce({

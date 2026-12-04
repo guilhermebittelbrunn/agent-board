@@ -168,8 +168,9 @@ export const sharedUtilsTranslations = {
                 "Alguma tarefa escolhida não está aprovada em Tarefas ou já está rodando. Atualize a página e escolha de novo.",
             CYCLE_SPEC_BUSY: "Alguma tarefa escolhida já está em outro ciclo.",
             CYCLE_RUNNERS_UNAVAILABLE:
-                "Duas tarefas ao mesmo tempo precisam de dois runners seus online.",
+                "Duas tarefas ao mesmo tempo precisam de duas vagas de runner online: dois runners, ou um iniciado com --slots 2.",
             CYCLE_NOT_ACTIVE: "Este ciclo já terminou.",
+            RUN_NOT_FOUND: "Execução não encontrada neste card.",
             RUN_EXECUTOR_UNAVAILABLE:
                 "Nenhum runner seu está online e pronto. Inicie o runner ou veja em Minhas credenciais o que falta, e tente de novo.",
             RUN_NO_CREDENTIAL_FOR_STAGE:

@@ -1,6 +1,9 @@
 import {
+    type BoardColumnColors,
     type BoardConfig,
     type BoardFlowOverrides,
+    boardColumns,
+    columnColorSchema,
     MAX_STAGE_RETRIES,
     parseBoardConfig,
     resolveFlowSettings,
@@ -9,6 +12,7 @@ import type {
     BoardBacklogSyncDTO,
     BoardConfigSourceDTO,
     BoardDiscoverySettingsDTO,
+    BoardDispatchPauseDTO,
     BoardDTO,
     BoardRepositoryDTO,
     BoardStageSettingsDTO,
@@ -31,8 +35,10 @@ export type BoardRecordInput = Omit<
     | "configSource"
     | "backlogSync"
     | "stageSettings"
+    | "columnColors"
     | "discoverySettings"
     | "flowSettings"
+    | "dispatchPause"
 > & {
     configSource: Omit<BoardConfigSourceDTO, "readAt"> & { readAt: Date };
 };
@@ -154,6 +160,25 @@ function toBacklogSync(value: unknown): BoardBacklogSyncDTO | null {
 
 const MIN_WIP_LIMIT = 1;
 
+/** Only the columns `board.yml` still declares, and only colors the palette knows. */
+export function toColumnColors(
+    value: unknown,
+    config: BoardConfig | undefined
+): BoardColumnColors {
+    const stored = asRecord(value);
+    const colors: BoardColumnColors = {};
+    if (!config) {
+        return colors;
+    }
+    for (const column of boardColumns(config)) {
+        const parsed = columnColorSchema.safeParse(stored[column.id]);
+        if (parsed.success) {
+            colors[column.id] = parsed.data;
+        }
+    }
+    return colors;
+}
+
 /**
  * Only the stages `board.yml` still declares, and the approval gate only where the stage
  * lets the board choose: `required` always asks and `none` never does.
@@ -208,6 +233,26 @@ export function toFlowOverrides(value: unknown): BoardFlowOverrides {
     };
 }
 
+/** Missing or malformed reads as not paused, so a board written before the pause dispatches as usual. */
+export function toDispatchPause(value: unknown): BoardDispatchPauseDTO | null {
+    if (value === null || typeof value !== "object") {
+        return null;
+    }
+    const stored = value as Record<string, unknown>;
+    const by = asRecord(stored.pausedBy);
+    if (
+        stored.pausedAt == null ||
+        typeof by.userId !== "string" ||
+        typeof by.login !== "string"
+    ) {
+        return null;
+    }
+    return {
+        pausedAt: normalizeFirestoreInstant(stored.pausedAt),
+        pausedBy: { userId: by.userId, login: by.login },
+    };
+}
+
 class BoardMapper extends Mapper<BoardFirestoreRow, BoardDTO> {
     toDTO(row: BoardFirestoreRow): BoardDTO {
         const { id, ...record } = row;
@@ -237,11 +282,13 @@ class BoardMapper extends Mapper<BoardFirestoreRow, BoardDTO> {
             },
             backlogSync: toBacklogSync(record.backlogSync),
             stageSettings: toStageSettings(record.stageSettings, config),
+            columnColors: toColumnColors(record.columnColors, config),
             discoverySettings: toDiscoverySettings(record.discoverySettings),
             flowSettings: resolveFlowSettings(
                 config,
                 toFlowOverrides(record.flowSettings)
             ),
+            dispatchPause: toDispatchPause(record.dispatchPause),
             createdAt: normalizeFirestoreInstant(record.createdAt),
             updatedAt: normalizeFirestoreInstant(record.updatedAt),
             deletedAt:

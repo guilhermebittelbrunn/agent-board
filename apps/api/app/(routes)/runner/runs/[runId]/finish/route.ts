@@ -48,6 +48,7 @@ export const POST = requireRunnerApi<RunRouteParams>(async (req, ctx) => {
         {
             turns: parsed.value.turns,
             sandboxed: parsed.value.sandboxed ?? null,
+            session: parsed.value.session,
         },
         ctx.now
     );

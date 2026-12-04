@@ -17,7 +17,7 @@ type CardActivityPanelProps = {
     board: BoardViewDTO;
     card: CardDTO;
     boardsDictionary: BoardsDictionary;
-    placement?: "aside" | "stacked";
+    placement?: "aside" | "stacked" | "side";
 };
 
 /**
@@ -37,6 +37,9 @@ export function useRefetchEventsWhenCardChanges(
         seenVersion.current = card.updatedAt;
         queryClient.invalidateQueries({
             queryKey: queryKeys.boards.cardEvents(boardId, card.slug),
+        });
+        queryClient.invalidateQueries({
+            queryKey: queryKeys.boards.cardRuns(boardId, card.slug),
         });
     }, [boardId, card.slug, card.updatedAt, queryClient]);
 }

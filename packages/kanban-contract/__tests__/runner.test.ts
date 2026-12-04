@@ -7,6 +7,7 @@ import {
     RUNNER_CLAIM_GRACE_MS,
     RUNNER_HEARTBEAT_MS,
     RUNNER_IDLE_POLL_MS,
+    RUNNER_MAX_SLOTS,
     RUNNER_ONLINE_WINDOW_MS,
     RUNNER_POLL_MS,
     type RunnerHealth,
@@ -143,12 +144,17 @@ describe("runner intervals", () => {
     });
 });
 
+const TOO_MANY_SLOTS = RUNNER_MAX_SLOTS + 1;
+const FRACTIONAL_SLOTS = 1.5;
+const NEGATIVE_SLOTS = -1;
+
 describe("runnerClaimSchema", () => {
     it("reads an empty poll, from a runner older than the report, as card stages only", () => {
         expect(runnerClaimSchema.parse({})).toEqual({
             version: null,
             kinds: ["card"],
             health: null,
+            slots: 1,
         });
     });
 
@@ -162,8 +168,20 @@ describe("runnerClaimSchema", () => {
             version: "abc1234",
             kinds: ["card", "discovery"],
             health: null,
+            slots: 1,
         });
     });
+
+    it.each([1, 2, RUNNER_MAX_SLOTS])("accepts %s slots", (slots) => {
+        expect(runnerClaimSchema.parse({ slots }).slots).toBe(slots);
+    });
+
+    it.each([0, TOO_MANY_SLOTS, FRACTIONAL_SLOTS, "2", NEGATIVE_SLOTS])(
+        "refuses slots %s",
+        (slots) => {
+            expect(runnerClaimSchema.safeParse({ slots }).success).toBe(false);
+        }
+    );
 
     it("refuses a kind the board does not know or an empty list", () => {
         expect(runnerClaimSchema.safeParse({ kinds: ["deploy"] }).success).toBe(
@@ -302,5 +320,43 @@ describe("endReasonOfRunnerExit", () => {
         );
         expect(endReasonOfRunnerExit("error")).toBe("agent");
         expect(endReasonOfRunnerExit(undefined)).toBe("agent");
+    });
+});
+
+describe("session batch in heartbeat and finish", () => {
+    const malformed = { events: [{ seq: 0, kind: "tool" }] };
+
+    it("turns a malformed session into undefined without refusing the turns", () => {
+        const heartbeat = runnerHeartbeatSchema.safeParse({
+            turns: 3,
+            session: malformed,
+        });
+        expect(heartbeat.success).toBe(true);
+        expect(heartbeat.data).toEqual({ turns: 3, session: undefined });
+
+        const finish = runnerFinishSchema.safeParse({
+            turns: 3,
+            durationMs: 10,
+            exit: "exited",
+            session: malformed,
+        });
+        expect(finish.success).toBe(true);
+        expect(finish.data?.session).toBeUndefined();
+    });
+
+    it("keeps a valid session", () => {
+        const session = {
+            events: [
+                {
+                    seq: 1,
+                    at: "2026-12-03T13:20:05.120Z",
+                    kind: "text",
+                    text: "ok",
+                },
+            ],
+        };
+        expect(
+            runnerHeartbeatSchema.parse({ turns: 1, session }).session
+        ).toEqual(session);
     });
 });

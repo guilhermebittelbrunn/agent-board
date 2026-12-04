@@ -1,4 +1,8 @@
-import type { CardDTO, CardListCursor } from "@repo/sdk/src/types";
+import type {
+    BoardViewDTO,
+    CardDTO,
+    CardListCursor,
+} from "@repo/sdk/src/types";
 import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { useAuthorizedQuery } from "@/shared/hooks/useAuthorizedQuery";
 import { apiClient } from "@/shared/lib/client";
@@ -8,6 +12,26 @@ import {
     activeRunRefetchOnFocus,
 } from "../(components)/hasActiveRun";
 import { mergeCardChanges } from "../(components)/mergeCardChanges";
+
+/** The list answers the board's pause on every read, so an open board learns of it without reading the board again. */
+function syncDispatchPause(
+    boardId: string,
+    dispatchPause: BoardViewDTO["dispatchPause"] | undefined,
+    queryClient: QueryClient
+) {
+    if (dispatchPause === undefined) {
+        return;
+    }
+    const detailKey = queryKeys.boards.detail(boardId);
+    const board = queryClient.getQueryData<BoardViewDTO>(detailKey);
+    if (!board || board.dispatchPause?.pausedAt === dispatchPause?.pausedAt) {
+        return;
+    }
+    queryClient.setQueryData<BoardViewDTO>(detailKey, {
+        ...board,
+        dispatchPause,
+    });
+}
 
 /**
  * Reads only what changed since the cards the screen holds: nothing when the board revision
@@ -36,6 +60,7 @@ export async function fetchBoardCards(
         queryKeys.boards.cardsCursor(boardId),
         { revision: changes.meta.revision, since: changes.meta.at }
     );
+    syncDispatchPause(boardId, changes.meta.dispatchPause, queryClient);
     return mergeCardChanges(cached, changes);
 }
 

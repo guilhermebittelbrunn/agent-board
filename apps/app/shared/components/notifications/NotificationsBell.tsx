@@ -11,8 +11,6 @@ import { getDictionary } from "@repo/internationalization/client";
 import { NOTIFICATION_UNREAD_COUNT_CAP } from "@repo/sdk/src/types";
 import { BellIcon } from "lucide-react";
 import { useState } from "react";
-import { useBrowserNotifications } from "@/shared/hooks/useBrowserNotifications";
-import { useMyAccount } from "@/shared/hooks/useMyAccount";
 import { useUnreadNotificationsCount } from "@/shared/hooks/useUnreadNotificationsCount";
 import { NotificationsList } from "./NotificationsList";
 
@@ -28,12 +26,7 @@ export default function NotificationsBell() {
     const { dictionary } = getDictionary();
     const notificationsCopy = dictionary.apps.app.shared.notifications;
     const [open, setOpen] = useState(false);
-    const { count, latestCount } = useUnreadNotificationsCount();
-    const { data: account } = useMyAccount();
-    useBrowserNotifications({
-        latestCount,
-        enabled: account?.preferences.notifications.browser ?? false,
-    });
+    const { count } = useUnreadNotificationsCount();
 
     const triggerLabel =
         count > 0

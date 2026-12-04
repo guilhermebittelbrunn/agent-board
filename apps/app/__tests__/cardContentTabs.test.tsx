@@ -13,6 +13,10 @@ vi.mock(
     () => ({ CardArtifacts: () => <div>artifacts-body</div> })
 );
 vi.mock(
+    "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/CardRuns",
+    () => ({ CardRuns: () => <div>runs-body</div> })
+);
+vi.mock(
     "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/RequestPanel",
     () => ({ RequestPanel: () => <div>request-body</div> })
 );
@@ -44,7 +48,7 @@ describe("CardContentTabs", () => {
         draw(null);
 
         const names = screen.getAllByRole("tab").map((tab) => tab.textContent);
-        expect(names).toEqual([tabs.spec, tabs.artifacts]);
+        expect(names).toEqual([tabs.spec, tabs.artifacts, tabs.runs]);
         expect(screen.getByText("task-body")).not.toBeNull();
     });
 
@@ -55,6 +59,11 @@ describe("CardContentTabs", () => {
         } as unknown as CardDTO["request"]);
 
         const names = screen.getAllByRole("tab").map((tab) => tab.textContent);
-        expect(names).toEqual([tabs.spec, tabs.request, tabs.artifacts]);
+        expect(names).toEqual([
+            tabs.spec,
+            tabs.request,
+            tabs.artifacts,
+            tabs.runs,
+        ]);
     });
 });

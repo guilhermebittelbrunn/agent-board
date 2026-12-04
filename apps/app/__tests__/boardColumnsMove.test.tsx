@@ -13,6 +13,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { BoardColumns } from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/BoardColumns";
 import { groupCardsByColumn } from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/groupCardsByColumn";
 
+vi.mock(
+    "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(hooks)/useBoardDispatchPause",
+    () => ({ useBoardDispatchPause: () => null })
+);
+
 const boardsDictionary =
     globalTranslations["pt-br"].apps.app.pages.common.boards;
 
@@ -98,6 +103,7 @@ const draw = (canPrioritize = true, canTrigger = true, cards = CARDS) => {
             canPrioritize={canPrioritize}
             canTrigger={canTrigger}
             cardHref={(slug) => `/boards/b/cards/${slug}`}
+            columnColors={{}}
             columns={groupCardsByColumn(cards, config).columns}
             notReady={notReady}
             onMove={onMove}
@@ -346,6 +352,7 @@ describe("CardMoveMenu", () => {
         const columnsOf = (cards: CardDTO[]) =>
             groupCardsByColumn(cards, config).columns;
         const props = {
+            columnColors: {},
             boardsDictionary,
             canPrioritize: true,
             canTrigger: true,
@@ -389,6 +396,7 @@ describe("BoardColumns moved card entrance", () => {
         groupCardsByColumn(cards, config).columns;
     const props = {
         boardsDictionary,
+        columnColors: {},
         canPrioritize: true,
         canTrigger: true,
         cardHref: (slug: string) => `/boards/b/cards/${slug}`,

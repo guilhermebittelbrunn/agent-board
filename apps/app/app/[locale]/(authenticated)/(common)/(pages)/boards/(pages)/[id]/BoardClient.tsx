@@ -2,26 +2,31 @@
 
 import { Button } from "@repo/design-system/components/ui/button";
 import { getDictionary } from "@repo/internationalization/client";
-import { canPrioritizeCards, canTriggerStages } from "@repo/kanban-contract";
+import {
+    type ColumnColor,
+    canPauseDispatches,
+    canPrioritizeCards,
+    canTriggerStages,
+    resolveColumnColors,
+} from "@repo/kanban-contract";
 import type { BoardViewDTO, CardDTO } from "@repo/sdk/src/types";
 import FormattedError from "@repo/shared/utils/helpers/formattedError";
 import { handleClientError } from "@repo/shared/utils/helpers/handleClientError";
-import { PlusIcon, TriangleAlertIcon } from "lucide-react";
+import { PauseIcon, PlusIcon, TriangleAlertIcon } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { type ReactNode, useCallback, useMemo, useState } from "react";
 import { Container } from "@/shared/components/ui/Container";
-import { Header } from "@/shared/components/ui/Header";
 import type { BoardViewMode } from "@/shared/lib/boardViewMode";
 import { storeBoardViewMode } from "@/shared/lib/boardViewPreference";
 import { COMMON_ROUTES } from "../../../../paths";
 import { BoardAnnouncer } from "../../(components)/BoardAnnouncer";
 import { BoardBacklogEmpty } from "../../(components)/BoardBacklogEmpty";
+import { BoardBreadcrumb } from "../../(components)/BoardBreadcrumb";
 import { BoardColumns } from "../../(components)/BoardColumns";
+import { BoardDispatchPauseBanner } from "../../(components)/BoardDispatchPauseBanner";
 import { BoardListView } from "../../(components)/BoardListView";
 import { BoardSearchTrigger } from "../../(components)/BoardSearchTrigger";
-import { BoardSectionNav } from "../../(components)/BoardSectionNav";
-import { BoardSummaryLine } from "../../(components)/BoardSummaryLine";
 import { BoardSyncButton } from "../../(components)/BoardSyncButton";
 import { BoardSyncSkipped } from "../../(components)/BoardSyncSkipped";
 import { BoardViewToggle } from "../../(components)/BoardViewToggle";
@@ -49,9 +54,11 @@ import {
 import { countRuns } from "../../(components)/hasActiveRun";
 import { NewSpecDialogHost } from "../../(components)/NewSpecDialogHost";
 import type { NotReadyActions } from "../../(components)/NotReadyCards";
+import { PauseDispatchesDialog } from "../../(components)/PauseDispatchesDialog";
 import { StageRunDialogs } from "../../(components)/StageRunDialogs";
 import { useStageRunDialogs } from "../../(components)/useStageRunDialogs";
 import { useBoardCardCrud } from "../../(hooks)/useBoardCardCrud";
+import { useBoardCrud } from "../../(hooks)/useBoardCrud";
 import { useFindBoardById } from "../../(hooks)/useFindBoardById";
 import { useListBoardCards } from "../../(hooks)/useListBoardCards";
 import { useListBoardCycles } from "../../(hooks)/useListBoardCycles";
@@ -63,8 +70,12 @@ type BoardScreenProps = {
     view: BoardViewMode;
     board: BoardViewDTO;
     grouped: GroupedBoard;
+    columnColors: Record<string, ColumnColor>;
     canPrioritize: boolean;
     canTrigger: boolean;
+    canPause: boolean;
+    isResuming: boolean;
+    onResume: () => void;
     syncButton: ReactNode;
     boardsDictionary: BoardsDictionary;
     cardHref: (slug: string) => string;
@@ -83,8 +94,12 @@ function BoardScreen({
     view,
     board,
     grouped,
+    columnColors,
     canPrioritize,
     canTrigger,
+    canPause,
+    isResuming,
+    onResume,
     syncButton,
     boardsDictionary,
     cardHref,
@@ -146,6 +161,15 @@ function BoardScreen({
     return (
         <div className="flex w-full min-w-0 flex-col gap-6">
             <BoardAnnouncer />
+            {board.dispatchPause ? (
+                <BoardDispatchPauseBanner
+                    boardsDictionary={boardsDictionary}
+                    canResume={canPause}
+                    isResuming={isResuming}
+                    onResume={onResume}
+                    pause={board.dispatchPause}
+                />
+            ) : null}
             {canTrigger && board.executor === null ? (
                 <p className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-sm">
                     <TriangleAlertIcon
@@ -185,6 +209,7 @@ function BoardScreen({
                         canPrioritize={canPrioritize}
                         canTrigger={canTrigger && board.executor !== null}
                         cardHref={cardHref}
+                        columnColors={columnColors}
                         columns={grouped.columns}
                         cycleLinkOf={cycleLinkOf}
                         notReady={notReady}
@@ -197,6 +222,7 @@ function BoardScreen({
                         canPrioritize={canPrioritize}
                         canTrigger={canTrigger && board.executor !== null}
                         cardHref={cardHref}
+                        columnColors={columnColors}
                         columns={grouped.columns}
                         cycleLinkOf={cycleLinkOf}
                         notReady={notReady}
@@ -213,36 +239,29 @@ function BoardScreen({
 
 type BoardPageHeaderProps = {
     board: BoardViewDTO | undefined;
-    runs: { running: number; queued: number };
+    boardId: string;
     actions: ReactNode;
     boardsDictionary: BoardsDictionary;
 };
 
 function BoardPageHeader({
     board,
-    runs,
+    boardId,
     actions,
     boardsDictionary,
 }: BoardPageHeaderProps) {
     return (
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-3">
             <h1 className="sr-only">
                 {board?.name ?? boardsDictionary.nav.board}
             </h1>
-            <div className="grid items-center gap-3 2xl:grid-cols-[minmax(0,1fr)_minmax(0,24rem)_minmax(0,1fr)]">
-                <div className="min-w-0 text-muted-foreground text-sm">
-                    {board ? (
-                        <BoardSummaryLine
-                            board={board}
-                            boardsDictionary={boardsDictionary}
-                            runs={runs}
-                        />
-                    ) : null}
-                </div>
-                <div className="flex min-w-0 2xl:justify-center">
+            <BoardBreadcrumb boardId={boardId} boardName={board?.name} />
+            <div className="flex items-center gap-2 2xl:grid 2xl:grid-cols-[minmax(0,1fr)_minmax(0,24rem)_minmax(0,1fr)]">
+                <div className="hidden 2xl:block" />
+                <div className="flex min-w-0 flex-1 2xl:justify-center">
                     <BoardSearchTrigger boardsDictionary={boardsDictionary} />
                 </div>
-                <div className="flex flex-wrap items-center gap-2 2xl:justify-end">
+                <div className="flex shrink-0 items-center gap-2 2xl:justify-end">
                     {actions}
                 </div>
             </div>
@@ -281,11 +300,14 @@ function useSpecDrafts({
         open,
         button: open ? (
             <Button
+                aria-label={boardsDictionary.drafts.newSpec.open}
                 icon={<PlusIcon aria-hidden />}
                 onClick={open}
                 type="button"
             >
-                {boardsDictionary.drafts.newSpec.open}
+                <span className="hidden md:inline">
+                    {boardsDictionary.drafts.newSpec.open}
+                </span>
             </Button>
         ) : null,
         approvingSlug: approveSpecMutation.isPending
@@ -295,20 +317,81 @@ function useSpecDrafts({
     };
 }
 
-function headerActions(
-    viewToggle: ReactNode,
-    newSpecButton: ReactNode,
-    syncButton: ReactNode,
-    hasCardOnBoard: boolean
-): ReactNode {
+/** The header button, the confirmation behind it and the resume the banner calls. */
+function useDispatchPauseControls({
+    boardId,
+    board,
+    cards,
+    boardsDictionary,
+}: {
+    boardId: string;
+    board: BoardViewDTO | undefined;
+    cards: CardDTO[] | undefined;
+    boardsDictionary: BoardsDictionary;
+}) {
+    const { pauseDispatchesMutation, resumeDispatchesMutation } =
+        useBoardCrud();
+    const [isOpen, setIsOpen] = useState(false);
+    const canPause = canPauseDispatches(board?.access.effectiveRole ?? null);
+
+    return {
+        canPause,
+        isResuming: resumeDispatchesMutation.isPending,
+        resume: () => resumeDispatchesMutation.mutate(boardId),
+        button:
+            board && canPause && !board.dispatchPause ? (
+                <Button
+                    aria-label={boardsDictionary.board.dispatchPause.pause}
+                    icon={<PauseIcon aria-hidden />}
+                    onClick={() => setIsOpen(true)}
+                    type="button"
+                    variant="outline"
+                >
+                    <span className="hidden md:inline">
+                        {boardsDictionary.board.dispatchPause.pause}
+                    </span>
+                </Button>
+            ) : null,
+        dialog: canPause ? (
+            <PauseDispatchesDialog
+                boardsDictionary={boardsDictionary}
+                isPending={pauseDispatchesMutation.isPending}
+                onCancel={() => setIsOpen(false)}
+                onConfirm={(stopRuns) =>
+                    pauseDispatchesMutation.mutate(
+                        { id: boardId, stopRuns },
+                        { onSuccess: () => setIsOpen(false) }
+                    )
+                }
+                open={isOpen}
+                runningCount={countRuns(cards ?? []).running}
+            />
+        ) : null,
+    };
+}
+
+function headerActions({
+    viewToggle,
+    newSpecButton,
+    syncButton,
+    pauseButton,
+    hasCardOnBoard,
+}: {
+    viewToggle: ReactNode;
+    newSpecButton: ReactNode;
+    syncButton: ReactNode;
+    pauseButton: ReactNode;
+    hasCardOnBoard: boolean;
+}): ReactNode {
     const sync = hasCardOnBoard ? syncButton : null;
-    if (!(viewToggle || newSpecButton || sync)) {
+    if (!(viewToggle || newSpecButton || sync || pauseButton)) {
         return null;
     }
     return (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center gap-2">
             {viewToggle}
             {sync}
+            {pauseButton}
             {newSpecButton}
         </div>
     );
@@ -343,6 +426,12 @@ export function BoardClient({ initialView }: { initialView: BoardViewMode }) {
     const isLoading = isBoardLoading || areCardsLoading;
 
     const { canPrioritize, canTrigger } = boardPermissions(board);
+    const pauseControls = useDispatchPauseControls({
+        boardId: id,
+        board,
+        cards,
+        boardsDictionary,
+    });
     const { onCommand } = useStageRunDialogs({ boardId: id, boardsDictionary });
     const requestTrigger = useStageRunDialogStore(
         (state) => state.requestTrigger
@@ -353,6 +442,11 @@ export function BoardClient({ initialView }: { initialView: BoardViewMode }) {
         [board, cards]
     );
     const hasCardOnBoard = grouped ? boardHasCard(grouped) : false;
+    const columnColors = useMemo(
+        () =>
+            board ? resolveColumnColors(board.config, board.columnColors) : {},
+        [board]
+    );
     const cardHref = useCallback(
         (slug: string) =>
             COMMON_ROUTES(dictionary, locale).boards.card(id, slug).url,
@@ -390,6 +484,7 @@ export function BoardClient({ initialView }: { initialView: BoardViewMode }) {
             boardsDictionary={boardsDictionary}
             isPending={syncMutation.isPending}
             onSync={() => syncMutation.mutate()}
+            syncedAt={board?.backlogSync?.syncedAt ?? null}
         />
     ) : null;
 
@@ -425,41 +520,25 @@ export function BoardClient({ initialView }: { initialView: BoardViewMode }) {
 
     return (
         <>
-            <Header
-                breadcrumbs={[
-                    {
-                        label: routes.boards.list.label,
-                        href: routes.boards.list.url,
-                    },
-                ]}
-                center={
-                    <BoardSectionNav
-                        active="board"
-                        board={board}
-                        boardId={id}
-                        boardsDictionary={boardsDictionary}
-                    />
-                }
-                page={board?.name ?? boardsDictionary.nav.board}
-            />
             <Container
                 header={
                     <BoardPageHeader
-                        actions={headerActions(
-                            hasCardOnBoard ? (
+                        actions={headerActions({
+                            viewToggle: hasCardOnBoard ? (
                                 <BoardViewToggle
                                     boardsDictionary={boardsDictionary}
                                     onChange={changeView}
                                     value={view}
                                 />
                             ) : null,
-                            specDrafts.button,
+                            newSpecButton: specDrafts.button,
                             syncButton,
-                            hasCardOnBoard
-                        )}
+                            pauseButton: pauseControls.button,
+                            hasCardOnBoard,
+                        })}
                         board={board}
+                        boardId={id}
                         boardsDictionary={boardsDictionary}
-                        runs={countRuns(cards)}
                     />
                 }
                 loadError={
@@ -473,16 +552,20 @@ export function BoardClient({ initialView }: { initialView: BoardViewMode }) {
                         approvingSlug={specDrafts.approvingSlug}
                         board={board}
                         boardsDictionary={boardsDictionary}
+                        canPause={pauseControls.canPause}
                         canPrioritize={canPrioritize}
                         canTrigger={canTrigger}
                         cardHref={cardHref}
+                        columnColors={columnColors}
                         credentialsHref={routes.boards.credentials(id).url}
                         cycleLinkOf={cycleLinkOf}
                         grouped={grouped}
+                        isResuming={pauseControls.isResuming}
                         onApproveSpec={specDrafts.approve}
                         onMove={moveCard}
                         onNewDraft={specDrafts.open}
                         onReorder={reorderCard}
+                        onResume={pauseControls.resume}
                         onRunCommand={onCommand}
                         syncButton={syncButton}
                         view={view}
@@ -495,6 +578,7 @@ export function BoardClient({ initialView }: { initialView: BoardViewMode }) {
                 boardsDictionary={boardsDictionary}
                 cards={cards}
             />
+            {pauseControls.dialog}
             {board && canTrigger ? (
                 <NewSpecDialogHost
                     board={board}

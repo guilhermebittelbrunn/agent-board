@@ -7,6 +7,7 @@ import type {
     RunnerHealth,
     RunnerHeartbeatResult,
     RunnerRegisterResult,
+    RunnerSessionBatch,
 } from "@repo/kanban-contract";
 import { RUN_KINDS } from "./job.ts";
 
@@ -62,7 +63,11 @@ async function call<T>(
 
 export type RunnerApi = {
     claim(): Promise<RunnerClaimResult>;
-    heartbeat(runId: string, turns: number): Promise<RunnerHeartbeatResult>;
+    heartbeat(
+        runId: string,
+        turns: number,
+        session?: RunnerSessionBatch | null
+    ): Promise<RunnerHeartbeatResult>;
     finish(
         runId: string,
         input: RunnerFinishInput
@@ -96,13 +101,15 @@ export const MAX_VERSION_LENGTH = 100;
  */
 export function claimRequest(
     version: string | null,
-    health: RunnerHealth | null = null
+    health: RunnerHealth | null = null,
+    slots = 1
 ): RunnerClaimRequest {
     const sent = version?.trim().slice(0, MAX_VERSION_LENGTH).trim() ?? "";
     return {
         ...(sent === "" ? {} : { version: sent }),
         kinds: [...RUN_KINDS] as RunKind[],
         ...(health === null ? {} : { health }),
+        slots,
     };
 }
 
@@ -110,9 +117,14 @@ export function claimRequest(
 export type ClaimReport = {
     version: string | null;
     health: () => RunnerHealth | null;
+    slots?: number;
 };
 
-const NO_REPORT: ClaimReport = { version: null, health: () => null };
+const NO_REPORT: ClaimReport = {
+    version: null,
+    health: () => null,
+    slots: 1,
+};
 
 export function createRunnerApi(
     apiUrl: string,
@@ -127,14 +139,14 @@ export function createRunnerApi(
                 fetchImpl,
                 `${base}/runner/claim`,
                 token,
-                claimRequest(report.version, report.health())
+                claimRequest(report.version, report.health(), report.slots ?? 1)
             ),
-        heartbeat: (runId, turns) =>
+        heartbeat: (runId, turns, session) =>
             call(
                 fetchImpl,
                 `${base}/runner/runs/${encodeURIComponent(runId)}/heartbeat`,
                 token,
-                { turns }
+                session ? { turns, session } : { turns }
             ),
         finish: (runId, input) =>
             call(

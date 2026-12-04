@@ -16,6 +16,7 @@ import {
     SheetDescription,
     SheetTitle,
 } from "@repo/design-system/components/ui/sheet";
+import { cn } from "@repo/design-system/lib/utils";
 import { getDictionary } from "@repo/internationalization/client";
 import { Maximize2Icon, XIcon } from "lucide-react";
 import { type ReactNode, useRef } from "react";
@@ -70,18 +71,23 @@ function OverlayToolbar({
     const boardsDictionary = dictionary.apps.app.pages.common.boards;
     const modeCopy = boardsDictionary.detailMode;
     return (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2">
-            <DetailModeSwitch
-                boardsDictionary={boardsDictionary}
-                onChange={(mode) => {
-                    if (mode === "page") {
-                        onPage();
-                    }
-                }}
-            />
+        <div className="flex items-center justify-end gap-2 border-b px-4 py-2 md:justify-between">
+            <div className="hidden md:block">
+                <DetailModeSwitch
+                    boardsDictionary={boardsDictionary}
+                    onChange={(mode) => {
+                        if (mode === "page") {
+                            onPage();
+                        }
+                    }}
+                />
+            </div>
             <div className="flex items-center gap-1">
                 <a
-                    className={buttonVariants({ size: "sm", variant: "ghost" })}
+                    className={cn(
+                        buttonVariants({ size: "sm", variant: "ghost" }),
+                        "hidden md:inline-flex"
+                    )}
                     href={href}
                 >
                     <Maximize2Icon aria-hidden className="size-3.5" />
@@ -108,6 +114,10 @@ export function DetailOverlay({
 }: DetailOverlayProps) {
     const mode = useDetailOpenMode();
     const panelRef = useRef<HTMLDivElement>(null);
+    const focusContent = (event: Event) => {
+        event.preventDefault();
+        panelRef.current?.focus();
+    };
     const { dictionary } = getDictionary();
     const modeCopy = dictionary.apps.app.pages.common.boards.detailMode;
 
@@ -138,7 +148,9 @@ export function DetailOverlay({
         return (
             <Dialog onOpenChange={(next) => !next && onClose()} open>
                 <DialogContent
-                    className="flex h-dvh max-h-dvh max-w-none flex-col gap-0 rounded-none p-0 md:h-auto md:max-h-[90dvh] md:max-w-5xl md:rounded-xl"
+                    className="flex h-dvh max-h-dvh max-w-none flex-col gap-0 rounded-none p-0 md:h-auto md:max-h-[90dvh] md:max-w-[min(88rem,94vw)] md:rounded-xl"
+                    onOpenAutoFocus={focusContent}
+                    ref={panelRef}
                     showCloseButton={false}
                 >
                     <DialogTitle className="sr-only">
@@ -165,6 +177,7 @@ export function DetailOverlay({
                 }}
                 onFocusOutside={(event) => event.preventDefault()}
                 onInteractOutside={(event) => event.preventDefault()}
+                onOpenAutoFocus={focusContent}
                 ref={panelRef}
                 showCloseButton={false}
                 showOverlay={false}

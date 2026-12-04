@@ -11,6 +11,7 @@ import type { ReactNode } from "react";
 import { useListCardEvents } from "../(hooks)/useListCardEvents";
 import type { BoardsDictionary } from "./boardConfigIssueMessage";
 import { CardArtifacts } from "./CardArtifacts";
+import { CardRuns } from "./CardRuns";
 import { RequestPanel } from "./RequestPanel";
 
 type CardContentTabsProps = {
@@ -48,6 +49,9 @@ export function CardContentTabs({
                 <TabsTrigger className="flex-none" value="artifacts">
                     {tabsCopy.artifacts}
                 </TabsTrigger>
+                <TabsTrigger className="flex-none" value="runs">
+                    {tabsCopy.runs}
+                </TabsTrigger>
             </TabsList>
             <TabsContent className="pt-5" value="task">
                 {task}
@@ -57,6 +61,12 @@ export function CardContentTabs({
                     <RequestPanel
                         boardsDictionary={boardsDictionary}
                         card={card}
+                        links={{
+                            owner: board.repository.owner,
+                            name: board.repository.name,
+                            ref: card.branch ?? board.config.baseBranch,
+                            documentPath: "",
+                        }}
                     />
                 </TabsContent>
             ) : null}
@@ -67,6 +77,13 @@ export function CardContentTabs({
                     events={events}
                     name={board.repository.name}
                     owner={board.repository.owner}
+                />
+            </TabsContent>
+            <TabsContent className="pt-5" value="runs">
+                <CardRuns
+                    board={board}
+                    boardsDictionary={boardsDictionary}
+                    card={card}
                 />
             </TabsContent>
         </Tabs>

@@ -86,6 +86,7 @@ afterEach(async () => {
     completed = false;
     Reflect.deleteProperty(process.env, "STUB_OUTCOME");
     Reflect.deleteProperty(process.env, "STUB_USAGE_LIMIT");
+    Reflect.deleteProperty(process.env, "STUB_SESSION");
     Reflect.deleteProperty(process.env, "STUB_SETTINGS_COPY");
     Reflect.deleteProperty(process.env, "AGENT_BOARD_RUNNER_TOKEN");
     if (root !== "") {
@@ -122,6 +123,32 @@ async function run(
 
 const toolCalls = (name: string) =>
     calls.filter((call) => call.path === `/agent/tools/${name}`);
+
+describe("runJob with the runner already shutting down", () => {
+    it("closes the stage as interrupted without cloning anything", async () => {
+        const controller = new AbortController();
+        controller.abort();
+
+        const { result, home } = await run(jobFixture(), undefined, {
+            signal: controller.signal,
+        });
+
+        expect(result.exit).toBe("interrupted");
+        expect(
+            toolCalls("complete_stage").map((call) => ({
+                outcome: call.body.outcome,
+                runnerExit: call.body.runnerExit,
+            }))
+        ).toEqual([{ outcome: "failed", runnerExit: "interrupted" }]);
+        const finish = calls.filter(
+            (call) => call.path === "/runner/runs/run1/finish"
+        );
+        expect(finish).toHaveLength(1);
+        expect(finish[0]?.body).toMatchObject({ exit: "interrupted" });
+        expect(existsSync(path.join(home, "repos"))).toBe(false);
+        expect(existsSync(path.join(home, "worktrees"))).toBe(false);
+    });
+});
 
 describe("runJob with the stub agent and a local bare repository", () => {
     it("clones, works on the card's branch, pushes, reports and cleans up", async () => {
@@ -171,6 +198,72 @@ describe("runJob with the stub agent and a local bare repository", () => {
         expect(String(closing?.body.summary)).toContain(
             "O agente terminou sem chamar complete_stage."
         );
+    });
+});
+
+describe("runJob log lines", () => {
+    it("prefixes every line with the card and the short run id, install output included", async () => {
+        const lines: string[] = [];
+
+        await run(jobFixture({ install: "echo installing-deps" }), undefined, {
+            log: (line) => lines.push(line),
+        });
+
+        expect(lines.length).toBeGreaterThan(0);
+        expect(
+            lines.every((line) => line.startsWith("[search-cards · run1] "))
+        ).toBe(true);
+        expect(lines).toContain("[search-cards · run1]   installing-deps");
+    });
+
+    it("labels a discovery by name instead of a slug", async () => {
+        const lines: string[] = [];
+
+        await run(discoveryJobFixture({ runId: "disc42xyz" }), undefined, {
+            log: (line) => lines.push(line),
+        });
+
+        expect(
+            lines.every((line) => line.startsWith("[descoberta · disc42] "))
+        ).toBe(true);
+    });
+});
+
+describe("runJob and the session summary", () => {
+    const finishBody = () =>
+        calls.find((call) => call.path.endsWith("/finish"))?.body as {
+            session?: { events: Record<string, unknown>[] };
+        };
+
+    it("sends the tail of the session with the finish, masked and without subagent text", async () => {
+        process.env.STUB_SESSION = "1";
+
+        await run();
+
+        const events = finishBody().session?.events ?? [];
+        const serialized = JSON.stringify(events);
+        expect(events.length).toBeGreaterThan(0);
+        expect(events.map((event) => event.seq)).toEqual(
+            events.map((_event, index) => index + 1)
+        );
+        expect(events.some((event) => event.subagent === true)).toBe(true);
+        expect(serialized).toContain("***");
+        expect(serialized).not.toContain("kbr_");
+        expect(serialized).not.toContain("ghp_");
+        expect(serialized).not.toContain("API_KEY=c3");
+        expect(serialized).not.toContain("Texto do subagente");
+        expect(serialized).toContain("<b>x</b>");
+    });
+
+    it("sends only the tool calls when the agent printed no text", async () => {
+        await run();
+
+        const events = finishBody().session?.events ?? [];
+        expect(events.map((event) => event.kind)).toEqual([
+            "tool",
+            "tool",
+            "tool",
+        ]);
     });
 });
 

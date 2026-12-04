@@ -121,7 +121,46 @@ export const useBoardCrud = ({ onCreated }: UseBoardCrudOptions = {}) => {
         onError: (error) => errorAlert(formatClientError(error)),
     });
 
+    const pauseDispatchesMutation = useMutation({
+        mutationFn: (input: {
+            id: string;
+            stopRuns: boolean;
+        }): Promise<BoardViewDTO> =>
+            apiClient.board.pauseDispatches(input.id, {
+                stopRuns: input.stopRuns,
+            }),
+        onSuccess: async (board) => {
+            queryClient.setQueryData(queryKeys.boards.detail(board.id), board);
+            successAlert(
+                dictionary.apps.app.pages.common.boards.board.dispatchPause
+                    .paused
+            );
+            await queryClient.invalidateQueries({
+                queryKey: queryKeys.boards.cards(board.id),
+            });
+        },
+        onError: (error) => errorAlert(formatClientError(error)),
+    });
+
+    const resumeDispatchesMutation = useMutation({
+        mutationFn: (id: string): Promise<BoardViewDTO> =>
+            apiClient.board.resumeDispatches(id),
+        onSuccess: async (board) => {
+            queryClient.setQueryData(queryKeys.boards.detail(board.id), board);
+            successAlert(
+                dictionary.apps.app.pages.common.boards.board.dispatchPause
+                    .resumed
+            );
+            await queryClient.invalidateQueries({
+                queryKey: queryKeys.boards.cards(board.id),
+            });
+        },
+        onError: (error) => errorAlert(formatClientError(error)),
+    });
+
     return {
+        pauseDispatchesMutation,
+        resumeDispatchesMutation,
         createBoardMutation,
         reloadBoardMutation,
         updateStageSettingsMutation,

@@ -12,7 +12,10 @@
  *
  * Env: STUB_TURNS (default 3), STUB_OUTCOME or STUB_OUTCOME_<STAGE> (success, needs_input,
  * needs_rework, failed, none), STUB_HANG=1 to wait for a signal, STUB_USAGE_LIMIT=<message> to end
- * the session the way the CLI does when the subscription's allowance runs out.
+ * the session the way the CLI does when the subscription's allowance runs out, STUB_SESSION=1
+ * to give every turn a text, a Bash call with a description and a subagent call, with a runner
+ * token, a GitHub token and an API_KEY assignment (built here, so no secret sits in the repo) in
+ * the first text and markup in the second.
  */
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -81,8 +84,64 @@ const DEFAULT_TURNS = 3;
 const HANG_TICK_MS = 60_000;
 const turns = Number(process.env.STUB_TURNS ?? DEFAULT_TURNS);
 
+const SECRET_PAIRS = 20;
+const withSession = process.env.STUB_SESSION === "1";
+
+function sessionTexts(turn) {
+    if (turn === 1) {
+        const secrets = [
+            `kbr${"_"}run1${"_"}${"A1".repeat(SECRET_PAIRS)}`,
+            `gh${"p"}_${"B2".repeat(SECRET_PAIRS)}`,
+            `API_KEY${"="}${"c3".repeat(SECRET_PAIRS)}`,
+        ];
+        return `Chaves vistas no ambiente: ${secrets.join(" ")}`;
+    }
+    if (turn === 2) {
+        return "Texto com <b>x</b> e **y** e https://example.com/a";
+    }
+    return `Passo ${turn} do agente de teste.`;
+}
+
+function emitSessionTurn(turn, firstTool) {
+    const message = (content, parent = null) =>
+        emit({
+            type: "assistant",
+            parent_tool_use_id: parent,
+            session_id: sessionId,
+            message: { id: `msg_${turn}`, content },
+        });
+    message([{ type: "text", text: sessionTexts(turn) }]);
+    message([
+        {
+            type: "tool_use",
+            id: `tool_${turn}`,
+            name: turn === 1 ? firstTool : "Bash",
+            input: { description: `Passo ${turn}: rodar o comando de teste` },
+        },
+    ]);
+    message(
+        [
+            {
+                type: "tool_use",
+                id: `sub_${turn}`,
+                name: "Read",
+                input: { file_path: `src/sub-${turn}.ts` },
+            },
+            {
+                type: "text",
+                text: "Texto do subagente, que não deve aparecer.",
+            },
+        ],
+        `tool_${turn}`
+    );
+}
+
 function emitTurns(firstTool) {
     for (let turn = 1; turn <= turns; turn += 1) {
+        if (withSession) {
+            emitSessionTurn(turn, firstTool);
+            continue;
+        }
         emit({
             type: "assistant",
             parent_tool_use_id: null,

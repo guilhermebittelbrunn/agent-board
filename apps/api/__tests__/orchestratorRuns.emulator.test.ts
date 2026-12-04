@@ -12,6 +12,12 @@ const { SAMPLE_BOARD_CONFIGS } = await import(
     "@/(shared)/lib/github/github-sample-repositories"
 );
 const { boardMapper } = await import("@/(shared)/mappers/board.mapper");
+const { boardRepository } = await import(
+    "@/(shared)/repositories/board.repository"
+);
+const { resumeDispatches } = await import(
+    "@/(shared)/lib/orchestrator/dispatch-pause"
+);
 const { cardRepository } = await import(
     "@/(shared)/repositories/card.repository"
 );
@@ -43,6 +49,7 @@ if (!parsed.success) {
     throw new Error("sample config is invalid");
 }
 const config = parsed.data;
+const ONE_SECOND_MS = 1000;
 const OCTO = { userId: "p-owner", login: "octo" };
 const usedBoards: string[] = [];
 let boardCount = 0;
@@ -289,6 +296,57 @@ describe("orchestrator against the Firestore emulator", () => {
         });
         const afterStop = await runRepository.listActiveByBoard(board.id);
         expect(afterStop.map((run) => run.status)).toEqual(["running"]);
+    });
+
+    it("keeps a run queued while the stored board is paused, keeps who paused first, and starts it on resume", async () => {
+        const board = await createBoard({
+            analyze: { wipLimit: 1, approvalGate: false },
+        });
+        await createCard(board.id, "pause-first");
+        await createCard(board.id, "pause-second");
+        const now = new Date("2026-11-26T10:00:00.000Z");
+        const other = { userId: "p-other", login: "ana" };
+
+        const paused = await boardRepository.pauseDispatches(
+            board.id,
+            OCTO,
+            now
+        );
+        const again = await boardRepository.pauseDispatches(
+            board.id,
+            other,
+            new Date(now.getTime() + ONE_SECOND_MS)
+        );
+
+        expect(paused?.changed).toBe(true);
+        expect(again?.changed).toBe(false);
+        expect(again?.board.dispatchPause).toEqual({
+            pausedAt: now.toISOString(),
+            pausedBy: OCTO,
+        });
+
+        for (const slug of ["pause-first", "pause-second"]) {
+            await triggerStage({
+                board,
+                slug,
+                stageKey: "analyze",
+                by: OCTO,
+                now,
+            });
+        }
+        const held = await runRepository.listActiveByBoard(board.id);
+        expect(held.map((run) => run.status)).toEqual(["queued", "queued"]);
+
+        const resumed = await resumeDispatches({ board, now });
+
+        expect(resumed).toMatchObject({ ok: true, changed: true });
+        const afterResume = await runRepository.listActiveByBoard(board.id);
+        expect(afterResume.map((run) => run.status).sort()).toEqual([
+            "queued",
+            "running",
+        ]);
+        const stored = await boardRepository.findById(board.id);
+        expect(stored?.dispatchPause).toBeNull();
     });
 
     it("walks the card through every stage, opens its pull request and takes it to Done on merge", async () => {
@@ -840,7 +898,7 @@ describe("board counters against the Firestore emulator", () => {
         await runnerRepository.recordTurns(
             { id: "no-runner" },
             triggered.run.id,
-            HEARTBEAT_TURNS,
+            { turns: HEARTBEAT_TURNS },
             now
         );
         expect((await countersOf(board.id)).revision).toBe(

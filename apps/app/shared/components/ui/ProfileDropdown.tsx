@@ -19,6 +19,7 @@ import {
 import { getDictionary } from "@repo/internationalization/client";
 import {
     ChevronDownIcon,
+    CircleHelpIcon,
     CookieIcon,
     LogOutIcon,
     SlidersHorizontalIcon,
@@ -97,6 +98,12 @@ export default function ProfileDropdown() {
                         >
                             <SlidersHorizontalIcon className="text-muted-foreground" />
                             <span>{accountTabs.preferences}</span>
+                        </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild>
+                        <Link href={withLocalePath(locale, "/help")}>
+                            <CircleHelpIcon className="text-muted-foreground" />
+                            <span>{profileDropdown.help}</span>
                         </Link>
                     </DropdownMenuItem>
                     {cookieConsent.available ? (

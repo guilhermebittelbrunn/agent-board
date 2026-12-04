@@ -48,25 +48,17 @@ function boardPath(boardId: string): string {
     return `/boards/${encodeURIComponent(boardId)}`;
 }
 
-function RunnerActivity({
-    runner,
+function RunLink({
+    run,
     locale,
     runnersCopy,
     onNavigate,
 }: {
-    runner: RunnerDTO;
+    run: RunnerDTO["currentRuns"][number];
     locale: string;
     runnersCopy: RunnersCopy;
     onNavigate: () => void;
 }) {
-    const run = runner.currentRun;
-    if (run === null) {
-        return (
-            <p className="text-muted-foreground text-sm">
-                {runner.online ? runnersCopy.idle : runnersCopy.offlineIdle}
-            </p>
-        );
-    }
     const isDiscovery = run.kind === "discovery";
     const path = isDiscovery
         ? `${boardPath(run.boardId)}/discoveries`
@@ -84,6 +76,39 @@ function RunnerActivity({
                       stage: run.stageKey,
                   })}
         </Link>
+    );
+}
+
+function RunnerActivity({
+    runner,
+    locale,
+    runnersCopy,
+    onNavigate,
+}: {
+    runner: RunnerDTO;
+    locale: string;
+    runnersCopy: RunnersCopy;
+    onNavigate: () => void;
+}) {
+    if (runner.currentRuns.length === 0) {
+        return (
+            <p className="text-muted-foreground text-sm">
+                {runner.online ? runnersCopy.idle : runnersCopy.offlineIdle}
+            </p>
+        );
+    }
+    return (
+        <>
+            {runner.currentRuns.map((run) => (
+                <RunLink
+                    key={run.cardId || run.boardId}
+                    locale={locale}
+                    onNavigate={onNavigate}
+                    run={run}
+                    runnersCopy={runnersCopy}
+                />
+            ))}
+        </>
     );
 }
 
@@ -109,7 +134,7 @@ function RunnerRow({
                 </span>
                 <Badge
                     dot
-                    pulse={runner.currentRun !== null}
+                    pulse={runner.currentRuns.length > 0}
                     variant={runner.online ? "success" : "neutral"}
                 >
                     {runner.online ? runnersCopy.online : runnersCopy.offline}

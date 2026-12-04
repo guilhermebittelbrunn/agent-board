@@ -29,10 +29,14 @@ export const RUN_CONFIG = parsed.data;
 
 export const runBoard = (
     overrides: Partial<BoardViewDTO> = {}
-): Pick<BoardViewDTO, "config" | "executor" | "stageSettings"> => ({
+): Pick<
+    BoardViewDTO,
+    "config" | "executor" | "stageSettings" | "columnColors"
+> => ({
     config: RUN_CONFIG,
     executor: "fake",
     stageSettings: {},
+    columnColors: {},
     ...overrides,
 });
 

@@ -13,8 +13,9 @@ import {
     type StageConfig,
     type StageExecutorKind,
     type StageOutcome,
+    shortRunnerId,
 } from "@repo/kanban-contract";
-import type { RunDTO } from "@repo/sdk/src/types";
+import type { CardRunDTO, RunDTO } from "@repo/sdk/src/types";
 import type { AllOptional } from "@repo/shared/utils";
 import { normalizeFirestoreInstant } from "@repo/shared/utils";
 import Mapper from "./Mapper";
@@ -60,6 +61,8 @@ export type RunRecord = {
     lastHeartbeatAt: string | null;
     /** The local runner that claimed the run; heartbeat and finish check it. */
     runnerId: string | null;
+    /** The runner's name when it claimed the run; `null` on runs claimed before it was kept. */
+    runnerName: string | null;
     claimedAt: string | null;
     /** Set by the runner's finish, once, so a repeated finish writes nothing. */
     runnerFinishedAt: string | null;
@@ -113,6 +116,7 @@ export function newRunDocument(
         turns: null,
         lastHeartbeatAt: null,
         runnerId: null,
+        runnerName: null,
         claimedAt: null,
         runnerFinishedAt: null,
         sandboxed: null,
@@ -201,6 +205,7 @@ class RunMapper extends Mapper<RunFirestoreRow, RunRecord> {
             turns: typeof record.turns === "number" ? record.turns : null,
             lastHeartbeatAt: instantOrNull(record.lastHeartbeatAt),
             runnerId: textOrNull(record.runnerId),
+            runnerName: textOrNull(record.runnerName),
             claimedAt: instantOrNull(record.claimedAt),
             runnerFinishedAt: instantOrNull(record.runnerFinishedAt),
             sandboxed:
@@ -262,5 +267,35 @@ export function toRunDTO(run: RunRecord): RunDTO {
         deadlineAt: run.deadlineAt,
         finishedAt: run.finishedAt,
         sandboxed: run.sandboxed,
+    };
+}
+
+function runDurationMs(run: RunRecord): number | null {
+    const start = run.claimedAt ?? run.startedAt;
+    if (start === null || run.finishedAt === null) {
+        return null;
+    }
+    return Math.max(0, Date.parse(run.finishedAt) - Date.parse(start));
+}
+
+export function toCardRunDTO(run: RunRecord, attempt: number): CardRunDTO {
+    return {
+        id: run.id,
+        stageKey: run.stageKey,
+        command: run.command,
+        trigger: run.trigger,
+        attempt,
+        executor: run.executor,
+        status: run.status,
+        outcome: run.outcome,
+        endReason: run.endReason,
+        runnerName: run.runnerName,
+        runnerShortId:
+            run.runnerId === null ? null : shortRunnerId(run.runnerId),
+        queuedAt: run.queuedAt,
+        startedAt: run.claimedAt ?? run.startedAt,
+        finishedAt: run.finishedAt,
+        durationMs: runDurationMs(run),
+        turns: run.turns,
     };
 }

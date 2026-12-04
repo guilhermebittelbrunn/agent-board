@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { chmod, mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { createInterface } from "node:readline";
 import type { RunnerExit, RunnerJob } from "@repo/kanban-contract";
 import { createActivityLog } from "./activity.ts";
 import { ApiError, type RunnerApi } from "./api.ts";
@@ -53,6 +54,7 @@ import {
     uploadScript,
     withRunBin,
 } from "./session.ts";
+import { createSessionLog, type SessionLog } from "./session-log.ts";
 import { provideStageCommand } from "./stage-command.ts";
 import {
     type HeartbeatAnswer,
@@ -72,6 +74,8 @@ export type JobContext = {
     keepWorktrees: boolean;
     api: RunnerApi;
     log: (line: string) => void;
+    /** Runs this process is running now; the leftover sweep never touches them. */
+    liveRuns?: ReadonlySet<string>;
     signal: AbortSignal;
     /** Set when the machine cannot run the stage; the run is closed as failed with this text. */
     blockedReason?: string;
@@ -127,17 +131,44 @@ function assertSandboxReady(sandbox: JobSandbox, ctx: JobContext): void {
     }
 }
 
+function assertNotInterrupted(ctx: Pick<JobContext, "signal">): void {
+    if (ctx.signal.aborted) {
+        throw new StepFailed("Interrompida antes de a sessão começar.");
+    }
+}
+
+const RUN_TAG_LENGTH = 6;
+
+/** Every line of a run carries its card and short run id, so stages running at once read apart. */
+export const runLog =
+    (
+        log: (line: string) => void,
+        job: Pick<RunnerJob, "runId" | "kind" | "slug">
+    ) =>
+    (line: string): void => {
+        const label = job.kind === "discovery" ? "descoberta" : job.slug;
+        log(`[${label} · ${job.runId.slice(0, RUN_TAG_LENGTH)}] ${line}`);
+    };
+
 function runShell(
     command: string,
     cwd: string,
-    env: NodeJS.ProcessEnv
+    env: NodeJS.ProcessEnv,
+    log: (line: string) => void
 ): Promise<number> {
     return new Promise((resolve) => {
         const child = spawn("sh", ["-c", command], {
             cwd,
             env,
-            stdio: "inherit",
+            stdio: ["ignore", "pipe", "pipe"],
         });
+        for (const stream of [child.stdout, child.stderr]) {
+            createInterface({ input: stream }).on("line", (line) => {
+                if (line.trim() !== "") {
+                    log(`  ${line}`);
+                }
+            });
+        }
         child.on("error", () => resolve(1));
         child.on("close", (code) => resolve(code ?? 1));
     });
@@ -201,6 +232,7 @@ async function addWorktree(
             worktreesDir: paths.worktrees,
             runsDir: paths.runs,
             branch: job.branch,
+            liveRuns: ctx.liveRuns,
         });
     }
     const added = await runGitSteps(
@@ -390,7 +422,7 @@ async function runSession(
     job: RunnerJob,
     ctx: JobContext,
     dirs: RunDirs,
-    repoDir: string
+    { repoDir, sessionLog }: { repoDir: string; sessionLog: SessionLog }
 ): Promise<SessionOutcome> {
     const sandbox = sandboxOf(job);
     if (job.kind === "card") {
@@ -410,7 +442,9 @@ async function runSession(
             : baseEnv;
     if (job.install !== null) {
         ctx.log(`instalando dependências: ${job.install}`);
-        if ((await runShell(job.install, dirs.worktreeDir, env)) !== 0) {
+        if (
+            (await runShell(job.install, dirs.worktreeDir, env, ctx.log)) !== 0
+        ) {
             throw new StepFailed("A instalação do environment.install falhou.");
         }
     }
@@ -470,7 +504,16 @@ async function runSession(
                 );
             }
             try {
-                return await ctx.api.heartbeat(job.runId, current);
+                const batch = sessionLog.pending();
+                const answer = await ctx.api.heartbeat(
+                    job.runId,
+                    current,
+                    batch
+                );
+                if (batch) {
+                    sessionLog.ack(answer.sessionSeq, batch);
+                }
+                return answer;
             } catch (error) {
                 if (
                     error instanceof ApiError &&
@@ -488,6 +531,7 @@ async function runSession(
             for (const described of activity.describe(line)) {
                 ctx.log(described);
             }
+            sessionLog.observe(line);
         },
         onStderr: (text) => {
             for (const line of text.split(LINE_BREAK)) {
@@ -594,8 +638,10 @@ function outcomeOfFailure(
  */
 export async function runJob(
     job: RunnerJob,
-    ctx: JobContext
+    parent: JobContext
 ): Promise<JobResult> {
+    const ctx: JobContext = { ...parent, log: runLog(parent.log, job) };
+    const liveRuns = ctx.liveRuns ?? new Set<string>();
     const paths = runnerPaths(ctx.home);
     const dirs: RunDirs = {
         worktreeDir: path.join(paths.worktrees, job.runId),
@@ -603,6 +649,7 @@ export async function runJob(
         logsDir: paths.logs,
     };
     const startedAt = Date.now();
+    const sessionLog = createSessionLog({ worktreeDir: dirs.worktreeDir });
     let repoDir: string | null = null;
     let outcome: SessionOutcome;
 
@@ -616,7 +663,8 @@ export async function runJob(
             throw new StepFailed(ctx.blockedReason);
         }
         assertSandboxReady(sandboxOf(job), ctx);
-        await reportLeftovers(await sweepLeftoverRuns(paths), ctx);
+        assertNotInterrupted(ctx);
+        await reportLeftovers(await sweepLeftoverRuns(paths, liveRuns), ctx);
         await ensurePrivateDir(paths.worktrees);
         await ensurePrivateDir(dirs.runDir);
         await writeRunnerPid(dirs.runDir);
@@ -631,10 +679,8 @@ export async function runJob(
         });
         await ensurePrivateDir(paths.logs);
         repoDir = await prepareWorktree(job, ctx, dirs.worktreeDir);
-        if (ctx.signal.aborted) {
-            throw new StepFailed("Interrompida antes de a sessão começar.");
-        }
-        outcome = await runSession(job, ctx, dirs, repoDir);
+        assertNotInterrupted(ctx);
+        outcome = await runSession(job, ctx, dirs, { repoDir, sessionLog });
     } catch (error) {
         outcome = outcomeOfFailure(error, ctx, ctx.signal.aborted);
     }
@@ -659,6 +705,7 @@ export async function runJob(
             .catch(tellBoard(ctx));
     }
     const durationMs = Date.now() - startedAt;
+    const tail = sessionLog.tail();
     await ctx.api
         .finish(job.runId, {
             turns: outcome.turns,
@@ -670,12 +717,16 @@ export async function runJob(
             ...(outcome.sandboxed === null
                 ? {}
                 : { sandboxed: outcome.sandboxed }),
+            ...(tail === null ? {} : { session: tail }),
         })
         .catch(tellBoard(ctx));
 
     await rm(dirs.runDir, { recursive: true, force: true });
     if (!ctx.keepWorktrees && repoDir !== null) {
-        await runGitSteps(removeWorktreePlan(repoDir, dirs.worktreeDir));
+        const removalRepo = repoDir;
+        await withRepoLock(`${removalRepo}.lock`, () =>
+            runGitSteps(removeWorktreePlan(removalRepo, dirs.worktreeDir))
+        ).catch(() => null);
         await rm(dirs.worktreeDir, { recursive: true, force: true });
     }
     ctx.log(

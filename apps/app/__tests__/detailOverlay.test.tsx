@@ -96,6 +96,19 @@ describe("DetailOverlay", () => {
         expect(link.tagName).toBe("A");
     });
 
+    it.each(["modal", "panel"] as const)(
+        "opens the %s with no tooltip and the focus out of the mode switch",
+        (mode) => {
+            storeDetailOpenMode(mode);
+            draw();
+
+            expect(screen.queryByRole("tooltip")).toBeNull();
+            const focused = document.activeElement as HTMLElement | null;
+            expect(focused?.closest("[role=group]")).toBeNull();
+            expect(focused?.getAttribute("role")).toBe("dialog");
+        }
+    );
+
     it("picks the body that matches the kind of detail", () => {
         storeDetailOpenMode("modal");
         render(

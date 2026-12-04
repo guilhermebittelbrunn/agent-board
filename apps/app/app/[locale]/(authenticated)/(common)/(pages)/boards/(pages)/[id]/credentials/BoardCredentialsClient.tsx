@@ -4,24 +4,17 @@ import { getDictionary } from "@repo/internationalization/client";
 import type { RunnerDTO, RunnerRegistrationDTO } from "@repo/sdk/src/types";
 import FormattedError from "@repo/shared/utils/helpers/formattedError";
 import { handleClientError } from "@repo/shared/utils/helpers/handleClientError";
-import {
-    CalendarClockIcon,
-    CpuIcon,
-    KeyRoundIcon,
-    PlayIcon,
-} from "lucide-react";
+import { CalendarClockIcon, CpuIcon } from "lucide-react";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { env } from "@/env";
 import { Container } from "@/shared/components/ui/Container";
-import { Header } from "@/shared/components/ui/Header";
 import { PageHeader } from "@/shared/components/ui/PageHeader";
 import { SectionMenuLayout } from "@/shared/components/ui/SectionMenuLayout";
 import { SettingsSection } from "@/shared/components/ui/SettingsSection";
 import { useListRunners } from "@/shared/hooks/useListRunners";
-import { COMMON_ROUTES } from "../../../../../paths";
+import { BoardBreadcrumb } from "../../../(components)/BoardBreadcrumb";
 import { BoardSearchTrigger } from "../../../(components)/BoardSearchTrigger";
-import { BoardSectionNav } from "../../../(components)/BoardSectionNav";
 import { RevokeRunnerDialog } from "../../../(components)/RevokeRunnerDialog";
 import { RunnerList } from "../../../(components)/RunnerList";
 import { RunnerRegistrationPanel } from "../../../(components)/RunnerRegistrationPanel";
@@ -65,13 +58,12 @@ export function BoardCredentialsClient() {
           ) ?? null)
         : null;
     const waiting = registration !== null && !expired && newRunner === null;
-    const busy = runners.some((runner) => runner.currentRun !== null);
+    const busy = runners.some((runner) => runner.currentRuns.length > 0);
     useEffect(() => {
         setPoll(waiting || busy);
     }, [waiting, busy]);
 
     const { dictionary, locale } = getDictionary();
-    const routes = COMMON_ROUTES(dictionary, locale);
     const boardsDictionary = dictionary.apps.app.pages.common.boards;
     const credentialsCopy = boardsDictionary.credentials;
 
@@ -90,187 +82,114 @@ export function BoardCredentialsClient() {
     };
 
     return (
-        <>
-            <Header
-                breadcrumbs={[
-                    {
-                        label: routes.boards.list.label,
-                        href: routes.boards.list.url,
-                    },
-                ]}
-                center={
-                    <BoardSectionNav
-                        active="credentials"
-                        board={board}
+        <Container
+            header={
+                <div className="flex flex-col gap-4">
+                    <BoardBreadcrumb
                         boardId={id}
-                        boardsDictionary={boardsDictionary}
+                        boardName={board?.name}
+                        side={
+                            <BoardSearchTrigger
+                                boardsDictionary={boardsDictionary}
+                                compact
+                            />
+                        }
+                        trail={[{ label: boardsDictionary.nav.credentials }]}
                     />
-                }
-                page={board?.name ?? credentialsCopy.title}
-                sideElement={
-                    <BoardSearchTrigger
-                        boardsDictionary={boardsDictionary}
-                        compact
+                    <PageHeader
+                        description={credentialsCopy.description}
+                        title={credentialsCopy.title}
                     />
-                }
-            />
-            <Container
-                header={
-                    <div className="flex flex-col gap-4">
-                        <PageHeader
-                            description={credentialsCopy.description}
-                            title={credentialsCopy.title}
-                        />
-                    </div>
-                }
-                loadError={
-                    loadError ??
-                    (board || isLoading ? null : credentialsCopy.loadError)
-                }
-                loading={isLoading}
-            >
-                {board ? (
-                    <>
-                        <SectionMenuLayout
-                            items={[
-                                {
-                                    key: "runners",
-                                    label: credentialsCopy.menu.runners,
-                                    icon: <CpuIcon aria-hidden />,
-                                },
-                                {
-                                    key: "execution",
-                                    label: credentialsCopy.menu.execution,
-                                    icon: <KeyRoundIcon aria-hidden />,
-                                },
-                                {
-                                    key: "scheduled",
-                                    label: credentialsCopy.menu.scheduled,
-                                    icon: <CalendarClockIcon aria-hidden />,
-                                },
-                            ]}
-                            label={credentialsCopy.menu.label}
-                        >
-                            {(section) => (
-                                <>
-                                    {section === "runners" ? (
-                                        <SettingsSection
-                                            icon={<CpuIcon aria-hidden />}
-                                            title={
-                                                credentialsCopy.runners.title
+                </div>
+            }
+            loadError={
+                loadError ??
+                (board || isLoading ? null : credentialsCopy.loadError)
+            }
+            loading={isLoading}
+        >
+            {board ? (
+                <>
+                    <SectionMenuLayout
+                        items={[
+                            {
+                                key: "runners",
+                                label: credentialsCopy.menu.runners,
+                                icon: <CpuIcon aria-hidden />,
+                            },
+                            {
+                                key: "scheduled",
+                                label: credentialsCopy.menu.scheduled,
+                                icon: <CalendarClockIcon aria-hidden />,
+                            },
+                        ]}
+                        label={credentialsCopy.menu.label}
+                    >
+                        {(section) => (
+                            <>
+                                {section === "runners" ? (
+                                    <SettingsSection
+                                        icon={<CpuIcon aria-hidden />}
+                                        title={credentialsCopy.runners.title}
+                                    >
+                                        <SettingsHelp
+                                            summary={
+                                                credentialsCopy.runners
+                                                    .descriptionShort
                                             }
                                         >
-                                            <SettingsHelp
-                                                summary={
-                                                    credentialsCopy.runners
-                                                        .descriptionShort
-                                                }
-                                            >
-                                                {
-                                                    credentialsCopy.runners
-                                                        .description
-                                                }
-                                            </SettingsHelp>
-                                            <RunnerList
-                                                board={board}
-                                                boardsDictionary={
-                                                    boardsDictionary
-                                                }
-                                                canRevoke
-                                                onRevoke={setRunnerToRevoke}
-                                                runners={runners}
-                                            />
-                                            <RunnerRegistrationPanel
-                                                apiUrl={API_URL}
-                                                boardsDictionary={
-                                                    boardsDictionary
-                                                }
-                                                canGenerate
-                                                expired={expired}
-                                                hasRunners={runners.length > 0}
-                                                isGenerating={
-                                                    createRegistrationMutation.isPending
-                                                }
-                                                onGenerate={generate}
-                                                registeredName={
-                                                    newRunner?.name ?? null
-                                                }
-                                                registration={registration}
-                                            />
-                                        </SettingsSection>
-                                    ) : null}
-                                    {section === "execution" ? (
-                                        <>
-                                            <SettingsSection
-                                                icon={<PlayIcon aria-hidden />}
-                                                title={
-                                                    credentialsCopy.howItRuns
-                                                        .title
-                                                }
-                                            >
-                                                <SettingsHelp
-                                                    summary={
-                                                        credentialsCopy
-                                                            .howItRuns.summary
-                                                    }
-                                                >
-                                                    {
-                                                        credentialsCopy
-                                                            .howItRuns.own
-                                                    }{" "}
-                                                    {
-                                                        credentialsCopy
-                                                            .howItRuns.refused
-                                                    }
-                                                </SettingsHelp>
-                                            </SettingsSection>
-                                            <SettingsSection
-                                                icon={
-                                                    <KeyRoundIcon aria-hidden />
-                                                }
-                                                title={
-                                                    credentialsCopy.secrets
-                                                        .title
-                                                }
-                                            >
-                                                <SettingsHelp
-                                                    summary={
-                                                        credentialsCopy.secrets
-                                                            .summary
-                                                    }
-                                                >
-                                                    {
-                                                        credentialsCopy.secrets
-                                                            .body
-                                                    }
-                                                </SettingsHelp>
-                                            </SettingsSection>
-                                        </>
-                                    ) : null}
-                                    {section === "scheduled" ? (
-                                        <ScheduledTaskSection
-                                            apiUrl={API_URL}
+                                            {
+                                                credentialsCopy.runners
+                                                    .description
+                                            }
+                                        </SettingsHelp>
+                                        <RunnerList
                                             board={board}
                                             boardsDictionary={boardsDictionary}
+                                            canRevoke
+                                            onRevoke={setRunnerToRevoke}
+                                            runners={runners}
                                         />
-                                    ) : null}
-                                </>
-                            )}
-                        </SectionMenuLayout>
-                        <RevokeRunnerDialog
-                            boardsDictionary={boardsDictionary}
-                            isPending={revokeMutation.isPending}
-                            onCancel={() => setRunnerToRevoke(null)}
-                            onConfirm={(runner) =>
-                                revokeMutation.mutate(runner, {
-                                    onSettled: () => setRunnerToRevoke(null),
-                                })
-                            }
-                            runner={runnerToRevoke}
-                        />
-                    </>
-                ) : null}
-            </Container>
-        </>
+                                        <RunnerRegistrationPanel
+                                            apiUrl={API_URL}
+                                            boardsDictionary={boardsDictionary}
+                                            canGenerate
+                                            expired={expired}
+                                            hasRunners={runners.length > 0}
+                                            isGenerating={
+                                                createRegistrationMutation.isPending
+                                            }
+                                            onGenerate={generate}
+                                            registeredName={
+                                                newRunner?.name ?? null
+                                            }
+                                            registration={registration}
+                                        />
+                                    </SettingsSection>
+                                ) : null}
+                                {section === "scheduled" ? (
+                                    <ScheduledTaskSection
+                                        apiUrl={API_URL}
+                                        board={board}
+                                        boardsDictionary={boardsDictionary}
+                                    />
+                                ) : null}
+                            </>
+                        )}
+                    </SectionMenuLayout>
+                    <RevokeRunnerDialog
+                        boardsDictionary={boardsDictionary}
+                        isPending={revokeMutation.isPending}
+                        onCancel={() => setRunnerToRevoke(null)}
+                        onConfirm={(runner) =>
+                            revokeMutation.mutate(runner, {
+                                onSettled: () => setRunnerToRevoke(null),
+                            })
+                        }
+                        runner={runnerToRevoke}
+                    />
+                </>
+            ) : null}
+        </Container>
     );
 }

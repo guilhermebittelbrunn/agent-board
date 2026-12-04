@@ -3,9 +3,10 @@
 import { Badge } from "@repo/design-system/components/ui/badge";
 import { displayCardState } from "@repo/kanban-contract";
 import type { CardDTO } from "@repo/sdk/src/types";
-import { GitPullRequestIcon } from "lucide-react";
+import { GitPullRequestIcon, PauseIcon } from "lucide-react";
 import { useNow } from "@/shared/hooks/useNow";
 import { useFormatDisplayTime } from "@/shared/lib/formatDisplayDateTime";
+import { useBoardDispatchPause } from "../(hooks)/useBoardDispatchPause";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import { CardStateBadge } from "./CardStateBadge";
 import {
@@ -46,7 +47,8 @@ function waitingLabel(
 export function CardTurnBadge({ card, boardsDictionary }: CardTurnBadgeProps) {
     const now = useNow(needsClock(card) ? RETRY_TICK_MS : null);
     const formatTime = useFormatDisplayTime();
-    const status = cardTurnStatus(card, now);
+    const dispatchPaused = useBoardDispatchPause(card.boardId) !== null;
+    const status = cardTurnStatus(card, now, { dispatchPaused });
     const cardCopy = boardsDictionary.board.card;
     const dataAttributes = {
         "data-card-state": displayCardState(card),
@@ -82,6 +84,13 @@ export function CardTurnBadge({ card, boardsDictionary }: CardTurnBadgeProps) {
                             time: formatTime(status.resumeAt),
                         })}
                     </span>
+                </Badge>
+            );
+        case "dispatch_paused":
+            return (
+                <Badge {...dataAttributes} variant="warning">
+                    <PauseIcon aria-hidden />
+                    <span>{cardCopy.turn.dispatchPaused}</span>
                 </Badge>
             );
         case "retry":

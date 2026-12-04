@@ -14,7 +14,7 @@ const asRecord = (value: unknown): Json | null =>
 const text = (value: unknown): string =>
     typeof value === "string" ? value : "";
 
-function clip(value: string, max: number): string {
+export function clip(value: string, max: number): string {
     const flat = value.replace(WHITESPACE, " ").trim();
     return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat;
 }
@@ -43,7 +43,11 @@ function kanbanDetail(name: string, input: Json): string {
     return "";
 }
 
-function toolDetail(name: string, input: Json, worktreeDir: string): string {
+export function toolDetail(
+    name: string,
+    input: Json,
+    worktreeDir: string
+): string {
     if (name.startsWith(KANBAN_PREFIX)) {
         return kanbanDetail(name.slice(KANBAN_PREFIX.length), input);
     }

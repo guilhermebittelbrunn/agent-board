@@ -139,9 +139,7 @@ describe("NewSpecDialog draft", () => {
         window.localStorage.setItem(DRAFT_KEY, "pedido");
         render(<Harness onClose={vi.fn()} open />);
 
-        fireEvent.click(
-            screen.getByRole("button", { name: "Começar a tarefa" })
-        );
+        fireEvent.click(screen.getByRole("button", { name: "Criar" }));
 
         await waitFor(() =>
             expect(window.localStorage.getItem(DRAFT_KEY)).toBeNull()

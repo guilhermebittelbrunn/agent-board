@@ -9,6 +9,12 @@ export type BoardActivityTextContext = {
     rolesCopy: BoardsDictionary["roles"];
     /** The column a stage shows in; `null` for a stage that left board.yml. */
     columnOf: (stageKey: string) => string | null;
+    /** Names of the fixed lanes and of the palette colors, for the color changes. */
+    lanesCopy: Pick<
+        BoardsDictionary["board"]["columns"],
+        "drafts" | "tasks" | "done"
+    >;
+    colorNames: BoardsDictionary["board"]["columnColors"]["names"];
 };
 
 export type BoardActivityText = { headline: string; changes: string[] };
@@ -29,7 +35,8 @@ export function describeBoardActivity(
     activity: BoardActivityDTO,
     context: BoardActivityTextContext
 ): BoardActivityText {
-    const { activityCopy, rolesCopy, columnOf } = context;
+    const { activityCopy, rolesCopy, columnOf, lanesCopy, colorNames } =
+        context;
     const { detail } = activity;
     const login = activity.actor.login;
     const column = (stageKey: string) => columnOf(stageKey) ?? stageKey;
@@ -39,6 +46,12 @@ export function describeBoardActivity(
         }
         return value ? activityCopy.values.on : activityCopy.values.off;
     };
+    const columnIdName = (columnId: string) =>
+        columnId.startsWith("stage:")
+            ? column(columnId.slice("stage:".length))
+            : (lanesCopy[columnId as keyof typeof lanesCopy] ?? columnId);
+    const colorName = (value: keyof typeof colorNames | null) =>
+        value === null ? activityCopy.values.automatic : colorNames[value];
     const change = (field: string, before: string, after: string): string =>
         fillMessage(activityCopy.fields.change, { field, before, after });
 
@@ -67,6 +80,15 @@ export function describeBoardActivity(
                             }),
                             limit(entry.before),
                             limit(entry.after)
+                        );
+                    }
+                    if (entry.field === "color") {
+                        return change(
+                            fillMessage(activityCopy.fields.color, {
+                                column: columnIdName(entry.columnId),
+                            }),
+                            colorName(entry.before),
+                            colorName(entry.after)
                         );
                     }
                     return change(
@@ -189,6 +211,28 @@ export function describeBoardActivity(
                 headline: fillMessage(activityCopy.kinds.spec_discard, {
                     login,
                     title: detail.title,
+                }),
+                changes: [],
+            };
+        case "dispatch_pause": {
+            let template = activityCopy.kinds.dispatch_pause_stopped;
+            if (detail.stoppedRuns === 0) {
+                template = activityCopy.kinds.dispatch_pause;
+            } else if (detail.stoppedRuns === 1) {
+                template = activityCopy.kinds.dispatch_pause_stopped_one;
+            }
+            return {
+                headline: fillMessage(template, {
+                    login,
+                    count: detail.stoppedRuns,
+                }),
+                changes: [],
+            };
+        }
+        case "dispatch_resume":
+            return {
+                headline: fillMessage(activityCopy.kinds.dispatch_resume, {
+                    login,
                 }),
                 changes: [],
             };
