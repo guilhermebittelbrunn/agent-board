@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { parseBoardConfig, RUNNER_CLAIM_GRACE_MS } from "@repo/kanban-contract";
 import type { BoardDTO } from "@repo/sdk/src/types";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
-import { Timestamp } from "firebase-admin/firestore";
+import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import type { NextRequest } from "next/server";
 import { afterAll, describe, expect, it, vi } from "vitest";
 
@@ -278,6 +278,54 @@ describe("runner claim against the Firestore emulator", () => {
             await db().collection("runner").doc(runner.runnerId).get()
         ).data();
         expect(stored?.currentRunIds).toHaveLength(2);
+    });
+
+    it("keeps a runner stored with only the singular currentRunId busy until that run ends, then writes currentRunIds", async () => {
+        const userId = `u-legacy-${RUN_ID}`;
+        const runner = await createRunner(userId);
+        const busyRun = (await triggerAs(userId, "legacy-a")).run;
+        const waitingRun = (await triggerAs(userId, "legacy-b")).run;
+        await db().collection("run").doc(busyRun.id).update({
+            runnerId: runner.runnerId,
+            claimedAt: new Date(),
+        });
+        await db().collection("runner").doc(runner.runnerId).update({
+            currentRunId: busyRun.id,
+            currentRunIds: FieldValue.delete(),
+        });
+        const report = {
+            version: null,
+            kinds: ["card" as const],
+            health: null,
+            slots: 1,
+        };
+
+        const whileBusy = await runnerRepository.claimNext(
+            runner,
+            mintRunToken,
+            new Date(),
+            report
+        );
+
+        expect(whileBusy).toBeNull();
+        const migrated = (
+            await db().collection("runner").doc(runner.runnerId).get()
+        ).data();
+        expect(migrated?.currentRunIds).toEqual([busyRun.id]);
+
+        await db().collection("run").doc(busyRun.id).update({ active: false });
+        const afterEnd = await runnerRepository.claimNext(
+            runner,
+            mintRunToken,
+            new Date(),
+            report
+        );
+
+        expect(afterEnd !== null && "token" in afterEnd).toBe(true);
+        const stored = (
+            await db().collection("runner").doc(runner.runnerId).get()
+        ).data();
+        expect(stored?.currentRunIds).toEqual([waitingRun.id]);
     });
 
     it("refuses a wrong secret and a revoked runner inside the transaction", async () => {

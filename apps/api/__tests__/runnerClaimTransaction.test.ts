@@ -573,3 +573,21 @@ describe("runnerRepository.claimNext with slots", () => {
         expect(runnerWrites()[0]?.data.slots).toBe(THREE_SLOTS);
     });
 });
+
+describe("runnerRepository.finishRun", () => {
+    it("takes only the finished run out of a runner holding two", async () => {
+        seedRunner({ currentRunIds: ["runA", "runB"], slots: 2 });
+        seedRun("runA", { runnerId: "runnerA" });
+        seedRun("runB", { runnerId: "runnerA" });
+
+        const result = await runnerRepository.finishRun(
+            { id: "runnerA" },
+            "runA",
+            { turns: 1, sandboxed: null },
+            NOW
+        );
+
+        expect(result).toMatchObject({ ok: true, recorded: true });
+        expect(runnerWrites().at(-1)?.data.currentRunIds).toEqual(["runB"]);
+    });
+});
