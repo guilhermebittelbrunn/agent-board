@@ -1,7 +1,7 @@
 ---
 id: flow-metrics
 title: Números do fluxo para medir os gates
-status: deferred
+status: proposed
 value: médio
 effort: M
 audience: time
@@ -10,7 +10,7 @@ area: [packages/kanban-contract, packages/sdk, apps/api, apps/app, packages/inte
 depends_on: [board-activity-log]
 contends_on: []
 feature: null
-updated: 2026-12-03
+updated: 2026-12-04
 ---
 
 # Números do fluxo para medir os gates
@@ -18,8 +18,8 @@ updated: 2026-12-03
 > **Resumo**
 > - **O quê:** uma tela por board com os números de um período: specs que chegaram a Aguardando PR e a Concluído, quantas vezes alguém precisou intervir (responder, mover, rodar de novo), falhas por etapa e por motivo, e tempo médio em cada etapa.
 > - **Por quê:** os gates G2, G3 e G4 do roadmap pedem "o número que o provou", e hoje esse número sai de contar commits e ler timeline à mão.
-> - **Status:** `deferred` · valor médio · esforço M · time. O motivo do adiamento caiu: a `board-activity-log` foi entregue pela PR #37 em 2026-12-02.
-> - **Próximo passo:** o usuário decide se ela volta a `proposed`. Antes do `/analyze`, saber que as ações de pessoas ficaram no `cardEvent` (tipo `action`), não no `boardActivity`, e que contar por período pede um índice `cardEvent (boardId, type, createdAt)` que ainda não existe.
+> - **Status:** `proposed` · valor médio · esforço M · time. Voltou de `deferred` em 2026-12-04, por decisão do usuário: a `board-activity-log`, motivo do adiamento, foi entregue pela PR #37 em 2026-12-02.
+> - **Próximo passo:** aprovar no board; depois, `/analyze flow-metrics`. Antes do `/analyze`, saber que as ações de pessoas ficaram no `cardEvent` (tipo `action`), não no `boardActivity`, e que contar por período pede um índice `cardEvent (boardId, type, createdAt)` que ainda não existe.
 
 ## Problema
 
