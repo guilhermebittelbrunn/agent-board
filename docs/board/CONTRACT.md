@@ -190,9 +190,9 @@ fala com a API em HTTP; os tipos das respostas estão em `packages/kanban-contra
 | Rota | Autenticação | O que faz |
 |------|--------------|-----------|
 | `POST /runner/register` | o código de registro | `{ code, name }` → `{ runnerId, name, token }`. O código é gerado em "Minhas credenciais", vale 10 minutos e serve uma vez |
-| `POST /runner/claim` | `Bearer kbl_…` | `{ version?, kinds?, health? }` → `{ job }` com o próximo `run` local de quem registrou o runner, de um tipo que está em `kinds`, ou `{ job: null }`. Atualiza o último contato |
+| `POST /runner/claim` | `Bearer kbl_…` | `{ version?, kinds?, health?, slots? }` → `{ job }` com o próximo `run` local de quem registrou o runner, de um tipo que está em `kinds`, ou `{ job: null }`. Atualiza o último contato |
 | `POST /runner/runs/<runId>/heartbeat` | `Bearer kbl_…` | `{ turns, session? }` → `{ active, sessionSeq? }`. `active: false` quer dizer que o `run` foi parado no board e o runner encerra a sessão. `session` é o lote do registro da sessão (ver abaixo); `sessionSeq` é o último evento que o board guardou |
-| `POST /runner/runs/<runId>/finish` | `Bearer kbl_…` | `{ turns, durationMs, exit, sessionId?, session? }`. Libera o runner e grava na linha do tempo quanto a etapa levou. Repetido, não grava nada |
+| `POST /runner/runs/<runId>/finish` | `Bearer kbl_…` | `{ turns, durationMs, exit, sessionId?, session? }`. Libera a vaga do runner e grava na linha do tempo quanto a etapa levou. Repetido, não grava nada |
 
 O token do runner tem o formato `kbl_<runnerId>_<segredo>`, igual ao de execução com outro prefixo, para que um nunca
 sirva no lugar do outro. O board guarda só o hash, e revogar o runner na tela faz a próxima chamada responder
@@ -200,8 +200,8 @@ sirva no lugar do outro. O board guarda só o hash, e revogar o runner na tela f
 
 Regras que o board aplica:
 
-- Um runner só recebe `run` disparado por quem o registrou, e um de cada vez; as duas checagens rodam dentro da
-  transação do `claim`.
+- Um runner só recebe `run` disparado por quem o registrou, e no máximo `slots` runs ativos ao mesmo tempo (de 1 a 4; o runner que não informa `slots` conta 1). O `claim` entrega
+  um job por chamada, e cada vaga do runner faz a sua; as duas checagens rodam dentro da transação do `claim`.
 - O executor de cada `run` é escolhido no momento em que ele sai da fila, entre os que a etapa aceita no `runners` do
   `board.yml`: `local` se a etapa aceita o runner local e quem disparou tem um runner com contato nos últimos 3 minutos, o
   executor de teste no emulador (que faz as vezes do local e da nuvem), ou nenhum. Sem executor, o `run` termina com

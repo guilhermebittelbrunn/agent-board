@@ -17,6 +17,8 @@ import { jobFixture } from "./fixtures.ts";
 
 const UNAUTHORIZED = 401;
 const POLLS_BEFORE_CTRL_C = 3;
+const CLAIMS_AFTER_FREE = 3;
+const SETTLE_MS = 20;
 
 const apiWith = (claim: RunnerApi["claim"]): RunnerApi => ({
     claim,
@@ -313,5 +315,215 @@ describe("poll intervals", () => {
 
         expect(freeDiskBytes).not.toHaveBeenCalled();
         expect(claim).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe("pollForWork with slots", () => {
+    const jobOf = (runId: string, branch: string) =>
+        jobFixture({ runId, branch, slug: branch.replace("feat/", "") });
+    const result = {
+        exit: "exited" as const,
+        turns: 0,
+        durationMs: 0,
+        revoked: false,
+    };
+
+    function gate() {
+        let open: () => void = () => null;
+        const opened = new Promise<void>((resolve) => {
+            open = resolve;
+        });
+        return { opened, open };
+    }
+
+    it("runs two jobs at once and claims nothing while both slots are taken", async () => {
+        const controller = new AbortController();
+        const first = gate();
+        const second = gate();
+        const gates = new Map([
+            ["r1", first],
+            ["r2", second],
+        ]);
+        const started: string[] = [];
+        const claim = vi
+            .fn()
+            .mockResolvedValueOnce({ job: jobOf("r1", "feat/a") })
+            .mockResolvedValueOnce({ job: jobOf("r2", "feat/b") })
+            .mockImplementation(() => {
+                controller.abort();
+                return Promise.resolve({ job: null });
+            });
+        const run = vi.fn(async (job: { runId: string }) => {
+            started.push(job.runId);
+            await gates.get(job.runId)?.opened;
+            return result;
+        });
+
+        const ended = pollForWork({
+            ...options(apiWith(claim), controller.signal),
+            slots: 2,
+            run: run as never,
+        });
+        await vi.waitFor(() => expect(started).toEqual(["r1", "r2"]));
+        expect(claim).toHaveBeenCalledTimes(2);
+
+        first.open();
+        await vi.waitFor(() =>
+            expect(claim).toHaveBeenCalledTimes(CLAIMS_AFTER_FREE)
+        );
+        second.open();
+        await expect(ended).resolves.toEqual({ reason: "stopped" });
+    });
+
+    it("keeps the other slot running when one job fails", async () => {
+        const controller = new AbortController();
+        const slow = gate();
+        let finished = false;
+        const claim = vi
+            .fn()
+            .mockResolvedValueOnce({ job: jobOf("slow", "feat/a") })
+            .mockResolvedValueOnce({ job: jobOf("bad", "feat/b") })
+            .mockImplementation(() => {
+                controller.abort();
+                return Promise.resolve({ job: null });
+            });
+        const run = vi.fn(async (job: { runId: string }) => {
+            if (job.runId === "bad") {
+                throw new Error("boom");
+            }
+            await slow.opened;
+            finished = true;
+            return result;
+        });
+        const lines: string[] = [];
+
+        const ended = pollForWork({
+            ...options(apiWith(claim), controller.signal),
+            log: (line: string) => lines.push(line),
+            slots: 2,
+            run: run as never,
+        });
+        await vi.waitFor(() =>
+            expect(lines.some((line) => line.includes("boom"))).toBe(true)
+        );
+        expect(finished).toBe(false);
+        slow.open();
+        await expect(ended).resolves.toEqual({ reason: "stopped" });
+        expect(finished).toBe(true);
+    });
+
+    it("waits for every running job before it returns after an abort", async () => {
+        const controller = new AbortController();
+        const hold = gate();
+        let done = false;
+        const claim = vi
+            .fn()
+            .mockResolvedValueOnce({ job: jobOf("r1", "feat/a") })
+            .mockImplementation(() => Promise.resolve({ job: null }));
+        const run = vi.fn(async () => {
+            await hold.opened;
+            done = true;
+            return result;
+        });
+
+        const ended = pollForWork({
+            ...options(apiWith(claim), controller.signal),
+            slots: 2,
+            run: run as never,
+        });
+        await vi.waitFor(() => expect(run).toHaveBeenCalledTimes(1));
+        controller.abort();
+        await new Promise((resolve) => setTimeout(resolve, SETTLE_MS));
+        expect(done).toBe(false);
+        hold.open();
+        await expect(ended).resolves.toEqual({ reason: "stopped" });
+        expect(done).toBe(true);
+    });
+
+    it("waits for the running jobs and then reports a revoked runner", async () => {
+        const hold = gate();
+        let done = false;
+        const claim = vi
+            .fn()
+            .mockResolvedValueOnce({ job: jobOf("r1", "feat/a") })
+            .mockRejectedValue(new ApiError(UNAUTHORIZED, "RUNNER_REVOKED"));
+        const run = vi.fn(async () => {
+            await hold.opened;
+            done = true;
+            return result;
+        });
+
+        const ended = pollForWork({
+            ...options(apiWith(claim), new AbortController().signal),
+            slots: 2,
+            run: run as never,
+        });
+        await vi.waitFor(() => expect(claim).toHaveBeenCalledTimes(2));
+        expect(done).toBe(false);
+        hold.open();
+        await expect(ended).resolves.toEqual({
+            reason: "refused",
+            code: "RUNNER_REVOKED",
+        });
+        expect(done).toBe(true);
+    });
+
+    it("starts a job of the same branch only after the previous one ended", async () => {
+        const controller = new AbortController();
+        const hold = gate();
+        const started: string[] = [];
+        const claim = vi
+            .fn()
+            .mockResolvedValueOnce({ job: jobOf("r1", "feat/a") })
+            .mockResolvedValueOnce({ job: jobOf("r2", "feat/a") })
+            .mockImplementation(() => {
+                controller.abort();
+                return Promise.resolve({ job: null });
+            });
+        const run = vi.fn(async (job: { runId: string }) => {
+            started.push(job.runId);
+            if (job.runId === "r1") {
+                await hold.opened;
+            }
+            return result;
+        });
+
+        const ended = pollForWork({
+            ...options(apiWith(claim), controller.signal),
+            slots: 2,
+            run: run as never,
+        });
+        await vi.waitFor(() => expect(claim).toHaveBeenCalledTimes(2));
+        await new Promise((resolve) => setTimeout(resolve, SETTLE_MS));
+        expect(started).toEqual(["r1"]);
+        hold.open();
+        await expect(ended).resolves.toEqual({ reason: "stopped" });
+        expect(started).toEqual(["r1", "r2"]);
+    });
+
+    it("gives the jobs the set of runs live in this process", async () => {
+        const controller = new AbortController();
+        const seen: string[][] = [];
+        const claim = vi
+            .fn()
+            .mockResolvedValueOnce({ job: jobOf("r1", "feat/a") })
+            .mockImplementation(() => {
+                controller.abort();
+                return Promise.resolve({ job: null });
+            });
+        const run = vi.fn(
+            (_job: unknown, context: { liveRuns?: ReadonlySet<string> }) => {
+                seen.push([...(context.liveRuns ?? [])]);
+                return Promise.resolve(result);
+            }
+        );
+
+        await pollForWork({
+            ...options(apiWith(claim), controller.signal),
+            slots: 2,
+            run: run as never,
+        });
+
+        expect(seen).toEqual([["r1"]]);
     });
 });

@@ -124,6 +124,32 @@ async function run(
 const toolCalls = (name: string) =>
     calls.filter((call) => call.path === `/agent/tools/${name}`);
 
+describe("runJob with the runner already shutting down", () => {
+    it("closes the stage as interrupted without cloning anything", async () => {
+        const controller = new AbortController();
+        controller.abort();
+
+        const { result, home } = await run(jobFixture(), undefined, {
+            signal: controller.signal,
+        });
+
+        expect(result.exit).toBe("interrupted");
+        expect(
+            toolCalls("complete_stage").map((call) => ({
+                outcome: call.body.outcome,
+                runnerExit: call.body.runnerExit,
+            }))
+        ).toEqual([{ outcome: "failed", runnerExit: "interrupted" }]);
+        const finish = calls.filter(
+            (call) => call.path === "/runner/runs/run1/finish"
+        );
+        expect(finish).toHaveLength(1);
+        expect(finish[0]?.body).toMatchObject({ exit: "interrupted" });
+        expect(existsSync(path.join(home, "repos"))).toBe(false);
+        expect(existsSync(path.join(home, "worktrees"))).toBe(false);
+    });
+});
+
 describe("runJob with the stub agent and a local bare repository", () => {
     it("clones, works on the card's branch, pushes, reports and cleans up", async () => {
         const { result, repos, home } = await run();
@@ -172,6 +198,34 @@ describe("runJob with the stub agent and a local bare repository", () => {
         expect(String(closing?.body.summary)).toContain(
             "O agente terminou sem chamar complete_stage."
         );
+    });
+});
+
+describe("runJob log lines", () => {
+    it("prefixes every line with the card and the short run id, install output included", async () => {
+        const lines: string[] = [];
+
+        await run(jobFixture({ install: "echo installing-deps" }), undefined, {
+            log: (line) => lines.push(line),
+        });
+
+        expect(lines.length).toBeGreaterThan(0);
+        expect(
+            lines.every((line) => line.startsWith("[search-cards · run1] "))
+        ).toBe(true);
+        expect(lines).toContain("[search-cards · run1]   installing-deps");
+    });
+
+    it("labels a discovery by name instead of a slug", async () => {
+        const lines: string[] = [];
+
+        await run(discoveryJobFixture({ runId: "disc42xyz" }), undefined, {
+            log: (line) => lines.push(line),
+        });
+
+        expect(
+            lines.every((line) => line.startsWith("[descoberta · disc42] "))
+        ).toBe(true);
     });
 });
 

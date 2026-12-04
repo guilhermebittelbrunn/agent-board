@@ -97,7 +97,8 @@ function runner(overrides: Partial<RunnerDTO> = {}): RunnerDTO {
         version: "1.4.0",
         kinds: ["card", "discovery"],
         health: null,
-        currentRun: null,
+        slots: 1,
+        currentRuns: [],
         ...overrides,
     };
 }
@@ -665,7 +666,7 @@ describe("CardNextStep", () => {
     it("polls the runners while waiting for one and refetches when the run changes", () => {
         const refetch = vi.fn();
         listRunnersMock.mockReturnValue({
-            data: [runner({ currentRun: null })],
+            data: [runner({ currentRuns: [] })],
             isSuccess: true,
             refetch,
         });

@@ -17,6 +17,8 @@ export type ServiceSpec = ServiceTarget & {
     cliPath: string;
     /** The `PATH` of the terminal that ran `install`, so `claude` and `git` resolve as there. */
     pathEnv: string;
+    /** Written into the service only when above 1, so a default install keeps the file it had. */
+    slots: number;
 };
 
 export type ExecResult = { code: number; stdout: string; stderr: string };
@@ -138,6 +140,7 @@ export function serviceProgram(spec: ServiceSpec): string[] {
         spec.runnerId,
         "--home",
         spec.home,
+        ...(spec.slots > 1 ? ["--slots", String(spec.slots)] : []),
     ];
 }
 

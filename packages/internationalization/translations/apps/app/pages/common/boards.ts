@@ -572,7 +572,7 @@ export const commonBoardsPageTranslations = {
                     one: "Uma por vez",
                     two: "Até 2",
                     runnersWarning:
-                        "Duas tarefas ao mesmo tempo precisam de dois runners seus online. Agora você tem {count}.",
+                        "Duas tarefas ao mesmo tempo precisam de duas vagas de runner online: dois runners, ou um iniciado com --slots 2. Agora você tem {count}.",
                 },
                 onFailure: {
                     label: "Se uma tarefa falhar",
@@ -1482,6 +1482,7 @@ export const commonBoardsPageTranslations = {
                 offline: "Offline",
                 busy: "Ocupado com {slug} · {stage}",
                 busyDiscovery: "Ocupado com a descoberta de tarefas",
+                slotsBusy: "{busy} de {slots} vagas ocupadas",
                 idle: "Sem etapa em andamento",
                 offlineSince: "Sem contato desde {date}",
                 registered: "Registrado em {date}",
@@ -1517,7 +1518,7 @@ export const commonBoardsPageTranslations = {
             register: {
                 title: "Ligar um runner nesta máquina",
                 titleAnother: "Registrar outro runner",
-                intro: "O runner é seu, não do board: ele roda as etapas que você disparar em qualquer um dos seus boards, uma de cada vez. Os comandos abaixo rodam no terminal da máquina que vai executar as etapas.",
+                intro: "O runner é seu, não do board: ele roda as etapas que você disparar em qualquer um dos seus boards, uma de cada vez, ou até 4 ao mesmo tempo com --slots. Os comandos abaixo rodam no terminal da máquina que vai executar as etapas.",
                 firstTime:
                     "Primeira vez nesta máquina? Pré-requisitos e instalação",
                 prerequisites: {
@@ -1546,7 +1547,7 @@ export const commonBoardsPageTranslations = {
                 },
                 parallel: {
                     title: "Mais de uma etapa ao mesmo tempo",
-                    why: "Cada runner roda uma etapa por vez, seja de qual board for. Para rodar duas em paralelo, gere outro código, registre de novo e abra um segundo terminal com o mesmo start: ele pega o runner que estiver livre. O list mostra quais estão rodando.",
+                    why: "Por padrão cada runner roda uma etapa por vez, seja de qual board for. Para rodar até 4 em paralelo no mesmo runner, inicie com start --slots 2 (ou o número de vagas que a máquina aguentar). Cada vaga usa o próprio worktree. O list mostra quais runs estão em andamento.",
                 },
                 update: {
                     title: "Atualizar o runner",

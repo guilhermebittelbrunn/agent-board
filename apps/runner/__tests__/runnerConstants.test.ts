@@ -15,6 +15,7 @@ import {
     RUNNER_HEARTBEAT_MS,
     RUNNER_IDLE_AFTER_MS,
     RUNNER_IDLE_POLL_MS,
+    RUNNER_MAX_SLOTS,
     RUNNER_POLL_MS,
     type RunnerHealth,
     runnerHealthBlocksWork,
@@ -28,7 +29,12 @@ import {
     MAX_REPORTED_TEXT,
 } from "../src/health.ts";
 import { RUN_KINDS } from "../src/job.ts";
-import { IDLE_AFTER_MS, IDLE_POLL_MS, POLL_MS } from "../src/poll.ts";
+import {
+    IDLE_AFTER_MS,
+    IDLE_POLL_MS,
+    MAX_SLOTS,
+    POLL_MS,
+} from "../src/poll.ts";
 import { MAX_JOB_SANDBOX_DOMAINS, SANDBOX_DOMAIN } from "../src/sandbox.ts";
 import {
     maskSecrets,
@@ -46,6 +52,10 @@ describe("copies of the board contract", () => {
         expect(POLL_MS).toBe(RUNNER_POLL_MS);
         expect(IDLE_POLL_MS).toBe(RUNNER_IDLE_POLL_MS);
         expect(IDLE_AFTER_MS).toBe(RUNNER_IDLE_AFTER_MS);
+    });
+
+    it("caps the slots at the number the board accepts", () => {
+        expect(MAX_SLOTS).toBe(RUNNER_MAX_SLOTS);
     });
 
     it("sends the heartbeat on the interval the board expects", () => {

@@ -262,6 +262,9 @@ describe("runner guard", () => {
     });
 });
 
+const REPORTED_SLOTS = 3;
+const TOO_MANY_SLOTS = 5;
+
 describe("POST /runner/claim", () => {
     it("answers job: null when there is nothing to run or the runner is busy", async () => {
         claimNextMock.mockResolvedValue(null);
@@ -306,12 +309,26 @@ describe("POST /runner/claim", () => {
             version: "abc1234",
             kinds: ["card", "discovery"],
             health: null,
+            slots: 1,
         });
         expect(claimNextMock.mock.calls[1]?.[3]).toEqual({
             version: null,
             kinds: ["card"],
             health: null,
+            slots: 1,
         });
+    });
+
+    it("passes the slots the runner reports and refuses a number outside 1 to 4", async () => {
+        claimNextMock.mockResolvedValue(null);
+
+        await CLAIM(request({ slots: REPORTED_SLOTS }));
+        expect(claimNextMock.mock.calls[0]?.[3]).toMatchObject({
+            slots: REPORTED_SLOTS,
+        });
+
+        const response = await CLAIM(request({ slots: TOO_MANY_SLOTS }));
+        expect(response.status).toBe(HTTP_STATUS.BAD_REQUEST);
     });
 
     it("passes the health report along, and treats a malformed one as absent instead of refusing the poll", async () => {

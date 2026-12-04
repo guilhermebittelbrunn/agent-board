@@ -93,12 +93,30 @@ beforeEach(() => {
     findRunsByIdsMock.mockResolvedValue(new Map());
 });
 
+const LISTED_SLOTS = 3;
+
 describe("GET /runners", () => {
     it("lists the person's runners without any secret or owner id", async () => {
-        const busy = runnerFixture({ id: "busy", currentRunId: "run1" });
+        const busy = runnerFixture({
+            id: "busy",
+            slots: LISTED_SLOTS,
+            currentRunIds: ["run1", "run2"],
+        });
         listByUserMock.mockResolvedValue([runnerFixture(), busy]);
         findRunsByIdsMock.mockResolvedValue(
-            new Map([["run1", runFixture({ runnerId: "busy" })]])
+            new Map([
+                ["run1", runFixture({ runnerId: "busy" })],
+                [
+                    "run2",
+                    runFixture({
+                        id: "run2",
+                        runnerId: "busy",
+                        slug: "other-card",
+                        cardId: "agent-board-demo--sample-app__other-card",
+                        stageKey: "develop",
+                    }),
+                ],
+            ])
         );
 
         const response = await LIST(request("octo"));
@@ -108,15 +126,24 @@ describe("GET /runners", () => {
         expect(listByUserMock).toHaveBeenCalledWith("p-octo");
         expect(raw).not.toContain("tokenHash");
         expect(raw).not.toContain("userId");
-        expect(
-            body.data.find((runner) => runner.id === "busy")?.currentRun
-        ).toEqual({
-            kind: "card",
-            boardId: "agent-board-demo--sample-app",
-            cardId: "agent-board-demo--sample-app__search-cards",
-            slug: "search-cards",
-            stageKey: "analyze",
-        });
+        const listed = body.data.find((runner) => runner.id === "busy");
+        expect(listed?.slots).toBe(LISTED_SLOTS);
+        expect(listed?.currentRuns).toEqual([
+            {
+                kind: "card",
+                boardId: "agent-board-demo--sample-app",
+                cardId: "agent-board-demo--sample-app__search-cards",
+                slug: "search-cards",
+                stageKey: "analyze",
+            },
+            {
+                kind: "card",
+                boardId: "agent-board-demo--sample-app",
+                cardId: "agent-board-demo--sample-app__other-card",
+                slug: "other-card",
+                stageKey: "develop",
+            },
+        ]);
         expect(body.data.every((runner) => runner.online)).toBe(true);
     });
 

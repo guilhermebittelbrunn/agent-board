@@ -487,12 +487,13 @@ describe("POST /boards/:id/cycles", () => {
         });
     });
 
-    it("asks for two online runners to run two specs at once", async () => {
+    it("asks for two online runner slots to run two specs at once", async () => {
         runnersMock.mockResolvedValue([
             {
                 lastSeenAt: new Date().toISOString(),
                 deletedAt: null,
                 health: null,
+                slots: 1,
             },
         ]);
         expect(
@@ -501,6 +502,20 @@ describe("POST /boards/:id/cycles", () => {
             status: HTTP_STATUS.CONFLICT,
             code: "CYCLE_RUNNERS_UNAVAILABLE",
         });
+    });
+
+    it("accepts two specs at once on one online runner with two slots", async () => {
+        runnersMock.mockResolvedValue([
+            {
+                lastSeenAt: new Date().toISOString(),
+                deletedAt: null,
+                health: null,
+                slots: 2,
+            },
+        ]);
+        const response = await create(["alpha", "beta"], { concurrency: 2 });
+
+        expect(response.status).toBe(HTTP_STATUS.CREATED);
     });
 
     it("lets the test executor run two at once without runners", async () => {

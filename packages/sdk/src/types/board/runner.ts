@@ -22,7 +22,9 @@ export type RunnerDTO = {
     kinds: RunKind[];
     /** What the runner reported about its machine on its last poll; `null` for a runner older than that report. */
     health: RunnerHealth | null;
-    currentRun: RunnerCurrentRunDTO | null;
+    /** How many stages it runs at once, as reported on its last poll; 1 for a runner that never said. */
+    slots: number;
+    currentRuns: RunnerCurrentRunDTO[];
 };
 
 export type RunnerRegistrationDTO = { code: string; expiresAt: string };

@@ -33,8 +33,10 @@ import { sweepLeftoverRuns } from "./leftovers.ts";
 import { acquireRunnerLock, runnerHolder } from "./lock.ts";
 import {
     BYTES_PER_GIB,
+    DEFAULT_SLOTS,
     IDLE_AFTER_MS,
     IDLE_POLL_MS,
+    MAX_SLOTS,
     MIN_FREE_DISK_GIB,
     POLL_MS,
     pollForWork,
@@ -75,6 +77,8 @@ export type StartOptions = {
     /** False under `--agent-command`, where a stub stands in for Claude and there is no login to check. */
     agentIsClaude: boolean;
     permissions: AgentPermissions;
+    /** How many stages this process runs at once. */
+    slots: number;
 };
 
 export type RegisterOptions = {
@@ -98,6 +102,8 @@ export type ServiceOptions = {
     home: string;
     /** Id, id prefix or name; required for install and uninstall when the machine has several runners. */
     runner: string | null;
+    /** Only `install` writes it into the service. */
+    slots: number;
 };
 
 export type ParsedArgs =
@@ -121,6 +127,19 @@ const DEFAULT_POLL_SECONDS = POLL_MS / MS_PER_SECOND;
 const DEFAULT_REPO_BASE = "https://github.com";
 const SKIP_PERMISSIONS_FLAG = "--dangerously-skip-permissions";
 
+const slotsError = `--slots precisa ser um número inteiro de 1 a ${MAX_SLOTS}`;
+
+function parseSlots(flags: Flags): number | null {
+    const raw = flags.text("--slots");
+    if (raw === undefined) {
+        return DEFAULT_SLOTS;
+    }
+    const slots = Number(raw);
+    return Number.isInteger(slots) && slots >= 1 && slots <= MAX_SLOTS
+        ? slots
+        : null;
+}
+
 export const USAGE = [
     "uso:",
     "  agent-board-runner register <código> [--api <url>] [--name <nome>] [--home <dir>]",
@@ -128,11 +147,11 @@ export const USAGE = [
     `                           [--min-free-disk <GiB>] [--repo-base <url>] [--keep-worktrees] [${SKIP_PERMISSIONS_FLAG}]`,
     "                           [--agent-command <cmd>]",
     "  agent-board-runner list [--home <dir>]",
-    "  agent-board-runner service install|uninstall|status [--runner <id|nome>] [--home <dir>]",
+    `  agent-board-runner service install|uninstall|status [--runner <id|nome>] [--home <dir>] [--slots <1-${MAX_SLOTS}>]`,
     "  agent-board-runner doctor",
     "  agent-board-runner version",
     "",
-    "Cada register adiciona um runner nesta máquina; cada start, num terminal novo, roda o próximo livre.",
+    "Cada register adiciona um runner nesta máquina. Para rodar etapas ao mesmo tempo, use start --slots <n> ou inicie runners separados, cada um num terminal novo.",
     "service install deixa um runner rodando como serviço do sistema (launchd no macOS, systemd no Linux).",
     "doctor confere Claude Code, login, git, gh e Node nesta máquina.",
 ].join("\n");
@@ -204,6 +223,10 @@ function parseStart(flags: Flags, home: string, cwd: string): ParsedArgs {
     if (!(Number.isFinite(minFreeGib) && minFreeGib >= 0)) {
         return error("--min-free-disk precisa ser um número de GiB >= 0");
     }
+    const slots = parseSlots(flags);
+    if (slots === null) {
+        return error(slotsError);
+    }
     const repoBase = flags.text("--repo-base") ?? DEFAULT_REPO_BASE;
     const agentCommand = flags.text("--agent-command");
     if (agentCommand !== undefined && !repoBase.startsWith("file://")) {
@@ -227,6 +250,31 @@ function parseStart(flags: Flags, home: string, cwd: string): ParsedArgs {
         permissions: flags.has(SKIP_PERMISSIONS_FLAG)
             ? { mode: "skip" }
             : { mode: "acceptEdits", allow: [] },
+        slots,
+    };
+}
+
+function parseService(
+    flags: Flags,
+    actionName: string | undefined,
+    home: string
+): ParsedArgs {
+    const action = SERVICE_ACTIONS.find((known) => known === actionName);
+    if (action === undefined) {
+        return error(
+            "use service install, service uninstall ou service status"
+        );
+    }
+    const slots = parseSlots(flags);
+    if (slots === null) {
+        return error(slotsError);
+    }
+    return {
+        command: "service",
+        action,
+        home,
+        runner: flags.text("--runner") ?? null,
+        slots,
     };
 }
 
@@ -249,18 +297,7 @@ export function parseArgs(
         return { command: "doctor" };
     }
     if (command === "service") {
-        const action = SERVICE_ACTIONS.find((known) => known === positional[0]);
-        if (action === undefined) {
-            return error(
-                "use service install, service uninstall ou service status"
-            );
-        }
-        return {
-            command: "service",
-            action,
-            home,
-            runner: flags.text("--runner") ?? null,
-        };
+        return parseService(flags, positional[0], home);
     }
     if (command === "version" || command === "--version") {
         return { command: "version" };
@@ -406,6 +443,7 @@ async function start(options: StartOptions): Promise<number> {
     const api = createRunnerApi(config.apiUrl, config.token, fetch, {
         version: runnerVersion(),
         health: monitor.current,
+        slots: options.slots,
     });
     if (options.permissions.mode === "skip") {
         process.stderr.write(
@@ -430,7 +468,7 @@ async function start(options: StartOptions): Promise<number> {
     const onInterrupt = createInterruptHandler({
         onFirst: () => {
             log(
-                "encerrando; uma etapa em andamento vai ser reportada como interrompida (Ctrl+C de novo sai na hora)"
+                "encerrando; as etapas em andamento vão ser reportadas como interrompidas (Ctrl+C de novo sai na hora)"
             );
             controller.abort();
         },
@@ -444,7 +482,7 @@ async function start(options: StartOptions): Promise<number> {
     // the agent, in its own process group, outlives the runner holding the run's token.
     process.on("SIGTERM", onInterrupt);
     log(
-        `buscando trabalho em ${config.apiUrl} a cada ${options.pollIntervalMs / MS_PER_SECOND} s (${IDLE_POLL_MS / MS_PER_SECOND} s depois de ${IDLE_AFTER_MS / MS_PER_SECOND / SECONDS_PER_MINUTE} min sem trabalho)`
+        `buscando trabalho em ${config.apiUrl} com ${options.slots} ${options.slots === 1 ? "vaga" : "vagas"} a cada ${options.pollIntervalMs / MS_PER_SECOND} s (${IDLE_POLL_MS / MS_PER_SECOND} s depois de ${IDLE_AFTER_MS / MS_PER_SECOND / SECONDS_PER_MINUTE} min sem trabalho)`
     );
     const end = await pollForWork({
         apiUrl: config.apiUrl,
@@ -458,6 +496,7 @@ async function start(options: StartOptions): Promise<number> {
         health: monitor,
         log,
         pollIntervalMs: options.pollIntervalMs,
+        slots: options.slots,
         minFreeDiskBytes: options.minFreeDiskBytes,
         signal: controller.signal,
     });
@@ -667,6 +706,7 @@ async function service(options: ServiceOptions): Promise<number> {
                 nodePath: process.execPath,
                 cliPath: path.join(import.meta.dirname, "cli.ts"),
                 pathEnv: process.env.PATH ?? "/usr/bin:/bin",
+                slots: options.slots,
             },
             deps
         )

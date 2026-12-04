@@ -1,6 +1,7 @@
 import {
     type CardActiveRun,
     LEGACY_RUNNER_KINDS,
+    RUNNER_DEFAULT_SLOTS,
     RUNNER_SEEN_WRITE_INTERVAL_MS,
     type RunnerClaimInput,
     type RunnerHealth,
@@ -111,28 +112,35 @@ const LEGACY_REPORT: RunnerClaimInput = {
     version: null,
     kinds: [...LEGACY_RUNNER_KINDS],
     health: null,
+    slots: RUNNER_DEFAULT_SLOTS,
 };
 
 // Both sides come out of the same schema, so the keys are in the same order.
 const sameHealth = (left: RunnerHealth | null, right: RunnerHealth | null) =>
     JSON.stringify(left) === JSON.stringify(right);
 
+const sameIds = (left: readonly string[], right: readonly string[]) =>
+    left.length === right.length &&
+    left.every((id, index) => right[index] === id);
+
 const sameKinds = (left: readonly string[], right: readonly string[]) =>
     left.length === right.length && left.every((kind) => right.includes(kind));
 
-/** The version, kinds and health the runner reports are written only when they change, not on every poll. */
+/** The version, kinds, slots and health the runner reports are written only when they change, not on every poll. */
 function reportPatch(
     stored: RunnerRecord,
     report: RunnerClaimInput
 ): Record<string, unknown> {
     return stored.version === report.version &&
         sameKinds(stored.kinds, report.kinds) &&
-        sameHealth(stored.health, report.health)
+        sameHealth(stored.health, report.health) &&
+        stored.slots === report.slots
         ? {}
         : {
               version: report.version,
               kinds: report.kinds,
               health: report.health,
+              slots: report.slots,
           };
 }
 
@@ -271,7 +279,7 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
                     tokenHash: minted.tokenHash,
                     tokenLast4: minted.tokenLast4,
                     lastSeenAt: now,
-                    currentRunId: null,
+                    currentRunIds: [],
                     createdAt: now,
                     updatedAt: now,
                     deletedAt: null,
@@ -307,7 +315,7 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
             }
             transaction.update(ref, {
                 deletedAt: now,
-                currentRunId: null,
+                currentRunIds: [],
                 updatedAt: now,
             });
             return true;
@@ -359,9 +367,17 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
                     return claiming;
                 }
                 const stored = this.toDTO(credential.runnerId, claiming.data);
-                const reported = reportPatch(stored, report);
+                const active = await this.activeRunIds(transaction, stored);
+                const reported = {
+                    ...reportPatch(stored, report),
+                    ...(sameIds(active, stored.currentRunIds) &&
+                    Array.isArray(claiming.data.currentRunIds)
+                        ? {}
+                        : { currentRunIds: active }),
+                };
                 if (
-                    await this.isUnavailable(transaction, stored, report, now)
+                    active.length >= report.slots ||
+                    runnerHealthBlocksWork(report.health, now)
                 ) {
                     touchInTransaction(transaction, runnerRef, {
                         stored,
@@ -400,12 +416,7 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
                     touchInTransaction(transaction, runnerRef, {
                         stored,
                         now,
-                        extra: {
-                            ...reported,
-                            ...(stored.currentRunId === null
-                                ? {}
-                                : { currentRunId: null }),
-                        },
+                        extra: reported,
                     });
                     return null;
                 }
@@ -421,7 +432,7 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
                 });
                 transaction.update(runnerRef, {
                     ...reported,
-                    currentRunId: run.id,
+                    currentRunIds: [...active, run.id],
                     lastSeenAt: now,
                     updatedAt: now,
                 });
@@ -552,30 +563,18 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
         bumpBoardInTransaction(transaction, this.db, run.boardId, { now });
     }
 
-    /** A runner still on a live run gets nothing: one run at a time is kept here, not only in the CLI. */
-    private async isUnavailable(
-        transaction: Transaction,
-        stored: RunnerRecord,
-        report: RunnerClaimInput,
-        now: Date
-    ): Promise<boolean> {
-        return (
-            (await this.isBusy(transaction, stored)) ||
-            runnerHealthBlocksWork(report.health, now)
-        );
-    }
-
-    private async isBusy(
+    /** The runs this runner holds that are still live; it gets a new one only below its slots. */
+    private async activeRunIds(
         transaction: Transaction,
         stored: RunnerRecord
-    ): Promise<boolean> {
-        if (stored.currentRunId === null) {
-            return false;
+    ): Promise<string[]> {
+        const runs: (RunRecord | null)[] = [];
+        for (const runId of stored.currentRunIds) {
+            runs.push(this.toRun(await transaction.get(this.runRef(runId))));
         }
-        const current = this.toRun(
-            await transaction.get(this.runRef(stored.currentRunId))
-        );
-        return current?.active === true;
+        return runs
+            .filter((run): run is RunRecord => run?.active === true)
+            .map((run) => run.id);
     }
 
     async recordTurns(
@@ -671,9 +670,12 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
                     close: true,
                     now,
                 });
-                if (runnerData?.currentRunId === runId) {
+                const held = runnerData
+                    ? this.toDTO(runner.id, runnerData).currentRunIds
+                    : [];
+                if (held.includes(runId)) {
                     transaction.update(runnerRef, {
-                        currentRunId: null,
+                        currentRunIds: held.filter((id) => id !== runId),
                         updatedAt: now,
                     });
                 }

@@ -602,9 +602,11 @@ O runner é da pessoa, não do board: ele roda o que ela dispara em qualquer boa
 ```bash
 agent-board-runner register <código> --api https://<api>   # o --api fica guardado para os próximos registros
 agent-board-runner start                                    # em cada terminal, roda o próximo runner livre
+agent-board-runner start --slots 2                          # um runner rodando até 2 etapas ao mesmo tempo (1 a 4)
 agent-board-runner list                                     # runners desta máquina e quais estão rodando
 agent-board-runner start --api http://localhost:3002        # só os runners registrados nessa API
 agent-board-runner service install                          # deixa este runner como serviço (launchd/systemd)
+agent-board-runner service install --slots 2                # o serviço roda até 2 etapas ao mesmo tempo
 agent-board-runner doctor                                   # confere Claude Code, login, git, gh e Node
 ```
 
@@ -640,14 +642,17 @@ de usuário só sobe depois do login, a menos que você rode uma vez `loginctl e
 
 Todos os runners de uma máquina ficam na mesma pasta (`--home`, padrão `~/.agent-board-runner`), com uma credencial
 por runner em `runners/`. Cada `register` adiciona um runner, e o nome ganha um número quando o da máquina já está
-em uso (`macbook-2`). Para rodar duas etapas ao mesmo tempo, registre dois runners e abra um `start`
-em cada terminal: o segundo pega o runner que o primeiro não está usando, e um terceiro avisa que todos estão
-ocupados. `--runner <id ou nome>` escolhe um runner específico. Clones, worktrees e logs são compartilhados, e uma
+em uso (`macbook-2`). Para rodar etapas ao mesmo tempo, o caminho mais simples é um runner só com
+`start --slots <n>` (de 1 a 4; o padrão é 1): cada vaga pega o seu trabalho, no seu worktree, e o card de cada uma
+vai até o fim sem esperar o outro. Também dá para registrar mais runners e abrir um `start` em cada terminal: o
+segundo pega o runner que o primeiro não está usando, e um terceiro avisa que todos estão ocupados. As etapas rodam
+em paralelo, o que consome o limite de uso da assinatura do Claude mais rápido. `--runner <id ou nome>` escolhe um runner específico. Clones, worktrees e logs são compartilhados, e uma
 trava por repositório faz o clone e o `git fetch` rodarem um runner por vez. Um runner revogado no board tem a
 credencial apagada da máquina no próximo `start`. A pasta antiga, com um único `config.json`, é convertida sozinha.
 
 Cada linha do terminal leva o id curto do runner, o mesmo que o board mostra ao lado do nome em "Minhas
-credenciais". A etapa em andamento aparece ferramenta a ferramenta: os subagentes vêm recuados, as negações de
+credenciais", e as linhas de uma etapa levam também o card e o id curto da run (`[spec-a · Xk2abc]`), para ler
+várias etapas ao mesmo tempo. A etapa em andamento aparece ferramenta a ferramenta: os subagentes vêm recuados, as negações de
 permissão são marcadas com `✗` e há uma linha de progresso por minuto. O stream completo da sessão fica em
 `<home>/logs/<runId>.jsonl`.
 

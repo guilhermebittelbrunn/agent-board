@@ -28,6 +28,7 @@ import { FormContainer } from "@/shared/components/ui/FormContainer";
 import { Header } from "@/shared/components/ui/Header";
 import { PageHeader } from "@/shared/components/ui/PageHeader";
 import { useListRunners } from "@/shared/hooks/useListRunners";
+import { onlineSlots } from "@/shared/lib/runnerAvailability";
 import { COMMON_ROUTES } from "../../../../../../paths";
 import {
     type BoardsDictionary,
@@ -48,7 +49,7 @@ import {
     toCreateCycleRequest,
 } from "../../../../(validations)/newCycleSchema";
 
-const RUNNERS_FOR_TWO = 2;
+const SLOTS_FOR_TWO = 2;
 
 type NewCycleCopy = BoardsDictionary["cycles"]["new"];
 
@@ -87,11 +88,11 @@ function QueuedNotice({
 function ConcurrencyField({
     newCopy,
     selected,
-    onlineRunners,
+    onlineSlotCount,
 }: {
     newCopy: NewCycleCopy;
     selected: NewCycleFormValues["concurrency"];
-    onlineRunners: number;
+    onlineSlotCount: number;
 }) {
     return (
         <div className="flex flex-col gap-2">
@@ -106,10 +107,10 @@ function ConcurrencyField({
                             : newCopy.concurrency.one,
                 }))}
             />
-            {selected === "2" && onlineRunners < RUNNERS_FOR_TWO ? (
+            {selected === "2" && onlineSlotCount < SLOTS_FOR_TWO ? (
                 <p className="text-pretty text-sm text-warning">
                     {fillMessage(newCopy.concurrency.runnersWarning, {
-                        count: onlineRunners,
+                        count: onlineSlotCount,
                     })}
                 </p>
             ) : null}
@@ -163,7 +164,7 @@ export function NewCycleClient() {
             .sort((left, right) => left.order - right.order);
     }, [cards, cycles]);
     const runningCycle = cycles.find((cycle) => cycle.status === "running");
-    const onlineRunners = runners.filter((runner) => runner.online).length;
+    const onlineSlotCount = onlineSlots(runners);
     const slugs = form.watch("slugs");
     const concurrency = form.watch("concurrency");
 
@@ -277,7 +278,7 @@ export function NewCycleClient() {
                                 />
                                 <ConcurrencyField
                                     newCopy={newCopy}
-                                    onlineRunners={onlineRunners}
+                                    onlineSlotCount={onlineSlotCount}
                                     selected={concurrency}
                                 />
                             </FormContainer>

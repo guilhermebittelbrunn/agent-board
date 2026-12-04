@@ -7,18 +7,14 @@ export const GET = requireSessionApi(async (_req, ctx) => {
     const now = new Date();
     const runners = await runnerRepository.listByUser(ctx.profile.id);
     const runs = await runnerRepository.findRunsByIds(
-        runners
-            .map((runner) => runner.currentRunId)
-            .filter((runId): runId is string => runId !== null)
+        runners.flatMap((runner) => runner.currentRunIds)
     );
     const data = runners
         .sort((left, right) => right.createdAt.localeCompare(left.createdAt))
         .map((runner) =>
             toRunnerDTO(
                 runner,
-                runner.currentRunId === null
-                    ? null
-                    : (runs.get(runner.currentRunId) ?? null),
+                runner.currentRunIds.flatMap((runId) => runs.get(runId) ?? []),
                 now
             )
         );

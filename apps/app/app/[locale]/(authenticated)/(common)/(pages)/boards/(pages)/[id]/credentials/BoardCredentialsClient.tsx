@@ -58,7 +58,7 @@ export function BoardCredentialsClient() {
           ) ?? null)
         : null;
     const waiting = registration !== null && !expired && newRunner === null;
-    const busy = runners.some((runner) => runner.currentRun !== null);
+    const busy = runners.some((runner) => runner.currentRuns.length > 0);
     useEffect(() => {
         setPoll(waiting || busy);
     }, [waiting, busy]);
