@@ -5,7 +5,7 @@ task: -
 spec: runner-parallel-slots
 branch: feat/runner-parallel-slots
 epic: -
-updated: 2026-12-03 20:35
+updated: 2026-12-03 21:44
 ---
 
 # Pipeline: um runner roda mais de uma etapa ao mesmo tempo
@@ -13,7 +13,7 @@ updated: 2026-12-03 20:35
 | etapa   | status  | quando           | artefato        | resumo (1 linha) |
 |---------|---------|------------------|-----------------|------------------|
 | analyze | done    | 2026-12-03 19:47 | analyze/plan.md | `--slots 1..4` no `start` e no `service install`; `claim` conta runs ativos em `currentRunIds` na transação; limpeza de sobras respeita as runs vivas do processo; ocupação em "Minhas credenciais"; ciclo "Até 2" conta vagas |
-| develop | pending | -                | -               | -                |
+| develop | done    | 2026-12-03 21:44 | develop/handoff.md | `--slots` no runner (laço de vagas, espera por branch, log por run), `claim` por `currentRunIds`, UI de ocupação e ciclo por vagas; emulador e ponta a ponta ficam para o `/test` |
 | review  | pending | -                | -               | -                |
 | test    | pending | -                | -               | -                |
 | observe | pending | -                | -               | - (opcional)     |
