@@ -21,7 +21,7 @@ export async function listHeadChecks(
     const statuses = await client
         .listCommitStatuses(repo, sha)
         .catch((error: unknown) => {
-            if (error instanceof GithubApiError) {
+            if (error instanceof GithubApiError && error.kind === "not_found") {
                 return [];
             }
             throw error;
