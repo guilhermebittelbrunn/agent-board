@@ -326,3 +326,6 @@ apps/e2e/.auth/
 # Test stack started by `pnpm stack:up` / `stack:run`
 /firebase.test-stack*.json
 /.test-stack/
+
+# launch video output of the brag-slim skill
+brag-output*/
