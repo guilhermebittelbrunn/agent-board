@@ -1,7 +1,7 @@
 ---
 id: stage-rerun-feedback
 title: O que você pediu ao refazer a etapa chega ao agente
-status: proposed
+status: in-progress
 value: alto
 effort: M
 audience: time
@@ -9,8 +9,8 @@ phase: 2
 area: [packages/kanban-contract, apps/api, apps/app, kit]
 depends_on: []
 contends_on: [packages/kanban-contract/src/agentResults.ts]
-feature: null
-updated: 2026-12-02
+feature: stage-rerun-feedback
+updated: 2026-12-04
 ---
 
 # O que você pediu ao refazer a etapa chega ao agente
@@ -18,8 +18,8 @@ updated: 2026-12-02
 > **Resumo**
 > - **O quê:** ao refazer uma etapa ou devolver o card, a pessoa escreve o que quer diferente, e o agente recebe isso no `get_card`.
 > - **Por quê:** hoje refazer roda com o mesmo contexto; o agente tende a entregar o mesmo plano ou o mesmo código, e o comentário no card não chega a ele.
-> - **Status:** `proposed` · valor alto · esforço M · time
-> - **Próximo passo:** aguardando triagem
+> - **Status:** `in-progress` · valor alto · esforço M · time
+> - **Próximo passo:** `/develop` (plano em `docs/features/stage-rerun-feedback/analyze/plan.md`)
 
 ## Problema
 
