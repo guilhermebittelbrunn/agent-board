@@ -1,7 +1,7 @@
 ---
 id: runner-corrigindo-pipiline-hoje-ja
 title: Runner corrige a pipeline da PR e o card da PR aparece abaixo dos detalhes
-status: proposed
+status: in-progress
 value: alto
 effort: M
 audience: time
@@ -9,7 +9,7 @@ phase: 3
 area: [kit, .claude, apps/api, apps/app, packages/kanban-contract, packages/internationalization]
 depends_on: []
 contends_on: ["apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(pages)/[id]/cards/[slug]/CardDetailClient.tsx", "apps/api/(shared)/lib/pull-request/pull-request-checks.ts", "apps/api/(shared)/lib/github/github-rest-client.ts", packages/kanban-contract/src/pullRequest.ts, kit/apply.mjs]
-feature: null
+feature: runner-corrigindo-pipiline-hoje-ja
 updated: 2026-12-04
 ---
 
@@ -18,8 +18,8 @@ updated: 2026-12-04
 > **Resumo**
 > - **O quê:** quando um check da PR do card falha, o runner lê o log, decide se o erro é corrigível por código, corrige e dá push para a pipeline rodar de novo. Se não for (rate limit de deploy na Vercel, cota, segredo ausente), não mexe na branch, não gasta tentativa e o card espera você com o motivo. O board passa a ler commit status, então a falha de deploy da Vercel aparece no card. Junto, o card da PR fica logo abaixo do bloco "Detalhes" na tela do card.
 > - **Por quê:** o board já dispara uma correção quando o CI fica vermelho, mas nenhum repositório tem o comando que ela roda, então a PR fica parada até alguém ler o log. E um erro que não é de código não deve gastar tentativa nem virar commit inútil.
-> - **Status:** `proposed` · valor alto · esforço M · time. Absorve a fatia 2 da [`pr-checks-autofix`](pr-checks-autofix.md), que vira `superseded` no fechamento desta.
-> - **Próximo passo:** aprovar a spec no board e rodar `/analyze runner-corrigindo-pipiline-hoje-ja`.
+> - **Status:** `in-progress` · valor alto · esforço M · time. Absorve a fatia 2 da [`pr-checks-autofix`](pr-checks-autofix.md), que vira `superseded` no fechamento desta.
+> - **Próximo passo:** `/develop runner-corrigindo-pipiline-hoje-ja` (plano em `docs/features/runner-corrigindo-pipiline-hoje-ja/analyze/plan.md`).
 
 ## Problema
 
