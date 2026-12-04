@@ -6,7 +6,7 @@ export const runnersTranslations = {
         summaryNone: "Nenhum runner online",
         title: "Seus runners",
         description:
-            "Rodam as etapas que você dispara, em qualquer board seu, uma de cada vez.",
+            "Rodam as etapas que você dispara, em qualquer board seu. Cada runner roda quantas etapas ao mesmo tempo tiver de vagas.",
         empty: "Você ainda não registrou nenhum runner.",
         online: "Online",
         offline: "Offline",
