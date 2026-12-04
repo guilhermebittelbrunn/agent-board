@@ -32,6 +32,7 @@ do merge de `feat/ui-ux-polish`, ou na mesma branch, em sequência ([lotes no `A
 |------|-------|-----------|------|-----------------|---------------|
 | [`kit-updates`](features/kit-updates.md) | Kit com versão, atualização e teste de sincronia | dx | 2 | médio · M | nada; falta aprovar |
 | [`cycle-schedule`](features/cycle-schedule.md) | O ciclo começa sozinho à noite. Gate 4 | time | 3 | médio · P | fatia 2 da `cycle-runs`; em produção, um relógio externo |
+| [`stage-executor-choice`](features/stage-executor-choice.md) | Quem dispara escolhe onde a etapa, o ciclo ou a descoberta roda: automático, runner local ou nuvem | time | 2 | médio · G | arquivar a `runner-parallel-slots`, já em `main` pela PR #49; a tarefa direta 22 vem antes ou junto; falta aprovar |
 
 ## Adiadas e substituídas
 
@@ -85,6 +86,9 @@ do merge de `feat/ui-ux-polish`, ou na mesma branch, em sequência ([lotes no `A
    [A53](reference/AUDIT.md#achados-e-pendências).
 21. Texto "Interrompida no runner" sem "Ctrl+C" quando o runner parou por `SIGTERM`, e os comandos do passo 5 com
    formatação de código. Ver [A40 e A41](reference/AUDIT.md#achados-e-pendências).
+22. Run local com os runners ocupados termina `no_runner` depois de 4 minutos, embora o card diga que ela espera vaga.
+   Vem antes da `stage-executor-choice` ou junto dela (decisão de 2026-12-04). Ver
+   [A60](reference/AUDIT.md#achados-e-pendências).
 
 ## Precisam de decisão
 
@@ -162,5 +166,5 @@ foi entregue, então toda spec arquivada precisa de uma linha com link. Detalhes
 
 ## Contadores
 
-`approved` 1 · `proposed` 2 · `in-progress` 2 · `deferred` 3 · `superseded` 1 · entregues 36. Última auditoria:
+`approved` 1 · `proposed` 3 · `in-progress` 2 · `deferred` 3 · `superseded` 1 · entregues 36. Última auditoria:
 2026-12-03 ([`AUDIT.md`](reference/AUDIT.md)).

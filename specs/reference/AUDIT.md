@@ -736,6 +736,16 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
   `worktrees/` de outros boards, nem `~/.claude/.credentials.json`, `~/.config/gh` e `~/.aws`; no Linux, com
   `github.com` liberado, a credencial da assinatura pode sair. Decisões em aberto 1, 2 e 4 do `review.md` da feature.
   Recomendação: uma spec só, antes de ligar o sandbox num board real.
+- **A60 — Run local com os runners ocupados termina `no_runner`.** Desde a `runner-parallel-slots` (PR #49), o card
+  diz que a etapa começa quando um runner terminar (`waitingRunnerBusy`,
+  `packages/internationalization/translations/apps/app/pages/common/boards.ts:838`). A promoção conta o WIP da coluna,
+  não as vagas dos runners (`pickPromotions`, `decide.ts:759`), e `findUnclaimed`
+  (`apps/api/(shared)/lib/runner/runner-claim.ts:102-112`, chamado em `orchestrator.ts:709`) encerra com `no_runner` a
+  run local que ninguém pegou em 4 minutos (`RUNNER_CLAIM_GRACE_MS`, `packages/kanban-contract/src/runner.ts:11` e
+  `:26`), mesmo com o runner online e as vagas cheias. As duas retentativas padrão começam 30 s e 2 min depois
+  (`run.ts:119-126`), e a etapa falha em cerca de 15 minutos. Lido no código em 2026-12-04, sem medição. Afeta o modo
+  automático de hoje, e o aviso de "espera vaga" da `stage-executor-choice` depende da correção. Decisão de 2026-12-04:
+  tarefa direta 22 do `BACKLOG.md`, antes da spec ou junto dela.
 
 ## Entregues
 

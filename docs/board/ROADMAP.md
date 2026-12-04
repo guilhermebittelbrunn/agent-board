@@ -77,6 +77,7 @@ mostra custo; o consumo dessas três, medido no uso da conta do Claude, é o que
 | [`spec-authoring`](../features/spec-authoring/spec.md) | Texto ou anexo vira spec no board, escrita por um agente, com as perguntas no card |
 | [`cycle-runs`](../../specs/features/cycle-runs.md) | Várias specs da Análise à PR sem parar, com as decisões registradas para revisar depois |
 | [`cloud-routines-runner`](../features/cloud-routines-runner/spec.md) | Etapas em tarefas agendadas do Claude Code, com gatilho por API |
+| [`stage-executor-choice`](../../specs/features/stage-executor-choice.md) | Quem dispara uma etapa, um ciclo ou uma descoberta escolhe onde o trabalho roda: automático, runner local ou nuvem, sem desligar os runners |
 
 **G3:** uma feature sai de Tarefas e chega em Aguardando PR com o notebook fechado.
 
