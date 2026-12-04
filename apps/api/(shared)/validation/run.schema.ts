@@ -3,6 +3,7 @@ import {
     boardFlowSettingsSchema,
     type RunnerClaimInput,
     runnerClaimSchema,
+    stageFeedbackSchema,
 } from "@repo/kanban-contract";
 import type {
     TriggerStageRequest,
@@ -18,6 +19,7 @@ const MAX_STAGES = 50;
 
 const triggerStageSchema = z.object({
     stageKey: z.string().regex(STAGE_KEY),
+    feedback: stageFeedbackSchema.optional(),
 });
 
 const stageSettingsSchema = z.object({

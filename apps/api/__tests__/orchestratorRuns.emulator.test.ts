@@ -203,6 +203,45 @@ describe("orchestrator against the Firestore emulator", () => {
         expect(await runsOf(cardId)).toHaveLength(1);
     });
 
+    it("stores the request with the run it starts, and nothing when the trigger is refused", async () => {
+        const board = await createBoard();
+        const cardId = await createCard(board.id, "with-request");
+        const now = new Date("2026-11-26T10:00:00.000Z");
+
+        const started = await triggerStage({
+            board,
+            slug: "with-request",
+            stageKey: "analyze",
+            by: OCTO,
+            feedback: "split in two",
+            now,
+        });
+        const refused = await triggerStage({
+            board,
+            slug: "with-request",
+            stageKey: "analyze",
+            by: OCTO,
+            feedback: "again",
+            now,
+        });
+
+        expect(started.ok).toBe(true);
+        expect(refused).toMatchObject({ ok: false, code: "CARD_RUN_ACTIVE" });
+        const events = await cardEventRepository.listByCard(cardId);
+        expect(events).toHaveLength(1);
+        expect(events[0]).toMatchObject({
+            type: "comment",
+            markdown: "split in two",
+            stageKey: "analyze",
+            runId: started.ok ? started.run.id : "",
+            author: { kind: "person", login: "octo" },
+        });
+        const runs = await runRepository.listByCard(cardId);
+        expect(runs.map((run) => run.id)).toEqual(
+            started.ok ? [started.run.id] : []
+        );
+    });
+
     it("applies a repeated stage result once, creating one next run", async () => {
         const board = await createBoard();
         const cardId = await createCard(board.id, "repeated-result");
