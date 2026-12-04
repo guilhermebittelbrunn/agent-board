@@ -131,6 +131,12 @@ function assertSandboxReady(sandbox: JobSandbox, ctx: JobContext): void {
     }
 }
 
+function assertNotInterrupted(ctx: Pick<JobContext, "signal">): void {
+    if (ctx.signal.aborted) {
+        throw new StepFailed("Interrompida antes de a sessão começar.");
+    }
+}
+
 const RUN_TAG_LENGTH = 6;
 
 /** Every line of a run carries its card and short run id, so stages running at once read apart. */
@@ -657,6 +663,7 @@ export async function runJob(
             throw new StepFailed(ctx.blockedReason);
         }
         assertSandboxReady(sandboxOf(job), ctx);
+        assertNotInterrupted(ctx);
         await reportLeftovers(await sweepLeftoverRuns(paths, liveRuns), ctx);
         await ensurePrivateDir(paths.worktrees);
         await ensurePrivateDir(dirs.runDir);
@@ -672,9 +679,7 @@ export async function runJob(
         });
         await ensurePrivateDir(paths.logs);
         repoDir = await prepareWorktree(job, ctx, dirs.worktreeDir);
-        if (ctx.signal.aborted) {
-            throw new StepFailed("Interrompida antes de a sessão começar.");
-        }
+        assertNotInterrupted(ctx);
         outcome = await runSession(job, ctx, dirs, { repoDir, sessionLog });
     } catch (error) {
         outcome = outcomeOfFailure(error, ctx, ctx.signal.aborted);
