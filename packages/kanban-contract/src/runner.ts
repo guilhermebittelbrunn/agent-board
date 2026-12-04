@@ -167,6 +167,10 @@ export function runnerHealthBlocksWork(
     );
 }
 
+/** How many stages one runner process may run at once; the board enforces it on claim too. */
+export const RUNNER_MAX_SLOTS = 4;
+export const RUNNER_DEFAULT_SLOTS = 1;
+
 /** What a runner sent before it said which kinds of run it knows: only card stages. */
 export const LEGACY_RUNNER_KINDS: readonly RunKind[] = ["card"];
 
@@ -189,11 +193,13 @@ export const runnerClaimSchema = z
             .max(MAX_REPORTED_KINDS)
             .optional(),
         health: runnerHealthSchema.optional().catch(undefined),
+        slots: z.number().int().min(1).max(RUNNER_MAX_SLOTS).optional(),
     })
     .transform((input) => ({
         version: input.version ?? null,
         kinds: [...new Set(input.kinds ?? LEGACY_RUNNER_KINDS)],
         health: input.health ?? null,
+        slots: input.slots ?? RUNNER_DEFAULT_SLOTS,
     }));
 export type RunnerClaimRequest = z.input<typeof runnerClaimSchema>;
 export type RunnerClaimInput = z.infer<typeof runnerClaimSchema>;
