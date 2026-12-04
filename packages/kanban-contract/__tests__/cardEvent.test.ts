@@ -6,6 +6,7 @@ import {
     displayCardState,
     MAX_ANSWER_TEXT,
     resolveAnswers,
+    stageFeedbackSchema,
 } from "../src/cardEvent";
 
 const QUESTIONS: Question[] = [
@@ -165,5 +166,18 @@ describe("displayCardState", () => {
         expect(displayCardState({ state: "failed", pendingAsk: null })).toBe(
             "failed"
         );
+    });
+});
+
+describe("stageFeedbackSchema", () => {
+    it("trims, accepts empty and refuses past the comment limit", () => {
+        expect(stageFeedbackSchema.parse("  split it  ")).toBe("split it");
+        expect(stageFeedbackSchema.parse("   ")).toBe("");
+        expect(
+            stageFeedbackSchema.safeParse("x".repeat(MAX_MARKDOWN)).success
+        ).toBe(true);
+        expect(
+            stageFeedbackSchema.safeParse("x".repeat(MAX_MARKDOWN + 1)).success
+        ).toBe(false);
     });
 });
