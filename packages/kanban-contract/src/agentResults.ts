@@ -64,7 +64,10 @@ export type AgentCardFeedback = {
     request: AgentFeedbackItem | null;
     /** Card comments written after `since`, oldest first. */
     comments: AgentFeedbackItem[];
-    /** When the previous run of this stage ended; `null` when no earlier run bounds the window. */
+    /**
+     * When the previous run of this stage ended (counted from the run a retry or an answer
+     * continues), else the previous run of any stage; `null` when no earlier run bounds the window.
+     */
     since: string | null;
 };
 
