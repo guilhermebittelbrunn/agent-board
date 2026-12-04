@@ -111,6 +111,9 @@ async function ownedByLiveRunner(
     runDir: string,
     liveRuns: ReadonlySet<string>
 ): Promise<boolean> {
+    if (liveRuns.has(path.basename(runDir))) {
+        return true;
+    }
     const pid = await readPid(path.join(runDir, RUNNER_PID_FILE));
     if (pid === null) {
         const info = await stat(runDir).catch(() => null);
@@ -118,10 +121,7 @@ async function ownedByLiveRunner(
             info !== null && Date.now() - info.mtimeMs < MISSING_PID_GRACE_MS
         );
     }
-    if (pid === process.pid) {
-        return liveRuns.has(path.basename(runDir));
-    }
-    return isAlive(pid);
+    return pid !== process.pid && isAlive(pid);
 }
 
 /**
