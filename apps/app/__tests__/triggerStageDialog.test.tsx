@@ -1,5 +1,12 @@
 import { globalTranslations } from "@repo/internationalization/translations/global";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { MAX_MARKDOWN } from "@repo/kanban-contract";
+import {
+    cleanup,
+    fireEvent,
+    render,
+    screen,
+    waitFor,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
     type TriggerRequest,
@@ -71,7 +78,7 @@ describe("TriggerStageDialog", () => {
         ).toBeTruthy();
     });
 
-    it("triggers on confirm and does nothing on cancel", () => {
+    it("triggers on confirm and does nothing on cancel", async () => {
         const { onConfirm, onCancel, request } = draw();
 
         fireEvent.click(
@@ -83,7 +90,7 @@ describe("TriggerStageDialog", () => {
         fireEvent.click(
             screen.getByRole("button", { name: "Disparar Análise" })
         );
-        expect(onConfirm).toHaveBeenCalledWith(request);
+        await waitFor(() => expect(onConfirm).toHaveBeenCalledWith(request));
     });
 
     it("titles a rerun and an approval for what they do", () => {
@@ -111,5 +118,100 @@ describe("TriggerStageDialog", () => {
                 "“Título search” entra em Análise. O agente roda a etapa na branch do card e escreve o resultado no card."
             )
         ).toBeTruthy();
+    });
+
+    it("asks what to change on a rerun and sends the trimmed text", async () => {
+        const request = {
+            card: runCard("search"),
+            stageKey: "analyze",
+            kind: "rerun",
+        } as TriggerRequest;
+        const { onConfirm } = draw({ request });
+
+        fireEvent.change(screen.getByLabelText("O que mudar (opcional)"), {
+            target: { value: "  split in two  " },
+        });
+        fireEvent.click(screen.getByRole("button", { name: "Rodar de novo" }));
+
+        await waitFor(() =>
+            expect(onConfirm).toHaveBeenCalledWith({
+                ...request,
+                feedback: "split in two",
+            })
+        );
+    });
+
+    it("confirms a rerun without text as before", async () => {
+        const request = {
+            card: runCard("search"),
+            stageKey: "analyze",
+            kind: "rerun",
+        } as TriggerRequest;
+        const { onConfirm } = draw({ request });
+
+        fireEvent.click(screen.getByRole("button", { name: "Rodar de novo" }));
+
+        await waitFor(() =>
+            expect(onConfirm).toHaveBeenCalledWith({
+                ...request,
+                feedback: undefined,
+            })
+        );
+    });
+
+    it("shows the field when a card goes back and hides it going forward or from Tasks", () => {
+        const label = "O que mudar (opcional)";
+        draw({
+            request: {
+                card: runCard("search", { stageKey: "review" }),
+                stageKey: "develop",
+                kind: "drag",
+            },
+        });
+        expect(screen.getByLabelText(label)).toBeTruthy();
+
+        cleanup();
+        draw({
+            request: {
+                card: runCard("search", { stageKey: "develop" }),
+                stageKey: "review",
+                kind: "drag",
+            },
+        });
+        expect(screen.queryByLabelText(label)).toBeNull();
+
+        cleanup();
+        draw();
+        expect(screen.queryByLabelText(label)).toBeNull();
+
+        cleanup();
+        draw({
+            request: {
+                card: runCard("search"),
+                stageKey: "develop",
+                kind: "approve",
+            },
+        });
+        expect(screen.queryByLabelText(label)).toBeNull();
+    });
+
+    it("shows the size error on the field and does not confirm", async () => {
+        const { onConfirm } = draw({
+            request: {
+                card: runCard("search"),
+                stageKey: "analyze",
+                kind: "rerun",
+            },
+        });
+
+        fireEvent.change(screen.getByLabelText("O que mudar (opcional)"), {
+            target: { value: "x".repeat(MAX_MARKDOWN + 1) },
+        });
+        fireEvent.click(screen.getByRole("button", { name: "Rodar de novo" }));
+
+        expect(
+            await screen.findByText("O pedido passa de 20000 caracteres.")
+        ).toBeTruthy();
+        expect(onConfirm).not.toHaveBeenCalled();
     });
 });
