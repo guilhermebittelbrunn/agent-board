@@ -20,7 +20,9 @@ Nesta etapa, em resumo:
 
 - Não use `ask`. Quando nada se corrige com código, o fim é `complete_stage` com `needs_input` e o
   `checksReport` do Passo 5: o board devolve a tentativa e o card espera a pessoa.
-- Commit e push na branch do card; o relatório vai para o card com `post_update` e `complete_stage`.
+- Commit e push na branch do card só quando houve correção; o relatório vai para o card com `post_update` e
+  `complete_stage`. Sem nada corrigível, a etapa termina sem commit nem push: é a exceção ao "toda etapa
+  termina com commit e push" da regra, porque um commit qualquer faria a run contar como tentativa.
 <!-- board-mode:end -->
 
 ## Passo 1 — Situar-se
