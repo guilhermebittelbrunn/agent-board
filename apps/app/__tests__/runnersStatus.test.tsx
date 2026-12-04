@@ -17,7 +17,9 @@ vi.mock("next/navigation", () => ({
 const { default: RunnersStatus } = await import(
     "@/shared/components/runners/RunnersStatus"
 );
-const { runnerAvailability } = await import("@/shared/lib/runnerAvailability");
+const { onlineSlots, runnerAvailability } = await import(
+    "@/shared/lib/runnerAvailability"
+);
 
 function runner(id: string, overrides: Partial<RunnerDTO> = {}): RunnerDTO {
     return {
@@ -30,7 +32,8 @@ function runner(id: string, overrides: Partial<RunnerDTO> = {}): RunnerDTO {
         version: "1.4.0",
         kinds: ["card", "discovery"],
         health: null,
-        currentRun: null,
+        slots: 1,
+        currentRuns: [],
         ...overrides,
     };
 }
@@ -59,20 +62,51 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+const BIG_RUNNER_SLOTS = 3;
+
 describe("runnerAvailability", () => {
     it("is free while an online runner has no run", () => {
         expect(
             runnerAvailability([
-                runner("a", { currentRun: BUSY_RUN }),
+                runner("a", { currentRuns: [BUSY_RUN] }),
                 runner("b"),
             ])
         ).toEqual({ online: 2, busy: 1, tone: "free" });
     });
 
+    it("stays free while a runner with two slots has one run", () => {
+        expect(
+            runnerAvailability([
+                runner("a", { slots: 2, currentRuns: [BUSY_RUN] }),
+            ])
+        ).toEqual({ online: 1, busy: 1, tone: "free" });
+    });
+
+    it("is busy once a runner with two slots has two runs", () => {
+        expect(
+            runnerAvailability([
+                runner("a", {
+                    slots: 2,
+                    currentRuns: [BUSY_RUN, { ...BUSY_RUN, slug: "other" }],
+                }),
+            ]).tone
+        ).toBe("busy");
+    });
+
+    it("counts only the slots of online runners", () => {
+        expect(
+            onlineSlots([
+                runner("a", { slots: BIG_RUNNER_SLOTS }),
+                runner("b", { slots: BIG_RUNNER_SLOTS, online: false }),
+                runner("c"),
+            ])
+        ).toBe(BIG_RUNNER_SLOTS + 1);
+    });
+
     it("is busy when every online runner is on a run, ignoring offline ones", () => {
         expect(
             runnerAvailability([
-                runner("a", { currentRun: BUSY_RUN }),
+                runner("a", { currentRuns: [BUSY_RUN] }),
                 runner("b", { online: false }),
             ])
         ).toEqual({ online: 1, busy: 1, tone: "busy" });
@@ -101,7 +135,7 @@ describe("RunnersStatus", () => {
 
     it("names online and busy runners for screen readers, with the free tone", () => {
         givenRunners([
-            runner("a", { currentRun: BUSY_RUN }),
+            runner("a", { currentRuns: [BUSY_RUN] }),
             runner("b"),
             runner("c", { online: false }),
         ]);
@@ -115,14 +149,32 @@ describe("RunnersStatus", () => {
     });
 
     it("turns amber when every online runner is busy", () => {
-        givenRunners([runner("a", { currentRun: BUSY_RUN })]);
+        givenRunners([runner("a", { currentRuns: [BUSY_RUN] })]);
         render(<RunnersStatus />);
 
         expect(trigger().getAttribute("data-runners-tone")).toBe("busy");
     });
 
+    it("lists one link per run of a runner with several slots", () => {
+        givenRunners([
+            runner("a", {
+                slots: 2,
+                currentRuns: [BUSY_RUN, { ...BUSY_RUN, slug: "signup" }],
+            }),
+        ]);
+        render(<RunnersStatus />);
+        fireEvent.click(trigger());
+
+        expect(
+            screen.getByRole("link", { name: "Rodando login · develop" })
+        ).toBeTruthy();
+        expect(
+            screen.getByRole("link", { name: "Rodando signup · develop" })
+        ).toBeTruthy();
+    });
+
     it("lists what each runner is running, with a link to the card", () => {
-        givenRunners([runner("a", { currentRun: BUSY_RUN })]);
+        givenRunners([runner("a", { currentRuns: [BUSY_RUN] })]);
         render(<RunnersStatus />);
         fireEvent.click(trigger());
 

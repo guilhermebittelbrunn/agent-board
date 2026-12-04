@@ -17,7 +17,7 @@ const { state, mutateMock } = vi.hoisted(() => ({
         role: "operator" as BoardRole,
         cards: [] as CardDTO[],
         cycles: [] as CycleDTO[],
-        runners: [] as { online: boolean }[],
+        runners: [] as { online: boolean; slots: number }[],
     },
     mutateMock: vi.fn(),
 }));
@@ -214,17 +214,33 @@ describe("tela Novo ciclo", () => {
         ).toContain("cycle-running");
     });
 
-    it("avisa que duas specs ao mesmo tempo pedem dois runners online", () => {
-        state.runners = [{ online: true }, { online: false }];
+    it("avisa que duas specs ao mesmo tempo pedem duas vagas de runner online", () => {
+        state.runners = [
+            { online: true, slots: 1 },
+            { online: false, slots: 4 },
+        ];
         render(<NewCycleClient />);
 
         fireEvent.click(screen.getByRole("radio", { name: "Até 2" }));
 
         expect(
             screen.getByText(
-                "Duas tarefas ao mesmo tempo precisam de dois runners seus online. Agora você tem 1."
+                "Duas tarefas ao mesmo tempo precisam de duas vagas de runner online: dois runners, ou um iniciado com --slots 2. Agora você tem 1."
             )
         ).toBeTruthy();
+    });
+
+    it("não avisa com um runner online de duas vagas", () => {
+        state.runners = [{ online: true, slots: 2 }];
+        render(<NewCycleClient />);
+
+        fireEvent.click(screen.getByRole("radio", { name: "Até 2" }));
+
+        expect(
+            screen.queryByText((text) =>
+                text.includes("duas vagas de runner online")
+            )
+        ).toBeNull();
     });
 
     it("não mostra o formulário para quem só pode ver o board", () => {
