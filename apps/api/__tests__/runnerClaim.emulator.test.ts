@@ -142,7 +142,7 @@ async function createRunner(userId: string, lastSeenAt = new Date()) {
         tokenHash: STORED_TOKEN_HASH,
         tokenLast4: "abcd",
         lastSeenAt,
-        currentRunId: null,
+        currentRunIds: [],
         createdAt: lastSeenAt,
         updatedAt: lastSeenAt,
         deletedAt: null,
@@ -237,6 +237,47 @@ describe("runner claim against the Firestore emulator", () => {
                 new Date()
             )
         ).toBeNull();
+    });
+
+    it("leaves exactly two of three queued runs with a runner of two slots claiming at once", async () => {
+        const userId = `u-slots-${RUN_ID}`;
+        const runner = await createRunner(userId);
+        const runs = [
+            await triggerAs(userId, "slots-a"),
+            await triggerAs(userId, "slots-b"),
+            await triggerAs(userId, "slots-c"),
+        ].map((triggered) => triggered.run.id);
+        const report = {
+            version: null,
+            kinds: ["card" as const],
+            health: null,
+            slots: 2,
+        };
+
+        const now = new Date();
+        const results = await Promise.all(
+            runs.map(() =>
+                runnerRepository.claimNext(runner, mintRunToken, now, report)
+            )
+        );
+
+        expect(
+            results.filter((result) => result !== null && "token" in result)
+        ).toHaveLength(2);
+        const owners = await Promise.all(
+            runs.map(
+                async (runId) =>
+                    (await db().collection("run").doc(runId).get()).data()
+                        ?.runnerId
+            )
+        );
+        expect(
+            owners.filter((owner) => owner === runner.runnerId)
+        ).toHaveLength(2);
+        const stored = (
+            await db().collection("runner").doc(runner.runnerId).get()
+        ).data();
+        expect(stored?.currentRunIds).toHaveLength(2);
     });
 
     it("refuses a wrong secret and a revoked runner inside the transaction", async () => {

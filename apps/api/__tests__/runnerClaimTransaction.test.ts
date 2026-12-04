@@ -36,7 +36,7 @@ function seedRunner(extra: Record<string, unknown> = {}) {
         tokenHash: STORED_HASH,
         tokenLast4: "abcd",
         lastSeenAt: RECENT,
-        currentRunId: null,
+        currentRunIds: [],
         createdAt: RECENT,
         updatedAt: RECENT,
         deletedAt: null,
@@ -78,6 +78,7 @@ const CURRENT_REPORT = {
     version: "abc1234",
     kinds: ["card" as const, "discovery" as const],
     health: null,
+    slots: 1,
 };
 
 const READY_HEALTH: RunnerHealth = {
@@ -470,5 +471,105 @@ describe("runnerRepository usage hold", () => {
         expect(
             fake.writes.some((write) => write.path === "runner/runnerB")
         ).toBe(false);
+    });
+});
+
+const THREE_SLOTS = 3;
+
+describe("runnerRepository.claimNext with slots", () => {
+    const TWO_SLOTS = { ...CURRENT_REPORT, slots: 2 };
+    const claimedId = (claim: unknown) =>
+        claim !== null && typeof claim === "object" && "run" in claim
+            ? (claim as { run: { id: string } }).run.id
+            : null;
+
+    it("hands a second run to a runner with a free slot and records both", async () => {
+        seedRunner({ currentRunIds: ["held1"], slots: 2 });
+        seedRun("held1", { runnerId: "runnerA" });
+        seedRun("run2");
+
+        const claim = await runnerRepository.claimNext(
+            credential(),
+            mint,
+            NOW,
+            TWO_SLOTS
+        );
+
+        expect(claimedId(claim)).toBe("run2");
+        expect(runnerWrites().at(-1)?.data.currentRunIds).toEqual([
+            "held1",
+            "run2",
+        ]);
+    });
+
+    it("hands nothing over once every slot holds a live run", async () => {
+        seedRunner({ currentRunIds: ["held1", "held2"], slots: 2 });
+        seedRun("held1", { runnerId: "runnerA" });
+        seedRun("held2", { runnerId: "runnerA" });
+        seedRun("run3");
+
+        expect(
+            await runnerRepository.claimNext(credential(), mint, NOW, TWO_SLOTS)
+        ).toBeNull();
+    });
+
+    it("counts a runner that reports no slots as one slot", async () => {
+        seedRunner({ currentRunIds: ["held1"] });
+        seedRun("held1", { runnerId: "runnerA" });
+        seedRun("run2");
+
+        expect(
+            await runnerRepository.claimNext(credential(), mint, NOW)
+        ).toBeNull();
+    });
+
+    it("drops from the list a run that is no longer active", async () => {
+        seedRunner({ currentRunIds: ["old1"], slots: 1 });
+        seedRun("old1", { runnerId: "runnerA", active: false });
+        seedRun("run2");
+
+        const claim = await runnerRepository.claimNext(
+            credential(),
+            mint,
+            NOW,
+            { ...CURRENT_REPORT, slots: 1 }
+        );
+
+        expect(claimedId(claim)).toBe("run2");
+        expect(runnerWrites().at(-1)?.data.currentRunIds).toEqual(["run2"]);
+    });
+
+    it("keeps a legacy document with one active run busy", async () => {
+        seedRunner({ currentRunId: "held1", currentRunIds: undefined });
+        seedRun("held1", { runnerId: "runnerA" });
+        seedRun("run2");
+
+        expect(
+            await runnerRepository.claimNext(
+                credential(),
+                mint,
+                NOW,
+                CURRENT_REPORT
+            )
+        ).toBeNull();
+        expect(runnerWrites().at(-1)?.data.currentRunIds).toEqual(["held1"]);
+    });
+
+    it("writes the slots only when they change", async () => {
+        seedRunner({
+            version: CURRENT_REPORT.version,
+            kinds: CURRENT_REPORT.kinds,
+            slots: 2,
+        });
+
+        await runnerRepository.claimNext(credential(), mint, NOW, TWO_SLOTS);
+        expect(runnerWrites()).toHaveLength(0);
+
+        await runnerRepository.claimNext(credential(), mint, NOW, {
+            ...CURRENT_REPORT,
+            slots: THREE_SLOTS,
+        });
+        expect(runnerWrites()).toHaveLength(1);
+        expect(runnerWrites()[0]?.data.slots).toBe(THREE_SLOTS);
     });
 });
