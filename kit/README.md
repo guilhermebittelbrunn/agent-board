@@ -89,7 +89,7 @@ Só uma etapa pode ter `pullRequest`, e ela tem de ser a última. Um board impor
 existir continua levando o card a Concluído quando a última etapa termina, até alguém acrescentar
 `pullRequest` ao `board.yml` e recarregar o board na tela Configuração.
 
-O App precisa de `Contents: Read and write` (merge e atualização da branch), `Pull requests: Read and write` `Commit statuses: Read-only` e dos eventos `Pull request`, `Pull request review`,
+O App precisa de `Contents: Read and write` (merge e atualização da branch), `Pull requests: Read and write`, `Commit statuses: Read-only` e dos eventos `Pull request`, `Pull request review`,
 `Issue comment`, `Check suite` e `Status` ([`docs/board/ACCESS.md`](../docs/board/ACCESS.md)). Sem a permissão, o
 card mostra o erro e um botão para tentar de novo, e o merge e a atualização respondem `GITHUB_APP_PERMISSION_MISSING`.
 
