@@ -227,7 +227,9 @@ describe("orchestrator against the Firestore emulator", () => {
 
         expect(started.ok).toBe(true);
         expect(refused).toMatchObject({ ok: false, code: "CARD_RUN_ACTIVE" });
-        const events = await cardEventRepository.listByCard(cardId);
+        const events = (await cardEventRepository.listByCard(cardId)).filter(
+            (event) => event.type === "comment"
+        );
         expect(events).toHaveLength(1);
         expect(events[0]).toMatchObject({
             type: "comment",

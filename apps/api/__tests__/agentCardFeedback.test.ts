@@ -103,6 +103,28 @@ describe("feedbackOf", () => {
         }
     );
 
+    it("carries the request through a retry of an answer of a rerun", () => {
+        const origin = run("r1", {
+            queued: T.h7,
+            finishedAt: T.h8,
+            trigger: "rerun",
+        });
+        const answered = run("r2", {
+            queued: T.h8,
+            finishedAt: T.h9,
+            trigger: "answer",
+        });
+        const retried = run("r3", { queued: T.h10, trigger: "retry" });
+
+        const feedback = feedbackOf({
+            run: retried,
+            runs: [origin, answered, retried],
+            events: [comment("ask", T.h7, "r1")],
+        });
+
+        expect(feedback.request?.eventId).toBe("ask");
+    });
+
     it("does not carry the request over a run started by a person", () => {
         const first = run("r1", { queued: T.h8, finishedAt: T.h9 });
         const current = run("r2", { queued: T.h10, trigger: "rerun" });
