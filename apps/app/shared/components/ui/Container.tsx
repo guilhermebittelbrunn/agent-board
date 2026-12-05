@@ -147,17 +147,15 @@ export const Container = ({
     };
 
     return (
-        <div
-            className={cn(
-                PAGE_BODY_CLASS,
-                width === "narrow" && PAGE_NARROW_CLASS,
-                className
-            )}
-        >
+        <div className={cn(PAGE_BODY_CLASS, className)}>
             {header ? (
                 <div className={PAGE_HEADER_SPACING_CLASS}>{header}</div>
             ) : null}
-            {renderBody()}
+            {width === "narrow" ? (
+                <div className={PAGE_NARROW_CLASS}>{renderBody()}</div>
+            ) : (
+                renderBody()
+            )}
         </div>
     );
 };

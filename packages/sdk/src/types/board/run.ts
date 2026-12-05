@@ -1,7 +1,9 @@
 import type {
+    BoardColumnColors,
     CardActiveRun,
     CardLastRun,
     RunEndReason,
+    RunSessionEvent,
     RunStatus,
     RunTrigger,
     StageConfig,
@@ -35,6 +37,8 @@ export type RunDTO = {
     startedAt: string | null;
     deadlineAt: string | null;
     finishedAt: string | null;
+    /** Whether the runner opened the session in the Claude Code sandbox; `null` when it did not say. */
+    sandboxed: boolean | null;
 };
 
 export type TriggerStageRequest = { stageKey: string; feedback?: string };
@@ -46,4 +50,44 @@ export type BoardStageSettingDTO = {
     approvalGate: boolean;
 };
 export type BoardStageSettingsDTO = Record<string, BoardStageSettingDTO>;
-export type UpdateBoardStageSettingsRequest = { stages: BoardStageSettingsDTO };
+export type BoardColumnColorsDTO = BoardColumnColors;
+/** `colors` absent keeps the stored colors; present replaces the whole map. */
+export type UpdateBoardStageSettingsRequest = {
+    stages: BoardStageSettingsDTO;
+    colors?: BoardColumnColorsDTO;
+};
+
+export type RunSessionEventDTO = RunSessionEvent;
+
+export type CardRunDTO = {
+    id: string;
+    stageKey: string;
+    command: string;
+    trigger: RunTrigger;
+    /** 1 on the first run of a stage; each `retry` run adds one. */
+    attempt: number;
+    executor: StageExecutorKind | null;
+    status: RunStatus;
+    outcome: StageOutcome | null;
+    endReason: RunEndReason | null;
+    runnerName: string | null;
+    runnerShortId: string | null;
+    queuedAt: string;
+    startedAt: string | null;
+    finishedAt: string | null;
+    /** `null` until the run finishes. */
+    durationMs: number | null;
+    turns: number | null;
+};
+
+export type RunSessionDTO = {
+    runId: string;
+    /** `false` when no session document exists for the run. */
+    recorded: boolean;
+    events: RunSessionEventDTO[];
+    truncated: boolean;
+    droppedCount: number;
+    /** The runner already sent the end of the run. */
+    closed: boolean;
+    expiresAt: string | null;
+};

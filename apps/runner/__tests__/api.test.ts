@@ -1,5 +1,7 @@
 import {
     RUN_KINDS as BOARD_RUN_KINDS,
+    RUNNER_MAX_SLOTS,
+    type RunnerHealth,
     runnerClaimSchema,
 } from "@repo/kanban-contract";
 import { describe, expect, it } from "vitest";
@@ -14,8 +16,21 @@ describe("claimRequest", () => {
         expect(claimRequest("abc1234")).toEqual({
             version: "abc1234",
             kinds: [...BOARD_RUN_KINDS],
+            slots: 1,
         });
-        expect(claimRequest(null)).toEqual({ kinds: [...BOARD_RUN_KINDS] });
+        expect(claimRequest(null)).toEqual({
+            kinds: [...BOARD_RUN_KINDS],
+            slots: 1,
+        });
+    });
+
+    it("tells the board how many slots the runner has", () => {
+        const slots = RUNNER_MAX_SLOTS - 1;
+        expect(claimRequest(null, null, slots).slots).toBe(slots);
+        expect(
+            runnerClaimSchema.parse(claimRequest(null, null, RUNNER_MAX_SLOTS))
+                .slots
+        ).toBe(RUNNER_MAX_SLOTS);
     });
 
     it("cuts a version longer than the board accepts instead of having the claim refused", () => {
@@ -26,7 +41,51 @@ describe("claimRequest", () => {
     });
 });
 
+const readyHealth = (): RunnerHealth => ({
+    claude: { installed: true, version: "2.1.321 (Claude Code)" },
+    login: { status: "valid", kind: "long_lived_token", expiresAt: null },
+    git: { installed: true, version: "git version 2.47.1" },
+    gh: { installed: true, authenticated: true },
+    node: { version: "v22.12.0" },
+});
+
+describe("claimRequest health", () => {
+    it("carries the health report when there is one and omits it otherwise", () => {
+        const health = readyHealth();
+        expect(claimRequest("abc1234", health).health).toEqual(health);
+        expect(claimRequest("abc1234", null)).not.toHaveProperty("health");
+        expect(
+            runnerClaimSchema.parse(claimRequest(null, health)).health
+        ).toEqual(health);
+    });
+});
+
 describe("createRunnerApi", () => {
+    it("sends the health the monitor holds at the moment of each claim", async () => {
+        const bodies: Record<string, unknown>[] = [];
+        const fakeFetch = ((_url: string, init?: RequestInit) => {
+            bodies.push(JSON.parse(String(init?.body)));
+            return Promise.resolve(
+                new Response(JSON.stringify({ data: { job: null } }), {
+                    status: 200,
+                })
+            );
+        }) as typeof fetch;
+        let current: RunnerHealth | null = null;
+        const api = createRunnerApi(
+            "http://localhost:3002",
+            "kbl_token",
+            fakeFetch,
+            { version: null, health: () => current }
+        );
+        await api.claim();
+        current = readyHealth();
+        await api.claim();
+
+        expect(bodies[0]).not.toHaveProperty("health");
+        expect(bodies[1]?.health).toEqual(readyHealth());
+    });
+
     it("sends the version and kinds on every claim", async () => {
         const bodies: unknown[] = [];
         const fakeFetch = ((_url: string, init?: RequestInit) => {
@@ -42,14 +101,78 @@ describe("createRunnerApi", () => {
             "http://localhost:3002",
             "kbl_token",
             fakeFetch,
-            "abc1234"
+            { version: "abc1234", health: () => null }
         );
         await api.claim();
         await api.claim();
 
         expect(bodies).toEqual([
-            { version: "abc1234", kinds: ["card", "discovery"] },
-            { version: "abc1234", kinds: ["card", "discovery"] },
+            { version: "abc1234", kinds: ["card", "discovery"], slots: 1 },
+            { version: "abc1234", kinds: ["card", "discovery"], slots: 1 },
         ]);
+    });
+
+    it("sends the slots the runner was started with", async () => {
+        const bodies: unknown[] = [];
+        const fakeFetch = ((_url: string, init?: RequestInit) => {
+            bodies.push(JSON.parse(String(init?.body)));
+            return Promise.resolve(
+                new Response(JSON.stringify({ data: { job: null } }), {
+                    status: 200,
+                })
+            );
+        }) as typeof fetch;
+
+        const api = createRunnerApi(
+            "http://localhost:3002",
+            "kbl_token",
+            fakeFetch,
+            { version: null, health: () => null, slots: 3 }
+        );
+        await api.claim();
+
+        expect(bodies[0]).toMatchObject({ slots: 3 });
+    });
+});
+
+describe("createRunnerApi heartbeat", () => {
+    it("sends the session only when there is a batch", async () => {
+        const bodies: unknown[] = [];
+        const fakeFetch = ((_url: string, init?: RequestInit) => {
+            bodies.push(JSON.parse(String(init?.body)));
+            return Promise.resolve(
+                new Response(
+                    JSON.stringify({ data: { active: true, sessionSeq: 1 } }),
+                    { status: 200 }
+                )
+            );
+        }) as typeof fetch;
+        const api = createRunnerApi(
+            "http://localhost:3002",
+            "kbl_token",
+            fakeFetch,
+            { version: null, health: () => null }
+        );
+        const batch = {
+            events: [
+                {
+                    seq: 1,
+                    at: "2026-12-03T13:20:05.120Z",
+                    kind: "text" as const,
+                    text: "ok",
+                },
+            ],
+        };
+
+        await api.heartbeat("run1", 0);
+        await api.heartbeat("run1", 1, null);
+        const answer = await api.heartbeat("run1", 2, batch);
+
+        expect(bodies).toEqual([
+            { turns: 0 },
+            { turns: 1 },
+            { turns: 2, session: batch },
+        ]);
+        expect(answer.sessionSeq).toBe(1);
     });
 });

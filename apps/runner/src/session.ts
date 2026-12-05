@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import type { RunnerJob } from "@repo/kanban-contract";
 import type { HookConfig } from "./protected-branch-hook.ts";
+import { readDenyRules } from "./sandbox.ts";
 
 const TRAILING_SLASH = /\/$/;
 const HOOK_TIMEOUT_SECONDS = 10;
@@ -39,6 +40,12 @@ export function buildPrompt(job: RunnerJob): string {
 
 const GIT_WRITE_TOOLS = ["Bash(git commit:*)", "Bash(git push:*)"];
 const WEB_TOOLS = ["WebSearch", "WebFetch"];
+// `gh api` stays out: it takes `-X POST` and would write to the repository with the person's token.
+const GH_READ_TOOLS = [
+    "Bash(gh run view:*)",
+    "Bash(gh run list:*)",
+    "Bash(gh pr checks:*)",
+];
 
 /**
  * What board mode needs whatever the repository allows: the tools of the `kanban` server the
@@ -63,6 +70,7 @@ export function boardModeTools(
         "Bash(git push)",
         `Bash(git push origin ${job.branch})`,
         `Bash(git push -u origin ${job.branch})`,
+        ...GH_READ_TOOLS,
         ...baseMergeTools(base),
     ];
 }
@@ -83,19 +91,22 @@ function baseMergeTools(base: string): string[] {
 }
 
 /**
- * A discovery reads the repository and reports through `propose_spec`: it never commits, and
- * it only searches the web when the person asked for it and the board allows it. A denial
- * holds in every permission mode, `--dangerously-skip-permissions` included.
+ * No session reads the runner's secrets with the Read tool. A discovery reads the repository
+ * and reports through `propose_spec`: it never commits, and it only searches the web when the
+ * person asked for it and the board allows it. A denial holds in every permission mode,
+ * `--dangerously-skip-permissions` included.
  */
 export function deniedTools(
-    job: Pick<RunnerJob, "kind" | "discovery">
+    job: Pick<RunnerJob, "kind" | "discovery">,
+    home: string
 ): string[] {
+    const reads = readDenyRules(home);
     if (job.kind !== "discovery") {
-        return [];
+        return reads;
     }
     return job.discovery?.webSearch
-        ? GIT_WRITE_TOOLS
-        : [...GIT_WRITE_TOOLS, ...WEB_TOOLS];
+        ? [...reads, ...GIT_WRITE_TOOLS]
+        : [...reads, ...GIT_WRITE_TOOLS, ...WEB_TOOLS];
 }
 
 /**
@@ -106,11 +117,14 @@ export function deniedTools(
 export const FOREGROUND_SUBAGENTS_PROMPT =
     "Esta sessão roda sem ninguém no teclado e termina quando você encerra o turno. Ao usar a ferramenta Agent, passe sempre run_in_background: false e espere o resultado no mesmo turno; nunca encerre o turno aguardando um subagent ou um comando em segundo plano.";
 
+/** The `--settings` file of the session and the runner's home, whose secrets the session may not read. */
+export type SessionFiles = { settingsPath: string; runnerHome: string };
+
 export function buildAgentArgs(
     job: RunnerJob,
     mcpConfigPath: string,
     permissions: AgentPermissions,
-    settingsPath: string
+    { settingsPath, runnerHome }: SessionFiles
 ): string[] {
     const args = [
         "-p",
@@ -131,9 +145,8 @@ export function buildAgentArgs(
         "--settings",
         settingsPath,
     ];
-    const denied = deniedTools(job);
     // `--disallowedTools` takes every argument after it, so it comes before the next flag.
-    const denial = denied.length === 0 ? [] : ["--disallowedTools", ...denied];
+    const denial = ["--disallowedTools", ...deniedTools(job, runnerHome)];
     if (permissions.mode === "skip") {
         return [...args, ...denial, "--dangerously-skip-permissions"];
     }
@@ -303,10 +316,15 @@ export function protectedBranchHookCommand(
 /**
  * Hooks from `--settings` add to the repository's own hooks and their deny holds with
  * `--dangerously-skip-permissions`. A repository's `disableAllHooks: true` would also switch
- * this one off, so the session's settings turn hooks back on.
+ * this one off, so the session's settings turn hooks back on. `--settings` also ranks above the
+ * repository's settings, so its `sandbox` block cannot be turned off from the repository.
  */
-export function hookSettings(hookCommand: string): object {
+export function sessionSettings(
+    hookCommand: string,
+    sandbox: object | null
+): object {
     return {
+        ...(sandbox === null ? {} : { sandbox }),
         disableAllHooks: false,
         hooks: {
             PreToolUse: [

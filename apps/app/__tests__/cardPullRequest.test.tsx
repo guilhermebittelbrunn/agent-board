@@ -12,6 +12,11 @@ import { CardPullRequest } from "@/app/[locale]/(authenticated)/(common)/(pages)
 import { cardRunReason } from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/cardRunReason";
 import { runCard } from "./runCardFixtures";
 
+vi.mock(
+    "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(hooks)/useBoardDispatchPause",
+    () => ({ useBoardDispatchPause: () => null })
+);
+
 const { mutateMock, pending, actions } = vi.hoisted(() => {
     const action = () => ({ mutate: vi.fn(), isPending: false });
     return {
@@ -42,6 +47,7 @@ vi.mock(
 
 vi.mock("@/shared/lib/formatDisplayDateTime", () => ({
     useFormatDisplayDateTime: () => (value: string) => `em-${value}`,
+    useFormatDisplayTime: () => (value: string) => `as-${value}`,
 }));
 
 const PULL_REQUEST_LINE = /PR #12/;
@@ -202,6 +208,37 @@ describe("CardPullRequest", () => {
         expect(
             screen.getByText("Comentário novo esperando o /mediate")
         ).toBeTruthy();
+    });
+
+    it("lists a status and a suite of the same name apart, with the unfinished status in progress", () => {
+        const error = vi.spyOn(console, "error");
+        const check = (extra: object) => ({
+            app: "vercel",
+            name: "Vercel",
+            conclusion: "success",
+            headSha: "sha",
+            at: "2026-11-27T10:00:00.000Z",
+            ...extra,
+        });
+        draw(
+            prCard({
+                pullRequest: pullRequest({
+                    checks: [
+                        check({}),
+                        check({
+                            conclusion: "in_progress",
+                            source: "status",
+                            description: null,
+                        }),
+                    ],
+                }),
+            })
+        );
+
+        expect(screen.getAllByText("Vercel")).toHaveLength(2);
+        expect(screen.getByText("Em andamento")).toBeTruthy();
+        expect(error).not.toHaveBeenCalled();
+        error.mockRestore();
     });
 
     it("shows who merged and who closed without merge", () => {
@@ -602,7 +639,7 @@ describe("BoardCardItem pull request line", () => {
 });
 
 describe("cardRunReason on the pull request stage", () => {
-    it("says the card waits for the merge after its command succeeded", () => {
+    it("leaves the open pull request to the turn badge, without a loose line", () => {
         const card = prCard({
             pullRequest: pullRequest(),
             lastRun: {
@@ -616,15 +653,6 @@ describe("cardRunReason on the pull request stage", () => {
             },
         });
 
-        expect(cardRunReason(card, PR_CONFIG, boardsDictionary)).toBe(
-            "Aguardando o merge"
-        );
-        expect(
-            cardRunReason(
-                { ...card, pullRequest: null },
-                PR_CONFIG,
-                boardsDictionary
-            )
-        ).toBeNull();
+        expect(cardRunReason(card, PR_CONFIG, boardsDictionary)).toBeNull();
     });
 });

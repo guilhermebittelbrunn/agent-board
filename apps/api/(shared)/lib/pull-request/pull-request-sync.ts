@@ -31,6 +31,7 @@ import { boardMemberRepository } from "@/(shared)/repositories/board-member.repo
 import { cardRepository } from "@/(shared)/repositories/card.repository";
 import { recordPullRequestClosed } from "./pull-request-closure";
 import { appendBoardUpdate, pullRequestEventText } from "./pull-request-events";
+import { listHeadChecks } from "./pull-request-head-checks";
 
 type Board = Pick<
     BoardDTO,
@@ -73,7 +74,7 @@ async function readSnapshot(
             ? await client.compareBehindBy(repo, remote.baseRef, remote.headSha)
             : null;
     const checks = open
-        ? await client.listCheckSuites(repo, remote.headSha)
+        ? await listHeadChecks(client, repo, remote.headSha)
         : null;
     return {
         state: remote.state,

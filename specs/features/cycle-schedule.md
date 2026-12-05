@@ -7,10 +7,10 @@ effort: P
 audience: time
 phase: 3
 area: [apps/api, apps/app]
-depends_on: [cycle-runs, execution-credentials]
+depends_on: [cycle-controls, execution-credentials]
 contends_on: []
 feature: null
-updated: 2026-11-29
+updated: 2026-12-04
 ---
 
 # Agenda de ciclos
@@ -19,7 +19,7 @@ updated: 2026-11-29
 > - **O quê:** o board inicia um ciclo sozinho, em dias e horário definidos, com as primeiras specs de Tarefas.
 > - **Por quê:** features prontas para revisar de manhã, sem alguém precisar iniciar o ciclo à noite.
 > - **Status:** `proposed` · valor médio · esforço P · time
-> - **Próximo passo:** aprovar; espera a fatia 2 da `cycle-runs` (a `execution-credentials` já está em `main`)
+> - **Próximo passo:** aprovar; espera a [`cycle-controls`](cycle-controls.md), a fatia 2 do ciclo (a `execution-credentials` já está em `main`). Em produção, o horário depende de um relógio externo (ver "Riscos").
 
 ## Problema
 
@@ -28,8 +28,10 @@ o board precisa disparar o ciclo sozinho, na ordem do board e respeitando os lim
 
 ## O que já existe no repo
 
-- Spec `cycle-runs` — ciclo com várias specs, opções e fila.
+- Spec [`cycle-runs`](../../docs/features/cycle-runs/spec.md), entregue: ciclo com várias specs, opções e fila.
+- Spec [`cycle-controls`](cycle-controls.md): pausar e retomar o ciclo e revisar as decisões, que a agenda pressupõe.
 - Spec `execution-credentials` — credencial de cada membro.
+- Spec [`cloud-routines-runner`](../../docs/features/cloud-routines-runner/spec.md), entregue: etapas numa tarefa agendada do Claude Code, o que deixa o ciclo noturno rodar com o computador desligado.
 - **Lacuna:** agenda por board e a escolha da credencial quando ninguém está disparando na hora.
 
 ## Referências
@@ -68,6 +70,14 @@ o board precisa disparar o ciclo sozinho, na ordem do board e respeitando os lim
 
 - A credencial de quem ligou a agenda só pode rodar o que essa pessoa disparou: para a regra de uso
   próprio, quem ligou a agenda é quem disparou. Se ela perder o papel no board, a agenda desliga.
+- A API não tem worker: o que depende do relógio roda no começo das leituras do board
+  (`apps/api/(shared)/lib/orchestrator/orchestrator.ts:712`). Sem ninguém com o board aberto à noite, a agenda precisa
+  de um disparo externo. O `docs/PRE-PRODUCTION.md` lista as opções (Vercel Pro, função agendada no Firebase Blaze ou
+  agendador externo chamando uma rota protegida por segredo). Pela mesma fonte, o cron do plano Hobby da Vercel roda
+  no máximo uma vez por dia, com precisão de ±59 minutos (Vercel, consultado em 2026-11-26): pode bastar para uma
+  agenda só noturna se uma rota diária iniciar todos os ciclos vencidos, mas não para horários diferentes por board.
+  O `/analyze` decide; a rota e a lógica de vencimento dão para construir e testar no emulador, com relógio injetado,
+  sem serviço pago.
 
 ## Sinais de pronto
 

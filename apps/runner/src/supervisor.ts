@@ -3,6 +3,7 @@ import { createWriteStream } from "node:fs";
 import { createInterface } from "node:readline";
 import type { RunnerExit } from "@repo/kanban-contract";
 import { createTurnCounter, readStreamLine } from "./turns.ts";
+import type { UsageLimit } from "./usage-limit.ts";
 
 export type HeartbeatAnswer = { active: boolean } | { revoked: true };
 
@@ -13,6 +14,10 @@ export type SupervisorResult = {
     durationMs: number;
     exitCode: number | null;
     costUsd: number | null;
+    /** What the CLI said when the subscription's allowance ran out; `null` otherwise. */
+    usageLimit: UsageLimit | null;
+    /** Why the session log could not be written (`ENOSPC` on a full disk); `null` otherwise. */
+    logFailure: string | null;
 };
 
 export type SupervisorInput = {
@@ -53,6 +58,34 @@ export function killAgentsNow(): void {
 }
 
 /**
+ * How the session ended. A usage limit the CLI wrote as a message, with a failing exit code
+ * and no result line to say so, still ends as `usage_limited`.
+ */
+function closingOf(input: {
+    reason: RunnerExit | null;
+    sessionLimit: UsageLimit | null;
+    exitCode: number | null;
+    failed: boolean;
+}): { exit: RunnerExit; usageLimit: UsageLimit | null } {
+    const { reason, sessionLimit } = input;
+    const endedWithLimit =
+        reason === null &&
+        sessionLimit !== null &&
+        input.exitCode !== null &&
+        input.exitCode !== 0;
+    if (reason !== null) {
+        return {
+            exit: reason,
+            usageLimit: reason === "usage_limited" ? sessionLimit : null,
+        };
+    }
+    if (endedWithLimit) {
+        return { exit: "usage_limited", usageLimit: sessionLimit };
+    }
+    return { exit: input.failed ? "error" : "exited", usageLimit: null };
+}
+
+/**
  * Runs the agent and stops it for the first reason that comes: too many turns, a stop or
  * revocation seen on the heartbeat, the stage deadline, or Ctrl+C. The child gets its own
  * process group so the tools it started die with it.
@@ -77,6 +110,8 @@ export function superviseAgent(
 
     let reason: RunnerExit | null = null;
     let costUsd: number | null = null;
+    let sessionLimit: UsageLimit | null = null;
+    let logFailure: string | null = null;
     let killTimer: NodeJS.Timeout | null = null;
 
     const signalGroup = (name: NodeJS.Signals) => {
@@ -103,6 +138,13 @@ export function superviseAgent(
         killTimer.unref();
     };
 
+    // Without a listener, a failed write (a full disk) throws out of the runner and leaves the
+    // detached agent running unsupervised. Every write the session makes next fails the same way.
+    log.on("error", (error: NodeJS.ErrnoException) => {
+        logFailure ??= error.code ?? error.message;
+        stop("error");
+    });
+
     const lines = createInterface({ input: child.stdout });
     lines.on("line", (line) => {
         log.write(`${line}\n`);
@@ -111,10 +153,17 @@ export function superviseAgent(
         input.onLine?.(line);
         const event =
             reason === null ? counter.observe(line) : readStreamLine(line);
+        if (event?.kind === "assistant" && event.usageLimit !== null) {
+            sessionLimit = event.usageLimit;
+        }
         if (event?.kind === "result") {
             costUsd = event.costUsd;
             if (event.maxTurnsReached) {
                 reason ??= "turn_limit";
+            }
+            if (event.usageLimit !== null) {
+                sessionLimit = event.usageLimit;
+                reason ??= "usage_limited";
             }
         }
         if (counter.turns > input.maxTurns) {
@@ -166,13 +215,21 @@ export function superviseAgent(
             }
             input.signal.removeEventListener("abort", onAbort);
             log.end();
+            const closing = closingOf({
+                reason,
+                sessionLimit,
+                exitCode,
+                failed,
+            });
             resolve({
-                exit: reason ?? (failed ? "error" : "exited"),
+                exit: closing.exit,
                 turns: counter.turns,
                 sessionId: counter.sessionId,
                 durationMs: Date.now() - startedAt,
                 exitCode,
                 costUsd,
+                usageLimit: closing.usageLimit,
+                logFailure,
             });
         };
         child.on("error", () => finish(null, true));

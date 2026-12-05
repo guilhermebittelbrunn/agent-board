@@ -18,7 +18,7 @@ import {
     findStageConfig,
     resolveBranchName,
 } from "@repo/kanban-contract";
-import type { BoardViewDTO, CardDTO } from "@repo/sdk/src/types";
+import type { BoardViewDTO, CardDTO, CycleDTO } from "@repo/sdk/src/types";
 import { useEffect, useMemo } from "react";
 import { useForm } from "react-hook-form";
 import {
@@ -26,6 +26,7 @@ import {
     type StageFeedbackFormValues,
 } from "../(validations)/cardEventSchemas";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
+import { cardCycleMark, pendingCycleBySlug } from "./cardCycleMark";
 import { stageColumnName } from "./stageColumnName";
 import { acceptsStageFeedback } from "./stageFeedback";
 
@@ -43,6 +44,8 @@ type TriggerStageDialogProps = {
     board: Pick<BoardViewDTO, "config" | "executor" | "stageSettings">;
     /** Every card of the board, to tell whether the column is at its limit. */
     cards: readonly CardDTO[];
+    /** The board's cycles, to warn when the card waits in the queue of one. */
+    cycles?: readonly CycleDTO[];
     isPending: boolean;
     boardsDictionary: BoardsDictionary;
     onConfirm: (request: TriggerRequest) => void;
@@ -164,11 +167,35 @@ function useStageFeedbackForm() {
     });
 }
 
+function CycleQueueNotice({
+    request,
+    cycles,
+    message,
+}: {
+    request: TriggerRequest | null;
+    cycles: readonly CycleDTO[] | undefined;
+    message: string;
+}) {
+    const isPending =
+        request !== null &&
+        cardCycleMark(request.card, pendingCycleBySlug(cycles ?? []))
+            ?.pending === true;
+    if (!isPending) {
+        return null;
+    }
+    return (
+        <p className="text-pretty rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-sm">
+            {message}
+        </p>
+    );
+}
+
 /** Confirms a stage run before it starts, showing what the agent will run and where. */
 export function TriggerStageDialog({
     request,
     board,
     cards,
+    cycles,
     isPending,
     boardsDictionary,
     onConfirm,
@@ -242,7 +269,10 @@ export function TriggerStageDialog({
             }}
             open={request !== null}
         >
-            <DialogContent onCloseAutoFocus={onCloseAutoFocus}>
+            <DialogContent
+                className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
+                onCloseAutoFocus={onCloseAutoFocus}
+            >
                 <DialogHeader>
                     <DialogTitle>{fillMessage(title, { column })}</DialogTitle>
                     <DialogDescription>{description}</DialogDescription>
@@ -281,6 +311,11 @@ export function TriggerStageDialog({
                     }
                     wipLimit={wipLimit}
                 />
+                <CycleQueueNotice
+                    cycles={cycles}
+                    message={triggerCopy.cyclePending}
+                    request={request}
+                />
                 <Form {...form}>
                     <form
                         className="flex flex-col gap-4"
@@ -289,6 +324,7 @@ export function TriggerStageDialog({
                     >
                         {withFeedback ? (
                             <HookFormTextarea<StageFeedbackFormValues>
+                                className="max-h-40 overflow-y-auto"
                                 hint={triggerCopy.feedbackDescription}
                                 id="trigger-stage-feedback"
                                 label={triggerCopy.feedbackLabel}

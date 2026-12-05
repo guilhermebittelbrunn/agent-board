@@ -1,6 +1,6 @@
 # Plano: backlog-approval
 
-Spec de origem: [`specs/features/backlog-approval.md`](../../../../specs/features/backlog-approval.md) (`approved`,
+Spec de origem: [`specs/features/backlog-approval.md`](../spec.md) (`approved`,
 valor alto, esforço M). Dependências entregues: `card-backlog` e `spec-authoring`.
 
 ## Etapa 1: análise

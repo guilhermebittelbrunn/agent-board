@@ -6,6 +6,7 @@ import {
     type AgentCardView,
     type AgentFeedbackItem,
     displayCardState,
+    failedChecks,
     type RunTrigger,
 } from "@repo/kanban-contract";
 import { specBody } from "@repo/kanban-contract/spec-frontmatter";
@@ -272,6 +273,27 @@ export async function buildAgentCardView(input: {
                       url: card.pullRequest.url,
                       draft: card.pullRequest.draft,
                       state: card.pullRequest.state,
+                      headSha: card.pullRequest.headSha,
+                      failedChecks: failedChecks(
+                          card.pullRequest.checks,
+                          card.pullRequest.headSha
+                      ).map(
+                          ({
+                              app,
+                              name,
+                              conclusion,
+                              headSha,
+                              source,
+                              description,
+                          }) => ({
+                              app,
+                              name,
+                              conclusion,
+                              headSha,
+                              source: source ?? "suite",
+                              description: description ?? null,
+                          })
+                      ),
                   },
     };
 }

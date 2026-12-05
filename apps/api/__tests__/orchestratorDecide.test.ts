@@ -101,8 +101,10 @@ const run = (overrides: Partial<RunRecord> = {}): RunRecord => ({
     turns: null,
     lastHeartbeatAt: null,
     runnerId: null,
+    runnerName: null,
     claimedAt: null,
     runnerFinishedAt: null,
+    sandboxed: null,
     notBefore: null,
     createdAt: "2026-11-26T09:00:00.000Z",
     updatedAt: "2026-11-26T09:00:00.000Z",
@@ -822,6 +824,19 @@ describe("pickPromotions", () => {
         }),
     ];
 
+    it("promotes nothing while the board is paused, with a free slot or a due retry", () => {
+        const now = new Date("2026-11-26T10:00:00.000Z");
+        const due = run({ id: "due", notBefore: "2026-11-26T09:59:59.000Z" });
+
+        expect(pickPromotions(runs, {}, { paused: true })).toEqual([]);
+        expect(pickPromotions([due], {}, { now, paused: true })).toEqual([]);
+        expect(
+            pickPromotions([due], {}, { now, paused: false }).map(
+                (picked) => picked.id
+            )
+        ).toEqual(["due"]);
+    });
+
     it("holds a retry until its time, unless its executor waits for the time itself", () => {
         const now = new Date("2026-11-26T10:00:00.000Z");
         const retry = run({
@@ -974,6 +989,66 @@ describe("pull request comment runs", () => {
             stageSettings: {},
             now: NOW,
         });
+
+    it("gives the attempt back when a checks run finds nothing to fix", () => {
+        const plan = planCompletion({
+            card: {
+                state: "running",
+                reworkLoops: 0,
+                retries: 0,
+                pullRequest: openPullRequest({
+                    checksAttempts: 1,
+                    checksAttemptSha: "sha",
+                }),
+            },
+            run: { stageKey: "pr", trigger: "pr_checks" },
+            endReason: "agent",
+            outcome: "needs_input",
+            checksUnfixable: true,
+            config,
+            stageSettings: {},
+            now: NOW,
+        });
+
+        expect(plan.card.state).toBe("waiting_input");
+        expect(plan.card.pullRequest).toMatchObject({
+            checksAttempts: 0,
+            checksEscalatedSha: "sha",
+        });
+    });
+
+    it("keeps the attempt spent when the head moved since the attempt began", () => {
+        const plan = planCompletion({
+            card: {
+                state: "running",
+                reworkLoops: 0,
+                retries: 0,
+                pullRequest: openPullRequest({
+                    headSha: "sha-new",
+                    checksAttempts: 1,
+                    checksAttemptSha: "sha-old",
+                }),
+            },
+            run: { stageKey: "pr", trigger: "pr_checks" },
+            endReason: "agent",
+            outcome: "needs_input",
+            checksUnfixable: true,
+            config,
+            stageSettings: {},
+            now: NOW,
+        });
+
+        expect(plan.card.pullRequest).toBeUndefined();
+    });
+
+    it("leaves the pull request alone when the run pushed", () => {
+        const plan = finish(
+            openPullRequest({ checksAttempts: 1 }),
+            "needs_input"
+        );
+
+        expect(plan.card.pullRequest).toBeUndefined();
+    });
 
     it("runs /mediate when a comment waited for the run to end", () => {
         const plan = finish(
@@ -1188,6 +1263,96 @@ describe("pull request conflict runs", () => {
     });
 });
 
+describe("pull request checks runs", () => {
+    const prCard = (extra: Partial<CardRecord> = {}) =>
+        card({
+            lane: "stage",
+            stageKey: "pr",
+            state: "idle",
+            branch: "feat/search-cards",
+            pullRequest: {
+                number: 12,
+                url: "https://github.com/agent-board-demo/sample-app/pull/12",
+                title: "Busca",
+                draft: false,
+                state: "open",
+                headRef: "feat/search-cards",
+                baseRef: "main",
+                headSha: "sha",
+                commits: 3,
+                openedAt: "2026-11-26T09:00:00.000Z",
+                openedByBoard: true,
+                dispatchAs: OCTO,
+                closedAt: null,
+                closedByLogin: null,
+                nodeId: null,
+                mergeability: "clean",
+                behindBy: null,
+                checks: [],
+                reviews: [],
+                commentRunsAt: [],
+                unhandledCommentAt: null,
+            },
+            ...extra,
+        });
+    const trigger = (record: CardRecord, withConfig = config) =>
+        planTrigger(record, {
+            stageKey: "pr",
+            config: withConfig,
+            by: OCTO,
+            now: NOW,
+            trigger: "pr_checks",
+        });
+
+    it("queues the checks command from the stage and leaves the pull request as it is", () => {
+        const record = prCard();
+        const plan = trigger(record);
+
+        expect(plan).toMatchObject({
+            ok: true,
+            run: {
+                stageKey: "pr",
+                command: "/fix-checks",
+                trigger: "pr_checks",
+            },
+        });
+        if (!plan.ok) {
+            throw new Error("expected a plan");
+        }
+        expect(plan.card.pullRequest).toBeUndefined();
+    });
+
+    it("refuses a stage that declares no checks command", () => {
+        const withoutCommand = {
+            ...config,
+            stages: config.stages.map((stage) =>
+                stage.key === "pr"
+                    ? { ...stage, onChecksFailed: undefined }
+                    : stage
+            ),
+        };
+
+        expect(trigger(prCard(), withoutCommand)).toMatchObject({
+            ok: false,
+            code: "CARD_NOT_IN_PULL_REQUEST_STAGE",
+        });
+    });
+
+    it("refuses without an open pull request", () => {
+        const record = prCard();
+
+        expect(
+            trigger({
+                ...record,
+                pullRequest: record.pullRequest && {
+                    ...record.pullRequest,
+                    state: "merged",
+                },
+            })
+        ).toMatchObject({ ok: false, code: "CARD_NOT_IN_PULL_REQUEST_STAGE" });
+    });
+});
+
 describe("retries that depend on the cycle and on the run's command", () => {
     const failedRun = (
         overrides: Partial<Parameters<typeof planCompletion>[0]> = {}
@@ -1295,5 +1460,122 @@ describe("promotedPhase", () => {
         expect(promotedPhase("fake")).toBe("running");
         expect(promotedPhase("local")).toBe("waiting_runner");
         expect(promotedPhase(null)).toBe("waiting_runner");
+    });
+});
+
+describe("planCompletion on a usage limit", () => {
+    const RESET = "2026-11-26T13:00:00.000Z";
+    const MINUTE_MS = 60_000;
+    const FIVE_MINUTES_MS = 300_000;
+    const limited = (
+        overrides: {
+            stageKey?: string;
+            retries?: number;
+            usageResetAt?: string | null;
+            trigger?: RunRecord["trigger"];
+            command?: string;
+            cycleStatus?: "running" | "stopped";
+        } = {}
+    ) =>
+        planCompletion({
+            card: {
+                state: "running",
+                reworkLoops: 1,
+                retries: overrides.retries ?? 1,
+                pullRequest: null,
+            },
+            run: {
+                stageKey: overrides.stageKey ?? "develop",
+                trigger: overrides.trigger,
+                command: overrides.command,
+            },
+            outcome: "failed",
+            endReason: "usage_limited",
+            usageResetAt: overrides.usageResetAt,
+            config,
+            stageSettings: {},
+            now: NOW,
+            cycle: overrides.cycleStatus
+                ? ({
+                      status: overrides.cycleStatus,
+                      options: { until: "pull_request" },
+                  } as never)
+                : null,
+        });
+
+    it("queues the same stage again after the reset, without spending a retry", () => {
+        const plan = limited({ usageResetAt: RESET });
+
+        expect(plan.card).toEqual({
+            lane: "stage",
+            stageKey: "develop",
+            state: "queued",
+            reworkLoops: 1,
+            retries: 1,
+        });
+        expect(plan.next).toMatchObject({
+            stage: { key: "develop" },
+            trigger: "usage_limit",
+        });
+        expect(plan.resumeAt?.getTime()).toBe(
+            Date.parse(RESET) + FIVE_MINUTES_MS
+        );
+        expect(plan.cycleItem).toBeNull();
+    });
+
+    it("waits an hour when the message gave no time", () => {
+        const plan = limited({ usageResetAt: null, trigger: "drag" });
+
+        expect(plan.resumeAt?.getTime()).toBe(NOW.getTime() + 60 * MINUTE_MS);
+    });
+
+    it("fails the card when the wait itself ended at the limit with no time", () => {
+        const plan = limited({ usageResetAt: null, trigger: "usage_limit" });
+
+        expect(plan.next).toBeNull();
+        expect(plan.card).toMatchObject({ state: "failed", retries: 1 });
+    });
+
+    it("keeps waiting when the wait ended at the limit and the message gave a time", () => {
+        const plan = limited({ usageResetAt: RESET, trigger: "usage_limit" });
+
+        expect(plan.next?.trigger).toBe("usage_limit");
+    });
+
+    it("keeps a spec draft in Drafts", () => {
+        const plan = limited({ stageKey: "spec", usageResetAt: RESET });
+
+        expect(plan.card).toMatchObject({ lane: "drafts", state: "queued" });
+        expect(plan.next).toMatchObject({
+            stage: { key: "spec" },
+            trigger: "usage_limit",
+        });
+    });
+
+    it("repeats the command of a pull request comment run", () => {
+        const plan = limited({
+            usageResetAt: RESET,
+            command: "/mediate",
+        });
+
+        expect(plan.next).toMatchObject({
+            trigger: "usage_limit",
+            command: "/mediate",
+        });
+    });
+
+    it("keeps a running cycle item going", () => {
+        const plan = limited({ usageResetAt: RESET, cycleStatus: "running" });
+
+        expect(plan.next?.trigger).toBe("usage_limit");
+        expect(plan.cycleItem).toBeNull();
+    });
+
+    it("starts nothing in a cycle that was stopped", () => {
+        const plan = limited({ usageResetAt: RESET, cycleStatus: "stopped" });
+
+        expect(plan.next).toBeNull();
+        expect(plan.card.state).toBe("failed");
+        expect(plan.cycleItem).toBe("failed");
     });
 });

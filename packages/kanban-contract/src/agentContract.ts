@@ -87,13 +87,31 @@ export const attachArtifactInputSchema = z.object({
     commitSha: z.string().regex(COMMIT_SHA),
 });
 
+export const MAX_UNFIXABLE_CHECKS = 20;
+const MAX_CHECK_TEXT = 300;
+
+export const unfixableCheckSchema = z.object({
+    check: z.string().trim().min(1).max(MAX_CHECK_TEXT),
+    reason: z.string().trim().min(1).max(MAX_CHECK_TEXT),
+    action: z.string().trim().min(1).max(MAX_CHECK_TEXT),
+});
+
+/** What a `pr_checks` run found: whether a commit went to the branch and what code cannot fix. */
+export const checksReportSchema = z.object({
+    pushed: z.boolean(),
+    unfixable: z.array(unfixableCheckSchema).max(MAX_UNFIXABLE_CHECKS),
+});
+
 export const completeStageInputSchema = z.object({
     ...stageRef,
     outcome: z.enum(STAGE_OUTCOMES),
     summary: z.string().min(1).max(MAX_MARKDOWN),
     decisions: z.array(stageDecisionSchema).max(MAX_STAGE_DECISIONS).optional(),
+    checksReport: checksReportSchema.optional(),
     /** Sent by the runner when it closes the stage for the agent; tells a turn limit from other failures. */
     runnerExit: z.enum(RUNNER_EXITS).optional(),
+    /** Sent with `runnerExit: "usage_limited"` when the CLI said when the allowance comes back. */
+    usageResetAt: z.iso.datetime({ offset: true }).optional(),
 });
 
 export const getAttachmentInputSchema = z.object({
@@ -149,6 +167,23 @@ export type AskInput = z.infer<typeof askInputSchema>;
 export type AttachArtifactInput = z.infer<typeof attachArtifactInputSchema>;
 export type StageDecision = z.infer<typeof stageDecisionSchema>;
 export type CompleteStageInput = z.infer<typeof completeStageInputSchema>;
+export type ChecksReport = z.infer<typeof checksReportSchema>;
+export type UnfixableCheck = z.infer<typeof unfixableCheckSchema>;
+
+/** A `pr_checks` run that stopped for a person without pushing: nothing in the failures is fixable by code. */
+export function isUnfixableChecksRun(input: {
+    trigger: string | null | undefined;
+    outcome: string;
+    checksReport: ChecksReport | undefined;
+}): boolean {
+    return (
+        input.trigger === "pr_checks" &&
+        input.outcome === "needs_input" &&
+        input.checksReport !== undefined &&
+        !input.checksReport.pushed &&
+        input.checksReport.unfixable.length > 0
+    );
+}
 export type GetAttachmentInput = z.infer<typeof getAttachmentInputSchema>;
 export type GetDiscoveryInput = z.infer<typeof getDiscoveryInputSchema>;
 export type ProposeSpecInput = z.infer<typeof proposeSpecInputSchema>;

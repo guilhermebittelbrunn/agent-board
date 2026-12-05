@@ -12,6 +12,7 @@ const {
     moveMock,
     triggerMock,
     stopMock,
+    runNowMock,
     openPullRequestMock,
     pullRequestMocks,
     successAlertMock,
@@ -30,6 +31,7 @@ const {
     moveMock: vi.fn(),
     triggerMock: vi.fn(),
     stopMock: vi.fn(),
+    runNowMock: vi.fn(),
     successAlertMock: vi.fn(),
     errorAlertMock: vi.fn(),
 }));
@@ -42,6 +44,7 @@ vi.mock("@/shared/lib/client", () => ({
             move: (...args: unknown[]) => moveMock(...args),
             trigger: (...args: unknown[]) => triggerMock(...args),
             stop: (...args: unknown[]) => stopMock(...args),
+            runNow: (...args: unknown[]) => runNowMock(...args),
             openPullRequest: (...args: unknown[]) =>
                 openPullRequestMock(...args),
             syncPullRequest: (...args: unknown[]) =>
@@ -156,6 +159,7 @@ beforeEach(() => {
         moveMock,
         triggerMock,
         stopMock,
+        runNowMock,
         openPullRequestMock,
         ...Object.values(pullRequestMocks),
         successAlertMock,
@@ -386,6 +390,37 @@ describe("useBoardCardCrud", () => {
         expect(cached().find((item) => item.slug === "a")).toEqual(stopped);
     });
 
+    it("stores the card that runs now and shows the translated refusal", async () => {
+        const started = card("a", {
+            lane: "stage",
+            stageKey: "analyze",
+            state: "running",
+        });
+        runNowMock.mockResolvedValueOnce(started);
+        const { result } = renderHook(() => useBoardCardCrud(BOARD_ID), {
+            wrapper,
+        });
+
+        await act(() =>
+            result.current.runNowMutation.mutateAsync(INITIAL[0] as CardDTO)
+        );
+
+        expect(runNowMock).toHaveBeenCalledWith(BOARD_ID, "a");
+        expect(cached().find((item) => item.slug === "a")).toEqual(started);
+
+        runNowMock.mockRejectedValueOnce(apiError("CARD_RUN_NOT_WAITING"));
+        await act(async () => {
+            await result.current.runNowMutation
+                .mutateAsync(INITIAL[0] as CardDTO)
+                .catch(() => null);
+        });
+
+        expect(errorAlertMock).toHaveBeenCalledWith(
+            "Esta etapa já começou ou não está esperando a hora dela."
+        );
+        expect(cardsInvalidated()).toBe(true);
+    });
+
     it("rolls a refused move back", async () => {
         moveMock.mockRejectedValue(apiError("CARD_NOT_READY"));
         const { result } = renderHook(() => useBoardCardCrud(BOARD_ID), {
@@ -493,7 +528,9 @@ describe("useBoardCardCrud", () => {
         });
 
         expect(errorAlertMock).toHaveBeenCalledWith(
-            expect.stringContaining("Pull requests: Read and write")
+            expect.stringContaining(
+                "Contents e Pull requests em Read and write"
+            )
         );
     });
 

@@ -6,6 +6,7 @@ import type {
     BoardViewDTO,
     CreateBoardRequest,
     ImportableRepositoryDTO,
+    PauseBoardDispatchesRequest,
     UpdateBoardDiscoverySettingsRequest,
     UpdateBoardFlowSettingsRequest,
     UpdateBoardStageSettingsRequest,
@@ -113,6 +114,28 @@ export default class BoardActions {
             url: `/boards/${encodeURIComponent(id)}/flow-settings`,
             method: "PATCH",
             data: body,
+        });
+
+        return data.data;
+    }
+
+    async pauseDispatches(
+        id: string,
+        body: PauseBoardDispatchesRequest
+    ): Promise<BoardViewDTO> {
+        const { data } = await this.client.request<Response<BoardViewDTO>>({
+            url: `/boards/${encodeURIComponent(id)}/pause`,
+            method: "POST",
+            data: body,
+        });
+
+        return data.data;
+    }
+
+    async resumeDispatches(id: string): Promise<BoardViewDTO> {
+        const { data } = await this.client.request<Response<BoardViewDTO>>({
+            url: `/boards/${encodeURIComponent(id)}/resume`,
+            method: "POST",
         });
 
         return data.data;

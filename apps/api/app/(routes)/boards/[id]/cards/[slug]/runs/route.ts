@@ -1,14 +1,23 @@
-import { stageRunnersOf } from "@repo/kanban-contract";
+import {
+    cardActionFromTrigger,
+    runAttempts,
+    stageRunnersOf,
+} from "@repo/kanban-contract";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
+import { recordCardAction } from "@/(shared)/lib/activity-log";
 import { presentCard } from "@/(shared)/lib/card-artifact-image";
 import { chooseExecutorFor } from "@/(shared)/lib/orchestrator/executor-choice";
 import { triggerStage } from "@/(shared)/lib/orchestrator/orchestrator";
 import { parseRequestJson } from "@/(shared)/lib/parse-request-json";
-import { toRunDTO } from "@/(shared)/mappers/run.mapper";
+import { toCardRunDTO, toRunDTO } from "@/(shared)/mappers/run.mapper";
+import { cardRepository } from "@/(shared)/repositories/card.repository";
+import { runRepository } from "@/(shared)/repositories/run.repository";
 import { parseTriggerStage } from "@/(shared)/validation/run.schema";
 import { requireBoardApi } from "@/app/(guards)/board";
 
 type CardRouteParams = { id: string; slug: string };
+
+const CARD_RUN_LIST_MAX = 50;
 
 const errorResponse = (code: string, status: number) =>
     Response.json({ error: { code } }, { status });
@@ -53,6 +62,10 @@ export const POST = requireBoardApi<CardRouteParams>(
         if (!result.ok) {
             return errorResponse(result.code, result.status);
         }
+        const action = cardActionFromTrigger(result.run.trigger);
+        if (action) {
+            await recordCardAction(ctx, result.card, action);
+        }
         return Response.json(
             {
                 data: {
@@ -62,5 +75,31 @@ export const POST = requireBoardApi<CardRouteParams>(
             },
             { status: HTTP_STATUS.CREATED }
         );
+    }
+);
+
+/** Newest first. The attempt number counts over every run of the card, before the cut. */
+export const GET = requireBoardApi<CardRouteParams>(
+    "view",
+    async (_req, ctx) => {
+        const card = await cardRepository.findBySlug(
+            ctx.board.id,
+            ctx.params.slug
+        );
+        if (!card) {
+            return errorResponse("CARD_NOT_FOUND", HTTP_STATUS.NOT_FOUND);
+        }
+        const runs = (await runRepository.listByCard(card.id)).filter(
+            (run) => run.boardId === ctx.board.id
+        );
+        const attempts = runAttempts(runs);
+        const newestFirst = [...runs].sort((left, right) =>
+            right.queuedAt.localeCompare(left.queuedAt)
+        );
+        return Response.json({
+            data: newestFirst
+                .slice(0, CARD_RUN_LIST_MAX)
+                .map((run) => toCardRunDTO(run, attempts.get(run.id) ?? 1)),
+        });
     }
 );

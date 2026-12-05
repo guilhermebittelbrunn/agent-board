@@ -11,12 +11,12 @@ import {
     buildPrompt,
     deniedTools,
     FOREGROUND_SUBAGENTS_PROMPT,
-    hookSettings,
     mcpConfig,
     protectedBranchesOf,
     protectedBranchHookCommand,
     protectedBranchHookConfig,
     readAllowList,
+    sessionSettings,
     uploadScript,
     withRunBin,
 } from "../src/session.ts";
@@ -24,6 +24,15 @@ import { discoveryJobFixture, jobFixture, SECRET } from "./fixtures.ts";
 
 const SKIP_FLAG = "--dangerously-skip-permissions";
 const SETTINGS = "/r/settings.json";
+const HOME = "/home/me/.agent-board-runner";
+const FILES = { settingsPath: SETTINGS, runnerHome: HOME };
+const READ_DENIALS = [
+    "Read(//home/me/.agent-board-runner/runners/**)",
+    "Read(//home/me/.agent-board-runner/runs/**)",
+    "Read(//home/me/.agent-board-runner/logs/**)",
+    "Read(~/.ssh/**)",
+    "Read(//home/me/.agent-board-runner/config.json)",
+];
 const BOARD_MODE_TOOLS = [
     "mcp__kanban",
     "Bash(agent-board-upload:*)",
@@ -32,6 +41,9 @@ const BOARD_MODE_TOOLS = [
     "Bash(git push)",
     "Bash(git push origin feat/search-cards)",
     "Bash(git push -u origin feat/search-cards)",
+    "Bash(gh run view:*)",
+    "Bash(gh run list:*)",
+    "Bash(gh pr checks:*)",
     "Bash(git pull --ff-only)",
     "Bash(git fetch origin)",
     "Bash(git fetch origin main)",
@@ -64,7 +76,7 @@ describe("agent session", () => {
                 mode: "acceptEdits",
                 allow: ["Bash(pnpm test:*)", "Bash(git status)"],
             },
-            SETTINGS
+            FILES
         );
         expect(args.slice(0, 2)).toEqual(["-p", buildPrompt(job)]);
         expect(args).toEqual(
@@ -94,6 +106,26 @@ describe("agent session", () => {
         expect(args).not.toContain("bypassPermissions");
     });
 
+    it("allows reading CI with gh in a stage and never gh api, nor in a discovery", () => {
+        const tools = boardModeTools(jobFixture());
+
+        expect(tools).toEqual(
+            expect.arrayContaining([
+                "Bash(gh run view:*)",
+                "Bash(gh run list:*)",
+                "Bash(gh pr checks:*)",
+            ])
+        );
+        expect(tools.some((tool) => tool.startsWith("Bash(gh api"))).toBe(
+            false
+        );
+        expect(
+            boardModeTools(discoveryJobFixture()).some((tool) =>
+                tool.includes("gh ")
+            )
+        ).toBe(false);
+    });
+
     it("allows merging only the job's own base branch into the card's", () => {
         const tools = boardModeTools(
             jobFixture({
@@ -121,7 +153,7 @@ describe("agent session", () => {
                 mode: "acceptEdits",
                 allow: [],
             },
-            SETTINGS
+            FILES
         );
         expect(args.slice(args.indexOf("--allowedTools"))).toEqual([
             "--allowedTools",
@@ -137,7 +169,7 @@ describe("agent session", () => {
                 mode: "acceptEdits",
                 allow: ["Bash(git add:*)", "mcp__kanban"],
             },
-            SETTINGS
+            FILES
         );
         expect(args.filter((arg) => arg === "mcp__kanban")).toHaveLength(1);
         expect(args.filter((arg) => arg === "Bash(git add:*)")).toHaveLength(1);
@@ -148,7 +180,7 @@ describe("agent session", () => {
             job,
             "/r/mcp.json",
             { mode: "skip" },
-            SETTINGS
+            FILES
         );
         expect(args.at(-1)).toBe(SKIP_FLAG);
         expect(args).not.toContain("--permission-mode");
@@ -250,7 +282,7 @@ describe("agent session", () => {
                 mode: "acceptEdits",
                 allow,
             },
-            SETTINGS
+            FILES
         );
         expect(args.slice(args.indexOf("--allowedTools"))).toEqual([
             "--allowedTools",
@@ -319,6 +351,23 @@ describe("parseArgs", () => {
             keepWorktrees: false,
             agent: { command: "claude", args: [] },
             permissions: { mode: "acceptEdits" },
+        });
+    });
+
+    it("waits for 5 GiB free by default, takes another minimum and refuses a negative one", () => {
+        const GIB = 1_073_741_824;
+        const DEFAULT_MIN_GIB = 5;
+        expect(parseArgs(["start"], env, "/w")).toMatchObject({
+            minFreeDiskBytes: DEFAULT_MIN_GIB * GIB,
+        });
+        expect(
+            parseArgs(["start", "--min-free-disk", "0"], env, "/w")
+        ).toMatchObject({ minFreeDiskBytes: 0 });
+        expect(
+            parseArgs(["start", "--min-free-disk", "-1"], env, "/w")
+        ).toEqual({
+            command: "error",
+            message: "--min-free-disk precisa ser um número de GiB >= 0",
         });
     });
 
@@ -403,7 +452,7 @@ describe("discovery session", () => {
                 mode: "acceptEdits",
                 allow: ["Bash(pnpm test:*)"],
             },
-            SETTINGS
+            FILES
         );
         expect(args.slice(args.indexOf("--allowedTools"))).toEqual([
             "--allowedTools",
@@ -415,21 +464,24 @@ describe("discovery session", () => {
     });
 
     it("denies git commit and push, and lets the web through only when the discovery searches it", () => {
-        expect(deniedTools(job)).toEqual([
+        expect(deniedTools(job, HOME)).toEqual([
+            ...READ_DENIALS,
             "Bash(git commit:*)",
             "Bash(git push:*)",
         ]);
         expect(
             deniedTools(
-                discoveryJobFixture({ discovery: { webSearch: false } })
+                discoveryJobFixture({ discovery: { webSearch: false } }),
+                HOME
             )
         ).toEqual([
+            ...READ_DENIALS,
             "Bash(git commit:*)",
             "Bash(git push:*)",
             "WebSearch",
             "WebFetch",
         ]);
-        expect(deniedTools(jobFixture())).toEqual([]);
+        expect(deniedTools(jobFixture(), HOME)).toEqual(READ_DENIALS);
     });
 
     it("puts --disallowedTools before the next flag, so it does not swallow it, and before --allowedTools", () => {
@@ -440,12 +492,15 @@ describe("discovery session", () => {
                 mode: "acceptEdits",
                 allow: [],
             },
-            SETTINGS
+            FILES
         );
         const denied = args.indexOf("--disallowedTools");
 
-        expect(args.slice(denied, denied + DENIAL_WINDOW)).toEqual([
+        expect(
+            args.slice(denied, denied + DENIAL_WINDOW + READ_DENIALS.length)
+        ).toEqual([
             "--disallowedTools",
+            ...READ_DENIALS,
             "Bash(git commit:*)",
             "Bash(git push:*)",
             "--permission-mode",
@@ -458,28 +513,31 @@ describe("discovery session", () => {
             job,
             "/r/mcp.json",
             { mode: "skip" },
-            SETTINGS
+            FILES
         );
 
-        expect(args.slice(-DENIAL_WINDOW)).toEqual([
+        expect(args.slice(-DENIAL_WINDOW - READ_DENIALS.length)).toEqual([
             "--disallowedTools",
+            ...READ_DENIALS,
             "Bash(git commit:*)",
             "Bash(git push:*)",
             SKIP_FLAG,
         ]);
     });
 
-    it("adds no denial to a card session", () => {
+    it("denies a card session only the reads of the runner's secrets, in every permission mode", () => {
         const args = buildAgentArgs(
             jobFixture(),
             "/r/mcp.json",
             {
                 mode: "skip",
             },
-            SETTINGS
+            FILES
         );
 
-        expect(args).not.toContain("--disallowedTools");
+        const denied = args.indexOf("--disallowedTools");
+        expect(args.slice(denied + 1, -1)).toEqual(READ_DENIALS);
+        expect(args.at(-1)).toBe(SKIP_FLAG);
     });
 
     it("accepts an empty slug only in a discovery", () => {
@@ -507,7 +565,7 @@ describe("protected branch hook", () => {
                     session,
                     "/r/mcp.json",
                     permissions,
-                    SETTINGS
+                    FILES
                 );
                 const settings = args.indexOf("--settings");
 
@@ -523,7 +581,7 @@ describe("protected branch hook", () => {
     });
 
     it("runs the hook before every Bash call and turns hooks back on", () => {
-        expect(hookSettings("node hook.ts cfg.json")).toEqual({
+        expect(sessionSettings("node hook.ts cfg.json", null)).toEqual({
             disableAllHooks: false,
             hooks: {
                 PreToolUse: [

@@ -25,7 +25,10 @@ import {
     type StageDispatch,
     type StageExecutorKind,
     type StageOutcome,
+    settleUnfixableChecks,
     truncateRunSummary,
+    usageLimitResumeAt,
+    waitsForUsageLimit,
 } from "@repo/kanban-contract";
 import type { BoardDTO, BoardStageSettingsDTO } from "@repo/sdk/src/types";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
@@ -219,7 +222,9 @@ export function planTrigger(
 }
 
 const isPullRequestTrigger = (trigger: RunTrigger | undefined): boolean =>
-    trigger === "pr_comment" || trigger === "pr_conflict";
+    trigger === "pr_comment" ||
+    trigger === "pr_conflict" ||
+    trigger === "pr_checks";
 
 function planPullRequestRun(
     card: CardRecord,
@@ -230,7 +235,27 @@ function planPullRequestRun(
     if (trigger === "pr_comment") {
         return planPrCommentRun(card, stage, now);
     }
+    if (trigger === "pr_checks") {
+        return planPrChecksRun(card, stage);
+    }
     return trigger === "pr_conflict" ? planPrConflictRun(card, stage) : null;
+}
+
+/** The board already marked the head when it claimed the attempt, so the plan leaves the pull request as it is. */
+function planPrChecksRun(
+    card: CardRecord,
+    stage: StageConfig
+): { command: string } | null {
+    if (
+        stage.pullRequest === undefined ||
+        stage.onChecksFailed === undefined ||
+        card.lane !== "stage" ||
+        card.stageKey !== stage.key ||
+        card.pullRequest?.state !== "open"
+    ) {
+        return null;
+    }
+    return { command: stage.onChecksFailed };
 }
 
 /**
@@ -342,9 +367,11 @@ export type CompletionPlan = {
     };
     next: {
         stage: StageConfig;
-        trigger: "transition" | "pr_comment" | "retry";
+        trigger: "transition" | "pr_comment" | "retry" | "usage_limit";
         command?: string;
     } | null;
+    /** When the next run may start, for a wait the plan decides itself. */
+    resumeAt?: Date | null;
     /** How the card's cycle item ended with this result; `null` outside a cycle or while it goes on. */
     cycleItem: CycleItemResult | null;
 };
@@ -456,6 +483,39 @@ function planSpecCompletion(
     );
 }
 
+/** The same stage again after the reset; the retry count stays and a spec draft stays in Drafts. */
+function planUsageLimitWait(
+    input: {
+        card: Pick<CardRecord, "reworkLoops" | "retries">;
+        run: Pick<RunRecord, "stageKey"> & Partial<Pick<RunRecord, "command">>;
+        usageResetAt?: string | null;
+        now: Date;
+    },
+    stage: StageConfig,
+    cycle: CompletionCycle | null
+): CompletionPlan {
+    const { card, run } = input;
+    const sameCommand =
+        run.command === undefined || run.command === stage.command;
+    return withCycleItem(
+        {
+            card: {
+                lane: run.stageKey === SPEC_STAGE_KEY ? "drafts" : "stage",
+                stageKey: run.stageKey,
+                state: "queued",
+                reworkLoops: card.reworkLoops,
+                retries: card.retries,
+            },
+            next: sameCommand
+                ? { stage, trigger: "usage_limit" }
+                : { stage, trigger: "usage_limit", command: run.command },
+            resumeAt: usageLimitResumeAt(input.usageResetAt ?? null, input.now),
+        },
+        cycle,
+        false
+    );
+}
+
 /** A stage whose key left board.yml fails the card instead of throwing. */
 function planUnknownStage(
     card: Pick<CardRecord, "reworkLoops" | "retries">,
@@ -544,15 +604,37 @@ function nextRunAfter(
         : { stage: nextStage, trigger: "retry", command: run.command };
 }
 
+function settledByUnfixableChecks(
+    input: {
+        card: Pick<CardRecord, "pullRequest">;
+        run: Pick<RunRecord, "stageKey">;
+        checksUnfixable?: boolean;
+    },
+    positionStageKey: string | null
+): CardPullRequest | null {
+    const { pullRequest } = input.card;
+    return input.checksUnfixable === true &&
+        pullRequest !== null &&
+        pullRequest.headSha ===
+            (pullRequest.checksAttemptSha ?? pullRequest.headSha) &&
+        positionStageKey === input.run.stageKey
+        ? settleUnfixableChecks(pullRequest)
+        : null;
+}
+
 /**
  * Where a stage result takes the card. This is the only caller of `resolveTransition` in
  * the API: an agent's report, a timeout and a failed dispatch all come through here.
  */
 export function planCompletion(input: {
     card: Pick<CardRecord, "state" | "reworkLoops" | "retries" | "pullRequest">;
-    run: Pick<RunRecord, "stageKey"> & Partial<Pick<RunRecord, "command">>;
+    run: Pick<RunRecord, "stageKey"> &
+        Partial<Pick<RunRecord, "command" | "trigger">>;
     outcome: StageOutcome;
     endReason: RunEndReason;
+    usageResetAt?: string | null;
+    /** A checks run that found nothing to fix; it gives its attempt back. */
+    checksUnfixable?: boolean;
     config: BoardConfig;
     stageSettings: BoardStageSettingsDTO;
     now: Date;
@@ -563,6 +645,20 @@ export function planCompletion(input: {
     const cycleStartsRuns = cycle === null || cycle.status === "running";
     const retryable =
         cycleStartsRuns && isRetryableFailure(input.outcome, input.endReason);
+    const usageStage = findStageConfig(config, run.stageKey);
+    if (
+        cycleStartsRuns &&
+        usageStage !== undefined &&
+        input.outcome === "failed" &&
+        input.endReason === "usage_limited" &&
+        waitsForUsageLimit({
+            resetAt: input.usageResetAt ?? null,
+            now: input.now,
+            previousTrigger: run.trigger,
+        })
+    ) {
+        return planUsageLimitWait(input, usageStage, cycle);
+    }
     if (run.stageKey === SPEC_STAGE_KEY) {
         return planSpecCompletion(input, retryable);
     }
@@ -622,6 +718,7 @@ export function planCompletion(input: {
         position.state === "queued"
             ? config.stages.find((stage) => stage.key === position.stageKey)
             : undefined;
+    const unfixableSettled = settledByUnfixableChecks(input, position.stageKey);
     return withCycleItem(
         {
             card: {
@@ -630,6 +727,9 @@ export function planCompletion(input: {
                 state: position.state,
                 reworkLoops: position.reworkLoops,
                 retries: position.retries,
+                ...(unfixableSettled === null
+                    ? {}
+                    : { pullRequest: unfixableSettled }),
             },
             next:
                 nextStage === undefined
@@ -646,6 +746,8 @@ export type RunClose = {
     outcome: StageOutcome | null;
     endReason: RunEndReason;
     stoppedBy: RunPerson | null;
+    /** The reset time the CLI reported with a usage limit; kept on the run document. */
+    usageResetAt?: Date | null;
 };
 
 export function lastRunOf(
@@ -685,9 +787,14 @@ export function pickPromotions(
     options: {
         now?: Date;
         startsEarly?: (run: RunRecord) => boolean;
+        /** A paused board promotes nothing; its runs wait in the queue until it resumes. */
+        paused?: boolean;
     } = {}
 ): RunRecord[] {
-    const { now = new Date(), startsEarly } = options;
+    const { now = new Date(), startsEarly, paused = false } = options;
+    if (paused) {
+        return [];
+    }
     const live = runs.filter((run) => run.active);
     const promoted: RunRecord[] = [];
     const stageKeys = new Set(live.map((run) => run.stageKey));

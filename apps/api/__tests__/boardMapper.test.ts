@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { SAMPLE_BOARD_CONFIGS } from "@/(shared)/lib/github/github-sample-repositories";
 import {
     boardMapper,
+    toColumnColors,
     toDiscoverySettings,
     toFlowOverrides,
 } from "@/(shared)/mappers/board.mapper";
@@ -55,6 +56,7 @@ describe("boardMapper.toDTO", () => {
             },
             backlogSync: null,
             stageSettings: {},
+            columnColors: {},
             discoverySettings: { webSearch: true },
             flowSettings: {
                 maxStageRetries: { value: 2, source: "yml", yml: 2 },
@@ -64,10 +66,46 @@ describe("boardMapper.toDTO", () => {
                     yml: true,
                 },
             },
+            dispatchPause: null,
             createdAt: CREATED,
             updatedAt: CREATED,
             deletedAt: null,
         });
+    });
+});
+
+describe("boardMapper.toDTO dispatchPause", () => {
+    const pausedBy = { userId: "u1", login: "octo" };
+
+    it.each([
+        ["missing", undefined],
+        ["null", null],
+        ["not an object", "paused"],
+        ["without pausedAt", { pausedBy }],
+        ["without pausedBy", { pausedAt: new Date(CREATED) }],
+        [
+            "with a non string login",
+            {
+                pausedAt: new Date(CREATED),
+                pausedBy: { userId: "u1", login: 3 },
+            },
+        ],
+    ])("reads %s as not paused", (_label, dispatchPause) => {
+        expect(
+            boardMapper.toDTO({ id: "b", dispatchPause }).dispatchPause
+        ).toBe(null);
+    });
+
+    it("reads a stored pause with its instant as ISO and who paused", () => {
+        const dto = boardMapper.toDTO({
+            id: "b",
+            dispatchPause: {
+                pausedAt: Timestamp.fromDate(new Date(CREATED)),
+                pausedBy: { ...pausedBy, extra: "dropped" },
+            },
+        });
+
+        expect(dto.dispatchPause).toEqual({ pausedAt: CREATED, pausedBy });
     });
 });
 
@@ -260,5 +298,24 @@ describe("boardMapper flow settings", () => {
                 yml: false,
             },
         });
+    });
+});
+
+describe("toColumnColors", () => {
+    it("keeps columns board.yml declares and drops stale ids and unknown colors", () => {
+        expect(
+            toColumnColors(
+                {
+                    drafts: "amber",
+                    done: "red",
+                    "stage:removed": "blue",
+                },
+                config
+            )
+        ).toEqual({ drafts: "amber" });
+    });
+
+    it("reads an absent value as no colors", () => {
+        expect(toColumnColors(undefined, config)).toEqual({});
     });
 });

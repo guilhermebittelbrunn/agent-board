@@ -207,6 +207,22 @@ bundle resolve, **não** que o fluxo funciona. A ferramenta padrão deste repo �
 3. **Dirija o app de fato**: navegue, preencha campos, submeta, dispare as ações e **observe o resultado**.
    Capture evidência do estado final e **leia-a** — confirme o comportamento, não só o boot.
 4. Confira **light + dark + mobile**.
+4.1. **Qualidade visual — skill `impeccable`**, quando o diff toca `apps/app` ou `packages/design-system`.
+   Na **mesma** passada do `agent-browser` (não abra uma segunda), percorra as telas tocadas com os
+   playbooks `reference/critique.md` (heurísticas de UX) e `reference/audit.md` (acessibilidade,
+   theming claro/escuro, responsivo, anti-padrões), no modo **Operate**: densidade, consistência e
+   estados valem mais que expressão. Quem dirige e captura é o `agent-browser`, não o `impeccable shot`.
+   O `scripts/impeccable detect <arquivo|url>` é opcional; se o launcher falhar (ele baixa um binário
+   verificado por checksum na primeira execução), siga o fallback "Launcher unavailable" do SKILL.md e não
+   insista. O `hallmark` complementa com o `sloplint --scope app --url <STACK_APP_URL>/<rota>` quando o
+   Node estiver disponível. Régua: a direção da
+   [`design-overhaul`](../../docs/features/design-overhaul/spec.md); achado não propõe trocar paleta, fonte
+   ou acento.
+   - Achado **alto** (fluxo quebrado, contraste abaixo de 4.5:1 em texto, foco invisível, estado de erro ou
+     vazio ausente, layout quebrado no celular) é defeito: o critério correspondente fica FALHOU e a etapa
+     volta ao `/review`.
+   - Médio e baixo vão para a seção "Qualidade visual (Impeccable)" do `report.md`, com tela, tema,
+     o que foi observado em palavras e `arquivo:linha` provável. Não bloqueiam.
 5. **Screenshot é instrumento, não entregável.** Salve em `docs/features/<slug>/test/e2e/` com nomes
    ordenados (`01-login.png`, `02-lista-vazia.png`, `03-form-invalido.png`, `05-dark-mobile.png`) — mas
    saiba que o `.gitignore` descarta essa pasta (`docs/features/**/test/e2e/`). Eles servem para **você
@@ -257,6 +273,8 @@ testar**:
   **derrubado** (e o número/comportamento real) ou **🔒 não verificável**.
 - **Evidências e2e**: o que foi observado, **em palavras** (valor medido, rótulo exato, status, contraste).
   Cite os caminhos em `test/e2e/` como apoio, sabendo que o `.gitignore` os descarta — o texto é a prova.
+- **Qualidade visual (Impeccable)**: as notas de `audit` (0–4 por dimensão) e os achados médios e baixos
+  do passo 5, item 4.1. Diff sem UI: "não se aplica".
 - **Ambiente do e2e**: as portas usadas (da saída do `stack:up`) e a confirmação de que o `stack:down`
   liberou todas.
 - **O que falta testar / lacunas**: para cada lacuna que o `handoff.md` ou o `review.md` já listava, diga

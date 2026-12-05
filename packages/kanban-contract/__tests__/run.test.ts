@@ -10,6 +10,9 @@ import {
     retryBackoffMs,
     runSummaryHeadline,
     truncateRunSummary,
+    USAGE_LIMIT_MAX_WAIT_MS,
+    usageLimitResumeAt,
+    waitsForUsageLimit,
 } from "../src/run";
 
 const lastRun = (overrides: Partial<CardLastRun> = {}): CardLastRun => ({
@@ -185,6 +188,8 @@ describe("isRetryableFailure", () => {
             "cloud_unauthorized",
             "cloud_rate_limited",
             "stopped",
+            "usage_limited",
+            "sandbox_unavailable",
         ] as const) {
             expect(isRetryableFailure("failed", endReason)).toBe(false);
         }
@@ -214,6 +219,81 @@ describe("retryBackoffMs", () => {
             FIVE_MINUTES_MS,
             FIVE_MINUTES_MS,
         ]);
+    });
+});
+
+describe("usageLimitResumeAt", () => {
+    const now = new Date("2026-12-02T12:00:00.000Z");
+    const MINUTE_MS = 60_000;
+
+    it("resumes five minutes after a reset time still ahead", () => {
+        const resumeAt = usageLimitResumeAt("2026-12-02T15:00:00.000Z", now);
+        expect(resumeAt.toISOString()).toBe("2026-12-02T15:05:00.000Z");
+    });
+
+    it("waits an hour when the reset time is missing, past or unreadable", () => {
+        const hourLater = new Date(now.getTime() + 60 * MINUTE_MS);
+        expect(usageLimitResumeAt(null, now)).toEqual(hourLater);
+        expect(usageLimitResumeAt("2026-12-02T11:00:00.000Z", now)).toEqual(
+            hourLater
+        );
+        expect(usageLimitResumeAt("not a date", now)).toEqual(hourLater);
+    });
+
+    it("never waits longer than the cap", () => {
+        const resumeAt = usageLimitResumeAt("2027-03-01T00:00:00.000Z", now);
+        expect(resumeAt.getTime() - now.getTime()).toBe(
+            USAGE_LIMIT_MAX_WAIT_MS
+        );
+    });
+});
+
+describe("waitsForUsageLimit", () => {
+    const now = new Date("2026-12-02T12:00:00.000Z");
+    const future = "2026-12-02T15:00:00.000Z";
+
+    it("waits whenever the reset time is known", () => {
+        expect(
+            waitsForUsageLimit({
+                resetAt: future,
+                now,
+                previousTrigger: "usage_limit",
+            })
+        ).toBe(true);
+    });
+
+    it("waits once without a time, then gives up", () => {
+        expect(
+            waitsForUsageLimit({
+                resetAt: null,
+                now,
+                previousTrigger: "drag",
+            })
+        ).toBe(true);
+        expect(
+            waitsForUsageLimit({
+                resetAt: null,
+                now,
+                previousTrigger: undefined,
+            })
+        ).toBe(true);
+        expect(
+            waitsForUsageLimit({
+                resetAt: null,
+                now,
+                previousTrigger: "usage_limit",
+            })
+        ).toBe(false);
+    });
+
+    it("treats a past time as unknown", () => {
+        expect(
+            waitsForUsageLimit({
+                resetAt: "2026-12-02T10:00:00.000Z",
+                now,
+                previousTrigger: "usage_limit",
+            })
+        ).toBe(false);
     });
 });
 

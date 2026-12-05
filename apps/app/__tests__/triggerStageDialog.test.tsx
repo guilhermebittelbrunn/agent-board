@@ -1,5 +1,6 @@
 import { globalTranslations } from "@repo/internationalization/translations/global";
 import { MAX_MARKDOWN } from "@repo/kanban-contract";
+import type { CycleDTO } from "@repo/sdk/src/types";
 import {
     cleanup,
     fireEvent,
@@ -28,6 +29,7 @@ const draw = ({
     } as TriggerRequest,
     board = runBoard(),
     cards = [] as ReturnType<typeof runCard>[],
+    cycles = [] as CycleDTO[],
 } = {}) => {
     const onConfirm = vi.fn();
     const onCancel = vi.fn();
@@ -36,6 +38,7 @@ const draw = ({
             board={board}
             boardsDictionary={boardsDictionary}
             cards={cards}
+            cycles={cycles}
             isPending={false}
             onCancel={onCancel}
             onConfirm={onConfirm}
@@ -44,6 +47,21 @@ const draw = ({
     );
     return { onConfirm, onCancel, request };
 };
+
+const FIELD_CAP = /max-h-40.*overflow-y-auto/;
+const DIALOG_CAP = /max-h-\[calc\(100dvh-2rem\)\].*overflow-y-auto/;
+
+const CYCLE_WARNING = /está na fila de um ciclo/;
+
+const cycleOf = (
+    status: CycleDTO["status"],
+    itemStatus: CycleDTO["items"][number]["status"]
+) =>
+    ({
+        id: "c1",
+        status,
+        items: [{ slug: "search", title: "Search", status: itemStatus }],
+    }) as CycleDTO;
 
 afterEach(cleanup);
 
@@ -213,5 +231,72 @@ describe("TriggerStageDialog", () => {
             await screen.findByText("O pedido passa de 20000 caracteres.")
         ).toBeTruthy();
         expect(onConfirm).not.toHaveBeenCalled();
+    });
+
+    it("caps the height of the request field and lets the dialog scroll", () => {
+        draw({
+            request: {
+                card: runCard("search"),
+                stageKey: "analyze",
+                kind: "rerun",
+            },
+        });
+
+        expect(
+            screen.getByLabelText("O que mudar (opcional)").className
+        ).toMatch(FIELD_CAP);
+        expect(screen.getByRole("dialog").className).toMatch(DIALOG_CAP);
+    });
+
+    it("warns when the card waits in the queue of an active cycle", () => {
+        draw({ cycles: [cycleOf("running", "pending")] });
+
+        expect(screen.getByText(CYCLE_WARNING)).toBeTruthy();
+    });
+
+    it("warns on a rerun of a card still pending in a cycle", () => {
+        draw({
+            cycles: [cycleOf("queued", "pending")],
+            request: {
+                card: runCard("search"),
+                stageKey: "analyze",
+                kind: "rerun",
+            },
+        });
+
+        expect(screen.getByText(CYCLE_WARNING)).toBeTruthy();
+    });
+
+    it("still triggers on confirm with the cycle warning on screen", async () => {
+        const { onConfirm, request } = draw({
+            cycles: [cycleOf("running", "pending")],
+        });
+
+        fireEvent.click(
+            screen.getByRole("button", { name: "Disparar Análise" })
+        );
+        await waitFor(() => expect(onConfirm).toHaveBeenCalledWith(request));
+    });
+
+    it("does not warn once the item started or the cycle ended", () => {
+        draw({ cycles: [cycleOf("running", "running")] });
+        expect(screen.queryByText(CYCLE_WARNING)).toBeNull();
+
+        cleanup();
+        draw({ cycles: [cycleOf("finished", "pending")] });
+        expect(screen.queryByText(CYCLE_WARNING)).toBeNull();
+    });
+
+    it("does not warn for a card that the cycle already runs", () => {
+        draw({
+            cycles: [cycleOf("running", "pending")],
+            request: {
+                card: runCard("search", { cycleId: "c1" }),
+                stageKey: "analyze",
+                kind: "rerun",
+            },
+        });
+
+        expect(screen.queryByText(CYCLE_WARNING)).toBeNull();
     });
 });

@@ -11,15 +11,15 @@ import {
     type FakeCardRepository,
 } from "./fakeCardRepository";
 
-const { cardStore, calls, appendMock, ensureMock, finishMock } = vi.hoisted(
-    () => ({
+const { cardStore, calls, appendMock, ensureMock, finishMock, findRunMock } =
+    vi.hoisted(() => ({
         cardStore: { current: null as FakeCardRepository | null },
         calls: [] as string[],
         appendMock: vi.fn(),
         ensureMock: vi.fn(),
         finishMock: vi.fn(),
-    })
-);
+        findRunMock: vi.fn(),
+    }));
 
 vi.mock("@/(shared)/lib/board-notifications", () => ({
     notifyStageResult: vi.fn(),
@@ -80,7 +80,7 @@ vi.mock("@/(shared)/repositories/run.repository", () => ({
             calls.push("pump");
             return Promise.resolve([]);
         },
-        findById: () => Promise.resolve({ id: "run-new" }),
+        findById: (...args: unknown[]) => findRunMock(...args),
     },
 }));
 
@@ -180,9 +180,10 @@ beforeEach(() => {
     cards = createFakeCardRepository();
     cardStore.current = cards;
     calls.length = 0;
-    for (const mock of [appendMock, ensureMock, finishMock]) {
+    for (const mock of [appendMock, ensureMock, finishMock, findRunMock]) {
         mock.mockReset();
     }
+    findRunMock.mockResolvedValue({ id: "run-new" });
     appendMock.mockResolvedValue({ ok: true });
     ensureMock.mockResolvedValue({ ok: true });
 });
@@ -245,6 +246,61 @@ describe("onPullRequestComment", () => {
                 ?.unhandledCommentAt
         ).toBe(NOW.toISOString());
         expect(appendMock).not.toHaveBeenCalled();
+    });
+
+    it("leaves no follow-up when the card's live run is a comment run that has not started", async () => {
+        const id = seed("search-cards", {
+            activeRunId: "run-1",
+            activeRun: { id: "run-1", phase: "queued" },
+        });
+        findRunMock.mockResolvedValue({
+            id: "run-1",
+            trigger: "pr_comment",
+            status: "queued",
+        });
+
+        await onPullRequestComment(board, id, NOW);
+
+        expect(findRunMock).toHaveBeenCalledWith("run-1");
+        expect(calls).not.toContain("enqueue:/mediate");
+        expect(
+            (await cards.repository.findById(id))?.pullRequest
+                ?.unhandledCommentAt
+        ).toBeNull();
+    });
+
+    it("keeps the comment waiting when the queued run is not a comment run", async () => {
+        const id = seed("search-cards", {
+            activeRunId: "run-1",
+            activeRun: { id: "run-1", phase: "queued" },
+        });
+        findRunMock.mockResolvedValue({
+            id: "run-1",
+            trigger: "drag",
+            status: "queued",
+        });
+
+        await onPullRequestComment(board, id, NOW);
+
+        expect(
+            (await cards.repository.findById(id))?.pullRequest
+                ?.unhandledCommentAt
+        ).toBe(NOW.toISOString());
+    });
+
+    it("keeps the comment waiting for a comment run that already started", async () => {
+        const id = seed("search-cards", {
+            activeRunId: "run-1",
+            activeRun: { id: "run-1", phase: "running" },
+        });
+
+        await onPullRequestComment(board, id, NOW);
+
+        expect(findRunMock).not.toHaveBeenCalled();
+        expect(
+            (await cards.repository.findById(id))?.pullRequest
+                ?.unhandledCommentAt
+        ).toBe(NOW.toISOString());
     });
 
     it("writes the limit on the timeline once and keeps the comment waiting", async () => {
@@ -399,6 +455,107 @@ describe("completeRun", () => {
         });
 
         expect(ensureMock).not.toHaveBeenCalled();
+    });
+
+    describe("checks report", () => {
+        const unfixable = [
+            {
+                check: "Vercel – app",
+                reason: "Limite de builds do plano",
+                action: "Esperar a renovação da cota",
+            },
+        ];
+        const closed = (id: string) => ({
+            ignored: false,
+            cycle: null,
+            cardId: id,
+            lane: "stage",
+            stageKey: "pr",
+            retries: 0,
+            nextRunId: null,
+            next: null,
+        });
+        const finishChecks = (
+            id: string,
+            extra: Partial<Parameters<typeof completeRun>[0]>
+        ) => {
+            finishMock.mockResolvedValue(closed(id));
+            return completeRun({
+                board,
+                runId: "run-checks",
+                outcome: "needs_input",
+                endReason: "agent",
+                trigger: "pr_checks",
+                checksReport: { pushed: false, unfixable },
+                now: NOW,
+                ...extra,
+            });
+        };
+
+        it("writes what could not be fixed on the timeline of a run that pushed nothing", async () => {
+            const id = seed("search-cards");
+
+            await finishChecks(id, {});
+
+            expect(appendMock).toHaveBeenCalledTimes(1);
+            const markdown = appendMock.mock.calls[0]?.[1]?.markdown;
+            expect(markdown).toContain("Nenhuma falha dos checks da PR #12");
+            expect(markdown).toContain("Vercel – app");
+            expect(markdown).toContain("Limite de builds do plano");
+            expect(markdown).toContain("Esperar a renovação da cota");
+        });
+
+        it("tells the plan that the run found nothing to fix", async () => {
+            const id = seed("search-cards");
+
+            await finishChecks(id, {});
+
+            const { plan } = finishMock.mock.calls[0]?.[0] as {
+                plan: (...args: unknown[]) => { card: CardRecord };
+            };
+            const planned = plan(
+                {
+                    state: "running",
+                    reworkLoops: 0,
+                    retries: 0,
+                    pullRequest: pullRequest({
+                        checksAttempts: 1,
+                        checksAttemptSha: "sha-1",
+                    }),
+                },
+                { stageKey: "pr", trigger: "pr_checks" },
+                null
+            );
+            expect(planned.card.pullRequest).toMatchObject({
+                checksAttempts: 0,
+                checksEscalatedSha: "sha-1",
+            });
+        });
+
+        it.each([
+            ["the run pushed", { checksReport: { pushed: true, unfixable } }],
+            [
+                "the report is empty",
+                { checksReport: { pushed: false, unfixable: [] } },
+            ],
+            ["the run was not a checks run", { trigger: "transition" }],
+            ["the run succeeded", { outcome: "success" as const }],
+            ["there is no report", { checksReport: undefined }],
+        ])("writes nothing to the timeline when %s", async (_name, extra) => {
+            const id = seed("search-cards");
+
+            await finishChecks(id, extra);
+
+            expect(appendMock).not.toHaveBeenCalled();
+        });
+
+        it("writes nothing when the card has no pull request any more", async () => {
+            const id = seed("search-cards", {}, null);
+
+            await finishChecks(id, {});
+
+            expect(appendMock).not.toHaveBeenCalled();
+        });
     });
 
     it("moves a card merged during the run once the run ends", async () => {

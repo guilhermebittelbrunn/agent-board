@@ -1,4 +1,5 @@
 import type { CardLane } from "./boardLanes";
+import type { CardState } from "./cardState";
 import type { RunPerson } from "./run";
 
 export const PULL_REQUEST_STATES = ["open", "merged", "closed"] as const;
@@ -28,17 +29,27 @@ export const PULL_REQUEST_SYNC_INTERVAL_MS = 60_000;
 export const PULL_REQUEST_SYNC_NOW_FLOOR_MS = 5000;
 export const MAX_PULL_REQUEST_SYNCS_PER_READ = 5;
 
-export const MAX_PULL_REQUEST_CHECKS = 10;
+export const MAX_PULL_REQUEST_CHECKS = 20;
+const STALE_PENDING_STATUS_MINUTES = 30;
+const ONE_MINUTE_MS = 60_000;
+export const STALE_PENDING_STATUS_MS =
+    STALE_PENDING_STATUS_MINUTES * ONE_MINUTE_MS;
 export const MAX_PULL_REQUEST_REVIEWS = 20;
 const ONE_HOUR_MS = 3_600_000;
 
-/** The latest completed check suite of one GitHub App on the pull request. */
+export type PullRequestCheckSource = "suite" | "status";
+
+/** The latest check suite of one GitHub App, or the latest commit status of one context. */
 export type PullRequestCheck = {
     app: string;
     name: string;
     conclusion: string;
     headSha: string;
     at: string;
+    /** Absent reads as `suite`. */
+    source?: PullRequestCheckSource;
+    /** The commit status description; suites have none. */
+    description?: string | null;
 };
 
 /** The latest review of one person. */
@@ -80,6 +91,14 @@ export type CardPullRequest = {
     conflictAttemptSha?: string | null;
     /** When the board ran the conflict command by itself, for its daily limit. */
     conflictRunsAt?: string[];
+    /** The head the board last ran the checks command on; one attempt per head. */
+    checksAttemptSha?: string | null;
+    /** Automatic checks runs since a person last pushed. */
+    checksAttempts?: number;
+    /** When the board started the checks command, for its daily limit. */
+    checksRunsAt?: string[];
+    /** The head on which the board stopped trying and handed the card to a person. */
+    checksEscalatedSha?: string | null;
 };
 
 /** A GitHub webhook already reduced to what changes on the card. */
@@ -112,6 +131,14 @@ export type PullRequestEvent =
           headSha: string;
           at: string;
       }
+    | {
+          kind: "commit_status";
+          context: string;
+          state: string;
+          description: string | null;
+          headSha: string;
+          at: string;
+      }
     | { kind: "comment"; login: string; at: string };
 
 const SUCCESS_CONCLUSIONS = new Set(["success", "neutral", "skipped"]);
@@ -139,11 +166,40 @@ function withReview(
     return [...others, { ...review, state }].slice(-MAX_PULL_REQUEST_REVIEWS);
 }
 
+const COMMIT_STATUS_CONCLUSION: Record<string, string> = {
+    success: "success",
+    failure: "failure",
+    error: "failure",
+    pending: "in_progress",
+};
+
+/** A commit status read as a check; `error` is a failure and `pending` is unfinished. */
+export function commitStatusCheck(status: {
+    context: string;
+    state: string;
+    description: string | null;
+    headSha: string;
+    at: string;
+}): PullRequestCheck {
+    return {
+        app: status.context,
+        name: status.context,
+        conclusion: COMMIT_STATUS_CONCLUSION[status.state] ?? "in_progress",
+        headSha: status.headSha,
+        at: status.at,
+        source: "status",
+        description: status.description,
+    };
+}
+
+const checkKey = (check: PullRequestCheck) =>
+    `${check.source ?? "suite"}:${check.app}`;
+
 function withCheck(
     checks: PullRequestCheck[],
     check: PullRequestCheck
 ): PullRequestCheck[] {
-    const others = checks.filter((item) => item.app !== check.app);
+    const others = checks.filter((item) => checkKey(item) !== checkKey(check));
     return [...others, check].slice(-MAX_PULL_REQUEST_CHECKS);
 }
 
@@ -214,6 +270,11 @@ export function applyPullRequestEvent(
                     at: event.at,
                 }),
             };
+        case "commit_status":
+            return {
+                ...pullRequest,
+                checks: withCheck(pullRequest.checks, commitStatusCheck(event)),
+            };
         default:
             return pullRequest;
     }
@@ -275,6 +336,140 @@ const AUTO_CONFLICT_WINDOW_MS = 86_400_000;
 export function pruneConflictRuns(runsAt: string[], now: Date): string[] {
     const since = now.getTime() - AUTO_CONFLICT_WINDOW_MS;
     return runsAt.filter((at) => Date.parse(at) > since);
+}
+
+export const MAX_AUTO_CHECK_FIX_RUNS_PER_DAY = 10;
+const FIXABLE_CONCLUSIONS = new Set([
+    "failure",
+    "timed_out",
+    "startup_failure",
+]);
+const UNFINISHED_CHECK = "in_progress";
+
+function headChecks(
+    checks: PullRequestCheck[],
+    headSha: string | null
+): PullRequestCheck[] {
+    return headSha === null
+        ? checks
+        : checks.filter((check) => check.headSha === headSha);
+}
+
+/** Suites of the current head that ended in a failure an agent can work on. */
+export function failedChecks(
+    checks: PullRequestCheck[],
+    headSha: string | null
+): PullRequestCheck[] {
+    return headChecks(checks, headSha).filter((check) =>
+        FIXABLE_CONCLUSIONS.has(check.conclusion)
+    );
+}
+
+function isStalePendingStatus(check: PullRequestCheck, now: Date): boolean {
+    return (
+        check.source === "status" &&
+        now.getTime() - Date.parse(check.at) > STALE_PENDING_STATUS_MS
+    );
+}
+
+/**
+ * Every check of the current head has ended, and there is at least one. A commit status stuck
+ * in pending for over 30 minutes stops holding it back; suites always do.
+ */
+export function checksSettled(
+    checks: PullRequestCheck[],
+    headSha: string | null,
+    now: Date = new Date()
+): boolean {
+    const current = headChecks(checks, headSha);
+    return (
+        current.length > 0 &&
+        current.every(
+            (check) =>
+                check.conclusion !== UNFINISHED_CHECK ||
+                isStalePendingStatus(check, now)
+        )
+    );
+}
+
+export type AutoChecksDecision =
+    | { kind: "run"; headSha: string; failed: PullRequestCheck[] }
+    | { kind: "escalate"; headSha: string; failed: PullRequestCheck[] };
+
+/**
+ * What the board does by itself when the checks of the head have failed, or `null` for nothing.
+ * Each head gets one attempt; past `maxAttempts` since a person last pushed, or past the daily
+ * fuse, the card goes to a person instead of running again.
+ */
+export function autoChecksDecision(input: {
+    pullRequest: CardPullRequest | null;
+    activeRunId: string | null;
+    command: string | undefined;
+    maxAttempts: number;
+    now: Date;
+}): AutoChecksDecision | null {
+    const { pullRequest } = input;
+    if (
+        input.command === undefined ||
+        input.maxAttempts <= 0 ||
+        pullRequest === null ||
+        pullRequest.state !== "open" ||
+        pullRequest.headSha === null ||
+        input.activeRunId !== null ||
+        pullRequest.mergeability === "conflict" ||
+        pullRequest.headSha === (pullRequest.checksAttemptSha ?? null) ||
+        pullRequest.headSha === (pullRequest.checksEscalatedSha ?? null) ||
+        !checksSettled(pullRequest.checks, pullRequest.headSha, input.now)
+    ) {
+        return null;
+    }
+    const failed = failedChecks(pullRequest.checks, pullRequest.headSha);
+    if (failed.length === 0) {
+        return null;
+    }
+    const exhausted =
+        (pullRequest.checksAttempts ?? 0) >= input.maxAttempts ||
+        pruneConflictRuns(pullRequest.checksRunsAt ?? [], input.now).length >=
+            MAX_AUTO_CHECK_FIX_RUNS_PER_DAY;
+    return {
+        kind: exhausted ? "escalate" : "run",
+        headSha: pullRequest.headSha,
+        failed,
+    };
+}
+
+/**
+ * A checks run that found nothing to fix gives its attempt back and marks the head as handed to
+ * a person; the head stays as attempted and the daily fuse still counts the run.
+ */
+export function settleUnfixableChecks(
+    pullRequest: CardPullRequest
+): CardPullRequest {
+    return {
+        ...pullRequest,
+        checksAttempts: Math.max(0, (pullRequest.checksAttempts ?? 0) - 1),
+        checksEscalatedSha: pullRequest.checksAttemptSha ?? pullRequest.headSha,
+    };
+}
+
+/** What a push by a person changes: the attempts start over and an escalated card is released. */
+export function personPushPatch(card: {
+    state: CardState;
+    pendingAsk: unknown;
+    pullRequest: CardPullRequest;
+    previousHeadSha: string | null;
+}): { pullRequest: CardPullRequest; state?: "idle" } {
+    const { pullRequest } = card;
+    const escalated =
+        card.state === "waiting_input" &&
+        card.pendingAsk === null &&
+        card.previousHeadSha !== null &&
+        pullRequest.checksEscalatedSha === card.previousHeadSha &&
+        pullRequest.headSha !== card.previousHeadSha;
+    return {
+        pullRequest: { ...pullRequest, checksAttempts: 0 },
+        ...(escalated ? { state: "idle" as const } : {}),
+    };
 }
 
 export function canRunPrComment(

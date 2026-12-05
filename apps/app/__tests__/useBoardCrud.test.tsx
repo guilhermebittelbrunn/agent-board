@@ -5,10 +5,20 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useBoardCrud } from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(hooks)/useBoardCrud";
 import { queryKeys } from "@/shared/lib/queryKeys";
 
-const { createMock, reloadMock, errorAlertMock } = vi.hoisted(() => ({
+const {
+    createMock,
+    reloadMock,
+    pauseMock,
+    resumeMock,
+    errorAlertMock,
+    successAlertMock,
+} = vi.hoisted(() => ({
     createMock: vi.fn(),
     reloadMock: vi.fn(),
+    pauseMock: vi.fn(),
+    resumeMock: vi.fn(),
     errorAlertMock: vi.fn(),
+    successAlertMock: vi.fn(),
 }));
 
 vi.mock("@/shared/lib/client", () => ({
@@ -16,14 +26,39 @@ vi.mock("@/shared/lib/client", () => ({
         board: {
             create: (...args: unknown[]) => createMock(...args),
             reload: (...args: unknown[]) => reloadMock(...args),
+            pauseDispatches: (...args: unknown[]) => pauseMock(...args),
+            resumeDispatches: (...args: unknown[]) => resumeMock(...args),
         },
     },
 }));
 vi.mock("@repo/design-system/hooks/useAlert", () => ({
-    default: () => ({ successAlert: vi.fn(), errorAlert: errorAlertMock }),
+    default: () => ({
+        successAlert: successAlertMock,
+        errorAlert: errorAlertMock,
+    }),
 }));
 vi.mock("@repo/internationalization/client", () => ({
-    getDictionary: () => ({ locale: "pt-br", dictionary: {} }),
+    getDictionary: () => ({
+        locale: "pt-br",
+        dictionary: {
+            apps: {
+                app: {
+                    pages: {
+                        common: {
+                            boards: {
+                                board: {
+                                    dispatchPause: {
+                                        paused: "paused copy",
+                                        resumed: "resumed copy",
+                                    },
+                                },
+                            },
+                        },
+                    },
+                },
+            },
+        },
+    }),
 }));
 vi.mock("@repo/shared/utils/helpers/formattedError", () => ({
     default: class FormattedError {
@@ -70,6 +105,9 @@ beforeEach(() => {
     createMock.mockReset();
     reloadMock.mockReset();
     errorAlertMock.mockReset();
+    successAlertMock.mockReset();
+    pauseMock.mockReset();
+    resumeMock.mockReset();
     queryClient = new QueryClient({
         defaultOptions: {
             queries: { retry: false },
@@ -177,5 +215,87 @@ describe("useBoardCrud.reload", () => {
         await waitFor(() =>
             expect(errorAlertMock).toHaveBeenCalledWith("translated error")
         );
+    });
+});
+
+describe("useBoardCrud dispatch pause", () => {
+    const pausedBoard = {
+        id: BOARD_ID,
+        dispatchPause: {
+            pausedAt: "2026-12-03T13:20:00.000Z",
+            pausedBy: { userId: "u1", login: "octo" },
+        },
+    };
+
+    it("sends the option, writes the paused board and reads the cards again", async () => {
+        seed(queryKeys.boards.detail(BOARD_ID), board("old"));
+        seed(queryKeys.boards.cards(BOARD_ID), []);
+        pauseMock.mockResolvedValue(pausedBoard);
+        const { result } = renderHook(() => useBoardCrud(), { wrapper });
+
+        result.current.pauseDispatchesMutation.mutate({
+            id: BOARD_ID,
+            stopRuns: true,
+        });
+
+        await waitFor(() =>
+            expect(result.current.pauseDispatchesMutation.isSuccess).toBe(true)
+        );
+        expect(pauseMock).toHaveBeenCalledWith(BOARD_ID, { stopRuns: true });
+        expect(
+            queryClient.getQueryData(queryKeys.boards.detail(BOARD_ID))
+        ).toEqual(pausedBoard);
+        expect(isInvalidated(queryKeys.boards.cards(BOARD_ID))).toBe(true);
+        expect(successAlertMock).toHaveBeenCalledWith("paused copy");
+    });
+
+    it("writes the resumed board and reads the cards again", async () => {
+        seed(queryKeys.boards.detail(BOARD_ID), pausedBoard);
+        seed(queryKeys.boards.cards(BOARD_ID), []);
+        const resumed = { id: BOARD_ID, dispatchPause: null };
+        resumeMock.mockResolvedValue(resumed);
+        const { result } = renderHook(() => useBoardCrud(), { wrapper });
+
+        result.current.resumeDispatchesMutation.mutate(BOARD_ID);
+
+        await waitFor(() =>
+            expect(result.current.resumeDispatchesMutation.isSuccess).toBe(true)
+        );
+        expect(resumeMock).toHaveBeenCalledWith(BOARD_ID);
+        expect(
+            queryClient.getQueryData(queryKeys.boards.detail(BOARD_ID))
+        ).toEqual(resumed);
+        expect(isInvalidated(queryKeys.boards.cards(BOARD_ID))).toBe(true);
+        expect(successAlertMock).toHaveBeenCalledWith("resumed copy");
+    });
+
+    it("shows the error and leaves the cache alone when the pause is refused", async () => {
+        seed(queryKeys.boards.detail(BOARD_ID), board("old"));
+        pauseMock.mockRejectedValue(apiError("BOARD_ROLE_INSUFFICIENT"));
+        const { result } = renderHook(() => useBoardCrud(), { wrapper });
+
+        result.current.pauseDispatchesMutation.mutate({
+            id: BOARD_ID,
+            stopRuns: false,
+        });
+
+        await waitFor(() =>
+            expect(errorAlertMock).toHaveBeenCalledWith("translated error")
+        );
+        expect(
+            queryClient.getQueryData(queryKeys.boards.detail(BOARD_ID))
+        ).toEqual(board("old"));
+    });
+
+    it("shows the error of a refused resume", async () => {
+        resumeMock.mockRejectedValue(apiError("BOARD_ROLE_INSUFFICIENT"));
+        const { result } = renderHook(() => useBoardCrud(), { wrapper });
+
+        result.current.resumeDispatchesMutation.mutate(BOARD_ID);
+
+        await waitFor(() =>
+            expect(errorAlertMock).toHaveBeenCalledWith("translated error")
+        );
+        expect(successAlertMock).not.toHaveBeenCalled();
     });
 });

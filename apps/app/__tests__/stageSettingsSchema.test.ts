@@ -11,6 +11,7 @@ const dictionary = globalTranslations["pt-br"];
 const schema = buildStageSettingsSchema(dictionary);
 const valuesWith = (wipLimit: string) => ({
     stages: [{ key: "analyze", wipLimit, approvalGate: false }],
+    colors: {},
 });
 
 describe("stage settings form", () => {
@@ -28,21 +29,39 @@ describe("stage settings form", () => {
     });
 
     it("round-trips the board's settings, empty meaning no limit", () => {
-        const values = stageSettingsFormValues(RUN_CONFIG, {
-            analyze: { wipLimit: 2, approvalGate: true },
-        });
+        const values = stageSettingsFormValues(
+            RUN_CONFIG,
+            { analyze: { wipLimit: 2, approvalGate: true } },
+            {}
+        );
 
         expect(values.stages.map((stage) => stage.key)).toEqual([
             "analyze",
             "develop",
             "review",
         ]);
-        expect(toStageSettingsRequest(values)).toEqual({
+        expect(toStageSettingsRequest(values, RUN_CONFIG, {})).toEqual({
+            colors: {},
             stages: {
                 analyze: { wipLimit: 2, approvalGate: true },
                 develop: { wipLimit: null, approvalGate: false },
                 review: { wipLimit: null, approvalGate: false },
             },
+        });
+    });
+
+    it("sends a color only when it was stored or differs from the position default", () => {
+        const values = stageSettingsFormValues(RUN_CONFIG, {}, {});
+        values.colors.drafts = "rose";
+        values.colors["stage:analyze"] = "slate";
+
+        const request = toStageSettingsRequest(values, RUN_CONFIG, {
+            "stage:analyze": "slate",
+        });
+
+        expect(request.colors).toEqual({
+            drafts: "rose",
+            "stage:analyze": "slate",
         });
     });
 });

@@ -1,10 +1,12 @@
 import {
     type ActiveRunView,
+    type ChecksReport,
     canRunPrComment,
     type ExecutorReport,
     effectiveConfig,
     effectiveLimits,
     findPullRequestStage,
+    isUnfixableChecksRun,
     type RunEndReason,
     type RunPerson,
     type RunTrigger,
@@ -51,10 +53,13 @@ import {
 import { getStageExecutor } from "./executor";
 import { chooseExecutorFor, executorsForRuns } from "./executor-choice";
 import { FAKE_DISCOVERY_PROPOSALS, isFakeDiscoveryDue } from "./fake-discovery";
-import { stageRetryText } from "./retry-events";
+import { stageRetryText, usageLimitWaitText } from "./retry-events";
 
-type Board = Pick<BoardDTO, "id" | "config" | "repository" | "stageSettings"> &
-    Partial<Pick<BoardDTO, "flowSettings">>;
+export type Board = Pick<
+    BoardDTO,
+    "id" | "config" | "repository" | "stageSettings"
+> &
+    Partial<Pick<BoardDTO, "flowSettings" | "dispatchPause">>;
 
 export type TriggerResult =
     | OrchestratorRefusal
@@ -106,7 +111,11 @@ export async function triggerStage(input: {
     if (!queued.ok) {
         return queued;
     }
-    if (input.trigger !== "pr_comment" && input.trigger !== "pr_conflict") {
+    if (
+        input.trigger !== "pr_comment" &&
+        input.trigger !== "pr_conflict" &&
+        input.trigger !== "pr_checks"
+    ) {
         await openPullRequestOnEntry({
             board: input.board,
             cardId: queued.cardId,
@@ -122,6 +131,23 @@ export async function triggerStage(input: {
         : { ok: false, code: "CARD_NOT_FOUND", status: HTTP_STATUS.NOT_FOUND };
 }
 
+async function appendUnfixableChecks(
+    cardId: string,
+    report: ChecksReport
+): Promise<void> {
+    const card = await cardRepository.findById(cardId);
+    if (card?.pullRequest == null) {
+        return;
+    }
+    await appendBoardUpdate(
+        card,
+        pullRequestEventText.checksUnfixable(
+            card.pullRequest.number,
+            report.unfixable
+        )
+    );
+}
+
 /**
  * Applies a stage result to the card. Every result goes through here, whoever reports it
  * (the agent, a timeout, a dispatch that failed), and a second call for the same run is
@@ -134,10 +160,21 @@ export async function completeRun(input: {
     endReason: RunEndReason;
     /** The agent's stage report, when there is one. */
     summary?: string | null;
+    /** The reset time the runner read from the CLI, with `endReason: "usage_limited"`. */
+    usageResetAt?: string | null;
+    checksReport?: ChecksReport;
+    /** The trigger of the run being closed, which decides whether a checks report counts. */
+    trigger?: string;
     now?: Date;
 }): Promise<{ ignored: boolean }> {
     const now = input.now ?? new Date();
+    const checksUnfixable = isUnfixableChecksRun({
+        trigger: input.trigger,
+        outcome: input.outcome,
+        checksReport: input.checksReport,
+    });
     const { board } = input;
+    const usageResetAt = input.usageResetAt ?? null;
     const result = await runRepository.finishOnCard({
         runId: input.runId,
         close: {
@@ -145,6 +182,9 @@ export async function completeRun(input: {
             outcome: input.outcome,
             endReason: input.endReason,
             stoppedBy: null,
+            ...(usageResetAt === null
+                ? {}
+                : { usageResetAt: new Date(usageResetAt) }),
         },
         summary: input.summary ?? null,
         config: board.config,
@@ -154,6 +194,8 @@ export async function completeRun(input: {
                 run,
                 outcome: input.outcome,
                 endReason: input.endReason,
+                usageResetAt,
+                checksUnfixable,
                 config: effectiveConfig(board),
                 stageSettings: board.stageSettings,
                 now,
@@ -182,6 +224,22 @@ export async function completeRun(input: {
             })
         );
     }
+    if (result.next?.trigger === "usage_limit") {
+        await appendBoardUpdate(
+            {
+                id: result.cardId,
+                boardId: board.id,
+                lane: result.lane,
+                stageKey: result.next.stageKey,
+            },
+            usageLimitWaitText({
+                known: usageResetAt !== null,
+                waitMs: result.nextNotBefore
+                    ? result.nextNotBefore.getTime() - now.getTime()
+                    : 0,
+            })
+        );
+    }
     if (result.next?.trigger === "transition") {
         await openPullRequestOnEntry({
             board,
@@ -190,6 +248,9 @@ export async function completeRun(input: {
             dispatchAs: result.next.triggeredBy,
             now,
         });
+    }
+    if (checksUnfixable && input.checksReport !== undefined) {
+        await appendUnfixableChecks(result.cardId, input.checksReport);
     }
     await notifyStageResult({
         board,
@@ -328,6 +389,17 @@ export async function settlePullRequest(
     });
 }
 
+/** A comment run that has not started reads every comment on the pull request when it does, so a later comment needs no follow-up. */
+async function isCommentRunStillQueued(
+    card: Pick<CardRecord, "activeRunId" | "activeRun">
+): Promise<boolean> {
+    if (card.activeRunId === null || card.activeRun?.phase !== "queued") {
+        return false;
+    }
+    const live = await runRepository.findById(card.activeRunId);
+    return live?.trigger === "pr_comment" && live.status === "queued";
+}
+
 /**
  * A new comment or review on the card's pull request runs the comment command. With a run
  * still live, or the hourly limit reached, the comment is kept as waiting: the end of the
@@ -367,6 +439,9 @@ export async function onPullRequestComment(
         if (started.ok || started.code !== "CARD_RUN_ACTIVE") {
             return;
         }
+    }
+    if (await isCommentRunStillQueued(card)) {
+        return;
     }
     await cardRepository.updatePullRequest(card.id, (stored) =>
         stored.pullRequest?.state === "open"
@@ -482,6 +557,9 @@ function endReasonOfRefusal(
  * know the kind of run.
  */
 export async function pumpBoard(board: Board, now: Date): Promise<void> {
+    if (board.dispatchPause) {
+        return;
+    }
     const live = await runRepository.listActiveByBoard(board.id);
     const queued = live.filter((run) => run.status === "queued");
     if (queued.length === 0) {
@@ -495,6 +573,7 @@ export async function pumpBoard(board: Board, now: Date): Promise<void> {
         pick: (runs, stored) =>
             pickPromotions(runs, stored.stageSettings, {
                 now,
+                paused: Boolean(stored.dispatchPause),
                 startsEarly: (run) => {
                     const choice = choices.get(run.id);
                     return choice?.ok === true && choice.executor === "local";

@@ -64,3 +64,48 @@ Testes novos ou alterados: schema (`cardEvent.test.ts`), rota de runs (`cardRuns
 - Sem teste de `useStageRunDialogs` e `useBoardCardCrud` (o corpo `{ stageKey, feedback }` enviado ao SDK).
 - Sem teste de `CardEventItem` para o cabeçalho `timeline.requested`.
 - Janela de comentários escritos durante a run anterior não chega à seguinte (D3, decisão de produto registrada no plano).
+
+## Segunda rodada: merge com `origin/main` e dois defeitos do `/test`
+
+### Merge
+
+O `git merge origin/main` estava em andamento com sete arquivos em conflito. Resolução:
+
+- `agent-card-view.ts`, `cardRunsRoutes.test.ts`, `cardEvent.test.ts`, `CONTRACT.md` e `triggerStageDialog.test.tsx`: mantive os dois lados (imports unidos; os testes de feedback e os `it.each` de `recordCardAction`; `stageFeedbackSchema` e `cardActionFromTrigger`; a linha de `get_card` com `feedback` e com `headSha`/`failedChecks`; os testes de aviso de ciclo e os de pedido).
+- `TriggerStageDialog.tsx`: o campo e o `useStageFeedbackForm` do nosso lado com `cycles`, `CycleQueueNotice` e `pendingCycleBySlug` da base. O rodapé de botões da base saiu, porque o formulário já tem o seu.
+- `useStageRunDialogs.tsx`: a base moveu a confirmação do disparo para `StageRunDialogs.tsx` e deixou o hook só com os comandos. Fiquei com a versão da base e levei o `feedback` para `StageRunDialogs.confirmTrigger`.
+- `run.repository.ts` (sem marcador de conflito): o merge manteve dois `listByCard`, o nosso (ordenado por `queuedAt`) e outro da base (sem ordem). Removi o da base; o nosso é compatível com quem o chamava.
+
+### Defeito 1: diálogo estoura a viewport
+
+`TriggerStageDialog.tsx`: o `DialogContent` ganhou `max-h-[calc(100dvh-2rem)] overflow-y-auto` e o `HookFormTextarea` ganhou `max-h-40 overflow-y-auto`. O `field-sizing: content` do `Textarea` do design-system continua; o teto vem do `className` repassado. Não mexi no design-system. O teste confere as classes, porque o jsdom não calcula layout. A altura real (10 linhas em 1280x577, 12 em 390x844, 20.001 caracteres) **a verificar no `/test`**.
+
+Limite conhecido: com o diálogo inteiro rolando, em viewport muito baixa o rodapé com os botões pode sair da vista até rolar. Não fixei o rodapé.
+
+### Defeito 2: texto some quando o disparo é recusado
+
+Escolha: o diálogo só fecha em sucesso. Em `StageRunDialogs.tsx` removi o `onError: close` do `confirmTrigger`. A mutation já faz rollback do card e mostra o erro; o diálogo continua aberto com o texto no formulário, e a pessoa tenta de novo ou cancela. Foi a mudança menor: nenhum estado novo na store, e o formulário só reinicia quando `request` volta a `null`. Efeito colateral: vale para todo disparo recusado, não só os de rerun, e um disparo de arraste recusado também deixa o diálogo aberto.
+
+### Testes novos
+
+- `apps/app/__tests__/stageRunDialogs.test.tsx`: o disparo leva `feedback` ao `triggerMutation`; com erro o diálogo continua aberto e o campo mantém "split it"; com sucesso fecha.
+- `triggerStageDialog.test.tsx`: classes de teto no campo e no diálogo; o teste de confirmação passou a esperar o envio assíncrono do formulário.
+
+### Validação
+
+| Comando | Resultado |
+|---------|-----------|
+| `pnpm --filter app typecheck` | sem erros |
+| `pnpm --filter api typecheck` | sem erros |
+| `pnpm --filter @repo/kanban-contract test` | 28 arquivos, 533 testes passando |
+| `pnpm --filter app test` | 182 arquivos, 1524 testes passando |
+| `pnpm --filter api test` (`NODE_ENV=test vitest run`, sem emulador) | 154 arquivos, 2065 testes passando |
+| `pnpm check` | sem erro |
+
+Nenhum `error.code` novo; `apiErrorCodes` roda dentro da suíte da API acima.
+
+### A verificar no `/test`
+
+1. Altura do diálogo e do campo nas três viewports do defeito, em tema claro e escuro (medir `getBoundingClientRect` do diálogo contra `innerHeight`).
+2. Disparo recusado com `CARD_RUN_ACTIVE` real: diálogo aberto, texto preservado, toast do erro, card de volta à coluna anterior.
+3. Reabrir o diálogo depois de cancelar: campo vazio.

@@ -23,6 +23,7 @@ const {
     listRunsByCardMock,
     findBoardMock,
     completeRunMock,
+    holdForUsageMock,
     getGithubClientMock,
     cardStore,
     eventStore,
@@ -35,6 +36,7 @@ const {
     listRunsByCardMock: vi.fn(),
     findBoardMock: vi.fn(),
     completeRunMock: vi.fn(),
+    holdForUsageMock: vi.fn(),
     getGithubClientMock: vi.fn(),
     cardStore: { current: null as FakeCardRepository | null },
     eventStore: { current: null as FakeCardEventRepository | null },
@@ -58,6 +60,12 @@ vi.mock("@/(shared)/repositories/run.repository", () => ({
     runRepository: {
         findWithToken: (...args: unknown[]) => findWithTokenMock(...args),
         listByCard: (...args: unknown[]) => listRunsByCardMock(...args),
+    },
+}));
+
+vi.mock("@/(shared)/repositories/runner.repository", () => ({
+    runnerRepository: {
+        holdForUsage: (...args: unknown[]) => holdForUsageMock(...args),
     },
 }));
 
@@ -101,6 +109,7 @@ const BOARD_ID = "agent-board-demo--sample-app";
 const SLUG = "search-cards";
 const CARD_ID = `${BOARD_ID}__${SLUG}`;
 const RUN_ID = "run1";
+const TWO_HOURS_MS = 7_200_000;
 const SHA_LENGTH = 40;
 const TOKEN = `kbr_${RUN_ID}_${RUN_SECRET}`;
 const SHA = "a".repeat(SHA_LENGTH);
@@ -140,6 +149,7 @@ const runRecord = (overrides: Record<string, unknown> = {}) => ({
     active: true,
     deadlineAt: "2099-01-01T00:00:00.000Z",
     cycleId: null,
+    triggeredBy: { userId: "u1", login: "octo" },
     ...overrides,
 });
 
@@ -194,6 +204,7 @@ beforeEach(() => {
         listRunsByCardMock,
         findBoardMock,
         completeRunMock,
+        holdForUsageMock,
         getGithubClientMock,
         storageOnMock,
         readObjectMock,
@@ -459,6 +470,72 @@ describe("agent tools", () => {
         });
     });
 
+    it("passes the checks report and the run trigger to completeRun", async () => {
+        findWithTokenMock.mockResolvedValue({
+            run: runRecord({ trigger: "pr_checks" }),
+            token: storedToken(),
+        });
+        const checksReport = {
+            pushed: false,
+            unfixable: [
+                {
+                    check: "Vercel – app",
+                    reason: "Limite de builds do plano",
+                    action: "Esperar a renovação da cota",
+                },
+            ],
+        };
+
+        await call("complete_stage", {
+            ...ref,
+            outcome: "needs_input",
+            summary: "### Checks — nada corrigível",
+            checksReport,
+        });
+
+        expect(completeRunMock).toHaveBeenCalledWith(
+            expect.objectContaining({
+                outcome: "needs_input",
+                trigger: "pr_checks",
+                checksReport,
+            })
+        );
+    });
+
+    it.each([
+        [
+            "an item without reason",
+            { pushed: false, unfixable: [{ check: "ci", action: "x" }] },
+        ],
+        [
+            "more than 20 items",
+            {
+                pushed: false,
+                unfixable: Array.from({ length: 21 }, (_, index) => ({
+                    check: `c${index}`,
+                    reason: "r",
+                    action: "a",
+                })),
+            },
+        ],
+    ])(
+        "refuses a checks report with %s, without closing the run",
+        async (_name, checksReport) => {
+            const response = await call("complete_stage", {
+                ...ref,
+                outcome: "needs_input",
+                summary: "### Checks",
+                checksReport,
+            });
+
+            expect(await errorOf(response)).toMatchObject({
+                status: HTTP_STATUS.BAD_REQUEST,
+                code: "VALIDATION_FAILED",
+            });
+            expect(completeRunMock).not.toHaveBeenCalled();
+        }
+    );
+
     it("refuses ask in a cycle run, without writing a question", async () => {
         findWithTokenMock.mockResolvedValue({
             run: runRecord({ cycleId: "cycle1" }),
@@ -509,6 +586,56 @@ describe("agent tools", () => {
         expect(completeRunMock).toHaveBeenLastCalledWith(
             expect.objectContaining({ endReason: "agent" })
         );
+    });
+
+    it("holds the person's runners and closes the run as usage limited, with the reset time", async () => {
+        const resetAt = new Date(Date.now() + TWO_HOURS_MS).toISOString();
+        await call("complete_stage", {
+            ...ref,
+            outcome: "failed",
+            summary: "### Limite",
+            runnerExit: "usage_limited",
+            usageResetAt: resetAt,
+        });
+
+        expect(holdForUsageMock).toHaveBeenCalledTimes(1);
+        expect(holdForUsageMock.mock.calls[0]?.[0]).toBe("u1");
+        expect(
+            (holdForUsageMock.mock.calls[0]?.[1] as Date).getTime()
+        ).toBeGreaterThan(Date.parse(resetAt));
+        expect(completeRunMock).toHaveBeenLastCalledWith(
+            expect.objectContaining({
+                endReason: "usage_limited",
+                usageResetAt: resetAt,
+            })
+        );
+    });
+
+    it("does not hold any runner for other exits", async () => {
+        await call("complete_stage", {
+            ...ref,
+            outcome: "failed",
+            summary: "### Falha",
+            runnerExit: "error",
+        });
+
+        expect(holdForUsageMock).not.toHaveBeenCalled();
+    });
+
+    it("refuses a reset time that is not an ISO instant", async () => {
+        const response = await call("complete_stage", {
+            ...ref,
+            outcome: "failed",
+            summary: "### Limite",
+            runnerExit: "usage_limited",
+            usageResetAt: "3:45pm",
+        });
+
+        expect(await errorOf(response)).toMatchObject({
+            status: HTTP_STATUS.BAD_REQUEST,
+            code: "VALIDATION_FAILED",
+        });
+        expect(completeRunMock).not.toHaveBeenCalled();
     });
 
     it("records a job the runner refused as an outdated runner, with the report", async () => {
@@ -784,8 +911,70 @@ describe("get_card", () => {
             url: "https://github.com/agent-board-demo/sample-app/pull/12",
             draft: true,
             state: "open",
+            headSha: null,
+            failedChecks: [],
         });
         expect(JSON.stringify(view)).not.toContain("p-secret-id");
+    });
+
+    it("lists the failed checks of the current head on get_card, and nothing else about them", async () => {
+        const check = (conclusion: string, headSha: string, app: string) => ({
+            app,
+            name: app,
+            conclusion,
+            headSha,
+            at: new Date("2026-11-27T10:00:00.000Z"),
+        });
+        cards.documents.set(CARD_ID, {
+            ...cards.documents.get(CARD_ID),
+            pullRequest: {
+                number: 12,
+                url: "https://github.com/agent-board-demo/sample-app/pull/12",
+                title: "Busca",
+                draft: true,
+                state: "open",
+                headRef: `feat/${SLUG}`,
+                baseRef: "main",
+                headSha: "sha-2",
+                openedAt: new Date("2026-11-27T10:00:00.000Z"),
+                dispatchAs: { userId: "p-owner", login: "octo" },
+                checks: [
+                    check("failure", "sha-2", "ci"),
+                    check("success", "sha-2", "lint"),
+                    check("failure", "sha-1", "stale"),
+                    check("cancelled", "sha-2", "docs"),
+                    {
+                        ...check("failure", "sha-2", "Vercel – app"),
+                        source: "status",
+                        description: "Rate limited",
+                    },
+                ],
+            },
+        });
+
+        const view = await dataOf<{
+            pullRequest: { headSha: string; failedChecks: unknown[] };
+        }>(await call("get_card", { cardId: CARD_ID }));
+
+        expect(view.pullRequest.headSha).toBe("sha-2");
+        expect(view.pullRequest.failedChecks).toEqual([
+            {
+                app: "ci",
+                name: "ci",
+                conclusion: "failure",
+                headSha: "sha-2",
+                source: "suite",
+                description: null,
+            },
+            {
+                app: "Vercel – app",
+                name: "Vercel – app",
+                conclusion: "failure",
+                headSha: "sha-2",
+                source: "status",
+                description: "Rate limited",
+            },
+        ]);
     });
 
     it("returns the spec body from GitHub without its frontmatter", async () => {

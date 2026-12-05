@@ -29,6 +29,11 @@ os passos abaixo, ela vence. Nesta etapa, em resumo:
 - Mudança visual: envie ao board um print por tela tocada, claro e escuro, com `agent-board-upload`
   (§4 da regra).
 - Termine com commit dos testes criados e de `docs/features/<slug>/test/`, e push.
+- Com `success` e `spec: <id>` no `STATE.md`, feche a spec na mesma branch antes do push, se o repositório
+  tiver a skill `spec-audit`: siga o §9 dela (arquivar em `docs/features/<slug>/spec.md`, `BACKLOG.md` e
+  `reference/AUDIT.md`) e faça um commit próprio, `docs(specs): archive <id>`. Entrega parcial planejada não
+  arquiva. É isso que tira a spec da fila quando a PR é mergeada; sem esse passo, as specs que dependem dela
+  continuam bloqueadas.
 - Com `--cycle <ciclo-id>`, siga a §2.1 da regra: sem `ask`, decisões em `complete_stage.decisions`.
 <!-- board-mode:end -->
 
@@ -145,6 +150,9 @@ Ao autorizar, instrua o `analista-qa` a:
   "compilou e serviu";
 - conferir **light + dark + mobile** e salvar **todos** os screenshots em
   `docs/features/<slug>/test/e2e/` com nomes ordenados;
+- em diff com UI, aplicar o `impeccable` (`critique` + `audit`, modo Operate) nas telas tocadas, na mesma
+  passada do `agent-browser`: achado alto é defeito, médio e baixo vão para a seção "Qualidade visual" do
+  `report.md` (passo 5, item 4.1 do agent);
 - ⚠️ rodar os comandos do `agent-browser` **estritamente em sequência** (chamadas concorrentes travam o
   daemon e os screenshots saem da aba errada).
 

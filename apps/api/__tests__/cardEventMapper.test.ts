@@ -160,3 +160,48 @@ describe("cardMapper pendingAsk", () => {
         ).toEqual({ eventId: "e1", stageKey: "analyze", count: 2 });
     });
 });
+
+describe("cardEventMapper action events", () => {
+    const person = { kind: "person" as const, userId: "u1", login: "octo" };
+    const EXPIRES = new Date("2027-05-30T10:00:00.000Z");
+
+    it("reads the action and leaves expiresAt out of the DTO", () => {
+        const event = cardEventMapper.toDTO(
+            row({
+                ...base,
+                type: "action",
+                author: person,
+                action: "approve_stage",
+                expiresAt: EXPIRES,
+            })
+        );
+
+        expect(event).toMatchObject({
+            type: "action",
+            action: "approve_stage",
+            author: person,
+        });
+        expect(event).not.toHaveProperty("expiresAt");
+    });
+
+    it("falls back to move for an action this version does not know", () => {
+        const event = cardEventMapper.toDTO({
+            ...row({ ...base, type: "action", author: person }),
+            action: "teleport",
+        });
+
+        expect(event).toMatchObject({ type: "action", action: "move" });
+    });
+
+    it("stores action and expiresAt as null on the other types", () => {
+        const document = cardEventDocument({
+            ...base,
+            type: "update",
+            author: { kind: "agent", name: "desenvolvedor" },
+            markdown: "x",
+        });
+
+        expect(document.action).toBeNull();
+        expect(document.expiresAt).toBeNull();
+    });
+});

@@ -194,4 +194,70 @@ describe("BoardRulesSummary", () => {
 
         expect(screen.getByText("até 0 por etapa que falhar")).toBeTruthy();
     });
+
+    it("shows the sandbox off, and on with the count of extra domains", async () => {
+        const { BoardRulesSummary } = await import(
+            "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/BoardRulesSummary"
+        );
+        const config = runBoard().config;
+        const drawRules = (allowedDomains: string[], enabled = true) =>
+            render(
+                <BoardRulesSummary
+                    boardsDictionary={boardsDictionary}
+                    config={{ ...config, sandbox: { enabled, allowedDomains } }}
+                />
+            );
+
+        drawRules([], false);
+        expect(screen.getByText("Sandbox das sessões")).toBeTruthy();
+        expect(screen.getByText("Desligado")).toBeTruthy();
+        cleanup();
+        drawRules(["pypi.org"]);
+        expect(screen.getByText("Ligado · 1 domínio extra")).toBeTruthy();
+        cleanup();
+        drawRules(["pypi.org", "*.pythonhosted.org"]);
+        expect(screen.getByText("Ligado · 2 domínios extras")).toBeTruthy();
+        cleanup();
+        drawRules([]);
+        expect(screen.getByText("Ligado")).toBeTruthy();
+    });
+});
+
+describe("BoardSandboxSummary", () => {
+    it("lists the extra domains of a board with the sandbox on", async () => {
+        const { BoardSandboxSummary } = await import(
+            "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/BoardSandboxSummary"
+        );
+        render(
+            <BoardSandboxSummary
+                boardsDictionary={boardsDictionary}
+                sandbox={{
+                    enabled: true,
+                    allowedDomains: ["pypi.org", "*.pythonhosted.org"],
+                }}
+            />
+        );
+
+        expect(screen.getByText("Ligado")).toBeTruthy();
+        expect(
+            screen
+                .getByText("pypi.org, *.pythonhosted.org")
+                .getAttribute("translate")
+        ).toBe("no");
+    });
+
+    it("shows a dash when the sandbox is off and the board adds no domain", async () => {
+        const { BoardSandboxSummary } = await import(
+            "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/BoardSandboxSummary"
+        );
+        render(
+            <BoardSandboxSummary
+                boardsDictionary={boardsDictionary}
+                sandbox={{ enabled: false, allowedDomains: [] }}
+            />
+        );
+
+        expect(screen.getByText("Desligado")).toBeTruthy();
+        expect(screen.getByText("—")).toBeTruthy();
+    });
 });

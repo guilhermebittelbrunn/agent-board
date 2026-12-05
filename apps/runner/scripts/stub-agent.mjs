@@ -11,7 +11,11 @@
  * one proposal naming the state of its checkout, commits nothing and closes the stage.
  *
  * Env: STUB_TURNS (default 3), STUB_OUTCOME or STUB_OUTCOME_<STAGE> (success, needs_input,
- * needs_rework, failed, none), STUB_HANG=1 to wait for a signal.
+ * needs_rework, failed, none), STUB_HANG=1 to wait for a signal, STUB_USAGE_LIMIT=<message> to end
+ * the session the way the CLI does when the subscription's allowance runs out, STUB_SESSION=1
+ * to give every turn a text, a Bash call with a description and a subagent call, with a runner
+ * token, a GitHub token and an API_KEY assignment (built here, so no secret sits in the repo) in
+ * the first text and markup in the second.
  */
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -45,6 +49,13 @@ if (!mcp.mcpServers?.kanban?.url?.endsWith("/mcp")) {
     fail("--mcp-config não aponta para /mcp");
 }
 
+if (process.env.STUB_SETTINGS_COPY) {
+    writeFileSync(
+        process.env.STUB_SETTINGS_COPY,
+        readFileSync(flagValue("--settings") ?? "", "utf8")
+    );
+}
+
 const prompt = flagValue("-p") ?? "";
 const [command, slug] = prompt.split(" ");
 
@@ -73,8 +84,64 @@ const DEFAULT_TURNS = 3;
 const HANG_TICK_MS = 60_000;
 const turns = Number(process.env.STUB_TURNS ?? DEFAULT_TURNS);
 
+const SECRET_PAIRS = 20;
+const withSession = process.env.STUB_SESSION === "1";
+
+function sessionTexts(turn) {
+    if (turn === 1) {
+        const secrets = [
+            `kbr${"_"}run1${"_"}${"A1".repeat(SECRET_PAIRS)}`,
+            `gh${"p"}_${"B2".repeat(SECRET_PAIRS)}`,
+            `API_KEY${"="}${"c3".repeat(SECRET_PAIRS)}`,
+        ];
+        return `Chaves vistas no ambiente: ${secrets.join(" ")}`;
+    }
+    if (turn === 2) {
+        return "Texto com <b>x</b> e **y** e https://example.com/a";
+    }
+    return `Passo ${turn} do agente de teste.`;
+}
+
+function emitSessionTurn(turn, firstTool) {
+    const message = (content, parent = null) =>
+        emit({
+            type: "assistant",
+            parent_tool_use_id: parent,
+            session_id: sessionId,
+            message: { id: `msg_${turn}`, content },
+        });
+    message([{ type: "text", text: sessionTexts(turn) }]);
+    message([
+        {
+            type: "tool_use",
+            id: `tool_${turn}`,
+            name: turn === 1 ? firstTool : "Bash",
+            input: { description: `Passo ${turn}: rodar o comando de teste` },
+        },
+    ]);
+    message(
+        [
+            {
+                type: "tool_use",
+                id: `sub_${turn}`,
+                name: "Read",
+                input: { file_path: `src/sub-${turn}.ts` },
+            },
+            {
+                type: "text",
+                text: "Texto do subagente, que não deve aparecer.",
+            },
+        ],
+        `tool_${turn}`
+    );
+}
+
 function emitTurns(firstTool) {
     for (let turn = 1; turn <= turns; turn += 1) {
+        if (withSession) {
+            emitSessionTurn(turn, firstTool);
+            continue;
+        }
         emit({
             type: "assistant",
             parent_tool_use_id: null,
@@ -136,6 +203,17 @@ const stage = view.run.stageKey;
 const ref = { cardId, stage };
 
 emitTurns("mcp__kanban__get_card");
+
+if (process.env.STUB_USAGE_LIMIT) {
+    emit({
+        type: "result",
+        subtype: "success",
+        is_error: true,
+        result: process.env.STUB_USAGE_LIMIT,
+        session_id: sessionId,
+    });
+    process.exit(1);
+}
 
 if (process.env.STUB_HANG === "1") {
     await new Promise(() => setInterval(() => null, HANG_TICK_MS));

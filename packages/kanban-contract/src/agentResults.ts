@@ -3,7 +3,7 @@ import type { CardLane } from "./boardLanes";
 import type { CardPendingAsk, ResolvedAnswer } from "./cardEvent";
 import type { CardState } from "./cardState";
 import type { DiscoveryFocus, DiscoverySource } from "./discovery";
-import type { PullRequestState } from "./pullRequest";
+import type { PullRequestCheck, PullRequestState } from "./pullRequest";
 import type { AttachmentType } from "./specAuthoring";
 
 /** A person's answers to one `ask`, paired with the question event they close. */
@@ -119,6 +119,12 @@ export type AgentCardView = {
         url: string;
         draft: boolean;
         state: PullRequestState;
+        headSha: string | null;
+        /** Suites of the current head that failed; logs stay on GitHub. */
+        failedChecks: Pick<
+            PullRequestCheck,
+            "app" | "name" | "conclusion" | "headSha"
+        >[];
     } | null;
 };
 

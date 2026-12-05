@@ -69,13 +69,29 @@ Usado por `apps/app` (sign-in no cliente, sessão).
 | `NEXT_PUBLIC_APP_URL` | `app`, `api` | URL do painel. |
 | `CORS_ORIGIN` | `api` | **Lista de origens separada por vírgula** (`https://app.example.com`) autorizadas a chamar a API pelo browser. **Obrigatória em produção**: sem ela (ou com valor vazio) o processo da API imprime `[boot] CORS_ORIGIN is required in production…` e sai com código 1 (`apps/api/instrumentation.ts`). Fora de produção, vazia = `http://localhost:3000`. **Não existe coringa.** Requisição sem header `Origin` (servidor→servidor, prefetch RSC) passa sem cabeçalho de CORS, exceto escrita (`POST`/`PUT`/`PATCH`/`DELETE`) que leva o cookie `access-token` sem `Authorization`: essa recebe `403 AUTH_FORBIDDEN_ORIGIN`. Origem fora da lista também recebe `403 AUTH_FORBIDDEN_ORIGIN`. |
 
-> ⚠️ **Preview deploys**: os dois apps pulam o build fora de produção. O `ignoreCommand` do `vercel.json`
-> roda `scripts/skip-ci.js`, que só deixa buildar quando `VERCEL_ENV` é `production`, porque as
-> credenciais do Firebase ficam só no ambiente Production da Vercel. Para ter preview, configure o
-> ambiente Preview com um projeto Firebase separado e tire essa checagem dos dois scripts. Aí entra outra
-> armadilha: o domínio efêmero (`*.vercel.app`) não está em `CORS_ORIGIN` e o browser será recusado.
-> Acrescente a origem do preview à variável do ambiente de preview, como nos *Authorized domains* do
-> Firebase.
+> ⚠️ **Deploy só pela branch `production`**: a Vercel só cria deploy a partir dela. O
+> `git.deploymentEnabled` dos dois `vercel.json` desliga o deploy automático de qualquer outra branch,
+> `main` incluída, então abrir, atualizar ou mergear uma PR na `main` não gasta deploy. As PRs dos cards se
+> acumulam na `main` e uma PR `main → production` leva todas juntas num único deploy por projeto.
+>
+> O motivo é a cota do plano Hobby, de 100 deploys por dia na conta. Cada etapa do board dá push na branch
+> do card, e cada push gerava um deploy em cada um dos dois projetos. O `ignoreCommand` cancelava o build,
+> mas o deploy já tinha sido criado e contava na cota, até a Vercel responder
+> `api-deployments-free-per-day`.
+>
+> A configuração vale para o commit que chega à Vercel. Uma branch criada antes dela continua gerando
+> deploy até receber a `main`, o que o board faz no começo de cada etapa.
+>
+> Na Vercel, a branch de produção de cada projeto (`agent-board-app` e `agent-board-api`) tem de ser
+> `production`: Settings → Environments → Production → Branch Tracking (no painel antigo, Settings → Git →
+> Production Branch). Sem isso, o push na `production` vira preview e nada vai ao ar.
+>
+> O `ignoreCommand` continua como segunda trava: `scripts/skip-ci.js` só deixa buildar quando
+> `VERCEL_ENV` é `production`, porque as credenciais do Firebase ficam só no ambiente Production. Para ter
+> preview, configure o ambiente Preview com um projeto Firebase separado, libere a branch em
+> `git.deploymentEnabled` e tire essa checagem dos dois scripts. O domínio efêmero (`*.vercel.app`) não está
+> em `CORS_ORIGIN` e o browser será recusado: acrescente a origem do preview à variável do ambiente de
+> preview e aos *Authorized domains* do Firebase.
 
 ### GitHub App do board · `apps/api/env.ts`
 Só na `apps/api`. As três são opcionais até a ida a produção, e string vazia conta como ausente.
@@ -110,6 +126,8 @@ Só na `apps/api`. Opcional, e string vazia conta como ausente.
 | Var | Para quê |
 |-----|----------|
 | `CREDENTIALS_ENCRYPTION_KEY` | 32 bytes aleatórios em base64 (`openssl rand -base64 32`). Cifra a Fire URL e o token das tarefas agendadas que cada membro cadastra em "Minhas credenciais". |
+| `WEB_PUSH_VAPID_PRIVATE_KEY` | Chave privada VAPID (P-256, 32 bytes em base64url) que assina o push para os dispositivos; a pública sai dela. Opcional: sem ela a seção "Celular e aba fechada" da conta fica escondida. Como gerar em [`PRE-PRODUCTION.md`](PRE-PRODUCTION.md). |
+| `WEB_PUSH_SUBJECT` | `sub` do token VAPID, uma URL `https:` ou um `mailto:`. Opcional: cai para `NEXT_PUBLIC_APP_URL`. |
 | `API_PUBLIC_URL` | Origem HTTPS pública da API, como a sessão na nuvem a alcança (`https://api.exemplo.dev`). Vai no texto de disparo como `apiUrl`. |
 
 Com `FIRESTORE_EMULATOR_HOST` preenchido e a variável vazia, a API usa uma chave fixa de desenvolvimento, que só
@@ -255,7 +273,8 @@ bloqueie o merge, alguém precisa ligar isto **uma vez por repositório**:
 
 1. Abra uma PR qualquer e deixe o workflow rodar ao menos uma vez — o GitHub só lista um check depois de
    tê-lo visto executar.
-2. `Settings` → `Branches` → `Add branch ruleset` (ou `Add rule` no modelo clássico), alvo `main`.
+2. `Settings` → `Branches` → `Add branch ruleset` (ou `Add rule` no modelo clássico), alvo `main` e
+   `production`. A `production` é a branch que a Vercel publica, e só recebe código por PR vindo da `main`.
 3. Marque:
    - **Require a pull request before merging** — é o que fecha o push direto em `main`.
    - **Require status checks to pass before merging** e, na busca, selecione **`verify`**, **`e2e`**,
@@ -561,7 +580,7 @@ pnpm --filter runner cli start --home "$TMP/home" --repo-base "file://$TMP/repos
 Com o runner ligado, arrastar um card para uma etapa faz o diálogo dizer "Roda no seu runner local.". O agente de
 teste lê o card, posta um evento, commita um arquivo em `docs/features/<slug>/runner-smoke/` e faz push para o
 repositório bare, e fecha a etapa. As variáveis `STUB_OUTCOME` (ou `STUB_OUTCOME_<ETAPA>`: `success`, `needs_input`,
-`needs_rework`, `failed`, `none`), `STUB_TURNS` e `STUB_HANG=1` mudam o comportamento dele. Para o limite de turnos,
+`needs_rework`, `failed`, `none`), `STUB_TURNS`, `STUB_HANG=1` e `STUB_SESSION=1` (cada turno ganha texto, `Bash` com descrição e chamada de subagente, com um token do runner, um do GitHub e uma linha `API_KEY=` montados em tempo de execução para provar a máscara) mudam o comportamento dele. Para o limite de turnos,
 use `STUB_TURNS` acima do `maxTurnsPerStage` junto com `STUB_HANG=1`, senão o agente termina antes de o runner
 encerrá-lo.
 
@@ -583,9 +602,12 @@ O runner é da pessoa, não do board: ele roda o que ela dispara em qualquer boa
 ```bash
 agent-board-runner register <código> --api https://<api>   # o --api fica guardado para os próximos registros
 agent-board-runner start                                    # em cada terminal, roda o próximo runner livre
+agent-board-runner start --slots 2                          # um runner rodando até 2 etapas ao mesmo tempo (1 a 4)
 agent-board-runner list                                     # runners desta máquina e quais estão rodando
 agent-board-runner start --api http://localhost:3002        # só os runners registrados nessa API
 agent-board-runner service install                          # deixa este runner como serviço (launchd/systemd)
+agent-board-runner service install --slots 2                # o serviço roda até 2 etapas ao mesmo tempo
+agent-board-runner doctor                                   # confere Claude Code, login, git, gh e Node
 ```
 
 `service install` grava um serviço de usuário para um runner já registrado: um LaunchAgent em
@@ -597,6 +619,21 @@ vez por minuto) e escreve em `<home>/logs/service-<id>.log`. Com mais de um runn
 recusa rodar do checkout (`pnpm --filter runner cli`) e recusa um runner que esteja aberto num terminal; pare o
 `start` antes.
 
+O login interativo do Claude Code termina em poucos dias e o serviço não tem ninguém para entrar de novo. Antes do
+`service install`, gere um token de um ano com `claude setup-token` e coloque o valor em
+`~/.claude/settings.json`, no bloco `"env": { "CLAUDE_CODE_OAUTH_TOKEN": "<token>" }`. O Claude Code lê esse
+arquivo não importa como foi aberto, então o serviço enxerga o token sem que ele vá para o plist ou para a unit.
+Deixe o arquivo só para o seu usuário (`chmod 600 ~/.claude/settings.json`). O token vale para todo uso do Claude
+Code nessa conta da máquina, não só para o runner. `agent-board-runner doctor` mostra o tipo de login que a máquina
+usa, e a tela "Minhas credenciais" mostra o que o runner em execução enxerga.
+
+O runner confere Claude Code, login, `git`, `gh` e Node ao subir, a cada 6 horas e depois de um intervalo de mais de
+10 minutos entre dois polls, e manda o resumo no `claim`, sem token, e-mail ou organização. Sem Claude Code ou sem
+login válido ele segue ligado mas não pega etapas, e o board o trata como sem runner disponível; entrar de novo com
+`claude auth login` libera o runner sem reiniciar: a checagem volta a cada 5 minutos e roda no poll seguinte, que
+com o runner parado acontece a cada 2 minutos, então a liberação leva até 7 minutos. Login interativo, `git` ausente e `gh` ausente ou
+sem login são só avisos.
+
 O serviço não herda o shell: ele grava o caminho do Node e o `PATH` do terminal em que o `install` rodou, e é por
 esse `PATH` que acha `claude` e `git`. Trocou de versão do Node (nvm), atualizou o runner com `install-bin` ou mudou
 o `PATH`? Rode `service install` de novo; o `status` avisa quando o Node gravado não existe mais. No Linux, a unit
@@ -605,14 +642,17 @@ de usuário só sobe depois do login, a menos que você rode uma vez `loginctl e
 
 Todos os runners de uma máquina ficam na mesma pasta (`--home`, padrão `~/.agent-board-runner`), com uma credencial
 por runner em `runners/`. Cada `register` adiciona um runner, e o nome ganha um número quando o da máquina já está
-em uso (`macbook-2`). Para rodar duas etapas ao mesmo tempo, registre dois runners e abra um `start`
-em cada terminal: o segundo pega o runner que o primeiro não está usando, e um terceiro avisa que todos estão
-ocupados. `--runner <id ou nome>` escolhe um runner específico. Clones, worktrees e logs são compartilhados, e uma
+em uso (`macbook-2`). Para rodar etapas ao mesmo tempo, o caminho mais simples é um runner só com
+`start --slots <n>` (de 1 a 4; o padrão é 1): cada vaga pega o seu trabalho, no seu worktree, e o card de cada uma
+vai até o fim sem esperar o outro. Também dá para registrar mais runners e abrir um `start` em cada terminal: o
+segundo pega o runner que o primeiro não está usando, e um terceiro avisa que todos estão ocupados. As etapas rodam
+em paralelo, o que consome o limite de uso da assinatura do Claude mais rápido. `--runner <id ou nome>` escolhe um runner específico. Clones, worktrees e logs são compartilhados, e uma
 trava por repositório faz o clone e o `git fetch` rodarem um runner por vez. Um runner revogado no board tem a
 credencial apagada da máquina no próximo `start`. A pasta antiga, com um único `config.json`, é convertida sozinha.
 
 Cada linha do terminal leva o id curto do runner, o mesmo que o board mostra ao lado do nome em "Minhas
-credenciais". A etapa em andamento aparece ferramenta a ferramenta: os subagentes vêm recuados, as negações de
+credenciais", e as linhas de uma etapa levam também o card e o id curto da run (`[spec-a · Xk2abc]`), para ler
+várias etapas ao mesmo tempo. A etapa em andamento aparece ferramenta a ferramenta: os subagentes vêm recuados, as negações de
 permissão são marcadas com `✗` e há uma linha de progresso por minuto. O stream completo da sessão fica em
 `<home>/logs/<runId>.jsonl`.
 

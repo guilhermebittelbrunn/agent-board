@@ -85,7 +85,8 @@ ninguém vai responder antes de o ciclo terminar:
   - Análise: `docs/features/<slug>/` (plano e `STATE.md`).
   - Develop: a implementação, seguindo "um commit por aplicação" e "pulverize por funcionalidade".
   - Review: as correções, em **commits novos**.
-  - Test: os testes criados e `docs/features/<slug>/test/`.
+  - Test: os testes criados e `docs/features/<slug>/test/` e, com `success`, o fechamento da spec
+    (`docs(specs): archive <id>`, em commit próprio).
 - O "sim" para commitar e para dar push é o próprio disparo pelo board. Continua **proibido**: commit ou
   push em branch protegida, `--force`, reescrever histórico (`rebase`, `commit --amend` em commit já
   enviado) e abrir PR — quem abre a PR é o board, na coluna Aguardando PR.

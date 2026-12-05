@@ -111,13 +111,18 @@ export type StopResult =
 
 const BOARD_TABLE = "board";
 
-const queuedRun = (id: string, notBefore: Date | null): CardActiveRun => ({
+const queuedRun = (
+    id: string,
+    notBefore: Date | null,
+    waitsForUsageLimit = false
+): CardActiveRun => ({
     id,
     phase: "queued",
     runnerName: null,
     claimedAt: null,
     startedAt: null,
     notBefore: notBefore?.toISOString() ?? null,
+    waitsForUsageLimit,
 });
 
 const promotedRun = (run: RunRecord): CardActiveRun => ({
@@ -127,6 +132,7 @@ const promotedRun = (run: RunRecord): CardActiveRun => ({
     claimedAt: null,
     startedAt: run.startedAt,
     notBefore: run.notBefore,
+    waitsForUsageLimit: run.trigger === "usage_limit",
 });
 
 const pullRequestPatch = (
@@ -150,6 +156,51 @@ function finishedNextRun(
         trigger: next.trigger,
         triggeredBy: run.triggeredBy,
     };
+}
+
+const MS_PER_MINUTE = 60_000;
+
+/** A retry waits its backoff, a usage limit wait waits for the reset; any other run starts now. */
+function nextRunStart(
+    planned: CompletionPlan,
+    retries: number,
+    now: Date
+): Date | null {
+    if (planned.next?.trigger === "retry") {
+        return new Date(now.getTime() + retryBackoffMs(retries));
+    }
+    return planned.resumeAt ?? null;
+}
+
+const queuedRunDocument = (
+    runId: string | null,
+    notBefore: Date | null,
+    waitsForUsageLimit: boolean
+): Record<string, unknown> | null =>
+    runId === null
+        ? null
+        : activeRunDocument(queuedRun(runId, notBefore, waitsForUsageLimit));
+
+const refuse = (code: string, status: number): OrchestratorRefusal => ({
+    ok: false,
+    code,
+    status,
+});
+
+/** Only the person who triggered a run may start it early, and only while no runner took it. */
+function startNowRefusal(
+    run: RunRecord,
+    by: RunPerson,
+    now: Date
+): OrchestratorRefusal | null {
+    if (run.triggeredBy.userId !== by.userId) {
+        return refuse("CARD_RUN_NOT_OWNED", HTTP_STATUS.FORBIDDEN);
+    }
+    const waiting =
+        run.notBefore !== null && Date.parse(run.notBefore) > now.getTime();
+    return run.runnerId !== null || !waiting
+        ? refuse("CARD_RUN_NOT_WAITING", HTTP_STATUS.CONFLICT)
+        : null;
 }
 
 function liveCard(snapshot: DocumentSnapshot): CardRecord | null {
@@ -586,10 +637,7 @@ class RunRepository extends BaseRepository<RunRecord> {
             card.cycleId !== null &&
             (cycle === null || planned.cycleItem !== null);
         const next = planned.next;
-        const nextNotBefore =
-            next?.trigger === "retry"
-                ? new Date(now.getTime() + retryBackoffMs(position.retries))
-                : null;
+        const nextNotBefore = nextRunStart(planned, position.retries, now);
         if (next !== null) {
             transaction.set(
                 input.nextRef,
@@ -615,10 +663,11 @@ class RunRepository extends BaseRepository<RunRecord> {
         transaction.update(this.cardRef(card.id), {
             ...position,
             activeRunId: nextRunId,
-            activeRun:
-                nextRunId === null
-                    ? null
-                    : activeRunDocument(queuedRun(nextRunId, nextNotBefore)),
+            activeRun: queuedRunDocument(
+                nextRunId,
+                nextNotBefore,
+                next?.trigger === "usage_limit"
+            ),
             ...(nextRunId === null ? {} : { pendingAsk: null }),
             lastRun: lastRunOf(run, input.close, now, input.summary),
             ...(moved ? { movedAt: now } : {}),
@@ -719,6 +768,60 @@ class RunRepository extends BaseRepository<RunRecord> {
                 };
             }
         );
+    }
+
+    /**
+     * A person starting now a run that waits for its time, before any runner took it. The
+     * stage time counts from now, because a run promoted early counted it from its wait's end.
+     */
+    async startNow(input: {
+        cardId: string;
+        by: RunPerson;
+        now: Date;
+        stageTimeoutMinutes: number;
+    }): Promise<OrchestratorRefusal | { ok: true; queued: boolean }> {
+        const { cardId, by, now } = input;
+        if (!isUsableDocumentId(cardId)) {
+            return refuse("CARD_NOT_FOUND", HTTP_STATUS.NOT_FOUND);
+        }
+        const cardRef = this.cardRef(cardId);
+        return await this.db.runTransaction(async (transaction) => {
+            const card = liveCard(await transaction.get(cardRef));
+            if (card === null) {
+                return refuse("CARD_NOT_FOUND", HTTP_STATUS.NOT_FOUND);
+            }
+            if (card.activeRunId === null) {
+                return refuse("CARD_RUN_NOT_ACTIVE", HTTP_STATUS.CONFLICT);
+            }
+            const runRef = this.db.collection(this.table).doc(card.activeRunId);
+            const runSnap = await transaction.get(runRef);
+            const runData = runSnap.data();
+            if (!(runSnap.exists && runData && runData.active === true)) {
+                return refuse("CARD_RUN_NOT_ACTIVE", HTTP_STATUS.CONFLICT);
+            }
+            const run = this.toDTO(runSnap.id, runData);
+            const refusal = startNowRefusal(run, by, now);
+            if (refusal !== null) {
+                return refusal;
+            }
+            const deadlineAt = new Date(
+                now.getTime() + input.stageTimeoutMinutes * MS_PER_MINUTE
+            );
+            transaction.update(runRef, {
+                notBefore: null,
+                ...(run.status === "running" ? { deadlineAt } : {}),
+                updatedAt: now,
+            });
+            transaction.update(cardRef, {
+                "activeRun.notBefore": null,
+                "activeRun.waitsForUsageLimit": false,
+                updatedAt: now,
+            });
+            bumpBoardInTransaction(transaction, this.db, card.boardId, {
+                now,
+            });
+            return { ok: true, queued: run.status === "queued" };
+        });
     }
 
     /**

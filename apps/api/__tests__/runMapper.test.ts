@@ -60,6 +60,31 @@ describe("runMapper", () => {
         });
     });
 
+    it("reads a run stored before the runner name was kept as having no name", () => {
+        const run = runMapper.toDTO({
+            id: "r1",
+            ...NEW_RUN,
+            runnerId: "runnerA",
+            queuedAt: at(),
+            createdAt: at(),
+            updatedAt: at(),
+            deletedAt: null,
+        });
+
+        expect(run.runnerName).toBeNull();
+        expect(
+            runMapper.toDTO({
+                id: "r1",
+                ...NEW_RUN,
+                runnerName: "macbook",
+                queuedAt: at(),
+                createdAt: at(),
+                updatedAt: at(),
+                deletedAt: null,
+            }).runnerName
+        ).toBe("macbook");
+    });
+
     it("turns Firestore timestamps into ISO strings", () => {
         const run = runMapper.toDTO({
             id: "r1",
@@ -223,6 +248,28 @@ describe("runMapper", () => {
         expect(dto).not.toHaveProperty("triggeredBy");
         expect(dto).not.toHaveProperty("stoppedBy");
         expect(dto).not.toHaveProperty("sessionUrl");
+    });
+});
+
+describe("run sandboxed", () => {
+    it("starts unknown and keeps only a boolean the runner reported", () => {
+        const fresh = runMapper.toDTO({
+            id: "r1",
+            ...newRunDocument(NEW_RUN, new Date(AT)),
+        });
+        expect(fresh.sandboxed).toBeNull();
+        expect(toRunDTO(fresh).sandboxed).toBeNull();
+
+        const stored = (sandboxed: unknown) =>
+            runMapper.toDTO({
+                id: "r1",
+                ...newRunDocument(NEW_RUN, new Date(AT)),
+                sandboxed,
+            }).sandboxed;
+        expect(stored(true)).toBe(true);
+        expect(stored(false)).toBe(false);
+        expect(stored("yes")).toBeNull();
+        expect(stored(undefined)).toBeNull();
     });
 });
 

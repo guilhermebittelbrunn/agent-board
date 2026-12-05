@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { MAX_MARKDOWN, type Question } from "./agentContract";
 import type { CardState } from "./cardState";
+import type { RunTrigger } from "./run";
 
 export const CARD_EVENT_TYPES = [
     "update",
@@ -9,8 +10,34 @@ export const CARD_EVENT_TYPES = [
     "artifact",
     "report",
     "comment",
+    "action",
 ] as const;
 export type CardEventType = (typeof CARD_EVENT_TYPES)[number];
+
+export const CARD_ACTIONS = [
+    "move",
+    "trigger",
+    "rerun",
+    "approve_stage",
+    "stop",
+    "approve_spec",
+    "discard_spec",
+] as const;
+export type CardAction = (typeof CARD_ACTIONS)[number];
+
+/** Only a person's own start of a stage is an action; starts the board makes on its own are not. */
+export function cardActionFromTrigger(trigger: RunTrigger): CardAction | null {
+    switch (trigger) {
+        case "drag":
+            return "trigger";
+        case "rerun":
+            return "rerun";
+        case "approve":
+            return "approve_stage";
+        default:
+            return null;
+    }
+}
 
 /** `login` is stored with the event so it stays readable after the person leaves the board. */
 export type CardEventAuthor =

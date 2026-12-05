@@ -1,6 +1,7 @@
 import {
     type BoardFlowSettingsInput,
     boardFlowSettingsSchema,
+    columnColorsSchema,
     type RunnerClaimInput,
     runnerClaimSchema,
     stageFeedbackSchema,
@@ -37,6 +38,7 @@ const stageSettingsSchema = z.object({
             })
         )
         .refine((stages) => Object.keys(stages).length <= MAX_STAGES),
+    colors: columnColorsSchema.optional(),
 });
 
 type Parsed<T> = { ok: true; value: T } | { ok: false; response: Response };

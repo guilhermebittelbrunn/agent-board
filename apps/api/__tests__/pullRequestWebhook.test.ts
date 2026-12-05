@@ -5,14 +5,21 @@ import {
     type FakeCardRepository,
 } from "./fakeCardRepository";
 
-const { cardStore, findBoardMock, appendMock, settleMock, commentMock } =
-    vi.hoisted(() => ({
-        cardStore: { current: null as FakeCardRepository | null },
-        findBoardMock: vi.fn(),
-        appendMock: vi.fn(),
-        settleMock: vi.fn(),
-        commentMock: vi.fn(),
-    }));
+const {
+    cardStore,
+    findBoardMock,
+    appendMock,
+    settleMock,
+    commentMock,
+    checksMock,
+} = vi.hoisted(() => ({
+    cardStore: { current: null as FakeCardRepository | null },
+    findBoardMock: vi.fn(),
+    appendMock: vi.fn(),
+    settleMock: vi.fn(),
+    commentMock: vi.fn(),
+    checksMock: vi.fn(),
+}));
 
 // Not `importActual`: the real module reads `@/env`, which validates every variable.
 vi.mock("@/(shared)/lib/board-notifications", () => ({
@@ -56,6 +63,10 @@ vi.mock("@/(shared)/repositories/card-event.repository", () => ({
 vi.mock("@/(shared)/lib/orchestrator/orchestrator", () => ({
     settlePullRequest: (...args: unknown[]) => settleMock(...args),
     onPullRequestComment: (...args: unknown[]) => commentMock(...args),
+}));
+
+vi.mock("@/(shared)/lib/pull-request/pull-request-checks", () => ({
+    fixChecksAutomatically: (...args: unknown[]) => checksMock(...args),
 }));
 
 const { handlePullRequestWebhook, parsePullRequestWebhook } = await import(
@@ -118,6 +129,15 @@ const checkSuitePayload = (
         app: { slug: "github-actions", name: "GitHub Actions" },
         pull_requests: numbers.map((number) => ({ number })),
     },
+    repository,
+    installation,
+});
+
+const statusPayload = (sha = "sha-1", state = "failure") => ({
+    sha,
+    context: "Vercel – app",
+    state,
+    description: "Rate limited",
     repository,
     installation,
 });
@@ -226,6 +246,24 @@ describe("parsePullRequestWebhook", () => {
         expect(parse("check_suite", checkSuitePayload(null))).toBeNull();
     });
 
+    it("reads a commit status by its head, with no pull request number", () => {
+        expect(parse("status", statusPayload())).toEqual({
+            repositoryFullName: "agent-board-demo/sample-app",
+            installationId: 1,
+            numbers: [],
+            headSha: "sha-1",
+            event: {
+                kind: "commit_status",
+                context: "Vercel – app",
+                state: "failure",
+                description: "Rate limited",
+                headSha: "sha-1",
+                at: AT,
+            },
+        });
+        expect(parse("status", { sha: "sha-1" })).toBe("invalid");
+    });
+
     it("answers invalid for a payload out of shape", () => {
         expect(parse("pull_request", { action: "closed" })).toBe("invalid");
         expect(parse("check_suite", { action: "completed" })).toBe("invalid");
@@ -290,6 +328,7 @@ describe("handlePullRequestWebhook", () => {
             appendMock,
             settleMock,
             commentMock,
+            checksMock,
         ]) {
             mock.mockReset();
         }
@@ -389,6 +428,125 @@ describe("handlePullRequestWebhook", () => {
                 at: AT,
             },
         ]);
+    });
+
+    it("hands the card to the automatic checks fix when a check suite completes", async () => {
+        const id = seedWithPullRequest();
+
+        await handle("check_suite", checkSuitePayload("failure"));
+        await handle("issue_comment", commentPayload());
+
+        expect(checksMock).toHaveBeenCalledTimes(1);
+        expect(checksMock).toHaveBeenCalledWith(
+            board,
+            expect.objectContaining({ id }),
+            NOW
+        );
+    });
+
+    describe("a commit status", () => {
+        it("lands on the open card whose head it names and hands it to the checks fix", async () => {
+            const id = seedWithPullRequest();
+            seedWithPullRequest({ slug: "other" });
+
+            const result = await handle("status", statusPayload());
+
+            expect(result).toEqual({ ok: true, handled: true });
+            expect(
+                (await cards.repository.findById(id))?.pullRequest?.checks
+            ).toEqual([
+                {
+                    app: "Vercel – app",
+                    name: "Vercel – app",
+                    conclusion: "failure",
+                    headSha: "sha-1",
+                    at: AT,
+                    source: "status",
+                    description: "Rate limited",
+                },
+            ]);
+            expect(checksMock).toHaveBeenCalledWith(
+                board,
+                expect.objectContaining({ id }),
+                NOW
+            );
+        });
+
+        it("ignores a head no open pull request has", async () => {
+            seedWithPullRequest();
+
+            const result = await handle("status", statusPayload("sha-9"));
+
+            expect(result).toEqual({ ok: true, handled: false });
+            expect(checksMock).not.toHaveBeenCalled();
+        });
+
+        it("ignores a closed pull request", async () => {
+            const id = seedWithPullRequest();
+            await handle(
+                "pull_request",
+                pullRequestPayload("closed", { merged: false })
+            );
+            checksMock.mockClear();
+
+            const result = await handle("status", statusPayload());
+
+            expect(result).toEqual({ ok: true, handled: false });
+            expect(
+                (await cards.repository.findById(id))?.pullRequest?.checks
+            ).toEqual([]);
+        });
+
+        it("ignores an event from another installation", async () => {
+            seedWithPullRequest();
+
+            const result = await handle("status", {
+                ...statusPayload(),
+                installation: { id: 99 },
+            });
+
+            expect(result).toEqual({ ok: true, handled: false });
+        });
+    });
+
+    describe("a push", () => {
+        const seedEscalated = (activeRunId: string | null) => {
+            const id = seedWithPullRequest();
+            const document = cards.documents.get(id) as Record<string, unknown>;
+            cards.documents.set(id, {
+                ...document,
+                state: "waiting_input",
+                activeRunId,
+                pendingAsk: null,
+                pullRequest: {
+                    ...(document.pullRequest as Record<string, unknown>),
+                    checksAttempts: 2,
+                    checksEscalatedSha: "sha-1",
+                },
+            });
+            return id;
+        };
+
+        it("resets the attempts and releases an escalated card when no run is active", async () => {
+            const id = seedEscalated(null);
+
+            await handle("pull_request", pullRequestPayload("synchronize"));
+
+            const card = await cards.repository.findById(id);
+            expect(card?.pullRequest?.checksAttempts).toBe(0);
+            expect(card?.pullRequest?.headSha).toBe("sha-2");
+            expect(card?.state).toBe("idle");
+        });
+
+        it("keeps the attempts while a run is active, since the agent pushes during its run", async () => {
+            const id = seedEscalated("run-1");
+
+            await handle("pull_request", pullRequestPayload("synchronize"));
+
+            const card = await cards.repository.findById(id);
+            expect(card?.pullRequest?.checksAttempts).toBe(2);
+            expect(card?.state).toBe("waiting_input");
+        });
     });
 
     it("ignores an event from another installation", async () => {

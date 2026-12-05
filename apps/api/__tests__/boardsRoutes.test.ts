@@ -13,6 +13,17 @@ import {
     type FakeBoardMemberRepository,
 } from "./fakeBoardMemberRepository";
 
+const { recordCardActionMock, recordBoardActivityMock } = vi.hoisted(() => ({
+    recordCardActionMock: vi.fn(),
+    recordBoardActivityMock: vi.fn(),
+}));
+
+vi.mock("@/(shared)/lib/activity-log", () => ({
+    recordCardAction: (...args: unknown[]) => recordCardActionMock(...args),
+    recordBoardActivity: (...args: unknown[]) =>
+        recordBoardActivityMock(...args),
+}));
+
 const {
     resolveApiActorMock,
     findByReferenceIdMock,
@@ -206,6 +217,7 @@ beforeEach(() => {
         applyReloadMock,
         linksForMock,
         listCardsMock,
+        recordBoardActivityMock,
     ]) {
         mock.mockReset();
     }
@@ -785,6 +797,7 @@ describe("POST /boards/[id]/reload", () => {
 
         expect(body.data.outcome).toBe("unchanged");
         expect(applyReloadMock).not.toHaveBeenCalled();
+        expect(recordBoardActivityMock).not.toHaveBeenCalled();
     });
 
     it("applies a new file and reports the stage changes", async () => {
@@ -824,6 +837,20 @@ describe("POST /boards/[id]/reload", () => {
                     readAt: expect.any(Date),
                 }),
             })
+        );
+        expect(recordBoardActivityMock).toHaveBeenCalledWith(
+            expect.objectContaining({ boardId: SAMPLE_ID }),
+            {
+                kind: "config_reload",
+                sha: await currentSha(),
+                stages: {
+                    added: [{ key: "test", column: "Testando" }],
+                    removed: [],
+                    changed: [],
+                    moved: false,
+                },
+            },
+            expect.any(Date)
         );
     });
 
@@ -897,6 +924,7 @@ describe("POST /boards/[id]/reload", () => {
             data: { outcome: string; issues: { path: string; rule: string }[] };
         };
 
+        expect(recordBoardActivityMock).not.toHaveBeenCalled();
         expect(body.data.outcome).toBe("invalid");
         expect(body.data.issues).toEqual([
             { path: "stages", rule: "required", params: {} },
@@ -911,6 +939,7 @@ describe("POST /boards/[id]/reload", () => {
         const response = await reload();
         const body = (await response.json()) as { data: { outcome: string } };
 
+        expect(recordBoardActivityMock).not.toHaveBeenCalled();
         expect(body.data.outcome).toBe("missing");
         expect(applyReloadMock).not.toHaveBeenCalled();
     });

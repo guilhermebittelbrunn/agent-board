@@ -60,7 +60,43 @@ const draw = (card: CardDTO, canApprove = true) => {
 
 afterEach(cleanup);
 
+const actorOf = () =>
+    document
+        .querySelector("[data-turn-actor]")
+        ?.getAttribute("data-turn-actor");
+
 describe("DraftCardControls", () => {
+    it("tells who has the turn by icon", () => {
+        draw(draft({ state: "running", activeRunId: "run-2" }));
+        expect(actorOf()).toBe("agent");
+
+        cleanup();
+        draw(
+            draft({
+                state: "waiting_input",
+                pendingAsk: { eventId: "e1", stageKey: "spec", count: 1 },
+            })
+        );
+        expect(actorOf()).toBe("person");
+
+        cleanup();
+        draw(draft({ lastRun: SUCCESSFUL_ROUND }));
+        expect(actorOf()).toBe("person");
+
+        cleanup();
+        draw(
+            draft({
+                state: "failed",
+                lastRun: { ...SUCCESSFUL_ROUND, outcome: "failed" },
+            })
+        );
+        expect(actorOf()).toBe("person");
+
+        cleanup();
+        draw(draft());
+        expect(actorOf()).toBeUndefined();
+    });
+
     it("shows Escrevendo while the round runs, with no action", () => {
         draw(draft({ state: "running", activeRunId: "run-2" }));
 
@@ -84,7 +120,7 @@ describe("DraftCardControls", () => {
             "/pt-br/boards/b/cards/slack-alerts"
         );
         expect(
-            screen.queryByRole("button", { name: "Aprovar spec" })
+            screen.queryByRole("button", { name: "Aprovar tarefa" })
         ).toBeNull();
     });
 
@@ -92,19 +128,19 @@ describe("DraftCardControls", () => {
         const card = draft({ lastRun: SUCCESSFUL_ROUND });
         const { onApprove } = draw(card);
 
-        expect(screen.getByText("Spec pronta")).toBeTruthy();
-        fireEvent.click(screen.getByRole("button", { name: "Aprovar spec" }));
+        expect(screen.getByText("Tarefa pronta")).toBeTruthy();
+        fireEvent.click(screen.getByRole("button", { name: "Aprovar tarefa" }));
         expect(onApprove).toHaveBeenCalledWith(card);
-        expect(screen.getByRole("link", { name: "Ler spec" })).toBeTruthy();
+        expect(screen.getByRole("link", { name: "Ler tarefa" })).toBeTruthy();
     });
 
     it("hides approve from someone who cannot prioritize, keeping read", () => {
         draw(draft({ lastRun: SUCCESSFUL_ROUND }), false);
 
         expect(
-            screen.queryByRole("button", { name: "Aprovar spec" })
+            screen.queryByRole("button", { name: "Aprovar tarefa" })
         ).toBeNull();
-        expect(screen.getByRole("link", { name: "Ler spec" })).toBeTruthy();
+        expect(screen.getByRole("link", { name: "Ler tarefa" })).toBeTruthy();
     });
 
     it("marks a failed round and offers nothing to approve", () => {

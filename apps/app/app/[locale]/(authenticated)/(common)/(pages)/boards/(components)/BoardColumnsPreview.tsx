@@ -8,6 +8,7 @@ import {
     fillMessage,
     stageIndexOf,
 } from "./boardConfigIssueMessage";
+import { specStatusLabel } from "./SpecStatusBadge";
 
 type PreviewStage = {
     key: string | null;
@@ -19,6 +20,7 @@ type PreviewStage = {
     onRework: string | null;
     onPrComment: string | null;
     onConflict: string | null;
+    onChecksFailed: string | null;
 };
 
 type BoardColumnsPreviewProps = {
@@ -43,6 +45,7 @@ function previewStages(
             onRework: stage.onRework ?? null,
             onPrComment: stage.onPrComment ?? null,
             onConflict: stage.onConflict ?? null,
+            onChecksFailed: stage.onChecksFailed ?? null,
         }));
     }
     return (rawStages ?? []).map((stage) => ({
@@ -51,6 +54,7 @@ function previewStages(
         approval: null,
         onPrComment: null,
         onConflict: null,
+        onChecksFailed: null,
     }));
 }
 
@@ -135,6 +139,13 @@ function StageColumnCard({
                     })}
                 </span>
             ) : null}
+            {stage.onChecksFailed ? (
+                <span className="text-muted-foreground text-xs">
+                    {fillMessage(columnsCopy.prChecks, {
+                        command: stage.onChecksFailed,
+                    })}
+                </span>
+            ) : null}
             {hasIssue ? (
                 <span className="text-destructive text-xs">
                     {columnsCopy.stageError}
@@ -174,7 +185,10 @@ export function BoardColumnsPreview({
                         {config ? (
                             <span className="text-muted-foreground text-xs">
                                 {fillMessage(columnsCopy.backlog.body, {
-                                    status: config.backlog.readyStatus,
+                                    status: specStatusLabel(
+                                        config.backlog.readyStatus,
+                                        boardsDictionary
+                                    ),
                                     index: config.backlog.index,
                                 })}
                             </span>

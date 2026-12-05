@@ -4,6 +4,7 @@ import {
     QueryClient,
 } from "@tanstack/react-query";
 import { getServerApiClient } from "@/lib/server/apiServerClient";
+import { notFoundIfMissing } from "@/lib/server/notFoundIfMissing";
 import { panelPageMetadata } from "@/lib/server/panelMetadata";
 import { queryKeys } from "@/shared/lib/queryKeys";
 import { BoardCyclesClient } from "./BoardCyclesClient";
@@ -35,6 +36,8 @@ export default async function BoardCyclesPage({
             ]);
         }
     }
+
+    notFoundIfMissing(queryClient, queryKeys.boards.detail(id));
 
     return (
         <HydrationBoundary state={dehydrate(queryClient)}>

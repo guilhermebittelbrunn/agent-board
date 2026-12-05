@@ -1,16 +1,16 @@
 ---
 id: run-session-log
 title: Execuções do card com o registro da sessão do agente
-status: approved
+status: in-progress
 value: alto
 effort: M
 audience: time
 phase: 2
 area: [packages/kanban-contract, packages/sdk, apps/api, apps/runner, apps/app, packages/internationalization]
 depends_on: []
-contends_on: [packages/kanban-contract/src/runner.ts, apps/runner/src/run-job.ts, "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(pages)/[id]/cards/[slug]/CardDetailClient.tsx", "apps/api/app/(routes)/runner/runs/[runId]/heartbeat/route.ts", apps/runner/src/supervisor.ts]
-feature: null
-updated: 2026-12-02
+contends_on: [packages/kanban-contract/src/runner.ts, apps/runner/src/run-job.ts, apps/runner/src/turns.ts, apps/runner/src/api.ts, "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(pages)/[id]/cards/[slug]/CardDetailClient.tsx", "apps/api/app/(routes)/runner/runs/[runId]/heartbeat/route.ts", "apps/api/(shared)/repositories/runner.repository.ts", "apps/api/(shared)/mappers/run.mapper.ts", apps/runner/src/supervisor.ts, firestore.indexes.json]
+feature: run-session-log
+updated: 2026-12-03
 ---
 
 # Execuções do card com o registro da sessão do agente
@@ -18,8 +18,8 @@ updated: 2026-12-02
 > **Resumo**
 > - **O quê:** o card ganha a lista das execuções de cada etapa (tentativa, runner, duração, turnos, motivo do fim) e, para cada uma, o registro resumido da sessão: as ferramentas que o agente chamou e as mensagens dele, enviado pelo runner enquanto a etapa roda.
 > - **Por quê:** hoje, quando uma etapa falha ou demora, o card só mostra o relatório final e os `post_update` que o agente decidiu mandar. O que ele fez de fato fica num `.jsonl` na máquina do runner, longe de quem acompanha pelo board ou pelo celular.
-> - **Status:** `approved` · valor alto · esforço M · time
-> - **Próximo passo:** `/analyze run-session-log` (aprovada pelo usuário em 2026-12-01)
+> - **Status:** `in-progress` · valor alto · esforço M · time
+> - **Próximo passo:** `/develop run-session-log` (plano em `docs/features/run-session-log/analyze/plan.md`)
 
 ## Problema
 
@@ -34,14 +34,14 @@ fica difícil de diagnosticar.
 
 ## O que já existe no repo
 
-- `apps/runner/src/session.ts:107-147` chama `claude -p` com `--output-format stream-json --verbose`; o
+- `apps/runner/src/session.ts:109-152` chama `claude -p` com `--output-format stream-json --verbose`; o
   stream inteiro já passa pelo runner.
-- `apps/runner/src/supervisor.ts:65`, `:106` e `:124` gravam stdout e stderr em `logs/<runId>.jsonl`
-  (caminho em `apps/runner/src/run-job.ts:386`), sem rotação e
+- `apps/runner/src/supervisor.ts:96`, `:140` e `:164` gravam stdout e stderr em `logs/<runId>.jsonl`
+  (caminho em `apps/runner/src/run-job.ts:424`), sem rotação e
   sem envio à API.
-- `apps/runner/src/activity.ts` resume a atividade no terminal; `apps/runner/src/turns.ts:49-57` lê
+- `apps/runner/src/activity.ts` resume a atividade no terminal; `apps/runner/src/turns.ts:52-65` lê
   `total_cost_usd` e só o mostra no terminal.
-- `packages/kanban-contract/src/runner.ts:120-125` (`runnerFinishSchema`): o `finish` leva só `turns`,
+- `packages/kanban-contract/src/runner.ts:217-222` (`runnerFinishSchema`): o `finish` leva só `turns`,
   `durationMs`, `exit` e `sessionId`.
 - `apps/api/app/(routes)/runner/runs/[runId]/heartbeat/route.ts:14-37`: o heartbeat de 30 s grava `turns`.
 - O detalhe do card (`CardDetailClient.tsx`) tem timeline agrupada por etapa, artefatos, PR e controles de

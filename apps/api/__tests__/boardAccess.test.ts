@@ -102,6 +102,7 @@ const client: GithubClient = {
     getPullRequest: () => Promise.reject(new Error("unused")),
     compareBehindBy: () => Promise.resolve(0),
     listCheckSuites: () => Promise.resolve([]),
+    listCommitStatuses: () => Promise.resolve([]),
     markReadyForReview: () => Promise.resolve(),
     updatePullRequestBranch: () => Promise.resolve(),
     mergePullRequest: () => Promise.resolve(),

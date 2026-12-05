@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { HookFormSelect } from "@repo/design-system/components/form/hookform";
+import { HookFormSelect } from "@repo/design-system/components/form/hookform/hookformSelect";
 import { Button } from "@repo/design-system/components/ui/button";
 import {
     Dialog,

@@ -41,10 +41,11 @@ const card = (slug: string, state: CardDTO["state"] = "running") =>
 const answer = (
     mode: CardChangesDTO["meta"]["mode"],
     cards: CardDTO[],
-    revision = 1
+    revision = 1,
+    dispatchPause: CardChangesDTO["meta"]["dispatchPause"] = null
 ): CardChangesDTO => ({
     cards,
-    meta: { revision, at: AT, mode, removedSlugs: [] },
+    meta: { revision, at: AT, mode, removedSlugs: [], dispatchPause },
 });
 
 let client: QueryClient;
@@ -115,6 +116,68 @@ describe("board cards polling", () => {
         await flush();
 
         expect(listChangesMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("copies the pause the list answers into the board the screen holds", async () => {
+        const pause = {
+            pausedAt: "2026-12-03T13:20:00.000Z",
+            pausedBy: { userId: "u1", login: "octo" },
+        };
+        client.setQueryData(queryKeys.boards.detail(BOARD_ID), {
+            id: BOARD_ID,
+            dispatchPause: null,
+        });
+        listChangesMock.mockResolvedValue(
+            answer("full", [card("a")], 1, pause)
+        );
+        renderHook(() => useListBoardCards(BOARD_ID), { wrapper });
+        await flush();
+
+        expect(client.getQueryData(queryKeys.boards.detail(BOARD_ID))).toEqual({
+            id: BOARD_ID,
+            dispatchPause: pause,
+        });
+
+        listChangesMock.mockResolvedValue(answer("unchanged", [], 1, null));
+        await act(() => vi.advanceTimersByTimeAsync(POLL_MS));
+
+        expect(client.getQueryData(queryKeys.boards.detail(BOARD_ID))).toEqual({
+            id: BOARD_ID,
+            dispatchPause: null,
+        });
+    });
+
+    it("does not rewrite the board when the pause is the one it holds", async () => {
+        const pause = {
+            pausedAt: "2026-12-03T13:20:00.000Z",
+            pausedBy: { userId: "u1", login: "octo" },
+        };
+        const held = { id: BOARD_ID, dispatchPause: pause };
+        client.setQueryData(queryKeys.boards.detail(BOARD_ID), held);
+        listChangesMock.mockResolvedValue(
+            answer("full", [card("a")], 1, { ...pause })
+        );
+        renderHook(() => useListBoardCards(BOARD_ID), { wrapper });
+        await flush();
+
+        expect(client.getQueryData(queryKeys.boards.detail(BOARD_ID))).toBe(
+            held
+        );
+    });
+
+    it("leaves the board alone when it is not in the cache", async () => {
+        listChangesMock.mockResolvedValue(
+            answer("full", [card("a")], 1, {
+                pausedAt: "2026-12-03T13:20:00.000Z",
+                pausedBy: { userId: "u1", login: "octo" },
+            })
+        );
+        renderHook(() => useListBoardCards(BOARD_ID), { wrapper });
+        await flush();
+
+        expect(
+            client.getQueryData(queryKeys.boards.detail(BOARD_ID))
+        ).toBeUndefined();
     });
 
     it("merges a changes answer into the cards it holds", async () => {

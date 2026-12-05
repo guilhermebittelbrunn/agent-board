@@ -1,5 +1,6 @@
 import { canGrantRole } from "@repo/kanban-contract";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
+import { recordBoardActivity } from "@/(shared)/lib/activity-log";
 import { parseRequestJson } from "@/(shared)/lib/parse-request-json";
 import { toBoardMemberDTO } from "@/(shared)/mappers/board-member.mapper";
 import { boardMemberRepository } from "@/(shared)/repositories/board-member.repository";
@@ -57,6 +58,10 @@ export const POST = requireBoardApi("manageMembers", async (req, ctx) => {
         );
     }
 
+    await recordBoardActivity(
+        { ...ctx, boardId: ctx.board.id },
+        { kind: "member_invite", login: created.login, role }
+    );
     return Response.json(
         { data: toBoardMemberDTO(created, ctx.member.id) },
         { status: HTTP_STATUS.CREATED }

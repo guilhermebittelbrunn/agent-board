@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { MAX_MARKDOWN, type Question } from "../src/agentContract";
 import {
     answerQuestionsInputSchema,
+    cardActionFromTrigger,
     cardCommentInputSchema,
     displayCardState,
     MAX_ANSWER_TEXT,
@@ -180,4 +181,19 @@ describe("stageFeedbackSchema", () => {
             stageFeedbackSchema.safeParse("x".repeat(MAX_MARKDOWN + 1)).success
         ).toBe(false);
     });
+});
+
+describe("cardActionFromTrigger", () => {
+    it("maps the starts a person makes", () => {
+        expect(cardActionFromTrigger("drag")).toBe("trigger");
+        expect(cardActionFromTrigger("rerun")).toBe("rerun");
+        expect(cardActionFromTrigger("approve")).toBe("approve_stage");
+    });
+
+    it.each(["cycle", "retry", "answer", "pr_comment"] as const)(
+        "returns null for %s",
+        (trigger) => {
+            expect(cardActionFromTrigger(trigger)).toBeNull();
+        }
+    );
 });

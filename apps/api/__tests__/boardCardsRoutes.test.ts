@@ -16,6 +16,17 @@ import {
     type FakeCardRepository,
 } from "./fakeCardRepository";
 
+const { recordCardActionMock, recordBoardActivityMock } = vi.hoisted(() => ({
+    recordCardActionMock: vi.fn(),
+    recordBoardActivityMock: vi.fn(),
+}));
+
+vi.mock("@/(shared)/lib/activity-log", () => ({
+    recordCardAction: (...args: unknown[]) => recordCardActionMock(...args),
+    recordBoardActivity: (...args: unknown[]) =>
+        recordBoardActivityMock(...args),
+}));
+
 const {
     resolveApiActorMock,
     findByReferenceIdMock,
@@ -214,6 +225,7 @@ beforeEach(() => {
         getGithubClientMock,
         findBoardMock,
         recordBacklogSyncMock,
+        recordCardActionMock,
     ]) {
         mock.mockReset();
     }
@@ -541,6 +553,23 @@ describe("POST /boards/[id]/cards/[slug]/move", () => {
         expect(storedCard("failed-card")).toMatchObject({
             movedByUserId: PEOPLE.owner.id,
         });
+        expect(recordCardActionMock).toHaveBeenCalledWith(
+            expect.objectContaining({
+                member: expect.objectContaining({ login: "octo" }),
+            }),
+            expect.objectContaining({ slug: "failed-card", lane: "tasks" }),
+            "move"
+        );
+    });
+
+    it("records a move to Done under the Done lane", async () => {
+        await move("search-cards", { lane: "done" });
+
+        expect(recordCardActionMock).toHaveBeenCalledWith(
+            expect.anything(),
+            expect.objectContaining({ slug: "search-cards", lane: "done" }),
+            "move"
+        );
     });
 
     it("answers CARD_RUN_ACTIVE for a card with a live run and leaves it in its stage", async () => {
@@ -555,6 +584,7 @@ describe("POST /boards/[id]/cards/[slug]/move", () => {
 
         expect(response.status).toBe(HTTP_STATUS.CONFLICT);
         expect(await errorCode(response)).toBe("CARD_RUN_ACTIVE");
+        expect(recordCardActionMock).not.toHaveBeenCalled();
         expect(storedCard("running-card")).toMatchObject({
             lane: "stage",
             stageKey: "analyze",
