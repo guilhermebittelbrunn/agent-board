@@ -14,7 +14,11 @@ import { queryKeys } from "@/shared/lib/queryKeys";
 import { fillMessage } from "../(components)/boardConfigIssueMessage";
 
 export type MoveCardInput = { card: CardDTO; target: MoveCardRequest };
-export type TriggerCardInput = { card: CardDTO; stageKey: string };
+export type TriggerCardInput = {
+    card: CardDTO;
+    stageKey: string;
+    feedback?: string;
+};
 
 type Snapshot = { previous: CardDTO[] | undefined };
 
@@ -152,8 +156,11 @@ export const useBoardCardCrud = (boardId: string) => {
         });
 
     const triggerMutation = useMutation({
-        mutationFn: ({ card, stageKey }: TriggerCardInput) =>
-            apiClient.boardCard.trigger(boardId, card.slug, { stageKey }),
+        mutationFn: ({ card, stageKey, feedback }: TriggerCardInput) =>
+            apiClient.boardCard.trigger(boardId, card.slug, {
+                stageKey,
+                ...(feedback ? { feedback } : {}),
+            }),
         onMutate: ({ card, stageKey }) =>
             applyOptimistic((cards) =>
                 cards.map((current) =>

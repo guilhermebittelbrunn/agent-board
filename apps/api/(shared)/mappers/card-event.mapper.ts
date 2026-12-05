@@ -253,10 +253,14 @@ class CardEventMapper extends Mapper<CardEventFirestoreRow, CardEventDTO> {
 
 export const cardEventMapper = new CardEventMapper();
 
-/** Only the author of a comment may edit or delete it; agent events are never editable. */
+/**
+ * Only the author of a comment may edit or delete it; agent events and the request that
+ * started a run are never editable, so the run's record stays what the agent received.
+ */
 export function isOwnComment(event: CardEventDTO, userId: string): boolean {
     return (
         event.type === "comment" &&
+        event.runId === null &&
         event.author.kind === "person" &&
         event.author.userId === userId
     );

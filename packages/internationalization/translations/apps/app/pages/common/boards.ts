@@ -499,6 +499,10 @@ export const commonBoardsPageTranslations = {
             localExecutor: "Roda no seu runner local.",
             cancel: "Cancelar e voltar o card",
             cancelRerun: "Cancelar",
+            feedbackLabel: "O que mudar (opcional)",
+            feedbackDescription:
+                "O agente recebe este texto como contexto da execução, junto dos comentários feitos desde a última vez que esta etapa rodou.",
+            feedbackTooLong: "O pedido passa de {max} caracteres.",
             confirm: "Disparar {column}",
             confirmRerun: "Rodar de novo",
             confirmApprove: "Aprovar e seguir",
@@ -1065,6 +1069,7 @@ export const commonBoardsPageTranslations = {
                 commentEdited: "Comentário atualizado.",
                 commentDeleted: "Comentário apagado.",
                 commented: "{login} comentou",
+                requested: "{login} pediu nesta execução",
                 answered: "{login} respondeu",
                 edited: "(editado)",
                 commentActions: "Ações do comentário",

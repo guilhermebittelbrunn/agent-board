@@ -98,7 +98,12 @@ function headline(event: CardEventViewDTO, timelineCopy: TimelineCopy): string {
         });
     }
     if (event.type === "comment") {
-        return fillMessage(timelineCopy.commented, { login });
+        return fillMessage(
+            event.runId === null
+                ? timelineCopy.commented
+                : timelineCopy.requested,
+            { login }
+        );
     }
     if (event.type === "answer") {
         return fillMessage(timelineCopy.answered, { login });

@@ -1,4 +1,8 @@
-import { parseBoardConfig, shortRunnerId } from "@repo/kanban-contract";
+import {
+    MAX_MARKDOWN,
+    parseBoardConfig,
+    shortRunnerId,
+} from "@repo/kanban-contract";
 import type {
     BoardViewDTO,
     CardDTO,
@@ -474,6 +478,45 @@ describe("POST /boards/[id]/cards/[slug]/runs", () => {
                 by: { userId: PEOPLE.operator.id, login: "qa-writer" },
             })
         );
+    });
+
+    it("hands the request to triggerStage, and null when it is only spaces", async () => {
+        triggerStageMock.mockResolvedValue({
+            ok: false,
+            code: "CARD_RUN_ACTIVE",
+            status: HTTP_STATUS.CONFLICT,
+        });
+
+        await trigger({ stageKey: "analyze", feedback: "  split it  " });
+        await trigger({ stageKey: "analyze", feedback: "   " });
+        await trigger({ stageKey: "analyze" });
+
+        expect(
+            triggerStageMock.mock.calls.map(
+                ([input]) => (input as { feedback: unknown }).feedback
+            )
+        ).toEqual(["split it", null, null]);
+    });
+
+    it("refuses a request over 20000 characters with VALIDATION_FAILED", async () => {
+        const response = await trigger({
+            stageKey: "analyze",
+            feedback: "x".repeat(MAX_MARKDOWN + 1),
+        });
+
+        expect(response.status).toBe(HTTP_STATUS.BAD_REQUEST);
+        expect(await errorCode(response)).toBe("VALIDATION_FAILED");
+        expect(triggerStageMock).not.toHaveBeenCalled();
+    });
+
+    it("refuses a viewer with a request before anything runs", async () => {
+        const response = await trigger(
+            { stageKey: "analyze", feedback: "do it again" },
+            "reader"
+        );
+
+        expect(response.status).toBe(HTTP_STATUS.FORBIDDEN);
+        expect(triggerStageMock).not.toHaveBeenCalled();
     });
 
     it.each([

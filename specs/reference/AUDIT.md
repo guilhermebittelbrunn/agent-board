@@ -783,6 +783,20 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
 
 ## Entregues
 
+### `stage-rerun-feedback` — 2026-12-05
+
+- **Como:** pipeline em modo board na branch `feat/stage-rerun-feedback`, sem PR ainda. Arquivada com `git mv` em
+  [`docs/features/stage-rerun-feedback/spec.md`](../../docs/features/stage-rerun-feedback/spec.md).
+- **Corte de MVP, conferido no código:** campo opcional "O que mudar" nos diálogos de refazer e de devolver
+  (`TriggerStageDialog.tsx`); pedido gravado como `comment` com `runId` na transação da run
+  (`runs/route.ts`, `run.repository.ts`); `feedback` no `get_card` (`agentResults.ts`, `agent-card-view.ts`
+  `feedbackOf`); linha sobre `feedback` na regra do modo board do kit (`kit/.claude/rules/board-mode.md`);
+  cabeçalho "pediu nesta execução" na linha do tempo (`CardEventItem.tsx`).
+- **`/test`:** aprovado na segunda rodada; `pnpm test` da raiz com saída 0 (api 2067, app 1525, emulador 190/190).
+  🔒 `get_card` com token real de execução, coberto por função pura e rota.
+- **Deriva:** comentários escritos durante a execução anterior ficam fora da janela (`since` = fim da última
+  execução); decisão de produto D3 do plano, a revisar no primeiro uso real.
+
 ### `runner-parallel-slots` — 2026-12-04
 
 - **Como:** pipeline em modo board na branch `feat/runner-parallel-slots`, PR #49, mergeada em `main` em 2026-12-04.

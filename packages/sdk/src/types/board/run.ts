@@ -41,7 +41,7 @@ export type RunDTO = {
     sandboxed: boolean | null;
 };
 
-export type TriggerStageRequest = { stageKey: string };
+export type TriggerStageRequest = { stageKey: string; feedback?: string };
 export type TriggerStageResultDTO = { card: CardDTO; run: RunDTO };
 
 /** `wipLimit: null` runs every card of the stage at once. */

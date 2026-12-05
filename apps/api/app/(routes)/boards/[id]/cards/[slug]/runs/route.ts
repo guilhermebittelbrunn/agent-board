@@ -57,6 +57,7 @@ export const POST = requireBoardApi<CardRouteParams>(
             slug: ctx.params.slug,
             stageKey: parsed.value.stageKey,
             by: { userId: ctx.profile.id, login: ctx.member.login },
+            feedback: parsed.value.feedback || null,
         });
         if (!result.ok) {
             return errorResponse(result.code, result.status);

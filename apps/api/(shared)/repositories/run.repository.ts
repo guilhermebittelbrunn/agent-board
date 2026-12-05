@@ -1,10 +1,12 @@
 import {
     type CardActiveRun,
+    type CardEventAuthor,
     type CardLane,
     type CycleItemResult,
     type RunPerson,
     type RunTrigger,
     retryBackoffMs,
+    SPEC_STAGE_KEY,
     type StageExecutorKind,
 } from "@repo/kanban-contract";
 import type { BoardDTO } from "@repo/sdk/src/types";
@@ -34,6 +36,10 @@ import {
     cardMapper,
     pullRequestDocument,
 } from "../mappers/card.mapper";
+import {
+    CARD_EVENT_TABLE,
+    cardEventDocument,
+} from "../mappers/card-event.mapper";
 import {
     CYCLE_TABLE,
     type CycleRecord,
@@ -218,6 +224,27 @@ class RunRepository extends BaseRepository<RunRecord> {
         return this.db.collection(CARD_TABLE).doc(cardId);
     }
 
+    /** Equality filters only, so no composite index; a card holds a few dozen runs, sorted here. */
+    async listByCard(cardId: string): Promise<RunRecord[]> {
+        const snapshot = await this.db
+            .collection(this.table)
+            .where("cardId", "==", cardId)
+            .where("deletedAt", "==", null)
+            .get();
+        return snapshot.docs
+            .map((docSnap) =>
+                this.toDTO(
+                    docSnap.id,
+                    docSnap.data() as Record<string, unknown>
+                )
+            )
+            .sort(
+                (left, right) =>
+                    left.queuedAt.localeCompare(right.queuedAt) ||
+                    left.id.localeCompare(right.id)
+            );
+    }
+
     private async readCycle(
         transaction: Transaction,
         cycleId: string
@@ -245,22 +272,6 @@ class RunRepository extends BaseRepository<RunRecord> {
         return snapshot.docs.map((docSnap) =>
             this.toDTO(docSnap.id, docSnap.data() as Record<string, unknown>)
         );
-    }
-
-    /** Equality on `cardId` only, so no composite index; a card holds a few dozen runs. */
-    async listByCard(cardId: string): Promise<RunRecord[]> {
-        const snapshot = await this.db
-            .collection(this.table)
-            .where("cardId", "==", cardId)
-            .get();
-        return snapshot.docs
-            .map((docSnap) =>
-                this.toDTO(
-                    docSnap.id,
-                    docSnap.data() as Record<string, unknown>
-                )
-            )
-            .filter((run) => run.deletedAt === null);
     }
 
     /**
@@ -342,7 +353,8 @@ class RunRepository extends BaseRepository<RunRecord> {
 
     async enqueueOnCard(
         cardId: string,
-        plan: (card: CardRecord | null) => TriggerPlan
+        plan: (card: CardRecord | null) => TriggerPlan,
+        feedback: { markdown: string; author: CardEventAuthor } | null = null
     ): Promise<EnqueueResult> {
         if (!isUsableDocumentId(cardId)) {
             return {
@@ -361,6 +373,30 @@ class RunRepository extends BaseRepository<RunRecord> {
                 }
                 const now = decided.card.updatedAt as Date;
                 transaction.set(runRef, newRunDocument(decided.run, now));
+                if (feedback !== null) {
+                    transaction.set(
+                        this.db.collection(CARD_EVENT_TABLE).doc(),
+                        {
+                            ...cardEventDocument({
+                                boardId: decided.run.boardId,
+                                cardId,
+                                stageKey: decided.run.stageKey,
+                                lane:
+                                    decided.run.stageKey === SPEC_STAGE_KEY
+                                        ? "drafts"
+                                        : "stage",
+                                type: "comment",
+                                author: feedback.author,
+                                markdown: feedback.markdown,
+                                runId: runRef.id,
+                                cycleId: null,
+                            }),
+                            createdAt: now,
+                            updatedAt: now,
+                            deletedAt: null,
+                        }
+                    );
+                }
                 transaction.update(cardRef, {
                     ...decided.card,
                     activeRunId: runRef.id,

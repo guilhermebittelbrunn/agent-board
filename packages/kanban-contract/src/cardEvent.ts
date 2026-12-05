@@ -82,6 +82,9 @@ export const cardCommentInputSchema = z.object({
 });
 export type CardCommentInput = z.infer<typeof cardCommentInputSchema>;
 
+/** What a person asks of the run they start; empty after trimming means no request. */
+export const stageFeedbackSchema = z.string().trim().max(MAX_MARKDOWN);
+
 export type ResolvedAnswerChoice =
     | { kind: "option"; option: number; label: string }
     | { kind: "text"; text: string };

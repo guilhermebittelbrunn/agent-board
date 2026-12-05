@@ -109,7 +109,11 @@ export function StageRunDialogs({
 
     const confirmTrigger = (request: TriggerRequest) =>
         triggerMutation.mutate(
-            { card: request.card, stageKey: request.stageKey },
+            {
+                card: request.card,
+                stageKey: request.stageKey,
+                feedback: request.feedback,
+            },
             {
                 onSuccess: (result) => {
                     close();
@@ -125,7 +129,6 @@ export function StageRunDialogs({
                         )
                     );
                 },
-                onError: close,
             }
         );
 
