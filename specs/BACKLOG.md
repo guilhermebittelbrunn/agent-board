@@ -32,7 +32,7 @@ do merge de `feat/ui-ux-polish`, ou na mesma branch, em sequência ([lotes no `A
 | [`kit-updates`](features/kit-updates.md) | Kit com versão, atualização e teste de sincronia | dx | 2 | médio · M | nada; falta aprovar |
 | [`flow-metrics`](features/flow-metrics.md) | Números do fluxo por período, para provar os gates | time | 3 | médio · M | nada; falta aprovar. A contagem pede o índice `cardEvent (boardId, type, createdAt)` |
 | [`cycle-schedule`](features/cycle-schedule.md) | O ciclo começa sozinho à noite. Gate 4 | time | 3 | médio · P | `cycle-controls`; em produção, um relógio externo |
-| [`stage-executor-choice`](features/stage-executor-choice.md) | Quem dispara escolhe onde a etapa, o ciclo ou a descoberta roda: automático, runner local ou nuvem | time | 2 | médio · G | arquivar a `runner-parallel-slots`, já em `main` pela PR #49; a tarefa direta 22 vem antes ou junto; falta aprovar |
+| [`stage-executor-choice`](features/stage-executor-choice.md) | Quem dispara escolhe onde a etapa, o ciclo ou a descoberta roda: automático, runner local ou nuvem | time | 2 | médio · G | a tarefa direta 22 vem antes ou junto; falta aprovar |
 
 ## Rejeitadas e substituídas
 
@@ -173,11 +173,12 @@ foi entregue, então toda spec arquivada precisa de uma linha com link. Detalhes
 | `board-activity-log` | 2026-12-03 | [`docs/features/board-activity-log/spec.md`](../docs/features/board-activity-log/spec.md) (PR #37) |
 | `runner-health-check` | 2026-12-03 | [`docs/features/runner-health-check/spec.md`](../docs/features/runner-health-check/spec.md) (PR #38) |
 | `cycle-runs` | 2026-12-04 | [`docs/features/cycle-runs/spec.md`](../docs/features/cycle-runs/spec.md) (PR #12, fatia 1; a fatia 2 virou a `cycle-controls`) |
+| `runner-parallel-slots` | 2026-12-04 | [`docs/features/runner-parallel-slots/spec.md`](../docs/features/runner-parallel-slots/spec.md) (PR #49) |
 
 ## Contadores
 
-`approved` 0 · `proposed` 5 · `in-progress` 7 · `deferred` 0 · `rejected` 1 · `superseded` 2 · entregues 37, contados no
-disco em 2026-12-04. Cinco das `in-progress` (`board-dispatch-pause`, `melhorar-os-elementos-visuais-no`,
-`melhorias-na-ui-1-melhorias`, `preciso-que-voce-faca-melhorias` e `runner-parallel-slots`) chegaram pelas PRs #39 a #49
+`approved` 0 · `proposed` 5 · `in-progress` 6 · `deferred` 0 · `rejected` 1 · `superseded` 2 · entregues 38, contados no
+disco em 2026-12-04. Quatro das `in-progress` (`board-dispatch-pause`, `melhorar-os-elementos-visuais-no`,
+`melhorias-na-ui-1-melhorias` e `preciso-que-voce-faca-melhorias`) chegaram pelas PRs #39 a #47
 e ainda não estão nas tabelas acima: falta a auditoria completa. Última auditoria: 2026-12-03
 ([`AUDIT.md`](reference/AUDIT.md)).
