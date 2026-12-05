@@ -384,6 +384,13 @@ export function createGithubFakeClient(
             });
         },
 
+        listCommitStatuses(repo) {
+            return settle(() => {
+                findSample(repo);
+                return [];
+            });
+        },
+
         markReadyForReview(repo, nodeId) {
             return settle(() => {
                 const number = Number.parseInt(

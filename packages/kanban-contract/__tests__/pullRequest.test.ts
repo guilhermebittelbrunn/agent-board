@@ -7,6 +7,7 @@ import {
     type CardPullRequest,
     canRunPrComment,
     checksSettled,
+    commitStatusCheck,
     failedChecks,
     isPrCommentTrigger,
     MAX_AUTO_CHECK_FIX_RUNS_PER_DAY,
@@ -20,6 +21,8 @@ import {
     pullRequestSnapshotChanged,
     resolveMergeability,
     resolvePullRequestClosure,
+    STALE_PENDING_STATUS_MS,
+    settleUnfixableChecks,
     summarizeChecks,
     summarizeReviews,
 } from "../src/pullRequest";
@@ -27,6 +30,8 @@ import {
 const AT = "2026-11-27T10:00:00.000Z";
 
 const EXTRA = 3;
+const MINUTE_MS = 60_000;
+const STALE_AFTER_MS = STALE_PENDING_STATUS_MS + MINUTE_MS;
 
 const pullRequest = (
     extra: Partial<CardPullRequest> = {}
@@ -746,6 +751,117 @@ describe("failedChecks and checksSettled", () => {
                 "sha-1"
             )
         ).toBe(true);
+    });
+});
+
+describe("commit statuses as checks", () => {
+    const status = (state: string, context = "Vercel – app") =>
+        commitStatusCheck({
+            context,
+            state,
+            description: "Rate limited",
+            headSha: "sha-1",
+            at: AT,
+        });
+
+    it("maps the four commit status states", () => {
+        expect(status("success").conclusion).toBe("success");
+        expect(status("failure").conclusion).toBe("failure");
+        expect(status("error").conclusion).toBe("failure");
+        expect(status("pending").conclusion).toBe("in_progress");
+        expect(status("success")).toMatchObject({
+            app: "Vercel – app",
+            source: "status",
+            description: "Rate limited",
+        });
+    });
+
+    it("keeps a suite and a status of the same name apart", () => {
+        const current = applyPullRequestEvent(
+            pullRequest({
+                checks: [check("success", "sha-1", "Vercel – app")],
+            }),
+            {
+                kind: "commit_status",
+                context: "Vercel – app",
+                state: "failure",
+                description: null,
+                headSha: "sha-1",
+                at: AT,
+            }
+        );
+
+        expect(current.checks.map((item) => item.source ?? "suite")).toEqual([
+            "suite",
+            "status",
+        ]);
+    });
+
+    it("replaces the previous status of the same context", () => {
+        const first = applyPullRequestEvent(pullRequest(), {
+            kind: "commit_status",
+            context: "ci",
+            state: "pending",
+            description: null,
+            headSha: "sha-1",
+            at: AT,
+        });
+        const second = applyPullRequestEvent(first, {
+            kind: "commit_status",
+            context: "ci",
+            state: "failure",
+            description: null,
+            headSha: "sha-1",
+            at: AT,
+        });
+
+        expect(second.checks).toHaveLength(1);
+        expect(second.checks[0].conclusion).toBe("failure");
+    });
+
+    it("lists a failing status as a failed check", () => {
+        expect(failedChecks([status("failure")], "sha-1")).toHaveLength(1);
+    });
+
+    it("holds the trigger for a fresh pending status and drops it after 30 minutes", () => {
+        const checks = [check("failure"), status("pending")];
+        const fresh = new Date(Date.parse(AT) + MINUTE_MS);
+        const stale = new Date(Date.parse(AT) + STALE_AFTER_MS);
+
+        expect(checksSettled(checks, "sha-1", fresh)).toBe(false);
+        expect(checksSettled(checks, "sha-1", stale)).toBe(true);
+    });
+
+    it("never drops a pending suite", () => {
+        const stale = new Date(Date.parse(AT) + STALE_AFTER_MS);
+
+        expect(checksSettled([check("in_progress")], "sha-1", stale)).toBe(
+            false
+        );
+    });
+});
+
+describe("settleUnfixableChecks", () => {
+    it("gives the attempt back and marks the head as escalated", () => {
+        const current = settleUnfixableChecks(
+            pullRequest({
+                checksAttempts: 1,
+                checksAttemptSha: "sha-1",
+                checksRunsAt: [AT],
+            })
+        );
+
+        expect(current.checksAttempts).toBe(0);
+        expect(current.checksEscalatedSha).toBe("sha-1");
+        expect(current.checksAttemptSha).toBe("sha-1");
+        expect(current.checksRunsAt).toEqual([AT]);
+    });
+
+    it("never goes below zero", () => {
+        expect(
+            settleUnfixableChecks(pullRequest({ checksAttempts: 0 }))
+                .checksAttempts
+        ).toBe(0);
     });
 });
 

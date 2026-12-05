@@ -133,6 +133,15 @@ const checkSuitePayload = (
     installation,
 });
 
+const statusPayload = (sha = "sha-1", state = "failure") => ({
+    sha,
+    context: "Vercel – app",
+    state,
+    description: "Rate limited",
+    repository,
+    installation,
+});
+
 describe("parsePullRequestWebhook", () => {
     const parse = (event: string, payload: unknown) =>
         parsePullRequestWebhook(event, payload, NOW);
@@ -235,6 +244,24 @@ describe("parsePullRequestWebhook", () => {
             parse("check_suite", checkSuitePayload("success", []))
         ).toBeNull();
         expect(parse("check_suite", checkSuitePayload(null))).toBeNull();
+    });
+
+    it("reads a commit status by its head, with no pull request number", () => {
+        expect(parse("status", statusPayload())).toEqual({
+            repositoryFullName: "agent-board-demo/sample-app",
+            installationId: 1,
+            numbers: [],
+            headSha: "sha-1",
+            event: {
+                kind: "commit_status",
+                context: "Vercel – app",
+                state: "failure",
+                description: "Rate limited",
+                headSha: "sha-1",
+                at: AT,
+            },
+        });
+        expect(parse("status", { sha: "sha-1" })).toBe("invalid");
     });
 
     it("answers invalid for a payload out of shape", () => {
@@ -415,6 +442,71 @@ describe("handlePullRequestWebhook", () => {
             expect.objectContaining({ id }),
             NOW
         );
+    });
+
+    describe("a commit status", () => {
+        it("lands on the open card whose head it names and hands it to the checks fix", async () => {
+            const id = seedWithPullRequest();
+            seedWithPullRequest({ slug: "other" });
+
+            const result = await handle("status", statusPayload());
+
+            expect(result).toEqual({ ok: true, handled: true });
+            expect(
+                (await cards.repository.findById(id))?.pullRequest?.checks
+            ).toEqual([
+                {
+                    app: "Vercel – app",
+                    name: "Vercel – app",
+                    conclusion: "failure",
+                    headSha: "sha-1",
+                    at: AT,
+                    source: "status",
+                    description: "Rate limited",
+                },
+            ]);
+            expect(checksMock).toHaveBeenCalledWith(
+                board,
+                expect.objectContaining({ id }),
+                NOW
+            );
+        });
+
+        it("ignores a head no open pull request has", async () => {
+            seedWithPullRequest();
+
+            const result = await handle("status", statusPayload("sha-9"));
+
+            expect(result).toEqual({ ok: true, handled: false });
+            expect(checksMock).not.toHaveBeenCalled();
+        });
+
+        it("ignores a closed pull request", async () => {
+            const id = seedWithPullRequest();
+            await handle(
+                "pull_request",
+                pullRequestPayload("closed", { merged: false })
+            );
+            checksMock.mockClear();
+
+            const result = await handle("status", statusPayload());
+
+            expect(result).toEqual({ ok: true, handled: false });
+            expect(
+                (await cards.repository.findById(id))?.pullRequest?.checks
+            ).toEqual([]);
+        });
+
+        it("ignores an event from another installation", async () => {
+            seedWithPullRequest();
+
+            const result = await handle("status", {
+                ...statusPayload(),
+                installation: { id: 99 },
+            });
+
+            expect(result).toEqual({ ok: true, handled: false });
+        });
     });
 
     describe("a push", () => {
