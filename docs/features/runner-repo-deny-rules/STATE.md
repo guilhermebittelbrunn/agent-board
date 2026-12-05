@@ -13,7 +13,7 @@ updated: 2026-12-04 21:04
 | etapa   | status  | quando           | artefato        | resumo (1 linha) |
 |---------|---------|------------------|-----------------|------------------|
 | analyze | done    | 2026-12-04 21:04 | analyze/plan.md | `readDenyList` lê `permissions.deny`, que entra no `--disallowedTools` em toda etapa e nos dois modos; regra nas duas listas sai do `--allowedTools`; log com a contagem; medição com `claude` real (M1 a M5) encomendada ao `/test` |
-| develop | pending | -                | -               | - |
+| develop | done    | 2026-12-04 21:12 | develop/handoff.md | `readDenyList` + `--disallowedTools` nos dois modos, regra negada sai do `--allowedTools`, log com a contagem; 357 testes do runner passando; M1 a M5 ficam para o `/test` |
 | review  | pending | -                | -               | - |
 | test    | pending | -                | -               | - |
 | observe | pending | -                | -               | - (opcional) |
