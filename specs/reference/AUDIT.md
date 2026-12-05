@@ -783,6 +783,38 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
 
 ## Entregues
 
+### `runner-parallel-slots` — 2026-12-04
+
+- **Como:** pipeline em modo board na branch `feat/runner-parallel-slots`, PR #49, mergeada em `main` em 2026-12-04.
+  Fechada pelo `/spec --sync runner-parallel-slots` depois do merge, numa branch que já tinha `main`, e arquivada com
+  `git mv` em [`docs/features/runner-parallel-slots/spec.md`](../../docs/features/runner-parallel-slots/spec.md).
+- **Corte, 7 de 7, conferido no código de `main`:**
+  - `--slots` de 1 a 4, padrão 1, no `start` e no `service install`: `apps/runner/src/cli.ts:130-140` e `:150`,
+    `apps/runner/src/service.ts:143` (só passa a flag com mais de uma vaga), teto `RUNNER_MAX_SLOTS`
+    (`packages/kanban-contract/src/runner.ts:171-172`).
+  - Vagas independentes: `createSlotPool` (`apps/runner/src/poll.ts:149-190`) roda cada job no próprio `runJob`, com
+    heartbeat por run (`apps/runner/src/run-job.ts:499-508`); o erro de uma vaga só vira linha de log (`poll.ts:175-177`).
+  - Mesmo card em sequência: chave por repositório e branch (`poll.ts:126-129`) encadeia a run nova na anterior
+    (`poll.ts:167-171`). A trava de repositório cobre só a criação do worktree (`run-job.ts:266-268`).
+  - O `claim` leva `slots` (`kanban-contract/src/runner.ts:196`), e a API recusa run nova quando as ativas chegam a esse
+    número (`apps/api/(shared)/repositories/runner.repository.ts:379`), contando `currentRunIds` (`:566-572`, `:435`).
+  - Ocupação em Minhas credenciais: "{busy} de {slots} vagas ocupadas" (`RunnerList.tsx:102-106`,
+    `boards.ts:1485`).
+  - Ctrl+C e `SIGTERM` no mesmo tratador (`apps/runner/src/cli.ts:480-483`); cada supervisor encerra sua run como
+    `interrupted` (`apps/runner/src/supervisor.ts:194`).
+  - Log com o id curto da run em cada linha (`apps/runner/src/run-job.ts:150`).
+- **`/test`:** aprovado, sem defeito de código. Runner 349 testes, api 2025 e mais 189 no emulador, app 1506,
+  `kanban-contract` 517; 4 testes novos. Runner real com `--slots 2`: duas etapas simultâneas, a terceira espera vaga,
+  mesma branch em sequência sem "already checked out", `SIGINT` e `SIGTERM` com duas runs `interrupted`. UI conferida em
+  claro, escuro e 375 px. 🔒 instalação real do serviço com `--slots 2`, segundo Ctrl+C ao vivo e duas pilhas de teste em
+  worktrees diferentes.
+- **Deriva, pequena e sem efeito no corte:** o runner informa o total de vagas e a API calcula as livres; a segunda etapa
+  do mesmo card espera em vez de ser recusada; a linha de ocupação só aparece com mais de uma vaga (decisão do board no
+  plano). Fora do corte, o Novo ciclo conta vagas online (`apps/api/(shared)/lib/orchestrator/cycle.ts:55`,
+  `NewCycleClient.tsx:110`).
+- **Efeito na fila:** a `stage-executor-choice` tinha `depends_on: [cloud-routines-runner, runner-parallel-slots]`; as
+  duas estão entregues. Ela segue `proposed` e depende da aprovação; a tarefa direta 22 (A60) vem antes ou junto.
+
 ### `cycle-runs`, fatia 1 — 2026-12-04
 
 Arquivada com o corte dividido, por decisão do usuário: o que a PR #12 entregou fica na spec arquivada, e o resto virou a
