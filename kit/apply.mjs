@@ -11,7 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 
 const KIT_DIR = dirname(fileURLToPath(import.meta.url));
 const START_MARKER = "<!-- board-mode:start -->";
@@ -209,11 +209,11 @@ function showDiffs(entries, targetDir) {
                 const current = join(targetDir, entry.path);
                 const updated = join(dir, "next");
                 await writeFile(updated, entry.next);
-                const atual =
+                const before =
                     entry.current === undefined ? "/dev/null" : current;
                 const run = spawnSync(
                     "git",
-                    ["diff", "--no-index", "--", atual, updated],
+                    ["diff", "--no-index", "--", before, updated],
                     { stdio: "inherit" }
                 );
                 if (run.error?.code === "ENOENT") {
@@ -384,6 +384,4 @@ async function main(argv) {
     await writeVersionIfInSync(plan, args.mode, args.target);
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
-    await main(process.argv.slice(2));
-}
+await main(process.argv.slice(2));
