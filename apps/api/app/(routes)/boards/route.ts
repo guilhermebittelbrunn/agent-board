@@ -81,6 +81,7 @@ export const POST = requireSessionApi(async (req, ctx) => {
             name: config.config.name,
             repository: toBoardRepository(repository),
             config: config.config,
+            kitVersion: target.kitVersion,
             configSource: {
                 path: BOARD_CONFIG_PATH,
                 ref: repository.defaultBranch,

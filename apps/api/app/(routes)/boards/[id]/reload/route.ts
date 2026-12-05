@@ -38,7 +38,7 @@ async function removesColumnWithCards(
 }
 
 export const POST = requireBoardApi("configure", async (_req, ctx) => {
-    const board: BoardViewDTO = toBoardView(
+    let board: BoardViewDTO = toBoardView(
         ctx.board,
         ctx.access,
         await resolveExecutorFor(ctx.profile.id, new Date(), ctx.board.id)
@@ -51,6 +51,10 @@ export const POST = requireBoardApi("configure", async (_req, ctx) => {
     );
     if (!target.ok) {
         return target.response;
+    }
+    if (target.kitVersion !== board.kitVersion) {
+        await boardRepository.recordKitVersion(id, target.kitVersion);
+        board = { ...board, kitVersion: target.kitVersion };
     }
 
     const { file, parsed, repository } = target;
