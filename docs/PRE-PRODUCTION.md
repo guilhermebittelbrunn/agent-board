@@ -608,6 +608,31 @@ e o histórico final da branch não tem o valor.
 
 ---
 
+### Correção automática de CI com commit status (spec `runner-corrigindo-pipiline-hoje-ja`, 2026-12-04)
+
+- [ ] GitHub App do board com a permissão `Commit statuses: Read-only` e o evento `Status` assinado
+- [ ] `gh auth status` ok nas máquinas dos runners, com leitura ao Actions do repositório dos cards
+- [ ] Uma PR com lint quebrado recebe o commit de correção do `/fix-checks`
+- [ ] Uma PR com o deploy da Vercel limitado fica em "esperando você" sem gastar tentativa
+
+**O que fazer:** no painel do App (Settings, Developer settings, GitHub Apps), em Permissions, dar `Commit
+statuses: Read-only` em Repository permissions e marcar `Status` em Subscribe to events; cada instalação aceita a
+permissão nova. Em cada máquina de runner, `gh auth status`. Depois, abrir uma PR de teste com um `pnpm check`
+quebrado e outra com um check que falha por motivo de ambiente.
+
+**Por quê:** o board não via o deploy da Vercel, que publica commit status e não check suite. Sem a permissão, a
+leitura de status responde 403 e o board segue só com as suítes, como antes; sem o evento, a releitura de 60
+segundos cobre o webhook. O `gh run view` e o `gh pr checks` só funcionam com o `gh` autenticado na máquina.
+
+**O que acontece sem isso:** o board continua vendo só as suítes. Uma falha de deploy não dispara o
+`/fix-checks` e não aparece nos checks do card. Em runner com `sandbox.enabled`, confira também se
+`api.github.com` está liberado para o `gh`.
+
+**Como verificar:** a linha do tempo mostra "Checks da PR #N falharam" seguido do commit de correção, ou "Nenhuma
+falha dos checks da PR #N se corrige com código" com o motivo e o que fazer de cada check.
+
+---
+
 ## Ordem na primeira ida a produção
 
 Projeto Firebase → service account → build passa → `CORS_ORIGIN` → deploy da API → publicar rules e

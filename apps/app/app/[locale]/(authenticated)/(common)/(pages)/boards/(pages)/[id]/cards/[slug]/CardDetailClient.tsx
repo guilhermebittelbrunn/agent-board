@@ -465,13 +465,11 @@ function CardPageBody({
                     ).url
                 }
             />
-            {sideBySide ? (
-                <CardPullRequest
-                    board={board}
-                    boardsDictionary={boardsDictionary}
-                    card={card}
-                />
-            ) : null}
+            <CardPullRequest
+                board={board}
+                boardsDictionary={boardsDictionary}
+                card={card}
+            />
             {card.doneBySync ? (
                 <p className="max-w-[70ch] text-muted-foreground text-sm">
                     {boardsDictionary.cardDetail.doneBySync}
@@ -509,14 +507,7 @@ function CardPageBody({
             )}
         >
             {main}
-            <aside className="flex min-w-0 flex-col gap-4">
-                <CardPullRequest
-                    board={board}
-                    boardsDictionary={boardsDictionary}
-                    card={card}
-                />
-                {activity}
-            </aside>
+            <aside className="flex min-w-0 flex-col gap-4">{activity}</aside>
         </div>
     );
 }

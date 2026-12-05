@@ -198,7 +198,7 @@ function PullRequestDetails({
                         {pullRequest.checks.map((check) => (
                             <li
                                 className="flex items-center gap-2"
-                                key={check.app}
+                                key={`${check.source ?? "suite"}:${check.app}`}
                             >
                                 <span
                                     aria-hidden

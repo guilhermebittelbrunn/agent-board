@@ -40,6 +40,12 @@ export function buildPrompt(job: RunnerJob): string {
 
 const GIT_WRITE_TOOLS = ["Bash(git commit:*)", "Bash(git push:*)"];
 const WEB_TOOLS = ["WebSearch", "WebFetch"];
+// `gh api` stays out: it takes `-X POST` and would write to the repository with the person's token.
+const GH_READ_TOOLS = [
+    "Bash(gh run view:*)",
+    "Bash(gh run list:*)",
+    "Bash(gh pr checks:*)",
+];
 
 /**
  * What board mode needs whatever the repository allows: the tools of the `kanban` server the
@@ -64,6 +70,7 @@ export function boardModeTools(
         "Bash(git push)",
         `Bash(git push origin ${job.branch})`,
         `Bash(git push -u origin ${job.branch})`,
+        ...GH_READ_TOOLS,
         ...baseMergeTools(base),
     ];
 }

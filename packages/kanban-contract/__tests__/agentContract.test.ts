@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
     askInputSchema,
     attachArtifactInputSchema,
+    checksReportSchema,
     completeStageInputSchema,
     getAttachmentInputSchema,
+    isUnfixableChecksRun,
     type Question,
     questionSchema,
 } from "../src/agentContract";
@@ -269,5 +271,55 @@ describe("completeStageInputSchema usageResetAt", () => {
                 usageResetAt: "3:45pm",
             }).success
         ).toBe(false);
+    });
+});
+
+describe("checksReportSchema and isUnfixableChecksRun", () => {
+    const unfixable = [
+        { check: "Vercel", reason: "rate limit", action: "redeploy" },
+    ];
+
+    it("accepts a report and refuses one without the push flag", () => {
+        expect(
+            checksReportSchema.safeParse({ pushed: false, unfixable }).success
+        ).toBe(true);
+        expect(checksReportSchema.safeParse({ unfixable }).success).toBe(false);
+        expect(
+            checksReportSchema.safeParse({
+                pushed: false,
+                unfixable: [{ check: "", reason: "x", action: "y" }],
+            }).success
+        ).toBe(false);
+    });
+
+    it("counts as unfixable only without a push, with items, on a needs_input checks run", () => {
+        const run = {
+            trigger: "pr_checks",
+            outcome: "needs_input",
+            checksReport: { pushed: false, unfixable },
+        };
+
+        expect(isUnfixableChecksRun(run)).toBe(true);
+        expect(isUnfixableChecksRun({ ...run, trigger: "comment" })).toBe(
+            false
+        );
+        expect(isUnfixableChecksRun({ ...run, outcome: "success" })).toBe(
+            false
+        );
+        expect(
+            isUnfixableChecksRun({
+                ...run,
+                checksReport: { pushed: true, unfixable },
+            })
+        ).toBe(false);
+        expect(
+            isUnfixableChecksRun({
+                ...run,
+                checksReport: { pushed: false, unfixable: [] },
+            })
+        ).toBe(false);
+        expect(isUnfixableChecksRun({ ...run, checksReport: undefined })).toBe(
+            false
+        );
     });
 });
