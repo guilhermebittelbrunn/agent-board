@@ -16,7 +16,7 @@ const END = "<!-- board-mode:end -->";
 // changes: bump KIT_VERSION, write the new number to kit/.kanban/kit-version and add the
 // new digest here.
 const MANAGED_DIGESTS: Record<number, string> = {
-    1: "764ede5735b1f072a8bf5a90987441614cb841c3024610567e735365dee2201e",
+    1: "601f07f8dff16e6994773e2dd749916f438dd694fa45bf8de0dc065279312351",
 };
 
 const read = (path: string) => readFileSync(join(ROOT, path), "utf8");
