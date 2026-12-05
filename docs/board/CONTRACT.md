@@ -292,7 +292,10 @@ campo, de uma API antiga, vale como ligado. Com a varredura ligada e o Gitleaks 
 com arquivo, linha, regra e fingerprint e avisa o card por `post_update`; o valor nunca sai da máquina. A decisão
 vem do relatório JSON do Gitleaks, não do código de saída. Sem Gitleaks, com erro ou com a varredura passando de
 40 s, o comando passa (falha aberta): a nota de início da etapa diz quando não há Gitleaks, e o hook avisa o card
-quando a varredura falha. Sessão de descoberta não varre: ela já não pode commitar nem enviar.
+quando a varredura falha. Sessão de descoberta não varre: ela já não pode commitar nem enviar. Só o clone do card
+entra na varredura: o hook roda fora do sandbox, e o `git add` e o Gitleaks rodam o filtro `clean`, o `textconv` e o
+`core.fsmonitor` da configuração do repositório em que trabalham. Um repositório que o agente criou fora do clone,
+com configuração gravável por ele, passa sem varredura, e o `git add` feito nele não é reproduzido.
 
 Um runner encerrado no meio de uma etapa (processo morto, máquina desligada) deixa a pasta da execução para trás.
 Quando ele volta, a limpeza mata o que sobrou do agente, apaga o worktree e fecha a etapa no board com

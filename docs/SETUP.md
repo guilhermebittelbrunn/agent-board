@@ -266,7 +266,9 @@ a fingerprint num `.gitleaksignore`.
 O Gitleaks é pré-requisito da máquina que roda o runner (`brew install gitleaks` no macOS; no Linux, o binário do
 release com o SHA-256 conferido, como no job `secrets`); o runner não o instala. Sem ele no `PATH`, ou com um
 Gitleaks sem o subcomando `git`, a etapa segue sem varredura e a nota de início do card diz isso. Se a varredura
-falha ou passa de 40 s num commit, o commit passa e o card recebe um aviso. Para desligar, `secretScan.enabled:
+falha ou passa de 40 s num commit, o commit passa e o card recebe um aviso; se o hook inteiro passa de 60 s (um
+commit e um push na mesma linha, cada um perto do limite), o Claude Code libera o comando sem aviso. Só o clone do
+card é varrido: um repositório que o agente criou fora dele passa direto. Para desligar, `secretScan.enabled:
 false` no `board.yml`. O hook lê o texto do comando: alias, `sh -c` e script que chama git escapam, e o job
 `secrets` do CI só vigia este repositório. A push protection do GitHub (Settings, Code security) completa a
 defesa do lado do servidor nos repositórios importados.
