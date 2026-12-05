@@ -1,0 +1,28 @@
+---
+slug: stage-executor-choice
+title: Escolher onde a etapa roda no disparo, no ciclo e na descoberta
+task: -
+spec: stage-executor-choice
+branch: feat/stage-executor-choice
+epic: -
+updated: 2026-12-05 17:53
+---
+
+# Pipeline: escolher onde a etapa roda no disparo, no ciclo e na descoberta
+
+| etapa   | status  | quando           | artefato        | resumo (1 linha) |
+|---------|---------|------------------|-----------------|------------------|
+| analyze | done    | 2026-12-05 17:53 | analyze/plan.md | Cinco fatias: A60 (run local espera vaga, prazo conta do `claim`); `requestedExecutor` no contrato com `choice_unavailable`, opções por etapa e plano do ciclo; disparo avulso com seletor, 409 `RUN_EXECUTOR_CHOICE_UNAVAILABLE`, herança e evento; ciclo com plano gravado; descoberta na nuvem com o prompt atual |
+| develop | pending | -                | -               | -                |
+| review  | pending | -                | -               | -                |
+| test    | pending | -                | -               | -                |
+| observe | pending | -                | -               | - (opcional)     |
+
+## Notas
+
+- Plano feito em modo board, dentro de um ciclo, sem ninguém no teclado. As decisões estão em "Decisões tomadas sem
+  você" no plano; as de produto (9, 12 e 13) vão para "Para revisar".
+- A tarefa direta 22 do `BACKLOG.md` (A60) não foi feita antes e entrou como fatia 0.
+- A tarefa agendada da etapa `spec` serve a descoberta sem trocar o prompt (seção 1.3 do plano). O guia de Minhas
+  credenciais não muda.
+- Próximo passo: `/develop`.
