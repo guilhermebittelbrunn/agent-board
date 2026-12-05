@@ -1,6 +1,6 @@
 # Plano: kit com versão, atualização e teste de sincronia
 
-- Spec: [`specs/features/kit-updates.md`](../../../../specs/features/kit-updates.md) (aprovada no board; corte de MVP não re-litigado)
+- Spec: [`docs/features/kit-updates/spec.md`](../spec.md) (aprovada no board; corte de MVP não re-litigado)
 - Branch: `feat/kit-updates`
 - Análise feita dentro de um ciclo: as decisões que seriam perguntas estão em "Decisões tomadas sem você", com a regra usada.
 
