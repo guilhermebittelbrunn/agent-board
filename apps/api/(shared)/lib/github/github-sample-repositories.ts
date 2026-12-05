@@ -67,6 +67,7 @@ stages:
     effort: low
     onPrComment: /mediate
     onConflict: /resolve-conflicts
+    onChecksFailed: /fix-checks
     pullRequest:
       draft: true
       mergeMethod: merge
@@ -356,6 +357,7 @@ export const SAMPLE_BOARD_CONFIGS = {
                 effort: "low",
                 onPrComment: "/mediate",
                 onConflict: "/resolve-conflicts",
+                onChecksFailed: "/fix-checks",
                 pullRequest: {
                     draft: true,
                     mergeMethod: "merge",
@@ -367,6 +369,7 @@ export const SAMPLE_BOARD_CONFIGS = {
             maxReworkLoops: 2,
             maxTurnsPerStage: 200,
             maxPrCommentRunsPerHour: 3,
+            maxCheckFixRunsPerPr: 2,
         },
     },
     invalid: {

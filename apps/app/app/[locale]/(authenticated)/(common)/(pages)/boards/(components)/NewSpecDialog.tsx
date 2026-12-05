@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { HookFormTextarea } from "@repo/design-system/components/form/hookform";
+import { HookFormTextarea } from "@repo/design-system/components/form/hookform/hookformTextarea";
 import { Button } from "@repo/design-system/components/ui/button";
 import {
     Dialog,
@@ -12,11 +12,12 @@ import {
     DialogTitle,
 } from "@repo/design-system/components/ui/dialog";
 import { Form } from "@repo/design-system/components/ui/form";
+import useAlert from "@repo/design-system/hooks/useAlert";
 import { getDictionary } from "@repo/internationalization/client";
 import { ATTACHMENTS_PER_DRAFT } from "@repo/kanban-contract";
 import type { BoardViewDTO, UploadedAttachmentDTO } from "@repo/sdk/src/types";
 import { PaperclipIcon } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { type DragEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useSpecDraftCrud } from "../(hooks)/useSpecDraftCrud";
 import {
@@ -31,6 +32,11 @@ import {
     DraftAttachmentList,
     type DraftAttachmentStatus,
 } from "./DraftAttachmentList";
+import {
+    clearDraftText,
+    readDraftText,
+    storeDraftText,
+} from "./newSpecDraftStorage";
 
 type PickedAttachment = {
     key: string;
@@ -46,41 +52,16 @@ type NewSpecDialogProps = {
     boardsDictionary: BoardsDictionary;
     onOpenChange: (open: boolean) => void;
     onCreated: (slug: string) => void;
+    onCloseAutoFocus?: (event: Event) => void;
 };
+
+const DRAFT_SAVE_DELAY_MS = 300;
 
 let pickCounter = 0;
 const nextKey = () => {
     pickCounter += 1;
     return `attachment-${pickCounter}`;
 };
-
-function RunsOnLine({
-    board,
-    boardsDictionary,
-}: {
-    board: BoardViewDTO;
-    boardsDictionary: BoardsDictionary;
-}) {
-    const newSpecCopy = boardsDictionary.drafts.newSpec;
-    const { model, effort } = board.config.specAuthoring;
-    if (board.executor === null) {
-        return (
-            <p className="text-pretty rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-sm">
-                {boardsDictionary.board.noExecutor}
-            </p>
-        );
-    }
-    return (
-        <p className="text-muted-foreground text-xs">
-            {board.executor === "fake"
-                ? newSpecCopy.runsOnFake
-                : fillMessage(newSpecCopy.runsOn, {
-                      model,
-                      effort: boardsDictionary.effort[effort],
-                  })}
-        </p>
-    );
-}
 
 /**
  * Starts a spec draft: free text plus up to five files. Files go up one at a time before
@@ -92,6 +73,7 @@ export function NewSpecDialog({
     boardsDictionary,
     onOpenChange,
     onCreated,
+    onCloseAutoFocus,
 }: NewSpecDialogProps) {
     const { dictionary, locale } = getDictionary();
     const newSpecCopy = boardsDictionary.drafts.newSpec;
@@ -103,6 +85,7 @@ export function NewSpecDialog({
         resolver: zodResolver(schema),
         defaultValues: { text: "" },
     });
+    const { infoAlert } = useAlert();
     const [attachments, setAttachments] = useState<PickedAttachment[]>([]);
     const [pickError, setPickError] = useState<string | null>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
@@ -114,8 +97,44 @@ export function NewSpecDialog({
         createDraftMutation.isPending;
     const canSubmit = board.executor !== null && !isBusy;
 
+    const draftText = form.watch("text");
+    const [isDragging, setIsDragging] = useState(false);
+    const dragDepth = useRef(0);
+    const canDrop = board.storageAvailable && !isBusy;
+
+    useEffect(() => {
+        if (open) {
+            form.reset({ text: readDraftText(board.id) ?? "" });
+        }
+    }, [open, board.id, form]);
+
+    useEffect(() => {
+        if (!open) {
+            return;
+        }
+        const timer = window.setTimeout(
+            () => storeDraftText(board.id, draftText),
+            DRAFT_SAVE_DELAY_MS
+        );
+        return () => window.clearTimeout(timer);
+    }, [open, board.id, draftText]);
+
     const reset = () => {
         form.reset({ text: "" });
+        setAttachments([]);
+        setPickError(null);
+    };
+
+    const discardDraft = () => {
+        clearDraftText(board.id);
+        reset();
+    };
+
+    const closeKeepingText = () => {
+        storeDraftText(board.id, form.getValues("text"));
+        if (attachments.length > 0) {
+            infoAlert(newSpecCopy.attachmentsNotKept);
+        }
         setAttachments([]);
         setPickError(null);
     };
@@ -160,6 +179,38 @@ export function NewSpecDialog({
         ]);
     };
 
+    const carriesFiles = (event: DragEvent) =>
+        canDrop && event.dataTransfer.types.includes("Files");
+
+    const dropHandlers = {
+        onDragEnter: (event: DragEvent) => {
+            if (carriesFiles(event)) {
+                dragDepth.current += 1;
+                setIsDragging(true);
+            }
+        },
+        onDragOver: (event: DragEvent) => {
+            if (carriesFiles(event)) {
+                event.preventDefault();
+                event.dataTransfer.dropEffect = "copy";
+            }
+        },
+        onDragLeave: (event: DragEvent) => {
+            if (carriesFiles(event)) {
+                dragDepth.current = Math.max(0, dragDepth.current - 1);
+                setIsDragging(dragDepth.current > 0);
+            }
+        },
+        onDrop: (event: DragEvent) => {
+            if (carriesFiles(event)) {
+                event.preventDefault();
+                dragDepth.current = 0;
+                setIsDragging(false);
+                pickFiles(event.dataTransfer.files);
+            }
+        },
+    };
+
     const uploadAll = async (): Promise<UploadedAttachmentDTO[] | null> => {
         const uploaded: UploadedAttachmentDTO[] = [];
         for (const item of attachments) {
@@ -198,6 +249,7 @@ export function NewSpecDialog({
                 text: values.text,
                 attachments: uploaded.map(({ path, name }) => ({ path, name })),
             });
+            clearDraftText(board.id);
             reset();
             onCreated(result.card.slug);
         } catch {
@@ -209,7 +261,7 @@ export function NewSpecDialog({
         <Dialog
             onOpenChange={(next) => {
                 if (!(next || isBusy)) {
-                    reset();
+                    closeKeepingText();
                 }
                 if (!isBusy) {
                     onOpenChange(next);
@@ -217,134 +269,161 @@ export function NewSpecDialog({
             }}
             open={open}
         >
-            <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
-                <DialogHeader>
-                    <DialogTitle>{newSpecCopy.title}</DialogTitle>
-                    <DialogDescription>
-                        {newSpecCopy.description}
-                    </DialogDescription>
-                </DialogHeader>
-                <Form {...form}>
-                    <form
-                        className="flex flex-col gap-4"
-                        noValidate
-                        onSubmit={form.handleSubmit(onSubmit)}
+            <DialogContent
+                className="max-h-[90dvh] overflow-hidden sm:max-w-xl"
+                onCloseAutoFocus={onCloseAutoFocus}
+                {...dropHandlers}
+            >
+                {isDragging ? (
+                    <div
+                        className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-[inherit] border-2 border-signal border-dashed bg-signal/5"
+                        data-testid="new-spec-drop-overlay"
                     >
-                        <HookFormTextarea<NewSpecFormValues>
-                            className="min-h-32"
-                            label={newSpecCopy.textLabel}
-                            name="text"
-                            placeholder={newSpecCopy.textPlaceholder}
-                        />
-                        <section className="flex flex-col gap-2">
-                            <h3 className="font-medium text-[13px]">
-                                {newSpecCopy.attachments}
-                            </h3>
-                            {board.storageAvailable ? (
-                                <>
-                                    <DraftAttachmentList
-                                        boardsDictionary={boardsDictionary}
-                                        items={attachments.map((item) => ({
-                                            key: item.key,
-                                            name: item.file.name,
-                                            size: item.file.size,
-                                            contentType: item.file.type,
-                                            status: item.status,
-                                            error: item.error,
-                                        }))}
-                                        locale={locale}
-                                        onRemove={(key) =>
-                                            setAttachments((current) =>
-                                                current.filter(
-                                                    (item) => item.key !== key
+                        <span className="rounded-md bg-background px-3 py-1.5 font-medium text-sm shadow-float">
+                            {newSpecCopy.dropHint}
+                        </span>
+                    </div>
+                ) : null}
+                <div className="-m-5 grid max-h-[90dvh] gap-4 overflow-y-auto p-5">
+                    <DialogHeader>
+                        <DialogTitle>{newSpecCopy.title}</DialogTitle>
+                        <DialogDescription>
+                            {newSpecCopy.description}
+                        </DialogDescription>
+                    </DialogHeader>
+                    <Form {...form}>
+                        <form
+                            className="flex flex-col gap-4"
+                            noValidate
+                            onSubmit={form.handleSubmit(onSubmit)}
+                        >
+                            <HookFormTextarea<NewSpecFormValues>
+                                className="min-h-32"
+                                label={newSpecCopy.textLabel}
+                                name="text"
+                                placeholder={newSpecCopy.textPlaceholder}
+                            />
+                            <section className="flex flex-col gap-2">
+                                <h3 className="font-medium text-[13px]">
+                                    {newSpecCopy.attachments}
+                                </h3>
+                                {board.storageAvailable ? (
+                                    <>
+                                        <DraftAttachmentList
+                                            boardsDictionary={boardsDictionary}
+                                            items={attachments.map((item) => ({
+                                                key: item.key,
+                                                name: item.file.name,
+                                                size: item.file.size,
+                                                contentType: item.file.type,
+                                                status: item.status,
+                                                error: item.error,
+                                            }))}
+                                            locale={locale}
+                                            onRemove={(key) =>
+                                                setAttachments((current) =>
+                                                    current.filter(
+                                                        (item) =>
+                                                            item.key !== key
+                                                    )
                                                 )
-                                            )
-                                        }
-                                    />
-                                    <input
-                                        accept={ATTACHMENT_ACCEPT}
-                                        aria-hidden
-                                        className="sr-only"
-                                        multiple
-                                        onChange={(event) => {
-                                            pickFiles(event.target.files);
-                                            event.target.value = "";
-                                        }}
-                                        ref={fileInputRef}
-                                        tabIndex={-1}
-                                        type="file"
-                                    />
-                                    <Button
-                                        className="w-fit"
-                                        disabled={
-                                            isBusy ||
-                                            attachments.length >=
-                                                ATTACHMENTS_PER_DRAFT
-                                        }
-                                        icon={<PaperclipIcon aria-hidden />}
-                                        onClick={() =>
-                                            fileInputRef.current?.click()
-                                        }
-                                        size="sm"
-                                        type="button"
-                                        variant="outline"
-                                    >
-                                        {newSpecCopy.attach}
-                                    </Button>
-                                    <p className="text-muted-foreground text-xs">
-                                        {fillMessage(newSpecCopy.attachHint, {
-                                            count: ATTACHMENTS_PER_DRAFT,
-                                            size: ATTACHMENT_MAX_MB,
-                                        })}
-                                    </p>
-                                    {pickError ? (
-                                        <p
-                                            className="text-destructive text-sm"
-                                            role="alert"
+                                            }
+                                        />
+                                        <input
+                                            accept={ATTACHMENT_ACCEPT}
+                                            aria-hidden
+                                            className="sr-only"
+                                            multiple
+                                            onChange={(event) => {
+                                                pickFiles(event.target.files);
+                                                event.target.value = "";
+                                            }}
+                                            ref={fileInputRef}
+                                            tabIndex={-1}
+                                            type="file"
+                                        />
+                                        <Button
+                                            className="w-fit"
+                                            disabled={
+                                                isBusy ||
+                                                attachments.length >=
+                                                    ATTACHMENTS_PER_DRAFT
+                                            }
+                                            icon={<PaperclipIcon aria-hidden />}
+                                            onClick={() =>
+                                                fileInputRef.current?.click()
+                                            }
+                                            size="sm"
+                                            type="button"
+                                            variant="outline"
                                         >
-                                            {pickError}
+                                            {newSpecCopy.attach}
+                                        </Button>
+                                        <p className="text-muted-foreground text-xs">
+                                            {fillMessage(
+                                                newSpecCopy.attachHint,
+                                                {
+                                                    count: ATTACHMENTS_PER_DRAFT,
+                                                    size: ATTACHMENT_MAX_MB,
+                                                }
+                                            )}
                                         </p>
-                                    ) : null}
-                                </>
-                            ) : (
-                                <p className="text-pretty text-muted-foreground text-xs">
-                                    {newSpecCopy.attachmentsOff}
+                                        {pickError ? (
+                                            <p
+                                                className="text-destructive text-sm"
+                                                role="alert"
+                                            >
+                                                {pickError}
+                                            </p>
+                                        ) : null}
+                                    </>
+                                ) : (
+                                    <p className="text-pretty text-muted-foreground text-xs">
+                                        {newSpecCopy.attachmentsOff}
+                                    </p>
+                                )}
+                            </section>
+                            {board.executor === null ? (
+                                <p className="text-pretty rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-sm">
+                                    {boardsDictionary.board.noExecutor}
                                 </p>
-                            )}
-                        </section>
-                        <ol className="flex list-decimal flex-col gap-1 border-border border-t pt-3 pl-5 text-muted-foreground text-xs leading-relaxed marker:tabular-nums">
-                            <li>{newSpecCopy.steps.read}</li>
-                            <li>{newSpecCopy.steps.ask}</li>
-                            <li>{newSpecCopy.steps.write}</li>
-                        </ol>
-                        <RunsOnLine
-                            board={board}
-                            boardsDictionary={boardsDictionary}
-                        />
-                        <DialogFooter>
-                            <Button
-                                disabled={isBusy}
-                                onClick={() => {
-                                    reset();
-                                    onOpenChange(false);
-                                }}
-                                type="button"
-                                variant="outline"
-                            >
-                                {newSpecCopy.cancel}
-                            </Button>
-                            <Button
-                                disabled={!canSubmit}
-                                loading={isBusy}
-                                type="submit"
-                            >
-                                {isBusy
-                                    ? newSpecCopy.submitting
-                                    : newSpecCopy.submit}
-                            </Button>
-                        </DialogFooter>
-                    </form>
-                </Form>
+                            ) : null}
+                            <DialogFooter>
+                                {draftText.trim() === "" ? null : (
+                                    <Button
+                                        className="sm:mr-auto"
+                                        disabled={isBusy}
+                                        onClick={discardDraft}
+                                        type="button"
+                                        variant="ghost"
+                                    >
+                                        {newSpecCopy.discardDraft}
+                                    </Button>
+                                )}
+                                <Button
+                                    disabled={isBusy}
+                                    onClick={() => {
+                                        closeKeepingText();
+                                        onOpenChange(false);
+                                    }}
+                                    type="button"
+                                    variant="outline"
+                                >
+                                    {newSpecCopy.cancel}
+                                </Button>
+                                <Button
+                                    disabled={!canSubmit}
+                                    loading={isBusy}
+                                    type="submit"
+                                >
+                                    {isBusy
+                                        ? newSpecCopy.submitting
+                                        : newSpecCopy.submit}
+                                </Button>
+                            </DialogFooter>
+                        </form>
+                    </Form>
+                </div>
             </DialogContent>
         </Dialog>
     );

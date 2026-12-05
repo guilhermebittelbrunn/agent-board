@@ -17,7 +17,7 @@ const { state, mutateMock } = vi.hoisted(() => ({
         role: "operator" as BoardRole,
         cards: [] as CardDTO[],
         cycles: [] as CycleDTO[],
-        runners: [] as { online: boolean }[],
+        runners: [] as { online: boolean; slots: number }[],
     },
     mutateMock: vi.fn(),
 }));
@@ -165,7 +165,7 @@ describe("tela Novo ciclo", () => {
         fireEvent.click(specButton("gamma") as HTMLElement);
         fireEvent.click(specButton("alpha") as HTMLElement);
         fireEvent.click(
-            screen.getByRole("button", { name: "Iniciar ciclo com 2 specs" })
+            screen.getByRole("button", { name: "Iniciar ciclo com 2 tarefas" })
         );
 
         await waitFor(() => expect(mutateMock).toHaveBeenCalledTimes(1));
@@ -179,17 +179,23 @@ describe("tela Novo ciclo", () => {
         });
     });
 
-    it("não envia sem spec escolhida e mostra a mensagem do dicionário", async () => {
+    it("desabilita o envio sem spec escolhida e conta as specs no rótulo", () => {
         render(<NewCycleClient />);
 
-        fireEvent.click(
-            screen.getByRole("button", { name: "Iniciar ciclo com 0 specs" })
-        );
+        const empty = screen.getByRole("button", {
+            name: "Escolha ao menos uma tarefa",
+        }) as HTMLButtonElement;
+        expect(empty.disabled).toBe(true);
+        expect(screen.queryByText("0 tarefas", { exact: false })).toBeNull();
 
-        expect(
-            await screen.findByText("Escolha pelo menos uma spec.")
-        ).toBeTruthy();
+        fireEvent.click(empty);
         expect(mutateMock).not.toHaveBeenCalled();
+
+        fireEvent.click(specButton("alpha") as HTMLElement);
+        const one = screen.getByRole("button", {
+            name: "Iniciar ciclo com 1 tarefa",
+        }) as HTMLButtonElement;
+        expect(one.disabled).toBe(false);
     });
 
     it("avisa que o ciclo entra na fila quando outro está rodando", () => {
@@ -208,17 +214,33 @@ describe("tela Novo ciclo", () => {
         ).toContain("cycle-running");
     });
 
-    it("avisa que duas specs ao mesmo tempo pedem dois runners online", () => {
-        state.runners = [{ online: true }, { online: false }];
+    it("avisa que duas specs ao mesmo tempo pedem duas vagas de runner online", () => {
+        state.runners = [
+            { online: true, slots: 1 },
+            { online: false, slots: 4 },
+        ];
         render(<NewCycleClient />);
 
         fireEvent.click(screen.getByRole("radio", { name: "Até 2" }));
 
         expect(
             screen.getByText(
-                "Duas specs ao mesmo tempo precisam de dois runners seus online. Agora você tem 1."
+                "Duas tarefas ao mesmo tempo precisam de duas vagas de runner online: dois runners, ou um iniciado com --slots 2. Agora você tem 1."
             )
         ).toBeTruthy();
+    });
+
+    it("não avisa com um runner online de duas vagas", () => {
+        state.runners = [{ online: true, slots: 2 }];
+        render(<NewCycleClient />);
+
+        fireEvent.click(screen.getByRole("radio", { name: "Até 2" }));
+
+        expect(
+            screen.queryByText((text) =>
+                text.includes("duas vagas de runner online")
+            )
+        ).toBeNull();
     });
 
     it("não mostra o formulário para quem só pode ver o board", () => {

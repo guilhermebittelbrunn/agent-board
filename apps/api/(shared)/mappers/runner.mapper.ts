@@ -1,7 +1,11 @@
 import {
     LEGACY_RUNNER_KINDS,
     RUN_KINDS,
+    RUNNER_DEFAULT_SLOTS,
+    RUNNER_MAX_SLOTS,
     type RunKind,
+    type RunnerHealth,
+    runnerHealthSchema,
 } from "@repo/kanban-contract";
 import type { RunnerDTO } from "@repo/sdk/src/types";
 import type { AllOptional } from "@repo/shared/utils";
@@ -25,11 +29,17 @@ export type RunnerRecord = {
     name: string;
     tokenLast4: string;
     lastSeenAt: string;
-    /** The run this runner claimed and has not finished; one at a time. */
-    currentRunId: string | null;
+    /** The runs this runner claimed and has not finished, at most `slots`. */
+    currentRunIds: string[];
+    /** How many stages it runs at once, as reported on its last poll. */
+    slots: number;
     /** What the runner reported on its last poll; `null` for a runner too old to report it. */
     version: string | null;
     kinds: RunKind[];
+    /** The last health report; `null` for a runner older than that report. */
+    health: RunnerHealth | null;
+    /** Until when the person's subscription is out of allowance; no run is handed out before it. */
+    usageLimitedUntil: string | null;
     createdAt: string;
     updatedAt: string;
     deletedAt: string | null;
@@ -48,6 +58,30 @@ function toKinds(value: unknown): RunKind[] {
     return kinds.length > 0 ? kinds : [...LEGACY_RUNNER_KINDS];
 }
 
+function toCurrentRunIds(record: Record<string, unknown>): string[] {
+    if (Array.isArray(record.currentRunIds)) {
+        return record.currentRunIds.filter(
+            (id): id is string => typeof id === "string" && id.length > 0
+        );
+    }
+    const legacy = textOrNull(record.currentRunId);
+    return legacy === null ? [] : [legacy];
+}
+
+function toSlots(value: unknown): number {
+    return typeof value === "number" &&
+        Number.isInteger(value) &&
+        value >= 1 &&
+        value <= RUNNER_MAX_SLOTS
+        ? value
+        : RUNNER_DEFAULT_SLOTS;
+}
+
+const toHealth = (value: unknown): RunnerHealth | null => {
+    const parsed = runnerHealthSchema.safeParse(value);
+    return parsed.success ? parsed.data : null;
+};
+
 class RunnerMapper extends Mapper<RunnerFirestoreRow, RunnerRecord> {
     toDTO(row: RunnerFirestoreRow): RunnerRecord {
         const { id, ...record } = row;
@@ -57,9 +91,12 @@ class RunnerMapper extends Mapper<RunnerFirestoreRow, RunnerRecord> {
             name: String(record.name ?? ""),
             tokenLast4: String(record.tokenLast4 ?? ""),
             lastSeenAt: normalizeFirestoreInstant(record.lastSeenAt),
-            currentRunId: textOrNull(record.currentRunId),
+            currentRunIds: toCurrentRunIds(record),
+            slots: toSlots(record.slots),
             version: textOrNull(record.version),
             kinds: toKinds(record.kinds),
+            health: toHealth(record.health),
+            usageLimitedUntil: instantOrNull(record.usageLimitedUntil),
             createdAt: normalizeFirestoreInstant(record.createdAt),
             updatedAt: normalizeFirestoreInstant(record.updatedAt),
             deletedAt: instantOrNull(record.deletedAt),
@@ -82,7 +119,7 @@ export function toRunnerTokenHash(row: Record<string, unknown>): string | null {
 
 export function toRunnerDTO(
     runner: RunnerRecord,
-    currentRun: RunRecord | null,
+    runs: RunRecord[],
     now: Date
 ): RunnerDTO {
     return {
@@ -94,14 +131,16 @@ export function toRunnerDTO(
         tokenLast4: runner.tokenLast4,
         version: runner.version,
         kinds: runner.kinds,
-        currentRun: currentRun?.active
-            ? {
-                  kind: currentRun.kind,
-                  boardId: currentRun.boardId,
-                  cardId: currentRun.cardId,
-                  slug: currentRun.slug,
-                  stageKey: currentRun.stageKey,
-              }
-            : null,
+        health: runner.health,
+        slots: runner.slots,
+        currentRuns: runs
+            .filter((run) => run.active)
+            .map((run) => ({
+                kind: run.kind,
+                boardId: run.boardId,
+                cardId: run.cardId,
+                slug: run.slug,
+                stageKey: run.stageKey,
+            })),
     };
 }

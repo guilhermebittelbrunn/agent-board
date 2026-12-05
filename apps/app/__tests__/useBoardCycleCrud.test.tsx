@@ -127,7 +127,7 @@ describe("useBoardCycleCrud", () => {
         });
 
         expect(errorAlertMock).toHaveBeenCalledWith(
-            "Alguma spec escolhida já está em outro ciclo."
+            "Alguma tarefa escolhida já está em outro ciclo."
         );
         expect(pushMock).not.toHaveBeenCalled();
     });

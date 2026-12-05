@@ -12,6 +12,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NewDiscoveryForm } from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/NewDiscoveryForm";
 import { runBoard } from "./runCardFixtures";
 
+vi.mock(
+    "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(hooks)/useBoardDispatchPause",
+    () => ({ useBoardDispatchPause: () => null })
+);
+
 const { createMock, successAlertMock, errorAlertMock } = vi.hoisted(() => ({
     createMock: vi.fn(),
     successAlertMock: vi.fn(),
@@ -114,6 +119,20 @@ describe("NewDiscoveryForm", () => {
             expect(screen.getByText(copy.sources.required)).toBeTruthy()
         );
         expect(createMock).not.toHaveBeenCalled();
+    });
+
+    it("names each option group by its visible label, not by its options", () => {
+        draw();
+
+        const groups = [
+            screen.getByRole("toolbar", { name: copy.sources.label }),
+            screen.getByRole("radiogroup", { name: copy.focus.label }),
+            screen.getByRole("radiogroup", { name: copy.count.label }),
+        ];
+
+        for (const group of groups) {
+            expect(group.className).toContain("w-fit");
+        }
     });
 
     it("leaves web search out and disabled when the board turned it off", () => {

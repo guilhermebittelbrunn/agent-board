@@ -20,11 +20,13 @@ export type NextStepInput = {
     config: Pick<BoardConfig, "stages">;
     /** `null` while the person's runners are still loading, so no "none online" too early. */
     availability: RunnerAvailability | null;
+    /** Date and time of an instant in the display zone. */
+    formatDateTime: (instant: string) => string;
 };
 
 /** One sentence for what happens next on the card. */
 export function nextStepOf(
-    { card, status, config, availability }: NextStepInput,
+    { card, status, config, availability, formatDateTime }: NextStepInput,
     boardsDictionary: BoardsDictionary
 ): NextStep {
     const stepCopy = boardsDictionary.cardDetail.nextStep;
@@ -57,11 +59,26 @@ export function nextStepOf(
                 ),
             };
         }
+        case "usage_limit":
+            return {
+                tone: "waiting",
+                needsRunner: offline,
+                message: fillMessage(
+                    offline ? stepCopy.usageLimitOffline : stepCopy.usageLimit,
+                    { column, when: formatDateTime(status.resumeAt) }
+                ),
+            };
         case "queued":
             return {
                 tone: "waiting",
                 needsRunner: false,
                 message: fillMessage(stepCopy.queued, { column }),
+            };
+        case "dispatch_paused":
+            return {
+                tone: "waiting",
+                needsRunner: false,
+                message: fillMessage(stepCopy.dispatchPaused, { column }),
             };
         case "waiting_runner": {
             let template = stepCopy.waitingRunner;
@@ -95,6 +112,12 @@ export function nextStepOf(
                               next: column,
                           })
                         : stepCopy[status.reason],
+            };
+        case "pull_request_open":
+            return {
+                tone: "waiting",
+                needsRunner: false,
+                message: stepCopy.pullRequestOpen,
             };
         default:
             return { tone: "none", needsRunner: false, message: stepCopy.none };

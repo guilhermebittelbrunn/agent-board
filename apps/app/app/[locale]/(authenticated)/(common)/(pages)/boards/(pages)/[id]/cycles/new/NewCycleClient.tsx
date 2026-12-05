@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { HookFormRadioGroup } from "@repo/design-system/components/form/hookform";
+import { HookFormRadioGroup } from "@repo/design-system/components/form/hookform/hookformRadioGroup";
 import {
     Alert,
     AlertDescription,
@@ -28,6 +28,7 @@ import { FormContainer } from "@/shared/components/ui/FormContainer";
 import { Header } from "@/shared/components/ui/Header";
 import { PageHeader } from "@/shared/components/ui/PageHeader";
 import { useListRunners } from "@/shared/hooks/useListRunners";
+import { onlineSlots } from "@/shared/lib/runnerAvailability";
 import { COMMON_ROUTES } from "../../../../../../paths";
 import {
     type BoardsDictionary,
@@ -48,9 +49,18 @@ import {
     toCreateCycleRequest,
 } from "../../../../(validations)/newCycleSchema";
 
-const RUNNERS_FOR_TWO = 2;
+const SLOTS_FOR_TWO = 2;
 
 type NewCycleCopy = BoardsDictionary["cycles"]["new"];
+
+function submitLabelOf(count: number, newCopy: NewCycleCopy): string {
+    if (count === 0) {
+        return newCopy.submitNone;
+    }
+    return count === 1
+        ? newCopy.submitOne
+        : fillMessage(newCopy.submit, { count });
+}
 
 function QueuedNotice({
     href,
@@ -78,11 +88,11 @@ function QueuedNotice({
 function ConcurrencyField({
     newCopy,
     selected,
-    onlineRunners,
+    onlineSlotCount,
 }: {
     newCopy: NewCycleCopy;
     selected: NewCycleFormValues["concurrency"];
-    onlineRunners: number;
+    onlineSlotCount: number;
 }) {
     return (
         <div className="flex flex-col gap-2">
@@ -97,10 +107,10 @@ function ConcurrencyField({
                             : newCopy.concurrency.one,
                 }))}
             />
-            {selected === "2" && onlineRunners < RUNNERS_FOR_TWO ? (
+            {selected === "2" && onlineSlotCount < SLOTS_FOR_TWO ? (
                 <p className="text-pretty text-sm text-warning">
                     {fillMessage(newCopy.concurrency.runnersWarning, {
-                        count: onlineRunners,
+                        count: onlineSlotCount,
                     })}
                 </p>
             ) : null}
@@ -154,7 +164,7 @@ export function NewCycleClient() {
             .sort((left, right) => left.order - right.order);
     }, [cards, cycles]);
     const runningCycle = cycles.find((cycle) => cycle.status === "running");
-    const onlineRunners = runners.filter((runner) => runner.online).length;
+    const onlineSlotCount = onlineSlots(runners);
     const slugs = form.watch("slugs");
     const concurrency = form.watch("concurrency");
 
@@ -268,7 +278,7 @@ export function NewCycleClient() {
                                 />
                                 <ConcurrencyField
                                     newCopy={newCopy}
-                                    onlineRunners={onlineRunners}
+                                    onlineSlotCount={onlineSlotCount}
                                     selected={concurrency}
                                 />
                             </FormContainer>
@@ -277,14 +287,14 @@ export function NewCycleClient() {
                             </p>
                             <Footer
                                 backLabel={newCopy.cancel}
-                                confirmLabel={
-                                    slugs.length === 1
-                                        ? newCopy.submitOne
-                                        : fillMessage(newCopy.submit, {
-                                              count: slugs.length,
-                                          })
+                                confirmLabel={submitLabelOf(
+                                    slugs.length,
+                                    newCopy
+                                )}
+                                disabled={
+                                    createCycleMutation.isPending ||
+                                    slugs.length === 0
                                 }
-                                disabled={createCycleMutation.isPending}
                                 isLoading={createCycleMutation.isPending}
                             />
                         </form>

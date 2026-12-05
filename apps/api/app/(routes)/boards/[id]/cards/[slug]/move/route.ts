@@ -1,4 +1,5 @@
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
+import { recordCardAction } from "@/(shared)/lib/activity-log";
 import { presentCard } from "@/(shared)/lib/card-artifact-image";
 import { decideCardMove } from "@/(shared)/lib/card-move";
 import { nextTasksOrder } from "@/(shared)/lib/card-order";
@@ -60,6 +61,7 @@ export const POST = requireBoardApi<CardRouteParams>(
         if (!moved.ok) {
             return errorResponse(moved.code, MOVE_REFUSAL_STATUS[moved.code]);
         }
+        await recordCardAction(ctx, moved.card, "move");
         return Response.json({ data: await presentCard(moved.card) });
     }
 );

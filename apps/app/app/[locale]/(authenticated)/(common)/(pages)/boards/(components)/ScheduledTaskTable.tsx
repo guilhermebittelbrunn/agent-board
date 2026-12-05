@@ -16,6 +16,7 @@ import type {
 import { useFormatDisplayDateTime } from "@/shared/lib/formatDisplayDateTime";
 import type { ScheduledTaskTarget } from "../(hooks)/useBoardCredentialCrud";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
+import { SettingsHelp } from "./SettingsHelp";
 
 type CloudDictionary = BoardsDictionary["credentials"]["cloud"];
 
@@ -225,9 +226,9 @@ export function ScheduledTaskTable({
                 >
                     {cloudCopy.title}
                 </h2>
-                <p className="text-pretty text-muted-foreground text-sm">
+                <SettingsHelp summary={cloudCopy.descriptionShort}>
                     {cloudCopy.description}
-                </p>
+                </SettingsHelp>
                 {credentials.cloudCredentialsEnabled ? null : (
                     <p className="mt-2 rounded-md bg-muted px-3 py-2 text-muted-foreground text-sm">
                         {cloudCopy.disabled}

@@ -23,6 +23,9 @@ const VALID_CREDENTIALS_KEY = Buffer.alloc(CREDENTIALS_KEY_BYTES, "k").toString(
     "base64"
 );
 
+const PUSH_SWITCHED_OFF = /push to devices is switched off/;
+const VALID_VAPID_PRIVATE_KEY = "QhDGPjk6jtX0FKUg8KdGG_I9agSldQFdKcLNRUVm_sU";
+
 const MANAGED_VARS = [
     "NODE_ENV",
     "NEXT_RUNTIME",
@@ -32,6 +35,7 @@ const MANAGED_VARS = [
     "GITHUB_APP_PRIVATE_KEY",
     "GITHUB_WEBHOOK_SECRET",
     "CREDENTIALS_ENCRYPTION_KEY",
+    "WEB_PUSH_VAPID_PRIVATE_KEY",
 ];
 const originalEnv = { ...process.env };
 
@@ -140,6 +144,7 @@ describe("boot notice for the rate limiter", () => {
             GITHUB_APP_PRIVATE_KEY: "test-key",
             GITHUB_WEBHOOK_SECRET: "test-secret",
             CREDENTIALS_ENCRYPTION_KEY: VALID_CREDENTIALS_KEY,
+            WEB_PUSH_VAPID_PRIVATE_KEY: VALID_VAPID_PRIVATE_KEY,
         });
 
         await register();
@@ -226,6 +231,55 @@ describe("boot notice of the credentials key", () => {
 
         expect(error).toHaveBeenCalledWith(
             expect.stringMatching(SCHEDULED_TASKS_OFF)
+        );
+        for (const call of error.mock.calls) {
+            expect(String(call[0])).not.toContain(invalidKey);
+        }
+        expect(getFirestoreAdminMock).toHaveBeenCalled();
+    });
+});
+
+describe("boot notice of the web push key", () => {
+    const leaveEmulator = () => {
+        for (const variable of [
+            "FIRESTORE_EMULATOR_HOST",
+            "FIREBASE_AUTH_EMULATOR_HOST",
+            "NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_HOST",
+        ]) {
+            vi.stubEnv(variable, "");
+        }
+    };
+
+    afterEach(() => {
+        vi.unstubAllEnvs();
+    });
+
+    it("boots and warns when the key is missing outside the emulator", async () => {
+        givenBootEnv({ NODE_ENV: "development" });
+        leaveEmulator();
+
+        await register();
+
+        expect(console.warn).toHaveBeenCalledWith(
+            expect.stringMatching(PUSH_SWITCHED_OFF)
+        );
+        expect(getFirestoreAdminMock).toHaveBeenCalled();
+    });
+
+    it("reports an invalid key as an error, without echoing it", async () => {
+        const error = vi.spyOn(console, "error").mockImplementation(() => {
+            // capture the boot error
+        });
+        const invalidKey = "invalida";
+        givenBootEnv({
+            NODE_ENV: "development",
+            WEB_PUSH_VAPID_PRIVATE_KEY: invalidKey,
+        });
+
+        await register();
+
+        expect(error).toHaveBeenCalledWith(
+            expect.stringMatching(PUSH_SWITCHED_OFF)
         );
         for (const call of error.mock.calls) {
             expect(String(call[0])).not.toContain(invalidKey);

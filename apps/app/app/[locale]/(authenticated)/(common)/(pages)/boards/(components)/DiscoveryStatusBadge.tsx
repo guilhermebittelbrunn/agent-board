@@ -22,7 +22,7 @@ export function DiscoveryStatusBadge({
     }
     if (discovery.counts.pending > 0) {
         return (
-            <Badge variant="warning">
+            <Badge dot variant="warning">
                 {fillMessage(statusCopy.pending, {
                     count: discovery.counts.pending,
                 })}
@@ -30,7 +30,11 @@ export function DiscoveryStatusBadge({
         );
     }
     if (discovery.status === "failed") {
-        return <Badge variant="destructive">{statusCopy.failed}</Badge>;
+        return (
+            <Badge dot variant="destructive">
+                {statusCopy.failed}
+            </Badge>
+        );
     }
     return null;
 }

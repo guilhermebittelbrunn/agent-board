@@ -239,6 +239,9 @@ export function createFakeCardRepository() {
                                   pullRequestSyncedAt:
                                       patch.pullRequestSyncedAt,
                               }),
+                        ...(patch.state === undefined
+                            ? {}
+                            : { state: patch.state }),
                         updatedAt: new Date(),
                     });
                 }

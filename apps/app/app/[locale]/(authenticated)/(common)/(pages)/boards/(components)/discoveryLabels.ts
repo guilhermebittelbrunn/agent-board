@@ -1,8 +1,9 @@
-import type {
-    DiscoveryCounts,
-    DiscoverySource,
-    ProposalEffort,
-    ProposalValue,
+import {
+    type DiscoveryCounts,
+    type DiscoverySource,
+    isDiscoveryLive,
+    type ProposalEffort,
+    type ProposalValue,
 } from "@repo/kanban-contract";
 import type { DiscoveryDTO } from "@repo/sdk/src/types";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
@@ -68,4 +69,21 @@ export function valueEffortLine(
         fillMessage(copy.value, { value: copy.values[value] }),
         fillMessage(copy.effort, { effort: copy.efforts[effort] }),
     ].join(copy.valueEffortSeparator);
+}
+
+export function discoveryStatusText(
+    discovery: Pick<DiscoveryDTO, "status" | "counts">,
+    copy: DiscoveriesCopy
+): string {
+    if (isDiscoveryLive(discovery.status)) {
+        return copy.status.running;
+    }
+    if (discovery.counts.pending > 0) {
+        return fillMessage(copy.status.pending, {
+            count: discovery.counts.pending,
+        });
+    }
+    return discovery.status === "failed"
+        ? copy.status.failed
+        : copy.status.done;
 }

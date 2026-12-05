@@ -107,6 +107,32 @@ describe("sweepLeftoverRuns", () => {
         ]);
     });
 
+    it("leaves a run of this same process that is in the live set", async () => {
+        const { paths, addRun } = await layout();
+        await addRun("run6", { "runner.pid": String(process.pid) });
+        await addRun("run7", { "runner.pid": String(process.pid) });
+
+        expect(await sweepLeftoverRuns(paths, new Set(["run6"]))).toEqual([
+            { runId: "run7", run: null },
+        ]);
+        expect(existsSync(path.join(paths.runs, "run6"))).toBe(true);
+    });
+
+    it("leaves a run in the live set even without a pid file and with an old folder", async () => {
+        const { paths, addRun } = await layout();
+        const live = await addRun("run8", {});
+        const orphan = await addRun("run9", {});
+        const past = new Date(Date.now() - OLD_MS);
+        await utimes(live, past, past);
+        await utimes(orphan, past, past);
+
+        expect(await sweepLeftoverRuns(paths, new Set(["run8"]))).toEqual([
+            { runId: "run9", run: null },
+        ]);
+        expect(existsSync(live)).toBe(true);
+        expect(existsSync(path.join(paths.worktrees, "run8"))).toBe(true);
+    });
+
     it("waits before removing a fresh run folder without a pid file", async () => {
         const { paths, addRun } = await layout();
         const fresh = await addRun("run4", {});

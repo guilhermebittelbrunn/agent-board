@@ -1,6 +1,6 @@
 # Plano: Ciclo, levar uma ou várias specs de ponta a ponta
 
-- Spec: [`specs/features/cycle-runs.md`](../../../../specs/features/cycle-runs.md) (status `proposed`, valor alto,
+- Spec: [`spec.md`](../spec.md) (status `proposed`, valor alto,
   esforço G, fase 2)
 - Slug: `cycle-runs`
 - Data: 2026-11-27, rodada autônoma do `/cycle`. Nenhuma pergunta foi feita; as decisões adotadas estão em

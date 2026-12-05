@@ -1,4 +1,4 @@
-import type { RunnerJob } from "@repo/kanban-contract";
+import { type RunnerJob, sandboxAllowedDomains } from "@repo/kanban-contract";
 import type { BoardDTO } from "@repo/sdk/src/types";
 import type { DiscoveryRecord } from "@/(shared)/mappers/discovery.mapper";
 import type { RunRecord } from "@/(shared)/mappers/run.mapper";
@@ -36,5 +36,9 @@ export function toRunnerJob(
         discovery: isDiscovery
             ? { webSearch: discovery?.sources.includes("web") ?? false }
             : null,
+        sandbox: {
+            enabled: board.config.sandbox.enabled,
+            allowedDomains: sandboxAllowedDomains(board.config),
+        },
     };
 }

@@ -1,6 +1,6 @@
 # Plano: linha do tempo do card, perguntas e respostas
 
-Spec de origem: [`specs/features/card-timeline.md`](../../../../specs/features/card-timeline.md) (status `proposed`
+Spec de origem: [`specs/features/card-timeline.md`](../spec.md) (status `proposed`
 quando o `/cycle` a executou). Depende de `card-backlog`, que nesta rodada só tem plano
 (`docs/features/card-backlog/analyze/plan.md`) e será implementada antes desta. Este plano parte do código como
 está no working tree em 2026-11-26 e do que o plano da `card-backlog` promete entregar. Onde a `card-backlog`

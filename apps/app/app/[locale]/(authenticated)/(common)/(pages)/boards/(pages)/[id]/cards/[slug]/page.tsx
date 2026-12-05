@@ -4,6 +4,7 @@ import {
     QueryClient,
 } from "@tanstack/react-query";
 import { getServerApiClient } from "@/lib/server/apiServerClient";
+import { notFoundIfMissing } from "@/lib/server/notFoundIfMissing";
 import { panelPageMetadata } from "@/lib/server/panelMetadata";
 import { queryKeys } from "@/shared/lib/queryKeys";
 import { CardDetailClient } from "./CardDetailClient";
@@ -50,6 +51,12 @@ export default async function CardDetailPage({ params }: CardDetailPageProps) {
             ]);
         }
     }
+
+    notFoundIfMissing(
+        queryClient,
+        queryKeys.boards.detail(id),
+        queryKeys.boards.card(id, slug)
+    );
 
     return (
         <HydrationBoundary state={dehydrate(queryClient)}>

@@ -109,6 +109,15 @@ export function autoResolvesConflicts(board: FlowBoard): boolean {
 const overrideOf = <T>(setting: FlowSettingView<T>): T | null =>
     setting.source === "board" ? setting.value : null;
 
+export function flowOverridesOf(
+    settings: BoardFlowSettings
+): BoardFlowOverrides {
+    return {
+        maxStageRetries: overrideOf(settings.maxStageRetries),
+        autoResolveConflicts: overrideOf(settings.autoResolveConflicts),
+    };
+}
+
 /** What the board stores after a change: absent keys keep the stored override, `null` clears it. */
 export function mergeFlowOverrides(
     current: BoardFlowSettings,

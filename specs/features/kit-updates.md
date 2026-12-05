@@ -10,7 +10,7 @@ area: [kit, packages/kanban-contract, apps/api, apps/app, packages/international
 depends_on: []
 contends_on: [kit/apply.mjs]
 feature: null
-updated: 2026-12-01
+updated: 2026-12-03
 ---
 
 # Kit com versão, atualização e teste de sincronia
@@ -29,13 +29,14 @@ do modo board (o que aconteceu nas PRs de ciclo, de PR e de confiabilidade do fl
 antes continua com a versão antiga, e a etapa roda com instruções que não batem com as ferramentas da API. O
 erro aparece como etapa falhando ou agente chamando ferramenta que não existe, sem pista de que a causa é o kit.
 
-Do lado deste repositório, as cópias em `kit/` e em `.claude/` são mantidas à mão. Hoje batem, salvo uma linha
-em branco, mas nada impede que divirjam.
+Do lado deste repositório, as cópias em `kit/` e em `.claude/` são mantidas à mão, e já divergiram: em 2026-12-03,
+`kit/commands/mediate.md` tem uma frase sobre a PR do `get_card` que `.claude/commands/mediate.md:8` não tem. Os
+outros comandos e a regra do modo board diferem só por linha em branco.
 
 ## O que já existe no repo
 
 - `kit/apply.mjs:13-18`: marcador `<!-- board-mode:start -->`, lista dos arquivos que o kit gerencia;
-  `:30-38` (`copyIfMissing`) e `:53-67` (`insertSection`) não sobrescrevem nada que já exista.
+  `:29-37` (`copyIfMissing`) e `:53-68` (`insertSection`) não sobrescrevem nada que já exista.
 - `kit/commands/` (sete seções), `kit/.claude/rules/board-mode.md` e `kit/.claude/commands/resolve-conflicts.md`.
 - `packages/kanban-contract/__tests__/boardConfigYaml.test.ts:7` valida o `board.yml` do kit e o deste
   repositório; o `apply.mjs` não tem teste.

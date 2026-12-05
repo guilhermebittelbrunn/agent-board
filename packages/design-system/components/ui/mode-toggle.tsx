@@ -35,6 +35,7 @@ export const ModeToggle = ({ triggerProps }: ModeToggleProps) => {
         >
             <MoonIcon
                 aria-hidden
+                data-slot="mode-toggle-icon"
                 className={cn(
                     ICON_SWAP,
                     "dark:-rotate-45 scale-100 opacity-100 dark:scale-75 dark:opacity-0 dark:blur-[2px]"
@@ -42,6 +43,7 @@ export const ModeToggle = ({ triggerProps }: ModeToggleProps) => {
             />
             <SunIcon
                 aria-hidden
+                data-slot="mode-toggle-icon"
                 className={cn(
                     ICON_SWAP,
                     "absolute rotate-45 scale-75 opacity-0 blur-[2px] dark:rotate-0 dark:scale-100 dark:opacity-100 dark:blur-none"

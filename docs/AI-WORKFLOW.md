@@ -23,7 +23,7 @@ repositórios importados.
 | Glossário | [`GLOSSARY.md`](GLOSSARY.md) | Vocabulário do repo (guard, subject, DTO/mapper, slice, card, etapa, runner…). |
 | Slash commands | `.claude/commands/*` | `/spec`, `/analyze`, `/develop`, `/review`, `/test`, `/observe`, `/mediate` + `/cycle` (o ciclo inteiro de uma vez). Todos aceitam `--board <card-id>` ([`TASK-PIPELINE.md`](TASK-PIPELINE.md#modo-board)). |
 | Subagents | `.claude/agents/*` | Os motores do pipeline + o `code-reviewer` read-only. |
-| Skills do projeto | `.claude/skills/*` | Procedimentos invocáveis com `/`. |
+| Skills do projeto | `.claude/skills/*` | Procedimentos invocáveis com `/`. Quem aciona cada uma no pipeline: [`TASK-PIPELINE.md`](TASK-PIPELINE.md#skills-usadas-pelo-pipeline). |
 | Harness | `.claude/settings.json` + `.claude/hooks/` | Permissões, auto-format ao editar, bloqueio de commit em branch protegida. |
 
 Documentação de produto/infra: [`ARCHITECTURE.md`](ARCHITECTURE.md) · [`SETUP.md`](SETUP.md) (env) ·
@@ -31,16 +31,19 @@ Documentação de produto/infra: [`ARCHITECTURE.md`](ARCHITECTURE.md) · [`SETUP
 
 ## Subagents (`.claude/agents/`)
 
-| Agent | Papel |
-|-------|-------|
-| `estrategista-produto` | Descobre e especifica o que vale construir → `specs/features/<id>.md` + `specs/BACKLOG.md`. |
-| `planejador-tarefa` | Analisa e planeja (PO + Tech Lead) → `analyze/plan.md`. |
-| `desenvolvedor` | Implementa o slice vertical → `develop/handoff.md`. |
-| `revisor-codigo` | Revisa e corrige o diff por **leitura** + gates estáticos, **dono da branch**, propõe os commits → `review/review.md`. Não executa o produto. |
-| `analista-qa` | Roda/cria testes, critérios de aceite e e2e → `test/`. **Único agent que executa o produto** (app, `agent-browser`, screenshot, suíte). |
-| `observador-tarefa` | Observação final em linguagem de negócio → `observacao.md`. |
-| `mediador-pr` | Triagem de comentários de PR → `pr-review/pr-<n>.md`. |
-| `code-reviewer` | Revisão **read-only** avulsa ("revise o diff"), sem tocar em arquivos nem em branch. |
+| Agent | Papel | Skills que aciona |
+|-------|-------|-------------------|
+| `estrategista-produto` | Descobre e especifica o que vale construir → `specs/features/<id>.md` + `specs/BACKLOG.md`. | `spec-audit`, `founder-brand` |
+| `planejador-tarefa` | Analisa e planeja (PO + Tech Lead) → `analyze/plan.md`. | `brainstorming`, `impeccable` (`shape`), `hallmark`, `ui-design`, `improve-animations` |
+| `desenvolvedor` | Implementa o slice vertical → `develop/handoff.md`. | `ponytail`, `new-crud`, `new-api-route`, `i18n-sync`, `write-tests`, `vercel-react-best-practices`, `hallmark`, `frontend-design`, `ui-ux-pro-max`, `anti-ui-slop`, `emil-design-eng`, `design-taste-frontend`, `animation-vocabulary` |
+| `revisor-codigo` | Revisa e corrige o diff por **leitura** + gates estáticos, **dono da branch**, propõe os commits → `review/review.md`. Não executa o produto. | `/code-review`, `security-audit`, `web-design-guidelines`, `review-animations` |
+| `analista-qa` | Roda/cria testes, critérios de aceite e e2e → `test/`. **Único agent que executa o produto** (app, `agent-browser`, screenshot, suíte). | `agent-browser`, `impeccable` (`critique` + `audit`), `hallmark` (`sloplint`), `write-tests` |
+| `observador-tarefa` | Observação final em linguagem de negócio → `observacao.md`. | só as de escrita |
+| `mediador-pr` | Triagem de comentários de PR → `pr-review/pr-<n>.md`. | `ponytail`, `security-audit`, `web-design-guidelines`, `review-animations`, `i18n-sync` |
+| `code-reviewer` | Revisão **read-only** avulsa ("revise o diff"), sem tocar em arquivos nem em branch. | `/code-review`, `security-audit`, `web-design-guidelines`, `review-animations` |
+
+Todos usam `humanizer` no que grava e `caveman` no que devolve. Quando e como cada skill entra:
+[`TASK-PIPELINE.md`](TASK-PIPELINE.md#skills-usadas-pelo-pipeline).
 
 `code-reviewer` e `revisor-codigo` aplicam o **mesmo** [`review-checklist.md`](review-checklist.md) — a
 diferença é que o primeiro só relata e o segundo corrige, resolve a branch e monta os commits.
@@ -91,10 +94,36 @@ auto-acioná-las (a pasta `.agents/skills/` original não é varrida pelo Claude
 - **`ui-ux-pro-max`** — base de design UI/UX consultável (estilos, paletas, pares de fonte, guidelines de
   UX, tipos de gráfico) com recomendações por stack. Complementa `frontend-design` (direção) com referência
   estruturada.
+- **Design e motion** (terceiros; a direção visual vigente é a da
+  [`design-overhaul`](features/design-overhaul/spec.md), e nenhuma delas troca paleta, fonte ou acento):
+  `design-taste-frontend`, `anti-ui-slop` e `emil-design-eng` no `desenvolvedor`; `ui-design` (Uizze; a
+  busca de referências é paga e opcional) e `improve-animations` no `planejador-tarefa`;
+  `animation-vocabulary` no `desenvolvedor`; `review-animations` nos revisores e no `mediador-pr`, lida do
+  arquivo porque tem `disable-model-invocation`; `founder-brand` no `estrategista-produto`, só voz e promessa.
 - **`caveman`** — modo de resposta comprimido, para a **conversa**. Todo agent e todo comando do fluxo usa
   o estilo dela no retorno ao orquestrador e na mensagem ao usuário. Nunca em arquivo — a fronteira está em
   [`writing-skills.md`](../.claude/rules/writing-skills.md). Par dela é a `humanizer` (global), obrigatória
   antes de salvar qualquer prosa do fluxo.
+- **`brag-slim`**: transforma o projeto num vídeo de lançamento de uns 20 segundos, com roteiro, telas
+  reais, trilha composta pelo próprio modelo e `ffmpeg`. Veio do next-boilerplate, que a copiou de
+  [latent-spaces/brag](https://github.com/latent-spaces/brag) (MIT, `LICENSE` ao lado). Fez o vídeo do
+  README (`docs/showcase/`) a partir de telas capturadas contra os emuladores (`pnpm stack:up`), com conta
+  fictícia, o repositório `agent-board-demo/sample-app` e o executor de teste. O resultado sai em
+  `brag-output/`; copie só o MP4 e o GIF para `docs/showcase/`.
+
+### Baixadas da comunidade (pipeline)
+
+Versionadas em `.claude/skills/` em 2026-12-02, copiadas do repositório de origem sem alteração. Cada uma
+tem dono no pipeline; fora dele, invoque com `/`.
+
+| Skill | Origem | Etapa | Como entra |
+|-------|--------|-------|------------|
+| **`hallmark`** | [Nutlope/hallmark](https://github.com/Nutlope/hallmark) `04977e1` (MIT) | `/analyze`, `/develop` | Tela e componente novos, junto com as outras skills de design. Escopo **App screens**/**Component** sobre os tokens do design system: sem deal de tema, `tokens.css`, stamp nem log em `.hallmark/`. O `sloplint --render` precisa de app de pé e fica no `/test`. |
+| **`ponytail`** | [dietrichgebert/ponytail](https://github.com/dietrichgebert/ponytail) `ebd8654` (MIT) | `/develop` | Nível `full`: a menor mudança que resolve a tarefa inteira. O plano, o `CLAUDE.md` e `.claude/rules/` vencem; o comentário `shortcut:` da skill só entra se couber em `code-comments.md`. Só a skill base foi trazida; `ponytail-review`, `-audit`, `-debt`, `-gain` e `-help` ficaram de fora. |
+| **`impeccable`** | [pbakaus/impeccable](https://github.com/pbakaus/impeccable) `f91e91d`, v4.13.1 (Apache-2.0) | `/test` (e `shape` no `/analyze`) | `critique` + `audit` no modo Operate, na mesma passada do `agent-browser`. Achado alto é defeito. O launcher `scripts/impeccable` baixa um binário verificado por checksum na primeira execução, para `~/.impeccable/` ou `scripts/bin/` (gitignored); se falhar, a skill segue sem ele. |
+| **`security-audit`** | [cloudflare/security-audit-skill](https://github.com/cloudflare/security-audit-skill) `c1c8a8c` (Apache-2.0) | `/review`, `code-reviewer` | **Modo guidance** sobre o diff que toca guard, sessão, segredo, webhook, contrato dos agentes, runner ou regras do Firestore/Storage. O full audit (seis fases, diretório de saída fora do repo, sandbox) só a pedido explícito. Soma-se à `/security-review` global. |
+
+O que cada etapa aciona, numa tabela só: [`TASK-PIPELINE.md`](TASK-PIPELINE.md#skills-usadas-pelo-pipeline).
 
 > Para baixar mais skills da comunidade: rode `npx skills add <repo> --skill <nome>` e **mova a pasta
 > resultante de `.agents/skills/<nome>` para `.claude/skills/<nome>`** (é lá que o Claude Code descobre
@@ -159,6 +188,8 @@ Operacional da passada de browser, no `/test`:
 - **`/code-review`** — revisão de diff de propósito geral (bugs + simplificação). Usada dentro do
   `/review`.
 - **`/security-review`** — revisão de segurança das mudanças pendentes (importante para auth, permissões e execução de agentes).
+  No pipeline, o `/review` já aplica a `security-audit` do projeto no diff; a `/security-review` continua
+  sendo a passada avulsa.
 - **`/verify`** e **`/run`** — sobem o app e confirmam que uma mudança funciona de verdade.
 
 ## Harness (`.claude/settings.json`)
