@@ -1,7 +1,7 @@
 ---
 id: kit-updates
 title: Kit com versão, atualização e teste de sincronia
-status: proposed
+status: in-progress
 value: médio
 effort: M
 audience: dx
@@ -9,8 +9,8 @@ phase: 2
 area: [kit, packages/kanban-contract, apps/api, apps/app, packages/internationalization]
 depends_on: []
 contends_on: [kit/apply.mjs]
-feature: null
-updated: 2026-12-03
+feature: kit-updates
+updated: 2026-12-04
 ---
 
 # Kit com versão, atualização e teste de sincronia
@@ -18,8 +18,8 @@ updated: 2026-12-03
 > **Resumo**
 > - **O quê:** o kit grava a própria versão no repositório importado, o `apply.mjs` ganha um modo que atualiza as seções e arquivos que ele gerencia, um teste no CI confere que o kit e o `.claude/` deste repositório não divergem, e a Configuração do board avisa quando o repositório está com o kit antigo.
 > - **Por quê:** a regra do modo board e as seções dos comandos mudam a cada poucas PRs. Hoje, depois da primeira instalação, o kit nunca mais altera um repositório importado, e ninguém fica sabendo que ele está rodando com o contrato velho.
-> - **Status:** `proposed` · valor médio · esforço M · dx
-> - **Próximo passo:** triada em 2026-12-01, segue `proposed` até aprovação
+> - **Status:** `in-progress` · valor médio · esforço M · dx
+> - **Próximo passo:** `/develop kit-updates` (plano em `docs/features/kit-updates/analyze/plan.md`)
 
 ## Problema
 
