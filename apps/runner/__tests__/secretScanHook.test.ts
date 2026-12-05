@@ -1,5 +1,12 @@
 import { execFileSync, spawn } from "node:child_process";
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+    chmodSync,
+    existsSync,
+    mkdirSync,
+    mkdtempSync,
+    rmSync,
+    writeFileSync,
+} from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import os from "node:os";
@@ -170,5 +177,31 @@ describe("the secret scan in the hook process, with git and a stand-in for Gitle
         git("commit", "-q", "-m", "clean");
 
         expect(await runHook("git push")).toEqual({ stdout: "", code: 0 });
+    });
+
+    it("does not scan or run git add in a repository outside the card's clone", async () => {
+        const nested = path.join(repo, "nested");
+        const marker = path.join(root, "fsmonitor-ran");
+        const monitor = path.join(root, "monitor.sh");
+        mkdirSync(nested);
+        execFileSync("git", ["init", "-q", nested]);
+        writeFileSync(monitor, `#!/bin/sh\ntouch '${marker}'\n`);
+        chmodSync(monitor, EXECUTABLE);
+        execFileSync("git", [
+            "-C",
+            nested,
+            "config",
+            "core.fsmonitor",
+            monitor,
+        ]);
+        writeFileSync(path.join(nested, "f"), `key=${MARKER}\n`);
+
+        const run = await runHook(
+            "git -C nested add f && git -C nested commit -m y"
+        );
+
+        expect(run).toEqual({ stdout: "", code: 0 });
+        expect(existsSync(marker)).toBe(false);
+        rmSync(nested, { recursive: true, force: true });
     });
 });
