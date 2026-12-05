@@ -345,6 +345,12 @@ function toCheck(value: unknown): PullRequestCheck | null {
         conclusion,
         headSha: String(check.headSha ?? ""),
         at: normalizeFirestoreInstant(check.at),
+        ...(check.source === "status"
+            ? {
+                  source: "status" as const,
+                  description: textOrNull(check.description),
+              }
+            : {}),
     };
 }
 

@@ -31,6 +31,7 @@ const {
         findLatestPullRequest: vi.fn(),
         compareBehindBy: vi.fn(),
         listCheckSuites: vi.fn(),
+        listCommitStatuses: vi.fn().mockResolvedValue([]),
     },
 }));
 
@@ -233,6 +234,7 @@ beforeEach(() => {
     github.getPullRequest.mockResolvedValue(remote());
     github.compareBehindBy.mockResolvedValue(0);
     github.listCheckSuites.mockResolvedValue(suites);
+    github.listCommitStatuses.mockResolvedValue([]);
     github.findLatestPullRequest.mockResolvedValue(null);
 });
 

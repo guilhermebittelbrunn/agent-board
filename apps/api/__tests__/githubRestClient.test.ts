@@ -598,6 +598,45 @@ describe("pull request reads and actions", () => {
         ]);
     });
 
+    it("reads the combined commit status and returns nothing for a commit without one", async () => {
+        routes.push(
+            on(`${REPO_PATH}/commits/${SHA}/status`, () =>
+                json({
+                    state: "success",
+                    sha: SHA,
+                    total_count: 1,
+                    statuses: [
+                        {
+                            context: "Vercel – app",
+                            state: "failure",
+                            description: "Rate limited",
+                            updated_at: "2026-11-29T10:00:00Z",
+                        },
+                    ],
+                })
+            ),
+            on(`${REPO_PATH}/commits/other/status`, () =>
+                json({
+                    state: "pending",
+                    sha: "other",
+                    total_count: 0,
+                    statuses: [],
+                })
+            )
+        );
+
+        expect(await client().listCommitStatuses(REPO, SHA)).toEqual([
+            {
+                context: "Vercel – app",
+                state: "failure",
+                description: "Rate limited",
+                headSha: SHA,
+                at: "2026-11-29T10:00:00Z",
+            },
+        ]);
+        expect(await client().listCommitStatuses(REPO, "other")).toEqual([]);
+    });
+
     it("marks ready for review through GraphQL", async () => {
         routes.push(on("/graphql", () => json({ data: {} })));
 

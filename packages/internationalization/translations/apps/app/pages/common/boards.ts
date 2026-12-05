@@ -897,6 +897,7 @@ export const commonBoardsPageTranslations = {
                         action_required: "Ação necessária",
                         stale: "Desatualizado",
                         startup_failure: "Falhou ao iniciar",
+                        in_progress: "Em andamento",
                         other: "{conclusion}",
                     },
                 },

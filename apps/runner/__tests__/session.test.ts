@@ -41,6 +41,9 @@ const BOARD_MODE_TOOLS = [
     "Bash(git push)",
     "Bash(git push origin feat/search-cards)",
     "Bash(git push -u origin feat/search-cards)",
+    "Bash(gh run view:*)",
+    "Bash(gh run list:*)",
+    "Bash(gh pr checks:*)",
     "Bash(git pull --ff-only)",
     "Bash(git fetch origin)",
     "Bash(git fetch origin main)",
@@ -101,6 +104,26 @@ describe("agent session", () => {
         ]);
         expect(args).not.toContain(SKIP_FLAG);
         expect(args).not.toContain("bypassPermissions");
+    });
+
+    it("allows reading CI with gh in a stage and never gh api, nor in a discovery", () => {
+        const tools = boardModeTools(jobFixture());
+
+        expect(tools).toEqual(
+            expect.arrayContaining([
+                "Bash(gh run view:*)",
+                "Bash(gh run list:*)",
+                "Bash(gh pr checks:*)",
+            ])
+        );
+        expect(tools.some((tool) => tool.startsWith("Bash(gh api"))).toBe(
+            false
+        );
+        expect(
+            boardModeTools(discoveryJobFixture()).some((tool) =>
+                tool.includes("gh ")
+            )
+        ).toBe(false);
     });
 
     it("allows merging only the job's own base branch into the card's", () => {

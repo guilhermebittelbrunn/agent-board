@@ -55,6 +55,15 @@ export const issueCommentEventSchema = z.object({
     installation: installationSchema,
 });
 
+export const statusEventSchema = z.object({
+    sha: z.string().min(1),
+    context: z.string().min(1),
+    state: z.string().min(1),
+    description: z.string().nullish(),
+    repository: repositoryRefSchema,
+    installation: installationSchema,
+});
+
 export const checkSuiteEventSchema = z.object({
     action: z.string(),
     check_suite: z.object({

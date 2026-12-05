@@ -210,6 +210,37 @@ describe("CardPullRequest", () => {
         ).toBeTruthy();
     });
 
+    it("lists a status and a suite of the same name apart, with the unfinished status in progress", () => {
+        const error = vi.spyOn(console, "error");
+        const check = (extra: object) => ({
+            app: "vercel",
+            name: "Vercel",
+            conclusion: "success",
+            headSha: "sha",
+            at: "2026-11-27T10:00:00.000Z",
+            ...extra,
+        });
+        draw(
+            prCard({
+                pullRequest: pullRequest({
+                    checks: [
+                        check({}),
+                        check({
+                            conclusion: "in_progress",
+                            source: "status",
+                            description: null,
+                        }),
+                    ],
+                }),
+            })
+        );
+
+        expect(screen.getAllByText("Vercel")).toHaveLength(2);
+        expect(screen.getByText("Em andamento")).toBeTruthy();
+        expect(error).not.toHaveBeenCalled();
+        error.mockRestore();
+    });
+
     it("shows who merged and who closed without merge", () => {
         draw(
             prCard({

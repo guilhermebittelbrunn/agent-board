@@ -34,6 +34,17 @@ export const pullRequestEventText = {
         `Checks da PR #${number} falharam (${checks}); o board disparou a correção (${run.command}), tentativa ${run.attempt} de ${run.max}.`,
     checksLimit: (number: number, checks: string, max: number) =>
         `Os checks da PR #${number} continuam falhando (${checks}) depois de ${max} correções automáticas. O card espera você; um push seu zera a contagem.`,
+    checksUnfixable: (
+        number: number,
+        items: { check: string; reason: string; action: string }[]
+    ) =>
+        [
+            `Nenhuma falha dos checks da PR #${number} se corrige com código. A tentativa não contou e o card espera você.`,
+            ...items.map(
+                (item) =>
+                    `- **${item.check}**: ${item.reason}. O que fazer: ${item.action}.`
+            ),
+        ].join("\n"),
     commentLimit: (limit: number, command: string) =>
         `Limite de ${limit} ${command} por hora atingido; o comentário novo fica esperando.`,
 };

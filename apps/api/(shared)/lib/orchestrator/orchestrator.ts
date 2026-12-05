@@ -1,10 +1,12 @@
 import {
     type ActiveRunView,
+    type ChecksReport,
     canRunPrComment,
     type ExecutorReport,
     effectiveConfig,
     effectiveLimits,
     findPullRequestStage,
+    isUnfixableChecksRun,
     type RunEndReason,
     type RunPerson,
     type RunTrigger,
@@ -122,6 +124,23 @@ export async function triggerStage(input: {
         : { ok: false, code: "CARD_NOT_FOUND", status: HTTP_STATUS.NOT_FOUND };
 }
 
+async function appendUnfixableChecks(
+    cardId: string,
+    report: ChecksReport
+): Promise<void> {
+    const card = await cardRepository.findById(cardId);
+    if (card?.pullRequest == null) {
+        return;
+    }
+    await appendBoardUpdate(
+        card,
+        pullRequestEventText.checksUnfixable(
+            card.pullRequest.number,
+            report.unfixable
+        )
+    );
+}
+
 /**
  * Applies a stage result to the card. Every result goes through here, whoever reports it
  * (the agent, a timeout, a dispatch that failed), and a second call for the same run is
@@ -136,9 +155,17 @@ export async function completeRun(input: {
     summary?: string | null;
     /** The reset time the runner read from the CLI, with `endReason: "usage_limited"`. */
     usageResetAt?: string | null;
+    checksReport?: ChecksReport;
+    /** The trigger of the run being closed, which decides whether a checks report counts. */
+    trigger?: string;
     now?: Date;
 }): Promise<{ ignored: boolean }> {
     const now = input.now ?? new Date();
+    const checksUnfixable = isUnfixableChecksRun({
+        trigger: input.trigger,
+        outcome: input.outcome,
+        checksReport: input.checksReport,
+    });
     const { board } = input;
     const usageResetAt = input.usageResetAt ?? null;
     const result = await runRepository.finishOnCard({
@@ -161,6 +188,7 @@ export async function completeRun(input: {
                 outcome: input.outcome,
                 endReason: input.endReason,
                 usageResetAt,
+                checksUnfixable,
                 config: effectiveConfig(board),
                 stageSettings: board.stageSettings,
                 now,
@@ -213,6 +241,9 @@ export async function completeRun(input: {
             dispatchAs: result.next.triggeredBy,
             now,
         });
+    }
+    if (checksUnfixable && input.checksReport !== undefined) {
+        await appendUnfixableChecks(result.cardId, input.checksReport);
     }
     await notifyStageResult({
         board,
