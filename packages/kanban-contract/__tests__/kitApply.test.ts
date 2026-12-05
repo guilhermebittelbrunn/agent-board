@@ -4,6 +4,7 @@ import {
     mkdtempSync,
     readFileSync,
     rmSync,
+    symlinkSync,
     writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -172,6 +173,28 @@ describe("apply.mjs --check", () => {
         run();
         rmSync(join(target, VERSION_FILE));
         expect(run("--check").status).toBe(1);
+    });
+
+    it("runs when the script path goes through a symlink", () => {
+        const linkDir = mkdtempSync(join(tmpdir(), "kit-link-"));
+        try {
+            const link = join(linkDir, "kit");
+            symlinkSync(join(ROOT, "kit"), link);
+            const empty = mkdtempSync(join(tmpdir(), "kit-empty-"));
+            try {
+                const result = spawnSync(
+                    process.execPath,
+                    [join(link, "apply.mjs"), empty, "--check"],
+                    { encoding: "utf8" }
+                );
+                expect(result.status).toBe(1);
+                expect(result.stdout).toContain("missing .kanban/board.yml");
+            } finally {
+                rmSync(empty, { recursive: true, force: true });
+            }
+        } finally {
+            rmSync(linkDir, { recursive: true, force: true });
+        }
     });
 
     it("prints the usage for an unknown flag or a missing target", () => {
