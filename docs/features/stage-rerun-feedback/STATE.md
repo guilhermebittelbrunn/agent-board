@@ -16,7 +16,7 @@ updated: 2026-12-05 00:55
 | develop | done    | 2026-12-04 23:15 | develop/handoff.md | Merge com `origin/main` resolvido; textarea e diálogo com altura máxima e rolagem; diálogo só fecha em sucesso para o texto do pedido sobreviver ao disparo recusado |
 | review  | done    | 2026-12-05 00:32 | review/review.md | Segunda rodada: merge com `origin/main` sem perda dos dois lados; correções do diálogo (altura máxima e rolagem, fecha só em sucesso) conferidas; sem bloqueante; 🟡 novo corrigido: `feedback.comments` agora só traz comentário de membro ativo com `canTriggerStages`, e o de `viewer` fica fora |
 | test    | done    | 2026-12-05 00:55 | test/report.md | Diálogo cabe em 1280x577 e 390x844 (claro e escuro), disparo recusado mantém o texto, base dentro; `pnpm stack:run pnpm test` exit 0 (emulador 190/190); corrigido `mcpRoute.test.ts`; `get_card` com token real fica 🔒 |
-| observe | pending | -                | -               | - (opcional)     |
+| observe | done    | 2026-12-05 00:55 | observacao.md | Resumo final em 2 parágrafos: o campo "O que mudar" ao refazer ou devolver a etapa chega ao agente junto com os comentários recentes |
 
 ## Notas
 - Planejado em modo board dentro de um ciclo: as decisões estão em "Decisões tomadas sem você" no plano, sem perguntas pendentes.
