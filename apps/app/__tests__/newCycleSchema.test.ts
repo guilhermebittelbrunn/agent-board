@@ -39,10 +39,16 @@ describe("new cycle form", () => {
                 until: "testing",
                 concurrency: "2",
                 onFailure: "stop",
+                requestedExecutor: "cloud",
             })
         ).toEqual({
             slugs: ["b", "a"],
-            options: { until: "testing", concurrency: 2, onFailure: "stop" },
+            options: {
+                until: "testing",
+                concurrency: 2,
+                onFailure: "stop",
+                requestedExecutor: "cloud",
+            },
         });
     });
 });

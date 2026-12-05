@@ -54,7 +54,12 @@ describe("live status regions", () => {
         const cycle = {
             status: "running",
             endReason: null,
-            options: { concurrency: 1, until: "done" },
+            options: {
+                concurrency: 1,
+                until: "done",
+                requestedExecutor: "auto",
+            },
+            executorPlan: [],
             items: [{}, {}, {}],
             startedByLogin: "octo",
             stoppedByLogin: null,
@@ -67,6 +72,7 @@ describe("live status regions", () => {
             <CycleSummary
                 boardsDictionary={boardsDictionary}
                 canStop={false}
+                config={{ stages: [] }}
                 counters={{
                     pullRequests: 0,
                     done: 1,

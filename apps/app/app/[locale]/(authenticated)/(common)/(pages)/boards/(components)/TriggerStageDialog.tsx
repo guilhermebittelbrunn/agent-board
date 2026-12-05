@@ -9,14 +9,20 @@ import {
     DialogHeader,
     DialogTitle,
 } from "@repo/design-system/components/ui/dialog";
+import { RadioGroupInput } from "@repo/design-system/components/ui/radio-group-input";
+import { Skeleton } from "@repo/design-system/components/ui/skeleton";
 import {
     type BoardConfig,
     findStageConfig,
+    type RequestedExecutor,
     resolveBranchName,
+    type StageExecutorOptions,
+    showsExecutorPicker,
 } from "@repo/kanban-contract";
 import type { BoardViewDTO, CardDTO, CycleDTO } from "@repo/sdk/src/types";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import { cardCycleMark, pendingCycleBySlug } from "./cardCycleMark";
+import { executorChoiceOptions } from "./executorChoiceOptions";
 import { stageColumnName } from "./stageColumnName";
 
 export type TriggerKind = "drag" | "rerun" | "approve";
@@ -36,7 +42,15 @@ type TriggerStageDialogProps = {
     cycles?: readonly CycleDTO[];
     isPending: boolean;
     boardsDictionary: BoardsDictionary;
-    onConfirm: (request: TriggerRequest) => void;
+    /** What the stage offers the person; `undefined` while it loads or when it could not be read. */
+    executorOptions: StageExecutorOptions | undefined;
+    isLoadingExecutorOptions: boolean;
+    requestedExecutor: RequestedExecutor;
+    onRequestedExecutorChange: (value: RequestedExecutor) => void;
+    onConfirm: (
+        request: TriggerRequest,
+        requestedExecutor: RequestedExecutor
+    ) => void;
     onCancel: () => void;
     onCloseAutoFocus?: (event: Event) => void;
 };
@@ -93,6 +107,56 @@ function CycleQueueNotice({
     );
 }
 
+type ExecutorSectionProps = {
+    boardExecutor: BoardViewDTO["executor"];
+    boardsDictionary: BoardsDictionary;
+    executorOptions: StageExecutorOptions | undefined;
+    isLoading: boolean;
+    requestedExecutor: RequestedExecutor;
+    onChange: (value: RequestedExecutor) => void;
+};
+
+const EXECUTOR_NOTES = {
+    fake: "fakeExecutor",
+    local: "localExecutor",
+    cloud: "cloudExecutor",
+} as const;
+
+/** The picker when the person can choose; otherwise the line saying where the stage runs. */
+function ExecutorSection({
+    boardExecutor,
+    boardsDictionary,
+    executorOptions,
+    isLoading,
+    requestedExecutor,
+    onChange,
+}: ExecutorSectionProps) {
+    const choiceCopy = boardsDictionary.executorChoice;
+    if (isLoading) {
+        return (
+            <Skeleton aria-label={choiceCopy.loading} className="h-5 w-48" />
+        );
+    }
+    if (executorOptions !== undefined && showsExecutorPicker(executorOptions)) {
+        return (
+            <RadioGroupInput
+                label={choiceCopy.label}
+                onValueChange={(value) => onChange(value as RequestedExecutor)}
+                options={executorChoiceOptions(executorOptions, choiceCopy)}
+                value={requestedExecutor}
+            />
+        );
+    }
+    if (boardExecutor === null) {
+        return null;
+    }
+    return (
+        <p className="text-muted-foreground text-xs">
+            {boardsDictionary.trigger[EXECUTOR_NOTES[boardExecutor]]}
+        </p>
+    );
+}
+
 /** Confirms a stage run before it starts, showing what the agent will run and where. */
 export function TriggerStageDialog({
     request,
@@ -101,11 +165,17 @@ export function TriggerStageDialog({
     cycles,
     isPending,
     boardsDictionary,
+    executorOptions,
+    isLoadingExecutorOptions,
+    requestedExecutor,
+    onRequestedExecutorChange,
     onConfirm,
     onCancel,
     onCloseAutoFocus,
 }: TriggerStageDialogProps) {
     const triggerCopy = boardsDictionary.trigger;
+    const showsPicker =
+        executorOptions !== undefined && showsExecutorPicker(executorOptions);
     const stage =
         request === null || request === undefined
             ? undefined
@@ -218,16 +288,14 @@ export function TriggerStageDialog({
                     message={triggerCopy.cyclePending}
                     request={request}
                 />
-                {board.executor === "fake" ? (
-                    <p className="text-muted-foreground text-xs">
-                        {triggerCopy.fakeExecutor}
-                    </p>
-                ) : null}
-                {board.executor === "local" ? (
-                    <p className="text-muted-foreground text-xs">
-                        {triggerCopy.localExecutor}
-                    </p>
-                ) : null}
+                <ExecutorSection
+                    boardExecutor={board.executor}
+                    boardsDictionary={boardsDictionary}
+                    executorOptions={executorOptions}
+                    isLoading={isLoadingExecutorOptions}
+                    onChange={onRequestedExecutorChange}
+                    requestedExecutor={requestedExecutor}
+                />
                 <DialogFooter>
                     <Button onClick={onCancel} type="button" variant="outline">
                         {kind === "drag"
@@ -238,7 +306,10 @@ export function TriggerStageDialog({
                         loading={isPending}
                         onClick={() => {
                             if (request) {
-                                onConfirm(request);
+                                onConfirm(
+                                    request,
+                                    showsPicker ? requestedExecutor : "auto"
+                                );
                             }
                         }}
                         type="button"

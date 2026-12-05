@@ -22,6 +22,7 @@ const discovery = (overrides: Partial<DiscoveryDTO> = {}): DiscoveryDTO => ({
     context: "",
     count: 5,
     counts: { proposals: 5, pending: 2, accepted: 2, discarded: 1 },
+    requestedExecutor: "auto",
     requestedByLogin: "octo",
     createdAt: "2026-11-30T12:00:00.000Z",
     startedAt: null,

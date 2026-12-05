@@ -1,4 +1,5 @@
 import { globalTranslations } from "@repo/internationalization/translations/global";
+import type { StageExecutorOptions } from "@repo/kanban-contract";
 import type { CycleDTO } from "@repo/sdk/src/types";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -7,6 +8,10 @@ import {
     TriggerStageDialog,
 } from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/TriggerStageDialog";
 import { runBoard, runCard } from "./runCardFixtures";
+
+const AUTO_OPTION = /^Automático/;
+const LOCAL_OPTION = /^Runner local/;
+const CLOUD_OPTION = /^Nuvem/;
 
 const AGAIN = /de novo/;
 const DROPPED = /soltou/;
@@ -23,22 +28,30 @@ const draw = ({
     board = runBoard(),
     cards = [] as ReturnType<typeof runCard>[],
     cycles = [] as CycleDTO[],
+    executorOptions = undefined as StageExecutorOptions | undefined,
+    isLoadingExecutorOptions = false,
+    requestedExecutor = "auto" as "auto" | "local" | "cloud",
 } = {}) => {
     const onConfirm = vi.fn();
     const onCancel = vi.fn();
+    const onRequestedExecutorChange = vi.fn();
     render(
         <TriggerStageDialog
             board={board}
             boardsDictionary={boardsDictionary}
             cards={cards}
             cycles={cycles}
+            executorOptions={executorOptions}
+            isLoadingExecutorOptions={isLoadingExecutorOptions}
             isPending={false}
             onCancel={onCancel}
             onConfirm={onConfirm}
+            onRequestedExecutorChange={onRequestedExecutorChange}
             request={request}
+            requestedExecutor={requestedExecutor}
         />
     );
-    return { onConfirm, onCancel, request };
+    return { onConfirm, onCancel, onRequestedExecutorChange, request };
 };
 
 const CYCLE_WARNING = /está na fila de um ciclo/;
@@ -98,7 +111,7 @@ describe("TriggerStageDialog", () => {
         fireEvent.click(
             screen.getByRole("button", { name: "Disparar Análise" })
         );
-        expect(onConfirm).toHaveBeenCalledWith(request);
+        expect(onConfirm).toHaveBeenCalledWith(request, "auto");
     });
 
     it("titles a rerun and an approval for what they do", () => {
@@ -155,7 +168,7 @@ describe("TriggerStageDialog", () => {
         fireEvent.click(
             screen.getByRole("button", { name: "Disparar Análise" })
         );
-        expect(onConfirm).toHaveBeenCalledWith(request);
+        expect(onConfirm).toHaveBeenCalledWith(request, "auto");
     });
 
     it("does not warn once the item started or the cycle ended", () => {
@@ -178,5 +191,82 @@ describe("TriggerStageDialog", () => {
         });
 
         expect(screen.queryByText(CYCLE_WARNING)).toBeNull();
+    });
+
+    describe("where the stage runs", () => {
+        const both: StageExecutorOptions = { local: "ready", cloud: true };
+
+        it("offers the three options with Automático checked when both executors serve", () => {
+            draw({ executorOptions: both });
+
+            const radios = screen.getAllByRole("radio");
+            expect(radios.map((radio) => radio.nextSibling)).toBeDefined();
+            expect(
+                screen.getByRole("radio", { name: AUTO_OPTION })
+            ).toBeTruthy();
+            expect(
+                screen.getByRole("radio", { name: LOCAL_OPTION })
+            ).toBeTruthy();
+            expect(
+                screen.getByRole("radio", { name: CLOUD_OPTION })
+            ).toBeTruthy();
+            expect(
+                screen
+                    .getByRole("radio", { name: AUTO_OPTION })
+                    .getAttribute("aria-checked")
+            ).toBe("true");
+            expect(
+                screen.queryByText("Executor de teste: o resultado é simulado.")
+            ).toBeNull();
+        });
+
+        it("warns on the local option when every runner is busy", () => {
+            draw({ executorOptions: { local: "busy", cloud: true } });
+
+            expect(
+                screen.getByText(
+                    "Seus runners estão ocupados: a etapa espera uma vaga."
+                )
+            ).toBeTruthy();
+        });
+
+        it("hides the picker and keeps today's line when one executor serves", () => {
+            draw({ executorOptions: { local: "ready", cloud: false } });
+
+            expect(screen.queryByRole("radio")).toBeNull();
+            expect(
+                screen.getByText("Executor de teste: o resultado é simulado.")
+            ).toBeTruthy();
+        });
+
+        it("shows only a placeholder while the options load, and lets the person confirm", () => {
+            const { onConfirm, request } = draw({
+                isLoadingExecutorOptions: true,
+            });
+
+            expect(screen.queryByRole("radio")).toBeNull();
+            expect(
+                screen.queryByText("Executor de teste: o resultado é simulado.")
+            ).toBeNull();
+            fireEvent.click(
+                screen.getByRole("button", { name: "Disparar Análise" })
+            );
+            expect(onConfirm).toHaveBeenCalledWith(request, "auto");
+        });
+
+        it("reports the choice and confirms with it", () => {
+            const { onConfirm, onRequestedExecutorChange, request } = draw({
+                executorOptions: both,
+                requestedExecutor: "cloud",
+            });
+
+            fireEvent.click(screen.getByRole("radio", { name: LOCAL_OPTION }));
+            expect(onRequestedExecutorChange).toHaveBeenCalledWith("local");
+
+            fireEvent.click(
+                screen.getByRole("button", { name: "Disparar Análise" })
+            );
+            expect(onConfirm).toHaveBeenCalledWith(request, "cloud");
+        });
     });
 });

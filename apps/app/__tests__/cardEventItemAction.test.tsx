@@ -10,7 +10,8 @@ const boardsDictionary =
 
 const actionEvent = (
     action: CardAction,
-    lane: CardEventViewDTO["lane"] = "stage"
+    lane: CardEventViewDTO["lane"] = "stage",
+    requestedExecutor: "local" | "cloud" | null = null
 ): CardEventViewDTO => ({
     id: "e1",
     boardId: "b",
@@ -21,6 +22,7 @@ const actionEvent = (
     runId: null,
     type: "action",
     action,
+    requestedExecutor,
     createdAt: "2026-12-02T15:40:00.000Z",
     updatedAt: "2026-12-02T15:40:00.000Z",
     isOwn: false,
@@ -60,6 +62,30 @@ describe("CardEventItem action events", () => {
         renderEvent(actionEvent(action, "tasks"));
 
         expect(screen.getByText(EXPECTED[action])).toBeTruthy();
+    });
+
+    it.each([
+        ["trigger", "local", "joao-pm disparou a etapa no runner local"],
+        ["trigger", "cloud", "joao-pm disparou a etapa na nuvem"],
+        ["rerun", "cloud", "joao-pm rodou a etapa de novo na nuvem"],
+        [
+            "approve_stage",
+            "local",
+            "joao-pm aprovou a etapa para rodar no runner local",
+        ],
+    ] as const)(
+        "says where a %s asked for %s ran",
+        (action, executor, text) => {
+            renderEvent(actionEvent(action, "stage", executor));
+
+            expect(screen.getByText(text)).toBeTruthy();
+        }
+    );
+
+    it("keeps the plain sentence for an action with no executor sentence", () => {
+        renderEvent(actionEvent("stop", "stage", "cloud"));
+
+        expect(screen.getByText("joao-pm parou a etapa")).toBeTruthy();
     });
 
     it("names Done as the destination of a move into Done", () => {

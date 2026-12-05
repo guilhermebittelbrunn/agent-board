@@ -15,12 +15,15 @@ import {
 } from "@repo/design-system/components/ui/form";
 import type { RadioOption } from "@repo/design-system/components/ui/radio-group-input";
 import { getDictionary } from "@repo/internationalization/client";
-import { canTriggerStages } from "@repo/kanban-contract";
+import {
+    canTriggerStages,
+    type StageExecutorOptions,
+} from "@repo/kanban-contract";
 import FormattedError from "@repo/shared/utils/helpers/formattedError";
 import { handleClientError } from "@repo/shared/utils/helpers/handleClientError";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useMemo } from "react";
+import { type ComponentProps, useMemo } from "react";
 import { useForm } from "react-hook-form";
 import { Container } from "@/shared/components/ui/Container";
 import { Footer } from "@/shared/components/ui/Footer";
@@ -34,11 +37,15 @@ import {
     type BoardsDictionary,
     fillMessage,
 } from "../../../../(components)/boardConfigIssueMessage";
+import { CycleExecutorPlan } from "../../../../(components)/CycleExecutorPlan";
 import { CycleSpecPicker } from "../../../../(components)/CycleSpecPicker";
 import { isCycleCandidate } from "../../../../(components)/cycleCandidates";
+import { cycleExecutorState } from "../../../../(components)/cycleExecutorState";
 import { isCycleLive } from "../../../../(components)/cycleRefetch";
+import { executorChoiceOptions } from "../../../../(components)/executorChoiceOptions";
 import { useBoardCycleCrud } from "../../../../(hooks)/useBoardCycleCrud";
 import { useFindBoardById } from "../../../../(hooks)/useFindBoardById";
+import { useFindBoardExecutorOptions } from "../../../../(hooks)/useFindBoardExecutorOptions";
 import { useListBoardCards } from "../../../../(hooks)/useListBoardCards";
 import { useListBoardCycles } from "../../../../(hooks)/useListBoardCycles";
 import {
@@ -84,15 +91,48 @@ function QueuedNotice({
     );
 }
 
+function ExecutorPicker({
+    boardsDictionary,
+    options,
+    visible,
+}: {
+    boardsDictionary: BoardsDictionary;
+    options: StageExecutorOptions;
+    visible: boolean;
+}) {
+    if (!visible) {
+        return null;
+    }
+    return (
+        <HookFormRadioGroup
+            label={boardsDictionary.executorChoice.label}
+            name="requestedExecutor"
+            options={executorChoiceOptions(
+                options,
+                boardsDictionary.executorChoice
+            )}
+        />
+    );
+}
+
+function ExecutorPlan({
+    visible,
+    ...props
+}: ComponentProps<typeof CycleExecutorPlan> & { visible: boolean }) {
+    return visible ? <CycleExecutorPlan {...props} /> : null;
+}
+
 /** Two at once needs two of the person's runners online; the API refuses it otherwise. */
 function ConcurrencyField({
     newCopy,
     selected,
     onlineSlotCount,
+    usesRunner,
 }: {
     newCopy: NewCycleCopy;
     selected: NewCycleFormValues["concurrency"];
     onlineSlotCount: number;
+    usesRunner: boolean;
 }) {
     return (
         <div className="flex flex-col gap-2">
@@ -107,7 +147,9 @@ function ConcurrencyField({
                             : newCopy.concurrency.one,
                 }))}
             />
-            {selected === "2" && onlineSlotCount < SLOTS_FOR_TWO ? (
+            {selected === "2" &&
+            usesRunner &&
+            onlineSlotCount < SLOTS_FOR_TWO ? (
                 <p className="text-pretty text-sm text-warning">
                     {fillMessage(newCopy.concurrency.runnersWarning, {
                         count: onlineSlotCount,
@@ -139,6 +181,9 @@ export function NewCycleClient() {
     } = useListBoardCards(id);
     const { data: cycles } = useListBoardCycles(id);
     const { data: runners } = useListRunners({ poll: false });
+    const { data: executorOptions } = useFindBoardExecutorOptions(id, {
+        enabled: true,
+    });
     const { createCycleMutation } = useBoardCycleCrud(id);
 
     const schema = useMemo(
@@ -167,6 +212,15 @@ export function NewCycleClient() {
     const onlineSlotCount = onlineSlots(runners);
     const slugs = form.watch("slugs");
     const concurrency = form.watch("concurrency");
+    const until = form.watch("until");
+    const requestedExecutor = form.watch("requestedExecutor");
+    const { cycleOptions, showsPicker, effectiveRequested, plan, usesRunner } =
+        cycleExecutorState({
+            config: board?.config ?? null,
+            until,
+            requested: requestedExecutor,
+            options: executorOptions,
+        });
 
     const optionsOf = <Key extends string>(
         values: readonly Key[],
@@ -182,7 +236,12 @@ export function NewCycleClient() {
     const canTrigger = canTriggerStages(board?.access.effectiveRole ?? null);
 
     const onSubmit = (values: NewCycleFormValues) => {
-        createCycleMutation.mutate(toCreateCycleRequest(values));
+        createCycleMutation.mutate(
+            toCreateCycleRequest({
+                ...values,
+                requestedExecutor: effectiveRequested,
+            })
+        );
     };
 
     return (
@@ -276,12 +335,24 @@ export function NewCycleClient() {
                                         newCopy.onFailure
                                     )}
                                 />
+                                <ExecutorPicker
+                                    boardsDictionary={boardsDictionary}
+                                    options={cycleOptions}
+                                    visible={showsPicker}
+                                />
                                 <ConcurrencyField
                                     newCopy={newCopy}
                                     onlineSlotCount={onlineSlotCount}
                                     selected={concurrency}
+                                    usesRunner={usesRunner}
                                 />
                             </FormContainer>
+                            <ExecutorPlan
+                                boardsDictionary={boardsDictionary}
+                                config={board.config}
+                                plan={plan}
+                                visible={effectiveRequested !== "auto"}
+                            />
                             <p className="text-pretty text-muted-foreground text-xs">
                                 {newCopy.footer}
                             </p>

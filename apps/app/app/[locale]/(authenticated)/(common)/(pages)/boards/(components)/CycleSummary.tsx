@@ -2,19 +2,23 @@
 
 import { Button } from "@repo/design-system/components/ui/button";
 import { cn } from "@repo/design-system/lib/utils";
+import type { BoardConfig } from "@repo/kanban-contract";
 import type { CycleDTO } from "@repo/sdk/src/types";
 import { CircleStopIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { useFormatDisplayDateTime } from "@/shared/lib/formatDisplayDateTime";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
+import { CycleExecutorPlan } from "./CycleExecutorPlan";
 import { CycleStatusBadge } from "./CycleStatusBadge";
 import { type CycleCounters, splitElapsed } from "./cycleCounters";
+import { executorChoiceLabel } from "./executorChoiceOptions";
 
 const FULL_PERCENT = 100;
 
 type CycleSummaryProps = {
     cycle: CycleDTO;
     counters: CycleCounters;
+    config: Pick<BoardConfig, "stages">;
     canStop: boolean;
     onStop: () => void;
     boardsDictionary: BoardsDictionary;
@@ -145,6 +149,7 @@ function CycleCounterGrid({
 export function CycleSummary({
     cycle,
     counters,
+    config,
     canStop,
     onStop,
     boardsDictionary,
@@ -177,6 +182,14 @@ export function CycleSummary({
                     <p className="text-muted-foreground text-sm tabular-nums">
                         {summaryLine(cycle, boardsDictionary)}
                     </p>
+                    <p className="text-muted-foreground text-sm">
+                        {fillMessage(detailCopy.executor, {
+                            executor: executorChoiceLabel(
+                                cycle.options.requestedExecutor,
+                                boardsDictionary.executorChoice
+                            ),
+                        })}
+                    </p>
                     {endReason ? (
                         <p className="text-muted-foreground text-sm">
                             {endReason}
@@ -195,6 +208,14 @@ export function CycleSummary({
                     </Button>
                 ) : null}
             </div>
+            {cycle.options.requestedExecutor === "auto" ||
+            cycle.executorPlan.length === 0 ? null : (
+                <CycleExecutorPlan
+                    boardsDictionary={boardsDictionary}
+                    config={config}
+                    plan={cycle.executorPlan}
+                />
+            )}
             {cycle.status === "queued" ? null : (
                 <CycleCounterGrid
                     boardsDictionary={boardsDictionary}
