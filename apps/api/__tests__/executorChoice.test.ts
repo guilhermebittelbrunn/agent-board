@@ -33,6 +33,7 @@ const onlineRunner = {
     lastSeenAt: NOW.toISOString(),
     deletedAt: null,
     kinds: ["card", "discovery"],
+    health: null,
 };
 const olderRunner = { ...onlineRunner, kinds: ["card"] };
 
@@ -136,6 +137,48 @@ describe("executorsForRuns", () => {
             card: { ok: true, executor: "local" },
             old: { ok: false, refusal: "runner_outdated" },
             new: { ok: true, executor: "local" },
+        });
+    });
+});
+
+const signedOutRunner = {
+    ...onlineRunner,
+    health: {
+        claude: { installed: true, version: "2.1.321" },
+        login: { status: "invalid", kind: "none", expiresAt: null },
+        git: { installed: true, version: "git" },
+        gh: { installed: true, authenticated: true },
+        node: { version: "v22" },
+    },
+};
+
+describe("a runner without a Claude login", () => {
+    it("does not count, and is not called outdated", async () => {
+        listByUserMock.mockResolvedValue([signedOutRunner]);
+
+        const choices = await executorsForRuns(
+            [run("card", "analyze"), run("disc", "spec", "u1", "discovery")],
+            config,
+            NOW,
+            "b1"
+        );
+
+        expect(Object.fromEntries(choices)).toEqual({
+            card: { ok: false, refusal: "no_executor" },
+            disc: { ok: false, refusal: "no_executor" },
+        });
+        expect(await chooseExecutorFor("u1", NOW)).toEqual({
+            ok: false,
+            refusal: "no_executor",
+        });
+    });
+
+    it("leaves the run to the runner that is ready", async () => {
+        listByUserMock.mockResolvedValue([signedOutRunner, onlineRunner]);
+
+        expect(await chooseExecutorFor("u1", NOW)).toEqual({
+            ok: true,
+            executor: "local",
         });
     });
 });

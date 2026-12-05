@@ -63,9 +63,9 @@ export const notificationsTranslations = {
             },
             cycle_finished: {
                 title: "Ciclo encerrado",
-                body: "O ciclo do board {boardName} terminou: {done} de {total} specs concluídas.",
+                body: "O ciclo do board {boardName} terminou: {done} de {total} tarefas concluídas.",
                 failedBody:
-                    "O ciclo do board {boardName} parou com falha: {done} de {total} specs concluídas.",
+                    "O ciclo do board {boardName} parou com falha: {done} de {total} tarefas concluídas.",
             },
         },
         fallback: {

@@ -25,5 +25,5 @@ updated: 2026-11-25
 
 Em 2026-11-25 custos e orçamento saíram do escopo do board: nenhuma tela mostra valor, teto de gasto ou
 painel de custos. A parte que continua valendo, rodar o backlog em horário definido, virou a spec
-[`cycle-schedule`](cycle-schedule.md), que agenda um ciclo ([`cycle-runs`](cycle-runs.md)) em vez de puxar
+[`cycle-schedule`](cycle-schedule.md), que agenda um ciclo ([`cycle-runs`](../../docs/features/cycle-runs/spec.md)) em vez de puxar
 cards soltos.

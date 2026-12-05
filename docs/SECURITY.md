@@ -221,6 +221,12 @@ O teto limita o que o handler acumula e parseia, e não o que a plataforma receb
 - Não commite `.env`/`.env.local`. As vars reais estão em [`docs/SETUP.md`](SETUP.md).
 - `@repo/security` (Arcjet + nosecone) fornece rate limiting e secure headers — habilite `ARCJET_KEY` em produção e defina `CORS_ORIGIN` **antes** do primeiro deploy da API.
 
+- Push no celular: o endpoint de cada inscrição é segredo, fica só no documento `pushSubscription` e nunca sai da
+  API (o DTO público tem só `id`, rótulo e data). `POST /push-subscriptions` aceita apenas `https:` e uma lista fechada
+  de serviços de push (FCM, Mozilla, Apple, Windows), porque a API chama essa URL com `POST` e qualquer outro host
+  seria uma requisição de servidor a destino escolhido por quem está logado. A chave privada VAPID
+  (`WEB_PUSH_VAPID_PRIVATE_KEY`) vive só no ambiente da API.
+
 ## Checklist ao revisar mudanças sensíveis
 
 - [ ] Rota nova tem guard (`requireSessionApi` ou `requireBoardApi`) e checa posse ou escopo.

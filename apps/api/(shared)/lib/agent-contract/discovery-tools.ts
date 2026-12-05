@@ -1,15 +1,15 @@
-import {
-    type AgentCompleteResult,
-    type AgentContractTool,
-    type AgentDiscoveryView,
-    type CompleteStageInput,
-    endReasonOfRunnerExit,
-    type GetDiscoveryInput,
-    type ProposeSpecInput,
+import type {
+    AgentCompleteResult,
+    AgentContractTool,
+    AgentDiscoveryView,
+    CompleteStageInput,
+    GetDiscoveryInput,
+    ProposeSpecInput,
 } from "@repo/kanban-contract";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import { addDiscoveryProposal } from "@/(shared)/lib/discovery/discovery-proposals";
 import { completeDiscoveryRun } from "@/(shared)/lib/orchestrator/orchestrator";
+import { holdRunnersOnUsageLimit } from "@/(shared)/lib/runner/usage-hold";
 import type { RunRecord } from "@/(shared)/mappers/run.mapper";
 import { discoveryRepository } from "@/(shared)/repositories/discovery.repository";
 import type { DiscoveryAgentContext } from "./agent-context";
@@ -106,11 +106,17 @@ async function completeStage(
     input: CompleteStageInput,
     ctx: DiscoveryAgentContext
 ): Promise<AgentToolOutcome> {
+    const closing = await holdRunnersOnUsageLimit({
+        userId: ctx.run.triggeredBy.userId,
+        runnerExit: input.runnerExit,
+        usageResetAt: input.usageResetAt,
+        now: ctx.now,
+    });
     const result = await completeDiscoveryRun({
         board: ctx.board,
         runId: ctx.run.id,
         outcome: input.outcome,
-        endReason: endReasonOfRunnerExit(input.runnerExit),
+        endReason: closing.endReason,
         summary: input.summary,
         now: ctx.now,
     });

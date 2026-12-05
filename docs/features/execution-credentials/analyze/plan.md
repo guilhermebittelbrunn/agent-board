@@ -1,6 +1,6 @@
 # Plano: Credenciais de execução por membro
 
-- Spec: [`specs/features/execution-credentials.md`](../../../../specs/features/execution-credentials.md) (status
+- Spec: [`specs/features/execution-credentials.md`](../spec.md) (status
   `proposed`, fase 2)
 - Slug: `execution-credentials`
 - Data: 2026-11-27, rodada autônoma do `/cycle`. Nenhuma pergunta foi feita; as decisões estão em "Perguntas em

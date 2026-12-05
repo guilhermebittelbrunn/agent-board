@@ -1,6 +1,7 @@
 import { diffBoardStages } from "@repo/kanban-contract";
 import type { BoardReloadResultDTO, BoardViewDTO } from "@repo/sdk/src/types";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
+import { recordBoardActivity } from "@/(shared)/lib/activity-log";
 import {
     BOARD_CONFIG_PATH,
     resolveImportTarget,
@@ -8,7 +9,10 @@ import {
 } from "@/(shared)/lib/board-import";
 import { toBoardView } from "@/(shared)/lib/board-view";
 import { resolveExecutorFor } from "@/(shared)/lib/orchestrator/executor-choice";
-import { toStageSettings } from "@/(shared)/mappers/board.mapper";
+import {
+    toColumnColors,
+    toStageSettings,
+} from "@/(shared)/mappers/board.mapper";
 import { boardRepository } from "@/(shared)/repositories/board.repository";
 import { cardRepository } from "@/(shared)/repositories/card.repository";
 import { requireBoardApi } from "@/app/(guards)/board";
@@ -96,6 +100,11 @@ export const POST = requireBoardApi("configure", async (_req, ctx) => {
         },
     };
     await boardRepository.applyReload(id, patch);
+    await recordBoardActivity(
+        { ...ctx, boardId: id },
+        { kind: "config_reload", sha: file.sha, stages: changes },
+        readAt
+    );
 
     const updated: BoardViewDTO = {
         ...board,
@@ -105,6 +114,7 @@ export const POST = requireBoardApi("configure", async (_req, ctx) => {
             readAt: readAt.toISOString(),
         },
         stageSettings: toStageSettings(board.stageSettings, parsed.config),
+        columnColors: toColumnColors(board.columnColors, parsed.config),
         updatedAt: readAt.toISOString(),
     };
     return result({

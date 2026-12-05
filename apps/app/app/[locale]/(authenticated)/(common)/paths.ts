@@ -48,6 +48,11 @@ export const COMMON_ROUTES = (
                     .members,
                 url: buildPath(`/boards/${encodeURIComponent(id)}/members`),
             }),
+            activity: (id: string) => ({
+                label: dictionary?.apps.app.pages.common.routes.platform.boards
+                    .activity,
+                url: buildPath(`/boards/${encodeURIComponent(id)}/activity`),
+            }),
             credentials: (id: string) => ({
                 label: dictionary?.apps.app.pages.common.routes.platform.boards
                     .credentials,
@@ -82,6 +87,10 @@ export const COMMON_ROUTES = (
                     `/boards/${encodeURIComponent(id)}/cycles/${encodeURIComponent(cycleId)}`
                 ),
             }),
+        },
+        help: {
+            label: dictionary?.apps.app.pages.common.help.title,
+            url: buildPath("/help"),
         },
         account: {
             root: {

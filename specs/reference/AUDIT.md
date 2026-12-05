@@ -5,6 +5,98 @@ fila, para decidir, fica no [`BACKLOG.md`](../BACKLOG.md).
 
 ## Última rodada
 
+**2026-12-03**, `/spec --sync` completo no começo de um `/cycle`, na branch `feat/ui-ux-polish` (HEAD `c56d7d1`, que
+contém `origin/main` em `a55d0de`, merge da PR #38, mais os commits da `ui-ux-polish`, ainda sem PR). A auditoria
+anterior é de 2026-12-02, em `4f2b49e`. Depois dela entraram em `main` as PRs #26, #32, #33, #34, #35, #36, #37 e #38;
+nenhuma rodou o fechamento na branch, e o `BACKLOG.md` continuava dizendo "Estado de `main` depois da PR #31".
+
+Verificadas as 16 specs que estavam em `specs/features/`. Resultado:
+
+- Seis → `done` e arquivadas com `git mv`, cada uma com uma seção "Entrega": `adicionar-uma-barra-de-pesquisa` (PR #33),
+  `melhoras-na-visualizacao-do-board` (PR #26), `web-push-notifications` (PR #34), `board-activity-log` (PR #37),
+  `usage-limit-pause` (PR #36) e `runner-health-check` (PR #38).
+- `pr-checks-autofix` segue `in-progress`: a PR #35 entregou quatro dos seis itens do corte, mas o comando
+  `/fix-checks` não existe em lugar nenhum (A54). A spec ganhou a seção "Entrega parcial".
+- `cycle-runs` segue `in-progress`, com a fatia 2 inteira ausente e sem feature aberta.
+- As duas `approved`, as duas `proposed`, as três `deferred` e a `superseded` seguem sem entrega por tabela. A
+  `flow-metrics` perdeu o motivo do adiamento (a `board-activity-log` saiu); a volta dela a `proposed` é decisão do
+  usuário.
+- Âncoras corrigidas em seis specs vivas e `contends_on` completado em duas (ver "Deriva").
+- Achados reconferidos um a um: A21, A22 e A38 resolvidos, A31 resolvido pela própria rodada; A49 a A57 são novos.
+- Gates remedidos com `--force`: 27 de 27 tarefas, nenhuma do cache.
+- Links: os seis `analyze/plan.md` das specs movidas e outros dezesseis de rodadas anteriores (fase 1, `spec-authoring`,
+  `app-cleanup`, `pr-flow`, `execution-credentials`, `backlog-approval`, `ui-ux-polish`) ainda apontavam para
+  `specs/features/<id>.md`; passaram a apontar para `../spec.md`. Os links de `melhoras-na-visualizacao-do-board` para
+  `backlog-approval` e `melhorar-a-organizacao-de-status`, mortos desde 2026-11-29, foram corrigidos no movimento.
+
+## Triagem de 2026-12-04: specs sem ação em "Não prontas"
+
+Não é auditoria completa: o cabeçalho "Última rodada" segue o de 2026-12-03. O usuário apontou seis specs paradas em
+"Não prontas", sem botão no board, e decidiu o destino de cada uma. Conferido no código de `main` em `94839a8`, na branch
+`claude/upbeat-tu-3db7e1`.
+
+Por que travavam: o board só dá ação a spec `proposed` (Aprovar) e a spec com o `readyStatus` (vira card em Tarefas).
+`in-progress`, `deferred`, `rejected` e `superseded` caem em "Status fora do fluxo" (`status_blocked`,
+`notReadyGroups.ts:29-30`), e spec com `depends_on` não entregue cai em "Dependências não entregues".
+
+| spec | antes | depois | evidência |
+|------|-------|--------|-----------|
+| `cycle-runs` | `in-progress` | `done`, arquivada em `docs/features/cycle-runs/spec.md` | fatia 1 no código (seção "Entrega" da spec); fatia 2 ausente: `CYCLE_STATUSES` sem pausa (`cycle.ts:8-13`), `CycleDecisions.tsx` sem ação, `cycleCandidates.ts` sem `depends_on` |
+| `cycle-controls` | não existia | `proposed` | a fatia 2 da `cycle-runs`, com a pergunta de `onFailure: stop` que estava em "Precisam de decisão" |
+| `cycle-schedule` | `proposed`, presa pela `cycle-runs` | `proposed`, depende da `cycle-controls` | nenhuma agenda no código (`crons` ausente em `apps/*/vercel.json`) |
+| `flow-metrics` | `deferred` | `proposed` | a dependência `board-activity-log` saiu na PR #37; nenhuma rota de números em `boards/[id]/` |
+| `github-actions-runner` | `deferred` | `superseded` pela `cloud-routines-runner` | `board.yml` aceita `github-actions` (`boardConfig.ts:51`), mas nenhum executor usa o valor |
+| `clickup-import` | `deferred` | `rejected`, por decisão do usuário | nenhum `clickup` em `apps/`, `packages/` ou `kit/` |
+| `schedules-and-budgets` | `superseded` | sem mudança | a `cycle-schedule`, que a substitui, segue viva |
+
+A triagem corrigiu os links para `specs/features/cycle-runs.md` em `runner-parallel-slots`, `schedules-and-budgets`,
+`board-dispatch-pause`, `melhorar-os-elementos-visuais-no` (duas menções, que agora dizem que nenhuma spec cobre reordenar
+ou tirar spec de um ciclo), `cycle-schedule`, no `analyze/plan.md` da própria feature, na spec da
+`melhora-na-etapa-de-testes` e no `docs/board/ROADMAP.md`.
+
+Visto de passagem: `main` recebeu as PRs #39, #40, #41, #42, #44, #45, #46, #47 e #49 depois da auditoria de
+2026-12-03. Cinco specs `in-progress` dessas PRs (`board-dispatch-pause`, `melhorar-os-elementos-visuais-no`,
+`melhorias-na-ui-1-melhorias`, `preciso-que-voce-faca-melhorias` e `runner-parallel-slots`) estão em `specs/features/`
+sem linha no `BACKLOG.md`. Esta triagem não as conferiu; é trabalho da próxima auditoria completa.
+
+## Rodada de 2026-12-03: PRs #26 e #32 a #38
+
+| PR | merge | o que entregou | efeito no backlog |
+|----|-------|----------------|-------------------|
+| #26 | `78a3ac6`, 2026-12-02 | `melhoras-na-visualizacao-do-board` | arquivada nesta rodada; fecha o A31 |
+| #32 | `cfaa23e`, 2026-12-02 | `board-e2e-flow`, `run-heartbeat-lease`, `webhook-delivery-dedup`, `protected-branch-guard` e `runner-service`, já arquivadas em 2026-12-02 (`a5cd265`) | as cinco passam a satisfazer `depends_on` em `main` |
+| #33 | `a3947ba`, 2026-12-02 | `adicionar-uma-barra-de-pesquisa` | arquivada nesta rodada |
+| #34 | `998fa9e`, 2026-12-02 | `web-push-notifications` | arquivada nesta rodada |
+| #35 | `66ccbee`, 2026-12-02 | `pr-checks-autofix`, quatro de seis itens | segue `in-progress` (A54) |
+| #36 | `50b609f`, 2026-12-02 | `usage-limit-pause` | arquivada nesta rodada |
+| #37 | `72a12ba`, 2026-12-02 | `board-activity-log` | arquivada nesta rodada; a `flow-metrics` perde o motivo do adiamento |
+| #38 | `a55d0de`, 2026-12-02 | `runner-health-check` | arquivada nesta rodada; fecha o A38 |
+
+Todas as features têm `STATE.md` com `spec: <id>` e `analyze`, `develop`, `review` e `test` em `done`. O detalhe de
+cada corte está em "Entregues" e na seção "Entrega" de cada spec arquivada.
+
+Conferência das specs vivas no código de `c56d7d1`:
+
+| spec | situação | evidência |
+|------|----------|-----------|
+| `pr-checks-autofix` | 4 de 6; falta o comando de correção no kit e o resultado da run na linha do tempo | nenhum `fix-checks*` em `.claude/commands/`, `kit/.claude/commands/` ou `kit/commands/`; `kit/apply.mjs:17` copia só `resolve-conflicts.md` |
+| `cycle-runs` | fatia 1 entregue; fatia 2 ausente | `CYCLE_STATUSES` (`cycle.ts:8-13`) sem pausa; só `stop/` em `boards/[id]/cycles/[cycleId]/`; `CycleDecisions.tsx:72-96` só mostra; `cycleCandidates.ts:4-11` não lê `dependsOn` |
+| `runner-sandbox` | ausente | nenhum `sandbox`, `denyRead`, `failIfUnavailable` ou `allowedDomains` em `apps/`, `packages/` ou `kit/`; `hookSettings` (`session.ts:308-326`) só grava hooks |
+| `run-session-log` | ausente | `cards/[slug]/runs/route.ts` só tem `POST`; `runnerHeartbeatSchema` (`runner.ts:212-214`) só com `turns` |
+| `kit-updates` | ausente | nenhum `kitVersion`; `insertSection` (`apply.mjs:53-68`) não atualiza seção existente |
+| `cycle-schedule` | ausente | nenhum `crons` em `apps/*/vercel.json`, nenhuma rota de agenda |
+| `flow-metrics` | ausente | nenhuma rota de números em `boards/[id]/` |
+| `clickup-import` | ausente | nenhum `clickup` em `apps/`, `packages/`, `kit/` |
+| `github-actions-runner` | ausente | `STAGE_EXECUTOR_KINDS` (`run.ts:161`) só com `fake`, `local` e `cloud`; o valor `github-actions` aceito no `board.yml` (`boardConfig.ts:29`) é só rótulo |
+| `schedules-and-budgets` | `superseded` | aponta para a `cycle-schedule`, que existe e está `proposed` |
+
+Fora de `main`: a PR #39 (`feat/melhorar-os-elementos-visuais-no`, rascunho) traz uma spec própria que `main` não
+conhece (A56), e a branch `origin/feat/board-dispatch-pause` tem só um rascunho de spec (A49).
+
+## Rodada de 2026-12-02: PRs #30 e #31
+
+Cabeçalho da rodada, como foi registrado:
+
 **2026-12-02**, `/spec --sync` completo no começo de um `/cycle`, na branch `guilhermebittelbrunn/chore-claude-run-cycle`,
 com HEAD igual a `origin/main` em `4f2b49e` (merge da PR #31). A auditoria anterior é de 2026-12-01; depois dela
 entraram em `main` a PR #30 (a própria auditoria de 2026-12-01 e as 11 specs da descoberta, merge `c167e21`) e a
@@ -22,8 +114,6 @@ Verificadas 16 specs em `specs/features/`. Resultado:
 - Âncoras `arquivo:linha` corrigidas em oito specs e `contends_on` completado em seis (ver "Deriva", rodada de
   2026-12-02). O status de nenhuma mudou.
 - Achados e pendências reconferidos um a um, com veredito. A10 fechou em parte; A31 é novo.
-
-## Rodada de 2026-12-02: PRs #30 e #31
 
 | PR | o que mudou | efeito no backlog |
 |----|-------------|-------------------|
@@ -176,86 +266,62 @@ As 2 `deferred` (`clickup-import`, `github-actions-runner`) não foram entregues
 
 ## Gates
 
-Medidos em 2026-12-02 em `4f2b49e`.
+Medidos em 2026-12-03 na branch `feat/ui-ux-polish`, HEAD `c56d7d1`, antes das edições desta rodada.
 
 | Gate | Resultado |
 |------|-----------|
-| CI de `main` em `4f2b49e` (run `46708642029`) | `verify`, `e2e`, `coverage`, `secrets`, `audit` e `changes` com sucesso. O `verify` roda `pnpm turbo run lint typecheck test test:emulator`. |
-| `pnpm turbo run lint typecheck test --force`, local | 27 de 27 tarefas, nenhuma do cache, em 4 min 32 s. Rodou com `node_modules` instalado por `pnpm install --frozen-lockfile`, sem mudar o lockfile. |
-| `pnpm --filter @repo/kanban-contract test`, depois das edições em `specs/` | 25 arquivos, 392 testes, nenhuma falha. O `specFrontmatter.test.ts` (56 casos) leu as 16 specs de `specs/features/`, com o `contends_on` novo, e as 23 arquivadas. |
-| `test:emulator` e `pnpm e2e`, local | Não rodados: o CI do mesmo SHA já os mediu, e esta rodada mudou só markdown. |
+| CI de `main` em `a55d0de` (run `46991059940`) | `changes`, `verify`, `secrets`, `audit`, `e2e` e `coverage` com sucesso. Os runs das PRs #35 e #37 em `main` foram cancelados pelo merge seguinte, o que é esperado. |
+| `pnpm turbo run lint typecheck test --force`, local | 27 de 27 tarefas, nenhuma do cache, em 6 min 32 s, código de saída 0. |
+| `pnpm --filter @repo/kanban-contract test` e `pnpm check`, depois das edições em `specs/` | 26 arquivos, 458 testes, nenhuma falha; o teste de frontmatter leu as 10 specs vivas e as 35 arquivadas. `pnpm check` com 1272 arquivos, sem correção. |
+| `test:emulator` e `pnpm e2e`, local | Não rodados: o CI de `a55d0de` mediu os dois, e esta rodada mudou só markdown. Os commits da `ui-ux-polish` ainda não passaram pelo CI. |
 
 ## Lotes paralelos
 
-Calculados em 2026-12-02 com o `status` reconferido e o `contends_on` lido do disco depois das correções desta
-rodada (ver "Deriva"). Elegíveis (`proposed` ou `approved` com `depends_on` arquivado em `origin/main`), na ordem
-do backlog: as sete `approved` e as três `proposed` sem dependência (`web-push-notifications`, `kit-updates`,
-`board-activity-log`). Fora do cálculo: `cycle-runs` (`in-progress`), `cycle-schedule` (depende da `cycle-runs`),
-`deferred` e `superseded`.
+Calculados em 2026-12-03 com o `status` reconferido e o `contends_on` lido do disco depois das correções desta rodada.
+Elegíveis (`proposed` ou `approved` com `depends_on` arquivado em `origin/main`), na ordem do backlog:
+`runner-sandbox`, `run-session-log` e `kit-updates`. Fora do cálculo: `cycle-runs` e `pr-checks-autofix`
+(`in-progress`), `cycle-schedule` (depende da `cycle-runs`, que não está arquivada), `deferred` e `superseded`.
 
-`contends_on` de cada `approved`, como está no disco:
-
-| spec | `contends_on` |
-|------|---------------|
-| `board-e2e-flow` | `.github/workflows/ci.yml` |
-| `run-heartbeat-lease` | `orchestrator.ts`, `kanban-contract/src/run.ts`, `runner/runs/[runId]/heartbeat/route.ts`, `repositories/runner.repository.ts`, `orchestrator/retry-events.ts` |
-| `webhook-delivery-dedup` | `github/webhook/route.ts` |
-| `protected-branch-guard` | `apps/runner/src/session.ts`, `kanban-contract/src/runner.ts`, `lib/runner/runner-job.ts` |
-| `runner-service` | `apps/runner/src/cli.ts`, `sdk/.../notification/notification.ts`, `lib/board-notifications.ts` |
-| `runner-sandbox` | `apps/runner/src/session.ts`, `kanban-contract/src/boardConfig.ts`, `kanban-contract/src/runner.ts`, `kanban-contract/src/run.ts`, `lib/runner/runner-job.ts`, `kit/.kanban/board.yml` |
-| `run-session-log` | `kanban-contract/src/runner.ts`, `apps/runner/src/run-job.ts`, `CardDetailClient.tsx`, `runner/runs/[runId]/heartbeat/route.ts`, `apps/runner/src/supervisor.ts` |
+| spec | `contends_on` no disco |
+|------|------------------------|
+| `runner-sandbox` | `session.ts`, `run-job.ts`, `cli.ts` (runner), `boardConfig.ts`, `runner.ts`, `run.ts` (contrato), `runner-job.ts`, `run.mapper.ts`, `kit/.kanban/board.yml` |
+| `run-session-log` | `runner.ts` (contrato), `run-job.ts`, `turns.ts`, `api.ts`, `supervisor.ts` (runner), `CardDetailClient.tsx`, rota do heartbeat, `runner.repository.ts`, `run.mapper.ts`, `firestore.indexes.json` |
+| `kit-updates` | `kit/apply.mjs` |
 
 | Lote | Specs | Por que não colidem |
 |------|-------|---------------------|
-| 1 | `board-e2e-flow`, `run-heartbeat-lease`, `webhook-delivery-dedup` | CI · orquestrador, `run.ts` e heartbeat · rota do webhook |
-| 2 | `protected-branch-guard`, `runner-service`, `kit-updates` | job do runner e `session.ts` · `cli.ts` e notificações · `kit/apply.mjs`; a `kit-updates` está `proposed` |
-| 3 | `runner-sandbox`, `web-push-notifications`, `board-activity-log` | sandbox no runner e no contrato · notificações do navegador · `cardEvent.ts`; as duas últimas estão `proposed` |
-| 4 | `run-session-log` | colide com a `protected-branch-guard` (lote 2) e com a `runner-sandbox` (lote 3) em `runner.ts` |
+| 1 | `runner-sandbox`, `kit-updates` | sandbox no runner, no contrato e no exemplo do `board.yml` · `apply.mjs` |
+| 2 | `run-session-log` | colide com a `runner-sandbox` em `runner.ts`, `run-job.ts` e `run.mapper.ts` |
 
-Fora do lote 1, nominalmente:
+Fora do lote 1, nominalmente: `run-session-log` não entra com a `runner-sandbox` porque as duas alteram
+`packages/kanban-contract/src/runner.ts`, `apps/runner/src/run-job.ts` e `apps/api/(shared)/mappers/run.mapper.ts`.
+Nenhuma ficou de fora só pelo teto de 3.
 
-- `protected-branch-guard` e `runner-service` não colidem com o lote 1; ficaram fora só pelo teto de 3.
-- `runner-sandbox` divide `session.ts`, `runner.ts` e `runner-job.ts` com a `protected-branch-guard` e `run.ts` com a
-  `run-heartbeat-lease`. Só entra num lote sem as duas.
-- `run-session-log` divide `runner.ts` com a `protected-branch-guard` e a `runner-sandbox`, e a rota do heartbeat com a
-  `run-heartbeat-lease`.
-- `web-push-notifications` divide `board-notifications.ts` com a `runner-service`.
-- As `proposed` não rodam sem aprovação, qualquer que seja o lote.
+Das `in-progress`, que não entram no cálculo: a fatia 2 da `pr-checks-autofix` mexe em `kit/apply.mjs` (copiar o
+`/fix-checks`) e colide com a `kit-updates`; a fatia 2 da `cycle-runs` declara `cardState.ts` e `agentContract.ts`, sem
+colisão com as três.
 
-### Sequência no mesmo working tree, sem commit entre as specs
+### Sequência numa branch só, como pedido para a noite de 2026-12-03
 
-O cálculo acima é para workspaces paralelos. Para rodar várias `approved` uma depois da outra no mesmo working
-tree, e separar os commits por feature no dia seguinte, a condição é a mesma: `contends_on` disjunto entre todas as
-specs da sequência. Na ordem do backlog, a sequência gulosa é:
+O usuário autorizou rodar a fila em sequência, todas as specs na mesma branch e numa PR só. Aí o `contends_on` não
+impede nada: cada spec começa do código que a anterior deixou. O que muda é a separação dos commits no dia seguinte.
+Arquivos que mais de uma spec da fila vai tocar e que pedem `git add -p`:
 
-| ordem | spec | colide com alguma anterior? |
-|-------|------|-----------------------------|
-| 1 | `board-e2e-flow` | não |
-| 2 | `run-heartbeat-lease` | não |
-| 3 | `webhook-delivery-dedup` | não |
-| 4 | `protected-branch-guard` | não |
-| 5 | `runner-service` | não |
-| fora | `runner-sandbox` | sim: `session.ts`, `runner.ts` e `runner-job.ts` (4), `run.ts` (2) |
-| fora | `run-session-log` | sim: `runner.ts` (4), rota do heartbeat (2) |
+- `packages/kanban-contract/src/runner.ts` e `run.ts`, `apps/runner/src/run-job.ts` e `session.ts`: `runner-sandbox`
+  e `run-session-log`;
+- `kit/apply.mjs` e `kit/README.md`: fatia 2 da `pr-checks-autofix` e `kit-updates`;
+- `packages/internationalization/translations/apps/app/pages/common/boards.ts`: quase todas;
+- `docs/PRE-PRODUCTION.md`, `specs/BACKLOG.md` e este arquivo, que cada `/spec --sync <slug>` edita.
 
-Arquivos que as cinco tendem a tocar sem declarar, e que exigem `git add -p` na hora de separar os commits:
+Na sequência numa branch só, `depends_on` conta como satisfeito quando a dependência foi entregue e fechada antes, na
+mesma branch: é o caso da `cycle-schedule` depois da fatia 2 da `cycle-runs`.
 
-- `packages/internationalization/translations/apps/app/pages/common/boards.ts`: motivo novo da `run-heartbeat-lease`
-  e comando de serviço da `runner-service`, em blocos diferentes;
-- textos de notificação (`translations/apps/app/shared/notifications.ts`, `apps/app/shared/lib/notifications.ts`) e
-  preferências da conta, só pela `runner-service`;
-- `docs/PRE-PRODUCTION.md` (TTL da coleção de entregas da `webhook-delivery-dedup`);
-- `orchestrator.ts`, se o `/analyze` da `board-e2e-flow` decidir acelerar o tick no emulador dentro dele, o que a
-  poria em colisão com a `run-heartbeat-lease`;
-- `specs/BACKLOG.md` e este arquivo, que cada `/spec --sync <slug>` edita.
+Nota de processo: só um workspace roda a auditoria (`--audit-only`); os demais usam `--no-audit`. Numa branch só vale
+o mesmo: a auditoria completa roda uma vez, no começo.
 
-Nota de processo: só um workspace roda a auditoria (`--audit-only`); os demais usam `--no-audit`. Na sequência no
-mesmo working tree vale o mesmo: a auditoria completa roda uma vez, no começo.
-
-Ressalva: `contends_on` disjunto reduz conflito, não elimina. Nesta rodada, seis specs tinham `contends_on` menor do que
-o próprio corte pedia (ver "Deriva"); a lista corrigida ainda é previsão, e o `/analyze` de cada uma pode achar outro
-arquivo em comum. Em 2026-11-29 a PR #18 e a PR #17 declaravam arquivos em comum, rodaram em paralelo, e a resolução do
-merge descartou um item do corte da #17 sem ninguém registrar a decisão (A25).
+Ressalva: `contends_on` disjunto reduz conflito, não elimina. Nesta rodada as duas `approved` tinham `contends_on`
+menor do que o corte pedia (ver "Deriva"), e a PR #39, aberta, mexe em `BoardCardItem.tsx`, `BoardListView.tsx`,
+`BoardClient.tsx` e `boards.ts`, que nenhuma spec viva declara.
 
 ## Pré-condições de infra
 
@@ -272,21 +338,69 @@ foi lido):
 - Depois do deploy da `backlog-approval`, cada board precisa de uma sincronização antes de aprovar pelo painel:
   cards antigos chegam sem `blockers` até o primeiro sync.
 
+Acrescentado em 2026-12-03, pelo `docs/PRE-PRODUCTION.md` e pelos `/test` das PRs #33 a #38:
+
+- `board-activity-log`: o deploy de `firestore:indexes` passa a levar o índice `boardActivity (boardId, createdAt
+  desc)`; sem ele a Atividade responde 503 `PAGINATION_INDEX_MISSING` (item da linha 215). TTL em
+  `boardActivity.expiresAt` e `cardEvent.expiresAt` ativos no console (linha 224).
+- `web-push-notifications`: `WEB_PUSH_VAPID_PRIVATE_KEY` e `WEB_PUSH_SUBJECT` na Vercel da API e teste em aparelho
+  real (linhas 473 a 480). Sem a chave, o push fica desligado e a API avisa no boot.
+- `pr-checks-autofix`, `usage-limit-pause` e `runner-health-check` não acrescentaram item; os 🔒 delas estão no A55.
+- Itens ainda desmarcados: 107, 112, 115, 120, 123, 129, 133, 222, 394 e 523. A PR #40, aberta, marca o 107
+  (`Contents: Read and write`) e o 115 (`Pull requests`).
+
 ## Dependências
 
-Conferidas em 2026-12-02 com `git cat-file -e origin/main:docs/features/<slug>/spec.md`. As 23 specs arquivadas
-estão em `origin/main`.
+Conferidas em 2026-12-03 com `git cat-file -e origin/main:docs/features/<slug>/spec.md`. As 28 specs arquivadas até
+2026-12-02 estão em `origin/main`; a `ui-ux-polish` e as seis arquivadas nesta rodada só existem nesta branch até o
+merge.
 
-| spec | `depends_on` | situação |
-|------|--------------|----------|
-| `cycle-runs` | `orchestrator`, `agent-contract`, `pr-flow` | satisfeito; `in-progress` (fatia 2) |
-| `cycle-schedule` | `cycle-runs`, `execution-credentials` | espera a `cycle-runs`, que não está arquivada |
-| `flow-metrics` | `board-activity-log` | espera; `deferred` |
-| as sete `approved`, `web-push-notifications`, `kit-updates`, `board-activity-log` | nenhuma | satisfeito |
-| `clickup-import` | `card-backlog` | satisfeito; `deferred` |
-| `github-actions-runner` | `orchestrator`, `agent-contract` | satisfeito; `deferred` |
+| spec | `depends_on` | situação em `main` | situação nesta branch, na fila da noite |
+|------|--------------|--------------------|------------------------------------------|
+| `runner-sandbox`, `run-session-log`, `kit-updates` | nenhuma | satisfeito | satisfeito |
+| `cycle-runs` | `orchestrator`, `agent-contract`, `pr-flow` | satisfeito; `in-progress` (fatia 2) | satisfeito |
+| `pr-checks-autofix` | nenhuma | satisfeito; `in-progress` (fatia 2) | satisfeito |
+| `cycle-schedule` | `cycle-runs`, `execution-credentials` | espera a `cycle-runs` | satisfeito só se a fatia 2 da `cycle-runs` for entregue e fechada antes, na mesma branch |
+| `flow-metrics` | `board-activity-log` | satisfeito desde a PR #37; segue `deferred` | idem |
+| `clickup-import` | `card-backlog` | satisfeito; `deferred` | idem |
+| `github-actions-runner` | `orchestrator`, `agent-contract` | satisfeito; `deferred` | idem |
 
 ## Deriva
+
+### Rodada de 2026-12-03
+
+Deriva de entrega nas seis arquivadas, registrada na seção "Entrega" de cada uma. Em todos os casos a implementação
+foi além do texto ou escolheu outro caminho com a decisão registrada no plano, e o `/review` aceitou:
+
+| spec | especificado | implementado | leitura |
+|------|--------------|--------------|---------|
+| `adicionar-uma-barra-de-pesquisa` | campo na `BoardSectionNav`, "presente em todas as telas" | a navegação não existe no detalhe do card, no detalhe do ciclo e em Novo ciclo; ali só o atalho (D2 do plano) | a spec estava errada sobre a navegação; a falta de gatilho no celular nessas telas virou o A50 |
+| `melhoras-na-visualizacao-do-board` | nenhuma chave nova | `notReadyHint` (`boards.ts:194`) | a spec previa a exceção; aceita |
+| `web-push-notifications` | chave VAPID pública no `keys.ts` do app | chaves só na API, pública servida no `GET`; protocolo escrito com `node:crypto` | decisão do plano (sem dependência nova); aceita |
+| `board-activity-log` | sete ações do card | mais "aprovou a etapa" e o convite de membro; aprovar spec só no card | aceita |
+| `usage-limit-pause` | trava por credencial | trava em todos os runners da pessoa, com adiamento do `notBefore`; selo sem data além de 24 h | aceita; o selo virou decisão (A52) |
+| `runner-health-check` | login conferido | só pelo status local da CLI; `git`/`gh` ausentes são aviso | aceita; a contagem "online" virou o A53 |
+| `pr-checks-autofix` (viva) | disparo com `summarizeChecks === "failure"`, teto na etapa | `failedChecks` sem `cancelled`, fusível diário, teto em `limits` | a implementação melhorou o texto; registrado na spec |
+
+Deriva de referência nas specs vivas, todas com a spec errada e corrigida sem mudar status, valor, esforço nem corte:
+
+| spec | correção |
+|------|----------|
+| `pr-checks-autofix` | `pullRequest.ts:206-216` → `:215-225`; `:289-307` → `:403-421`; `boardConfig.ts:59-74` → `:65-80`; `pruneConflictRuns` em `:284` e `canRunPrComment` em `:394-400`; `orchestrator.ts:329` → `:359` |
+| `cycle-runs` | `cycle.ts:34-50` → `:34-59`; `session.ts:35` → `:37`; `agent-tools.ts:135` → `:142` |
+| `kit-updates` | `apply.mjs:30-38` → `:29-37`; `:53-67` → `:53-68`; a afirmação de que as cópias do kit "batem, salvo uma linha em branco" deixou de valer (`kit/commands/mediate.md` tem uma frase a mais) |
+| `runner-sandbox` | `run-job.ts:318-340` → `:321-343`; `session.ts:47-65` → `:49-68`; `:153-172` → `:154-177`; `:308-325` → `:308-326`; `cli.ts:164-166` → `:211-213`; `boardConfig.ts:113-177` → `:116-247` |
+| `run-session-log` | `session.ts:107-147` → `:109-152`; `supervisor.ts:65`, `:106`, `:124` → `:96`, `:140`, `:164`; `run-job.ts:386` → `:424`; `turns.ts:49-57` → `:52-65`; `runner.ts:120-125` → `:217-222` |
+| `flow-metrics` | `move/route.ts:58` → `:59` |
+
+`contends_on` incompleto, corrigido a partir do corte:
+
+| spec | acrescentado | por quê |
+|------|--------------|---------|
+| `runner-sandbox` | `run-job.ts`, `cli.ts` (runner), `run.mapper.ts` | o `run-job.ts` grava o `settings.json`, o `cli.ts` recusa `--dangerously-skip-permissions` com sandbox, a run guarda se rodou com sandbox |
+| `run-session-log` | `turns.ts`, `api.ts` (runner), `runner.repository.ts`, `run.mapper.ts`, `firestore.indexes.json` | leitura do stream, envio em lote, gravação, leitura das runs e TTL |
+
+A `cycle-schedule` não nomeava a fonte do relógio; a spec ganhou um risco com as opções do `docs/PRE-PRODUCTION.md`.
 
 ### Rodada de 2026-12-02
 
@@ -368,32 +482,48 @@ Cada spec arquivada ganhou uma seção "Nota de entrega" com o detalhe. Resumo:
 
 ## Achados e pendências
 
-Reconferidos um a um em 2026-12-02, no código de `4f2b49e`, no GitHub e no `docs/PRE-PRODUCTION.md`. Veredito:
+Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `docs/PRE-PRODUCTION.md`. Veredito:
 
-| achado | veredito em 2026-12-02 | o que se mediu |
+| achado | veredito em 2026-12-03 | o que se mediu |
 |--------|------------------------|----------------|
-| A2 | continua aberto | #3, #4 e #6 seguem com `verify` falhando; #13 foi fechada sem merge em 2026-11-30 e trocada pela #22; #20, #21 e #22 estão verdes e abertas |
+| A2 | mudou | #3 e #22 fechadas sem merge em 2026-12-02; abertas: #4 (TypeScript 7.0.2, `verify` falha), #6 (jsdom 31, `verify` e `coverage` falham), #20 e #21 (verdes, sem merge) |
 | A3 | fora de escopo | decisão registrada na spec da `fork-cleanup` |
-| A4 | continua aberto | infra de produção; nada novo no `PRE-PRODUCTION.md` desde 2026-11-30 |
-| A7 | continua aberto, aceito no MVP | `github-permission-cache.ts:3` e `:54` sem mudança |
-| A9 | continua aberto | sem dono |
-| A10 | fechado em parte | `issueRunToken` e `runRepository.setToken` têm chamador desde a PR #29 (`executor.ts:46`); seguem mortos `isEmptyStagesDiff` (`boardConfigDiff.ts:53`), `reloadCurrentUser`, `useHealthCheck` e as props `canRevoke`/`canGenerate` |
-| A11 | continua aberto | `DECISIONS.md:141`, `docs/board/README.md:37` e `ROADMAP.md:65` |
-| A12 | continua aberto | as dez da fase 1 e a `firestore-read-budget` ainda com `review: in-progress` |
-| A13 | continua aberto | não medido: exige ler o Firestore de produção |
-| A15, A30 | continuam abertos | itens 107, 115, 120 e 123 do `PRE-PRODUCTION.md` desmarcados |
-| A16 | continua aberto | `BoardCardItem.tsx:88` |
-| A17 | fora de escopo | aceito no `/test` da `pr-flow`; espera a decisão em "Precisam de decisão" |
-| A18, A19 | continuam com o usuário | `scheduled-tasks/[stageKey]/route.ts:66-67` ainda exige `trigger` |
+| A4 | continua aberto | nada novo marcado no `PRE-PRODUCTION.md`; a PR #40, aberta, marca o `Contents` |
+| A7 | continua aberto, aceito no MVP | `github-permission-cache.ts:3` (TTL de 5 min) e `:43` |
+| A9 | continua aberto | `BoardCardItem.tsx:235` (`showBranch={position === null}`); a PR #39 só traz o selo de ciclo |
+| A10 | continua aberto em parte | sem chamador fora de teste: `isEmptyStagesDiff` (`boardConfigDiff.ts:54`), `reloadCurrentUser` (`packages/auth/client.ts:208`), `useHealthCheck` (`useHealthCheck.ts:19`); `canRevoke` e `canGenerate` sempre verdadeiras (`BoardCredentialsClient.tsx:145`, `:152`) |
+| A11 | continua aberto | "Agent SDK" em `docs/board/DECISIONS.md:142`, `docs/board/README.md:37` e `ROADMAP.md:65` |
+| A12 | continua aberto | 11 `STATE.md` com `review` em `in-progress`: as dez da fase 1 e a `firestore-read-budget` |
+| A13 | continua aberto | exige ler o Firestore de produção |
+| A15, A30 | mudou | desmarcados: 107, 112, 115, 120, 123, 129 e 133 (112 e 129 entraram em 2026-11-30 e faltavam no registro anterior); a PR #40 marca 107 e 115 |
+| A16 | continua aberto em `main`; a PR #39 resolve | `BoardCardItem.tsx:90` |
+| A17 | fora de escopo | sem mudança |
+| A18, A19 | continuam com o usuário | não reconferidos no código nesta rodada |
 | A20 | fora de escopo | só ambiente real mede |
-| A21 | continua aberto | `activityHeadline` (`CycleActivity.tsx:19-26`) só tira as marcas de título |
-| A22 | continua aberto | `boards.ts:182`, `"{count} specs"` sem forma no singular |
-| A23 | continua aberto | `lineOf` (`specFrontmatter.ts:59-70`) |
-| A24 | continua aberto | `boardConfig.ts:132-133` |
-| A27 | continua aberto, maior | ver o texto do achado |
-| A31 | novo | ver o texto do achado |
-| Tarefa direta 8 (CodeQL) | continua aberta | `code-scanning/default-setup` responde `not-configured`; o repositório é público |
-| Tarefa direta 9 (leitura negada da pasta do runner) | continua aberta | nenhum `denyRead` nem `Read(` negado em `apps/runner/src/session.ts` |
+| A21 | resolvido | `CycleActivity.tsx:78-79` renderiza o título com `SpecInlineMarkdown` (commit `60e80df`) |
+| A22 | resolvido | `boards.ts:221` com `countOne: "1 spec"`, usado em `NotReadyCards.tsx:115` (commit `41a07ac`) |
+| A23 | continua aberto | `specFrontmatter.ts:59-70` |
+| A24 | continua aberto | `boardConfig.ts:135-136`; `doneStatus` lido em `backlogApproval.ts:41` e `notReadyGroups.ts:18`, `deliveredStatus` em `card-sync.ts:514` |
+| A27 | mudou | a linha duplicada da `execution-credentials` sumiu (`ROADMAP.md:75`); seguem fora das tabelas de fase as specs da descoberta de 2026-12-01 e as entregues depois de 2026-11-29 |
+| A31 | resolvido nesta rodada | a PR #26 entrou em `main` (`78a3ac6`) e a spec foi arquivada; o mesmo padrão se repete na PR #39 (A56) |
+| A32 | continua aberto | heartbeat só no `setInterval` da sessão (`supervisor.ts:168-179`); `findLost` em `runner-claim.ts:120` |
+| A33 | continua aberto | `board-notifications.ts:176-210` não leva `endReason`; o único lido é `no_runner` (`:286`) |
+| A34 | continua aberto | `firestoreRules.emulator.test.ts:30` só aceita o nome literal |
+| A35 | continua aberto | `vitest.emulator.config.mts:51` sem o alias `board-config-yaml` (o `vitest.config.mts:22` tem) |
+| A36 | resolvido | `cli.ts:429` trata `SIGTERM` |
+| A37 | continua aberto | `session.ts:90-98`: o `deny` do repositório segue sem cópia |
+| A38 | resolvido pela PR #38 | `docs/SETUP.md:604` e `apps/runner/src/health.ts:148`; 🔒 o launchd depois de reiniciar |
+| A39 | continua aberto, não remedido | `RunnerRegistrationPanel.tsx:165-168` sem mudança |
+| A40 | continua aberto | `runner-finish.ts:14`, "Interrompida no runner (Ctrl+C)." |
+| A41 | continua aberto | `boards.ts:1364` e `:1372`, texto puro |
+| A42 | continua aberto | `DiscardProposalDialog.tsx` sem `onCloseAutoFocus` |
+| A43 | continua aberto | nenhum commit trata o foco quando o poll move o card |
+| A44 | continua aberto | `cycles/[cycleId]/page.tsx:42` e `discoveries/[discoveryId]/page.tsx:43`, sem `not-found.tsx` próprio |
+| A45 | continua aberto | ⌘K na 404 (`[id]/layout.tsx:17`); a ponta da barra (`CycleSummary.tsx:108`) e a rolagem de "Não prontas" pedem nova medida no browser |
+| A46 | continua aberto | `biome.jsonc` sem `noRestrictedImports` |
+| A47 | continua aberto | fade só em `BoardCardItem.tsx`; a PR #39 mexe em `BoardListView.tsx` |
+| A48 | continua aberto | `packages/auth/provider.tsx:415-416` com `value` inline |
+
 
 - **A1 — resolvido.** O login por e-mail e senha ficou só no emulador; seed, E2E e `/test` seguem funcionando.
 - **A2 — CI vermelho nos PRs do Dependabot.** Em 2026-11-29: #3 (grupo de desenvolvimento), #4 (TypeScript
@@ -566,8 +696,117 @@ Reconferidos um a um em 2026-12-02, no código de `4f2b49e`, no GitHub e no `doc
   `runner-service`: `--runner <id>`, `loginctl enable-linger` e `agent-board-runner service install` aparecem como
   texto comum em `translations/apps/app/pages/common/boards.ts:1224` e `:1232`. O dicionário guarda texto puro; o
   conserto passa por separar o comando em campo próprio ou renderizar trechos de código no `SetupStep`.
+- **A42 — O diálogo "Descartar proposta" da descoberta deixa o foco no `body` depois de Esc.** Visto no `/test` da
+  `ui-ux-polish`; o defeito não veio daquele diff. O conserto segue o do "Nova spec": guardar quem abriu e passar
+  `onCloseAutoFocus` ao `DiscardProposalDialog`.
+- **A43 — O foco do teclado cai no `body` quando o poll move o card focado.** Visto no reteste da `ui-ux-polish`,
+  com o foco em "Parar: <card>" enquanto o executor de teste levava o card de Análise para Testando. Médio para quem
+  usa teclado. Não foi comparado com `main`.
+- **A44 — Ciclo ou descoberta inexistente mostra o 404 do board.** A página diz "Board não encontrado" e oferece
+  "Voltar aos boards", num board que existe. Origem: `boards/(pages)/[id]/not-found.tsx` e a chave do board passada
+  ao `notFoundIfMissing` em `cycles/[cycleId]/page.tsx:42` e em `discoveries/[discoveryId]/page.tsx:43`. Médio.
+- **A45 — Achados baixos da `ui-ux-polish`.** Do `/test`: ⌘K abre a busca na página de 404 do board
+  (`boards/(pages)/[id]/layout.tsx:17`); o link "‹ <pai>" tem 20 px de altura a 390 px (`Header.tsx`); a barra do
+  ciclo com `rounded-full` perde a ponta em percentual baixo (`CycleSummary.tsx:108`); "Não prontas" tem rolagem
+  própria e o título quebra em duas linhas (`NotReadyCards.tsx`). Do levantamento, continuam V15, V17, V19, V20 e
+  V23. A seção 1.7 do `docs/features/ui-ux-polish/analyze/plan.md` guarda o resto da fila (V10, V13, V14, V16, V18,
+  V21, V22, V24, V25, R12 a R14, crossfade do selo, landing), com duas candidatas a spec: alvos de toque no design
+  system (V16, V18) e modo de exibição do quadro na URL (V25).
+- **A46 — Nada impede que os barrels do design system voltem ao app.** A `ui-ux-polish` trocou os imports de
+  `components/ui` e `components/form/hookform` por caminho direto para tirar o `react-day-picker` do chunk do quadro;
+  o `optimizePackageImports` não resolveu. Uma regra do Biome (`noRestrictedImports` nos consumidores) trava isso.
+- **A47 — O fade do card movido toca só no quadro.** A visão Lista também remonta a linha movida e ficou sem a
+  animação, por decisão do `/develop` da `ui-ux-polish`.
+- **A48 — R8: o valor do `AuthProvider` muda a cada render.** Ele carrega `signIn` e `signOut`, que são resultado de
+  `useMutation` e mudam a cada render no TanStack Query 5.90, então um `useMemo` não ajuda. Resolver exige separar
+  sessão e ações no contexto, o que muda o `useAuth` usado por `SignInForm`, `ApiAuthProvider`, `ProfileDropdown`,
+  `useSignedInRedirect` e dois testes.
+
+- **A49 — Rascunho de spec numa branch sem PR.** `origin/feat/board-dispatch-pause` tem dois commits só com
+  `specs/features/board-dispatch-pause.md`, que diz esperar a pausa de ciclo da fatia 2 da `cycle-runs`. A spec não
+  está em `main` nem no backlog. Recomendação: trazer para `specs/` como `proposed` numa PR de specs, ou apagar a
+  branch.
+- **A50 — Busca sem gatilho visível em três telas no celular.** Detalhe do card, detalhe do ciclo e Novo ciclo não têm a
+  `BoardSectionNav`; no celular, sem teclado, não há como abrir a busca nessas telas. Decisão D2 do plano da
+  `adicionar-uma-barra-de-pesquisa`. Pequeno.
+- **A51 — Aviso de `node:crypto` no Edge Runtime no build da API.** O `import()` de `warnOnDisabledWebPush`
+  (`apps/api/instrumentation.ts:95`) fica fora do bloco `NEXT_RUNTIME === "nodejs"` (`:151`). 🟡 do `/test` da
+  `web-push-notifications`, sem commit depois. Pequeno.
+- **A52 — Selo de limite de uso sem data quando o reset passa de 24 horas.** `CardTurnBadge.tsx:79` mostra só a hora;
+  o detalhe do card (`nextStepOf.ts:68`) mostra data e hora. O `/review` da `usage-limit-pause` recomendou data e hora
+  nesse caso e deixou para decisão.
+- **A53 — Runner "Não pronto" contado como online.** O cabeçalho "Runners: N online" e as contagens em
+  `NewCycleClient.tsx:157` e `BoardDiscoveriesClient.tsx:47` contam runner online e bloqueado como disponível. Só a copy
+  erra; a API decide pelo `isRunnerAvailable`. Fora do corte pela decisão D10 da `runner-health-check`.
+- **A54 — `/fix-checks` não existe, e o board de exemplo já liga o gatilho.** A PR #35 entregou o disparo `pr_checks`,
+  mas nenhum repositório tem o comando: não está em `.claude/commands/`, `kit/.claude/commands/` nem `kit/commands/`, e
+  `kit/apply.mjs:17` só copia `resolve-conflicts.md`. O `onChecksFailed` está comentado em `.kanban/board.yml:61` e
+  `kit/.kanban/board.yml:63`, mas o repositório de exemplo do emulador liga o campo
+  (`github-sample-repositories.ts:70`). O `/develop` e o `/test` daquela feature tiveram a escrita em `.claude/`
+  recusada. É a fatia 2 da spec.
+- **A55 — 🔒 sem registro no `PRE-PRODUCTION.md`.** `pr-checks-autofix`: o agente na nuvem precisa de `gh` com leitura de
+  Actions (o próprio plano pedia o registro); ponta a ponta com PR e webhook reais. `usage-limit-pause`: o formato real
+  da mensagem de limite da CLI. `runner-health-check`: o `503 RUN_EXECUTOR_UNAVAILABLE` literal e o launchd depois de
+  reiniciar. Recomendação: o próximo `/spec --sync` ou `/test` que tocar esses arquivos acrescenta as linhas.
+- **A56 — A PR #39 repete o padrão do A31.** Ela traz `specs/features/melhorar-os-elementos-visuais-no.md`, que `main`
+  não conhece, e fecha o A16. Recomendação: rodar `/spec --sync melhorar-os-elementos-visuais-no` na branch dela antes
+  do merge.
+- **A57 — Cópias do kit já divergem.** `kit/commands/mediate.md` tem uma frase sobre a PR do `get_card` que
+  `.claude/commands/mediate.md:8` não tem. Registrado na `kit-updates`, que é quem cria o teste de sincronia.
+- **A58 — Achados baixos da `runner-sandbox`.** O relatório da etapa recusada repete "O board pede sandbox" em duas
+  frases seguidas (`apps/runner/src/report.ts:20-21` e `run-job.ts:107-108`) e manda ver o log local, que nada acrescenta
+  nessa recusa. A lista de domínios da Configuração usa `text-[13px]` e `break-all`
+  (`BoardSandboxSummary.tsx:33`), que corta o domínio no meio a 390 px. A página `BoardSettingsClient` não tem teste
+  com a seção nova; foi percorrida só no browser. Pequeno.
+- **A59 — Brechas de leitura e de versão fora do corte da `runner-sandbox`.** Runner anterior ao sandbox pega o job de
+  um board com sandbox e roda sem ele (`runner-job.ts:39-42` manda o bloco, e nada recusa o claim); o aviso aparece só
+  na nota de fim (`runner-finish.ts:39`). O runner não confere a versão do Claude Code, e abaixo da 2.1.285 um
+  `.claude/settings.json` do repositório soma `excludedCommands`, `allowWrite` e `allowedDomains` ao bloco do runner
+  (registrado no `PRE-PRODUCTION.md`). `deniedReadPaths` (`apps/runner/src/sandbox.ts:95-108`) não cobre `repos/` e
+  `worktrees/` de outros boards, nem `~/.claude/.credentials.json`, `~/.config/gh` e `~/.aws`; no Linux, com
+  `github.com` liberado, a credencial da assinatura pode sair. Decisões em aberto 1, 2 e 4 do `review.md` da feature.
+  Recomendação: uma spec só, antes de ligar o sandbox num board real.
+- **A60 — Run local com os runners ocupados termina `no_runner`.** Desde a `runner-parallel-slots` (PR #49), o card
+  diz que a etapa começa quando um runner terminar (`waitingRunnerBusy`,
+  `packages/internationalization/translations/apps/app/pages/common/boards.ts:838`). A promoção conta o WIP da coluna,
+  não as vagas dos runners (`pickPromotions`, `decide.ts:759`), e `findUnclaimed`
+  (`apps/api/(shared)/lib/runner/runner-claim.ts:102-112`, chamado em `orchestrator.ts:709`) encerra com `no_runner` a
+  run local que ninguém pegou em 4 minutos (`RUNNER_CLAIM_GRACE_MS`, `packages/kanban-contract/src/runner.ts:11` e
+  `:26`), mesmo com o runner online e as vagas cheias. As duas retentativas padrão começam 30 s e 2 min depois
+  (`run.ts:119-126`), e a etapa falha em cerca de 15 minutos. Lido no código em 2026-12-04, sem medição. Afeta o modo
+  automático de hoje, e o aviso de "espera vaga" da `stage-executor-choice` depende da correção. Decisão de 2026-12-04:
+  tarefa direta 22 do `BACKLOG.md`, antes da spec ou junto dela.
+- **A61 — Specs sem ação continuam em "Não prontas".** `rejected` e `superseded` ficam em `specs/features/` como
+  registro, para o `/spec` não repropor a mesma coisa, e o board mostra as duas em "Status fora do fluxo"
+  (`notReadyGroups.ts:29-30`) sem nenhuma ação. Com três specs nesses status em 2026-12-04, a coluna parece travada.
+  Decisão de 2026-12-04: tarefa direta 23 do `BACKLOG.md`, esconder ou recolher esses dois status.
 
 ## Entregues
+
+### `cycle-runs`, fatia 1 — 2026-12-04
+
+Arquivada com o corte dividido, por decisão do usuário: o que a PR #12 entregou fica na spec arquivada, e o resto virou a
+`cycle-controls`. Reconferida no código de `main` em `94839a8`, sem rodar o `/test` de novo.
+
+| PR · merge | arquivo | corte | `/test` | deriva |
+|------------|---------|-------|---------|--------|
+| #12, 2026-11-27 | [`spec.md`](../../docs/features/cycle-runs/spec.md) | 8 itens marcados, dois deles sem a parte que foi para a `cycle-controls` (infra na tela, pausar); "Mudar" saiu do corte | 17 de 18 na PR #12; o selo do card pendente (A16) chegou pela PR #39 (`cardCycleMark.ts`), sem nova medição | corte dividido depois da entrega |
+
+### Rodada de 2026-12-03, auditoria completa
+
+As seis entraram em `main` pelas PRs #26 e #33 a #38 sem o fechamento na branch, e a auditoria completa arquivou cada uma
+com `git mv`. O detalhe de cada item do corte, os 🔒 e os desvios estão na seção "Entrega" de cada spec.
+
+| spec | PR · merge | arquivo | corte | `/test` | deriva |
+|------|------------|---------|-------|---------|--------|
+| `melhoras-na-visualizacao-do-board` | #26 · `78a3ac6`, 2026-12-02 | [`spec.md`](../../docs/features/melhoras-na-visualizacao-do-board/spec.md) | 9 de 9 | app 806, api 1232; 🔒 arraste real até o fim de Tarefas cheia; 🟡 desconto de 18rem curto com o aviso | `notReadyHint` (aceita) |
+| `adicionar-uma-barra-de-pesquisa` | #33 · `a3947ba`, 2026-12-02 | [`spec.md`](../../docs/features/adicionar-uma-barra-de-pesquisa/spec.md) | 9 de 9 | app 1120; dez telas em claro, escuro e 390 px; 🔒 Firefox e teclado não latino | sem gatilho visível em três telas (A50) |
+| `web-push-notifications` | #34 · `998fa9e`, 2026-12-02 | [`spec.md`](../../docs/features/web-push-notifications/spec.md) | 4 de 4 | api 1816, app 1112, emulador 175; 🔒 aparelho real; 🟡 aviso de `node:crypto` (A51) | VAPID só na API, protocolo próprio (aceitas) |
+| `usage-limit-pause` | #36 · `50b609f`, 2026-12-02 | [`spec.md`](../../docs/features/usage-limit-pause/spec.md) | 5 de 5 | app 1132, api 1794, runner 254, emulador 175; 🔒 mensagem real da CLI | trava por pessoa; selo sem data além de 24 h (A52) |
+| `board-activity-log` | #37 · `72a12ba`, 2026-12-02 | [`spec.md`](../../docs/features/board-activity-log/spec.md) | 4 de 4 | app 1155, api 1790, contrato 419, emulador 180; 🔒 índice e TTL reais | duas ações a mais (aceita) |
+| `runner-health-check` | #38 · `a55d0de`, 2026-12-02 | [`spec.md`](../../docs/features/runner-health-check/spec.md) | 5 de 5 | suítes e `pnpm test` verdes; 🔒 `503` literal e launchd após reiniciar | contagem "online" (A53) |
+
+Não arquivada: `pr-checks-autofix` (#35 · `66ccbee`), quatro de seis itens; ver a seção "Entrega parcial" da spec e o A54.
 
 ### Rodada de 2026-12-01, auditoria completa
 
@@ -719,6 +958,76 @@ detalhe de cada item do corte está na "Nota de entrega" de cada spec.
   `board-notifications.ts` com ela e sai desse conflito depois do merge de `feat/runner-service`. As `approved` que
   restam, `runner-sandbox` e `run-session-log`, não dividem arquivo com esta, mas colidem com as anteriores da noite
   (`session.ts`, `runner.ts`, `run.ts`, `runner-job.ts`, `run-job.ts`), ainda sem commit.
+
+### `ui-ux-polish` — 2026-12-03
+
+- **Como:** pipeline completo na branch `feat/ui-ux-polish`, com retrabalho depois do primeiro `/test` (foco do
+  "Nova spec", commit `297d594`). Fechada pelo `/spec --sync ui-ux-polish` e arquivada com `git mv` em
+  [`docs/features/ui-ux-polish/spec.md`](../../docs/features/ui-ux-polish/spec.md). Sem PR ainda; até o merge, nada
+  disso está em `main`.
+- **Corte, 8 de 8:** levantamento em `analyze/visual-baseline.md` (25 achados); auditoria de código e fila nas seções
+  1.4 a 1.7 do `analyze/plan.md`; `zustand` em `apps/app/package.json:37` e quatro stores em `boards/(stores)/`
+  (`boardDragStore.ts:23`, `boardAnnouncerStore.ts:9`, `stageRunDialogStore.ts:38`, `boardSearchStore.tsx:15`); cards
+  com `memo` (`BoardColumns.tsx:173`) e colunas lendo por seletor (`BoardColumn.tsx:98`); convenção em
+  `apps/app/CLAUDE.md:28-34` e `docs/review-checklist.md:117-122`; foco do "Nova spec" restaurado
+  (`NewSpecDialogHost.tsx:28-29`, `NewSpecDialog.tsx:224`); copy em quatro arquivos de `packages/internationalization`.
+- **`/test`:** 24 de 25 critérios passaram; 🔒 trocar de board no meio do arraste (um board só no emulador), e ainda
+  "Rodar agora", logout, toque, VoiceOver e rede lenta. Renders de card antes e depois, medidos com o mesmo teste em
+  `origin/main`: `dragstart` 50 → 1, `dragover` em três colunas 150 → 0, `drop` 50 → 1, poll 50 → 1. A busca passou de
+  5 montagens dos itens em cinco teclas para 0. `react-day-picker` (49.758 B) fora do chunk do quadro. No reteste, app
+  com 1286 testes e typecheck limpo.
+- **Deriva, a implementação divergiu e o usuário aceitou:** as páginas de 404 respondem HTTP 200 com `noindex`,
+  porque o `loading.tsx` começa o streaming antes do `notFound()`; o critério foi ajustado. O R8 não entrou (A48) e
+  `packages/auth` ficou intocado, embora o plano previsse uma linha ali. O fade do card movido ficou só no quadro
+  (A47).
+- **Achados:** A42 a A48, que viraram as tarefas diretas 12 a 18 do `BACKLOG.md`. Nenhuma spec nova.
+- **Efeito na fila:** nenhuma spec tinha `depends_on` nesta. Com o merge, `packages/design-system/styles/globals.css` e
+  `apps/app/package.json` saem do `contends_on`, e quem mexer em busca, arraste ou diálogos do quadro passa a seguir a
+  convenção de stores.
+
+### `runner-sandbox` — 2026-12-03
+
+- **Como:** pipeline completo pelo `/cycle` na branch `feat/ui-ux-polish`, com o código ainda no working tree no
+  fechamento (o `/review` commita logo depois). Fechada pelo `/spec --sync runner-sandbox` e arquivada com `git mv` em
+  [`docs/features/runner-sandbox/spec.md`](../../docs/features/runner-sandbox/spec.md). Sem PR ainda; até o merge,
+  nada disso está em `main`.
+- **Corte, 5 de 5:**
+  1. Bloco opcional no `board.yml`: `sandboxConfigSchema` em `packages/kanban-contract/src/boardConfig.ts:39-47`,
+     ligado no schema em `:209`, desligado por padrão. A API manda o bloco no job (`runner-job.ts:39-42`); o runner
+     escreve `enabled`, `failIfUnavailable` e o resto em `sandboxSettings` (`apps/runner/src/sandbox.ts:131-162`) e o
+     passa pelo `--settings` (`session.ts:316-320`, `run-job.ts:426-433`). Máquina sem suporte fecha a etapa com
+     `sandbox_unavailable` antes de clonar (`run-job.ts:111-124`, `:549`, `:593`), com o motivo de `sandboxSupport`
+     (`sandbox.ts:63-88`) e sem nova tentativa (`kanban-contract/src/runner.ts:73`, `:210`; `run.ts:32`).
+  2. Leitura negada sempre: `readDenyRules` (`sandbox.ts:114-120`) entra em `--disallowedTools` em toda sessão,
+     inclusive com `--dangerously-skip-permissions` (`session.ts:93-99`, `:142-144`); com sandbox, também em
+     `filesystem.denyRead` (`sandbox.ts:152-153`). Cobre `runners/`, `runs/`, `logs/`, `config.json` e `~/.ssh`.
+  3. Rede: `SANDBOX_BASE_DOMAINS` (GitHub e registro do npm) mais os domínios do `board.yml`
+     (`boardConfig.ts:31-37`, `:283-288`); o runner soma o host da API (`sandbox.ts:143-151`).
+  4. Registro: `sandboxed` no `finish` (`runner.ts:228`, `run-job.ts:520`, `:645-647`), na run
+     (`run.mapper.ts:206-207`, `runner.repository.ts:625`, rota `finish/route.ts:50`) e no `RunDTO`
+     (`packages/sdk/src/types/board/run.ts:39`). O card mostra na linha do tempo (`report.ts:69-71`,
+     `runner-finish.ts:30-40`) e o motivo da recusa (`cardRunReason.ts:98-99`).
+  5. Kit: bloco comentado em `kit/.kanban/board.yml:95-102`.
+- **`/test`:** 9 de 10 critérios passaram e 1 ficou parcial. Suítes: kanban-contract 464, api 1944, runner 302, app
+  1291, emulador 180. Seis sessões reais do `claude` 2.1.321 confirmaram leitura negada, rede recusada fora da lista,
+  commit e push `file://` dentro do sandbox, `.git/config` e `hooks/` só leitura e que o repositório não desliga o
+  sandbox. 🔒 push ao GitHub com o `gh`, `agent-board-upload` contra a API publicada, uma etapa `/develop` inteira com
+  sandbox, home atrás de link simbólico no macOS e Linux sem `bwrap`/`socat` fora do unitário. Os três primeiros estão
+  na seção "Sandbox das sessões do runner" do `PRE-PRODUCTION.md`.
+- **Deriva, aceita no plano:** a recusa de `--dangerously-skip-permissions` com sandbox é por etapa
+  (`run-job.ts:115-117`), não na partida do runner como a spec recomendava e como a seção "Deriva" de 2026-12-03 deste
+  arquivo previa em `cli.ts`; um runner atende vários boards. O sandbox aparece na linha do tempo, não num selo da
+  execução. A leitura negada e o bloco ficaram mais largos que o corte (`runs/`, `logs/`, `config.json`,
+  `allowUnsandboxedCommands: false`, `strictAllowlist`, `denyWrite` no `.git` do clone), e a Configuração e o
+  assistente ganharam o estado do sandbox (`BoardSandboxSummary.tsx`, `BoardRulesSummary.tsx:77-78`).
+- **Depois do `/test`:** a copy da seção e do kit prometia que "ligado ou não" o agente não lê a pasta do runner; foi
+  reescrita para dizer que, desligado, só as ferramentas de leitura ficam proibidas (`boards.ts:1237-1238`,
+  `kit/.kanban/board.yml:95-99`).
+- **Achados:** A58 (baixos, tarefa direta 9 do `BACKLOG.md`, no lugar da antiga "negar leitura de
+  `~/.agent-board-runner`", que esta entrega cumpriu) e A59 (brechas fora do corte, em "Precisam de decisão"). Nenhuma
+  spec nova.
+- **Efeito na fila:** nenhuma spec tinha `depends_on` nesta. A `run-session-log` dividia `runner.ts`, `run-job.ts` e
+  `run.mapper.ts` com ela e fica liberada depois do merge de `feat/ui-ux-polish`, ou em sequência na mesma branch.
 
 ### `firestore-read-budget` — 2026-11-29
 

@@ -1,3 +1,4 @@
+import { recordCardAction } from "@/(shared)/lib/activity-log";
 import { presentCard } from "@/(shared)/lib/card-artifact-image";
 import { stopRun } from "@/(shared)/lib/orchestrator/orchestrator";
 import { requireBoardApi } from "@/app/(guards)/board";
@@ -18,6 +19,7 @@ export const POST = requireBoardApi<CardRouteParams>(
                 { status: result.status }
             );
         }
+        await recordCardAction(ctx, result.card, "stop");
         return Response.json({ data: await presentCard(result.card) });
     }
 );

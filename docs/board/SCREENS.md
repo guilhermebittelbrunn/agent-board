@@ -25,7 +25,7 @@ celular e nos dois temas (regra de ouro 11 do [`CLAUDE.md`](../../CLAUDE.md)).
 
 | Tela | Fonte | Specs |
 |------|-------|-------|
-| [Quadro](https://claude.ai/artifact/HmEgc6dwaEXChE9y3ftSEt#artboard-Main) | [`Main`](../design/screens/Main.dc.html) ([imagem](../design/screenshots/Main.png)) | `card-backlog`, `orchestrator`; coluna Rascunhos de `spec-authoring`; selo de ciclo de `cycle-runs`; coluna Não prontas e altura das colunas de `melhoras-na-visualizacao-do-board`; botão de tema de `theme-toggle` |
+| [Quadro](https://claude.ai/artifact/HmEgc6dwaEXChE9y3ftSEt#artboard-Main) | [`Main`](../design/screens/Main.dc.html) ([imagem](../design/screenshots/Main.png)) | `card-backlog`, `orchestrator`; coluna Rascunhos de `spec-authoring`; selo de ciclo de `cycle-runs`; coluna Não prontas e altura das colunas de `melhoras-na-visualizacao-do-board`; botão de tema de `theme-toggle`; botão e faixa de pausa de `board-dispatch-pause` |
 | [Disparar etapa](https://claude.ai/artifact/HmEgc6dwaEXChE9y3ftSEt#artboard-TriggerStage) | [`TriggerStage`](../design/screens/TriggerStage.dc.html) ([imagem](../design/screenshots/TriggerStage.png)) | `orchestrator`, `execution-credentials` |
 | [Card aguardando você](https://claude.ai/artifact/HmEgc6dwaEXChE9y3ftSEt#artboard-CardDetail) | [`CardDetail`](../design/screens/CardDetail.dc.html) ([imagem](../design/screenshots/CardDetail.png)) | `card-timeline`, `orchestrator` |
 | [Card aguardando PR](https://claude.ai/artifact/HmEgc6dwaEXChE9y3ftSEt#artboard-CardPr) | [`CardPr`](../design/screens/CardPr.dc.html) ([imagem](../design/screenshots/CardPr.png)) | `pr-flow`, `card-timeline`; relatório da etapa de `agent-contract` |
@@ -35,6 +35,7 @@ celular e nos dois temas (regra de ouro 11 do [`CLAUDE.md`](../../CLAUDE.md)).
 | Tela | Fonte | Specs |
 |------|-------|-------|
 | [Membros](https://claude.ai/artifact/HmEgc6dwaEXChE9y3ftSEt#artboard-Members) | [`Members`](../design/screens/Members.dc.html) ([imagem](../design/screenshots/Members.png)) | `board-members` |
+| Atividade (sem tela no desenho; segue a linha do tempo do card) | `apps/app/.../boards/(pages)/[id]/activity` | `board-activity-log` |
 | [Minhas credenciais](https://claude.ai/artifact/HmEgc6dwaEXChE9y3ftSEt#artboard-Credentials) | [`Credentials`](../design/screens/Credentials.dc.html) ([imagem](../design/screenshots/Credentials.png)) | `local-runner`, `execution-credentials`, `cloud-routines-runner` |
 | [Configuração](https://claude.ai/artifact/HmEgc6dwaEXChE9y3ftSEt#artboard-Settings) | [`Settings`](../design/screens/Settings.dc.html) ([imagem](../design/screenshots/Settings.png)) | Etapas: `board-import` e `orchestrator`. Ciclo e agenda: `cycle-runs` e `cycle-schedule`. Specs: `spec-authoring` e `spec-discovery`. Execução: `execution-credentials` e `pr-flow` |
 

@@ -1,10 +1,8 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import {
-    HookFormImageUpload,
-    HookFormInput,
-} from "@repo/design-system/components/form/hookform";
+import { HookFormImageUpload } from "@repo/design-system/components/form/hookform/hookformImageUpload";
+import { HookFormInput } from "@repo/design-system/components/form/hookform/hookformInput";
 import { Form } from "@repo/design-system/components/ui/form";
 import { Input } from "@repo/design-system/components/ui/input";
 import { Label } from "@repo/design-system/components/ui/label";
@@ -79,6 +77,7 @@ export function AccountProfileForm({ account }: AccountProfileFormProps) {
                         <FormContainer>
                             <div className="col-span-1 md:col-span-2">
                                 <HookFormInput
+                                    autoComplete="name"
                                     label={accountProfile.displayName}
                                     name="displayName"
                                     placeholder={
@@ -91,6 +90,7 @@ export function AccountProfileForm({ account }: AccountProfileFormProps) {
 
                             <div className="col-span-1 md:col-span-2">
                                 <HookFormInput
+                                    autoComplete="tel"
                                     label={accountProfile.phone}
                                     name="phone"
                                     placeholder={
@@ -114,11 +114,14 @@ export function AccountProfileForm({ account }: AccountProfileFormProps) {
                                 ) : (
                                     <>
                                         <HookFormInput
+                                            autoCapitalize="none"
+                                            autoComplete="url"
                                             label={accountProfile.avatar}
                                             name="avatar"
                                             placeholder={
                                                 accountProfile.avatarPlaceholder
                                             }
+                                            spellCheck={false}
                                             type="url"
                                         />
                                         <p className="mt-1 text-muted-foreground text-xs">

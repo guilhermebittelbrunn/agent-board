@@ -1,6 +1,6 @@
 # Plano: contrato dos agentes (HTTP + servidor MCP)
 
-Spec de origem: [`specs/features/agent-contract.md`](../../../../specs/features/agent-contract.md), status `proposed`
+Spec de origem: [`specs/features/agent-contract.md`](../spec.md), status `proposed`
 quando o `/cycle` a executou (o usuário pediu o máximo de tarefas nesta branch; a spec não foi aprovada por
 ele). Depende do `orchestrator`, que está sendo implementado ao mesmo tempo a partir de
 [`docs/features/orchestrator/analyze/plan.md`](../../orchestrator/analyze/plan.md). Este plano parte do working

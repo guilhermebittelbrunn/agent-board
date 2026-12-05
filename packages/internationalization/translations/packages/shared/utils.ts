@@ -60,7 +60,7 @@ export const sharedUtilsTranslations = {
             FIRESTORE_QUOTA_EXCEEDED:
                 "A cota diária de leituras do banco acabou. O board volta quando ela zerar.",
             GITHUB_APP_PERMISSION_MISSING:
-                "O GitHub App do board não tem permissão para abrir pull requests neste repositório. Peça a quem administra o App para conceder Pull requests: Read and write.",
+                "O GitHub App do board não tem permissão para fazer isso neste repositório. Peça a quem administra o App para conceder Contents e Pull requests em Read and write e aceitar o pedido na instalação.",
             GITHUB_PULL_REQUEST_REJECTED:
                 "O GitHub recusou a PR. Confira se a branch do card está no repositório e tem commits que a base não tem.",
             PULL_REQUEST_NOT_OPEN: "A PR do card não está aberta.",
@@ -100,7 +100,7 @@ export const sharedUtilsTranslations = {
             BOARD_MEMBER_CHANGE_FORBIDDEN:
                 "Você não pode mudar o dono, a si mesmo nem quem tem papel acima do seu.",
             BOARD_BACKLOG_SOURCE_MANUAL:
-                "Este board usa backlog manual; não há specs para sincronizar.",
+                "Este board usa backlog manual; não há tarefas para sincronizar.",
             BOARD_BACKLOG_INDEX_NOT_FOUND:
                 "O índice do backlog não foi encontrado na branch base do repositório.",
             BOARD_RELOAD_STAGE_HAS_CARDS:
@@ -123,34 +123,38 @@ export const sharedUtilsTranslations = {
             CARD_RUN_ACTIVE:
                 "Este card já está rodando uma etapa. Pare a execução ou espere ela terminar.",
             CARD_RUN_NOT_ACTIVE: "Este card não está rodando nenhuma etapa.",
+            CARD_RUN_NOT_WAITING:
+                "Esta etapa já começou ou não está esperando a hora dela.",
+            CARD_RUN_NOT_OWNED:
+                "Só quem disparou a etapa pode rodar agora, porque ela usa a assinatura dessa pessoa.",
             CARD_NOT_IN_PULL_REQUEST_STAGE:
                 "Este card não está na etapa de PR do board.",
             CARD_BRANCH_INVALID:
                 "Não foi possível montar uma branch válida para este card. Confira o branchPattern do board.yml.",
             CARD_DRAFT_NOT_APPROVED:
-                "Este card ainda é um rascunho. Aprove a spec para ele entrar em Tarefas.",
+                "Este card ainda é um rascunho. Aprove a tarefa para ele entrar em Tarefas.",
             CARD_NOT_DRAFT: "Este card não está mais em Rascunhos.",
             CARD_SPEC_NOT_READY:
-                "A spec ainda não está pronta: espere a rodada terminar e responda às perguntas abertas.",
+                "A tarefa ainda não está pronta: espere a rodada terminar e responda às perguntas abertas.",
             CARD_SPEC_DRAFT_MISSING:
-                "O rascunho da spec não está na branch do card. Rode a escrita de novo.",
+                "O rascunho da tarefa não está na branch do card. Rode a escrita de novo.",
             CARD_SPEC_DRAFT_INVALID:
-                "O rascunho da spec não tem um cabeçalho válido com o id deste card. Rode a escrita de novo.",
+                "O rascunho da tarefa não tem um cabeçalho válido com o id deste card. Rode a escrita de novo.",
             CARD_NOT_IN_TASKS:
                 "Este card já saiu de Tarefas; não há o que aprovar.",
             CARD_SPEC_ORPHAN:
-                "A spec saiu do índice do backlog. Sincronize depois de devolvê-la ao índice.",
-            CARD_SPEC_ALREADY_APPROVED: "Esta spec já foi aprovada.",
+                "A tarefa saiu do índice do backlog. Sincronize depois de devolvê-la ao índice.",
+            CARD_SPEC_ALREADY_APPROVED: "Esta tarefa já foi aprovada.",
             CARD_SPEC_FRONTMATTER_INVALID:
-                "O frontmatter da spec não abre. Corrija o arquivo no repositório e sincronize.",
+                "O frontmatter da tarefa não abre. Corrija o arquivo no repositório e sincronize.",
             CARD_SPEC_STATUS_BLOCKED:
-                "O status desta spec não pode ser aprovado pelo painel. Mude o status no repositório.",
+                "O status desta tarefa não pode ser aprovado pelo painel. Mude o status no repositório.",
             CARD_SPEC_DEPENDENCY_PENDING:
-                "Uma dependência desta spec ainda não foi entregue.",
+                "Uma dependência desta tarefa ainda não foi entregue.",
             CARD_SPEC_DEPENDENCY_MISSING:
-                "Uma dependência desta spec não está no índice do backlog.",
+                "Uma dependência desta tarefa não está no índice do backlog.",
             CARD_SPEC_STATUS_NOT_APPROVABLE:
-                "Só specs com o status aprovável do board podem ser aprovadas pelo painel.",
+                "Só tarefas com o status aprovável do board podem ser aprovadas pelo painel.",
             SPEC_DRAFT_ATTACHMENT_INVALID:
                 "Um dos anexos não foi encontrado ou não é seu. Remova e envie de novo.",
             SPEC_DRAFT_ATTACHMENT_TYPE_NOT_ALLOWED:
@@ -158,16 +162,17 @@ export const sharedUtilsTranslations = {
             SPEC_DRAFT_ATTACHMENT_TOO_LARGE:
                 "O anexo passa do tamanho máximo de 3 MB.",
             SPEC_DRAFT_SLUG_UNAVAILABLE:
-                "Já existem specs com nomes parecidos com este pedido. Mude o começo do texto e tente de novo.",
+                "Já existem tarefas com nomes parecidos com este pedido. Mude o começo do texto e tente de novo.",
             CYCLE_NOT_FOUND: "Ciclo não encontrado.",
             CYCLE_SPECS_INVALID:
-                "Alguma spec escolhida não está pronta em Tarefas ou já está rodando. Atualize a página e escolha de novo.",
-            CYCLE_SPEC_BUSY: "Alguma spec escolhida já está em outro ciclo.",
+                "Alguma tarefa escolhida não está aprovada em Tarefas ou já está rodando. Atualize a página e escolha de novo.",
+            CYCLE_SPEC_BUSY: "Alguma tarefa escolhida já está em outro ciclo.",
             CYCLE_RUNNERS_UNAVAILABLE:
-                "Duas specs ao mesmo tempo precisam de dois runners seus online.",
+                "Duas tarefas ao mesmo tempo precisam de duas vagas de runner online: dois runners, ou um iniciado com --slots 2.",
             CYCLE_NOT_ACTIVE: "Este ciclo já terminou.",
+            RUN_NOT_FOUND: "Execução não encontrada neste card.",
             RUN_EXECUTOR_UNAVAILABLE:
-                "Nenhum runner seu está online. Inicie o runner e tente de novo.",
+                "Nenhum runner seu está online e pronto. Inicie o runner ou veja em Minhas credenciais o que falta, e tente de novo.",
             RUN_NO_CREDENTIAL_FOR_STAGE:
                 "Nenhuma credencial sua serve a esta etapa. Veja Minhas credenciais.",
             CREDENTIALS_ENCRYPTION_NOT_CONFIGURED:
@@ -183,6 +188,13 @@ export const sharedUtilsTranslations = {
             RUNNER_CODE_INVALID:
                 "Código inválido ou vencido. Gere outro no board.",
             RUNNER_NOT_FOUND: "Runner não encontrado.",
+            WEB_PUSH_NOT_CONFIGURED:
+                "Os avisos no celular estão desligados neste ambiente.",
+            PUSH_ENDPOINT_NOT_ALLOWED:
+                "Este navegador usa um serviço de avisos que o painel não aceita.",
+            PUSH_SUBSCRIPTION_LIMIT_REACHED:
+                "Você já tem 10 dispositivos. Remova um para ativar outro.",
+            PUSH_SUBSCRIPTION_NOT_FOUND: "Dispositivo não encontrado.",
             RUNNER_RUN_MISMATCH: "Esta execução não pertence a este runner.",
             AGENT_TOKEN_INVALID: "Token de execução inválido.",
             AGENT_TOKEN_EXPIRED: "O token desta execução expirou.",

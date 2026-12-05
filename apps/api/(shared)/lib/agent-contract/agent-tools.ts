@@ -4,7 +4,6 @@ import {
     type AgentCompleteResult,
     type AgentContractTool,
     type AgentEventResult,
-    endReasonOfRunnerExit,
     type GetAttachmentInput,
     isAgentContractTool,
 } from "@repo/kanban-contract";
@@ -14,6 +13,7 @@ import {
     agentEventFromTool,
 } from "@/(shared)/lib/card-events";
 import { completeRun } from "@/(shared)/lib/orchestrator/orchestrator";
+import { holdRunnersOnUsageLimit } from "@/(shared)/lib/runner/usage-hold";
 import { isStorageConfigured, readObject } from "@/(shared)/lib/storage";
 import { cardEventRepository } from "@/(shared)/repositories/card-event.repository";
 import { buildAgentCardView } from "./agent-card-view";
@@ -69,11 +69,18 @@ async function completeStage(
     if (!report.ok) {
         return report;
     }
+    const closing = await holdRunnersOnUsageLimit({
+        userId: ctx.run.triggeredBy.userId,
+        runnerExit: event.input.runnerExit,
+        usageResetAt: event.input.usageResetAt,
+        now: ctx.now,
+    });
     const result = await completeRun({
         board: ctx.board,
         runId: ctx.run.id,
         outcome: event.input.outcome,
-        endReason: endReasonOfRunnerExit(event.input.runnerExit),
+        endReason: closing.endReason,
+        usageResetAt: closing.usageResetAt,
         summary: event.input.summary,
         now: ctx.now,
     });

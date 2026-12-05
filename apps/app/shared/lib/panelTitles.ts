@@ -31,6 +31,8 @@ export const PANEL_PAGE_TITLES = {
         dictionary.apps.app.pages.common.routes.platform.boards.settings,
     "/boards/[id]/members": (dictionary: Dictionary) =>
         dictionary.apps.app.pages.common.routes.platform.boards.members,
+    "/boards/[id]/activity": (dictionary: Dictionary) =>
+        dictionary.apps.app.pages.common.routes.platform.boards.activity,
     "/boards/[id]/credentials": (dictionary: Dictionary) =>
         dictionary.apps.app.pages.common.routes.platform.boards.credentials,
     "/boards/[id]/cycles": (dictionary: Dictionary) =>
@@ -43,6 +45,8 @@ export const PANEL_PAGE_TITLES = {
         dictionary.apps.app.pages.common.routes.platform.boards.discoveries,
     "/boards/[id]/discoveries/[discoveryId]": (dictionary: Dictionary) =>
         dictionary.apps.app.pages.common.routes.platform.boards.discovery,
+    "/help": (dictionary: Dictionary) =>
+        dictionary.apps.app.pages.common.help.title,
     "/account": (dictionary: Dictionary) =>
         dictionary.apps.app.pages.common.account.title,
 } as const;

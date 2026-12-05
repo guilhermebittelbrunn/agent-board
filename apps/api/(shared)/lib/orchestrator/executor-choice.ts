@@ -5,7 +5,7 @@ import {
     type StageExecutorKind,
     stageRunnersOf,
 } from "@repo/kanban-contract";
-import { isRunnerOnline } from "@/(shared)/lib/runner/runner-claim";
+import { isRunnerAvailable } from "@/(shared)/lib/runner/runner-claim";
 import type { RunRecord } from "@/(shared)/mappers/run.mapper";
 import { credentialRepository } from "@/(shared)/repositories/credential.repository";
 import { runnerRepository } from "@/(shared)/repositories/runner.repository";
@@ -17,7 +17,7 @@ type CloudScope = { boardId: string; stageKey: string };
 
 async function hasOnlineRunner(userId: string, now: Date): Promise<boolean> {
     const runners = await runnerRepository.listByUser(userId);
-    return runners.some((runner) => isRunnerOnline(runner, now));
+    return runners.some((runner) => isRunnerAvailable(runner, now));
 }
 
 /** The stages of the board the person registered a scheduled task for; no read when the cloud is off. */
@@ -86,7 +86,8 @@ export async function resolveExecutorFor(
  * reported the run's kind counts: a runner older than that report takes card stages only, and a
  * discovery with nothing but such runners online ends as `runner_outdated` instead of waiting.
  * The scheduled tasks of a person are read once too, and only for a person with a card run that
- * no online runner can take.
+ * no online runner can take. A runner without a Claude login does not count, and the run ends
+ * as without a runner.
  */
 export async function executorsForRuns(
     runs: Pick<RunRecord, "id" | "kind" | "stageKey" | "triggeredBy">[],
@@ -98,7 +99,7 @@ export async function executorsForRuns(
     const online = await Promise.all(
         people.map(async (userId) =>
             (await runnerRepository.listByUser(userId)).filter((runner) =>
-                isRunnerOnline(runner, now)
+                isRunnerAvailable(runner, now)
             )
         )
     );

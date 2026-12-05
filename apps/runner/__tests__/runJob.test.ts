@@ -1,6 +1,6 @@
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import os from "node:os";
@@ -8,7 +8,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { createRunnerApi } from "../src/api.ts";
-import { runJob } from "../src/run-job.ts";
+import { type JobContext, runJob } from "../src/run-job.ts";
 import { discoveryJobFixture, jobFixture, SECRET } from "./fixtures.ts";
 
 const scripts = path.resolve(
@@ -17,6 +17,8 @@ const scripts = path.resolve(
 );
 const STUB = path.join(scripts, "stub-agent.mjs");
 const FIXTURE = path.join(scripts, "fixture-repo.mjs");
+const MS_PER_SECOND = 1000;
+const TWO_HOURS_SECONDS = 7200;
 const RUNNER_TOKEN = `kbl_runnerA_${SECRET}`;
 
 type Call = {
@@ -83,13 +85,20 @@ afterEach(async () => {
     calls.length = 0;
     completed = false;
     Reflect.deleteProperty(process.env, "STUB_OUTCOME");
+    Reflect.deleteProperty(process.env, "STUB_USAGE_LIMIT");
+    Reflect.deleteProperty(process.env, "STUB_SESSION");
+    Reflect.deleteProperty(process.env, "STUB_SETTINGS_COPY");
     Reflect.deleteProperty(process.env, "AGENT_BOARD_RUNNER_TOKEN");
     if (root !== "") {
         await rm(root, { recursive: true, force: true });
     }
 });
 
-async function run(job = jobFixture()) {
+async function run(
+    job = jobFixture(),
+    blockedReason?: string,
+    extra: Partial<JobContext> = {}
+) {
     root = await mkdtemp(path.join(os.tmpdir(), "runner-job-"));
     const repos = path.join(root, "repos");
     execFileSync(process.execPath, [FIXTURE, repos]);
@@ -106,12 +115,40 @@ async function run(job = jobFixture()) {
         api: createRunnerApi(apiUrl, RUNNER_TOKEN),
         log: () => null,
         signal: new AbortController().signal,
+        blockedReason,
+        ...extra,
     });
     return { result, repos, home };
 }
 
 const toolCalls = (name: string) =>
     calls.filter((call) => call.path === `/agent/tools/${name}`);
+
+describe("runJob with the runner already shutting down", () => {
+    it("closes the stage as interrupted without cloning anything", async () => {
+        const controller = new AbortController();
+        controller.abort();
+
+        const { result, home } = await run(jobFixture(), undefined, {
+            signal: controller.signal,
+        });
+
+        expect(result.exit).toBe("interrupted");
+        expect(
+            toolCalls("complete_stage").map((call) => ({
+                outcome: call.body.outcome,
+                runnerExit: call.body.runnerExit,
+            }))
+        ).toEqual([{ outcome: "failed", runnerExit: "interrupted" }]);
+        const finish = calls.filter(
+            (call) => call.path === "/runner/runs/run1/finish"
+        );
+        expect(finish).toHaveLength(1);
+        expect(finish[0]?.body).toMatchObject({ exit: "interrupted" });
+        expect(existsSync(path.join(home, "repos"))).toBe(false);
+        expect(existsSync(path.join(home, "worktrees"))).toBe(false);
+    });
+});
 
 describe("runJob with the stub agent and a local bare repository", () => {
     it("clones, works on the card's branch, pushes, reports and cleans up", async () => {
@@ -160,6 +197,131 @@ describe("runJob with the stub agent and a local bare repository", () => {
         expect(closing?.body.runnerExit).toBe("exited");
         expect(String(closing?.body.summary)).toContain(
             "O agente terminou sem chamar complete_stage."
+        );
+    });
+});
+
+describe("runJob log lines", () => {
+    it("prefixes every line with the card and the short run id, install output included", async () => {
+        const lines: string[] = [];
+
+        await run(jobFixture({ install: "echo installing-deps" }), undefined, {
+            log: (line) => lines.push(line),
+        });
+
+        expect(lines.length).toBeGreaterThan(0);
+        expect(
+            lines.every((line) => line.startsWith("[search-cards · run1] "))
+        ).toBe(true);
+        expect(lines).toContain("[search-cards · run1]   installing-deps");
+    });
+
+    it("labels a discovery by name instead of a slug", async () => {
+        const lines: string[] = [];
+
+        await run(discoveryJobFixture({ runId: "disc42xyz" }), undefined, {
+            log: (line) => lines.push(line),
+        });
+
+        expect(
+            lines.every((line) => line.startsWith("[descoberta · disc42] "))
+        ).toBe(true);
+    });
+});
+
+describe("runJob and the session summary", () => {
+    const finishBody = () =>
+        calls.find((call) => call.path.endsWith("/finish"))?.body as {
+            session?: { events: Record<string, unknown>[] };
+        };
+
+    it("sends the tail of the session with the finish, masked and without subagent text", async () => {
+        process.env.STUB_SESSION = "1";
+
+        await run();
+
+        const events = finishBody().session?.events ?? [];
+        const serialized = JSON.stringify(events);
+        expect(events.length).toBeGreaterThan(0);
+        expect(events.map((event) => event.seq)).toEqual(
+            events.map((_event, index) => index + 1)
+        );
+        expect(events.some((event) => event.subagent === true)).toBe(true);
+        expect(serialized).toContain("***");
+        expect(serialized).not.toContain("kbr_");
+        expect(serialized).not.toContain("ghp_");
+        expect(serialized).not.toContain("API_KEY=c3");
+        expect(serialized).not.toContain("Texto do subagente");
+        expect(serialized).toContain("<b>x</b>");
+    });
+
+    it("sends only the tool calls when the agent printed no text", async () => {
+        await run();
+
+        const events = finishBody().session?.events ?? [];
+        expect(events.map((event) => event.kind)).toEqual([
+            "tool",
+            "tool",
+            "tool",
+        ]);
+    });
+});
+
+describe("runJob on a machine that cannot run the stage", () => {
+    it("closes the stage as failed with the reason, without cloning or opening a session", async () => {
+        const reason = "O login do Claude Code nesta máquina não é válido.";
+
+        const { result, repos, home } = await run(jobFixture(), reason);
+
+        expect(result.exit).toBe("error");
+        const [closing] = toolCalls("complete_stage");
+        expect(closing?.body.outcome).toBe("failed");
+        expect(String(closing?.body.summary)).toContain(reason);
+        expect(toolCalls("post_update")).toEqual([]);
+        expect(await readdir(path.join(home, "runs")).catch(() => [])).toEqual(
+            []
+        );
+        expect(
+            existsSync(path.join(home, "repos")) ||
+                existsSync(path.join(home, "worktrees"))
+        ).toBe(false);
+        expect(existsSync(repos)).toBe(true);
+    });
+});
+
+describe("runJob when the subscription's usage limit ends the session", () => {
+    it("closes the stage as usage limited, with the reset time", async () => {
+        const resetEpoch =
+            Math.floor(Date.now() / MS_PER_SECOND) + TWO_HOURS_SECONDS;
+        process.env.STUB_USAGE_LIMIT = `Claude AI usage limit reached|${resetEpoch}`;
+
+        const { result } = await run();
+
+        expect(result.exit).toBe("usage_limited");
+        const [closing] = toolCalls("complete_stage");
+        expect(closing?.body).toMatchObject({
+            outcome: "failed",
+            runnerExit: "usage_limited",
+            usageResetAt: new Date(resetEpoch * MS_PER_SECOND).toISOString(),
+        });
+        const summary = String(closing?.body.summary);
+        expect(summary).toContain("parou no limite de uso do Claude");
+        expect(summary).toContain("O limite volta em");
+        const finish = calls.find((call) => call.path.endsWith("/finish"));
+        expect(finish?.body.exit).toBe("usage_limited");
+    });
+
+    it("sends no reset time when the message has none", async () => {
+        process.env.STUB_USAGE_LIMIT = "You've hit your limit";
+
+        const { result } = await run();
+
+        expect(result.exit).toBe("usage_limited");
+        const [closing] = toolCalls("complete_stage");
+        expect(closing?.body.runnerExit).toBe("usage_limited");
+        expect(closing?.body).not.toHaveProperty("usageResetAt");
+        expect(String(closing?.body.summary)).toContain(
+            "A mensagem não disse quando o limite volta."
         );
     });
 });
@@ -316,5 +478,122 @@ describe("stub agent", () => {
         expect(child.status).toBe(1);
         expect(child.stderr).toContain("não é file://");
         expect(toolCalls("complete_stage")).toHaveLength(0);
+    });
+});
+
+describe("runJob of a board that asks for the sandbox", () => {
+    const sandboxJob = () =>
+        jobFixture({
+            sandbox: {
+                enabled: true,
+                allowedDomains: ["github.com", "pypi.org"],
+            },
+        });
+    const finishBody = () =>
+        calls.find((call) => call.path === "/runner/runs/run1/finish")?.body;
+
+    it("opens the session with the sandbox block and reports it ran sandboxed", async () => {
+        const copyDir = await mkdtemp(
+            path.join(os.tmpdir(), "runner-settings-")
+        );
+        const copy = path.join(copyDir, "settings.json");
+        process.env.STUB_SETTINGS_COPY = copy;
+
+        const { result, repos, home } = await run(sandboxJob(), undefined, {
+            checkSandbox: () => ({ ok: true }),
+        });
+
+        expect(result.exit).toBe("exited");
+        const settings = JSON.parse(await readFile(copy, "utf8"));
+        await rm(copyDir, { recursive: true, force: true });
+        expect(settings.disableAllHooks).toBe(false);
+        expect(settings.sandbox).toMatchObject({
+            enabled: true,
+            failIfUnavailable: true,
+            allowUnsandboxedCommands: false,
+            network: {
+                allowedDomains: ["github.com", "pypi.org", "127.0.0.1"],
+            },
+            filesystem: {
+                allowRead: [path.join(home, "runs", "run1", "bin")],
+                allowWrite: [
+                    path.join(
+                        home,
+                        "repos",
+                        "agent-board-demo",
+                        "sample-app",
+                        ".git"
+                    ),
+                ],
+            },
+        });
+        expect(settings.sandbox.filesystem.denyRead).toContain(
+            path.join(home, "runners")
+        );
+        expect(existsSync(repos)).toBe(true);
+        expect(toolCalls("post_update")[0]?.body.markdown).toContain(
+            "na branch `feat/search-cards` com sandbox."
+        );
+        expect(finishBody()).toMatchObject({ exit: "exited", sandboxed: true });
+    });
+
+    it("reports a session without sandbox for a board that does not ask", async () => {
+        const copyDir = await mkdtemp(
+            path.join(os.tmpdir(), "runner-settings-")
+        );
+        const copy = path.join(copyDir, "settings.json");
+        process.env.STUB_SETTINGS_COPY = copy;
+
+        await run();
+
+        const settings = JSON.parse(await readFile(copy, "utf8"));
+        await rm(copyDir, { recursive: true, force: true });
+        expect(settings).not.toHaveProperty("sandbox");
+        expect(finishBody()).toMatchObject({ sandboxed: false });
+    });
+
+    it("refuses it when the runner skips permission checks, without cloning or opening a session", async () => {
+        const { result, home } = await run(sandboxJob(), undefined, {
+            permissions: { mode: "skip" },
+            checkSandbox: () => ({ ok: true }),
+        });
+
+        expect(result.exit).toBe("sandbox_unavailable");
+        const [closing] = toolCalls("complete_stage");
+        expect(closing?.body).toMatchObject({
+            outcome: "failed",
+            runnerExit: "sandbox_unavailable",
+        });
+        expect(String(closing?.body.summary)).toContain(
+            "--dangerously-skip-permissions"
+        );
+        expect(toolCalls("post_update")).toEqual([]);
+        expect(existsSync(path.join(home, "repos"))).toBe(false);
+        expect(finishBody()).not.toHaveProperty("sandboxed");
+    });
+
+    it("refuses it on a machine without the sandbox, saying what to install", async () => {
+        const { result } = await run(sandboxJob(), undefined, {
+            checkSandbox: () => ({
+                ok: false,
+                reason: "Instale bubblewrap e socat nesta máquina.",
+            }),
+        });
+
+        expect(result.exit).toBe("sandbox_unavailable");
+        const [closing] = toolCalls("complete_stage");
+        expect(closing?.body.runnerExit).toBe("sandbox_unavailable");
+        expect(String(closing?.body.summary)).toContain(
+            "Instale bubblewrap e socat nesta máquina."
+        );
+    });
+
+    it("runs a board without sandbox normally when the runner skips permission checks", async () => {
+        const { result } = await run(jobFixture(), undefined, {
+            permissions: { mode: "skip" },
+        });
+
+        expect(result.exit).toBe("exited");
+        expect(finishBody()).toMatchObject({ sandboxed: false });
     });
 });

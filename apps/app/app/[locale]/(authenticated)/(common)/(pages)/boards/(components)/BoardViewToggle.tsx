@@ -44,12 +44,15 @@ export function BoardViewToggle({
                 const Icon = ICON_OF[mode];
                 return (
                     <ToggleGroupItem
+                        aria-label={viewCopy[mode]}
                         className="h-7 min-w-0 gap-1.5 rounded-sm px-2.5 text-[13px] text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs dark:data-[state=on]:bg-accent"
                         key={mode}
                         value={mode}
                     >
                         <Icon aria-hidden className="size-3.5" />
-                        {viewCopy[mode]}
+                        <span className="hidden md:inline">
+                            {viewCopy[mode]}
+                        </span>
                     </ToggleGroupItem>
                 );
             })}

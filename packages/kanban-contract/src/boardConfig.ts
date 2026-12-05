@@ -14,6 +14,8 @@ export const MIN_STAGE_TIMEOUT_MINUTES = 5;
 export const MAX_STAGE_TIMEOUT_MINUTES = 240;
 export const DEFAULT_PR_COMMENT_RUNS_PER_HOUR = 3;
 export const MAX_PR_COMMENT_RUNS_PER_HOUR = 20;
+export const DEFAULT_CHECK_FIX_RUNS_PER_PR = 2;
+export const MAX_CHECK_FIX_RUNS_PER_PR = 5;
 
 export const DEFAULT_PROTECTED_BRANCHES = [
     "main",
@@ -21,6 +23,28 @@ export const DEFAULT_PROTECTED_BRANCHES = [
     "production",
     "production-backup",
 ] as const;
+
+export const MAX_SANDBOX_DOMAINS = 50;
+/** A host, a `*.` wildcard or a host with port: what the Claude Code sandbox takes, without scheme or path. */
+export const SANDBOX_DOMAIN = /^(\*\.)?[a-z0-9-]+(\.[a-z0-9-]+)*(:\d{1,5})?$/i;
+/** What every sandboxed session reaches: GitHub for git and gh, and the npm registry for installs. */
+export const SANDBOX_BASE_DOMAINS = [
+    "github.com",
+    "api.github.com",
+    "codeload.github.com",
+    "*.githubusercontent.com",
+    "registry.npmjs.org",
+] as const;
+
+export const sandboxConfigSchema = z
+    .object({
+        enabled: z.boolean().default(false),
+        allowedDomains: z
+            .array(z.string().regex(SANDBOX_DOMAIN))
+            .max(MAX_SANDBOX_DOMAINS)
+            .default([]),
+    })
+    .prefault({});
 
 export const modelAliasSchema = z.enum(["opus", "sonnet", "haiku"]);
 export const effortSchema = z.enum(["low", "medium", "high", "xhigh", "max"]);
@@ -72,6 +96,7 @@ export const stageConfigSchema = z.object({
     onRework: z.string().regex(STAGE_KEY).optional(),
     onPrComment: z.string().regex(SLASH_COMMAND).optional(),
     onConflict: z.string().regex(SLASH_COMMAND).optional(),
+    onChecksFailed: z.string().regex(SLASH_COMMAND).optional(),
     pullRequest: stagePullRequestSchema.optional(),
 });
 
@@ -167,6 +192,12 @@ export const boardConfigSchema = z
                     .min(0)
                     .max(MAX_PR_COMMENT_RUNS_PER_HOUR)
                     .default(DEFAULT_PR_COMMENT_RUNS_PER_HOUR),
+                maxCheckFixRunsPerPr: z
+                    .number()
+                    .int()
+                    .min(0)
+                    .max(MAX_CHECK_FIX_RUNS_PER_PR)
+                    .default(DEFAULT_CHECK_FIX_RUNS_PER_PR),
             })
             .prefault({}),
         environment: z
@@ -175,6 +206,7 @@ export const boardConfigSchema = z
                 setupScript: z.string().min(1).optional(),
             })
             .prefault({}),
+        sandbox: sandboxConfigSchema,
     })
     .superRefine((config, ctx) => {
         const stageKeys = config.stages.map((stage) => stage.key);
@@ -246,6 +278,14 @@ export function findPullRequestStage(
     config: Pick<BoardConfig, "stages">
 ): StageConfig | undefined {
     return config.stages.find((stage) => stage.pullRequest !== undefined);
+}
+
+export function sandboxAllowedDomains(
+    config: Pick<BoardConfig, "sandbox">
+): string[] {
+    return [
+        ...new Set([...SANDBOX_BASE_DOMAINS, ...config.sandbox.allowedDomains]),
+    ];
 }
 
 export function parseBoardConfig(input: unknown) {

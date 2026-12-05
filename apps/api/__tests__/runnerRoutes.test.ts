@@ -89,6 +89,7 @@ const { POST: FINISH } = await import(
     "@/app/(routes)/runner/runs/[runId]/finish/route"
 );
 
+const HEARTBEAT_TURNS = 3;
 const TOKEN = `kbl_runnerA_${RUN_SECRET}`;
 const RUNNER_TOKEN_SHAPE = /^kbl_runnerA_[A-Za-z0-9_-]{43}$/;
 const SHA256_HEX = /^[0-9a-f]{64}$/;
@@ -261,6 +262,9 @@ describe("runner guard", () => {
     });
 });
 
+const REPORTED_SLOTS = 3;
+const TOO_MANY_SLOTS = 5;
+
 describe("POST /runner/claim", () => {
     it("answers job: null when there is nothing to run or the runner is busy", async () => {
         claimNextMock.mockResolvedValue(null);
@@ -304,11 +308,50 @@ describe("POST /runner/claim", () => {
         expect(claimNextMock.mock.calls[0]?.[3]).toEqual({
             version: "abc1234",
             kinds: ["card", "discovery"],
+            health: null,
+            slots: 1,
         });
         expect(claimNextMock.mock.calls[1]?.[3]).toEqual({
             version: null,
             kinds: ["card"],
+            health: null,
+            slots: 1,
         });
+    });
+
+    it("passes the slots the runner reports and refuses a number outside 1 to 4", async () => {
+        claimNextMock.mockResolvedValue(null);
+
+        await CLAIM(request({ slots: REPORTED_SLOTS }));
+        expect(claimNextMock.mock.calls[0]?.[3]).toMatchObject({
+            slots: REPORTED_SLOTS,
+        });
+
+        const response = await CLAIM(request({ slots: TOO_MANY_SLOTS }));
+        expect(response.status).toBe(HTTP_STATUS.BAD_REQUEST);
+    });
+
+    it("passes the health report along, and treats a malformed one as absent instead of refusing the poll", async () => {
+        claimNextMock.mockResolvedValue(null);
+        const health = {
+            claude: { installed: true, version: "2.1.321" },
+            login: {
+                status: "valid",
+                kind: "long_lived_token",
+                expiresAt: null,
+            },
+            git: { installed: true, version: "git" },
+            gh: { installed: true, authenticated: true },
+            node: { version: "v22" },
+        };
+
+        const ok = await CLAIM(request({ health }));
+        const bad = await CLAIM(request({ health: { claude: "yes" } }));
+
+        expect(ok.status).toBe(HTTP_STATUS.OK);
+        expect(claimNextMock.mock.calls[0]?.[3].health).toEqual(health);
+        expect(bad.status).toBe(HTTP_STATUS.OK);
+        expect(claimNextMock.mock.calls[1]?.[3].health).toBeNull();
     });
 
     it("answers 400 VALIDATION_FAILED for a kind the board does not know", async () => {
@@ -461,6 +504,67 @@ describe("POST /runner/runs/[runId]/heartbeat", () => {
         expect(await response.json()).toEqual({ data: { active: false } });
     });
 
+    it("passes the session batch on and answers the last sequence kept", async () => {
+        recordTurnsMock.mockResolvedValue({
+            ok: true,
+            run: runFixture(),
+            sessionSeq: 2,
+        });
+        const session = {
+            events: [
+                {
+                    seq: 1,
+                    at: "2026-11-26T10:00:00.000Z",
+                    kind: "text",
+                    text: "ok",
+                },
+                {
+                    seq: 2,
+                    at: "2026-11-26T10:00:01.000Z",
+                    kind: "tool",
+                    name: "Bash",
+                    detail: "",
+                    subagent: false,
+                },
+            ],
+        };
+
+        const response = await HEARTBEAT(
+            request({ turns: HEARTBEAT_TURNS, session }),
+            runParams()
+        );
+
+        expect(await response.json()).toEqual({
+            data: { active: true, sessionSeq: 2 },
+        });
+        expect(recordTurnsMock).toHaveBeenCalledWith(
+            expect.anything(),
+            "run1",
+            { turns: HEARTBEAT_TURNS, session },
+            expect.any(Date)
+        );
+    });
+
+    it("keeps answering when the session batch is malformed", async () => {
+        recordTurnsMock.mockResolvedValue({
+            ok: true,
+            run: runFixture({ active: false, status: "stopped" }),
+            sessionSeq: null,
+        });
+
+        const response = await HEARTBEAT(
+            request({
+                turns: HEARTBEAT_TURNS,
+                session: { events: [{ seq: 0 }] },
+            }),
+            runParams()
+        );
+
+        expect(response.status).toBe(HTTP_STATUS.OK);
+        expect(await response.json()).toEqual({ data: { active: false } });
+        expect(recordTurnsMock.mock.calls[0][2].session).toBeUndefined();
+    });
+
     it("refuses negative turns", async () => {
         const response = await HEARTBEAT(request({ turns: -1 }), runParams());
 
@@ -471,6 +575,32 @@ describe("POST /runner/runs/[runId]/heartbeat", () => {
 
 describe("POST /runner/runs/[runId]/finish", () => {
     const finish = { turns: 84, durationMs: 720_000, exit: "exited" };
+
+    it("passes the session tail to the repository", async () => {
+        finishRunMock.mockResolvedValue({
+            ok: true,
+            run: runFixture({ runnerId: "runnerA" }),
+            recorded: true,
+        });
+        const session = {
+            events: [
+                {
+                    seq: 7,
+                    at: "2026-11-26T10:00:00.000Z",
+                    kind: "text",
+                    text: "fim",
+                },
+            ],
+        };
+
+        await FINISH(request({ ...finish, session }), runParams());
+
+        expect(finishRunMock.mock.calls[0][2]).toEqual({
+            turns: 84,
+            sandboxed: null,
+            session,
+        });
+    });
 
     it("writes one timeline note, and none for a repeated finish", async () => {
         finishRunMock.mockResolvedValueOnce({
@@ -497,6 +627,155 @@ describe("POST /runner/runs/[runId]/finish", () => {
         expect(write.type).toBe("update");
         expect(write.runId).toBe("run1");
         expect(write.markdown).toContain("terminou em 12 min · 84 turnos");
+    });
+
+    it("accepts the usage limit exit and notes it on the timeline", async () => {
+        finishRunMock.mockResolvedValue({
+            ok: true,
+            run: runFixture({ runnerId: "runnerA" }),
+            recorded: true,
+        });
+
+        const response = await FINISH(
+            request({ ...finish, exit: "usage_limited" }),
+            runParams()
+        );
+
+        expect(await response.json()).toEqual({ data: { recorded: true } });
+        const [, write] = appendAgentEventMock.mock.calls[0] as [
+            unknown,
+            { markdown: string },
+        ];
+        expect(write.markdown).toContain(
+            "Encerrada no limite de uso do Claude."
+        );
+    });
+
+    it("records whether the session ran in the sandbox and says so on the timeline", async () => {
+        finishRunMock.mockResolvedValue({
+            ok: true,
+            run: runFixture({ runnerId: "runnerA" }),
+            recorded: true,
+        });
+
+        await FINISH(request({ ...finish, sandboxed: true }), runParams());
+
+        const [, , write] = finishRunMock.mock.calls[0] as [
+            unknown,
+            unknown,
+            { sandboxed: boolean | null },
+        ];
+        expect(write.sandboxed).toBe(true);
+        const [, event] = appendAgentEventMock.mock.calls[0] as [
+            unknown,
+            { markdown: string },
+        ];
+        expect(event.markdown).toContain("Sessão com sandbox.");
+    });
+
+    it("records null and asks for an update when a board with sandbox hears nothing from the runner", async () => {
+        finishRunMock.mockResolvedValue({
+            ok: true,
+            run: runFixture({ runnerId: "runnerA" }),
+            recorded: true,
+        });
+        findBoardMock.mockResolvedValue({
+            id: "agent-board-demo--sample-app",
+            repository: { owner: "agent-board-demo", name: "sample-app" },
+            config: {
+                ...config,
+                sandbox: { enabled: true, allowedDomains: [] },
+            },
+        });
+
+        await FINISH(request(finish), runParams());
+
+        const [, , write] = finishRunMock.mock.calls[0] as [
+            unknown,
+            unknown,
+            { sandboxed: boolean | null },
+        ];
+        expect(write.sandboxed).toBeNull();
+        const [, event] = appendAgentEventMock.mock.calls[0] as [
+            unknown,
+            { markdown: string },
+        ];
+        expect(event.markdown).toContain("atualize o runner");
+    });
+
+    it("notes a stage the runner refused for lack of sandbox", async () => {
+        finishRunMock.mockResolvedValue({
+            ok: true,
+            run: runFixture({ runnerId: "runnerA" }),
+            recorded: true,
+        });
+
+        const response = await FINISH(
+            request({ ...finish, exit: "sandbox_unavailable" }),
+            runParams()
+        );
+
+        expect(response.status).toBe(HTTP_STATUS.OK);
+        const [, event] = appendAgentEventMock.mock.calls[0] as [
+            unknown,
+            { markdown: string },
+        ];
+        expect(event.markdown).toContain(
+            "a máquina não roda o sandbox que o board pede."
+        );
+    });
+
+    it("does not ask for an update when a current runner refuses the stage before any session", async () => {
+        finishRunMock.mockResolvedValue({
+            ok: true,
+            run: runFixture({ runnerId: "runnerA" }),
+            recorded: true,
+        });
+        findBoardMock.mockResolvedValue({
+            id: "agent-board-demo--sample-app",
+            repository: { owner: "agent-board-demo", name: "sample-app" },
+            config: {
+                ...config,
+                sandbox: { enabled: true, allowedDomains: [] },
+            },
+        });
+
+        await FINISH(
+            request({
+                turns: 0,
+                durationMs: 1000,
+                exit: "sandbox_unavailable",
+            }),
+            runParams()
+        );
+
+        const [, event] = appendAgentEventMock.mock.calls[0] as [
+            unknown,
+            { markdown: string },
+        ];
+        expect(event.markdown).toContain(
+            "Recusada pelo runner: a máquina não roda o sandbox que o board pede."
+        );
+        expect(event.markdown).not.toContain("atualize o runner");
+        expect(event.markdown).not.toContain("Sessão com sandbox.");
+        expect(event.markdown).not.toContain("Sessão sem sandbox.");
+    });
+
+    it("skips reading the board when the runner already said whether it sandboxed", async () => {
+        finishRunMock.mockResolvedValue({
+            ok: true,
+            run: runFixture({ runnerId: "runnerA" }),
+            recorded: true,
+        });
+
+        await FINISH(request({ ...finish, sandboxed: false }), runParams());
+
+        expect(findBoardMock).not.toHaveBeenCalled();
+        const [, event] = appendAgentEventMock.mock.calls[0] as [
+            unknown,
+            { markdown: string },
+        ];
+        expect(event.markdown).toContain("Sessão sem sandbox.");
     });
 
     it("writes no timeline note for a discovery run, which has no card", async () => {

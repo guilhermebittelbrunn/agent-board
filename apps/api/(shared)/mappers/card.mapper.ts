@@ -306,6 +306,7 @@ function toActiveRun(
         claimedAt: instantOrNull(run.claimedAt),
         startedAt: instantOrNull(run.startedAt),
         notBefore: instantOrNull(run.notBefore),
+        waitsForUsageLimit: run.waitsForUsageLimit === true,
     };
 }
 
@@ -362,6 +363,27 @@ const listOf = <T>(value: unknown, map: (item: unknown) => T | null): T[] =>
         ? value.map(map).filter((item): item is T => item !== null)
         : [];
 
+function toChecksFields(
+    pr: Record<string, unknown>
+): Pick<
+    CardPullRequest,
+    | "checksAttemptSha"
+    | "checksAttempts"
+    | "checksRunsAt"
+    | "checksEscalatedSha"
+> {
+    return {
+        checksAttemptSha: textOrNull(pr.checksAttemptSha),
+        checksAttempts:
+            typeof pr.checksAttempts === "number" &&
+            Number.isFinite(pr.checksAttempts)
+                ? pr.checksAttempts
+                : 0,
+        checksRunsAt: instantList(pr.checksRunsAt),
+        checksEscalatedSha: textOrNull(pr.checksEscalatedSha),
+    };
+}
+
 function toPullRequest(value: unknown): CardPullRequest | null {
     const pr = asRecord(value);
     if (typeof pr.number !== "number" || !Number.isInteger(pr.number)) {
@@ -407,6 +429,7 @@ function toPullRequest(value: unknown): CardPullRequest | null {
         unhandledCommentAt: instantOrNull(pr.unhandledCommentAt),
         conflictAttemptSha: textOrNull(pr.conflictAttemptSha),
         conflictRunsAt: instantList(pr.conflictRunsAt),
+        ...toChecksFields(pr),
     };
 }
 
@@ -436,6 +459,10 @@ export function pullRequestDocument(
                 : toDate(pullRequest.unhandledCommentAt),
         conflictAttemptSha: pullRequest.conflictAttemptSha ?? null,
         conflictRunsAt: (pullRequest.conflictRunsAt ?? []).map(toDate),
+        checksAttemptSha: pullRequest.checksAttemptSha ?? null,
+        checksAttempts: pullRequest.checksAttempts ?? 0,
+        checksRunsAt: (pullRequest.checksRunsAt ?? []).map(toDate),
+        checksEscalatedSha: pullRequest.checksEscalatedSha ?? null,
     };
 }
 
@@ -554,6 +581,7 @@ function toPullRequestDTO(
         unhandledCommentAt,
         nodeId: _nodeId,
         conflictRunsAt: _conflictRunsAt,
+        checksRunsAt: _checksRunsAt,
         ...visible
     } = pullRequest;
     return {

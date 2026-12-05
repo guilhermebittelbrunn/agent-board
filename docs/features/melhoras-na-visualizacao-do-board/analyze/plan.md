@@ -1,6 +1,6 @@
 # Plano: "Não prontas" vira coluna do board
 
-Spec de origem: [`specs/features/melhoras-na-visualizacao-do-board.md`](../../../../specs/features/melhoras-na-visualizacao-do-board.md).
+Spec de origem: [`spec.md`](../spec.md).
 O card veio do board dentro de um ciclo, então `proposed` vale como `approved`. O problema, o corte de MVP, o
 "Fora do corte" e as quatro decisões respondidas na spec são decisão de produto e não foram reabertos aqui.
 Este plano parte de `feat/melhoras-na-visualizacao-do-board` em `83a7d1d`.

@@ -6,7 +6,7 @@ export const landingTranslations = {
         headline:
             "O board mostra o que cada agente está fazendo e o que espera de você.",
         tagline:
-            "Cada card é uma spec e cada coluna é uma etapa. Arraste o card e a etapa roda com o Claude Code; o agente escreve no card o que fez.",
+            "Cada card é uma tarefa e cada coluna é uma etapa. Arraste o card e a etapa roda com o Claude Code; o agente escreve no card o que fez.",
         videoLabel:
             "Animação: um card é arrastado de coluna, a etapa roda e o agente registra o resultado no card.",
         signIn: "Entrar com GitHub",

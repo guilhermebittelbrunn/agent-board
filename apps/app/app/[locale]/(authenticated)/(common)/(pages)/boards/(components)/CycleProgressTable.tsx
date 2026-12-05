@@ -1,24 +1,31 @@
-import { cn } from "@repo/design-system/lib/utils";
+import { Badge } from "@repo/design-system/components/ui/badge";
 import type { CycleItemStatus, StageConfig } from "@repo/kanban-contract";
 import { CheckIcon, GitPullRequestIcon } from "lucide-react";
+import Link from "next/link";
+import type { ComponentProps } from "react";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import { CardStateBadge } from "./CardStateBadge";
 import type { CycleProgressCell, CycleProgressRow } from "./cycleProgress";
+import { useOpenDetail } from "./useOpenDetail";
 
 type CycleProgressTableProps = {
     rows: CycleProgressRow[];
     stages: readonly Pick<StageConfig, "key" | "column">[];
     boardsDictionary: BoardsDictionary;
+    cardUrl?: (slug: string) => string;
 };
 
-const ITEM_STATUS_TONE: Record<CycleItemStatus, string> = {
-    pending: "text-muted-foreground",
-    running: "text-signal",
-    done: "text-success",
-    waiting_input: "text-warning",
-    failed: "text-destructive",
-    skipped: "text-muted-foreground",
-    stopped: "text-muted-foreground",
+const ITEM_STATUS_VARIANT: Record<
+    CycleItemStatus,
+    ComponentProps<typeof Badge>["variant"]
+> = {
+    pending: "neutral",
+    running: "info",
+    done: "success",
+    waiting_input: "warning",
+    failed: "destructive",
+    skipped: "neutral",
+    stopped: "neutral",
 };
 
 function ProgressCell({
@@ -82,7 +89,9 @@ export function CycleProgressTable({
     rows,
     stages,
     boardsDictionary,
+    cardUrl,
 }: CycleProgressTableProps) {
+    const { onDetailClick } = useOpenDetail();
     const progressCopy = boardsDictionary.cycles.detail.progress;
     const itemStatus = boardsDictionary.cycles.itemStatus;
 
@@ -123,16 +132,34 @@ export function CycleProgressTable({
                                         <span className="text-muted-foreground tabular-nums">
                                             {row.position}.
                                         </span>{" "}
-                                        {row.title}
-                                    </span>
-                                    <span
-                                        className={cn(
-                                            "text-xs",
-                                            ITEM_STATUS_TONE[row.status]
+                                        {cardUrl ? (
+                                            <Link
+                                                className="rounded-xs underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                                                href={cardUrl(row.slug)}
+                                                onClick={onDetailClick(
+                                                    {
+                                                        kind: "card",
+                                                        slug: row.slug,
+                                                    },
+                                                    cardUrl(row.slug)
+                                                )}
+                                            >
+                                                {row.title}
+                                            </Link>
+                                        ) : (
+                                            row.title
                                         )}
+                                    </span>
+                                    <Badge
+                                        className="mt-1"
+                                        dot
+                                        pulse={row.status === "running"}
+                                        variant={
+                                            ITEM_STATUS_VARIANT[row.status]
+                                        }
                                     >
                                         {itemStatus[row.status]}
-                                    </span>
+                                    </Badge>
                                 </th>
                                 {row.cells.map((cell, index) => (
                                     <td

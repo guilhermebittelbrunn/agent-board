@@ -6,6 +6,7 @@ export const commonRoutesTranslations = {
                 create: "Novo board",
                 settings: "Configuração",
                 members: "Membros",
+                activity: "Atividade",
                 credentials: "Minhas credenciais",
                 board: "Quadro",
                 card: "Card",
@@ -16,6 +17,7 @@ export const commonRoutesTranslations = {
                 discovery: "Descoberta",
             },
         },
+        help: "Ajuda",
         serviceUnavailable: "Serviço indisponível",
     },
 };

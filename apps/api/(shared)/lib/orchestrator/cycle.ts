@@ -12,7 +12,7 @@ import type { BoardDTO } from "@repo/sdk/src/types";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import { logEvent } from "@repo/shared/utils/helpers/log";
 import { notifyCycleFinished } from "@/(shared)/lib/board-notifications";
-import { isRunnerOnline } from "@/(shared)/lib/runner/runner-claim";
+import { isRunnerAvailable } from "@/(shared)/lib/runner/runner-claim";
 import type { CardRecord } from "@/(shared)/mappers/card.mapper";
 import type {
     CycleItemRecord,
@@ -31,7 +31,7 @@ export type CreateCycleOutcome =
     | OrchestratorRefusal
     | { ok: true; cycle: CycleRecord };
 
-const MIN_RUNNERS_FOR_TWO = 2;
+const MIN_SLOTS_FOR_TWO = 2;
 
 const refuse = (code: string, status: number): OrchestratorRefusal => ({
     ok: false,
@@ -48,15 +48,17 @@ const isCycleCandidate = (card: CardRecord | undefined): card is CardRecord =>
     card.activeRunId === null &&
     card.cycleId === null;
 
-async function onlineRunnerCount(userId: string, now: Date): Promise<number> {
+async function onlineSlotCount(userId: string, now: Date): Promise<number> {
     const runners = await runnerRepository.listByUser(userId);
-    return runners.filter((runner) => isRunnerOnline(runner, now)).length;
+    return runners
+        .filter((runner) => isRunnerAvailable(runner, now))
+        .reduce((total, runner) => total + runner.slots, 0);
 }
 
 /**
  * Checks what a cycle needs before storing it: the cards, an executor for the first stage
- * for whoever starts it, and two online runners for two specs at once. The test executor of
- * the emulator takes any number of runs, so it skips the runner count.
+ * for whoever starts it, and two online runner slots for two specs at once. The test executor of
+ * the emulator takes any number of runs, so it skips the slot count.
  */
 async function checkCycle(
     board: Board,
@@ -94,9 +96,9 @@ async function checkCycle(
               );
     }
     if (
-        input.options.concurrency === MIN_RUNNERS_FOR_TWO &&
+        input.options.concurrency === MIN_SLOTS_FOR_TWO &&
         choice.executor !== "fake" &&
-        (await onlineRunnerCount(by.userId, now)) < MIN_RUNNERS_FOR_TWO
+        (await onlineSlotCount(by.userId, now)) < MIN_SLOTS_FOR_TWO
     ) {
         return refuse("CYCLE_RUNNERS_UNAVAILABLE", HTTP_STATUS.CONFLICT);
     }

@@ -112,7 +112,7 @@ preview. Os dois têm mitigação barata se entrarem desde o MVP.
 |-------|-----------|
 | Tarefas agendadas e Managed Agents estão em preview/beta; a API pode mudar | Cada executor atrás de um adapter; o board não depende de nenhum deles |
 | Agente sem supervisão commita onde não deve | O runner passa a toda sessão, por `--settings`, um hook `PreToolUse` que recusa commit em branch protegida, envio para ela e envio forçado, com a lista `protectedBranches` do `board.yml`; vale também com `--dangerously-skip-permissions` e avisa o card. O mesmo `--settings` fixa `disableAllHooks: false`, então os hooks que o repositório desligou voltam a rodar nessas sessões. O hook lê texto e deixa passar quando falha (alias, `sh -c`, arquivo de configuração ilegível), por isso o ruleset no GitHub continua sendo a proteção do lado do servidor. Além disso, nunca merge automático e limite de turnos por etapa |
-| Injeção de prompt via spec, comentário de PR ou ClickUp | Conteúdo do card tratado como dado; o disparo leva só campos esperados (card, slug, etapa); as tarefas agendadas já marcam o texto do disparo como não confiável |
+| Injeção de prompt via spec, comentário de PR ou ClickUp | Conteúdo do card tratado como dado; o disparo leva só campos esperados (card, slug, etapa); as tarefas agendadas já marcam o texto do disparo como não confiável; no runner local, a ferramenta Read nunca lê a pasta de credenciais do runner nem `~/.ssh`, e um board pode ligar o sandbox do Claude Code (`sandbox` no `board.yml`), que limita a escrita dos comandos ao worktree e a rede a uma lista de domínios |
 | Loop review ↔ develop queimando tokens | No máximo duas voltas; na terceira o card para em *aguardando você*; limite de turnos por etapa |
 | Cards em paralelo conflitando (i18n, lockfile) | Limite WIP por coluna e rebase antes do review |
 | Nuvem diferente da máquina local (emulador, browser) | Script de setup do ambiente; validação visual pesada no runner local |
@@ -138,6 +138,7 @@ preview. Os dois têm mitigação barata se entrarem desde o MVP.
 | Com que credencial a etapa roda | A de quem disparou; API key do board como fallback (fase 4) |
 | Merge da PR | Nunca automático: o board mergeia só quando alguém com papel `operator` ou acima clica em "Fazer merge" e confirma. Exige PR fora do rascunho, sem conflito, com checks passando e a cabeça que a pessoa viu; o método vem de `pullRequest.mergeMethod` (padrão `merge`) |
 | Conflito da PR | Um agente resolve a pedido (`onConflict`, gatilho `pr_conflict`, comando `/resolve-conflicts`), com merge da base na branch do card e sem rebase. O "Atualizar com a base" sem conflito é só a chamada `update-branch` do GitHub, sem agente |
+| CI vermelho da PR | Com `onChecksFailed` na etapa de PR, um agente corrige sozinho (gatilho `pr_checks`, comando `/fix-checks`), uma vez por commit e até `maxCheckFixRunsPerPr` vezes por PR; depois o card espera uma pessoa. Sem merge automático |
 | Executores no MVP | Runner local (Agent SDK) primeiro; nuvem (tarefas agendadas com gatilho de API) na fase 2 |
 
 ## Em aberto

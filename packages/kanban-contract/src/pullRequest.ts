@@ -1,4 +1,5 @@
 import type { CardLane } from "./boardLanes";
+import type { CardState } from "./cardState";
 import type { RunPerson } from "./run";
 
 export const PULL_REQUEST_STATES = ["open", "merged", "closed"] as const;
@@ -80,6 +81,14 @@ export type CardPullRequest = {
     conflictAttemptSha?: string | null;
     /** When the board ran the conflict command by itself, for its daily limit. */
     conflictRunsAt?: string[];
+    /** The head the board last ran the checks command on; one attempt per head. */
+    checksAttemptSha?: string | null;
+    /** Automatic checks runs since a person last pushed. */
+    checksAttempts?: number;
+    /** When the board started the checks command, for its daily limit. */
+    checksRunsAt?: string[];
+    /** The head on which the board stopped trying and handed the card to a person. */
+    checksEscalatedSha?: string | null;
 };
 
 /** A GitHub webhook already reduced to what changes on the card. */
@@ -275,6 +284,111 @@ const AUTO_CONFLICT_WINDOW_MS = 86_400_000;
 export function pruneConflictRuns(runsAt: string[], now: Date): string[] {
     const since = now.getTime() - AUTO_CONFLICT_WINDOW_MS;
     return runsAt.filter((at) => Date.parse(at) > since);
+}
+
+export const MAX_AUTO_CHECK_FIX_RUNS_PER_DAY = 10;
+const FIXABLE_CONCLUSIONS = new Set([
+    "failure",
+    "timed_out",
+    "startup_failure",
+]);
+const UNFINISHED_CHECK = "in_progress";
+
+function headChecks(
+    checks: PullRequestCheck[],
+    headSha: string | null
+): PullRequestCheck[] {
+    return headSha === null
+        ? checks
+        : checks.filter((check) => check.headSha === headSha);
+}
+
+/** Suites of the current head that ended in a failure an agent can work on. */
+export function failedChecks(
+    checks: PullRequestCheck[],
+    headSha: string | null
+): PullRequestCheck[] {
+    return headChecks(checks, headSha).filter((check) =>
+        FIXABLE_CONCLUSIONS.has(check.conclusion)
+    );
+}
+
+/** Every suite of the current head has ended, and there is at least one. */
+export function checksSettled(
+    checks: PullRequestCheck[],
+    headSha: string | null
+): boolean {
+    const current = headChecks(checks, headSha);
+    return (
+        current.length > 0 &&
+        current.every((check) => check.conclusion !== UNFINISHED_CHECK)
+    );
+}
+
+export type AutoChecksDecision =
+    | { kind: "run"; headSha: string; failed: PullRequestCheck[] }
+    | { kind: "escalate"; headSha: string; failed: PullRequestCheck[] };
+
+/**
+ * What the board does by itself when the checks of the head have failed, or `null` for nothing.
+ * Each head gets one attempt; past `maxAttempts` since a person last pushed, or past the daily
+ * fuse, the card goes to a person instead of running again.
+ */
+export function autoChecksDecision(input: {
+    pullRequest: CardPullRequest | null;
+    activeRunId: string | null;
+    command: string | undefined;
+    maxAttempts: number;
+    now: Date;
+}): AutoChecksDecision | null {
+    const { pullRequest } = input;
+    if (
+        input.command === undefined ||
+        input.maxAttempts <= 0 ||
+        pullRequest === null ||
+        pullRequest.state !== "open" ||
+        pullRequest.headSha === null ||
+        input.activeRunId !== null ||
+        pullRequest.mergeability === "conflict" ||
+        pullRequest.headSha === (pullRequest.checksAttemptSha ?? null) ||
+        pullRequest.headSha === (pullRequest.checksEscalatedSha ?? null) ||
+        !checksSettled(pullRequest.checks, pullRequest.headSha)
+    ) {
+        return null;
+    }
+    const failed = failedChecks(pullRequest.checks, pullRequest.headSha);
+    if (failed.length === 0) {
+        return null;
+    }
+    const exhausted =
+        (pullRequest.checksAttempts ?? 0) >= input.maxAttempts ||
+        pruneConflictRuns(pullRequest.checksRunsAt ?? [], input.now).length >=
+            MAX_AUTO_CHECK_FIX_RUNS_PER_DAY;
+    return {
+        kind: exhausted ? "escalate" : "run",
+        headSha: pullRequest.headSha,
+        failed,
+    };
+}
+
+/** What a push by a person changes: the attempts start over and an escalated card is released. */
+export function personPushPatch(card: {
+    state: CardState;
+    pendingAsk: unknown;
+    pullRequest: CardPullRequest;
+    previousHeadSha: string | null;
+}): { pullRequest: CardPullRequest; state?: "idle" } {
+    const { pullRequest } = card;
+    const escalated =
+        card.state === "waiting_input" &&
+        card.pendingAsk === null &&
+        card.previousHeadSha !== null &&
+        pullRequest.checksEscalatedSha === card.previousHeadSha &&
+        pullRequest.headSha !== card.previousHeadSha;
+    return {
+        pullRequest: { ...pullRequest, checksAttempts: 0 },
+        ...(escalated ? { state: "idle" as const } : {}),
+    };
 }
 
 export function canRunPrComment(

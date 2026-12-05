@@ -21,10 +21,26 @@ import {
     removeCredential,
     saveCredential,
 } from "./credentials.ts";
+import {
+    BLOCKED_NOTICE,
+    blocksWork,
+    checkHealth,
+    createHealthMonitor,
+    describeHealth,
+} from "./health.ts";
 import { createInterruptHandler } from "./interrupt.ts";
 import { sweepLeftoverRuns } from "./leftovers.ts";
 import { acquireRunnerLock, runnerHolder } from "./lock.ts";
-import { IDLE_AFTER_MS, IDLE_POLL_MS, POLL_MS, pollForWork } from "./poll.ts";
+import {
+    BYTES_PER_GIB,
+    DEFAULT_SLOTS,
+    IDLE_AFTER_MS,
+    IDLE_POLL_MS,
+    MAX_SLOTS,
+    MIN_FREE_DISK_GIB,
+    POLL_MS,
+    pollForWork,
+} from "./poll.ts";
 import type { AgentCommand } from "./run-job.ts";
 import { reportLeftovers } from "./run-job.ts";
 import {
@@ -53,10 +69,16 @@ export type StartOptions = {
     /** Only runners registered against this API; one machine may serve production and a local board. */
     apiUrl: string | null;
     pollIntervalMs: number;
+    /** Below this much free space, the runner claims nothing; `0` turns the check off. */
+    minFreeDiskBytes: number;
     repoBase: string;
     keepWorktrees: boolean;
     agent: AgentCommand;
+    /** False under `--agent-command`, where a stub stands in for Claude and there is no login to check. */
+    agentIsClaude: boolean;
     permissions: AgentPermissions;
+    /** How many stages this process runs at once. */
+    slots: number;
 };
 
 export type RegisterOptions = {
@@ -70,6 +92,8 @@ export type RegisterOptions = {
 
 export type ListOptions = { command: "list"; home: string };
 
+export type DoctorOptions = { command: "doctor" };
+
 export const SERVICE_ACTIONS = ["install", "uninstall", "status"] as const;
 
 export type ServiceOptions = {
@@ -78,12 +102,15 @@ export type ServiceOptions = {
     home: string;
     /** Id, id prefix or name; required for install and uninstall when the machine has several runners. */
     runner: string | null;
+    /** Only `install` writes it into the service. */
+    slots: number;
 };
 
 export type ParsedArgs =
     | StartOptions
     | RegisterOptions
     | ListOptions
+    | DoctorOptions
     | ServiceOptions
     | { command: "version" }
     | { command: "error"; message: string };
@@ -100,18 +127,33 @@ const DEFAULT_POLL_SECONDS = POLL_MS / MS_PER_SECOND;
 const DEFAULT_REPO_BASE = "https://github.com";
 const SKIP_PERMISSIONS_FLAG = "--dangerously-skip-permissions";
 
+const slotsError = `--slots precisa ser um número inteiro de 1 a ${MAX_SLOTS}`;
+
+function parseSlots(flags: Flags): number | null {
+    const raw = flags.text("--slots");
+    if (raw === undefined) {
+        return DEFAULT_SLOTS;
+    }
+    const slots = Number(raw);
+    return Number.isInteger(slots) && slots >= 1 && slots <= MAX_SLOTS
+        ? slots
+        : null;
+}
+
 export const USAGE = [
     "uso:",
     "  agent-board-runner register <código> [--api <url>] [--name <nome>] [--home <dir>]",
     "  agent-board-runner start [--runner <id|nome>] [--api <url>] [--home <dir>] [--poll-interval <s>]",
-    `                           [--repo-base <url>] [--keep-worktrees] [${SKIP_PERMISSIONS_FLAG}]`,
+    `                           [--min-free-disk <GiB>] [--repo-base <url>] [--keep-worktrees] [${SKIP_PERMISSIONS_FLAG}]`,
     "                           [--agent-command <cmd>]",
     "  agent-board-runner list [--home <dir>]",
-    "  agent-board-runner service install|uninstall|status [--runner <id|nome>] [--home <dir>]",
+    `  agent-board-runner service install|uninstall|status [--runner <id|nome>] [--home <dir>] [--slots <1-${MAX_SLOTS}>]`,
+    "  agent-board-runner doctor",
     "  agent-board-runner version",
     "",
-    "Cada register adiciona um runner nesta máquina; cada start, num terminal novo, roda o próximo livre.",
+    "Cada register adiciona um runner nesta máquina. Para rodar etapas ao mesmo tempo, use start --slots <n> ou inicie runners separados, cada um num terminal novo.",
     "service install deixa um runner rodando como serviço do sistema (launchd no macOS, systemd no Linux).",
+    "doctor confere Claude Code, login, git, gh e Node nesta máquina.",
 ].join("\n");
 
 const error = (message: string): ParsedArgs => ({ command: "error", message });
@@ -175,6 +217,16 @@ function parseStart(flags: Flags, home: string, cwd: string): ParsedArgs {
     if (!(Number.isFinite(seconds) && seconds >= 1)) {
         return error("--poll-interval precisa ser um número de segundos >= 1");
     }
+    const minFreeGib = Number(
+        flags.text("--min-free-disk") ?? MIN_FREE_DISK_GIB
+    );
+    if (!(Number.isFinite(minFreeGib) && minFreeGib >= 0)) {
+        return error("--min-free-disk precisa ser um número de GiB >= 0");
+    }
+    const slots = parseSlots(flags);
+    if (slots === null) {
+        return error(slotsError);
+    }
     const repoBase = flags.text("--repo-base") ?? DEFAULT_REPO_BASE;
     const agentCommand = flags.text("--agent-command");
     if (agentCommand !== undefined && !repoBase.startsWith("file://")) {
@@ -190,12 +242,39 @@ function parseStart(flags: Flags, home: string, cwd: string): ParsedArgs {
         runner: flags.text("--runner") ?? null,
         apiUrl: flags.text("--api") ?? null,
         pollIntervalMs: seconds * MS_PER_SECOND,
+        minFreeDiskBytes: minFreeGib * BYTES_PER_GIB,
         repoBase,
         keepWorktrees: flags.has("--keep-worktrees"),
         agent: { command: agentBin, args: agentArgs },
+        agentIsClaude: agentCommand === undefined,
         permissions: flags.has(SKIP_PERMISSIONS_FLAG)
             ? { mode: "skip" }
             : { mode: "acceptEdits", allow: [] },
+        slots,
+    };
+}
+
+function parseService(
+    flags: Flags,
+    actionName: string | undefined,
+    home: string
+): ParsedArgs {
+    const action = SERVICE_ACTIONS.find((known) => known === actionName);
+    if (action === undefined) {
+        return error(
+            "use service install, service uninstall ou service status"
+        );
+    }
+    const slots = parseSlots(flags);
+    if (slots === null) {
+        return error(slotsError);
+    }
+    return {
+        command: "service",
+        action,
+        home,
+        runner: flags.text("--runner") ?? null,
+        slots,
     };
 }
 
@@ -214,19 +293,11 @@ export function parseArgs(
     if (command === "list") {
         return { command: "list", home };
     }
+    if (command === "doctor") {
+        return { command: "doctor" };
+    }
     if (command === "service") {
-        const action = SERVICE_ACTIONS.find((known) => known === positional[0]);
-        if (action === undefined) {
-            return error(
-                "use service install, service uninstall ou service status"
-            );
-        }
-        return {
-            command: "service",
-            action,
-            home,
-            runner: flags.text("--runner") ?? null,
-        };
+        return parseService(flags, positional[0], home);
     }
     if (command === "version" || command === "--version") {
         return { command: "version" };
@@ -360,12 +431,20 @@ async function start(options: StartOptions): Promise<number> {
     }
     const log = createSay(config.runnerId);
     const runner = { name: config.name, id: config.runnerId };
-    const api = createRunnerApi(
-        config.apiUrl,
-        config.token,
-        fetch,
-        runnerVersion()
-    );
+    const monitor = createHealthMonitor({
+        check: () =>
+            checkHealth(
+                healthDeps(),
+                options.agentIsClaude ? options.agent.command : null
+            ),
+        now: Date.now,
+        log,
+    });
+    const api = createRunnerApi(config.apiUrl, config.token, fetch, {
+        version: runnerVersion(),
+        health: monitor.current,
+        slots: options.slots,
+    });
     if (options.permissions.mode === "skip") {
         process.stderr.write(
             [
@@ -379,6 +458,7 @@ async function start(options: StartOptions): Promise<number> {
     }
     log(`${describeRunner(config)} · pasta ${options.home}`);
     log(`versão ${runnerVersion()}`);
+    await monitor.refreshIfDue();
     await reportLeftovers(await sweepLeftoverRuns(runnerPaths(options.home)), {
         api,
         runner,
@@ -388,7 +468,7 @@ async function start(options: StartOptions): Promise<number> {
     const onInterrupt = createInterruptHandler({
         onFirst: () => {
             log(
-                "encerrando; uma etapa em andamento vai ser reportada como interrompida (Ctrl+C de novo sai na hora)"
+                "encerrando; as etapas em andamento vão ser reportadas como interrompidas (Ctrl+C de novo sai na hora)"
             );
             controller.abort();
         },
@@ -402,7 +482,7 @@ async function start(options: StartOptions): Promise<number> {
     // the agent, in its own process group, outlives the runner holding the run's token.
     process.on("SIGTERM", onInterrupt);
     log(
-        `buscando trabalho em ${config.apiUrl} a cada ${options.pollIntervalMs / MS_PER_SECOND} s (${IDLE_POLL_MS / MS_PER_SECOND} s depois de ${IDLE_AFTER_MS / MS_PER_SECOND / SECONDS_PER_MINUTE} min sem trabalho)`
+        `buscando trabalho em ${config.apiUrl} com ${options.slots} ${options.slots === 1 ? "vaga" : "vagas"} a cada ${options.pollIntervalMs / MS_PER_SECOND} s (${IDLE_POLL_MS / MS_PER_SECOND} s depois de ${IDLE_AFTER_MS / MS_PER_SECOND / SECONDS_PER_MINUTE} min sem trabalho)`
     );
     const end = await pollForWork({
         apiUrl: config.apiUrl,
@@ -413,8 +493,11 @@ async function start(options: StartOptions): Promise<number> {
         permissions: options.permissions,
         keepWorktrees: options.keepWorktrees,
         api,
+        health: monitor,
         log,
         pollIntervalMs: options.pollIntervalMs,
+        slots: options.slots,
+        minFreeDiskBytes: options.minFreeDiskBytes,
         signal: controller.signal,
     });
     if (end.reason === "refused" && end.code === "RUNNER_REVOKED") {
@@ -444,12 +527,16 @@ const SERVICE_PICK_REFUSAL: Record<
 
 const SERVICE_FILE_MODE = 0o644;
 
-function execQuietly(file: string, args: string[]): Promise<ExecResult> {
+function execQuietly(
+    file: string,
+    args: string[],
+    timeoutMs?: number
+): Promise<ExecResult> {
     return new Promise((resolve) => {
         execFile(
             file,
             args,
-            { encoding: "utf8" },
+            { encoding: "utf8", timeout: timeoutMs },
             (failure, stdout, stderr) => {
                 const exitCode =
                     typeof failure?.code === "number" ? failure.code : 1;
@@ -461,6 +548,28 @@ function execQuietly(file: string, args: string[]): Promise<ExecResult> {
             }
         );
     });
+}
+
+const healthDeps = () => ({
+    exec: execQuietly,
+    nodeVersion: process.version,
+    now: Date.now,
+});
+
+async function doctor(): Promise<number> {
+    const health = await checkHealth(healthDeps(), "claude");
+    const now = Date.now();
+    for (const line of describeHealth(health, now)) {
+        say(line);
+    }
+    const blocked = blocksWork(health, now);
+    if (blocked) {
+        say(BLOCKED_NOTICE);
+    }
+    say(
+        "o serviço usa o PATH gravado no service install; a tela Minhas credenciais mostra o que o runner em execução enxerga"
+    );
+    return blocked ? 1 : 0;
 }
 
 function systemServiceDeps(home: string): ServiceDeps {
@@ -597,6 +706,7 @@ async function service(options: ServiceOptions): Promise<number> {
                 nodePath: process.execPath,
                 cliPath: path.join(import.meta.dirname, "cli.ts"),
                 pathEnv: process.env.PATH ?? "/usr/bin:/bin",
+                slots: options.slots,
             },
             deps
         )
@@ -618,6 +728,9 @@ export function main(argv: string[]): Promise<number> {
     }
     if (parsed.command === "service") {
         return service(parsed);
+    }
+    if (parsed.command === "doctor") {
+        return doctor();
     }
     return parsed.command === "list" ? list(parsed) : start(parsed);
 }

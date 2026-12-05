@@ -25,6 +25,7 @@ import {
     it,
 } from "vitest";
 import { parseArgs } from "../src/cli.ts";
+import { MAX_SLOTS } from "../src/poll.ts";
 
 const EXIT_USAGE = 2;
 const HTTP_UNAUTHORIZED = 401;
@@ -50,6 +51,62 @@ describe("parseArgs and --permission-mode", () => {
     });
 });
 
+describe("parseArgs for doctor", () => {
+    it("reads the command without flags", () => {
+        expect(parseArgs(["doctor"], {}, "/w")).toEqual({ command: "doctor" });
+    });
+
+    it("marks a start with --agent-command as not using Claude", () => {
+        expect(
+            parseArgs(
+                [
+                    "start",
+                    "--repo-base",
+                    "file:///r",
+                    "--agent-command",
+                    "node stub.mjs",
+                ],
+                {},
+                "/w"
+            )
+        ).toMatchObject({ command: "start", agentIsClaude: false });
+        expect(parseArgs(["start"], {}, "/w")).toMatchObject({
+            agentIsClaude: true,
+        });
+    });
+});
+
+describe("parseArgs with --slots", () => {
+    it("runs one slot without the option", () => {
+        expect(parseArgs(["start"], {}, "/w")).toMatchObject({ slots: 1 });
+    });
+
+    it.each([1, 2, MAX_SLOTS])("accepts --slots %s on start", (slots) => {
+        expect(
+            parseArgs(["start", "--slots", String(slots)], {}, "/w")
+        ).toMatchObject({ command: "start", slots });
+    });
+
+    it.each(["0", "5", "2.5", "x", ""])(
+        "refuses --slots %j on start with the usage message",
+        (slots) => {
+            expect(parseArgs(["start", "--slots", slots], {}, "/w")).toEqual({
+                command: "error",
+                message: "--slots precisa ser um número inteiro de 1 a 4",
+            });
+        }
+    );
+
+    it("carries --slots on service install and refuses a bad one", () => {
+        expect(
+            parseArgs(["service", "install", "--slots", "2"], {}, "/w")
+        ).toMatchObject({ command: "service", action: "install", slots: 2 });
+        expect(
+            parseArgs(["service", "install", "--slots", "9"], {}, "/w")
+        ).toMatchObject({ command: "error" });
+    });
+});
+
 describe("parseArgs for service", () => {
     it.each(["install", "uninstall", "status"] as const)(
         "reads service %s with --runner and --home",
@@ -65,6 +122,7 @@ describe("parseArgs for service", () => {
                 action,
                 runner: "abc",
                 home: path.resolve("/w", "h"),
+                slots: 1,
             });
         }
     );
@@ -374,6 +432,8 @@ describe("start against a board that refuses the runner's token", () => {
                     "start",
                     "--home",
                     home,
+                    "--min-free-disk",
+                    "0",
                 ],
                 { env: { PATH: process.env.PATH ?? "" } }
             );
@@ -451,6 +511,8 @@ describe("start stopped by the service manager", () => {
                 "start",
                 "--home",
                 home,
+                "--min-free-disk",
+                "0",
             ],
             { env: { PATH: process.env.PATH ?? "" } }
         );
