@@ -1,0 +1,26 @@
+---
+slug: runner-repo-deny-rules
+title: Sessões do runner respeitam as regras deny do repositório
+task: -
+spec: runner-repo-deny-rules
+branch: feat/runner-repo-deny-rules
+epic: -
+updated: 2026-12-04 21:04
+---
+
+# Pipeline: sessões do runner respeitam as regras deny do repositório
+
+| etapa   | status  | quando           | artefato        | resumo (1 linha) |
+|---------|---------|------------------|-----------------|------------------|
+| analyze | done    | 2026-12-04 21:04 | analyze/plan.md | `readDenyList` lê `permissions.deny`, que entra no `--disallowedTools` em toda etapa e nos dois modos; regra nas duas listas sai do `--allowedTools`; log com a contagem; medição com `claude` real (M1 a M5) encomendada ao `/test` |
+| develop | pending | -                | -               | - |
+| review  | pending | -                | -               | - |
+| test    | pending | -                | -               | - |
+| observe | pending | -                | -               | - (opcional) |
+
+## Notas
+
+- Análise feita em modo board dentro de um ciclo, sem perguntas; as decisões estão na seção "Decisões tomadas sem
+  você" do plano.
+- Pela documentação do Claude Code, o `deny` do `.claude/settings.json` não espera a confiança no workspace. A medição
+  M1/M2 do `/test` confirma ou derruba isso; a cópia do runner fica de qualquer jeito (ver plano, pergunta 3).
