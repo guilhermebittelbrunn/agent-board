@@ -1,7 +1,7 @@
 ---
 id: runner-repo-deny-rules
 title: Sessões do runner respeitam as regras deny do repositório
-status: proposed
+status: in-progress
 value: médio
 effort: P
 audience: confianca
@@ -9,8 +9,8 @@ phase: 2
 area: [apps/runner]
 depends_on: []
 contends_on: [apps/runner/src/session.ts]
-feature: null
-updated: 2026-12-02
+feature: runner-repo-deny-rules
+updated: 2026-12-04
 ---
 
 # Sessões do runner respeitam as regras deny do repositório
@@ -18,8 +18,8 @@ updated: 2026-12-02
 > **Resumo**
 > - **O quê:** o runner passa as regras `permissions.deny` do repositório para a sessão do agente, como já faz com `allow`.
 > - **Por quê:** um bloqueio escrito pelo dono do repositório (ler `.env`, rodar `rm -rf`, publicar pacote) pode não valer quando a etapa roda pelo board.
-> - **Status:** `proposed` · valor médio · esforço P · confianca
-> - **Próximo passo:** aguardando triagem
+> - **Status:** `in-progress` · valor médio · esforço P · confianca
+> - **Próximo passo:** `/develop runner-repo-deny-rules` (plano em `docs/features/runner-repo-deny-rules/analyze/plan.md`)
 
 ## Problema
 
