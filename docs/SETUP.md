@@ -254,6 +254,23 @@ do achado (o campo `Fingerprint` da saída com `--verbose`) num `.gitleaksignore
 sem configuração. Um segredo de verdade não se resolve assim: revogue a chave no provedor e reescreva a
 branch antes do merge.
 
+#### Nas sessões do runner
+
+O runner local usa o mesmo Gitleaks antes de o agente commitar. O hook `PreToolUse` que já recusa commit em
+branch protegida roda a varredura quando o comando é um `git commit` (o que vai entrar no commit, incluindo o
+`git add` e o `-a` da mesma linha) ou um `git push` (os commits que nenhuma ref remota alcança ainda). Com
+achado, o comando é recusado: o agente recebe arquivo, linha, regra e fingerprint, nunca o valor, e o card
+recebe um aviso com a mesma informação. O falso positivo se resolve como acima, com `gitleaks:allow` na linha ou
+a fingerprint num `.gitleaksignore`.
+
+O Gitleaks é pré-requisito da máquina que roda o runner (`brew install gitleaks` no macOS; no Linux, o binário do
+release com o SHA-256 conferido, como no job `secrets`); o runner não o instala. Sem ele no `PATH`, ou com um
+Gitleaks sem o subcomando `git`, a etapa segue sem varredura e a nota de início do card diz isso. Se a varredura
+falha ou passa de 40 s num commit, o commit passa e o card recebe um aviso. Para desligar, `secretScan.enabled:
+false` no `board.yml`. O hook lê o texto do comando: alias, `sh -c` e script que chama git escapam, e o job
+`secrets` do CI só vigia este repositório. A push protection do GitHub (Settings, Code security) completa a
+defesa do lado do servidor nos repositórios importados.
+
 ### Auditoria de dependências
 
 O job `audit` roda `pnpm audit --prod --audit-level=high`, que lê o `pnpm-lock.yaml` e não instala nada.
