@@ -98,6 +98,18 @@ const checkSuitesSchema = z.object({
     ),
 });
 
+const commitStatusSchema = z.object({
+    sha: z.string(),
+    statuses: z.array(
+        z.object({
+            context: z.string(),
+            state: z.string(),
+            description: z.string().nullish(),
+            updated_at: z.string().nullish(),
+        })
+    ),
+});
+
 const graphqlSchema = z.object({
     errors: z.array(z.object({ type: z.string().nullish() })).nullish(),
 });
@@ -510,6 +522,24 @@ export function createGithubRestClient(
                     headSha: suite.head_sha,
                     at: suite.updated_at ?? new Date(now()).toISOString(),
                 }));
+        },
+
+        async listCommitStatuses(repo, sha) {
+            const response = await send(
+                `${GITHUB_API_ORIGIN}${repositoryPath(repo)}/commits/${encodeURIComponent(sha)}/status`,
+                await installationAuth(repo.installationId)
+            );
+            if (!response.ok) {
+                throw classify(response);
+            }
+            const body = await readJson(response, commitStatusSchema);
+            return body.statuses.map((status) => ({
+                context: status.context,
+                state: status.state,
+                description: status.description ?? null,
+                headSha: body.sha,
+                at: status.updated_at ?? new Date(now()).toISOString(),
+            }));
         },
 
         async markReadyForReview(repo, nodeId) {

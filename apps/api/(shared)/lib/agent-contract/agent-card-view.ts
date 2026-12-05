@@ -174,12 +174,23 @@ export async function buildAgentCardView(input: {
                       failedChecks: failedChecks(
                           card.pullRequest.checks,
                           card.pullRequest.headSha
-                      ).map(({ app, name, conclusion, headSha }) => ({
-                          app,
-                          name,
-                          conclusion,
-                          headSha,
-                      })),
+                      ).map(
+                          ({
+                              app,
+                              name,
+                              conclusion,
+                              headSha,
+                              source,
+                              description,
+                          }) => ({
+                              app,
+                              name,
+                              conclusion,
+                              headSha,
+                              source: source ?? "suite",
+                              description: description ?? null,
+                          })
+                      ),
                   },
     };
 }

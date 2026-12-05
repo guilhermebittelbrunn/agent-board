@@ -21,6 +21,7 @@ import type { CardRecord } from "@/(shared)/mappers/card.mapper";
 import { cardRepository } from "@/(shared)/repositories/card.repository";
 import type { ConflictBoard } from "./pull-request-conflict";
 import { appendBoardUpdate, pullRequestEventText } from "./pull-request-events";
+import { listHeadChecks } from "./pull-request-head-checks";
 
 type Failed = AutoChecksDecision["failed"];
 
@@ -37,7 +38,8 @@ async function readHeadChecks(
         return null;
     }
     try {
-        const suites = await client.listCheckSuites(
+        const checks = await listHeadChecks(
+            client,
             {
                 installationId: board.repository.installationId,
                 owner: board.repository.owner,
@@ -45,7 +47,7 @@ async function readHeadChecks(
             },
             headSha
         );
-        return suites.slice(-MAX_PULL_REQUEST_CHECKS);
+        return checks.slice(-MAX_PULL_REQUEST_CHECKS);
     } catch (error) {
         if (!(error instanceof GithubApiError)) {
             throw error;

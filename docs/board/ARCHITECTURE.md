@@ -76,11 +76,12 @@ no card, movendo a revisão do board, quando algo que a tela mostra mudou. O fec
 resolução de conflitos dispara o `onConflict` com `trigger: pr_conflict`, sem abrir PR e sem contar no limite
 do `/mediate`.
 
-O `onChecksFailed` (gatilho `pr_checks`) roda sem clique: o board lê as suítes da cabeça no GitHub quando um
-`check_suite` termina ou o board é lido, e dispara quando todas terminaram e alguma falhou com `failure`,
-`timed_out` ou `startup_failure`. Cada cabeça recebe uma tentativa; a PR tem teto de
+O `onChecksFailed` (gatilho `pr_checks`) roda sem clique: o board lê as suítes e os commit statuses da cabeça no
+GitHub quando um `check_suite` ou um `status` chega ou o board é lido, e dispara quando todos terminaram e algum
+falhou com `failure`, `timed_out` ou `startup_failure` (um status `error` conta como `failure`, e um status
+`pending` há mais de 30 minutos deixa de segurar o disparo). Cada cabeça recebe uma tentativa; a PR tem teto de
 `limits.maxCheckFixRunsPerPr` (padrão 2) que zera quando uma pessoa dá push (um `synchronize` sem execução
-ativa no card), e um fusível de 10 disparos em 24 h. Passado o teto, o card vai a `waiting_input` e a linha do
+ativa no card), e um fusível de 10 disparos em 24 h. Se o agente informar que nenhuma falha é corrigível por código (`checksReport` no `complete_stage`), a run não conta no teto da PR, mas conta no fusível diário, e o card vai a `waiting_input`. Passado o teto, o card vai a `waiting_input` e a linha do
 tempo diz quais checks falharam. Conflito e execução ativa têm prioridade, e card em ciclo é ignorado.
 
 Pausa de disparos: com `board.dispatchPause` preenchido, todo gatilho continua criando a run, mas ela fica

@@ -52,6 +52,14 @@ export type GithubCheckSuite = {
     at: string;
 };
 
+export type GithubCommitStatus = {
+    context: string;
+    state: string;
+    description: string | null;
+    headSha: string;
+    at: string;
+};
+
 export type GithubPullRequestInput = {
     head: string;
     base: string;
@@ -96,6 +104,10 @@ export type GithubClient = {
         repo: GithubRepositoryRef,
         sha: string
     ): Promise<GithubCheckSuite[]>;
+    listCommitStatuses(
+        repo: GithubRepositoryRef,
+        sha: string
+    ): Promise<GithubCommitStatus[]>;
     markReadyForReview(
         repo: GithubRepositoryRef,
         nodeId: string

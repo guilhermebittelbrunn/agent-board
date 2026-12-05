@@ -465,6 +465,72 @@ describe("agent tools", () => {
         });
     });
 
+    it("passes the checks report and the run trigger to completeRun", async () => {
+        findWithTokenMock.mockResolvedValue({
+            run: runRecord({ trigger: "pr_checks" }),
+            token: storedToken(),
+        });
+        const checksReport = {
+            pushed: false,
+            unfixable: [
+                {
+                    check: "Vercel – app",
+                    reason: "Limite de builds do plano",
+                    action: "Esperar a renovação da cota",
+                },
+            ],
+        };
+
+        await call("complete_stage", {
+            ...ref,
+            outcome: "needs_input",
+            summary: "### Checks — nada corrigível",
+            checksReport,
+        });
+
+        expect(completeRunMock).toHaveBeenCalledWith(
+            expect.objectContaining({
+                outcome: "needs_input",
+                trigger: "pr_checks",
+                checksReport,
+            })
+        );
+    });
+
+    it.each([
+        [
+            "an item without reason",
+            { pushed: false, unfixable: [{ check: "ci", action: "x" }] },
+        ],
+        [
+            "more than 20 items",
+            {
+                pushed: false,
+                unfixable: Array.from({ length: 21 }, (_, index) => ({
+                    check: `c${index}`,
+                    reason: "r",
+                    action: "a",
+                })),
+            },
+        ],
+    ])(
+        "refuses a checks report with %s, without closing the run",
+        async (_name, checksReport) => {
+            const response = await call("complete_stage", {
+                ...ref,
+                outcome: "needs_input",
+                summary: "### Checks",
+                checksReport,
+            });
+
+            expect(await errorOf(response)).toMatchObject({
+                status: HTTP_STATUS.BAD_REQUEST,
+                code: "VALIDATION_FAILED",
+            });
+            expect(completeRunMock).not.toHaveBeenCalled();
+        }
+    );
+
     it("refuses ask in a cycle run, without writing a question", async () => {
         findWithTokenMock.mockResolvedValue({
             run: runRecord({ cycleId: "cycle1" }),
@@ -830,6 +896,11 @@ describe("get_card", () => {
                     check("success", "sha-2", "lint"),
                     check("failure", "sha-1", "stale"),
                     check("cancelled", "sha-2", "docs"),
+                    {
+                        ...check("failure", "sha-2", "Vercel – app"),
+                        source: "status",
+                        description: "Rate limited",
+                    },
                 ],
             },
         });
@@ -840,7 +911,22 @@ describe("get_card", () => {
 
         expect(view.pullRequest.headSha).toBe("sha-2");
         expect(view.pullRequest.failedChecks).toEqual([
-            { app: "ci", name: "ci", conclusion: "failure", headSha: "sha-2" },
+            {
+                app: "ci",
+                name: "ci",
+                conclusion: "failure",
+                headSha: "sha-2",
+                source: "suite",
+                description: null,
+            },
+            {
+                app: "Vercel – app",
+                name: "Vercel – app",
+                conclusion: "failure",
+                headSha: "sha-2",
+                source: "status",
+                description: "Rate limited",
+            },
         ]);
     });
 

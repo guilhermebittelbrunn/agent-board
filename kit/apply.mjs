@@ -14,7 +14,10 @@ const START_MARKER = "<!-- board-mode:start -->";
 const BOARD_CONFIG = join(".kanban", "board.yml");
 const SETUP_SCRIPT = join(".kanban", "setup.sh");
 const BOARD_MODE_RULE = join(".claude", "rules", "board-mode.md");
-const KIT_COMMANDS = [join(".claude", "commands", "resolve-conflicts.md")];
+const KIT_COMMANDS = [
+    join(".claude", "commands", "resolve-conflicts.md"),
+    join(".claude", "commands", "fix-checks.md"),
+];
 const COMMAND_SECTIONS_DIR = join(KIT_DIR, "commands");
 
 async function exists(path) {

@@ -29,17 +29,27 @@ export const PULL_REQUEST_SYNC_INTERVAL_MS = 60_000;
 export const PULL_REQUEST_SYNC_NOW_FLOOR_MS = 5000;
 export const MAX_PULL_REQUEST_SYNCS_PER_READ = 5;
 
-export const MAX_PULL_REQUEST_CHECKS = 10;
+export const MAX_PULL_REQUEST_CHECKS = 20;
+const STALE_PENDING_STATUS_MINUTES = 30;
+const ONE_MINUTE_MS = 60_000;
+export const STALE_PENDING_STATUS_MS =
+    STALE_PENDING_STATUS_MINUTES * ONE_MINUTE_MS;
 export const MAX_PULL_REQUEST_REVIEWS = 20;
 const ONE_HOUR_MS = 3_600_000;
 
-/** The latest completed check suite of one GitHub App on the pull request. */
+export type PullRequestCheckSource = "suite" | "status";
+
+/** The latest check suite of one GitHub App, or the latest commit status of one context. */
 export type PullRequestCheck = {
     app: string;
     name: string;
     conclusion: string;
     headSha: string;
     at: string;
+    /** Absent reads as `suite`. */
+    source?: PullRequestCheckSource;
+    /** The commit status description; suites have none. */
+    description?: string | null;
 };
 
 /** The latest review of one person. */
@@ -121,6 +131,14 @@ export type PullRequestEvent =
           headSha: string;
           at: string;
       }
+    | {
+          kind: "commit_status";
+          context: string;
+          state: string;
+          description: string | null;
+          headSha: string;
+          at: string;
+      }
     | { kind: "comment"; login: string; at: string };
 
 const SUCCESS_CONCLUSIONS = new Set(["success", "neutral", "skipped"]);
@@ -148,11 +166,40 @@ function withReview(
     return [...others, { ...review, state }].slice(-MAX_PULL_REQUEST_REVIEWS);
 }
 
+const COMMIT_STATUS_CONCLUSION: Record<string, string> = {
+    success: "success",
+    failure: "failure",
+    error: "failure",
+    pending: "in_progress",
+};
+
+/** A commit status read as a check; `error` is a failure and `pending` is unfinished. */
+export function commitStatusCheck(status: {
+    context: string;
+    state: string;
+    description: string | null;
+    headSha: string;
+    at: string;
+}): PullRequestCheck {
+    return {
+        app: status.context,
+        name: status.context,
+        conclusion: COMMIT_STATUS_CONCLUSION[status.state] ?? "in_progress",
+        headSha: status.headSha,
+        at: status.at,
+        source: "status",
+        description: status.description,
+    };
+}
+
+const checkKey = (check: PullRequestCheck) =>
+    `${check.source ?? "suite"}:${check.app}`;
+
 function withCheck(
     checks: PullRequestCheck[],
     check: PullRequestCheck
 ): PullRequestCheck[] {
-    const others = checks.filter((item) => item.app !== check.app);
+    const others = checks.filter((item) => checkKey(item) !== checkKey(check));
     return [...others, check].slice(-MAX_PULL_REQUEST_CHECKS);
 }
 
@@ -222,6 +269,11 @@ export function applyPullRequestEvent(
                     headSha: event.headSha,
                     at: event.at,
                 }),
+            };
+        case "commit_status":
+            return {
+                ...pullRequest,
+                checks: withCheck(pullRequest.checks, commitStatusCheck(event)),
             };
         default:
             return pullRequest;
@@ -313,15 +365,30 @@ export function failedChecks(
     );
 }
 
-/** Every suite of the current head has ended, and there is at least one. */
+function isStalePendingStatus(check: PullRequestCheck, now: Date): boolean {
+    return (
+        check.source === "status" &&
+        now.getTime() - Date.parse(check.at) > STALE_PENDING_STATUS_MS
+    );
+}
+
+/**
+ * Every check of the current head has ended, and there is at least one. A commit status stuck
+ * in pending for over 30 minutes stops holding it back; suites always do.
+ */
 export function checksSettled(
     checks: PullRequestCheck[],
-    headSha: string | null
+    headSha: string | null,
+    now: Date = new Date()
 ): boolean {
     const current = headChecks(checks, headSha);
     return (
         current.length > 0 &&
-        current.every((check) => check.conclusion !== UNFINISHED_CHECK)
+        current.every(
+            (check) =>
+                check.conclusion !== UNFINISHED_CHECK ||
+                isStalePendingStatus(check, now)
+        )
     );
 }
 
@@ -352,7 +419,7 @@ export function autoChecksDecision(input: {
         pullRequest.mergeability === "conflict" ||
         pullRequest.headSha === (pullRequest.checksAttemptSha ?? null) ||
         pullRequest.headSha === (pullRequest.checksEscalatedSha ?? null) ||
-        !checksSettled(pullRequest.checks, pullRequest.headSha)
+        !checksSettled(pullRequest.checks, pullRequest.headSha, input.now)
     ) {
         return null;
     }
@@ -368,6 +435,20 @@ export function autoChecksDecision(input: {
         kind: exhausted ? "escalate" : "run",
         headSha: pullRequest.headSha,
         failed,
+    };
+}
+
+/**
+ * A checks run that found nothing to fix gives its attempt back and marks the head as handed to
+ * a person; the head stays as attempted and the daily fuse still counts the run.
+ */
+export function settleUnfixableChecks(
+    pullRequest: CardPullRequest
+): CardPullRequest {
+    return {
+        ...pullRequest,
+        checksAttempts: Math.max(0, (pullRequest.checksAttempts ?? 0) - 1),
+        checksEscalatedSha: pullRequest.checksAttemptSha ?? pullRequest.headSha,
     };
 }
 
