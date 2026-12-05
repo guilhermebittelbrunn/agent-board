@@ -32,6 +32,7 @@ export async function startDiscovery(input: {
             focus: params.focus,
             context: params.context,
             count: params.count,
+            requestedExecutor: params.requestedExecutor,
             requestedBy: by,
         },
         run: {
@@ -47,6 +48,7 @@ export async function startDiscovery(input: {
             trigger: "discovery",
             triggeredBy: by,
             cycleId: null,
+            requestedExecutor: params.requestedExecutor,
         },
         now: input.now ?? new Date(),
     });

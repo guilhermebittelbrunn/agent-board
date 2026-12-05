@@ -1,11 +1,19 @@
+import { isEmulated } from "@repo/auth/emulator";
 import {
     type BoardConfig,
+    type RequestedExecutor,
     type RunnerKind,
+    SPEC_STAGE_KEY,
     type StageExecutorChoice,
     type StageExecutorKind,
+    stageExecutorOptions,
     stageRunnersOf,
 } from "@repo/kanban-contract";
-import { isRunnerAvailable } from "@/(shared)/lib/runner/runner-claim";
+import type { BoardExecutorOptionsDTO } from "@repo/sdk/src/types";
+import {
+    isRunnerAvailable,
+    runnersAllBusy,
+} from "@/(shared)/lib/runner/runner-claim";
 import type { RunRecord } from "@/(shared)/mappers/run.mapper";
 import { credentialRepository } from "@/(shared)/repositories/credential.repository";
 import { runnerRepository } from "@/(shared)/repositories/runner.repository";
@@ -13,7 +21,11 @@ import { cloudSettings } from "./cloud-config";
 import { chooseStageExecutorMode } from "./executor-mode";
 
 type StageRunners = { runners: readonly RunnerKind[] };
-type CloudScope = { boardId: string; stageKey: string };
+type CloudScope = {
+    boardId: string;
+    stageKey: string;
+    requested?: RequestedExecutor;
+};
 
 async function hasOnlineRunner(userId: string, now: Date): Promise<boolean> {
     const runners = await runnerRepository.listByUser(userId);
@@ -46,17 +58,99 @@ export async function chooseExecutorFor(
     stage?: StageRunners,
     scope?: CloudScope
 ): Promise<StageExecutorChoice> {
+    const requested = scope?.requested ?? "auto";
     const online = await hasOnlineRunner(userId, now);
     const localServes = online && (stage?.runners.includes("local") ?? true);
+    const readsCloud =
+        requested === "cloud" || (requested === "auto" && !localServes);
     const hasCloudTask =
-        scope !== undefined && !localServes
+        scope !== undefined && readsCloud
             ? (await cloudStagesOf(scope.boardId, userId)).has(scope.stageKey)
             : false;
     return chooseStageExecutorMode({
         hasOnlineRunner: online,
         hasCloudTask,
         stageRunners: stage?.runners,
+        requested,
     });
+}
+
+/** What the person has now: online runners, their slots and the stages with a scheduled task. */
+export async function executorContextFor(
+    userId: string,
+    boardId: string,
+    now: Date
+): Promise<{
+    runners: Awaited<ReturnType<typeof runnerRepository.listByUser>>;
+    hasOnlineRunner: boolean;
+    onlineSlots: number;
+    cloudStages: Set<string>;
+}> {
+    const runners = await runnerRepository.listByUser(userId);
+    const available = runners.filter((runner) =>
+        isRunnerAvailable(runner, now)
+    );
+    return {
+        runners,
+        hasOnlineRunner: available.length > 0,
+        onlineSlots: available.reduce(
+            (total, runner) => total + runner.slots,
+            0
+        ),
+        cloudStages: await cloudStagesOf(boardId, userId),
+    };
+}
+
+/** The options of every stage, the spec stage and a discovery for one person: one read of runners, one of tasks. */
+export async function executorOptionsFor(
+    userId: string,
+    board: {
+        id: string;
+        config: Pick<BoardConfig, "stages" | "specAuthoring">;
+    },
+    now: Date
+): Promise<BoardExecutorOptionsDTO> {
+    const context = await executorContextFor(userId, board.id, now);
+    const emulated = isEmulated();
+    const optionsOf = (
+        stageKey: string,
+        kind: "card" | "discovery",
+        stageRunners: readonly RunnerKind[]
+    ) => {
+        const capable = context.runners.filter(
+            (runner) =>
+                isRunnerAvailable(runner, now) &&
+                (kind === "card" || runner.kinds.includes(kind))
+        );
+        return stageExecutorOptions({
+            stageRunners,
+            hasOnlineRunner: capable.length > 0,
+            runnersBusy: runnersAllBusy(context.runners, kind, now),
+            hasCloudTask: context.cloudStages.has(stageKey),
+            emulated,
+        });
+    };
+    const keys = [
+        ...board.config.stages.map((stage) => stage.key),
+        SPEC_STAGE_KEY,
+    ];
+    return {
+        stages: Object.fromEntries(
+            keys.map((key) => [
+                key,
+                optionsOf(
+                    key,
+                    "card",
+                    stageRunnersOf(board.config, key)?.runners ?? []
+                ),
+            ])
+        ),
+        discovery: optionsOf(
+            SPEC_STAGE_KEY,
+            "discovery",
+            board.config.specAuthoring.runners
+        ),
+    };
 }
 
 /**
@@ -90,7 +184,10 @@ export async function resolveExecutorFor(
  * as without a runner.
  */
 export async function executorsForRuns(
-    runs: Pick<RunRecord, "id" | "kind" | "stageKey" | "triggeredBy">[],
+    runs: Pick<
+        RunRecord,
+        "id" | "kind" | "stageKey" | "triggeredBy" | "requestedExecutor"
+    >[],
     config: Pick<BoardConfig, "stages" | "specAuthoring">,
     now: Date,
     boardId: string
@@ -110,10 +207,11 @@ export async function executorsForRuns(
         runs.some(
             (run) =>
                 run.triggeredBy.userId === userId &&
-                run.kind === "card" &&
-                !(onlineByUser.get(userId) ?? []).some((runner) =>
-                    runner.kinds.includes(run.kind)
-                )
+                (run.requestedExecutor === "cloud" ||
+                    (run.requestedExecutor === "auto" &&
+                        !(onlineByUser.get(userId) ?? []).some((runner) =>
+                            runner.kinds.includes(run.kind)
+                        )))
         );
     const cloudPeople = people.filter(needsCloud);
     const cloudStages = await Promise.all(
@@ -132,9 +230,8 @@ export async function executorsForRuns(
                 runner.kinds.includes(run.kind)
             );
             const hasCloudTask =
-                run.kind === "card" &&
-                (cloudByUser.get(run.triggeredBy.userId)?.has(run.stageKey) ??
-                    false);
+                cloudByUser.get(run.triggeredBy.userId)?.has(run.stageKey) ??
+                false;
             return [
                 run.id,
                 chooseStageExecutorMode({
@@ -142,8 +239,31 @@ export async function executorsForRuns(
                     hasOutdatedRunner: runners.length > 0 && !capable,
                     hasCloudTask,
                     stageRunners: stageRunnersOf(config, run.stageKey)?.runners,
+                    requested: run.requestedExecutor,
                 }),
             ];
         })
     );
+}
+
+/** `userId:kind` of the late runs whose owner has runners online that are all full. */
+export async function ownersWaitingForSlot(
+    late: Pick<RunRecord, "kind" | "triggeredBy">[],
+    now: Date
+): Promise<Set<string>> {
+    const busy = new Set<string>();
+    for (const userId of new Set(late.map((run) => run.triggeredBy.userId))) {
+        const runners = await runnerRepository.listByUser(userId);
+        const kinds = new Set(
+            late
+                .filter((run) => run.triggeredBy.userId === userId)
+                .map((run) => run.kind)
+        );
+        for (const kind of kinds) {
+            if (runnersAllBusy(runners, kind, now)) {
+                busy.add(`${userId}:${kind}`);
+            }
+        }
+    }
+    return busy;
 }

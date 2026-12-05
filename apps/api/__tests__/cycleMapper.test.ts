@@ -45,6 +45,28 @@ describe("cycleMapper", () => {
         });
     });
 
+    it("reads the stored plan and drops an entry it cannot read", () => {
+        const cycle = cycleMapper.toDTO({
+            id: "c1",
+            boardId: "b1",
+            executorPlan: [
+                { stageKey: "analyze", executor: "cloud", fallback: null },
+                {
+                    stageKey: "test",
+                    executor: "auto",
+                    fallback: "no_cloud_task",
+                },
+                { stageKey: "x", executor: "gpu", fallback: null },
+                { executor: "cloud" },
+            ],
+        });
+
+        expect(cycle.executorPlan).toEqual([
+            { stageKey: "analyze", executor: "cloud", fallback: null },
+            { stageKey: "test", executor: "auto", fallback: "no_cloud_task" },
+        ]);
+    });
+
     it("fills what an item or the options lack, and drops an item without slug", () => {
         const cycle = cycleMapper.toDTO({
             id: "c1",
@@ -59,7 +81,9 @@ describe("cycleMapper", () => {
             until: "pull_request",
             concurrency: 1,
             onFailure: "skip",
+            requestedExecutor: "auto",
         });
+        expect(cycle.executorPlan).toEqual([]);
         expect(cycle.items).toEqual([
             {
                 slug: "alpha",
