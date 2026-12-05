@@ -662,6 +662,51 @@ describe("protected branch hook", () => {
         }
     });
 
+    it("keeps the settings before the denial when the repository has deny rules, in both modes and both kinds of job", () => {
+        const deny = ["Bash(cat .env)", "Read(./.env)"];
+        for (const permissions of [
+            { mode: "acceptEdits" as const, allow: ["Bash(ls)"], deny },
+            { mode: "skip" as const, deny },
+        ]) {
+            for (const session of [job, discoveryJobFixture()]) {
+                const args = buildAgentArgs(
+                    session,
+                    "/r/mcp.json",
+                    permissions,
+                    FILES
+                );
+                const settings = args.indexOf("--settings");
+                const denial = args.indexOf("--disallowedTools");
+
+                expect(args[settings + 1]).toBe(SETTINGS);
+                expect(settings).toBeLessThan(denial);
+                expect(args).toEqual(
+                    expect.arrayContaining(["--disallowedTools", ...deny])
+                );
+                if (permissions.mode === "acceptEdits") {
+                    expect(denial).toBeLessThan(args.indexOf("--allowedTools"));
+                }
+            }
+        }
+    });
+
+    it("lists the home reads and the repository's deny rules between --disallowedTools and the skip flag", () => {
+        const deny = ["Bash(cat .env)", "Read(./.env)"];
+        const args = buildAgentArgs(
+            jobFixture(),
+            "/r/mcp.json",
+            { mode: "skip", deny },
+            FILES
+        );
+
+        expect(args.slice(args.indexOf("--disallowedTools"))).toEqual([
+            "--disallowedTools",
+            ...READ_DENIALS,
+            ...deny,
+            SKIP_FLAG,
+        ]);
+    });
+
     it("runs the hook before every Bash call and turns hooks back on", () => {
         expect(sessionSettings("node hook.ts cfg.json", null)).toEqual({
             disableAllHooks: false,

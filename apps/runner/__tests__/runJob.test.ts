@@ -666,3 +666,145 @@ describe("resolvePermissions and the repository's deny rules", () => {
         await rm(without, { recursive: true, force: true });
     });
 });
+
+const LAST_THREE = 3;
+
+describe("runJob with a repository that denies tools", () => {
+    const SEED_SETTINGS = JSON.stringify({
+        permissions: {
+            allow: ["Bash(cat .env)"],
+            deny: ["Bash(cat .env)", "Read(./.env)"],
+        },
+    });
+
+    async function runAndReadArgv(
+        permissions: JobContext["permissions"],
+        settings: string | null
+    ) {
+        root = await mkdtemp(path.join(os.tmpdir(), "runner-job-"));
+        const repos = path.join(root, "repos");
+        execFileSync(process.execPath, [FIXTURE, repos]);
+        if (settings !== null) {
+            const clone = path.join(root, "seed");
+            const git = (...args: string[]) =>
+                execFileSync("git", args, { cwd: clone, stdio: "pipe" });
+            execFileSync(
+                "git",
+                [
+                    "clone",
+                    path.join(repos, "agent-board-demo", "sample-app.git"),
+                    clone,
+                ],
+                { stdio: "pipe" }
+            );
+            await mkdir(path.join(clone, ".claude"));
+            await writeFile(
+                path.join(clone, ".claude", "settings.json"),
+                settings
+            );
+            git("add", ".");
+            git(
+                "-c",
+                "user.name=qa",
+                "-c",
+                "user.email=qa@localhost",
+                "-c",
+                "commit.gpgsign=false",
+                "commit",
+                "-m",
+                "chore: settings"
+            );
+            git("push", "origin", "main");
+        }
+        const argvFile = path.join(root, "argv.json");
+        const wrapper = path.join(root, "record-argv.mjs");
+        await writeFile(
+            wrapper,
+            [
+                'import { writeFileSync } from "node:fs";',
+                `writeFileSync(${JSON.stringify(argvFile)}, JSON.stringify(process.argv.slice(3)));`,
+                "process.argv.splice(1, 1);",
+                `await import(${JSON.stringify(STUB)});`,
+            ].join("\n")
+        );
+        const lines: string[] = [];
+        process.env.AGENT_BOARD_RUNNER_TOKEN = RUNNER_TOKEN;
+        const result = await runJob(jobFixture(), {
+            apiUrl,
+            runner: { name: "qa-runner", id: "rnQa01xyz" },
+            home: path.join(root, "home"),
+            repoBase: `file://${repos}`,
+            agent: { command: process.execPath, args: [wrapper, STUB] },
+            permissions,
+            keepWorktrees: false,
+            api: createRunnerApi(apiUrl, RUNNER_TOKEN),
+            log: (line) => lines.push(line),
+            signal: new AbortController().signal,
+        });
+        const argv = JSON.parse(await readFile(argvFile, "utf8")) as string[];
+        return { result, argv, lines };
+    }
+
+    it("hands the repository's deny rules to the session in acceptEdits and removes them from the allowed tools", async () => {
+        const { result, argv, lines } = await runAndReadArgv(
+            { mode: "acceptEdits", allow: [] },
+            SEED_SETTINGS
+        );
+
+        expect(result.exit).toBe("exited");
+        const denied = argv.slice(
+            argv.indexOf("--disallowedTools") + 1,
+            argv.indexOf("--permission-mode")
+        );
+        expect(denied.slice(-2)).toEqual(["Bash(cat .env)", "Read(./.env)"]);
+        expect(argv.slice(argv.indexOf("--allowedTools"))).not.toContain(
+            "Bash(cat .env)"
+        );
+        expect(
+            lines.some((line) =>
+                line.endsWith(
+                    "permissions.deny do repositório: 2 regras aplicadas (Bash(cat .env), Read(./.env))"
+                )
+            )
+        ).toBe(true);
+    });
+
+    it("hands the repository's deny rules to the session with --dangerously-skip-permissions", async () => {
+        const { argv, lines } = await runAndReadArgv(
+            { mode: "skip" },
+            SEED_SETTINGS
+        );
+
+        expect(argv.slice(-LAST_THREE)).toEqual([
+            "Bash(cat .env)",
+            "Read(./.env)",
+            "--dangerously-skip-permissions",
+        ]);
+        expect(
+            lines.some((line) =>
+                line.endsWith(
+                    "permissions.deny do repositório: 2 regras aplicadas (Bash(cat .env), Read(./.env))"
+                )
+            )
+        ).toBe(true);
+    });
+
+    it("sends only the runner's own read denials when the repository has no deny rules", async () => {
+        const { argv, lines } = await runAndReadArgv(
+            { mode: "acceptEdits", allow: [] },
+            null
+        );
+
+        const denied = argv.slice(
+            argv.indexOf("--disallowedTools") + 1,
+            argv.indexOf("--permission-mode")
+        );
+        expect(denied.length).toBeGreaterThan(0);
+        expect(denied.every((rule) => rule.startsWith("Read("))).toBe(true);
+        expect(
+            lines.some((line) =>
+                line.endsWith("permissions.deny do repositório: nenhuma regra")
+            )
+        ).toBe(true);
+    });
+});
