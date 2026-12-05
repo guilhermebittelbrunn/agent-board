@@ -5,7 +5,7 @@ task: -
 spec: kit-updates
 branch: feat/kit-updates
 epic: -
-updated: 2026-12-04 22:49
+updated: 2026-12-04 23:01
 ---
 
 # Pipeline — Kit com versão, atualização e teste de sincronia
@@ -14,7 +14,7 @@ updated: 2026-12-04 22:49
 |---------|---------|------------------|-----------------|------------------|
 | analyze | done    | 2026-12-04 22:34 | analyze/plan.md | `KIT_VERSION = 1` no contrato e em `.kanban/kit-version`; `apply.mjs` com `--update` (diff + confirmação), `--yes` e `--check`; teste de sincronia e de digest no `@repo/kanban-contract`; `kitVersion` no board lido na criação e em toda recarga; aviso na seção "Arquivo do board" |
 | develop | done    | 2026-12-04 22:49 | develop/handoff.md | `KIT_VERSION`, `apply.mjs --update/--check`, testes de sincronia, `kitVersion` na API e aviso na Configuração; `.claude` alinhado pelo `apply.mjs`; typecheck, `pnpm check` e testes de contrato e API ok |
-| review  | pending | -                | -               | -                |
+| review  | done    | 2026-12-04 23:01 | review/review.md | Digest da versão 1 recalculado depois do merge da `main` (o teste de sincronia quebraria); `apply.mjs` deixa de virar no-op quando chamado por symlink; typecheck, `pnpm check` e `apiErrorCodes` ok |
 | test    | pending | -                | -               | -                |
 | observe | pending | -                | -               | - (opcional)     |
 
