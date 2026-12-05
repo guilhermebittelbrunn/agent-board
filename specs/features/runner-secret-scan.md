@@ -1,7 +1,7 @@
 ---
 id: runner-secret-scan
 title: Runner barra segredo antes do commit do agente
-status: proposed
+status: in-progress
 value: alto
 effort: M
 audience: confianca
@@ -9,8 +9,8 @@ phase: 2
 area: [apps/runner, packages/kanban-contract, apps/api, apps/app]
 depends_on: []
 contends_on: [apps/runner/src/protected-branch.ts, packages/kanban-contract/src/boardConfig.ts, packages/kanban-contract/src/cardEvent.ts]
-feature: null
-updated: 2026-12-02
+feature: runner-secret-scan
+updated: 2026-12-04
 ---
 
 # Runner barra segredo antes do commit do agente
@@ -18,8 +18,8 @@ updated: 2026-12-02
 > **Resumo**
 > - **O quê:** toda sessão do runner varre o que o agente vai commitar e recusa o commit com senha, token ou chave, avisando o card.
 > - **Por quê:** os artefatos de `docs/features/` são versionados e já levaram senha de teste para o histórico duas vezes. O CI só olha depois do push, e o push no modo board acontece sem ninguém revisar.
-> - **Status:** `proposed` · valor alto · esforço M · confianca
-> - **Próximo passo:** aguardando triagem
+> - **Status:** `in-progress` · valor alto · esforço M · confianca
+> - **Próximo passo:** `/develop` (plano em `docs/features/runner-secret-scan/analyze/plan.md`)
 
 ## Problema
 
