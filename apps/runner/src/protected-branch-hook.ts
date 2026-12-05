@@ -6,6 +6,16 @@ import {
     refusalNote,
     refusalReason,
 } from "./protected-branch.ts";
+import {
+    runQuietly,
+    type ScanResult,
+    type ScanTarget,
+    scanFailureNote,
+    scanTarget,
+    secretRefusalNote,
+    secretRefusalReason,
+    secretScanTargets,
+} from "./secret-scan.ts";
 
 export type HookConfig = {
     protectedBranches: string[];
@@ -15,11 +25,14 @@ export type HookConfig = {
     runToken: string;
     cardId: string;
     stageKey: string;
+    /** `null` when the scan is off, or this machine has no Gitleaks. */
+    secretScan: { gitleaks: string } | null;
 };
 
 export type HookDeps = {
     headOf: (dir: string) => string | null;
     fetch: typeof fetch;
+    scan: (target: ScanTarget, gitleaks: string) => Promise<ScanResult>;
 };
 
 const POST_UPDATE_TIMEOUT_MS = 3000;
@@ -70,6 +83,48 @@ async function tellCard(
     }
 }
 
+function denyOutput(reason: string): string {
+    return JSON.stringify({
+        hookSpecificOutput: {
+            hookEventName: "PreToolUse",
+            permissionDecision: "deny",
+            permissionDecisionReason: reason,
+        },
+    });
+}
+
+/** A scan that cannot run lets the command through and says so on the card: the scan fails open. */
+async function secretScanAnswer(
+    input: { command: string; cwd: string },
+    gitleaks: string,
+    config: HookConfig,
+    deps: HookDeps
+): Promise<string> {
+    for (const target of secretScanTargets(input.command, input.cwd)) {
+        const result = await deps.scan(target, gitleaks);
+        if (result.status === "leaks") {
+            if (config.kind === "card") {
+                await tellCard(
+                    config,
+                    secretRefusalNote(target.kind, result.findings),
+                    deps
+                );
+            }
+            return denyOutput(
+                secretRefusalReason(target.kind, result.findings)
+            );
+        }
+        if (result.status === "error" && config.kind === "card") {
+            await tellCard(
+                config,
+                scanFailureNote(target.kind, result.reason),
+                deps
+            );
+        }
+    }
+    return "";
+}
+
 /**
  * Answers one PreToolUse call of the `Bash` tool: an empty string lets the command run, the
  * deny JSON refuses it with the reason the agent reads. Anything unexpected lets it run, so a
@@ -90,19 +145,19 @@ export async function handleHookInput(
         headOf: deps.headOf,
     });
     if (refusal === null) {
-        return "";
+        return config.secretScan === null
+            ? ""
+            : await secretScanAnswer(
+                  input,
+                  config.secretScan.gitleaks,
+                  config,
+                  deps
+              );
     }
-    const output = JSON.stringify({
-        hookSpecificOutput: {
-            hookEventName: "PreToolUse",
-            permissionDecision: "deny",
-            permissionDecisionReason: refusalReason(refusal, config.cardBranch),
-        },
-    });
     if (config.kind === "card") {
         await tellCard(config, refusalNote(refusal), deps);
     }
-    return output;
+    return denyOutput(refusalReason(refusal, config.cardBranch));
 }
 
 function isEntryPoint(): boolean {
@@ -126,6 +181,11 @@ async function main(): Promise<void> {
         const output = await handleHookInput(raw, config, {
             headOf: headOfGit,
             fetch,
+            scan: (target, gitleaks) =>
+                scanTarget(target, gitleaks, {
+                    run: runQuietly,
+                    now: Date.now,
+                }),
         });
         if (output !== "") {
             await new Promise<void>((resolve) => {

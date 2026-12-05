@@ -10,6 +10,7 @@ import {
     type HookDeps,
     handleHookInput,
 } from "../src/protected-branch-hook.ts";
+import type { ScanResult, ScanTarget } from "../src/secret-scan.ts";
 
 const TOKEN = "kbr_run1_secret";
 const config: HookConfig = {
@@ -20,6 +21,7 @@ const config: HookConfig = {
     runToken: TOKEN,
     cardId: "agent-board-demo--sample-app__search-cards",
     stageKey: "develop",
+    secretScan: null,
 };
 
 const input = (command: string) =>
@@ -30,15 +32,23 @@ const input = (command: string) =>
         tool_input: { command },
     });
 
-function deps(head: string | null = "feat/search-cards") {
+function deps(
+    head: string | null = "feat/search-cards",
+    result: ScanResult = { status: "clean" }
+) {
     const fetchMock = vi.fn(async () => new Response("{}"));
     const headOf = vi.fn((_dir: string) => head);
+    const scan = vi.fn(
+        async (_target: ScanTarget, _gitleaks: string) => result
+    );
     return {
         fetchMock,
         headOf,
+        scan,
         deps: {
             fetch: fetchMock as unknown as typeof fetch,
             headOf,
+            scan,
         } as HookDeps,
     };
 }
@@ -155,6 +165,107 @@ describe("handleHookInput", () => {
         expect(fetchMock).not.toHaveBeenCalled();
     });
 });
+describe("handleHookInput with the secret scan on", () => {
+    const scanning: HookConfig = {
+        ...config,
+        secretScan: { gitleaks: "/usr/bin/gitleaks" },
+    };
+    const VALUE = "AKIAQYLPMTMJOQRZWXDV";
+    const leak: ScanResult = {
+        status: "leaks",
+        findings: [
+            {
+                file: "docs/report.md",
+                line: 42,
+                rule: "aws-access-token",
+                commit: null,
+                fingerprint: "docs/report.md:aws-access-token:42",
+            },
+        ],
+    };
+
+    it("refuses a commit with a finding and tells the card where, without the value", async () => {
+        const { deps: hookDeps, fetchMock, scan } = deps(undefined, leak);
+
+        const output = await handleHookInput(
+            input("git add . && git commit -m x"),
+            scanning,
+            hookDeps
+        );
+
+        expect(scan).toHaveBeenCalledWith(
+            expect.objectContaining({ kind: "commit" }),
+            "/usr/bin/gitleaks"
+        );
+        const reason =
+            JSON.parse(output).hookSpecificOutput.permissionDecisionReason;
+        expect(reason).toContain("`docs/report.md:42`");
+        expect(reason).toContain("aws-access-token");
+        const body = JSON.parse(
+            String(
+                (fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1]
+                    .body
+            )
+        );
+        expect(body.markdown).toContain("`docs/report.md:42`");
+        expect(JSON.stringify([output, body])).not.toContain(VALUE);
+    });
+
+    it("lets the command through and warns the card when the scan fails", async () => {
+        const { deps: hookDeps, fetchMock } = deps(undefined, {
+            status: "error",
+            reason: "o Gitleaks terminou com erro",
+        });
+
+        expect(
+            await handleHookInput(input("git commit -m x"), scanning, hookDeps)
+        ).toBe("");
+        const body = JSON.parse(
+            String(
+                (fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1]
+                    .body
+            )
+        );
+        expect(body.markdown).toContain("não conseguiu varrer este commit");
+    });
+
+    it("does not scan without a Gitleaks, for a command without git writes, or in a discovery's silence", async () => {
+        const off = deps(undefined, leak);
+        expect(
+            await handleHookInput(input("git commit -m x"), config, off.deps)
+        ).toBe("");
+        expect(off.scan).not.toHaveBeenCalled();
+
+        const status = deps(undefined, leak);
+        expect(
+            await handleHookInput(input("git status"), scanning, status.deps)
+        ).toBe("");
+        expect(status.scan).not.toHaveBeenCalled();
+
+        const discovery = deps(undefined, leak);
+        const output = await handleHookInput(
+            input("git commit -m x"),
+            { ...scanning, kind: "discovery" },
+            discovery.deps
+        );
+        expect(output).toContain('"permissionDecision":"deny"');
+        expect(discovery.fetchMock).not.toHaveBeenCalled();
+    });
+
+    it("lets a protected branch refusal win before any scan", async () => {
+        const { deps: hookDeps, scan } = deps("main", leak);
+
+        const output = await handleHookInput(
+            input("git commit -m x"),
+            scanning,
+            hookDeps
+        );
+
+        expect(output).toContain("é protegida neste board");
+        expect(scan).not.toHaveBeenCalled();
+    });
+});
+
 const HOOK_SCRIPT = path.resolve(
     import.meta.dirname,
     "../src/protected-branch-hook.ts"
