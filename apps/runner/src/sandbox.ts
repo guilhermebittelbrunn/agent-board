@@ -38,22 +38,32 @@ export function isSafeSandbox(sandbox: unknown): boolean {
     );
 }
 
-/** Whether `bin` runs here: an absolute path as is, a bare name searched in `PATH`. */
-export function onPath(bin: string, envPath = process.env.PATH ?? ""): boolean {
+/** The executable `bin` names: an absolute path as is, a bare name searched in `PATH`. */
+export function findOnPath(
+    bin: string,
+    envPath = process.env.PATH ?? ""
+): string | null {
     const candidates = path.isAbsolute(bin)
         ? [bin]
         : envPath
               .split(path.delimiter)
               .filter((dir) => dir !== "")
               .map((dir) => path.join(dir, bin));
-    return candidates.some((candidate) => {
-        try {
-            accessSync(candidate, constants.X_OK);
-            return true;
-        } catch {
-            return false;
-        }
-    });
+    return (
+        candidates.find((candidate) => {
+            try {
+                accessSync(candidate, constants.X_OK);
+                return true;
+            } catch {
+                return false;
+            }
+        }) ?? null
+    );
+}
+
+/** Whether `bin` runs here. */
+export function onPath(bin: string, envPath = process.env.PATH ?? ""): boolean {
+    return findOnPath(bin, envPath) !== null;
 }
 
 /**

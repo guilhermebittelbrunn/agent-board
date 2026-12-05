@@ -16,6 +16,7 @@ import {
     protectedBranchHookCommand,
     protectedBranchHookConfig,
     readAllowList,
+    secretScanOf,
     sessionSettings,
     uploadScript,
     withRunBin,
@@ -591,7 +592,7 @@ describe("protected branch hook", () => {
                             {
                                 type: "command",
                                 command: "node hook.ts cfg.json",
-                                timeout: 10,
+                                timeout: 60,
                             },
                         ],
                     },
@@ -630,25 +631,53 @@ describe("protected branch hook", () => {
     });
 
     it("tells the hook the card, its branch and the run token", () => {
-        expect(protectedBranchHookConfig(job, "http://localhost:3002")).toEqual(
-            {
-                protectedBranches: [
-                    "main",
-                    "master",
-                    "production",
-                    "production-backup",
-                ],
-                cardBranch: "feat/search-cards",
-                kind: "card",
-                apiUrl: "http://localhost:3002",
-                runToken: job.runToken,
-                cardId: job.cardId,
-                stageKey: "analyze",
-            }
-        );
         expect(
-            protectedBranchHookConfig(discoveryJobFixture(), "http://x").kind
+            protectedBranchHookConfig(job, "http://localhost:3002", null)
+        ).toEqual({
+            protectedBranches: [
+                "main",
+                "master",
+                "production",
+                "production-backup",
+            ],
+            cardBranch: "feat/search-cards",
+            kind: "card",
+            apiUrl: "http://localhost:3002",
+            runToken: job.runToken,
+            cardId: job.cardId,
+            stageKey: "analyze",
+            secretScan: null,
+        });
+        expect(
+            protectedBranchHookConfig(discoveryJobFixture(), "http://x", null)
+                .kind
         ).toBe("discovery");
+    });
+
+    it("hands the hook the Gitleaks to run, or nothing when there is none", () => {
+        expect(
+            protectedBranchHookConfig(job, "http://x", {
+                gitleaks: "/usr/bin/gitleaks",
+                gitCommonDir: "/work/repo/.git",
+            }).secretScan
+        ).toEqual({
+            gitleaks: "/usr/bin/gitleaks",
+            gitCommonDir: "/work/repo/.git",
+        });
+        expect(
+            protectedBranchHookConfig(job, "http://x", null).secretScan
+        ).toBeNull();
+    });
+
+    it("scans by default when the job does not carry the switch", () => {
+        expect(
+            secretScanOf(jobFixture({ secretScan: undefined as never }))
+        ).toEqual({
+            enabled: true,
+        });
+        expect(
+            secretScanOf(jobFixture({ secretScan: { enabled: false } }))
+        ).toEqual({ enabled: false });
     });
 });
 

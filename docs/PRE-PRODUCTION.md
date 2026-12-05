@@ -587,6 +587,25 @@ Num Claude Code anterior à 2.1.285, o `.claude/settings.json` do repositório a
 `git push` falhar com erro de credencial, a correção prevista é `excludedCommands: ["git push *"]` no bloco que o
 runner escreve.
 
+### Varredura de segredo do runner (spec `runner-secret-scan`, 2026-12-04)
+
+- [ ] Gitleaks no `PATH` de cada máquina que roda o runner
+- [ ] Uma etapa real que tente commitar um segredo de teste, recusada com arquivo e linha no card
+
+**O que fazer:** instalar o Gitleaks em cada máquina com runner (`brew install gitleaks` no macOS; no Linux, o
+binário do release com o SHA-256 conferido, como no job `secrets` do CI) e rodar `pnpm --filter runner
+install-bin` para levar o hook novo. Depois pedir a um agente, numa etapa de teste, que grave uma chave montada em
+tempo de execução num arquivo e commite.
+
+**Por quê:** o runner não instala o Gitleaks. Sem ele, a etapa segue sem varredura e só a nota de início do card
+avisa. O teste real mede o que a suíte não mede: o binário de verdade dentro do hook do Claude Code.
+
+**O que acontece sem isso:** a etapa roda como antes, sem a barreira contra segredo no commit; o job `secrets` do CI
+continua valendo para este repositório, não para os importados.
+
+**Como verificar:** a linha do tempo do card traz "O runner recusou um commit: possível segredo em `arquivo:linha`"
+e o histórico final da branch não tem o valor.
+
 ---
 
 ### Correção automática de CI com commit status (spec `runner-corrigindo-pipiline-hoje-ja`, 2026-12-04)

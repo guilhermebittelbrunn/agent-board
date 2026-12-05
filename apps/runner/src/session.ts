@@ -5,7 +5,7 @@ import type { HookConfig } from "./protected-branch-hook.ts";
 import { readDenyRules } from "./sandbox.ts";
 
 const TRAILING_SLASH = /\/$/;
-const HOOK_TIMEOUT_SECONDS = 10;
+const HOOK_TIMEOUT_SECONDS = 60;
 
 export const RUNNER_TOKEN_ENV = "AGENT_BOARD_RUNNER_TOKEN";
 
@@ -285,7 +285,8 @@ export function protectedBranchesOf(
 /** What the protected branch hook reads at every call: the list, the card and how to reach it. */
 export function protectedBranchHookConfig(
     job: RunnerJob,
-    apiUrl: string
+    apiUrl: string,
+    secretScan: HookConfig["secretScan"]
 ): HookConfig {
     return {
         protectedBranches: protectedBranchesOf(job),
@@ -295,7 +296,15 @@ export function protectedBranchHookConfig(
         runToken: job.runToken,
         cardId: job.cardId,
         stageKey: job.stageKey,
+        secretScan,
     };
+}
+
+/** A job from an API that predates the switch scans, which is the default. */
+export function secretScanOf(
+    job: Pick<RunnerJob, "secretScan">
+): RunnerJob["secretScan"] {
+    return job.secretScan ?? { enabled: true };
 }
 
 /** Runs the hook with the runner's own Node, which strips the types of the `.ts` file. */

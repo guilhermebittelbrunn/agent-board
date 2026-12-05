@@ -50,9 +50,17 @@ if (!mcp.mcpServers?.kanban?.url?.endsWith("/mcp")) {
 }
 
 if (process.env.STUB_SETTINGS_COPY) {
+    const settingsFile = flagValue("--settings") ?? "";
     writeFileSync(
         process.env.STUB_SETTINGS_COPY,
-        readFileSync(flagValue("--settings") ?? "", "utf8")
+        readFileSync(settingsFile, "utf8")
+    );
+    writeFileSync(
+        `${process.env.STUB_SETTINGS_COPY}.hook.json`,
+        readFileSync(
+            path.join(path.dirname(settingsFile), "protected-branch.json"),
+            "utf8"
+        )
     );
 }
 
