@@ -47,6 +47,7 @@ import {
     type GitleaksSupport,
     gitleaksSupport,
     runQuietly,
+    type ScanScope,
 } from "./secret-scan.ts";
 import {
     type AgentPermissions,
@@ -403,12 +404,15 @@ async function writeSessionSettings(
     job: RunnerJob,
     ctx: JobContext,
     dirs: RunDirs,
-    { sandbox, gitleaks }: { sandbox: object | null; gitleaks: string | null }
+    {
+        sandbox,
+        secretScan,
+    }: { sandbox: object | null; secretScan: ScanScope | null }
 ): Promise<string> {
     const configFile = path.join(dirs.runDir, "protected-branch.json");
     await writeFile(
         configFile,
-        JSON.stringify(protectedBranchHookConfig(job, ctx.apiUrl, gitleaks)),
+        JSON.stringify(protectedBranchHookConfig(job, ctx.apiUrl, secretScan)),
         { mode: PRIVATE_FILE_MODE }
     );
     const settingsFile = path.join(dirs.runDir, "settings.json");
@@ -502,17 +506,21 @@ async function runSession(
             mode: PRIVATE_FILE_MODE,
         }
     );
+    const gitCommonDir = path.join(repoDir, ".git");
     const settingsFile = await writeSessionSettings(job, ctx, dirs, {
         sandbox: sandbox.enabled
             ? sandboxSettings({
                   home: ctx.home,
                   runDir: dirs.runDir,
-                  gitCommonDir: path.join(repoDir, ".git"),
+                  gitCommonDir,
                   apiUrl: ctx.apiUrl,
                   allowedDomains: sandbox.allowedDomains,
               })
             : null,
-        gitleaks: secretScan.gitleaks,
+        secretScan:
+            secretScan.gitleaks === null
+                ? null
+                : { gitleaks: secretScan.gitleaks, gitCommonDir },
     });
     if (job.kind === "card") {
         await logStageCommand(job, ctx, dirs.worktreeDir);

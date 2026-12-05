@@ -626,6 +626,7 @@ describe("runJob and the secret scan", () => {
 
         expect(hookConfig.secretScan).toEqual({
             gitleaks: "/usr/bin/gitleaks",
+            gitCommonDir: expect.any(String),
         });
         expect(toolCalls("post_update")[0]?.body.markdown).toBe(
             "Runner `qa-runner` (id `rnQa01`) começou `/analyze search-cards` na branch `feat/search-cards`."

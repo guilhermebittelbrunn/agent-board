@@ -633,9 +633,14 @@ describe("protected branch hook", () => {
 
     it("hands the hook the Gitleaks to run, or nothing when there is none", () => {
         expect(
-            protectedBranchHookConfig(job, "http://x", "/usr/bin/gitleaks")
-                .secretScan
-        ).toEqual({ gitleaks: "/usr/bin/gitleaks" });
+            protectedBranchHookConfig(job, "http://x", {
+                gitleaks: "/usr/bin/gitleaks",
+                gitCommonDir: "/work/repo/.git",
+            }).secretScan
+        ).toEqual({
+            gitleaks: "/usr/bin/gitleaks",
+            gitCommonDir: "/work/repo/.git",
+        });
         expect(
             protectedBranchHookConfig(job, "http://x", null).secretScan
         ).toBeNull();

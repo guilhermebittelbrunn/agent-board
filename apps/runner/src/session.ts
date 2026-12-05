@@ -279,7 +279,7 @@ export function protectedBranchesOf(
 export function protectedBranchHookConfig(
     job: RunnerJob,
     apiUrl: string,
-    gitleaks: string | null
+    secretScan: HookConfig["secretScan"]
 ): HookConfig {
     return {
         protectedBranches: protectedBranchesOf(job),
@@ -289,7 +289,7 @@ export function protectedBranchHookConfig(
         runToken: job.runToken,
         cardId: job.cardId,
         stageKey: job.stageKey,
-        secretScan: gitleaks === null ? null : { gitleaks },
+        secretScan,
     };
 }
 

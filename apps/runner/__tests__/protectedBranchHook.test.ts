@@ -10,7 +10,7 @@ import {
     type HookDeps,
     handleHookInput,
 } from "../src/protected-branch-hook.ts";
-import type { ScanResult, ScanTarget } from "../src/secret-scan.ts";
+import type { ScanResult, ScanScope, ScanTarget } from "../src/secret-scan.ts";
 
 const TOKEN = "kbr_run1_secret";
 const config: HookConfig = {
@@ -39,7 +39,7 @@ function deps(
     const fetchMock = vi.fn(async () => new Response("{}"));
     const headOf = vi.fn((_dir: string) => head);
     const scan = vi.fn(
-        async (_target: ScanTarget, _gitleaks: string) => result
+        async (_target: ScanTarget, _scope: ScanScope) => result
     );
     return {
         fetchMock,
@@ -168,7 +168,10 @@ describe("handleHookInput", () => {
 describe("handleHookInput with the secret scan on", () => {
     const scanning: HookConfig = {
         ...config,
-        secretScan: { gitleaks: "/usr/bin/gitleaks" },
+        secretScan: {
+            gitleaks: "/usr/bin/gitleaks",
+            gitCommonDir: "/work/repo/.git",
+        },
     };
     const VALUE = "AKIAQYLPMTMJOQRZWXDV";
     const leak: ScanResult = {
@@ -195,7 +198,7 @@ describe("handleHookInput with the secret scan on", () => {
 
         expect(scan).toHaveBeenCalledWith(
             expect.objectContaining({ kind: "commit" }),
-            "/usr/bin/gitleaks"
+            scanning.secretScan
         );
         const reason =
             JSON.parse(output).hookSpecificOutput.permissionDecisionReason;

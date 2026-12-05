@@ -9,9 +9,10 @@ import {
 import {
     runQuietly,
     type ScanResult,
+    type ScanScope,
     type ScanTarget,
+    scanCardRepository,
     scanFailureNote,
-    scanTarget,
     secretRefusalNote,
     secretRefusalReason,
     secretScanTargets,
@@ -26,13 +27,13 @@ export type HookConfig = {
     cardId: string;
     stageKey: string;
     /** `null` when the scan is off, or this machine has no Gitleaks. */
-    secretScan: { gitleaks: string } | null;
+    secretScan: ScanScope | null;
 };
 
 export type HookDeps = {
     headOf: (dir: string) => string | null;
     fetch: typeof fetch;
-    scan: (target: ScanTarget, gitleaks: string) => Promise<ScanResult>;
+    scan: (target: ScanTarget, scope: ScanScope) => Promise<ScanResult>;
 };
 
 const POST_UPDATE_TIMEOUT_MS = 3000;
@@ -96,12 +97,12 @@ function denyOutput(reason: string): string {
 /** A scan that cannot run lets the command through and says so on the card: the scan fails open. */
 async function secretScanAnswer(
     input: { command: string; cwd: string },
-    gitleaks: string,
+    scope: ScanScope,
     config: HookConfig,
     deps: HookDeps
 ): Promise<string> {
     for (const target of secretScanTargets(input.command, input.cwd)) {
-        const result = await deps.scan(target, gitleaks);
+        const result = await deps.scan(target, scope);
         if (result.status === "leaks") {
             if (config.kind === "card") {
                 await tellCard(
@@ -147,12 +148,7 @@ export async function handleHookInput(
     if (refusal === null) {
         return config.secretScan === null
             ? ""
-            : await secretScanAnswer(
-                  input,
-                  config.secretScan.gitleaks,
-                  config,
-                  deps
-              );
+            : await secretScanAnswer(input, config.secretScan, config, deps);
     }
     if (config.kind === "card") {
         await tellCard(config, refusalNote(refusal), deps);
@@ -181,8 +177,8 @@ async function main(): Promise<void> {
         const output = await handleHookInput(raw, config, {
             headOf: headOfGit,
             fetch,
-            scan: (target, gitleaks) =>
-                scanTarget(target, gitleaks, {
+            scan: (target, scope) =>
+                scanCardRepository(target, scope, {
                     run: runQuietly,
                     now: Date.now,
                 }),

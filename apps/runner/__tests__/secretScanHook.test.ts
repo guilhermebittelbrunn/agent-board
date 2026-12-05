@@ -110,7 +110,10 @@ describe("the secret scan in the hook process, with git and a stand-in for Gitle
                 runToken: "kbr_run1_secret",
                 cardId: "card1",
                 stageKey: "develop",
-                secretScan: { gitleaks: fake },
+                secretScan: {
+                    gitleaks: fake,
+                    gitCommonDir: path.join(repo, ".git"),
+                },
             })
         );
         git("switch", "-q", "-c", "feat/x");

@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { copyFile, mkdtemp, readFile, rm } from "node:fs/promises";
+import { copyFile, mkdtemp, readFile, realpath, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import {
@@ -49,6 +49,8 @@ export type ScanDeps = {
     ) => Promise<RunResult>;
     now: () => number;
 };
+
+export type ScanScope = { gitleaks: string; gitCommonDir: string };
 
 export type GitleaksSupport =
     | { ok: true; path: string }
@@ -389,6 +391,61 @@ export async function scanTarget(
     } finally {
         await rm(tmp, { recursive: true, force: true });
     }
+}
+
+async function realDir(dir: string): Promise<string | null> {
+    try {
+        return await realpath(dir);
+    } catch {
+        return null;
+    }
+}
+
+async function isCardRepository(
+    dir: string,
+    gitCommonDir: string,
+    run: ScanDeps["run"]
+): Promise<boolean> {
+    const found = await run(
+        "git",
+        ["-C", dir, "rev-parse", "--path-format=absolute", "--git-common-dir"],
+        { cwd: dir, timeoutMs: GIT_TIMEOUT_MS }
+    );
+    if (found.code !== 0) {
+        return false;
+    }
+    const [actual, expected] = await Promise.all([
+        realDir(found.stdout.trim()),
+        realDir(gitCommonDir),
+    ]);
+    return actual !== null && actual === expected;
+}
+
+/**
+ * The hook runs outside the session's sandbox, and `git add` and Gitleaks run the clean filters,
+ * textconv and fsmonitor of the repository's config. Only the card's clone, whose `config` the
+ * sandbox keeps read-only, is scanned; a repository the agent created elsewhere goes unscanned.
+ */
+export async function scanCardRepository(
+    target: ScanTarget,
+    scope: ScanScope,
+    deps: ScanDeps
+): Promise<ScanResult> {
+    const inCard = (dir: string) =>
+        isCardRepository(dir, scope.gitCommonDir, deps.run);
+    if (!(await inCard(target.dir))) {
+        return { status: "clean" };
+    }
+    if (target.kind === "push") {
+        return scanTarget(target, scope.gitleaks, deps);
+    }
+    const replay: { dir: string; args: string[] }[] = [];
+    for (const add of target.replay) {
+        if (await inCard(add.dir)) {
+            replay.push(add);
+        }
+    }
+    return scanTarget({ ...target, replay }, scope.gitleaks, deps);
 }
 
 export function runQuietly(
