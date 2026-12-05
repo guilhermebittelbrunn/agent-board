@@ -1,64 +1,80 @@
-# Relatório de teste — stage-rerun-feedback
+# Relatório de teste — stage-rerun-feedback (segunda rodada)
 
-**Resultado:** bloqueado. Os testes automatizados passam, mas a validação no browser achou dois defeitos de UI e um já conhecido do review. A etapa volta para o `/develop`.
+**Resultado:** aprovado. Os dois defeitos da primeira rodada (diálogo estourando a viewport e texto perdido em disparo recusado) estão corrigidos e medidos no browser. A rodada achou e corrigiu um teste quebrado pelo `/review` (`mcpRoute.test.ts`). `get_card` com token real segue 🔒.
 
-## Itens de "Verificar no /test"
+## Base e branch
 
-| Item | Veredito |
-|------|----------|
-| Suíte de emulador nunca executada | Derrubado e corrigido. Com JDK 21, `orchestratorRuns.emulator.test.ts:231` esperava 1 evento e achou 2. O segundo é do executor, não um pedido duplicado. O teste agora filtra `type === "comment"`. Passa 176/176. |
-| `get_card` com token real de execução | 🔒 Não medido. O token só existe dentro do executor. Ficam o teste de rota e o de função pura. Medi só que `GET .../events` devolve o pedido com `runId` e `stageKey: analyze`. |
-| PATCH/DELETE no pedido | Confirmado. Os dois devolvem `403 CARD_EVENT_NOT_EDITABLE` com o token do autor. |
-| Campo nos diálogos, claro, escuro e mobile 390 px | Confirmado em "Rodar de novo" e em "Mover para" uma etapa anterior. O campo não aparece em Tarefas. O erro de 20.001 caracteres não dispara `POST`; a API devolve `400 VALIDATION_FAILED`. O cabeçalho "pediu nesta execução" aparece sem menu de edição. |
-| Ausência do campo ao mover para etapa à frente e em "Aprovar e seguir" | Só teste de componente; não percorrido no browser. |
-| Diálogo cabe na viewport com texto longo | Derrubado. O `textarea` usa `field-sizing: content` sem altura máxima e o diálogo não rola. Em 1280x577, 10 linhas cortam o diálogo (topo -26, base 603). Em 390x844, 12 linhas cortam (topo -25, base 869). Com 20.001 caracteres o diálogo mede 7.477 px, e título e botões saem da tela. |
-| Reabrir o formulário | Confirmado. O campo volta vazio. |
-| Texto perdido quando o disparo falha | Confirmado. Com execução ativa, o `POST` deu 409, o diálogo fechou, o toast avisou e o texto sumiu. Nenhum evento foi gravado. |
+`git merge-base --is-ancestor origin/main HEAD` confirma que a base está dentro da branch. Branch `feat/stage-rerun-feedback`, não protegida.
 
 ## Testes
 
-- app: 126 arquivos, 1079 testes. api: 134 arquivos, 1763. kanban-contract: 25 arquivos, 395. internationalization: 4 arquivos, 33. `apiErrorCodes`: 2/2 (números antes dos testes novos).
-- Typecheck de app e api sem erros. `pnpm check` limpo.
-- Emulador com JDK 21: 176/176 depois da correção do teste.
-- `pnpm stack:run pnpm test` na raiz, sem `--force`: saída 0, 14 tarefas. api 1765 e app 1085, com `test:emulator` dentro.
+| Comando | Resultado |
+|---------|-----------|
+| `pnpm --filter app test` | 182 arquivos, 1524 testes passando (antes do teste novo) |
+| `pnpm --filter api test` | falhou na primeira passada: `mcpRoute.test.ts` não carregava (ver abaixo). Depois do ajuste: 154 arquivos, 2067 testes |
+| `pnpm --filter @repo/internationalization test` | 4 arquivos, 33 testes |
+| `pnpm --filter api test apiErrorCodes` | 2 testes passando (nenhum `error.code` novo) |
+| `pnpm --filter app typecheck`, `pnpm --filter api typecheck` | sem erros |
+| `pnpm check` | `Checked 1366 files`, sem erro (rodado de novo depois dos arquivos de teste) |
+| `pnpm stack:run pnpm test` (raiz, sem `--force`) | saída 0, 14 tarefas, 0 em cache. api 2067, app 1525, kanban-contract 533, runner 350, auth 211, design-system 171, e2e 40, `test:emulator` 190/190 |
 
-Testes criados ou alterados:
-- `apps/api/__tests__/cardEventsRoutes.test.ts`: pedido do próprio autor recusado.
-- `apps/api/__tests__/agentCardFeedback.test.ts`: `retry` herdando de `answer` herdando de `rerun`.
-- `apps/api/__tests__/orchestratorRuns.emulator.test.ts`: filtro por `comment`.
-- `apps/app/__tests__/cardEventItem.test.tsx`: novo, 3 testes do cabeçalho do pedido.
-- `apps/app/__tests__/useBoardCardCrud.test.tsx`: 3 casos do corpo enviado ao SDK.
+**Defeito achado (teste, corrigido):** `apps/api/__tests__/mcpRoute.test.ts` falhava com `server-only` ao carregar. O `/review` fez o `get_card` ler `boardMemberRepository`, e esse teste não mockava o repositório. Corrigi com `vi.mock("@/(shared)/repositories/board-member.repository")` devolvendo lista vazia; os 8 testes do arquivo passam. Sem isso, `turbo build` ficaria bloqueado, porque depende de `test`. O handoff e o review tinham registrado a suíte da API como verde antes dessa mudança.
 
-## Lacunas herdadas do review
+Testes criados ou alterados nesta rodada:
+- `apps/api/__tests__/mcpRoute.test.ts`: mock do repositório de membros.
+- `apps/app/__tests__/stageRunDialogs.test.tsx`: arraste para etapa anterior recusado mantém o diálogo e o texto.
 
-- `CardEventItem` sem teste do cabeçalho: fechada.
-- PATCH/DELETE na rota do pedido: fechada.
-- `feedbackOf` com `retry` encadeado: fechada.
-- Corpo `{ stageKey, feedback }`: fechada em parte. O hook tem teste; `useStageRunDialogs` segue sem teste direto, mas o elo foi visto no browser.
-- Comentários escritos durante a execução anterior ficam fora da janela: fora de escopo, decisão de produto registrada no plano.
-- Texto perdido quando o disparo falha: aberta, com repro medido acima.
+## Decisões de custo de teste
 
-## Critérios
+- Nenhum teste novo da faixa cara. O `orchestratorRuns.emulator.test.ts` já existia e prova o que o mock não prova: evento e run na mesma transação e `listByCard` sem índice composto. Rodou nesta rodada, 190/190 no `test:emulator` da raiz, com a base dentro.
+- `agent-card-view.ts` (filtro por papel): `agentCardFeedback.test.ts` e `agentToolsRoutes.test.ts` já cobrem função pura e rota com repositório mockado. Sem teste novo.
+- `runs/route.ts`, `card-event.mapper.ts`: cobertos por `cardRunsRoutes.test.ts`, `cardEventsRoutes.test.ts`, `cardEventMapper.test.ts`. Sem teste novo.
+- Diálogo de disparo: a lacuna "arraste recusado" fechei com teste de componente barato. A altura real não tem teste automático, porque o jsdom não calcula layout; ficou no browser.
 
-- ✅ Campo ao refazer a etapa.
-- ✅ Campo ao devolver o card.
-- ✅ Pedido gravado com a run.
-- ✅ Pedido visível na execução.
-- ✅ Só quem pode refazer deixa pedido (viewer recusado em teste de rota; sem segundo usuário no browser).
-- ✅ Regra do modo board.
-- ❌ Limite de tamanho: erro e 400 funcionam, mas o layout estoura com texto longo.
-- ❌ Diálogo cabe na viewport.
-- ❌ Texto sobrevive a disparo recusado.
-- 🔒 `get_card` traz o pedido e os comentários: coberto por teste de função pura e de rota, sem token real.
+## Verificar no `/test` (lista do review)
 
-## Ambiente
+| Item | Veredito |
+|------|----------|
+| 1. Altura do diálogo e do campo | **Confirmado.** 1280x577, claro e escuro, 10 linhas e 20.001 caracteres: diálogo topo 16, base 561, altura 545 (janela 577). O `textarea` mede 160 px e rola por dentro. O diálogo rola 26 px e os botões ficam em 534-566, ou 508-540 depois de rolar. 390x844, claro e escuro, 12 linhas e 20.001 caracteres: topo 48, base 796, altura 748, textarea 160 px, botões em 703-735 e 743-775, tudo na janela. Antes: 7.477 px. |
+| 2. Recusa no "Rodar de novo" (`409 CARD_RUN_ACTIVE`) | **Confirmado.** O `POST` deu 409, o diálogo ficou aberto com "pedido que nao pode se perder" e o toast mostrou "Este card já está rodando uma etapa…". Cancelar e reabrir deu campo com 0 caracteres. Nenhum evento novo na linha do tempo. |
+| 3. Recusa num arraste para trás | **Confirmado.** "Mover para Análise" a partir de Executando, com texto, deu 409 e manteve o diálogo e o texto; o botão virou "Cancelar e voltar o card". Ao cancelar, o card continuava em Executando (rollback sem estado otimista preso). Observação: o texto do botão fica fora de contexto, porque o card já voltou (🟢 do review). |
+| 4. Segunda tentativa depois da recusa | **Confirmado.** Com o card liberado, o mesmo diálogo gerou um `POST` (201), fechou, e a página do card mostrou um único "qa-rerun pediu nesta execução" com o texto. |
+| 5. Regressão do merge | **Confirmado em parte.** Aviso de executor de teste apareceu no diálogo; a lista de execuções e o aviso de ciclo ficaram com a suíte (`cardRunsRoutes`, `triggerStageDialog`), sem ver no browser. |
+| 6. `pnpm stack:run pnpm test` com a base dentro | **Confirmado.** Saída 0, `test:emulator` 190/190 (antes 176; a base trouxe mais casos). |
+| 7. Emuladores que passam pelo `get_card` | **Confirmado.** `agentContract.emulator.test.ts` e `runnerClaim.emulator.test.ts` rodaram dentro do `test:emulator`, verdes com o `get_card` lendo membros. |
+| 8. `get_card` com token real | 🔒 Não verificável: o token existe só dentro do executor. Cobertura: função pura e rota. |
 
-Pilha própria via `pnpm stack:up`: app 56756, API 56757, Auth 56758, Firestore 56759, Storage 56761. `pnpm stack:down` saiu com 0 e liberou 56756 a 56763; as portas pararam de responder. Estado de dev só no emulador.
+Também medido: campo ausente ao sair de Tarefas e ao mover Executando para Revisando; presente ao mover Executando para Análise. Erro "O pedido passa de 20000 caracteres." com 20.001 caracteres e nenhum `POST` na rede. "Aprovar e seguir" sem campo: só teste de componente, não percorrido no browser.
 
-Sete prints foram enviados ao board com `agent-board-upload`, em claro, escuro e mobile. Os screenshots 01 a 10 ficam em `test/e2e/`, ignorados pelo git.
+## Evidências e2e
 
-## Pendências
+Dados de emulador, conta `qa-stage-rerun-feedback@example.com` (login `qa-rerun`), board `sample-app`. Nenhuma senha usada nem gravada. Os prints são pontos de apoio; o que vale é o texto acima.
 
-- **Base fora da branch.** O merge de `origin/main` conflitou em `agent-card-view.ts`, `cardRunsRoutes.test.ts`, `triggerStageDialog.test.tsx`, `TriggerStageDialog.tsx`, `useStageRunDialogs.tsx`, `docs/board/CONTRACT.md` e `cardEvent.test.ts`, e foi abortado. Tudo foi medido sem a base. Resolva os conflitos e repita a suíte antes da PR.
-- **Correção para o `/develop`:** limitar a altura do `textarea` ou deixar o diálogo rolar (`max-h` com `overflow-y-auto`), e decidir o que fazer com o texto quando o disparo é recusado.
-- **Cliques do `agent-browser`:** alguns cliques por ref falharam e foram refeitos por coordenada. Parece problema da ferramenta.
+Prints enviados ao board com `agent-board-upload`: diálogo com 20.001 caracteres em 1280x577 (claro e escuro), em 390x844 (claro e escuro), recusa 409 em "Rodar de novo" (390x844, escuro), recusa 409 num arraste (1280x800, claro), detalhe do card com "pediu nesta execução" (claro e escuro). O primeiro upload do diálogo 1280x577 saiu com o rótulo "tema claro", mas era escuro; o segundo, com rótulo correto, o substitui. Há um upload extra do mesmo diálogo em claro. Os arquivos em `test/e2e/` não foram usados nesta rodada (ficam em `/tmp` e o `.gitignore` os descartaria).
+
+Cliques por ref no `agent-browser` falharam algumas vezes (menus Radix e botões de confirmação) e foram refeitos por `eval` ou por nova snapshot. Parece problema da ferramenta.
+
+## Qualidade visual (Impeccable)
+
+Não rodei `critique`/`audit` completos nesta rodada, que é de reverificação de dois defeitos. Observações em palavras: o diálogo mobile em tema escuro tem hierarquia clara (título, resumo, campo com foco visível, botão primário e secundário empilhados), o contraste do texto parece adequado nos dois temas e o estado de erro do campo aparece. Sem achado alto. Nota baixa: depois de uma recusa persistente o botão de confirmar continua ativo e, em arraste, o rótulo "Cancelar e voltar o card" aparece com o card já de volta.
+
+## Ambiente do e2e
+
+`pnpm stack:up`: app 50547, API 50548, Auth 50549, Firestore 50550, Storage 50552. `pnpm stack:down` saiu com 0 e liberou 50547 a 50554; conferi com `lsof` que 50547, 50548, 50549, 50550 e 50552 estavam livres. O `pnpm stack:run pnpm test` usou a própria pilha e liberou no fim. JDK 21 via `JAVA_HOME=/opt/homebrew/opt/openjdk@21`.
+
+## Lacunas
+
+| Lacuna | Veredito |
+|--------|----------|
+| Altura real do diálogo e do campo | **Fechada** no browser. |
+| Arraste recusado mantendo o diálogo | **Fechada**: teste de componente e medição no browser. |
+| `feedback.comments` por papel do autor | **Fechada** em função pura e rota. Com token real continua 🔒. |
+| `get_card` com token real | **Continua aberta** (🔒). |
+| "Aprovar e seguir" no browser | **Continua aberta**; teste de componente cobre. |
+| `viewer` com segundo usuário no browser | **Continua aberta**; teste de rota cobre. |
+| Aviso de ciclo e lista de execuções no browser | **Continua aberta**; testes cobrem. |
+| Comentários escritos durante a execução anterior (D3) | **Fora de escopo**: decisão de produto. |
+
+## Estado de dev alterado
+
+Só o emulador da pilha própria, que morreu com o `stack:down`: usuário QA, board `sample-app` importado e execuções de teste. Nada em projeto Firebase real. Removi `apps/api/AGENTS.md` e `apps/app/AGENTS.md`, que o `next dev` gerou na pilha e não estão no repositório.
