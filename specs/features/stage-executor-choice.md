@@ -1,7 +1,7 @@
 ---
 id: stage-executor-choice
 title: Escolher onde a etapa roda no disparo, no ciclo e na descoberta
-status: proposed
+status: in-progress
 value: médio
 effort: G
 audience: time
@@ -9,8 +9,8 @@ phase: 2
 area: [packages/kanban-contract, packages/sdk, apps/api, apps/app, packages/internationalization]
 depends_on: [cloud-routines-runner, runner-parallel-slots]
 contends_on: ["apps/api/(shared)/lib/orchestrator/executor-choice.ts", "apps/api/(shared)/mappers/run.mapper.ts", "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/TriggerStageDialog.tsx"]
-feature: null
-updated: 2026-12-04
+feature: stage-executor-choice
+updated: 2026-12-05
 ---
 
 # Escolher onde a etapa roda no disparo, no ciclo e na descoberta
@@ -18,8 +18,8 @@ updated: 2026-12-04
 > **Resumo**
 > - **O quê:** no diálogo de disparo, no Novo ciclo e na Nova descoberta, quem dispara escolhe se o trabalho roda pelo critério automático de hoje, num runner local ou na nuvem, entre as opções que as etapas aceitam e que a pessoa tem naquele momento. No ciclo, a escolha vale para o ciclo inteiro.
 > - **Por quê:** com um runner online, o board nunca manda etapa para a nuvem, e a descoberta não roda na nuvem nem sem runner. Para usar a tarefa agendada, hoje é preciso desligar os runners ou mudar o `board.yml` por PR.
-> - **Status:** `proposed` · valor médio · esforço G · time
-> - **Próximo passo:** aprovar pelo painel do board. Antes do `/analyze`, fazer a tarefa direta do [A60](../reference/AUDIT.md#achados-e-pendências), ou levá-la junto.
+> - **Status:** `in-progress` · valor médio · esforço G · time. Plano em [`docs/features/stage-executor-choice/`](../../docs/features/stage-executor-choice/analyze/plan.md), com a tarefa direta do [A60](../reference/AUDIT.md#achados-e-pendências) como primeira fatia. O `/analyze` confirmou que a tarefa agendada da etapa `spec` já cadastrada serve a descoberta sem prompt novo.
+> - **Próximo passo:** `/develop`.
 
 ## Problema
 

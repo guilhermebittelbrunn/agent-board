@@ -23,6 +23,7 @@ do merge de `feat/ui-ux-polish`, ou na mesma branch, em sequência ([lotes no `A
 | spec | o quê | situação |
 |------|-------|----------|
 | [`pr-checks-autofix`](features/pr-checks-autofix.md) | CI vermelho da PR dispara uma correção | Gatilho, teto e checks no `get_card` em `main` desde a PR #35; falta o `/fix-checks`, sem feature aberta |
+| [`stage-executor-choice`](features/stage-executor-choice.md) | Quem dispara escolhe onde a etapa, o ciclo ou a descoberta roda: automático, runner local ou nuvem | Plano pronto em `docs/features/stage-executor-choice/`, com a tarefa direta 22 (A60) como primeira fatia; próximo passo `/develop` |
 
 ## Aguardando triagem
 
@@ -32,7 +33,6 @@ do merge de `feat/ui-ux-polish`, ou na mesma branch, em sequência ([lotes no `A
 | [`kit-updates`](features/kit-updates.md) | Kit com versão, atualização e teste de sincronia | dx | 2 | médio · M | nada; falta aprovar |
 | [`flow-metrics`](features/flow-metrics.md) | Números do fluxo por período, para provar os gates | time | 3 | médio · M | nada; falta aprovar. A contagem pede o índice `cardEvent (boardId, type, createdAt)` |
 | [`cycle-schedule`](features/cycle-schedule.md) | O ciclo começa sozinho à noite. Gate 4 | time | 3 | médio · P | `cycle-controls`; em produção, um relógio externo |
-| [`stage-executor-choice`](features/stage-executor-choice.md) | Quem dispara escolhe onde a etapa, o ciclo ou a descoberta roda: automático, runner local ou nuvem | time | 2 | médio · G | a tarefa direta 22 vem antes ou junto; falta aprovar |
 | [`backlog-sync-audit`](features/backlog-sync-audit.md) | "Sincronizar backlog" aponta spec entregue e não arquivada e oferece uma auditoria (`/spec --sync`) que volta como PR | time | 3 | médio · G | nada; falta aprovar e responder as perguntas da spec |
 
 ## Rejeitadas e substituídas
@@ -87,7 +87,7 @@ do merge de `feat/ui-ux-polish`, ou na mesma branch, em sequência ([lotes no `A
 21. Texto "Interrompida no runner" sem "Ctrl+C" quando o runner parou por `SIGTERM`, e os comandos do passo 5 com
    formatação de código. Ver [A40 e A41](reference/AUDIT.md#achados-e-pendências).
 22. Run local com os runners ocupados termina `no_runner` depois de 4 minutos, embora o card diga que ela espera vaga.
-   Vem antes da `stage-executor-choice` ou junto dela (decisão de 2026-12-04). Ver
+   Entra junto da `stage-executor-choice`, como a primeira fatia do plano dela. Ver
    [A60](reference/AUDIT.md#achados-e-pendências).
 23. Em "Não prontas", esconder ou recolher as specs `rejected` e `superseded`: elas ficam em `specs/features/` como
    registro e não têm ação no board. Ver [A61](reference/AUDIT.md#achados-e-pendências).
