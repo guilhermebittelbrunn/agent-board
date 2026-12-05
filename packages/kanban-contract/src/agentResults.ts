@@ -62,7 +62,10 @@ export type AgentFeedbackItem = {
 export type AgentCardFeedback = {
     /** What the person who started this run (or the run it continues) asked for. */
     request: AgentFeedbackItem | null;
-    /** Card comments written after `since`, oldest first. */
+    /**
+     * Card comments written after `since`, oldest first, by active members whose effective role
+     * can trigger a stage; a viewer's comment stays out.
+     */
     comments: AgentFeedbackItem[];
     /**
      * When the previous run of this stage ended (counted from the run a retry or an answer
