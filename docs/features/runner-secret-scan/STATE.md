@@ -5,7 +5,7 @@ task: -
 spec: runner-secret-scan
 branch: feat/runner-secret-scan
 epic: -
-updated: 2026-12-04 21:41
+updated: 2026-12-04 22:00
 ---
 
 # Pipeline: runner barra segredo antes do commit do agente
@@ -13,7 +13,7 @@ updated: 2026-12-04 21:41
 | etapa   | status  | quando           | artefato        | resumo (1 linha) |
 |---------|---------|------------------|-----------------|------------------|
 | analyze | done    | 2026-12-04 21:41 | analyze/plan.md | Bloco `secretScan` (ligado por padrão) no board.yml e no job; o hook `PreToolUse` do runner roda o Gitleaks com `--redact` antes de `git commit` (índice, reproduzindo os `git add` da mesma linha num índice temporário) e de `git push` (`--not --remotes`), recusa com arquivo, linha e regra e avisa o card por `post_update`; sem Gitleaks, falha aberta com aviso na nota de início |
-| develop | pending | -                | -               | -                |
+| develop | done    | 2026-12-04 22:00 | develop/handoff.md | Bloco `secretScan` no contrato e no job; `secret-scan.ts` e o hook do runner varrem commit e push com o Gitleaks real (smoke 8.30.1 ok), falha aberta com aviso no card; 391 testes do runner e `turbo lint typecheck test` verdes |
 | review  | pending | -                | -               | -                |
 | test    | pending | -                | -               | -                |
 | observe | pending | -                | -               | - (opcional)     |
