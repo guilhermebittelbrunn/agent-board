@@ -1017,6 +1017,30 @@ describe("pull request comment runs", () => {
         });
     });
 
+    it("keeps the attempt spent when the head moved since the attempt began", () => {
+        const plan = planCompletion({
+            card: {
+                state: "running",
+                reworkLoops: 0,
+                retries: 0,
+                pullRequest: openPullRequest({
+                    headSha: "sha-new",
+                    checksAttempts: 1,
+                    checksAttemptSha: "sha-old",
+                }),
+            },
+            run: { stageKey: "pr", trigger: "pr_checks" },
+            endReason: "agent",
+            outcome: "needs_input",
+            checksUnfixable: true,
+            config,
+            stageSettings: {},
+            now: NOW,
+        });
+
+        expect(plan.card.pullRequest).toBeUndefined();
+    });
+
     it("leaves the pull request alone when the run pushed", () => {
         const plan = finish(
             openPullRequest({ checksAttempts: 1 }),
