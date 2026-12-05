@@ -42,7 +42,7 @@ próprios. Para G4, uma noite de fila única comporta poucas etapas.
 
 ## Referências
 
-- Execução paralela de etapas em [`cycle-runs`](cycle-runs.md) (`in-progress`).
+- Execução paralela de etapas em [`cycle-runs`](../../docs/features/cycle-runs/spec.md) (entregue, até duas specs por ciclo).
 - `runner-service` (entregue, `docs/features/runner-service/spec.md`) para o serviço que sobe o runner.
 
 ## Proposta — corte de MVP

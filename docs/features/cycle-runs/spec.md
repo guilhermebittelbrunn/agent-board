@@ -1,7 +1,7 @@
 ---
 id: cycle-runs
 title: Ciclo — levar uma ou várias specs de ponta a ponta
-status: in-progress
+status: done
 value: alto
 effort: G
 audience: time
@@ -10,7 +10,7 @@ area: [packages/kanban-contract, packages/sdk, apps/api, apps/app, kit]
 depends_on: [orchestrator, agent-contract, pr-flow]
 contends_on: [packages/kanban-contract/src/cardState.ts, packages/kanban-contract/src/agentContract.ts]
 feature: cycle-runs
-updated: 2026-12-03
+updated: 2026-12-04
 ---
 
 # Ciclo — levar uma ou várias specs de ponta a ponta
@@ -18,8 +18,8 @@ updated: 2026-12-03
 > **Resumo**
 > - **O quê:** escolher uma ou mais specs em Tarefas, e o board leva cada uma da Análise até a PR sem parar para perguntar, decidindo pela política do repositório e registrando cada decisão.
 > - **Por quê:** é o `/cycle` dentro do board, para várias specs: dá para deixar o backlog andando e revisar as decisões depois.
-> - **Status:** `in-progress` · valor alto · esforço G · time · fatia 1 de 2 em `main` desde a PR #12 (merge em 2026-11-27); spec inteira aprovada pelo usuário em 2026-11-27
-> - **Próximo passo:** `/analyze cycle-runs` para a fatia 2 (pausar e retomar, "Mudar"/"Concordo", infra na tela do ciclo, aviso de `depends_on`)
+> - **Status:** `done` · valor alto · esforço G · time · fatia 1 em `main` desde a PR #12 (merge em 2026-11-27). Em 2026-12-04 a fatia 2 virou a spec [`cycle-controls`](../../../specs/features/cycle-controls.md) e esta foi arquivada com o que entregou.
+> - **Próximo passo:** nenhum aqui; a fatia 2 segue na [`cycle-controls`](../../../specs/features/cycle-controls.md)
 
 ## Problema
 
@@ -46,33 +46,34 @@ specs, com commit na branch de cada card e um relatório do que foi decidido sem
   [Ciclo em andamento](https://claude.ai/artifact/HmEgc6dwaEXChE9y3ftSEt#artboard-CycleRun) · selo de ciclo
   no [Quadro](https://claude.ai/artifact/HmEgc6dwaEXChE9y3ftSEt#artboard-Main) · aba Ciclo e agenda da
   [Configuração](https://claude.ai/artifact/HmEgc6dwaEXChE9y3ftSEt#artboard-Settings). Mapa completo em
-  [`docs/board/SCREENS.md`](../../docs/board/SCREENS.md).
-- [`.claude/commands/cycle.md`](../../.claude/commands/cycle.md) e
-  [`.claude/cycle-policy.md`](../../.claude/cycle-policy.md).
+  [`docs/board/SCREENS.md`](../../board/SCREENS.md).
+- [`.claude/commands/cycle.md`](../../../.claude/commands/cycle.md) e
+  [`.claude/cycle-policy.md`](../../../.claude/cycle-policy.md).
 
 ## Proposta — corte de MVP
 
-- [ ] Novo ciclo: escolher specs de Tarefas, na ordem em que vão rodar. Opções: até onde vai (Testando ou
+- [x] Novo ciclo: escolher specs de Tarefas, na ordem em que vão rodar. Opções: até onde vai (Testando ou
       abrir a PR), quantas ao mesmo tempo (uma, ou até duas com dois runners livres) e o que fazer se uma
       falhar (pular para a próxima ou parar).
-- [ ] Um ciclo novo, com outro rodando, entra na fila.
-- [ ] Dentro do ciclo, as etapas rodam com `--board <card> --cycle <ciclo>`: o agente nunca chama `ask`,
+- [x] Um ciclo novo, com outro rodando, entra na fila.
+- [x] Dentro do ciclo, as etapas rodam com `--board <card> --cycle <ciclo>`: o agente nunca chama `ask`,
       decide pela política e registra cada decisão.
-- [ ] `complete_stage` aceita uma lista de decisões: o que foi decidido, a regra usada (política,
+- [x] `complete_stage` aceita uma lista de decisões: o que foi decidido, a regra usada (política,
       recomendação da spec, padrão do repositório ou menor impacto) e se a decisão é de produto. Decisão de
       produto fica marcada para revisão.
-- [ ] Dentro do ciclo a aprovação do plano é pulada. Aprovação de spec não, porque só entra no ciclo spec
+- [x] Dentro do ciclo a aprovação do plano é pulada. Aprovação de spec não, porque só entra no ciclo spec
       que já está em Tarefas.
-- [ ] Tela do ciclo: andamento por spec e etapa, decisões tomadas sem você, decisões marcadas para revisão,
-      atividade recente e pendências de infraestrutura anotadas pelos agentes.
-- [ ] "Mudar" uma decisão devolve aquela spec à etapa da decisão, com a nova resposta, quando o ciclo
-      terminar.
-- [ ] Pausar depois da etapa atual e parar o ciclo.
-- [ ] O ciclo nunca faz merge. As PRs abrem como rascunho, como na spec `pr-flow`.
+- [x] Tela do ciclo: andamento por spec e etapa, decisões tomadas sem você, decisões marcadas para revisão e
+      atividade recente. As pendências de infraestrutura na tela foram para a `cycle-controls`.
+- [x] Parar o ciclo. Pausar depois da etapa atual foi para a `cycle-controls`.
+- [x] O ciclo nunca faz merge. As PRs abrem como rascunho, como na spec `pr-flow`.
 
 ### Fora do corte
 
-- Agenda: spec `cycle-schedule`.
+- Fatia 2, separada em 2026-12-04 na spec [`cycle-controls`](../../../specs/features/cycle-controls.md):
+  pausar e retomar, "Mudar" e "Concordo" nas decisões, pendências de infraestrutura na tela do ciclo e aviso de
+  spec dependente em Novo ciclo.
+- Agenda: spec [`cycle-schedule`](../../../specs/features/cycle-schedule.md).
 - Mais de duas specs ao mesmo tempo.
 - Ciclo que começa em Rascunhos.
 
@@ -99,7 +100,8 @@ specs, com commit na branch de cada card e um relatório do que foi decidido sem
 
 - Um ciclo com três specs do agent-board termina com três PRs em rascunho e um relatório com todas as
   decisões.
-- Uma decisão mudada na tela do ciclo faz a spec voltar à etapa certa quando o ciclo termina.
+- Uma decisão mudada na tela do ciclo faz a spec voltar à etapa certa quando o ciclo termina. Esse sinal passou
+  para a `cycle-controls` junto com o "Mudar".
 
 ## Perguntas em aberto
 
@@ -127,3 +129,28 @@ Fatia 1, conferida no código da branch:
 O `/test` fechou 17 de 18 critérios; o que faltou é o selo ausente no card pendente do ciclo (🟡, achado A16 do `specs/reference/AUDIT.md`).
 
 Fatia 2, ausente no código: pausar e retomar (`CYCLE_STATUSES` não tem estado de pausa), "Mudar" e "Concordo" nas decisões, pendências de infraestrutura na tela do ciclo e o aviso de spec dependente (`depends_on`). Pendências da fatia 1: o card pendente de um ciclo `running` fica em Tarefas sem o selo "Ciclo" até a etapa dele disparar, e ninguém mediu o que o ciclo faz se a pessoa arrastar esse card para fora; com `onFailure: stop` e duas specs ao mesmo tempo, o próximo ciclo da fila começa antes de a spec viva terminar a etapa (decisão Q6 do plano).
+
+## Entrega
+
+Arquivada em 2026-12-04, a pedido do usuário, com o corte dividido: a fatia 1 fica aqui como entregue e a fatia 2
+virou a spec [`cycle-controls`](../../../specs/features/cycle-controls.md). Sem a divisão, a spec seguia
+`in-progress`, e o board a mostrava em "Não prontas" sem nenhuma ação: ela é anterior ao board e nunca virou card.
+
+Reconferido no código de `main` em `94839a8`:
+
+- Opções e fila: `CYCLE_UNTIL`, `CYCLE_ON_FAILURE`, `CYCLE_CONCURRENCY` e `cycleOptionsSchema`
+  (`packages/kanban-contract/src/cycle.ts:34-43`), estado `queued` (`cycle.ts:8-13`) e `advanceCycle` (`cycle.ts:169`).
+- Etapas com `--cycle` (`apps/runner/src/session.ts:38`) e `ask` recusado com `AGENT_ASK_IN_CYCLE`
+  (`apps/api/(shared)/lib/agent-contract/agent-tools.ts:142`).
+- `decisions` no `complete_stage`: `packages/kanban-contract/src/agentContract.ts:94`.
+- Aprovação do plano pulada no ciclo: `packages/kanban-contract/src/cardState.ts:103` e `:124`.
+- Tela do ciclo (`CycleDetailClient.tsx`, `CycleProgressTable.tsx`, `CycleDecisions.tsx`, `CycleDecisionTabs.tsx`,
+  `CycleActivity.tsx`) e parar (`cycles/[cycleId]/stop/route.ts`, `StopCycleDialog.tsx`).
+- PR em rascunho: `draft` em `apps/api/(shared)/lib/pull-request/pull-request-actions.ts:61`.
+
+O `/test` da PR #12 fechou 17 de 18 critérios. O que faltou, o selo "Ciclo" no card pendente, chegou a `main` pela
+PR #39 (`cardCycleMark.ts`); esta rodada não mediu o selo de novo.
+
+Ausente, e agora na `cycle-controls`: estado de pausa (`CYCLE_STATUSES` sem ele), ação sobre as decisões
+(`CycleDecisions.tsx` sem botão), pendências de infraestrutura na tela e aviso de `depends_on` (`cycleCandidates.ts`
+não lê dependências). A pergunta sobre `onFailure: stop` com duas specs ao mesmo tempo também foi para lá.
