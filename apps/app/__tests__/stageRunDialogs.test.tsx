@@ -37,6 +37,7 @@ const { useStageRunDialogStore } = await import(
 const boardsDictionary =
     globalTranslations["pt-br"].apps.app.pages.common.boards;
 const FIELD = "O que mudar (opcional)";
+const TRIGGER_BUTTON = /^Disparar/;
 
 const openRerun = async () => {
     const card = runCard("search");
@@ -96,5 +97,35 @@ describe("StageRunDialogs trigger", () => {
         await openRerun();
 
         expect(useStageRunDialogStore.getState().trigger).toBeNull();
+    });
+
+    it("keeps the dialog and the text when a card dragged back is refused", async () => {
+        triggerMutate.mockImplementation((_input, options) =>
+            options.onError?.(new Error("CARD_RUN_ACTIVE"))
+        );
+        const card = runCard("search", { stageKey: "develop" });
+        useStageRunDialogStore.getState().requestTrigger({
+            card,
+            stageKey: "analyze",
+            kind: "drag",
+        });
+        render(
+            <StageRunDialogs
+                board={runBoard() as BoardViewDTO}
+                boardId="b1"
+                boardsDictionary={boardsDictionary}
+                cards={[card]}
+            />
+        );
+        fireEvent.change(screen.getByLabelText(FIELD), {
+            target: { value: "back to analysis" },
+        });
+        fireEvent.click(screen.getByRole("button", { name: TRIGGER_BUTTON }));
+        await waitFor(() => expect(triggerMutate).toHaveBeenCalled());
+
+        expect(useStageRunDialogStore.getState().trigger).not.toBeNull();
+        expect(
+            (screen.getByLabelText(FIELD) as HTMLTextAreaElement).value
+        ).toBe("back to analysis");
     });
 });
