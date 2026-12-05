@@ -1,6 +1,6 @@
 # Plano: o que você pediu ao refazer a etapa chega ao agente
 
-- Spec: [`specs/features/stage-rerun-feedback.md`](../../../../specs/features/stage-rerun-feedback.md) (aprovada no board; o corte de MVP e o "Fora do corte" valem como decisão de produto)
+- Spec: [`specs/features/stage-rerun-feedback.md`](../spec.md) (aprovada no board; o corte de MVP e o "Fora do corte" valem como decisão de produto)
 - Branch: `feat/stage-rerun-feedback`
 - Modo: board, dentro de um ciclo. Nenhuma pergunta foi feita; as decisões estão em "Decisões tomadas sem você".
 
