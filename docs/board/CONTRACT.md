@@ -258,9 +258,12 @@ Permissões da sessão: o padrão é `--permission-mode acceptEdits` com a lista
 `.claude/settings.json` do repositório. O runner soma a essa lista o que o modo board exige em qualquer repositório:
 as ferramentas do servidor `kanban` (`mcp__kanban`), `git add`, `git commit` e o push da branch do card (`git push`,
 `git push origin <branch>` e `git push -u origin <branch>`). Sem essas regras, o `claude -p` nega a ferramenta e a
-sessão segue sem conseguir ler o card nem fechar a etapa. Qualquer outro comando fora da lista é recusado, e a etapa
-tende a falhar. A opção `--dangerously-skip-permissions` do runner desliga todas as checagens e imprime um aviso ao
-iniciar.
+sessão segue sem conseguir ler o card nem fechar a etapa. Do `.claude/settings.json` do repositório, o runner copia o `permissions.allow` para o `--allowedTools` (só em
+`acceptEdits`) e o `permissions.deny` para o `--disallowedTools`, em toda etapa e nos dois modos; uma regra nas duas
+listas fica negada, e o log da etapa diz quantas regras `deny` foram aplicadas. Regras `ask` e o
+`.claude/settings.local.json` não são copiados. Qualquer outro comando fora da lista é recusado, e a etapa
+tende a falhar. A opção `--dangerously-skip-permissions` do runner desliga as checagens, menos as regras `deny` e os
+hooks, e imprime um aviso ao iniciar.
 
 Leitura negada em toda sessão: o runner passa em `--disallowedTools` as regras `Read` das pastas `runners/`,
 `runs/` e `logs/` e do arquivo `config.json` dentro da home do runner (a de `--home` ou
