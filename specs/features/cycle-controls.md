@@ -1,7 +1,7 @@
 ---
 id: cycle-controls
 title: Ciclo — pausar, revisar decisões e avisar dependências
-status: proposed
+status: in-progress
 value: alto
 effort: M
 audience: time
@@ -9,8 +9,8 @@ phase: 2
 area: [packages/kanban-contract, packages/sdk, apps/api, apps/app, packages/internationalization]
 depends_on: [cycle-runs]
 contends_on: [packages/kanban-contract/src/cycle.ts, packages/kanban-contract/src/cardState.ts, "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/CycleDecisions.tsx"]
-feature: null
-updated: 2026-12-04
+feature: cycle-controls
+updated: 2026-12-05
 ---
 
 # Ciclo — pausar, revisar decisões e avisar dependências
@@ -18,8 +18,8 @@ updated: 2026-12-04
 > **Resumo**
 > - **O quê:** pausar e retomar um ciclo, concordar ou mudar cada decisão que o agente tomou sem você, ver as pendências de infraestrutura na tela do ciclo e receber um aviso ao montar um ciclo com spec que depende de outra ainda não mergeada.
 > - **Por quê:** o ciclo já roda sozinho, mas a revisão das decisões é só leitura e não dá para segurar um ciclo sem pará-lo de vez.
-> - **Status:** `proposed` · valor alto · esforço M · time. É a fatia 2 da [`cycle-runs`](../../docs/features/cycle-runs/spec.md), separada em spec própria em 2026-12-04.
-> - **Próximo passo:** aprovar no board; depois, `/analyze cycle-controls`
+> - **Status:** `in-progress` · valor alto · esforço M · time. É a fatia 2 da [`cycle-runs`](../../docs/features/cycle-runs/spec.md), separada em spec própria em 2026-12-04.
+> - **Próximo passo:** `/develop` (plano em `docs/features/cycle-controls/analyze/plan.md`)
 
 ## Problema
 
