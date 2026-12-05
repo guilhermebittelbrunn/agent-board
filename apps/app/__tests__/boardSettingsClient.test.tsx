@@ -1,12 +1,14 @@
 import { globalTranslations } from "@repo/internationalization/translations/global";
+import { KIT_VERSION } from "@repo/kanban-contract";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { runBoard } from "./runCardFixtures";
 
 const BOARD_ID = "agent-board-demo--sample-app";
 
-const { access, nav } = vi.hoisted(() => ({
+const { access, nav, kit } = vi.hoisted(() => ({
     access: { effectiveRole: "owner" as string },
+    kit: { version: null as number | null },
     nav: { query: "" },
 }));
 
@@ -38,6 +40,8 @@ vi.mock(
                     sha: "d84e71cabcdef",
                     readAt: "2026-11-30T18:19:00.000Z",
                 },
+                repository: { name: "sample-app", defaultBranch: "main" },
+                kitVersion: kit.version,
                 discoverySettings: { webSearch: true },
                 flowSettings: {
                     maxStageRetries: { value: 2, source: "yml", yml: 2 },
@@ -88,6 +92,7 @@ const sectionTitled = (title: string) =>
 beforeEach(() => {
     access.effectiveRole = "owner";
     nav.query = "";
+    kit.version = null;
     globalThis.ResizeObserver ??= class {
         observe() {
             return;
@@ -101,6 +106,39 @@ beforeEach(() => {
     };
 });
 afterEach(cleanup);
+
+describe("BoardSettingsClient kit notice", () => {
+    const kitCopy = settingsCopy.kit;
+
+    it("warns when the repository has no kit version, with the update command", () => {
+        render(<BoardSettingsClient />);
+
+        const source = within(sectionTitled(settingsCopy.sourceTitle));
+        expect(source.getByText(kitCopy.title)).toBeTruthy();
+        expect(
+            source.getByText(
+                "node kit/apply.mjs <pasta do sample-app> --update"
+            )
+        ).toBeTruthy();
+    });
+
+    it("shows nothing when the repository runs the current kit", () => {
+        kit.version = KIT_VERSION;
+        render(<BoardSettingsClient />);
+
+        expect(screen.queryByText(kitCopy.title)).toBeNull();
+    });
+
+    it("shows the warning to someone who cannot reload", () => {
+        access.effectiveRole = "viewer";
+        render(<BoardSettingsClient />);
+
+        expect(screen.getByText(kitCopy.title)).toBeTruthy();
+        expect(
+            screen.queryByRole("button", { name: settingsCopy.reload })
+        ).toBeNull();
+    });
+});
 
 describe("BoardSettingsClient", () => {
     it("opens on the first category with a help note that says where the setting lives", () => {
