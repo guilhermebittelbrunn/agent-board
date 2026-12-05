@@ -1,6 +1,13 @@
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import {
+    mkdir,
+    mkdtemp,
+    readdir,
+    readFile,
+    rm,
+    writeFile,
+} from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import os from "node:os";
@@ -8,7 +15,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { createRunnerApi } from "../src/api.ts";
-import { type JobContext, runJob } from "../src/run-job.ts";
+import { type JobContext, resolvePermissions, runJob } from "../src/run-job.ts";
 import { discoveryJobFixture, jobFixture, SECRET } from "./fixtures.ts";
 
 const scripts = path.resolve(
@@ -595,5 +602,67 @@ describe("runJob of a board that asks for the sandbox", () => {
 
         expect(result.exit).toBe("exited");
         expect(finishBody()).toMatchObject({ sandboxed: false });
+    });
+});
+
+describe("resolvePermissions and the repository's deny rules", () => {
+    async function repo(deny: string[] | null): Promise<string> {
+        const dir = await mkdtemp(path.join(os.tmpdir(), "runner-perm-"));
+        if (deny !== null) {
+            await mkdir(path.join(dir, ".claude"));
+            await writeFile(
+                path.join(dir, ".claude", "settings.json"),
+                JSON.stringify({ permissions: { allow: ["Bash(ls)"], deny } })
+            );
+        }
+        return dir;
+    }
+
+    it("reads deny in skip mode and says how many rules it applied", async () => {
+        const dir = await repo(["Bash(cat .env)", "Read(./.env)"]);
+        const lines: string[] = [];
+
+        const permissions = await resolvePermissions(
+            { permissions: { mode: "skip" }, log: (line) => lines.push(line) },
+            dir
+        );
+
+        expect(permissions).toEqual({
+            mode: "skip",
+            deny: ["Bash(cat .env)", "Read(./.env)"],
+        });
+        expect(lines).toEqual([
+            "permissions.deny do repositório: 2 regras aplicadas (Bash(cat .env), Read(./.env))",
+        ]);
+        await rm(dir, { recursive: true, force: true });
+    });
+
+    it("returns allow and deny in acceptEdits, and says none without deny", async () => {
+        const withDeny = await repo(["Bash(cat .env)"]);
+        const without = await repo(null);
+        const lines: string[] = [];
+        const ctx = {
+            permissions: {
+                mode: "acceptEdits" as const,
+                allow: [] as string[],
+            },
+            log: (line: string) => lines.push(line),
+        };
+
+        expect(await resolvePermissions(ctx, withDeny)).toEqual({
+            mode: "acceptEdits",
+            allow: ["Bash(ls)"],
+            deny: ["Bash(cat .env)"],
+        });
+        await resolvePermissions(ctx, without);
+
+        expect(lines[0]).toBe(
+            "permissions.deny do repositório: 1 regra aplicada (Bash(cat .env))"
+        );
+        expect(lines).toContain(
+            "permissions.deny do repositório: nenhuma regra"
+        );
+        await rm(withDeny, { recursive: true, force: true });
+        await rm(without, { recursive: true, force: true });
     });
 });
