@@ -1,7 +1,7 @@
 ---
 id: runner-parallel-slots
 title: Um runner roda mais de uma etapa ao mesmo tempo
-status: in-progress
+status: done
 value: médio
 effort: M
 audience: time
@@ -10,7 +10,7 @@ area: [apps/runner, packages/kanban-contract, apps/api, apps/app]
 depends_on: []
 contends_on: [apps/runner/src/poll.ts]
 feature: runner-parallel-slots
-updated: 2026-12-03
+updated: 2026-12-04
 ---
 
 # Um runner roda mais de uma etapa ao mesmo tempo
@@ -18,8 +18,8 @@ updated: 2026-12-03
 > **Resumo**
 > - **O quê:** o runner ganha um número de vagas, e cada vaga roda uma etapa no próprio worktree.
 > - **Por quê:** um ciclo com três specs na mesma máquina roda uma etapa por vez, e o WIP das colunas não muda nada.
-> - **Status:** `in-progress` · valor médio · esforço M · time
-> - **Próximo passo:** `/develop` (plano em `docs/features/runner-parallel-slots/analyze/plan.md`)
+> - **Status:** `done` · valor médio · esforço M · time
+> - **Próximo passo:** nenhum. Entregue pela PR #49, mergeada em `main` em 2026-12-04; a conferência está na seção "Entrega".
 
 ## Problema
 
@@ -42,20 +42,20 @@ próprios. Para G4, uma noite de fila única comporta poucas etapas.
 
 ## Referências
 
-- Execução paralela de etapas em [`cycle-runs`](../../docs/features/cycle-runs/spec.md) (entregue, até duas specs por ciclo).
+- Execução paralela de etapas em [`cycle-runs`](../cycle-runs/spec.md) (entregue, até duas specs por ciclo).
 - `runner-service` (entregue, `docs/features/runner-service/spec.md`) para o serviço que sobe o runner.
 
 ## Proposta — corte de MVP
 
-- [ ] Opção `--slots <n>` no runner e no `service install`, padrão 1 e teto baixo (4).
-- [ ] Cada vaga faz claim e roda a etapa de forma independente, com heartbeat próprio. Uma etapa que falha
+- [x] Opção `--slots <n>` no runner e no `service install`, padrão 1 e teto baixo (4).
+- [x] Cada vaga faz claim e roda a etapa de forma independente, com heartbeat próprio. Uma etapa que falha
   não derruba as outras.
-- [ ] Duas etapas do mesmo card nunca rodam juntas. Etapas de cards diferentes do mesmo repositório rodam em
+- [x] Duas etapas do mesmo card nunca rodam juntas. Etapas de cards diferentes do mesmo repositório rodam em
   worktrees separados, e a trava de repositório cobre só o clone e o fetch.
-- [ ] O poll informa as vagas livres, e o board entrega ao runner no máximo esse número de runs.
-- [ ] A página de credenciais mostra a ocupação por runner (ex.: "2 de 3 vagas ocupadas").
-- [ ] Ctrl+C e `SIGTERM` interrompem todas as vagas e reportam cada etapa como interrompida.
-- [ ] O log do runner identifica a run de cada linha, para que as vagas não se misturem.
+- [x] O poll informa as vagas livres, e o board entrega ao runner no máximo esse número de runs.
+- [x] A página de credenciais mostra a ocupação por runner (ex.: "2 de 3 vagas ocupadas").
+- [x] Ctrl+C e `SIGTERM` interrompem todas as vagas e reportam cada etapa como interrompida.
+- [x] O log do runner identifica a run de cada linha, para que as vagas não se misturem.
 
 ### Fora do corte
 
@@ -97,3 +97,21 @@ pela recomendação dela:
 ## Perguntas em aberto
 
 Nenhuma.
+
+## Entrega
+
+Entregue pela PR #49 (`feat/runner-parallel-slots`), mergeada em `main` em 2026-12-04. Os sete itens do corte foram
+conferidos no código de `main` em 2026-12-04; a evidência por item está na seção "Entregues" do
+[`AUDIT.md`](../../../specs/reference/AUDIT.md#entregues). O `/test` aprovou sem defeito de código e deixou três
+pontos sem medição ao vivo: a instalação real do serviço com `--slots 2`, o segundo Ctrl+C com várias vagas e duas
+pilhas de teste em worktrees diferentes.
+
+O que saiu diferente do texto acima:
+
+- O runner informa o total de vagas no `claim`, e a API calcula as livres a partir das runs ativas que ela mesma
+  registra. O efeito é o pedido: o runner recebe no máximo as vagas que tem.
+- Duas etapas do mesmo card não são recusadas: a segunda espera a primeira terminar na mesma branch e só então
+  começa.
+- A linha de ocupação só aparece para runner online com mais de uma vaga, por decisão tomada no board durante o plano.
+- Fora do corte, o Novo ciclo passou a contar vagas online, não runners, no aviso da opção "Até 2".
+- O risco sobre o limite de uso ficou menor: a pausa por limite chegou antes, pela `usage-limit-pause` (PR #36).

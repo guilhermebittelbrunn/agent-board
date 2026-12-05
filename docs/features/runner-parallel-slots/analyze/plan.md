@@ -1,6 +1,6 @@
 # Plano: um runner roda mais de uma etapa ao mesmo tempo
 
-Spec de origem: [`specs/features/runner-parallel-slots.md`](../../../../specs/features/runner-parallel-slots.md)
+Spec de origem: [`docs/features/runner-parallel-slots/spec.md`](../spec.md)
 (aprovada no board, valor médio, esforço M, fase 3). Plano feito em modo board, sem ninguém no teclado. O problema,
 o corte de MVP e as duas decisões da spec (padrão de 1 vaga no `service install`; `/test` em paralelo permitido,
 apoiado na busca de porta livre) não são rediscutidos aqui. As decisões técnicas que este plano tomou estão em
