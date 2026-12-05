@@ -10,12 +10,16 @@ vi.mock("@/(shared)/repositories/card-event.repository", () => ({
 vi.mock("@/(shared)/repositories/run.repository", () => ({
     runRepository: {},
 }));
+vi.mock("@/(shared)/repositories/board-member.repository", () => ({
+    boardMemberRepository: {},
+}));
 
-const { feedbackOf } = await import(
+const { feedbackOf, steerersOf } = await import(
     "@/(shared)/lib/agent-contract/agent-card-view"
 );
 
 type Run = Parameters<typeof feedbackOf>[0]["run"];
+type Member = Parameters<typeof steerersOf>[0][number];
 
 const T = {
     h7: "2026-12-04T07:00:00.000Z",
@@ -24,6 +28,8 @@ const T = {
     h10: "2026-12-04T10:00:00.000Z",
     h12: "2026-12-04T12:00:00.000Z",
 };
+
+const STEERERS: ReadonlySet<string> = new Set(["u1"]);
 
 const run = (id: string, over: Partial<Run> & { queued: string }): Run => ({
     id,
@@ -55,6 +61,25 @@ const comment = (
     editedAt: null,
 });
 
+const commentBy = (
+    id: string,
+    createdAt: string,
+    userId: string
+): CardEventDTO => ({
+    ...comment(id, createdAt, null),
+    author: { kind: "person", userId, login: userId },
+});
+
+const member = (userId: string | null, over: Partial<Member> = {}): Member =>
+    ({
+        userId,
+        role: "operator",
+        status: "active",
+        effectiveRole: "operator",
+        deletedAt: null,
+        ...over,
+    }) as Member;
+
 describe("feedbackOf", () => {
     it("returns the request of the current run and the comments since the last run of the stage", () => {
         const first = run("r1", { queued: T.h8, finishedAt: T.h9 });
@@ -68,6 +93,7 @@ describe("feedbackOf", () => {
                 comment("recent", T.h10, null),
                 comment("ask", T.h12, "r2"),
             ],
+            steerers: STEERERS,
         });
 
         expect(feedback.request).toMatchObject({
@@ -81,6 +107,25 @@ describe("feedbackOf", () => {
             "recent",
         ]);
         expect(feedback.since).toBe(T.h9);
+    });
+
+    it("keeps only the comments of people who can trigger a stage", () => {
+        const current = run("r1", { queued: T.h10 });
+
+        const feedback = feedbackOf({
+            run: current,
+            runs: [current],
+            events: [
+                commentBy("operator", T.h7, "u1"),
+                commentBy("viewer", T.h8, "u2"),
+                commentBy("gone", T.h9, "u3"),
+            ],
+            steerers: STEERERS,
+        });
+
+        expect(feedback.comments.map((item) => item.eventId)).toEqual([
+            "operator",
+        ]);
     });
 
     it.each(["retry", "answer"] as const)(
@@ -97,6 +142,7 @@ describe("feedbackOf", () => {
                 run: continued,
                 runs: [origin, continued],
                 events: [comment("ask", T.h8, "r1")],
+                steerers: STEERERS,
             });
 
             expect(feedback.request?.eventId).toBe("ask");
@@ -120,6 +166,7 @@ describe("feedbackOf", () => {
             run: retried,
             runs: [origin, answered, retried],
             events: [comment("ask", T.h7, "r1")],
+            steerers: STEERERS,
         });
 
         expect(feedback.request?.eventId).toBe("ask");
@@ -133,6 +180,7 @@ describe("feedbackOf", () => {
             run: current,
             runs: [first, current],
             events: [comment("ask", T.h8, "r1")],
+            steerers: STEERERS,
         });
 
         expect(feedback.request).toBeNull();
@@ -154,6 +202,7 @@ describe("feedbackOf", () => {
                 comment("before", T.h8, null, "spec"),
                 comment("after", T.h10, null, "review"),
             ],
+            steerers: STEERERS,
         });
 
         expect(feedback.since).toBe(T.h9);
@@ -169,6 +218,7 @@ describe("feedbackOf", () => {
             run: current,
             runs: [current],
             events: [comment("a", T.h7, null), comment("b", T.h9, null)],
+            steerers: STEERERS,
         });
 
         expect(feedback.since).toBeNull();
@@ -184,8 +234,26 @@ describe("feedbackOf", () => {
             run: run("r9", { queued: T.h10 }),
             runs: [],
             events: [comment("ask", T.h10, "r9")],
+            steerers: STEERERS,
         });
 
         expect(feedback.request?.eventId).toBe("ask");
+    });
+});
+
+describe("steerersOf", () => {
+    it("keeps the active members whose effective role can trigger a stage", () => {
+        const steerers = steerersOf([
+            member("owner", { role: "owner", effectiveRole: "owner" }),
+            member("operator"),
+            member("viewer", { role: "viewer", effectiveRole: "viewer" }),
+            member("read-only", { effectiveRole: "viewer" }),
+            member("unchecked", { effectiveRole: null }),
+            member("invited", { status: "pending" }),
+            member("removed", { deletedAt: T.h7 }),
+            member(null),
+        ]);
+
+        expect([...steerers].sort()).toEqual(["operator", "owner"]);
     });
 });

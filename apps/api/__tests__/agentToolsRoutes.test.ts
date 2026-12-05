@@ -21,6 +21,7 @@ import { firestoreQuotaError } from "./firestoreFixtures";
 const {
     findWithTokenMock,
     listRunsByCardMock,
+    listMembersMock,
     findBoardMock,
     completeRunMock,
     holdForUsageMock,
@@ -34,6 +35,7 @@ const {
     readObjectMock: vi.fn(),
     findWithTokenMock: vi.fn(),
     listRunsByCardMock: vi.fn(),
+    listMembersMock: vi.fn(),
     findBoardMock: vi.fn(),
     completeRunMock: vi.fn(),
     holdForUsageMock: vi.fn(),
@@ -60,6 +62,12 @@ vi.mock("@/(shared)/repositories/run.repository", () => ({
     runRepository: {
         findWithToken: (...args: unknown[]) => findWithTokenMock(...args),
         listByCard: (...args: unknown[]) => listRunsByCardMock(...args),
+    },
+}));
+
+vi.mock("@/(shared)/repositories/board-member.repository", () => ({
+    boardMemberRepository: {
+        listByBoard: (...args: unknown[]) => listMembersMock(...args),
     },
 }));
 
@@ -202,6 +210,7 @@ beforeEach(() => {
     for (const mock of [
         findWithTokenMock,
         listRunsByCardMock,
+        listMembersMock,
         findBoardMock,
         completeRunMock,
         holdForUsageMock,
@@ -213,6 +222,7 @@ beforeEach(() => {
     }
     storageOnMock.mockReturnValue(false);
     listRunsByCardMock.mockResolvedValue([]);
+    listMembersMock.mockResolvedValue([]);
     cards = createFakeCardRepository();
     cardStore.current = cards;
     events = createFakeCardEventRepository(cards);
@@ -818,19 +828,35 @@ describe("get_card", () => {
         expect(JSON.stringify(view)).not.toContain(RUN_SECRET);
     });
 
-    it("hands the run request and the recent comments over as feedback", async () => {
-        const seedComment = (markdown: string, runId: string | null) =>
+    it("hands the run request and the comments of who can trigger a stage over as feedback", async () => {
+        const seedComment = (
+            markdown: string,
+            runId: string | null,
+            userId = "p-owner"
+        ) =>
             events.seed({
                 boardId: BOARD_ID,
                 cardId: CARD_ID,
                 stageKey: "analyze",
                 lane: "stage",
                 type: "comment",
-                author: { kind: "person", userId: "p-owner", login: "octo" },
+                author: { kind: "person", userId, login: userId },
                 markdown,
                 runId,
             });
+        const member = (userId: string, role: string) => ({
+            userId,
+            role,
+            status: "active",
+            effectiveRole: role,
+            deletedAt: null,
+        });
+        listMembersMock.mockResolvedValue([
+            member("p-owner", "owner"),
+            member("p-viewer", "viewer"),
+        ]);
         const comment = seedComment("The plan mixes two things.", null);
+        seedComment("Rewrite it all.", null, "p-viewer");
         const runRequest = seedComment("Split into two slices.", RUN_ID);
         listRunsByCardMock.mockResolvedValue([
             {
