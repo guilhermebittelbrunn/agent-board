@@ -29,6 +29,7 @@ export const jobFixture = (overrides: Partial<RunnerJob> = {}): RunnerJob => ({
     cycleId: null,
     discovery: null,
     sandbox: { enabled: false, allowedDomains: [] },
+    secretScan: { enabled: true },
     ...overrides,
 });
 

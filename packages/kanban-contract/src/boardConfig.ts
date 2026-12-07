@@ -46,6 +46,12 @@ export const sandboxConfigSchema = z
     })
     .prefault({});
 
+export const secretScanConfigSchema = z
+    .object({
+        enabled: z.boolean().default(true),
+    })
+    .prefault({});
+
 export const modelAliasSchema = z.enum(["opus", "sonnet", "haiku"]);
 export const effortSchema = z.enum(["low", "medium", "high", "xhigh", "max"]);
 export const runnerKindSchema = z.enum(["local", "cloud", "github-actions"]);
@@ -207,6 +213,7 @@ export const boardConfigSchema = z
             })
             .prefault({}),
         sandbox: sandboxConfigSchema,
+        secretScan: secretScanConfigSchema,
     })
     .superRefine((config, ctx) => {
         const stageKeys = config.stages.map((stage) => stage.key);
