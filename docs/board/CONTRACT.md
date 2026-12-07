@@ -93,6 +93,11 @@ Numa execução de descoberta (`/spec --board <id>` sem slug) o token alcança s
 `spec`. As outras ferramentas respondem `501 AGENT_TOOL_NOT_AVAILABLE`, e o token de um card também recebe
 essa resposta nas duas ferramentas de descoberta.
 
+Numa auditoria do backlog (`/spec --sync --board <id>`) o token alcança só aquela auditoria e só vale
+`complete_stage`, com `cardId` igual ao id da auditoria e `stage` `spec`; as outras ferramentas respondem
+`501 AGENT_TOOL_NOT_AVAILABLE`. Com `success`, o board abre a PR da branch da auditoria antes de fechar a
+`run`; o `summary` é o relatório e vai no corpo da PR.
+
 ### Respostas
 
 Os tipos estão em `packages/kanban-contract/src/agentResults.ts`.
@@ -226,7 +231,7 @@ execuções na nuvem não enviam registro. O card lê pelas rotas `GET /boards/<
 execuções do card) e `GET /boards/<id>/cards/<slug>/runs/<runId>/session`, ambas com capacidade `view`.
 - O `claim` confere o token do runner na própria transação, sobre a mesma leitura do runner; um poll sem trabalho
   custa duas leituras. O runner consulta a cada 30 segundos e passa a 2 minutos depois de 5 minutos sem trabalho.
-- No corpo do `claim` o runner diz a versão e os tipos de `run` que sabe rodar (`card`, `discovery`). O board grava
+- No corpo do `claim` o runner diz a versão e os tipos de `run` que sabe rodar (`card`, `discovery`, `audit`). O board grava
   os dois no runner só quando mudam e só entrega `run` de um tipo da lista. Um runner anterior a esse corpo manda
   `{}` e conta como `kinds: ["card"]`: uma descoberta espera por um runner que saiba rodá-la.
 - No corpo do `claim` o runner também manda `health`: Claude Code (instalado e versão), login (`status`, `kind`,
