@@ -205,16 +205,16 @@ function liveCard(snapshot: DocumentSnapshot): CardRecord | null {
     return cardMapper.toDTO({ id: snapshot.id, ...data });
 }
 
-/**
- * Every write that changes a card's run goes through a transaction here, so two people
- * dragging the same card, or a result arriving twice, cannot both win.
- */
 const pausedCycleIdOf = (boardData: Record<string, unknown>): string | null =>
     typeof boardData.pausedCycleId === "string" &&
     boardData.pausedCycleId !== ""
         ? boardData.pausedCycleId
         : null;
 
+/**
+ * Every write that changes a card's run goes through a transaction here, so two people
+ * dragging the same card, or a result arriving twice, cannot both win.
+ */
 class RunRepository extends BaseRepository<RunRecord> {
     constructor() {
         super(db, RUN_TABLE, runMapper);

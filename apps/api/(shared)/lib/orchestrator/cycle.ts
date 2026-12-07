@@ -6,7 +6,6 @@ import {
     type CycleItemResult,
     type CycleState,
     holdsCycleLock,
-    isCycleDriving,
     type RunPerson,
     stageRunnersOf,
 } from "@repo/kanban-contract";
@@ -417,7 +416,7 @@ export async function reconcileCycle(
     if (cycle.status === "queued") {
         return await startNextQueued(board, now);
     }
-    if (!(isCycleDriving(cycle.status) || holdsCycleLock(cycle))) {
+    if (!holdsCycleLock(cycle)) {
         return false;
     }
     const byId = new Map(cards.map((card) => [card.id, card]));
