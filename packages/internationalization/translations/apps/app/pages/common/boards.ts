@@ -326,6 +326,7 @@ export const commonBoardsPageTranslations = {
                 doneBySync: "Entregue no repositório",
                 cycleBadge: "Ciclo",
                 cycleBadgePending: "Ciclo · na fila",
+                cycleBadgePaused: "Ciclo pausado",
                 cover: "Print mais recente de {title}",
                 reworkLoop: "Volta {loop} de {max}",
                 retryAttempt: "Tentativa {attempt} de {max}",
@@ -524,6 +525,7 @@ export const commonBoardsPageTranslations = {
             status: {
                 queued: "Na fila",
                 running: "Rodando",
+                paused: "Pausado",
                 finished: "Concluído",
                 stopped: "Parado",
             },
@@ -583,6 +585,15 @@ export const commonBoardsPageTranslations = {
                 submit: "Iniciar ciclo com {count} tarefas",
                 submitOne: "Iniciar ciclo com 1 tarefa",
                 submitNone: "Escolha ao menos uma tarefa",
+                dependencies: {
+                    title: "Dependências fora da main",
+                    same_cycle:
+                        "{spec} depende de {dependency}, que está neste ciclo. A branch de {spec} sai da main sem o código de {dependency}.",
+                    not_delivered:
+                        "{spec} depende de {dependency}, que ainda não está na main.",
+                    unknown:
+                        "{spec} depende de {dependency}, que não está no board.",
+                },
                 cancel: "Cancelar",
                 created: "Ciclo iniciado.",
                 queued: "Ciclo na fila.",
@@ -611,6 +622,17 @@ export const commonBoardsPageTranslations = {
                 elapsed: {
                     minutes: "{minutes} min",
                     hours: "{hours} h {minutes} min",
+                },
+                pause: {
+                    button: "Pausar",
+                    resume: "Retomar",
+                    pausing:
+                        "Pausando: {count} etapas em andamento terminam e nenhuma outra começa.",
+                    pausingOne:
+                        "Pausando: a etapa em andamento termina e nenhuma outra começa.",
+                    pausedBy: "Pausado por {login} em {date}.",
+                    done: "Ciclo pausado. O que está rodando termina e nada novo começa.",
+                    resumed: "Ciclo retomado.",
                 },
                 stop: {
                     button: "Parar o ciclo",
@@ -641,6 +663,43 @@ export const commonBoardsPageTranslations = {
                         repo_pattern: "Padrão do repositório",
                         least_impact: "Menor impacto",
                     },
+                    review: {
+                        agree: "Concordo",
+                        change: "Mudar",
+                        agreedBy: "{login} concordou.",
+                        changedBy: "Mudança de {login}:",
+                        pending: "Volta para {stage} quando o ciclo terminar.",
+                        applied: "Voltou para {stage} em {date}.",
+                        notApplied: "Não aplicada: {reason}",
+                        notAppliedStopped:
+                            "Não aplicada porque o ciclo foi parado. Use Mudar para aplicar agora.",
+                        agreedToast: "Decisão confirmada.",
+                        changedToast: "Mudança registrada.",
+                    },
+                },
+                changeDecision: {
+                    title: "Mudar a decisão",
+                    original: "Decisão do agente",
+                    answerLabel: "Nova resposta",
+                    answerPlaceholder: "O que o agente deve fazer no lugar",
+                    returnLater:
+                        "Quando o ciclo terminar, {spec} volta para {stage}.",
+                    returnNow: "{spec} volta para {stage} agora.",
+                    redo: "Etapas que rodam de novo: {stages}.",
+                    earlier:
+                        "Outra mudança já leva {spec} de volta para {stage}, que vem antes.",
+                    cancel: "Cancelar",
+                    confirm: "Mudar decisão",
+                    validation: {
+                        required: "Escreva a nova resposta.",
+                        max: "Use no máximo {max} caracteres.",
+                    },
+                },
+                infra: {
+                    title: "Pendências de infraestrutura",
+                    description:
+                        "O que os agentes anotaram como trabalho fora do código: variável de ambiente, credencial, regra a publicar.",
+                    empty: "Nenhuma pendência de infraestrutura anotada.",
                 },
                 review: {
                     title: "Para revisar",

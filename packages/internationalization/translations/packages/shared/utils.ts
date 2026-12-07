@@ -170,6 +170,13 @@ export const sharedUtilsTranslations = {
             CYCLE_RUNNERS_UNAVAILABLE:
                 "Duas tarefas ao mesmo tempo precisam de duas vagas de runner online: dois runners, ou um iniciado com --slots 2.",
             CYCLE_NOT_ACTIVE: "Este ciclo já terminou.",
+            CYCLE_NOT_STARTED: "Este ciclo ainda está na fila.",
+            CYCLE_DECISION_NOT_FOUND: "Decisão não encontrada neste ciclo.",
+            CYCLE_DECISION_ALREADY_APPLIED:
+                "A mudança desta decisão já foi aplicada.",
+            CYCLE_DECISION_STAGE_NOT_FOUND:
+                "A etapa desta decisão não existe mais no board.",
+            CYCLE_DECISION_CARD_DONE: "A tarefa já está em Concluídas.",
             RUN_NOT_FOUND: "Execução não encontrada neste card.",
             RUN_EXECUTOR_UNAVAILABLE:
                 "Nenhum runner seu está online e pronto. Inicie o runner ou veja em Minhas credenciais o que falta, e tente de novo.",
