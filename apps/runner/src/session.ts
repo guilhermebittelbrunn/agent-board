@@ -23,8 +23,8 @@ export const BACKGROUND_WAIT_ENV = "CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS";
  * permission check only happens when the person asked for it by name.
  */
 export type AgentPermissions =
-    | { mode: "acceptEdits"; allow: string[] }
-    | { mode: "skip" };
+    | { mode: "acceptEdits"; allow: string[]; deny?: string[] }
+    | { mode: "skip"; deny?: string[] };
 
 /**
  * Only the expected fields: the spec and the answers reach the agent through `get_card`.
@@ -146,13 +146,19 @@ export function buildAgentArgs(
         settingsPath,
     ];
     // `--disallowedTools` takes every argument after it, so it comes before the next flag.
-    const denial = ["--disallowedTools", ...deniedTools(job, runnerHome)];
+    const denied = [
+        ...new Set([
+            ...deniedTools(job, runnerHome),
+            ...(permissions.deny ?? []),
+        ]),
+    ];
+    const denial = ["--disallowedTools", ...denied];
     if (permissions.mode === "skip") {
         return [...args, ...denial, "--dangerously-skip-permissions"];
     }
     const allowed = [
         ...new Set([...boardModeTools(job), ...permissions.allow]),
-    ];
+    ].filter((rule) => !denied.includes(rule));
     // `--allowedTools` takes every argument after it, so it has to come last.
     return [
         ...args,
@@ -343,18 +349,21 @@ export function sessionSettings(
     };
 }
 
-/** The `permissions.allow` list of the target repository's `.claude/settings.json`. */
-export async function readAllowList(worktreeDir: string): Promise<string[]> {
+async function readRuleList(
+    worktreeDir: string,
+    key: "allow" | "deny"
+): Promise<string[]> {
     try {
         const raw = await readFile(
             path.join(worktreeDir, ".claude", "settings.json"),
             "utf8"
         );
-        const allow = (JSON.parse(raw) as { permissions?: { allow?: unknown } })
-            .permissions?.allow;
+        const rules = (
+            JSON.parse(raw) as { permissions?: Record<string, unknown> }
+        ).permissions?.[key];
         // A rule starting with `-` would reach the claude command line as one of its flags.
-        return Array.isArray(allow)
-            ? allow.filter(
+        return Array.isArray(rules)
+            ? rules.filter(
                   (rule): rule is string =>
                       typeof rule === "string" && !rule.startsWith("-")
               )
@@ -362,4 +371,14 @@ export async function readAllowList(worktreeDir: string): Promise<string[]> {
     } catch {
         return [];
     }
+}
+
+/** The `permissions.allow` list of the target repository's `.claude/settings.json`. */
+export function readAllowList(worktreeDir: string): Promise<string[]> {
+    return readRuleList(worktreeDir, "allow");
+}
+
+/** The `permissions.deny` list of the same file; it joins the denial of every session. */
+export function readDenyList(worktreeDir: string): Promise<string[]> {
+    return readRuleList(worktreeDir, "deny");
 }

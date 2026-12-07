@@ -451,7 +451,7 @@ async function start(options: StartOptions): Promise<number> {
                 "",
                 `ATENÇÃO: ${SKIP_PERMISSIONS_FLAG} ligado.`,
                 "As sessões do Claude vão rodar qualquer comando sem pedir permissão nesta máquina.",
-                "Só os hooks do repositório e as regras do GitHub ficam como rede de proteção.",
+                "Só os hooks, as regras deny do repositório e as regras do GitHub ficam como rede de proteção.",
                 "",
             ].join("\n")
         );
