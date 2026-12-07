@@ -5,7 +5,7 @@ task: -
 spec: stage-executor-choice
 branch: feat/stage-executor-choice
 epic: -
-updated: 2026-12-07 10:45
+updated: 2026-12-07 11:00
 ---
 
 # Pipeline: escolher onde a etapa roda no disparo, no ciclo e na descoberta
@@ -16,7 +16,7 @@ updated: 2026-12-07 10:45
 | develop | done    | 2026-12-05 18:33 | develop/handoff.md | Fatias 0 a 4 prontas: A60, `requestedExecutor` no contrato e na API (409 `RUN_EXECUTOR_CHOICE_UNAVAILABLE`), seletor no disparo, plano no ciclo e descoberta na nuvem; gates verdes, `test:emulator` não rodou |
 | review  | done    | 2026-12-07 10:21 | review/review.md | Sem bloqueante; quatro ajustes pequenos (JSDoc fora do lugar, JSDoc desatualizado, opções lidas por `viewer` no Novo ciclo, esqueleto sem papel). Em aberto: descoberta na nuvem sem as travas do runner |
 | test    | done    | 2026-12-07 10:45 | test/report.md | Testes verdes (app 1533, api 2092, emulador 189); visual feita em claro, escuro e 375 px; nuvem real, 409 pela UI, A60 e descoberta na nuvem 🔒 sem runner/tarefa reais |
-| observe | pending | -                | -               | - (opcional)     |
+| observe | done    | 2026-12-07 11:00 | observacao.md   | Observação final em 3 parágrafos para o card: escolha de executor no disparo, ciclo e descoberta, espera por vaga e pendência de medir a nuvem real |
 
 ## Notas
 
