@@ -193,7 +193,9 @@ export const commonBoardsPageTranslations = {
             syncSummary:
                 "Backlog sincronizado: {created} criados, {updated} atualizados, {orphaned} órfãos.",
             syncSummaryWithSuspects:
-                "Backlog sincronizado: {created} criados, {updated} atualizados, {orphaned} órfãos. {suspects} parecem entregues e não foram arquivadas.",
+                "Backlog sincronizado: {created} criados, {updated} atualizados, {orphaned} órfãos. {suspects} specs parecem entregues e não foram arquivadas.",
+            syncSummaryWithOneSuspect:
+                "Backlog sincronizado: {created} criados, {updated} atualizados, {orphaned} órfãos. 1 spec parece entregue e não foi arquivada.",
             backlogAudit: {
                 title: "{count} specs parecem entregues e não foram arquivadas",
                 titleOne: "1 spec parece entregue e não foi arquivada",
@@ -1526,6 +1528,7 @@ export const commonBoardsPageTranslations = {
                 offline: "Offline",
                 busy: "Ocupado com {slug} · {stage}",
                 busyDiscovery: "Ocupado com a descoberta de tarefas",
+                busyAudit: "Ocupado com a auditoria do backlog",
                 slotsBusy: "{busy} de {slots} vagas ocupadas",
                 idle: "Sem etapa em andamento",
                 offlineSince: "Sem contato desde {date}",
