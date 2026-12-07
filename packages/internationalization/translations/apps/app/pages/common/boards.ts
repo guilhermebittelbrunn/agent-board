@@ -840,7 +840,9 @@ export const commonBoardsPageTranslations = {
             summary: {
                 label: "Resumo do período",
                 reachedPullRequest: "Chegaram a {column}",
+                reachedPullRequestFallback: "Chegaram à PR",
                 noPullRequestStage: "Este board não tem etapa de PR.",
+                noValue: "—",
                 done: "Concluídas",
                 interventions: "Intervenções",
                 daysWithoutIntervention: "Dias sem intervenção",
