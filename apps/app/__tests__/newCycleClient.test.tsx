@@ -20,7 +20,7 @@ const CLOUD_OPTION = /^Nuvem/;
 
 const BOARD_ID = "b";
 
-const { state, mutateMock } = vi.hoisted(() => ({
+const { state, mutateMock, optionsHook } = vi.hoisted(() => ({
     state: {
         role: "operator" as BoardRole,
         cards: [] as CardDTO[],
@@ -29,6 +29,7 @@ const { state, mutateMock } = vi.hoisted(() => ({
         options: undefined as BoardExecutorOptionsDTO | undefined,
     },
     mutateMock: vi.fn(),
+    optionsHook: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -76,7 +77,13 @@ vi.mock(
 vi.mock(
     "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(hooks)/useFindBoardExecutorOptions",
     () => ({
-        useFindBoardExecutorOptions: () => ({ data: state.options }),
+        useFindBoardExecutorOptions: (
+            id: string,
+            opts: { enabled: boolean }
+        ) => {
+            optionsHook(id, opts);
+            return { data: state.options };
+        },
     })
 );
 vi.mock("@/shared/hooks/useListRunners", () => ({
@@ -372,5 +379,23 @@ describe("tela Novo ciclo", () => {
         expect(
             screen.queryByRole("button", { name: SUBMIT_BUTTON })
         ).toBeNull();
+    });
+
+    it("não busca as opções de executor para quem só pode ver o board", () => {
+        state.role = "viewer";
+        optionsHook.mockClear();
+        render(<NewCycleClient />);
+
+        expect(optionsHook).toHaveBeenCalled();
+        for (const call of optionsHook.mock.calls) {
+            expect(call[1]).toEqual({ enabled: false });
+        }
+    });
+
+    it("busca as opções de executor para quem pode disparar etapas", () => {
+        optionsHook.mockClear();
+        render(<NewCycleClient />);
+
+        expect(optionsHook).toHaveBeenCalledWith(BOARD_ID, { enabled: true });
     });
 });
