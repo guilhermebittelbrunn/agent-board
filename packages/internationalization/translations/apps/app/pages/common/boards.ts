@@ -192,6 +192,49 @@ export const commonBoardsPageTranslations = {
             syncing: "Sincronizando…",
             syncSummary:
                 "Backlog sincronizado: {created} criados, {updated} atualizados, {orphaned} órfãos.",
+            syncSummaryWithSuspects:
+                "Backlog sincronizado: {created} criados, {updated} atualizados, {orphaned} órfãos. {suspects} parecem entregues e não foram arquivadas.",
+            backlogAudit: {
+                title: "{count} specs parecem entregues e não foram arquivadas",
+                titleOne: "1 spec parece entregue e não foi arquivada",
+                description:
+                    "O card chegou a Concluído pela PR mergeada, mas a spec continua no backlog com outro status. Enquanto ela não for arquivada, quem depende dela fica em Não prontas.",
+                blocks: "bloqueia",
+                blocksNone: "não bloqueia nenhum card",
+                blocksMore: "e mais {count}",
+                more: "E mais {count} specs.",
+                action: "Auditar backlog",
+                starting: "Enfileirando…",
+                noPermission: "Só quem dispara etapas pode auditar o backlog.",
+                noRunner:
+                    "Nenhum runner seu está online. A auditoria roda só no runner local.",
+                noRunnerLink: "Registre ou inicie um runner",
+                requestedBy: "Pedida por {login} em {date}.",
+                status: {
+                    queued: "Auditoria na fila, esperando um runner.",
+                    running: "Auditoria rodando no seu runner.",
+                    prOpen: "A auditoria abriu a PR #{number}. Revise e faça o merge no GitHub, depois sincronize o backlog.",
+                    merged: "A PR #{number} foi mergeada. Sincronize o backlog para liberar os cards.",
+                    closed: "A PR #{number} foi fechada sem merge.",
+                    empty: "A última auditoria não encontrou nada para arquivar.",
+                    failed: "A última auditoria falhou.",
+                    failedRunnerOutdated:
+                        "A última auditoria falhou: seu runner é anterior à auditoria. Atualize o runner e tente de novo.",
+                    failedPullRequest:
+                        "A auditoria terminou, mas o board não conseguiu abrir a PR da branch {branch}.",
+                },
+                openPullRequest: "Abrir PR #{number}",
+                report: "Ver relatório",
+                reportTitle: "Relatório da auditoria",
+                started: "Auditoria na fila.",
+                confirm: {
+                    title: "Auditar o backlog?",
+                    description:
+                        "A auditoria roda {command} --sync no seu runner, com a sua assinatura do Claude, e leva alguns minutos. O que ela arquivar chega numa PR para você revisar e mergear.",
+                    confirm: "Auditar",
+                    cancel: "Cancelar",
+                },
+            },
             columnsLabel: "Colunas do quadro",
             columnColors: {
                 names: {

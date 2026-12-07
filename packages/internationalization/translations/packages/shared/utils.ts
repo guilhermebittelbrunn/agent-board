@@ -221,6 +221,11 @@ export const sharedUtilsTranslations = {
                 "Esta proposta repete outra já enviada ou decidida neste board.",
             AGENT_PROPOSAL_EVIDENCE_NOT_ALLOWED:
                 "Esta descoberta não pesquisa na web, então a proposta não pode citar fontes de fora.",
+            BACKLOG_AUDIT_ALREADY_ACTIVE:
+                "Já existe uma auditoria do backlog na fila, rodando ou com PR aberta.",
+            BACKLOG_AUDIT_KIT_OUTDATED:
+                "O comando /spec deste repositório ainda não sabe auditar pelo board. Atualize a seção de modo board dele com a do kit do agent-board.",
+            BACKLOG_AUDIT_NOT_FOUND: "Auditoria do backlog não encontrada.",
             DISCOVERY_NOT_FOUND: "Descoberta não encontrada.",
             DISCOVERY_PROPOSAL_NOT_FOUND: "Proposta não encontrada.",
             DISCOVERY_ALREADY_RUNNING:
