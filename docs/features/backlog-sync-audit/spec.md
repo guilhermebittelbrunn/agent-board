@@ -65,7 +65,7 @@ falta de arquivamento é justamente uma trava.
   `packages/internationalization/translations/apps/app/pages/common/boards.ts:191` — o botão
   "Sincronizar backlog" e o resumo "criados, atualizados, órfãos".
 - `kit/apply.mjs:53` — `insertSection` não faz nada quando a seção de modo board já existe. Repositório importado antes
-  de uma mudança no kit não recebe a mudança sem reaplicar à mão. A [`kit-updates`](../../../specs/features/kit-updates.md) trata disso.
+  de uma mudança no kit não recebe a mudança sem reaplicar à mão. A [`kit-updates`](../kit-updates/spec.md) trata disso.
 - **Lacuna:** o board não detecta spec entregue e não arquivada, e não tem execução sem card que grave no repositório
   e termine numa PR.
 
@@ -111,7 +111,7 @@ falta de arquivamento é justamente uma trava.
   merge hoje só sabe de PR de card. Até lá, um clique em "Sincronizar backlog" depois do merge resolve.
 - **Liberar a dependência pelo estado do card** (card em Concluído conta como entregue, sem esperar o arquivamento).
   É barato, mas faz o board divergir do repositório, que é a fonte do backlog. Fica como pergunta.
-- **Atualizar o kit dos repositórios já importados.** É escopo da [`kit-updates`](../../../specs/features/kit-updates.md). Até ela existir,
+- **Atualizar o kit dos repositórios já importados.** É escopo da [`kit-updates`](../kit-updates/spec.md). Até ela existir,
   quem importou antes precisa reaplicar o kit para ter o fechamento no `/test` e a auditoria no `/spec`.
 - **Auditoria agendada.** Pode virar um passo da [`cycle-schedule`](../../../specs/features/cycle-schedule.md) depois.
 

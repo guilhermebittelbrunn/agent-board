@@ -36,6 +36,15 @@ function hasSafeProtectedBranches(job: RunnerJob): boolean {
     );
 }
 
+function isSafeSecretScan(value: unknown): boolean {
+    return (
+        value === undefined ||
+        (value !== null &&
+            typeof value === "object" &&
+            typeof (value as Record<string, unknown>).enabled === "boolean")
+    );
+}
+
 /** Owner and name become folders under the runner's home, so `.` and `..` are refused. */
 function isRepoPart(value: string): boolean {
     return REPO_PART.test(value) && value !== "." && value !== "..";
@@ -62,6 +71,7 @@ export function isSafeJob(job: RunnerJob): boolean {
         isGitRef(job.repository.baseBranch) &&
         hasSafeProtectedBranches(job) &&
         isSafeSandbox(job.sandbox) &&
+        isSafeSecretScan(job.secretScan) &&
         isRepoPart(job.repository.owner) &&
         isRepoPart(job.repository.name) &&
         !Number.isNaN(Date.parse(job.deadlineAt)) &&

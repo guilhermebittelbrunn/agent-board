@@ -6,16 +6,53 @@ Tudo o que um repositório precisa para ser importado num board. Aplique com:
 node kit/apply.mjs ../caminho/do/repositorio
 ```
 
-O script é idempotente: só cria o que falta e só insere a seção nos comandos que ainda não a têm. Revise o
-diff no repositório alvo antes de commitar (numa branch de feature, nunca em `main`).
+O script tem três modos:
+
+- sem flag: instala. Só cria o que falta e só insere a seção nos comandos que ainda não a têm. É idempotente;
+- `--update`: troca o que o kit gerencia pela versão atual do kit. Mostra o diff de cada arquivo e pergunta
+  `Apply these changes? [y/N]`; `--yes` grava sem perguntar. Sem terminal e sem `--yes`, mostra o diff, não
+  grava e sai com 1;
+- `--check`: compara, não grava e sai com 1 se algo diverge ou falta.
+
+Revise o diff no repositório alvo antes de commitar (numa branch de feature, nunca em `main`).
 
 | Arquivo no repositório alvo | Origem | O que faz |
 |-----------------------------|--------|-----------|
+| `.kanban/kit-version` | `kit/.kanban/kit-version` | Versão do kit instalada (`KIT_VERSION`, em `@repo/kanban-contract`). O board lê esse arquivo e avisa na Configuração quando falta ou está atrás. Só é gravado quando nenhum trecho gerenciado diverge do kit |
 | `.kanban/board.yml` | `kit/.kanban/board.yml` | Contrato com o board: etapas → comandos, modelos, branch base, backlog, limites. O `name` vira o nome da pasta |
 | `.kanban/setup.sh` | `kit/.kanban/setup.sh` | Prepara o ambiente de nuvem (deps, agent-browser, firebase-tools) |
 | `.claude/rules/board-mode.md` | `kit/.claude/rules/board-mode.md` | O que muda quando um comando recebe `--board <card-id>`: sem perguntas interativas, commit e push por etapa, relatório no card |
 | `.claude/commands/resolve-conflicts.md` | `kit/.claude/commands/resolve-conflicts.md` | Comando do botão "Resolver conflitos" (`onConflict`): merge de `origin/<base>` na branch do card, gates e push; se não resolve, aborta o merge e termina com `failed`. Copiado só se faltar |
 | Seção "Modo board" em `.claude/commands/{spec,analyze,develop,review,test,observe,mediate}.md` | `kit/commands/*.md` | Resumo, por etapa, de como aplicar a regra; inserida antes do primeiro `##`. O de `spec` é a escrita de specs na coluna Rascunhos |
+
+## Gerenciado e modelo
+
+O kit gerencia a regra `.claude/rules/board-mode.md` (arquivo inteiro) e o trecho entre
+`<!-- board-mode:start -->` e `<!-- board-mode:end -->` de cada comando, inclusive `resolve-conflicts` e
+`fix-checks`. `.kanban/board.yml`, `.kanban/setup.sh` e o resto de `resolve-conflicts.md` e `fix-checks.md`
+(a linha de gates, por exemplo) são modelos: criados quando faltam e nunca sobrescritos nem comparados.
+
+## Atualizar um repositório
+
+Quando a Configuração do board avisar que o kit está desatualizado, ou depois de mudar o kit aqui:
+
+```bash
+node kit/apply.mjs ../caminho/do/repositorio --update
+```
+
+Confira o diff, responda `y`, faça o commit na branch base do repositório e clique em "Recarregar
+configuração" no board: a versão lida de `.kanban/kit-version` sobe e o aviso some. Edição feita dentro dos
+marcadores se perde, e é por isso que o diff aparece antes. Um comando com `<!-- board-mode:start -->` e sem o
+marcador de fim tem o trecho trocado até o próximo título `## `, e a saída avisa. Um `## Modo board` sem
+nenhum marcador não é tocado: a saída diz `unmarked` e o `--check` conta como divergência.
+
+## Mudar um trecho gerenciado
+
+Mude `kit/` e o `.claude/` deste repositório juntos, suba `KIT_VERSION` em
+`packages/kanban-contract/src/kit.ts`, grave o número novo em `kit/.kanban/kit-version`, registre o digest novo
+em `MANAGED_DIGESTS` no `packages/kanban-contract/__tests__/kitSync.test.ts` e rode
+`node kit/apply.mjs . --update --yes` na raiz. O `pnpm --filter @repo/kanban-contract test` falha se o `.claude/`
+divergir do kit ou se um trecho do kit mudar sem a versão subir.
 
 ## Depois de aplicar
 

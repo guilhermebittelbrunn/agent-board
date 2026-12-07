@@ -98,4 +98,18 @@ describe("toRunnerJob", () => {
             discovery: null,
         });
     });
+
+    it("sends the board's secret scan switch, on unless the board turns it off", () => {
+        const sendWith = (config: unknown) =>
+            toRunnerJob(
+                runFixture(),
+                { repository, config } as never,
+                "kbr_run1_secret"
+            ).secretScan;
+
+        expect(sendWith(parsed.data)).toEqual({ enabled: true });
+        expect(
+            sendWith({ ...parsed.data, secretScan: { enabled: false } })
+        ).toEqual({ enabled: false });
+    });
 });

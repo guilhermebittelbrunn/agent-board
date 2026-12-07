@@ -73,13 +73,29 @@ export function failureSummary(
     ].join("\n");
 }
 
+export type SecretScanState =
+    | { state: "on" }
+    | { state: "off" }
+    | { state: "unavailable"; reason: string };
+
+function secretScanNote(secretScan: SecretScanState): string {
+    if (secretScan.state === "off") {
+        return " Varredura de segredo desligada no `board.yml`.";
+    }
+    if (secretScan.state === "unavailable") {
+        return ` Varredura de segredo desligada nesta etapa: ${secretScan.reason}.`;
+    }
+    return "";
+}
+
 export function startNote(
     job: Pick<RunnerJob, "command" | "slug" | "branch">,
     runner: RunnerIdentity,
-    sandboxed = false
+    sandboxed = false,
+    secretScan: SecretScanState = { state: "on" }
 ): string {
     const where = sandboxed ? " com sandbox" : "";
-    return `Runner ${runnerLabel(runner)} começou \`${job.command} ${job.slug}\` na branch \`${job.branch}\`${where}.`;
+    return `Runner ${runnerLabel(runner)} começou \`${job.command} ${job.slug}\` na branch \`${job.branch}\`${where}.${secretScanNote(secretScan)}`;
 }
 
 /** The card is read by every board member: paths go there without this machine's user folder. */

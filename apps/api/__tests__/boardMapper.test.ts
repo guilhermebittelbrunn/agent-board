@@ -54,6 +54,7 @@ describe("boardMapper.toDTO", () => {
                 sha: "abc",
                 readAt: CREATED,
             },
+            kitVersion: null,
             backlogSync: null,
             stageSettings: {},
             columnColors: {},
@@ -284,6 +285,35 @@ describe("boardMapper.toPersistence", () => {
         }) as { configSource: { readAt: unknown } };
 
         expect(out.configSource.readAt).toBe(readAt);
+    });
+});
+
+const FRACTIONAL_VERSION = 1.5;
+const STORED_VERSION = 3;
+
+describe("boardMapper kit version", () => {
+    const row = (kitVersion: unknown) => ({
+        id: "b",
+        config,
+        ...(kitVersion === undefined ? {} : { kitVersion }),
+    });
+
+    it.each([
+        [undefined, null],
+        [0, null],
+        [FRACTIONAL_VERSION, null],
+        ["2", null],
+        [STORED_VERSION, STORED_VERSION],
+    ])("reads %j as %j", (stored, expected) => {
+        expect(boardMapper.toDTO(row(stored)).kitVersion).toBe(expected);
+    });
+
+    it("persists the version", () => {
+        expect(
+            boardMapper.toPersistence({ kitVersion: STORED_VERSION })
+        ).toEqual({
+            kitVersion: STORED_VERSION,
+        });
     });
 });
 

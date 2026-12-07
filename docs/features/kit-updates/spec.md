@@ -1,7 +1,7 @@
 ---
 id: kit-updates
 title: Kit com versão, atualização e teste de sincronia
-status: proposed
+status: done
 value: médio
 effort: M
 audience: dx
@@ -9,8 +9,8 @@ phase: 2
 area: [kit, packages/kanban-contract, apps/api, apps/app, packages/internationalization]
 depends_on: []
 contends_on: [kit/apply.mjs]
-feature: null
-updated: 2026-12-03
+feature: kit-updates
+updated: 2026-12-05
 ---
 
 # Kit com versão, atualização e teste de sincronia
@@ -18,8 +18,8 @@ updated: 2026-12-03
 > **Resumo**
 > - **O quê:** o kit grava a própria versão no repositório importado, o `apply.mjs` ganha um modo que atualiza as seções e arquivos que ele gerencia, um teste no CI confere que o kit e o `.claude/` deste repositório não divergem, e a Configuração do board avisa quando o repositório está com o kit antigo.
 > - **Por quê:** a regra do modo board e as seções dos comandos mudam a cada poucas PRs. Hoje, depois da primeira instalação, o kit nunca mais altera um repositório importado, e ninguém fica sabendo que ele está rodando com o contrato velho.
-> - **Status:** `proposed` · valor médio · esforço M · dx
-> - **Próximo passo:** triada em 2026-12-01, segue `proposed` até aprovação
+> - **Status:** `done` · valor médio · esforço M · dx
+> - **Próximo passo:** entregue na branch `feat/kit-updates`; arquivada na própria branch
 
 ## Problema
 
@@ -46,11 +46,11 @@ outros comandos e a regra do modo board diferem só por linha em branco.
 
 ## Referências
 
-- [`kit/README.md`](../../kit/README.md) e [`docs/board/IMPORT.md`](../../docs/board/IMPORT.md): o que o kit
+- [`kit/README.md`](../../../kit/README.md) e [`docs/board/IMPORT.md`](../../board/IMPORT.md): o que o kit
   instala e o roteiro de importação.
-- [`.claude/rules/board-mode.md`](../../.claude/rules/board-mode.md): o contrato que o kit leva para fora.
+- [`.claude/rules/board-mode.md`](../../../.claude/rules/board-mode.md): o contrato que o kit leva para fora.
 - Prevalência de mercado não se aplica: nenhuma das ferramentas de
-  [`DECISIONS.md`](../../docs/board/DECISIONS.md#construir-ou-adotar) instala arquivos no repositório do usuário.
+  [`DECISIONS.md`](../../board/DECISIONS.md#construir-ou-adotar) instala arquivos no repositório do usuário.
 
 ## Proposta — corte de MVP
 

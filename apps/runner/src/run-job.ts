@@ -31,9 +31,11 @@ import {
     type RunnerIdentity,
     redactHome,
     runnerClosesStage,
+    type SecretScanState,
     startNote,
 } from "./report.ts";
 import {
+    findOnPath,
     type JobSandbox,
     onPath,
     type SandboxSupport,
@@ -42,6 +44,12 @@ import {
     sandboxSupport,
 } from "./sandbox.ts";
 import {
+    type GitleaksSupport,
+    gitleaksSupport,
+    runQuietly,
+    type ScanScope,
+} from "./secret-scan.ts";
+import {
     type AgentPermissions,
     buildAgentArgs,
     buildAgentEnv,
@@ -49,6 +57,8 @@ import {
     protectedBranchHookCommand,
     protectedBranchHookConfig,
     readAllowList,
+    readDenyList,
+    secretScanOf,
     sessionSettings,
     UPLOAD_COMMAND,
     uploadScript,
@@ -83,6 +93,8 @@ export type JobContext = {
     killGraceMs?: number;
     /** Whether this machine runs the Claude Code sandbox; tests answer without looking. */
     checkSandbox?: () => SandboxSupport;
+    /** Whether this machine has a Gitleaks that can scan; tests answer without looking. */
+    checkGitleaks?: () => Promise<GitleaksSupport>;
 };
 
 export type JobResult = {
@@ -337,12 +349,25 @@ export async function reportLeftovers(
     }
 }
 
-async function resolvePermissions(
-    ctx: JobContext,
+function describeRepoDeny(deny: string[]): string {
+    if (deny.length === 0) {
+        return "permissions.deny do repositório: nenhuma regra";
+    }
+    const count =
+        deny.length === 1
+            ? "1 regra aplicada"
+            : `${deny.length} regras aplicadas`;
+    return `permissions.deny do repositório: ${count} (${deny.join(", ")})`;
+}
+
+export async function resolvePermissions(
+    ctx: Pick<JobContext, "permissions" | "log">,
     worktreeDir: string
 ): Promise<AgentPermissions> {
+    const deny = await readDenyList(worktreeDir);
+    ctx.log(describeRepoDeny(deny));
     if (ctx.permissions.mode === "skip") {
-        return ctx.permissions;
+        return { mode: "skip", deny };
     }
     const allow = await readAllowList(worktreeDir);
     if (allow.length === 0) {
@@ -350,7 +375,7 @@ async function resolvePermissions(
             "aviso: o repositório não tem permissions.allow em .claude/settings.json; fora edição, git commit/push e as ferramentas do board, os comandos vão ser recusados"
         );
     }
-    return { mode: "acceptEdits", allow };
+    return { mode: "acceptEdits", allow, deny };
 }
 
 async function logStageCommand(
@@ -397,12 +422,15 @@ async function writeSessionSettings(
     job: RunnerJob,
     ctx: JobContext,
     dirs: RunDirs,
-    sandbox: object | null
+    {
+        sandbox,
+        secretScan,
+    }: { sandbox: object | null; secretScan: ScanScope | null }
 ): Promise<string> {
     const configFile = path.join(dirs.runDir, "protected-branch.json");
     await writeFile(
         configFile,
-        JSON.stringify(protectedBranchHookConfig(job, ctx.apiUrl)),
+        JSON.stringify(protectedBranchHookConfig(job, ctx.apiUrl, secretScan)),
         { mode: PRIVATE_FILE_MODE }
     );
     const settingsFile = path.join(dirs.runDir, "settings.json");
@@ -421,6 +449,35 @@ async function writeSessionSettings(
     return settingsFile;
 }
 
+type SecretScanSession = { note: SecretScanState; gitleaks: string | null };
+
+/** Only a card's session scans; a missing Gitleaks switches the scan off for the stage and the note says why. */
+async function secretScanSession(
+    job: RunnerJob,
+    ctx: JobContext
+): Promise<SecretScanSession> {
+    if (job.kind !== "card") {
+        return { note: { state: "on" }, gitleaks: null };
+    }
+    if (!secretScanOf(job).enabled) {
+        return { note: { state: "off" }, gitleaks: null };
+    }
+    const support = await (
+        ctx.checkGitleaks ??
+        (() => gitleaksSupport({ find: findOnPath, run: runQuietly }))
+    )();
+    if (support.ok) {
+        return { note: { state: "on" }, gitleaks: support.path };
+    }
+    ctx.log(
+        `aviso: varredura de segredo desligada nesta etapa: ${support.reason}`
+    );
+    return {
+        note: { state: "unavailable", reason: support.reason },
+        gitleaks: null,
+    };
+}
+
 /** Install, MCP config and the agent session, in the worktree that is already on the branch. */
 async function runSession(
     job: RunnerJob,
@@ -429,12 +486,18 @@ async function runSession(
     { repoDir, sessionLog }: { repoDir: string; sessionLog: SessionLog }
 ): Promise<SessionOutcome> {
     const sandbox = sandboxOf(job);
+    const secretScan = await secretScanSession(job, ctx);
     if (job.kind === "card") {
         await ctx.api
             .tool(job.runToken, "post_update", {
                 cardId: job.cardId,
                 stage: job.stageKey,
-                markdown: startNote(job, ctx.runner, sandbox.enabled),
+                markdown: startNote(
+                    job,
+                    ctx.runner,
+                    sandbox.enabled,
+                    secretScan.note
+                ),
             })
             .catch(tellBoard(ctx));
     }
@@ -461,20 +524,22 @@ async function runSession(
             mode: PRIVATE_FILE_MODE,
         }
     );
-    const settingsFile = await writeSessionSettings(
-        job,
-        ctx,
-        dirs,
-        sandbox.enabled
+    const gitCommonDir = path.join(repoDir, ".git");
+    const settingsFile = await writeSessionSettings(job, ctx, dirs, {
+        sandbox: sandbox.enabled
             ? sandboxSettings({
                   home: ctx.home,
                   runDir: dirs.runDir,
-                  gitCommonDir: path.join(repoDir, ".git"),
+                  gitCommonDir,
                   apiUrl: ctx.apiUrl,
                   allowedDomains: sandbox.allowedDomains,
               })
-            : null
-    );
+            : null,
+        secretScan:
+            secretScan.gitleaks === null
+                ? null
+                : { gitleaks: secretScan.gitleaks, gitCommonDir },
+    });
     if (job.kind === "card") {
         await logStageCommand(job, ctx, dirs.worktreeDir);
     }
