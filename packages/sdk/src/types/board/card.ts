@@ -9,6 +9,7 @@ import type {
     PullRequestChecksSummary,
     PullRequestReviewState,
 } from "@repo/kanban-contract";
+import type { BacklogSuspectDTO } from "./backlogAudit";
 import type { BoardDispatchPauseDTO } from "./board";
 import type { CardActiveRunDTO, CardLastRunDTO, RunDTO } from "./run";
 
@@ -177,6 +178,9 @@ export type BoardBacklogSyncDTO = {
     /** Files of the index that did not become a card, at most 200. */
     skipped: CardSyncSkipDTO[];
     skippedTotal: number;
+    /** Specs that look delivered and not archived, at most 50; `[]` on a sync older than this list. */
+    suspects: BacklogSuspectDTO[];
+    suspectTotal: number;
 };
 
 export type CardSyncResultDTO = {

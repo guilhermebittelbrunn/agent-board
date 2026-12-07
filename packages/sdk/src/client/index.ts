@@ -5,6 +5,7 @@ import ApplicationActions from "../actions/application/application";
 import AuthActions from "../actions/auth/action";
 import BoardActions from "../actions/board/action";
 import BoardActivityActions from "../actions/boardActivity/action";
+import BoardBacklogAuditActions from "../actions/boardBacklogAudit/action";
 import BoardCardActions from "../actions/boardCard/action";
 import BoardCredentialActions from "../actions/boardCredential/action";
 import BoardCycleActions from "../actions/boardCycle/action";
@@ -22,6 +23,7 @@ export class Client extends BaseClient {
     authApi!: AuthActions;
     board!: BoardActions;
     boardActivity!: BoardActivityActions;
+    boardBacklogAudit!: BoardBacklogAuditActions;
     boardCard!: BoardCardActions;
     boardCredential!: BoardCredentialActions;
     boardCycle!: BoardCycleActions;
@@ -41,6 +43,7 @@ export class Client extends BaseClient {
         this.authApi = new AuthActions(this);
         this.board = new BoardActions(this);
         this.boardActivity = new BoardActivityActions(this);
+        this.boardBacklogAudit = new BoardBacklogAuditActions(this);
         this.boardCard = new BoardCardActions(this);
         this.boardCredential = new BoardCredentialActions(this);
         this.boardCycle = new BoardCycleActions(this);
