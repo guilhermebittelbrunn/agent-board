@@ -206,10 +206,6 @@ function liveCard(snapshot: DocumentSnapshot): CardRecord | null {
     return cardMapper.toDTO({ id: snapshot.id, ...data });
 }
 
-/**
- * Every write that changes a card's run goes through a transaction here, so two people
- * dragging the same card, or a result arriving twice, cannot both win.
- */
 /** The plan of the cycle the card stays in; `null` once it leaves, so the inheritance rule applies. */
 const cyclePlanOf = (
     card: Pick<CardRecord, "cycleId">,
@@ -220,6 +216,10 @@ const cyclePlanOf = (
         ? cycle.executorPlan
         : null;
 
+/**
+ * Every write that changes a card's run goes through a transaction here, so two people
+ * dragging the same card, or a result arriving twice, cannot both win.
+ */
 class RunRepository extends BaseRepository<RunRecord> {
     constructor() {
         super(db, RUN_TABLE, runMapper);

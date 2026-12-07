@@ -50,7 +50,8 @@ async function cloudStagesOf(
 
 /**
  * The executor a stage triggered by `userId` would get now: one read of their runners, plus
- * one of their scheduled tasks when `scope` names the stage and no local runner serves it.
+ * one of their scheduled tasks when `scope` names the stage and either asks for the cloud or, in
+ * automatic mode, no local runner serves it.
  */
 export async function chooseExecutorFor(
     userId: string,
@@ -179,9 +180,9 @@ export async function resolveExecutorFor(
  * The executor each queued run gets, reading the runners of each person once. Only a runner that
  * reported the run's kind counts: a runner older than that report takes card stages only, and a
  * discovery with nothing but such runners online ends as `runner_outdated` instead of waiting.
- * The scheduled tasks of a person are read once too, and only for a person with a card run that
- * no online runner can take. A runner without a Claude login does not count, and the run ends
- * as without a runner.
+ * The scheduled tasks of a person are read once too, and only for a person with a run that asked
+ * for the cloud or, in automatic mode, that no online runner can take. A runner without a Claude
+ * login does not count, and the run ends as without a runner.
  */
 export async function executorsForRuns(
     runs: Pick<
