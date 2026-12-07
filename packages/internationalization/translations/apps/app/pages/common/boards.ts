@@ -1310,6 +1310,15 @@ export const commonBoardsPageTranslations = {
             readAt: "Lido de {ref} em {sha}, {date}.",
             reload: "Recarregar configuração",
             sourceTitle: "Arquivo do board",
+            kit: {
+                title: "Kit do repositório desatualizado",
+                missing:
+                    "Não achamos .kanban/kit-version na branch {ref}. O kit foi instalado antes de ter versão; a atual é a {current}. Os comandos podem estar seguindo uma regra do modo board que não bate mais com o board.",
+                outdated:
+                    "O repositório está com o kit na versão {found}; a atual é a {current}. Os comandos podem estar seguindo uma regra do modo board que não bate mais com o board.",
+                command: "node kit/apply.mjs <pasta do {name}> --update",
+                next: "Rode o comando no checkout do agent-board, revise o diff, faça o commit na {ref} e clique em Recarregar configuração.",
+            },
             stagesTitle: "Etapas",
             sandbox: {
                 title: "Sandbox das sessões",

@@ -1,0 +1,15 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "test": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/kit/**",
+        "$TURBO_ROOT$/.claude/commands/**",
+        "$TURBO_ROOT$/.claude/rules/board-mode.md",
+        "$TURBO_ROOT$/.kanban/**"
+      ]
+    }
+  }
+}
