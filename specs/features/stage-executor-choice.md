@@ -19,7 +19,7 @@ updated: 2026-12-04
 > - **O quê:** no diálogo de disparo, no Novo ciclo e na Nova descoberta, quem dispara escolhe se o trabalho roda pelo critério automático de hoje, num runner local ou na nuvem, entre as opções que as etapas aceitam e que a pessoa tem naquele momento. No ciclo, a escolha vale para o ciclo inteiro.
 > - **Por quê:** com um runner online, o board nunca manda etapa para a nuvem, e a descoberta não roda na nuvem nem sem runner. Para usar a tarefa agendada, hoje é preciso desligar os runners ou mudar o `board.yml` por PR.
 > - **Status:** `proposed` · valor médio · esforço G · time
-> - **Próximo passo:** aprovar pelo painel do board. Antes do `/analyze`, arquivar a `runner-parallel-slots` e fazer a tarefa direta do [A60](../reference/AUDIT.md#achados-e-pendências), ou levá-la junto.
+> - **Próximo passo:** aprovar pelo painel do board. Antes do `/analyze`, fazer a tarefa direta do [A60](../reference/AUDIT.md#achados-e-pendências), ou levá-la junto.
 
 ## Problema
 
@@ -107,7 +107,7 @@ dessa fase só funciona para quem não tem runner online, e provar o G3 exige de
 - [`docs/board/ACCESS.md`](../../docs/board/ACCESS.md), seção "Com que credencial a execução roda": a escolha só alterna
   entre credenciais de quem disparou, então a regra de uso próprio da assinatura não muda.
 - [`cloud-routines-runner`](../../docs/features/cloud-routines-runner/spec.md), entregue na PR #29, e
-  [`runner-parallel-slots`](runner-parallel-slots.md), em `main` pela PR #49 e ainda não arquivada.
+  [`runner-parallel-slots`](../../docs/features/runner-parallel-slots/spec.md), entregue na PR #49.
 
 ## Proposta — corte de MVP
 

@@ -16,6 +16,7 @@ import {
     protectedBranchHookCommand,
     protectedBranchHookConfig,
     readAllowList,
+    readDenyList,
     secretScanOf,
     sessionSettings,
     uploadScript,
@@ -541,6 +542,110 @@ describe("discovery session", () => {
         expect(args.at(-1)).toBe(SKIP_FLAG);
     });
 
+    async function repoWith(permissions: unknown): Promise<string> {
+        const dir = await mkdtemp(path.join(os.tmpdir(), "runner-deny-"));
+        await mkdir(path.join(dir, ".claude"));
+        await writeFile(
+            path.join(dir, ".claude", "settings.json"),
+            typeof permissions === "string"
+                ? permissions
+                : JSON.stringify({ permissions })
+        );
+        return dir;
+    }
+
+    it("reads the repository's deny list and drops what would reach claude as a flag", async () => {
+        const empty = await mkdtemp(path.join(os.tmpdir(), "runner-deny-"));
+        expect(await readDenyList(empty)).toEqual([]);
+        const dir = await repoWith({
+            deny: [
+                "Bash(cat .env)",
+                NOT_A_RULE,
+                null,
+                SKIP_FLAG,
+                "--permission-mode=bypassPermissions",
+                "-p",
+                "Read(./.env)",
+            ],
+        });
+        expect(await readDenyList(dir)).toEqual([
+            "Bash(cat .env)",
+            "Read(./.env)",
+        ]);
+        await rm(dir, { recursive: true, force: true });
+        await rm(empty, { recursive: true, force: true });
+    });
+
+    it("reads no deny list from invalid JSON or a deny that is not an array", async () => {
+        const broken = await repoWith("{not json");
+        const notArray = await repoWith({ deny: "Bash(cat .env)" });
+        expect(await readDenyList(broken)).toEqual([]);
+        expect(await readDenyList(notArray)).toEqual([]);
+        await rm(broken, { recursive: true, force: true });
+        await rm(notArray, { recursive: true, force: true });
+    });
+
+    it("passes the repository's deny rules before the next flag in acceptEdits", () => {
+        const deny = ["Bash(cat .env)", "Read(./.env)"];
+        const args = buildAgentArgs(
+            jobFixture(),
+            "/r/mcp.json",
+            { mode: "acceptEdits", allow: ["Bash(pnpm check)"], deny },
+            FILES
+        );
+        const at = args.indexOf("--disallowedTools");
+        const next = args.indexOf("--permission-mode");
+        expect(args.slice(at + 1, next)).toEqual([...READ_DENIALS, ...deny]);
+        expect(args.indexOf("--settings")).toBeLessThan(at);
+    });
+
+    it("passes the repository's deny rules with --dangerously-skip-permissions", () => {
+        const deny = ["Bash(cat .env)"];
+        const args = buildAgentArgs(
+            jobFixture(),
+            "/r/mcp.json",
+            { mode: "skip", deny },
+            FILES
+        );
+        expect(args.slice(-2)).toEqual([...deny.slice(-1), SKIP_FLAG]);
+        expect(args.at(-2)).toBe("Bash(cat .env)");
+    });
+
+    it("joins the runner's discovery denial and the repository's without repeating", () => {
+        const args = buildAgentArgs(
+            discoveryJobFixture(),
+            "/r/mcp.json",
+            {
+                mode: "skip",
+                deny: ["Bash(git push:*)", "Bash(cat .env)"],
+            },
+            FILES
+        );
+        const denied = args.slice(args.indexOf("--disallowedTools") + 1, -1);
+        expect(
+            denied.filter((rule) => rule === "Bash(git push:*)")
+        ).toHaveLength(1);
+        expect(denied.at(-1)).toBe("Bash(cat .env)");
+    });
+
+    it("removes a denied rule from the allow list, board mode rules included", () => {
+        const args = buildAgentArgs(
+            jobFixture(),
+            "/r/mcp.json",
+            {
+                mode: "acceptEdits",
+                allow: ["Bash(cat .env)", "Bash(pnpm check)"],
+                deny: ["Bash(cat .env)", "Bash(git push)"],
+            },
+            FILES
+        );
+        const allowed = args.slice(args.indexOf("--allowedTools") + 1);
+        expect(allowed).not.toContain("Bash(cat .env)");
+        expect(allowed).not.toContain("Bash(git push)");
+        expect(allowed).toContain("Bash(pnpm check)");
+        expect(args).toContain("Bash(cat .env)");
+    });
+
     it("accepts an empty slug only in a discovery", () => {
         expect(isSafeJob(job)).toBe(true);
         expect(isSafeJob(jobFixture({ slug: "" }))).toBe(false);
@@ -579,6 +684,51 @@ describe("protected branch hook", () => {
                 }
             }
         }
+    });
+
+    it("keeps the settings before the denial when the repository has deny rules, in both modes and both kinds of job", () => {
+        const deny = ["Bash(cat .env)", "Read(./.env)"];
+        for (const permissions of [
+            { mode: "acceptEdits" as const, allow: ["Bash(ls)"], deny },
+            { mode: "skip" as const, deny },
+        ]) {
+            for (const session of [job, discoveryJobFixture()]) {
+                const args = buildAgentArgs(
+                    session,
+                    "/r/mcp.json",
+                    permissions,
+                    FILES
+                );
+                const settings = args.indexOf("--settings");
+                const denial = args.indexOf("--disallowedTools");
+
+                expect(args[settings + 1]).toBe(SETTINGS);
+                expect(settings).toBeLessThan(denial);
+                expect(args).toEqual(
+                    expect.arrayContaining(["--disallowedTools", ...deny])
+                );
+                if (permissions.mode === "acceptEdits") {
+                    expect(denial).toBeLessThan(args.indexOf("--allowedTools"));
+                }
+            }
+        }
+    });
+
+    it("lists the home reads and the repository's deny rules between --disallowedTools and the skip flag", () => {
+        const deny = ["Bash(cat .env)", "Read(./.env)"];
+        const args = buildAgentArgs(
+            jobFixture(),
+            "/r/mcp.json",
+            { mode: "skip", deny },
+            FILES
+        );
+
+        expect(args.slice(args.indexOf("--disallowedTools"))).toEqual([
+            "--disallowedTools",
+            ...READ_DENIALS,
+            ...deny,
+            SKIP_FLAG,
+        ]);
     });
 
     it("runs the hook before every Bash call and turns hooks back on", () => {

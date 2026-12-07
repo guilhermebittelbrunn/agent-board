@@ -57,6 +57,7 @@ import {
     protectedBranchHookCommand,
     protectedBranchHookConfig,
     readAllowList,
+    readDenyList,
     secretScanOf,
     sessionSettings,
     UPLOAD_COMMAND,
@@ -344,12 +345,25 @@ export async function reportLeftovers(
     }
 }
 
-async function resolvePermissions(
-    ctx: JobContext,
+function describeRepoDeny(deny: string[]): string {
+    if (deny.length === 0) {
+        return "permissions.deny do repositório: nenhuma regra";
+    }
+    const count =
+        deny.length === 1
+            ? "1 regra aplicada"
+            : `${deny.length} regras aplicadas`;
+    return `permissions.deny do repositório: ${count} (${deny.join(", ")})`;
+}
+
+export async function resolvePermissions(
+    ctx: Pick<JobContext, "permissions" | "log">,
     worktreeDir: string
 ): Promise<AgentPermissions> {
+    const deny = await readDenyList(worktreeDir);
+    ctx.log(describeRepoDeny(deny));
     if (ctx.permissions.mode === "skip") {
-        return ctx.permissions;
+        return { mode: "skip", deny };
     }
     const allow = await readAllowList(worktreeDir);
     if (allow.length === 0) {
@@ -357,7 +371,7 @@ async function resolvePermissions(
             "aviso: o repositório não tem permissions.allow em .claude/settings.json; fora edição, git commit/push e as ferramentas do board, os comandos vão ser recusados"
         );
     }
-    return { mode: "acceptEdits", allow };
+    return { mode: "acceptEdits", allow, deny };
 }
 
 async function logStageCommand(

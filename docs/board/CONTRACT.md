@@ -259,14 +259,21 @@ Permissões da sessão: o padrão é `--permission-mode acceptEdits` com a lista
 as ferramentas do servidor `kanban` (`mcp__kanban`), `git add`, `git commit` e o push da branch do card (`git push`,
 `git push origin <branch>` e `git push -u origin <branch>`). Sem essas regras, o `claude -p` nega a ferramenta e a
 sessão segue sem conseguir ler o card nem fechar a etapa. Qualquer outro comando fora da lista é recusado, e a etapa
-tende a falhar. A opção `--dangerously-skip-permissions` do runner desliga todas as checagens e imprime um aviso ao
-iniciar.
+tende a falhar.
+
+Do `.claude/settings.json` do repositório, o runner copia o `permissions.allow` para o `--allowedTools` (só em
+`acceptEdits`) e o `permissions.deny` para o `--disallowedTools`, em toda etapa e nos dois modos. Uma regra nas duas
+listas fica negada, e o log da etapa diz quantas regras `deny` foram aplicadas. Arquivo ausente ou JSON inválido
+contam como lista vazia, e regra que começa com `-` é descartada, para não chegar à CLI como flag. Regras `ask` e o
+`.claude/settings.local.json` não são copiados. A opção `--dangerously-skip-permissions` do runner desliga as
+checagens, menos as regras `deny` e os hooks, e imprime um aviso ao iniciar.
 
 Leitura negada em toda sessão: o runner passa em `--disallowedTools` as regras `Read` das pastas `runners/`,
 `runs/` e `logs/` e do arquivo `config.json` dentro da home do runner (a de `--home` ou
 `AGENT_BOARD_RUNNER_HOME`, quando houver), mais `~/.ssh`. Elas valem em qualquer modo de permissão, inclusive com
 `--dangerously-skip-permissions`. O limite: sem sandbox, isso bloqueia a ferramenta Read (e Grep e Glob), não um
-`cat` pelo Bash. O que segura o Bash sem sandbox é só a lista `permissions.allow` do repositório.
+`cat` pelo Bash. O que segura o Bash sem sandbox é a lista `permissions.allow` do repositório (só em `acceptEdits`)
+e as regras `Bash(...)` do `permissions.deny` dele.
 
 Sandbox (`sandbox` no `board.yml`, desligado por padrão): com `sandbox.enabled: true`, o job leva
 `sandbox.allowedDomains` (GitHub, `registry.npmjs.org` e os domínios extras do board), e o runner escreve no
