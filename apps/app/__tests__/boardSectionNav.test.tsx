@@ -14,7 +14,7 @@ const { BoardSectionNav, boardSectionOf } = await import(
 const { Header } = await import("@/shared/components/ui/Header");
 
 const navCopy = globalTranslations["pt-br"].apps.app.pages.common.boards.nav;
-const SECTION_COUNT = 5;
+const SECTION_COUNT = 6;
 
 afterEach(cleanup);
 
@@ -25,6 +25,7 @@ describe("boardSectionOf", () => {
         ["/pt-br/boards/b1/cycles", "cycles"],
         ["/pt-br/boards/b1/cycles/new", "cycles"],
         ["/pt-br/boards/b1/discoveries/d1", "discoveries"],
+        ["/pt-br/boards/b1/metrics", "metrics"],
         ["/pt-br/boards/b1/settings", "settings"],
         ["/pt-br/boards/b1/credentials", "credentials"],
     ])("reads %s as %s", (pathname, section) => {
@@ -33,7 +34,7 @@ describe("boardSectionOf", () => {
 });
 
 describe("BoardSectionNav", () => {
-    it("links the five sections of the board and marks the one in the path", () => {
+    it("links the six sections of the board and marks the one in the path", () => {
         pathnameMock.mockReturnValue("/pt-br/boards/board-1/cycles");
         render(<BoardSectionNav boardId="board-1" />);
 

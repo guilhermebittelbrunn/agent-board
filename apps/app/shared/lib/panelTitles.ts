@@ -41,6 +41,8 @@ export const PANEL_PAGE_TITLES = {
         dictionary.apps.app.pages.common.routes.platform.boards.newCycle,
     "/boards/[id]/cycles/[cycleId]": (dictionary: Dictionary) =>
         dictionary.apps.app.pages.common.routes.platform.boards.cycle,
+    "/boards/[id]/metrics": (dictionary: Dictionary) =>
+        dictionary.apps.app.pages.common.routes.platform.boards.metrics,
     "/boards/[id]/discoveries": (dictionary: Dictionary) =>
         dictionary.apps.app.pages.common.routes.platform.boards.discoveries,
     "/boards/[id]/discoveries/[discoveryId]": (dictionary: Dictionary) =>
