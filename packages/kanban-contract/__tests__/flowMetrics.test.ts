@@ -195,6 +195,18 @@ describe("computeFlowMetrics", () => {
         expect(result.reachedPullRequest).toBe(1);
     });
 
+    it("does not count a card whose only pull request run repeats the stage", () => {
+        const result = compute({
+            runs: [
+                run({ cardId: "a", stageKey: "pr", trigger: "retry" }),
+                run({ cardId: "b", stageKey: "pr", trigger: "usage_limit" }),
+                run({ cardId: "c", stageKey: "pr", trigger: "rerun" }),
+                run({ cardId: "d", stageKey: "pr", trigger: "answer" }),
+            ],
+        });
+        expect(result.reachedPullRequest).toBe(0);
+    });
+
     it("returns null for a board without a pull request stage", () => {
         expect(
             compute({
