@@ -100,7 +100,7 @@ etapa num card que já tinha passado dela.
 
 - Filtro "só o que é minha vez" no board. O ícone resolve a leitura visual; filtrar é outra funcionalidade.
 - Mudar as cores dos selos ou a faixa lateral amarela/vermelha dos cards. Já existem e continuam iguais.
-- Reordenar a fila de um ciclo ou tirar uma spec dele pelo card. Nenhuma spec cobre ainda; a [`cycle-controls`](cycle-controls.md) registra o pedido fora do corte.
+- Reordenar a fila de um ciclo ou tirar uma spec dele pelo card. Nenhuma spec cobre ainda; a [`cycle-controls`](../../docs/features/cycle-controls/spec.md) registra o pedido fora do corte.
 
 ## Impacto por camada
 
@@ -120,7 +120,7 @@ etapa num card que já tinha passado dela.
   Marcar o card na API evita isso, mas cria um estado que precisa ser limpo quando o ciclo para, termina ou pula o item.
 - O disparo manual não é bloqueado, só avisado. Se a pessoa confirmar, o item ainda pode falhar no ciclo
   (`CARD_RUN_ACTIVE`) ou rodar a primeira etapa de novo. A escolha foi deixar a decisão com quem dispara; tirar a
-  spec do ciclo pelo card fica para depois (ver "Fora do corte" da [`cycle-controls`](cycle-controls.md)).
+  spec do ciclo pelo card fica para depois (ver "Fora do corte" da [`cycle-controls`](../../docs/features/cycle-controls/spec.md)).
 
 ## Sinais de pronto
 

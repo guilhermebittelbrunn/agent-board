@@ -19,7 +19,7 @@ updated: 2026-12-04
 > - **O quê:** o board inicia um ciclo sozinho, em dias e horário definidos, com as primeiras specs de Tarefas.
 > - **Por quê:** features prontas para revisar de manhã, sem alguém precisar iniciar o ciclo à noite.
 > - **Status:** `proposed` · valor médio · esforço P · time
-> - **Próximo passo:** aprovar; espera a [`cycle-controls`](cycle-controls.md), a fatia 2 do ciclo (a `execution-credentials` já está em `main`). Em produção, o horário depende de um relógio externo (ver "Riscos").
+> - **Próximo passo:** aprovar; espera a [`cycle-controls`](../../docs/features/cycle-controls/spec.md), a fatia 2 do ciclo (a `execution-credentials` já está em `main`). Em produção, o horário depende de um relógio externo (ver "Riscos").
 
 ## Problema
 
@@ -29,7 +29,7 @@ o board precisa disparar o ciclo sozinho, na ordem do board e respeitando os lim
 ## O que já existe no repo
 
 - Spec [`cycle-runs`](../../docs/features/cycle-runs/spec.md), entregue: ciclo com várias specs, opções e fila.
-- Spec [`cycle-controls`](cycle-controls.md): pausar e retomar o ciclo e revisar as decisões, que a agenda pressupõe.
+- Spec [`cycle-controls`](../../docs/features/cycle-controls/spec.md): pausar e retomar o ciclo e revisar as decisões, que a agenda pressupõe.
 - Spec `execution-credentials` — credencial de cada membro.
 - Spec [`cloud-routines-runner`](../../docs/features/cloud-routines-runner/spec.md), entregue: etapas numa tarefa agendada do Claude Code, o que deixa o ciclo noturno rodar com o computador desligado.
 - **Lacuna:** agenda por board e a escolha da credencial quando ninguém está disparando na hora.

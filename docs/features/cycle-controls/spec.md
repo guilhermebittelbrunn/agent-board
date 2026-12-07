@@ -1,7 +1,7 @@
 ---
 id: cycle-controls
 title: Ciclo — pausar, revisar decisões e avisar dependências
-status: in-progress
+status: done
 value: alto
 effort: M
 audience: time
@@ -10,7 +10,7 @@ area: [packages/kanban-contract, packages/sdk, apps/api, apps/app, packages/inte
 depends_on: [cycle-runs]
 contends_on: [packages/kanban-contract/src/cycle.ts, packages/kanban-contract/src/cardState.ts, "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/CycleDecisions.tsx"]
 feature: cycle-controls
-updated: 2026-12-05
+updated: 2026-12-07
 ---
 
 # Ciclo — pausar, revisar decisões e avisar dependências
@@ -18,8 +18,8 @@ updated: 2026-12-05
 > **Resumo**
 > - **O quê:** pausar e retomar um ciclo, concordar ou mudar cada decisão que o agente tomou sem você, ver as pendências de infraestrutura na tela do ciclo e receber um aviso ao montar um ciclo com spec que depende de outra ainda não mergeada.
 > - **Por quê:** o ciclo já roda sozinho, mas a revisão das decisões é só leitura e não dá para segurar um ciclo sem pará-lo de vez.
-> - **Status:** `in-progress` · valor alto · esforço M · time. É a fatia 2 da [`cycle-runs`](../../docs/features/cycle-runs/spec.md), separada em spec própria em 2026-12-04.
-> - **Próximo passo:** `/develop` (plano em `docs/features/cycle-controls/analyze/plan.md`)
+> - **Status:** `done` · valor alto · esforço M · time. É a fatia 2 da [`cycle-runs`](../cycle-runs/spec.md), separada em spec própria em 2026-12-04.
+> - **Próximo passo:** nenhum; entregue na branch `feat/cycle-controls`
 
 ## Problema
 
@@ -43,27 +43,27 @@ só descobre o problema quando a segunda sai da base sem o código da primeira.
 
 ## Referências
 
-- Spec entregue [`cycle-runs`](../../docs/features/cycle-runs/spec.md): o corte original, com estes quatro itens.
+- Spec entregue [`cycle-runs`](../cycle-runs/spec.md): o corte original, com estes quatro itens.
 - Telas: [Ciclo em andamento](https://claude.ai/artifact/HmEgc6dwaEXChE9y3ftSEt#artboard-CycleRun) e
   [Novo ciclo](https://claude.ai/artifact/HmEgc6dwaEXChE9y3ftSEt#artboard-CycleStart). Mapa em
-  [`docs/board/SCREENS.md`](../../docs/board/SCREENS.md).
+  [`docs/board/SCREENS.md`](../../board/SCREENS.md).
 
 ## Proposta — corte de MVP
 
-- [ ] Pausar depois da etapa atual: o ciclo termina o que está rodando, não dispara a próxima etapa e mostra o
+- [x] Pausar depois da etapa atual: o ciclo termina o que está rodando, não dispara a próxima etapa e mostra o
       estado de pausa. Retomar continua de onde parou.
-- [ ] Em cada decisão do ciclo, "Concordo" e "Mudar". "Mudar" recebe a nova resposta e devolve aquela spec à
+- [x] Em cada decisão do ciclo, "Concordo" e "Mudar". "Mudar" recebe a nova resposta e devolve aquela spec à
       etapa da decisão quando o ciclo terminar.
-- [ ] Pendências de infraestrutura anotadas pelos agentes aparecem na tela do ciclo, por spec.
-- [ ] Em Novo ciclo, aviso quando uma spec escolhida depende de outra que ainda não está em `main`.
+- [x] Pendências de infraestrutura anotadas pelos agentes aparecem na tela do ciclo, por spec.
+- [x] Em Novo ciclo, aviso quando uma spec escolhida depende de outra que ainda não está em `main`.
 
 ### Fora do corte
 
 - Bloquear ou empilhar branches de specs dependentes: o MVP só avisa.
 - Reordenar a fila de um ciclo em andamento ou tirar uma spec dele pelo card. A
-  [`melhorar-os-elementos-visuais-no`](melhorar-os-elementos-visuais-no.md) cita esse pedido; nenhuma spec o
+  [`melhorar-os-elementos-visuais-no`](../../../specs/features/melhorar-os-elementos-visuais-no.md) cita esse pedido; nenhuma spec o
   cobre ainda.
-- Agenda: spec [`cycle-schedule`](cycle-schedule.md).
+- Agenda: spec [`cycle-schedule`](../../../specs/features/cycle-schedule.md).
 
 ## Impacto por camada
 

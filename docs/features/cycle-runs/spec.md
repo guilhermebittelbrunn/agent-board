@@ -18,8 +18,8 @@ updated: 2026-12-04
 > **Resumo**
 > - **O quê:** escolher uma ou mais specs em Tarefas, e o board leva cada uma da Análise até a PR sem parar para perguntar, decidindo pela política do repositório e registrando cada decisão.
 > - **Por quê:** é o `/cycle` dentro do board, para várias specs: dá para deixar o backlog andando e revisar as decisões depois.
-> - **Status:** `done` · valor alto · esforço G · time · fatia 1 em `main` desde a PR #12 (merge em 2026-11-27). Em 2026-12-04 a fatia 2 virou a spec [`cycle-controls`](../../../specs/features/cycle-controls.md) e esta foi arquivada com o que entregou.
-> - **Próximo passo:** nenhum aqui; a fatia 2 segue na [`cycle-controls`](../../../specs/features/cycle-controls.md)
+> - **Status:** `done` · valor alto · esforço G · time · fatia 1 em `main` desde a PR #12 (merge em 2026-11-27). Em 2026-12-04 a fatia 2 virou a spec [`cycle-controls`](../cycle-controls/spec.md) e esta foi arquivada com o que entregou.
+> - **Próximo passo:** nenhum aqui; a fatia 2 segue na [`cycle-controls`](../cycle-controls/spec.md)
 
 ## Problema
 
@@ -70,7 +70,7 @@ specs, com commit na branch de cada card e um relatório do que foi decidido sem
 
 ### Fora do corte
 
-- Fatia 2, separada em 2026-12-04 na spec [`cycle-controls`](../../../specs/features/cycle-controls.md):
+- Fatia 2, separada em 2026-12-04 na spec [`cycle-controls`](../cycle-controls/spec.md):
   pausar e retomar, "Mudar" e "Concordo" nas decisões, pendências de infraestrutura na tela do ciclo e aviso de
   spec dependente em Novo ciclo.
 - Agenda: spec [`cycle-schedule`](../../../specs/features/cycle-schedule.md).
@@ -133,7 +133,7 @@ Fatia 2, ausente no código: pausar e retomar (`CYCLE_STATUSES` não tem estado 
 ## Entrega
 
 Arquivada em 2026-12-04, a pedido do usuário, com o corte dividido: a fatia 1 fica aqui como entregue e a fatia 2
-virou a spec [`cycle-controls`](../../../specs/features/cycle-controls.md). Sem a divisão, a spec seguia
+virou a spec [`cycle-controls`](../cycle-controls/spec.md). Sem a divisão, a spec seguia
 `in-progress`, e o board a mostrava em "Não prontas" sem nenhuma ação: ela é anterior ao board e nunca virou card.
 
 Reconferido no código de `main` em `94839a8`:

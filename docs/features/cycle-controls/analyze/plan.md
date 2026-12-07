@@ -1,6 +1,6 @@
 # Plano: ciclo, pausar, revisar decisões e avisar dependências
 
-- Spec: [`specs/features/cycle-controls.md`](../../../../specs/features/cycle-controls.md) (fatia 2 da [`cycle-runs`](../../cycle-runs/spec.md))
+- Spec: [`docs/features/cycle-controls/spec.md`](../spec.md) (fatia 2 da [`cycle-runs`](../../cycle-runs/spec.md))
 - Branch: `feat/cycle-controls` (do board)
 - Análise em modo board, sem perguntas interativas. As decisões técnicas estão na seção 12; as de produto que
   dependem do dono, na seção 14.

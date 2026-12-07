@@ -28,10 +28,9 @@ do merge de `feat/ui-ux-polish`, ou na mesma branch, em sequência ([lotes no `A
 
 | spec | o quê | quem colhe | fase | valor · esforço | bloqueada por |
 |------|-------|-----------|------|-----------------|---------------|
-| [`cycle-controls`](features/cycle-controls.md) | Pausar e retomar o ciclo, "Concordo"/"Mudar" nas decisões, infra na tela, aviso de `depends_on`. Fatia 2 da `cycle-runs` | time | 2 | alto · M | nada; falta aprovar |
 | [`kit-updates`](features/kit-updates.md) | Kit com versão, atualização e teste de sincronia | dx | 2 | médio · M | nada; falta aprovar |
 | [`flow-metrics`](features/flow-metrics.md) | Números do fluxo por período, para provar os gates | time | 3 | médio · M | nada; falta aprovar. A contagem pede o índice `cardEvent (boardId, type, createdAt)` |
-| [`cycle-schedule`](features/cycle-schedule.md) | O ciclo começa sozinho à noite. Gate 4 | time | 3 | médio · P | `cycle-controls`; em produção, um relógio externo |
+| [`cycle-schedule`](features/cycle-schedule.md) | O ciclo começa sozinho à noite. Gate 4 | time | 3 | médio · P | liberada depois do merge de `feat/cycle-controls`; em produção, um relógio externo |
 | [`stage-executor-choice`](features/stage-executor-choice.md) | Quem dispara escolhe onde a etapa, o ciclo ou a descoberta roda: automático, runner local ou nuvem | time | 2 | médio · G | a tarefa direta 22 vem antes ou junto; falta aprovar |
 | [`backlog-sync-audit`](features/backlog-sync-audit.md) | "Sincronizar backlog" aponta spec entregue e não arquivada e oferece uma auditoria (`/spec --sync`) que volta como PR | time | 3 | médio · G | nada; falta aprovar e responder as perguntas da spec |
 
@@ -122,7 +121,7 @@ do merge de `feat/ui-ux-polish`, ou na mesma branch, em sequência ([lotes no `A
 O usuário reviu seis specs paradas em "Não prontas", sem ação no board:
 
 - `cycle-runs` foi dividida: a fatia 1, em `main` desde a PR #12, foi arquivada como entregue, e a fatia 2 virou a
-  [`cycle-controls`](features/cycle-controls.md), `proposed`. A pergunta sobre `onFailure: stop` com duas specs ao
+  [`cycle-controls`](../docs/features/cycle-controls/spec.md), `proposed`. A pergunta sobre `onFailure: stop` com duas specs ao
   mesmo tempo foi junto para ela.
 - `cycle-schedule` passa a depender da `cycle-controls`, como o próprio texto dela pedia.
 - `flow-metrics` volta a `proposed`.
@@ -174,11 +173,12 @@ foi entregue, então toda spec arquivada precisa de uma linha com link. Detalhes
 | `board-activity-log` | 2026-12-03 | [`docs/features/board-activity-log/spec.md`](../docs/features/board-activity-log/spec.md) (PR #37) |
 | `runner-health-check` | 2026-12-03 | [`docs/features/runner-health-check/spec.md`](../docs/features/runner-health-check/spec.md) (PR #38) |
 | `cycle-runs` | 2026-12-04 | [`docs/features/cycle-runs/spec.md`](../docs/features/cycle-runs/spec.md) (PR #12, fatia 1; a fatia 2 virou a `cycle-controls`) |
+| `cycle-controls` | 2026-12-07 | [`docs/features/cycle-controls/spec.md`](../docs/features/cycle-controls/spec.md) (branch `feat/cycle-controls`, sem PR ainda) |
 | `runner-parallel-slots` | 2026-12-04 | [`docs/features/runner-parallel-slots/spec.md`](../docs/features/runner-parallel-slots/spec.md) (PR #49) |
 
 ## Contadores
 
-`approved` 0 · `proposed` 6 · `in-progress` 6 · `deferred` 0 · `rejected` 1 · `superseded` 2 · entregues 38, contados no
+`approved` 0 · `proposed` 5 · `in-progress` 6 · `deferred` 0 · `rejected` 1 · `superseded` 2 · entregues 39, contados no
 disco em 2026-12-04. Quatro das `in-progress` (`board-dispatch-pause`, `melhorar-os-elementos-visuais-no`,
 `melhorias-na-ui-1-melhorias` e `preciso-que-voce-faca-melhorias`) chegaram pelas PRs #39 a #47
 e ainda não estão nas tabelas acima: falta a auditoria completa. Última auditoria: 2026-12-03
