@@ -783,6 +783,20 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
 
 ## Entregues
 
+### `stage-executor-choice` — 2026-12-07
+
+- **Como:** pipeline em modo board na branch `feat/stage-executor-choice`, sem PR ainda. Fechada pelo `/test` e arquivada
+  em [`docs/features/stage-executor-choice/spec.md`](../../docs/features/stage-executor-choice/spec.md).
+- **Corte:** as cinco fatias do plano estão na branch: A60 (a run local espera vaga), `requestedExecutor` no contrato e
+  na API com 409 `RUN_EXECUTOR_CHOICE_UNAVAILABLE`, seletor no disparo com herança e evento, plano gravado no ciclo e
+  descoberta na nuvem com o prompt atual. Evidência por item em `docs/features/stage-executor-choice/develop/handoff.md`.
+- **`/test`:** app 1533 testes, api 2092, `test:emulator` 189, kanban-contract 565, sdk 16, i18n 33; `pnpm check` limpo;
+  validação visual em claro, escuro e 375 px. Relatório em `docs/features/stage-executor-choice/test/report.md`.
+- **🔒 não verificado (precisa de runner e tarefa agendada reais):** disparo em Nuvem de verdade, descoberta na nuvem, o
+  409 pela UI e a espera de vaga do A60.
+- **Deriva:** no emulador o plano do Novo ciclo mostra "Nuvem" e o ciclo grava Automático (sem tarefa real); em produção
+  as duas leituras coincidem.
+
 ### `runner-parallel-slots` — 2026-12-04
 
 - **Como:** pipeline em modo board na branch `feat/runner-parallel-slots`, PR #49, mergeada em `main` em 2026-12-04.

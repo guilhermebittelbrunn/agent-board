@@ -23,7 +23,6 @@ do merge de `feat/ui-ux-polish`, ou na mesma branch, em sequência ([lotes no `A
 | spec | o quê | situação |
 |------|-------|----------|
 | [`pr-checks-autofix`](features/pr-checks-autofix.md) | CI vermelho da PR dispara uma correção | Gatilho, teto e checks no `get_card` em `main` desde a PR #35; falta o `/fix-checks`, sem feature aberta |
-| [`stage-executor-choice`](features/stage-executor-choice.md) | Quem dispara escolhe onde a etapa, o ciclo ou a descoberta roda: automático, runner local ou nuvem | Plano pronto em `docs/features/stage-executor-choice/`, com a tarefa direta 22 (A60) como primeira fatia; próximo passo `/develop` |
 
 ## Aguardando triagem
 
@@ -87,7 +86,7 @@ do merge de `feat/ui-ux-polish`, ou na mesma branch, em sequência ([lotes no `A
 21. Texto "Interrompida no runner" sem "Ctrl+C" quando o runner parou por `SIGTERM`, e os comandos do passo 5 com
    formatação de código. Ver [A40 e A41](reference/AUDIT.md#achados-e-pendências).
 22. Run local com os runners ocupados termina `no_runner` depois de 4 minutos, embora o card diga que ela espera vaga.
-   Entra junto da `stage-executor-choice`, como a primeira fatia do plano dela. Ver
+   Entregue na `stage-executor-choice` (branch `feat/stage-executor-choice`), como a primeira fatia do plano dela. Ver
    [A60](reference/AUDIT.md#achados-e-pendências).
 23. Em "Não prontas", esconder ou recolher as specs `rejected` e `superseded`: elas ficam em `specs/features/` como
    registro e não têm ação no board. Ver [A61](reference/AUDIT.md#achados-e-pendências).
@@ -131,7 +130,7 @@ O usuário reviu seis specs paradas em "Não prontas", sem ação no board:
 
 ## Entregues
 
-37 specs arquivadas em `docs/features/<slug>/spec.md`. O board lê esta tabela para saber que uma dependência
+38 specs arquivadas em `docs/features/<slug>/spec.md`. O board lê esta tabela para saber que uma dependência
 foi entregue, então toda spec arquivada precisa de uma linha com link. Detalhes da conferência no
 [`AUDIT.md`](reference/AUDIT.md).
 
@@ -175,10 +174,11 @@ foi entregue, então toda spec arquivada precisa de uma linha com link. Detalhes
 | `runner-health-check` | 2026-12-03 | [`docs/features/runner-health-check/spec.md`](../docs/features/runner-health-check/spec.md) (PR #38) |
 | `cycle-runs` | 2026-12-04 | [`docs/features/cycle-runs/spec.md`](../docs/features/cycle-runs/spec.md) (PR #12, fatia 1; a fatia 2 virou a `cycle-controls`) |
 | `runner-parallel-slots` | 2026-12-04 | [`docs/features/runner-parallel-slots/spec.md`](../docs/features/runner-parallel-slots/spec.md) (PR #49) |
+| `stage-executor-choice` | 2026-12-07 | [`docs/features/stage-executor-choice/spec.md`](../docs/features/stage-executor-choice/spec.md) (branch `feat/stage-executor-choice`, sem PR ainda; inclui a tarefa direta 22, A60) |
 
 ## Contadores
 
-`approved` 0 · `proposed` 6 · `in-progress` 6 · `deferred` 0 · `rejected` 1 · `superseded` 2 · entregues 38, contados no
+`approved` 0 · `proposed` 6 · `in-progress` 5 · `deferred` 0 · `rejected` 1 · `superseded` 2 · entregues 39, contados no
 disco em 2026-12-04. Quatro das `in-progress` (`board-dispatch-pause`, `melhorar-os-elementos-visuais-no`,
 `melhorias-na-ui-1-melhorias` e `preciso-que-voce-faca-melhorias`) chegaram pelas PRs #39 a #47
 e ainda não estão nas tabelas acima: falta a auditoria completa. Última auditoria: 2026-12-03

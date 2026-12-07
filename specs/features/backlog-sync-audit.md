@@ -105,7 +105,7 @@ falta de arquivamento é justamente uma trava.
 ### Fora do corte
 
 - **Auditoria na nuvem.** A descoberta também não tem caminho de nuvem hoje; a escolha do executor por disparo é da
-  [`stage-executor-choice`](stage-executor-choice.md). Entra quando ela entrar.
+  [`stage-executor-choice`](../../docs/features/stage-executor-choice/spec.md). Entra quando ela entrar.
 - **Merge automático da PR da auditoria.** O merge continua manual, pela regra de `DECISIONS.md`.
 - **Sincronizar os cards de novo quando a PR da auditoria for mergeada.** Seria o fecho natural, mas o webhook de
   merge hoje só sabe de PR de card. Até lá, um clique em "Sincronizar backlog" depois do merge resolve.

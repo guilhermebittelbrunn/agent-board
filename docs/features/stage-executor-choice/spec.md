@@ -1,7 +1,7 @@
 ---
 id: stage-executor-choice
 title: Escolher onde a etapa roda no disparo, no ciclo e na descoberta
-status: in-progress
+status: done
 value: médio
 effort: G
 audience: time
@@ -10,7 +10,7 @@ area: [packages/kanban-contract, packages/sdk, apps/api, apps/app, packages/inte
 depends_on: [cloud-routines-runner, runner-parallel-slots]
 contends_on: ["apps/api/(shared)/lib/orchestrator/executor-choice.ts", "apps/api/(shared)/mappers/run.mapper.ts", "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/TriggerStageDialog.tsx"]
 feature: stage-executor-choice
-updated: 2026-12-05
+updated: 2026-12-07
 ---
 
 # Escolher onde a etapa roda no disparo, no ciclo e na descoberta
@@ -18,7 +18,7 @@ updated: 2026-12-05
 > **Resumo**
 > - **O quê:** no diálogo de disparo, no Novo ciclo e na Nova descoberta, quem dispara escolhe se o trabalho roda pelo critério automático de hoje, num runner local ou na nuvem, entre as opções que as etapas aceitam e que a pessoa tem naquele momento. No ciclo, a escolha vale para o ciclo inteiro.
 > - **Por quê:** com um runner online, o board nunca manda etapa para a nuvem, e a descoberta não roda na nuvem nem sem runner. Para usar a tarefa agendada, hoje é preciso desligar os runners ou mudar o `board.yml` por PR.
-> - **Status:** `in-progress` · valor médio · esforço G · time. Plano em [`docs/features/stage-executor-choice/`](../../docs/features/stage-executor-choice/analyze/plan.md), com a tarefa direta do [A60](../reference/AUDIT.md#achados-e-pendências) como primeira fatia. O `/analyze` confirmou que a tarefa agendada da etapa `spec` já cadastrada serve a descoberta sem prompt novo.
+> - **Status:** `done` · valor médio · esforço G · time. Plano em [`docs/features/stage-executor-choice/`](analyze/plan.md), com a tarefa direta do [A60](../../../specs/reference/AUDIT.md#achados-e-pendências) como primeira fatia. O `/analyze` confirmou que a tarefa agendada da etapa `spec` já cadastrada serve a descoberta sem prompt novo.
 > - **Próximo passo:** `/develop`.
 
 ## Problema
@@ -101,13 +101,13 @@ dessa fase só funciona para quem não tem runner online, e provar o G3 exige de
   agendada consome a assinatura do mesmo jeito que uma sessão interativa; o disparo por API tem limite de 30 por hora por
   tarefa e 100 por hora por conta, sem excedente; uma execução pode deixar de começar quando a conta está no limite de
   tarefas simultâneas, e a página não diz qual é esse limite.
-- [`docs/board/DECISIONS.md`](../../docs/board/DECISIONS.md) deixa em aberto "Runner padrão de cada board: local ou
+- [`docs/board/DECISIONS.md`](../../board/DECISIONS.md) deixa em aberto "Runner padrão de cada board: local ou
   nuvem?". Esta spec mantém o padrão (local primeiro) e entrega a exceção a quem dispara. O mesmo arquivo registra que a
   validação visual pesada fica no runner local.
-- [`docs/board/ACCESS.md`](../../docs/board/ACCESS.md), seção "Com que credencial a execução roda": a escolha só alterna
+- [`docs/board/ACCESS.md`](../../board/ACCESS.md), seção "Com que credencial a execução roda": a escolha só alterna
   entre credenciais de quem disparou, então a regra de uso próprio da assinatura não muda.
-- [`cloud-routines-runner`](../../docs/features/cloud-routines-runner/spec.md), entregue na PR #29, e
-  [`runner-parallel-slots`](../../docs/features/runner-parallel-slots/spec.md), entregue na PR #49.
+- [`cloud-routines-runner`](../../features/cloud-routines-runner/spec.md), entregue na PR #29, e
+  [`runner-parallel-slots`](../../features/runner-parallel-slots/spec.md), entregue na PR #49.
 
 ## Proposta — corte de MVP
 
@@ -169,7 +169,7 @@ Respostas do dono na triagem, já aplicadas no corte acima e na tabela abaixo:
   as opções depois da recusa, então um texto genérico basta.
 - "Rodar de novo" abre sempre em Automático, sem trazer a escolha da run anterior.
 - A run local que termina `no_runner` com os runners ocupados virou tarefa direta, registrada no
-  [A60](../reference/AUDIT.md#achados-e-pendências). Ela vem antes deste corte ou junto dele, porque o aviso de "espera
+  [A60](../../../specs/reference/AUDIT.md#achados-e-pendências). Ela vem antes deste corte ou junto dele, porque o aviso de "espera
   vaga" do diálogo depende dela.
 
 Depois da triagem, o dono pediu o mesmo seletor no ciclo e na descoberta. As regras abaixo saíram da escada
