@@ -245,7 +245,10 @@ export function BacklogAuditNotice({
                                 boardsDictionary={boardsDictionary}
                                 credentialsHref={credentialsHref}
                                 disabled={isLoading}
-                                hasRunner={board.executor === "local"}
+                                hasRunner={
+                                    board.executor !== null &&
+                                    board.executor !== "cloud"
+                                }
                                 isPending={createAuditMutation.isPending}
                                 onStart={() => setIsConfirming(true)}
                             />

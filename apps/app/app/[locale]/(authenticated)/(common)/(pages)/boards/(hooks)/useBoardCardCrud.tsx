@@ -99,9 +99,13 @@ export const useBoardCardCrud = (boardId: string) => {
                 updated: result.updated,
                 orphaned: result.orphaned,
             };
+            const summaryTemplate =
+                suspectTotal === 1
+                    ? boardCopy.syncSummaryWithOneSuspect
+                    : boardCopy.syncSummaryWithSuspects;
             successAlert(
                 suspectTotal > 0
-                    ? fillMessage(boardCopy.syncSummaryWithSuspects, {
+                    ? fillMessage(summaryTemplate, {
                           ...summary,
                           suspects: suspectTotal,
                       })
