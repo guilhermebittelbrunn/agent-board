@@ -179,6 +179,23 @@ describe("BacklogAuditNotice", () => {
         }
     );
 
+    it("enables the action with the test executor", () => {
+        renderNotice(boardOf({ executor: "fake" }));
+
+        expect(
+            (
+                screen.getByRole("button", {
+                    name: "Auditar backlog",
+                }) as HTMLButtonElement
+            ).disabled
+        ).toBe(false);
+        expect(
+            screen.queryByText(
+                "Nenhum runner seu está online. A auditoria roda só no runner local."
+            )
+        ).toBeNull();
+    });
+
     it("hides the action and says why without the permission to trigger", () => {
         renderNotice(boardOf(), false);
 
