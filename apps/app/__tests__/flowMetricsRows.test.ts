@@ -81,6 +81,7 @@ describe("flowFailureRows", () => {
 describe("isFlowMetricsEmpty", () => {
     const base = {
         done: 0,
+        reachedPullRequest: 0,
         answers: 0,
         approvals: 0,
         interventions: { total: 0 },
@@ -97,5 +98,20 @@ describe("isFlowMetricsEmpty", () => {
             isFlowMetricsEmpty({ ...base, stages: [stage({ succeeded: 1 })] })
         ).toBe(false);
         expect(isFlowMetricsEmpty({ ...base, answers: 1 })).toBe(false);
+    });
+
+    it("is false when only arrivals at the pull request stage or only retries are counted", () => {
+        expect(isFlowMetricsEmpty({ ...base, reachedPullRequest: 2 })).toBe(
+            false
+        );
+        expect(
+            isFlowMetricsEmpty({ ...base, stages: [stage({ retries: 1 })] })
+        ).toBe(false);
+    });
+
+    it("treats a null arrival count as empty", () => {
+        expect(isFlowMetricsEmpty({ ...base, reachedPullRequest: null })).toBe(
+            true
+        );
     });
 });
