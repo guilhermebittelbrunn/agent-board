@@ -1,7 +1,7 @@
 ---
 id: backlog-sync-audit
 title: Sincronizar o backlog com auditoria das specs entregues
-status: proposed
+status: in-progress
 value: médio
 effort: G
 audience: time
@@ -9,8 +9,8 @@ phase: 3
 area: [packages/kanban-contract, packages/sdk, apps/api, apps/runner, apps/app, packages/internationalization, kit]
 depends_on: []
 contends_on: ["apps/api/app/(routes)/boards/[id]/cards/sync/route.ts", "apps/api/(shared)/lib/card-sync.ts", .claude/commands/spec.md]
-feature: null
-updated: 2026-12-04
+feature: backlog-sync-audit
+updated: 2026-12-07
 ---
 
 # Sincronizar o backlog com auditoria das specs entregues
@@ -18,8 +18,8 @@ updated: 2026-12-04
 > **Resumo**
 > - **O quê:** o "Sincronizar backlog" passa a avisar quais specs parecem entregues e não foram arquivadas, e a oferecer uma auditoria (`/spec --sync` no modo board) que roda num runner, arquiva o que foi entregue numa branch própria e devolve uma PR aberta pelo board.
 > - **Por quê:** o board resolve `depends_on` pelo status da spec no repositório. Uma spec entregue e mergeada sem fechamento continua `in-progress` e bloqueia quem depende dela até alguém rodar `/spec --sync` à mão.
-> - **Status:** `proposed` · valor médio · esforço G · time
-> - **Próximo passo:** aguardando triagem e as respostas das perguntas em aberto
+> - **Status:** `in-progress` · valor médio · esforço G · time
+> - **Próximo passo:** `/develop`, depois das três perguntas de produto do plano (botão, PR pronta ou rascunho, liberar pelo card)
 
 ## Problema
 
