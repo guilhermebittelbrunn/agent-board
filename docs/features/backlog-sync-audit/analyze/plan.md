@@ -6,8 +6,9 @@
 - **Áreas:** `packages/kanban-contract` → `packages/sdk` → `apps/api` → `apps/runner` → `apps/app` →
   `packages/internationalization` → `kit` e `.claude/` (comando `/spec`, regra do modo board, skill `spec-audit`) → `docs/board`.
 
-O blueprint assume as recomendações da spec e as decisões técnicas listadas no fim. Se a pessoa aceitar as
-três perguntas de produto como recomendado, o plano está pronto para o `/develop` sem retrabalho.
+O blueprint segue as recomendações da spec e as decisões técnicas listadas no fim. As três perguntas de
+produto foram respondidas no board em 2026-12-07, todas pela recomendação (ver "Decisões de produto"), e o
+plano está pronto para o `/develop`.
 
 ---
 
@@ -61,7 +62,7 @@ A spec já define o corte. Ele vira quatro fatias, implementadas e commitadas ne
 - Merge automático da PR da auditoria (regra de `docs/board/DECISIONS.md:139`).
 - Sincronizar os cards de novo quando a PR da auditoria for mergeada. O aviso passa a dizer "PR mergeada,
   sincronize o backlog", o que cobre o fecho manual.
-- Liberar a dependência pelo estado do card. Continua como pergunta (P3).
+- Liberar a dependência pelo estado do card. Decidido que não (P3).
 - Atualizar o kit dos repositórios já importados (`kit-updates`). Aqui o board só **recusa** com motivo.
 - Auditoria agendada (`cycle-schedule`).
 
@@ -1181,27 +1182,21 @@ precisam ser atualizados para relatar `audit`.
 
 ---
 
+## Decisões de produto
+
+Respondidas no board em 2026-12-07. As três seguiram a recomendação, então o blueprint acima não muda.
+
+| # | Pergunta | Resposta | Onde aparece no plano |
+|---|----------|----------|-----------------------|
+| P1 | Onde fica a ação "Auditar backlog"? | Só no aviso de suspeitas. "Sincronizar backlog" continua como está; a ação aparece quando há suspeita ou auditoria em curso. | 7.1 e 7.2 |
+| P2 | A PR da auditoria abre pronta ou como rascunho? | Pronta para revisão, sem merge automático. Não há etapa seguinte que tire o rascunho, e o merge já exige uma pessoa. | 4.4 (`draft: false`) |
+| P3 | Card em Concluído com PR mergeada libera quem depende dele? | Não. O repositório continua sendo a fonte do backlog: o aviso mostra o problema e a auditoria corrige na fonte. `backlogBlockers` não muda. | 1.3 |
+
 ## Perguntas em aberto
 
-### (a) Produto, escopo ou nome visível
+Nenhuma.
 
-**P1. Onde fica a ação "Auditar backlog"?** (header: `Botão de auditoria`)
-- **Só no aviso de suspeitas (recomendada).** O sync continua como está; a ação aparece quando há suspeita ou
-  auditoria em curso. A auditoria gasta uma sessão inteira, e a maioria dos syncs não precisa dela.
-- No aviso e sempre ao lado de "Sincronizar backlog", para auditar a pedido mesmo sem suspeita.
-- Auditar a cada sync quando houver suspeita, sem botão separado.
-
-**P2. A PR da auditoria abre pronta ou como rascunho?** (header: `PR pronta ou rascunho`)
-- **Pronta para revisão (recomendada).** Não há etapa seguinte que tire o rascunho, e o merge já exige uma pessoa.
-- Rascunho, como a PR de card deste board (`pullRequest.draft: true` no `board.yml`).
-- Seguir o `pullRequest.draft` da etapa de PR do `board.yml`.
-
-**P3. Card em Concluído libera quem depende dele?** (header: `Liberar pelo card`)
-- **Não (recomendada).** O repositório continua sendo a fonte do backlog; o aviso mostra o problema e a
-  auditoria corrige na fonte.
-- Sim: card em Concluído com PR mergeada conta como entregue para `depends_on`, mesmo sem arquivamento.
-
-### (b) Técnicas com recomendação aplicada
+### Técnicas com recomendação aplicada
 
 Estão em "Decisões tomadas sem você" (D1 a D15). Das seis perguntas da spec, três viraram decisão técnica: a
 de executor (D6, já resolvida pelo próprio corte: "Sem executor, o sync continua"), a de concorrência e PR

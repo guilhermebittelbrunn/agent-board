@@ -5,7 +5,7 @@ task: -
 spec: backlog-sync-audit
 branch: feat/backlog-sync-audit
 epic: -
-updated: 2026-12-07 14:44
+updated: 2026-12-07 15:40
 ---
 
 # Pipeline: sincronizar o backlog com auditoria das specs entregues
@@ -20,7 +20,8 @@ updated: 2026-12-07 14:44
 
 ## Notas
 
-- Três perguntas de produto abertas no plano (onde fica o botão, PR pronta ou rascunho, liberar dependência
-  pelo card). O blueprint assume as recomendações da spec.
+- As três perguntas de produto foram respondidas no board em 2026-12-07, todas pela recomendação: ação de
+  auditar só no aviso de suspeitas, PR pronta para revisão e card em Concluído não libera dependência. O
+  blueprint não mudou.
 - A PR #55 só trouxe documentação; a `stage-executor-choice` segue `proposed`. A auditoria escolhe executor
   como a descoberta, sem nuvem.
