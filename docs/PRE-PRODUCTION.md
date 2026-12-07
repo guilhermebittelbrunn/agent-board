@@ -612,6 +612,25 @@ segundos cobre o webhook. O `gh run view` e o `gh pr checks` só funcionam com o
 **Como verificar:** a linha do tempo mostra "Checks da PR #N falharam" seguido do commit de correção, ou "Nenhuma
 falha dos checks da PR #N se corrige com código" com o motivo e o que fazer de cada check.
 
+### Índices da página Números (spec `flow-metrics`, 2026-12-07)
+
+- [ ] Os três índices compostos novos estão publicados: `run (boardId, finishedAt desc)`, `cardEvent (boardId, type, createdAt desc)` e `card (boardId, lane, movedAt desc)`
+- [ ] A página Números de um board abre sem erro e o log da API não tem `index-missing`
+
+**O que fazer:** `npx -y firebase-tools@latest deploy --only firestore:indexes`. Esperar os índices saírem de
+"Criando" em Firestore, Índices.
+
+**Por quê:** a página lê `run`, `cardEvent` e `card` com igualdade, intervalo e ordenação no mesmo campo, e o
+Firestore exige índice composto para isso. O emulador não exige, então nenhum teste local acusa a falta.
+
+**O que acontece sem isso:** `GET /boards/:id/metrics` responde 503 `FLOW_METRICS_INDEX_MISSING` e a página mostra
+"Os números estão indisponíveis no momento". O resto do board segue igual.
+
+**Como verificar:** abrir Números em um board com histórico e conferir que os números aparecem; procurar
+`[flow-metrics] index-missing` no log da API. Cada abertura sem cache lê cerca de 600 documentos no volume de
+referência (40 features por mês) e até 2.550 no teto; se `truncated` aparecer com frequência ou a aba de uso
+passar de 40 mil leituras num dia, reavaliar um agregado gravado.
+
 ---
 
 ## Ordem na primeira ida a produção
