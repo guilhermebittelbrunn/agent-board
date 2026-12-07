@@ -5,7 +5,7 @@ task: -
 spec: backlog-sync-audit
 branch: feat/backlog-sync-audit
 epic: -
-updated: 2026-12-07 16:55
+updated: 2026-12-07 17:05
 ---
 
 # Pipeline: sincronizar o backlog com auditoria das specs entregues
@@ -14,7 +14,7 @@ updated: 2026-12-07 16:55
 |---------|---------|------------------|-----------------|------------------|
 | analyze | done    | 2026-12-07 14:44 | analyze/plan.md | Sync grava as specs suspeitas (card em Concluído com PR mergeada e spec fora do `doneStatus`) em `backlogSync.suspects`; coleção `backlogAudit` e run `kind: "audit"` rodam `/spec --sync --board <id>` no runner local numa branch própria, com trava de uma por board até a PR fechar, recusa de kit antigo por marcador e PR aberta pela API no `complete_stage` |
 | develop | done    | 2026-12-07 16:55 | develop/handoff.md | Contrato, SDK, API (sync com suspeitas, coleção `backlogAudit`, rota, PR no `complete_stage`), runner, aviso no quadro, i18n, kit e `/spec` implementados; typecheck, `pnpm check` e testes passam; aviso e auditoria ponta a ponta ficam para o `/test` |
-| review  | pending | -                | -               | -                |
+| review  | done    | 2026-12-07 17:05 | review/review.md | Sem bloqueante; corrigidos o botão de auditar desabilitado com executor falso, o rótulo e o link da auditoria nas listas de runners e o toast do sync no singular; push fora de `acceptEdits` e kit sem `spec-audit` ficam em aberto |
 | test    | pending | -                | -               | -                |
 | observe | pending | -                | -               | - (opcional)     |
 
