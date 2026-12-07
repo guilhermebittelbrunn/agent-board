@@ -349,6 +349,7 @@ export function planSpecApproval(input: {
                 sha: file.sha,
                 status: config.backlog.readyStatus,
                 ref: card.branch,
+                dependsOn: parsed.spec.dependsOn,
             },
             specApproval: {
                 userId: by.userId,

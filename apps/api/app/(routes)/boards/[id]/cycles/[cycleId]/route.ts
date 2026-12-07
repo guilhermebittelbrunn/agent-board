@@ -1,6 +1,6 @@
 import type { CycleDetailDTO } from "@repo/sdk/src/types";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
-import { toCycleDetail } from "@/(shared)/lib/cycle-detail";
+import { MAX_CYCLE_EVENTS, toCycleDetail } from "@/(shared)/lib/cycle-detail";
 import { reconcileCycle } from "@/(shared)/lib/orchestrator/cycle";
 import { tickSafely } from "@/(shared)/lib/orchestrator/tick-safely";
 import { cardRepository } from "@/(shared)/repositories/card.repository";
@@ -9,8 +9,6 @@ import { cycleRepository } from "@/(shared)/repositories/cycle.repository";
 import { requireBoardApi } from "@/app/(guards)/board";
 
 type CycleRouteParams = { id: string; cycleId: string };
-
-const MAX_CYCLE_EVENTS = 200;
 
 export const GET = requireBoardApi<CycleRouteParams>(
     "view",

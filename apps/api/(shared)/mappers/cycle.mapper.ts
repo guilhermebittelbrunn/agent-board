@@ -38,6 +38,8 @@ export type CycleRecord = {
     items: CycleItemRecord[];
     startedBy: RunPerson;
     stoppedBy: RunPerson | null;
+    pausedAt: string | null;
+    pausedBy: RunPerson | null;
     startedAt: string | null;
     finishedAt: string | null;
     createdAt: string;
@@ -53,6 +55,8 @@ const PERSISTED_KEYS = [
     "items",
     "startedBy",
     "stoppedBy",
+    "pausedAt",
+    "pausedBy",
     "startedAt",
     "finishedAt",
 ] as const;
@@ -144,6 +148,8 @@ class CycleMapper extends Mapper<CycleFirestoreRow, CycleRecord> {
                 login: "",
             },
             stoppedBy: toRunPerson(record.stoppedBy),
+            pausedAt: instantOrNull(record.pausedAt),
+            pausedBy: toRunPerson(record.pausedBy),
             startedAt: instantOrNull(record.startedAt),
             finishedAt: instantOrNull(record.finishedAt),
             createdAt: normalizeFirestoreInstant(record.createdAt),
@@ -178,6 +184,8 @@ export function toCycleDTO(cycle: CycleRecord): CycleDTO {
         items: cycle.items.map(({ cardId: _cardId, ...item }) => item),
         startedByLogin: cycle.startedBy.login,
         stoppedByLogin: cycle.stoppedBy?.login ?? null,
+        pausedAt: cycle.pausedAt,
+        pausedByLogin: cycle.pausedBy?.login ?? null,
         startedAt: cycle.startedAt,
         finishedAt: cycle.finishedAt,
         createdAt: cycle.createdAt,

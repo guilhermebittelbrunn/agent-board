@@ -74,6 +74,25 @@ describe("cycleMapper", () => {
         expect(cycle.startedBy).toEqual({ userId: "", login: "" });
     });
 
+    it("reads the pause and sends it to the DTO", () => {
+        const cycle = cycleMapper.toDTO({
+            id: "c1",
+            boardId: "b1",
+            status: "paused",
+            options: {},
+            items: [],
+            pausedAt: Timestamp.fromDate(new Date(AT)),
+            pausedBy: { userId: "u1", login: "octo" },
+        });
+
+        expect(cycle.status).toBe("paused");
+        expect(cycle.pausedAt).toBe(AT);
+        expect(toCycleDTO(cycle)).toMatchObject({
+            pausedAt: AT,
+            pausedByLogin: "octo",
+        });
+    });
+
     it("persists only the known fields", () => {
         expect(
             cycleMapper.toPersistence({

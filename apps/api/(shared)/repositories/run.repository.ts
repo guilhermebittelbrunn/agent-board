@@ -209,6 +209,12 @@ function liveCard(snapshot: DocumentSnapshot): CardRecord | null {
  * Every write that changes a card's run goes through a transaction here, so two people
  * dragging the same card, or a result arriving twice, cannot both win.
  */
+const pausedCycleIdOf = (boardData: Record<string, unknown>): string | null =>
+    typeof boardData.pausedCycleId === "string" &&
+    boardData.pausedCycleId !== ""
+        ? boardData.pausedCycleId
+        : null;
+
 class RunRepository extends BaseRepository<RunRecord> {
     constructor() {
         super(db, RUN_TABLE, runMapper);
@@ -795,7 +801,11 @@ class RunRepository extends BaseRepository<RunRecord> {
      */
     async promote(input: {
         boardId: string;
-        pick: (runs: RunRecord[], board: BoardDTO) => RunRecord[];
+        pick: (
+            runs: RunRecord[],
+            board: BoardDTO,
+            held: { pausedCycleId: string | null }
+        ) => RunRecord[];
         executorFor: (run: RunRecord) => StageExecutorKind | null;
         /** From when the stage timeout counts: now, or the later start of a retry. */
         deadlineFor: (startedAt: Date, board: BoardDTO) => Date;
@@ -817,7 +827,9 @@ class RunRepository extends BaseRepository<RunRecord> {
             const runs = (await transaction.get(activeQuery)).docs.map(
                 (docSnap) => this.toDTO(docSnap.id, docSnap.data())
             );
-            const picked = input.pick(runs, board);
+            const picked = input.pick(runs, board, {
+                pausedCycleId: pausedCycleIdOf(boardData),
+            });
             if (picked.length === 0) {
                 return [];
             }

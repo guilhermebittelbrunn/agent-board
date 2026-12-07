@@ -93,7 +93,11 @@ vi.mock("@/(shared)/repositories/run.repository", () => ({
             });
         },
         promote: (input: {
-            pick: (runs: RunRecord[], stored: unknown) => RunRecord[];
+            pick: (
+                runs: RunRecord[],
+                stored: unknown,
+                held: { pausedCycleId: string | null }
+            ) => RunRecord[];
             executorFor: (run: RunRecord) => RunRecord["executor"];
         }) => {
             const picked = new Set(
@@ -103,7 +107,8 @@ vi.mock("@/(shared)/repositories/run.repository", () => ({
                         {
                             stageSettings: {},
                             dispatchPause: storedBoard.dispatchPause,
-                        }
+                        },
+                        { pausedCycleId: null }
                     )
                     .map((run) => run.id)
             );

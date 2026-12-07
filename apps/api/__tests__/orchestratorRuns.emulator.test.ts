@@ -30,7 +30,7 @@ const { completeRun, settlePullRequest, stopRun, tick, triggerStage } =
 const { FAKE_RUN_DURATION_MS } = await import(
     "@/(shared)/lib/orchestrator/fake-executor"
 );
-const { createCycle, stopCycle } = await import(
+const { createCycle, pauseCycle, resumeCycle, stopCycle } = await import(
     "@/(shared)/lib/orchestrator/cycle"
 );
 const { cycleRepository } = await import(
@@ -836,11 +836,11 @@ describe("orchestrator against the Firestore emulator", () => {
             state: "running",
         });
         expect(await cycleRepository.findById(queued.cycle.id)).toMatchObject({
-            status: "running",
+            status: "queued",
         });
         expect(await cardRepository.findById(nextId)).toMatchObject({
-            stageKey: "analyze",
-            cycleId: queued.cycle.id,
+            lane: "tasks",
+            cycleId: null,
         });
 
         const MS_PER_MINUTE = 60_000;
@@ -862,6 +862,76 @@ describe("orchestrator against the Firestore emulator", () => {
         expect(closed?.items[1]).toMatchObject({
             slug: "halt-other",
             status: "failed",
+        });
+        expect(await cycleRepository.findById(queued.cycle.id)).toMatchObject({
+            status: "running",
+        });
+        expect(await cardRepository.findById(nextId)).toMatchObject({
+            stageKey: "analyze",
+            cycleId: queued.cycle.id,
+        });
+    });
+
+    it("holds the next stage of a paused cycle in the queue and releases it on resume", async () => {
+        const board = await createBoard();
+        const cardId = await createCard(board.id, "pause-cycle");
+        const start = new Date("2026-11-26T10:00:00.000Z");
+        const created = await createCycle({
+            board,
+            input: {
+                slugs: ["pause-cycle"],
+                options: {
+                    until: "pull_request",
+                    concurrency: 1,
+                    onFailure: "skip",
+                },
+            },
+            by: OCTO,
+            now: start,
+        });
+        if (!created.ok) {
+            throw new Error(created.code);
+        }
+        const cycleId = created.cycle.id;
+
+        const paused = await pauseCycle({
+            board,
+            cycleId,
+            by: OCTO,
+            now: start,
+        });
+        expect(paused).toMatchObject({ ok: true });
+        const boardDoc = await db().collection("board").doc(board.id).get();
+        expect(boardDoc.data()?.pausedCycleId).toBe(cycleId);
+
+        const afterFirstStage = new Date(
+            start.getTime() + FAKE_RUN_DURATION_MS
+        );
+        await tick(board, afterFirstStage);
+        await tick(board, new Date(afterFirstStage.getTime() + ONE_SECOND_MS));
+
+        const held = await runRepository.listActiveByBoard(board.id);
+        expect(held).toMatchObject([
+            { status: "queued", cycleId, stageKey: config.stages[1]?.key },
+        ]);
+        expect(await cycleRepository.findById(cycleId)).toMatchObject({
+            status: "paused",
+        });
+
+        const resumeAt = new Date(
+            afterFirstStage.getTime() + 2 * ONE_SECOND_MS
+        );
+        const resumed = await resumeCycle({ board, cycleId, now: resumeAt });
+        expect(resumed).toMatchObject({ ok: true });
+
+        const released = await runRepository.listActiveByBoard(board.id);
+        expect(released.map((run) => run.status)).toEqual(["running"]);
+        expect(
+            (await db().collection("board").doc(board.id).get()).data()
+                ?.pausedCycleId
+        ).toBeNull();
+        expect(await cardRepository.findById(cardId)).toMatchObject({
+            cycleId,
         });
     });
 });

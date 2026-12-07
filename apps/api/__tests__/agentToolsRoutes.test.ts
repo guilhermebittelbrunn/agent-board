@@ -1,4 +1,4 @@
-import { parseBoardConfig } from "@repo/kanban-contract";
+import { MAX_INFRA_PENDING, parseBoardConfig } from "@repo/kanban-contract";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import type { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -674,6 +674,31 @@ describe("agent tools", () => {
         expect(agentEvents()).toMatchObject([
             { type: "report", decisions, cycleId: "cycle1" },
         ]);
+    });
+
+    it("stores infraPending on the report and refuses more than 10 items", async () => {
+        findWithTokenMock.mockResolvedValue({
+            run: runRecord({ cycleId: "cycle1" }),
+            token: storedToken(),
+        });
+        const infraPending = ["Publicar a regra do Firestore."];
+        const input = {
+            ...ref,
+            outcome: "success",
+            summary: "### Análise — plano pronto",
+        };
+
+        await dataOf(await call("complete_stage", { ...input, infraPending }));
+        expect(agentEvents()).toMatchObject([{ type: "report", infraPending }]);
+
+        const refused = await call("complete_stage", {
+            ...input,
+            infraPending: Array.from(
+                { length: MAX_INFRA_PENDING + 1 },
+                () => "x"
+            ),
+        });
+        expect(refused.status).toBe(HTTP_STATUS.BAD_REQUEST);
     });
 
     it("ignores complete_stage once the run is closed, without a second report", async () => {

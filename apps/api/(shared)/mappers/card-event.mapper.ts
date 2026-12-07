@@ -7,9 +7,14 @@ import {
     type CardEventAuthor,
     type CardEventType,
     type CardLane,
+    DECISION_VERDICTS,
+    type DecisionVerdict,
     isArtifactImageType,
+    MAX_INFRA_PENDING,
+    MAX_STAGE_DECISIONS,
     type Question,
     type ResolvedAnswer,
+    type RunPerson,
     STAGE_OUTCOMES,
     type StageDecision,
     type StageOutcome,
@@ -19,10 +24,12 @@ import type {
     CardArtifactDTO,
     CardEventDTO,
     CardEventViewDTO,
+    CycleDecisionReviewDTO,
 } from "@repo/sdk/src/types";
 import type { AllOptional } from "@repo/shared/utils";
 import { normalizeFirestoreInstant } from "@repo/shared/utils";
 import Mapper from "./Mapper";
+import { toRunPerson } from "./run.mapper";
 
 export const CARD_EVENT_TABLE = "cardEvent";
 
@@ -32,6 +39,16 @@ export type CardEventFirestoreRow = Record<string, unknown> & { id: string };
 export type CardArtifactDocument =
     | { kind: "file"; path: string; commitSha: string }
     | { kind: "image"; contentType: ArtifactImageType; label: string | null };
+
+/** A person's review of one decision of a report, kept on the report itself. */
+export type DecisionReviewDocument = {
+    verdict: DecisionVerdict;
+    answer: string | null;
+    by: RunPerson;
+    at: Date;
+    appliedAt: Date | null;
+    applyCode: string | null;
+};
 
 /**
  * What a card event stores. Every field exists on every document, `null` where the type
@@ -52,6 +69,8 @@ export type CardEventDocument = {
     artifact: CardArtifactDocument | null;
     outcome: StageOutcome | null;
     decisions: StageDecision[] | null;
+    infraPending: string[] | null;
+    decisionReviews: Record<string, DecisionReviewDocument> | null;
     runId: string | null;
     /** Copied from the run, so a cycle reads its activity in one query. */
     cycleId: string | null;
@@ -76,6 +95,7 @@ export type CardEventWrite = Pick<
             | "artifact"
             | "outcome"
             | "decisions"
+            | "infraPending"
             | "runId"
             | "cycleId"
             | "action"
@@ -99,6 +119,8 @@ export function cardEventDocument(write: CardEventWrite): CardEventDocument {
         artifact: write.artifact ?? null,
         outcome: write.outcome ?? null,
         decisions: write.decisions ?? null,
+        infraPending: write.infraPending ?? null,
+        decisionReviews: null,
         runId: write.runId ?? null,
         cycleId: write.cycleId ?? null,
         editedAt: null,
@@ -143,6 +165,51 @@ const asDecisions = (value: unknown): StageDecision[] =>
         const parsed = stageDecisionSchema.safeParse(item);
         return parsed.success ? [parsed.data] : [];
     });
+
+const asInfraPending = (value: unknown): string[] =>
+    asList<unknown>(value)
+        .filter(
+            (item): item is string => typeof item === "string" && item !== ""
+        )
+        .slice(0, MAX_INFRA_PENDING);
+
+const instantOrNull = (value: unknown): string | null =>
+    value == null ? null : normalizeFirestoreInstant(value);
+
+function toDecisionReview(value: unknown): CycleDecisionReviewDTO | null {
+    const review = asRecord(value);
+    if (!DECISION_VERDICTS.includes(review.verdict as DecisionVerdict)) {
+        return null;
+    }
+    return {
+        verdict: review.verdict as DecisionVerdict,
+        answer: textOrNull(review.answer),
+        byLogin: toRunPerson(review.by)?.login ?? "",
+        at: normalizeFirestoreInstant(review.at),
+        appliedAt: instantOrNull(review.appliedAt),
+        applyCode: textOrNull(review.applyCode),
+    };
+}
+
+/** Reviews are keyed by the decision's position; a key outside the report's range is dropped. */
+function asDecisionReviews(
+    value: unknown
+): Record<number, CycleDecisionReviewDTO> {
+    const reviews: Record<number, CycleDecisionReviewDTO> = {};
+    for (const [key, item] of Object.entries(asRecord(value))) {
+        const index = Number(key);
+        const review = toDecisionReview(item);
+        if (
+            review !== null &&
+            Number.isInteger(index) &&
+            index >= 0 &&
+            index < MAX_STAGE_DECISIONS
+        ) {
+            reviews[index] = review;
+        }
+    }
+    return reviews;
+}
 
 function toArtifact(value: unknown): CardArtifactDTO {
     const artifact = asRecord(value);
@@ -217,6 +284,8 @@ class CardEventMapper extends Mapper<CardEventFirestoreRow, CardEventDTO> {
                     markdown: text(row.markdown),
                     outcome: asOutcome(row.outcome),
                     decisions: asDecisions(row.decisions),
+                    infraPending: asInfraPending(row.infraPending),
+                    decisionReviews: asDecisionReviews(row.decisionReviews),
                 };
             case "comment":
                 return {
