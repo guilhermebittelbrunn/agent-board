@@ -56,22 +56,34 @@ export function personEventGroup(event: {
     return null;
 }
 
-const PULL_REQUEST_FOLLOW_UP_TRIGGERS: ReadonlySet<RunTrigger> = new Set([
+/**
+ * Runs that keep a card in the stage it is already in. A retry of a failed `/mediate` or a
+ * rerun weeks later is not the card reaching the pull request stage again.
+ */
+const SAME_STAGE_TRIGGERS: ReadonlySet<RunTrigger> = new Set([
     "pr_comment",
     "pr_conflict",
     "pr_checks",
+    "retry",
+    "usage_limit",
+    "rerun",
+    "answer",
 ]);
 
 const DAY_MS = 86_400_000;
 
-/** `YYYY-MM-DD` of the instant in the zone. */
-export function zonedDateKey(instant: Date, timeZone: string): string {
+function dateKeyFormatter(timeZone: string): Intl.DateTimeFormat {
     return new Intl.DateTimeFormat("en-CA", {
         timeZone,
         year: "numeric",
         month: "2-digit",
         day: "2-digit",
-    }).format(instant);
+    });
+}
+
+/** `YYYY-MM-DD` of the instant in the zone. */
+export function zonedDateKey(instant: Date, timeZone: string): string {
+    return dateKeyFormatter(timeZone).format(instant);
 }
 
 /** The calendar days of the period in the zone, oldest first, ending today. */
@@ -219,7 +231,7 @@ function runMetrics(
     for (const run of runs) {
         if (
             run.stageKey === pullRequestStageKey &&
-            !PULL_REQUEST_FOLLOW_UP_TRIGGERS.has(run.trigger)
+            !SAME_STAGE_TRIGGERS.has(run.trigger)
         ) {
             reachedCards.add(run.cardId);
         }
@@ -321,11 +333,12 @@ export function computeFlowMetrics(
     const { now, period, timeZone } = input;
     const days = flowMetricsDays(now, period, timeZone);
     const daySet = new Set(days);
+    const formatter = dateKeyFormatter(timeZone);
     const localDay = (at: string | null): string | null => {
         if (at === null || Number.isNaN(Date.parse(at))) {
             return null;
         }
-        const key = zonedDateKey(new Date(at), timeZone);
+        const key = formatter.format(new Date(at));
         return daySet.has(key) ? key : null;
     };
 
