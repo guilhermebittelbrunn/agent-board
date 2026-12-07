@@ -8,7 +8,7 @@ import {
     waitFor,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { runCard } from "./runCardFixtures";
+import { RUN_CONFIG, runCard } from "./runCardFixtures";
 
 const BOARD_ID = "b";
 
@@ -35,6 +35,7 @@ vi.mock(
             data: {
                 id: BOARD_ID,
                 name: "sample-app",
+                config: RUN_CONFIG,
                 access: {
                     role: state.role,
                     githubRole: "admin",
@@ -106,6 +107,8 @@ const liveCycle = (status: CycleDTO["status"], slugs: string[]): CycleDTO => ({
     })),
     startedByLogin: "qa-owner",
     stoppedByLogin: null,
+    pausedAt: null,
+    pausedByLogin: null,
     startedAt: null,
     finishedAt: null,
     createdAt: "2026-11-27T10:00:00.000Z",
@@ -241,6 +244,63 @@ describe("tela Novo ciclo", () => {
                 text.includes("duas vagas de runner online")
             )
         ).toBeNull();
+    });
+
+    it("avisa da dependência fora da main, diz quando está no mesmo ciclo e some ao desmarcar", () => {
+        state.cards = [
+            task("alpha", {
+                spec: {
+                    ...task("alpha").spec,
+                    dependsOn: ["beta", "outside", "ghost"],
+                },
+            }),
+            task("beta"),
+            task("gamma"),
+            task("outside", { lane: "stage", stageKey: "develop" }),
+        ];
+        render(<NewCycleClient />);
+        expect(screen.queryByText("Dependências fora da main")).toBeNull();
+
+        fireEvent.click(specButton("alpha") as HTMLElement);
+
+        expect(screen.getByText("Dependências fora da main")).toBeTruthy();
+        expect(
+            screen.getByText(
+                "Título alpha depende de Título outside, que ainda não está na main.",
+                { exact: false }
+            )
+        ).toBeTruthy();
+        expect(
+            screen.getByText(
+                "Título alpha depende de ghost, que não está no board.",
+                {
+                    exact: false,
+                }
+            )
+        ).toBeTruthy();
+        expect(
+            screen.queryByText("que está neste ciclo", { exact: false })
+        ).toBeNull();
+
+        fireEvent.click(specButton("beta") as HTMLElement);
+        expect(
+            screen.getByText(
+                "Título alpha depende de Título beta, que está neste ciclo.",
+                {
+                    exact: false,
+                }
+            )
+        ).toBeTruthy();
+        expect(
+            (
+                screen.getByRole("button", {
+                    name: SUBMIT_BUTTON,
+                }) as HTMLButtonElement
+            ).disabled
+        ).toBe(false);
+
+        fireEvent.click(specButton("alpha") as HTMLElement);
+        expect(screen.queryByText("Dependências fora da main")).toBeNull();
     });
 
     it("não mostra o formulário para quem só pode ver o board", () => {

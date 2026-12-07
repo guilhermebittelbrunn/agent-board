@@ -7,7 +7,13 @@ const card = (slug: string, overrides: Partial<CardDTO> = {}): CardDTO => ({
     boardId: "b",
     slug,
     title: `Título ${slug}`,
-    spec: { path: `specs/${slug}.md`, sha: "x", status: "proposed", ref: null },
+    spec: {
+        path: `specs/${slug}.md`,
+        sha: "x",
+        status: "proposed",
+        ref: null,
+        dependsOn: [],
+    },
     ready: false,
     orphan: false,
     doneBySync: false,
@@ -48,7 +54,13 @@ describe("groupNotReadyCards", () => {
     it("splits the cards by what keeps them out, in a fixed group order", () => {
         const cards = [
             card("delivered", {
-                spec: { path: "p", sha: "x", status: "done", ref: null },
+                spec: {
+                    path: "p",
+                    sha: "x",
+                    status: "done",
+                    ref: null,
+                    dependsOn: [],
+                },
             }),
             card("gone", { orphan: true }),
             card("deferred", {

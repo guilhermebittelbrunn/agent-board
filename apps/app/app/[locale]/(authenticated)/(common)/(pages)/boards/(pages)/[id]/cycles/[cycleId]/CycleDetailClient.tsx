@@ -3,7 +3,11 @@
 import { cn } from "@repo/design-system/lib/utils";
 import { getDictionary } from "@repo/internationalization/client";
 import { canTriggerStages } from "@repo/kanban-contract";
-import type { BoardViewDTO, CycleDetailDTO } from "@repo/sdk/src/types";
+import type {
+    BoardViewDTO,
+    CycleDecisionDTO,
+    CycleDetailDTO,
+} from "@repo/sdk/src/types";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { Container } from "@/shared/components/ui/Container";
@@ -11,11 +15,14 @@ import { EmptyState } from "@/shared/components/ui/EmptyState";
 import { Header } from "@/shared/components/ui/Header";
 import { COMMON_ROUTES } from "../../../../../../paths";
 import type { BoardsDictionary } from "../../../../(components)/boardConfigIssueMessage";
+import { ChangeDecisionDialog } from "../../../../(components)/ChangeDecisionDialog";
 import { CycleActivity } from "../../../../(components)/CycleActivity";
 import { CycleDecisionTabs } from "../../../../(components)/CycleDecisionTabs";
+import { CycleInfraPending } from "../../../../(components)/CycleInfraPending";
 import { CycleProgressTable } from "../../../../(components)/CycleProgressTable";
 import { CycleSummary } from "../../../../(components)/CycleSummary";
 import { cycleCounters } from "../../../../(components)/cycleCounters";
+import { cyclePauseState } from "../../../../(components)/cyclePauseState";
 import { cycleProgress } from "../../../../(components)/cycleProgress";
 import { DetailModeSwitch } from "../../../../(components)/DetailModeSwitch";
 import {
@@ -33,12 +40,29 @@ function CycleConversation({
     boardsDictionary,
     detail,
     embedded,
+    canTrigger,
 }: {
     board: BoardViewDTO;
     boardsDictionary: BoardsDictionary;
     detail: CycleDetailDTO;
     embedded: boolean;
+    canTrigger: boolean;
 }) {
+    const [changing, setChanging] = useState<CycleDecisionDTO | null>(null);
+    const { reviewDecisionMutation } = useBoardCycleCrud(board.id);
+    const cycleId = detail.cycle.id;
+    const review = {
+        canReview: canTrigger,
+        isPending: reviewDecisionMutation.isPending,
+        onAgree: (decision: CycleDecisionDTO) =>
+            reviewDecisionMutation.mutate({
+                cycleId,
+                verdict: "agree",
+                eventId: decision.eventId,
+                index: decision.index,
+            }),
+        onChange: setChanging,
+    };
     return (
         <div
             className={cn(
@@ -51,6 +75,27 @@ function CycleConversation({
                 config={board.config}
                 cycle={detail.cycle}
                 decisions={detail.decisions}
+                review={review}
+            />
+            <ChangeDecisionDialog
+                boardsDictionary={boardsDictionary}
+                cards={detail.cards}
+                config={board.config}
+                cycle={detail.cycle}
+                decision={changing}
+                decisions={detail.decisions}
+                isPending={reviewDecisionMutation.isPending}
+                onCancel={() => setChanging(null)}
+                onConfirm={async (decision, answer) => {
+                    await reviewDecisionMutation.mutateAsync({
+                        cycleId,
+                        verdict: "change",
+                        eventId: decision.eventId,
+                        index: decision.index,
+                        answer,
+                    });
+                    setChanging(null);
+                }}
             />
             <CycleActivity
                 activity={detail.activity}
@@ -94,7 +139,8 @@ export function CycleDetailClient({ embedded }: CycleDetailClientProps = {}) {
         isLoading: isCycleLoading,
         error: cycleError,
     } = useFindBoardCycleById(id, cycleId);
-    const { stopCycleMutation } = useBoardCycleCrud(id);
+    const { stopCycleMutation, pauseCycleMutation, resumeCycleMutation } =
+        useBoardCycleCrud(id);
 
     const error = boardError ?? cycleError;
     const isLoading = isBoardLoading || isCycleLoading;
@@ -109,7 +155,7 @@ export function CycleDetailClient({ embedded }: CycleDetailClientProps = {}) {
             <div className="flex w-full min-w-0 flex-col gap-8">
                 <CycleSummary
                     boardsDictionary={boardsDictionary}
-                    canStop={canTrigger}
+                    canControl={canTrigger}
                     counters={cycleCounters(
                         detail.cycle,
                         detail.cards,
@@ -117,7 +163,14 @@ export function CycleDetailClient({ embedded }: CycleDetailClientProps = {}) {
                         new Date()
                     )}
                     cycle={detail.cycle}
+                    isPausePending={
+                        pauseCycleMutation.isPending ||
+                        resumeCycleMutation.isPending
+                    }
+                    onPause={() => pauseCycleMutation.mutate(detail.cycle.id)}
+                    onResume={() => resumeCycleMutation.mutate(detail.cycle.id)}
                     onStop={() => setIsStopOpen(true)}
+                    pauseState={cyclePauseState(detail.cycle, detail.cards)}
                 />
                 {detail.cycle.status === "queued" ? (
                     <EmptyState
@@ -131,9 +184,16 @@ export function CycleDetailClient({ embedded }: CycleDetailClientProps = {}) {
                         stages={stages}
                     />
                 )}
+                <CycleInfraPending
+                    boardsDictionary={boardsDictionary}
+                    config={board.config}
+                    cycle={detail.cycle}
+                    infraPending={detail.infraPending}
+                />
                 <CycleConversation
                     board={board}
                     boardsDictionary={boardsDictionary}
+                    canTrigger={canTrigger}
                     detail={detail}
                     embedded={Boolean(embedded)}
                 />
