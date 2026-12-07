@@ -5,7 +5,7 @@ task: -
 spec: flow-metrics
 branch: feat/flow-metrics
 epic: -
-updated: 2026-12-07 15:10
+updated: 2026-12-07 15:51
 ---
 
 # Pipeline: números do fluxo para medir os gates
@@ -13,7 +13,7 @@ updated: 2026-12-07 15:10
 | etapa   | status  | quando           | artefato        | resumo (1 linha) |
 |---------|---------|------------------|-----------------|------------------|
 | analyze | done    | 2026-12-07 15:10 | analyze/plan.md | Página Números por board (7 ou 30 dias, papel `view`): chegada a Aguardando PR, concluídas, intervenções e dias sem intervenção, respostas e aprovações à parte, falhas por etapa e motivo, novas tentativas e tempo médio; cálculo puro em `@repo/kanban-contract`, `GET /boards/:id/metrics` sob demanda com teto por consulta, três índices compostos (`run`, `cardEvent`, `card`) e nada gravado |
-| develop | pending | -                | -               | -                |
+| develop | done    | 2026-12-07 15:51 | develop/handoff.md | Contrato, SDK, rota `GET /boards/:id/metrics`, página Números, i18n, índices e docs; teste de emulador pendente (sem JDK 21) |
 | review  | pending | -                | -               | -                |
 | test    | pending | -                | -               | -                |
 | observe | pending | -                | -               | - (opcional)     |
