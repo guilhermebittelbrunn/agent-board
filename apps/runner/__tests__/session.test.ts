@@ -702,7 +702,9 @@ describe("audit session", () => {
     it("accepts an empty slug and sends the hook the audit kind", () => {
         expect(isSafeJob(job)).toBe(true);
         expect(isSafeJob(auditJobFixture({ slug: "x" }))).toBe(false);
-        expect(protectedBranchHookConfig(job, "http://x").kind).toBe("audit");
+        expect(protectedBranchHookConfig(job, "http://x", null).kind).toBe(
+            "audit"
+        );
     });
 });
 
