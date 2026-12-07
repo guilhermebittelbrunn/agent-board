@@ -19,7 +19,7 @@ updated: 2026-12-07
 > - **O quê:** o "Sincronizar backlog" passa a avisar quais specs parecem entregues e não foram arquivadas, e a oferecer uma auditoria (`/spec --sync` no modo board) que roda num runner, arquiva o que foi entregue numa branch própria e devolve uma PR aberta pelo board.
 > - **Por quê:** o board resolve `depends_on` pelo status da spec no repositório. Uma spec entregue e mergeada sem fechamento continua `in-progress` e bloqueia quem depende dela até alguém rodar `/spec --sync` à mão.
 > - **Status:** `in-progress` · valor médio · esforço G · time
-> - **Próximo passo:** `/develop`, depois das três perguntas de produto do plano (botão, PR pronta ou rascunho, liberar pelo card)
+> - **Próximo passo:** `/develop` (perguntas de produto respondidas no board em 2026-12-07, todas pela recomendação)
 
 ## Problema
 
