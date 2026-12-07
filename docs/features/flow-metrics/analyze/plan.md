@@ -61,9 +61,9 @@ descarte de spec e pausa de disparos (`packages/kanban-contract/src/boardActivit
 |---|---|---|
 | Chegaram a Aguardando PR | runs da etapa com `pullRequest` (`findPullRequestStage`) terminadas no período, sem os gatilhos de acompanhamento da PR (`pr_comment`, `pr_conflict`, `pr_checks`), contadas por card distinto | `packages/kanban-contract/src/boardConfig.ts:277-281`, `run.ts:44-58` |
 | Concluídas | cards com `lane == "done"`, `movedAt` no período e `doneBySync == false` | `card.mapper.ts:94-121` (`movedAt`, `doneBySync`); o merge leva o card a Concluído por `settlePullRequest` → `cardRepository.move` (`orchestrator.ts:359-383`), que grava `movedAt` (`card.repository.ts:372`) |
-| Intervenções | `cardEvent` `type: "action"` com `action` ∈ `move`, `trigger`, `rerun`, `stop`; e, se a pergunta 2 confirmar, ciclos iniciados à mão (`cycle.createdAt`) | `cardEvent.ts:16-25`; gravação em `move/route.ts:64`, `runs/route.ts:63-67`, `stop/route.ts:22`; `cycle.mapper.ts:39` (`startedBy`) |
+| Intervenções | `cardEvent` `type: "action"` com `action` ∈ `move`, `trigger`, `rerun`, `stop`, mais os ciclos iniciados à mão (`cycle.createdAt`) | `cardEvent.ts:16-25`; gravação em `move/route.ts:64`, `runs/route.ts:63-67`, `stop/route.ts:22`; `cycle.mapper.ts:39` (`startedBy`) |
 | Respostas | `cardEvent` `type: "answer"` (autor pessoa) | `card-event.repository.ts:292` (`answer`) |
-| Aprovações e descartes | `cardEvent` `action` ∈ `approve_stage`, `approve_spec`, `discard_spec` (tratamento depende da pergunta 1) | `spec/approve/route.ts:58,126`, `spec/discard/route.ts:41`, `runs/route.ts` (`approve` → `approve_stage`) |
+| Aprovações e descartes | `cardEvent` `action` ∈ `approve_stage`, `approve_spec`, `discard_spec`, contados à parte (§1.3) | `spec/approve/route.ts:58,126`, `spec/discard/route.ts:41`, `runs/route.ts` (`approve` → `approve_stage`) |
 | Dias sem intervenção | dias do período, no fuso de quem lê, sem nenhuma intervenção | derivado |
 | Falhas por etapa e motivo | runs terminadas no período com `outcome == "failed"`, agrupadas por `stageKey` × `endReason` | `run.ts:20-34`, `run.mapper.ts` (`outcome`, `endReason`) |
 | Novas tentativas que deram certo | runs com `trigger == "retry"` terminadas no período: total e quantas com `outcome == "success"` | `run.ts:44-58`, `isRetryableFailure` (`run.ts:69-74`) |
@@ -87,15 +87,16 @@ Pontos de dado que o plano assume:
 
 A spec lista "respostas, movimentos manuais, rodar de novo, paradas" e pergunta se responder conta. O
 `ROADMAP.md:94-95` responde: "Perguntas no card continuam valendo: o gate mede se nada travou, não se nada
-foi perguntado". Com isso, a definição aplicada é:
+foi perguntado". Aprovações, descarte de spec, ciclo manual e pausa de disparos foram decididos no board em
+2026-12-05 (ver "Perguntas respondidas"). A definição aplicada é:
 
 | Grupo | Ações | Entra em "dias sem intervenção"? |
 |---|---|---|
 | Intervenção | `move` (levar a Tarefas ou Concluído), `trigger` (arrastar para uma etapa), `rerun`, `stop` | sim |
 | Resposta | evento `answer` | não, contado à parte |
-| Aprovação e descarte | `approve_stage`, `approve_spec`, `discard_spec` | não, contado à parte (padrão da pergunta 1) |
-| Ciclo iniciado à mão | `cycle.createdAt` | sim (padrão da pergunta 2) |
-| Pausar e retomar disparos | `boardActivity` `dispatch_pause` / `dispatch_resume` | não (padrão da pergunta 2) |
+| Aprovação e descarte | `approve_stage`, `approve_spec`, `discard_spec` | não, contado à parte (resposta 1) |
+| Ciclo iniciado à mão | `cycle.createdAt` | sim (resposta 2) |
+| Pausar e retomar disparos | `boardActivity` `dispatch_pause` / `dispatch_resume` | não (resposta 2) |
 
 `trigger` conta porque o G4 é "uma semana em que o backlog anda sem você arrastar card", e arrastar para uma
 etapa grava exatamente `trigger` (`cardActionFromTrigger`, `cardEvent.ts:29-40`). Os disparos que o board faz
@@ -162,7 +163,7 @@ Por que não gravar agregado no fim de cada run:
 - a gravação entraria na transação de `finishOnCard` (`run.repository.ts:509`), que é o caminho crítico do
   orquestrador, e cobriria só runs; movimentos, respostas e Concluído viriam de outros pontos de escrita;
 - o agregado congelaria a definição de intervenção do dia em que foi gravado. A definição é de produto e
-  ainda tem perguntas em aberto (§Perguntas); com cálculo na hora, mudar a regra corrige o histórico inteiro;
+  pode mudar quando o uso mostrar outra coisa; com cálculo na hora, mudar a regra corrige o histórico inteiro;
 - precisaria de backfill para os dias anteriores à entrega.
 
 Quando uma consulta bate no teto, a resposta vem com `truncated: true` e a tela avisa que os números podem
@@ -537,7 +538,9 @@ export async function loadFlowMetrics(
 }
 ```
 
-Se a pergunta 2 tirar o ciclo das intervenções, a leitura de `cycle` sai e `cycleStarts` vai vazio.
+A leitura de `cycle` existe só para contar o ciclo iniciado à mão como intervenção (resposta 2). Hoje todo
+ciclo é manual; quando a `cycle-schedule` chegar, o ciclo agendado precisa de um campo que o separe, e
+`cycleStarts` passa a filtrar por ele.
 
 **Rota:** `apps/api/app/(routes)/boards/[id]/metrics/route.ts`
 
@@ -850,9 +853,9 @@ custo de leitura.
 
 - [ ] **Intervenções e o que fica à parte**
   Intervenção é mover card para Tarefas ou Concluído, arrastar card para uma etapa, rodar de novo e parar,
-  mais os ciclos iniciados à mão (se a pergunta 2 confirmar). Responder pergunta do agente soma em
+  mais os ciclos iniciados à mão. Responder pergunta do agente soma em
   "Respostas a perguntas" e não em intervenções; aprovar etapa, aprovar spec e descartar spec somam em
-  "Aprovações e descartes" (se a pergunta 1 confirmar). Disparos que o board faz sozinho (transição, nova
+  "Aprovações e descartes". Pausar e retomar os disparos do board não conta. Disparos que o board faz sozinho (transição, nova
   tentativa automática, ciclo, PR) não contam em nada. A tabela "Intervenções por tipo" mostra cada tipo,
   zeros inclusive.
 
@@ -932,19 +935,16 @@ custo de leitura.
 | Página própria na navegação do board, com o nome "Números" que a spec dá, aberta a todo papel com `view`. | spec |
 | Período na URL (`?period=`) para o prefetch do servidor usar a mesma chave. | repo_pattern |
 
-## Perguntas em aberto
+## Perguntas respondidas
+
+Respondidas no board em 2026-12-05, as duas com a opção recomendada. Não há pergunta em aberto.
 
 1. **Aprovar etapa (o plano), aprovar spec e descartar spec contam como intervenção?**
-   - (a) Não: contam à parte, em "Aprovações e descartes". O board pediu a decisão, como numa pergunta, e no
-     ciclo nenhuma aprovação segura o card. **(recomendado)**
-   - (b) Sim: as três contam como intervenção.
-   - (c) Só aprovar etapa conta como intervenção (destrava uma etapa, que o G2 proíbe); aprovar e descartar
-     spec ficam à parte.
+   Não. As três somam em "Aprovações e descartes", fora do número do G4. O board pediu a decisão, como numa
+   pergunta, e dentro de um ciclo nenhuma aprovação segura o card.
 
 2. **Ações fora do card contam como intervenção: iniciar ciclo à mão e pausar ou retomar disparos?**
-   - (a) Iniciar ciclo à mão conta; pausar e retomar não. O G4 pressupõe ciclo agendado, e um ciclo iniciado
-     à mão todo dia faria a semana parecer limpa. Custa a leitura dos ciclos do board (poucas dezenas de
-     documentos). Quando a `cycle-schedule` chegar, o ciclo agendado precisa ser distinguível do manual.
-     **(recomendado)**
-   - (b) Nenhuma conta: só as ações no card (mover, disparar, rodar de novo, parar).
-   - (c) As duas contam: ciclo à mão e pausar disparos.
+   Iniciar ciclo à mão conta; pausar e retomar não. O G4 pressupõe ciclo agendado, e um ciclo iniciado à mão
+   todo dia faria a semana parecer limpa. Isso custa a leitura dos ciclos do board (poucas dezenas de
+   documentos). Quando a `cycle-schedule` for entregue, o ciclo agendado precisa ser distinguível do manual,
+   senão passa a contar como intervenção.
