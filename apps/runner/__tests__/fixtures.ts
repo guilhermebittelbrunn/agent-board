@@ -46,3 +46,18 @@ export const discoveryJobFixture = (
         discovery: { webSearch: true },
         ...overrides,
     });
+
+export const auditJobFixture = (
+    overrides: Partial<RunnerJob> = {}
+): RunnerJob =>
+    jobFixture({
+        kind: "audit",
+        cardId: "a1",
+        slug: "",
+        stageKey: "spec",
+        command: "/spec",
+        agent: null,
+        branch: "specs/backlog-audit-2026-12-07-a1",
+        discovery: null,
+        ...overrides,
+    });

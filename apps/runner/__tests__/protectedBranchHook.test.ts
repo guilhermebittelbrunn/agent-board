@@ -91,18 +91,21 @@ describe("handleHookInput", () => {
         expect(init.signal).toBeInstanceOf(AbortSignal);
     });
 
-    it("does not post anything in a discovery", async () => {
-        const { deps: hookDeps, fetchMock } = deps();
+    it.each(["discovery", "audit"] as const)(
+        "does not post anything in a %s",
+        async (kind) => {
+            const { deps: hookDeps, fetchMock } = deps();
 
-        const output = await handleHookInput(
-            input("git push origin main"),
-            { ...config, kind: "discovery" },
-            hookDeps
-        );
+            const output = await handleHookInput(
+                input("git push origin main"),
+                { ...config, kind },
+                hookDeps
+            );
 
-        expect(output).toContain('"permissionDecision":"deny"');
-        expect(fetchMock).not.toHaveBeenCalled();
-    });
+            expect(output).toContain('"permissionDecision":"deny"');
+            expect(fetchMock).not.toHaveBeenCalled();
+        }
+    );
 
     it("keeps the refusal when the board cannot be reached", async () => {
         const { deps: hookDeps, fetchMock } = deps("main");

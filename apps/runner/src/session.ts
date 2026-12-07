@@ -31,10 +31,11 @@ export type AgentPermissions =
  * `--cycle` tells the agent nobody answers before the cycle ends, so it decides on its own.
  */
 export function buildPrompt(job: RunnerJob): string {
-    const prompt =
-        job.kind === "discovery"
-            ? `${job.command} --board ${job.cardId}`
-            : `${job.command} ${job.slug} --board ${job.cardId}`;
+    const prompt = {
+        discovery: `${job.command} --board ${job.cardId}`,
+        audit: `${job.command} --sync --board ${job.cardId}`,
+        card: `${job.command} ${job.slug} --board ${job.cardId}`,
+    }[job.kind];
     return job.cycleId === null ? prompt : `${prompt} --cycle ${job.cycleId}`;
 }
 
@@ -62,6 +63,18 @@ export function boardModeTools(
             : ["mcp__kanban"];
     }
     const base = job.repository.baseBranch;
+    if (job.kind === "audit") {
+        return [
+            "mcp__kanban",
+            "Bash(git add:*)",
+            "Bash(git mv:*)",
+            "Bash(git commit:*)",
+            "Bash(git push)",
+            `Bash(git push origin ${job.branch})`,
+            `Bash(git push -u origin ${job.branch})`,
+            ...baseMergeTools(base),
+        ];
+    }
     return [
         "mcp__kanban",
         `Bash(${UPLOAD_COMMAND}:*)`,
@@ -93,7 +106,8 @@ function baseMergeTools(base: string): string[] {
 /**
  * No session reads the runner's secrets with the Read tool. A discovery reads the repository
  * and reports through `propose_spec`: it never commits, and it only searches the web when the
- * person asked for it and the board allows it. A denial holds in every permission mode,
+ * person asked for it and the board allows it. An audit commits and pushes its own branch but
+ * never reaches the web. A denial holds in every permission mode,
  * `--dangerously-skip-permissions` included.
  */
 export function deniedTools(
@@ -101,8 +115,11 @@ export function deniedTools(
     home: string
 ): string[] {
     const reads = readDenyRules(home);
-    if (job.kind !== "discovery") {
+    if (job.kind === "card") {
         return reads;
+    }
+    if (job.kind === "audit") {
+        return [...reads, ...WEB_TOOLS];
     }
     return job.discovery?.webSearch
         ? [...reads, ...GIT_WRITE_TOOLS]
@@ -290,7 +307,7 @@ export function protectedBranchHookConfig(
     return {
         protectedBranches: protectedBranchesOf(job),
         cardBranch: job.branch,
-        kind: job.kind === "discovery" ? "discovery" : "card",
+        kind: job.kind,
         apiUrl,
         runToken: job.runToken,
         cardId: job.cardId,
