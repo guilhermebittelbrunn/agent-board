@@ -134,7 +134,11 @@ function ExecutorSection({
     const choiceCopy = boardsDictionary.executorChoice;
     if (isLoading) {
         return (
-            <Skeleton aria-label={choiceCopy.loading} className="h-5 w-48" />
+            <Skeleton
+                aria-label={choiceCopy.loading}
+                className="h-5 w-48"
+                role="status"
+            />
         );
     }
     if (executorOptions !== undefined && showsExecutorPicker(executorOptions)) {

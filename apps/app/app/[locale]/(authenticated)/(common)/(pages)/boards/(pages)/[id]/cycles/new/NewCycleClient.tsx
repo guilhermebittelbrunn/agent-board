@@ -181,8 +181,9 @@ export function NewCycleClient() {
     } = useListBoardCards(id);
     const { data: cycles } = useListBoardCycles(id);
     const { data: runners } = useListRunners({ poll: false });
+    const canTrigger = canTriggerStages(board?.access.effectiveRole ?? null);
     const { data: executorOptions } = useFindBoardExecutorOptions(id, {
-        enabled: true,
+        enabled: canTrigger,
     });
     const { createCycleMutation } = useBoardCycleCrud(id);
 
@@ -233,7 +234,6 @@ export function NewCycleClient() {
         ? handleClientError(new FormattedError(error, locale))
         : null;
     const isLoading = isBoardLoading || areCardsLoading;
-    const canTrigger = canTriggerStages(board?.access.effectiveRole ?? null);
 
     const onSubmit = (values: NewCycleFormValues) => {
         createCycleMutation.mutate(
