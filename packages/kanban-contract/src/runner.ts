@@ -246,7 +246,7 @@ export type RunnerJob = {
     runId: string;
     kind: RunKind;
     boardId: string;
-    /** The `--board` target: the card, or the discovery when `kind` is `discovery`. */
+    /** The `--board` target: the card, the discovery when `kind` is `discovery`, or the audit when it is `audit`. */
     cardId: string;
     slug: string;
     stageKey: string;
