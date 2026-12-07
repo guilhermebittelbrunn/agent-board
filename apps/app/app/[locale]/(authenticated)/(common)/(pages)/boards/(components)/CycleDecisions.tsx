@@ -18,7 +18,7 @@ type CycleDecisionsProps = {
     cycle: Pick<CycleDTO, "items" | "status" | "endReason">;
     config: Pick<BoardConfig, "stages">;
     boardsDictionary: BoardsDictionary;
-    /** `review` lists only the product decisions, under their own title. */
+    /** `review` lists only the product decisions nobody reviewed yet, under their own title. */
     variant: "all" | "review";
     /** The title is dropped when a tab already names the list. */
     hideTitle?: boolean;

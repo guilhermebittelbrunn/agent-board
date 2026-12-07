@@ -13,7 +13,7 @@ import {
 } from "@repo/design-system/components/ui/dialog";
 import { Form } from "@repo/design-system/components/ui/form";
 import { getDictionary } from "@repo/internationalization/client";
-import type { BoardConfig } from "@repo/kanban-contract";
+import { type BoardConfig, holdsCycleLock } from "@repo/kanban-contract";
 import type { CardDTO, CycleDecisionDTO, CycleDTO } from "@repo/sdk/src/types";
 import { useEffect, useMemo } from "react";
 import { useForm } from "react-hook-form";
@@ -90,12 +90,14 @@ export function ChangeDecisionDialog({
             decisions,
             card: cards.find((card) => card.slug === decision.slug),
         });
-        const ended = cycle.status === "finished" || cycle.status === "stopped";
         return [
-            fillMessage(ended ? copy.returnNow : copy.returnLater, {
-                spec,
-                stage: stageName(back.stageKey),
-            }),
+            fillMessage(
+                holdsCycleLock(cycle) ? copy.returnLater : copy.returnNow,
+                {
+                    spec,
+                    stage: stageName(back.stageKey),
+                }
+            ),
             ...(back.redoStageKeys.length > 0
                 ? [
                       fillMessage(copy.redo, {
