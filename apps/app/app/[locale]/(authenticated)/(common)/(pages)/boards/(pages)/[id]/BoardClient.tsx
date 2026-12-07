@@ -20,6 +20,7 @@ import { Container } from "@/shared/components/ui/Container";
 import type { BoardViewMode } from "@/shared/lib/boardViewMode";
 import { storeBoardViewMode } from "@/shared/lib/boardViewPreference";
 import { COMMON_ROUTES } from "../../../../paths";
+import { BacklogAuditNotice } from "../../(components)/BacklogAuditNotice";
 import { BoardAnnouncer } from "../../(components)/BoardAnnouncer";
 import { BoardBacklogEmpty } from "../../(components)/BoardBacklogEmpty";
 import { BoardBreadcrumb } from "../../(components)/BoardBreadcrumb";
@@ -191,6 +192,15 @@ function BoardScreen({
                 <BoardSyncSkipped
                     backlogSync={board.backlogSync}
                     boardsDictionary={boardsDictionary}
+                />
+            ) : null}
+            {canPrioritize ? (
+                <BacklogAuditNotice
+                    board={board}
+                    boardsDictionary={boardsDictionary}
+                    canTrigger={canTrigger}
+                    cardHref={cardHref}
+                    credentialsHref={credentialsHref}
                 />
             ) : null}
             {hasCardOnBoard ? null : (
