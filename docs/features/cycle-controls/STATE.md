@@ -5,7 +5,7 @@ task: -
 spec: cycle-controls
 branch: feat/cycle-controls
 epic: -
-updated: 2026-12-07 10:50
+updated: 2026-12-07 10:53
 ---
 
 # Pipeline: ciclo, pausar, revisar decisões e avisar dependências
@@ -14,7 +14,7 @@ updated: 2026-12-07 10:50
 |---------|---------|------------------|-----------------|------------------|
 | analyze | done    | 2026-12-05 17:51 | analyze/plan.md | Status `paused` com a próxima etapa segurada na fila (`board.pausedCycleId` lido em `promote`); Concordo/Mudar gravados no `report`, volta à etapa mais cedo no fim do ciclo via evento `answer` e `trigger: "answer"`; `complete_stage.infraPending`; `spec.dependsOn` no card e aviso em Novo ciclo; trava do ciclo mantida até a spec viva terminar com `onFailure: stop` |
 | develop | done    | 2026-12-07 10:50 | develop/handoff.md | Pausa de ciclo, revisão de decisões (Concordo/Mudar), `infraPending`, aviso de dependência e trava do ciclo implementados; typecheck, lint e testes verdes, emulador rodado direto no Firestore existente |
-| review  | pending | -                | -               | -                |
+| review  | done    | 2026-12-07 10:53 | review/review.md | Sem bloqueante; corrigidos o código de retomar ciclo na fila (`CYCLE_NOT_STARTED`) e o texto "volta agora" do diálogo de Mudar, que passa a seguir `holdsCycleLock`; gates estáticos verdes |
 | test    | pending | -                | -               | -                |
 | observe | pending | -                | -               | - (opcional)     |
 
