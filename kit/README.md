@@ -93,8 +93,8 @@ da execução e monta o prompt com um slug vazio.
 O aviso de specs entregues e não arquivadas oferece uma auditoria: o board roda `/spec --sync --board <id-da-auditoria>`
 num runner local, numa branch própria, e abre a PR do que foi arquivado. O comando precisa da subseção
 "Auditoria do backlog" da seção "Modo board" deste kit, aberta pela linha `<!-- board-mode:backlog-audit -->`:
-sem ela o board recusa a auditoria com `BACKLOG_AUDIT_KIT_OUTDATED`. O `apply.mjs` não atualiza uma seção que já
-existe, então quem importou antes substitui a seção de modo board do `/spec` pela do kit à mão. Atualize também o
+sem ela o board recusa a auditoria com `BACKLOG_AUDIT_KIT_OUTDATED`. Quem importou antes da versão 2 do kit roda
+`node kit/apply.mjs ../caminho/do/repositorio --update` para receber a subseção. Atualize também o
 runner: um runner anterior à auditoria não relata o tipo e a execução termina como `runner_outdated`.
 
 ## Etapa de PR
