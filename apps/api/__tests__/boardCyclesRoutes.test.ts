@@ -828,6 +828,15 @@ describe("POST /boards/:id/cycles/:cycleId/pause and resume", () => {
         ).toEqual({ status: HTTP_STATUS.CONFLICT, code: "CYCLE_NOT_STARTED" });
     });
 
+    it("answers 409 CYCLE_NOT_STARTED when resuming a queued cycle", async () => {
+        await create(["alpha"]);
+        await create(["beta"]);
+
+        expect(
+            await errorOf(await RESUME(request({}), cycleParams("c2")))
+        ).toEqual({ status: HTTP_STATUS.CONFLICT, code: "CYCLE_NOT_STARTED" });
+    });
+
     it("answers 409 CYCLE_NOT_ACTIVE for a stopped cycle", async () => {
         await create(["alpha"]);
         await STOP(request({}), cycleParams("c1"));
