@@ -344,6 +344,27 @@ describe("pull request stage settings", () => {
     });
 });
 
+describe("secretScan", () => {
+    const withSecretScan = (secretScan: unknown) =>
+        parseBoardConfig({ ...minimalConfig, secretScan });
+
+    it("is on when the block is absent", () => {
+        expect(parseBoardConfig(minimalConfig).data?.secretScan).toEqual({
+            enabled: true,
+        });
+    });
+
+    it("accepts turning it off", () => {
+        expect(withSecretScan({ enabled: false }).data?.secretScan).toEqual({
+            enabled: false,
+        });
+    });
+
+    it("refuses a switch that is not a boolean", () => {
+        expect(withSecretScan({ enabled: "no" }).success).toBe(false);
+    });
+});
+
 describe("sandbox", () => {
     const withSandbox = (sandbox: unknown) =>
         parseBoardConfig({ ...minimalConfig, sandbox });

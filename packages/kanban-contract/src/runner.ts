@@ -266,6 +266,8 @@ export type RunnerJob = {
     discovery: { webSearch: boolean } | null;
     /** `allowedDomains` already holds the base domains; the runner adds the board's API host. */
     sandbox: { enabled: boolean; allowedDomains: string[] };
+    /** The board's `secretScan`: the runner scans commits and pushes for secrets with Gitleaks. */
+    secretScan: { enabled: boolean };
 };
 
 export type RunnerRegisterResult = {
