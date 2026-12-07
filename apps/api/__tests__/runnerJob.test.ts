@@ -74,4 +74,28 @@ describe("toRunnerJob", () => {
             allowedDomains: [...SANDBOX_BASE_DOMAINS, "pypi.org"],
         });
     });
+
+    it("targets the audit, with no slug, on the audit's own branch", () => {
+        const job = toRunnerJob(
+            runFixture({
+                kind: "audit",
+                auditId: "a1",
+                cardId: "",
+                slug: "",
+                stageKey: "spec",
+                command: "/spec",
+                branch: "specs/backlog-audit-2026-12-07-a1",
+            }),
+            { repository, config: parsed.data } as never,
+            "kbr_run1_secret"
+        );
+
+        expect(job).toMatchObject({
+            kind: "audit",
+            cardId: "a1",
+            slug: "",
+            branch: "specs/backlog-audit-2026-12-07-a1",
+            discovery: null,
+        });
+    });
 });

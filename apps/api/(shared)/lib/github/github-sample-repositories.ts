@@ -1,4 +1,7 @@
-import type { GithubRepoRole } from "@repo/kanban-contract";
+import {
+    BACKLOG_AUDIT_MARKER,
+    type GithubRepoRole,
+} from "@repo/kanban-contract";
 
 export const SAMPLE_INSTALLATION_ID = 1;
 export const SAMPLE_OWNER = "agent-board-demo";
@@ -405,6 +408,7 @@ export const SAMPLE_REPOSITORIES: readonly SampleRepository[] = [
         private: false,
         files: {
             [BOARD_CONFIG_PATH]: VALID_BOARD_YML,
+            ".claude/commands/spec.md": `# /spec\n\n${BACKLOG_AUDIT_MARKER}\n`,
             ...SAMPLE_BACKLOG_FILES,
         },
     },

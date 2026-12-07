@@ -167,7 +167,42 @@ describe("boardMapper.toDTO backlogSync", () => {
             specCount: 5,
             skipped: [],
             skippedTotal: 0,
+            suspects: [],
+            suspectTotal: 0,
         });
+    });
+
+    it("reads the suspect specs and drops what has no slug", () => {
+        const dto = boardMapper.toDTO({
+            id: "b",
+            backlogSync: {
+                syncedAt: Timestamp.fromDate(new Date(CREATED)),
+                suspects: [
+                    {
+                        slug: "a",
+                        title: "A",
+                        status: "in-progress",
+                        pullRequestNumber: 7,
+                        blocking: [{ slug: "b", title: "B" }, { title: "x" }],
+                        blockingTotal: 3,
+                    },
+                    { title: "no slug" },
+                ],
+                suspectTotal: 2,
+            },
+        });
+
+        expect(dto.backlogSync?.suspects).toEqual([
+            {
+                slug: "a",
+                title: "A",
+                status: "in-progress",
+                pullRequestNumber: 7,
+                blocking: [{ slug: "b", title: "B" }],
+                blockingTotal: 3,
+            },
+        ]);
+        expect(dto.backlogSync?.suspectTotal).toBe(2);
     });
 
     it("reads the files left out of the sync and drops an unknown reason", () => {

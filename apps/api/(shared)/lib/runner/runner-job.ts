@@ -10,12 +10,17 @@ export function toRunnerJob(
     discovery: Pick<DiscoveryRecord, "sources"> | null = null
 ): RunnerJob {
     const isDiscovery = run.kind === "discovery";
+    const target = {
+        discovery: run.discoveryId,
+        audit: run.auditId,
+        card: run.cardId,
+    }[run.kind];
     return {
         runId: run.id,
         kind: run.kind,
         boardId: run.boardId,
-        cardId: isDiscovery ? (run.discoveryId ?? "") : run.cardId,
-        slug: isDiscovery ? "" : run.slug,
+        cardId: target ?? "",
+        slug: run.kind === "card" ? run.slug : "",
         stageKey: run.stageKey,
         command: run.command,
         agent: run.agent,

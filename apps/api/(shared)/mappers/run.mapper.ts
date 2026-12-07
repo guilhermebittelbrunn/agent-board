@@ -30,6 +30,8 @@ export type RunRecord = {
     /** `discovery` runs have no card: `cardId` and `slug` are empty and `discoveryId` is set. */
     kind: RunKind;
     discoveryId: string | null;
+    /** `audit` runs have no card either: `auditId` points to the backlog audit. */
+    auditId: string | null;
     boardId: string;
     cardId: string;
     slug: string;
@@ -80,6 +82,7 @@ export type NewRun = Pick<
     RunRecord,
     | "kind"
     | "discoveryId"
+    | "auditId"
     | "boardId"
     | "cardId"
     | "slug"
@@ -175,6 +178,7 @@ class RunMapper extends Mapper<RunFirestoreRow, RunRecord> {
             id,
             kind: oneOf(RUN_KINDS, record.kind, "card"),
             discoveryId: textOrNull(record.discoveryId),
+            auditId: textOrNull(record.auditId),
             boardId: String(record.boardId ?? ""),
             cardId: String(record.cardId ?? ""),
             slug: String(record.slug ?? ""),

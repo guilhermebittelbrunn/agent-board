@@ -74,6 +74,7 @@ const run = (overrides: Partial<RunRecord> = {}): RunRecord => ({
     id: "r1",
     kind: "card",
     discoveryId: null,
+    auditId: null,
     boardId: "b1",
     cardId: "b1__search-cards",
     slug: "search-cards",

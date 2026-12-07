@@ -1,6 +1,7 @@
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import { startDiscovery } from "@/(shared)/lib/discovery/discovery-start";
 import { chooseExecutorFor } from "@/(shared)/lib/orchestrator/executor-choice";
+import { executorRefusalResponse } from "@/(shared)/lib/orchestrator/executor-refusal";
 import { pumpBoard } from "@/(shared)/lib/orchestrator/orchestrator";
 import { tickSafely } from "@/(shared)/lib/orchestrator/tick-safely";
 import { parseRequestJson } from "@/(shared)/lib/parse-request-json";
@@ -47,12 +48,7 @@ export const POST = requireBoardApi("trigger", async (req, ctx) => {
         ctx.board.config.specAuthoring
     );
     if (!choice.ok) {
-        return choice.refusal === "stage_not_served"
-            ? errorResponse("RUN_NO_CREDENTIAL_FOR_STAGE", HTTP_STATUS.CONFLICT)
-            : errorResponse(
-                  "RUN_EXECUTOR_UNAVAILABLE",
-                  HTTP_STATUS.SERVICE_UNAVAILABLE
-              );
+        return executorRefusalResponse(choice.refusal);
     }
     const started = await startDiscovery({
         board: ctx.board,

@@ -46,6 +46,9 @@ vi.mock("@/(shared)/repositories/card.repository", () => ({
 vi.mock("@/(shared)/repositories/card-event.repository", () => ({
     cardEventRepository: { appendAgentEvent: vi.fn() },
 }));
+vi.mock("@/(shared)/lib/backlog-audit/backlog-audit-pull-request", () => ({
+    openAuditPullRequest: vi.fn(),
+}));
 vi.mock("@/(shared)/lib/pull-request/pull-request-open", () => ({
     ensurePullRequest: vi.fn(),
 }));

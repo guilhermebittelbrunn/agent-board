@@ -34,6 +34,7 @@ async function seedRun(): Promise<string> {
                 {
                     kind: "card",
                     discoveryId: null,
+                    auditId: null,
                     boardId: "emu-session-board",
                     cardId: "emu-session-board__card",
                     slug: "card",

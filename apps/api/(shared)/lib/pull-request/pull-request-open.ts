@@ -36,6 +36,16 @@ const MAX_BODY_LENGTH = 60_000;
 const TRUNCATED_MARK = "\n\n…";
 const TRAILING_SLASH = /\/$/;
 
+/** The body and its footer within GitHub's limit, cutting the body and never the footer. */
+export function fitPullRequestBody(body: string, footer: string): string {
+    const room = MAX_BODY_LENGTH - footer.length;
+    const fitted =
+        body.length > room
+            ? `${body.slice(0, room - TRUNCATED_MARK.length)}${TRUNCATED_MARK}`
+            : body;
+    return `${fitted}${footer}`;
+}
+
 /**
  * The pull request body: the last report of each stage before the pull request stage, in
  * the board's order, and a link back to the card when the app URL is known.
@@ -63,21 +73,22 @@ export function buildPullRequestBody(input: {
     }
     const footer =
         input.cardUrl === null ? "" : `\n\n---\n\nCard: ${input.cardUrl}`;
-    const body = sections.join("\n\n");
-    const room = MAX_BODY_LENGTH - footer.length;
-    const fitted =
-        body.length > room
-            ? `${body.slice(0, room - TRUNCATED_MARK.length)}${TRUNCATED_MARK}`
-            : body;
-    return `${fitted}${footer}`;
+    return fitPullRequestBody(sections.join("\n\n"), footer);
 }
 
-function cardUrlOf(card: Pick<CardRecord, "boardId" | "slug">): string | null {
+export function boardUrlOf(boardId: string): string | null {
     const appUrl = env.NEXT_PUBLIC_APP_URL;
     if (!appUrl) {
         return null;
     }
-    return `${appUrl.replace(TRAILING_SLASH, "")}/boards/${encodeURIComponent(card.boardId)}/cards/${encodeURIComponent(card.slug)}`;
+    return `${appUrl.replace(TRAILING_SLASH, "")}/boards/${encodeURIComponent(boardId)}`;
+}
+
+function cardUrlOf(card: Pick<CardRecord, "boardId" | "slug">): string | null {
+    const boardUrl = boardUrlOf(card.boardId);
+    return boardUrl === null
+        ? null
+        : `${boardUrl}/cards/${encodeURIComponent(card.slug)}`;
 }
 
 type Opened = {
@@ -94,7 +105,7 @@ const isUnprocessable = (error: unknown): boolean =>
  * the branch (adopted as it is), and a private repository on GitHub's Free plan, which does
  * not accept drafts (opened ready for review instead). Anything else is the caller's error.
  */
-async function openOrAdopt(
+export async function openOrAdopt(
     client: GithubClient,
     repo: GithubRepositoryRef,
     input: GithubPullRequestInput

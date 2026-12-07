@@ -131,6 +131,7 @@ export function newRunFor(input: {
     return {
         kind: "card",
         discoveryId: null,
+        auditId: null,
         boardId: card.boardId,
         cardId: card.id,
         slug: card.slug,
