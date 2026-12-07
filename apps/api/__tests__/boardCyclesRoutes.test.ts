@@ -170,7 +170,7 @@ vi.mock("@/(shared)/repositories/cycle.repository", async () => {
         if (stored === null) {
             return { ok: false, code: "CYCLE_NOT_FOUND", status: 404 };
         }
-        if (stored.status === "queued" && paused) {
+        if (stored.status === "queued") {
             return { ok: false, code: "CYCLE_NOT_STARTED", status: 409 };
         }
         if (stored.status !== "running" && stored.status !== "paused") {

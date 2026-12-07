@@ -58,10 +58,9 @@ const notFound = (): OrchestratorRefusal => ({
 });
 
 function pauseRefusal(
-    stored: Pick<CycleRecord, "status">,
-    paused: boolean
+    stored: Pick<CycleRecord, "status">
 ): OrchestratorRefusal | null {
-    if (stored.status === "queued" && paused) {
+    if (stored.status === "queued") {
         return {
             ok: false,
             code: "CYCLE_NOT_STARTED",
@@ -339,7 +338,7 @@ class CycleRepository extends BaseRepository<CycleRecord> {
                 if (stored === null || stored.boardId !== input.boardId) {
                     return notFound();
                 }
-                const refusal = pauseRefusal(stored, paused);
+                const refusal = pauseRefusal(stored);
                 if (refusal !== null) {
                     return refusal;
                 }
