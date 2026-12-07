@@ -54,6 +54,11 @@ ninguém vai responder antes de o ciclo terminar:
   `repo_pattern` ou `least_impact`). Cada decisão tem até 500 caracteres; são no máximo 20 por etapa.
 - O que no modo board normal viraria pergunta (produto, escopo, nome visível) vai com `product: true`: o
   board mostra essas decisões em "Para revisar".
+- Pendência de infraestrutura (variável de ambiente, credencial, bucket, regra a publicar) vai também em
+  `complete_stage.infraPending`, uma por item, até 10 de até 300 caracteres; o board lista por spec na tela do
+  ciclo.
+- Uma resposta em `get_card.answers` cujo `questionEventId` aponta para um relatório é a revisão de uma decisão
+  tomada num ciclo: siga a nova resposta no lugar da decisão original.
 - `needs_input` só quando a etapa não tem como seguir nem com a recomendação. A spec sai do ciclo e espera
   você; o ciclo segue com as outras.
 - A aprovação do plano não segura o card dentro do ciclo: depois da análise, a próxima etapa já começa.
