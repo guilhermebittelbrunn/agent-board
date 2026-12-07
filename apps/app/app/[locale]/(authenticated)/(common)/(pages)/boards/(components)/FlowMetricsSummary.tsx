@@ -29,19 +29,19 @@ export function FlowMetricsSummary({
         boardsDictionary
     );
 
+    const reachedPullRequestLabel = pullRequestColumn
+        ? fillMessage(copy.reachedPullRequest, { column: pullRequestColumn })
+        : copy.reachedPullRequestFallback;
+
     const items: SummaryItem[] = [
         metrics.reachedPullRequest === null
             ? {
-                  label: fillMessage(copy.reachedPullRequest, {
-                      column: pullRequestColumn ?? "",
-                  }),
-                  value: "—",
+                  label: reachedPullRequestLabel,
+                  value: copy.noValue,
                   note: copy.noPullRequestStage,
               }
             : {
-                  label: fillMessage(copy.reachedPullRequest, {
-                      column: pullRequestColumn ?? "",
-                  }),
+                  label: reachedPullRequestLabel,
                   value: String(metrics.reachedPullRequest),
               },
         { label: copy.done, value: String(metrics.done) },

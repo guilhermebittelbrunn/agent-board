@@ -96,12 +96,16 @@ export function flowInterventionRows(
 export function isFlowMetricsEmpty(metrics: BoardFlowMetricsDTO): boolean {
     return (
         metrics.done === 0 &&
+        (metrics.reachedPullRequest ?? 0) === 0 &&
         metrics.answers === 0 &&
         metrics.approvals === 0 &&
         metrics.interventions.total === 0 &&
         metrics.failures.length === 0 &&
         metrics.stages.every(
-            (stage) => stage.succeeded === 0 && stage.failed === 0
+            (stage) =>
+                stage.succeeded === 0 &&
+                stage.failed === 0 &&
+                stage.retries === 0
         )
     );
 }
