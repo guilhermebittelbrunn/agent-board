@@ -7,7 +7,11 @@ import {
     CollapsibleTrigger,
 } from "@repo/design-system/components/ui/collapsible";
 import { cn } from "@repo/design-system/lib/utils";
-import { type ColumnColor, draftStatus } from "@repo/kanban-contract";
+import {
+    type BoardConfig,
+    type ColumnColor,
+    draftStatus,
+} from "@repo/kanban-contract";
 import type { CardDTO } from "@repo/sdk/src/types";
 import { ChevronDownIcon } from "lucide-react";
 import Link from "next/link";
@@ -46,6 +50,7 @@ type BoardListViewProps = {
     columnColors: Record<string, ColumnColor>;
     canPrioritize: boolean;
     canTrigger: boolean;
+    config: BoardConfig;
     boardsDictionary: BoardsDictionary;
     cardHref: (slug: string) => string;
     onMove: (card: CardDTO, destination: MoveDestination) => void;
@@ -67,6 +72,7 @@ type ListCardRowProps = {
     screenColumns: BoardScreenColumn[];
     canPrioritize: boolean;
     canTrigger: boolean;
+    config: BoardConfig;
     boardsDictionary: BoardsDictionary;
     href: string;
     cycleLinkOf?: (card: CardDTO) => CardCycleLink | null;
@@ -156,6 +162,7 @@ function ListCardRow({
     screenColumns,
     canPrioritize,
     canTrigger,
+    config,
     boardsDictionary,
     href,
     cycleLinkOf,
@@ -221,6 +228,7 @@ function ListCardRow({
                         canTrigger={canTrigger}
                         card={card}
                         columns={canMove ? screenColumns : []}
+                        config={config}
                         onDiscard={onDiscard && (() => onDiscard(card))}
                         onMove={(destination) => onMoveCard(card, destination)}
                         onReopen={onReopen && (() => onReopen(card))}
@@ -248,6 +256,7 @@ type SectionBodyProps = {
     screenColumns: BoardScreenColumn[];
     canPrioritize: boolean;
     canTrigger: boolean;
+    config: BoardConfig;
     boardsDictionary: BoardsDictionary;
     cardHref: (slug: string) => string;
     onMoveCard: MoveCard;
@@ -265,6 +274,7 @@ function SectionBody({
     screenColumns,
     canPrioritize,
     canTrigger,
+    config,
     boardsDictionary,
     cardHref,
     onMoveCard,
@@ -307,6 +317,7 @@ function SectionBody({
                     card={card}
                     column={column}
                     columnSize={cards.length}
+                    config={config}
                     cycleLinkOf={cycleLinkOf}
                     href={cardHref(card.slug)}
                     index={index}
@@ -383,6 +394,7 @@ export function BoardListView({
     columnColors,
     canPrioritize,
     canTrigger,
+    config,
     boardsDictionary,
     cardHref,
     onMove,
@@ -440,6 +452,7 @@ export function BoardListView({
                         cards={cards}
                         color={columnColorOf(column.id, columnColors)}
                         column={column}
+                        config={config}
                         cycleLinkOf={cycleLinkOf}
                         isFirstStage={column.id === firstStageId}
                         key={column.id}

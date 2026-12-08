@@ -3,7 +3,7 @@
 import { Button } from "@repo/design-system/components/ui/button";
 import { cn } from "@repo/design-system/lib/utils";
 import type { ColumnColor } from "@repo/kanban-contract";
-import { PlusIcon } from "lucide-react";
+import { LockIcon, PlusIcon } from "lucide-react";
 import { type DragEvent, type ReactNode, useId } from "react";
 import { useBoardDragStore } from "../(stores)/boardDragStore";
 import { boardColumnTitle } from "./boardColumnTitle";
@@ -43,11 +43,21 @@ export type BoardColumnProps = {
 function ColumnSubtitle({
     column,
     boardsDictionary,
+    blockedBy,
 }: {
     column: BoardScreenColumn;
     boardsDictionary: BoardsDictionary;
+    blockedBy: string | null;
 }) {
     const columnsCopy = boardsDictionary.board.columns;
+    if (blockedBy !== null) {
+        return (
+            <span className="flex items-center gap-1 text-muted-foreground text-xs leading-snug">
+                <LockIcon aria-hidden className="size-3 shrink-0" />
+                {fillMessage(columnsCopy.outOfOrder, { column: blockedBy })}
+            </span>
+        );
+    }
     if (isRemovedStage(column)) {
         return (
             <span
@@ -106,6 +116,9 @@ export function BoardColumn({
     const isDropTarget = useBoardDragStore(
         (state) => state.dropColumnId === column.id
     );
+    const blockedBy = useBoardDragStore(
+        (state) => state.blockedColumns[column.id] ?? null
+    );
     const title = boardColumnTitle(column, boardsDictionary);
     const BodyTag = columnBodyTag(column);
 
@@ -119,6 +132,7 @@ export function BoardColumn({
                 isDropTarget &&
                     "-outline-offset-2 bg-signal/5 outline-dashed outline-2 outline-signal dark:bg-signal/10"
             )}
+            data-drop-blocked={blockedBy === null ? undefined : ""}
             data-drop-target={isDropTarget ? "" : undefined}
             onDragLeave={onDragLeave}
             onDragOver={onDragOver}
@@ -154,6 +168,7 @@ export function BoardColumn({
                         </span>
                     </h2>
                     <ColumnSubtitle
+                        blockedBy={blockedBy}
                         boardsDictionary={boardsDictionary}
                         column={column}
                     />
@@ -173,11 +188,21 @@ export function BoardColumn({
                 {headerAction}
             </header>
             {count === 0 ? (
-                <div className="flex min-h-24 items-center justify-center text-balance rounded-md border border-border border-dashed px-3 py-6 text-center text-muted-foreground text-xs leading-relaxed">
+                <div
+                    className={cn(
+                        "flex min-h-24 items-center justify-center text-balance rounded-md border border-border border-dashed px-3 py-6 text-center text-muted-foreground text-xs leading-relaxed",
+                        blockedBy !== null && "opacity-40"
+                    )}
+                >
                     {emptyHint}
                 </div>
             ) : (
-                <BodyTag className="flex flex-col gap-1.5 md:min-h-0 md:flex-1 md:overflow-y-auto md:p-0.5">
+                <BodyTag
+                    className={cn(
+                        "flex flex-col gap-1.5 transition-opacity duration-150 ease-(--ease-out) md:min-h-0 md:flex-1 md:overflow-y-auto md:p-0.5",
+                        blockedBy !== null && "opacity-40"
+                    )}
+                >
                     {children}
                 </BodyTag>
             )}

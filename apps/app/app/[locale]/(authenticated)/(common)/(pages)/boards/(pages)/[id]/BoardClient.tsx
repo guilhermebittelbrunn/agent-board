@@ -228,6 +228,7 @@ function BoardScreen({
                         cardHref={cardHref}
                         columnColors={columnColors}
                         columns={grouped.columns}
+                        config={board.config}
                         cycleLinkOf={cycleLinkOf}
                         notReady={notReady}
                         onDiscard={onDiscard}
@@ -243,6 +244,7 @@ function BoardScreen({
                         cardHref={cardHref}
                         columnColors={columnColors}
                         columns={grouped.columns}
+                        config={board.config}
                         cycleLinkOf={cycleLinkOf}
                         notReady={notReady}
                         onDiscard={onDiscard}
