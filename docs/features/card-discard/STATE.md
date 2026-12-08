@@ -5,7 +5,7 @@ task: -
 spec: card-discard
 branch: feat/card-discard
 epic: -
-updated: 2026-12-07 23:50
+updated: 2026-12-07 23:57
 ---
 
 # Pipeline: Descartados, a saída do fluxo que deixa o card voltar
@@ -14,7 +14,7 @@ updated: 2026-12-07 23:50
 |---------|---------|------------------|-----------------|------------------|
 | analyze | done    | 2026-12-07 23:18 | analyze/plan.md | Raia `discarded` e outcome `discarded` no contrato, campo `card.discard`, rotas `discard` e `reopen` com capability `trigger`, `discard.byAgent`/`discard.via` no `board.yml` com gatilho `discard` e merge (ou PR fechada) da etapa de registro levando a Descartados, coluna recolhida só da tela, eventos `discarded`/`reopened` e kit 5 |
 | develop | done    | 2026-12-07 23:50 | develop/handoff.md | Raia, outcome, gatilho e eventos de descarte no contrato, rotas `discard`/`reopen`, coluna Descartados, diálogos e banner no app, kit 5; typecheck, `pnpm check` e testes verdes, visual a verificar no `/test` |
-| review  | pending | -                | -               | -                |
+| review  | done    | 2026-12-07 23:57 | review/review.md | Sem bloqueante; três correções no working tree (descarte do agente na etapa de registro, aviso errado ao reabrir card vindo de Tarefas, anúncio com a chave da etapa); gates estáticos verdes |
 | test    | pending | -                | -               | -                |
 | observe | pending | -                | -               | - (opcional)     |
 
