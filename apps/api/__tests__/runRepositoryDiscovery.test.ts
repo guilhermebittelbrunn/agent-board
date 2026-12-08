@@ -33,7 +33,7 @@ const DISCOVERY: NewDiscovery = {
     requestedBy: PERSON,
 };
 
-const RUN: Omit<NewRun, "discoveryId" | "kind" | "branch"> = {
+const RUN: Omit<NewRun, "discoveryId" | "auditId" | "kind" | "branch"> = {
     boardId: BOARD_ID,
     cardId: "",
     slug: "",
@@ -95,6 +95,7 @@ describe("enqueueDiscovery", () => {
         expect(runDoc).toMatchObject({
             kind: "discovery",
             discoveryId: result.discovery.id,
+            auditId: null,
             cardId: "",
             branch: `discovery/${result.discovery.id}`,
             trigger: "discovery",
@@ -156,6 +157,7 @@ describe("promote with a card run and a discovery run on the same board", () => 
                     ...RUN,
                     kind: "card",
                     discoveryId: null,
+                    auditId: null,
                     cardId: "b1__a",
                     slug: "a",
                     branch: "feat/a",
@@ -170,6 +172,7 @@ describe("promote with a card run and a discovery run on the same board", () => 
                     ...RUN,
                     kind: "discovery",
                     discoveryId: "d1",
+                    auditId: null,
                     branch: "discovery/d1",
                 },
                 AT
@@ -220,6 +223,7 @@ describe("finishDiscovery", () => {
                     ...RUN,
                     kind: "discovery",
                     discoveryId: "d1",
+                    auditId: null,
                     branch: "discovery/d1",
                 },
                 AT

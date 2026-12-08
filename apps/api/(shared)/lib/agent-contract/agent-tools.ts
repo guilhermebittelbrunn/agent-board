@@ -19,6 +19,7 @@ import { cardEventRepository } from "@/(shared)/repositories/card-event.reposito
 import { buildAgentCardView } from "./agent-card-view";
 import type { AgentCallContext, AgentContext } from "./agent-context";
 import { checkToolScope } from "./agent-scope";
+import { callAuditTool } from "./audit-tools";
 import { callDiscoveryTool, isDiscoveryTool } from "./discovery-tools";
 
 export type AgentToolOutcome =
@@ -182,6 +183,9 @@ export async function callAgentTool(
     }
     if (ctx.kind === "discovery") {
         return await callDiscoveryTool(tool, parsed.data, ctx);
+    }
+    if (ctx.kind === "audit") {
+        return await callAuditTool(tool, parsed.data, ctx);
     }
     if (isDiscoveryTool(tool)) {
         return refuse("AGENT_TOOL_NOT_AVAILABLE", HTTP_STATUS.NOT_IMPLEMENTED);

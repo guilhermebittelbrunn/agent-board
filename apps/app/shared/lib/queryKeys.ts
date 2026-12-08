@@ -50,6 +50,8 @@ export const queryKeys = {
             [...queryKeys.boards.all, "cycles", id] as const,
         cycle: (id: string, cycleId: string) =>
             [...queryKeys.boards.cycles(id), "detail", cycleId] as const,
+        backlogAudit: (id: string) =>
+            [...queryKeys.boards.all, "backlogAudit", id] as const,
         metrics: (id: string, period: number, timeZone: string) =>
             [...queryKeys.boards.all, "metrics", id, period, timeZone] as const,
         discoveries: (id: string) =>

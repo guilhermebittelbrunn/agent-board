@@ -21,7 +21,7 @@ import {
 export type HookConfig = {
     protectedBranches: string[];
     cardBranch: string;
-    kind: "card" | "discovery";
+    kind: "card" | "discovery" | "audit";
     apiUrl: string;
     runToken: string;
     cardId: string;

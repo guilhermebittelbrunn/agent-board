@@ -59,22 +59,30 @@ function RunLink({
     runnersCopy: RunnersCopy;
     onNavigate: () => void;
 }) {
-    const isDiscovery = run.kind === "discovery";
-    const path = isDiscovery
-        ? `${boardPath(run.boardId)}/discoveries`
-        : `${boardPath(run.boardId)}/cards/${encodeURIComponent(run.slug)}`;
+    const target = {
+        discovery: {
+            path: `${boardPath(run.boardId)}/discoveries`,
+            label: runnersCopy.runningDiscovery,
+        },
+        audit: {
+            path: boardPath(run.boardId),
+            label: runnersCopy.runningAudit,
+        },
+        card: {
+            path: `${boardPath(run.boardId)}/cards/${encodeURIComponent(run.slug)}`,
+            label: fill(runnersCopy.running, {
+                slug: run.slug,
+                stage: run.stageKey,
+            }),
+        },
+    }[run.kind];
     return (
         <Link
             className="w-fit text-signal text-sm underline-offset-2 hover:underline"
-            href={withLocalePath(locale, path)}
+            href={withLocalePath(locale, target.path)}
             onClick={onNavigate}
         >
-            {isDiscovery
-                ? runnersCopy.runningDiscovery
-                : fill(runnersCopy.running, {
-                      slug: run.slug,
-                      stage: run.stageKey,
-                  })}
+            {target.label}
         </Link>
     );
 }

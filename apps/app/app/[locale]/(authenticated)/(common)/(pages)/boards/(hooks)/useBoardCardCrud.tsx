@@ -98,16 +98,32 @@ export const useBoardCardCrud = (boardId: string) => {
                         ? { ...board, backlogSync: result.backlogSync }
                         : board
             );
+            const { suspectTotal } = result.backlogSync;
+            const summary = {
+                created: result.created,
+                updated: result.updated,
+                orphaned: result.orphaned,
+            };
+            const summaryTemplate =
+                suspectTotal === 1
+                    ? boardCopy.syncSummaryWithOneSuspect
+                    : boardCopy.syncSummaryWithSuspects;
             successAlert(
-                fillMessage(boardCopy.syncSummary, {
-                    created: result.created,
-                    updated: result.updated,
-                    orphaned: result.orphaned,
-                })
+                suspectTotal > 0
+                    ? fillMessage(summaryTemplate, {
+                          ...summary,
+                          suspects: suspectTotal,
+                      })
+                    : fillMessage(boardCopy.syncSummary, summary)
             );
-            await queryClient.invalidateQueries({
-                queryKey: queryKeys.boards.detail(boardId),
-            });
+            await Promise.all([
+                queryClient.invalidateQueries({
+                    queryKey: queryKeys.boards.detail(boardId),
+                }),
+                queryClient.invalidateQueries({
+                    queryKey: queryKeys.boards.backlogAudit(boardId),
+                }),
+            ]);
         },
         onError: showError,
     });

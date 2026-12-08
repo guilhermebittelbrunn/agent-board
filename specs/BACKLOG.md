@@ -29,7 +29,6 @@ do merge de `feat/ui-ux-polish`, ou na mesma branch, em sequência ([lotes no `A
 | spec | o quê | quem colhe | fase | valor · esforço | bloqueada por |
 |------|-------|-----------|------|-----------------|---------------|
 | [`cycle-schedule`](features/cycle-schedule.md) | O ciclo começa sozinho à noite. Gate 4 | time | 3 | médio · P | liberada depois do merge de `feat/cycle-controls`; em produção, um relógio externo |
-| [`backlog-sync-audit`](features/backlog-sync-audit.md) | "Sincronizar backlog" aponta spec entregue e não arquivada e oferece uma auditoria (`/spec --sync`) que volta como PR | time | 3 | médio · G | nada; falta aprovar e responder as perguntas da spec |
 | [`card-discard`](features/card-discard.md) | Coluna Descartados: o agente (se o `board.yml` permitir) ou a pessoa tira o card do fluxo com motivo, e "Reabrir" o traz de volta | time | 3 | alto · M | nada; falta aprovar. Pedida pelo idea-lab, que tem dez ideias reprovadas paradas em Triagem |
 | [`artifact-preview`](features/artifact-preview.md) | Ler o artefato da etapa (`triage.md`, `plan.md`, `review.md`) dentro do board, sem ir ao GitHub | time | 3 | alto · M | nada; falta aprovar |
 | [`sequential-flow`](features/sequential-flow.md) | O card só entra na primeira etapa e só avança depois de a atual passar; `flow.order: free` mantém o comportamento de hoje | time | 3 | alto · M | nada; falta aprovar. Mexe nos mesmos arquivos da `card-discard`: em sequência, não em paralelo |
@@ -130,12 +129,13 @@ O usuário reviu seis specs paradas em "Não prontas", sem ação no board:
 
 ## Entregues
 
-43 specs arquivadas em `docs/features/<slug>/spec.md`. O board lê esta tabela para saber que uma dependência
+44 specs arquivadas em `docs/features/<slug>/spec.md`. O board lê esta tabela para saber que uma dependência
 foi entregue, então toda spec arquivada precisa de uma linha com link. Detalhes da conferência no
 [`AUDIT.md`](reference/AUDIT.md).
 
 | spec | arquivada em | onde |
 |------|--------------|------|
+| `backlog-sync-audit` | 2026-12-07 | [`docs/features/backlog-sync-audit/spec.md`](../docs/features/backlog-sync-audit/spec.md) (branch `feat/backlog-sync-audit`) |
 | `fork-cleanup` | 2026-11-25 | [`docs/features/fork-cleanup/spec.md`](../docs/features/fork-cleanup/spec.md) (PR #1, fase 0) |
 | `github-app-integration` | 2026-11-27 | [`docs/features/github-app-integration/spec.md`](../docs/features/github-app-integration/spec.md) (PR #8) |
 | `github-sign-in` | 2026-11-27 | [`docs/features/github-sign-in/spec.md`](../docs/features/github-sign-in/spec.md) (PR #8) |
@@ -182,7 +182,7 @@ foi entregue, então toda spec arquivada precisa de uma linha com link. Detalhes
 
 ## Contadores
 
-`approved` 0 · `proposed` 2 · `in-progress` 6 · `deferred` 0 · `rejected` 1 · `superseded` 2 · entregues 43, contados no
+`approved` 0 · `proposed` 4 · `in-progress` 6 · `deferred` 0 · `rejected` 1 · `superseded` 2 · entregues 44, contados no
 disco em 2026-12-04. Quatro das `in-progress` (`board-dispatch-pause`, `melhorar-os-elementos-visuais-no`,
 `melhorias-na-ui-1-melhorias` e `preciso-que-voce-faca-melhorias`) chegaram pelas PRs #39 a #47
 e ainda não estão nas tabelas acima: falta a auditoria completa. Última auditoria: 2026-12-03

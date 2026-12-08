@@ -58,6 +58,12 @@ vi.mock("@/(shared)/repositories/card.repository", () => ({
     },
 }));
 
+vi.mock("@/(shared)/lib/backlog-audit/backlog-audit-pull-request", () => ({
+    openAuditPullRequest: vi.fn(),
+}));
+vi.mock("@/(shared)/repositories/backlog-audit.repository", () => ({
+    backlogAuditRepository: { findById: vi.fn() },
+}));
 vi.mock("@/(shared)/repositories/discovery.repository", () => ({
     discoveryRepository: {
         findById: (...args: unknown[]) => findDiscoveryMock(...args),
@@ -118,6 +124,7 @@ const runRecord = (overrides: Record<string, unknown> = {}) => ({
     id: RUN_ID,
     kind: "card",
     discoveryId: null,
+    auditId: null,
     boardId: BOARD_ID,
     cardId: CARD_ID,
     slug: SLUG,

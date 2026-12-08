@@ -158,7 +158,11 @@ export const runLog =
         job: Pick<RunnerJob, "runId" | "kind" | "slug">
     ) =>
     (line: string): void => {
-        const label = job.kind === "discovery" ? "descoberta" : job.slug;
+        const label = {
+            discovery: "descoberta",
+            audit: "auditoria",
+            card: job.slug,
+        }[job.kind];
         log(`[${label} · ${job.runId.slice(0, RUN_TAG_LENGTH)}] ${line}`);
     };
 

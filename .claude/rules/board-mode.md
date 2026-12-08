@@ -20,6 +20,8 @@ de qualidade. Onde esta regra conflitar com um passo interativo de um comando, e
   (`--board local`), o argumento que sobra é o slug (ou o id da spec, no `/analyze`).
 - No `/spec`, `--board <id>` sem slug é uma **descoberta**: a entrada é `mcp__kanban__get_discovery` em vez de
   `get_card`, e `<id>` é o id da descoberta.
+- No `/spec`, `--board <id> --sync` é uma **auditoria do backlog**: não há `get_card`; a entrada é o worktree
+  que o runner deixou na branch da auditoria, e a única ferramenta do board é `complete_stage`.
 - **Sem servidor `kanban`** (validação local, ex.: `claude -p "/develop <slug> --board local"`): leia as
   respostas em `docs/features/<slug>/board/inbox.md` e escreva perguntas e relatório em
   `docs/features/<slug>/board/outbox.md`, no mesmo formato das ferramentas. Esse modo existe para provar

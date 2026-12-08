@@ -1,8 +1,11 @@
 import {
+    type BacklogAuditStatus,
+    backlogAuditBranch,
     type CardActiveRun,
     type CardEventAuthor,
     type CardLane,
     type CycleItemResult,
+    isBacklogAuditLive,
     type RunPerson,
     type RunTrigger,
     retryBackoffMs,
@@ -29,6 +32,14 @@ import {
 } from "@/(shared)/lib/orchestrator/decide";
 import { isUsableDocumentId } from "@/(shared)/lib/pagination";
 import db from "../infra/database";
+import {
+    BACKLOG_AUDIT_TABLE,
+    type BacklogAuditPullRequest,
+    type BacklogAuditRecord,
+    backlogAuditMapper,
+    type NewBacklogAudit,
+    newBacklogAuditDocument,
+} from "../mappers/backlog-audit.mapper";
 import { boardMapper } from "../mappers/board.mapper";
 import {
     activeRunDocument,
@@ -101,6 +112,20 @@ export type EnqueueDiscoveryResult =
 export type FinishDiscoveryResult =
     | { ignored: true }
     | { ignored: false; discoveryId: string | null };
+
+export type EnqueueBacklogAuditResult =
+    | OrchestratorRefusal
+    | { ok: true; audit: BacklogAuditRecord; runId: string };
+
+export type BacklogAuditRunResult = {
+    status: BacklogAuditStatus;
+    pullRequest: BacklogAuditPullRequest | null;
+    pullRequestError: string | null;
+};
+
+export type FinishBacklogAuditResult =
+    | { ignored: true }
+    | { ignored: false; auditId: string | null };
 
 export type SetTokenResult = { ok: true; expiresAt: string } | { ok: false };
 
@@ -455,7 +480,7 @@ class RunRepository extends BaseRepository<RunRecord> {
      */
     async enqueueDiscovery(input: {
         discovery: NewDiscovery;
-        run: Omit<NewRun, "discoveryId" | "kind" | "branch">;
+        run: Omit<NewRun, "discoveryId" | "auditId" | "kind" | "branch">;
         now: Date;
     }): Promise<EnqueueDiscoveryResult> {
         const { now } = input;
@@ -493,6 +518,7 @@ class RunRepository extends BaseRepository<RunRecord> {
                             ...input.run,
                             kind: "discovery",
                             discoveryId: discoveryRef.id,
+                            auditId: null,
                             branch: `discovery/${discoveryRef.id}`,
                         },
                         now
@@ -568,6 +594,137 @@ class RunRepository extends BaseRepository<RunRecord> {
                     revise: false,
                 });
                 return { ignored: false, discoveryId: run.discoveryId };
+            }
+        );
+    }
+
+    /**
+     * Creates a backlog audit and its run together, unless the board already has one queued,
+     * running or with its pull request still open. Like a discovery, it changes no card, so
+     * the board revision stays.
+     */
+    async enqueueBacklogAudit(input: {
+        audit: NewBacklogAudit;
+        run: Omit<NewRun, "discoveryId" | "auditId" | "kind" | "branch">;
+        now: Date;
+    }): Promise<EnqueueBacklogAuditResult> {
+        const { now } = input;
+        const auditRef = this.db.collection(BACKLOG_AUDIT_TABLE).doc();
+        const runRef = this.db.collection(this.table).doc();
+        const branch = backlogAuditBranch(auditRef.id, now);
+        const liveQuery = this.db
+            .collection(BACKLOG_AUDIT_TABLE)
+            .where("boardId", "==", input.audit.boardId);
+        return await this.db.runTransaction(
+            async (transaction): Promise<EnqueueBacklogAuditResult> => {
+                const existing = await transaction.get(liveQuery);
+                const live = existing.docs.some((docSnap) => {
+                    const data = docSnap.data();
+                    return (
+                        data.deletedAt == null &&
+                        isBacklogAuditLive(data.status as BacklogAuditStatus)
+                    );
+                });
+                if (live) {
+                    return {
+                        ok: false,
+                        code: "BACKLOG_AUDIT_ALREADY_ACTIVE",
+                        status: HTTP_STATUS.CONFLICT,
+                    };
+                }
+                const document = newBacklogAuditDocument(
+                    input.audit,
+                    { runId: runRef.id, branch },
+                    now
+                );
+                transaction.set(
+                    runRef,
+                    newRunDocument(
+                        {
+                            ...input.run,
+                            kind: "audit",
+                            discoveryId: null,
+                            auditId: auditRef.id,
+                            branch,
+                        },
+                        now
+                    )
+                );
+                transaction.set(auditRef, document);
+                bumpBoardInTransaction(
+                    transaction,
+                    this.db,
+                    input.audit.boardId,
+                    { now, activeRuns: 1, revise: false }
+                );
+                return {
+                    ok: true,
+                    audit: backlogAuditMapper.toDTO({
+                        id: auditRef.id,
+                        ...document,
+                    }),
+                    runId: runRef.id,
+                };
+            }
+        );
+    }
+
+    /**
+     * Closes a live audit run and the audit with it, in one transaction. A run that is no
+     * longer live is left alone, which is what makes a repeated result harmless.
+     */
+    async finishBacklogAudit(input: {
+        runId: string;
+        close: RunClose;
+        summary: string | null;
+        result: BacklogAuditRunResult;
+        now: Date;
+    }): Promise<FinishBacklogAuditResult> {
+        if (!isUsableDocumentId(input.runId)) {
+            return { ignored: true };
+        }
+        const { now, close, result } = input;
+        const runRef = this.db.collection(this.table).doc(input.runId);
+        return await this.db.runTransaction(
+            async (transaction): Promise<FinishBacklogAuditResult> => {
+                const runSnap = await transaction.get(runRef);
+                const runData = runSnap.data();
+                if (!(runSnap.exists && runData && runData.active === true)) {
+                    return { ignored: true };
+                }
+                const run = this.toDTO(runSnap.id, runData);
+                transaction.update(runRef, {
+                    ...close,
+                    active: false,
+                    finishedAt: now,
+                    updatedAt: now,
+                });
+                if (run.auditId !== null) {
+                    transaction.update(
+                        this.db
+                            .collection(BACKLOG_AUDIT_TABLE)
+                            .doc(run.auditId),
+                        {
+                            status: result.status,
+                            endReason: close.endReason,
+                            summary: input.summary,
+                            pullRequest: result.pullRequest,
+                            pullRequestError: result.pullRequestError,
+                            pullRequestCheckedAt: result.pullRequest
+                                ? now
+                                : null,
+                            activeRunId: null,
+                            finishedAt: now,
+                            updatedAt: now,
+                        }
+                    );
+                }
+                bumpBoardInTransaction(transaction, this.db, run.boardId, {
+                    now,
+                    activeRuns: -1,
+                    revise: false,
+                });
+                return { ignored: false, auditId: run.auditId };
             }
         );
     }
@@ -927,29 +1084,34 @@ class RunRepository extends BaseRepository<RunRecord> {
                     deadlineAt: new Date(run.deadlineAt as string),
                     updatedAt: now,
                 });
-                if (run.kind === "discovery") {
-                    if (run.discoveryId !== null) {
-                        transaction.update(
-                            this.db
-                                .collection(DISCOVERY_TABLE)
-                                .doc(run.discoveryId),
-                            {
-                                status: "running",
-                                startedAt: now,
-                                updatedAt: now,
-                            }
-                        );
-                    }
+                if (run.kind === "card") {
+                    transaction.update(this.cardRef(run.cardId), {
+                        state: "running",
+                        activeRun: activeRunDocument(promotedRun(run)),
+                        updatedAt: now,
+                    });
                     continue;
                 }
-                transaction.update(this.cardRef(run.cardId), {
-                    state: "running",
-                    activeRun: activeRunDocument(promotedRun(run)),
-                    updatedAt: now,
-                });
+                const parent = this.cardlessParentRef(run);
+                if (parent !== null) {
+                    transaction.update(parent, {
+                        status: "running",
+                        startedAt: now,
+                        updatedAt: now,
+                    });
+                }
             }
             return started;
         });
+    }
+
+    /** The discovery or audit a run without a card works for, `null` when the run lost its link. */
+    private cardlessParentRef(run: RunRecord): DocumentReference | null {
+        const [table, id] =
+            run.kind === "audit"
+                ? [BACKLOG_AUDIT_TABLE, run.auditId]
+                : [DISCOVERY_TABLE, run.discoveryId];
+        return id === null ? null : this.db.collection(table).doc(id);
     }
 }
 
