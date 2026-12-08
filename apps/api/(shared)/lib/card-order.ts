@@ -12,6 +12,7 @@ const LANE_RANK: Record<CardLane, number> = {
     tasks: 1,
     stage: 2,
     done: 3,
+    discarded: 4,
 };
 
 /**

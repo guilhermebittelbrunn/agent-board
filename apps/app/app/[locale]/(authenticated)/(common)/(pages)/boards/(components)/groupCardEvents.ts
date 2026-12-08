@@ -5,7 +5,8 @@ export type CardEventGroupLabel =
     | { kind: "stage"; stageKey: string; column: string; loop: number }
     | { kind: "removed"; stageKey: string; loop: number }
     | { kind: "tasks" }
-    | { kind: "done" };
+    | { kind: "done" }
+    | { kind: "discarded" };
 
 export type CardEventGroup = {
     id: string;
@@ -14,9 +15,14 @@ export type CardEventGroup = {
     events: CardEventViewDTO[];
 };
 
+const laneGroupOf = (
+    event: CardEventViewDTO
+): "done" | "discarded" | "tasks" =>
+    event.lane === "done" || event.lane === "discarded" ? event.lane : "tasks";
+
 const groupKeyOf = (event: CardEventViewDTO): string =>
     event.stageKey === null
-        ? `lane:${event.lane === "done" ? "done" : "tasks"}`
+        ? `lane:${laneGroupOf(event)}`
         : `stage:${event.stageKey}`;
 
 const byCreation = (left: CardEventViewDTO, right: CardEventViewDTO) =>
@@ -29,7 +35,7 @@ function labelOf(
     loop: number
 ): CardEventGroupLabel {
     if (event.stageKey === null) {
-        return event.lane === "done" ? { kind: "done" } : { kind: "tasks" };
+        return { kind: laneGroupOf(event) };
     }
     const stage = findStageConfig(config, event.stageKey);
     return stage

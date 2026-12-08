@@ -219,6 +219,19 @@ describe("completeStageInputSchema decisions", () => {
     });
 });
 
+describe("completeStageInputSchema discarded", () => {
+    it("accepts the discarded outcome", () => {
+        expect(
+            completeStageInputSchema.safeParse({
+                cardId: "b1__a",
+                stage: "triage",
+                outcome: "discarded",
+                summary: "Nota 3: mercado pequeno.",
+            }).success
+        ).toBe(true);
+    });
+});
+
 describe("completeStageInputSchema infraPending", () => {
     const base = {
         cardId: "b1__a",

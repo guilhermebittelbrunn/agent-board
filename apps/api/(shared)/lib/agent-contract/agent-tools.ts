@@ -8,6 +8,7 @@ import {
     isAgentContractTool,
 } from "@repo/kanban-contract";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
+import { agentDiscardRefusal } from "@/(shared)/lib/card-discard-rules";
 import {
     type AgentEventInput,
     agentEventFromTool,
@@ -62,10 +63,56 @@ async function recordEvent(
     };
 }
 
+/** The report the board keeps for a refused discard: a failure that opens with the board's note. */
+const asRefusedDiscard = (
+    event: Extract<AgentEventInput, { tool: "complete_stage" }>,
+    note: string
+): Extract<AgentEventInput, { tool: "complete_stage" }> => ({
+    ...event,
+    input: {
+        ...event.input,
+        outcome: "failed",
+        summary: `${note}\n\n${event.input.summary}`,
+    },
+});
+
+async function refuseDiscard(
+    event: Extract<AgentEventInput, { tool: "complete_stage" }>,
+    ctx: AgentContext,
+    refusal: NonNullable<ReturnType<typeof agentDiscardRefusal>>
+): Promise<AgentToolOutcome> {
+    const refused = asRefusedDiscard(event, refusal.note);
+    const report = await recordEvent(refused, ctx);
+    if (!report.ok) {
+        return report;
+    }
+    await completeRun({
+        board: ctx.board,
+        runId: ctx.run.id,
+        outcome: "failed",
+        endReason: "agent",
+        noRetry: true,
+        summary: refused.input.summary,
+        trigger: ctx.run.trigger,
+        now: ctx.now,
+    });
+    return refuse(refusal.code, refusal.status);
+}
+
 async function completeStage(
     event: Extract<AgentEventInput, { tool: "complete_stage" }>,
     ctx: AgentContext
 ): Promise<AgentToolOutcome> {
+    if (event.input.outcome === "discarded") {
+        const refusal = agentDiscardRefusal({
+            board: ctx.board,
+            run: ctx.run,
+            card: ctx.card,
+        });
+        if (refusal !== null) {
+            return await refuseDiscard(event, ctx, refusal);
+        }
+    }
     const report = await recordEvent(event, ctx);
     if (!report.ok) {
         return report;
@@ -164,6 +211,25 @@ async function runTool(
     }
 }
 
+/** Discovery and audit runs have no card to discard: `discarded` ends them as failed and is refused. */
+async function callOutsideCardTool(
+    tool: AgentContractTool,
+    data: unknown,
+    ctx: Extract<AgentCallContext, { kind: "discovery" | "audit" }>
+): Promise<AgentToolOutcome> {
+    const discards =
+        tool === "complete_stage" &&
+        (data as { outcome?: string }).outcome === "discarded";
+    const input = discards ? { ...(data as object), outcome: "failed" } : data;
+    const outcome =
+        ctx.kind === "discovery"
+            ? await callDiscoveryTool(tool, input, ctx)
+            : await callAuditTool(tool, input, ctx);
+    return discards
+        ? refuse("AGENT_DISCARD_NOT_ALLOWED", HTTP_STATUS.FORBIDDEN)
+        : outcome;
+}
+
 /**
  * The one path every agent call takes, over HTTP or MCP: the input is validated with the
  * contract schema, kept inside the token's run, and written as data. Ending the stage goes
@@ -181,11 +247,8 @@ export async function callAgentTool(
     if (!parsed.success) {
         return refuse("VALIDATION_FAILED", HTTP_STATUS.BAD_REQUEST);
     }
-    if (ctx.kind === "discovery") {
-        return await callDiscoveryTool(tool, parsed.data, ctx);
-    }
-    if (ctx.kind === "audit") {
-        return await callAuditTool(tool, parsed.data, ctx);
+    if (ctx.kind === "discovery" || ctx.kind === "audit") {
+        return await callOutsideCardTool(tool, parsed.data, ctx);
     }
     if (isDiscoveryTool(tool)) {
         return refuse("AGENT_TOOL_NOT_AVAILABLE", HTTP_STATUS.NOT_IMPLEMENTED);

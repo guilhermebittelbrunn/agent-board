@@ -53,6 +53,7 @@ export const RUN_TRIGGERS = [
     "discovery",
     "usage_limit",
     "backlog_audit",
+    "discard",
 ] as const;
 export type RunTrigger = (typeof RUN_TRIGGERS)[number];
 

@@ -798,6 +798,24 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
 - **🔒:** `viewer` pela interface, Cmd+clique no app real, Contents API real acima de 1 MB, build de produção.
 - **Aberto:** diálogo sem nome acessível com id inválido; SHA desalinhado na aba Artefatos.
 
+### `card-discard` — 2026-12-08
+
+- **Como:** pipeline em modo board, dentro de ciclo, na branch `feat/card-discard`; arquivada com `git mv` em
+  [`docs/features/card-discard/spec.md`](../../docs/features/card-discard/spec.md). PR ainda não aberta.
+- **Corte, 8 de 8, conferido no código e no emulador (`test/report.md`):** raia `discarded` e coluna recolhida;
+  `outcome: "discarded"` do agente só com `discard.byAgent`; descarte pela pessoa com motivo de até 300
+  caracteres; `discard.via` com etapa de registro; Reabrir; descarte guardado no card com eventos `discarded` e
+  `reopened`; saída do ciclo; kit documenta o outcome.
+- **Placar do `/test`:** 16 critérios, 0 ❌, 11 ✅ ao vivo ou por leitura e 5 ✅ só por unitário com 🔒 ao vivo.
+  Suítes: app 1669, api 2275, contrato 677, i18n 33. `pnpm test` da raiz falhou só por processo de fora nas portas
+  do emulador; passou em `pnpm stack:run pnpm test` (197 testes de emulador).
+- **🔒:** `discard.via` com PR (merge e fechada sem merge), viewer, ciclo e `get_card` com agente real, sem
+  board de QA com bloco `discard`.
+- **Aberto:** `apps/api/scripts/fake-executor.mjs:19` não aceita `discarded`; o executor falso não passa por
+  `agentDiscardRefusal`; coluna Descartados vazia sem frase de estado; testes de componente da coluna e dos
+  diálogos.
+- **Deriva:** nenhuma.
+
 ### `backlog-sync-audit` — 2026-12-07
 
 - **Como:** pipeline em modo board na branch `feat/backlog-sync-audit`; arquivada com `git mv` em

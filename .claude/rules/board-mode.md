@@ -125,6 +125,12 @@ ninguém vai responder antes de o ciclo terminar:
   - `needs_input` — há perguntas (seção 2);
   - `needs_rework` — review ou test achou defeito que exige reimplementar (liste os achados no `summary`);
   - `failed` — ambiente, limite ou erro que você não resolve (motivo no `summary`).
+  - `discarded` — o card não deve seguir (ideia reprovada, trabalho desnecessário). Só vale com
+    `discard.byAgent: true` no `.kanban/board.yml`; sem isso o board recusa com `AGENT_DISCARD_NOT_ALLOWED` e a
+    etapa fecha como `failed`. A primeira linha do `summary` é o motivo (até 300 caracteres). Com
+    `discard.via`, o board roda antes a etapa de registro: ela chega com `run.trigger: "discard"` e o
+    motivo em `card.discard.reason` no `get_card`; nessa etapa, registre o descarte como a etapa pede e termine
+    com `success`.
 - O `summary` segue este molde:
 
 ```markdown

@@ -17,6 +17,7 @@ const card = (slug: string, overrides: Partial<CardDTO> = {}): CardDTO => ({
     ready: false,
     orphan: false,
     doneBySync: false,
+    discard: null,
     lane: "tasks",
     origin: "repository",
     request: null,

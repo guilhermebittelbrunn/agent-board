@@ -17,6 +17,7 @@ export const notificationsTranslations = {
             tasks: "Tarefas",
             stage: "Etapa",
             done: "Concluído",
+            discarded: "Descartados",
         },
         types: {
             stage_failed: {

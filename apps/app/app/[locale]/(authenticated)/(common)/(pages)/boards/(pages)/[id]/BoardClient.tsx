@@ -58,6 +58,7 @@ import { NewSpecDialogHost } from "../../(components)/NewSpecDialogHost";
 import type { NotReadyActions } from "../../(components)/NotReadyCards";
 import { PauseDispatchesDialog } from "../../(components)/PauseDispatchesDialog";
 import { StageRunDialogs } from "../../(components)/StageRunDialogs";
+import { useCardDiscardDialogs } from "../../(components)/useCardDiscardDialogs";
 import { useStageRunDialogs } from "../../(components)/useStageRunDialogs";
 import { useBoardCardCrud } from "../../(hooks)/useBoardCardCrud";
 import { useBoardCrud } from "../../(hooks)/useBoardCrud";
@@ -90,6 +91,9 @@ type BoardScreenProps = {
     onApproveSpec: (card: CardDTO) => void;
     /** Absent for who cannot start a spec draft. */
     onNewDraft?: () => void;
+    /** Absent for who cannot trigger a stage. */
+    onDiscard?: (card: CardDTO) => void;
+    onReopen?: (card: CardDTO) => void;
 };
 
 function BoardScreen({
@@ -113,11 +117,13 @@ function BoardScreen({
     approvingSlug,
     onApproveSpec,
     onNewDraft,
+    onDiscard,
+    onReopen,
 }: BoardScreenProps) {
     const hasCardOnBoard = boardHasCard(grouped);
     const renderRunControls = useCallback(
         (card: CardDTO) => {
-            if (card.lane === "done") {
+            if (card.lane === "done" || card.lane === "discarded") {
                 return null;
             }
             if (card.lane === "drafts") {
@@ -224,7 +230,9 @@ function BoardScreen({
                         columns={grouped.columns}
                         cycleLinkOf={cycleLinkOf}
                         notReady={notReady}
+                        onDiscard={onDiscard}
                         onMove={onMove}
+                        onReopen={onReopen}
                         onReorder={onReorder}
                     />
                 ) : (
@@ -237,8 +245,10 @@ function BoardScreen({
                         columns={grouped.columns}
                         cycleLinkOf={cycleLinkOf}
                         notReady={notReady}
+                        onDiscard={onDiscard}
                         onMove={onMove}
                         onNewDraft={onNewDraft}
+                        onReopen={onReopen}
                         onReorder={onReorder}
                         renderRunControls={renderRunControls}
                     />
@@ -481,6 +491,11 @@ export function BoardClient({ initialView }: { initialView: BoardViewMode }) {
         },
         [dictionary, locale, id, pendingCycles, pausedCycles]
     );
+    const discardDialogs = useCardDiscardDialogs({
+        board,
+        boardsDictionary,
+        canTrigger,
+    });
     const specDrafts = useSpecDrafts({
         boardId: id,
         canTrigger,
@@ -575,8 +590,10 @@ export function BoardClient({ initialView }: { initialView: BoardViewMode }) {
                         grouped={grouped}
                         isResuming={pauseControls.isResuming}
                         onApproveSpec={specDrafts.approve}
+                        onDiscard={discardDialogs.onDiscard}
                         onMove={moveCard}
                         onNewDraft={specDrafts.open}
+                        onReopen={discardDialogs.onReopen}
                         onReorder={reorderCard}
                         onResume={pauseControls.resume}
                         onRunCommand={onCommand}
@@ -592,6 +609,7 @@ export function BoardClient({ initialView }: { initialView: BoardViewMode }) {
                 cards={cards}
             />
             {pauseControls.dialog}
+            {discardDialogs.dialogs}
             {board && canTrigger ? (
                 <NewSpecDialogHost
                     board={board}

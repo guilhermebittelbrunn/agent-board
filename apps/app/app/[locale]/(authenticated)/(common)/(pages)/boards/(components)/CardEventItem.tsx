@@ -52,6 +52,7 @@ const OUTCOME_VARIANT: Record<
     needs_input: "warning",
     needs_rework: "warning",
     failed: "destructive",
+    discarded: "warning",
 };
 
 const AGENT_DOT = "bg-signal";
@@ -62,6 +63,7 @@ const OUTCOME_DOT: Record<StageOutcome, string> = {
     needs_input: "bg-warning",
     needs_rework: "bg-warning",
     failed: "bg-destructive",
+    discarded: "bg-muted-foreground",
 };
 
 function dotTone(event: CardEventViewDTO, pendingEventId: string | null) {
@@ -76,6 +78,7 @@ function dotTone(event: CardEventViewDTO, pendingEventId: string | null) {
         case "comment":
         case "answer":
         case "action":
+        case "reopened":
             return PERSON_DOT;
         default:
             return AGENT_DOT;
@@ -88,6 +91,30 @@ function authorName(event: CardEventViewDTO): string {
     return event.author.kind === "agent"
         ? event.author.name
         : event.author.login;
+}
+
+function discardHeadline(
+    event: CardEventViewDTO,
+    timelineCopy: TimelineCopy,
+    login: string
+): string | null {
+    if (event.type === "discarded") {
+        return event.via === null
+            ? fillMessage(timelineCopy.discarded, { login })
+            : fillMessage(timelineCopy.discardedVia, {
+                  login,
+                  stage: event.via,
+              });
+    }
+    if (event.type === "reopened") {
+        return event.target === "stage" && event.stageKey !== null
+            ? fillMessage(timelineCopy.reopenedStage, {
+                  login,
+                  stage: event.stageKey,
+              })
+            : fillMessage(timelineCopy.reopenedTasks, { login });
+    }
+    return null;
 }
 
 function headline(event: CardEventViewDTO, timelineCopy: TimelineCopy): string {
@@ -120,7 +147,7 @@ function headline(event: CardEventViewDTO, timelineCopy: TimelineCopy): string {
     if (event.type === "answer") {
         return fillMessage(timelineCopy.answered, { login });
     }
-    return login;
+    return discardHeadline(event, timelineCopy, login) ?? login;
 }
 
 function QuestionStatus({
@@ -235,7 +262,14 @@ function EventBody({
 
     switch (event.type) {
         case "action":
+        case "reopened":
             return null;
+        case "discarded":
+            return (
+                <p className="max-w-[70ch] whitespace-pre-wrap break-words text-sm">
+                    {event.reason}
+                </p>
+            );
         case "update":
             return <SpecMarkdown content={event.markdown} links={links} />;
         case "comment":

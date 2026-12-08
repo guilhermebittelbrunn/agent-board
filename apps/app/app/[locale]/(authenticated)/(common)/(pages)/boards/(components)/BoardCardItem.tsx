@@ -98,7 +98,10 @@ function CardStatusBadges({
     }
     return (
         <div className="flex flex-wrap items-center gap-1">
-            {card.lane === "done" ? null : (
+            {card.discard?.pending ? (
+                <Badge variant="outline">{cardCopy.discarding}</Badge>
+            ) : null}
+            {card.lane === "done" || card.lane === "discarded" ? null : (
                 <CardTurnBadge
                     boardsDictionary={boardsDictionary}
                     card={card}
@@ -221,6 +224,16 @@ export function BoardCardItem({
                 />
             ) : null}
             {position === null ? runControls : null}
+            {card.lane === "discarded" && card.discard ? (
+                <p
+                    className="line-clamp-2 break-words text-muted-foreground text-xs"
+                    title={card.discard.reason}
+                >
+                    {fillMessage(cardCopy.discardedReason, {
+                        reason: card.discard.reason,
+                    })}
+                </p>
+            ) : null}
             <CycleBadge
                 boardsDictionary={boardsDictionary}
                 link={cycleLink ?? null}

@@ -1,10 +1,12 @@
 import type {
     AttachmentType,
     CardBlocker,
+    CardDiscard,
     CardLane,
     CardOrigin,
     CardPendingAsk,
     CardPullRequest,
+    CardReopenTarget,
     CardState,
     PullRequestChecksSummary,
     PullRequestReviewState,
@@ -97,6 +99,8 @@ export type CardDTO = {
     /** The sync put the card in Done because its spec already had the delivered status. */
     doneBySync: boolean;
     lane: CardLane;
+    /** Why and by whom the card was discarded, while it is discarded or being recorded; `null` otherwise. */
+    discard: CardDiscard | null;
     /** `board` for a card born as a spec draft on the board. */
     origin: CardOrigin;
     request: CardRequestDTO | null;
@@ -195,6 +199,11 @@ export type CardSyncResultDTO = {
 };
 
 export type ReorderCardsRequest = { slugs: string[] };
+
+export type DiscardCardRequest = { reason: string };
+
+/** `target` defaults to the stage the card left; it falls back to Tasks when that stage is gone. */
+export type ReopenCardRequest = { target?: CardReopenTarget };
 
 /** Entering a stage column triggers the stage instead (`TriggerStageRequest`). */
 export type MoveCardRequest = { lane: "tasks" } | { lane: "done" };

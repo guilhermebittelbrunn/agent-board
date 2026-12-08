@@ -56,6 +56,8 @@ function templateFor(issue: BoardConfigIssue, messages: IssueMessages): string {
             return messages.pullRequestStageDuplicated;
         case "pull_request_stage_not_last":
             return messages.pullRequestStageNotLast;
+        case "discard_via_invalid":
+            return messages.discardViaInvalid;
         case "yaml_syntax":
             return issue.params.line === undefined
                 ? messages.yamlSyntaxNoPosition

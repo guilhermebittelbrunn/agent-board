@@ -1,6 +1,10 @@
 import useAlert from "@repo/design-system/hooks/useAlert";
 import { getDictionary } from "@repo/internationalization/client";
-import { type RequestedExecutor, SPEC_STAGE_KEY } from "@repo/kanban-contract";
+import {
+    type CardReopenTarget,
+    type RequestedExecutor,
+    SPEC_STAGE_KEY,
+} from "@repo/kanban-contract";
 import type {
     BoardViewDTO,
     CardDTO,
@@ -20,6 +24,9 @@ export type TriggerCardInput = {
     feedback?: string;
     requestedExecutor?: RequestedExecutor;
 };
+
+export type DiscardCardInput = { card: CardDTO; reason: string };
+export type ReopenCardInput = { card: CardDTO; target: CardReopenTarget };
 
 type Snapshot = { previous: CardDTO[] | undefined };
 
@@ -220,6 +227,33 @@ export const useBoardCardCrud = (boardId: string) => {
         },
     });
 
+    // Both write on the timeline and may start the record stage, so the events are read again.
+    const discardMutation = useMutation({
+        mutationFn: ({ card, reason }: DiscardCardInput) =>
+            apiClient.boardCard.discard(boardId, card.slug, { reason }),
+        onSuccess: async (card) => {
+            storeCard(card);
+            await refreshEvents(card);
+        },
+        onError: async (error) => {
+            showError(error);
+            await queryClient.invalidateQueries({ queryKey: cardsKey });
+        },
+    });
+
+    const reopenMutation = useMutation({
+        mutationFn: ({ card, target }: ReopenCardInput) =>
+            apiClient.boardCard.reopen(boardId, card.slug, { target }),
+        onSuccess: async (card) => {
+            storeCard(card);
+            await refreshEvents(card);
+        },
+        onError: async (error) => {
+            showError(error);
+            await queryClient.invalidateQueries({ queryKey: cardsKey });
+        },
+    });
+
     const runNowMutation = useMutation({
         mutationFn: (card: CardDTO) =>
             apiClient.boardCard.runNow(boardId, card.slug),
@@ -327,6 +361,8 @@ export const useBoardCardCrud = (boardId: string) => {
         moveMutation,
         triggerMutation,
         stopMutation,
+        discardMutation,
+        reopenMutation,
         runNowMutation,
     };
 };

@@ -2,6 +2,7 @@ import {
     type BacklogAuditStatus,
     backlogAuditBranch,
     type CardActiveRun,
+    type CardDiscard,
     type CardEventAuthor,
     type CardLane,
     type CycleItemResult,
@@ -46,6 +47,7 @@ import {
     CARD_TABLE,
     type CardRecord,
     cardMapper,
+    discardDocument,
     pullRequestDocument,
 } from "../mappers/card.mapper";
 import {
@@ -91,6 +93,12 @@ export type FinishedNextRun = {
 /** The card left its cycle with this result; the caller records it on the cycle. */
 export type FinishedCycleItem = { id: string; result: CycleItemResult };
 
+/** A discard the result started (the card now waits on the record stage) or finished (the card is in Discarded). */
+export type FinishedDiscard = {
+    phase: "started" | "finished";
+    record: CardDiscard;
+};
+
 export type FinishResult =
     | { ignored: true }
     | {
@@ -103,6 +111,7 @@ export type FinishResult =
           /** When a retry may start; `null` or absent when the next run is not a retry. */
           nextNotBefore?: Date | null;
           cycle: FinishedCycleItem | null;
+          discard?: FinishedDiscard | null;
       };
 
 export type EnqueueDiscoveryResult =
@@ -257,6 +266,18 @@ const cyclePlanOf = (
  * Every write that changes a card's run goes through a transaction here, so two people
  * dragging the same card, or a result arriving twice, cannot both win.
  */
+function discardPatch(
+    discard: CardDiscard | undefined,
+    lane: CardRecord["lane"]
+): Record<string, unknown> {
+    return {
+        ...(discard === undefined ? {} : { discard: discardDocument(discard) }),
+        ...(lane === "discarded"
+            ? { pendingAsk: null, doneBySync: false }
+            : {}),
+    };
+}
+
 class RunRepository extends BaseRepository<RunRecord> {
     constructor() {
         super(db, RUN_TABLE, runMapper);
@@ -823,7 +844,7 @@ class RunRepository extends BaseRepository<RunRecord> {
         }
     ): FinishResult {
         const { card, run, cycle, planned, now } = input;
-        const { pullRequest, ...position } = planned.card;
+        const { pullRequest, discard, ...position } = planned.card;
         // A cycle document that is gone cannot hold the card either.
         const leavesCycle =
             card.cycleId !== null &&
@@ -870,6 +891,7 @@ class RunRepository extends BaseRepository<RunRecord> {
             lastRun: lastRunOf(run, input.close, now, input.summary),
             ...(moved ? { movedAt: now } : {}),
             ...pullRequestPatch(pullRequest),
+            ...discardPatch(discard, position.lane),
             ...(leavesCycle ? { cycleId: null } : {}),
             updatedAt: now,
         });
@@ -888,6 +910,10 @@ class RunRepository extends BaseRepository<RunRecord> {
             cycle:
                 cycle !== null && planned.cycleItem !== null
                     ? { id: cycle.id, result: planned.cycleItem }
+                    : null,
+            discard:
+                discard !== undefined && planned.discard !== undefined
+                    ? { phase: planned.discard, record: discard }
                     : null,
         };
     }

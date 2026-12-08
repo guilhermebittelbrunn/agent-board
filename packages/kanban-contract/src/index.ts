@@ -10,6 +10,7 @@ export * from "./boardConfig";
 export * from "./boardConfigDiff";
 export * from "./boardConfigIssues";
 export * from "./boardLanes";
+export * from "./cardDiscard";
 export * from "./cardEvent";
 export * from "./cardState";
 export * from "./columnColors";

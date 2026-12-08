@@ -16,10 +16,14 @@ export type RemovedStageColumn = {
 /** Tasks cards whose spec is not ready yet: a column only the screen has, which nobody drops into. */
 export type NotReadyColumn = { id: "not-ready"; lane: "notReady" };
 
+/** Cards taken out of the flow: a column only the screen has, last on the board, which nobody drops into. */
+export type DiscardedColumn = { id: "discarded"; lane: "discarded" };
+
 export type BoardScreenColumn =
     | BoardColumn
     | RemovedStageColumn
-    | NotReadyColumn;
+    | NotReadyColumn
+    | DiscardedColumn;
 
 export type GroupedColumn = { column: BoardScreenColumn; cards: CardDTO[] };
 
@@ -47,6 +51,14 @@ export const isRemovedStage = (
 export const isNotReadyColumn = (
     column: BoardScreenColumn
 ): column is NotReadyColumn => column.lane === "notReady";
+
+export const isDiscardedColumn = (
+    column: BoardScreenColumn
+): column is DiscardedColumn => column.lane === "discarded";
+
+const byDiscardedNewestFirst = (left: CardDTO, right: CardDTO) =>
+    (right.movedAt ?? "").localeCompare(left.movedAt ?? "") ||
+    left.slug.localeCompare(right.slug);
 
 /**
  * Splits the cards into the columns of the board. A card whose stage left `board.yml`
@@ -91,6 +103,11 @@ export function groupCardsByColumn(
         if (column.lane === "done") {
             return cards.filter((card) => card.lane === "done").sort(byMovedAt);
         }
+        if (column.lane === "discarded") {
+            return cards
+                .filter((card) => card.lane === "discarded")
+                .sort(byDiscardedNewestFirst);
+        }
         return cards
             .filter(
                 (card) =>
@@ -116,6 +133,7 @@ export function groupCardsByColumn(
             })
         ),
         done,
+        { id: "discarded", lane: "discarded" },
     ];
 
     return {
@@ -143,6 +161,7 @@ export function moveTargetOf(column: BoardScreenColumn): ColumnTarget | null {
     if (
         isRemovedStage(column) ||
         isNotReadyColumn(column) ||
+        isDiscardedColumn(column) ||
         column.lane === "drafts"
     ) {
         return null;
