@@ -43,4 +43,18 @@ describe("isSafeJob", () => {
             false
         );
     });
+
+    it("accepts a job with the secret scan off or without the field, and refuses a switch that is not a boolean", () => {
+        expect(isSafeJob(jobFixture({ secretScan: { enabled: false } }))).toBe(
+            true
+        );
+        expect(isSafeJob(jobFixture({ secretScan: undefined as never }))).toBe(
+            true
+        );
+        for (const secretScan of [{ enabled: "x" }, null, "on"]) {
+            expect(
+                isSafeJob(jobFixture({ secretScan: secretScan as never }))
+            ).toBe(false);
+        }
+    });
 });

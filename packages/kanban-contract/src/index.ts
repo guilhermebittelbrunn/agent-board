@@ -18,6 +18,7 @@ export * from "./dispatchPause";
 export * from "./firestoreQuota";
 export * from "./flowSettings";
 export * from "./identity";
+export * from "./kit";
 export * from "./pullRequest";
 export * from "./roles";
 export * from "./run";
