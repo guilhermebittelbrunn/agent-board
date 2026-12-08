@@ -123,6 +123,7 @@ async function run(
         log: () => null,
         signal: new AbortController().signal,
         blockedReason,
+        checkGitleaks: async () => ({ ok: true, path: "/usr/bin/gitleaks" }),
         ...extra,
     });
     return { result, repos, home };
@@ -602,6 +603,80 @@ describe("runJob of a board that asks for the sandbox", () => {
 
         expect(result.exit).toBe("exited");
         expect(finishBody()).toMatchObject({ sandboxed: false });
+    });
+});
+
+describe("runJob and the secret scan", () => {
+    async function runCopyingSettings(
+        job: ReturnType<typeof jobFixture>,
+        extra: Partial<JobContext> = {}
+    ) {
+        const copyDir = await mkdtemp(
+            path.join(os.tmpdir(), "runner-settings-")
+        );
+        const copy = path.join(copyDir, "settings.json");
+        process.env.STUB_SETTINGS_COPY = copy;
+        const lines: string[] = [];
+        await run(job, undefined, {
+            log: (line) => lines.push(line),
+            ...extra,
+        });
+        const hookConfig = JSON.parse(
+            await readFile(`${copy}.hook.json`, "utf8")
+        );
+        await rm(copyDir, { recursive: true, force: true });
+        return { hookConfig, lines };
+    }
+
+    it("gives the hook the Gitleaks it found and keeps the start note as is", async () => {
+        const { hookConfig } = await runCopyingSettings(jobFixture());
+
+        expect(hookConfig.secretScan).toEqual({
+            gitleaks: "/usr/bin/gitleaks",
+            gitCommonDir: expect.any(String),
+        });
+        expect(toolCalls("post_update")[0]?.body.markdown).toBe(
+            "Runner `qa-runner` (id `rnQa01`) começou `/analyze search-cards` na branch `feat/search-cards`."
+        );
+    });
+
+    it("warns in the terminal and on the card when the machine has no Gitleaks, and the hook gets none", async () => {
+        const { hookConfig, lines } = await runCopyingSettings(jobFixture(), {
+            checkGitleaks: async () => ({
+                ok: false,
+                reason: "o Gitleaks não está no PATH desta máquina",
+            }),
+        });
+
+        expect(hookConfig.secretScan).toBeNull();
+        expect(lines).toContain(
+            "[search-cards · run1] aviso: varredura de segredo desligada nesta etapa: o Gitleaks não está no PATH desta máquina"
+        );
+        expect(toolCalls("post_update")[0]?.body.markdown).toContain(
+            "Varredura de segredo desligada nesta etapa: o Gitleaks não está no PATH desta máquina."
+        );
+    });
+
+    it("does not look for Gitleaks when the board turned the scan off", async () => {
+        let looked = false;
+        const { hookConfig } = await runCopyingSettings(
+            jobFixture({ secretScan: { enabled: false } }),
+            {
+                checkGitleaks: () => {
+                    looked = true;
+                    return Promise.resolve({
+                        ok: true,
+                        path: "/usr/bin/gitleaks",
+                    });
+                },
+            }
+        );
+
+        expect(looked).toBe(false);
+        expect(hookConfig.secretScan).toBeNull();
+        expect(toolCalls("post_update")[0]?.body.markdown).toContain(
+            "Varredura de segredo desligada no `board.yml`."
+        );
     });
 });
 

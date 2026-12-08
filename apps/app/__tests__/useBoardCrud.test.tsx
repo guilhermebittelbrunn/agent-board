@@ -187,6 +187,28 @@ describe("useBoardCrud.reload", () => {
         expect(isInvalidated(queryKeys.boards.list())).toBe(true);
     });
 
+    it("writes the board of an unchanged reload without invalidating the list", async () => {
+        seed(queryKeys.boards.detail(BOARD_ID), board("same"));
+        const refreshed = { ...board("same"), kitVersion: 1 };
+        reloadMock.mockResolvedValue({
+            outcome: "unchanged",
+            board: refreshed,
+            changes: null,
+            issues: [],
+        });
+        const { result } = renderHook(() => useBoardCrud(), { wrapper });
+
+        result.current.reloadBoardMutation.mutate(BOARD_ID);
+
+        await waitFor(() =>
+            expect(result.current.reloadBoardMutation.isSuccess).toBe(true)
+        );
+        expect(
+            queryClient.getQueryData(queryKeys.boards.detail(BOARD_ID))
+        ).toEqual(refreshed);
+        expect(isInvalidated(queryKeys.boards.list())).toBe(false);
+    });
+
     it("keeps the cache when nothing was applied", async () => {
         seed(queryKeys.boards.detail(BOARD_ID), board("old"));
         reloadMock.mockResolvedValue({

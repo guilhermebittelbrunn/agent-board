@@ -36,6 +36,8 @@ export type BoardDTO = {
     repository: BoardRepositoryDTO;
     config: BoardConfig;
     configSource: BoardConfigSourceDTO;
+    /** Kit version read from `.kanban/kit-version` on the default branch; `null` when the file is missing or invalid. */
+    kitVersion: number | null;
     /** `null` until the backlog is synced for the first time. */
     backlogSync: BoardBacklogSyncDTO | null;
     /** The board's own choices per stage key; a stage without an entry has no limit nor gate. */
