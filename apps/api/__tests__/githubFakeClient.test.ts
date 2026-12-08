@@ -473,4 +473,52 @@ describe("githubFakeClient pull request state", () => {
             kind: "not_found",
         });
     });
+
+    describe("readFileUpTo", () => {
+        const ONE_MIB = 1_048_576;
+        const base = "docs/features/search/";
+        const CSV_DATA_ROWS = 250;
+
+        it("serves synthetic artifacts at any commit", async () => {
+            const plan = await client.readFileUpTo(
+                repo("sample-app"),
+                `${base}analyze/plan.md`,
+                "3f2a9c1",
+                ONE_MIB
+            );
+            const csv = await client.readFileUpTo(
+                repo("sample-app"),
+                `${base}test/results.csv`,
+                "3f2a9c1",
+                ONE_MIB
+            );
+
+            expect(plan?.content).toContain("<script>");
+            expect(csv?.content?.split("\n").length).toBeGreaterThan(
+                CSV_DATA_ROWS
+            );
+        });
+
+        it("withholds the body of a large file under the cap", async () => {
+            const large = await client.readFileUpTo(
+                repo("sample-app"),
+                `${base}test/trace.large.log`,
+                "3f2a9c1",
+                ONE_MIB
+            );
+
+            expect(large).toMatchObject({ size: 2 * ONE_MIB, content: null });
+        });
+
+        it("answers null outside the feature folder", async () => {
+            expect(
+                await client.readFileUpTo(
+                    repo("sample-app"),
+                    "src/index.ts",
+                    "3f2a9c1",
+                    ONE_MIB
+                )
+            ).toBeNull();
+        });
+    });
 });
