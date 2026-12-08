@@ -7,10 +7,10 @@ effort: M
 audience: time
 phase: 3
 area: [packages/kanban-contract, apps/api, apps/app, packages/internationalization, kit]
-depends_on: []
+depends_on: [card-discard]
 contends_on: ["apps/api/(shared)/lib/orchestrator/decide.ts", "apps/api/(shared)/lib/card-move.ts", "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/BoardColumns.tsx"]
 feature: null
-updated: 2026-12-05
+updated: 2026-12-07
 ---
 
 # Fluxo em ordem, sem pular etapa
@@ -20,7 +20,8 @@ updated: 2026-12-05
 >   atual terminou com sucesso. Voltar para uma etapa anterior continua livre. O board apaga as colunas que não
 >   aceitam o card durante o arraste, e a API recusa o pedido fora de ordem.
 > - **Por quê:** hoje dá para arrastar um card de Tarefas direto para qualquer coluna de etapa, e a etapa roda sem os
->   artefatos que pressupõe.
+>   artefatos que pressupõe. A saída antecipada passa a ser o descarte da `card-discard`, que pode levar o card
+>   à etapa de registro (`discard.via`) pulando as do meio.
 > - **Status:** `proposed` · valor alto · esforço M · time
 > - **Próximo passo:** aguardando triagem
 
@@ -62,6 +63,9 @@ trabalho.
   tooltip ("Termine Triagem antes"). O menu "Mover", do celular, lista só os destinos válidos.
 - [ ] O ciclo e os gatilhos de PR não mudam: o ciclo já anda em ordem, e os gatilhos rodam a etapa em que o card
   está.
+- [ ] O descarte é a saída antecipada: quando a `card-discard` leva um card descartado à etapa `discard.via`,
+  quem pula as etapas do meio é o board, e a regra de ordem não se aplica. A pessoa que quer tirar um card do
+  meio do fluxo usa "Descartar", não o arraste.
 - [ ] O `kit/.kanban/board.yml` documenta o `flow.order`.
 
 ### Fora do corte
@@ -87,8 +91,9 @@ trabalho.
   Develop passa a ter de passar por Analyze. A saída é `flow.order: free`, e a mensagem de recusa diz por quê.
 - O card que falhou na etapa N fica sem caminho para a frente até a etapa passar. É o comportamento pedido;
   "Rodar de novo" continua lá, e Descartados (`card-discard`) é a saída para quem desistiu.
-- `card-discard` mexe nos mesmos arquivos do board e da movimentação: as duas specs vão em sequência, não em
-  paralelo.
+- Vem depois da `card-discard`. Sem ela, a ideia reprovada do idea-lab só chega à Graduação, e à `main`, pulando
+  colunas, o que esta spec proíbe; e as duas mexem nos mesmos arquivos do board e da movimentação. Se esta for
+  feita antes, o idea-lab precisa declarar `flow.order: free` até a `card-discard` existir.
 
 ## Sinais de pronto
 
@@ -96,6 +101,8 @@ trabalho.
 - O mesmo pedido feito direto à API volta `CARD_STAGE_OUT_OF_ORDER`.
 - Um card parado em Triagem com `success` segue para Mercado ao ser arrastado; um card com Triagem `failed`, não.
 - Com `flow.order: free`, tudo funciona como hoje.
+- Num board com `discard.via`, um card descartado em Triagem chega à etapa de registro sem a recusa
+  `CARD_STAGE_OUT_OF_ORDER`.
 
 ## Perguntas em aberto
 

@@ -29,9 +29,9 @@ do merge de `feat/ui-ux-polish`, ou na mesma branch, em sequência ([lotes no `A
 | spec | o quê | quem colhe | fase | valor · esforço | bloqueada por |
 |------|-------|-----------|------|-----------------|---------------|
 | [`cycle-schedule`](features/cycle-schedule.md) | O ciclo começa sozinho à noite. Gate 4 | time | 3 | médio · P | liberada depois do merge de `feat/cycle-controls`; em produção, um relógio externo |
-| [`card-discard`](features/card-discard.md) | Coluna Descartados: o agente (se o `board.yml` permitir) ou a pessoa tira o card do fluxo com motivo, e "Reabrir" o traz de volta | time | 3 | alto · M | nada; falta aprovar. Pedida pelo idea-lab, que tem dez ideias reprovadas paradas em Triagem |
+| [`card-discard`](features/card-discard.md) | Coluna Descartados: o agente (se o `board.yml` permitir) ou a pessoa tira o card do fluxo com motivo, passando antes pela etapa de registro (`discard.via`) quando o board pede, e "Reabrir" o traz de volta | time | 3 | alto · M | nada; falta aprovar. Pedida pelo idea-lab, que grava a lição da ideia reprovada pela PR da Graduação |
 | [`artifact-preview`](features/artifact-preview.md) | Ler o artefato da etapa (`triage.md`, `plan.md`, `review.md`) dentro do board, sem ir ao GitHub | time | 3 | alto · M | nada; falta aprovar |
-| [`sequential-flow`](features/sequential-flow.md) | O card só entra na primeira etapa e só avança depois de a atual passar; `flow.order: free` mantém o comportamento de hoje | time | 3 | alto · M | nada; falta aprovar. Mexe nos mesmos arquivos da `card-discard`: em sequência, não em paralelo |
+| [`sequential-flow`](features/sequential-flow.md) | O card só entra na primeira etapa e só avança depois de a atual passar; o descarte é a saída antecipada; `flow.order: free` mantém o comportamento de hoje | time | 3 | alto · M | `card-discard`: sem ela, a ideia reprovada do idea-lab não chega à Graduação; e as duas mexem nos mesmos arquivos |
 
 ## Rejeitadas e substituídas
 
