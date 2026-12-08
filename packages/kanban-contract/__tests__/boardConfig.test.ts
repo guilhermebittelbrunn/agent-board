@@ -442,3 +442,11 @@ describe("sandbox", () => {
         ]);
     });
 });
+
+describe("discard", () => {
+    it("defaults to no agent discard and no record stage", () => {
+        expect(parseBoardConfig(minimalConfig).data?.discard).toEqual({
+            byAgent: false,
+        });
+    });
+});

@@ -81,6 +81,28 @@ describe("resolvePullRequestClosure", () => {
         });
     });
 
+    it("takes a discarding card to Discarded, recorded only when merged", () => {
+        const discarding = { discard: { pending: true } };
+        expect(
+            resolvePullRequestClosure(
+                { ...card("merged"), ...discarding },
+                "pr"
+            )
+        ).toEqual({ lane: "discarded", recorded: true });
+        expect(
+            resolvePullRequestClosure(
+                { ...card("closed"), ...discarding },
+                "pr"
+            )
+        ).toEqual({ lane: "discarded", recorded: false });
+        expect(
+            resolvePullRequestClosure(
+                { ...card("merged"), discard: { pending: false } },
+                "pr"
+            )
+        ).toEqual({ lane: "done" });
+    });
+
     it("waits for a live run and leaves an open pull request alone", () => {
         expect(
             resolvePullRequestClosure(card("merged", "run-1"), "pr")

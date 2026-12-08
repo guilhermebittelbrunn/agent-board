@@ -1,4 +1,5 @@
 import type { CardLane } from "./boardLanes";
+import type { CardDiscard } from "./cardDiscard";
 import type { CardState } from "./cardState";
 import type { RunPerson } from "./run";
 
@@ -303,9 +304,13 @@ export function resolvePullRequestClosure(
         stageKey: string | null;
         activeRunId: string | null;
         pullRequest: Pick<CardPullRequest, "state"> | null;
+        discard?: Pick<CardDiscard, "pending"> | null;
     },
     pullRequestStageKey: string | undefined
-): { lane: "done" | "tasks" } | null {
+):
+    | { lane: "done" | "tasks" }
+    | { lane: "discarded"; recorded: boolean }
+    | null {
     if (
         card.lane !== "stage" ||
         pullRequestStageKey === undefined ||
@@ -315,11 +320,16 @@ export function resolvePullRequestClosure(
     ) {
         return null;
     }
+    const discarding = card.discard?.pending === true;
     if (card.pullRequest.state === "merged") {
-        return { lane: "done" };
+        return discarding
+            ? { lane: "discarded", recorded: true }
+            : { lane: "done" };
     }
     if (card.pullRequest.state === "closed") {
-        return { lane: "tasks" };
+        return discarding
+            ? { lane: "discarded", recorded: false }
+            : { lane: "tasks" };
     }
     return null;
 }

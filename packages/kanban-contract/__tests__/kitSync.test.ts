@@ -20,6 +20,7 @@ const MANAGED_DIGESTS: Record<number, string> = {
     2: "e5dde5ca7169fb5cdf3e2c68dcc2bc2d0ee0b05549428eedef7de68e5e136a25",
     3: "29b5da16ce07b4e66fa0361cf143e23fb81c0643460f5f561783b56b526c32da",
     4: "2993058704266bbfa7a7965dc1085d810b371e53f0a3b5006db98b6a5c2bb5c5",
+    5: "56c7b450cc03e76770f01241d60f3a8118b2bb7cbedc88a406cac0a83c3a7e11",
 };
 
 const read = (path: string) => readFileSync(join(ROOT, path), "utf8");
