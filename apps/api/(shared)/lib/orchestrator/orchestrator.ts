@@ -1,10 +1,12 @@
 import {
     type ActiveRunView,
+    type CardDiscard,
     type ChecksReport,
     canRunPrComment,
     type ExecutorReport,
     effectiveConfig,
     effectiveLimits,
+    findDiscardStage,
     findPullRequestStage,
     isUnfixableChecksRun,
     type RequestedExecutor,
@@ -26,6 +28,8 @@ import {
     notifyDiscoveryFinished,
     notifyStageResult,
 } from "@/(shared)/lib/board-notifications";
+import { recordDiscardEvent } from "@/(shared)/lib/card-discard-events";
+import { discardEventText } from "@/(shared)/lib/card-discard-rules";
 import { agentEventFromTool } from "@/(shared)/lib/card-events";
 import { nextTasksOrder } from "@/(shared)/lib/card-order";
 import { addDiscoveryProposal } from "@/(shared)/lib/discovery/discovery-proposals";
@@ -101,6 +105,8 @@ export async function triggerStage(input: {
     cycleId?: string;
     feedback?: string | null;
     requestedExecutor?: RequestedExecutor;
+    /** With the `discard` trigger: what the card records while its record stage runs. */
+    discard?: CardDiscard;
     now?: Date;
 }): Promise<TriggerResult> {
     const now = input.now ?? new Date();
@@ -115,6 +121,7 @@ export async function triggerStage(input: {
                 trigger: input.trigger,
                 cycleId: input.cycleId,
                 requestedExecutor: input.requestedExecutor,
+                discard: input.discard,
             }),
         input.feedback
             ? {
@@ -163,6 +170,42 @@ async function appendUnfixableChecks(
     );
 }
 
+async function appendWaitNote(input: {
+    board: Board;
+    result: Extract<
+        Awaited<ReturnType<typeof runRepository.finishOnCard>>,
+        { ignored: false }
+    >;
+    endReason: RunEndReason;
+    usageKnown: boolean;
+    now: Date;
+}): Promise<void> {
+    const { board, result, now } = input;
+    const { next } = result;
+    if (next?.trigger !== "retry" && next?.trigger !== "usage_limit") {
+        return;
+    }
+    const waitMs = result.nextNotBefore
+        ? result.nextNotBefore.getTime() - now.getTime()
+        : 0;
+    await appendBoardUpdate(
+        {
+            id: result.cardId,
+            boardId: board.id,
+            lane: result.lane,
+            stageKey: next.stageKey,
+        },
+        next.trigger === "retry"
+            ? stageRetryText({
+                  attempt: result.retries + 1,
+                  max: effectiveLimits(board).maxStageRetries + 1,
+                  endReason: input.endReason,
+                  waitMs,
+              })
+            : usageLimitWaitText({ known: input.usageKnown, waitMs })
+    );
+}
+
 /**
  * Applies a stage result to the card. Every result goes through here, whoever reports it
  * (the agent, a timeout, a dispatch that failed), and a second call for the same run is
@@ -180,6 +223,8 @@ export async function completeRun(input: {
     checksReport?: ChecksReport;
     /** The trigger of the run being closed, which decides whether a checks report counts. */
     trigger?: string;
+    /** A failure the board must not repeat on its own, whatever its reason. */
+    noRetry?: boolean;
     now?: Date;
 }): Promise<{ ignored: boolean }> {
     const now = input.now ?? new Date();
@@ -211,6 +256,8 @@ export async function completeRun(input: {
                 endReason: input.endReason,
                 usageResetAt,
                 checksUnfixable,
+                summary: input.summary,
+                noRetry: input.noRetry,
                 config: effectiveConfig(board),
                 stageSettings: board.stageSettings,
                 now,
@@ -221,41 +268,17 @@ export async function completeRun(input: {
     if (result.ignored) {
         return { ignored: true };
     }
-    if (result.next?.trigger === "retry") {
-        await appendBoardUpdate(
-            {
-                id: result.cardId,
-                boardId: board.id,
-                lane: result.lane,
-                stageKey: result.next.stageKey,
-            },
-            stageRetryText({
-                attempt: result.retries + 1,
-                max: effectiveLimits(board).maxStageRetries + 1,
-                endReason: input.endReason,
-                waitMs: result.nextNotBefore
-                    ? result.nextNotBefore.getTime() - now.getTime()
-                    : 0,
-            })
-        );
-    }
-    if (result.next?.trigger === "usage_limit") {
-        await appendBoardUpdate(
-            {
-                id: result.cardId,
-                boardId: board.id,
-                lane: result.lane,
-                stageKey: result.next.stageKey,
-            },
-            usageLimitWaitText({
-                known: usageResetAt !== null,
-                waitMs: result.nextNotBefore
-                    ? result.nextNotBefore.getTime() - now.getTime()
-                    : 0,
-            })
-        );
-    }
-    if (result.next?.trigger === "transition") {
+    await appendWaitNote({
+        board,
+        result,
+        endReason: input.endReason,
+        usageKnown: usageResetAt !== null,
+        now,
+    });
+    if (
+        result.next?.trigger === "transition" ||
+        result.next?.trigger === "discard"
+    ) {
         await openPullRequestOnEntry({
             board,
             cardId: result.cardId,
@@ -263,6 +286,9 @@ export async function completeRun(input: {
             dispatchAs: result.next.triggeredBy,
             now,
         });
+    }
+    if (result.discard != null) {
+        await recordCompletionDiscard(board, result.cardId, result.discard);
     }
     if (checksUnfixable && input.checksReport !== undefined) {
         await appendUnfixableChecks(result.cardId, input.checksReport);
@@ -285,6 +311,45 @@ export async function completeRun(input: {
         });
     }
     return { ignored: false };
+}
+
+/** The timeline entry of a discard an agent's result started or finished. */
+async function recordCompletionDiscard(
+    board: Pick<Board, "id" | "config">,
+    cardId: string,
+    discard: { phase: "started" | "finished"; record: CardDiscard }
+): Promise<void> {
+    const { phase, record } = discard;
+    const via = findDiscardStage(board.config)?.key ?? null;
+    const card = {
+        id: cardId,
+        boardId: board.id,
+        lane: phase === "started" ? ("stage" as const) : ("discarded" as const),
+        stageKey: phase === "started" ? via : null,
+    };
+    if (phase === "finished" && record.recorded === true) {
+        await appendBoardUpdate(card, discardEventText.recorded);
+        return;
+    }
+    const { by } = record;
+    const stage =
+        by.kind === "agent"
+            ? board.config.stages.find(
+                  (candidate) => candidate.key === by.stageKey
+              )
+            : undefined;
+    await recordDiscardEvent({
+        card,
+        author:
+            by.kind === "person"
+                ? by
+                : {
+                      kind: "agent",
+                      name: stage?.agent ?? stage?.command ?? "agent-board",
+                  },
+        reason: record.reason,
+        via: phase === "started" ? via : null,
+    });
 }
 
 /**
@@ -427,8 +492,9 @@ async function openPullRequestOnEntry({
 }
 
 /**
- * Moves a card whose pull request was merged (to Done) or closed (to the end of Tasks). With
- * a live run nothing moves: `completeRun` calls this again once that run ends.
+ * Moves a card whose pull request was merged (to Done) or closed (to the end of Tasks); a card
+ * whose discard waits on that pull request goes to Discarded either way. With a live run
+ * nothing moves: `completeRun` calls this again once that run ends.
  */
 export async function settlePullRequest(
     board: Pick<Board, "id" | "config">,
@@ -443,6 +509,18 @@ export async function settlePullRequest(
         findPullRequestStage(board.config)?.key
     );
     if (closure === null) {
+        return;
+    }
+    if (closure.lane === "discarded") {
+        await cardRepository.finishDiscard(card.id, {
+            recorded: closure.recorded,
+        });
+        await appendBoardUpdate(
+            { ...card, lane: "discarded", stageKey: null },
+            closure.recorded
+                ? discardEventText.recordMerged
+                : discardEventText.recordClosed
+        );
         return;
     }
     const order =

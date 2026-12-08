@@ -294,6 +294,10 @@ export const commonBoardsPageTranslations = {
                 doneHint: "Depois do merge",
                 removedStage: "Etapa removida",
                 removedStageHint: "Etapa que saiu do board.yml",
+                discarded: "Descartados",
+                discardedHint: "Fora do fluxo",
+                discardedExpand: "Mostrar descartados ({count})",
+                discardedCollapse: "Recolher descartados",
                 countOne: "1 card",
                 countOther: "{count} cards",
                 empty: {
@@ -301,7 +305,37 @@ export const commonBoardsPageTranslations = {
                     tasks: "As tarefas aprovadas aparecem aqui, na ordem do backlog.",
                     firstStage: "Arraste um card de Tarefas para cá.",
                     other: "Os cards chegam aqui quando a etapa anterior termina.",
+                    discarded: "Nenhum card descartado.",
                 },
+            },
+            discardDialog: {
+                title: "Descartar {title}",
+                description:
+                    "O card sai do fluxo e vai para Descartados. Dá para reabrir depois.",
+                descriptionVia:
+                    "Antes de ir para Descartados, o board roda {stage} para registrar o descarte.",
+                reason: {
+                    label: "Motivo",
+                    placeholder: "Por que este card não deve seguir?",
+                    required: "Escreva o motivo.",
+                    tooLong: "O motivo passa de {max} caracteres.",
+                },
+                confirm: "Descartar",
+                cancel: "Cancelar",
+            },
+            reopenDialog: {
+                title: "Reabrir {title}",
+                description:
+                    "A branch e os artefatos ficam como estão; retrabalho e tentativas voltam a zero.",
+                target: {
+                    label: "Para onde",
+                    stage: "Voltar para {stage}, parado",
+                    tasks: "Voltar para Tarefas",
+                },
+                noStage:
+                    "A etapa de onde ele saiu não existe mais no board.yml; ele volta para Tarefas.",
+                confirm: "Reabrir",
+                cancel: "Cancelar",
             },
             emptyBacklog: {
                 title: "Nenhuma tarefa pronta ainda",
@@ -367,6 +401,14 @@ export const commonBoardsPageTranslations = {
                 moveUp: "Subir",
                 moveDown: "Descer",
                 moved: "{title} movido para {column}.",
+                discard: "Descartar…",
+                reopen: "Reabrir…",
+                discarding: "Descartando",
+                discardedReason: "Motivo: {reason}",
+                discarded: "{title} foi para Descartados.",
+                discardStarted:
+                    "O board vai rodar {stage} para registrar o descarte.",
+                reopened: "{title} voltou para {column}.",
                 reordered: "{title} agora está na posição {position}.",
                 orphan: "Tarefa removida",
                 doneBySync: "Entregue no repositório",
@@ -1149,6 +1191,17 @@ export const commonBoardsPageTranslations = {
             loadError: "Não foi possível carregar o card.",
             specLoadError: "Não foi possível ler a tarefa no GitHub.",
             details: "Detalhes",
+            discard: {
+                title: "Descartado",
+                pendingTitle: "Descartando",
+                pending: "O board está registrando o descarte em {stage}.",
+                byPerson: "Descartado por @{login} em {date}.",
+                byAgent: "Descartado pelo agente de {stage} em {date}.",
+                notRecorded:
+                    "A PR de registro fechou sem merge; o descarte não entrou na base.",
+                reason: "Motivo: {reason}",
+                reopen: "Reabrir",
+            },
             inColumnLabel: "em",
             column: "Coluna",
             state: "Estado",
@@ -1196,6 +1249,7 @@ export const commonBoardsPageTranslations = {
                     failed: "Falhou",
                     needs_input: "Parou com perguntas",
                     needs_rework: "Pediu retrabalho",
+                    discarded: "Descartou o card",
                 },
                 endReason: {
                     agent: "Fechada pelo agente",
@@ -1275,9 +1329,15 @@ export const commonBoardsPageTranslations = {
                 questionUnanswered: "Sem resposta",
                 artifactAttached: "Artefato anexado",
                 answerText: "Resposta escrita",
+                discarded: "{login} descartou o card",
+                discardedVia:
+                    "{login} descartou o card; o registro roda em {stage}",
+                reopenedStage: "{login} reabriu o card em {stage}",
+                reopenedTasks: "{login} reabriu o card em Tarefas",
                 groups: {
                     tasks: "Tarefas",
                     done: "Concluído",
+                    discarded: "Descartados",
                     removedStage: "Etapa removida ({key})",
                     rework: "{column} · volta {count}",
                 },
@@ -1289,6 +1349,8 @@ export const commonBoardsPageTranslations = {
                     report: "Relatório da etapa",
                     comment: "Comentário",
                     action: "Ação",
+                    discarded: "Descarte",
+                    reopened: "Reabertura",
                 },
                 actionsOn: {
                     trigger: {
@@ -1318,6 +1380,7 @@ export const commonBoardsPageTranslations = {
                     needs_input: "Precisa de resposta",
                     needs_rework: "Pediu retrabalho",
                     failed: "Falhou",
+                    discarded: "Descartou",
                 },
                 empty: {
                     title: "Nada aconteceu neste card ainda",
@@ -1502,6 +1565,8 @@ export const commonBoardsPageTranslations = {
                 "A branch base {baseBranch} precisa estar em protectedBranches.",
             pullRequestStageDuplicated:
                 "Só uma etapa pode abrir a PR. Tire pullRequest da etapa {stageColumn}.",
+            discardViaInvalid:
+                "discard.via aponta para {target}, que não é uma etapa do board.",
             pullRequestStageNotLast:
                 "A etapa {stageColumn} abre a PR e precisa ser a última do board: o merge leva o card direto para Concluído.",
             yamlSyntax:

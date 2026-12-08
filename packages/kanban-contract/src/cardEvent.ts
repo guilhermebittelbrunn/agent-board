@@ -11,6 +11,8 @@ export const CARD_EVENT_TYPES = [
     "report",
     "comment",
     "action",
+    "discarded",
+    "reopened",
 ] as const;
 export type CardEventType = (typeof CARD_EVENT_TYPES)[number];
 

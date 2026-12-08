@@ -86,3 +86,27 @@ describe("decideCardMove", () => {
         }
     });
 });
+
+describe("decideCardMove on a discarded card", () => {
+    it("refuses a discarded or discarding card", () => {
+        for (const card of [
+            { lane: "discarded" as const, ready: true, activeRunId: null },
+            {
+                lane: "stage" as const,
+                ready: true,
+                activeRunId: null,
+                discard: { pending: true },
+            },
+        ]) {
+            expect(
+                decideCardMove(card as Parameters<typeof decideCardMove>[0], {
+                    lane: "tasks",
+                })
+            ).toEqual({
+                ok: false,
+                code: "CARD_ALREADY_DISCARDED",
+                status: 409,
+            });
+        }
+    });
+});

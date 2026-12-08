@@ -592,3 +592,60 @@ describe("cardMapper pull request", () => {
         expect(card.pullRequest?.mergeability).toBe("unknown");
     });
 });
+
+describe("cardMapper discard", () => {
+    const stored = {
+        reason: "Mercado pequeno.",
+        stageKey: "triage",
+        by: { kind: "person", userId: "u1", login: "octocat" },
+        at: Timestamp.fromDate(new Date(AT)),
+        pending: false,
+        recorded: null,
+    };
+    const read = (discard: unknown) =>
+        cardMapper.toDTO({ id: "b__x", boardId: "b", slug: "x", discard })
+            .discard;
+
+    it("is null for a document written before discards existed", () => {
+        expect(read(undefined)).toBeNull();
+        expect(read(null)).toBeNull();
+    });
+
+    it("turns the Timestamp into ISO", () => {
+        expect(read(stored)).toEqual({
+            reason: "Mercado pequeno.",
+            stageKey: "triage",
+            by: { kind: "person", userId: "u1", login: "octocat" },
+            at: AT,
+            pending: false,
+            recorded: null,
+        });
+    });
+
+    it("reads an agent author and the recorded flag", () => {
+        expect(
+            read({
+                ...stored,
+                by: { kind: "agent", runId: "r1", stageKey: "triage" },
+                pending: true,
+                recorded: false,
+            })
+        ).toMatchObject({
+            by: { kind: "agent", runId: "r1", stageKey: "triage" },
+            pending: true,
+            recorded: false,
+        });
+    });
+
+    it("is null for an invalid shape", () => {
+        expect(read({ ...stored, by: { kind: "robot" } })).toBeNull();
+        expect(read({ ...stored, reason: "" })).toBeNull();
+        expect(read({ ...stored, at: null })).toBeNull();
+    });
+
+    it("persists the discard field", () => {
+        expect(
+            cardMapper.toPersistence({ discard: { reason: "x" } } as never)
+        ).toMatchObject({ discard: { reason: "x" } });
+    });
+});

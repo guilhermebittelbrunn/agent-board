@@ -89,6 +89,7 @@ const SUMMARY: Record<StageOutcome, string> = {
     needs_input: "parou com uma pergunta",
     needs_rework: "pediu retrabalho",
     failed: "falhou",
+    discarded: "descartou o card",
 };
 
 export const FAKE_TECHNICAL_DECISION: StageDecision = {

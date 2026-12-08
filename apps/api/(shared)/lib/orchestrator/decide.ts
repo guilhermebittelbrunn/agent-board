@@ -1,5 +1,6 @@
 import {
     type BoardConfig,
+    type CardDiscard,
     type CardLane,
     type CardLastRun,
     type CardPosition,
@@ -10,8 +11,11 @@ import {
     type CycleItemResult,
     canRetryStage,
     canRunPrComment,
+    cardDiscardRefusal,
     cycleHoldStageKey,
     cycleItemResult,
+    discardReasonFromSummary,
+    findDiscardStage,
     findStageConfig,
     inheritedExecutor,
     isAwaitingApproval,
@@ -31,6 +35,7 @@ import {
     type StageExecutorKind,
     type StageOutcome,
     settleUnfixableChecks,
+    type TransitionResult,
     truncateRunSummary,
     usageLimitResumeAt,
     waitsForUsageLimit,
@@ -39,6 +44,7 @@ import type { BoardDTO, BoardStageSettingsDTO } from "@repo/sdk/src/types";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import {
     type CardRecord,
+    discardDocument,
     pullRequestDocument,
 } from "@/(shared)/mappers/card.mapper";
 import type { CycleRecord } from "@/(shared)/mappers/cycle.mapper";
@@ -82,7 +88,8 @@ function branchOf(card: CardRecord, config: BoardConfig): string | null {
 export function decideTrigger(
     card: CardRecord,
     stageKey: string,
-    config: BoardConfig
+    config: BoardConfig,
+    options: { skipReadiness?: boolean } = {}
 ): TriggerDecision {
     const stage = findStageConfig(config, stageKey);
     if (stage === undefined) {
@@ -95,7 +102,7 @@ export function decideTrigger(
             ? refuse("CARD_STAGE_NOT_FOUND", HTTP_STATUS.UNPROCESSABLE_ENTITY)
             : refuse("CARD_DRAFT_NOT_APPROVED", HTTP_STATUS.CONFLICT);
     }
-    if (card.lane === "tasks" && !card.ready) {
+    if (card.lane === "tasks" && !card.ready && !options.skipReadiness) {
         return refuse("CARD_NOT_READY", HTTP_STATUS.CONFLICT);
     }
     const branch = branchOf(card, config);
@@ -171,6 +178,22 @@ export type TriggerPlan =
     | OrchestratorRefusal
     | { ok: true; run: NewRun; card: Record<string, unknown> };
 
+function discardTriggerRefusal(
+    card: CardRecord,
+    input: { trigger?: RunTrigger; stageKey: string; discard?: CardDiscard }
+): OrchestratorRefusal | null {
+    if (input.trigger === "discard") {
+        const refusal = cardDiscardRefusal(card);
+        return refusal !== null || input.discard === undefined
+            ? refuse(refusal ?? "CARD_NOT_DISCARDABLE", HTTP_STATUS.CONFLICT)
+            : null;
+    }
+    return card.lane === "discarded" ||
+        (card.discard?.pending === true && card.stageKey !== input.stageKey)
+        ? refuse("CARD_ALREADY_DISCARDED", HTTP_STATUS.CONFLICT)
+        : null;
+}
+
 /**
  * What the trigger transaction writes, decided on the card it read. Questions still open
  * from an earlier run are dropped: the new run supersedes them, the way a new `ask` does,
@@ -186,15 +209,24 @@ export function planTrigger(
         trigger?: RunTrigger;
         cycleId?: string;
         requestedExecutor?: RequestedExecutor;
+        /** Set with the `discard` trigger: what the card records while its record stage runs. */
+        discard?: CardDiscard;
     }
 ): TriggerPlan {
     if (card === null) {
         return refuse("CARD_NOT_FOUND", HTTP_STATUS.NOT_FOUND);
     }
+    const discarding = input.trigger === "discard";
+    const discardRefusal = discardTriggerRefusal(card, input);
+    if (discardRefusal !== null) {
+        return discardRefusal;
+    }
     if (card.activeRunId !== null) {
         return refuse("CARD_RUN_ACTIVE", HTTP_STATUS.CONFLICT);
     }
-    const decision = decideTrigger(card, input.stageKey, input.config);
+    const decision = decideTrigger(card, input.stageKey, input.config, {
+        skipReadiness: discarding,
+    });
     if (!decision.ok) {
         return decision;
     }
@@ -239,6 +271,9 @@ export function planTrigger(
             ...(prRun?.pullRequest === undefined
                 ? {}
                 : { pullRequest: pullRequestDocument(prRun.pullRequest) }),
+            ...(input.discard === undefined
+                ? {}
+                : { discard: discardDocument(input.discard) }),
         },
     };
 }
@@ -386,10 +421,18 @@ export type CompletionPlan = {
         reworkLoops: number;
         retries: number;
         pullRequest?: CardPullRequest;
+        discard?: CardDiscard;
     };
+    /** How the result changed the card's discard: it started waiting on the record stage, or finished. */
+    discard?: "started" | "finished";
     next: {
         stage: StageConfig;
-        trigger: "transition" | "pr_comment" | "retry" | "usage_limit";
+        trigger:
+            | "transition"
+            | "pr_comment"
+            | "retry"
+            | "usage_limit"
+            | "discard";
         command?: string;
     } | null;
     /** When the next run may start, for a wait the plan decides itself. */
@@ -646,16 +689,53 @@ function settledByUnfixableChecks(
         : null;
 }
 
+function planUsageWaitIfAny(
+    input: Parameters<typeof planUsageLimitWait>[0] & {
+        run: Pick<RunRecord, "stageKey"> & Partial<Pick<RunRecord, "trigger">>;
+        outcome: StageOutcome;
+        endReason: RunEndReason;
+        usageResetAt?: string | null;
+        config: BoardConfig;
+        now: Date;
+    },
+    cycleStartsRuns: boolean,
+    cycle: CompletionCycle | null
+): CompletionPlan | null {
+    const usageStage = findStageConfig(input.config, input.run.stageKey);
+    if (
+        cycleStartsRuns &&
+        usageStage !== undefined &&
+        input.outcome === "failed" &&
+        input.endReason === "usage_limited" &&
+        waitsForUsageLimit({
+            resetAt: input.usageResetAt ?? null,
+            now: input.now,
+            previousTrigger: input.run.trigger,
+        })
+    ) {
+        return planUsageLimitWait(input, usageStage, cycle);
+    }
+    return null;
+}
+
 /**
  * Where a stage result takes the card. This is the only caller of `resolveTransition` in
  * the API: an agent's report, a timeout and a failed dispatch all come through here.
  */
 export function planCompletion(input: {
-    card: Pick<CardRecord, "state" | "reworkLoops" | "retries" | "pullRequest">;
+    card: Pick<
+        CardRecord,
+        "state" | "reworkLoops" | "retries" | "pullRequest"
+    > &
+        Partial<Pick<CardRecord, "discard">>;
     run: Pick<RunRecord, "stageKey"> &
-        Partial<Pick<RunRecord, "command" | "trigger">>;
+        Partial<Pick<RunRecord, "id" | "command" | "trigger">>;
     outcome: StageOutcome;
     endReason: RunEndReason;
+    /** The agent's report, whose first line becomes the reason of a discard it decides. */
+    summary?: string | null;
+    /** The failure is final even when its reason would be retried. */
+    noRetry?: boolean;
     usageResetAt?: string | null;
     /** A checks run that found nothing to fix; it gives its attempt back. */
     checksUnfixable?: boolean;
@@ -668,20 +748,12 @@ export function planCompletion(input: {
     const cycle = input.cycle ?? null;
     const cycleStartsRuns = cycle === null || isCycleDriving(cycle.status);
     const retryable =
-        cycleStartsRuns && isRetryableFailure(input.outcome, input.endReason);
-    const usageStage = findStageConfig(config, run.stageKey);
-    if (
         cycleStartsRuns &&
-        usageStage !== undefined &&
-        input.outcome === "failed" &&
-        input.endReason === "usage_limited" &&
-        waitsForUsageLimit({
-            resetAt: input.usageResetAt ?? null,
-            now: input.now,
-            previousTrigger: run.trigger,
-        })
-    ) {
-        return planUsageLimitWait(input, usageStage, cycle);
+        input.noRetry !== true &&
+        isRetryableFailure(input.outcome, input.endReason);
+    const usageWait = planUsageWaitIfAny(input, cycleStartsRuns, cycle);
+    if (usageWait !== null) {
+        return usageWait;
     }
     if (run.stageKey === SPEC_STAGE_KEY) {
         return planSpecCompletion(input, retryable);
@@ -700,10 +772,14 @@ export function planCompletion(input: {
         },
         outcome: input.outcome,
         retryable,
+        discarding: card.discard?.pending === true,
         approvalGateEnabled:
             input.stageSettings[run.stageKey]?.approvalGate ?? false,
         ...cycleTransition(cycle, config),
     });
+    if (resolved.discard !== undefined) {
+        return planDiscardCompletion(input, resolved, resolved.discard, cycle);
+    }
     const halted = startsNothingInCycle(cycle, resolved);
     const position = halted
         ? haltedByCycle(resolved, run, input.outcome)
@@ -763,6 +839,70 @@ export function planCompletion(input: {
         cycle,
         halted
     );
+}
+
+/**
+ * A discard leaves the cycle (the item ends as stopped, the others go on) and its record
+ * stage runs outside it, so nothing here depends on whether the cycle is still driving.
+ */
+function planDiscardCompletion(
+    input: {
+        card: Pick<CardRecord, "reworkLoops"> &
+            Partial<Pick<CardRecord, "discard">>;
+        run: Pick<RunRecord, "stageKey"> & Partial<Pick<RunRecord, "id">>;
+        summary?: string | null;
+        config: BoardConfig;
+        now: Date;
+    },
+    resolved: TransitionResult,
+    kind: "pending" | "final",
+    cycle: CompletionCycle | null
+): CompletionPlan {
+    const { card, run, config } = input;
+    const existing = card.discard ?? null;
+    const base: CardDiscard = existing ?? {
+        reason: discardReasonFromSummary(input.summary ?? ""),
+        stageKey: run.stageKey,
+        by: { kind: "agent", runId: run.id ?? "", stageKey: run.stageKey },
+        at: input.now.toISOString(),
+        pending: true,
+        recorded: null,
+    };
+    const cycleItem = cycle === null ? null : "stopped";
+    if (kind === "final") {
+        return {
+            card: {
+                lane: "discarded",
+                stageKey: null,
+                state: "idle",
+                reworkLoops: resolved.reworkLoops,
+                retries: 0,
+                discard: {
+                    ...base,
+                    pending: false,
+                    recorded: existing?.pending === true ? true : null,
+                },
+            },
+            discard: "finished",
+            next: null,
+            cycleItem,
+        };
+    }
+    const via = findDiscardStage(config);
+    const queued = resolved.state === "queued" && via !== undefined;
+    return {
+        card: {
+            lane: "stage",
+            stageKey: resolved.stageKey,
+            state: resolved.state,
+            reworkLoops: resolved.reworkLoops,
+            retries: resolved.retries,
+            discard: { ...base, pending: true, recorded: null },
+        },
+        discard: existing === null ? "started" : undefined,
+        next: queued ? { stage: via, trigger: "discard" } : null,
+        cycleItem,
+    };
 }
 
 export type RunClose = {

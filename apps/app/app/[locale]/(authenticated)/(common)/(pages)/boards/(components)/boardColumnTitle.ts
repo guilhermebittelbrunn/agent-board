@@ -25,5 +25,8 @@ export function boardColumnTitle(
     if (column.lane === "done") {
         return columnsCopy.done;
     }
+    if (column.lane === "discarded") {
+        return columnsCopy.discarded;
+    }
     return column.title;
 }

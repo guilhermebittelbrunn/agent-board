@@ -3,10 +3,12 @@ import {
     CARD_ACTIONS,
     CARD_EVENT_TYPES,
     CARD_LANES,
+    CARD_REOPEN_TARGETS,
     type CardAction,
     type CardEventAuthor,
     type CardEventType,
     type CardLane,
+    type CardReopenTarget,
     DECISION_VERDICTS,
     type DecisionVerdict,
     isArtifactImageType,
@@ -78,6 +80,12 @@ export type CardEventDocument = {
     action: CardAction | null;
     /** The executor a person asked for when triggering; `null` in automatic mode and on every other event. */
     requestedExecutor: "local" | "cloud" | null;
+    /** On `discarded`: why the card was discarded; `null` on every other event. */
+    reason: string | null;
+    /** On `discarded`: the record stage the discard went through, `null` without one. */
+    via: string | null;
+    /** On `reopened`: where the card went back to. */
+    target: CardReopenTarget | null;
     /** Set only on person actions, which the store expires; the field is absent from the DTO. */
     expiresAt: Date | null;
 };
@@ -102,9 +110,20 @@ export type CardEventWrite = Pick<
             | "cycleId"
             | "action"
             | "requestedExecutor"
+            | "reason"
+            | "via"
+            | "target"
             | "expiresAt"
         >
     >;
+
+const discardFieldsOf = (
+    write: Pick<CardEventWrite, "reason" | "via" | "target">
+) => ({
+    reason: write.reason ?? null,
+    via: write.via ?? null,
+    target: write.target ?? null,
+});
 
 export function cardEventDocument(write: CardEventWrite): CardEventDocument {
     return {
@@ -129,6 +148,7 @@ export function cardEventDocument(write: CardEventWrite): CardEventDocument {
         editedAt: null,
         action: write.action ?? null,
         requestedExecutor: write.requestedExecutor ?? null,
+        ...discardFieldsOf(write),
         expiresAt: write.expiresAt ?? null,
     };
 }
@@ -249,6 +269,40 @@ function toAuthor(value: unknown): CardEventAuthor {
     return { kind: "agent", name: text(author.name) };
 }
 
+type EventBase = Pick<
+    CardEventDTO,
+    | "id"
+    | "boardId"
+    | "cardId"
+    | "stageKey"
+    | "lane"
+    | "author"
+    | "runId"
+    | "createdAt"
+    | "updatedAt"
+>;
+
+function toDiscardEvent(
+    base: EventBase,
+    row: CardEventFirestoreRow
+): Extract<CardEventDTO, { type: "discarded" | "reopened" }> {
+    if (row.type === "discarded") {
+        return {
+            ...base,
+            type: "discarded",
+            reason: text(row.reason),
+            via: textOrNull(row.via),
+        };
+    }
+    return {
+        ...base,
+        type: "reopened",
+        target: CARD_REOPEN_TARGETS.includes(row.target as CardReopenTarget)
+            ? (row.target as CardReopenTarget)
+            : "tasks",
+    };
+}
+
 class CardEventMapper extends Mapper<CardEventFirestoreRow, CardEventDTO> {
     toDTO(row: CardEventFirestoreRow): CardEventDTO {
         const base = {
@@ -313,6 +367,9 @@ class CardEventMapper extends Mapper<CardEventFirestoreRow, CardEventDTO> {
                         row.requestedExecutor
                     ),
                 };
+            case "discarded":
+            case "reopened":
+                return toDiscardEvent(base, row);
             default:
                 return {
                     ...base,

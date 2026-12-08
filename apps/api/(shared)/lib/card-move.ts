@@ -1,3 +1,4 @@
+import { isDiscardedOrDiscarding } from "@repo/kanban-contract";
 import type { MoveCardRequest } from "@repo/sdk/src/types";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import type { CardRecord } from "@/(shared)/mappers/card.mapper";
@@ -12,9 +13,22 @@ export type CardMoveDecision =
  * spec draft leaves Drafts only when its spec is approved.
  */
 export function decideCardMove(
-    card: Pick<CardRecord, "lane" | "ready" | "activeRunId">,
+    card: Pick<CardRecord, "lane" | "ready" | "activeRunId"> &
+        Partial<Pick<CardRecord, "discard">>,
     target: MoveCardRequest
 ): CardMoveDecision {
+    if (
+        isDiscardedOrDiscarding({
+            lane: card.lane,
+            discard: card.discard ?? null,
+        })
+    ) {
+        return {
+            ok: false,
+            code: "CARD_ALREADY_DISCARDED",
+            status: HTTP_STATUS.CONFLICT,
+        };
+    }
     if (card.lane === "drafts") {
         return {
             ok: false,

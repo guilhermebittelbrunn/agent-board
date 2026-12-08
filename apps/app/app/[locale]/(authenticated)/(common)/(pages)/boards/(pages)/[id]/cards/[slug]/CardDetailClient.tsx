@@ -38,6 +38,7 @@ import {
 } from "../../../../(components)/boardConfigIssueMessage";
 import { CardActivityPanel } from "../../../../(components)/CardActivityPanel";
 import { CardContentTabs } from "../../../../(components)/CardContentTabs";
+import { CardDiscardBanner } from "../../../../(components)/CardDiscardBanner";
 import { CardNextStep } from "../../../../(components)/CardNextStep";
 import { CardPendingQuestions } from "../../../../(components)/CardPendingQuestions";
 import { CardPullRequest } from "../../../../(components)/CardPullRequest";
@@ -455,6 +456,13 @@ function CardPageBody({
     }
     const main = (
         <div className="flex min-w-0 flex-col gap-6">
+            {card.discard ? (
+                <CardDiscardBanner
+                    board={board}
+                    boardsDictionary={boardsDictionary}
+                    card={card}
+                />
+            ) : null}
             <CardDetails
                 board={board}
                 boardsDictionary={boardsDictionary}
