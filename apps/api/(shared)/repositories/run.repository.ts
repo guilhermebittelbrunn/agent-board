@@ -18,6 +18,7 @@ import {
     type CompletionPlan,
     lastRunOf,
     newRunFor,
+    nextRequestedExecutor,
     type OrchestratorRefusal,
     promotedPhase,
     type RunClose,
@@ -204,6 +205,16 @@ function liveCard(snapshot: DocumentSnapshot): CardRecord | null {
     }
     return cardMapper.toDTO({ id: snapshot.id, ...data });
 }
+
+/** The plan of the cycle the card stays in; `null` once it leaves, so the inheritance rule applies. */
+const cyclePlanOf = (
+    card: Pick<CardRecord, "cycleId">,
+    cycle: CycleRecord | null,
+    leavesCycle: boolean
+) =>
+    card.cycleId !== null && !leavesCycle && cycle !== null
+        ? cycle.executorPlan
+        : null;
 
 /**
  * Every write that changes a card's run goes through a transaction here, so two people
@@ -632,6 +643,12 @@ class RunRepository extends BaseRepository<RunRecord> {
                         trigger: next.trigger,
                         by: run.triggeredBy,
                         cycleId: leavesCycle ? null : card.cycleId,
+                        requestedExecutor: nextRequestedExecutor({
+                            trigger: next.trigger,
+                            stageKey: next.stage.key,
+                            previous: run.requestedExecutor,
+                            cyclePlan: cyclePlanOf(card, cycle, leavesCycle),
+                        }),
                         command: next.command,
                     }),
                     now,

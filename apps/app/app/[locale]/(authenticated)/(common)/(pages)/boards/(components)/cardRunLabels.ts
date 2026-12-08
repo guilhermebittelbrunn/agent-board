@@ -48,9 +48,15 @@ export function runOutcomeLabel(
 }
 
 export function runRunnerLabel(
-    run: Pick<CardRunDTO, "runnerName" | "runnerShortId">,
+    run: Pick<CardRunDTO, "executor" | "runnerName" | "runnerShortId">,
     copy: RunsCopy
 ): string {
+    if (run.executor === "cloud") {
+        return copy.cloud;
+    }
+    if (run.executor === "fake") {
+        return copy.fake;
+    }
     if (run.runnerName !== null) {
         return fillMessage(copy.runner, { name: run.runnerName });
     }

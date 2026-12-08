@@ -377,6 +377,7 @@ const minimalRun = (cardId: string) => ({
     maxTurns: 200,
     branch: "feat/search-cards",
     trigger: "drag",
+    requestedExecutor: "auto",
     triggeredBy: { userId: PEOPLE.operator.id, login: "qa-writer" },
     executor: "fake",
     status: "running",
@@ -423,6 +424,7 @@ describe("POST /boards/[id]/cards/[slug]/runs", () => {
                 maxTurns: 200,
                 branch: "feat/search-cards",
                 trigger: "drag",
+                requestedExecutor: "auto",
                 triggeredBy: { userId: PEOPLE.operator.id, login: "qa-writer" },
                 executor: "fake",
                 status: "running",
@@ -454,7 +456,8 @@ describe("POST /boards/[id]/cards/[slug]/runs", () => {
                 member: expect.objectContaining({ login: "qa-writer" }),
             }),
             expect.objectContaining({ stageKey: "analyze", lane: "stage" }),
-            "trigger"
+            "trigger",
+            { requestedExecutor: "auto" }
         );
         expect(data.card).toMatchObject({
             state: "running",
@@ -496,7 +499,8 @@ describe("POST /boards/[id]/cards/[slug]/runs", () => {
             expect(recordCardActionMock).toHaveBeenCalledWith(
                 expect.anything(),
                 expect.objectContaining({ stageKey: "analyze" }),
-                action
+                action,
+                { requestedExecutor: "auto" }
             );
         }
     );
@@ -567,10 +571,63 @@ describe("POST /boards/[id]/cards/[slug]/runs", () => {
             "p-operator",
             expect.any(Date),
             expect.objectContaining({ key: "analyze" }),
-            { boardId: expect.any(String), stageKey: "analyze" }
+            {
+                boardId: expect.any(String),
+                stageKey: "analyze",
+                requested: "auto",
+            }
         );
         expect(response.status).not.toBe(HTTP_STATUS.SERVICE_UNAVAILABLE);
         expect(triggerStageMock).toHaveBeenCalled();
+    });
+
+    it("answers 409 RUN_EXECUTOR_CHOICE_UNAVAILABLE when the chosen executor does not serve", async () => {
+        chooseExecutorForMock.mockResolvedValue({
+            ok: false,
+            refusal: "choice_unavailable",
+        });
+
+        const response = await trigger({
+            stageKey: "analyze",
+            requestedExecutor: "cloud",
+        });
+
+        expect(chooseExecutorForMock).toHaveBeenCalledWith(
+            expect.anything(),
+            expect.any(Date),
+            expect.anything(),
+            expect.objectContaining({ requested: "cloud" })
+        );
+        expect(response.status).toBe(HTTP_STATUS.CONFLICT);
+        expect(await errorCode(response)).toBe(
+            "RUN_EXECUTOR_CHOICE_UNAVAILABLE"
+        );
+        expect(triggerStageMock).not.toHaveBeenCalled();
+    });
+
+    it("hands the request to the orchestrator and records only an explicit choice", async () => {
+        const card = await runningCard();
+        triggerStageMock.mockResolvedValue({
+            ok: true,
+            card: { ...card, lane: "stage", stageKey: "analyze" },
+            run: {
+                ...minimalRun(card.id),
+                trigger: "drag",
+                requestedExecutor: "cloud",
+            },
+        });
+
+        await trigger({ stageKey: "analyze", requestedExecutor: "cloud" });
+
+        expect(triggerStageMock).toHaveBeenCalledWith(
+            expect.objectContaining({ requestedExecutor: "cloud" })
+        );
+        expect(recordCardActionMock).toHaveBeenCalledWith(
+            expect.anything(),
+            expect.anything(),
+            "trigger",
+            { requestedExecutor: "cloud" }
+        );
     });
 
     it("passes the orchestrator's refusal through", async () => {
@@ -588,7 +645,12 @@ describe("POST /boards/[id]/cards/[slug]/runs", () => {
     });
 
     it("refuses a body without a valid stage key", async () => {
-        for (const body of [{}, { stageKey: "Bad Key" }, { stageKey: 3 }]) {
+        for (const body of [
+            {},
+            { stageKey: "Bad Key" },
+            { stageKey: 3 },
+            { stageKey: "analyze", requestedExecutor: "gpu" },
+        ]) {
             const response = await trigger(body);
 
             expect(response.status).toBe(HTTP_STATUS.BAD_REQUEST);

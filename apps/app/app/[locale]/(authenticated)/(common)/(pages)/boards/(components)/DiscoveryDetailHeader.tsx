@@ -6,6 +6,7 @@ import { useFormatDisplayDateTime } from "@/shared/lib/formatDisplayDateTime";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import { DiscoveryStatusBadge } from "./DiscoveryStatusBadge";
 import { focusLine, sourcesLine } from "./discoveryLabels";
+import { executorChoiceLabel } from "./executorChoiceOptions";
 
 type DiscoveryDetailHeaderProps = {
     discovery: DiscoveryDetailDTO;
@@ -61,6 +62,16 @@ export function DiscoveryDetailHeader({
                     {focusLine(discovery.focus, copy)}
                 </Badge>
             </div>
+            {discovery.requestedExecutor === "auto" ? null : (
+                <p className="text-muted-foreground text-sm">
+                    {fillMessage(copy.detail.executor, {
+                        executor: executorChoiceLabel(
+                            discovery.requestedExecutor,
+                            boardsDictionary.executorChoice
+                        ),
+                    })}
+                </p>
+            )}
             {intro ? (
                 <p className="text-muted-foreground text-sm">{intro}</p>
             ) : null}

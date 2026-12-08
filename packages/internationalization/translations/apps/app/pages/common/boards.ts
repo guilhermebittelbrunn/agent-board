@@ -477,6 +477,18 @@ export const commonBoardsPageTranslations = {
                 discarded: "Rascunho descartado.",
             },
         },
+        executorChoice: {
+            label: "Onde roda",
+            auto: "Automático",
+            autoDescription:
+                "Runner local se algum estiver online; senão, a nuvem.",
+            local: "Runner local",
+            localDescription: "Roda num runner seu.",
+            localBusy: "Seus runners estão ocupados: a etapa espera uma vaga.",
+            cloud: "Nuvem",
+            cloudDescription: "Roda na sua tarefa agendada desta etapa.",
+            loading: "Carregando onde a etapa pode rodar…",
+        },
         trigger: {
             title: "Disparar a etapa {column}?",
             rerunTitle: "Rodar {column} de novo?",
@@ -498,6 +510,7 @@ export const commonBoardsPageTranslations = {
                 "A coluna {column} já tem o máximo de cards rodando ({wip}). O card entra na fila e começa quando uma vaga abrir.",
             fakeExecutor: "Executor de teste: o resultado é simulado.",
             localExecutor: "Roda no seu runner local.",
+            cloudExecutor: "Roda na sua tarefa agendada, na nuvem.",
             cancel: "Cancelar e voltar o card",
             cancelRerun: "Cancelar",
             confirm: "Disparar {column}",
@@ -568,6 +581,15 @@ export const commonBoardsPageTranslations = {
                     testing: "Até Testando",
                     pull_request: "Até abrir a PR",
                 },
+                executor: {
+                    planTitle: "Onde cada etapa roda",
+                    fallback: {
+                        stage_not_accepted:
+                            "o board.yml não aceita esse executor nesta etapa: roda em Automático",
+                        no_cloud_task:
+                            "você não tem tarefa agendada para esta etapa: roda em Automático",
+                    },
+                },
                 concurrency: {
                     label: "Tarefas ao mesmo tempo",
                     one: "Uma por vez",
@@ -580,7 +602,7 @@ export const commonBoardsPageTranslations = {
                     skip: "Pular para a próxima",
                     stop: "Parar o ciclo",
                 },
-                footer: "Roda nos seus runners. As PRs abrem como o board.yml manda; o merge é seu.",
+                footer: "As PRs abrem como o board.yml manda; o merge é seu.",
                 submit: "Iniciar ciclo com {count} tarefas",
                 submitOne: "Iniciar ciclo com 1 tarefa",
                 submitNone: "Escolha ao menos uma tarefa",
@@ -593,6 +615,7 @@ export const commonBoardsPageTranslations = {
                 },
             },
             detail: {
+                executor: "Onde roda: {executor}",
                 title: "Ciclo de {date}",
                 queuedTitle: "Ciclo na fila desde {date}",
                 summary:
@@ -702,6 +725,8 @@ export const commonBoardsPageTranslations = {
                 submitting: "Começando…",
                 runsOn: "Roda {command} no seu runner {runner}",
                 runsOnFake: "Roda no executor de teste, sem agente real.",
+                runsOnCloud:
+                    "Roda {command} na nuvem, na sua tarefa agendada de Rascunhos.",
                 noRunner:
                     "Nenhum runner seu está online. Inicie o runner para começar uma descoberta.",
                 alreadyRunning: "Já tem uma descoberta rodando neste board.",
@@ -741,6 +766,7 @@ export const commonBoardsPageTranslations = {
                 done: "Concluída",
             },
             detail: {
+                executor: "Onde roda: {executor}",
                 back: "Descobertas",
                 title: "Descoberta de {when}",
                 sources: "{list}",
@@ -1039,6 +1065,8 @@ export const commonBoardsPageTranslations = {
             runs: {
                 empty: "Nenhuma execução neste card ainda.",
                 attempt: "Tentativa {n}",
+                cloud: "Nuvem",
+                fake: "Executor de teste",
                 runner: "Runner {name}",
                 runnerUnknown: "Runner {id}",
                 noRunner: "Sem runner",
@@ -1152,6 +1180,20 @@ export const commonBoardsPageTranslations = {
                     report: "Relatório da etapa",
                     comment: "Comentário",
                     action: "Ação",
+                },
+                actionsOn: {
+                    trigger: {
+                        local: "{login} disparou a etapa no runner local",
+                        cloud: "{login} disparou a etapa na nuvem",
+                    },
+                    rerun: {
+                        local: "{login} rodou a etapa de novo no runner local",
+                        cloud: "{login} rodou a etapa de novo na nuvem",
+                    },
+                    approve_stage: {
+                        local: "{login} aprovou a etapa para rodar no runner local",
+                        cloud: "{login} aprovou a etapa para rodar na nuvem",
+                    },
                 },
                 actions: {
                     move: "{login} moveu para {lane}",

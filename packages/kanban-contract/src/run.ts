@@ -233,6 +233,8 @@ export type StageDispatch = {
     triggeredBy: RunPerson;
     /** The cycle the run belongs to; the agent then decides on its own instead of asking. */
     cycleId: string | null;
+    /** Set on a discovery run, which has no card. */
+    discoveryId: string | null;
     baseBranch: string;
 };
 
