@@ -163,6 +163,20 @@ describe("cardEventMapper", () => {
         expect(toCardEventView(comment, "u2").isOwn).toBe(false);
         expect(toCardEventView(update, "u1").isOwn).toBe(false);
     });
+
+    it("keeps the request that started a run out of reach of its author", () => {
+        const request = cardEventMapper.toDTO(
+            row({
+                ...base,
+                type: "comment",
+                author: { kind: "person", userId: "u1", login: "octo" },
+                markdown: "split it",
+                runId: "r1",
+            })
+        );
+
+        expect(toCardEventView(request, "u1").isOwn).toBe(false);
+    });
 });
 
 describe("cardMapper pendingAsk", () => {

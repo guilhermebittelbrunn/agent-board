@@ -1,0 +1,321 @@
+/** biome-ignore-all lint/style/noMagicNumbers: counts, durations and instants are the fixtures of these cases; naming each one would hide what the case proves. */
+import { describe, expect, it } from "vitest";
+import { CARD_ACTIONS } from "../src/cardEvent";
+import {
+    type ComputeFlowMetricsInput,
+    computeFlowMetrics,
+    flowMetricsDays,
+    flowMetricsQueryStart,
+    isFlowMetricsPeriod,
+    personEventGroup,
+    zonedDateKey,
+} from "../src/flowMetrics";
+
+const NOW = new Date("2026-12-05T20:52:00.000Z");
+const SAO_PAULO = "America/Sao_Paulo";
+
+const run = (
+    overrides: Partial<ComputeFlowMetricsInput["runs"][number]> = {}
+): ComputeFlowMetricsInput["runs"][number] => ({
+    kind: "card",
+    cardId: "c1",
+    stageKey: "analyze",
+    trigger: "drag",
+    status: "finished",
+    outcome: "success",
+    endReason: "agent",
+    claimedAt: null,
+    startedAt: "2026-12-05T10:00:00.000Z",
+    finishedAt: "2026-12-05T10:10:00.000Z",
+    ...overrides,
+});
+
+const compute = (overrides: Partial<ComputeFlowMetricsInput> = {}) =>
+    computeFlowMetrics({
+        now: NOW,
+        period: 7,
+        timeZone: "UTC",
+        stageKeys: ["analyze", "develop", "pr"],
+        pullRequestStageKey: "pr",
+        runs: [],
+        personEvents: [],
+        doneCards: [],
+        cycleStarts: [],
+        truncated: false,
+        ...overrides,
+    });
+
+describe("personEventGroup", () => {
+    it("classifies every card action", () => {
+        const groups = Object.fromEntries(
+            CARD_ACTIONS.map((action) => [
+                action,
+                personEventGroup({ type: "action", action }),
+            ])
+        );
+        expect(groups).toEqual({
+            move: "intervention",
+            trigger: "intervention",
+            rerun: "intervention",
+            stop: "intervention",
+            approve_stage: "approval",
+            approve_spec: "approval",
+            discard_spec: "approval",
+        });
+    });
+
+    it("counts an answer apart and ignores other events", () => {
+        expect(personEventGroup({ type: "answer", action: null })).toBe(
+            "answer"
+        );
+        expect(personEventGroup({ type: "comment", action: null })).toBeNull();
+    });
+});
+
+describe("period and days", () => {
+    it("accepts only 7 and 30", () => {
+        expect(isFlowMetricsPeriod(7)).toBe(true);
+        expect(isFlowMetricsPeriod(30)).toBe(true);
+        expect(isFlowMetricsPeriod(14)).toBe(false);
+    });
+
+    it("reads the day in the zone of the reader", () => {
+        const instant = new Date("2026-12-06T02:30:00.000Z");
+        expect(zonedDateKey(instant, SAO_PAULO)).toBe("2026-12-05");
+        expect(zonedDateKey(instant, "UTC")).toBe("2026-12-06");
+    });
+
+    it("lists the days ending today, oldest first", () => {
+        expect(flowMetricsDays(NOW, 7, "UTC")).toEqual([
+            "2026-11-29",
+            "2026-11-30",
+            "2026-12-01",
+            "2026-12-02",
+            "2026-12-03",
+            "2026-12-04",
+            "2026-12-05",
+        ]);
+    });
+
+    it("starts the query one day before the period", () => {
+        expect(flowMetricsQueryStart(NOW, 7).toISOString()).toBe(
+            "2026-11-27T20:52:00.000Z"
+        );
+    });
+});
+
+describe("computeFlowMetrics", () => {
+    it("counts an intervention at 02:30Z on the previous local day", () => {
+        const result = compute({
+            timeZone: SAO_PAULO,
+            personEvents: [
+                {
+                    type: "action",
+                    action: "move",
+                    createdAt: "2026-12-05T02:30:00.000Z",
+                },
+            ],
+        });
+        expect(result.interventions.byKind.move).toBe(1);
+        expect(result.daysWithoutIntervention).toBe(6);
+        expect(result.lastDay).toBe("2026-12-05");
+    });
+
+    it("keeps answers and approvals out of the days without intervention", () => {
+        const result = compute({
+            personEvents: [
+                {
+                    type: "answer",
+                    action: null,
+                    createdAt: "2026-12-05T10:00:00.000Z",
+                },
+                {
+                    type: "action",
+                    action: "approve_spec",
+                    createdAt: "2026-12-04T10:00:00.000Z",
+                },
+                {
+                    type: "action",
+                    action: "trigger",
+                    createdAt: "2026-12-05T11:00:00.000Z",
+                },
+            ],
+        });
+        expect(result.answers).toBe(1);
+        expect(result.approvals).toBe(1);
+        expect(result.interventions.total).toBe(1);
+        expect(result.daysWithoutIntervention).toBe(6);
+        expect(result.days).toBe(7);
+    });
+
+    it("counts a manual cycle as an intervention", () => {
+        const result = compute({
+            cycleStarts: [{ createdAt: "2026-12-03T10:00:00.000Z" }],
+        });
+        expect(result.interventions.byKind.cycle_start).toBe(1);
+        expect(result.daysWithoutIntervention).toBe(6);
+    });
+
+    it("drops records before the first day", () => {
+        const result = compute({
+            personEvents: [
+                {
+                    type: "action",
+                    action: "stop",
+                    createdAt: "2026-11-28T23:00:00.000Z",
+                },
+            ],
+            runs: [run({ finishedAt: "2026-11-28T10:00:00.000Z" })],
+            doneCards: [
+                {
+                    movedAt: "2026-11-28T10:00:00.000Z",
+                    doneBySync: false,
+                    deletedAt: null,
+                },
+            ],
+        });
+        expect(result.interventions.total).toBe(0);
+        expect(result.done).toBe(0);
+        expect(result.stages.every((stage) => stage.succeeded === 0)).toBe(
+            true
+        );
+    });
+
+    it("counts cards that reached the pull request stage once, without follow-ups", () => {
+        const result = compute({
+            runs: [
+                run({ cardId: "a", stageKey: "pr" }),
+                run({ cardId: "a", stageKey: "pr", trigger: "retry" }),
+                run({ cardId: "b", stageKey: "pr", trigger: "pr_comment" }),
+                run({ cardId: "c", stageKey: "pr", trigger: "pr_conflict" }),
+                run({ cardId: "d", stageKey: "pr", trigger: "pr_checks" }),
+                run({ cardId: "e", stageKey: "develop" }),
+            ],
+        });
+        expect(result.reachedPullRequest).toBe(1);
+    });
+
+    it("does not count a card whose only pull request run repeats the stage", () => {
+        const result = compute({
+            runs: [
+                run({ cardId: "a", stageKey: "pr", trigger: "retry" }),
+                run({ cardId: "b", stageKey: "pr", trigger: "usage_limit" }),
+                run({ cardId: "c", stageKey: "pr", trigger: "rerun" }),
+                run({ cardId: "d", stageKey: "pr", trigger: "answer" }),
+            ],
+        });
+        expect(result.reachedPullRequest).toBe(0);
+    });
+
+    it("returns null for a board without a pull request stage", () => {
+        expect(
+            compute({
+                pullRequestStageKey: null,
+                runs: [run({ stageKey: "pr" })],
+            }).reachedPullRequest
+        ).toBeNull();
+    });
+
+    it("leaves discovery runs out of every number", () => {
+        const result = compute({
+            runs: [run({ kind: "discovery", outcome: "failed" })],
+        });
+        expect(result.failures).toEqual([]);
+        expect(result.stages.every((stage) => stage.failed === 0)).toBe(true);
+    });
+
+    it("groups failures by stage and reason, falling back to agent", () => {
+        const result = compute({
+            runs: [
+                run({ outcome: "failed", endReason: null }),
+                run({ outcome: "failed", endReason: "agent" }),
+                run({ outcome: "failed", endReason: "no_runner" }),
+                run({
+                    stageKey: "develop",
+                    outcome: "failed",
+                    endReason: "timeout",
+                }),
+                run({
+                    stageKey: "develop",
+                    outcome: "failed",
+                    endReason: "timeout",
+                }),
+                run({ outcome: "failed", endReason: "timeout" }),
+            ],
+        });
+        expect(result.failures).toEqual([
+            { stageKey: "analyze", endReason: "agent", count: 2 },
+            { stageKey: "develop", endReason: "timeout", count: 2 },
+            { stageKey: "analyze", endReason: "no_runner", count: 1 },
+            { stageKey: "analyze", endReason: "timeout", count: 1 },
+        ]);
+        expect(result.stages[0]?.failed).toBe(4);
+    });
+
+    it("counts retries and the ones that succeeded", () => {
+        const result = compute({
+            runs: [
+                run({ trigger: "retry", outcome: "failed" }),
+                run({ trigger: "retry", outcome: "success" }),
+                run({ trigger: "rerun", outcome: "success" }),
+            ],
+        });
+        expect(result.stages[0]).toMatchObject({
+            retries: 2,
+            retriesSucceeded: 1,
+            succeeded: 2,
+        });
+    });
+
+    it("averages only successful runs that have a duration", () => {
+        const result = compute({
+            runs: [
+                run({
+                    startedAt: "2026-12-05T10:00:00.000Z",
+                    finishedAt: "2026-12-05T10:01:00.000Z",
+                }),
+                run({
+                    startedAt: "2026-12-05T10:00:00.000Z",
+                    finishedAt: "2026-12-05T10:03:00.000Z",
+                }),
+                run({ startedAt: null }),
+                run({
+                    outcome: "failed",
+                    startedAt: "2026-12-05T10:00:00.000Z",
+                    finishedAt: "2026-12-05T11:00:00.000Z",
+                }),
+            ],
+        });
+        expect(result.stages[0]?.averageDurationMs).toBe(120_000);
+        expect(result.stages[1]?.averageDurationMs).toBeNull();
+    });
+
+    it("leaves out cards done by sync and deleted ones", () => {
+        const movedAt = "2026-12-05T09:00:00.000Z";
+        const result = compute({
+            doneCards: [
+                { movedAt, doneBySync: false, deletedAt: null },
+                { movedAt, doneBySync: true, deletedAt: null },
+                { movedAt, doneBySync: false, deletedAt: movedAt },
+            ],
+        });
+        expect(result.done).toBe(1);
+    });
+
+    it("lists the board stages in order, then unknown keys alphabetically", () => {
+        const result = compute({
+            runs: [run({ stageKey: "zeta" }), run({ stageKey: "alpha" })],
+        });
+        expect(result.stages.map((stage) => stage.stageKey)).toEqual([
+            "analyze",
+            "develop",
+            "pr",
+            "alpha",
+            "zeta",
+        ]);
+    });
+
+    it("passes truncated through", () => {
+        expect(compute({ truncated: true }).truncated).toBe(true);
+    });
+});

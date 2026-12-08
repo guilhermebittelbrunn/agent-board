@@ -1,11 +1,16 @@
+import { isEmulated } from "@repo/auth/emulator";
 import {
     advanceCycle,
     type CreateCycleInput,
     type CycleAdvance,
     type CycleEvent,
+    type CycleExecutorPlanEntry,
     type CycleItemResult,
     type CycleState,
+    cycleStageKeys,
     holdsCycleLock,
+    planCycleExecutors,
+    plannedExecutor,
     type RunPerson,
     stageRunnersOf,
 } from "@repo/kanban-contract";
@@ -13,7 +18,6 @@ import type { BoardDTO } from "@repo/sdk/src/types";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import { logEvent } from "@repo/shared/utils/helpers/log";
 import { notifyCycleFinished } from "@/(shared)/lib/board-notifications";
-import { isRunnerAvailable } from "@/(shared)/lib/runner/runner-claim";
 import type { CardRecord } from "@/(shared)/mappers/card.mapper";
 import type {
     CycleItemRecord,
@@ -21,10 +25,11 @@ import type {
 } from "@/(shared)/mappers/cycle.mapper";
 import { cardRepository } from "@/(shared)/repositories/card.repository";
 import { cycleRepository } from "@/(shared)/repositories/cycle.repository";
-import { runnerRepository } from "@/(shared)/repositories/runner.repository";
 import { applyDecisionChanges } from "./cycle-decisions";
 import type { OrchestratorRefusal } from "./decide";
-import { chooseExecutorFor } from "./executor-choice";
+import { executorContextFor } from "./executor-choice";
+import { chooseStageExecutorMode } from "./executor-mode";
+import { executorRefusal } from "./executor-refusal";
 import { pumpBoard, stopRun, triggerStage } from "./orchestrator";
 
 type Board = Pick<BoardDTO, "id" | "config" | "repository" | "stageSettings">;
@@ -53,16 +58,10 @@ const isCycleCandidate = (card: CardRecord | undefined): card is CardRecord =>
     card.activeRunId === null &&
     card.cycleId === null;
 
-async function onlineSlotCount(userId: string, now: Date): Promise<number> {
-    const runners = await runnerRepository.listByUser(userId);
-    return runners
-        .filter((runner) => isRunnerAvailable(runner, now))
-        .reduce((total, runner) => total + runner.slots, 0);
-}
-
 /**
  * Checks what a cycle needs before storing it: the cards, an executor for the first stage
- * for whoever starts it, and two online runner slots for two specs at once. The test executor of
+ * for whoever starts it, the executor plan of every stage the cycle runs, and two online runner
+ * slots for two specs at once when some stage of the plan uses a runner. The test executor of
  * the emulator takes any number of runs, so it skips the slot count.
  */
 async function checkCycle(
@@ -70,7 +69,10 @@ async function checkCycle(
     input: CreateCycleInput,
     by: RunPerson,
     now: Date
-): Promise<OrchestratorRefusal | { ok: true; cards: CardRecord[] }> {
+): Promise<
+    | OrchestratorRefusal
+    | { ok: true; cards: CardRecord[]; plan: CycleExecutorPlanEntry[] }
+> {
     const bySlug = new Map(
         (await cardRepository.listByBoard(board.id)).map((card) => [
             card.slug,
@@ -81,33 +83,51 @@ async function checkCycle(
     if (!cards.every(isCycleCandidate)) {
         return refuse("CYCLE_SPECS_INVALID", HTTP_STATUS.UNPROCESSABLE_ENTITY);
     }
-    const firstStage = board.config.stages[0]?.key;
-    const choice = await chooseExecutorFor(
-        by.userId,
-        now,
-        firstStage === undefined
-            ? undefined
-            : stageRunnersOf(board.config, firstStage),
-        firstStage === undefined
-            ? undefined
-            : { boardId: board.id, stageKey: firstStage }
+    const context = await executorContextFor(by.userId, board.id, now);
+    const stages = cycleStageKeys(board.config, input.options.until).map(
+        (key) => ({
+            key,
+            runners: stageRunnersOf(board.config, key)?.runners ?? [],
+        })
     );
-    if (!choice.ok) {
-        return choice.refusal === "stage_not_served"
-            ? refuse("RUN_NO_CREDENTIAL_FOR_STAGE", HTTP_STATUS.CONFLICT)
-            : refuse(
-                  "RUN_EXECUTOR_UNAVAILABLE",
-                  HTTP_STATUS.SERVICE_UNAVAILABLE
-              );
+    const requested = input.options.requestedExecutor;
+    const plan = planCycleExecutors({
+        stages,
+        requested,
+        hasCloudTask: (key) => context.cloudStages.has(key),
+    });
+    const choiceServes =
+        requested === "local"
+            ? context.hasOnlineRunner
+            : plan.some((entry) => entry.executor === "cloud");
+    if (requested !== "auto" && !choiceServes && !isEmulated()) {
+        return refuse("RUN_EXECUTOR_CHOICE_UNAVAILABLE", HTTP_STATUS.CONFLICT);
     }
+    const firstStage = stages[0];
+    const choice = chooseStageExecutorMode({
+        hasOnlineRunner: context.hasOnlineRunner,
+        hasCloudTask:
+            firstStage !== undefined && context.cloudStages.has(firstStage.key),
+        stageRunners: firstStage?.runners,
+        requested:
+            firstStage === undefined
+                ? "auto"
+                : plannedExecutor(plan, firstStage.key),
+    });
+    if (!choice.ok) {
+        const refusal = executorRefusal(choice.refusal);
+        return refuse(refusal.code, refusal.status);
+    }
+    const usesRunner = plan.some((entry) => entry.executor !== "cloud");
     if (
         input.options.concurrency === MIN_SLOTS_FOR_TWO &&
+        usesRunner &&
         choice.executor !== "fake" &&
-        (await onlineSlotCount(by.userId, now)) < MIN_SLOTS_FOR_TWO
+        context.onlineSlots < MIN_SLOTS_FOR_TWO
     ) {
         return refuse("CYCLE_RUNNERS_UNAVAILABLE", HTTP_STATUS.CONFLICT);
     }
-    return { ok: true, cards };
+    return { ok: true, cards, plan };
 }
 
 const newItem = (card: CardRecord): CycleItemRecord => ({
@@ -135,6 +155,7 @@ export async function createCycle(input: {
         cycle: {
             boardId: board.id,
             options: input.input.options,
+            executorPlan: checked.plan,
             items: checked.cards.map(newItem),
             startedBy: by,
         },
@@ -175,16 +196,24 @@ function advanceAll(
  */
 async function startItem(
     board: Board,
-    input: { cycleId: string; slug: string; by: RunPerson; now: Date }
+    input: {
+        cycleId: string;
+        slug: string;
+        by: RunPerson;
+        now: Date;
+        plan: CycleExecutorPlanEntry[];
+    }
 ): Promise<string | null | undefined> {
+    const stageKey = board.config.stages[0]?.key ?? "";
     try {
         const started = await triggerStage({
             board,
             slug: input.slug,
-            stageKey: board.config.stages[0]?.key ?? "",
+            stageKey,
             by: input.by,
             trigger: "cycle",
             cycleId: input.cycleId,
+            requestedExecutor: plannedExecutor(input.plan, stageKey),
             now: input.now,
         });
         if (started.ok) {
@@ -251,6 +280,7 @@ async function startItems(
             slug,
             by: advanced.cycle.startedBy,
             now,
+            plan: advanced.cycle.executorPlan,
         });
         if (code !== undefined) {
             failures.push({

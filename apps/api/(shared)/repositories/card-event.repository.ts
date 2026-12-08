@@ -126,6 +126,25 @@ class CardEventRepository extends BaseRepository<CardEventDTO> {
             .sort(byCreation);
     }
 
+    /** Person actions and answers since `since`, newest first, up to `limit`; needs the composite index on `boardId`, `type` and `createdAt`. */
+    async listPersonEventsSince(
+        boardId: string,
+        since: Date,
+        limit: number
+    ): Promise<CardEventDTO[]> {
+        const snapshot = await this.db
+            .collection(this.table)
+            .where("boardId", "==", boardId)
+            .where("type", "in", ["action", "answer"])
+            .where("createdAt", ">=", since)
+            .orderBy("createdAt", "desc")
+            .limit(limit)
+            .get();
+        return snapshot.docs.map((docSnap) =>
+            this.toDTO(docSnap.id, docSnap.data() as Record<string, unknown>)
+        );
+    }
+
     /** The events of every card of a cycle, newest first, up to `limit`. */
     async listByCycle(cycleId: string, limit: number): Promise<CardEventDTO[]> {
         const snapshot = await this.db

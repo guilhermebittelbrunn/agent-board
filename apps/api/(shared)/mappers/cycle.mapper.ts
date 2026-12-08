@@ -1,16 +1,21 @@
 import {
     CYCLE_END_REASONS,
+    CYCLE_EXECUTOR_FALLBACKS,
     CYCLE_ITEM_STATUSES,
     CYCLE_ON_FAILURE,
     CYCLE_STATUSES,
     CYCLE_UNTIL,
     type CycleEndReason,
+    type CycleExecutorFallback,
+    type CycleExecutorPlanEntry,
     type CycleItemState,
     type CycleItemStatus,
     type CycleOnFailure,
     type CycleOptions,
     type CycleStatus,
     type CycleUntil,
+    REQUESTED_EXECUTORS,
+    type RequestedExecutor,
     type RunPerson,
 } from "@repo/kanban-contract";
 import type { CycleDTO } from "@repo/sdk/src/types";
@@ -35,6 +40,8 @@ export type CycleRecord = {
     status: CycleStatus;
     endReason: CycleEndReason | null;
     options: CycleOptions;
+    /** Where each stage runs, fixed at creation; empty on cycles that predate it. */
+    executorPlan: CycleExecutorPlanEntry[];
     items: CycleItemRecord[];
     startedBy: RunPerson;
     stoppedBy: RunPerson | null;
@@ -52,6 +59,7 @@ const PERSISTED_KEYS = [
     "status",
     "endReason",
     "options",
+    "executorPlan",
     "items",
     "startedBy",
     "stoppedBy",
@@ -90,7 +98,39 @@ function toOptions(value: unknown): CycleOptions {
             options.onFailure,
             "skip"
         ),
+        requestedExecutor: oneOf<RequestedExecutor>(
+            REQUESTED_EXECUTORS,
+            options.requestedExecutor,
+            "auto"
+        ),
     };
+}
+
+function toExecutorPlan(value: unknown): CycleExecutorPlanEntry[] {
+    if (!Array.isArray(value)) {
+        return [];
+    }
+    return value.flatMap((raw) => {
+        const entry = asRecord(raw);
+        const stageKey = textOrNull(entry.stageKey);
+        if (
+            stageKey === null ||
+            !REQUESTED_EXECUTORS.includes(entry.executor as RequestedExecutor)
+        ) {
+            return [];
+        }
+        return [
+            {
+                stageKey,
+                executor: entry.executor as RequestedExecutor,
+                fallback: CYCLE_EXECUTOR_FALLBACKS.includes(
+                    entry.fallback as CycleExecutorFallback
+                )
+                    ? (entry.fallback as CycleExecutorFallback)
+                    : null,
+            },
+        ];
+    });
 }
 
 function toItem(value: unknown): CycleItemRecord | null {
@@ -138,6 +178,7 @@ class CycleMapper extends Mapper<CycleFirestoreRow, CycleRecord> {
                 ? (record.endReason as CycleEndReason)
                 : null,
             options: toOptions(record.options),
+            executorPlan: toExecutorPlan(record.executorPlan),
             items: Array.isArray(record.items)
                 ? record.items
                       .map(toItem)
@@ -181,6 +222,7 @@ export function toCycleDTO(cycle: CycleRecord): CycleDTO {
         status: cycle.status,
         endReason: cycle.endReason,
         options: cycle.options,
+        executorPlan: cycle.executorPlan,
         items: cycle.items.map(({ cardId: _cardId, ...item }) => item),
         startedByLogin: cycle.startedBy.login,
         stoppedByLogin: cycle.stoppedBy?.login ?? null,

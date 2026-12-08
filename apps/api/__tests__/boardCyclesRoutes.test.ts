@@ -8,7 +8,7 @@ import {
 } from "@repo/kanban-contract";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import type { NextRequest } from "next/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SAMPLE_BOARD_CONFIGS } from "@/(shared)/lib/github/github-sample-repositories";
 import type {
     CycleItemRecord,
@@ -32,8 +32,7 @@ const {
     triggerMock,
     pumpBoardMock,
     stopRunMock,
-    executorChoiceMock,
-    runnersMock,
+    contextMock,
     notifyCycleFinishedMock,
 } = vi.hoisted(() => ({
     access: { role: "operator" as string },
@@ -42,8 +41,7 @@ const {
     triggerMock: vi.fn(),
     pumpBoardMock: vi.fn(),
     stopRunMock: vi.fn(),
-    executorChoiceMock: vi.fn(),
-    runnersMock: vi.fn(),
+    contextMock: vi.fn(),
     notifyCycleFinishedMock: vi.fn(),
 }));
 
@@ -104,14 +102,20 @@ vi.mock("@/(shared)/lib/orchestrator/orchestrator", () => ({
 }));
 
 vi.mock("@/(shared)/lib/orchestrator/executor-choice", () => ({
-    chooseExecutorFor: (...args: unknown[]) => executorChoiceMock(...args),
+    executorContextFor: (...args: unknown[]) => contextMock(...args),
 }));
 
-vi.mock("@/(shared)/repositories/runner.repository", () => ({
-    runnerRepository: {
-        listByUser: (...args: unknown[]) => runnersMock(...args),
-    },
-}));
+type Context = {
+    hasOnlineRunner: boolean;
+    onlineSlots: number;
+    cloudStages: Set<string>;
+};
+const contextOf = (overrides: Partial<Context> = {}): Context => ({
+    hasOnlineRunner: true,
+    onlineSlots: 1,
+    cloudStages: new Set(),
+    ...overrides,
+});
 
 vi.mock("@/(shared)/repositories/card.repository", () => ({
     cardRepository: new Proxy(
@@ -338,6 +342,10 @@ const create = (slugs: string[], overrides: Record<string, unknown> = {}) =>
         boardParams
     );
 
+afterEach(() => {
+    vi.unstubAllEnvs();
+});
+
 beforeEach(() => {
     access.role = "operator";
     cycles.clear();
@@ -355,10 +363,15 @@ beforeEach(() => {
     pumpBoardMock.mockResolvedValue(undefined);
     stopRunMock.mockReset();
     stopRunMock.mockResolvedValue({ ok: true });
-    executorChoiceMock.mockReset();
-    executorChoiceMock.mockResolvedValue({ ok: true, executor: "local" });
-    runnersMock.mockReset();
-    runnersMock.mockResolvedValue([]);
+    contextMock.mockReset();
+    contextMock.mockResolvedValue(contextOf());
+    for (const variable of [
+        "FIRESTORE_EMULATOR_HOST",
+        "FIREBASE_AUTH_EMULATOR_HOST",
+        "NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_HOST",
+    ]) {
+        vi.stubEnv(variable, "");
+    }
     notifyCycleFinishedMock.mockReset();
 });
 
@@ -506,19 +519,8 @@ describe("POST /boards/:id/cycles", () => {
         });
     });
 
-    it("answers with the executor refusals of a trigger", async () => {
-        executorChoiceMock.mockResolvedValueOnce({
-            ok: false,
-            refusal: "stage_not_served",
-        });
-        expect(await errorOf(await create(["alpha"]))).toEqual({
-            status: HTTP_STATUS.CONFLICT,
-            code: "RUN_NO_CREDENTIAL_FOR_STAGE",
-        });
-        executorChoiceMock.mockResolvedValueOnce({
-            ok: false,
-            refusal: "no_executor",
-        });
+    it("answers 503 when the person has no runner and the plan is automatic", async () => {
+        contextMock.mockResolvedValue(contextOf({ hasOnlineRunner: false }));
         expect(await errorOf(await create(["alpha"]))).toEqual({
             status: HTTP_STATUS.SERVICE_UNAVAILABLE,
             code: "RUN_EXECUTOR_UNAVAILABLE",
@@ -526,14 +528,7 @@ describe("POST /boards/:id/cycles", () => {
     });
 
     it("asks for two online runner slots to run two specs at once", async () => {
-        runnersMock.mockResolvedValue([
-            {
-                lastSeenAt: new Date().toISOString(),
-                deletedAt: null,
-                health: null,
-                slots: 1,
-            },
-        ]);
+        contextMock.mockResolvedValue(contextOf({ onlineSlots: 1 }));
         expect(
             await errorOf(await create(["alpha", "beta"], { concurrency: 2 }))
         ).toEqual({
@@ -543,25 +538,81 @@ describe("POST /boards/:id/cycles", () => {
     });
 
     it("accepts two specs at once on one online runner with two slots", async () => {
-        runnersMock.mockResolvedValue([
-            {
-                lastSeenAt: new Date().toISOString(),
-                deletedAt: null,
-                health: null,
-                slots: 2,
-            },
-        ]);
+        contextMock.mockResolvedValue(contextOf({ onlineSlots: 2 }));
         const response = await create(["alpha", "beta"], { concurrency: 2 });
 
         expect(response.status).toBe(HTTP_STATUS.CREATED);
     });
 
     it("lets the test executor run two at once without runners", async () => {
-        executorChoiceMock.mockResolvedValue({ ok: true, executor: "fake" });
+        vi.stubEnv("FIRESTORE_EMULATOR_HOST", "127.0.0.1:8080");
+        contextMock.mockResolvedValue(
+            contextOf({ hasOnlineRunner: false, onlineSlots: 0 })
+        );
         const response = await create(["alpha", "beta"], { concurrency: 2 });
 
         expect(response.status).toBe(HTTP_STATUS.CREATED);
         expect(triggerMock).toHaveBeenCalledTimes(2);
+    });
+
+    it("stores the plan and hands it to the first trigger of each item", async () => {
+        const allCloud = new Set(board.config.stages.map((stage) => stage.key));
+        contextMock.mockResolvedValue(contextOf({ cloudStages: allCloud }));
+        const response = await create(["alpha"], {
+            requestedExecutor: "cloud",
+        });
+        const { data } = (await response.json()) as {
+            data: {
+                options: { requestedExecutor: string };
+                executorPlan: { stageKey: string; executor: string }[];
+            };
+        };
+
+        expect(data.options.requestedExecutor).toBe("cloud");
+        expect(data.executorPlan.length).toBeGreaterThan(0);
+        expect(
+            data.executorPlan.every((entry) => entry.executor === "cloud")
+        ).toBe(true);
+        expect(triggerMock).toHaveBeenCalledWith(
+            expect.objectContaining({ requestedExecutor: "cloud" })
+        );
+    });
+
+    it("refuses the cloud when no stage of the cycle has a task, and local without a runner", async () => {
+        expect(
+            await errorOf(
+                await create(["alpha"], { requestedExecutor: "cloud" })
+            )
+        ).toEqual({
+            status: HTTP_STATUS.CONFLICT,
+            code: "RUN_EXECUTOR_CHOICE_UNAVAILABLE",
+        });
+        contextMock.mockResolvedValue(contextOf({ hasOnlineRunner: false }));
+        expect(
+            await errorOf(
+                await create(["alpha"], { requestedExecutor: "local" })
+            )
+        ).toEqual({
+            status: HTTP_STATUS.CONFLICT,
+            code: "RUN_EXECUTOR_CHOICE_UNAVAILABLE",
+        });
+    });
+
+    it("asks no runner slots for two specs when the whole plan runs in the cloud", async () => {
+        const allCloud = new Set(board.config.stages.map((stage) => stage.key));
+        contextMock.mockResolvedValue(
+            contextOf({
+                hasOnlineRunner: false,
+                onlineSlots: 0,
+                cloudStages: allCloud,
+            })
+        );
+        const response = await create(["alpha", "beta"], {
+            concurrency: 2,
+            requestedExecutor: "cloud",
+        });
+
+        expect(response.status).toBe(HTTP_STATUS.CREATED);
     });
 
     it("refuses a viewer before reading anything", async () => {

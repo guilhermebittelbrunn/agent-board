@@ -68,6 +68,11 @@ export const COMMON_ROUTES = (
                     .newCycle,
                 url: buildPath(`/boards/${encodeURIComponent(id)}/cycles/new`),
             }),
+            metrics: (id: string) => ({
+                label: dictionary?.apps.app.pages.common.routes.platform.boards
+                    .metrics,
+                url: buildPath(`/boards/${encodeURIComponent(id)}/metrics`),
+            }),
             discoveries: (id: string) => ({
                 label: dictionary?.apps.app.pages.common.routes.platform.boards
                     .discoveries,

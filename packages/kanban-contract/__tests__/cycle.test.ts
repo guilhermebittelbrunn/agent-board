@@ -47,6 +47,7 @@ const options = (overrides: Partial<CycleOptions> = {}): CycleOptions => ({
     until: "pull_request",
     concurrency: 1,
     onFailure: "skip",
+    requestedExecutor: "auto",
     ...overrides,
 });
 
@@ -106,6 +107,23 @@ describe("createCycleInputSchema", () => {
                 }).success
             ).toBe(false);
         }
+    });
+});
+
+describe("cycleOptionsSchema requested executor", () => {
+    it("defaults to auto and refuses a value outside the list", () => {
+        const { requestedExecutor: _omitted, ...rest } = options();
+        const parsed = createCycleInputSchema.parse({
+            slugs: ["a"],
+            options: rest,
+        });
+        expect(parsed.options.requestedExecutor).toBe("auto");
+        expect(
+            createCycleInputSchema.safeParse({
+                slugs: ["a"],
+                options: { ...rest, requestedExecutor: "gpu" },
+            }).success
+        ).toBe(false);
     });
 });
 

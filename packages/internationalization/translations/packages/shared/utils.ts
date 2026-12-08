@@ -180,6 +180,8 @@ export const sharedUtilsTranslations = {
             RUN_NOT_FOUND: "Execução não encontrada neste card.",
             RUN_EXECUTOR_UNAVAILABLE:
                 "Nenhum runner seu está online e pronto. Inicie o runner ou veja em Minhas credenciais o que falta, e tente de novo.",
+            RUN_EXECUTOR_CHOICE_UNAVAILABLE:
+                "O executor escolhido não está disponível para esta etapa agora. Escolha outra opção.",
             RUN_NO_CREDENTIAL_FOR_STAGE:
                 "Nenhuma credencial sua serve a esta etapa. Veja Minhas credenciais.",
             CREDENTIALS_ENCRYPTION_NOT_CONFIGURED:
@@ -242,6 +244,8 @@ export const sharedUtilsTranslations = {
                 "A navegação expirou. Recarregue a lista.",
             PAGINATION_INDEX_MISSING:
                 "A listagem está indisponível no momento. Tente de novo em instantes.",
+            FLOW_METRICS_INDEX_MISSING:
+                "Os números estão indisponíveis no momento. Tente de novo em instantes.",
             NOTIFICATION_NOT_FOUND: "Notificação não encontrada.",
             NOTIFICATIONS_INDEX_MISSING:
                 "As notificações estão indisponíveis no momento. Tente de novo em instantes.",

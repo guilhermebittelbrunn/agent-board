@@ -1,5 +1,6 @@
 import type {
     CycleEndReason,
+    CycleExecutorPlanEntry,
     CycleItemStatus,
     CycleOptions,
     CycleStatus,
@@ -27,6 +28,8 @@ export type CycleDTO = {
     status: CycleStatus;
     endReason: CycleEndReason | null;
     options: CycleOptionsDTO;
+    /** Where each stage runs, fixed when the cycle was created; empty on cycles that predate it. */
+    executorPlan: CycleExecutorPlanEntry[];
     /** In the order they run. */
     items: CycleItemDTO[];
     startedByLogin: string;

@@ -72,6 +72,7 @@ const body = {
         until: "pull_request" as const,
         concurrency: 1 as const,
         onFailure: "skip" as const,
+        requestedExecutor: "auto" as const,
     },
 };
 

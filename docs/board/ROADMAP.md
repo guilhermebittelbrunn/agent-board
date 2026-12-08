@@ -78,7 +78,7 @@ mostra custo; o consumo dessas três, medido no uso da conta do Claude, é o que
 | [`cycle-runs`](../features/cycle-runs/spec.md) | Várias specs da Análise à PR sem parar, com as decisões registradas para revisar depois |
 | [`cycle-controls`](../features/cycle-controls/spec.md) | Pausar e retomar o ciclo, concordar ou mudar cada decisão, infra na tela do ciclo e aviso de spec dependente |
 | [`cloud-routines-runner`](../features/cloud-routines-runner/spec.md) | Etapas em tarefas agendadas do Claude Code, com gatilho por API |
-| [`stage-executor-choice`](../../specs/features/stage-executor-choice.md) | Quem dispara uma etapa, um ciclo ou uma descoberta escolhe onde o trabalho roda: automático, runner local ou nuvem, sem desligar os runners |
+| [`stage-executor-choice`](../features/stage-executor-choice/spec.md) | Quem dispara uma etapa, um ciclo ou uma descoberta escolhe onde o trabalho roda: automático, runner local ou nuvem, sem desligar os runners |
 
 **G3:** uma feature sai de Tarefas e chega em Aguardando PR com o notebook fechado.
 
@@ -88,7 +88,7 @@ mostra custo; o consumo dessas três, medido no uso da conta do Claude, é o que
 |------|---------|
 | [`spec-discovery`](../features/spec-discovery/spec.md) | Propostas de spec com evidência, triadas no board |
 | [`cycle-schedule`](../../specs/features/cycle-schedule.md) | O ciclo começa sozinho em horário definido (substitui `schedules-and-budgets`, que saiu com custos e orçamento) |
-| [`flow-metrics`](../../specs/features/flow-metrics.md) | Números do fluxo por período, para registrar a prova de cada gate |
+| [`flow-metrics`](../features/flow-metrics/spec.md) | Números do fluxo por período, para registrar a prova de cada gate |
 | [`clickup-import`](../../specs/features/clickup-import.md) *(rejeitada)* | Tarefas do ClickUp como cards; rejeitada em 2026-12-04 |
 
 **G4:** uma semana em que o backlog anda sem você arrastar card. Perguntas no card continuam valendo: o

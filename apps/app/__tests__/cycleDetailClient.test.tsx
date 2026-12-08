@@ -89,7 +89,13 @@ const cycle = (overrides: Partial<CycleDTO>): CycleDTO => ({
     boardId: BOARD_ID,
     status: "running",
     endReason: null,
-    options: { until: "pull_request", concurrency: 1, onFailure: "skip" },
+    options: {
+        until: "pull_request",
+        concurrency: 1,
+        onFailure: "skip",
+        requestedExecutor: "auto",
+    },
+    executorPlan: [],
     items: [
         {
             slug: "alpha",
@@ -169,6 +175,41 @@ describe("tela do ciclo", () => {
 
         expect(screen.queryByText("Nome da coleção no singular")).toBeNull();
         expect(screen.getByText("Rótulo do botão em português")).toBeTruthy();
+    });
+
+    it("mostra a escolha do ciclo, sem lista de etapas quando é Automático", () => {
+        render(<CycleDetailClient />);
+
+        expect(screen.getByText("Onde roda: Automático")).toBeTruthy();
+        expect(screen.queryByText("Onde cada etapa roda")).toBeNull();
+    });
+
+    it("mostra a escolha e o plano por etapa, com o motivo de cada queda", () => {
+        state.detail = detailOf({
+            options: {
+                until: "pull_request",
+                concurrency: 1,
+                onFailure: "skip",
+                requestedExecutor: "cloud",
+            },
+            executorPlan: [
+                { stageKey: "analyze", executor: "cloud", fallback: null },
+                {
+                    stageKey: "develop",
+                    executor: "auto",
+                    fallback: "no_cloud_task",
+                },
+            ],
+        });
+        render(<CycleDetailClient />);
+
+        expect(screen.getByText("Onde roda: Nuvem")).toBeTruthy();
+        expect(screen.getByText("Onde cada etapa roda")).toBeTruthy();
+        expect(
+            screen.getByText(
+                "você não tem tarefa agendada para esta etapa: roda em Automático"
+            )
+        ).toBeTruthy();
     });
 
     it("para o ciclo pelo diálogo de confirmação", async () => {

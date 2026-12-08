@@ -7,6 +7,7 @@ import {
     effectiveLimits,
     findPullRequestStage,
     isUnfixableChecksRun,
+    type RequestedExecutor,
     type RunEndReason,
     type RunPerson,
     type RunTrigger,
@@ -51,7 +52,11 @@ import {
     toStageDispatch,
 } from "./decide";
 import { getStageExecutor } from "./executor";
-import { chooseExecutorFor, executorsForRuns } from "./executor-choice";
+import {
+    chooseExecutorFor,
+    executorsForRuns,
+    ownersWaitingForSlot,
+} from "./executor-choice";
 import { FAKE_DISCOVERY_PROPOSALS, isFakeDiscoveryDue } from "./fake-discovery";
 import { stageRetryText, usageLimitWaitText } from "./retry-events";
 
@@ -86,6 +91,8 @@ export async function triggerStage(input: {
     by: RunPerson;
     trigger?: RunTrigger;
     cycleId?: string;
+    feedback?: string | null;
+    requestedExecutor?: RequestedExecutor;
     now?: Date;
 }): Promise<TriggerResult> {
     const now = input.now ?? new Date();
@@ -99,7 +106,14 @@ export async function triggerStage(input: {
                 now,
                 trigger: input.trigger,
                 cycleId: input.cycleId,
-            })
+                requestedExecutor: input.requestedExecutor,
+            }),
+        input.feedback
+            ? {
+                  markdown: input.feedback,
+                  author: { kind: "person", ...input.by },
+              }
+            : null
     );
     if (!queued.ok) {
         return queued;
@@ -509,11 +523,19 @@ export async function resumeAfterAnswer(input: {
     ) {
         return;
     }
+    const asked =
+        card.lastRun === null
+            ? null
+            : await runRepository.findById(card.lastRun.id);
+    const requested =
+        asked !== null && asked.triggeredBy.userId === input.by.userId
+            ? asked.requestedExecutor
+            : "auto";
     const choice = await chooseExecutorFor(
         input.by.userId,
         input.now,
         stageRunnersOf(input.board.config, card.stageKey),
-        { boardId: input.board.id, stageKey: card.stageKey }
+        { boardId: input.board.id, stageKey: card.stageKey, requested }
     );
     if (!choice.ok) {
         return;
@@ -525,21 +547,32 @@ export async function resumeAfterAnswer(input: {
         by: input.by,
         trigger: "answer",
         now: input.now,
+        requestedExecutor: requested,
     });
 }
 
-const REFUSAL_END_REASON: Record<StageExecutorRefusal, RunEndReason> = {
+const REFUSAL_END_REASON: Record<
+    Exclude<StageExecutorRefusal, "choice_unavailable">,
+    RunEndReason
+> = {
     stage_not_served: "no_credential",
     runner_outdated: "runner_outdated",
     no_executor: "no_runner",
 };
 
 function endReasonOfRefusal(
-    choice: StageExecutorChoice | undefined
+    choice: StageExecutorChoice | undefined,
+    run: Pick<RunRecord, "requestedExecutor">
 ): RunEndReason {
-    return choice && !choice.ok
-        ? REFUSAL_END_REASON[choice.refusal]
-        : "no_runner";
+    if (!choice || choice.ok) {
+        return "no_runner";
+    }
+    if (choice.refusal === "choice_unavailable") {
+        return run.requestedExecutor === "cloud"
+            ? "no_credential"
+            : "no_runner";
+    }
+    return REFUSAL_END_REASON[choice.refusal];
 }
 
 /**
@@ -585,7 +618,7 @@ export async function pumpBoard(board: Board, now: Date): Promise<void> {
         const executor =
             run.executor === null ? null : getStageExecutor(run.executor);
         if (executor === null) {
-            const endReason = endReasonOfRefusal(choices.get(run.id));
+            const endReason = endReasonOfRefusal(choices.get(run.id), run);
             logEvent("orchestrator", endReason, {
                 boardId: board.id,
                 runId: run.id,
@@ -737,8 +770,12 @@ async function endRunsWithoutRunner(
     closed: Set<string>,
     now: Date
 ): Promise<void> {
+    const late = findUnclaimed(runs, now);
+    const busy = await ownersWaitingForSlot(late, now);
     const orphaned = [
-        ...findUnclaimed(runs, now).map((run) => ({
+        ...findUnclaimed(late, now, (run) =>
+            busy.has(`${run.triggeredBy.userId}:${run.kind}`)
+        ).map((run) => ({
             run,
             endReason: "no_runner" as const,
         })),

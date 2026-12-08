@@ -10,6 +10,7 @@ import {
     decideTrigger,
     findExpired,
     lastRunOf,
+    nextRequestedExecutor,
     pickPromotions,
     planCompletion,
     planTrigger,
@@ -88,6 +89,7 @@ const run = (overrides: Partial<RunRecord> = {}): RunRecord => ({
     trigger: "drag",
     triggeredBy: OCTO,
     cycleId: null,
+    requestedExecutor: "auto",
     executor: null,
     status: "queued",
     active: true,
@@ -517,7 +519,12 @@ describe("cycles in the trigger and the completion", () => {
         until: "testing" | "pull_request" = "pull_request"
     ) => ({
         status,
-        options: { until, concurrency: 1 as const, onFailure: "skip" as const },
+        options: {
+            until,
+            concurrency: 1 as const,
+            onFailure: "skip" as const,
+            requestedExecutor: "auto" as const,
+        },
     });
     const completeIn = (
         outcome: Parameters<typeof planCompletion>[0]["outcome"],
@@ -840,6 +847,54 @@ describe("planCompletion inside a paused cycle", () => {
     });
 });
 
+describe("requested executor of the runs", () => {
+    it("stores the request on the run, automatic by default", () => {
+        const input = { stageKey: "analyze", config, by: OCTO, now: NOW };
+
+        expect(planTrigger(card(), input)).toMatchObject({
+            run: { requestedExecutor: "auto" },
+        });
+        expect(
+            planTrigger(card(), { ...input, requestedExecutor: "cloud" })
+        ).toMatchObject({ run: { requestedExecutor: "cloud" } });
+    });
+
+    it.each([
+        ["retry", "cloud"],
+        ["usage_limit", "cloud"],
+        ["transition", "auto"],
+        ["pr_comment", "auto"],
+    ] as const)(
+        "outside a cycle a %s run asks for %s after a cloud run",
+        (trigger, expected) => {
+            expect(
+                nextRequestedExecutor({
+                    trigger,
+                    stageKey: "analyze",
+                    previous: "cloud",
+                    cyclePlan: null,
+                })
+            ).toBe(expected);
+        }
+    );
+
+    it("inside a cycle follows the plan of the stage, and automatic for a stage outside it", () => {
+        const cyclePlan = [
+            { stageKey: "analyze", executor: "cloud" as const, fallback: null },
+        ];
+        const next = (stageKey: string) =>
+            nextRequestedExecutor({
+                trigger: "transition",
+                stageKey,
+                previous: "local",
+                cyclePlan,
+            });
+
+        expect(next("analyze")).toBe("cloud");
+        expect(next("review")).toBe("auto");
+    });
+});
+
 describe("lastRunOf", () => {
     it("keeps the stage report on the card, cut at the limit", () => {
         const close = {
@@ -998,6 +1053,27 @@ describe("findExpired and deadlineFor", () => {
     });
 });
 
+describe("toStageDispatch discovery id", () => {
+    it("carries the discovery id of a discovery run", () => {
+        const dispatch = toStageDispatch(
+            run({ kind: "discovery", discoveryId: "d1", cardId: "" }),
+            {
+                config,
+                repository: {
+                    installationId: 1,
+                    owner: "o",
+                    name: "n",
+                    fullName: "o/n",
+                    defaultBranch: "main",
+                    private: false,
+                },
+            }
+        );
+
+        expect(dispatch.discoveryId).toBe("d1");
+    });
+});
+
 describe("toStageDispatch", () => {
     it("sends only the expected fields", () => {
         expect(
@@ -1031,6 +1107,7 @@ describe("toStageDispatch", () => {
                 "triggeredBy",
                 "cycleId",
                 "kind",
+                "discoveryId",
                 "baseBranch",
             ].sort()
         );
@@ -1474,6 +1551,7 @@ describe("retries that depend on the cycle and on the run's command", () => {
                     until: "pull_request",
                     concurrency: 1,
                     onFailure: "skip",
+                    requestedExecutor: "auto",
                 },
             },
         });

@@ -6,16 +6,20 @@ import {
     type CardPullRequest,
     type CardRunPhase,
     type CardState,
+    type CycleExecutorPlanEntry,
     type CycleItemResult,
     canRetryStage,
     canRunPrComment,
     cycleHoldStageKey,
     cycleItemResult,
     findStageConfig,
+    inheritedExecutor,
     isAwaitingApproval,
     isCycleDriving,
     isRetryableFailure,
+    plannedExecutor,
     pruneCommentRuns,
+    type RequestedExecutor,
     type RunEndReason,
     type RunPerson,
     type RunTrigger,
@@ -126,6 +130,7 @@ export function newRunFor(input: {
     trigger: RunTrigger;
     by: RunPerson;
     cycleId: string | null;
+    requestedExecutor: RequestedExecutor;
     command?: string;
 }): NewRun {
     const { card, stage } = input;
@@ -145,7 +150,20 @@ export function newRunFor(input: {
         trigger: input.trigger,
         triggeredBy: input.by,
         cycleId: input.cycleId,
+        requestedExecutor: input.requestedExecutor,
     };
+}
+
+/** The executor the run that follows a result asks for: the cycle's plan inside a cycle, the inheritance rule outside it. */
+export function nextRequestedExecutor(input: {
+    trigger: NonNullable<CompletionPlan["next"]>["trigger"];
+    stageKey: string;
+    previous: RequestedExecutor;
+    cyclePlan: readonly CycleExecutorPlanEntry[] | null;
+}): RequestedExecutor {
+    return input.cyclePlan === null
+        ? inheritedExecutor(input.trigger, input.previous)
+        : plannedExecutor(input.cyclePlan, input.stageKey);
 }
 
 export type TriggerPlan =
@@ -166,6 +184,7 @@ export function planTrigger(
         now: Date;
         trigger?: RunTrigger;
         cycleId?: string;
+        requestedExecutor?: RequestedExecutor;
     }
 ): TriggerPlan {
     if (card === null) {
@@ -201,6 +220,7 @@ export function planTrigger(
             by: input.by,
             cycleId,
             command: prRun?.command,
+            requestedExecutor: input.requestedExecutor ?? "auto",
         }),
         card: {
             lane: decision.stage.key === SPEC_STAGE_KEY ? "drafts" : "stage",
@@ -886,6 +906,7 @@ export function toStageDispatch(
         },
         triggeredBy: run.triggeredBy,
         cycleId: run.cycleId,
+        discoveryId: run.discoveryId,
         baseBranch: board.config.baseBranch,
     };
 }

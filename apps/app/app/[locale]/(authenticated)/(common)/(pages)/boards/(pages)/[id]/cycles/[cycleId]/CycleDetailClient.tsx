@@ -156,6 +156,7 @@ export function CycleDetailClient({ embedded }: CycleDetailClientProps = {}) {
                 <CycleSummary
                     boardsDictionary={boardsDictionary}
                     canControl={canTrigger}
+                    config={board.config}
                     counters={cycleCounters(
                         detail.cycle,
                         detail.cards,
