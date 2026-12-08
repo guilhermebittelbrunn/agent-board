@@ -1,4 +1,8 @@
-import { isDiscardedOrDiscarding } from "@repo/kanban-contract";
+import {
+    type BoardConfig,
+    isDiscardedOrDiscarding,
+    stageOrderRefusal,
+} from "@repo/kanban-contract";
 import type { MoveCardRequest } from "@repo/sdk/src/types";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import type { CardRecord } from "@/(shared)/mappers/card.mapper";
@@ -10,12 +14,14 @@ export type CardMoveDecision =
 /**
  * Whether a person may take this card to Tasks or Done. Entering a stage column triggers
  * the stage instead, a card with a live run stays where it is until the run ends, and a
- * spec draft leaves Drafts only when its spec is approved.
+ * spec draft leaves Drafts only when its spec is approved. When the board follows the
+ * stage order, Done comes from Tasks or from the last stage.
  */
 export function decideCardMove(
     card: Pick<CardRecord, "lane" | "ready" | "activeRunId"> &
-        Partial<Pick<CardRecord, "discard">>,
-    target: MoveCardRequest
+        Partial<Pick<CardRecord, "discard" | "stageKey" | "lastRun">>,
+    target: MoveCardRequest,
+    config: Pick<BoardConfig, "stages"> & Partial<Pick<BoardConfig, "flow">>
 ): CardMoveDecision {
     if (
         isDiscardedOrDiscarding({
@@ -47,6 +53,22 @@ export function decideCardMove(
         return {
             ok: false,
             code: "CARD_NOT_READY",
+            status: HTTP_STATUS.CONFLICT,
+        };
+    }
+    const refusal = stageOrderRefusal(
+        {
+            lane: card.lane,
+            stageKey: card.stageKey ?? null,
+            lastRun: card.lastRun ?? null,
+        },
+        target,
+        config
+    );
+    if (refusal !== null) {
+        return {
+            ok: false,
+            code: refusal.code,
             status: HTTP_STATUS.CONFLICT,
         };
     }
