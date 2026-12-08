@@ -51,10 +51,15 @@ function ColumnSubtitle({
 }) {
     const columnsCopy = boardsDictionary.board.columns;
     if (blockedBy !== null) {
+        const reason = fillMessage(columnsCopy.outOfOrder, {
+            column: blockedBy,
+        });
         return (
-            <span className="flex items-center gap-1 text-muted-foreground text-xs leading-snug">
+            <span className="flex min-w-0 items-center gap-1 text-muted-foreground text-xs leading-snug">
                 <LockIcon aria-hidden className="size-3 shrink-0" />
-                {fillMessage(columnsCopy.outOfOrder, { column: blockedBy })}
+                <span className="truncate" title={reason}>
+                    {reason}
+                </span>
             </span>
         );
     }
@@ -190,7 +195,7 @@ export function BoardColumn({
             {count === 0 ? (
                 <div
                     className={cn(
-                        "flex min-h-24 items-center justify-center text-balance rounded-md border border-border border-dashed px-3 py-6 text-center text-muted-foreground text-xs leading-relaxed",
+                        "flex min-h-24 items-center justify-center text-balance rounded-md border border-border border-dashed px-3 py-6 text-center text-muted-foreground text-xs leading-relaxed transition-opacity duration-150 ease-(--ease-out)",
                         blockedBy !== null && "opacity-40"
                     )}
                 >
