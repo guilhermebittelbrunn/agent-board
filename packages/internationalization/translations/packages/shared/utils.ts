@@ -118,7 +118,7 @@ export const sharedUtilsTranslations = {
             CARD_HAS_OPEN_PULL_REQUEST:
                 "Este card tem uma PR aberta. Feche a PR no GitHub antes de descartar.",
             CARD_STAGE_OUT_OF_ORDER:
-                "Este card ainda não pode ir para essa coluna. Termine a etapa atual antes de seguir; voltar para uma etapa anterior continua livre.",
+                "Este card ainda não pode ir para essa coluna: as etapas anteriores a ela precisam terminar antes. Voltar para uma etapa anterior continua livre.",
             CARD_STAGE_NOT_FOUND: "Esta coluna não existe mais no board.",
             CARD_ORDER_STALE:
                 "O quadro mudou enquanto você reordenava. Ele foi atualizado; tente de novo.",
