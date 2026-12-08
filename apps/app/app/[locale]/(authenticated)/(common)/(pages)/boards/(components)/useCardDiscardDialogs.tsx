@@ -1,6 +1,6 @@
 "use client";
 
-import type { CardReopenTarget } from "@repo/kanban-contract";
+import { type CardReopenTarget, findStageConfig } from "@repo/kanban-contract";
 import type { BoardViewDTO, CardDTO } from "@repo/sdk/src/types";
 import { type ReactNode, useState } from "react";
 import { useBoardCardCrud } from "../(hooks)/useBoardCardCrud";
@@ -41,7 +41,15 @@ export function useCardDiscardDialogs({
                 stored.discard?.pending
                     ? cardCopy.discardStarted
                     : cardCopy.discarded,
-                { title: card.title, stage: stored.stageKey ?? "" }
+                {
+                    title: card.title,
+                    stage:
+                        (board &&
+                            stored.stageKey &&
+                            findStageConfig(board.config, stored.stageKey)
+                                ?.column) ||
+                        (stored.stageKey ?? ""),
+                }
             )
         );
     };

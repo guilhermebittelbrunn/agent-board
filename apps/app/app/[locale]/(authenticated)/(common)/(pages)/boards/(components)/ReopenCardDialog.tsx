@@ -91,7 +91,8 @@ export function ReopenCardDialog({
                         noValidate
                         onSubmit={form.handleSubmit(onSubmit)}
                     >
-                        {originStage ? null : (
+                        {originStage ||
+                        card?.discard?.stageKey == null ? null : (
                             <p className="text-muted-foreground text-sm">
                                 {copy.noStage}
                             </p>
