@@ -5,9 +5,15 @@ import {
     type CycleOptions,
     type CycleState,
     createCycleInputSchema,
+    cycleDependencyWarnings,
     cycleHoldStageKey,
     cycleItemResult,
+    cycleReturnStageKey,
+    holdsCycleLock,
+    isCycleActive,
     MAX_CYCLE_SPECS,
+    MAX_DECISION_ANSWER,
+    reviewCycleDecisionInputSchema,
     stopCycleItems,
 } from "../src/cycle";
 
@@ -41,6 +47,7 @@ const options = (overrides: Partial<CycleOptions> = {}): CycleOptions => ({
     until: "pull_request",
     concurrency: 1,
     onFailure: "skip",
+    requestedExecutor: "auto",
     ...overrides,
 });
 
@@ -100,6 +107,23 @@ describe("createCycleInputSchema", () => {
                 }).success
             ).toBe(false);
         }
+    });
+});
+
+describe("cycleOptionsSchema requested executor", () => {
+    it("defaults to auto and refuses a value outside the list", () => {
+        const { requestedExecutor: _omitted, ...rest } = options();
+        const parsed = createCycleInputSchema.parse({
+            slugs: ["a"],
+            options: rest,
+        });
+        expect(parsed.options.requestedExecutor).toBe("auto");
+        expect(
+            createCycleInputSchema.safeParse({
+                slugs: ["a"],
+                options: { ...rest, requestedExecutor: "gpu" },
+            }).success
+        ).toBe(false);
     });
 });
 
@@ -263,5 +287,144 @@ describe("stopCycleItems", () => {
         expect(
             stopCycleItems(first.cycle.items, AT).map((item) => item.status)
         ).toEqual(["stopped", "skipped"]);
+    });
+});
+
+describe("paused cycle", () => {
+    const paused = (
+        slugs: string[],
+        overrides: Partial<CycleOptions> = {}
+    ) => ({
+        ...advanceCycle(cycle(slugs, overrides), null, AT).cycle,
+        status: "paused" as const,
+    });
+
+    it("records a result but starts nothing", () => {
+        const advanced = advanceCycle(
+            paused(["a", "b"]),
+            { slug: "a", result: "done" },
+            AT
+        );
+        expect(advanced.start).toEqual([]);
+        expect(advanced.ended).toBe(false);
+        expect(statuses(advanced.cycle)).toEqual(["done", "pending"]);
+    });
+
+    it("finishes when nothing is left open", () => {
+        const advanced = advanceCycle(
+            paused(["a"]),
+            { slug: "a", result: "done" },
+            AT
+        );
+        expect(advanced.ended).toBe(true);
+        expect(advanced.cycle.status).toBe("finished");
+    });
+
+    it("still stops on a failure with onFailure stop", () => {
+        const advanced = advanceCycle(
+            paused(["a", "b"], { onFailure: "stop" }),
+            { slug: "a", result: "failed" },
+            AT
+        );
+        expect(advanced.cycle.status).toBe("stopped");
+        expect(advanced.cycle.endReason).toBe("item_failed");
+        expect(statuses(advanced.cycle)).toEqual(["failed", "skipped"]);
+    });
+
+    it("counts as active and holds the lock", () => {
+        expect(isCycleActive("paused")).toBe(true);
+        expect(holdsCycleLock(paused(["a"]))).toBe(true);
+    });
+});
+
+describe("holdsCycleLock", () => {
+    it("holds while an item runs in a stopped cycle", () => {
+        const first = advanceCycle(cycle(["a"]), null, AT);
+        const stopped: CycleState = { ...first.cycle, status: "stopped" };
+        expect(holdsCycleLock(stopped)).toBe(true);
+        const settled = advanceCycle(
+            stopped,
+            { slug: "a", result: "done" },
+            AT
+        );
+        expect(holdsCycleLock(settled.cycle)).toBe(false);
+    });
+});
+
+describe("cycleReturnStageKey", () => {
+    it("picks the earliest stage in board order", () => {
+        expect(cycleReturnStageKey(withPullRequest, ["test", "analyze"])).toBe(
+            "analyze"
+        );
+    });
+
+    it("ignores unknown stages and returns null when none is known", () => {
+        expect(cycleReturnStageKey(withPullRequest, ["gone", "test"])).toBe(
+            "test"
+        );
+        expect(cycleReturnStageKey(withPullRequest, ["gone"])).toBeNull();
+    });
+});
+
+describe("cycleDependencyWarnings", () => {
+    const card = (slug: string, status: string, dependsOn: string[] = []) => ({
+        slug,
+        spec: { status, dependsOn },
+    });
+    const backlog = { doneStatus: "done" };
+
+    it("warns by reason and skips delivered, repeated and own dependencies", () => {
+        const warnings = cycleDependencyWarnings({
+            selected: ["a", "b"],
+            cards: [
+                card("a", "ready", ["b", "c", "d", "done-one", "a", "c"]),
+                card("b", "ready"),
+                card("c", "ready"),
+                card("done-one", "done"),
+            ],
+            backlog,
+        });
+        expect(warnings).toEqual([
+            { slug: "a", dependency: "b", reason: "same_cycle" },
+            { slug: "a", dependency: "c", reason: "not_delivered" },
+            { slug: "a", dependency: "d", reason: "unknown" },
+        ]);
+    });
+});
+
+describe("reviewCycleDecisionInputSchema", () => {
+    const ref = { eventId: "ev1", index: 0 };
+
+    it("accepts agree and change with an answer", () => {
+        expect(
+            reviewCycleDecisionInputSchema.safeParse({
+                verdict: "agree",
+                ...ref,
+            }).success
+        ).toBe(true);
+        expect(
+            reviewCycleDecisionInputSchema.safeParse({
+                verdict: "change",
+                ...ref,
+                answer: "Use the table.",
+            }).success
+        ).toBe(true);
+    });
+
+    it("refuses change without an answer, a blank one, and index 20", () => {
+        for (const body of [
+            { verdict: "change", ...ref },
+            { verdict: "change", ...ref, answer: "   " },
+            { verdict: "agree", eventId: "ev1", index: 20 },
+            {
+                verdict: "change",
+                ...ref,
+                answer: "x".repeat(MAX_DECISION_ANSWER + 1),
+            },
+        ]) {
+            expect(reviewCycleDecisionInputSchema.safeParse(body).success).toBe(
+                false
+            );
+        }
     });
 });

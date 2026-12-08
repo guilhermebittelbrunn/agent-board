@@ -37,6 +37,7 @@ export const runFixture = (overrides: Partial<RunRecord> = {}): RunRecord => ({
     trigger: "drag",
     triggeredBy: { userId: "u1", login: "octo" },
     cycleId: null,
+    requestedExecutor: "auto",
     executor: "local",
     status: "running",
     active: true,

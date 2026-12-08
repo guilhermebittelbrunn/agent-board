@@ -17,7 +17,9 @@ const END = "<!-- board-mode:end -->";
 // new digest here.
 const MANAGED_DIGESTS: Record<number, string> = {
     1: "601f07f8dff16e6994773e2dd749916f438dd694fa45bf8de0dc065279312351",
-    2: "fa293e3d59641b3ab32ce1f59d9e3d3093975703a1caa76b251b0761b0ce6161",
+    2: "e5dde5ca7169fb5cdf3e2c68dcc2bc2d0ee0b05549428eedef7de68e5e136a25",
+    3: "29b5da16ce07b4e66fa0361cf143e23fb81c0643460f5f561783b56b526c32da",
+    4: "2993058704266bbfa7a7965dc1085d810b371e53f0a3b5006db98b6a5c2bb5c5",
 };
 
 const read = (path: string) => readFileSync(join(ROOT, path), "utf8");

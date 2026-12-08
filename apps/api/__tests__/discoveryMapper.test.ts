@@ -134,6 +134,19 @@ describe("discoveryMapper", () => {
         expect(discovery.sources).toEqual(["code"]);
     });
 
+    it("reads a document without the executor choice as automatic and keeps a stored one", () => {
+        expect(discoveryMapper.toDTO(row()).requestedExecutor).toBe("auto");
+        expect(
+            toDiscoveryDTO(
+                discoveryMapper.toDTO(row({ requestedExecutor: "cloud" }))
+            ).requestedExecutor
+        ).toBe("cloud");
+        expect(
+            discoveryMapper.toDTO(row({ requestedExecutor: "gpu" }))
+                .requestedExecutor
+        ).toBe("auto");
+    });
+
     it("writes the proposals back with Date instants", () => {
         const discovery = discoveryMapper.toDTO(row());
         const [first, second] = proposalsDocument(discovery.proposals);

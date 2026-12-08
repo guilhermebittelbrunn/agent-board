@@ -44,6 +44,7 @@ import {
 import {
     type CardCycleLink,
     cardCycleMark,
+    pausedCycleIds,
     pendingCycleBySlug,
 } from "../../(components)/cardCycleMark";
 import { DraftCardControls } from "../../(components)/DraftCardControls";
@@ -463,9 +464,10 @@ export function BoardClient({ initialView }: { initialView: BoardViewMode }) {
         [dictionary, locale, id]
     );
     const pendingCycles = useMemo(() => pendingCycleBySlug(cycles), [cycles]);
+    const pausedCycles = useMemo(() => pausedCycleIds(cycles), [cycles]);
     const cycleLinkOf = useCallback(
         (card: CardDTO): CardCycleLink | null => {
-            const mark = cardCycleMark(card, pendingCycles);
+            const mark = cardCycleMark(card, pendingCycles, pausedCycles);
             return mark
                 ? {
                       href: COMMON_ROUTES(dictionary, locale).boards.cycle(
@@ -473,10 +475,11 @@ export function BoardClient({ initialView }: { initialView: BoardViewMode }) {
                           mark.cycleId
                       ).url,
                       pending: mark.pending,
+                      paused: mark.paused,
                   }
                 : null;
         },
-        [dictionary, locale, id, pendingCycles]
+        [dictionary, locale, id, pendingCycles, pausedCycles]
     );
     const specDrafts = useSpecDrafts({
         boardId: id,

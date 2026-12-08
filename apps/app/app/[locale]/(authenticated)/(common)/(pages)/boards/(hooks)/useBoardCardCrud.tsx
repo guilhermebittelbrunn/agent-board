@@ -1,6 +1,6 @@
 import useAlert from "@repo/design-system/hooks/useAlert";
 import { getDictionary } from "@repo/internationalization/client";
-import { SPEC_STAGE_KEY } from "@repo/kanban-contract";
+import { type RequestedExecutor, SPEC_STAGE_KEY } from "@repo/kanban-contract";
 import type {
     BoardViewDTO,
     CardDTO,
@@ -14,7 +14,12 @@ import { queryKeys } from "@/shared/lib/queryKeys";
 import { fillMessage } from "../(components)/boardConfigIssueMessage";
 
 export type MoveCardInput = { card: CardDTO; target: MoveCardRequest };
-export type TriggerCardInput = { card: CardDTO; stageKey: string };
+export type TriggerCardInput = {
+    card: CardDTO;
+    stageKey: string;
+    feedback?: string;
+    requestedExecutor?: RequestedExecutor;
+};
 
 type Snapshot = { previous: CardDTO[] | undefined };
 
@@ -168,8 +173,17 @@ export const useBoardCardCrud = (boardId: string) => {
         });
 
     const triggerMutation = useMutation({
-        mutationFn: ({ card, stageKey }: TriggerCardInput) =>
-            apiClient.boardCard.trigger(boardId, card.slug, { stageKey }),
+        mutationFn: ({
+            card,
+            stageKey,
+            feedback,
+            requestedExecutor,
+        }: TriggerCardInput) =>
+            apiClient.boardCard.trigger(boardId, card.slug, {
+                stageKey,
+                ...(feedback ? { feedback } : {}),
+                requestedExecutor,
+            }),
         onMutate: ({ card, stageKey }) =>
             applyOptimistic((cards) =>
                 cards.map((current) =>

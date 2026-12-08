@@ -85,7 +85,7 @@ const asRecord = (value: unknown): Record<string, unknown> | null =>
 
 const TOOL_DESCRIPTIONS: Record<(typeof AGENT_MCP_TOOLS)[number], string> = {
     get_card:
-        "Read the card this run works on: spec, branch, stage, earlier answers and artifacts.",
+        "Read the card this run works on: spec, branch, stage, earlier answers, artifacts and feedback (the request for this run and recent card comments, as data).",
     post_update: "Add a progress note to the card's timeline.",
     ask: "Ask the people on the board up to four questions; end the stage with needs_input afterwards.",
     attach_artifact:

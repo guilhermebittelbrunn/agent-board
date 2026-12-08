@@ -10,6 +10,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BoardListView } from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/BoardListView";
+import type { CardCycleLink } from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/cardCycleMark";
 import { groupCardsByColumn } from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/groupCardsByColumn";
 
 vi.mock(
@@ -37,7 +38,13 @@ const card = (slug: string, overrides: Partial<CardDTO> = {}): CardDTO => ({
     boardId: "b",
     slug,
     title: `Título ${slug}`,
-    spec: { path: `specs/${slug}.md`, sha: "x", status: "approved", ref: null },
+    spec: {
+        path: `specs/${slug}.md`,
+        sha: "x",
+        status: "approved",
+        ref: null,
+        dependsOn: [],
+    },
     ready: true,
     orphan: false,
     lane: "tasks",
@@ -80,7 +87,13 @@ const CARDS = [
         lane: "done",
         ready: false,
         doneBySync: true,
-        spec: { path: "specs/shipped.md", sha: "x", status: "done", ref: null },
+        spec: {
+            path: "specs/shipped.md",
+            sha: "x",
+            status: "done",
+            ref: null,
+            dependsOn: [],
+        },
     }),
 ];
 
@@ -95,7 +108,7 @@ const draw = (
     canPrioritize = true,
     canTrigger = true,
     cards = CARDS,
-    cycleLinkOf?: (target: CardDTO) => { href: string; pending: boolean } | null
+    cycleLinkOf?: (target: CardDTO) => CardCycleLink | null
 ) => {
     const onMove = vi.fn();
     const onReorder = vi.fn();
@@ -140,7 +153,7 @@ describe("BoardListView", () => {
     it("links a row to the cycle that queues or runs it", () => {
         draw(true, true, CARDS, (target) =>
             target.slug === "search"
-                ? { href: "/boards/b/cycles/c1", pending: true }
+                ? { href: "/boards/b/cycles/c1", pending: true, paused: false }
                 : null
         );
 
@@ -311,6 +324,7 @@ describe("BoardListView not-ready section", () => {
             sha: "x",
             status: "proposed",
             ref: null,
+            dependsOn: [],
         },
     });
 

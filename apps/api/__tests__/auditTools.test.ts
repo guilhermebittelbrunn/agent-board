@@ -22,6 +22,12 @@ vi.mock("@/(shared)/repositories/discovery.repository", () => ({
 vi.mock("@/(shared)/repositories/card-event.repository", () => ({
     cardEventRepository: {},
 }));
+vi.mock("@/(shared)/repositories/board-member.repository", () => ({
+    boardMemberRepository: {},
+}));
+vi.mock("@/(shared)/repositories/run.repository", () => ({
+    runRepository: {},
+}));
 vi.mock("@/(shared)/lib/github/github-client", () => ({
     getGithubClient: () => null,
 }));

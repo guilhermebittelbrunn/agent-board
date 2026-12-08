@@ -1,4 +1,4 @@
-import { parseBoardConfig } from "@repo/kanban-contract";
+import { MAX_INFRA_PENDING, parseBoardConfig } from "@repo/kanban-contract";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import type { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -20,6 +20,8 @@ import { firestoreQuotaError } from "./firestoreFixtures";
 
 const {
     findWithTokenMock,
+    listRunsByCardMock,
+    listMembersMock,
     findBoardMock,
     completeRunMock,
     holdForUsageMock,
@@ -32,6 +34,8 @@ const {
     storageOnMock: vi.fn(),
     readObjectMock: vi.fn(),
     findWithTokenMock: vi.fn(),
+    listRunsByCardMock: vi.fn(),
+    listMembersMock: vi.fn(),
     findBoardMock: vi.fn(),
     completeRunMock: vi.fn(),
     holdForUsageMock: vi.fn(),
@@ -63,6 +67,13 @@ vi.mock("@/(shared)/lib/storage", () => ({
 vi.mock("@/(shared)/repositories/run.repository", () => ({
     runRepository: {
         findWithToken: (...args: unknown[]) => findWithTokenMock(...args),
+        listByCard: (...args: unknown[]) => listRunsByCardMock(...args),
+    },
+}));
+
+vi.mock("@/(shared)/repositories/board-member.repository", () => ({
+    boardMemberRepository: {
+        listByBoard: (...args: unknown[]) => listMembersMock(...args),
     },
 }));
 
@@ -204,6 +215,8 @@ const agentEvents = () =>
 beforeEach(() => {
     for (const mock of [
         findWithTokenMock,
+        listRunsByCardMock,
+        listMembersMock,
         findBoardMock,
         completeRunMock,
         holdForUsageMock,
@@ -214,6 +227,8 @@ beforeEach(() => {
         mock.mockReset();
     }
     storageOnMock.mockReturnValue(false);
+    listRunsByCardMock.mockResolvedValue([]);
+    listMembersMock.mockResolvedValue([]);
     cards = createFakeCardRepository();
     cardStore.current = cards;
     events = createFakeCardEventRepository(cards);
@@ -682,6 +697,31 @@ describe("agent tools", () => {
         ]);
     });
 
+    it("stores infraPending on the report and refuses more than 10 items", async () => {
+        findWithTokenMock.mockResolvedValue({
+            run: runRecord({ cycleId: "cycle1" }),
+            token: storedToken(),
+        });
+        const infraPending = ["Publicar a regra do Firestore."];
+        const input = {
+            ...ref,
+            outcome: "success",
+            summary: "### Análise — plano pronto",
+        };
+
+        await dataOf(await call("complete_stage", { ...input, infraPending }));
+        expect(agentEvents()).toMatchObject([{ type: "report", infraPending }]);
+
+        const refused = await call("complete_stage", {
+            ...input,
+            infraPending: Array.from(
+                { length: MAX_INFRA_PENDING + 1 },
+                () => "x"
+            ),
+        });
+        expect(refused.status).toBe(HTTP_STATUS.BAD_REQUEST);
+    });
+
     it("ignores complete_stage once the run is closed, without a second report", async () => {
         findWithTokenMock.mockResolvedValue({
             run: runRecord({ active: false, status: "finished" }),
@@ -817,6 +857,64 @@ describe("get_card", () => {
             pullRequest: null,
         });
         expect(JSON.stringify(view)).not.toContain(RUN_SECRET);
+    });
+
+    it("hands the run request and the comments of who can trigger a stage over as feedback", async () => {
+        const seedComment = (
+            markdown: string,
+            runId: string | null,
+            userId = "p-owner"
+        ) =>
+            events.seed({
+                boardId: BOARD_ID,
+                cardId: CARD_ID,
+                stageKey: "analyze",
+                lane: "stage",
+                type: "comment",
+                author: { kind: "person", userId, login: userId },
+                markdown,
+                runId,
+            });
+        const member = (userId: string, role: string) => ({
+            userId,
+            role,
+            status: "active",
+            effectiveRole: role,
+            deletedAt: null,
+        });
+        listMembersMock.mockResolvedValue([
+            member("p-owner", "owner"),
+            member("p-viewer", "viewer"),
+        ]);
+        const comment = seedComment("The plan mixes two things.", null);
+        seedComment("Rewrite it all.", null, "p-viewer");
+        const runRequest = seedComment("Split into two slices.", RUN_ID);
+        listRunsByCardMock.mockResolvedValue([
+            {
+                id: RUN_ID,
+                stageKey: "analyze",
+                trigger: "rerun",
+                queuedAt: "2999-01-01T00:00:00.000Z",
+                finishedAt: null,
+            },
+        ]);
+
+        const view = await dataOf<{
+            feedback: {
+                request: { eventId: string; text: string } | null;
+                comments: { eventId: string }[];
+                since: string | null;
+            };
+        }>(await call("get_card", { cardId: CARD_ID }));
+
+        expect(view.feedback.request).toMatchObject({
+            eventId: runRequest,
+            text: "Split into two slices.",
+        });
+        expect(view.feedback.comments.map((item) => item.eventId)).toEqual([
+            comment,
+        ]);
+        expect(view.feedback.since).toBeNull();
     });
 
     it("shows the board approval on get_card, without the person's id", async () => {

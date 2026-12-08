@@ -26,6 +26,8 @@ const MAX_OPTION_DESCRIPTION = 500;
 const MAX_ARTIFACT_PATH = 1024;
 const COMMIT_SHA = /^[0-9a-f]{40}$/;
 export const MAX_STAGE_DECISIONS = 20;
+export const MAX_INFRA_PENDING = 10;
+export const MAX_INFRA_PENDING_TEXT = 300;
 export const MAX_DECISION_TEXT = 500;
 
 /** Where the agent took a decision from, in the order it is expected to look. */
@@ -107,6 +109,10 @@ export const completeStageInputSchema = z.object({
     outcome: z.enum(STAGE_OUTCOMES),
     summary: z.string().min(1).max(MAX_MARKDOWN),
     decisions: z.array(stageDecisionSchema).max(MAX_STAGE_DECISIONS).optional(),
+    infraPending: z
+        .array(z.string().trim().min(1).max(MAX_INFRA_PENDING_TEXT))
+        .max(MAX_INFRA_PENDING)
+        .optional(),
     checksReport: checksReportSchema.optional(),
     /** Sent by the runner when it closes the stage for the agent; tells a turn limit from other failures. */
     runnerExit: z.enum(RUNNER_EXITS).optional(),

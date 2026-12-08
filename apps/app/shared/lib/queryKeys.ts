@@ -27,6 +27,8 @@ export const queryKeys = {
             [...queryKeys.boards.all, "activity", id] as const,
         credentials: (id: string) =>
             [...queryKeys.boards.all, "credentials", id] as const,
+        executorOptions: (id: string) =>
+            [...queryKeys.boards.all, "executor-options", id] as const,
         cards: (id: string) => [...queryKeys.boards.all, "cards", id] as const,
         card: (id: string, slug: string) =>
             [...queryKeys.boards.cards(id), "detail", slug] as const,
@@ -50,6 +52,8 @@ export const queryKeys = {
             [...queryKeys.boards.cycles(id), "detail", cycleId] as const,
         backlogAudit: (id: string) =>
             [...queryKeys.boards.all, "backlogAudit", id] as const,
+        metrics: (id: string, period: number, timeZone: string) =>
+            [...queryKeys.boards.all, "metrics", id, period, timeZone] as const,
         discoveries: (id: string) =>
             [...queryKeys.boards.all, "discoveries", id] as const,
         discovery: (id: string, discoveryId: string) =>

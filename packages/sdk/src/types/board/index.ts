@@ -7,6 +7,8 @@ export * from "./cardEvent";
 export * from "./credential";
 export * from "./cycle";
 export * from "./discovery";
+export * from "./executorOptions";
 export * from "./member";
+export * from "./metrics";
 export * from "./run";
 export * from "./runner";

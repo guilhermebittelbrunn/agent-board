@@ -15,6 +15,7 @@ export const OTHER_ANSWER = "other";
 export type QuestionAnswerValue = { choice: string; text: string };
 export type CardQuestionsFormValues = { answers: QuestionAnswerValue[] };
 export type CardCommentFormValues = { markdown: string };
+export type StageFeedbackFormValues = { feedback: string };
 
 /** The recommended option comes checked; without one the person has to choose. */
 export function initialQuestionAnswers(
@@ -90,6 +91,20 @@ export function buildCardCommentSchema(dictionary: Dictionary) {
             .max(
                 MAX_MARKDOWN,
                 fillMessage(timelineCopy.commentTooLong, { max: MAX_MARKDOWN })
+            ),
+    });
+}
+
+export function buildStageFeedbackSchema(dictionary: Dictionary) {
+    const triggerCopy = dictionary.apps.app.pages.common.boards.trigger;
+
+    return z.object({
+        feedback: z
+            .string()
+            .trim()
+            .max(
+                MAX_MARKDOWN,
+                fillMessage(triggerCopy.feedbackTooLong, { max: MAX_MARKDOWN })
             ),
     });
 }

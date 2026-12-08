@@ -48,6 +48,7 @@ async function seedRun(): Promise<string> {
                     trigger: "drag",
                     triggeredBy: { userId: "p1", login: "octo" },
                     cycleId: null,
+                    requestedExecutor: "auto",
                 },
                 AT
             ),

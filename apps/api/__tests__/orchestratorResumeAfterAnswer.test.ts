@@ -2,11 +2,14 @@ import { parseBoardConfig } from "@repo/kanban-contract";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NOW } from "./runnerFixtures";
 
-const { findBySlugMock, enqueueMock, chooseMock } = vi.hoisted(() => ({
-    findBySlugMock: vi.fn(),
-    enqueueMock: vi.fn(),
-    chooseMock: vi.fn(),
-}));
+const { findBySlugMock, enqueueMock, chooseMock, findRunMock } = vi.hoisted(
+    () => ({
+        findRunMock: vi.fn(),
+        findBySlugMock: vi.fn(),
+        enqueueMock: vi.fn(),
+        chooseMock: vi.fn(),
+    })
+);
 
 vi.mock("@/(shared)/lib/board-notifications", () => ({
     notifyStageResult: vi.fn(),
@@ -42,7 +45,7 @@ vi.mock("@/(shared)/repositories/run.repository", () => ({
     runRepository: {
         enqueueOnCard: (...args: unknown[]) => enqueueMock(...args),
         listActiveByBoard: () => Promise.resolve([]),
-        findById: () => Promise.resolve(null),
+        findById: (...args: unknown[]) => findRunMock(...args),
     },
 }));
 
@@ -101,11 +104,12 @@ const waitingCard = (overrides: Record<string, unknown> = {}) => ({
     state: "waiting_input",
     activeRunId: null,
     pendingAsk: null,
+    lastRun: null,
     ...overrides,
 });
 
 beforeEach(() => {
-    for (const mock of [findBySlugMock, enqueueMock, chooseMock]) {
+    for (const mock of [findBySlugMock, enqueueMock, chooseMock, findRunMock]) {
         mock.mockReset();
     }
     enqueueMock.mockResolvedValue({
@@ -134,7 +138,11 @@ describe("resumeAfterAnswer", () => {
             "u1",
             NOW,
             expect.objectContaining({ key: "develop", runners: ["cloud"] }),
-            { boardId: expect.any(String), stageKey: "develop" }
+            {
+                boardId: expect.any(String),
+                stageKey: "develop",
+                requested: "auto",
+            }
         );
         expect(enqueueMock).not.toHaveBeenCalled();
     });
@@ -170,6 +178,36 @@ describe("resumeAfterAnswer", () => {
         );
     });
 
+    it.each([
+        ["the person who triggered the run that asked", "u1", "cloud"],
+        ["someone else", "u2", "auto"],
+    ] as const)(
+        "answers by %s with the executor it inherits",
+        async (_who, runBy, expected) => {
+            findBySlugMock.mockResolvedValue(
+                waitingCard({ lastRun: { id: "r0" } })
+            );
+            findRunMock.mockResolvedValue({
+                triggeredBy: { userId: runBy, login: runBy },
+                requestedExecutor: "cloud",
+            });
+            chooseMock.mockResolvedValue({ ok: true, executor: "fake" });
+
+            await resumeAfterAnswer({
+                board,
+                slug: "search-cards",
+                by: BY,
+                now: NOW,
+            });
+
+            expect(findRunMock).toHaveBeenCalledWith("r0");
+            expect(chooseMock.mock.calls[0]?.[3]).toMatchObject({
+                requested: expected,
+            });
+            expect(enqueueMock).toHaveBeenCalledTimes(1);
+        }
+    );
+
     it("reads the runners of a draft from specAuthoring", async () => {
         findBySlugMock.mockResolvedValue(
             waitingCard({ lane: "drafts", stageKey: "spec" })
@@ -187,7 +225,11 @@ describe("resumeAfterAnswer", () => {
             "u1",
             NOW,
             expect.objectContaining({ runners: ["local"] }),
-            { boardId: expect.any(String), stageKey: expect.any(String) }
+            {
+                boardId: expect.any(String),
+                stageKey: expect.any(String),
+                requested: "auto",
+            }
         );
     });
 

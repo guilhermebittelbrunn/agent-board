@@ -51,6 +51,23 @@ describe("recordCardAction", () => {
             type: "action",
             author: { kind: "person", userId: "u1", login: "octo" },
             action: "move",
+            requestedExecutor: null,
+        });
+    });
+
+    it("stores an explicit executor choice and nothing for automatic", async () => {
+        await recordCardAction(actor, card, "trigger", {
+            requestedExecutor: "cloud",
+        });
+        await recordCardAction(actor, card, "trigger", {
+            requestedExecutor: "auto",
+        });
+
+        expect(appendPersonActionMock.mock.calls[0]?.[0]).toMatchObject({
+            requestedExecutor: "cloud",
+        });
+        expect(appendPersonActionMock.mock.calls[1]?.[0]).toMatchObject({
+            requestedExecutor: null,
         });
     });
 

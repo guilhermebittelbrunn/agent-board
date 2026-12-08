@@ -1,6 +1,8 @@
 import { z } from "zod";
+import { MAX_STAGE_DECISIONS } from "./agentContract";
 import { type BoardConfig, findPullRequestStage } from "./boardConfig";
 import type { CardState } from "./cardState";
+import { requestedExecutorSchema } from "./requestedExecutor";
 
 export const MAX_CYCLE_SPECS = 10;
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -8,6 +10,7 @@ const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const CYCLE_STATUSES = [
     "queued",
     "running",
+    "paused",
     "finished",
     "stopped",
 ] as const;
@@ -44,6 +47,7 @@ export const cycleOptionsSchema = z.object({
     until: z.enum(CYCLE_UNTIL),
     concurrency: z.union([z.literal(1), z.literal(2)]),
     onFailure: z.enum(CYCLE_ON_FAILURE),
+    requestedExecutor: requestedExecutorSchema.default("auto"),
 });
 export type CycleOptions = z.infer<typeof cycleOptionsSchema>;
 
@@ -175,7 +179,7 @@ export function advanceCycle<Item extends CycleItemState>(
         event === null
             ? { items: cycle.items, settled: false }
             : settle(cycle.items, event, at);
-    if (cycle.status !== "running") {
+    if (!isCycleDriving(cycle.status)) {
         return {
             cycle: { ...cycle, items: settled.items },
             start: [],
@@ -202,7 +206,10 @@ export function advanceCycle<Item extends CycleItemState>(
     const running = settled.items.filter(
         (item) => item.status === "running"
     ).length;
-    let slots = Math.max(0, cycle.options.concurrency - running);
+    let slots =
+        cycle.status === "paused"
+            ? 0
+            : Math.max(0, cycle.options.concurrency - running);
     const start: string[] = [];
     const items = settled.items.map((item) => {
         if (slots === 0 || item.status !== "pending") {
@@ -242,5 +249,96 @@ export function stopCycleItems<Item extends CycleItemState>(
     );
 }
 
+/** Running or paused: the cycle holds the board, and its cards keep the cycle's rules. */
+export const isCycleDriving = (status: CycleStatus): boolean =>
+    status === "running" || status === "paused";
+
 export const isCycleActive = (status: CycleStatus): boolean =>
-    status === "queued" || status === "running";
+    status === "queued" || isCycleDriving(status);
+
+/** A cycle that ended on a failure still holds the board while an item finishes its stage. */
+export const holdsCycleLock = (
+    cycle: Pick<CycleState, "status" | "items">
+): boolean =>
+    isCycleDriving(cycle.status) ||
+    cycle.items.some((item) => item.status === "running");
+
+export const DECISION_VERDICTS = ["agree", "change"] as const;
+export type DecisionVerdict = (typeof DECISION_VERDICTS)[number];
+export const MAX_DECISION_ANSWER = 1000;
+const MAX_EVENT_ID = 128;
+
+const decisionRef = {
+    eventId: z.string().min(1).max(MAX_EVENT_ID),
+    index: z
+        .number()
+        .int()
+        .min(0)
+        .max(MAX_STAGE_DECISIONS - 1),
+};
+
+export const reviewCycleDecisionInputSchema = z.discriminatedUnion("verdict", [
+    z.object({ verdict: z.literal("agree"), ...decisionRef }),
+    z.object({
+        verdict: z.literal("change"),
+        ...decisionRef,
+        answer: z.string().trim().min(1).max(MAX_DECISION_ANSWER),
+    }),
+]);
+export type ReviewCycleDecisionInput = z.infer<
+    typeof reviewCycleDecisionInputSchema
+>;
+
+/** The earliest of the stages, in board order; the card goes back there and redoes the rest. */
+export function cycleReturnStageKey(
+    config: Pick<BoardConfig, "stages">,
+    stageKeys: readonly string[]
+): string | null {
+    const order = config.stages.map((stage) => stage.key);
+    let best: number | null = null;
+    for (const key of stageKeys) {
+        const position = order.indexOf(key);
+        if (position !== -1 && (best === null || position < best)) {
+            best = position;
+        }
+    }
+    return best === null ? null : (order[best] ?? null);
+}
+
+export type CycleDependencyWarning = {
+    slug: string;
+    dependency: string;
+    reason: "same_cycle" | "not_delivered" | "unknown";
+};
+
+/** In pick order; a dependency already delivered on the base branch warns nothing. */
+export function cycleDependencyWarnings(input: {
+    selected: readonly string[];
+    cards: readonly {
+        slug: string;
+        spec: { status: string; dependsOn: readonly string[] };
+    }[];
+    backlog: Pick<BoardConfig["backlog"], "doneStatus">;
+}): CycleDependencyWarning[] {
+    const bySlug = new Map(input.cards.map((card) => [card.slug, card]));
+    const warnings: CycleDependencyWarning[] = [];
+    for (const slug of input.selected) {
+        const dependencies = new Set(bySlug.get(slug)?.spec.dependsOn ?? []);
+        dependencies.delete(slug);
+        for (const dependency of dependencies) {
+            const target = bySlug.get(dependency);
+            if (target === undefined) {
+                warnings.push({ slug, dependency, reason: "unknown" });
+            } else if (target.spec.status !== input.backlog.doneStatus) {
+                warnings.push({
+                    slug,
+                    dependency,
+                    reason: input.selected.includes(dependency)
+                        ? "same_cycle"
+                        : "not_delivered",
+                });
+            }
+        }
+    }
+    return warnings;
+}

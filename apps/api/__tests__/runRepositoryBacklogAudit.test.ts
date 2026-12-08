@@ -34,6 +34,7 @@ const RUN: Omit<NewRun, "discoveryId" | "auditId" | "kind" | "branch"> = {
     trigger: "backlog_audit",
     triggeredBy: PERSON,
     cycleId: null,
+    requestedExecutor: "local",
 };
 
 const enqueue = () =>

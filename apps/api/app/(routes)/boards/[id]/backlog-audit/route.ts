@@ -5,7 +5,7 @@ import { startBacklogAudit } from "@/(shared)/lib/backlog-audit/backlog-audit-st
 import { getGithubClient } from "@/(shared)/lib/github/github-client";
 import { githubAppNotConfiguredResponse } from "@/(shared)/lib/github/github-errors";
 import { chooseExecutorFor } from "@/(shared)/lib/orchestrator/executor-choice";
-import { executorRefusalResponse } from "@/(shared)/lib/orchestrator/executor-refusal";
+import { executorRefusal } from "@/(shared)/lib/orchestrator/executor-refusal";
 import { pumpBoard } from "@/(shared)/lib/orchestrator/orchestrator";
 import { tickSafely } from "@/(shared)/lib/orchestrator/tick-safely";
 import { toBacklogAuditDTO } from "@/(shared)/mappers/backlog-audit.mapper";
@@ -50,7 +50,8 @@ export const POST = requireBoardApi("trigger", async (_req, ctx) => {
         ctx.board.config.specAuthoring
     );
     if (!choice.ok) {
-        return executorRefusalResponse(choice.refusal);
+        const refusal = executorRefusal(choice.refusal);
+        return errorResponse(refusal.code, refusal.status);
     }
     const latest = await backlogAuditRepository.findLatestByBoard(ctx.board.id);
     if (latest) {

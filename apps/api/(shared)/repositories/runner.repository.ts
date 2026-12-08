@@ -16,6 +16,7 @@ import type {
 import { isUsableDocumentId } from "@/(shared)/lib/pagination";
 import {
     activeUsageHold,
+    claimDeadline,
     deferForUsageHold,
     pickClaimable,
 } from "@/(shared)/lib/runner/runner-claim";
@@ -422,12 +423,17 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
                 }
                 const cardRef = await this.cardOfRun(transaction, run);
                 const { token, tokenHash } = mint(run.id);
+                const deadlineAt = claimDeadline(
+                    { ...run, deadlineAt: run.deadlineAt },
+                    now
+                );
                 transaction.update(this.runRef(run.id), {
                     runnerId: stored.id,
                     runnerName: stored.name,
                     claimedAt: now,
                     tokenHash,
-                    tokenExpiresAt: new Date(run.deadlineAt),
+                    tokenExpiresAt: deadlineAt,
+                    deadlineAt,
                     updatedAt: now,
                 });
                 transaction.update(runnerRef, {
@@ -448,6 +454,7 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
                         ...run,
                         runnerId: stored.id,
                         claimedAt: now.toISOString(),
+                        deadlineAt: deadlineAt.toISOString(),
                     },
                     token,
                 };

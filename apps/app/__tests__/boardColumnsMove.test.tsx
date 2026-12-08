@@ -38,7 +38,13 @@ const card = (slug: string, overrides: Partial<CardDTO> = {}): CardDTO => ({
     boardId: "b",
     slug,
     title: `Título ${slug}`,
-    spec: { path: `specs/${slug}.md`, sha: "x", status: "approved", ref: null },
+    spec: {
+        path: `specs/${slug}.md`,
+        sha: "x",
+        status: "approved",
+        ref: null,
+        dependsOn: [],
+    },
     ready: true,
     orphan: false,
     lane: "tasks",
@@ -89,7 +95,13 @@ const notReady = {
 const PENDING = card("pending", {
     ready: false,
     title: "Spec pendente",
-    spec: { path: "specs/pending.md", sha: "x", status: "proposed", ref: null },
+    spec: {
+        path: "specs/pending.md",
+        sha: "x",
+        status: "proposed",
+        ref: null,
+        dependsOn: [],
+    },
 });
 
 const DELIVERED_TITLE = /Entregues/;
@@ -516,6 +528,7 @@ describe("BoardColumns not-ready column", () => {
                     sha: "x",
                     status: "done",
                     ref: null,
+                    dependsOn: [],
                 },
             }),
         ]);

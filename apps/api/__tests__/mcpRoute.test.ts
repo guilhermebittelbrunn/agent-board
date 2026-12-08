@@ -53,6 +53,10 @@ vi.mock("@/(shared)/repositories/run.repository", () => ({
     },
 }));
 
+vi.mock("@/(shared)/repositories/board-member.repository", () => ({
+    boardMemberRepository: { listByBoard: vi.fn(async () => []) },
+}));
+
 vi.mock("@/(shared)/repositories/runner.repository", () => ({
     runnerRepository: { holdForUsage: vi.fn() },
 }));

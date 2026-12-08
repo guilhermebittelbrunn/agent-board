@@ -58,6 +58,7 @@ vi.mock("@/(shared)/lib/orchestrator/executor", () => ({
 vi.mock("@/(shared)/lib/orchestrator/executor-choice", () => ({
     executorsForRuns: () => Promise.resolve(new Map()),
     chooseExecutorFor: vi.fn(),
+    ownersWaitingForSlot: () => Promise.resolve(new Set()),
 }));
 
 const { tick, endRun, completeDiscoveryRun } = await import(
