@@ -1,7 +1,7 @@
 ---
 id: card-discard
 title: Descartados, a saída do fluxo que deixa o card voltar
-status: proposed
+status: in-progress
 value: alto
 effort: M
 audience: time
@@ -9,7 +9,7 @@ phase: 3
 area: [packages/kanban-contract, packages/sdk, apps/api, apps/app, packages/internationalization, kit]
 depends_on: []
 contends_on: ["packages/kanban-contract/src/boardLanes.ts", "packages/kanban-contract/src/cardState.ts", "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/BoardColumns.tsx"]
-feature: null
+feature: card-discard
 updated: 2026-12-07
 ---
 
@@ -22,8 +22,8 @@ updated: 2026-12-07
 >   na base. "Reabrir" devolve o card à etapa de onde ele saiu, com a branch e os artefatos intactos.
 > - **Por quê:** hoje um card só sai do fluxo arrastado para Concluído, que mistura desistência com entrega. No
 >   idea-lab, a ideia reprovada na Triagem fica parada na coluna esperando uma aprovação que ninguém vai dar.
-> - **Status:** `proposed` · valor alto · esforço M · time
-> - **Próximo passo:** aguardando triagem
+> - **Status:** `in-progress` · valor alto · esforço M · time
+> - **Próximo passo:** `/develop card-discard`
 
 ## Problema
 
