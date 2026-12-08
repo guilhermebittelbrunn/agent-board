@@ -46,6 +46,7 @@ export type RunDTO = {
 
 export type TriggerStageRequest = {
     stageKey: string;
+    feedback?: string;
     requestedExecutor?: RequestedExecutor;
 };
 export type TriggerStageResultDTO = { card: CardDTO; run: RunDTO };

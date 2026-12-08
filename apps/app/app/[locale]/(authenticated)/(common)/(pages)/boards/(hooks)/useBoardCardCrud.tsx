@@ -17,6 +17,7 @@ export type MoveCardInput = { card: CardDTO; target: MoveCardRequest };
 export type TriggerCardInput = {
     card: CardDTO;
     stageKey: string;
+    feedback?: string;
     requestedExecutor?: RequestedExecutor;
 };
 
@@ -156,9 +157,15 @@ export const useBoardCardCrud = (boardId: string) => {
         });
 
     const triggerMutation = useMutation({
-        mutationFn: ({ card, stageKey, requestedExecutor }: TriggerCardInput) =>
+        mutationFn: ({
+            card,
+            stageKey,
+            feedback,
+            requestedExecutor,
+        }: TriggerCardInput) =>
             apiClient.boardCard.trigger(boardId, card.slug, {
                 stageKey,
+                ...(feedback ? { feedback } : {}),
                 requestedExecutor,
             }),
         onMutate: ({ card, stageKey }) =>

@@ -6,6 +6,7 @@ import {
     fireEvent,
     render,
     screen,
+    waitFor,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { runBoard, runCard } from "./runCardFixtures";
@@ -80,8 +81,10 @@ const open = () => {
     });
 };
 
-const confirm = () =>
+const confirm = async () => {
     fireEvent.click(screen.getByRole("button", { name: "Disparar Análise" }));
+    await waitFor(() => expect(mutateMock).toHaveBeenCalled());
+};
 
 const checked = (name: RegExp) =>
     screen.getByRole("radio", { name }).getAttribute("aria-checked");
@@ -98,11 +101,11 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("StageRunDialogs executor choice", () => {
-    it("sends the chosen executor with the trigger", () => {
+    it("sends the chosen executor with the trigger", async () => {
         open();
 
         fireEvent.click(screen.getByRole("radio", { name: CLOUD_OPTION }));
-        confirm();
+        await confirm();
 
         expect(mutateMock.mock.calls[0]?.[0]).toMatchObject({
             stageKey: "analyze",
@@ -110,10 +113,10 @@ describe("StageRunDialogs executor choice", () => {
         });
     });
 
-    it("keeps the dialog open, goes back to Automático and reads the options again when the choice is refused", () => {
+    it("keeps the dialog open, goes back to Automático and reads the options again when the choice is refused", async () => {
         open();
         fireEvent.click(screen.getByRole("radio", { name: CLOUD_OPTION }));
-        confirm();
+        await confirm();
 
         act(() => mutateMock.mock.calls[0]?.[1].onError(choiceRefused));
 
@@ -122,9 +125,9 @@ describe("StageRunDialogs executor choice", () => {
         expect(refetchMock).toHaveBeenCalledTimes(1);
     });
 
-    it("closes the dialog on any other error", () => {
+    it("keeps the dialog open on any other error without reading the options again", async () => {
         open();
-        confirm();
+        await confirm();
 
         act(() =>
             mutateMock.mock.calls[0]?.[1].onError({
@@ -132,7 +135,7 @@ describe("StageRunDialogs executor choice", () => {
             })
         );
 
-        expect(useStageRunDialogStore.getState().trigger).toBeNull();
+        expect(useStageRunDialogStore.getState().trigger).not.toBeNull();
         expect(refetchMock).not.toHaveBeenCalled();
     });
 });

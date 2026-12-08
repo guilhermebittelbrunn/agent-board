@@ -91,6 +91,7 @@ export async function triggerStage(input: {
     by: RunPerson;
     trigger?: RunTrigger;
     cycleId?: string;
+    feedback?: string | null;
     requestedExecutor?: RequestedExecutor;
     now?: Date;
 }): Promise<TriggerResult> {
@@ -106,7 +107,13 @@ export async function triggerStage(input: {
                 trigger: input.trigger,
                 cycleId: input.cycleId,
                 requestedExecutor: input.requestedExecutor,
-            })
+            }),
+        input.feedback
+            ? {
+                  markdown: input.feedback,
+                  author: { kind: "person", ...input.by },
+              }
+            : null
     );
     if (!queued.ok) {
         return queued;

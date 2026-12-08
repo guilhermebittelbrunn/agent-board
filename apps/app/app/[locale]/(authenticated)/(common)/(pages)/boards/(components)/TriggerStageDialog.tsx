@@ -1,5 +1,7 @@
 "use client";
 
+import { zodResolver } from "@hookform/resolvers/zod";
+import { HookFormTextarea } from "@repo/design-system/components/form/hookform";
 import { Button } from "@repo/design-system/components/ui/button";
 import {
     Dialog,
@@ -9,8 +11,10 @@ import {
     DialogHeader,
     DialogTitle,
 } from "@repo/design-system/components/ui/dialog";
+import { Form } from "@repo/design-system/components/ui/form";
 import { RadioGroupInput } from "@repo/design-system/components/ui/radio-group-input";
 import { Skeleton } from "@repo/design-system/components/ui/skeleton";
+import { getDictionary } from "@repo/internationalization/client";
 import {
     type BoardConfig,
     findStageConfig,
@@ -20,10 +24,17 @@ import {
     showsExecutorPicker,
 } from "@repo/kanban-contract";
 import type { BoardViewDTO, CardDTO, CycleDTO } from "@repo/sdk/src/types";
+import { useEffect, useMemo } from "react";
+import { useForm } from "react-hook-form";
+import {
+    buildStageFeedbackSchema,
+    type StageFeedbackFormValues,
+} from "../(validations)/cardEventSchemas";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import { cardCycleMark, pendingCycleBySlug } from "./cardCycleMark";
 import { executorChoiceOptions } from "./executorChoiceOptions";
 import { stageColumnName } from "./stageColumnName";
+import { acceptsStageFeedback } from "./stageFeedback";
 
 export type TriggerKind = "drag" | "rerun" | "approve";
 
@@ -31,6 +42,7 @@ export type TriggerRequest = {
     card: CardDTO;
     stageKey: string;
     kind: TriggerKind;
+    feedback?: string;
 };
 
 type TriggerStageDialogProps = {
@@ -82,6 +94,77 @@ function isColumnFull(
             card.state === "running"
     ).length;
     return running >= wipLimit;
+}
+
+type StageConfigEntry = NonNullable<ReturnType<typeof findStageConfig>>;
+
+function runDetails(
+    request: TriggerRequest,
+    stage: StageConfigEntry,
+    config: BoardConfig,
+    boardsDictionary: BoardsDictionary
+) {
+    const triggerCopy = boardsDictionary.trigger;
+    return [
+        {
+            label: triggerCopy.command,
+            value: `${stage.command} ${request.card.slug}`,
+            mono: true,
+        },
+        {
+            label: triggerCopy.modelAndEffort,
+            value: `${stage.model} · ${boardsDictionary.effort[stage.effort]}`,
+            mono: false,
+        },
+        {
+            label: triggerCopy.branch,
+            value: branchOf(request.card, config),
+            mono: true,
+        },
+        {
+            label: triggerCopy.limit,
+            value: fillMessage(triggerCopy.turns, {
+                count: config.limits.maxTurnsPerStage,
+            }),
+            mono: false,
+        },
+    ];
+}
+
+function ColumnFullNotice({
+    boardsDictionary,
+    column,
+    full,
+    wipLimit,
+}: {
+    boardsDictionary: BoardsDictionary;
+    column: string;
+    full: boolean;
+    wipLimit: number | null;
+}) {
+    if (!full) {
+        return null;
+    }
+    return (
+        <p className="text-pretty rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-sm">
+            {fillMessage(boardsDictionary.trigger.wipFull, {
+                column,
+                wip: wipLimit,
+            })}
+        </p>
+    );
+}
+
+function useStageFeedbackForm() {
+    const { dictionary } = getDictionary();
+    const schema = useMemo(
+        () => buildStageFeedbackSchema(dictionary),
+        [dictionary]
+    );
+    return useForm<StageFeedbackFormValues>({
+        resolver: zodResolver(schema),
+        defaultValues: { feedback: "" },
+    });
 }
 
 function CycleQueueNotice({
@@ -178,8 +261,30 @@ export function TriggerStageDialog({
     onCloseAutoFocus,
 }: TriggerStageDialogProps) {
     const triggerCopy = boardsDictionary.trigger;
+    const form = useStageFeedbackForm();
+    const { reset } = form;
+    useEffect(() => {
+        if (request === null) {
+            reset({ feedback: "" });
+        }
+    }, [request, reset]);
+    const withFeedback =
+        request !== null && acceptsStageFeedback(request, board.config);
     const showsPicker =
         executorOptions !== undefined && showsExecutorPicker(executorOptions);
+    const submit = (values: StageFeedbackFormValues) => {
+        if (request) {
+            onConfirm(
+                {
+                    ...request,
+                    feedback: withFeedback
+                        ? values.feedback.trim() || undefined
+                        : undefined,
+                },
+                showsPicker ? requestedExecutor : "auto"
+            );
+        }
+    };
     const stage =
         request === null || request === undefined
             ? undefined
@@ -215,30 +320,7 @@ export function TriggerStageDialog({
 
     const details =
         request && stage
-            ? [
-                  {
-                      label: triggerCopy.command,
-                      value: `${stage.command} ${request.card.slug}`,
-                      mono: true,
-                  },
-                  {
-                      label: triggerCopy.modelAndEffort,
-                      value: `${stage.model} · ${boardsDictionary.effort[stage.effort]}`,
-                      mono: false,
-                  },
-                  {
-                      label: triggerCopy.branch,
-                      value: branchOf(request.card, board.config),
-                      mono: true,
-                  },
-                  {
-                      label: triggerCopy.limit,
-                      value: fillMessage(triggerCopy.turns, {
-                          count: board.config.limits.maxTurnsPerStage,
-                      }),
-                      mono: false,
-                  },
-              ]
+            ? runDetails(request, stage, board.config, boardsDictionary)
             : [];
 
     return (
@@ -250,7 +332,10 @@ export function TriggerStageDialog({
             }}
             open={request !== null}
         >
-            <DialogContent onCloseAutoFocus={onCloseAutoFocus}>
+            <DialogContent
+                className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
+                onCloseAutoFocus={onCloseAutoFocus}
+            >
                 <DialogHeader>
                     <DialogTitle>{fillMessage(title, { column })}</DialogTitle>
                     <DialogDescription>{description}</DialogDescription>
@@ -279,48 +364,59 @@ export function TriggerStageDialog({
                         ))}
                     </dl>
                 ) : null}
-                {request && isColumnFull(request, wipLimit, cards) ? (
-                    <p className="text-pretty rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-sm">
-                        {fillMessage(triggerCopy.wipFull, {
-                            column,
-                            wip: wipLimit,
-                        })}
-                    </p>
-                ) : null}
+                <ColumnFullNotice
+                    boardsDictionary={boardsDictionary}
+                    column={column}
+                    full={
+                        request !== null &&
+                        isColumnFull(request, wipLimit, cards)
+                    }
+                    wipLimit={wipLimit}
+                />
                 <CycleQueueNotice
                     cycles={cycles}
                     message={triggerCopy.cyclePending}
                     request={request}
                 />
-                <ExecutorSection
-                    boardExecutor={board.executor}
-                    boardsDictionary={boardsDictionary}
-                    executorOptions={executorOptions}
-                    isLoading={isLoadingExecutorOptions}
-                    onChange={onRequestedExecutorChange}
-                    requestedExecutor={requestedExecutor}
-                />
-                <DialogFooter>
-                    <Button onClick={onCancel} type="button" variant="outline">
-                        {kind === "drag"
-                            ? triggerCopy.cancel
-                            : triggerCopy.cancelRerun}
-                    </Button>
-                    <Button
-                        loading={isPending}
-                        onClick={() => {
-                            if (request) {
-                                onConfirm(
-                                    request,
-                                    showsPicker ? requestedExecutor : "auto"
-                                );
-                            }
-                        }}
-                        type="button"
+                <Form {...form}>
+                    <form
+                        className="flex flex-col gap-4"
+                        noValidate
+                        onSubmit={form.handleSubmit(submit)}
                     >
-                        {confirm}
-                    </Button>
-                </DialogFooter>
+                        {withFeedback ? (
+                            <HookFormTextarea<StageFeedbackFormValues>
+                                className="max-h-40 overflow-y-auto"
+                                hint={triggerCopy.feedbackDescription}
+                                id="trigger-stage-feedback"
+                                label={triggerCopy.feedbackLabel}
+                                name="feedback"
+                            />
+                        ) : null}
+                        <ExecutorSection
+                            boardExecutor={board.executor}
+                            boardsDictionary={boardsDictionary}
+                            executorOptions={executorOptions}
+                            isLoading={isLoadingExecutorOptions}
+                            onChange={onRequestedExecutorChange}
+                            requestedExecutor={requestedExecutor}
+                        />
+                        <DialogFooter>
+                            <Button
+                                onClick={onCancel}
+                                type="button"
+                                variant="outline"
+                            >
+                                {kind === "drag"
+                                    ? triggerCopy.cancel
+                                    : triggerCopy.cancelRerun}
+                            </Button>
+                            <Button loading={isPending} type="submit">
+                                {confirm}
+                            </Button>
+                        </DialogFooter>
+                    </form>
+                </Form>
             </DialogContent>
         </Dialog>
     );

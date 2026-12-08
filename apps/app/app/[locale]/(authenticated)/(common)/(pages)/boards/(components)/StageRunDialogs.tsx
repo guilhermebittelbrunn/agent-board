@@ -129,6 +129,7 @@ export function StageRunDialogs({
             {
                 card: request.card,
                 stageKey: request.stageKey,
+                feedback: request.feedback,
                 requestedExecutor: chosen,
             },
             {
@@ -153,9 +154,7 @@ export function StageRunDialogs({
                     ) {
                         setRequestedExecutor("auto");
                         refetchExecutorOptions();
-                        return;
                     }
-                    close();
                 },
             }
         );
