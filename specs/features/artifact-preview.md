@@ -1,7 +1,7 @@
 ---
 id: artifact-preview
 title: Ler os artefatos da etapa no próprio board
-status: proposed
+status: in-progress
 value: alto
 effort: M
 audience: time
@@ -9,8 +9,8 @@ phase: 3
 area: [packages/sdk, apps/api, apps/app, packages/internationalization]
 depends_on: []
 contends_on: ["apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/CardArtifacts.tsx", "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/CardEventItem.tsx"]
-feature: null
-updated: 2026-12-05
+feature: artifact-preview
+updated: 2026-12-08
 ---
 
 # Ler os artefatos da etapa no próprio board
@@ -21,8 +21,8 @@ updated: 2026-12-05
 > - **Por quê:** o resultado de cada etapa está num arquivo (`triage.md`, `plan.md`, `review.md`), e hoje o card
 >   só tem um link para o GitHub. Quem acompanha o board sai dele para ler o que a etapa concluiu, e no celular ou
 >   sem sessão no GitHub não lê.
-> - **Status:** `proposed` · valor alto · esforço M · time
-> - **Próximo passo:** aguardando triagem
+> - **Status:** `in-progress` · valor alto · esforço M · time
+> - **Próximo passo:** `/develop` (plano em `docs/features/artifact-preview/analyze/plan.md`)
 
 ## Problema
 
