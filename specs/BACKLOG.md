@@ -29,7 +29,6 @@ do merge de `feat/ui-ux-polish`, ou na mesma branch, em sequência ([lotes no `A
 | spec | o quê | quem colhe | fase | valor · esforço | bloqueada por |
 |------|-------|-----------|------|-----------------|---------------|
 | [`cycle-schedule`](features/cycle-schedule.md) | O ciclo começa sozinho à noite. Gate 4 | time | 3 | médio · P | liberada depois do merge de `feat/cycle-controls`; em produção, um relógio externo |
-| [`artifact-preview`](features/artifact-preview.md) | Ler o artefato da etapa (`triage.md`, `plan.md`, `review.md`) dentro do board, sem ir ao GitHub | time | 3 | alto · M | nada; falta aprovar |
 | [`sequential-flow`](features/sequential-flow.md) | O card só entra na primeira etapa e só avança depois de a atual passar; o descarte é a saída antecipada; `flow.order: free` mantém o comportamento de hoje | time | 3 | alto · M | liberada depois do merge de `feat/card-discard`; as duas mexem nos mesmos arquivos |
 
 ## Rejeitadas e substituídas
@@ -134,6 +133,7 @@ foi entregue, então toda spec arquivada precisa de uma linha com link. Detalhes
 
 | spec | arquivada em | onde |
 |------|--------------|------|
+| `artifact-preview` | 2026-12-08 | [`docs/features/artifact-preview/spec.md`](../docs/features/artifact-preview/spec.md) (branch `feat/artifact-preview`) |
 | `card-discard` | 2026-12-08 | [`docs/features/card-discard/spec.md`](../docs/features/card-discard/spec.md) (branch `feat/card-discard`) |
 | `backlog-sync-audit` | 2026-12-07 | [`docs/features/backlog-sync-audit/spec.md`](../docs/features/backlog-sync-audit/spec.md) (branch `feat/backlog-sync-audit`) |
 | `fork-cleanup` | 2026-11-25 | [`docs/features/fork-cleanup/spec.md`](../docs/features/fork-cleanup/spec.md) (PR #1, fase 0) |

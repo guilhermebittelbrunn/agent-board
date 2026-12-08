@@ -60,6 +60,18 @@ const contentSchema = z.union([
     z.array(z.unknown()),
 ]);
 
+const sizedContentSchema = z.union([
+    z.object({
+        type: z.literal("file"),
+        sha: z.string(),
+        size: z.number().int().nonnegative(),
+        encoding: z.string(),
+        content: z.string(),
+    }),
+    z.object({ type: z.string() }),
+    z.array(z.unknown()),
+]);
+
 const collaboratorPermissionSchema = z.object({
     permission: z.enum(["admin", "write", "read", "none"]),
     role_name: z.string().optional(),
@@ -397,6 +409,32 @@ export function createGithubRestClient(
             return {
                 content: Buffer.from(body.content, "base64").toString("utf8"),
                 sha: body.sha,
+            };
+        },
+
+        async readFileUpTo(repo, path, ref, maxBytes) {
+            const response = await send(
+                `${GITHUB_API_ORIGIN}${repositoryPath(repo)}/contents/${encodeFilePath(path)}?ref=${encodeURIComponent(ref)}`,
+                await installationAuth(repo.installationId)
+            );
+            if (response.status === HTTP_STATUS.NOT_FOUND) {
+                return null;
+            }
+            if (!response.ok) {
+                throw classify(response);
+            }
+            const body = await readJson(response, sizedContentSchema);
+            if (Array.isArray(body) || !("sha" in body)) {
+                return null;
+            }
+            // Between 1 and 100 MB the Contents API answers `encoding: "none"` with an empty body.
+            if (body.size > maxBytes || body.encoding !== "base64") {
+                return { sha: body.sha, size: body.size, content: null };
+            }
+            return {
+                sha: body.sha,
+                size: body.size,
+                content: Buffer.from(body.content, "base64").toString("utf8"),
             };
         },
 

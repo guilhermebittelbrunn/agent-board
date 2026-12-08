@@ -30,6 +30,7 @@ import { useDetailOpenMode } from "@/shared/lib/detailOpenPreference";
 import { useFormatDisplayDateTime } from "@/shared/lib/formatDisplayDateTime";
 import { queryKeys } from "@/shared/lib/queryKeys";
 import { COMMON_ROUTES } from "../../../../../../paths";
+import { ArtifactPreviewProvider } from "../../../../(components)/ArtifactPreviewProvider";
 import { BacklogApproveButton } from "../../../../(components)/BacklogApproveButton";
 import { boardColumnTitle } from "../../../../(components)/boardColumnTitle";
 import {
@@ -602,14 +603,20 @@ export function CardDetailClient({ embedded }: CardDetailClientProps = {}) {
     };
     const body =
         board && card ? (
-            <CardPageBody
+            <ArtifactPreviewProvider
                 board={board}
                 boardsDictionary={boardsDictionary}
                 card={card}
-                embedded={Boolean(embedded)}
-                onDiscarded={onDiscarded}
-                onRunCommand={onCommand}
-            />
+            >
+                <CardPageBody
+                    board={board}
+                    boardsDictionary={boardsDictionary}
+                    card={card}
+                    embedded={Boolean(embedded)}
+                    onDiscarded={onDiscarded}
+                    onRunCommand={onCommand}
+                />
+            </ArtifactPreviewProvider>
         ) : (
             <CardDetailSkeleton />
         );

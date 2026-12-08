@@ -114,6 +114,66 @@
         "login": "qa-maintainer"
       },
       "markdown": "Lembrem do caso de busca vazia."
+    },
+    {
+      "key": "10",
+      "minutesAgo": 25,
+      "stageKey": "analyze",
+      "lane": "stage",
+      "type": "artifact",
+      "author": { "kind": "agent", "name": "planejador-tarefa" },
+      "artifact": {
+        "path": "docs/features/{slug}/analyze/plan.md",
+        "commitSha": "9e8d7c6b5a4f3e2d1c0b9a8f7e6d5c4b3a2f1e0d"
+      }
+    },
+    {
+      "key": "11",
+      "minutesAgo": 20,
+      "stageKey": "develop",
+      "lane": "stage",
+      "type": "artifact",
+      "author": { "kind": "agent", "name": "desenvolvedor" },
+      "artifact": {
+        "path": "docs/features/{slug}/develop/handoff.json",
+        "commitSha": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+      }
+    },
+    {
+      "key": "12",
+      "minutesAgo": 15,
+      "stageKey": "test",
+      "lane": "stage",
+      "type": "artifact",
+      "author": { "kind": "agent", "name": "analista-qa" },
+      "artifact": {
+        "path": "docs/features/{slug}/test/results.csv",
+        "commitSha": "2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e"
+      }
+    },
+    {
+      "key": "13",
+      "minutesAgo": 10,
+      "stageKey": "test",
+      "lane": "stage",
+      "type": "artifact",
+      "author": { "kind": "agent", "name": "analista-qa" },
+      "artifact": {
+        "path": "docs/features/{slug}/test/trace.large.log",
+        "commitSha": "3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f"
+      }
+    },
+    {
+      "key": "14",
+      "minutesAgo": 5,
+      "stageKey": "test",
+      "lane": "stage",
+      "type": "artifact",
+      "author": { "kind": "agent", "name": "analista-qa" },
+      "artifact": {
+        "path": "docs/features/{slug}/test/screens.zip",
+        "commitSha": "4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f70"
+      }
     }
   ]
 }

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
     artifactImages,
     latestArtifacts,
+    newerArtifactOf,
 } from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/latestArtifacts";
 import { artifactAt, imageAt, updateAt } from "./cardEventFixtures";
 
@@ -44,5 +45,44 @@ describe("artifactImages", () => {
         expect(latestArtifacts(events).map((event) => event.id)).toEqual([
             "p1",
         ]);
+    });
+});
+
+const IMAGE_MINUTE = 3;
+
+describe("newerArtifactOf", () => {
+    const events = [
+        artifactAt("p1", 0, "docs/plan.md", SHA_A),
+        artifactAt("h1", 1, "docs/handoff.md", SHA_A),
+        artifactAt("p2", 2, "docs/plan.md", SHA_B),
+        imageAt("i1", IMAGE_MINUTE, null),
+    ];
+
+    it("finds the later attachment of the same path", () => {
+        const [first] = events;
+        const newer = newerArtifactOf(events, {
+            path: "docs/plan.md",
+            createdAt: first?.createdAt ?? "",
+        });
+
+        expect(newer?.id).toBe("p2");
+    });
+
+    it("answers null for the latest attachment and for other paths", () => {
+        const latest = events[2];
+        const handoff = events[1];
+
+        expect(
+            newerArtifactOf(events, {
+                path: "docs/plan.md",
+                createdAt: latest?.createdAt ?? "",
+            })
+        ).toBeNull();
+        expect(
+            newerArtifactOf(events, {
+                path: "docs/handoff.md",
+                createdAt: handoff?.createdAt ?? "",
+            })
+        ).toBeNull();
     });
 });

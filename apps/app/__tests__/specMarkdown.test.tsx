@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import {
     resolveSpecHref,
@@ -164,5 +164,60 @@ describe("resolveSpecHref", () => {
         ).toBe(
             "https://github.com/agent-board-demo/sample-app/blob/main/docs/a.md"
         );
+    });
+});
+
+describe("SpecMarkdown with onOpenRepoFile", () => {
+    const drawOpening = (content: string, onOpen: (path: string) => void) =>
+        within(
+            render(
+                <SpecMarkdown
+                    content={content}
+                    links={LINKS}
+                    onOpenRepoFile={onOpen}
+                />
+            ).container
+        );
+
+    it("hands a relative previewable link to the callback and keeps the GitHub href", () => {
+        const calls: string[] = [];
+        const view = drawOpening("[notes](../../docs/notes.md)", (path) =>
+            calls.push(path)
+        );
+        const link = view.getByRole("link", { name: "notes" });
+
+        const notPrevented = fireEvent.click(link);
+
+        expect(calls).toEqual(["docs/notes.md"]);
+        expect(notPrevented).toBe(false);
+        expect(link.getAttribute("href")).toBe(
+            "https://github.com/agent-board-demo/sample-app/blob/main/docs/notes.md"
+        );
+    });
+
+    it("leaves a modified click to the browser", () => {
+        const calls: string[] = [];
+        const view = drawOpening("[notes](notes.md)", (path) =>
+            calls.push(path)
+        );
+
+        fireEvent.click(view.getByRole("link", { name: "notes" }), {
+            metaKey: true,
+        });
+
+        expect(calls).toEqual([]);
+    });
+
+    it("does not call it for web links or for files without preview", () => {
+        const calls: string[] = [];
+        const view = drawOpening(
+            "[site](https://example.com) and [zip](bundle.zip)",
+            (path) => calls.push(path)
+        );
+
+        fireEvent.click(view.getByRole("link", { name: "site" }));
+        fireEvent.click(view.getByRole("link", { name: "zip" }));
+
+        expect(calls).toEqual([]);
     });
 });

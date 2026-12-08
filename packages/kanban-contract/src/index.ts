@@ -2,6 +2,7 @@
 export * from "./agentContract";
 export * from "./agentResults";
 export * from "./artifactImage";
+export * from "./artifactPreview";
 export * from "./backlogApproval";
 export * from "./backlogAudit";
 export * from "./boardActivity";

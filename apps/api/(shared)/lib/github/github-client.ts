@@ -24,6 +24,13 @@ export type GithubRepository = GithubRepositoryRef & {
 
 export type GithubFile = { content: string; sha: string };
 
+/** `content` is `null` when the file is over the cap or GitHub withheld its body. */
+export type GithubFileReadout = {
+    sha: string;
+    size: number;
+    content: string | null;
+};
+
 export type GithubPullRequest = {
     number: number;
     url: string;
@@ -75,6 +82,12 @@ export type GithubClient = {
         path: string,
         ref: string
     ): Promise<GithubFile | null>;
+    readFileUpTo(
+        repo: GithubRepositoryRef,
+        path: string,
+        ref: string,
+        maxBytes: number
+    ): Promise<GithubFileReadout | null>;
     getCollaboratorRole(
         repo: GithubRepositoryRef,
         username: string

@@ -1,7 +1,11 @@
 import { Checkbox } from "@repo/design-system/components/ui/checkbox";
 import { cn } from "@repo/design-system/lib/utils";
 import { getDictionary } from "@repo/internationalization/client";
-import { folderOf, resolveRepoPath } from "@repo/kanban-contract";
+import {
+    artifactPreviewKindOf,
+    folderOf,
+    resolveRepoPath,
+} from "@repo/kanban-contract";
 import { marked, type Token, type Tokens } from "marked";
 import { type ReactNode, useMemo } from "react";
 import { fillMessage } from "./boardConfigIssueMessage";
@@ -20,10 +24,13 @@ type SpecMarkdownProps = {
     content: string;
     links: SpecLinkBase;
     className?: string;
+    /** Opens a repository file that has a preview inside the board instead of on GitHub. */
+    onOpenRepoFile?: (path: string) => void;
 };
 
 type RenderContext = {
     links: SpecLinkBase;
+    onOpenRepoFile?: (path: string) => void;
     imageLabel: (alt: string) => string;
     taskLabel: (checked: boolean) => string;
 };
@@ -49,6 +56,25 @@ export function decodeMarkedText(text: string): string {
     return decoded;
 }
 
+/** The repository path a relative link points to, or `null` for web links, anchors, other schemes and paths outside the root. */
+export function resolveRepoLinkPath(
+    href: string,
+    links: SpecLinkBase
+): string | null {
+    const target = href.trim();
+    if (
+        HTTP_LINK.test(target) ||
+        target === "" ||
+        target.startsWith("#") ||
+        target.startsWith("//") ||
+        HAS_SCHEME.test(target)
+    ) {
+        return null;
+    }
+    const [path = ""] = target.split("#", 1);
+    return resolveRepoPath(folderOf(links.documentPath), path);
+}
+
 /** Only web links and paths inside the repository become links; any other scheme stays text. */
 export function resolveSpecHref(
     href: string,
@@ -58,19 +84,11 @@ export function resolveSpecHref(
     if (HTTP_LINK.test(target)) {
         return target;
     }
-    if (
-        target === "" ||
-        target.startsWith("#") ||
-        target.startsWith("//") ||
-        HAS_SCHEME.test(target)
-    ) {
-        return null;
-    }
-    const [path = "", anchor] = target.split("#", 2);
-    const resolved = resolveRepoPath(folderOf(links.documentPath), path);
+    const resolved = resolveRepoLinkPath(target, links);
     if (resolved === null) {
         return null;
     }
+    const anchor = target.split("#", 2)[1];
     const url = githubFileUrl(links.owner, links.name, links.ref, resolved);
     return anchor ? `${url}#${encodeURIComponent(anchor)}` : url;
 }
@@ -124,10 +142,33 @@ function InlineToken({ token, ctx }: { token: Token; ctx: RenderContext }) {
             if (href === null) {
                 return <span>{children}</span>;
             }
+            const repoPath = ctx.onOpenRepoFile
+                ? resolveRepoLinkPath(link.href, ctx.links)
+                : null;
+            const openInBoard =
+                repoPath !== null && artifactPreviewKindOf(repoPath) !== null
+                    ? repoPath
+                    : null;
             return (
                 <a
                     className={LINK_CLASS}
                     href={href}
+                    onClick={
+                        openInBoard === null
+                            ? undefined
+                            : (event) => {
+                                  if (
+                                      event.metaKey ||
+                                      event.ctrlKey ||
+                                      event.shiftKey ||
+                                      event.button !== 0
+                                  ) {
+                                      return;
+                                  }
+                                  event.preventDefault();
+                                  ctx.onOpenRepoFile?.(openInBoard);
+                              }
+                    }
                     rel="noreferrer noopener"
                     target="_blank"
                 >
@@ -324,11 +365,15 @@ function renderBlocks(
  * runs; every token becomes a React element, so raw HTML shows as text and no string
  * reaches the DOM as markup.
  */
-function renderContextFor(links: SpecLinkBase): RenderContext {
+function renderContextFor(
+    links: SpecLinkBase,
+    onOpenRepoFile?: (path: string) => void
+): RenderContext {
     const { dictionary } = getDictionary();
     const detailCopy = dictionary.apps.app.pages.common.boards.cardDetail;
     return {
         links,
+        onOpenRepoFile,
         imageLabel: (alt) =>
             alt
                 ? fillMessage(detailCopy.imageLink, { alt })
@@ -338,8 +383,13 @@ function renderContextFor(links: SpecLinkBase): RenderContext {
     };
 }
 
-export function SpecMarkdown({ content, links, className }: SpecMarkdownProps) {
-    const ctx = renderContextFor(links);
+export function SpecMarkdown({
+    content,
+    links,
+    className,
+    onOpenRepoFile,
+}: SpecMarkdownProps) {
+    const ctx = renderContextFor(links, onOpenRepoFile);
     const tokens = useMemo(
         () => marked.lexer(content, { gfm: true }),
         [content]
