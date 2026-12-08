@@ -8,16 +8,20 @@ import { Button } from "@repo/design-system/components/ui/button";
 import { Form } from "@repo/design-system/components/ui/form";
 import { cn } from "@repo/design-system/lib/utils";
 import { getDictionary } from "@repo/internationalization/client";
-import type { StageOutcome } from "@repo/kanban-contract";
+import {
+    artifactPreviewKindOf,
+    type StageOutcome,
+} from "@repo/kanban-contract";
 import type { CardEventViewDTO } from "@repo/sdk/src/types";
 import { FileText, ImageIcon } from "lucide-react";
-import { type ReactNode, useMemo, useState } from "react";
+import { type ReactNode, useContext, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useFormatDisplayDateTime } from "@/shared/lib/formatDisplayDateTime";
 import {
     buildCardCommentSchema,
     type CardCommentFormValues,
 } from "../(validations)/cardEventSchemas";
+import { ArtifactPreviewContext } from "./artifactPreviewContext";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import { ReadOnlyQuestion } from "./CardQuestions";
 import { githubFileUrl } from "./githubFileUrl";
@@ -227,6 +231,7 @@ function EventBody({
 }: Omit<CardEventItemProps, "actions">): ReactNode {
     const detailCopy = boardsDictionary.cardDetail;
     const timelineCopy = detailCopy.timeline;
+    const preview = useContext(ArtifactPreviewContext);
 
     switch (event.type) {
         case "action":
@@ -325,21 +330,10 @@ function EventBody({
                 );
             }
             const { path, commitSha } = event.artifact;
-            return (
-                <a
-                    aria-label={fillMessage(detailCopy.artifacts.openOnGithub, {
-                        path,
-                    })}
-                    className="flex w-fit max-w-full items-center gap-2 rounded-md border border-border bg-card px-2 py-1 text-sm transition-colors hover:bg-accent"
-                    href={githubFileUrl(
-                        links.owner,
-                        links.name,
-                        commitSha,
-                        path
-                    )}
-                    rel="noreferrer noopener"
-                    target="_blank"
-                >
+            const chipClassName =
+                "flex w-fit max-w-full items-center gap-2 rounded-md border border-border bg-card px-2 py-1 text-left text-sm transition-colors hover:bg-accent";
+            const chip = (
+                <>
                     <FileText
                         aria-hidden
                         className="size-3.5 shrink-0 text-muted-foreground"
@@ -356,6 +350,41 @@ function EventBody({
                     >
                         {shortSha(commitSha)}
                     </span>
+                </>
+            );
+            if (preview !== null && artifactPreviewKindOf(path) !== null) {
+                return (
+                    <button
+                        aria-label={fillMessage(
+                            detailCopy.artifacts.openPreview,
+                            { path }
+                        )}
+                        className={chipClassName}
+                        onClick={() =>
+                            preview.open({ eventId: event.id, path: null })
+                        }
+                        type="button"
+                    >
+                        {chip}
+                    </button>
+                );
+            }
+            return (
+                <a
+                    aria-label={fillMessage(detailCopy.artifacts.openOnGithub, {
+                        path,
+                    })}
+                    className={chipClassName}
+                    href={githubFileUrl(
+                        links.owner,
+                        links.name,
+                        commitSha,
+                        path
+                    )}
+                    rel="noreferrer noopener"
+                    target="_blank"
+                >
+                    {chip}
                 </a>
             );
         }

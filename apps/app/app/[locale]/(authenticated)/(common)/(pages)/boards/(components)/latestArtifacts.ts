@@ -54,3 +54,20 @@ export function artifactImages(
 ): CardImageArtifactEvent[] {
     return events.filter(isImageArtifact).sort(newestFirst);
 }
+
+/** The most recent file attachment of the path that came after `createdAt`, or `null` when none did. */
+export function newerArtifactOf(
+    events: CardEventViewDTO[],
+    current: { path: string; createdAt: string }
+): CardFileArtifactEvent | null {
+    return (
+        events
+            .filter(isFileArtifact)
+            .filter(
+                (event) =>
+                    event.artifact.path === current.path &&
+                    event.createdAt.localeCompare(current.createdAt) > 0
+            )
+            .sort(newestFirst)[0] ?? null
+    );
+}
