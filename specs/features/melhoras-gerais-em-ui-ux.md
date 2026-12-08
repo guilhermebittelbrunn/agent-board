@@ -16,10 +16,10 @@ updated: 2026-12-08
 # Lista de runners mais enxuta, com o board de cada um, e descarte das tarefas com status fora do fluxo
 
 > **Resumo**
-> - **O quê:** a lista de runners da barra superior perde o texto explicativo (que só aparece quando não há runner cadastrado ou online) e a linha de versão, e ganha, abaixo do status, um selo com o board em que cada runner está rodando. No grupo "Status fora do fluxo" de Não prontas, cada tarefa pode ir para Descartados.
+> - **O quê:** a lista de runners da barra superior perde o texto explicativo (que só aparece quando não há runner cadastrado ou online) e a linha de versão, e ganha, abaixo do status, um selo por board em que o runner está rodando. No grupo "Status fora do fluxo" de Não prontas, cada tarefa pode ir para Descartados, uma a uma ou todas de uma vez, com o motivo já preenchido.
 > - **Por quê:** quem já tem runners rodando lê a mesma explicação e um hash de versão com data ISO em toda abertura, sem saber em qual board cada um trabalha. E as tarefas com status `rejected`, `deferred` ou `superseded` ficam para sempre na coluna Tarefas, ocupando espaço sem nunca poderem andar.
 > - **Status:** `proposed` · valor médio · esforço P · time
-> - **Próximo passo:** aguardando as respostas das perguntas em aberto.
+> - **Próximo passo:** aprovar a spec e rodar `/analyze melhoras-gerais-em-ui-ux`.
 
 ## Problema
 
@@ -53,12 +53,17 @@ Na coluna Tarefas, o grupo "Status fora do fluxo" junta as specs cujo status nã
 
 - [ ] O título "Seus runners" e a explicação abaixo dele só aparecem quando a pessoa não tem nenhum runner cadastrado ou nenhum está online. Com ao menos um runner online, a lista começa direto nos runners.
 - [ ] A linha de versão sai de cada runner, nas duas formas ("Versão ..." e "Versão antiga, sem relatório de versão"). O aviso "Desatualizado" e o comando para atualizar continuam.
-- [ ] Abaixo do selo de status, cada runner que está rodando mostra um selo com o nome do board da execução. O selo tem a mesma largura do selo de status; um nome mais longo é cortado com reticências e aparece inteiro na dica e no nome acessível. *(Runner parado e runner em mais de um board dependem da pergunta 3.)*
+- [ ] Abaixo do selo de status, cada runner que está rodando mostra um selo com o nome do board da execução. Com execuções em mais de um board (runner com várias vagas), aparece um selo por board distinto, um abaixo do outro; duas execuções no mesmo board dão um selo só.
+- [ ] Cada selo de board tem a mesma largura do selo de status; um nome mais longo é cortado com reticências e aparece inteiro na dica e no nome acessível.
+- [ ] Runner parado (online sem execução, ou offline) não mostra selo de board.
 
 **2. Tarefas com status fora do fluxo**
 
-- [ ] Cada linha do grupo "Status fora do fluxo", no kanban e na visão Lista, tem uma ação Descartar, visível só para quem pode disparar etapas no board. *(Ação em lote depende da pergunta 1.)*
-- [ ] Descartar abre o diálogo de descarte que o menu do card já usa e segue as mesmas regras: motivo obrigatório, `discard.via` respeitado, recusas da API traduzidas. *(Motivo preenchido depende da pergunta 2.)*
+- [ ] Cada linha do grupo "Status fora do fluxo", no kanban e na visão Lista, tem uma ação Descartar.
+- [ ] O título do grupo tem a ação "Descartar todas", que descarta de uma vez todas as tarefas do grupo com um único motivo.
+- [ ] As duas ações só aparecem para quem pode disparar etapas no board (papel `trigger`).
+- [ ] As duas abrem o diálogo de descarte que o menu do card já usa, com o motivo já preenchido e editável: "Status <status> fora do fluxo do board" na ação por linha; no lote, um texto que não cite um status só, já que o grupo pode misturar `rejected`, `deferred` e `superseded`. O motivo continua obrigatório: apagado o texto, o diálogo não confirma.
+- [ ] O descarte segue as regras de hoje: `discard.via` respeitado e recusas da API traduzidas. No lote, uma recusa num card não desfaz os já descartados; o aviso final diz quantos foram para Descartados e quais ficaram, com o motivo de cada recusa.
 - [ ] O card descartado sai de Não prontas, aparece em Descartados, continua lá nas sincronizações seguintes e pode ser reaberto como qualquer card descartado.
 
 ### Fora do corte
@@ -74,35 +79,42 @@ Na coluna Tarefas, o grupo "Status fora do fluxo" junta as specs cujo status nã
 |--------|---------|
 | `packages/kanban-contract` | Nenhum. As regras de descarte e de colocação na sincronização já cobrem o caso. |
 | `packages/sdk` | A execução atual de cada runner passa a trazer o nome do board, além do id. |
-| `apps/api` | A listagem de runners da pessoa preenche o nome do board de cada execução. A rota de descarte fica como está. |
-| `apps/app` | Lista de runners da barra superior; ação Descartar nas linhas de "Status fora do fluxo", no kanban e na visão Lista. |
-| `packages/internationalization` | Saem `version` e `versionUnknown` da lista de runners; entram o rótulo da ação Descartar na linha e o nome acessível do selo de board. |
+| `apps/api` | A listagem de runners da pessoa preenche o nome do board de cada execução. O descarte em lote pode reusar a rota de hoje, card a card, ou ganhar uma rota própria; a escolha é do `/analyze` (ver riscos). |
+| `apps/app` | Lista de runners da barra superior; ações Descartar (por linha) e "Descartar todas" (no título do grupo) em "Status fora do fluxo", no kanban e na visão Lista; diálogo de descarte com motivo inicial. |
+| `packages/internationalization` | Saem `version` e `versionUnknown` da lista de runners; entram os rótulos das duas ações, os motivos preenchidos (por linha, com o status, e do lote), o aviso de resultado do lote e o nome acessível do selo de board. |
 | Infra/env | Nenhuma. |
 
 ## Riscos e trade-offs
 
-- O nome do board na execução pode vir pela API ou ser resolvido no app com a lista de boards. Pela API custa uma leitura de board por execução em andamento na listagem de runners, que roda em polling; a lista de execuções é curta (uma por vaga), então o custo é pequeno, mas o `/analyze` deve confirmar que a leitura não se repete a cada poll sem cache.
+- O nome do board na execução vem pela API. Custa uma leitura de board por board distinto nas execuções em andamento, numa listagem que roda em polling; a lista é curta (uma execução por vaga), mas o `/analyze` deve confirmar que a leitura não se repete a cada poll sem necessidade.
 - Esconder a explicação quando há runner online tira o texto de quem chega a um board novo já com runner rodando. A explicação continua em Minhas credenciais.
-- Num board com `discard.via`, descartar uma tarefa com status fora do fluxo dispara a etapa de registro, que custa uma execução de agente para uma spec que já está rejeitada no arquivo. É o comportamento atual do menu do card; a spec não muda isso.
+- Num board com `discard.via`, cada descarte dispara a etapa de registro, que custa uma execução de agente para uma spec que já está rejeitada no arquivo. É o comportamento atual do menu do card, mas o "Descartar todas" multiplica o custo pelo tamanho do grupo. O diálogo do lote deve dizer, nesse caso, quantas execuções vai disparar.
+- Descartar o lote card a card pela rota de hoje é o caminho mais curto, mas uma falha no meio deixa o grupo dividido; uma rota própria permitiria uma resposta única. Em qualquer dos dois, o resultado parcial precisa chegar à pessoa (item 2 da proposta).
 - Descartar não muda o status no arquivo: se alguém voltar a spec para `proposed` no repositório, o card continua em Descartados até ser reaberto.
 
 ## Sinais de pronto
 
-- Com um runner online e parado, a lista abre direto no runner, sem título nem explicação e sem linha de versão.
+- Com um runner online e parado, a lista abre direto no runner, sem título nem explicação, sem linha de versão e sem selo de board.
 - Sem runner cadastrado, ou com todos offline, o título e a explicação aparecem como hoje.
 - Com um runner rodando uma etapa, o selo abaixo de Online mostra o nome do board, do mesmo tamanho do selo de status; um nome longo aparece cortado e inteiro ao passar o ponteiro.
-- Num board com uma spec `rejected` no índice, a linha dela em "Status fora do fluxo" tem Descartar; depois de confirmar, ela some de Não prontas, aparece em Descartados e continua lá depois de Sincronizar.
-- Quem só lê o board não vê a ação Descartar nessas linhas, e a API recusa o descarte se chamada direto.
+- Com um runner de duas vagas rodando etapas em dois boards, aparecem dois selos, um por board; rodando duas etapas no mesmo board, aparece um.
+- Num board com uma spec `rejected` no índice, a linha dela em "Status fora do fluxo" tem Descartar; o diálogo abre com "Status rejected fora do fluxo do board" no motivo. Depois de confirmar, ela some de Não prontas, aparece em Descartados e continua lá depois de Sincronizar.
+- Com três specs no grupo, "Descartar todas" leva as três para Descartados com o mesmo motivo, e o grupo some de Não prontas.
+- Quem só lê o board não vê nenhuma das duas ações, e a API recusa o descarte se chamada direto.
 
 ## Decisões tomadas sem você
 
 - **O aviso "Desatualizado" fica.** O pedido manda tirar a linha de versão; o aviso é outra linha e traz o comando para atualizar, o que a pessoa precisa fazer.
 - **A lista de runners em Minhas credenciais não muda.** O texto e a linha de versão citados no pedido são os da lista da barra superior.
-- **A ação usa o diálogo e as regras de descarte que já existem**, com o mesmo papel exigido (`trigger`), em vez de um caminho novo só para essas linhas.
+- **As ações usam o diálogo e as regras de descarte que já existem**, com o mesmo papel exigido (`trigger`), em vez de um caminho novo só para essas linhas.
 - **O nome do board vem pela API, junto da execução.** O app não precisa buscar a lista de boards só para montar o selo na barra superior.
+
+## Decisões da rodada de perguntas (2026-12-08)
+
+1. **Descarte por linha e em lote.** Cada linha tem Descartar, e o título do grupo tem "Descartar todas", com um único motivo.
+2. **Motivo preenchido e editável.** O diálogo abre com o motivo pronto; a pessoa pode mudar o texto antes de confirmar.
+3. **Selo de board.** Runner parado não mostra selo; runner com execuções em mais de um board mostra um selo por board distinto.
 
 ## Perguntas em aberto
 
-1. **Descartar uma a uma ou o grupo inteiro?** Ação em cada linha e também "Descartar todas" no título do grupo, com um único motivo; ou só a ação por linha. **Recomendação:** as duas. Afeta o item 2 da proposta e os sinais de pronto.
-2. **Motivo do descarte.** Diálogo com o motivo já preenchido ("Status <status> fora do fluxo do board"), editável; ou campo vazio, como no menu do card. **Recomendação:** preenchido e editável. Afeta o item 2.
-3. **Selo de board no runner parado ou em mais de um board.** Runner parado não mostra selo, e runner em dois boards mostra um selo por board; ou runner parado mostra o último board em que rodou. **Recomendação:** sem selo quando parado, um selo por board distinto. Afeta o item 1 e o impacto em `packages/sdk`.
+Nenhuma.
