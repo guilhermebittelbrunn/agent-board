@@ -783,6 +783,88 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
 
 ## Entregues
 
+### `cycle-controls` — 2026-12-07
+
+- **Como:** pipeline em modo board na branch `feat/cycle-controls`, sem PR ainda. Fechada pelo `/test` e arquivada com
+  `git mv` em [`docs/features/cycle-controls/spec.md`](../../docs/features/cycle-controls/spec.md).
+- **Corte, 4 de 4:**
+  - Pausar e retomar: `pauseCycleMutation` e `resumeCycleMutation` em `CycleDetailClient.tsx:142`; rotas `pause` e `resume`
+    em `apps/api/app/(routes)/boards/[id]/cycles/[cycleId]/`; a promoção respeita `board.pausedCycleId`
+    (`apps/api/(shared)/lib/orchestrator/orchestrator.ts:570`).
+  - Concordo e Mudar: `reviewCycleDecision` e `applyDecisionChanges` (`apps/api/(shared)/lib/orchestrator/cycle-decisions.ts:47`, `:221`),
+    com `ChangeDecisionDialog.tsx` e `CycleDecisionReview.tsx` no app.
+  - Pendências de infraestrutura por spec: `infraPending` em `complete_stage` (`packages/kanban-contract/src/agentContract.ts:112`)
+    e `CycleInfraPending.tsx`.
+  - Aviso de dependência em Novo ciclo: `CycleDependencyWarnings.tsx`, a partir de `spec.dependsOn` no card.
+- **`/test`:** 20 critérios, nenhum reprovado. `pnpm test` da raiz com emulador: app 1546, api 2093, emulador 192. 13 testes novos.
+- **🔒:** leitura de `get_card.answers` na run seguinte a uma mudança (exige token de agente); tela como `viewer` no navegador;
+  corrida de Pausar em paralelo com a promoção; card em Concluídas ou com run ativa e `onFailure: stop` com outra spec rodando,
+  só por teste de serviço.
+- **Deriva:** nenhuma. As duas perguntas em aberto seguiram a recomendação da spec (próximo ciclo espera a spec viva; "Mudar" no fim do ciclo).
+
+### `stage-executor-choice` — 2026-12-07
+
+- **Como:** pipeline em modo board na branch `feat/stage-executor-choice`, sem PR ainda. Fechada pelo `/test` e arquivada
+  em [`docs/features/stage-executor-choice/spec.md`](../../docs/features/stage-executor-choice/spec.md).
+- **Corte:** as cinco fatias do plano estão na branch: A60 (a run local espera vaga), `requestedExecutor` no contrato e
+  na API com 409 `RUN_EXECUTOR_CHOICE_UNAVAILABLE`, seletor no disparo com herança e evento, plano gravado no ciclo e
+  descoberta na nuvem com o prompt atual. Evidência por item em `docs/features/stage-executor-choice/develop/handoff.md`.
+- **`/test`:** app 1533 testes, api 2092, `test:emulator` 189, kanban-contract 565, sdk 16, i18n 33; `pnpm check` limpo;
+  validação visual em claro, escuro e 375 px. Relatório em `docs/features/stage-executor-choice/test/report.md`.
+- **🔒 não verificado (precisa de runner e tarefa agendada reais):** disparo em Nuvem de verdade, descoberta na nuvem, o
+  409 pela UI e a espera de vaga do A60.
+- **Deriva:** no emulador o plano do Novo ciclo mostra "Nuvem" e o ciclo grava Automático (sem tarefa real); em produção
+  as duas leituras coincidem.
+
+### `flow-metrics` — 2026-12-07
+
+- **Como:** pipeline em modo board na branch `feat/flow-metrics`, ainda sem PR. Arquivada com `git mv` em
+  [`docs/features/flow-metrics/spec.md`](../../docs/features/flow-metrics/spec.md).
+- **Corte:** página Números por board (`boards/[id]/metrics`) com período de 7 ou 30 dias e papel `view`; chegada a
+  Aguardando PR, concluídas, intervenções e dias sem intervenção, respostas e aprovações à parte, falhas por etapa e
+  motivo, novas tentativas e tempo médio das runs bem-sucedidas. Cálculo em `@repo/kanban-contract`
+  (`src/flowMetrics.ts`), rota `GET /boards/:id/metrics` e três índices compostos em `firestore.indexes.json`.
+- **`/test`:** aprovado, sem defeito de código. 17 de 18 critérios ✅ e 1 🔒; kanban-contract 555 testes, api 2058 mais
+  193 no emulador (4 novos), app 1525. Interface conferida em claro, escuro e 390 px, com viewer e não membro. 🔒
+  estados carregando, vazio e erro na tela, aviso de teto de leitura, board sem etapa de PR e os índices em produção.
+- **Deriva:** nenhuma no corte. Mover direto da PR para Concluído não existe na interface, então "movimentos" dessa
+  transição só tem prova no unit.
+
+### `stage-rerun-feedback` — 2026-12-05
+
+- **Como:** pipeline em modo board na branch `feat/stage-rerun-feedback`, sem PR ainda. Arquivada com `git mv` em
+  [`docs/features/stage-rerun-feedback/spec.md`](../../docs/features/stage-rerun-feedback/spec.md).
+- **Corte de MVP, conferido no código:** campo opcional "O que mudar" nos diálogos de refazer e de devolver
+  (`TriggerStageDialog.tsx`); pedido gravado como `comment` com `runId` na transação da run
+  (`runs/route.ts`, `run.repository.ts`); `feedback` no `get_card` (`agentResults.ts`, `agent-card-view.ts`
+  `feedbackOf`); linha sobre `feedback` na regra do modo board do kit (`kit/.claude/rules/board-mode.md`);
+  cabeçalho "pediu nesta execução" na linha do tempo (`CardEventItem.tsx`).
+- **`/test`:** aprovado na segunda rodada; `pnpm test` da raiz com saída 0 (api 2067, app 1525, emulador 190/190).
+  🔒 `get_card` com token real de execução, coberto por função pura e rota.
+- **Deriva:** comentários escritos durante a execução anterior ficam fora da janela (`since` = fim da última
+  execução); decisão de produto D3 do plano, a revisar no primeiro uso real.
+
+### `kit-updates` — 2026-12-05
+
+- **Como:** pipeline em modo board na branch `feat/kit-updates`, fechado antes da PR com o `/spec --sync kit-updates` e
+  arquivado com `git mv` em [`docs/features/kit-updates/spec.md`](../../docs/features/kit-updates/spec.md).
+- **Corte, 4 de 4, conferido no código da branch:**
+  - Versão do kit no contrato, gravada pelo `apply.mjs`: `KIT_VERSION = 1` em
+    `packages/kanban-contract/src/kit.ts`, `kit/.kanban/kit-version` e `.kanban/kit-version`.
+  - Modo de atualização: `kit/apply.mjs --update` troca só o trecho entre os marcadores, mostra o diff e pede
+    confirmação (`--yes` dispensa); `--check` confere sem gravar. Sem marcador de fim, troca até o segundo `## ` e avisa.
+  - Teste de sincronia no CI: `packages/kanban-contract/__tests__/kitSync.test.ts` (kit × `.claude/`, digest por versão,
+    comandos do `board.yml`) e `kitApply.test.ts` (o script por `spawnSync`); `turbo.json` lista `kit/**` e `.claude/**`
+    como entradas da tarefa.
+  - Aviso na Configuração: `kitVersion` lido na criação e em toda recarga (`board-import.ts`, `reload/route.ts`) e
+    exibido por `BoardKitVersionNotice.tsx`.
+- **`/test`:** sem defeito de código. `kanban-contract` 557, `api` 2066, `app` 1512, `internationalization` 33; `pnpm test`
+  do root falhou só no `test:emulator` por emulador alheio nas portas fixas e passou em `pnpm stack:run` (189).
+- **🔒:** lado `.claude/` do sinal de pronto (o Bash recusa escrita ali; o teste compara os dois lados), fluxo com
+  repositório real no GitHub, "aviso some" depois do update, viewer/maintainer/operator no browser.
+- **Deriva:** nenhuma. A divergência de `mediate.md` citada na spec foi alinhada pelo próprio `apply.mjs`.
+- **Follow-ups:** `git --no-pager diff` no `--update` interativo; avaliar `role="status"` no aviso.
+
 ### `runner-parallel-slots` — 2026-12-04
 
 - **Como:** pipeline em modo board na branch `feat/runner-parallel-slots`, PR #49, mergeada em `main` em 2026-12-04.

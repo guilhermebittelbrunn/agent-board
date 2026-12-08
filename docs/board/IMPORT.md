@@ -4,12 +4,16 @@ Importar um repositório = aplicar o [kit](../../kit/README.md) nele, instalar o
 
 ## Passo a passo
 
-1. **Aplicar o kit** numa branch de feature do repositório alvo: `node kit/apply.mjs <repo>`. Revisar e ajustar `board.yml` e `setup.sh`, citar a regra no `CLAUDE.md`, abrir PR.
+1. **Aplicar o kit** numa branch de feature do repositório alvo: `node kit/apply.mjs <repo>` (grava também `.kanban/kit-version`). Revisar e ajustar `board.yml` e `setup.sh`, citar a regra no `CLAUDE.md`, abrir PR.
 2. **Validar sem o board:** rodar uma spec inteira com `--board local` (`/analyze`, `/develop`, `/review`, `/test`). É o gate da fase 0: nenhuma etapa pode parar esperando alguém.
 3. **Instalar o GitHub App** do board no repositório.
 4. **Criar o board** no agent-board: escolher o repositório; o board busca `.kanban/board.yml` na branch base, valida com `parseBoardConfig` e mostra os erros, se houver.
 5. **Configurar executores:** registrar o runner local (token emitido pelo board) e, para a nuvem, uma tarefa agendada por etapa com gatilho de API (URL + token de disparo) — ver [ARCHITECTURE.md](ARCHITECTURE.md#executores).
 6. **Puxar o backlog:** toda spec que o `backlog.index` lista vira card em Tarefas, na ordem do `BACKLOG.md`. As com status `readyStatus` (padrão `approved`) e sem bloqueio ficam prontas; as demais aparecem em "Não prontas" com o motivo (frontmatter inválido, status fora do fluxo, dependência não entregue). Uma spec `approvableStatus` sem bloqueio pode ser aprovada pelo painel.
+
+## Atualizar o kit de um repositório já importado
+
+Quando a Configuração do board mostrar "Kit do repositório desatualizado", rode `node kit/apply.mjs <repo> --update` no checkout do agent-board, revise o diff, commite na branch base do repositório e clique em "Recarregar configuração". Detalhes em [`kit/README.md`](../../kit/README.md#atualizar-um-repositório).
 
 ## `.kanban/board.yml`
 
@@ -52,3 +56,4 @@ Schema: `packages/kanban-contract/src/boardConfig.ts`. Modelo comentado: [`kit/.
 | `limits.maxTurnsPerStage` | `200` | Limite de turnos por execução |
 | `environment.install` | — | Comando de instalação |
 | `environment.setupScript` | — | Script de preparo do ambiente de nuvem |
+| `secretScan.enabled` | `true` | Varredura de segredo do runner local antes de commit e envio, com o Gitleaks da máquina; `false` desliga |

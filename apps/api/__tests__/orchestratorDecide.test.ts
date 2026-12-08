@@ -10,6 +10,7 @@ import {
     decideTrigger,
     findExpired,
     lastRunOf,
+    nextRequestedExecutor,
     pickPromotions,
     planCompletion,
     planTrigger,
@@ -38,6 +39,7 @@ const card = (overrides: Partial<CardRecord> = {}): CardRecord => ({
         sha: "x",
         status: "approved",
         ref: null,
+        dependsOn: [],
     },
     ready: true,
     orphan: false,
@@ -87,6 +89,7 @@ const run = (overrides: Partial<RunRecord> = {}): RunRecord => ({
     trigger: "drag",
     triggeredBy: OCTO,
     cycleId: null,
+    requestedExecutor: "auto",
     executor: null,
     status: "queued",
     active: true,
@@ -516,7 +519,12 @@ describe("cycles in the trigger and the completion", () => {
         until: "testing" | "pull_request" = "pull_request"
     ) => ({
         status,
-        options: { until, concurrency: 1 as const, onFailure: "skip" as const },
+        options: {
+            until,
+            concurrency: 1 as const,
+            onFailure: "skip" as const,
+            requestedExecutor: "auto" as const,
+        },
     });
     const completeIn = (
         outcome: Parameters<typeof planCompletion>[0]["outcome"],
@@ -785,6 +793,108 @@ describe("planCompletion retries inside a cycle", () => {
     });
 });
 
+describe("planCompletion inside a paused cycle", () => {
+    const complete = (stageKey: string, approvalGate = false) =>
+        planCompletion({
+            card: {
+                state: "running",
+                reworkLoops: 0,
+                retries: 0,
+                pullRequest: null,
+            },
+            run: { stageKey },
+            outcome: "success",
+            endReason: "agent",
+            config,
+            stageSettings: approvalGate
+                ? { [stageKey]: { wipLimit: null, approvalGate: true } }
+                : {},
+            now: NOW,
+            cycle: {
+                status: "paused",
+                options: { until: "pull_request" },
+            } as never,
+        });
+
+    it("queues the next stage and skips the approval gate", () => {
+        const plan = complete("analyze", true);
+
+        expect(plan.next).not.toBeNull();
+        expect(plan.cycleItem).toBeNull();
+    });
+
+    it("keeps the retry of a failed stage in the queue", () => {
+        const plan = planCompletion({
+            card: {
+                state: "running",
+                reworkLoops: 0,
+                retries: 0,
+                pullRequest: null,
+            },
+            run: { stageKey: "develop" },
+            outcome: "failed",
+            endReason: "agent",
+            config,
+            stageSettings: {},
+            now: NOW,
+            cycle: {
+                status: "paused",
+                options: { until: "pull_request" },
+            } as never,
+        });
+
+        expect(plan.next?.trigger).toBe("retry");
+    });
+});
+
+describe("requested executor of the runs", () => {
+    it("stores the request on the run, automatic by default", () => {
+        const input = { stageKey: "analyze", config, by: OCTO, now: NOW };
+
+        expect(planTrigger(card(), input)).toMatchObject({
+            run: { requestedExecutor: "auto" },
+        });
+        expect(
+            planTrigger(card(), { ...input, requestedExecutor: "cloud" })
+        ).toMatchObject({ run: { requestedExecutor: "cloud" } });
+    });
+
+    it.each([
+        ["retry", "cloud"],
+        ["usage_limit", "cloud"],
+        ["transition", "auto"],
+        ["pr_comment", "auto"],
+    ] as const)(
+        "outside a cycle a %s run asks for %s after a cloud run",
+        (trigger, expected) => {
+            expect(
+                nextRequestedExecutor({
+                    trigger,
+                    stageKey: "analyze",
+                    previous: "cloud",
+                    cyclePlan: null,
+                })
+            ).toBe(expected);
+        }
+    );
+
+    it("inside a cycle follows the plan of the stage, and automatic for a stage outside it", () => {
+        const cyclePlan = [
+            { stageKey: "analyze", executor: "cloud" as const, fallback: null },
+        ];
+        const next = (stageKey: string) =>
+            nextRequestedExecutor({
+                trigger: "transition",
+                stageKey,
+                previous: "local",
+                cyclePlan,
+            });
+
+        expect(next("analyze")).toBe("cloud");
+        expect(next("review")).toBe("auto");
+    });
+});
+
 describe("lastRunOf", () => {
     it("keeps the stage report on the card, cut at the limit", () => {
         const close = {
@@ -823,6 +933,44 @@ describe("pickPromotions", () => {
             queuedAt: "2026-11-26T09:03:00.000Z",
         }),
     ];
+
+    it("holds the queued runs of the paused cycle and promotes the others", () => {
+        const held = run({
+            id: "held",
+            stageKey: "analyze",
+            cycleId: "c1",
+            queuedAt: "2026-11-26T09:00:00.000Z",
+        });
+
+        expect(
+            pickPromotions([held, ...runs], {}, { heldCycleId: "c1" }).map(
+                (picked) => picked.id
+            )
+        ).toEqual(["b", "a", "c"]);
+        expect(
+            pickPromotions([held], {}, { heldCycleId: null }).map(
+                (picked) => picked.id
+            )
+        ).toEqual(["held"]);
+    });
+
+    it("counts the running runs of the paused cycle against the stage limit", () => {
+        const runningHeld = run({
+            id: "going",
+            stageKey: "analyze",
+            cycleId: "c1",
+            status: "running",
+        });
+        const other = run({ id: "other", stageKey: "analyze" });
+
+        expect(
+            pickPromotions(
+                [runningHeld, other],
+                { analyze: { wipLimit: 1, approvalGate: false } },
+                { heldCycleId: "c1" }
+            )
+        ).toEqual([]);
+    });
 
     it("promotes nothing while the board is paused, with a free slot or a due retry", () => {
         const now = new Date("2026-11-26T10:00:00.000Z");
@@ -905,6 +1053,27 @@ describe("findExpired and deadlineFor", () => {
     });
 });
 
+describe("toStageDispatch discovery id", () => {
+    it("carries the discovery id of a discovery run", () => {
+        const dispatch = toStageDispatch(
+            run({ kind: "discovery", discoveryId: "d1", cardId: "" }),
+            {
+                config,
+                repository: {
+                    installationId: 1,
+                    owner: "o",
+                    name: "n",
+                    fullName: "o/n",
+                    defaultBranch: "main",
+                    private: false,
+                },
+            }
+        );
+
+        expect(dispatch.discoveryId).toBe("d1");
+    });
+});
+
 describe("toStageDispatch", () => {
     it("sends only the expected fields", () => {
         expect(
@@ -938,6 +1107,7 @@ describe("toStageDispatch", () => {
                 "triggeredBy",
                 "cycleId",
                 "kind",
+                "discoveryId",
                 "baseBranch",
             ].sort()
         );
@@ -1381,6 +1551,7 @@ describe("retries that depend on the cycle and on the run's command", () => {
                     until: "pull_request",
                     concurrency: 1,
                     onFailure: "skip",
+                    requestedExecutor: "auto",
                 },
             },
         });

@@ -82,16 +82,40 @@ describe("runRunnerLabel and runTurnsLabel", () => {
     it("falls back to the short id and then to no runner", () => {
         expect(
             runRunnerLabel(
-                { runnerName: "macbook", runnerShortId: "aB12cD" },
+                {
+                    executor: "local",
+                    runnerName: "macbook",
+                    runnerShortId: "aB12cD",
+                },
                 copy
             )
         ).toBe("Runner macbook");
         expect(
-            runRunnerLabel({ runnerName: null, runnerShortId: "aB12cD" }, copy)
+            runRunnerLabel(
+                {
+                    executor: "local",
+                    runnerName: null,
+                    runnerShortId: "aB12cD",
+                },
+                copy
+            )
         ).toBe("Runner aB12cD");
         expect(
-            runRunnerLabel({ runnerName: null, runnerShortId: null }, copy)
+            runRunnerLabel(
+                { executor: "local", runnerName: null, runnerShortId: null },
+                copy
+            )
         ).toBe("Sem runner");
+    });
+
+    it("names the cloud and the test executor, whatever else the run carries", () => {
+        const noRunner = { runnerName: null, runnerShortId: null };
+        expect(runRunnerLabel({ executor: "cloud", ...noRunner }, copy)).toBe(
+            "Nuvem"
+        );
+        expect(runRunnerLabel({ executor: "fake", ...noRunner }, copy)).toBe(
+            "Executor de teste"
+        );
     });
 
     it("says turn in the singular", () => {

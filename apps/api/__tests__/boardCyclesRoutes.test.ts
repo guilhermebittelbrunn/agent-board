@@ -8,7 +8,7 @@ import {
 } from "@repo/kanban-contract";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import type { NextRequest } from "next/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SAMPLE_BOARD_CONFIGS } from "@/(shared)/lib/github/github-sample-repositories";
 import type {
     CycleItemRecord,
@@ -30,18 +30,18 @@ const {
     cardStore,
     cycles,
     triggerMock,
+    pumpBoardMock,
     stopRunMock,
-    executorChoiceMock,
-    runnersMock,
+    contextMock,
     notifyCycleFinishedMock,
 } = vi.hoisted(() => ({
     access: { role: "operator" as string },
     cardStore: { current: null as unknown },
     cycles: new Map<string, Record<string, unknown>>(),
     triggerMock: vi.fn(),
+    pumpBoardMock: vi.fn(),
     stopRunMock: vi.fn(),
-    executorChoiceMock: vi.fn(),
-    runnersMock: vi.fn(),
+    contextMock: vi.fn(),
     notifyCycleFinishedMock: vi.fn(),
 }));
 
@@ -97,18 +97,25 @@ vi.mock("@/(shared)/lib/orchestrator/tick-safely", () => ({
 
 vi.mock("@/(shared)/lib/orchestrator/orchestrator", () => ({
     triggerStage: (...args: unknown[]) => triggerMock(...args),
+    pumpBoard: (...args: unknown[]) => pumpBoardMock(...args),
     stopRun: (...args: unknown[]) => stopRunMock(...args),
 }));
 
 vi.mock("@/(shared)/lib/orchestrator/executor-choice", () => ({
-    chooseExecutorFor: (...args: unknown[]) => executorChoiceMock(...args),
+    executorContextFor: (...args: unknown[]) => contextMock(...args),
 }));
 
-vi.mock("@/(shared)/repositories/runner.repository", () => ({
-    runnerRepository: {
-        listByUser: (...args: unknown[]) => runnersMock(...args),
-    },
-}));
+type Context = {
+    hasOnlineRunner: boolean;
+    onlineSlots: number;
+    cloudStages: Set<string>;
+};
+const contextOf = (overrides: Partial<Context> = {}): Context => ({
+    hasOnlineRunner: true,
+    onlineSlots: 1,
+    cloudStages: new Set(),
+    ...overrides,
+});
 
 vi.mock("@/(shared)/repositories/card.repository", () => ({
     cardRepository: new Proxy(
@@ -147,6 +154,8 @@ vi.mock("@/(shared)/repositories/card-event.repository", () => ({
                             product: true,
                         },
                     ],
+                    infraPending: [],
+                    decisionReviews: {},
                 },
             ]),
     },
@@ -159,6 +168,24 @@ vi.mock("@/(shared)/repositories/cycle.repository", async () => {
     const read = (id: string): CycleRecord | null => {
         const document = cycles.get(id);
         return document ? cycleMapper.toDTO({ id, ...document }) : null;
+    };
+    const setPaused = (id: string, paused: boolean) => {
+        const stored = read(id);
+        if (stored === null) {
+            return { ok: false, code: "CYCLE_NOT_FOUND", status: 404 };
+        }
+        if (stored.status === "queued") {
+            return { ok: false, code: "CYCLE_NOT_STARTED", status: 409 };
+        }
+        if (stored.status !== "running" && stored.status !== "paused") {
+            return { ok: false, code: "CYCLE_NOT_ACTIVE", status: 409 };
+        }
+        const changed = (stored.status === "paused") !== paused;
+        cycles.set(id, {
+            ...cycles.get(id),
+            status: paused ? "paused" : "running",
+        });
+        return { ok: true, changed, cycle: read(id) };
     };
     return {
         cycleRepository: {
@@ -230,6 +257,10 @@ vi.mock("@/(shared)/repositories/cycle.repository", async () => {
                 return Promise.resolve({ ...decided, cycle: read(id) });
             },
             startNextQueued: () => Promise.resolve(null),
+            pause: ({ cycleId }: { cycleId: string }) =>
+                Promise.resolve(setPaused(cycleId, true)),
+            resume: ({ cycleId }: { cycleId: string }) =>
+                Promise.resolve(setPaused(cycleId, false)),
             stop: ({ cycleId }: { cycleId: string }) => {
                 const stored = read(cycleId);
                 if (stored === null) {
@@ -271,6 +302,15 @@ const { GET: GET_ONE } = await import(
 const { POST: STOP } = await import(
     "@/app/(routes)/boards/[id]/cycles/[cycleId]/stop/route"
 );
+const { POST: PAUSE } = await import(
+    "@/app/(routes)/boards/[id]/cycles/[cycleId]/pause/route"
+);
+const { POST: RESUME } = await import(
+    "@/app/(routes)/boards/[id]/cycles/[cycleId]/resume/route"
+);
+const { POST: REVIEW } = await import(
+    "@/app/(routes)/boards/[id]/cycles/[cycleId]/decisions/route"
+);
 const { cycleRepository } = await import(
     "@/(shared)/repositories/cycle.repository"
 );
@@ -302,6 +342,10 @@ const create = (slugs: string[], overrides: Record<string, unknown> = {}) =>
         boardParams
     );
 
+afterEach(() => {
+    vi.unstubAllEnvs();
+});
+
 beforeEach(() => {
     access.role = "operator";
     cycles.clear();
@@ -315,12 +359,19 @@ beforeEach(() => {
     }
     triggerMock.mockReset();
     triggerMock.mockResolvedValue({ ok: true });
+    pumpBoardMock.mockReset();
+    pumpBoardMock.mockResolvedValue(undefined);
     stopRunMock.mockReset();
     stopRunMock.mockResolvedValue({ ok: true });
-    executorChoiceMock.mockReset();
-    executorChoiceMock.mockResolvedValue({ ok: true, executor: "local" });
-    runnersMock.mockReset();
-    runnersMock.mockResolvedValue([]);
+    contextMock.mockReset();
+    contextMock.mockResolvedValue(contextOf());
+    for (const variable of [
+        "FIRESTORE_EMULATOR_HOST",
+        "FIREBASE_AUTH_EMULATOR_HOST",
+        "NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_HOST",
+    ]) {
+        vi.stubEnv(variable, "");
+    }
     notifyCycleFinishedMock.mockReset();
 });
 
@@ -468,19 +519,8 @@ describe("POST /boards/:id/cycles", () => {
         });
     });
 
-    it("answers with the executor refusals of a trigger", async () => {
-        executorChoiceMock.mockResolvedValueOnce({
-            ok: false,
-            refusal: "stage_not_served",
-        });
-        expect(await errorOf(await create(["alpha"]))).toEqual({
-            status: HTTP_STATUS.CONFLICT,
-            code: "RUN_NO_CREDENTIAL_FOR_STAGE",
-        });
-        executorChoiceMock.mockResolvedValueOnce({
-            ok: false,
-            refusal: "no_executor",
-        });
+    it("answers 503 when the person has no runner and the plan is automatic", async () => {
+        contextMock.mockResolvedValue(contextOf({ hasOnlineRunner: false }));
         expect(await errorOf(await create(["alpha"]))).toEqual({
             status: HTTP_STATUS.SERVICE_UNAVAILABLE,
             code: "RUN_EXECUTOR_UNAVAILABLE",
@@ -488,14 +528,7 @@ describe("POST /boards/:id/cycles", () => {
     });
 
     it("asks for two online runner slots to run two specs at once", async () => {
-        runnersMock.mockResolvedValue([
-            {
-                lastSeenAt: new Date().toISOString(),
-                deletedAt: null,
-                health: null,
-                slots: 1,
-            },
-        ]);
+        contextMock.mockResolvedValue(contextOf({ onlineSlots: 1 }));
         expect(
             await errorOf(await create(["alpha", "beta"], { concurrency: 2 }))
         ).toEqual({
@@ -505,25 +538,81 @@ describe("POST /boards/:id/cycles", () => {
     });
 
     it("accepts two specs at once on one online runner with two slots", async () => {
-        runnersMock.mockResolvedValue([
-            {
-                lastSeenAt: new Date().toISOString(),
-                deletedAt: null,
-                health: null,
-                slots: 2,
-            },
-        ]);
+        contextMock.mockResolvedValue(contextOf({ onlineSlots: 2 }));
         const response = await create(["alpha", "beta"], { concurrency: 2 });
 
         expect(response.status).toBe(HTTP_STATUS.CREATED);
     });
 
     it("lets the test executor run two at once without runners", async () => {
-        executorChoiceMock.mockResolvedValue({ ok: true, executor: "fake" });
+        vi.stubEnv("FIRESTORE_EMULATOR_HOST", "127.0.0.1:8080");
+        contextMock.mockResolvedValue(
+            contextOf({ hasOnlineRunner: false, onlineSlots: 0 })
+        );
         const response = await create(["alpha", "beta"], { concurrency: 2 });
 
         expect(response.status).toBe(HTTP_STATUS.CREATED);
         expect(triggerMock).toHaveBeenCalledTimes(2);
+    });
+
+    it("stores the plan and hands it to the first trigger of each item", async () => {
+        const allCloud = new Set(board.config.stages.map((stage) => stage.key));
+        contextMock.mockResolvedValue(contextOf({ cloudStages: allCloud }));
+        const response = await create(["alpha"], {
+            requestedExecutor: "cloud",
+        });
+        const { data } = (await response.json()) as {
+            data: {
+                options: { requestedExecutor: string };
+                executorPlan: { stageKey: string; executor: string }[];
+            };
+        };
+
+        expect(data.options.requestedExecutor).toBe("cloud");
+        expect(data.executorPlan.length).toBeGreaterThan(0);
+        expect(
+            data.executorPlan.every((entry) => entry.executor === "cloud")
+        ).toBe(true);
+        expect(triggerMock).toHaveBeenCalledWith(
+            expect.objectContaining({ requestedExecutor: "cloud" })
+        );
+    });
+
+    it("refuses the cloud when no stage of the cycle has a task, and local without a runner", async () => {
+        expect(
+            await errorOf(
+                await create(["alpha"], { requestedExecutor: "cloud" })
+            )
+        ).toEqual({
+            status: HTTP_STATUS.CONFLICT,
+            code: "RUN_EXECUTOR_CHOICE_UNAVAILABLE",
+        });
+        contextMock.mockResolvedValue(contextOf({ hasOnlineRunner: false }));
+        expect(
+            await errorOf(
+                await create(["alpha"], { requestedExecutor: "local" })
+            )
+        ).toEqual({
+            status: HTTP_STATUS.CONFLICT,
+            code: "RUN_EXECUTOR_CHOICE_UNAVAILABLE",
+        });
+    });
+
+    it("asks no runner slots for two specs when the whole plan runs in the cloud", async () => {
+        const allCloud = new Set(board.config.stages.map((stage) => stage.key));
+        contextMock.mockResolvedValue(
+            contextOf({
+                hasOnlineRunner: false,
+                onlineSlots: 0,
+                cloudStages: allCloud,
+            })
+        );
+        const response = await create(["alpha", "beta"], {
+            concurrency: 2,
+            requestedExecutor: "cloud",
+        });
+
+        expect(response.status).toBe(HTTP_STATUS.CREATED);
     });
 
     it("refuses a viewer before reading anything", async () => {
@@ -722,5 +811,166 @@ describe("POST /boards/:id/cycles/:cycleId/stop", () => {
         expect(
             await errorOf(await STOP(request({}), cycleParams("c1")))
         ).toEqual({ status: HTTP_STATUS.FORBIDDEN, code: "BOARD_FORBIDDEN" });
+    });
+});
+
+describe("POST /boards/:id/cycles/:cycleId/pause and resume", () => {
+    const statusOf = async (id: string) =>
+        (
+            (await (await GET_ONE(request(), cycleParams(id))).json()) as {
+                data: { cycle: { status: string } };
+            }
+        ).data.cycle.status;
+
+    it("pauses a running cycle without triggering anything", async () => {
+        await create(["alpha", "beta"]);
+        triggerMock.mockClear();
+        const response = await PAUSE(request({}), cycleParams("c1"));
+        const { data } = (await response.json()) as {
+            data: { status: string };
+        };
+
+        expect(response.status).toBe(HTTP_STATUS.OK);
+        expect(data.status).toBe("paused");
+        expect(triggerMock).not.toHaveBeenCalled();
+        expect(pumpBoardMock).not.toHaveBeenCalled();
+    });
+
+    it("answers 200 when pausing a paused cycle", async () => {
+        await create(["alpha"]);
+        await PAUSE(request({}), cycleParams("c1"));
+
+        const again = await PAUSE(request({}), cycleParams("c1"));
+
+        expect(again.status).toBe(HTTP_STATUS.OK);
+        expect(await statusOf("c1")).toBe("paused");
+    });
+
+    it("resumes, filling the slots and releasing the queued runs", async () => {
+        await create(["alpha", "beta"]);
+        await PAUSE(request({}), cycleParams("c1"));
+        pumpBoardMock.mockClear();
+
+        const response = await RESUME(request({}), cycleParams("c1"));
+        const { data } = (await response.json()) as {
+            data: { status: string };
+        };
+
+        expect(data.status).toBe("running");
+        expect(pumpBoardMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("still releases the queue when resuming a cycle that is running", async () => {
+        await create(["alpha"]);
+        pumpBoardMock.mockClear();
+
+        const response = await RESUME(request({}), cycleParams("c1"));
+
+        expect(response.status).toBe(HTTP_STATUS.OK);
+        expect(pumpBoardMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("answers 409 CYCLE_NOT_STARTED for a queued cycle", async () => {
+        await create(["alpha"]);
+        await create(["beta"]);
+
+        expect(
+            await errorOf(await PAUSE(request({}), cycleParams("c2")))
+        ).toEqual({ status: HTTP_STATUS.CONFLICT, code: "CYCLE_NOT_STARTED" });
+    });
+
+    it("answers 409 CYCLE_NOT_STARTED when resuming a queued cycle", async () => {
+        await create(["alpha"]);
+        await create(["beta"]);
+
+        expect(
+            await errorOf(await RESUME(request({}), cycleParams("c2")))
+        ).toEqual({ status: HTTP_STATUS.CONFLICT, code: "CYCLE_NOT_STARTED" });
+    });
+
+    it("answers 409 CYCLE_NOT_ACTIVE for a stopped cycle", async () => {
+        await create(["alpha"]);
+        await STOP(request({}), cycleParams("c1"));
+
+        for (const handler of [PAUSE, RESUME]) {
+            expect(
+                await errorOf(await handler(request({}), cycleParams("c1")))
+            ).toEqual({
+                status: HTTP_STATUS.CONFLICT,
+                code: "CYCLE_NOT_ACTIVE",
+            });
+        }
+    });
+
+    it("refuses a viewer on pause, resume and decisions", async () => {
+        await create(["alpha"]);
+        access.role = "viewer";
+
+        for (const handler of [PAUSE, RESUME, REVIEW]) {
+            expect(
+                await errorOf(await handler(request({}), cycleParams("c1")))
+            ).toEqual({
+                status: HTTP_STATUS.FORBIDDEN,
+                code: "BOARD_FORBIDDEN",
+            });
+        }
+    });
+});
+
+describe("POST /boards/:id/cycles/:cycleId/decisions", () => {
+    it("answers 400 for a change without an answer or an index past 19", async () => {
+        await create(["alpha"]);
+
+        for (const body of [
+            { verdict: "change", eventId: "e1", index: 0 },
+            { verdict: "agree", eventId: "e1", index: 20 },
+        ]) {
+            expect(
+                await errorOf(await REVIEW(request(body), cycleParams("c1")))
+            ).toEqual({
+                status: HTTP_STATUS.BAD_REQUEST,
+                code: "VALIDATION_FAILED",
+            });
+        }
+    });
+
+    it("answers 404 for a cycle of another board", async () => {
+        expect(
+            await errorOf(
+                await REVIEW(
+                    request({ verdict: "agree", eventId: "e1", index: 0 }),
+                    cycleParams("nope")
+                )
+            )
+        ).toEqual({
+            status: HTTP_STATUS.NOT_FOUND,
+            code: "CYCLE_NOT_FOUND",
+        });
+    });
+});
+
+describe("an item whose card someone started by hand", () => {
+    it("is skipped, not failed, and the cycle goes on with onFailure stop", async () => {
+        triggerMock.mockResolvedValueOnce({
+            ok: false,
+            code: "CARD_RUN_ACTIVE",
+            status: 409,
+        });
+        const response = await create(["alpha", "beta"], {
+            onFailure: "stop",
+        });
+        const { data } = (await response.json()) as {
+            data: {
+                status: string;
+                items: { status: string; code: string | null }[];
+            };
+        };
+
+        expect(data.status).toBe("running");
+        expect(data.items.map((item) => item.status)).toEqual([
+            "skipped",
+            "running",
+        ]);
+        expect(data.items[0]?.code).toBe("CARD_RUN_ACTIVE");
     });
 });

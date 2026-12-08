@@ -1,10 +1,12 @@
 import {
     type CardActiveRun,
+    type CardEventAuthor,
     type CardLane,
     type CycleItemResult,
     type RunPerson,
     type RunTrigger,
     retryBackoffMs,
+    SPEC_STAGE_KEY,
     type StageExecutorKind,
 } from "@repo/kanban-contract";
 import type { BoardDTO } from "@repo/sdk/src/types";
@@ -18,6 +20,7 @@ import {
     type CompletionPlan,
     lastRunOf,
     newRunFor,
+    nextRequestedExecutor,
     type OrchestratorRefusal,
     promotedPhase,
     type RunClose,
@@ -34,6 +37,10 @@ import {
     cardMapper,
     pullRequestDocument,
 } from "../mappers/card.mapper";
+import {
+    CARD_EVENT_TABLE,
+    cardEventDocument,
+} from "../mappers/card-event.mapper";
 import {
     CYCLE_TABLE,
     type CycleRecord,
@@ -205,6 +212,22 @@ function liveCard(snapshot: DocumentSnapshot): CardRecord | null {
     return cardMapper.toDTO({ id: snapshot.id, ...data });
 }
 
+const pausedCycleIdOf = (boardData: Record<string, unknown>): string | null =>
+    typeof boardData.pausedCycleId === "string" &&
+    boardData.pausedCycleId !== ""
+        ? boardData.pausedCycleId
+        : null;
+
+/** The plan of the cycle the card stays in; `null` once it leaves, so the inheritance rule applies. */
+const cyclePlanOf = (
+    card: Pick<CardRecord, "cycleId">,
+    cycle: CycleRecord | null,
+    leavesCycle: boolean
+) =>
+    card.cycleId !== null && !leavesCycle && cycle !== null
+        ? cycle.executorPlan
+        : null;
+
 /**
  * Every write that changes a card's run goes through a transaction here, so two people
  * dragging the same card, or a result arriving twice, cannot both win.
@@ -216,6 +239,27 @@ class RunRepository extends BaseRepository<RunRecord> {
 
     private cardRef(cardId: string) {
         return this.db.collection(CARD_TABLE).doc(cardId);
+    }
+
+    /** Equality on `cardId` only, so no composite index; a card holds a few dozen runs, sorted here. */
+    async listByCard(cardId: string): Promise<RunRecord[]> {
+        const snapshot = await this.db
+            .collection(this.table)
+            .where("cardId", "==", cardId)
+            .get();
+        return snapshot.docs
+            .map((docSnap) =>
+                this.toDTO(
+                    docSnap.id,
+                    docSnap.data() as Record<string, unknown>
+                )
+            )
+            .filter((run) => run.deletedAt === null)
+            .sort(
+                (left, right) =>
+                    left.queuedAt.localeCompare(right.queuedAt) ||
+                    left.id.localeCompare(right.id)
+            );
     }
 
     private async readCycle(
@@ -247,20 +291,22 @@ class RunRepository extends BaseRepository<RunRecord> {
         );
     }
 
-    /** Equality on `cardId` only, so no composite index; a card holds a few dozen runs. */
-    async listByCard(cardId: string): Promise<RunRecord[]> {
+    /** Ordered by `finishedAt`, which needs the composite index on `boardId` + `finishedAt`; live runs have none and stay out. */
+    async listFinishedSince(
+        boardId: string,
+        since: Date,
+        limit: number
+    ): Promise<RunRecord[]> {
         const snapshot = await this.db
             .collection(this.table)
-            .where("cardId", "==", cardId)
+            .where("boardId", "==", boardId)
+            .where("finishedAt", ">=", since)
+            .orderBy("finishedAt", "desc")
+            .limit(limit)
             .get();
-        return snapshot.docs
-            .map((docSnap) =>
-                this.toDTO(
-                    docSnap.id,
-                    docSnap.data() as Record<string, unknown>
-                )
-            )
-            .filter((run) => run.deletedAt === null);
+        return snapshot.docs.map((docSnap) =>
+            this.toDTO(docSnap.id, docSnap.data() as Record<string, unknown>)
+        );
     }
 
     /**
@@ -342,7 +388,8 @@ class RunRepository extends BaseRepository<RunRecord> {
 
     async enqueueOnCard(
         cardId: string,
-        plan: (card: CardRecord | null) => TriggerPlan
+        plan: (card: CardRecord | null) => TriggerPlan,
+        feedback: { markdown: string; author: CardEventAuthor } | null = null
     ): Promise<EnqueueResult> {
         if (!isUsableDocumentId(cardId)) {
             return {
@@ -361,6 +408,30 @@ class RunRepository extends BaseRepository<RunRecord> {
                 }
                 const now = decided.card.updatedAt as Date;
                 transaction.set(runRef, newRunDocument(decided.run, now));
+                if (feedback !== null) {
+                    transaction.set(
+                        this.db.collection(CARD_EVENT_TABLE).doc(),
+                        {
+                            ...cardEventDocument({
+                                boardId: decided.run.boardId,
+                                cardId,
+                                stageKey: decided.run.stageKey,
+                                lane:
+                                    decided.run.stageKey === SPEC_STAGE_KEY
+                                        ? "drafts"
+                                        : "stage",
+                                type: "comment",
+                                author: feedback.author,
+                                markdown: feedback.markdown,
+                                runId: runRef.id,
+                                cycleId: null,
+                            }),
+                            createdAt: now,
+                            updatedAt: now,
+                            deletedAt: null,
+                        }
+                    );
+                }
                 transaction.update(cardRef, {
                     ...decided.card,
                     activeRunId: runRef.id,
@@ -614,6 +685,12 @@ class RunRepository extends BaseRepository<RunRecord> {
                         trigger: next.trigger,
                         by: run.triggeredBy,
                         cycleId: leavesCycle ? null : card.cycleId,
+                        requestedExecutor: nextRequestedExecutor({
+                            trigger: next.trigger,
+                            stageKey: next.stage.key,
+                            previous: run.requestedExecutor,
+                            cyclePlan: cyclePlanOf(card, cycle, leavesCycle),
+                        }),
                         command: next.command,
                     }),
                     now,
@@ -795,7 +872,11 @@ class RunRepository extends BaseRepository<RunRecord> {
      */
     async promote(input: {
         boardId: string;
-        pick: (runs: RunRecord[], board: BoardDTO) => RunRecord[];
+        pick: (
+            runs: RunRecord[],
+            board: BoardDTO,
+            held: { pausedCycleId: string | null }
+        ) => RunRecord[];
         executorFor: (run: RunRecord) => StageExecutorKind | null;
         /** From when the stage timeout counts: now, or the later start of a retry. */
         deadlineFor: (startedAt: Date, board: BoardDTO) => Date;
@@ -817,7 +898,9 @@ class RunRepository extends BaseRepository<RunRecord> {
             const runs = (await transaction.get(activeQuery)).docs.map(
                 (docSnap) => this.toDTO(docSnap.id, docSnap.data())
             );
-            const picked = input.pick(runs, board);
+            const picked = input.pick(runs, board, {
+                pausedCycleId: pausedCycleIdOf(boardData),
+            });
             if (picked.length === 0) {
                 return [];
             }

@@ -6,6 +6,7 @@ import {
     completeStageInputSchema,
     getAttachmentInputSchema,
     isUnfixableChecksRun,
+    MAX_INFRA_PENDING_TEXT,
     type Question,
     questionSchema,
 } from "../src/agentContract";
@@ -213,6 +214,40 @@ describe("completeStageInputSchema decisions", () => {
                         decision: "d".repeat(MAX_DECISION_TEXT + 1),
                     },
                 ],
+            }).success
+        ).toBe(false);
+    });
+});
+
+describe("completeStageInputSchema infraPending", () => {
+    const base = {
+        cardId: "b1__a",
+        stage: "analyze",
+        outcome: "success",
+        summary: "ok",
+    };
+
+    it("accepts 10 items and no field", () => {
+        expect(completeStageInputSchema.safeParse(base).success).toBe(true);
+        expect(
+            completeStageInputSchema.safeParse({
+                ...base,
+                infraPending: Array.from({ length: 10 }, () => "Set the env."),
+            }).success
+        ).toBe(true);
+    });
+
+    it("refuses 11 items and a text over 300 characters", () => {
+        expect(
+            completeStageInputSchema.safeParse({
+                ...base,
+                infraPending: Array.from({ length: 11 }, () => "x"),
+            }).success
+        ).toBe(false);
+        expect(
+            completeStageInputSchema.safeParse({
+                ...base,
+                infraPending: ["x".repeat(MAX_INFRA_PENDING_TEXT + 1)],
             }).success
         ).toBe(false);
     });

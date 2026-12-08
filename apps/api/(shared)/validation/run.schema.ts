@@ -3,7 +3,9 @@ import {
     boardFlowSettingsSchema,
     columnColorsSchema,
     type RunnerClaimInput,
+    requestedExecutorSchema,
     runnerClaimSchema,
+    stageFeedbackSchema,
 } from "@repo/kanban-contract";
 import type {
     TriggerStageRequest,
@@ -19,6 +21,8 @@ const MAX_STAGES = 50;
 
 const triggerStageSchema = z.object({
     stageKey: z.string().regex(STAGE_KEY),
+    feedback: stageFeedbackSchema.optional(),
+    requestedExecutor: requestedExecutorSchema.default("auto"),
 });
 
 const stageSettingsSchema = z.object({

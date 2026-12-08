@@ -203,6 +203,22 @@ describe("planBacklogSync", () => {
         expect(result.summary).toMatchObject({ created: 1, unchanged: 2 });
     });
 
+    it("stores the dependencies of the spec on the card, even with the sha unchanged", () => {
+        const result = plan(
+            [card("a")],
+            [spec("a", { sha: "sha-a", dependsOn: ["b"] })]
+        );
+
+        expect(result.writes).toEqual([
+            expect.objectContaining({
+                kind: "update",
+                patch: expect.objectContaining({
+                    spec: expect.objectContaining({ dependsOn: ["b"] }),
+                }),
+            }),
+        ]);
+    });
+
     it("updates the status and readiness without touching the order", () => {
         const result = plan(
             [card("a", { order: 4 })],
@@ -220,6 +236,7 @@ describe("planBacklogSync", () => {
                         sha: "new",
                         status: "proposed",
                         ref: null,
+                        dependsOn: [],
                     },
                 }),
             },

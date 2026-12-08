@@ -1,6 +1,7 @@
 import { isEmulated } from "@repo/auth/emulator";
 import {
     chooseStageExecutor,
+    type RequestedExecutor,
     type RunnerKind,
     type StageExecutorChoice,
     type StageExecutorKind,
@@ -20,6 +21,7 @@ export function chooseStageExecutorMode(input: {
     hasOutdatedRunner?: boolean;
     hasCloudTask?: boolean;
     stageRunners?: readonly RunnerKind[];
+    requested?: RequestedExecutor;
 }): StageExecutorChoice {
     return chooseStageExecutor({
         stageRunners: input.stageRunners ?? ANY_RUNNER,
@@ -27,6 +29,7 @@ export function chooseStageExecutorMode(input: {
         hasOutdatedRunner: input.hasOutdatedRunner,
         hasCloudTask: input.hasCloudTask ?? false,
         emulated: isEmulated(),
+        requested: input.requested,
     });
 }
 

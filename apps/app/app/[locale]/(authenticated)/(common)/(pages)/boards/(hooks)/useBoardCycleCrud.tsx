@@ -1,6 +1,9 @@
 import useAlert from "@repo/design-system/hooks/useAlert";
 import { getDictionary } from "@repo/internationalization/client";
-import type { CreateCycleRequest } from "@repo/sdk/src/types";
+import type {
+    CreateCycleRequest,
+    ReviewCycleDecisionRequest,
+} from "@repo/sdk/src/types";
 import FormattedError from "@repo/shared/utils/helpers/formattedError";
 import { handleClientError } from "@repo/shared/utils/helpers/handleClientError";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -55,5 +58,49 @@ export const useBoardCycleCrud = (boardId: string) => {
         onError: showError,
     });
 
-    return { createCycleMutation, stopCycleMutation };
+    const pauseCycleMutation = useMutation({
+        mutationFn: (cycleId: string) =>
+            apiClient.boardCycle.pause(boardId, cycleId),
+        onSuccess: async () => {
+            successAlert(cyclesCopy.detail.pause.done);
+            await refreshBoard();
+        },
+        onError: showError,
+    });
+
+    const resumeCycleMutation = useMutation({
+        mutationFn: (cycleId: string) =>
+            apiClient.boardCycle.resume(boardId, cycleId),
+        onSuccess: async () => {
+            successAlert(cyclesCopy.detail.pause.resumed);
+            await refreshBoard();
+        },
+        onError: showError,
+    });
+
+    const reviewDecisionMutation = useMutation({
+        mutationFn: ({
+            cycleId,
+            ...body
+        }: ReviewCycleDecisionRequest & { cycleId: string }) =>
+            apiClient.boardCycle.reviewDecision(boardId, cycleId, body),
+        onSuccess: async (_decision, variables) => {
+            const reviewCopy = cyclesCopy.detail.decisions.review;
+            successAlert(
+                variables.verdict === "agree"
+                    ? reviewCopy.agreedToast
+                    : reviewCopy.changedToast
+            );
+            await refreshBoard();
+        },
+        onError: showError,
+    });
+
+    return {
+        createCycleMutation,
+        stopCycleMutation,
+        pauseCycleMutation,
+        resumeCycleMutation,
+        reviewDecisionMutation,
+    };
 };

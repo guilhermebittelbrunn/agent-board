@@ -6,12 +6,14 @@ import {
 import { describe, expect, it } from "vitest";
 import {
     activeUsageHold,
+    claimDeadline,
     deferForUsageHold,
     findLost,
     findUnclaimed,
     isRunnerAvailable,
     isRunnerOnline,
     pickClaimable,
+    runnersAllBusy,
 } from "@/(shared)/lib/runner/runner-claim";
 import {
     isoAfter,
@@ -300,5 +302,58 @@ describe("findLost", () => {
         const preparing = claimed({ id: "preparing", lastHeartbeatAt: null });
 
         expect(findLost([preparing], NOW)).toEqual([]);
+    });
+});
+
+describe("findUnclaimed waiting for a slot", () => {
+    it("spares a run the caller says waits for a slot", () => {
+        const late = runFixture({ startedAt: isoBefore(TEN_MINUTES_MS) });
+        expect(findUnclaimed([late], NOW, () => true)).toEqual([]);
+    });
+});
+
+describe("runnersAllBusy", () => {
+    const full = { currentRunIds: ["x"], slots: 1 };
+
+    it("is true when every available runner that knows the kind is full", () => {
+        expect(
+            runnersAllBusy(
+                [runnerFixture(full), runnerFixture(full)],
+                "card",
+                NOW
+            )
+        ).toBe(true);
+    });
+
+    it("is false with a free slot, no runner, or only runners that cannot serve", () => {
+        expect(
+            runnersAllBusy([runnerFixture(full), runnerFixture()], "card", NOW)
+        ).toBe(false);
+        expect(runnersAllBusy([], "card", NOW)).toBe(false);
+        expect(
+            runnersAllBusy(
+                [
+                    runnerFixture({
+                        ...full,
+                        lastSeenAt: isoBefore(RUNNER_ONLINE_WINDOW_MS + 1),
+                    }),
+                    runnerFixture({ ...full, kinds: ["discovery"] }),
+                ],
+                "card",
+                NOW
+            )
+        ).toBe(false);
+    });
+});
+
+describe("claimDeadline", () => {
+    it("moves the deadline by the time the run waited, keeping the stage time", () => {
+        const startedAt = isoBefore(TEN_MINUTES_MS);
+        const deadlineAt = isoAfter(TEN_MINUTES_MS);
+        const moved = claimDeadline(
+            { startedAt, notBefore: null, deadlineAt },
+            NOW
+        );
+        expect(moved?.getTime()).toBe(Date.parse(deadlineAt) + TEN_MINUTES_MS);
     });
 });

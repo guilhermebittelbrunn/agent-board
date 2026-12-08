@@ -5,20 +5,34 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useBoardCycleCrud } from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(hooks)/useBoardCycleCrud";
 import { queryKeys } from "@/shared/lib/queryKeys";
 
-const { createMock, stopMock, pushMock, successAlertMock, errorAlertMock } =
-    vi.hoisted(() => ({
-        createMock: vi.fn(),
-        stopMock: vi.fn(),
-        pushMock: vi.fn(),
-        successAlertMock: vi.fn(),
-        errorAlertMock: vi.fn(),
-    }));
+const {
+    createMock,
+    stopMock,
+    pauseMock,
+    resumeMock,
+    reviewMock,
+    pushMock,
+    successAlertMock,
+    errorAlertMock,
+} = vi.hoisted(() => ({
+    createMock: vi.fn(),
+    stopMock: vi.fn(),
+    pauseMock: vi.fn(),
+    resumeMock: vi.fn(),
+    reviewMock: vi.fn(),
+    pushMock: vi.fn(),
+    successAlertMock: vi.fn(),
+    errorAlertMock: vi.fn(),
+}));
 
 vi.mock("@/shared/lib/client", () => ({
     apiClient: {
         boardCycle: {
             create: (...args: unknown[]) => createMock(...args),
             stop: (...args: unknown[]) => stopMock(...args),
+            pause: (...args: unknown[]) => pauseMock(...args),
+            resume: (...args: unknown[]) => resumeMock(...args),
+            reviewDecision: (...args: unknown[]) => reviewMock(...args),
         },
     },
 }));
@@ -58,6 +72,7 @@ const body = {
         until: "pull_request" as const,
         concurrency: 1 as const,
         onFailure: "skip" as const,
+        requestedExecutor: "auto" as const,
     },
 };
 
@@ -68,6 +83,9 @@ beforeEach(() => {
     for (const mock of [
         createMock,
         stopMock,
+        pauseMock,
+        resumeMock,
+        reviewMock,
         pushMock,
         successAlertMock,
         errorAlertMock,
@@ -148,5 +166,84 @@ describe("useBoardCycleCrud", () => {
             queryKey: queryKeys.boards.cycles(BOARD_ID),
         });
         expect(successAlertMock).toHaveBeenCalledWith("Ciclo parado.");
+    });
+
+    it("pauses and resumes the cycle, refreshing what the screen shows", async () => {
+        pauseMock.mockResolvedValue({ id: "c1", status: "paused" });
+        resumeMock.mockResolvedValue({ id: "c1", status: "running" });
+        const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+        const { result } = renderHook(() => useBoardCycleCrud(BOARD_ID), {
+            wrapper,
+        });
+
+        await act(async () => {
+            await result.current.pauseCycleMutation.mutateAsync("c1");
+        });
+        expect(pauseMock).toHaveBeenCalledWith(BOARD_ID, "c1");
+        expect(successAlertMock).toHaveBeenLastCalledWith(
+            "Ciclo pausado. O que está rodando termina e nada novo começa."
+        );
+
+        await act(async () => {
+            await result.current.resumeCycleMutation.mutateAsync("c1");
+        });
+        expect(resumeMock).toHaveBeenCalledWith(BOARD_ID, "c1");
+        expect(successAlertMock).toHaveBeenLastCalledWith("Ciclo retomado.");
+        expect(invalidate).toHaveBeenCalledWith({
+            queryKey: queryKeys.boards.cycles(BOARD_ID),
+        });
+    });
+
+    it("reviews a decision with the cycle id kept out of the body", async () => {
+        reviewMock.mockResolvedValue({});
+        const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+        const { result } = renderHook(() => useBoardCycleCrud(BOARD_ID), {
+            wrapper,
+        });
+
+        await act(async () => {
+            await result.current.reviewDecisionMutation.mutateAsync({
+                cycleId: "c1",
+                verdict: "change",
+                eventId: "e1",
+                index: 2,
+                answer: "Use a tabela existente.",
+            });
+        });
+
+        expect(reviewMock).toHaveBeenCalledWith(BOARD_ID, "c1", {
+            verdict: "change",
+            eventId: "e1",
+            index: 2,
+            answer: "Use a tabela existente.",
+        });
+        expect(successAlertMock).toHaveBeenCalledWith("Mudança registrada.");
+        expect(invalidate).toHaveBeenCalledWith({
+            queryKey: queryKeys.boards.cycles(BOARD_ID),
+        });
+    });
+
+    it("shows the API refusal of a decision already applied", async () => {
+        reviewMock.mockRejectedValue(
+            apiError("CYCLE_DECISION_ALREADY_APPLIED")
+        );
+        const { result } = renderHook(() => useBoardCycleCrud(BOARD_ID), {
+            wrapper,
+        });
+
+        await act(async () => {
+            await expect(
+                result.current.reviewDecisionMutation.mutateAsync({
+                    cycleId: "c1",
+                    verdict: "agree",
+                    eventId: "e1",
+                    index: 0,
+                })
+            ).rejects.toThrow();
+        });
+
+        expect(errorAlertMock).toHaveBeenCalledWith(
+            "A mudança desta decisão já foi aplicada."
+        );
     });
 });

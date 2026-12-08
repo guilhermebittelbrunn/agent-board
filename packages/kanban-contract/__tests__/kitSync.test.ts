@@ -1,0 +1,107 @@
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import { parseBoardConfigYaml } from "../src/boardConfigYaml";
+import { KIT_VERSION } from "../src/kit";
+
+const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
+const APPLY = join(ROOT, "kit/apply.mjs");
+const START = "<!-- board-mode:start -->";
+const END = "<!-- board-mode:end -->";
+
+// Digest of the managed sections of each kit version. When a managed section of the kit
+// changes: bump KIT_VERSION, write the new number to kit/.kanban/kit-version and add the
+// new digest here.
+const MANAGED_DIGESTS: Record<number, string> = {
+    1: "601f07f8dff16e6994773e2dd749916f438dd694fa45bf8de0dc065279312351",
+    2: "e5dde5ca7169fb5cdf3e2c68dcc2bc2d0ee0b05549428eedef7de68e5e136a25",
+    3: "29b5da16ce07b4e66fa0361cf143e23fb81c0643460f5f561783b56b526c32da",
+};
+
+const read = (path: string) => readFileSync(join(ROOT, path), "utf8");
+
+function managedSection(path: string): string {
+    const text = read(path);
+    return text.slice(text.indexOf(START), text.indexOf(END) + END.length);
+}
+
+function managedDigest(): string {
+    const sections = [
+        ...readdirSync(join(ROOT, "kit/commands")).map(
+            (file) => `kit/commands/${file}`
+        ),
+        ...readdirSync(join(ROOT, "kit/.claude/commands")).map(
+            (file) => `kit/.claude/commands/${file}`
+        ),
+    ].sort();
+    const hash = createHash("sha256");
+    hash.update(read("kit/.claude/rules/board-mode.md"));
+    for (const path of sections) {
+        hash.update(`\n${path}\n${managedSection(path)}`);
+    }
+    return hash.digest("hex");
+}
+
+function boardCommands(path: string): string[] {
+    const parsed = parseBoardConfigYaml(read(path));
+    if (!parsed.ok) {
+        throw new Error(`${path} is not a valid board.yml`);
+    }
+    const { stages, specAuthoring } = parsed.config;
+    return [
+        ...stages.flatMap((stage) => [
+            stage.command,
+            stage.onPrComment,
+            stage.onConflict,
+            stage.onChecksFailed,
+        ]),
+        specAuthoring.command,
+    ].filter((command): command is string => Boolean(command));
+}
+
+describe("kit sync", () => {
+    it("keeps kit/.kanban/kit-version equal to KIT_VERSION", () => {
+        expect(read("kit/.kanban/kit-version")).toBe(`${KIT_VERSION}\n`);
+    });
+
+    it("bumps KIT_VERSION whenever a managed section of the kit changes", () => {
+        expect(
+            managedDigest(),
+            "A managed section of kit/ changed: bump KIT_VERSION in src/kit.ts, update kit/.kanban/kit-version and register the new digest in MANAGED_DIGESTS."
+        ).toBe(MANAGED_DIGESTS[KIT_VERSION]);
+    });
+
+    it("keeps this repository's .claude and .kanban in sync with the kit", () => {
+        const run = spawnSync(process.execPath, [APPLY, ROOT, "--check"], {
+            encoding: "utf8",
+        });
+        expect(
+            run.status,
+            `${run.stdout}\nThe kit and this repository's .claude diverge: make the same change in kit/ and in .claude/, then run node kit/apply.mjs . --update --yes.`
+        ).toBe(0);
+    });
+
+    it.each([
+        ["kit", "kit/.kanban/board.yml"],
+        ["this repository", ".kanban/board.yml"],
+    ])(
+        "finds every %s board.yml command with the board-mode section",
+        (_name, boardYml) => {
+            for (const command of boardCommands(boardYml)) {
+                const file = `.claude/commands/${command.slice(1)}.md`;
+                expect(
+                    existsSync(join(ROOT, file)),
+                    `${boardYml}: ${command} has no ${file}`
+                ).toBe(true);
+                const text = read(file);
+                expect(
+                    text.includes(START) && text.includes(END),
+                    `${boardYml}: ${file} lacks the board-mode markers`
+                ).toBe(true);
+            }
+        }
+    );
+});

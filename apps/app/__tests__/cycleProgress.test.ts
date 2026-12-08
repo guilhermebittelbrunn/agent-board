@@ -116,14 +116,18 @@ describe("cycleCounters", () => {
                 { pullRequest: { state: "open" } as CardDTO["pullRequest"] },
                 { pullRequest: null },
             ],
-            [{ product: true }, { product: false }],
+            [
+                { product: true, review: null },
+                { product: false, review: null },
+                { product: true, review: { verdict: "agree" } as never },
+            ],
             new Date("2026-11-27T22:12:30.000Z")
         );
 
         expect(counters).toEqual({
             pullRequests: 1,
             done: 1,
-            decisions: 2,
+            decisions: 3,
             review: 1,
             elapsedMs: ONE_HOUR_TWELVE_AND_A_HALF_MS,
         });

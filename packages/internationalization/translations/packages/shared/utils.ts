@@ -170,9 +170,18 @@ export const sharedUtilsTranslations = {
             CYCLE_RUNNERS_UNAVAILABLE:
                 "Duas tarefas ao mesmo tempo precisam de duas vagas de runner online: dois runners, ou um iniciado com --slots 2.",
             CYCLE_NOT_ACTIVE: "Este ciclo já terminou.",
+            CYCLE_NOT_STARTED: "Este ciclo ainda está na fila.",
+            CYCLE_DECISION_NOT_FOUND: "Decisão não encontrada neste ciclo.",
+            CYCLE_DECISION_ALREADY_APPLIED:
+                "A mudança desta decisão já foi aplicada.",
+            CYCLE_DECISION_STAGE_NOT_FOUND:
+                "A etapa desta decisão não existe mais no board.",
+            CYCLE_DECISION_CARD_DONE: "A tarefa já está em Concluídas.",
             RUN_NOT_FOUND: "Execução não encontrada neste card.",
             RUN_EXECUTOR_UNAVAILABLE:
                 "Nenhum runner seu está online e pronto. Inicie o runner ou veja em Minhas credenciais o que falta, e tente de novo.",
+            RUN_EXECUTOR_CHOICE_UNAVAILABLE:
+                "O executor escolhido não está disponível para esta etapa agora. Escolha outra opção.",
             RUN_NO_CREDENTIAL_FOR_STAGE:
                 "Nenhuma credencial sua serve a esta etapa. Veja Minhas credenciais.",
             CREDENTIALS_ENCRYPTION_NOT_CONFIGURED:
@@ -235,6 +244,8 @@ export const sharedUtilsTranslations = {
                 "A navegação expirou. Recarregue a lista.",
             PAGINATION_INDEX_MISSING:
                 "A listagem está indisponível no momento. Tente de novo em instantes.",
+            FLOW_METRICS_INDEX_MISSING:
+                "Os números estão indisponíveis no momento. Tente de novo em instantes.",
             NOTIFICATION_NOT_FOUND: "Notificação não encontrada.",
             NOTIFICATIONS_INDEX_MISSING:
                 "As notificações estão indisponíveis no momento. Tente de novo em instantes.",

@@ -1,12 +1,23 @@
 import { globalTranslations } from "@repo/internationalization/translations/global";
+import { MAX_MARKDOWN, type StageExecutorOptions } from "@repo/kanban-contract";
 import type { CycleDTO } from "@repo/sdk/src/types";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+    cleanup,
+    fireEvent,
+    render,
+    screen,
+    waitFor,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
     type TriggerRequest,
     TriggerStageDialog,
 } from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/TriggerStageDialog";
 import { runBoard, runCard } from "./runCardFixtures";
+
+const AUTO_OPTION = /^Automático/;
+const LOCAL_OPTION = /^Runner local/;
+const CLOUD_OPTION = /^Nuvem/;
 
 const AGAIN = /de novo/;
 const DROPPED = /soltou/;
@@ -23,23 +34,34 @@ const draw = ({
     board = runBoard(),
     cards = [] as ReturnType<typeof runCard>[],
     cycles = [] as CycleDTO[],
+    executorOptions = undefined as StageExecutorOptions | undefined,
+    isLoadingExecutorOptions = false,
+    requestedExecutor = "auto" as "auto" | "local" | "cloud",
 } = {}) => {
     const onConfirm = vi.fn();
     const onCancel = vi.fn();
+    const onRequestedExecutorChange = vi.fn();
     render(
         <TriggerStageDialog
             board={board}
             boardsDictionary={boardsDictionary}
             cards={cards}
             cycles={cycles}
+            executorOptions={executorOptions}
+            isLoadingExecutorOptions={isLoadingExecutorOptions}
             isPending={false}
             onCancel={onCancel}
             onConfirm={onConfirm}
+            onRequestedExecutorChange={onRequestedExecutorChange}
             request={request}
+            requestedExecutor={requestedExecutor}
         />
     );
-    return { onConfirm, onCancel, request };
+    return { onConfirm, onCancel, onRequestedExecutorChange, request };
 };
+
+const FIELD_CAP = /max-h-40.*overflow-y-auto/;
+const DIALOG_CAP = /max-h-\[calc\(100dvh-2rem\)\].*overflow-y-auto/;
 
 const CYCLE_WARNING = /está na fila de um ciclo/;
 
@@ -86,7 +108,7 @@ describe("TriggerStageDialog", () => {
         ).toBeTruthy();
     });
 
-    it("triggers on confirm and does nothing on cancel", () => {
+    it("triggers on confirm and does nothing on cancel", async () => {
         const { onConfirm, onCancel, request } = draw();
 
         fireEvent.click(
@@ -98,7 +120,9 @@ describe("TriggerStageDialog", () => {
         fireEvent.click(
             screen.getByRole("button", { name: "Disparar Análise" })
         );
-        expect(onConfirm).toHaveBeenCalledWith(request);
+        await waitFor(() =>
+            expect(onConfirm).toHaveBeenCalledWith(request, "auto")
+        );
     });
 
     it("titles a rerun and an approval for what they do", () => {
@@ -128,6 +152,122 @@ describe("TriggerStageDialog", () => {
         ).toBeTruthy();
     });
 
+    it("asks what to change on a rerun and sends the trimmed text", async () => {
+        const request = {
+            card: runCard("search"),
+            stageKey: "analyze",
+            kind: "rerun",
+        } as TriggerRequest;
+        const { onConfirm } = draw({ request });
+
+        fireEvent.change(screen.getByLabelText("O que mudar (opcional)"), {
+            target: { value: "  split in two  " },
+        });
+        fireEvent.click(screen.getByRole("button", { name: "Rodar de novo" }));
+
+        await waitFor(() =>
+            expect(onConfirm).toHaveBeenCalledWith(
+                {
+                    ...request,
+                    feedback: "split in two",
+                },
+                "auto"
+            )
+        );
+    });
+
+    it("confirms a rerun without text as before", async () => {
+        const request = {
+            card: runCard("search"),
+            stageKey: "analyze",
+            kind: "rerun",
+        } as TriggerRequest;
+        const { onConfirm } = draw({ request });
+
+        fireEvent.click(screen.getByRole("button", { name: "Rodar de novo" }));
+
+        await waitFor(() =>
+            expect(onConfirm).toHaveBeenCalledWith(
+                {
+                    ...request,
+                    feedback: undefined,
+                },
+                "auto"
+            )
+        );
+    });
+
+    it("shows the field when a card goes back and hides it going forward or from Tasks", () => {
+        const label = "O que mudar (opcional)";
+        draw({
+            request: {
+                card: runCard("search", { stageKey: "review" }),
+                stageKey: "develop",
+                kind: "drag",
+            },
+        });
+        expect(screen.getByLabelText(label)).toBeTruthy();
+
+        cleanup();
+        draw({
+            request: {
+                card: runCard("search", { stageKey: "develop" }),
+                stageKey: "review",
+                kind: "drag",
+            },
+        });
+        expect(screen.queryByLabelText(label)).toBeNull();
+
+        cleanup();
+        draw();
+        expect(screen.queryByLabelText(label)).toBeNull();
+
+        cleanup();
+        draw({
+            request: {
+                card: runCard("search"),
+                stageKey: "develop",
+                kind: "approve",
+            },
+        });
+        expect(screen.queryByLabelText(label)).toBeNull();
+    });
+
+    it("shows the size error on the field and does not confirm", async () => {
+        const { onConfirm } = draw({
+            request: {
+                card: runCard("search"),
+                stageKey: "analyze",
+                kind: "rerun",
+            },
+        });
+
+        fireEvent.change(screen.getByLabelText("O que mudar (opcional)"), {
+            target: { value: "x".repeat(MAX_MARKDOWN + 1) },
+        });
+        fireEvent.click(screen.getByRole("button", { name: "Rodar de novo" }));
+
+        expect(
+            await screen.findByText("O pedido passa de 20000 caracteres.")
+        ).toBeTruthy();
+        expect(onConfirm).not.toHaveBeenCalled();
+    });
+
+    it("caps the height of the request field and lets the dialog scroll", () => {
+        draw({
+            request: {
+                card: runCard("search"),
+                stageKey: "analyze",
+                kind: "rerun",
+            },
+        });
+
+        expect(
+            screen.getByLabelText("O que mudar (opcional)").className
+        ).toMatch(FIELD_CAP);
+        expect(screen.getByRole("dialog").className).toMatch(DIALOG_CAP);
+    });
+
     it("warns when the card waits in the queue of an active cycle", () => {
         draw({ cycles: [cycleOf("running", "pending")] });
 
@@ -147,7 +287,7 @@ describe("TriggerStageDialog", () => {
         expect(screen.getByText(CYCLE_WARNING)).toBeTruthy();
     });
 
-    it("still triggers on confirm with the cycle warning on screen", () => {
+    it("still triggers on confirm with the cycle warning on screen", async () => {
         const { onConfirm, request } = draw({
             cycles: [cycleOf("running", "pending")],
         });
@@ -155,7 +295,9 @@ describe("TriggerStageDialog", () => {
         fireEvent.click(
             screen.getByRole("button", { name: "Disparar Análise" })
         );
-        expect(onConfirm).toHaveBeenCalledWith(request);
+        await waitFor(() =>
+            expect(onConfirm).toHaveBeenCalledWith(request, "auto")
+        );
     });
 
     it("does not warn once the item started or the cycle ended", () => {
@@ -178,5 +320,86 @@ describe("TriggerStageDialog", () => {
         });
 
         expect(screen.queryByText(CYCLE_WARNING)).toBeNull();
+    });
+
+    describe("where the stage runs", () => {
+        const both: StageExecutorOptions = { local: "ready", cloud: true };
+
+        it("offers the three options with Automático checked when both executors serve", () => {
+            draw({ executorOptions: both });
+
+            const radios = screen.getAllByRole("radio");
+            expect(radios.map((radio) => radio.nextSibling)).toBeDefined();
+            expect(
+                screen.getByRole("radio", { name: AUTO_OPTION })
+            ).toBeTruthy();
+            expect(
+                screen.getByRole("radio", { name: LOCAL_OPTION })
+            ).toBeTruthy();
+            expect(
+                screen.getByRole("radio", { name: CLOUD_OPTION })
+            ).toBeTruthy();
+            expect(
+                screen
+                    .getByRole("radio", { name: AUTO_OPTION })
+                    .getAttribute("aria-checked")
+            ).toBe("true");
+            expect(
+                screen.queryByText("Executor de teste: o resultado é simulado.")
+            ).toBeNull();
+        });
+
+        it("warns on the local option when every runner is busy", () => {
+            draw({ executorOptions: { local: "busy", cloud: true } });
+
+            expect(
+                screen.getByText(
+                    "Seus runners estão ocupados: a etapa espera uma vaga."
+                )
+            ).toBeTruthy();
+        });
+
+        it("hides the picker and keeps today's line when one executor serves", () => {
+            draw({ executorOptions: { local: "ready", cloud: false } });
+
+            expect(screen.queryByRole("radio")).toBeNull();
+            expect(
+                screen.getByText("Executor de teste: o resultado é simulado.")
+            ).toBeTruthy();
+        });
+
+        it("shows only a placeholder while the options load, and lets the person confirm", async () => {
+            const { onConfirm, request } = draw({
+                isLoadingExecutorOptions: true,
+            });
+
+            expect(screen.queryByRole("radio")).toBeNull();
+            expect(
+                screen.queryByText("Executor de teste: o resultado é simulado.")
+            ).toBeNull();
+            fireEvent.click(
+                screen.getByRole("button", { name: "Disparar Análise" })
+            );
+            await waitFor(() =>
+                expect(onConfirm).toHaveBeenCalledWith(request, "auto")
+            );
+        });
+
+        it("reports the choice and confirms with it", async () => {
+            const { onConfirm, onRequestedExecutorChange, request } = draw({
+                executorOptions: both,
+                requestedExecutor: "cloud",
+            });
+
+            fireEvent.click(screen.getByRole("radio", { name: LOCAL_OPTION }));
+            expect(onRequestedExecutorChange).toHaveBeenCalledWith("local");
+
+            fireEvent.click(
+                screen.getByRole("button", { name: "Disparar Análise" })
+            );
+            await waitFor(() =>
+                expect(onConfirm).toHaveBeenCalledWith(request, "cloud")
+            );
+        });
     });
 });

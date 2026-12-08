@@ -12,16 +12,31 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NewDiscoveryForm } from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/NewDiscoveryForm";
 import { runBoard } from "./runCardFixtures";
 
+const CLOUD_OPTION = /^Nuvem/;
+
 vi.mock(
     "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(hooks)/useBoardDispatchPause",
     () => ({ useBoardDispatchPause: () => null })
 );
 
-const { createMock, successAlertMock, errorAlertMock } = vi.hoisted(() => ({
-    createMock: vi.fn(),
-    successAlertMock: vi.fn(),
-    errorAlertMock: vi.fn(),
-}));
+const { createMock, successAlertMock, errorAlertMock, optionsState } =
+    vi.hoisted(() => ({
+        optionsState: { discovery: undefined as unknown },
+        createMock: vi.fn(),
+        successAlertMock: vi.fn(),
+        errorAlertMock: vi.fn(),
+    }));
+
+vi.mock(
+    "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(hooks)/useFindBoardExecutorOptions",
+    () => ({
+        useFindBoardExecutorOptions: () => ({
+            data: optionsState.discovery
+                ? { stages: {}, discovery: optionsState.discovery }
+                : undefined,
+        }),
+    })
+);
 
 vi.mock("@/shared/lib/client", () => ({
     apiClient: {
@@ -80,6 +95,7 @@ const draw = (
 const submit = () => screen.getByRole("button", { name: copy.submit });
 
 beforeEach(() => {
+    optionsState.discovery = undefined;
     createMock.mockReset();
     successAlertMock.mockReset();
     errorAlertMock.mockReset();
@@ -99,6 +115,7 @@ describe("NewDiscoveryForm", () => {
             context: "",
             focus: "balanced",
             count: 5,
+            requestedExecutor: "auto",
         });
         await waitFor(() =>
             expect(successAlertMock).toHaveBeenCalledWith(copy.started)
@@ -158,11 +175,39 @@ describe("NewDiscoveryForm", () => {
         expect(screen.getByText(copy.noRunner)).toBeTruthy();
     });
 
-    it("disables the submit and warns when only a scheduled task serves the person", () => {
+    it("disables the submit and warns when the options say nothing serves the person", () => {
+        optionsState.discovery = { local: null, cloud: false };
         draw(board({ executor: "cloud" }));
 
         expect((submit() as HTMLButtonElement).disabled).toBe(true);
         expect(screen.getByText(copy.noRunner)).toBeTruthy();
+    });
+
+    it("lets a person with only a scheduled task start a discovery, and says it runs in the cloud", () => {
+        optionsState.discovery = { local: null, cloud: true };
+        draw(board({ executor: "cloud" }));
+
+        expect((submit() as HTMLButtonElement).disabled).toBe(false);
+        expect(screen.queryByText(copy.noRunner)).toBeNull();
+        expect(
+            screen.getByText(
+                "Roda /spec na nuvem, na sua tarefa agendada de Rascunhos."
+            )
+        ).toBeTruthy();
+        expect(screen.queryByRole("radio", { name: CLOUD_OPTION })).toBeNull();
+    });
+
+    it("offers the choice when both executors serve, and sends it", async () => {
+        optionsState.discovery = { local: "ready", cloud: true };
+        draw(board({ executor: "local" }), { runnerName: "notebook" });
+
+        fireEvent.click(screen.getByRole("radio", { name: CLOUD_OPTION }));
+        fireEvent.click(submit());
+
+        await waitFor(() => expect(createMock).toHaveBeenCalledTimes(1));
+        expect(createMock.mock.calls[0]?.[1]).toMatchObject({
+            requestedExecutor: "cloud",
+        });
     });
 
     it("keeps the submit enabled when a local runner serves the person", () => {

@@ -28,11 +28,7 @@ do merge de `feat/ui-ux-polish`, ou na mesma branch, em sequência ([lotes no `A
 
 | spec | o quê | quem colhe | fase | valor · esforço | bloqueada por |
 |------|-------|-----------|------|-----------------|---------------|
-| [`cycle-controls`](features/cycle-controls.md) | Pausar e retomar o ciclo, "Concordo"/"Mudar" nas decisões, infra na tela, aviso de `depends_on`. Fatia 2 da `cycle-runs` | time | 2 | alto · M | nada; falta aprovar |
-| [`kit-updates`](features/kit-updates.md) | Kit com versão, atualização e teste de sincronia | dx | 2 | médio · M | nada; falta aprovar |
-| [`flow-metrics`](features/flow-metrics.md) | Números do fluxo por período, para provar os gates | time | 3 | médio · M | nada; falta aprovar. A contagem pede o índice `cardEvent (boardId, type, createdAt)` |
-| [`cycle-schedule`](features/cycle-schedule.md) | O ciclo começa sozinho à noite. Gate 4 | time | 3 | médio · P | `cycle-controls`; em produção, um relógio externo |
-| [`stage-executor-choice`](features/stage-executor-choice.md) | Quem dispara escolhe onde a etapa, o ciclo ou a descoberta roda: automático, runner local ou nuvem | time | 2 | médio · G | a tarefa direta 22 vem antes ou junto; falta aprovar |
+| [`cycle-schedule`](features/cycle-schedule.md) | O ciclo começa sozinho à noite. Gate 4 | time | 3 | médio · P | liberada depois do merge de `feat/cycle-controls`; em produção, um relógio externo |
 | [`backlog-sync-audit`](features/backlog-sync-audit.md) | "Sincronizar backlog" aponta spec entregue e não arquivada e oferece uma auditoria (`/spec --sync`) que volta como PR | time | 3 | médio · G | nada; falta aprovar e responder as perguntas da spec |
 | [`card-discard`](features/card-discard.md) | Coluna Descartados: o agente (se o `board.yml` permitir) ou a pessoa tira o card do fluxo com motivo, e "Reabrir" o traz de volta | time | 3 | alto · M | nada; falta aprovar. Pedida pelo idea-lab, que tem dez ideias reprovadas paradas em Triagem |
 | [`artifact-preview`](features/artifact-preview.md) | Ler o artefato da etapa (`triage.md`, `plan.md`, `review.md`) dentro do board, sem ir ao GitHub | time | 3 | alto · M | nada; falta aprovar |
@@ -90,7 +86,7 @@ do merge de `feat/ui-ux-polish`, ou na mesma branch, em sequência ([lotes no `A
 21. Texto "Interrompida no runner" sem "Ctrl+C" quando o runner parou por `SIGTERM`, e os comandos do passo 5 com
    formatação de código. Ver [A40 e A41](reference/AUDIT.md#achados-e-pendências).
 22. Run local com os runners ocupados termina `no_runner` depois de 4 minutos, embora o card diga que ela espera vaga.
-   Vem antes da `stage-executor-choice` ou junto dela (decisão de 2026-12-04). Ver
+   Entregue na `stage-executor-choice` (branch `feat/stage-executor-choice`), como a primeira fatia do plano dela. Ver
    [A60](reference/AUDIT.md#achados-e-pendências).
 23. Em "Não prontas", esconder ou recolher as specs `rejected` e `superseded`: elas ficam em `specs/features/` como
    registro e não têm ação no board. Ver [A61](reference/AUDIT.md#achados-e-pendências).
@@ -125,7 +121,7 @@ do merge de `feat/ui-ux-polish`, ou na mesma branch, em sequência ([lotes no `A
 O usuário reviu seis specs paradas em "Não prontas", sem ação no board:
 
 - `cycle-runs` foi dividida: a fatia 1, em `main` desde a PR #12, foi arquivada como entregue, e a fatia 2 virou a
-  [`cycle-controls`](features/cycle-controls.md), `proposed`. A pergunta sobre `onFailure: stop` com duas specs ao
+  [`cycle-controls`](../docs/features/cycle-controls/spec.md), `proposed`. A pergunta sobre `onFailure: stop` com duas specs ao
   mesmo tempo foi junto para ela.
 - `cycle-schedule` passa a depender da `cycle-controls`, como o próprio texto dela pedia.
 - `flow-metrics` volta a `proposed`.
@@ -134,7 +130,7 @@ O usuário reviu seis specs paradas em "Não prontas", sem ação no board:
 
 ## Entregues
 
-37 specs arquivadas em `docs/features/<slug>/spec.md`. O board lê esta tabela para saber que uma dependência
+43 specs arquivadas em `docs/features/<slug>/spec.md`. O board lê esta tabela para saber que uma dependência
 foi entregue, então toda spec arquivada precisa de uma linha com link. Detalhes da conferência no
 [`AUDIT.md`](reference/AUDIT.md).
 
@@ -177,11 +173,16 @@ foi entregue, então toda spec arquivada precisa de uma linha com link. Detalhes
 | `board-activity-log` | 2026-12-03 | [`docs/features/board-activity-log/spec.md`](../docs/features/board-activity-log/spec.md) (PR #37) |
 | `runner-health-check` | 2026-12-03 | [`docs/features/runner-health-check/spec.md`](../docs/features/runner-health-check/spec.md) (PR #38) |
 | `cycle-runs` | 2026-12-04 | [`docs/features/cycle-runs/spec.md`](../docs/features/cycle-runs/spec.md) (PR #12, fatia 1; a fatia 2 virou a `cycle-controls`) |
+| `cycle-controls` | 2026-12-07 | [`docs/features/cycle-controls/spec.md`](../docs/features/cycle-controls/spec.md) (branch `feat/cycle-controls`, sem PR ainda) |
 | `runner-parallel-slots` | 2026-12-04 | [`docs/features/runner-parallel-slots/spec.md`](../docs/features/runner-parallel-slots/spec.md) (PR #49) |
+| `kit-updates` | 2026-12-05 | [`docs/features/kit-updates/spec.md`](../docs/features/kit-updates/spec.md) (branch `feat/kit-updates`, antes da PR) |
+| `flow-metrics` | 2026-12-07 | [`docs/features/flow-metrics/spec.md`](../docs/features/flow-metrics/spec.md) (branch `feat/flow-metrics`) |
+| `stage-executor-choice` | 2026-12-07 | [`docs/features/stage-executor-choice/spec.md`](../docs/features/stage-executor-choice/spec.md) (branch `feat/stage-executor-choice`, sem PR ainda; inclui a tarefa direta 22, A60) |
+| `stage-rerun-feedback` | 2026-12-05 | [`docs/features/stage-rerun-feedback/spec.md`](../docs/features/stage-rerun-feedback/spec.md) (branch `feat/stage-rerun-feedback`, sem PR ainda) |
 
 ## Contadores
 
-`approved` 0 · `proposed` 6 · `in-progress` 6 · `deferred` 0 · `rejected` 1 · `superseded` 2 · entregues 38, contados no
+`approved` 0 · `proposed` 2 · `in-progress` 6 · `deferred` 0 · `rejected` 1 · `superseded` 2 · entregues 43, contados no
 disco em 2026-12-04. Quatro das `in-progress` (`board-dispatch-pause`, `melhorar-os-elementos-visuais-no`,
 `melhorias-na-ui-1-melhorias` e `preciso-que-voce-faca-melhorias`) chegaram pelas PRs #39 a #47
 e ainda não estão nas tabelas acima: falta a auditoria completa. Última auditoria: 2026-12-03

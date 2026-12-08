@@ -587,6 +587,25 @@ Num Claude Code anterior à 2.1.285, o `.claude/settings.json` do repositório a
 `git push` falhar com erro de credencial, a correção prevista é `excludedCommands: ["git push *"]` no bloco que o
 runner escreve.
 
+### Varredura de segredo do runner (spec `runner-secret-scan`, 2026-12-04)
+
+- [ ] Gitleaks no `PATH` de cada máquina que roda o runner
+- [ ] Uma etapa real que tente commitar um segredo de teste, recusada com arquivo e linha no card
+
+**O que fazer:** instalar o Gitleaks em cada máquina com runner (`brew install gitleaks` no macOS; no Linux, o
+binário do release com o SHA-256 conferido, como no job `secrets` do CI) e rodar `pnpm --filter runner
+install-bin` para levar o hook novo. Depois pedir a um agente, numa etapa de teste, que grave uma chave montada em
+tempo de execução num arquivo e commite.
+
+**Por quê:** o runner não instala o Gitleaks. Sem ele, a etapa segue sem varredura e só a nota de início do card
+avisa. O teste real mede o que a suíte não mede: o binário de verdade dentro do hook do Claude Code.
+
+**O que acontece sem isso:** a etapa roda como antes, sem a barreira contra segredo no commit; o job `secrets` do CI
+continua valendo para este repositório, não para os importados.
+
+**Como verificar:** a linha do tempo do card traz "O runner recusou um commit: possível segredo em `arquivo:linha`"
+e o histórico final da branch não tem o valor.
+
 ---
 
 ### Correção automática de CI com commit status (spec `runner-corrigindo-pipiline-hoje-ja`, 2026-12-04)
@@ -611,6 +630,25 @@ segundos cobre o webhook. O `gh run view` e o `gh pr checks` só funcionam com o
 
 **Como verificar:** a linha do tempo mostra "Checks da PR #N falharam" seguido do commit de correção, ou "Nenhuma
 falha dos checks da PR #N se corrige com código" com o motivo e o que fazer de cada check.
+
+### Índices da página Números (spec `flow-metrics`, 2026-12-07)
+
+- [ ] Os três índices compostos novos estão publicados: `run (boardId, finishedAt desc)`, `cardEvent (boardId, type, createdAt desc)` e `card (boardId, lane, movedAt desc)`
+- [ ] A página Números de um board abre sem erro e o log da API não tem `index-missing`
+
+**O que fazer:** `npx -y firebase-tools@latest deploy --only firestore:indexes`. Esperar os índices saírem de
+"Criando" em Firestore, Índices.
+
+**Por quê:** a página lê `run`, `cardEvent` e `card` com igualdade, intervalo e ordenação no mesmo campo, e o
+Firestore exige índice composto para isso. O emulador não exige, então nenhum teste local acusa a falta.
+
+**O que acontece sem isso:** `GET /boards/:id/metrics` responde 503 `FLOW_METRICS_INDEX_MISSING` e a página mostra
+"Os números estão indisponíveis no momento". O resto do board segue igual.
+
+**Como verificar:** abrir Números em um board com histórico e conferir que os números aparecem; procurar
+`[flow-metrics] index-missing` no log da API. Cada abertura sem cache lê cerca de 600 documentos no volume de
+referência (40 features por mês) e até 2.550 no teto; se `truncated` aparecer com frequência ou a aba de uso
+passar de 40 mil leituras num dia, reavaliar um agregado gravado.
 
 ---
 

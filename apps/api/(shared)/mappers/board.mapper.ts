@@ -82,7 +82,13 @@ const PERSISTED_KEYS = [
     "repository",
     "config",
     "configSource",
+    "kitVersion",
 ] as const;
+
+const toKitVersion = (value: unknown): number | null =>
+    typeof value === "number" && Number.isInteger(value) && value >= 1
+        ? value
+        : null;
 
 const asRecord = (value: unknown): Record<string, unknown> =>
     value !== null && typeof value === "object"
@@ -280,6 +286,7 @@ class BoardMapper extends Mapper<BoardFirestoreRow, BoardDTO> {
                 sha: String(source.sha ?? ""),
                 readAt: normalizeFirestoreInstant(source.readAt),
             },
+            kitVersion: toKitVersion(record.kitVersion),
             backlogSync: toBacklogSync(record.backlogSync),
             stageSettings: toStageSettings(record.stageSettings, config),
             columnColors: toColumnColors(record.columnColors, config),

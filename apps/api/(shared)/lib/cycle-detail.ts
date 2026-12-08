@@ -3,11 +3,29 @@ import type {
     CycleActivityDTO,
     CycleDecisionDTO,
     CycleDetailDTO,
+    CycleInfraPendingDTO,
 } from "@repo/sdk/src/types";
 import { type CardRecord, toCardDTO } from "@/(shared)/mappers/card.mapper";
 import { type CycleRecord, toCycleDTO } from "@/(shared)/mappers/cycle.mapper";
 
 const MAX_ACTIVITY = 10;
+export const MAX_CYCLE_EVENTS = 200;
+
+/** The decisions of a report, each with its position and the review it got. */
+export function decisionsOfReport(
+    event: Extract<CardEventDTO, { type: "report" }>,
+    slug: string
+): CycleDecisionDTO[] {
+    return event.decisions.map((decision, index) => ({
+        ...decision,
+        eventId: event.id,
+        index,
+        slug,
+        stageKey: event.stageKey,
+        at: event.createdAt,
+        review: event.decisionReviews[index] ?? null,
+    }));
+}
 
 /**
  * The cycle screen in one answer: the cards of its items in the cycle's order, the decisions
@@ -24,11 +42,16 @@ export function toCycleDetail(
     );
     const decisions: CycleDecisionDTO[] = events.flatMap((event) =>
         event.type === "report"
-            ? event.decisions.map((decision) => ({
-                  ...decision,
+            ? decisionsOfReport(event, slugByCard.get(event.cardId) ?? "")
+            : []
+    );
+    const infraPending: CycleInfraPendingDTO[] = events.flatMap((event) =>
+        event.type === "report"
+            ? event.infraPending.map((text) => ({
                   eventId: event.id,
                   slug: slugByCard.get(event.cardId) ?? "",
                   stageKey: event.stageKey,
+                  text,
                   at: event.createdAt,
               }))
             : []
@@ -56,6 +79,7 @@ export function toCycleDetail(
             return card === undefined ? [] : [toCardDTO(card)];
         }),
         decisions,
+        infraPending,
         activity,
     };
 }
