@@ -5,11 +5,13 @@ import type {
     CardEventAuthor,
     CardLane,
     Question,
+    RequestedExecutor,
     ResolvedAnswer,
     StageDecision,
     StageOutcome,
 } from "@repo/kanban-contract";
 import type { CardDTO } from "./card";
+import type { CycleDecisionReviewDTO } from "./cycle";
 
 type CardEventBase = {
     id: string;
@@ -63,13 +65,22 @@ export type CardEventDTO =
           outcome: StageOutcome;
           /** What the agent decided without asking; empty outside a cycle. */
           decisions: StageDecision[];
+          /** Infrastructure work the agent noted outside the code. */
+          infraPending: string[];
+          /** A person's review of each decision, by its index. */
+          decisionReviews: Record<number, CycleDecisionReviewDTO>;
       })
     | (CardEventBase & {
           type: "comment";
           markdown: string;
           editedAt: string | null;
       })
-    | (CardEventBase & { type: "action"; action: CardAction });
+    | (CardEventBase & {
+          type: "action";
+          action: CardAction;
+          /** The executor the person asked for when triggering; `null` in automatic mode and on other actions. */
+          requestedExecutor: Exclude<RequestedExecutor, "auto"> | null;
+      });
 
 /** An event as the person reading the timeline sees it: `isOwn` marks their own comments. */
 export type CardEventViewDTO = CardEventDTO & { isOwn: boolean };

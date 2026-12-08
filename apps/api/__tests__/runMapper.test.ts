@@ -6,6 +6,7 @@ import { toStageSettings } from "@/(shared)/mappers/board.mapper";
 import {
     newRunDocument,
     runMapper,
+    toCardRunDTO,
     toRunDTO,
     toRunTokenState,
 } from "@/(shared)/mappers/run.mapper";
@@ -17,6 +18,7 @@ const config = parseBoardConfig(SAMPLE_BOARD_CONFIGS.valid).data;
 const NEW_RUN = {
     kind: "card" as const,
     discoveryId: null,
+    auditId: null,
     boardId: "b1",
     cardId: "b1__search-cards",
     slug: "search-cards",
@@ -30,6 +32,7 @@ const NEW_RUN = {
     trigger: "drag" as const,
     triggeredBy: { userId: "p1", login: "octo" },
     cycleId: null,
+    requestedExecutor: "auto" as const,
 };
 
 describe("runMapper", () => {
@@ -211,6 +214,7 @@ describe("runMapper", () => {
         expect(runMapper.toDTO({ id: "r1", ...old })).toMatchObject({
             kind: "card",
             discoveryId: null,
+            auditId: null,
         });
     });
 
@@ -248,6 +252,27 @@ describe("runMapper", () => {
         expect(dto).not.toHaveProperty("triggeredBy");
         expect(dto).not.toHaveProperty("stoppedBy");
         expect(dto).not.toHaveProperty("sessionUrl");
+    });
+});
+
+describe("run requested executor", () => {
+    it("reads a run without it as automatic and carries a stored one into both DTOs", () => {
+        const { requestedExecutor: _omitted, ...document } = newRunDocument(
+            NEW_RUN,
+            new Date(AT)
+        );
+        const old = runMapper.toDTO({ id: "r1", ...document });
+        expect(old.requestedExecutor).toBe("auto");
+
+        const cloud = runMapper.toDTO({
+            id: "r1",
+            ...newRunDocument(
+                { ...NEW_RUN, requestedExecutor: "cloud" },
+                new Date(AT)
+            ),
+        });
+        expect(toRunDTO(cloud).requestedExecutor).toBe("cloud");
+        expect(toCardRunDTO(cloud, 1).requestedExecutor).toBe("cloud");
     });
 });
 

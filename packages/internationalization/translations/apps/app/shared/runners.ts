@@ -14,6 +14,7 @@ export const runnersTranslations = {
         offlineIdle: "Desligado",
         running: "Rodando {slug} · {stage}",
         runningDiscovery: "Rodando uma descoberta de tarefas",
+        runningAudit: "Rodando a auditoria do backlog",
         version: "Versão {version}",
         versionUnknown: "Versão antiga, sem relatório de versão",
         outdated: "Desatualizado: não pega descobertas de tarefas",

@@ -1,4 +1,5 @@
 import type { CardDTO, CycleDecisionDTO, CycleDTO } from "@repo/sdk/src/types";
+import { decisionsToReview } from "./cycleDecisionFilters";
 
 export type CycleCounters = {
     pullRequests: number;
@@ -15,7 +16,7 @@ const MINUTES_PER_HOUR = 60;
 export function cycleCounters(
     cycle: Pick<CycleDTO, "items" | "startedAt" | "finishedAt">,
     cards: readonly Pick<CardDTO, "pullRequest">[],
-    decisions: readonly Pick<CycleDecisionDTO, "product">[],
+    decisions: readonly Pick<CycleDecisionDTO, "product" | "review">[],
     now: Date
 ): CycleCounters {
     const end =
@@ -27,7 +28,7 @@ export function cycleCounters(
             .length,
         done: cycle.items.filter((item) => item.status === "done").length,
         decisions: decisions.length,
-        review: decisions.filter((decision) => decision.product).length,
+        review: decisionsToReview(decisions).length,
         elapsedMs:
             cycle.startedAt === null
                 ? null

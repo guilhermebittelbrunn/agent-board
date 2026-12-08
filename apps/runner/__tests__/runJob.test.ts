@@ -1,6 +1,13 @@
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import {
+    mkdir,
+    mkdtemp,
+    readdir,
+    readFile,
+    rm,
+    writeFile,
+} from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import os from "node:os";
@@ -8,7 +15,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { createRunnerApi } from "../src/api.ts";
-import { type JobContext, runJob } from "../src/run-job.ts";
+import { type JobContext, resolvePermissions, runJob } from "../src/run-job.ts";
 import { discoveryJobFixture, jobFixture, SECRET } from "./fixtures.ts";
 
 const scripts = path.resolve(
@@ -116,6 +123,7 @@ async function run(
         log: () => null,
         signal: new AbortController().signal,
         blockedReason,
+        checkGitleaks: async () => ({ ok: true, path: "/usr/bin/gitleaks" }),
         ...extra,
     });
     return { result, repos, home };
@@ -595,5 +603,283 @@ describe("runJob of a board that asks for the sandbox", () => {
 
         expect(result.exit).toBe("exited");
         expect(finishBody()).toMatchObject({ sandboxed: false });
+    });
+});
+
+describe("runJob and the secret scan", () => {
+    async function runCopyingSettings(
+        job: ReturnType<typeof jobFixture>,
+        extra: Partial<JobContext> = {}
+    ) {
+        const copyDir = await mkdtemp(
+            path.join(os.tmpdir(), "runner-settings-")
+        );
+        const copy = path.join(copyDir, "settings.json");
+        process.env.STUB_SETTINGS_COPY = copy;
+        const lines: string[] = [];
+        await run(job, undefined, {
+            log: (line) => lines.push(line),
+            ...extra,
+        });
+        const hookConfig = JSON.parse(
+            await readFile(`${copy}.hook.json`, "utf8")
+        );
+        await rm(copyDir, { recursive: true, force: true });
+        return { hookConfig, lines };
+    }
+
+    it("gives the hook the Gitleaks it found and keeps the start note as is", async () => {
+        const { hookConfig } = await runCopyingSettings(jobFixture());
+
+        expect(hookConfig.secretScan).toEqual({
+            gitleaks: "/usr/bin/gitleaks",
+            gitCommonDir: expect.any(String),
+        });
+        expect(toolCalls("post_update")[0]?.body.markdown).toBe(
+            "Runner `qa-runner` (id `rnQa01`) começou `/analyze search-cards` na branch `feat/search-cards`."
+        );
+    });
+
+    it("warns in the terminal and on the card when the machine has no Gitleaks, and the hook gets none", async () => {
+        const { hookConfig, lines } = await runCopyingSettings(jobFixture(), {
+            checkGitleaks: async () => ({
+                ok: false,
+                reason: "o Gitleaks não está no PATH desta máquina",
+            }),
+        });
+
+        expect(hookConfig.secretScan).toBeNull();
+        expect(lines).toContain(
+            "[search-cards · run1] aviso: varredura de segredo desligada nesta etapa: o Gitleaks não está no PATH desta máquina"
+        );
+        expect(toolCalls("post_update")[0]?.body.markdown).toContain(
+            "Varredura de segredo desligada nesta etapa: o Gitleaks não está no PATH desta máquina."
+        );
+    });
+
+    it("does not look for Gitleaks when the board turned the scan off", async () => {
+        let looked = false;
+        const { hookConfig } = await runCopyingSettings(
+            jobFixture({ secretScan: { enabled: false } }),
+            {
+                checkGitleaks: () => {
+                    looked = true;
+                    return Promise.resolve({
+                        ok: true,
+                        path: "/usr/bin/gitleaks",
+                    });
+                },
+            }
+        );
+
+        expect(looked).toBe(false);
+        expect(hookConfig.secretScan).toBeNull();
+        expect(toolCalls("post_update")[0]?.body.markdown).toContain(
+            "Varredura de segredo desligada no `board.yml`."
+        );
+    });
+});
+
+describe("resolvePermissions and the repository's deny rules", () => {
+    async function repo(deny: string[] | null): Promise<string> {
+        const dir = await mkdtemp(path.join(os.tmpdir(), "runner-perm-"));
+        if (deny !== null) {
+            await mkdir(path.join(dir, ".claude"));
+            await writeFile(
+                path.join(dir, ".claude", "settings.json"),
+                JSON.stringify({ permissions: { allow: ["Bash(ls)"], deny } })
+            );
+        }
+        return dir;
+    }
+
+    it("reads deny in skip mode and says how many rules it applied", async () => {
+        const dir = await repo(["Bash(cat .env)", "Read(./.env)"]);
+        const lines: string[] = [];
+
+        const permissions = await resolvePermissions(
+            { permissions: { mode: "skip" }, log: (line) => lines.push(line) },
+            dir
+        );
+
+        expect(permissions).toEqual({
+            mode: "skip",
+            deny: ["Bash(cat .env)", "Read(./.env)"],
+        });
+        expect(lines).toEqual([
+            "permissions.deny do repositório: 2 regras aplicadas (Bash(cat .env), Read(./.env))",
+        ]);
+        await rm(dir, { recursive: true, force: true });
+    });
+
+    it("returns allow and deny in acceptEdits, and says none without deny", async () => {
+        const withDeny = await repo(["Bash(cat .env)"]);
+        const without = await repo(null);
+        const lines: string[] = [];
+        const ctx = {
+            permissions: {
+                mode: "acceptEdits" as const,
+                allow: [] as string[],
+            },
+            log: (line: string) => lines.push(line),
+        };
+
+        expect(await resolvePermissions(ctx, withDeny)).toEqual({
+            mode: "acceptEdits",
+            allow: ["Bash(ls)"],
+            deny: ["Bash(cat .env)"],
+        });
+        await resolvePermissions(ctx, without);
+
+        expect(lines[0]).toBe(
+            "permissions.deny do repositório: 1 regra aplicada (Bash(cat .env))"
+        );
+        expect(lines).toContain(
+            "permissions.deny do repositório: nenhuma regra"
+        );
+        await rm(withDeny, { recursive: true, force: true });
+        await rm(without, { recursive: true, force: true });
+    });
+});
+
+const LAST_THREE = 3;
+
+describe("runJob with a repository that denies tools", () => {
+    const SEED_SETTINGS = JSON.stringify({
+        permissions: {
+            allow: ["Bash(cat .env)"],
+            deny: ["Bash(cat .env)", "Read(./.env)"],
+        },
+    });
+
+    async function runAndReadArgv(
+        permissions: JobContext["permissions"],
+        settings: string | null
+    ) {
+        root = await mkdtemp(path.join(os.tmpdir(), "runner-job-"));
+        const repos = path.join(root, "repos");
+        execFileSync(process.execPath, [FIXTURE, repos]);
+        if (settings !== null) {
+            const clone = path.join(root, "seed");
+            const git = (...args: string[]) =>
+                execFileSync("git", args, { cwd: clone, stdio: "pipe" });
+            execFileSync(
+                "git",
+                [
+                    "clone",
+                    path.join(repos, "agent-board-demo", "sample-app.git"),
+                    clone,
+                ],
+                { stdio: "pipe" }
+            );
+            await mkdir(path.join(clone, ".claude"));
+            await writeFile(
+                path.join(clone, ".claude", "settings.json"),
+                settings
+            );
+            git("add", ".");
+            git(
+                "-c",
+                "user.name=qa",
+                "-c",
+                "user.email=qa@localhost",
+                "-c",
+                "commit.gpgsign=false",
+                "commit",
+                "-m",
+                "chore: settings"
+            );
+            git("push", "origin", "main");
+        }
+        const argvFile = path.join(root, "argv.json");
+        const wrapper = path.join(root, "record-argv.mjs");
+        await writeFile(
+            wrapper,
+            [
+                'import { writeFileSync } from "node:fs";',
+                `writeFileSync(${JSON.stringify(argvFile)}, JSON.stringify(process.argv.slice(3)));`,
+                "process.argv.splice(1, 1);",
+                `await import(${JSON.stringify(STUB)});`,
+            ].join("\n")
+        );
+        const lines: string[] = [];
+        process.env.AGENT_BOARD_RUNNER_TOKEN = RUNNER_TOKEN;
+        const result = await runJob(jobFixture(), {
+            apiUrl,
+            runner: { name: "qa-runner", id: "rnQa01xyz" },
+            home: path.join(root, "home"),
+            repoBase: `file://${repos}`,
+            agent: { command: process.execPath, args: [wrapper, STUB] },
+            permissions,
+            keepWorktrees: false,
+            api: createRunnerApi(apiUrl, RUNNER_TOKEN),
+            log: (line) => lines.push(line),
+            signal: new AbortController().signal,
+        });
+        const argv = JSON.parse(await readFile(argvFile, "utf8")) as string[];
+        return { result, argv, lines };
+    }
+
+    it("hands the repository's deny rules to the session in acceptEdits and removes them from the allowed tools", async () => {
+        const { result, argv, lines } = await runAndReadArgv(
+            { mode: "acceptEdits", allow: [] },
+            SEED_SETTINGS
+        );
+
+        expect(result.exit).toBe("exited");
+        const denied = argv.slice(
+            argv.indexOf("--disallowedTools") + 1,
+            argv.indexOf("--permission-mode")
+        );
+        expect(denied.slice(-2)).toEqual(["Bash(cat .env)", "Read(./.env)"]);
+        expect(argv.slice(argv.indexOf("--allowedTools"))).not.toContain(
+            "Bash(cat .env)"
+        );
+        expect(
+            lines.some((line) =>
+                line.endsWith(
+                    "permissions.deny do repositório: 2 regras aplicadas (Bash(cat .env), Read(./.env))"
+                )
+            )
+        ).toBe(true);
+    });
+
+    it("hands the repository's deny rules to the session with --dangerously-skip-permissions", async () => {
+        const { argv, lines } = await runAndReadArgv(
+            { mode: "skip" },
+            SEED_SETTINGS
+        );
+
+        expect(argv.slice(-LAST_THREE)).toEqual([
+            "Bash(cat .env)",
+            "Read(./.env)",
+            "--dangerously-skip-permissions",
+        ]);
+        expect(
+            lines.some((line) =>
+                line.endsWith(
+                    "permissions.deny do repositório: 2 regras aplicadas (Bash(cat .env), Read(./.env))"
+                )
+            )
+        ).toBe(true);
+    });
+
+    it("sends only the runner's own read denials when the repository has no deny rules", async () => {
+        const { argv, lines } = await runAndReadArgv(
+            { mode: "acceptEdits", allow: [] },
+            null
+        );
+
+        const denied = argv.slice(
+            argv.indexOf("--disallowedTools") + 1,
+            argv.indexOf("--permission-mode")
+        );
+        expect(denied.length).toBeGreaterThan(0);
+        expect(denied.every((rule) => rule.startsWith("Read("))).toBe(true);
+        expect(
+            lines.some((line) =>
+                line.endsWith("permissions.deny do repositório: nenhuma regra")
+            )
+        ).toBe(true);
     });
 });

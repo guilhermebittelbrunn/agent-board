@@ -5,6 +5,7 @@ import type { BoardsDictionary } from "./boardConfigIssueMessage";
 const VARIANT = {
     queued: "neutral",
     running: "info",
+    paused: "warning",
     finished: "success",
     stopped: "destructive",
 } as const;

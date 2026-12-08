@@ -7,6 +7,7 @@ import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import { recordCardAction } from "@/(shared)/lib/activity-log";
 import { presentCard } from "@/(shared)/lib/card-artifact-image";
 import { chooseExecutorFor } from "@/(shared)/lib/orchestrator/executor-choice";
+import { executorRefusal } from "@/(shared)/lib/orchestrator/executor-refusal";
 import { triggerStage } from "@/(shared)/lib/orchestrator/orchestrator";
 import { parseRequestJson } from "@/(shared)/lib/parse-request-json";
 import { toCardRunDTO, toRunDTO } from "@/(shared)/mappers/run.mapper";
@@ -34,22 +35,20 @@ export const POST = requireBoardApi<CardRouteParams>(
         if (!parsed.ok) {
             return parsed.response;
         }
+        const requestedExecutor = parsed.value.requestedExecutor ?? "auto";
         const choice = await chooseExecutorFor(
             ctx.profile.id,
             new Date(),
             stageRunnersOf(ctx.board.config, parsed.value.stageKey),
-            { boardId: ctx.board.id, stageKey: parsed.value.stageKey }
+            {
+                boardId: ctx.board.id,
+                stageKey: parsed.value.stageKey,
+                requested: requestedExecutor,
+            }
         );
         if (!choice.ok) {
-            return choice.refusal === "stage_not_served"
-                ? errorResponse(
-                      "RUN_NO_CREDENTIAL_FOR_STAGE",
-                      HTTP_STATUS.CONFLICT
-                  )
-                : errorResponse(
-                      "RUN_EXECUTOR_UNAVAILABLE",
-                      HTTP_STATUS.SERVICE_UNAVAILABLE
-                  );
+            const refusal = executorRefusal(choice.refusal);
+            return errorResponse(refusal.code, refusal.status);
         }
 
         const result = await triggerStage({
@@ -57,13 +56,17 @@ export const POST = requireBoardApi<CardRouteParams>(
             slug: ctx.params.slug,
             stageKey: parsed.value.stageKey,
             by: { userId: ctx.profile.id, login: ctx.member.login },
+            feedback: parsed.value.feedback || null,
+            requestedExecutor,
         });
         if (!result.ok) {
             return errorResponse(result.code, result.status);
         }
         const action = cardActionFromTrigger(result.run.trigger);
         if (action) {
-            await recordCardAction(ctx, result.card, action);
+            await recordCardAction(ctx, result.card, action, {
+                requestedExecutor: result.run.requestedExecutor,
+            });
         }
         return Response.json(
             {

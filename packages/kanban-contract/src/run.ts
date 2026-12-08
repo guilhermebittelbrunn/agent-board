@@ -36,7 +36,7 @@ export type RunEndReason = (typeof RUN_END_REASONS)[number];
 /** A claimed run with no heartbeat for this long lost its runner; six heartbeats fit in it. */
 export const RUN_HEARTBEAT_LOST_MS = 180_000;
 
-export const RUN_KINDS = ["card", "discovery"] as const;
+export const RUN_KINDS = ["card", "discovery", "audit"] as const;
 export type RunKind = (typeof RUN_KINDS)[number];
 
 export const RUN_TRIGGERS = [
@@ -52,6 +52,7 @@ export const RUN_TRIGGERS = [
     "retry",
     "discovery",
     "usage_limit",
+    "backlog_audit",
 ] as const;
 export type RunTrigger = (typeof RUN_TRIGGERS)[number];
 
@@ -72,6 +73,19 @@ export function isRetryableFailure(
     endReason: RunEndReason
 ): boolean {
     return outcome === "failed" && RETRYABLE_END_REASONS.has(endReason);
+}
+
+/** From the runner picking the run up (or its start, when no runner did) to its end. */
+export function runDurationMs(run: {
+    claimedAt: string | null;
+    startedAt: string | null;
+    finishedAt: string | null;
+}): number | null {
+    const start = run.claimedAt ?? run.startedAt;
+    if (start === null || run.finishedAt === null) {
+        return null;
+    }
+    return Math.max(0, Date.parse(run.finishedAt) - Date.parse(start));
 }
 
 const FIVE_MINUTES_MS = 300_000;
@@ -220,6 +234,8 @@ export type StageDispatch = {
     triggeredBy: RunPerson;
     /** The cycle the run belongs to; the agent then decides on its own instead of asking. */
     cycleId: string | null;
+    /** Set on a discovery run, which has no card. */
+    discoveryId: string | null;
     baseBranch: string;
 };
 

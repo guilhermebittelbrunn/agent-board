@@ -9,6 +9,7 @@ import {
     resolveFlowSettings,
 } from "@repo/kanban-contract";
 import type {
+    BacklogSuspectDTO,
     BoardBacklogSyncDTO,
     BoardConfigSourceDTO,
     BoardDiscoverySettingsDTO,
@@ -82,7 +83,13 @@ const PERSISTED_KEYS = [
     "repository",
     "config",
     "configSource",
+    "kitVersion",
 ] as const;
+
+const toKitVersion = (value: unknown): number | null =>
+    typeof value === "number" && Number.isInteger(value) && value >= 1
+        ? value
+        : null;
 
 const asRecord = (value: unknown): Record<string, unknown> =>
     value !== null && typeof value === "object"
@@ -141,6 +148,47 @@ function toSyncSkipped(value: unknown): CardSyncSkipDTO[] {
     });
 }
 
+function toBacklogSuspects(value: unknown): BacklogSuspectDTO[] {
+    if (!Array.isArray(value)) {
+        return [];
+    }
+    return value.flatMap((item) => {
+        const suspect = asRecord(item);
+        if (typeof suspect.slug !== "string") {
+            return [];
+        }
+        const blocking = Array.isArray(suspect.blocking)
+            ? suspect.blocking.flatMap((card) => {
+                  const blocked = asRecord(card);
+                  return typeof blocked.slug === "string"
+                      ? [
+                            {
+                                slug: blocked.slug,
+                                title: String(blocked.title ?? blocked.slug),
+                            },
+                        ]
+                      : [];
+              })
+            : [];
+        return [
+            {
+                slug: suspect.slug,
+                title: String(suspect.title ?? suspect.slug),
+                status: String(suspect.status ?? ""),
+                pullRequestNumber:
+                    typeof suspect.pullRequestNumber === "number"
+                        ? suspect.pullRequestNumber
+                        : null,
+                blocking,
+                blockingTotal:
+                    typeof suspect.blockingTotal === "number"
+                        ? suspect.blockingTotal
+                        : blocking.length,
+            },
+        ];
+    });
+}
+
 function toBacklogSync(value: unknown): BoardBacklogSyncDTO | null {
     if (value === null || typeof value !== "object") {
         return null;
@@ -155,6 +203,9 @@ function toBacklogSync(value: unknown): BoardBacklogSyncDTO | null {
         skipped: toSyncSkipped(sync.skipped),
         skippedTotal:
             typeof sync.skippedTotal === "number" ? sync.skippedTotal : 0,
+        suspects: toBacklogSuspects(sync.suspects),
+        suspectTotal:
+            typeof sync.suspectTotal === "number" ? sync.suspectTotal : 0,
     };
 }
 
@@ -280,6 +331,7 @@ class BoardMapper extends Mapper<BoardFirestoreRow, BoardDTO> {
                 sha: String(source.sha ?? ""),
                 readAt: normalizeFirestoreInstant(source.readAt),
             },
+            kitVersion: toKitVersion(record.kitVersion),
             backlogSync: toBacklogSync(record.backlogSync),
             stageSettings: toStageSettings(record.stageSettings, config),
             columnColors: toColumnColors(record.columnColors, config),

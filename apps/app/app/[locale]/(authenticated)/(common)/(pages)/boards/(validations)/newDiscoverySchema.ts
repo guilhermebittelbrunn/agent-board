@@ -7,6 +7,8 @@ import {
     type DiscoveryCount,
     type DiscoveryFocus,
     type DiscoverySource,
+    REQUESTED_EXECUTORS,
+    type RequestedExecutor,
 } from "@repo/kanban-contract";
 import type { CreateDiscoveryRequest } from "@repo/sdk/src/types";
 import { z } from "zod";
@@ -19,6 +21,7 @@ export type NewDiscoveryFormValues = {
     focus: DiscoveryFocus;
     context: string;
     count: number;
+    requestedExecutor: RequestedExecutor;
 };
 
 const DEFAULT_COUNT = 5;
@@ -30,6 +33,7 @@ export const newDiscoveryDefaults = (
     focus: "balanced",
     context: "",
     count: DEFAULT_COUNT,
+    requestedExecutor: "auto",
 });
 
 export function buildNewDiscoverySchema(dictionary: Dictionary) {
@@ -53,6 +57,7 @@ export function buildNewDiscoverySchema(dictionary: Dictionary) {
             .refine((value) =>
                 (DISCOVERY_COUNTS as readonly number[]).includes(value)
             ),
+        requestedExecutor: z.enum(REQUESTED_EXECUTORS),
     });
 }
 
@@ -64,4 +69,5 @@ export const toCreateDiscoveryRequest = (
     focus: values.focus,
     context: values.context,
     count: values.count as DiscoveryCount,
+    requestedExecutor: values.requestedExecutor,
 });

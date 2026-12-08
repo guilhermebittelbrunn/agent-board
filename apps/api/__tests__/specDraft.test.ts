@@ -193,6 +193,7 @@ describe("planSpecApproval", () => {
                     sha: "abc",
                     status: "approved",
                     ref: "feat/slack-alerts",
+                    dependsOn: [],
                 },
                 specApproval: {
                     userId: "u1",
@@ -202,6 +203,16 @@ describe("planSpecApproval", () => {
                 },
                 blockers: [],
             }),
+        });
+    });
+
+    it("keeps the depends_on of the file on the card", () => {
+        expect(
+            plan(
+                "---\nid: slack-alerts\nstatus: proposed\ndepends_on: [billing, auth]\n---\n"
+            )
+        ).toMatchObject({
+            patch: { spec: { dependsOn: ["billing", "auth"] } },
         });
     });
 

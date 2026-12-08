@@ -139,6 +139,7 @@ export const commonBoardsPageTranslations = {
             board: "Quadro",
             cycles: "Ciclos",
             discoveries: "Descobertas",
+            metrics: "Números",
             settings: "Configuração",
             credentials: "Minhas credenciais",
             mobileMenu: {
@@ -192,6 +193,51 @@ export const commonBoardsPageTranslations = {
             syncing: "Sincronizando…",
             syncSummary:
                 "Backlog sincronizado: {created} criados, {updated} atualizados, {orphaned} órfãos.",
+            syncSummaryWithSuspects:
+                "Backlog sincronizado: {created} criados, {updated} atualizados, {orphaned} órfãos. {suspects} specs parecem entregues e não foram arquivadas.",
+            syncSummaryWithOneSuspect:
+                "Backlog sincronizado: {created} criados, {updated} atualizados, {orphaned} órfãos. 1 spec parece entregue e não foi arquivada.",
+            backlogAudit: {
+                title: "{count} specs parecem entregues e não foram arquivadas",
+                titleOne: "1 spec parece entregue e não foi arquivada",
+                description:
+                    "O card chegou a Concluído pela PR mergeada, mas a spec continua no backlog com outro status. Enquanto ela não for arquivada, quem depende dela fica em Não prontas.",
+                blocks: "bloqueia",
+                blocksNone: "não bloqueia nenhum card",
+                blocksMore: "e mais {count}",
+                more: "E mais {count} specs.",
+                action: "Auditar backlog",
+                starting: "Enfileirando…",
+                noPermission: "Só quem dispara etapas pode auditar o backlog.",
+                noRunner:
+                    "Nenhum runner seu está online. A auditoria roda só no runner local.",
+                noRunnerLink: "Registre ou inicie um runner",
+                requestedBy: "Pedida por {login} em {date}.",
+                status: {
+                    queued: "Auditoria na fila, esperando um runner.",
+                    running: "Auditoria rodando no seu runner.",
+                    prOpen: "A auditoria abriu a PR #{number}. Revise e faça o merge no GitHub, depois sincronize o backlog.",
+                    merged: "A PR #{number} foi mergeada. Sincronize o backlog para liberar os cards.",
+                    closed: "A PR #{number} foi fechada sem merge.",
+                    empty: "A última auditoria não encontrou nada para arquivar.",
+                    failed: "A última auditoria falhou.",
+                    failedRunnerOutdated:
+                        "A última auditoria falhou: seu runner é anterior à auditoria. Atualize o runner e tente de novo.",
+                    failedPullRequest:
+                        "A auditoria terminou, mas o board não conseguiu abrir a PR da branch {branch}.",
+                },
+                openPullRequest: "Abrir PR #{number}",
+                report: "Ver relatório",
+                reportTitle: "Relatório da auditoria",
+                started: "Auditoria na fila.",
+                confirm: {
+                    title: "Auditar o backlog?",
+                    description:
+                        "A auditoria roda {command} --sync no seu runner, com a sua assinatura do Claude, e leva alguns minutos. O que ela arquivar chega numa PR para você revisar e mergear.",
+                    confirm: "Auditar",
+                    cancel: "Cancelar",
+                },
+            },
             columnsLabel: "Colunas do quadro",
             columnColors: {
                 names: {
@@ -326,6 +372,7 @@ export const commonBoardsPageTranslations = {
                 doneBySync: "Entregue no repositório",
                 cycleBadge: "Ciclo",
                 cycleBadgePending: "Ciclo · na fila",
+                cycleBadgePaused: "Ciclo pausado",
                 cover: "Print mais recente de {title}",
                 reworkLoop: "Volta {loop} de {max}",
                 retryAttempt: "Tentativa {attempt} de {max}",
@@ -476,6 +523,18 @@ export const commonBoardsPageTranslations = {
                 discarded: "Rascunho descartado.",
             },
         },
+        executorChoice: {
+            label: "Onde roda",
+            auto: "Automático",
+            autoDescription:
+                "Runner local se algum estiver online; senão, a nuvem.",
+            local: "Runner local",
+            localDescription: "Roda num runner seu.",
+            localBusy: "Seus runners estão ocupados: a etapa espera uma vaga.",
+            cloud: "Nuvem",
+            cloudDescription: "Roda na sua tarefa agendada desta etapa.",
+            loading: "Carregando onde a etapa pode rodar…",
+        },
         trigger: {
             title: "Disparar a etapa {column}?",
             rerunTitle: "Rodar {column} de novo?",
@@ -497,8 +556,13 @@ export const commonBoardsPageTranslations = {
                 "A coluna {column} já tem o máximo de cards rodando ({wip}). O card entra na fila e começa quando uma vaga abrir.",
             fakeExecutor: "Executor de teste: o resultado é simulado.",
             localExecutor: "Roda no seu runner local.",
+            cloudExecutor: "Roda na sua tarefa agendada, na nuvem.",
             cancel: "Cancelar e voltar o card",
             cancelRerun: "Cancelar",
+            feedbackLabel: "O que mudar (opcional)",
+            feedbackDescription:
+                "O agente recebe este texto como contexto da execução, junto dos comentários feitos desde a última vez que esta etapa rodou.",
+            feedbackTooLong: "O pedido passa de {max} caracteres.",
             confirm: "Disparar {column}",
             confirmRerun: "Rodar de novo",
             confirmApprove: "Aprovar e seguir",
@@ -524,6 +588,7 @@ export const commonBoardsPageTranslations = {
             status: {
                 queued: "Na fila",
                 running: "Rodando",
+                paused: "Pausado",
                 finished: "Concluído",
                 stopped: "Parado",
             },
@@ -567,6 +632,15 @@ export const commonBoardsPageTranslations = {
                     testing: "Até Testando",
                     pull_request: "Até abrir a PR",
                 },
+                executor: {
+                    planTitle: "Onde cada etapa roda",
+                    fallback: {
+                        stage_not_accepted:
+                            "o board.yml não aceita esse executor nesta etapa: roda em Automático",
+                        no_cloud_task:
+                            "você não tem tarefa agendada para esta etapa: roda em Automático",
+                    },
+                },
                 concurrency: {
                     label: "Tarefas ao mesmo tempo",
                     one: "Uma por vez",
@@ -579,10 +653,19 @@ export const commonBoardsPageTranslations = {
                     skip: "Pular para a próxima",
                     stop: "Parar o ciclo",
                 },
-                footer: "Roda nos seus runners. As PRs abrem como o board.yml manda; o merge é seu.",
+                footer: "As PRs abrem como o board.yml manda; o merge é seu.",
                 submit: "Iniciar ciclo com {count} tarefas",
                 submitOne: "Iniciar ciclo com 1 tarefa",
                 submitNone: "Escolha ao menos uma tarefa",
+                dependencies: {
+                    title: "Dependências fora da main",
+                    same_cycle:
+                        "{spec} depende de {dependency}, que está neste ciclo. A branch de {spec} sai da main sem o código de {dependency}.",
+                    not_delivered:
+                        "{spec} depende de {dependency}, que ainda não está na main.",
+                    unknown:
+                        "{spec} depende de {dependency}, que não está no board.",
+                },
                 cancel: "Cancelar",
                 created: "Ciclo iniciado.",
                 queued: "Ciclo na fila.",
@@ -592,6 +675,7 @@ export const commonBoardsPageTranslations = {
                 },
             },
             detail: {
+                executor: "Onde roda: {executor}",
                 title: "Ciclo de {date}",
                 queuedTitle: "Ciclo na fila desde {date}",
                 summary:
@@ -611,6 +695,17 @@ export const commonBoardsPageTranslations = {
                 elapsed: {
                     minutes: "{minutes} min",
                     hours: "{hours} h {minutes} min",
+                },
+                pause: {
+                    button: "Pausar",
+                    resume: "Retomar",
+                    pausing:
+                        "Pausando: {count} etapas em andamento terminam e nenhuma outra começa.",
+                    pausingOne:
+                        "Pausando: a etapa em andamento termina e nenhuma outra começa.",
+                    pausedBy: "Pausado por {login} em {date}.",
+                    done: "Ciclo pausado. O que está rodando termina e nada novo começa.",
+                    resumed: "Ciclo retomado.",
                 },
                 stop: {
                     button: "Parar o ciclo",
@@ -641,6 +736,43 @@ export const commonBoardsPageTranslations = {
                         repo_pattern: "Padrão do repositório",
                         least_impact: "Menor impacto",
                     },
+                    review: {
+                        agree: "Concordo",
+                        change: "Mudar",
+                        agreedBy: "{login} concordou.",
+                        changedBy: "Mudança de {login}:",
+                        pending: "Volta para {stage} quando o ciclo terminar.",
+                        applied: "Voltou para {stage} em {date}.",
+                        notApplied: "Não aplicada: {reason}",
+                        notAppliedStopped:
+                            "Não aplicada porque o ciclo foi parado. Use Mudar para aplicar agora.",
+                        agreedToast: "Decisão confirmada.",
+                        changedToast: "Mudança registrada.",
+                    },
+                },
+                changeDecision: {
+                    title: "Mudar a decisão",
+                    original: "Decisão do agente",
+                    answerLabel: "Nova resposta",
+                    answerPlaceholder: "O que o agente deve fazer no lugar",
+                    returnLater:
+                        "Quando o ciclo terminar, {spec} volta para {stage}.",
+                    returnNow: "{spec} volta para {stage} agora.",
+                    redo: "Etapas que rodam de novo: {stages}.",
+                    earlier:
+                        "Outra mudança já leva {spec} de volta para {stage}, que vem antes.",
+                    cancel: "Cancelar",
+                    confirm: "Mudar decisão",
+                    validation: {
+                        required: "Escreva a nova resposta.",
+                        max: "Use no máximo {max} caracteres.",
+                    },
+                },
+                infra: {
+                    title: "Pendências de infraestrutura",
+                    description:
+                        "O que os agentes anotaram como trabalho fora do código: variável de ambiente, credencial, regra a publicar.",
+                    empty: "Nenhuma pendência de infraestrutura anotada.",
                 },
                 review: {
                     title: "Para revisar",
@@ -701,6 +833,8 @@ export const commonBoardsPageTranslations = {
                 submitting: "Começando…",
                 runsOn: "Roda {command} no seu runner {runner}",
                 runsOnFake: "Roda no executor de teste, sem agente real.",
+                runsOnCloud:
+                    "Roda {command} na nuvem, na sua tarefa agendada de Rascunhos.",
                 noRunner:
                     "Nenhum runner seu está online. Inicie o runner para começar uma descoberta.",
                 alreadyRunning: "Já tem uma descoberta rodando neste board.",
@@ -740,6 +874,7 @@ export const commonBoardsPageTranslations = {
                 done: "Concluída",
             },
             detail: {
+                executor: "Onde roda: {executor}",
                 back: "Descobertas",
                 title: "Descoberta de {when}",
                 sources: "{list}",
@@ -826,6 +961,64 @@ export const commonBoardsPageTranslations = {
                 cancel: "Cancelar",
             },
         },
+        metrics: {
+            title: "Números",
+            description:
+                "O que passou pelo board no período: entregas, quantas vezes alguém precisou intervir, falhas e tempo de cada etapa.",
+            loadError: "Não foi possível carregar os números.",
+            period: { label: "Período", days7: "7 dias", days30: "30 dias" },
+            range: "De {from} a {to} · calculado às {time}",
+            truncated:
+                "O período tem mais registros do que a página lê de uma vez. Os números podem estar abaixo do real.",
+            empty: "Nada passou pelo board neste período.",
+            summary: {
+                label: "Resumo do período",
+                reachedPullRequest: "Chegaram a {column}",
+                reachedPullRequestFallback: "Chegaram à PR",
+                noPullRequestStage: "Este board não tem etapa de PR.",
+                noValue: "—",
+                done: "Concluídas",
+                interventions: "Intervenções",
+                daysWithoutIntervention: "Dias sem intervenção",
+                daysOf: "{count} de {total}",
+                todayIncluded: "Conta o dia de hoje até agora.",
+                answers: "Respostas a perguntas",
+                approvals: "Aprovações e descartes",
+            },
+            interventions: {
+                title: "Intervenções por tipo",
+                columns: { kind: "Tipo", count: "Quantidade" },
+                kind: {
+                    move: "Movimentos manuais",
+                    trigger: "Etapas disparadas à mão",
+                    rerun: "Rodar de novo",
+                    stop: "Paradas",
+                    cycle_start: "Ciclos iniciados à mão",
+                },
+            },
+            stages: {
+                title: "Por etapa",
+                columns: {
+                    stage: "Etapa",
+                    succeeded: "Com sucesso",
+                    failed: "Falhas",
+                    retries: "Novas tentativas que deram certo",
+                    averageDuration: "Tempo médio",
+                },
+                retriesValue: "{succeeded} de {total}",
+                noDuration: "Sem dado",
+                empty: "Nenhuma execução no período.",
+            },
+            failures: {
+                title: "Falhas por motivo",
+                columns: {
+                    stage: "Etapa",
+                    reason: "Motivo",
+                    count: "Quantidade",
+                },
+                empty: "Nenhuma falha no período.",
+            },
+        },
         cardDetail: {
             nextStep: {
                 title: "O que acontece agora",
@@ -897,6 +1090,7 @@ export const commonBoardsPageTranslations = {
                         action_required: "Ação necessária",
                         stale: "Desatualizado",
                         startup_failure: "Falhou ao iniciar",
+                        in_progress: "Em andamento",
                         other: "{conclusion}",
                     },
                 },
@@ -979,6 +1173,8 @@ export const commonBoardsPageTranslations = {
             runs: {
                 empty: "Nenhuma execução neste card ainda.",
                 attempt: "Tentativa {n}",
+                cloud: "Nuvem",
+                fake: "Executor de teste",
                 runner: "Runner {name}",
                 runnerUnknown: "Runner {id}",
                 noRunner: "Sem runner",
@@ -1064,6 +1260,7 @@ export const commonBoardsPageTranslations = {
                 commentEdited: "Comentário atualizado.",
                 commentDeleted: "Comentário apagado.",
                 commented: "{login} comentou",
+                requested: "{login} pediu nesta execução",
                 answered: "{login} respondeu",
                 edited: "(editado)",
                 commentActions: "Ações do comentário",
@@ -1092,6 +1289,20 @@ export const commonBoardsPageTranslations = {
                     report: "Relatório da etapa",
                     comment: "Comentário",
                     action: "Ação",
+                },
+                actionsOn: {
+                    trigger: {
+                        local: "{login} disparou a etapa no runner local",
+                        cloud: "{login} disparou a etapa na nuvem",
+                    },
+                    rerun: {
+                        local: "{login} rodou a etapa de novo no runner local",
+                        cloud: "{login} rodou a etapa de novo na nuvem",
+                    },
+                    approve_stage: {
+                        local: "{login} aprovou a etapa para rodar no runner local",
+                        cloud: "{login} aprovou a etapa para rodar na nuvem",
+                    },
                 },
                 actions: {
                     move: "{login} moveu para {lane}",
@@ -1309,6 +1520,15 @@ export const commonBoardsPageTranslations = {
             readAt: "Lido de {ref} em {sha}, {date}.",
             reload: "Recarregar configuração",
             sourceTitle: "Arquivo do board",
+            kit: {
+                title: "Kit do repositório desatualizado",
+                missing:
+                    "Não achamos .kanban/kit-version na branch {ref}. O kit foi instalado antes de ter versão; a atual é a {current}. Os comandos podem estar seguindo uma regra do modo board que não bate mais com o board.",
+                outdated:
+                    "O repositório está com o kit na versão {found}; a atual é a {current}. Os comandos podem estar seguindo uma regra do modo board que não bate mais com o board.",
+                command: "node kit/apply.mjs <pasta do {name}> --update",
+                next: "Rode o comando no checkout do agent-board, revise o diff, faça o commit na {ref} e clique em Recarregar configuração.",
+            },
             stagesTitle: "Etapas",
             sandbox: {
                 title: "Sandbox das sessões",
@@ -1482,6 +1702,7 @@ export const commonBoardsPageTranslations = {
                 offline: "Offline",
                 busy: "Ocupado com {slug} · {stage}",
                 busyDiscovery: "Ocupado com a descoberta de tarefas",
+                busyAudit: "Ocupado com a auditoria do backlog",
                 slotsBusy: "{busy} de {slots} vagas ocupadas",
                 idle: "Sem etapa em andamento",
                 offlineSince: "Sem contato desde {date}",

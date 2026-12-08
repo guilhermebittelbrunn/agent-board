@@ -89,7 +89,15 @@ function authorName(event: CardEventViewDTO): string {
 function headline(event: CardEventViewDTO, timelineCopy: TimelineCopy): string {
     const login = authorName(event);
     if (event.type === "action") {
-        return fillMessage(timelineCopy.actions[event.action], {
+        const onExecutor =
+            event.requestedExecutor === null
+                ? undefined
+                : (
+                      timelineCopy.actionsOn as Partial<
+                          Record<string, Record<string, string>>
+                      >
+                  )[event.action]?.[event.requestedExecutor];
+        return fillMessage(onExecutor ?? timelineCopy.actions[event.action], {
             login,
             lane:
                 event.lane === "done"
@@ -98,7 +106,12 @@ function headline(event: CardEventViewDTO, timelineCopy: TimelineCopy): string {
         });
     }
     if (event.type === "comment") {
-        return fillMessage(timelineCopy.commented, { login });
+        return fillMessage(
+            event.runId === null
+                ? timelineCopy.commented
+                : timelineCopy.requested,
+            { login }
+        );
     }
     if (event.type === "answer") {
         return fillMessage(timelineCopy.answered, { login });

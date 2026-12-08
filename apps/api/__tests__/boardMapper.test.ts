@@ -54,6 +54,7 @@ describe("boardMapper.toDTO", () => {
                 sha: "abc",
                 readAt: CREATED,
             },
+            kitVersion: null,
             backlogSync: null,
             stageSettings: {},
             columnColors: {},
@@ -167,7 +168,42 @@ describe("boardMapper.toDTO backlogSync", () => {
             specCount: 5,
             skipped: [],
             skippedTotal: 0,
+            suspects: [],
+            suspectTotal: 0,
         });
+    });
+
+    it("reads the suspect specs and drops what has no slug", () => {
+        const dto = boardMapper.toDTO({
+            id: "b",
+            backlogSync: {
+                syncedAt: Timestamp.fromDate(new Date(CREATED)),
+                suspects: [
+                    {
+                        slug: "a",
+                        title: "A",
+                        status: "in-progress",
+                        pullRequestNumber: 7,
+                        blocking: [{ slug: "b", title: "B" }, { title: "x" }],
+                        blockingTotal: 3,
+                    },
+                    { title: "no slug" },
+                ],
+                suspectTotal: 2,
+            },
+        });
+
+        expect(dto.backlogSync?.suspects).toEqual([
+            {
+                slug: "a",
+                title: "A",
+                status: "in-progress",
+                pullRequestNumber: 7,
+                blocking: [{ slug: "b", title: "B" }],
+                blockingTotal: 3,
+            },
+        ]);
+        expect(dto.backlogSync?.suspectTotal).toBe(2);
     });
 
     it("reads the files left out of the sync and drops an unknown reason", () => {
@@ -249,6 +285,35 @@ describe("boardMapper.toPersistence", () => {
         }) as { configSource: { readAt: unknown } };
 
         expect(out.configSource.readAt).toBe(readAt);
+    });
+});
+
+const FRACTIONAL_VERSION = 1.5;
+const STORED_VERSION = 3;
+
+describe("boardMapper kit version", () => {
+    const row = (kitVersion: unknown) => ({
+        id: "b",
+        config,
+        ...(kitVersion === undefined ? {} : { kitVersion }),
+    });
+
+    it.each([
+        [undefined, null],
+        [0, null],
+        [FRACTIONAL_VERSION, null],
+        ["2", null],
+        [STORED_VERSION, STORED_VERSION],
+    ])("reads %j as %j", (stored, expected) => {
+        expect(boardMapper.toDTO(row(stored)).kitVersion).toBe(expected);
+    });
+
+    it("persists the version", () => {
+        expect(
+            boardMapper.toPersistence({ kitVersion: STORED_VERSION })
+        ).toEqual({
+            kitVersion: STORED_VERSION,
+        });
     });
 });
 

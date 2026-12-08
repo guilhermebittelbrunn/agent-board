@@ -246,7 +246,7 @@ export type RunnerJob = {
     runId: string;
     kind: RunKind;
     boardId: string;
-    /** The `--board` target: the card, or the discovery when `kind` is `discovery`. */
+    /** The `--board` target: the card, the discovery when `kind` is `discovery`, or the audit when it is `audit`. */
     cardId: string;
     slug: string;
     stageKey: string;
@@ -266,6 +266,8 @@ export type RunnerJob = {
     discovery: { webSearch: boolean } | null;
     /** `allowedDomains` already holds the base domains; the runner adds the board's API host. */
     sandbox: { enabled: boolean; allowedDomains: string[] };
+    /** The board's `secretScan`: the runner scans commits and pushes for secrets with Gitleaks. */
+    secretScan: { enabled: boolean };
 };
 
 export type RunnerRegisterResult = {

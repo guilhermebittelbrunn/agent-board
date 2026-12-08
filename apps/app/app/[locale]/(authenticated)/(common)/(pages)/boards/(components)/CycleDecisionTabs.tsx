@@ -9,14 +9,16 @@ import {
 import type { BoardConfig } from "@repo/kanban-contract";
 import type { CycleDecisionDTO, CycleDTO } from "@repo/sdk/src/types";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
+import type { DecisionReviewActions } from "./CycleDecisionReview";
 import { CycleDecisions } from "./CycleDecisions";
-import { productDecisionsOf } from "./cycleDecisionFilters";
+import { decisionsToReview } from "./cycleDecisionFilters";
 
 type CycleDecisionTabsProps = {
     decisions: CycleDecisionDTO[];
-    cycle: Pick<CycleDTO, "items">;
+    cycle: Pick<CycleDTO, "items" | "status" | "endReason">;
     config: Pick<BoardConfig, "stages">;
     boardsDictionary: BoardsDictionary;
+    review: DecisionReviewActions;
 };
 
 export function CycleDecisionTabs({
@@ -24,9 +26,10 @@ export function CycleDecisionTabs({
     cycle,
     config,
     boardsDictionary,
+    review,
 }: CycleDecisionTabsProps) {
     const tabsCopy = boardsDictionary.cycles.detail.tabs;
-    const shared = { decisions, cycle, config, boardsDictionary };
+    const shared = { decisions, cycle, config, boardsDictionary, review };
 
     return (
         <Tabs className="min-w-0 gap-0" defaultValue="decisions">
@@ -42,7 +45,7 @@ export function CycleDecisionTabs({
                 </TabsTrigger>
                 <TabsTrigger className="flex-none" value="review">
                     {fillMessage(tabsCopy.review, {
-                        count: productDecisionsOf(decisions).length,
+                        count: decisionsToReview(decisions).length,
                     })}
                 </TabsTrigger>
             </TabsList>

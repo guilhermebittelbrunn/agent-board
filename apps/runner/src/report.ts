@@ -32,11 +32,23 @@ export function runnerClosesStage(exit: RunnerExit): boolean {
     return exit !== "stopped" && exit !== "deadline";
 }
 
-/** What a run is called in the runner's log and in its reports: a discovery has no slug. */
+/** What a run is called in the runner's log and in its reports: a discovery and an audit have no slug. */
 export function jobLabel(job: Labeled): string {
+    if (job.kind === "audit") {
+        return `${job.command} (auditoria)`;
+    }
     return job.kind === "discovery"
         ? `${job.command} (descoberta)`
         : `${job.command} ${job.slug}`;
+}
+
+function pendency(job: Labeled): string {
+    if (job.kind === "audit") {
+        return "**Pendências:** disparar a auditoria de novo depois de ver o log local do runner.";
+    }
+    return job.kind === "discovery"
+        ? "**Pendências:** começar a descoberta de novo depois de ver o log local do runner."
+        : `**Pendências:** rodar \`${job.command} ${job.slug}\` de novo depois de ver o log local do runner.`;
 }
 
 /** The stage report the runner sends when the agent could not, in the contract's template. */
@@ -57,19 +69,33 @@ export function failureSummary(
         "**Decisões tomadas sem você:** nenhuma.",
         "**Commits:** nenhum registrado pelo runner.",
         "**Verificação:** não executada.",
-        job.kind === "discovery"
-            ? "**Pendências:** começar a descoberta de novo depois de ver o log local do runner."
-            : `**Pendências:** rodar \`${job.command} ${job.slug}\` de novo depois de ver o log local do runner.`,
+        pendency(job),
     ].join("\n");
+}
+
+export type SecretScanState =
+    | { state: "on" }
+    | { state: "off" }
+    | { state: "unavailable"; reason: string };
+
+function secretScanNote(secretScan: SecretScanState): string {
+    if (secretScan.state === "off") {
+        return " Varredura de segredo desligada no `board.yml`.";
+    }
+    if (secretScan.state === "unavailable") {
+        return ` Varredura de segredo desligada nesta etapa: ${secretScan.reason}.`;
+    }
+    return "";
 }
 
 export function startNote(
     job: Pick<RunnerJob, "command" | "slug" | "branch">,
     runner: RunnerIdentity,
-    sandboxed = false
+    sandboxed = false,
+    secretScan: SecretScanState = { state: "on" }
 ): string {
     const where = sandboxed ? " com sandbox" : "";
-    return `Runner ${runnerLabel(runner)} começou \`${job.command} ${job.slug}\` na branch \`${job.branch}\`${where}.`;
+    return `Runner ${runnerLabel(runner)} começou \`${job.command} ${job.slug}\` na branch \`${job.branch}\`${where}.${secretScanNote(secretScan)}`;
 }
 
 /** The card is read by every board member: paths go there without this machine's user folder. */

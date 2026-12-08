@@ -16,12 +16,20 @@ import {
     protectedBranchHookCommand,
     protectedBranchHookConfig,
     readAllowList,
+    readDenyList,
+    secretScanOf,
     sessionSettings,
     uploadScript,
     withRunBin,
 } from "../src/session.ts";
-import { discoveryJobFixture, jobFixture, SECRET } from "./fixtures.ts";
+import {
+    auditJobFixture,
+    discoveryJobFixture,
+    jobFixture,
+    SECRET,
+} from "./fixtures.ts";
 
+const UPLOAD_GH_OR_WEB = /upload|gh |Web/;
 const SKIP_FLAG = "--dangerously-skip-permissions";
 const SETTINGS = "/r/settings.json";
 const HOME = "/home/me/.agent-board-runner";
@@ -41,6 +49,9 @@ const BOARD_MODE_TOOLS = [
     "Bash(git push)",
     "Bash(git push origin feat/search-cards)",
     "Bash(git push -u origin feat/search-cards)",
+    "Bash(gh run view:*)",
+    "Bash(gh run list:*)",
+    "Bash(gh pr checks:*)",
     "Bash(git pull --ff-only)",
     "Bash(git fetch origin)",
     "Bash(git fetch origin main)",
@@ -101,6 +112,26 @@ describe("agent session", () => {
         ]);
         expect(args).not.toContain(SKIP_FLAG);
         expect(args).not.toContain("bypassPermissions");
+    });
+
+    it("allows reading CI with gh in a stage and never gh api, nor in a discovery", () => {
+        const tools = boardModeTools(jobFixture());
+
+        expect(tools).toEqual(
+            expect.arrayContaining([
+                "Bash(gh run view:*)",
+                "Bash(gh run list:*)",
+                "Bash(gh pr checks:*)",
+            ])
+        );
+        expect(tools.some((tool) => tool.startsWith("Bash(gh api"))).toBe(
+            false
+        );
+        expect(
+            boardModeTools(discoveryJobFixture()).some((tool) =>
+                tool.includes("gh ")
+            )
+        ).toBe(false);
     });
 
     it("allows merging only the job's own base branch into the card's", () => {
@@ -517,6 +548,110 @@ describe("discovery session", () => {
         expect(args.at(-1)).toBe(SKIP_FLAG);
     });
 
+    async function repoWith(permissions: unknown): Promise<string> {
+        const dir = await mkdtemp(path.join(os.tmpdir(), "runner-deny-"));
+        await mkdir(path.join(dir, ".claude"));
+        await writeFile(
+            path.join(dir, ".claude", "settings.json"),
+            typeof permissions === "string"
+                ? permissions
+                : JSON.stringify({ permissions })
+        );
+        return dir;
+    }
+
+    it("reads the repository's deny list and drops what would reach claude as a flag", async () => {
+        const empty = await mkdtemp(path.join(os.tmpdir(), "runner-deny-"));
+        expect(await readDenyList(empty)).toEqual([]);
+        const dir = await repoWith({
+            deny: [
+                "Bash(cat .env)",
+                NOT_A_RULE,
+                null,
+                SKIP_FLAG,
+                "--permission-mode=bypassPermissions",
+                "-p",
+                "Read(./.env)",
+            ],
+        });
+        expect(await readDenyList(dir)).toEqual([
+            "Bash(cat .env)",
+            "Read(./.env)",
+        ]);
+        await rm(dir, { recursive: true, force: true });
+        await rm(empty, { recursive: true, force: true });
+    });
+
+    it("reads no deny list from invalid JSON or a deny that is not an array", async () => {
+        const broken = await repoWith("{not json");
+        const notArray = await repoWith({ deny: "Bash(cat .env)" });
+        expect(await readDenyList(broken)).toEqual([]);
+        expect(await readDenyList(notArray)).toEqual([]);
+        await rm(broken, { recursive: true, force: true });
+        await rm(notArray, { recursive: true, force: true });
+    });
+
+    it("passes the repository's deny rules before the next flag in acceptEdits", () => {
+        const deny = ["Bash(cat .env)", "Read(./.env)"];
+        const args = buildAgentArgs(
+            jobFixture(),
+            "/r/mcp.json",
+            { mode: "acceptEdits", allow: ["Bash(pnpm check)"], deny },
+            FILES
+        );
+        const at = args.indexOf("--disallowedTools");
+        const next = args.indexOf("--permission-mode");
+        expect(args.slice(at + 1, next)).toEqual([...READ_DENIALS, ...deny]);
+        expect(args.indexOf("--settings")).toBeLessThan(at);
+    });
+
+    it("passes the repository's deny rules with --dangerously-skip-permissions", () => {
+        const deny = ["Bash(cat .env)"];
+        const args = buildAgentArgs(
+            jobFixture(),
+            "/r/mcp.json",
+            { mode: "skip", deny },
+            FILES
+        );
+        expect(args.slice(-2)).toEqual([...deny.slice(-1), SKIP_FLAG]);
+        expect(args.at(-2)).toBe("Bash(cat .env)");
+    });
+
+    it("joins the runner's discovery denial and the repository's without repeating", () => {
+        const args = buildAgentArgs(
+            discoveryJobFixture(),
+            "/r/mcp.json",
+            {
+                mode: "skip",
+                deny: ["Bash(git push:*)", "Bash(cat .env)"],
+            },
+            FILES
+        );
+        const denied = args.slice(args.indexOf("--disallowedTools") + 1, -1);
+        expect(
+            denied.filter((rule) => rule === "Bash(git push:*)")
+        ).toHaveLength(1);
+        expect(denied.at(-1)).toBe("Bash(cat .env)");
+    });
+
+    it("removes a denied rule from the allow list, board mode rules included", () => {
+        const args = buildAgentArgs(
+            jobFixture(),
+            "/r/mcp.json",
+            {
+                mode: "acceptEdits",
+                allow: ["Bash(cat .env)", "Bash(pnpm check)"],
+                deny: ["Bash(cat .env)", "Bash(git push)"],
+            },
+            FILES
+        );
+        const allowed = args.slice(args.indexOf("--allowedTools") + 1);
+        expect(allowed).not.toContain("Bash(cat .env)");
+        expect(allowed).not.toContain("Bash(git push)");
+        expect(allowed).toContain("Bash(pnpm check)");
+        expect(args).toContain("Bash(cat .env)");
+    });
+
     it("accepts an empty slug only in a discovery", () => {
         expect(isSafeJob(job)).toBe(true);
         expect(isSafeJob(jobFixture({ slug: "" }))).toBe(false);
@@ -525,6 +660,50 @@ describe("discovery session", () => {
         );
         expect(isSafeJob(discoveryJobFixture({ kind: "other" as never }))).toBe(
             false
+        );
+    });
+});
+
+describe("audit session", () => {
+    const job = auditJobFixture();
+    const BRANCH = "specs/backlog-audit-2026-12-07-a1";
+
+    it("prompts for the whole backlog, with the audit as the board target", () => {
+        expect(buildPrompt(job)).toBe("/spec --sync --board a1");
+    });
+
+    it("lets it commit and push only its own branch, with no web, upload or gh", () => {
+        const tools = boardModeTools(job);
+
+        expect(tools).toEqual(
+            expect.arrayContaining([
+                "mcp__kanban",
+                "Bash(git add:*)",
+                "Bash(git mv:*)",
+                "Bash(git commit:*)",
+                "Bash(git push)",
+                `Bash(git push origin ${BRANCH})`,
+                `Bash(git push -u origin ${BRANCH})`,
+                "Bash(git merge --no-edit origin/main)",
+            ])
+        );
+        expect(tools).not.toContain("Bash(git push:*)");
+        expect(tools.some((tool) => UPLOAD_GH_OR_WEB.test(tool))).toBe(false);
+    });
+
+    it("denies the web but not commit or push", () => {
+        expect(deniedTools(job, HOME)).toEqual([
+            ...READ_DENIALS,
+            "WebSearch",
+            "WebFetch",
+        ]);
+    });
+
+    it("accepts an empty slug and sends the hook the audit kind", () => {
+        expect(isSafeJob(job)).toBe(true);
+        expect(isSafeJob(auditJobFixture({ slug: "x" }))).toBe(false);
+        expect(protectedBranchHookConfig(job, "http://x", null).kind).toBe(
+            "audit"
         );
     });
 });
@@ -557,6 +736,51 @@ describe("protected branch hook", () => {
         }
     });
 
+    it("keeps the settings before the denial when the repository has deny rules, in both modes and both kinds of job", () => {
+        const deny = ["Bash(cat .env)", "Read(./.env)"];
+        for (const permissions of [
+            { mode: "acceptEdits" as const, allow: ["Bash(ls)"], deny },
+            { mode: "skip" as const, deny },
+        ]) {
+            for (const session of [job, discoveryJobFixture()]) {
+                const args = buildAgentArgs(
+                    session,
+                    "/r/mcp.json",
+                    permissions,
+                    FILES
+                );
+                const settings = args.indexOf("--settings");
+                const denial = args.indexOf("--disallowedTools");
+
+                expect(args[settings + 1]).toBe(SETTINGS);
+                expect(settings).toBeLessThan(denial);
+                expect(args).toEqual(
+                    expect.arrayContaining(["--disallowedTools", ...deny])
+                );
+                if (permissions.mode === "acceptEdits") {
+                    expect(denial).toBeLessThan(args.indexOf("--allowedTools"));
+                }
+            }
+        }
+    });
+
+    it("lists the home reads and the repository's deny rules between --disallowedTools and the skip flag", () => {
+        const deny = ["Bash(cat .env)", "Read(./.env)"];
+        const args = buildAgentArgs(
+            jobFixture(),
+            "/r/mcp.json",
+            { mode: "skip", deny },
+            FILES
+        );
+
+        expect(args.slice(args.indexOf("--disallowedTools"))).toEqual([
+            "--disallowedTools",
+            ...READ_DENIALS,
+            ...deny,
+            SKIP_FLAG,
+        ]);
+    });
+
     it("runs the hook before every Bash call and turns hooks back on", () => {
         expect(sessionSettings("node hook.ts cfg.json", null)).toEqual({
             disableAllHooks: false,
@@ -568,7 +792,7 @@ describe("protected branch hook", () => {
                             {
                                 type: "command",
                                 command: "node hook.ts cfg.json",
-                                timeout: 10,
+                                timeout: 60,
                             },
                         ],
                     },
@@ -607,25 +831,53 @@ describe("protected branch hook", () => {
     });
 
     it("tells the hook the card, its branch and the run token", () => {
-        expect(protectedBranchHookConfig(job, "http://localhost:3002")).toEqual(
-            {
-                protectedBranches: [
-                    "main",
-                    "master",
-                    "production",
-                    "production-backup",
-                ],
-                cardBranch: "feat/search-cards",
-                kind: "card",
-                apiUrl: "http://localhost:3002",
-                runToken: job.runToken,
-                cardId: job.cardId,
-                stageKey: "analyze",
-            }
-        );
         expect(
-            protectedBranchHookConfig(discoveryJobFixture(), "http://x").kind
+            protectedBranchHookConfig(job, "http://localhost:3002", null)
+        ).toEqual({
+            protectedBranches: [
+                "main",
+                "master",
+                "production",
+                "production-backup",
+            ],
+            cardBranch: "feat/search-cards",
+            kind: "card",
+            apiUrl: "http://localhost:3002",
+            runToken: job.runToken,
+            cardId: job.cardId,
+            stageKey: "analyze",
+            secretScan: null,
+        });
+        expect(
+            protectedBranchHookConfig(discoveryJobFixture(), "http://x", null)
+                .kind
         ).toBe("discovery");
+    });
+
+    it("hands the hook the Gitleaks to run, or nothing when there is none", () => {
+        expect(
+            protectedBranchHookConfig(job, "http://x", {
+                gitleaks: "/usr/bin/gitleaks",
+                gitCommonDir: "/work/repo/.git",
+            }).secretScan
+        ).toEqual({
+            gitleaks: "/usr/bin/gitleaks",
+            gitCommonDir: "/work/repo/.git",
+        });
+        expect(
+            protectedBranchHookConfig(job, "http://x", null).secretScan
+        ).toBeNull();
+    });
+
+    it("scans by default when the job does not carry the switch", () => {
+        expect(
+            secretScanOf(jobFixture({ secretScan: undefined as never }))
+        ).toEqual({
+            enabled: true,
+        });
+        expect(
+            secretScanOf(jobFixture({ secretScan: { enabled: false } }))
+        ).toEqual({ enabled: false });
     });
 });
 

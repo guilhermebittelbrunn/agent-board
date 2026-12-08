@@ -82,6 +82,7 @@ const card = (slug: string, overrides: Partial<CardDTO> = {}): CardDTO => ({
         sha: "x",
         status: "approved",
         ref: null,
+        dependsOn: [],
     },
     ready: true,
     orphan: false,
@@ -111,6 +112,8 @@ const card = (slug: string, overrides: Partial<CardDTO> = {}): CardDTO => ({
     deletedAt: null,
     ...overrides,
 });
+
+const PLURAL_SUSPECTS = 3;
 
 const INITIAL = [
     card("a", { order: 0 }),
@@ -311,6 +314,46 @@ describe("useBoardCardCrud", () => {
         ).toEqual(started);
     });
 
+    it.each([
+        {
+            label: "sends the request along with the stage",
+            feedback: "dividir em duas fatias",
+            body: { stageKey: "analyze", feedback: "dividir em duas fatias" },
+        },
+        {
+            label: "leaves the field out when the request is empty",
+            feedback: "",
+            body: { stageKey: "analyze" },
+        },
+        {
+            label: "leaves the field out when no request is given",
+            feedback: undefined,
+            body: { stageKey: "analyze" },
+        },
+    ])("$label", async ({ feedback, body }) => {
+        triggerMock.mockResolvedValue({
+            card: card("a", {
+                lane: "stage",
+                stageKey: "analyze",
+                state: "running",
+            }),
+            run: { id: "r1" },
+        });
+        const { result } = renderHook(() => useBoardCardCrud(BOARD_ID), {
+            wrapper,
+        });
+
+        await act(async () => {
+            await result.current.triggerMutation.mutateAsync({
+                card: INITIAL[0] as CardDTO,
+                stageKey: "analyze",
+                feedback,
+            });
+        });
+
+        expect(triggerMock).toHaveBeenCalledWith(BOARD_ID, "a", body);
+    });
+
     it("rolls a refused trigger back and reads the board again", async () => {
         triggerMock.mockRejectedValue(apiError("CARD_RUN_ACTIVE"));
         const { result } = renderHook(() => useBoardCardCrud(BOARD_ID), {
@@ -441,6 +484,54 @@ describe("useBoardCardCrud", () => {
             "Backlog sincronizado: 2 criados, 1 atualizados, 0 órfãos."
         );
     });
+
+    it.each([
+        [
+            1,
+            "Backlog sincronizado: 2 criados, 1 atualizados, 0 órfãos. 1 spec parece entregue e não foi arquivada.",
+        ],
+        [
+            PLURAL_SUSPECTS,
+            "Backlog sincronizado: 2 criados, 1 atualizados, 0 órfãos. 3 specs parecem entregues e não foram arquivadas.",
+        ],
+    ])(
+        "reports %s suspected spec(s) in the sync toast and reads the audit again",
+        async (suspectTotal, message) => {
+            queryClient.setQueryData(queryKeys.boards.detail(BOARD_ID), {
+                id: BOARD_ID,
+                backlogSync: null,
+            });
+            syncMock.mockResolvedValue({
+                created: 2,
+                updated: 1,
+                orphaned: 0,
+                unchanged: 0,
+                skipped: [],
+                cards: [card("z")],
+                backlogSync: {
+                    indexPath: "specs/BACKLOG.md",
+                    indexSha: "abc",
+                    ref: "main",
+                    syncedAt: "2026-11-26T12:00:00.000Z",
+                    specCount: 5,
+                    suspects: [],
+                    suspectTotal,
+                },
+            });
+            const auditKey = queryKeys.boards.backlogAudit(BOARD_ID);
+            queryClient.setQueryData(auditKey, null);
+            const { result } = renderHook(() => useBoardCardCrud(BOARD_ID), {
+                wrapper,
+            });
+
+            await act(() => result.current.syncMutation.mutateAsync());
+
+            expect(successAlertMock).toHaveBeenCalledWith(message);
+            expect(queryClient.getQueryState(auditKey)?.isInvalidated).toBe(
+                true
+            );
+        }
+    );
 
     it("stores the card with its pull request and reads the card, list and events again", async () => {
         const target = card("a", { lane: "stage", stageKey: "pr" });

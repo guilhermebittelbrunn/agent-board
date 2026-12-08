@@ -2,8 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
     askInputSchema,
     attachArtifactInputSchema,
+    checksReportSchema,
     completeStageInputSchema,
     getAttachmentInputSchema,
+    isUnfixableChecksRun,
+    MAX_INFRA_PENDING_TEXT,
     type Question,
     questionSchema,
 } from "../src/agentContract";
@@ -216,6 +219,40 @@ describe("completeStageInputSchema decisions", () => {
     });
 });
 
+describe("completeStageInputSchema infraPending", () => {
+    const base = {
+        cardId: "b1__a",
+        stage: "analyze",
+        outcome: "success",
+        summary: "ok",
+    };
+
+    it("accepts 10 items and no field", () => {
+        expect(completeStageInputSchema.safeParse(base).success).toBe(true);
+        expect(
+            completeStageInputSchema.safeParse({
+                ...base,
+                infraPending: Array.from({ length: 10 }, () => "Set the env."),
+            }).success
+        ).toBe(true);
+    });
+
+    it("refuses 11 items and a text over 300 characters", () => {
+        expect(
+            completeStageInputSchema.safeParse({
+                ...base,
+                infraPending: Array.from({ length: 11 }, () => "x"),
+            }).success
+        ).toBe(false);
+        expect(
+            completeStageInputSchema.safeParse({
+                ...base,
+                infraPending: ["x".repeat(MAX_INFRA_PENDING_TEXT + 1)],
+            }).success
+        ).toBe(false);
+    });
+});
+
 describe("completeStageInputSchema runnerExit", () => {
     const base = {
         cardId: "b1__a",
@@ -269,5 +306,55 @@ describe("completeStageInputSchema usageResetAt", () => {
                 usageResetAt: "3:45pm",
             }).success
         ).toBe(false);
+    });
+});
+
+describe("checksReportSchema and isUnfixableChecksRun", () => {
+    const unfixable = [
+        { check: "Vercel", reason: "rate limit", action: "redeploy" },
+    ];
+
+    it("accepts a report and refuses one without the push flag", () => {
+        expect(
+            checksReportSchema.safeParse({ pushed: false, unfixable }).success
+        ).toBe(true);
+        expect(checksReportSchema.safeParse({ unfixable }).success).toBe(false);
+        expect(
+            checksReportSchema.safeParse({
+                pushed: false,
+                unfixable: [{ check: "", reason: "x", action: "y" }],
+            }).success
+        ).toBe(false);
+    });
+
+    it("counts as unfixable only without a push, with items, on a needs_input checks run", () => {
+        const run = {
+            trigger: "pr_checks",
+            outcome: "needs_input",
+            checksReport: { pushed: false, unfixable },
+        };
+
+        expect(isUnfixableChecksRun(run)).toBe(true);
+        expect(isUnfixableChecksRun({ ...run, trigger: "comment" })).toBe(
+            false
+        );
+        expect(isUnfixableChecksRun({ ...run, outcome: "success" })).toBe(
+            false
+        );
+        expect(
+            isUnfixableChecksRun({
+                ...run,
+                checksReport: { pushed: true, unfixable },
+            })
+        ).toBe(false);
+        expect(
+            isUnfixableChecksRun({
+                ...run,
+                checksReport: { pushed: false, unfixable: [] },
+            })
+        ).toBe(false);
+        expect(isUnfixableChecksRun({ ...run, checksReport: undefined })).toBe(
+            false
+        );
     });
 });

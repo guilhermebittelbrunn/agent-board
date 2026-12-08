@@ -94,6 +94,24 @@ describe("RunnerList", () => {
             expect(screen.getByText("Ocupado com beta · Análise")).toBeTruthy();
         });
 
+        it("labels an audit run with the audit copy, not a card slug", () => {
+            show({
+                currentRuns: [
+                    {
+                        kind: "audit",
+                        boardId: "b",
+                        cardId: "a1",
+                        slug: "",
+                        stageKey: "spec",
+                    },
+                ],
+            });
+
+            expect(
+                screen.getByText("Ocupado com a auditoria do backlog")
+            ).toBeTruthy();
+        });
+
         it("shows zero occupied slots for an idle online runner with several slots", () => {
             show({ slots: 2 });
 

@@ -59,8 +59,8 @@ stages:
     onConflict: /resolve-conflicts
     # CI vermelho na PR: o board roda este comando sozinho quando todos os checks da cabeça terminam e algum
     # falhou, uma vez por commit e até limits.maxCheckFixRunsPerPr vezes por PR (um push seu zera a conta).
-    # Ligue só com o comando em .claude/commands/fix-checks.md: o kit ainda não o traz.
-    # onChecksFailed: /fix-checks
+    # O comando vem em .claude/commands/fix-checks.md. Para desligar, apague ou comente esta linha.
+    onChecksFailed: /fix-checks
     # Esta etapa abre a PR da branch do card (só uma etapa pode ter, e ela é a última).
     # draft: true abre como rascunho; false abre pronta para review.
     pullRequest:
@@ -100,3 +100,10 @@ environment:
 # sandbox:
 #   enabled: false
 #   allowedDomains: [pypi.org]
+
+# Varredura de segredo nas sessões do runner local. Ligada por padrão: antes de cada git commit e git push
+# do agente, o runner roda o Gitleaks e recusa quando acha senha, token ou chave, avisando o card com
+# arquivo e linha (nunca o valor). Falso positivo: comentário gitleaks:allow na linha ou a fingerprint num
+# .gitleaksignore na raiz. Sem o Gitleaks no PATH da máquina, a etapa segue e o card é avisado.
+# secretScan:
+#   enabled: true

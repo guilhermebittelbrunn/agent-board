@@ -219,6 +219,16 @@ class BoardRepository extends BaseRepository<BoardDTO> {
         return boardMapper.toDTO({ id, ...document });
     }
 
+    async recordKitVersion(
+        id: string,
+        kitVersion: number | null
+    ): Promise<void> {
+        await this.db
+            .collection(this.table)
+            .doc(id)
+            .update({ kitVersion, updatedAt: new Date() });
+    }
+
     async applyReload(id: string, patch: BoardReloadPatch): Promise<void> {
         await this.db
             .collection(this.table)

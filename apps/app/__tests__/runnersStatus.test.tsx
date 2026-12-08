@@ -191,6 +191,29 @@ describe("RunnersStatus", () => {
         expect(screen.queryByText("agent-board-runner start")).toBeNull();
     });
 
+    it("labels an audit run with the audit copy and links to the board", () => {
+        givenRunners([
+            runner("a", {
+                currentRuns: [
+                    {
+                        kind: "audit",
+                        boardId: "b1",
+                        cardId: "a1",
+                        slug: "",
+                        stageKey: "spec",
+                    },
+                ],
+            }),
+        ]);
+        render(<RunnersStatus />);
+        fireEvent.click(trigger());
+
+        const link = screen.getByRole("link", {
+            name: "Rodando a auditoria do backlog",
+        });
+        expect(link.getAttribute("href")).toBe("/pt-br/boards/b1");
+    });
+
     it("warns about a runner that does not take discoveries and shows how to update", () => {
         givenRunners([runner("old", { version: null, kinds: ["card"] })]);
         render(<RunnersStatus />);

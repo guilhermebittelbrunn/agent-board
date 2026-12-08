@@ -29,6 +29,36 @@ Verificadas as 16 specs que estavam em `specs/features/`. Resultado:
   `specs/features/<id>.md`; passaram a apontar para `../spec.md`. Os links de `melhoras-na-visualizacao-do-board` para
   `backlog-approval` e `melhorar-a-organizacao-de-status`, mortos desde 2026-11-29, foram corrigidos no movimento.
 
+## Triagem de 2026-12-04: specs sem ação em "Não prontas"
+
+Não é auditoria completa: o cabeçalho "Última rodada" segue o de 2026-12-03. O usuário apontou seis specs paradas em
+"Não prontas", sem botão no board, e decidiu o destino de cada uma. Conferido no código de `main` em `94839a8`, na branch
+`claude/upbeat-tu-3db7e1`.
+
+Por que travavam: o board só dá ação a spec `proposed` (Aprovar) e a spec com o `readyStatus` (vira card em Tarefas).
+`in-progress`, `deferred`, `rejected` e `superseded` caem em "Status fora do fluxo" (`status_blocked`,
+`notReadyGroups.ts:29-30`), e spec com `depends_on` não entregue cai em "Dependências não entregues".
+
+| spec | antes | depois | evidência |
+|------|-------|--------|-----------|
+| `cycle-runs` | `in-progress` | `done`, arquivada em `docs/features/cycle-runs/spec.md` | fatia 1 no código (seção "Entrega" da spec); fatia 2 ausente: `CYCLE_STATUSES` sem pausa (`cycle.ts:8-13`), `CycleDecisions.tsx` sem ação, `cycleCandidates.ts` sem `depends_on` |
+| `cycle-controls` | não existia | `proposed` | a fatia 2 da `cycle-runs`, com a pergunta de `onFailure: stop` que estava em "Precisam de decisão" |
+| `cycle-schedule` | `proposed`, presa pela `cycle-runs` | `proposed`, depende da `cycle-controls` | nenhuma agenda no código (`crons` ausente em `apps/*/vercel.json`) |
+| `flow-metrics` | `deferred` | `proposed` | a dependência `board-activity-log` saiu na PR #37; nenhuma rota de números em `boards/[id]/` |
+| `github-actions-runner` | `deferred` | `superseded` pela `cloud-routines-runner` | `board.yml` aceita `github-actions` (`boardConfig.ts:51`), mas nenhum executor usa o valor |
+| `clickup-import` | `deferred` | `rejected`, por decisão do usuário | nenhum `clickup` em `apps/`, `packages/` ou `kit/` |
+| `schedules-and-budgets` | `superseded` | sem mudança | a `cycle-schedule`, que a substitui, segue viva |
+
+A triagem corrigiu os links para `specs/features/cycle-runs.md` em `runner-parallel-slots`, `schedules-and-budgets`,
+`board-dispatch-pause`, `melhorar-os-elementos-visuais-no` (duas menções, que agora dizem que nenhuma spec cobre reordenar
+ou tirar spec de um ciclo), `cycle-schedule`, no `analyze/plan.md` da própria feature, na spec da
+`melhora-na-etapa-de-testes` e no `docs/board/ROADMAP.md`.
+
+Visto de passagem: `main` recebeu as PRs #39, #40, #41, #42, #44, #45, #46, #47 e #49 depois da auditoria de
+2026-12-03. Cinco specs `in-progress` dessas PRs (`board-dispatch-pause`, `melhorar-os-elementos-visuais-no`,
+`melhorias-na-ui-1-melhorias`, `preciso-que-voce-faca-melhorias` e `runner-parallel-slots`) estão em `specs/features/`
+sem linha no `BACKLOG.md`. Esta triagem não as conferiu; é trabalho da próxima auditoria completa.
+
 ## Rodada de 2026-12-03: PRs #26 e #32 a #38
 
 | PR | merge | o que entregou | efeito no backlog |
@@ -736,8 +766,164 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
   `worktrees/` de outros boards, nem `~/.claude/.credentials.json`, `~/.config/gh` e `~/.aws`; no Linux, com
   `github.com` liberado, a credencial da assinatura pode sair. Decisões em aberto 1, 2 e 4 do `review.md` da feature.
   Recomendação: uma spec só, antes de ligar o sandbox num board real.
+- **A60 — Run local com os runners ocupados termina `no_runner`.** Desde a `runner-parallel-slots` (PR #49), o card
+  diz que a etapa começa quando um runner terminar (`waitingRunnerBusy`,
+  `packages/internationalization/translations/apps/app/pages/common/boards.ts:838`). A promoção conta o WIP da coluna,
+  não as vagas dos runners (`pickPromotions`, `decide.ts:759`), e `findUnclaimed`
+  (`apps/api/(shared)/lib/runner/runner-claim.ts:102-112`, chamado em `orchestrator.ts:709`) encerra com `no_runner` a
+  run local que ninguém pegou em 4 minutos (`RUNNER_CLAIM_GRACE_MS`, `packages/kanban-contract/src/runner.ts:11` e
+  `:26`), mesmo com o runner online e as vagas cheias. As duas retentativas padrão começam 30 s e 2 min depois
+  (`run.ts:119-126`), e a etapa falha em cerca de 15 minutos. Lido no código em 2026-12-04, sem medição. Afeta o modo
+  automático de hoje, e o aviso de "espera vaga" da `stage-executor-choice` depende da correção. Decisão de 2026-12-04:
+  tarefa direta 22 do `BACKLOG.md`, antes da spec ou junto dela.
+- **A61 — Specs sem ação continuam em "Não prontas".** `rejected` e `superseded` ficam em `specs/features/` como
+  registro, para o `/spec` não repropor a mesma coisa, e o board mostra as duas em "Status fora do fluxo"
+  (`notReadyGroups.ts:29-30`) sem nenhuma ação. Com três specs nesses status em 2026-12-04, a coluna parece travada.
+  Decisão de 2026-12-04: tarefa direta 23 do `BACKLOG.md`, esconder ou recolher esses dois status.
 
 ## Entregues
+
+### `backlog-sync-audit` — 2026-12-07
+
+- **Como:** pipeline em modo board na branch `feat/backlog-sync-audit`; arquivada com `git mv` em
+  [`docs/features/backlog-sync-audit/spec.md`](../../docs/features/backlog-sync-audit/spec.md). PR ainda não aberta.
+- **Corte, 6 de 6, conferido no emulador e nos testes (`test/report.md`):**
+  - Detecção no sync: toast e aviso com a spec suspeita e o card que ela bloqueia (singular e plural).
+  - Auditoria disparada do aviso, com executor falso: fila, rodando, PR aberta, relatório.
+  - Uma por board: segundo disparo responde 409 `BACKLOG_AUDIT_ALREADY_ACTIVE`; merge da PR libera a trava.
+  - Papéis: `trigger` dispara, `prioritize` vê o aviso; `qa-reader` recebe 403.
+  - Caso da auditoria no `/spec` do repositório e do kit; kit antigo recusa com `BACKLOG_AUDIT_KIT_OUTDATED`.
+  - Sem runner, o sync segue e o botão fica desabilitado com o motivo.
+- **Placar do `/test`:** 18 critérios, 16 ✅, 0 ❌, 2 🔒. `pnpm test` do root: 14 de 14 tarefas.
+- **🔒:** execução real (worktree, push, `claude -p`, PR no GitHub, arquivamento idempotente) pede runner, Claude e
+  GitHub reais.
+- **Aberto:** título do aviso cortado no plural a 390 px (`line-clamp-1` do `AlertTitle`); push restrito à branch da
+  auditoria só vale no modo `acceptEdits`; o kit não distribui a skill `spec-audit`.
+- **Deriva:** a spec previa o disparo "com suspeitas (ou a pedido)"; a ação existe só no aviso de suspeitas, por
+  resposta dada no board em 2026-12-07. Registrada, sem mudança na spec.
+
+### `cycle-controls` — 2026-12-07
+
+- **Como:** pipeline em modo board na branch `feat/cycle-controls`, sem PR ainda. Fechada pelo `/test` e arquivada com
+  `git mv` em [`docs/features/cycle-controls/spec.md`](../../docs/features/cycle-controls/spec.md).
+- **Corte, 4 de 4:**
+  - Pausar e retomar: `pauseCycleMutation` e `resumeCycleMutation` em `CycleDetailClient.tsx:142`; rotas `pause` e `resume`
+    em `apps/api/app/(routes)/boards/[id]/cycles/[cycleId]/`; a promoção respeita `board.pausedCycleId`
+    (`apps/api/(shared)/lib/orchestrator/orchestrator.ts:570`).
+  - Concordo e Mudar: `reviewCycleDecision` e `applyDecisionChanges` (`apps/api/(shared)/lib/orchestrator/cycle-decisions.ts:47`, `:221`),
+    com `ChangeDecisionDialog.tsx` e `CycleDecisionReview.tsx` no app.
+  - Pendências de infraestrutura por spec: `infraPending` em `complete_stage` (`packages/kanban-contract/src/agentContract.ts:112`)
+    e `CycleInfraPending.tsx`.
+  - Aviso de dependência em Novo ciclo: `CycleDependencyWarnings.tsx`, a partir de `spec.dependsOn` no card.
+- **`/test`:** 20 critérios, nenhum reprovado. `pnpm test` da raiz com emulador: app 1546, api 2093, emulador 192. 13 testes novos.
+- **🔒:** leitura de `get_card.answers` na run seguinte a uma mudança (exige token de agente); tela como `viewer` no navegador;
+  corrida de Pausar em paralelo com a promoção; card em Concluídas ou com run ativa e `onFailure: stop` com outra spec rodando,
+  só por teste de serviço.
+- **Deriva:** nenhuma. As duas perguntas em aberto seguiram a recomendação da spec (próximo ciclo espera a spec viva; "Mudar" no fim do ciclo).
+
+### `stage-executor-choice` — 2026-12-07
+
+- **Como:** pipeline em modo board na branch `feat/stage-executor-choice`, sem PR ainda. Fechada pelo `/test` e arquivada
+  em [`docs/features/stage-executor-choice/spec.md`](../../docs/features/stage-executor-choice/spec.md).
+- **Corte:** as cinco fatias do plano estão na branch: A60 (a run local espera vaga), `requestedExecutor` no contrato e
+  na API com 409 `RUN_EXECUTOR_CHOICE_UNAVAILABLE`, seletor no disparo com herança e evento, plano gravado no ciclo e
+  descoberta na nuvem com o prompt atual. Evidência por item em `docs/features/stage-executor-choice/develop/handoff.md`.
+- **`/test`:** app 1533 testes, api 2092, `test:emulator` 189, kanban-contract 565, sdk 16, i18n 33; `pnpm check` limpo;
+  validação visual em claro, escuro e 375 px. Relatório em `docs/features/stage-executor-choice/test/report.md`.
+- **🔒 não verificado (precisa de runner e tarefa agendada reais):** disparo em Nuvem de verdade, descoberta na nuvem, o
+  409 pela UI e a espera de vaga do A60.
+- **Deriva:** no emulador o plano do Novo ciclo mostra "Nuvem" e o ciclo grava Automático (sem tarefa real); em produção
+  as duas leituras coincidem.
+
+### `flow-metrics` — 2026-12-07
+
+- **Como:** pipeline em modo board na branch `feat/flow-metrics`, ainda sem PR. Arquivada com `git mv` em
+  [`docs/features/flow-metrics/spec.md`](../../docs/features/flow-metrics/spec.md).
+- **Corte:** página Números por board (`boards/[id]/metrics`) com período de 7 ou 30 dias e papel `view`; chegada a
+  Aguardando PR, concluídas, intervenções e dias sem intervenção, respostas e aprovações à parte, falhas por etapa e
+  motivo, novas tentativas e tempo médio das runs bem-sucedidas. Cálculo em `@repo/kanban-contract`
+  (`src/flowMetrics.ts`), rota `GET /boards/:id/metrics` e três índices compostos em `firestore.indexes.json`.
+- **`/test`:** aprovado, sem defeito de código. 17 de 18 critérios ✅ e 1 🔒; kanban-contract 555 testes, api 2058 mais
+  193 no emulador (4 novos), app 1525. Interface conferida em claro, escuro e 390 px, com viewer e não membro. 🔒
+  estados carregando, vazio e erro na tela, aviso de teto de leitura, board sem etapa de PR e os índices em produção.
+- **Deriva:** nenhuma no corte. Mover direto da PR para Concluído não existe na interface, então "movimentos" dessa
+  transição só tem prova no unit.
+
+### `stage-rerun-feedback` — 2026-12-05
+
+- **Como:** pipeline em modo board na branch `feat/stage-rerun-feedback`, sem PR ainda. Arquivada com `git mv` em
+  [`docs/features/stage-rerun-feedback/spec.md`](../../docs/features/stage-rerun-feedback/spec.md).
+- **Corte de MVP, conferido no código:** campo opcional "O que mudar" nos diálogos de refazer e de devolver
+  (`TriggerStageDialog.tsx`); pedido gravado como `comment` com `runId` na transação da run
+  (`runs/route.ts`, `run.repository.ts`); `feedback` no `get_card` (`agentResults.ts`, `agent-card-view.ts`
+  `feedbackOf`); linha sobre `feedback` na regra do modo board do kit (`kit/.claude/rules/board-mode.md`);
+  cabeçalho "pediu nesta execução" na linha do tempo (`CardEventItem.tsx`).
+- **`/test`:** aprovado na segunda rodada; `pnpm test` da raiz com saída 0 (api 2067, app 1525, emulador 190/190).
+  🔒 `get_card` com token real de execução, coberto por função pura e rota.
+- **Deriva:** comentários escritos durante a execução anterior ficam fora da janela (`since` = fim da última
+  execução); decisão de produto D3 do plano, a revisar no primeiro uso real.
+
+### `kit-updates` — 2026-12-05
+
+- **Como:** pipeline em modo board na branch `feat/kit-updates`, fechado antes da PR com o `/spec --sync kit-updates` e
+  arquivado com `git mv` em [`docs/features/kit-updates/spec.md`](../../docs/features/kit-updates/spec.md).
+- **Corte, 4 de 4, conferido no código da branch:**
+  - Versão do kit no contrato, gravada pelo `apply.mjs`: `KIT_VERSION = 1` em
+    `packages/kanban-contract/src/kit.ts`, `kit/.kanban/kit-version` e `.kanban/kit-version`.
+  - Modo de atualização: `kit/apply.mjs --update` troca só o trecho entre os marcadores, mostra o diff e pede
+    confirmação (`--yes` dispensa); `--check` confere sem gravar. Sem marcador de fim, troca até o segundo `## ` e avisa.
+  - Teste de sincronia no CI: `packages/kanban-contract/__tests__/kitSync.test.ts` (kit × `.claude/`, digest por versão,
+    comandos do `board.yml`) e `kitApply.test.ts` (o script por `spawnSync`); `turbo.json` lista `kit/**` e `.claude/**`
+    como entradas da tarefa.
+  - Aviso na Configuração: `kitVersion` lido na criação e em toda recarga (`board-import.ts`, `reload/route.ts`) e
+    exibido por `BoardKitVersionNotice.tsx`.
+- **`/test`:** sem defeito de código. `kanban-contract` 557, `api` 2066, `app` 1512, `internationalization` 33; `pnpm test`
+  do root falhou só no `test:emulator` por emulador alheio nas portas fixas e passou em `pnpm stack:run` (189).
+- **🔒:** lado `.claude/` do sinal de pronto (o Bash recusa escrita ali; o teste compara os dois lados), fluxo com
+  repositório real no GitHub, "aviso some" depois do update, viewer/maintainer/operator no browser.
+- **Deriva:** nenhuma. A divergência de `mediate.md` citada na spec foi alinhada pelo próprio `apply.mjs`.
+- **Follow-ups:** `git --no-pager diff` no `--update` interativo; avaliar `role="status"` no aviso.
+
+### `runner-parallel-slots` — 2026-12-04
+
+- **Como:** pipeline em modo board na branch `feat/runner-parallel-slots`, PR #49, mergeada em `main` em 2026-12-04.
+  Fechada pelo `/spec --sync runner-parallel-slots` depois do merge, numa branch que já tinha `main`, e arquivada com
+  `git mv` em [`docs/features/runner-parallel-slots/spec.md`](../../docs/features/runner-parallel-slots/spec.md).
+- **Corte, 7 de 7, conferido no código de `main`:**
+  - `--slots` de 1 a 4, padrão 1, no `start` e no `service install`: `apps/runner/src/cli.ts:130-140` e `:150`,
+    `apps/runner/src/service.ts:143` (só passa a flag com mais de uma vaga), teto `RUNNER_MAX_SLOTS`
+    (`packages/kanban-contract/src/runner.ts:171-172`).
+  - Vagas independentes: `createSlotPool` (`apps/runner/src/poll.ts:149-190`) roda cada job no próprio `runJob`, com
+    heartbeat por run (`apps/runner/src/run-job.ts:499-508`); o erro de uma vaga só vira linha de log (`poll.ts:175-177`).
+  - Mesmo card em sequência: chave por repositório e branch (`poll.ts:126-129`) encadeia a run nova na anterior
+    (`poll.ts:167-171`). A trava de repositório cobre só a criação do worktree (`run-job.ts:266-268`).
+  - O `claim` leva `slots` (`kanban-contract/src/runner.ts:196`), e a API recusa run nova quando as ativas chegam a esse
+    número (`apps/api/(shared)/repositories/runner.repository.ts:379`), contando `currentRunIds` (`:566-572`, `:435`).
+  - Ocupação em Minhas credenciais: "{busy} de {slots} vagas ocupadas" (`RunnerList.tsx:102-106`,
+    `boards.ts:1485`).
+  - Ctrl+C e `SIGTERM` no mesmo tratador (`apps/runner/src/cli.ts:480-483`); cada supervisor encerra sua run como
+    `interrupted` (`apps/runner/src/supervisor.ts:194`).
+  - Log com o id curto da run em cada linha (`apps/runner/src/run-job.ts:150`).
+- **`/test`:** aprovado, sem defeito de código. Runner 349 testes, api 2025 e mais 189 no emulador, app 1506,
+  `kanban-contract` 517; 4 testes novos. Runner real com `--slots 2`: duas etapas simultâneas, a terceira espera vaga,
+  mesma branch em sequência sem "already checked out", `SIGINT` e `SIGTERM` com duas runs `interrupted`. UI conferida em
+  claro, escuro e 375 px. 🔒 instalação real do serviço com `--slots 2`, segundo Ctrl+C ao vivo e duas pilhas de teste em
+  worktrees diferentes.
+- **Deriva, pequena e sem efeito no corte:** o runner informa o total de vagas e a API calcula as livres; a segunda etapa
+  do mesmo card espera em vez de ser recusada; a linha de ocupação só aparece com mais de uma vaga (decisão do board no
+  plano). Fora do corte, o Novo ciclo conta vagas online (`apps/api/(shared)/lib/orchestrator/cycle.ts:55`,
+  `NewCycleClient.tsx:110`).
+- **Efeito na fila:** a `stage-executor-choice` tinha `depends_on: [cloud-routines-runner, runner-parallel-slots]`; as
+  duas estão entregues. Ela segue `proposed` e depende da aprovação; a tarefa direta 22 (A60) vem antes ou junto.
+
+### `cycle-runs`, fatia 1 — 2026-12-04
+
+Arquivada com o corte dividido, por decisão do usuário: o que a PR #12 entregou fica na spec arquivada, e o resto virou a
+`cycle-controls`. Reconferida no código de `main` em `94839a8`, sem rodar o `/test` de novo.
+
+| PR · merge | arquivo | corte | `/test` | deriva |
+|------------|---------|-------|---------|--------|
+| #12, 2026-11-27 | [`spec.md`](../../docs/features/cycle-runs/spec.md) | 8 itens marcados, dois deles sem a parte que foi para a `cycle-controls` (infra na tela, pausar); "Mudar" saiu do corte | 17 de 18 na PR #12; o selo do card pendente (A16) chegou pela PR #39 (`cardCycleMark.ts`), sem nova medição | corte dividido depois da entrega |
 
 ### Rodada de 2026-12-03, auditoria completa
 

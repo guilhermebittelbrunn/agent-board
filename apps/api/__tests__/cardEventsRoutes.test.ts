@@ -409,6 +409,28 @@ describe("PATCH and DELETE /boards/[id]/cards/[slug]/events/[eventId]", () => {
         expect(events.documents.get(created.id)?.deletedAt).toBeNull();
     });
 
+    it("refuses the author's own request tied to a run", async () => {
+        const requestId = events.seed({
+            ...stageEvent,
+            type: "comment",
+            markdown: "dividir em duas fatias",
+            runId: "run-1",
+            author: { kind: "person", userId: "p-owner", login: "octo" },
+        });
+
+        const editResponse = await edit(requestId, "trocado");
+        expect(editResponse.status).toBe(HTTP_STATUS.FORBIDDEN);
+        expect(await errorCode(editResponse)).toBe("CARD_EVENT_NOT_EDITABLE");
+
+        const removeResponse = await remove(requestId);
+        expect(removeResponse.status).toBe(HTTP_STATUS.FORBIDDEN);
+        expect(await errorCode(removeResponse)).toBe("CARD_EVENT_NOT_EDITABLE");
+        expect(events.documents.get(requestId)).toMatchObject({
+            markdown: "dividir em duas fatias",
+            deletedAt: null,
+        });
+    });
+
     it("never edits or deletes an agent event", async () => {
         const response = await remove(questionId);
 

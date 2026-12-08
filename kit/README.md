@@ -6,16 +6,53 @@ Tudo o que um repositório precisa para ser importado num board. Aplique com:
 node kit/apply.mjs ../caminho/do/repositorio
 ```
 
-O script é idempotente: só cria o que falta e só insere a seção nos comandos que ainda não a têm. Revise o
-diff no repositório alvo antes de commitar (numa branch de feature, nunca em `main`).
+O script tem três modos:
+
+- sem flag: instala. Só cria o que falta e só insere a seção nos comandos que ainda não a têm. É idempotente;
+- `--update`: troca o que o kit gerencia pela versão atual do kit. Mostra o diff de cada arquivo e pergunta
+  `Apply these changes? [y/N]`; `--yes` grava sem perguntar. Sem terminal e sem `--yes`, mostra o diff, não
+  grava e sai com 1;
+- `--check`: compara, não grava e sai com 1 se algo diverge ou falta.
+
+Revise o diff no repositório alvo antes de commitar (numa branch de feature, nunca em `main`).
 
 | Arquivo no repositório alvo | Origem | O que faz |
 |-----------------------------|--------|-----------|
+| `.kanban/kit-version` | `kit/.kanban/kit-version` | Versão do kit instalada (`KIT_VERSION`, em `@repo/kanban-contract`). O board lê esse arquivo e avisa na Configuração quando falta ou está atrás. Só é gravado quando nenhum trecho gerenciado diverge do kit |
 | `.kanban/board.yml` | `kit/.kanban/board.yml` | Contrato com o board: etapas → comandos, modelos, branch base, backlog, limites. O `name` vira o nome da pasta |
 | `.kanban/setup.sh` | `kit/.kanban/setup.sh` | Prepara o ambiente de nuvem (deps, agent-browser, firebase-tools) |
 | `.claude/rules/board-mode.md` | `kit/.claude/rules/board-mode.md` | O que muda quando um comando recebe `--board <card-id>`: sem perguntas interativas, commit e push por etapa, relatório no card |
 | `.claude/commands/resolve-conflicts.md` | `kit/.claude/commands/resolve-conflicts.md` | Comando do botão "Resolver conflitos" (`onConflict`): merge de `origin/<base>` na branch do card, gates e push; se não resolve, aborta o merge e termina com `failed`. Copiado só se faltar |
 | Seção "Modo board" em `.claude/commands/{spec,analyze,develop,review,test,observe,mediate}.md` | `kit/commands/*.md` | Resumo, por etapa, de como aplicar a regra; inserida antes do primeiro `##`. O de `spec` é a escrita de specs na coluna Rascunhos |
+
+## Gerenciado e modelo
+
+O kit gerencia a regra `.claude/rules/board-mode.md` (arquivo inteiro) e o trecho entre
+`<!-- board-mode:start -->` e `<!-- board-mode:end -->` de cada comando, inclusive `resolve-conflicts` e
+`fix-checks`. `.kanban/board.yml`, `.kanban/setup.sh` e o resto de `resolve-conflicts.md` e `fix-checks.md`
+(a linha de gates, por exemplo) são modelos: criados quando faltam e nunca sobrescritos nem comparados.
+
+## Atualizar um repositório
+
+Quando a Configuração do board avisar que o kit está desatualizado, ou depois de mudar o kit aqui:
+
+```bash
+node kit/apply.mjs ../caminho/do/repositorio --update
+```
+
+Confira o diff, responda `y`, faça o commit na branch base do repositório e clique em "Recarregar
+configuração" no board: a versão lida de `.kanban/kit-version` sobe e o aviso some. Edição feita dentro dos
+marcadores se perde, e é por isso que o diff aparece antes. Um comando com `<!-- board-mode:start -->` e sem o
+marcador de fim tem o trecho trocado até o próximo título `## `, e a saída avisa. Um `## Modo board` sem
+nenhum marcador não é tocado: a saída diz `unmarked` e o `--check` conta como divergência.
+
+## Mudar um trecho gerenciado
+
+Mude `kit/` e o `.claude/` deste repositório juntos, suba `KIT_VERSION` em
+`packages/kanban-contract/src/kit.ts`, grave o número novo em `kit/.kanban/kit-version`, registre o digest novo
+em `MANAGED_DIGESTS` no `packages/kanban-contract/__tests__/kitSync.test.ts` e rode
+`node kit/apply.mjs . --update --yes` na raiz. O `pnpm --filter @repo/kanban-contract test` falha se o `.claude/`
+divergir do kit ou se um trecho do kit mudar sem a versão subir.
 
 ## Depois de aplicar
 
@@ -51,6 +88,15 @@ agente lê o repositório num checkout da base, sem branch própria, e entrega c
 kit já traz o trecho "Descoberta". Atualize o runner antes de usar a feature: um runner antigo ignora o tipo
 da execução e monta o prompt com um slug vazio.
 
+### Auditoria do backlog
+
+O aviso de specs entregues e não arquivadas oferece uma auditoria: o board roda `/spec --sync --board <id-da-auditoria>`
+num runner local, numa branch própria, e abre a PR do que foi arquivado. O comando precisa da subseção
+"Auditoria do backlog" da seção "Modo board" deste kit, aberta pela linha `<!-- board-mode:backlog-audit -->`:
+sem ela o board recusa a auditoria com `BACKLOG_AUDIT_KIT_OUTDATED`. Quem importou antes da versão 4 do kit roda
+`node kit/apply.mjs ../caminho/do/repositorio --update` para receber a subseção. Atualize também o
+runner: um runner anterior à auditoria não relata o tipo e a execução termina como `runner_outdated`.
+
 ## Etapa de PR
 
 A etapa com `pullRequest` no `board.yml` (no kit, `pr`) é a de PR: ao entrar nela, o board abre a PR da
@@ -68,20 +114,29 @@ Duas chaves da etapa controlam isso: `onConflict` (comando do botão "Resolver c
 `/resolve-conflicts`) e `pullRequest.mergeMethod` (`merge`, `squash` ou `rebase`; padrão `merge`). Sem
 `onConflict`, o card mostra o conflito e o link para o GitHub, sem botão.
 
-`onChecksFailed` liga a correção automática de CI: quando todos os checks da cabeça da PR terminam e algum
-falha, o board roda o comando, uma vez por commit e até `limits.maxCheckFixRunsPerPr` vezes por PR (padrão 2;
-um push seu zera a conta). Depois do teto, o card espera você. O kit deixa a chave comentada no `board.yml`
-porque ainda não traz o comando `/fix-checks`, e o `apply.mjs` não o copia. Só ligue a chave depois de ter o
-comando em `.claude/commands/` do repositório: sem ele, o board dispara uma execução que não tem o que rodar.
-O comando previsto usa `gh run list`, `gh run view` e `gh pr checks`, só leitura, que precisam estar na allow
-list do `.claude/settings.json` do repositório.
+`onChecksFailed` liga a correção automática de CI, e o kit já o traz ligado com `/fix-checks`: quando todos os
+checks da cabeça da PR terminam e algum falha, o board roda o comando, uma vez por commit e até
+`limits.maxCheckFixRunsPerPr` vezes por PR (padrão 2; um push seu zera a conta). Depois do teto, o card espera
+você. O board lê as suítes dos GitHub Apps e também os commit statuses, que é como a Vercel publica o deploy.
+
+O `/fix-checks` lê o log de cada check com `gh run list`, `gh run view` e `gh pr checks` (só leitura; o runner
+os libera sozinho, mas a máquina precisa ter o `gh` autenticado com acesso de leitura ao Actions do
+repositório). Ele separa o que o código corrige (lint, formatação, typecheck, teste, build) do que não corrige
+(limite de taxa do deploy, cota do Actions, segredo ausente, falha de infraestrutura do CI, check instável).
+Corrige o primeiro grupo, roda os gates e dá push na branch do card, sem merge, rebase nem push forçado. Se nada
+é corrigível, não commita: a execução não conta no teto da PR, e o card espera você com o motivo de cada check e
+o que fazer, na linha do tempo. O `apply.mjs` copia o comando para `.claude/commands/fix-checks.md`; ajuste os
+gates dele ao repositório. Para desligar, apague ou comente `onChecksFailed` no `board.yml`.
+
+O App precisa da permissão `Commit statuses: read` e do evento `Status` para o board ver o deploy da Vercel.
+Sem a permissão, o board segue só com as suítes.
 
 Só uma etapa pode ter `pullRequest`, e ela tem de ser a última. Um board importado antes dessa chave
 existir continua levando o card a Concluído quando a última etapa termina, até alguém acrescentar
 `pullRequest` ao `board.yml` e recarregar o board na tela Configuração.
 
-O App precisa de `Contents: Read and write` (merge e atualização da branch), `Pull requests: Read and write` e dos eventos `Pull request`, `Pull request review`,
-`Issue comment` e `Check suite` ([`docs/board/ACCESS.md`](../docs/board/ACCESS.md)). Sem a permissão, o
+O App precisa de `Contents: Read and write` (merge e atualização da branch), `Pull requests: Read and write`, `Commit statuses: Read-only` e dos eventos `Pull request`, `Pull request review`,
+`Issue comment`, `Check suite` e `Status` ([`docs/board/ACCESS.md`](../docs/board/ACCESS.md)). Sem a permissão, o
 card mostra o erro e um botão para tentar de novo, e o merge e a atualização respondem `GITHUB_APP_PERMISSION_MISSING`.
 
 ## Repositórios com outro pipeline

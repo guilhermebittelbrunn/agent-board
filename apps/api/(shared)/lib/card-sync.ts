@@ -212,6 +212,8 @@ const sameFields = (card: CardRecord, update: SyncedUpdate): boolean => {
     return (
         !update.clearApproval &&
         JSON.stringify(card.blockers) === JSON.stringify(fields.blockers) &&
+        JSON.stringify(card.spec.dependsOn) ===
+            JSON.stringify(fields.spec.dependsOn) &&
         sameScalarFields(card, fields)
     );
 };
@@ -375,6 +377,7 @@ function syncedFields(
                 sha: spec.sha,
                 status: spec.status,
                 ref: null,
+                dependsOn: spec.dependsOn,
             },
             blockers,
             ready: isCardReady({

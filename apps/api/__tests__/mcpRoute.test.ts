@@ -27,6 +27,12 @@ const CARD_ID = `${BOARD_ID}__search-cards`;
 const TOKEN = `kbr_run1_${RUN_SECRET}`;
 const config = parseBoardConfig(SAMPLE_BOARD_CONFIGS.valid).data;
 
+vi.mock("@/(shared)/lib/backlog-audit/backlog-audit-pull-request", () => ({
+    openAuditPullRequest: vi.fn(),
+}));
+vi.mock("@/(shared)/repositories/backlog-audit.repository", () => ({
+    backlogAuditRepository: { findById: vi.fn() },
+}));
 vi.mock("@/(shared)/repositories/discovery.repository", () => ({
     discoveryRepository: {
         findById: vi.fn(),
@@ -45,6 +51,10 @@ vi.mock("@/(shared)/repositories/run.repository", () => ({
     runRepository: {
         findWithToken: (...args: unknown[]) => findWithTokenMock(...args),
     },
+}));
+
+vi.mock("@/(shared)/repositories/board-member.repository", () => ({
+    boardMemberRepository: { listByBoard: vi.fn(async () => []) },
 }));
 
 vi.mock("@/(shared)/repositories/runner.repository", () => ({

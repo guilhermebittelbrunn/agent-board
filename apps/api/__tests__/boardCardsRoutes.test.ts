@@ -382,6 +382,34 @@ describe("POST /boards/[id]/cards/sync", () => {
         expect(data.unchanged).toBe(SAMPLE_SPEC_COUNT);
     });
 
+    it("records no suspect spec when nothing shipped", async () => {
+        await sync();
+
+        expect(recordBacklogSyncMock).toHaveBeenCalledWith(
+            BOARD_ID,
+            expect.objectContaining({ suspects: [], suspectTotal: 0 })
+        );
+    });
+
+    it("records a spec whose card is Done by a merged pull request but is still not delivered", async () => {
+        await sync();
+        cards.documents.set(`${BOARD_ID}__slack-alerts`, {
+            ...cards.documents.get(`${BOARD_ID}__slack-alerts`),
+            lane: "done",
+            pullRequest: { number: 12, state: "merged" },
+        } as never);
+
+        const data = await dataOf<{
+            backlogSync: { suspects: { slug: string }[]; suspectTotal: number };
+        }>(await sync());
+
+        expect(data.backlogSync.suspectTotal).toBe(1);
+        expect(data.backlogSync.suspects[0]).toMatchObject({
+            slug: "slack-alerts",
+            pullRequestNumber: 12,
+        });
+    });
+
     it("keeps a card whose spec is gone, as an orphan", async () => {
         cards.seed(BOARD_ID, "removed-spec", {
             lane: "stage",

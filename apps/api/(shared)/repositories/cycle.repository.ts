@@ -1,7 +1,9 @@
 import {
     type CycleAdvance,
     type CycleState,
+    holdsCycleLock,
     isCycleActive,
+    isCycleDriving,
     type RunPerson,
     stopCycleItems,
 } from "@repo/kanban-contract";
@@ -24,7 +26,7 @@ const BOARD_TABLE = "board";
 
 export type NewCycle = Pick<
     CycleRecord,
-    "boardId" | "options" | "items" | "startedBy"
+    "boardId" | "options" | "executorPlan" | "items" | "startedBy"
 >;
 
 export type CreateCycleResult =
@@ -41,6 +43,10 @@ export type StopCycleResult =
     | OrchestratorRefusal
     | { ok: true; cycle: CycleRecord; wasRunning: boolean };
 
+export type PauseCycleResult =
+    | OrchestratorRefusal
+    | { ok: true; cycle: CycleRecord; changed: boolean };
+
 const byNewest = (left: CycleRecord, right: CycleRecord): number =>
     right.createdAt.localeCompare(left.createdAt) ||
     right.id.localeCompare(left.id);
@@ -50,6 +56,25 @@ const notFound = (): OrchestratorRefusal => ({
     code: "CYCLE_NOT_FOUND",
     status: HTTP_STATUS.NOT_FOUND,
 });
+
+function pauseRefusal(
+    stored: Pick<CycleRecord, "status">
+): OrchestratorRefusal | null {
+    if (stored.status === "queued") {
+        return {
+            ok: false,
+            code: "CYCLE_NOT_STARTED",
+            status: HTTP_STATUS.CONFLICT,
+        };
+    }
+    return isCycleDriving(stored.status)
+        ? null
+        : {
+              ok: false,
+              code: "CYCLE_NOT_ACTIVE",
+              status: HTTP_STATUS.CONFLICT,
+          };
+}
 
 /**
  * A board runs one cycle at a time. `runningCycleId` on the board document is the lock: the
@@ -144,8 +169,7 @@ class CycleRepository extends BaseRepository<CycleRecord> {
                 }
                 const lockId = boardSnap.data()?.runningCycleId ?? null;
                 const lockHeld = active.some(
-                    (stored) =>
-                        stored.id === lockId && stored.status === "running"
+                    (stored) => stored.id === lockId && holdsCycleLock(stored)
                 );
                 const status = lockHeld ? "queued" : "running";
                 const document = {
@@ -205,10 +229,17 @@ class CycleRepository extends BaseRepository<CycleRecord> {
             };
             transaction.update(cycleRef, patch);
             const releasesLock =
-                decided.ended && boardSnap.data()?.runningCycleId === stored.id;
+                !holdsCycleLock(decided.cycle) &&
+                boardSnap.data()?.runningCycleId === stored.id;
+            const clearsPause =
+                decided.cycle.status !== "paused" &&
+                boardSnap.data()?.pausedCycleId === stored.id;
             bumpBoardInTransaction(transaction, this.db, stored.boardId, {
                 now,
-                extra: releasesLock ? { runningCycleId: null } : {},
+                extra: {
+                    ...(releasesLock ? { runningCycleId: null } : {}),
+                    ...(clearsPause ? { pausedCycleId: null } : {}),
+                },
             });
             return {
                 cycle: {
@@ -237,7 +268,7 @@ class CycleRepository extends BaseRepository<CycleRecord> {
             const lockId = boardSnap.data()?.runningCycleId ?? null;
             if (
                 cycles.some(
-                    (cycle) => cycle.id === lockId && cycle.status === "running"
+                    (cycle) => cycle.id === lockId && holdsCycleLock(cycle)
                 )
             ) {
                 return null;
@@ -268,7 +299,78 @@ class CycleRepository extends BaseRepository<CycleRecord> {
         });
     }
 
-    /** A person stopping a queued or running cycle: the pending items are skipped. */
+    /** Pausing a running cycle: its items finish the stage, nothing new starts. */
+    async pause(input: {
+        boardId: string;
+        cycleId: string;
+        by: RunPerson;
+        now: Date;
+    }): Promise<PauseCycleResult> {
+        return await this.setPaused({ ...input, paused: true });
+    }
+
+    async resume(input: {
+        boardId: string;
+        cycleId: string;
+        now: Date;
+    }): Promise<PauseCycleResult> {
+        return await this.setPaused({ ...input, paused: false });
+    }
+
+    private async setPaused(input: {
+        boardId: string;
+        cycleId: string;
+        by?: RunPerson;
+        now: Date;
+        paused: boolean;
+    }): Promise<PauseCycleResult> {
+        if (!isUsableDocumentId(input.cycleId)) {
+            return notFound();
+        }
+        const { now, paused } = input;
+        const cycleRef = this.db.collection(this.table).doc(input.cycleId);
+        const by = paused ? (input.by ?? null) : null;
+        const status = paused ? ("paused" as const) : ("running" as const);
+        const pausedAt = paused ? now : null;
+        return await this.db.runTransaction(
+            async (transaction): Promise<PauseCycleResult> => {
+                const stored = this.live(await transaction.get(cycleRef));
+                if (stored === null || stored.boardId !== input.boardId) {
+                    return notFound();
+                }
+                const refusal = pauseRefusal(stored);
+                if (refusal !== null) {
+                    return refusal;
+                }
+                if ((stored.status === "paused") === paused) {
+                    return { ok: true, cycle: stored, changed: false };
+                }
+                transaction.update(cycleRef, {
+                    status,
+                    pausedAt,
+                    pausedBy: by,
+                    updatedAt: now,
+                });
+                bumpBoardInTransaction(transaction, this.db, input.boardId, {
+                    now,
+                    extra: { pausedCycleId: paused ? stored.id : null },
+                });
+                return {
+                    ok: true,
+                    changed: true,
+                    cycle: {
+                        ...stored,
+                        status,
+                        pausedAt: pausedAt?.toISOString() ?? null,
+                        pausedBy: by,
+                        updatedAt: now.toISOString(),
+                    },
+                };
+            }
+        );
+    }
+
+    /** A person stopping a queued, running or paused cycle: the pending items are skipped. */
     async stop(input: {
         boardId: string;
         cycleId: string;
@@ -297,6 +399,8 @@ class CycleRepository extends BaseRepository<CycleRecord> {
                 }
                 const items = stopCycleItems(stored.items, now.toISOString());
                 transaction.update(cycleRef, {
+                    pausedAt: null,
+                    pausedBy: null,
                     status: "stopped",
                     endReason: "stopped",
                     stoppedBy: input.by,
@@ -306,19 +410,25 @@ class CycleRepository extends BaseRepository<CycleRecord> {
                 });
                 bumpBoardInTransaction(transaction, this.db, input.boardId, {
                     now,
-                    extra:
-                        boardSnap.data()?.runningCycleId === stored.id
+                    extra: {
+                        ...(boardSnap.data()?.runningCycleId === stored.id
                             ? { runningCycleId: null }
-                            : {},
+                            : {}),
+                        ...(boardSnap.data()?.pausedCycleId === stored.id
+                            ? { pausedCycleId: null }
+                            : {}),
+                    },
                 });
                 return {
                     ok: true,
-                    wasRunning: stored.status === "running",
+                    wasRunning: isCycleDriving(stored.status),
                     cycle: {
                         ...stored,
                         status: "stopped",
                         endReason: "stopped",
                         stoppedBy: input.by,
+                        pausedAt: null,
+                        pausedBy: null,
                         items,
                         finishedAt: now.toISOString(),
                         updatedAt: now.toISOString(),

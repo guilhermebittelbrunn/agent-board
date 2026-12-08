@@ -114,6 +114,7 @@ export function agentEventFromTool(
                     markdown: event.input.summary,
                     outcome: event.input.outcome,
                     decisions: event.input.decisions ?? [],
+                    infraPending: event.input.infraPending ?? [],
                 },
             };
     }

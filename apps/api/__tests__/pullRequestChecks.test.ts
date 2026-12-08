@@ -8,18 +8,26 @@ import { GithubApiError } from "@/(shared)/lib/github/github-errors";
 import { SAMPLE_BOARD_CONFIGS } from "@/(shared)/lib/github/github-sample-repositories";
 import type { CardRecord } from "@/(shared)/mappers/card.mapper";
 
-const { stored, chooseMock, triggerMock, appendMock, listSuitesMock } =
-    vi.hoisted(() => ({
-        stored: { card: null as unknown, retryWith: null as unknown },
-        chooseMock: vi.fn(),
-        triggerMock: vi.fn(),
-        appendMock: vi.fn(),
-        listSuitesMock: vi.fn(),
-    }));
+const {
+    stored,
+    chooseMock,
+    triggerMock,
+    appendMock,
+    listSuitesMock,
+    listStatusesMock,
+} = vi.hoisted(() => ({
+    stored: { card: null as unknown, retryWith: null as unknown },
+    chooseMock: vi.fn(),
+    triggerMock: vi.fn(),
+    appendMock: vi.fn(),
+    listSuitesMock: vi.fn(),
+    listStatusesMock: vi.fn().mockResolvedValue([]),
+}));
 
 vi.mock("@/(shared)/lib/github/github-client", () => ({
     getGithubClient: () => ({
         listCheckSuites: (...args: unknown[]) => listSuitesMock(...args),
+        listCommitStatuses: (...args: unknown[]) => listStatusesMock(...args),
     }),
 }));
 vi.mock("@/(shared)/lib/orchestrator/executor-choice", () => ({
@@ -154,12 +162,19 @@ const card = (overrides: Partial<CardRecord> = {}): CardRecord =>
 const stage = config.stages.find((item) => item.key === "pr");
 
 beforeEach(() => {
-    for (const mock of [chooseMock, triggerMock, appendMock, listSuitesMock]) {
+    for (const mock of [
+        chooseMock,
+        triggerMock,
+        appendMock,
+        listSuitesMock,
+        listStatusesMock,
+    ]) {
         mock.mockReset();
     }
     stored.retryWith = null;
     chooseMock.mockResolvedValue({ ok: true, executor: "local" });
     listSuitesMock.mockResolvedValue([suite("failure")]);
+    listStatusesMock.mockResolvedValue([]);
     triggerMock.mockImplementation(() =>
         Promise.resolve({ ok: true, card: stored.card, run: { id: "r1" } })
     );

@@ -5,7 +5,7 @@ import type { HookConfig } from "./protected-branch-hook.ts";
 import { readDenyRules } from "./sandbox.ts";
 
 const TRAILING_SLASH = /\/$/;
-const HOOK_TIMEOUT_SECONDS = 10;
+const HOOK_TIMEOUT_SECONDS = 60;
 
 export const RUNNER_TOKEN_ENV = "AGENT_BOARD_RUNNER_TOKEN";
 
@@ -23,23 +23,30 @@ export const BACKGROUND_WAIT_ENV = "CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS";
  * permission check only happens when the person asked for it by name.
  */
 export type AgentPermissions =
-    | { mode: "acceptEdits"; allow: string[] }
-    | { mode: "skip" };
+    | { mode: "acceptEdits"; allow: string[]; deny?: string[] }
+    | { mode: "skip"; deny?: string[] };
 
 /**
  * Only the expected fields: the spec and the answers reach the agent through `get_card`.
  * `--cycle` tells the agent nobody answers before the cycle ends, so it decides on its own.
  */
 export function buildPrompt(job: RunnerJob): string {
-    const prompt =
-        job.kind === "discovery"
-            ? `${job.command} --board ${job.cardId}`
-            : `${job.command} ${job.slug} --board ${job.cardId}`;
+    const prompt = {
+        discovery: `${job.command} --board ${job.cardId}`,
+        audit: `${job.command} --sync --board ${job.cardId}`,
+        card: `${job.command} ${job.slug} --board ${job.cardId}`,
+    }[job.kind];
     return job.cycleId === null ? prompt : `${prompt} --cycle ${job.cycleId}`;
 }
 
 const GIT_WRITE_TOOLS = ["Bash(git commit:*)", "Bash(git push:*)"];
 const WEB_TOOLS = ["WebSearch", "WebFetch"];
+// `gh api` stays out: it takes `-X POST` and would write to the repository with the person's token.
+const GH_READ_TOOLS = [
+    "Bash(gh run view:*)",
+    "Bash(gh run list:*)",
+    "Bash(gh pr checks:*)",
+];
 
 /**
  * What board mode needs whatever the repository allows: the tools of the `kanban` server the
@@ -56,6 +63,18 @@ export function boardModeTools(
             : ["mcp__kanban"];
     }
     const base = job.repository.baseBranch;
+    if (job.kind === "audit") {
+        return [
+            "mcp__kanban",
+            "Bash(git add:*)",
+            "Bash(git mv:*)",
+            "Bash(git commit:*)",
+            "Bash(git push)",
+            `Bash(git push origin ${job.branch})`,
+            `Bash(git push -u origin ${job.branch})`,
+            ...baseMergeTools(base),
+        ];
+    }
     return [
         "mcp__kanban",
         `Bash(${UPLOAD_COMMAND}:*)`,
@@ -64,6 +83,7 @@ export function boardModeTools(
         "Bash(git push)",
         `Bash(git push origin ${job.branch})`,
         `Bash(git push -u origin ${job.branch})`,
+        ...GH_READ_TOOLS,
         ...baseMergeTools(base),
     ];
 }
@@ -86,7 +106,8 @@ function baseMergeTools(base: string): string[] {
 /**
  * No session reads the runner's secrets with the Read tool. A discovery reads the repository
  * and reports through `propose_spec`: it never commits, and it only searches the web when the
- * person asked for it and the board allows it. A denial holds in every permission mode,
+ * person asked for it and the board allows it. An audit commits and pushes its own branch but
+ * never reaches the web. A denial holds in every permission mode,
  * `--dangerously-skip-permissions` included.
  */
 export function deniedTools(
@@ -94,8 +115,11 @@ export function deniedTools(
     home: string
 ): string[] {
     const reads = readDenyRules(home);
-    if (job.kind !== "discovery") {
+    if (job.kind === "card") {
         return reads;
+    }
+    if (job.kind === "audit") {
+        return [...reads, ...WEB_TOOLS];
     }
     return job.discovery?.webSearch
         ? [...reads, ...GIT_WRITE_TOOLS]
@@ -139,13 +163,19 @@ export function buildAgentArgs(
         settingsPath,
     ];
     // `--disallowedTools` takes every argument after it, so it comes before the next flag.
-    const denial = ["--disallowedTools", ...deniedTools(job, runnerHome)];
+    const denied = [
+        ...new Set([
+            ...deniedTools(job, runnerHome),
+            ...(permissions.deny ?? []),
+        ]),
+    ];
+    const denial = ["--disallowedTools", ...denied];
     if (permissions.mode === "skip") {
         return [...args, ...denial, "--dangerously-skip-permissions"];
     }
     const allowed = [
         ...new Set([...boardModeTools(job), ...permissions.allow]),
-    ];
+    ].filter((rule) => !denied.includes(rule));
     // `--allowedTools` takes every argument after it, so it has to come last.
     return [
         ...args,
@@ -278,17 +308,26 @@ export function protectedBranchesOf(
 /** What the protected branch hook reads at every call: the list, the card and how to reach it. */
 export function protectedBranchHookConfig(
     job: RunnerJob,
-    apiUrl: string
+    apiUrl: string,
+    secretScan: HookConfig["secretScan"]
 ): HookConfig {
     return {
         protectedBranches: protectedBranchesOf(job),
         cardBranch: job.branch,
-        kind: job.kind === "discovery" ? "discovery" : "card",
+        kind: job.kind,
         apiUrl,
         runToken: job.runToken,
         cardId: job.cardId,
         stageKey: job.stageKey,
+        secretScan,
     };
+}
+
+/** A job from an API that predates the switch scans, which is the default. */
+export function secretScanOf(
+    job: Pick<RunnerJob, "secretScan">
+): RunnerJob["secretScan"] {
+    return job.secretScan ?? { enabled: true };
 }
 
 /** Runs the hook with the runner's own Node, which strips the types of the `.ts` file. */
@@ -336,18 +375,21 @@ export function sessionSettings(
     };
 }
 
-/** The `permissions.allow` list of the target repository's `.claude/settings.json`. */
-export async function readAllowList(worktreeDir: string): Promise<string[]> {
+async function readRuleList(
+    worktreeDir: string,
+    key: "allow" | "deny"
+): Promise<string[]> {
     try {
         const raw = await readFile(
             path.join(worktreeDir, ".claude", "settings.json"),
             "utf8"
         );
-        const allow = (JSON.parse(raw) as { permissions?: { allow?: unknown } })
-            .permissions?.allow;
+        const rules = (
+            JSON.parse(raw) as { permissions?: Record<string, unknown> }
+        ).permissions?.[key];
         // A rule starting with `-` would reach the claude command line as one of its flags.
-        return Array.isArray(allow)
-            ? allow.filter(
+        return Array.isArray(rules)
+            ? rules.filter(
                   (rule): rule is string =>
                       typeof rule === "string" && !rule.startsWith("-")
               )
@@ -355,4 +397,14 @@ export async function readAllowList(worktreeDir: string): Promise<string[]> {
     } catch {
         return [];
     }
+}
+
+/** The `permissions.allow` list of the target repository's `.claude/settings.json`. */
+export function readAllowList(worktreeDir: string): Promise<string[]> {
+    return readRuleList(worktreeDir, "allow");
+}
+
+/** The `permissions.deny` list of the same file; it joins the denial of every session. */
+export function readDenyList(worktreeDir: string): Promise<string[]> {
+    return readRuleList(worktreeDir, "deny");
 }

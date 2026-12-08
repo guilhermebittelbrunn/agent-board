@@ -18,6 +18,7 @@ describe("new discovery form", () => {
             focus: "balanced",
             context: "",
             count: 5,
+            requestedExecutor: "auto",
         });
     });
 
@@ -62,6 +63,7 @@ describe("new discovery form", () => {
             focus: "balanced",
             context: "",
             count: 5,
+            requestedExecutor: "auto",
         });
     });
 });

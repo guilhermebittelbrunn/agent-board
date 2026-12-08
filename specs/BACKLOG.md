@@ -14,7 +14,6 @@ auditoria de 2026-12-03 arquivou seis specs entregues pelas PRs #26 e #33 a #38.
 |---|------|-------|--------|-----------------|-----------------|
 | 1 | [`run-session-log`](features/run-session-log.md) | Execuções do card com o resumo da sessão (30 dias) | `in-progress` | alto · M | `/develop run-session-log` |
 | 2 | [`pr-checks-autofix`](features/pr-checks-autofix.md) (fatia 2) | O comando `/fix-checks` no kit e o resultado da correção na linha do tempo | `in-progress` | alto · M (fatia 2 pequena) | `/analyze pr-checks-autofix` |
-| 3 | [`cycle-runs`](features/cycle-runs.md) (fatia 2) | Pausar e retomar, "Mudar"/"Concordo", infra na tela, aviso de `depends_on` | `in-progress` | alto · G | `/analyze cycle-runs` |
 
 `run-session-log` altera os mesmos arquivos do runner e do contrato que a `runner-sandbox` mudou: está liberada depois
 do merge de `feat/ui-ux-polish`, ou na mesma branch, em sequência ([lotes no `AUDIT.md`](reference/AUDIT.md#lotes-paralelos)).
@@ -24,22 +23,22 @@ do merge de `feat/ui-ux-polish`, ou na mesma branch, em sequência ([lotes no `A
 | spec | o quê | situação |
 |------|-------|----------|
 | [`pr-checks-autofix`](features/pr-checks-autofix.md) | CI vermelho da PR dispara uma correção | Gatilho, teto e checks no `get_card` em `main` desde a PR #35; falta o `/fix-checks`, sem feature aberta |
-| [`cycle-runs`](features/cycle-runs.md) | Várias specs da Análise à PR sem parar | Fatia 1 em `main` desde a PR #12; a fatia 2 não tem feature aberta |
 
 ## Aguardando triagem
 
 | spec | o quê | quem colhe | fase | valor · esforço | bloqueada por |
 |------|-------|-----------|------|-----------------|---------------|
-| [`kit-updates`](features/kit-updates.md) | Kit com versão, atualização e teste de sincronia | dx | 2 | médio · M | nada; falta aprovar |
-| [`cycle-schedule`](features/cycle-schedule.md) | O ciclo começa sozinho à noite. Gate 4 | time | 3 | médio · P | fatia 2 da `cycle-runs`; em produção, um relógio externo |
+| [`cycle-schedule`](features/cycle-schedule.md) | O ciclo começa sozinho à noite. Gate 4 | time | 3 | médio · P | liberada depois do merge de `feat/cycle-controls`; em produção, um relógio externo |
+| [`card-discard`](features/card-discard.md) | Coluna Descartados: o agente (se o `board.yml` permitir) ou a pessoa tira o card do fluxo com motivo, passando antes pela etapa de registro (`discard.via`) quando o board pede, e "Reabrir" o traz de volta | time | 3 | alto · M | nada; falta aprovar. Pedida pelo idea-lab, que grava a lição da ideia reprovada pela PR da Graduação |
+| [`artifact-preview`](features/artifact-preview.md) | Ler o artefato da etapa (`triage.md`, `plan.md`, `review.md`) dentro do board, sem ir ao GitHub | time | 3 | alto · M | nada; falta aprovar |
+| [`sequential-flow`](features/sequential-flow.md) | O card só entra na primeira etapa e só avança depois de a atual passar; o descarte é a saída antecipada; `flow.order: free` mantém o comportamento de hoje | time | 3 | alto · M | `card-discard`: sem ela, a ideia reprovada do idea-lab não chega à Graduação; e as duas mexem nos mesmos arquivos |
 
-## Adiadas e substituídas
+## Rejeitadas e substituídas
 
 | spec | status | motivo |
 |------|--------|--------|
-| [`flow-metrics`](features/flow-metrics.md) | `deferred` | Esperava a `board-activity-log`, entregue em 2026-12-02. Falta decidir se volta a `proposed`. |
-| [`clickup-import`](features/clickup-import.md) | `deferred` | A fonte do backlog é `specs/`; reavaliar depois da fase 2. |
-| [`github-actions-runner`](features/github-actions-runner.md) | `deferred` | Runner local e nuvem cobrem o MVP. |
+| [`clickup-import`](features/clickup-import.md) | `rejected` | Valor baixo; o `/analyze` já aceita o ID do ClickUp. Decisão de 2026-12-04. |
+| [`github-actions-runner`](features/github-actions-runner.md) | `superseded` | A nuvem ([`cloud-routines-runner`](../docs/features/cloud-routines-runner/spec.md)) já roda etapas fora da máquina de quem dispara. Decisão de 2026-12-04. |
 | [`schedules-and-budgets`](features/schedules-and-budgets.md) | `superseded` | Custos e orçamento saíram do escopo; a agenda virou [`cycle-schedule`](features/cycle-schedule.md). |
 
 ## Tarefas diretas
@@ -85,21 +84,22 @@ do merge de `feat/ui-ux-polish`, ou na mesma branch, em sequência ([lotes no `A
    [A53](reference/AUDIT.md#achados-e-pendências).
 21. Texto "Interrompida no runner" sem "Ctrl+C" quando o runner parou por `SIGTERM`, e os comandos do passo 5 com
    formatação de código. Ver [A40 e A41](reference/AUDIT.md#achados-e-pendências).
+22. Run local com os runners ocupados termina `no_runner` depois de 4 minutos, embora o card diga que ela espera vaga.
+   Entregue na `stage-executor-choice` (branch `feat/stage-executor-choice`), como a primeira fatia do plano dela. Ver
+   [A60](reference/AUDIT.md#achados-e-pendências).
+23. Em "Não prontas", esconder ou recolher as specs `rejected` e `superseded`: elas ficam em `specs/features/` como
+   registro e não têm ação no board. Ver [A61](reference/AUDIT.md#achados-e-pendências).
 
 ## Precisam de decisão
 
 - Quem virou `viewer` pode apagar a própria credencial? Hoje o `DELETE` exige `trigger`. **Recomendação:** liberar
   o `DELETE` da própria linha para qualquer membro.
-- Ciclo parado por falha: com `onFailure: stop` e duas specs ao mesmo tempo, o próximo ciclo da fila começa antes de
-  a spec viva terminar a etapa. **Recomendação:** rever na fatia 2 da `cycle-runs`.
 - Contraste de 2,82:1 do ponto verde de checks no tema escuro. **Recomendação:** corrigir junto com a PR #39.
 - Três ajustes vistos na `spec-authoring`: o assistente de criação do quadro não mostra Rascunhos, clicar fora do
   diálogo Nova spec descarta o texto e arquivos pequenos aparecem como "1 kB". **Recomendação:** corrigir o segundo
   como tarefa direta.
 - Selo de limite de uso com reset além de 24 horas mostra só a hora. **Recomendação:** data e hora nesse caso, como o
   detalhe do card já faz ([A52](reference/AUDIT.md#achados-e-pendências)).
-- `flow-metrics` volta a `proposed`? A dependência foi entregue. **Recomendação:** sim, com a nota de que as ações de
-  pessoas estão no `cardEvent` e a contagem pede um índice novo.
 - Brechas que ficaram fora da `runner-sandbox`: runner anterior ao sandbox roda sem ele num board que pede (o aviso só
   vem na nota de fim); o runner não confere a versão do Claude Code (abaixo da 2.1.285 o repositório afrouxa o
   sandbox); no Linux a sessão lê `~/.claude/.credentials.json`, `~/.config/gh` e `~/.aws`; `repos/` e `worktrees/` de
@@ -115,14 +115,27 @@ do merge de `feat/ui-ux-polish`, ou na mesma branch, em sequência ([lotes no `A
 - O status de entregue no `board.yml` fica `deliveredStatus`, com `doneStatus` aceito como sinônimo por um tempo
   (tarefa direta 2).
 
+## Decisões de 2026-12-04
+
+O usuário reviu seis specs paradas em "Não prontas", sem ação no board:
+
+- `cycle-runs` foi dividida: a fatia 1, em `main` desde a PR #12, foi arquivada como entregue, e a fatia 2 virou a
+  [`cycle-controls`](../docs/features/cycle-controls/spec.md), `proposed`. A pergunta sobre `onFailure: stop` com duas specs ao
+  mesmo tempo foi junto para ela.
+- `cycle-schedule` passa a depender da `cycle-controls`, como o próprio texto dela pedia.
+- `flow-metrics` volta a `proposed`.
+- `github-actions-runner` fica `superseded` pela `cloud-routines-runner`, e `clickup-import` fica `rejected`.
+- `schedules-and-budgets` segue `superseded`. Esconder do board as specs sem ação fica para a tarefa direta 23.
+
 ## Entregues
 
-36 specs arquivadas em `docs/features/<slug>/spec.md`. O board lê esta tabela para saber que uma dependência
+44 specs arquivadas em `docs/features/<slug>/spec.md`. O board lê esta tabela para saber que uma dependência
 foi entregue, então toda spec arquivada precisa de uma linha com link. Detalhes da conferência no
 [`AUDIT.md`](reference/AUDIT.md).
 
 | spec | arquivada em | onde |
 |------|--------------|------|
+| `backlog-sync-audit` | 2026-12-07 | [`docs/features/backlog-sync-audit/spec.md`](../docs/features/backlog-sync-audit/spec.md) (branch `feat/backlog-sync-audit`) |
 | `fork-cleanup` | 2026-11-25 | [`docs/features/fork-cleanup/spec.md`](../docs/features/fork-cleanup/spec.md) (PR #1, fase 0) |
 | `github-app-integration` | 2026-11-27 | [`docs/features/github-app-integration/spec.md`](../docs/features/github-app-integration/spec.md) (PR #8) |
 | `github-sign-in` | 2026-11-27 | [`docs/features/github-sign-in/spec.md`](../docs/features/github-sign-in/spec.md) (PR #8) |
@@ -159,8 +172,18 @@ foi entregue, então toda spec arquivada precisa de uma linha com link. Detalhes
 | `usage-limit-pause` | 2026-12-03 | [`docs/features/usage-limit-pause/spec.md`](../docs/features/usage-limit-pause/spec.md) (PR #36) |
 | `board-activity-log` | 2026-12-03 | [`docs/features/board-activity-log/spec.md`](../docs/features/board-activity-log/spec.md) (PR #37) |
 | `runner-health-check` | 2026-12-03 | [`docs/features/runner-health-check/spec.md`](../docs/features/runner-health-check/spec.md) (PR #38) |
+| `cycle-runs` | 2026-12-04 | [`docs/features/cycle-runs/spec.md`](../docs/features/cycle-runs/spec.md) (PR #12, fatia 1; a fatia 2 virou a `cycle-controls`) |
+| `cycle-controls` | 2026-12-07 | [`docs/features/cycle-controls/spec.md`](../docs/features/cycle-controls/spec.md) (branch `feat/cycle-controls`, sem PR ainda) |
+| `runner-parallel-slots` | 2026-12-04 | [`docs/features/runner-parallel-slots/spec.md`](../docs/features/runner-parallel-slots/spec.md) (PR #49) |
+| `kit-updates` | 2026-12-05 | [`docs/features/kit-updates/spec.md`](../docs/features/kit-updates/spec.md) (branch `feat/kit-updates`, antes da PR) |
+| `flow-metrics` | 2026-12-07 | [`docs/features/flow-metrics/spec.md`](../docs/features/flow-metrics/spec.md) (branch `feat/flow-metrics`) |
+| `stage-executor-choice` | 2026-12-07 | [`docs/features/stage-executor-choice/spec.md`](../docs/features/stage-executor-choice/spec.md) (branch `feat/stage-executor-choice`, sem PR ainda; inclui a tarefa direta 22, A60) |
+| `stage-rerun-feedback` | 2026-12-05 | [`docs/features/stage-rerun-feedback/spec.md`](../docs/features/stage-rerun-feedback/spec.md) (branch `feat/stage-rerun-feedback`, sem PR ainda) |
 
 ## Contadores
 
-`approved` 1 · `proposed` 2 · `in-progress` 2 · `deferred` 3 · `superseded` 1 · entregues 36. Última auditoria:
-2026-12-03 ([`AUDIT.md`](reference/AUDIT.md)).
+`approved` 0 · `proposed` 4 · `in-progress` 6 · `deferred` 0 · `rejected` 1 · `superseded` 2 · entregues 44, contados no
+disco em 2026-12-04. Quatro das `in-progress` (`board-dispatch-pause`, `melhorar-os-elementos-visuais-no`,
+`melhorias-na-ui-1-melhorias` e `preciso-que-voce-faca-melhorias`) chegaram pelas PRs #39 a #47
+e ainda não estão nas tabelas acima: falta a auditoria completa. Última auditoria: 2026-12-03
+([`AUDIT.md`](reference/AUDIT.md)).

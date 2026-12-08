@@ -315,6 +315,26 @@ describe("runnerRepository.claimNext", () => {
         );
     });
 
+    it("counts the stage time from the claim: deadline and token expiry move by the wait", async () => {
+        seedRunner();
+        seedRun("run1");
+        const moved = new Date(DEADLINE.getTime() + TEN_SECONDS_MS);
+
+        const claimed = await runnerRepository.claimNext(
+            credential(),
+            mint,
+            NOW,
+            CURRENT_REPORT
+        );
+
+        const runWrite = fake.writes.find((write) => write.path === "run/run1");
+        expect(runWrite?.data.deadlineAt).toEqual(moved);
+        expect(runWrite?.data.tokenExpiresAt).toEqual(moved);
+        expect(claimed).toMatchObject({
+            run: { deadlineAt: moved.toISOString() },
+        });
+    });
+
     it("leaves the card alone when it already moved on to another run", async () => {
         seedRunner();
         seedRun("run1");

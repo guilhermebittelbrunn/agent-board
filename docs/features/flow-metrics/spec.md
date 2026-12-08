@@ -1,7 +1,7 @@
 ---
 id: flow-metrics
 title: Números do fluxo para medir os gates
-status: deferred
+status: done
 value: médio
 effort: M
 audience: time
@@ -9,8 +9,8 @@ phase: 3
 area: [packages/kanban-contract, packages/sdk, apps/api, apps/app, packages/internationalization]
 depends_on: [board-activity-log]
 contends_on: []
-feature: null
-updated: 2026-12-03
+feature: flow-metrics
+updated: 2026-12-07
 ---
 
 # Números do fluxo para medir os gates
@@ -18,12 +18,12 @@ updated: 2026-12-03
 > **Resumo**
 > - **O quê:** uma tela por board com os números de um período: specs que chegaram a Aguardando PR e a Concluído, quantas vezes alguém precisou intervir (responder, mover, rodar de novo), falhas por etapa e por motivo, e tempo médio em cada etapa.
 > - **Por quê:** os gates G2, G3 e G4 do roadmap pedem "o número que o provou", e hoje esse número sai de contar commits e ler timeline à mão.
-> - **Status:** `deferred` · valor médio · esforço M · time. O motivo do adiamento caiu: a `board-activity-log` foi entregue pela PR #37 em 2026-12-02.
-> - **Próximo passo:** o usuário decide se ela volta a `proposed`. Antes do `/analyze`, saber que as ações de pessoas ficaram no `cardEvent` (tipo `action`), não no `boardActivity`, e que contar por período pede um índice `cardEvent (boardId, type, createdAt)` que ainda não existe.
+> - **Status:** `done` · valor médio · esforço M · time. Aprovada no board em 2026-12-05; plano em [`docs/features/flow-metrics/analyze/plan.md`](analyze/plan.md).
+> - **Próximo passo:** nenhum; entregue na branch `feat/flow-metrics`.
 
 ## Problema
 
-O [`ROADMAP.md`](../../docs/board/ROADMAP.md) diz que, ao cumprir um gate, se registra a data e o número que
+O [`ROADMAP.md`](../../board/ROADMAP.md) diz que, ao cumprir um gate, se registra a data e o número que
 o provou. O G4 é "uma semana em que o backlog anda sem você arrastar card". Hoje não dá para responder isso
 pelo board: o card guarda só o último `movedByUserId`, os ciclos têm contadores próprios e as runs têm
 `endReason`, mas nada junta isso num período. Também não há como ver qual etapa mais falha ou qual motivo
@@ -41,12 +41,12 @@ mais aparece, o que diria onde investir antes do próximo gate.
 
 ## Referências
 
-- [`ROADMAP.md`](../../docs/board/ROADMAP.md) (gates G2 a G4 e "Quando revisar este arquivo").
-- [`DECISIONS.md`](../../docs/board/DECISIONS.md#quanto-custa-rodar): o board não mostra custo; esta spec mostra
+- [`ROADMAP.md`](../../board/ROADMAP.md) (gates G2 a G4 e "Quando revisar este arquivo").
+- [`DECISIONS.md`](../../board/DECISIONS.md#quanto-custa-rodar): o board não mostra custo; esta spec mostra
   contagens e tempos, não valores.
 - [Track Copilot sessions](https://docs.github.com/en/copilot/how-tos/use-copilot-agents/coding-agent/track-copilot-sessions)
   (GitHub Docs, coletado em 2026-12-01) mostra duração por sessão; nenhuma das quatro ferramentas de
-  [`DECISIONS.md`](../../docs/board/DECISIONS.md#construir-ou-adotar) documenta métricas de fluxo por etapa
+  [`DECISIONS.md`](../../board/DECISIONS.md#construir-ou-adotar) documenta métricas de fluxo por etapa
   (não confirmado para Claude Code Projects). Prevalência baixa: o valor vem do gate, não do mercado.
 
 ## Proposta — corte de MVP

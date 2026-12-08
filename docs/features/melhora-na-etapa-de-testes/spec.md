@@ -87,7 +87,7 @@ Quando a etapa falha por isso, o card vai para `failed` e fica parado. Num ciclo
 - Firebase Local Emulator Suite, portas configuradas no `firebase.json`:
   https://firebase.google.com/docs/emulator-suite/install_and_configure (consultado em 2026-11-29).
 - Decisões do runner e do ciclo em [`docs/board/DECISIONS.md`](../../board/DECISIONS.md) e a
-  concorrência do ciclo em [`cycle-runs`](../../../specs/features/cycle-runs.md).
+  concorrência do ciclo em [`cycle-runs`](../cycle-runs/spec.md).
 
 ## Proposta — corte de MVP
 

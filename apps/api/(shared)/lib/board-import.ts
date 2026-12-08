@@ -1,5 +1,7 @@
 import {
     type GithubRepoRole,
+    KIT_VERSION_PATH,
+    parseKitVersion,
     resolveEffectiveRole,
 } from "@repo/kanban-contract";
 import {
@@ -45,6 +47,8 @@ export type ImportTarget =
           file: GithubFile | null;
           /** `null` when the file is missing. */
           parsed: BoardConfigYamlResult | null;
+          /** `null` when `.kanban/kit-version` is missing or is not a positive integer. */
+          kitVersion: number | null;
       };
 
 const refuse = (code: string, status: number): Refusal => ({
@@ -161,11 +165,18 @@ export async function resolveImportTarget(
             return refuse("BOARD_IMPORT_FORBIDDEN", HTTP_STATUS.FORBIDDEN);
         }
 
-        const file = await client.readFile(
-            repository,
-            BOARD_CONFIG_PATH,
-            repository.defaultBranch
-        );
+        const [file, kitFile] = await Promise.all([
+            client.readFile(
+                repository,
+                BOARD_CONFIG_PATH,
+                repository.defaultBranch
+            ),
+            client.readFile(
+                repository,
+                KIT_VERSION_PATH,
+                repository.defaultBranch
+            ),
+        ]);
 
         return {
             ok: true,
@@ -174,6 +185,7 @@ export async function resolveImportTarget(
             githubRole,
             file,
             parsed: file ? parseBoardConfigYaml(file.content) : null,
+            kitVersion: kitFile ? parseKitVersion(kitFile.content) : null,
         };
     } catch (error) {
         return githubFailure(error);

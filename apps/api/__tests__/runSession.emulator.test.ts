@@ -34,6 +34,7 @@ async function seedRun(): Promise<string> {
                 {
                     kind: "card",
                     discoveryId: null,
+                    auditId: null,
                     boardId: "emu-session-board",
                     cardId: "emu-session-board__card",
                     slug: "card",
@@ -47,6 +48,7 @@ async function seedRun(): Promise<string> {
                     trigger: "drag",
                     triggeredBy: { userId: "p1", login: "octo" },
                     cycleId: null,
+                    requestedExecutor: "auto",
                 },
                 AT
             ),
