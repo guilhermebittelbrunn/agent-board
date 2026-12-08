@@ -120,6 +120,12 @@ export const sharedUtilsTranslations = {
                 "Só quem escreveu o comentário pode editá-lo ou apagá-lo.",
             CARD_ARTIFACT_PATH_INVALID:
                 "O caminho do artefato precisa apontar para um arquivo dentro do repositório.",
+            ARTIFACT_NOT_FOUND:
+                "Este arquivo não está no commit que a etapa registrou.",
+            ARTIFACT_TOO_LARGE:
+                "O arquivo passa de 1 MB, o limite da leitura no board. Abra no GitHub para ver.",
+            ARTIFACT_TYPE_NOT_PREVIEWABLE:
+                "Este tipo de arquivo não tem leitura no board. Abra no GitHub para ver.",
             CARD_RUN_ACTIVE:
                 "Este card já está rodando uma etapa. Pare a execução ou espere ela terminar.",
             CARD_RUN_NOT_ACTIVE: "Este card não está rodando nenhuma etapa.",
