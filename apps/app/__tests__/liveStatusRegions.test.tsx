@@ -71,7 +71,7 @@ describe("live status regions", () => {
         const { container } = render(
             <CycleSummary
                 boardsDictionary={boardsDictionary}
-                canStop={false}
+                canControl={false}
                 config={{ stages: [] }}
                 counters={{
                     pullRequests: 0,
@@ -81,7 +81,11 @@ describe("live status regions", () => {
                     elapsedMs: null,
                 }}
                 cycle={cycle}
+                isPausePending={false}
+                onPause={vi.fn()}
+                onResume={vi.fn()}
                 onStop={vi.fn()}
+                pauseState={null}
             />
         );
 

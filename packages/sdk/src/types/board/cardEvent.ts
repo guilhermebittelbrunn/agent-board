@@ -11,6 +11,7 @@ import type {
     StageOutcome,
 } from "@repo/kanban-contract";
 import type { CardDTO } from "./card";
+import type { CycleDecisionReviewDTO } from "./cycle";
 
 type CardEventBase = {
     id: string;
@@ -64,6 +65,10 @@ export type CardEventDTO =
           outcome: StageOutcome;
           /** What the agent decided without asking; empty outside a cycle. */
           decisions: StageDecision[];
+          /** Infrastructure work the agent noted outside the code. */
+          infraPending: string[];
+          /** A person's review of each decision, by its index. */
+          decisionReviews: Record<number, CycleDecisionReviewDTO>;
       })
     | (CardEventBase & {
           type: "comment";

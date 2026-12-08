@@ -783,6 +783,25 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
 
 ## Entregues
 
+### `cycle-controls` — 2026-12-07
+
+- **Como:** pipeline em modo board na branch `feat/cycle-controls`, sem PR ainda. Fechada pelo `/test` e arquivada com
+  `git mv` em [`docs/features/cycle-controls/spec.md`](../../docs/features/cycle-controls/spec.md).
+- **Corte, 4 de 4:**
+  - Pausar e retomar: `pauseCycleMutation` e `resumeCycleMutation` em `CycleDetailClient.tsx:142`; rotas `pause` e `resume`
+    em `apps/api/app/(routes)/boards/[id]/cycles/[cycleId]/`; a promoção respeita `board.pausedCycleId`
+    (`apps/api/(shared)/lib/orchestrator/orchestrator.ts:570`).
+  - Concordo e Mudar: `reviewCycleDecision` e `applyDecisionChanges` (`apps/api/(shared)/lib/orchestrator/cycle-decisions.ts:47`, `:221`),
+    com `ChangeDecisionDialog.tsx` e `CycleDecisionReview.tsx` no app.
+  - Pendências de infraestrutura por spec: `infraPending` em `complete_stage` (`packages/kanban-contract/src/agentContract.ts:112`)
+    e `CycleInfraPending.tsx`.
+  - Aviso de dependência em Novo ciclo: `CycleDependencyWarnings.tsx`, a partir de `spec.dependsOn` no card.
+- **`/test`:** 20 critérios, nenhum reprovado. `pnpm test` da raiz com emulador: app 1546, api 2093, emulador 192. 13 testes novos.
+- **🔒:** leitura de `get_card.answers` na run seguinte a uma mudança (exige token de agente); tela como `viewer` no navegador;
+  corrida de Pausar em paralelo com a promoção; card em Concluídas ou com run ativa e `onFailure: stop` com outra spec rodando,
+  só por teste de serviço.
+- **Deriva:** nenhuma. As duas perguntas em aberto seguiram a recomendação da spec (próximo ciclo espera a spec viva; "Mudar" no fim do ciclo).
+
 ### `stage-executor-choice` — 2026-12-07
 
 - **Como:** pipeline em modo board na branch `feat/stage-executor-choice`, sem PR ainda. Fechada pelo `/test` e arquivada

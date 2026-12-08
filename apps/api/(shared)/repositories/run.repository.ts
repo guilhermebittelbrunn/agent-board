@@ -212,6 +212,12 @@ function liveCard(snapshot: DocumentSnapshot): CardRecord | null {
     return cardMapper.toDTO({ id: snapshot.id, ...data });
 }
 
+const pausedCycleIdOf = (boardData: Record<string, unknown>): string | null =>
+    typeof boardData.pausedCycleId === "string" &&
+    boardData.pausedCycleId !== ""
+        ? boardData.pausedCycleId
+        : null;
+
 /** The plan of the cycle the card stays in; `null` once it leaves, so the inheritance rule applies. */
 const cyclePlanOf = (
     card: Pick<CardRecord, "cycleId">,
@@ -866,7 +872,11 @@ class RunRepository extends BaseRepository<RunRecord> {
      */
     async promote(input: {
         boardId: string;
-        pick: (runs: RunRecord[], board: BoardDTO) => RunRecord[];
+        pick: (
+            runs: RunRecord[],
+            board: BoardDTO,
+            held: { pausedCycleId: string | null }
+        ) => RunRecord[];
         executorFor: (run: RunRecord) => StageExecutorKind | null;
         /** From when the stage timeout counts: now, or the later start of a retry. */
         deadlineFor: (startedAt: Date, board: BoardDTO) => Date;
@@ -888,7 +898,9 @@ class RunRepository extends BaseRepository<RunRecord> {
             const runs = (await transaction.get(activeQuery)).docs.map(
                 (docSnap) => this.toDTO(docSnap.id, docSnap.data())
             );
-            const picked = input.pick(runs, board);
+            const picked = input.pick(runs, board, {
+                pausedCycleId: pausedCycleIdOf(boardData),
+            });
             if (picked.length === 0) {
                 return [];
             }

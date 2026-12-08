@@ -8,6 +8,7 @@ import {
     type CycleItemResult,
     type CycleState,
     cycleStageKeys,
+    holdsCycleLock,
     planCycleExecutors,
     plannedExecutor,
     type RunPerson,
@@ -24,11 +25,12 @@ import type {
 } from "@/(shared)/mappers/cycle.mapper";
 import { cardRepository } from "@/(shared)/repositories/card.repository";
 import { cycleRepository } from "@/(shared)/repositories/cycle.repository";
+import { applyDecisionChanges } from "./cycle-decisions";
 import type { OrchestratorRefusal } from "./decide";
 import { executorContextFor } from "./executor-choice";
 import { chooseStageExecutorMode } from "./executor-mode";
 import { executorRefusal } from "./executor-refusal";
-import { stopRun, triggerStage } from "./orchestrator";
+import { pumpBoard, stopRun, triggerStage } from "./orchestrator";
 
 type Board = Pick<BoardDTO, "id" | "config" | "repository" | "stageSettings">;
 
@@ -37,6 +39,9 @@ export type CreateCycleOutcome =
     | { ok: true; cycle: CycleRecord };
 
 const MIN_SLOTS_FOR_TWO = 2;
+
+/** A card someone started by hand before its turn leaves the cycle without failing it. */
+const CARD_TAKEN_CODE = "CARD_RUN_ACTIVE";
 
 const refuse = (code: string, status: number): OrchestratorRefusal => ({
     ok: false,
@@ -252,28 +257,53 @@ async function advance(
         if (advanced === null) {
             return;
         }
-        const failures: CycleEvent[] = [];
-        for (const slug of advanced.start) {
-            const code = await startItem(board, {
-                cycleId,
-                slug,
-                by: advanced.cycle.startedBy,
-                now,
-                plan: advanced.cycle.executorPlan,
-            });
-            if (code !== undefined) {
-                failures.push({ slug, result: "failed", code });
-            }
-        }
+        const failures = await startItems(board, advanced, now);
         if (failures.length > 0) {
             pending = failures;
             continue;
         }
-        if (advanced.ended) {
-            await notifyCycleFinished(board, advanced.cycle);
-            await startNextQueued(board, now);
-        }
+        await closeAdvance(board, advanced, now);
         return;
+    }
+}
+
+/** Triggers the items an advance started; an item that could not start comes back as a result. */
+async function startItems(
+    board: Board,
+    advanced: { cycle: CycleRecord; start: string[] },
+    now: Date
+): Promise<CycleEvent[]> {
+    const failures: CycleEvent[] = [];
+    for (const slug of advanced.start) {
+        const code = await startItem(board, {
+            cycleId: advanced.cycle.id,
+            slug,
+            by: advanced.cycle.startedBy,
+            now,
+            plan: advanced.cycle.executorPlan,
+        });
+        if (code !== undefined) {
+            failures.push({
+                slug,
+                result: code === CARD_TAKEN_CODE ? "skipped" : "failed",
+                code,
+            });
+        }
+    }
+    return failures;
+}
+
+async function closeAdvance(
+    board: Board,
+    advanced: { cycle: CycleRecord; ended: boolean },
+    now: Date
+): Promise<void> {
+    if (advanced.ended) {
+        await notifyCycleFinished(board, advanced.cycle);
+    }
+    if (!holdsCycleLock(advanced.cycle)) {
+        await applyDecisionChanges(board, advanced.cycle, now);
+        await startNextQueued(board, now);
     }
 }
 
@@ -309,6 +339,50 @@ export async function onCycleItemSettled(
         [{ slug: item.slug, result: input.result }],
         input.now
     );
+}
+
+export type PauseCycleOutcome =
+    | OrchestratorRefusal
+    | { ok: true; cycle: CycleRecord };
+
+/** Pausing leaves the running stage to finish; the next stage waits in the queue. */
+export async function pauseCycle(input: {
+    board: Board;
+    cycleId: string;
+    by: RunPerson;
+    now: Date;
+}): Promise<PauseCycleOutcome> {
+    const paused = await cycleRepository.pause({
+        boardId: input.board.id,
+        cycleId: input.cycleId,
+        by: input.by,
+        now: input.now,
+    });
+    return paused.ok ? { ok: true, cycle: paused.cycle } : paused;
+}
+
+/**
+ * Resuming fills the free slots and releases the queued runs. Both steps run even when the
+ * cycle was already running, so a resume that stopped halfway finishes on the next click.
+ */
+export async function resumeCycle(input: {
+    board: Board;
+    cycleId: string;
+    now: Date;
+}): Promise<PauseCycleOutcome> {
+    const { board, now } = input;
+    const resumed = await cycleRepository.resume({
+        boardId: board.id,
+        cycleId: input.cycleId,
+        now,
+    });
+    if (!resumed.ok) {
+        return resumed;
+    }
+    await advance(board, resumed.cycle.id, [], now);
+    await pumpBoard(board, now);
+    const stored = await cycleRepository.findById(resumed.cycle.id);
+    return { ok: true, cycle: stored ?? resumed.cycle };
 }
 
 export type StopCycleOutcome =
@@ -372,7 +446,7 @@ export async function reconcileCycle(
     if (cycle.status === "queued") {
         return await startNextQueued(board, now);
     }
-    if (cycle.status !== "running") {
+    if (!holdsCycleLock(cycle)) {
         return false;
     }
     const byId = new Map(cards.map((card) => [card.id, card]));
@@ -396,7 +470,10 @@ export async function reconcileCycle(
             ? [{ slug: item.slug, result: "failed" }]
             : [];
     });
-    if (stale.length === 0 && !hasIdleSlot(cycle)) {
+    if (
+        stale.length === 0 &&
+        !(cycle.status === "running" && hasIdleSlot(cycle))
+    ) {
         return false;
     }
     await advance(board, cycle.id, stale, now);

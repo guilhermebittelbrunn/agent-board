@@ -25,6 +25,7 @@ export type CardSpecDTO = {
     sha: string;
     status: string;
     ref: string | null;
+    dependsOn: string[];
 };
 
 export type CardAttachmentDTO = {

@@ -4,13 +4,15 @@ import { Button } from "@repo/design-system/components/ui/button";
 import { cn } from "@repo/design-system/lib/utils";
 import type { BoardConfig } from "@repo/kanban-contract";
 import type { CycleDTO } from "@repo/sdk/src/types";
-import { CircleStopIcon } from "lucide-react";
+import { CircleStopIcon, PauseIcon, PlayIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { useFormatDisplayDateTime } from "@/shared/lib/formatDisplayDateTime";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import { CycleExecutorPlan } from "./CycleExecutorPlan";
 import { CycleStatusBadge } from "./CycleStatusBadge";
 import { type CycleCounters, splitElapsed } from "./cycleCounters";
+import type { CyclePauseState } from "./cyclePauseState";
+import { isCycleLive } from "./cycleRefetch";
 import { executorChoiceLabel } from "./executorChoiceOptions";
 
 const FULL_PERCENT = 100;
@@ -18,14 +20,15 @@ const FULL_PERCENT = 100;
 type CycleSummaryProps = {
     cycle: CycleDTO;
     counters: CycleCounters;
+    canControl: boolean;
+    pauseState: CyclePauseState | null;
+    isPausePending: boolean;
+    onPause: () => void;
+    onResume: () => void;
     config: Pick<BoardConfig, "stages">;
-    canStop: boolean;
     onStop: () => void;
     boardsDictionary: BoardsDictionary;
 };
-
-const isLive = (cycle: Pick<CycleDTO, "status">) =>
-    cycle.status === "running" || cycle.status === "queued";
 
 function summaryLine(cycle: CycleDTO, boardsDictionary: BoardsDictionary) {
     const cyclesCopy = boardsDictionary.cycles;
@@ -51,6 +54,27 @@ function endReasonLine(cycle: CycleDTO, boardsDictionary: BoardsDictionary) {
     return fillMessage(boardsDictionary.cycles.endReason[cycle.endReason], {
         login: cycle.stoppedByLogin ?? "",
     });
+}
+
+function pauseLineOf(
+    cycle: CycleDTO,
+    pauseState: CyclePauseState | null,
+    boardsDictionary: BoardsDictionary,
+    formatDateTime: (iso: string) => string
+) {
+    const pauseCopy = boardsDictionary.cycles.detail.pause;
+    if (pauseState?.kind === "pausing") {
+        return pauseState.count === 1
+            ? pauseCopy.pausingOne
+            : fillMessage(pauseCopy.pausing, { count: pauseState.count });
+    }
+    if (pauseState?.kind === "paused" && cycle.pausedAt !== null) {
+        return fillMessage(pauseCopy.pausedBy, {
+            login: cycle.pausedByLogin ?? "",
+            date: formatDateTime(cycle.pausedAt),
+        });
+    }
+    return null;
 }
 
 function Counter({
@@ -130,7 +154,7 @@ function CycleCounterGrid({
             {elapsed === null ? null : (
                 <Counter
                     label={
-                        isLive(cycle)
+                        isCycleLive(cycle)
                             ? detailCopy.counters.elapsed
                             : detailCopy.counters.total
                     }
@@ -149,8 +173,12 @@ function CycleCounterGrid({
 export function CycleSummary({
     cycle,
     counters,
+    canControl,
+    pauseState,
+    isPausePending,
+    onPause,
+    onResume,
     config,
-    canStop,
     onStop,
     boardsDictionary,
 }: CycleSummaryProps) {
@@ -165,6 +193,12 @@ export function CycleSummary({
                   date: formatDateTime(cycle.startedAt),
               });
     const endReason = endReasonLine(cycle, boardsDictionary);
+    const pauseLine = pauseLineOf(
+        cycle,
+        pauseState,
+        boardsDictionary,
+        formatDateTime
+    );
 
     return (
         <section className="flex flex-col gap-5">
@@ -182,6 +216,14 @@ export function CycleSummary({
                     <p className="text-muted-foreground text-sm tabular-nums">
                         {summaryLine(cycle, boardsDictionary)}
                     </p>
+                    {pauseLine ? (
+                        <p
+                            aria-live="polite"
+                            className="text-muted-foreground text-sm"
+                        >
+                            {pauseLine}
+                        </p>
+                    ) : null}
                     <p className="text-muted-foreground text-sm">
                         {fillMessage(detailCopy.executor, {
                             executor: executorChoiceLabel(
@@ -196,16 +238,40 @@ export function CycleSummary({
                         </p>
                     ) : null}
                 </div>
-                {canStop && isLive(cycle) ? (
-                    <Button
-                        className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                        icon={<CircleStopIcon aria-hidden />}
-                        onClick={onStop}
-                        type="button"
-                        variant="ghost"
-                    >
-                        {detailCopy.stop.button}
-                    </Button>
+                {canControl && isCycleLive(cycle) ? (
+                    <div className="flex flex-wrap items-center gap-2">
+                        {cycle.status === "running" ? (
+                            <Button
+                                disabled={isPausePending}
+                                icon={<PauseIcon aria-hidden />}
+                                onClick={onPause}
+                                type="button"
+                                variant="ghost"
+                            >
+                                {detailCopy.pause.button}
+                            </Button>
+                        ) : null}
+                        {cycle.status === "paused" ? (
+                            <Button
+                                disabled={isPausePending}
+                                icon={<PlayIcon aria-hidden />}
+                                onClick={onResume}
+                                type="button"
+                                variant="ghost"
+                            >
+                                {detailCopy.pause.resume}
+                            </Button>
+                        ) : null}
+                        <Button
+                            className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                            icon={<CircleStopIcon aria-hidden />}
+                            onClick={onStop}
+                            type="button"
+                            variant="ghost"
+                        >
+                            {detailCopy.stop.button}
+                        </Button>
+                    </div>
                 ) : null}
             </div>
             {cycle.options.requestedExecutor === "auto" ||

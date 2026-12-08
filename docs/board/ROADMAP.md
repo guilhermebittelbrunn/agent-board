@@ -76,7 +76,7 @@ mostra custo; o consumo dessas três, medido no uso da conta do Claude, é o que
 | [`pr-flow`](../features/pr-flow/spec.md) | Aguardando PR: abrir, `/observe`, `/mediate` a cada comentário, merge move para Concluído |
 | [`spec-authoring`](../features/spec-authoring/spec.md) | Texto ou anexo vira spec no board, escrita por um agente, com as perguntas no card |
 | [`cycle-runs`](../features/cycle-runs/spec.md) | Várias specs da Análise à PR sem parar, com as decisões registradas para revisar depois |
-| [`cycle-controls`](../../specs/features/cycle-controls.md) | Pausar e retomar o ciclo, concordar ou mudar cada decisão, infra na tela do ciclo e aviso de spec dependente |
+| [`cycle-controls`](../features/cycle-controls/spec.md) | Pausar e retomar o ciclo, concordar ou mudar cada decisão, infra na tela do ciclo e aviso de spec dependente |
 | [`cloud-routines-runner`](../features/cloud-routines-runner/spec.md) | Etapas em tarefas agendadas do Claude Code, com gatilho por API |
 | [`stage-executor-choice`](../features/stage-executor-choice/spec.md) | Quem dispara uma etapa, um ciclo ou uma descoberta escolhe onde o trabalho roda: automático, runner local ou nuvem, sem desligar os runners |
 

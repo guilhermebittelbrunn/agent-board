@@ -1,3 +1,4 @@
+import { MAX_STAGE_DECISIONS } from "@repo/kanban-contract";
 import { Timestamp } from "firebase-admin/firestore";
 import { describe, expect, it } from "vitest";
 import { cardIdFor, cardMapper } from "@/(shared)/mappers/card.mapper";
@@ -43,10 +44,59 @@ describe("cardEventMapper", () => {
             markdown: "### Develop",
             outcome: "success",
             decisions: [],
+            infraPending: [],
+            decisionReviews: {},
             runId: null,
             createdAt: AT,
             updatedAt: AT,
         });
+    });
+
+    it("reads infra pending and keeps only valid decision reviews", () => {
+        const event = cardEventMapper.toDTO({
+            ...row({
+                ...base,
+                type: "report",
+                author: { kind: "agent", name: "planejador-tarefa" },
+                markdown: "### Analyze",
+                outcome: "success",
+                infraPending: ["Set the env."],
+            }),
+            infraPending: ["Set the env.", "", Number.NaN],
+            decisionReviews: {
+                "0": {
+                    verdict: "change",
+                    answer: "Use the table.",
+                    by: { userId: "u1", login: "octo" },
+                    at: stamp,
+                    appliedAt: null,
+                    applyCode: "CARD_RUN_ACTIVE",
+                },
+                "1": { verdict: "bogus", by: { userId: "u1", login: "octo" } },
+                [String(MAX_STAGE_DECISIONS)]: {
+                    verdict: "agree",
+                    by: { userId: "u1", login: "octo" },
+                    at: stamp,
+                },
+            },
+        });
+
+        expect(event).toMatchObject({
+            infraPending: ["Set the env."],
+            decisionReviews: {
+                0: {
+                    verdict: "change",
+                    answer: "Use the table.",
+                    byLogin: "octo",
+                    at: AT,
+                    appliedAt: null,
+                    applyCode: "CARD_RUN_ACTIVE",
+                },
+            },
+        });
+        expect(
+            Object.keys((event as { decisionReviews: object }).decisionReviews)
+        ).toEqual(["0"]);
     });
 
     it("reads a comment's edit time and its author", () => {

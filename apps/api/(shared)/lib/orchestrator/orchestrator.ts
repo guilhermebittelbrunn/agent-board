@@ -596,10 +596,11 @@ export async function pumpBoard(board: Board, now: Date): Promise<void> {
         boardId: board.id,
         // A run queued after `live` was read has no choice yet; the pump of the request that
         // queued it read it, so it stays queued here instead of starting with no executor.
-        pick: (runs, stored) =>
+        pick: (runs, stored, held) =>
             pickPromotions(runs, stored.stageSettings, {
                 now,
                 paused: Boolean(stored.dispatchPause),
+                heldCycleId: held.pausedCycleId,
                 startsEarly: (run) => {
                     const choice = choices.get(run.id);
                     return choice?.ok === true && choice.executor === "local";

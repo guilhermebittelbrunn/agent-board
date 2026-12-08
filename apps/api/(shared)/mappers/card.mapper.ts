@@ -325,6 +325,13 @@ export function activeRunDocument(
     };
 }
 
+const stringList = (value: unknown): string[] =>
+    Array.isArray(value)
+        ? value.filter(
+              (item): item is string => typeof item === "string" && item !== ""
+          )
+        : [];
+
 const instantList = (value: unknown): string[] =>
     Array.isArray(value)
         ? value
@@ -521,6 +528,7 @@ class CardMapper extends Mapper<CardFirestoreRow, CardRecord> {
                 sha: String(spec.sha ?? ""),
                 status: String(spec.status ?? ""),
                 ref: textOrNull(spec.ref),
+                dependsOn: stringList(spec.dependsOn),
             },
             ready: record.ready === true,
             orphan: record.orphan === true,

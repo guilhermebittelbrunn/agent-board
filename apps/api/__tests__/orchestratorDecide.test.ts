@@ -39,6 +39,7 @@ const card = (overrides: Partial<CardRecord> = {}): CardRecord => ({
         sha: "x",
         status: "approved",
         ref: null,
+        dependsOn: [],
     },
     ready: true,
     orphan: false,
@@ -792,6 +793,60 @@ describe("planCompletion retries inside a cycle", () => {
     });
 });
 
+describe("planCompletion inside a paused cycle", () => {
+    const complete = (stageKey: string, approvalGate = false) =>
+        planCompletion({
+            card: {
+                state: "running",
+                reworkLoops: 0,
+                retries: 0,
+                pullRequest: null,
+            },
+            run: { stageKey },
+            outcome: "success",
+            endReason: "agent",
+            config,
+            stageSettings: approvalGate
+                ? { [stageKey]: { wipLimit: null, approvalGate: true } }
+                : {},
+            now: NOW,
+            cycle: {
+                status: "paused",
+                options: { until: "pull_request" },
+            } as never,
+        });
+
+    it("queues the next stage and skips the approval gate", () => {
+        const plan = complete("analyze", true);
+
+        expect(plan.next).not.toBeNull();
+        expect(plan.cycleItem).toBeNull();
+    });
+
+    it("keeps the retry of a failed stage in the queue", () => {
+        const plan = planCompletion({
+            card: {
+                state: "running",
+                reworkLoops: 0,
+                retries: 0,
+                pullRequest: null,
+            },
+            run: { stageKey: "develop" },
+            outcome: "failed",
+            endReason: "agent",
+            config,
+            stageSettings: {},
+            now: NOW,
+            cycle: {
+                status: "paused",
+                options: { until: "pull_request" },
+            } as never,
+        });
+
+        expect(plan.next?.trigger).toBe("retry");
+    });
+});
+
 describe("requested executor of the runs", () => {
     it("stores the request on the run, automatic by default", () => {
         const input = { stageKey: "analyze", config, by: OCTO, now: NOW };
@@ -878,6 +933,44 @@ describe("pickPromotions", () => {
             queuedAt: "2026-11-26T09:03:00.000Z",
         }),
     ];
+
+    it("holds the queued runs of the paused cycle and promotes the others", () => {
+        const held = run({
+            id: "held",
+            stageKey: "analyze",
+            cycleId: "c1",
+            queuedAt: "2026-11-26T09:00:00.000Z",
+        });
+
+        expect(
+            pickPromotions([held, ...runs], {}, { heldCycleId: "c1" }).map(
+                (picked) => picked.id
+            )
+        ).toEqual(["b", "a", "c"]);
+        expect(
+            pickPromotions([held], {}, { heldCycleId: null }).map(
+                (picked) => picked.id
+            )
+        ).toEqual(["held"]);
+    });
+
+    it("counts the running runs of the paused cycle against the stage limit", () => {
+        const runningHeld = run({
+            id: "going",
+            stageKey: "analyze",
+            cycleId: "c1",
+            status: "running",
+        });
+        const other = run({ id: "other", stageKey: "analyze" });
+
+        expect(
+            pickPromotions(
+                [runningHeld, other],
+                { analyze: { wipLimit: 1, approvalGate: false } },
+                { heldCycleId: "c1" }
+            )
+        ).toEqual([]);
+    });
 
     it("promotes nothing while the board is paused, with a free slot or a due retry", () => {
         const now = new Date("2026-11-26T10:00:00.000Z");

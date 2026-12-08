@@ -82,6 +82,7 @@ const card = (slug: string, overrides: Partial<CardDTO> = {}): CardDTO => ({
         sha: "x",
         status: "approved",
         ref: null,
+        dependsOn: [],
     },
     ready: true,
     orphan: false,

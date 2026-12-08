@@ -3,8 +3,10 @@ import {
     type ArtifactImageType,
     boardActivityExpiresAt,
     type CardEventAuthor,
+    type RunPerson,
 } from "@repo/kanban-contract";
 import type { CardEventDTO } from "@repo/sdk/src/types";
+import { normalizeFirestoreInstant } from "@repo/shared/utils";
 import { type AnswerRefusal, planAnswer } from "@/(shared)/lib/card-events";
 import { isUsableDocumentId } from "@/(shared)/lib/pagination";
 import db from "../infra/database";
@@ -18,7 +20,9 @@ import {
     type CardEventWrite,
     cardEventDocument,
     cardEventMapper,
+    type DecisionReviewDocument,
 } from "../mappers/card-event.mapper";
+import { toRunPerson } from "../mappers/run.mapper";
 import { BaseRepository } from "./base.repository";
 import { bumpBoardInTransaction } from "./board-revision";
 
@@ -44,6 +48,21 @@ export type AppendImageArtifactCommand = {
     limit: number;
 };
 
+export type ReviewDecisionResult =
+    | { ok: true; event: CardEventDTO }
+    | {
+          ok: false;
+          code: "CYCLE_DECISION_NOT_FOUND" | "CYCLE_DECISION_ALREADY_APPLIED";
+      };
+
+export type DecisionRef = { eventId: string; index: number };
+
+export type ClaimedChange = DecisionRef & {
+    answer: string;
+    by: RunPerson;
+    at: string;
+};
+
 export type AnswerQuestionsCommand = {
     cardId: string;
     questionEventId: string;
@@ -54,6 +73,29 @@ export type AnswerQuestionsCommand = {
 const byCreation = (left: CardEventDTO, right: CardEventDTO): number =>
     left.createdAt.localeCompare(right.createdAt) ||
     left.id.localeCompare(right.id);
+
+type StoredReviews = Record<string, Record<string, unknown>>;
+
+function rewriteReviews<Result>(
+    stored: StoredReviews,
+    refs: DecisionRef[],
+    change: (
+        review: Record<string, unknown>,
+        ref: DecisionRef
+    ) => { stored: Record<string, unknown>; result: Result } | null
+): { reviews: StoredReviews; results: Result[] } {
+    const reviews = { ...stored };
+    const results: Result[] = [];
+    for (const ref of refs) {
+        const current = reviews[String(ref.index)];
+        const changed = current === undefined ? null : change(current, ref);
+        if (changed !== null) {
+            reviews[String(ref.index)] = changed.stored;
+            results.push(changed.result);
+        }
+    }
+    return { reviews, results };
+}
 
 class CardEventRepository extends BaseRepository<CardEventDTO> {
     constructor() {
@@ -389,6 +431,151 @@ class CardEventRepository extends BaseRepository<CardEventDTO> {
                 };
             }
         );
+    }
+
+    /**
+     * Writes a person's review of one decision of a cycle's report. A review whose change
+     * already sent the card back is final. The whole map is rewritten because the field
+     * starts out `null`.
+     */
+    async reviewDecision(input: {
+        boardId: string;
+        cycleId: string;
+        eventId: string;
+        index: number;
+        review: DecisionReviewDocument;
+    }): Promise<ReviewDecisionResult> {
+        if (!isUsableDocumentId(input.eventId)) {
+            return { ok: false, code: "CYCLE_DECISION_NOT_FOUND" };
+        }
+        const ref = this.db.collection(this.table).doc(input.eventId);
+        return await this.db.runTransaction(
+            async (transaction): Promise<ReviewDecisionResult> => {
+                const snap = await transaction.get(ref);
+                const data = snap.data();
+                const event =
+                    snap.exists && data?.deletedAt == null
+                        ? this.toDTO(snap.id, data ?? {})
+                        : null;
+                if (
+                    event === null ||
+                    data === undefined ||
+                    event.type !== "report" ||
+                    event.boardId !== input.boardId ||
+                    data.cycleId !== input.cycleId ||
+                    input.index >= event.decisions.length
+                ) {
+                    return { ok: false, code: "CYCLE_DECISION_NOT_FOUND" };
+                }
+                const current = event.decisionReviews[input.index];
+                if (current?.appliedAt != null) {
+                    return {
+                        ok: false,
+                        code: "CYCLE_DECISION_ALREADY_APPLIED",
+                    };
+                }
+                const stored = (data.decisionReviews ?? {}) as Record<
+                    string,
+                    unknown
+                >;
+                const at = input.review.at;
+                transaction.update(ref, {
+                    decisionReviews: {
+                        ...stored,
+                        [String(input.index)]: input.review,
+                    },
+                    updatedAt: at,
+                });
+                bumpBoardInTransaction(transaction, this.db, input.boardId, {
+                    now: at,
+                });
+                return {
+                    ok: true,
+                    event: this.toDTO(snap.id, {
+                        ...data,
+                        decisionReviews: {
+                            ...stored,
+                            [String(input.index)]: input.review,
+                        },
+                    }),
+                };
+            }
+        );
+    }
+
+    /**
+     * Rewrites the stored reviews `change` picks, in one transaction. `change` returns the
+     * review to store and what to hand back, or `null` to leave that review alone.
+     */
+    private async rewriteDecisionReviews<Result>(
+        refs: DecisionRef[],
+        now: Date,
+        change: (
+            review: Record<string, unknown>,
+            ref: DecisionRef
+        ) => { stored: Record<string, unknown>; result: Result } | null
+    ): Promise<Result[]> {
+        return await this.db.runTransaction(async (transaction) => {
+            const snaps = await Promise.all(
+                [...new Set(refs.map((ref) => ref.eventId))].map((eventId) =>
+                    transaction.get(this.db.collection(this.table).doc(eventId))
+                )
+            );
+            const results: Result[] = [];
+            for (const snap of snaps) {
+                const rewritten = rewriteReviews(
+                    (snap.data()?.decisionReviews ?? {}) as StoredReviews,
+                    refs.filter((ref) => ref.eventId === snap.id),
+                    change
+                );
+                if (rewritten.results.length > 0) {
+                    results.push(...rewritten.results);
+                    transaction.update(snap.ref, {
+                        decisionReviews: rewritten.reviews,
+                        updatedAt: now,
+                    });
+                }
+            }
+            return results;
+        });
+    }
+
+    /**
+     * Marks the pending changes among `refs` as applied and returns the ones taken, so two
+     * applications of the same cycle cannot send a card back twice.
+     */
+    async claimDecisionChanges(
+        refs: DecisionRef[],
+        now: Date
+    ): Promise<ClaimedChange[]> {
+        return await this.rewriteDecisionReviews(refs, now, (review, ref) =>
+            review.verdict === "change" && review.appliedAt == null
+                ? {
+                      stored: { ...review, appliedAt: now, applyCode: null },
+                      result: {
+                          ...ref,
+                          answer: String(review.answer ?? ""),
+                          by: toRunPerson(review.by) ?? {
+                              userId: "",
+                              login: "",
+                          },
+                          at: normalizeFirestoreInstant(review.at),
+                      },
+                  }
+                : null
+        );
+    }
+
+    /** Puts claimed changes back to pending, keeping the code that kept them from applying. */
+    async releaseDecisionChanges(
+        refs: DecisionRef[],
+        code: string,
+        now: Date
+    ): Promise<void> {
+        await this.rewriteDecisionReviews(refs, now, (review) => ({
+            stored: { ...review, appliedAt: null, applyCode: code },
+            result: null,
+        }));
     }
 }
 

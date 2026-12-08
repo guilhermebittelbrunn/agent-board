@@ -17,6 +17,7 @@ import type { RadioOption } from "@repo/design-system/components/ui/radio-group-
 import { getDictionary } from "@repo/internationalization/client";
 import {
     canTriggerStages,
+    cycleDependencyWarnings,
     type StageExecutorOptions,
 } from "@repo/kanban-contract";
 import FormattedError from "@repo/shared/utils/helpers/formattedError";
@@ -37,6 +38,7 @@ import {
     type BoardsDictionary,
     fillMessage,
 } from "../../../../(components)/boardConfigIssueMessage";
+import { CycleDependencyWarnings } from "../../../../(components)/CycleDependencyWarnings";
 import { CycleExecutorPlan } from "../../../../(components)/CycleExecutorPlan";
 import { CycleSpecPicker } from "../../../../(components)/CycleSpecPicker";
 import { isCycleCandidate } from "../../../../(components)/cycleCandidates";
@@ -209,10 +211,25 @@ export function NewCycleClient() {
             )
             .sort((left, right) => left.order - right.order);
     }, [cards, cycles]);
-    const runningCycle = cycles.find((cycle) => cycle.status === "running");
+    const runningCycle = cycles.find(
+        (cycle) => cycle.status === "running" || cycle.status === "paused"
+    );
     const onlineSlotCount = onlineSlots(runners);
     const slugs = form.watch("slugs");
     const concurrency = form.watch("concurrency");
+    const warnings = useMemo(
+        () =>
+            board
+                ? cycleDependencyWarnings({
+                      selected: slugs,
+                      cards,
+                      backlog: board.config.backlog,
+                  })
+                : [],
+        [board, cards, slugs]
+    );
+    const titleOf = (slug: string) =>
+        cards.find((card) => card.slug === slug)?.title ?? slug;
     const until = form.watch("until");
     const requestedExecutor = form.watch("requestedExecutor");
     const { cycleOptions, showsPicker, effectiveRequested, plan, usesRunner } =
@@ -317,6 +334,11 @@ export function NewCycleClient() {
                                         />
                                     </FormItem>
                                 )}
+                            />
+                            <CycleDependencyWarnings
+                                boardsDictionary={boardsDictionary}
+                                titleOf={titleOf}
+                                warnings={warnings}
                             />
                             <FormContainer>
                                 <HookFormRadioGroup

@@ -55,7 +55,7 @@ ciclos rodando sem acompanhamento, e a `cycle-schedule` a caminho, a falta de um
 ## Referências
 
 - Riscos de agente sem supervisão com permissão de escrita em [`docs/board/DECISIONS.md`](../../docs/board/DECISIONS.md).
-- Pausa de ciclo prevista na [`cycle-controls`](cycle-controls.md), a fatia 2 do ciclo. Lá a pausa é do ciclo (parar depois da etapa
+- Pausa de ciclo prevista na [`cycle-controls`](../../docs/features/cycle-controls/spec.md), a fatia 2 do ciclo. Lá a pausa é do ciclo (parar depois da etapa
   atual); aqui é do board inteiro, para qualquer gatilho.
 
 ## Proposta — corte de MVP
