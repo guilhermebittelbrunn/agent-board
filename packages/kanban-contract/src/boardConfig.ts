@@ -53,6 +53,15 @@ export const discardConfigSchema = z
     })
     .prefault({});
 
+export const FLOW_ORDERS = ["sequential", "free"] as const;
+export type FlowOrder = (typeof FLOW_ORDERS)[number];
+
+export const flowConfigSchema = z
+    .object({
+        order: z.enum(FLOW_ORDERS).default("sequential"),
+    })
+    .prefault({});
+
 export const secretScanConfigSchema = z
     .object({
         enabled: z.boolean().default(true),
@@ -237,6 +246,7 @@ export const boardConfigSchema = z
             .prefault({}),
         sandbox: sandboxConfigSchema,
         discard: discardConfigSchema,
+        flow: flowConfigSchema,
         secretScan: secretScanConfigSchema,
     })
     .superRefine((config, ctx) => {

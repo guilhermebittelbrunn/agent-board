@@ -99,6 +99,7 @@ const boardsDictionary =
 const config = parseBoardConfig({
     version: 1,
     name: "sample",
+    flow: { order: "free" },
     stages: [
         { key: "analyze", column: "Análise", command: "/analyze" },
         { key: "develop", column: "Executando", command: "/develop" },
@@ -181,7 +182,7 @@ const notReady = {
 };
 
 /** The same callbacks on every render, as the board page keeps them, so only the cards may change. */
-const draw = () => {
+const draw = (boardConfig = config) => {
     const onMove = vi.fn();
     const onReorder = vi.fn();
     const tree = (cards: CardDTO[]) => (
@@ -194,6 +195,7 @@ const draw = () => {
                     cardHref={cardHref}
                     columnColors={{}}
                     columns={groupCardsByColumn(cards, config).columns}
+                    config={boardConfig}
                     notReady={notReady}
                     onMove={onMove}
                     onReorder={onReorder}
@@ -331,6 +333,23 @@ describe("board render counts while dragging", () => {
             ]);
             expect(result.columnRenders).toBe(2);
         }
+    });
+});
+
+describe("board render counts when the stage order blocks a column", () => {
+    it("starting a drag re-renders the dragged card, its column and the blocked column only", () => {
+        draw({ ...config, flow: { order: "sequential" } });
+        resetCounts();
+
+        fireEvent.dragStart(draggableOf("Título task-3"), {
+            dataTransfer: dataTransfer(),
+        });
+
+        expect([...counts.cards.keys()]).toEqual(["b__task-3"]);
+        expect([...counts.columns.keys()].sort()).toEqual([
+            "stage:develop",
+            "tasks",
+        ]);
     });
 });
 

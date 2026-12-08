@@ -24,6 +24,7 @@ const boardsDictionary =
 const config = parseBoardConfig({
     version: 1,
     name: "sample",
+    flow: { order: "free" },
     stages: [
         { key: "analyze", column: "Análise", command: "/analyze" },
         { key: "develop", column: "Executando", command: "/develop" },
@@ -121,6 +122,7 @@ const draw = (
             cardHref={(slug) => `/boards/b/cards/${slug}`}
             columnColors={{}}
             columns={groupCardsByColumn(cards, config).columns}
+            config={config}
             cycleLinkOf={cycleLinkOf}
             notReady={notReady}
             onMove={onMove}

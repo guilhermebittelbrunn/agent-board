@@ -56,4 +56,5 @@ Schema: `packages/kanban-contract/src/boardConfig.ts`. Modelo comentado: [`kit/.
 | `limits.maxTurnsPerStage` | `200` | Limite de turnos por execução |
 | `environment.install` | — | Comando de instalação |
 | `environment.setupScript` | — | Script de preparo do ambiente de nuvem |
+| `flow.order` | `sequential` | `sequential` ou `free`; com `sequential`, a pessoa só leva o card para a etapa seguinte depois que a atual terminou com sucesso |
 | `secretScan.enabled` | `true` | Varredura de segredo do runner local antes de commit e envio, com o Gitleaks da máquina; `false` desliga |

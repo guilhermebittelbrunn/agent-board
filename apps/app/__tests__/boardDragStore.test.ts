@@ -26,6 +26,27 @@ describe("boardDragStore", () => {
         });
     });
 
+    it("keeps the blocked columns until the drag ends", () => {
+        const { start, end } = useBoardDragStore.getState();
+        start(card, { develop: "Análise" });
+
+        expect(useBoardDragStore.getState().blockedColumns).toEqual({
+            develop: "Análise",
+        });
+
+        end();
+        expect(useBoardDragStore.getState().blockedColumns).toEqual({});
+    });
+
+    it("clears the blocked columns on reset", () => {
+        const { start, reset } = useBoardDragStore.getState();
+        start(card, { develop: "Análise" });
+
+        reset();
+
+        expect(useBoardDragStore.getState().blockedColumns).toEqual({});
+    });
+
     it("keeps the same state when the pointer stays over the same column", () => {
         const { over } = useBoardDragStore.getState();
         over("analyze");

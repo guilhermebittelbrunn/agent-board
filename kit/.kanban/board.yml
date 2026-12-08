@@ -109,6 +109,13 @@ environment:
 #   byAgent: false
 #   via: graduate
 
+# Ordem das etapas. sequential (padrão): o card só entra na primeira etapa a partir de Tarefas e só segue
+# para a próxima quando a atual terminou com sucesso; voltar para uma etapa anterior é livre, e Concluído
+# só vem de Tarefas ou da última etapa. O descarte com discard.via não passa por essa regra.
+# free deixa arrastar o card para qualquer coluna.
+# flow:
+#   order: sequential
+
 # Varredura de segredo nas sessões do runner local. Ligada por padrão: antes de cada git commit e git push
 # do agente, o runner roda o Gitleaks e recusa quando acha senha, token ou chave, avisando o card com
 # arquivo e linha (nunca o valor). Falso positivo: comentário gitleaks:allow na linha ou a fingerprint num

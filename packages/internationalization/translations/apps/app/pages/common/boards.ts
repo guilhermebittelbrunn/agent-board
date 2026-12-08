@@ -292,6 +292,7 @@ export const commonBoardsPageTranslations = {
                 notReadyHint: "Tarefas fora da fila de Tarefas",
                 done: "Concluído",
                 doneHint: "Depois do merge",
+                outOfOrder: "Termine {column} antes",
                 removedStage: "Etapa removida",
                 removedStageHint: "Etapa que saiu do board.yml",
                 discarded: "Descartados",

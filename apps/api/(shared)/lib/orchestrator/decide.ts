@@ -35,6 +35,7 @@ import {
     type StageExecutorKind,
     type StageOutcome,
     settleUnfixableChecks,
+    stageOrderRefusal,
     type TransitionResult,
     truncateRunSummary,
     usageLimitResumeAt,
@@ -89,7 +90,7 @@ export function decideTrigger(
     card: CardRecord,
     stageKey: string,
     config: BoardConfig,
-    options: { skipReadiness?: boolean } = {}
+    options: { skipReadiness?: boolean; enforceOrder?: boolean } = {}
 ): TriggerDecision {
     const stage = findStageConfig(config, stageKey);
     if (stage === undefined) {
@@ -104,6 +105,12 @@ export function decideTrigger(
     }
     if (card.lane === "tasks" && !card.ready && !options.skipReadiness) {
         return refuse("CARD_NOT_READY", HTTP_STATUS.CONFLICT);
+    }
+    if (
+        options.enforceOrder &&
+        stageOrderRefusal(card, { lane: "stage", stageKey }, config) !== null
+    ) {
+        return refuse("CARD_STAGE_OUT_OF_ORDER", HTTP_STATUS.CONFLICT);
     }
     const branch = branchOf(card, config);
     if (branch === null) {
@@ -195,6 +202,13 @@ function discardTriggerRefusal(
 }
 
 /**
+ * The stage order binds only the moves a person makes: the board's own starts (cycle, answer,
+ * pull request, discard record) already follow it or skip stages on purpose.
+ */
+const isPersonMove = (trigger: RunTrigger | undefined): boolean =>
+    trigger === undefined || trigger === "drag";
+
+/**
  * What the trigger transaction writes, decided on the card it read. Questions still open
  * from an earlier run are dropped: the new run supersedes them, the way a new `ask` does,
  * and they stay on the timeline unanswered.
@@ -226,6 +240,7 @@ export function planTrigger(
     }
     const decision = decideTrigger(card, input.stageKey, input.config, {
         skipReadiness: discarding,
+        enforceOrder: isPersonMove(input.trigger),
     });
     if (!decision.ok) {
         return decision;

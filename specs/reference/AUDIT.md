@@ -799,6 +799,21 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
 
 ## Entregues
 
+### `sequential-flow` — 2026-12-08
+
+- **Como:** pipeline em modo board na branch `feat/sequential-flow`; arquivada com `git mv` em
+  [`docs/features/sequential-flow/spec.md`](../../docs/features/sequential-flow/spec.md). PR ainda não aberta.
+- **Corte, 7 de 7, conferido no código e no `/test` (`test/report.md`):** regra `stageOrderRefusal` no contrato;
+  `flow.order` com padrão `sequential`; `CARD_STAGE_OUT_OF_ORDER` (409) em `runs` e `move`; coluna apagada com o
+  motivo no arraste; menu "Mover" só com destinos válidos; ciclo, PR e descarte fora da regra; kit documenta o campo.
+- **Placar do `/test`:** 15 critérios, 0 ❌, 4 com ressalva 🔒. Suítes: app 1723, api 2318, contrato 718, i18n 33,
+  emulador 197. `pnpm test` da raiz não fechou por um Firestore alheio na porta 8080.
+- **🔒:** cursor "não permitido", nome de etapa longo real, rota `discard` com `discard.via`, `flow.order: free`
+  pelo app.
+- **Aberto:** `pnpm e2e` não rodado; o motivo da coluna bloqueada não aparece para quem usa o menu "Mover".
+- **Corrigido no `/test`:** um teste de emulador de disparos simultâneos pedia `develop` a partir de Tarefas e
+  quebraria com a regra nova.
+
 ### `artifact-preview` — 2026-12-08
 
 - **Como:** pipeline em modo board na branch `feat/artifact-preview`; arquivada com `git mv` em
