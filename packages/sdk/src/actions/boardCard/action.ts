@@ -13,8 +13,10 @@ import type {
     CardRunDTO,
     CardSpecContentDTO,
     CardSyncResultDTO,
+    DiscardCardRequest,
     MoveCardRequest,
     PullRequestActionRequest,
+    ReopenCardRequest,
     ReorderCardsRequest,
     RunSessionDTO,
     TriggerStageRequest,
@@ -252,6 +254,34 @@ export default class BoardCardActions {
         const { data } = await this.client.request<Response<CardDTO>>({
             url: `${cardPath(boardId, slug)}/stop`,
             method: "POST",
+        });
+
+        return data.data;
+    }
+
+    async discard(
+        boardId: string,
+        slug: string,
+        body: DiscardCardRequest
+    ): Promise<CardDTO> {
+        const { data } = await this.client.request<Response<CardDTO>>({
+            url: `${cardPath(boardId, slug)}/discard`,
+            method: "POST",
+            data: body,
+        });
+
+        return data.data;
+    }
+
+    async reopen(
+        boardId: string,
+        slug: string,
+        body: ReopenCardRequest
+    ): Promise<CardDTO> {
+        const { data } = await this.client.request<Response<CardDTO>>({
+            url: `${cardPath(boardId, slug)}/reopen`,
+            method: "POST",
+            data: body,
         });
 
         return data.data;

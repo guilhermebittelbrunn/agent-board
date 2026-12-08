@@ -1,3 +1,5 @@
+import type { CardLane } from "@repo/kanban-contract";
+
 export const NOTIFICATION_TYPES = [
     "stage_failed",
     "runner_offline",
@@ -38,7 +40,7 @@ export type NotificationParamsByType = {
     waiting_input: CardParams;
     card_moved: CardParams & {
         toStageTitle: string | null;
-        toLane: "drafts" | "tasks" | "stage" | "done";
+        toLane: CardLane;
     };
     retry_scheduled: CardParams & { attempt: number; maxAttempts: number };
     pr_opened: CardParams & { prNumber: number };

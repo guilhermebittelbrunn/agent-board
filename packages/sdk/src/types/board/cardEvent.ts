@@ -4,6 +4,7 @@ import type {
     CardAction,
     CardEventAuthor,
     CardLane,
+    CardReopenTarget,
     Question,
     RequestedExecutor,
     ResolvedAnswer,
@@ -80,7 +81,14 @@ export type CardEventDTO =
           action: CardAction;
           /** The executor the person asked for when triggering; `null` in automatic mode and on other actions. */
           requestedExecutor: Exclude<RequestedExecutor, "auto"> | null;
-      });
+      })
+    | (CardEventBase & {
+          type: "discarded";
+          reason: string;
+          /** The record stage the discard went through; `null` when the card went straight to Discarded. */
+          via: string | null;
+      })
+    | (CardEventBase & { type: "reopened"; target: CardReopenTarget });
 
 /** An event as the person reading the timeline sees it: `isOwn` marks their own comments. */
 export type CardEventViewDTO = CardEventDTO & { isOwn: boolean };
