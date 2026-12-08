@@ -1,7 +1,7 @@
 ---
 id: artifact-preview
 title: Ler os artefatos da etapa no próprio board
-status: in-progress
+status: done
 value: alto
 effort: M
 audience: time
@@ -51,8 +51,8 @@ A spec do card já é lida pelo board e mostrada renderizada. O artefato, que é
 
 ## Referências
 
-- `attach_artifact` (caminho e `commitSha`) em [`docs/board/CONTRACT.md`](../../docs/board/CONTRACT.md).
-- Modelo de acesso em [`docs/board/ACCESS.md`](../../docs/board/ACCESS.md).
+- `attach_artifact` (caminho e `commitSha`) em [`docs/board/CONTRACT.md`](../../board/CONTRACT.md).
+- Modelo de acesso em [`docs/board/ACCESS.md`](../../board/ACCESS.md).
 
 ## Proposta — corte de MVP
 
