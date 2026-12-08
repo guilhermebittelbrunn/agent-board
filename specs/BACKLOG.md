@@ -87,6 +87,11 @@ do merge de `feat/ui-ux-polish`, ou na mesma branch, em sequência ([lotes no `A
    [A60](reference/AUDIT.md#achados-e-pendências).
 23. Em "Não prontas", esconder ou recolher as specs `rejected` e `superseded`: elas ficam em `specs/features/` como
    registro e não têm ação no board. Ver [A61](reference/AUDIT.md#achados-e-pendências).
+24. Repositório sem CI nunca consegue merge pelo board: com zero checks na cabeça da PR, o resumo fica `pending` e
+   "Fazer merge" não libera. Opção `pullRequest.requireChecks: false` no `board.yml`. Ver
+   [A62](reference/AUDIT.md#achados-e-pendências).
+25. Card em descarte mostra "vai para Concluído" no detalhe e na confirmação do merge, mas no merge vai para
+   Descartados. Ver [A63](reference/AUDIT.md#achados-e-pendências).
 
 ## Precisam de decisão
 
