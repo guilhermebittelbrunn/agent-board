@@ -1,6 +1,6 @@
 # Plano: Descartados, a saída do fluxo que deixa o card voltar
 
-- Spec: [`specs/features/card-discard.md`](../../../../specs/features/card-discard.md) (aprovada no board; o corte de MVP e o "Fora do corte" dela valem como estão)
+- Spec: [`spec.md`](../spec.md) (aprovada no board; o corte de MVP e o "Fora do corte" dela valem como estão)
 - Branch: `feat/card-discard`
 - Execução: modo board dentro de um ciclo. Não houve perguntas; as decisões estão na seção 12.
 

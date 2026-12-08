@@ -1,7 +1,7 @@
 ---
 id: card-discard
 title: Descartados, a saída do fluxo que deixa o card voltar
-status: in-progress
+status: done
 value: alto
 effort: M
 audience: time
@@ -10,7 +10,7 @@ area: [packages/kanban-contract, packages/sdk, apps/api, apps/app, packages/inte
 depends_on: []
 contends_on: ["packages/kanban-contract/src/boardLanes.ts", "packages/kanban-contract/src/cardState.ts", "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/BoardColumns.tsx"]
 feature: card-discard
-updated: 2026-12-07
+updated: 2026-12-08
 ---
 
 # Descartados, a saída do fluxo que deixa o card voltar
@@ -61,8 +61,8 @@ Triagem), não há como trazer o card de volta para rodar de novo.
 
 ## Referências
 
-- `complete_stage` e os eventos do card em [`docs/board/CONTRACT.md`](../../docs/board/CONTRACT.md).
-- Raias e colunas em [`docs/board/ARCHITECTURE.md`](../../docs/board/ARCHITECTURE.md).
+- `complete_stage` e os eventos do card em [`docs/board/CONTRACT.md`](../../board/CONTRACT.md).
+- Raias e colunas em [`docs/board/ARCHITECTURE.md`](../../board/ARCHITECTURE.md).
 - Primeiro consumidor: o idea-lab, cuja política manda matar a ideia com `veredito: kill` em qualquer etapa e
   gravar a lição no `lesson.md` (seções 3 e 9 da `.claude/idea-policy.md` daquele repositório). Lá, `discard.via`
   seria `graduate`.
