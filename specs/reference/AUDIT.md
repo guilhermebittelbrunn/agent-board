@@ -788,14 +788,15 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
   2026-12-08 no idea-lab: a PR #9, aberta pela Graduação para registrar um descarte, parou ali; o idea-lab ganhou um
   workflow de check para contornar. Proposta: `pullRequest.requireChecks` no `board.yml`, com padrão `true`; com
   `false`, nenhum check conta como liberado, e um check que falha continua bloqueando. Tarefa direta 24 do
-  `BACKLOG.md`.
+  `BACKLOG.md`; em 2026-12-08 virou a spec [`pr-merge-without-checks`](../features/pr-merge-without-checks.md).
 - **A63 — Card em descarte diz que vai para Concluído.** Na etapa de registro da `card-discard`, o card espera o
   merge da PR e, no merge, vai para Descartados (`finishDiscard`, `orchestrator.ts:514-522`). O detalhe do card
   continua com os textos da etapa de PR comum: "O card vai para Concluído depois do merge"
   (`packages/internationalization/translations/apps/app/pages/common/boards.ts:1095`), "Quando a PR for mergeada, o
   card vai para Concluído" (`:1153`) e a confirmação do merge (`:1179`). Visto em 2026-12-08 nos cards Cápsula do
   Tempo e Racha Casa do idea-lab. Os três textos precisam de uma versão para o card em descarte, que diga
-  Descartados. Tarefa direta 25 do `BACKLOG.md`.
+  Descartados. Tarefa direta 25 do `BACKLOG.md`; em 2026-12-08 virou a spec
+  [`discard-pr-copy`](../features/discard-pr-copy.md).
 
 ## Entregues
 
