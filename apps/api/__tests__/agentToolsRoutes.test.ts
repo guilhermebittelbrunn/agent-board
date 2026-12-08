@@ -780,6 +780,110 @@ describe("agent tools", () => {
     });
 });
 
+describe("complete_stage with the discarded outcome", () => {
+    const withDiscardConfig = (discard: Record<string, unknown>) => {
+        const result = parseBoardConfig({
+            ...SAMPLE_BOARD_CONFIGS.valid,
+            discard,
+        });
+        if (!result.success) {
+            throw new Error("sample config is invalid");
+        }
+        findBoardMock.mockResolvedValue({ ...board, config: result.data });
+        return { ...board, config: result.data };
+    };
+    const discarded = {
+        ...ref,
+        outcome: "discarded",
+        summary: "Nota 3 na Triagem.\n\nO resto.",
+    };
+
+    it("hands the outcome to completeRun when the board lets the agent discard", async () => {
+        withDiscardConfig({ byAgent: true });
+
+        const data = await dataOf<{ ignored: boolean }>(
+            await call("complete_stage", discarded)
+        );
+
+        expect(data).toEqual({ ignored: false });
+        expect(completeRunMock).toHaveBeenCalledTimes(1);
+        expect(completeRunMock).toHaveBeenCalledWith(
+            expect.objectContaining({
+                outcome: "discarded",
+                summary: discarded.summary,
+            })
+        );
+        expect(completeRunMock.mock.calls[0][0].noRetry).toBeUndefined();
+    });
+
+    it("refuses with 403, reports a failure with the board's note and closes without a retry", async () => {
+        const response = await call("complete_stage", discarded);
+
+        expect(await errorOf(response)).toEqual({
+            status: 403,
+            code: "AGENT_DISCARD_NOT_ALLOWED",
+        });
+        expect(completeRunMock).toHaveBeenCalledTimes(1);
+        expect(completeRunMock).toHaveBeenCalledWith(
+            expect.objectContaining({
+                outcome: "failed",
+                endReason: "agent",
+                noRetry: true,
+            })
+        );
+        expect(agentEvents()).toMatchObject([
+            {
+                type: "report",
+                outcome: "failed",
+                markdown: expect.stringContaining("discard.byAgent"),
+            },
+        ]);
+    });
+
+    it("refuses a spec draft run even when the board allows it", async () => {
+        withDiscardConfig({ byAgent: true });
+        findWithTokenMock.mockResolvedValue({
+            run: runRecord({ stageKey: "spec" }),
+            token: storedToken(),
+        });
+
+        const response = await call("complete_stage", {
+            ...discarded,
+            stage: "spec",
+        });
+
+        expect((await errorOf(response)).code).toBe(
+            "AGENT_DISCARD_NOT_ALLOWED"
+        );
+    });
+
+    it("refuses a card with an open pull request outside the record stage", async () => {
+        withDiscardConfig({ byAgent: true, via: "analyze" });
+        cards.documents.set(CARD_ID, {
+            ...cards.documents.get(CARD_ID),
+            stageKey: "develop",
+            pullRequest: { state: "open", number: 3 },
+        });
+        findWithTokenMock.mockResolvedValue({
+            run: runRecord({ stageKey: "develop" }),
+            token: storedToken(),
+        });
+
+        const response = await call("complete_stage", {
+            ...discarded,
+            stage: "develop",
+        });
+
+        expect(await errorOf(response)).toEqual({
+            status: 409,
+            code: "CARD_HAS_OPEN_PULL_REQUEST",
+        });
+        expect(completeRunMock).toHaveBeenCalledWith(
+            expect.objectContaining({ outcome: "failed", noRetry: true })
+        );
+    });
+});
+
 describe("get_card", () => {
     it("reads the card without GitHub, with the answers paired and the artifacts", async () => {
         const question = events.seed({

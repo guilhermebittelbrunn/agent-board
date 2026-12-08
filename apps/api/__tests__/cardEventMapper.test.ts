@@ -255,3 +255,39 @@ describe("cardEventMapper action events", () => {
         expect(document.expiresAt).toBeNull();
     });
 });
+
+describe("cardEventMapper discard events", () => {
+    const author = { kind: "person" as const, userId: "u1", login: "octocat" };
+
+    it("round trips a discarded event with its reason and record stage", () => {
+        const event = cardEventMapper.toDTO(
+            row({
+                ...base,
+                type: "discarded",
+                author,
+                reason: "Mercado pequeno.",
+                via: "graduate",
+            })
+        );
+
+        expect(event).toMatchObject({
+            type: "discarded",
+            reason: "Mercado pequeno.",
+            via: "graduate",
+        });
+    });
+
+    it("round trips a reopened event and defaults an unknown target to tasks", () => {
+        expect(
+            cardEventMapper.toDTO(
+                row({ ...base, type: "reopened", author, target: "stage" })
+            )
+        ).toMatchObject({ type: "reopened", target: "stage" });
+        expect(
+            cardEventMapper.toDTO({
+                ...row({ ...base, type: "reopened", author }),
+                target: "done",
+            })
+        ).toMatchObject({ type: "reopened", target: "tasks" });
+    });
+});

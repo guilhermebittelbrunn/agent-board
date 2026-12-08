@@ -7,6 +7,7 @@ import {
     CARD_STATES,
     type CardActiveRun,
     type CardBlocker,
+    type CardDiscard,
     type CardLane,
     type CardLastRun,
     type CardOrigin,
@@ -100,6 +101,7 @@ const PERSISTED_KEYS = [
     "orphan",
     "doneBySync",
     "lane",
+    "discard",
     "origin",
     "request",
     "specApproval",
@@ -148,6 +150,45 @@ function toPendingAsk(value: unknown): CardPendingAsk | null {
         return null;
     }
     return { eventId, stageKey, count: asCount(pending.count) };
+}
+
+function toDiscard(value: unknown): CardDiscard | null {
+    if (value == null) {
+        return null;
+    }
+    const discard = asRecord(value);
+    const by = asRecord(discard.by);
+    const reason = textOrNull(discard.reason);
+    if (reason === null || discard.at == null) {
+        return null;
+    }
+    const stageKey = textOrNull(discard.stageKey);
+    const runId = textOrNull(by.runId);
+    const agentStageKey = textOrNull(by.stageKey);
+    const userId = textOrNull(by.userId);
+    const login = textOrNull(by.login);
+    let author: CardDiscard["by"];
+    if (by.kind === "agent" && runId !== null && agentStageKey !== null) {
+        author = { kind: "agent", runId, stageKey: agentStageKey };
+    } else if (by.kind === "person" && userId !== null && login !== null) {
+        author = { kind: "person", userId, login };
+    } else {
+        return null;
+    }
+    return {
+        reason,
+        stageKey,
+        by: author,
+        at: normalizeFirestoreInstant(discard.at),
+        pending: discard.pending === true,
+        recorded:
+            typeof discard.recorded === "boolean" ? discard.recorded : null,
+    };
+}
+
+/** The stored shape of a discard: the instant as a `Date`, which Firestore keeps as a `Timestamp`. */
+export function discardDocument(discard: CardDiscard): Record<string, unknown> {
+    return { ...discard, at: new Date(discard.at) };
 }
 
 const asOrigin = (value: unknown): CardOrigin =>
@@ -534,6 +575,7 @@ class CardMapper extends Mapper<CardFirestoreRow, CardRecord> {
             orphan: record.orphan === true,
             doneBySync: record.doneBySync === true,
             lane,
+            discard: toDiscard(record.discard),
             origin: asOrigin(record.origin),
             request: toRequest(record.request),
             specApproval: toSpecApproval(record.specApproval),

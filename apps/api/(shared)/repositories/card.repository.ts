@@ -1,4 +1,13 @@
-import type { CardPullRequest, CardState } from "@repo/kanban-contract";
+import {
+    type CardDiscard,
+    type CardDiscardRefusal,
+    type CardPullRequest,
+    type CardReopenRefusal,
+    type CardState,
+    cardDiscardRefusal,
+    cardReopenRefusal,
+    type ReopenPlacement,
+} from "@repo/kanban-contract";
 import { normalizeFirestoreInstant } from "@repo/shared/utils";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import type { QuerySnapshot } from "firebase-admin/firestore";
@@ -10,6 +19,7 @@ import {
     type CardRecord,
     cardIdFor,
     cardMapper,
+    discardDocument,
     pullRequestDocument,
 } from "../mappers/card.mapper";
 import { BaseRepository } from "./base.repository";
@@ -53,6 +63,14 @@ export type CardMoveResult =
               | "CARD_RUN_ACTIVE"
               | "CARD_DRAFT_NOT_APPROVED";
       };
+
+export type CardDiscardResult =
+    | { ok: true; card: CardRecord }
+    | { ok: false; code: "CARD_NOT_FOUND" | CardDiscardRefusal };
+
+export type CardReopenResult =
+    | { ok: true; card: CardRecord }
+    | { ok: false; code: "CARD_NOT_FOUND" | CardReopenRefusal };
 
 /** Why a draft write was refused when the transaction read the card again. */
 export type DraftWriteRefusal =
@@ -404,6 +422,139 @@ class CardRepository extends BaseRepository<CardRecord> {
         return card
             ? { ok: true, card }
             : { ok: false, code: "CARD_NOT_FOUND" };
+    }
+
+    /**
+     * Takes a card straight to Discarded. The refusal rules run again inside the transaction,
+     * so a run or a pull request that arrived after the read still stops the discard.
+     */
+    async discard(
+        id: string,
+        input: { discard: CardDiscard; movedByUserId: string | null }
+    ): Promise<CardDiscardResult> {
+        const ref = this.db.collection(this.table).doc(id);
+        const at = new Date();
+        const refusal = await this.db.runTransaction(async (transaction) => {
+            const snapshot = await transaction.get(ref);
+            const data = snapshot.data();
+            if (!(snapshot.exists && data) || data.deletedAt != null) {
+                return "CARD_NOT_FOUND" as const;
+            }
+            const current = this.toDTO(snapshot.id, data);
+            const refused = cardDiscardRefusal(current);
+            if (refused !== null) {
+                return refused;
+            }
+            transaction.update(ref, {
+                lane: "discarded",
+                stageKey: null,
+                state: "idle",
+                cycleId: null,
+                pendingAsk: null,
+                doneBySync: false,
+                discard: discardDocument({
+                    ...input.discard,
+                    pending: false,
+                    recorded: null,
+                }),
+                movedAt: at,
+                movedByUserId: input.movedByUserId,
+                updatedAt: at,
+            });
+            bumpBoardInTransaction(transaction, this.db, boardIdOf(data), {
+                now: at,
+            });
+            return null;
+        });
+        if (refusal !== null) {
+            return { ok: false, code: refusal };
+        }
+        const card = await this.findById(id);
+        return card
+            ? { ok: true, card }
+            : { ok: false, code: "CARD_NOT_FOUND" };
+    }
+
+    /** Takes a discarded or discarding card back to `placement`, idle and with its counters reset. */
+    async reopen(
+        id: string,
+        input: {
+            placement: (card: CardRecord) => ReopenPlacement;
+            order: number;
+            movedByUserId: string | null;
+        }
+    ): Promise<CardReopenResult> {
+        const ref = this.db.collection(this.table).doc(id);
+        const at = new Date();
+        const refusal = await this.db.runTransaction(async (transaction) => {
+            const snapshot = await transaction.get(ref);
+            const data = snapshot.data();
+            if (!(snapshot.exists && data) || data.deletedAt != null) {
+                return "CARD_NOT_FOUND" as const;
+            }
+            const current = this.toDTO(snapshot.id, data);
+            const refused = cardReopenRefusal(current);
+            if (refused !== null) {
+                return refused;
+            }
+            const placement = input.placement(current);
+            transaction.update(ref, {
+                lane: placement.lane,
+                stageKey:
+                    placement.lane === "stage" ? placement.stageKey : null,
+                state: "idle",
+                reworkLoops: 0,
+                retries: 0,
+                discard: null,
+                lastRun: null,
+                pendingAsk: null,
+                ...(placement.lane === "tasks" ? { order: input.order } : {}),
+                movedAt: at,
+                movedByUserId: input.movedByUserId,
+                updatedAt: at,
+            });
+            bumpBoardInTransaction(transaction, this.db, boardIdOf(data), {
+                now: at,
+            });
+            return null;
+        });
+        if (refusal !== null) {
+            return { ok: false, code: refusal };
+        }
+        const card = await this.findById(id);
+        return card
+            ? { ok: true, card }
+            : { ok: false, code: "CARD_NOT_FOUND" };
+    }
+
+    /** The record stage's pull request merged or closed: the card leaves for Discarded for good. */
+    async finishDiscard(
+        id: string,
+        input: { recorded: boolean }
+    ): Promise<void> {
+        const ref = this.db.collection(this.table).doc(id);
+        const at = new Date();
+        await this.db.runTransaction(async (transaction) => {
+            const data = (await transaction.get(ref)).data();
+            if (data?.discard?.pending !== true) {
+                return;
+            }
+            transaction.update(ref, {
+                lane: "discarded",
+                stageKey: null,
+                state: "idle",
+                cycleId: null,
+                pendingAsk: null,
+                doneBySync: false,
+                "discard.pending": false,
+                "discard.recorded": input.recorded,
+                movedAt: at,
+                updatedAt: at,
+            });
+            bumpBoardInTransaction(transaction, this.db, boardIdOf(data), {
+                now: at,
+            });
+        });
     }
 
     /** Unlinks the cards still pointing at a cycle that ended; a card moved on is left alone. */

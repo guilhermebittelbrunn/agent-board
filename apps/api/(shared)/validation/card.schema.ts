@@ -1,5 +1,14 @@
-import { isValidSlug } from "@repo/kanban-contract";
-import type { MoveCardRequest, ReorderCardsRequest } from "@repo/sdk/src/types";
+import {
+    discardCardSchema,
+    isValidSlug,
+    reopenCardSchema,
+} from "@repo/kanban-contract";
+import type {
+    DiscardCardRequest,
+    MoveCardRequest,
+    ReopenCardRequest,
+    ReorderCardsRequest,
+} from "@repo/sdk/src/types";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import { z } from "zod";
 
@@ -32,6 +41,22 @@ const validationFailed = (): { ok: false; response: Response } => ({
 
 export function parseMoveCard(body: unknown): Parsed<MoveCardRequest> {
     const parsed = moveCardSchema.safeParse(body);
+    return parsed.success
+        ? { ok: true, value: parsed.data }
+        : validationFailed();
+}
+
+export function parseDiscardCard(body: unknown): Parsed<DiscardCardRequest> {
+    const parsed = discardCardSchema.safeParse(body);
+    return parsed.success
+        ? { ok: true, value: parsed.data }
+        : validationFailed();
+}
+
+export function parseReopenCard(
+    body: unknown
+): Parsed<Required<ReopenCardRequest>> {
+    const parsed = reopenCardSchema.safeParse(body);
     return parsed.success
         ? { ok: true, value: parsed.data }
         : validationFailed();

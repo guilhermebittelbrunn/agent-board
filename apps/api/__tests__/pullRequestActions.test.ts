@@ -83,7 +83,7 @@ vi.mock("@/(shared)/lib/orchestrator/orchestrator", () => ({
         const card = await store.repository.findById(cardId);
         const closure =
             card === null ? null : resolvePullRequestClosure(card, "pr");
-        if (closure !== null) {
+        if (closure !== null && closure.lane !== "discarded") {
             await store.repository.move(cardId, {
                 lane: closure.lane,
                 movedByUserId: null,
