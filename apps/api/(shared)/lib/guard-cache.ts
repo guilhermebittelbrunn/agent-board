@@ -16,9 +16,11 @@ export type TtlCache<V> = {
     clear(): void;
 };
 
+/** Past `maxEntries`, the entry written longest ago goes first, expired or not. */
 export function createTtlCache<V>(
     ttlMs: number,
-    now: () => number = () => Date.now()
+    now: () => number = () => Date.now(),
+    maxEntries = Number.POSITIVE_INFINITY
 ): TtlCache<V> {
     const entries = new Map<string, { value: V; expiresAt: number }>();
 
@@ -35,7 +37,14 @@ export function createTtlCache<V>(
             return entry.value;
         },
         set(key, value) {
+            entries.delete(key);
             entries.set(key, { value, expiresAt: now() + ttlMs });
+            if (entries.size > maxEntries) {
+                const oldest = entries.keys().next().value;
+                if (oldest !== undefined) {
+                    entries.delete(oldest);
+                }
+            }
         },
         delete(key) {
             entries.delete(key);

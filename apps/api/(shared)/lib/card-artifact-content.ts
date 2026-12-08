@@ -7,9 +7,13 @@ import type {
 import { createTtlCache } from "./guard-cache";
 
 const ARTIFACT_CONTENT_TTL_MS = 300_000;
+/** Each entry can hold up to 1 MiB of text, and any member can ask for any file of the commit. */
+const ARTIFACT_CONTENT_MAX_ENTRIES = 64;
 
 export const artifactContentCache = createTtlCache<GithubFileReadout>(
-    ARTIFACT_CONTENT_TTL_MS
+    ARTIFACT_CONTENT_TTL_MS,
+    undefined,
+    ARTIFACT_CONTENT_MAX_ENTRIES
 );
 
 const cacheKey = (repo: GithubRepositoryRef, commitSha: string, path: string) =>
