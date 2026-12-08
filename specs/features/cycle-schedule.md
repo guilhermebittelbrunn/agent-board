@@ -1,7 +1,7 @@
 ---
 id: cycle-schedule
 title: Agenda de ciclos
-status: proposed
+status: in-progress
 value: médio
 effort: P
 audience: time
@@ -9,8 +9,8 @@ phase: 3
 area: [apps/api, apps/app]
 depends_on: [cycle-controls, execution-credentials]
 contends_on: []
-feature: null
-updated: 2026-12-04
+feature: cycle-schedule
+updated: 2026-12-08
 ---
 
 # Agenda de ciclos
@@ -18,8 +18,8 @@ updated: 2026-12-04
 > **Resumo**
 > - **O quê:** o board inicia um ciclo sozinho, em dias e horário definidos, com as primeiras specs de Tarefas.
 > - **Por quê:** features prontas para revisar de manhã, sem alguém precisar iniciar o ciclo à noite.
-> - **Status:** `proposed` · valor médio · esforço P · time
-> - **Próximo passo:** aprovar; espera a [`cycle-controls`](../../docs/features/cycle-controls/spec.md), a fatia 2 do ciclo (a `execution-credentials` já está em `main`). Em produção, o horário depende de um relógio externo (ver "Riscos").
+> - **Status:** `in-progress` · valor médio · esforço P · time
+> - **Próximo passo:** `/develop cycle-schedule`. Em produção, o horário depende de um relógio externo (ver "Riscos").
 
 ## Problema
 
