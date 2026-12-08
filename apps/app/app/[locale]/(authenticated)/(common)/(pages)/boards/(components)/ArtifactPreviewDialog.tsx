@@ -250,7 +250,7 @@ export function ArtifactPreviewDialog({
             }}
             open={target !== null}
         >
-            <DialogContent className="flex h-dvh max-h-dvh max-w-none flex-col gap-4 rounded-none md:h-auto md:max-h-[90dvh] md:max-w-4xl md:rounded-xl">
+            <DialogContent className="flex h-dvh max-h-dvh max-w-none flex-col gap-4 rounded-none sm:max-w-none md:h-auto md:max-h-[90dvh] md:max-w-4xl md:rounded-xl">
                 <DialogHeader>
                     <DialogTitle className="break-all">{fileName}</DialogTitle>
                     <DialogDescription asChild>
