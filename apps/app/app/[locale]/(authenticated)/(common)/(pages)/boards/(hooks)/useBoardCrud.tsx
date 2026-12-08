@@ -61,10 +61,10 @@ export const useBoardCrud = ({ onCreated }: UseBoardCrudOptions = {}) => {
         mutationFn: (id: string): Promise<BoardReloadResultDTO> =>
             apiClient.board.reload(id),
         onSuccess: async (result, id) => {
+            queryClient.setQueryData(queryKeys.boards.detail(id), result.board);
             if (result.outcome !== "updated") {
                 return;
             }
-            queryClient.setQueryData(queryKeys.boards.detail(id), result.board);
             await queryClient.invalidateQueries({
                 queryKey: queryKeys.boards.list(),
             });

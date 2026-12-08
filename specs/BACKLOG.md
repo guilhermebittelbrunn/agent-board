@@ -29,7 +29,6 @@ do merge de `feat/ui-ux-polish`, ou na mesma branch, em sequência ([lotes no `A
 | spec | o quê | quem colhe | fase | valor · esforço | bloqueada por |
 |------|-------|-----------|------|-----------------|---------------|
 | [`cycle-controls`](features/cycle-controls.md) | Pausar e retomar o ciclo, "Concordo"/"Mudar" nas decisões, infra na tela, aviso de `depends_on`. Fatia 2 da `cycle-runs` | time | 2 | alto · M | nada; falta aprovar |
-| [`kit-updates`](features/kit-updates.md) | Kit com versão, atualização e teste de sincronia | dx | 2 | médio · M | nada; falta aprovar |
 | [`flow-metrics`](features/flow-metrics.md) | Números do fluxo por período, para provar os gates | time | 3 | médio · M | nada; falta aprovar. A contagem pede o índice `cardEvent (boardId, type, createdAt)` |
 | [`cycle-schedule`](features/cycle-schedule.md) | O ciclo começa sozinho à noite. Gate 4 | time | 3 | médio · P | `cycle-controls`; em produção, um relógio externo |
 | [`backlog-sync-audit`](features/backlog-sync-audit.md) | "Sincronizar backlog" aponta spec entregue e não arquivada e oferece uma auditoria (`/spec --sync`) que volta como PR | time | 3 | médio · G | nada; falta aprovar e responder as perguntas da spec |
@@ -130,7 +129,7 @@ O usuário reviu seis specs paradas em "Não prontas", sem ação no board:
 
 ## Entregues
 
-38 specs arquivadas em `docs/features/<slug>/spec.md`. O board lê esta tabela para saber que uma dependência
+40 specs arquivadas em `docs/features/<slug>/spec.md`. O board lê esta tabela para saber que uma dependência
 foi entregue, então toda spec arquivada precisa de uma linha com link. Detalhes da conferência no
 [`AUDIT.md`](reference/AUDIT.md).
 
@@ -174,11 +173,12 @@ foi entregue, então toda spec arquivada precisa de uma linha com link. Detalhes
 | `runner-health-check` | 2026-12-03 | [`docs/features/runner-health-check/spec.md`](../docs/features/runner-health-check/spec.md) (PR #38) |
 | `cycle-runs` | 2026-12-04 | [`docs/features/cycle-runs/spec.md`](../docs/features/cycle-runs/spec.md) (PR #12, fatia 1; a fatia 2 virou a `cycle-controls`) |
 | `runner-parallel-slots` | 2026-12-04 | [`docs/features/runner-parallel-slots/spec.md`](../docs/features/runner-parallel-slots/spec.md) (PR #49) |
+| `kit-updates` | 2026-12-05 | [`docs/features/kit-updates/spec.md`](../docs/features/kit-updates/spec.md) (branch `feat/kit-updates`, antes da PR) |
 | `stage-executor-choice` | 2026-12-07 | [`docs/features/stage-executor-choice/spec.md`](../docs/features/stage-executor-choice/spec.md) (branch `feat/stage-executor-choice`, sem PR ainda; inclui a tarefa direta 22, A60) |
 
 ## Contadores
 
-`approved` 0 · `proposed` 6 · `in-progress` 5 · `deferred` 0 · `rejected` 1 · `superseded` 2 · entregues 39, contados no
+`approved` 0 · `proposed` 4 · `in-progress` 6 · `deferred` 0 · `rejected` 1 · `superseded` 2 · entregues 40, contados no
 disco em 2026-12-04. Quatro das `in-progress` (`board-dispatch-pause`, `melhorar-os-elementos-visuais-no`,
 `melhorias-na-ui-1-melhorias` e `preciso-que-voce-faca-melhorias`) chegaram pelas PRs #39 a #47
 e ainda não estão nas tabelas acima: falta a auditoria completa. Última auditoria: 2026-12-03

@@ -19,6 +19,7 @@ export * from "./executorChoice";
 export * from "./firestoreQuota";
 export * from "./flowSettings";
 export * from "./identity";
+export * from "./kit";
 export * from "./pullRequest";
 export * from "./requestedExecutor";
 export * from "./roles";

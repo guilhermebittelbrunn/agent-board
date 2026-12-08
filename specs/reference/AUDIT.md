@@ -797,6 +797,27 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
 - **Deriva:** no emulador o plano do Novo ciclo mostra "Nuvem" e o ciclo grava Automático (sem tarefa real); em produção
   as duas leituras coincidem.
 
+### `kit-updates` — 2026-12-05
+
+- **Como:** pipeline em modo board na branch `feat/kit-updates`, fechado antes da PR com o `/spec --sync kit-updates` e
+  arquivado com `git mv` em [`docs/features/kit-updates/spec.md`](../../docs/features/kit-updates/spec.md).
+- **Corte, 4 de 4, conferido no código da branch:**
+  - Versão do kit no contrato, gravada pelo `apply.mjs`: `KIT_VERSION = 1` em
+    `packages/kanban-contract/src/kit.ts`, `kit/.kanban/kit-version` e `.kanban/kit-version`.
+  - Modo de atualização: `kit/apply.mjs --update` troca só o trecho entre os marcadores, mostra o diff e pede
+    confirmação (`--yes` dispensa); `--check` confere sem gravar. Sem marcador de fim, troca até o segundo `## ` e avisa.
+  - Teste de sincronia no CI: `packages/kanban-contract/__tests__/kitSync.test.ts` (kit × `.claude/`, digest por versão,
+    comandos do `board.yml`) e `kitApply.test.ts` (o script por `spawnSync`); `turbo.json` lista `kit/**` e `.claude/**`
+    como entradas da tarefa.
+  - Aviso na Configuração: `kitVersion` lido na criação e em toda recarga (`board-import.ts`, `reload/route.ts`) e
+    exibido por `BoardKitVersionNotice.tsx`.
+- **`/test`:** sem defeito de código. `kanban-contract` 557, `api` 2066, `app` 1512, `internationalization` 33; `pnpm test`
+  do root falhou só no `test:emulator` por emulador alheio nas portas fixas e passou em `pnpm stack:run` (189).
+- **🔒:** lado `.claude/` do sinal de pronto (o Bash recusa escrita ali; o teste compara os dois lados), fluxo com
+  repositório real no GitHub, "aviso some" depois do update, viewer/maintainer/operator no browser.
+- **Deriva:** nenhuma. A divergência de `mediate.md` citada na spec foi alinhada pelo próprio `apply.mjs`.
+- **Follow-ups:** `git --no-pager diff` no `--update` interativo; avaliar `role="status"` no aviso.
+
 ### `runner-parallel-slots` — 2026-12-04
 
 - **Como:** pipeline em modo board na branch `feat/runner-parallel-slots`, PR #49, mergeada em `main` em 2026-12-04.

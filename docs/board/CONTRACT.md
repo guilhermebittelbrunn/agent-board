@@ -259,14 +259,21 @@ Permissões da sessão: o padrão é `--permission-mode acceptEdits` com a lista
 as ferramentas do servidor `kanban` (`mcp__kanban`), `git add`, `git commit` e o push da branch do card (`git push`,
 `git push origin <branch>` e `git push -u origin <branch>`). Sem essas regras, o `claude -p` nega a ferramenta e a
 sessão segue sem conseguir ler o card nem fechar a etapa. Qualquer outro comando fora da lista é recusado, e a etapa
-tende a falhar. A opção `--dangerously-skip-permissions` do runner desliga todas as checagens e imprime um aviso ao
-iniciar.
+tende a falhar.
+
+Do `.claude/settings.json` do repositório, o runner copia o `permissions.allow` para o `--allowedTools` (só em
+`acceptEdits`) e o `permissions.deny` para o `--disallowedTools`, em toda etapa e nos dois modos. Uma regra nas duas
+listas fica negada, e o log da etapa diz quantas regras `deny` foram aplicadas. Arquivo ausente ou JSON inválido
+contam como lista vazia, e regra que começa com `-` é descartada, para não chegar à CLI como flag. Regras `ask` e o
+`.claude/settings.local.json` não são copiados. A opção `--dangerously-skip-permissions` do runner desliga as
+checagens, menos as regras `deny` e os hooks, e imprime um aviso ao iniciar.
 
 Leitura negada em toda sessão: o runner passa em `--disallowedTools` as regras `Read` das pastas `runners/`,
 `runs/` e `logs/` e do arquivo `config.json` dentro da home do runner (a de `--home` ou
 `AGENT_BOARD_RUNNER_HOME`, quando houver), mais `~/.ssh`. Elas valem em qualquer modo de permissão, inclusive com
 `--dangerously-skip-permissions`. O limite: sem sandbox, isso bloqueia a ferramenta Read (e Grep e Glob), não um
-`cat` pelo Bash. O que segura o Bash sem sandbox é só a lista `permissions.allow` do repositório.
+`cat` pelo Bash. O que segura o Bash sem sandbox é a lista `permissions.allow` do repositório (só em `acceptEdits`)
+e as regras `Bash(...)` do `permissions.deny` dele.
 
 Sandbox (`sandbox` no `board.yml`, desligado por padrão): com `sandbox.enabled: true`, o job leva
 `sandbox.allowedDomains` (GitHub, `registry.npmjs.org` e os domínios extras do board), e o runner escreve no
@@ -284,6 +291,18 @@ sozinho. O `finish` informa `sandboxed: true` ou `false` quando a sessão abriu,
 sandbox." ou "Sessão sem sandbox.". Um runner anterior ao sandbox ignora o bloco e roda sem ele; quando o board pede
 sandbox e o runner não informa, a nota pede para atualizar o runner. Hooks e servidores MCP do repositório rodam
 fora do sandbox.
+
+Varredura de segredo (`secretScan` no `board.yml`, ligada por padrão): o job leva `secretScan.enabled`; um job sem o
+campo, de uma API antiga, vale como ligado. Com a varredura ligada e o Gitleaks no `PATH`, o hook de
+`PreToolUse` do runner varre, antes de um `git commit`, o índice (reproduzindo numa cópia dele os `git add` e o
+`-a` da mesma linha) e, antes de um `git push`, os commits que nenhuma ref remota alcança. Achado recusa o comando
+com arquivo, linha, regra e fingerprint e avisa o card por `post_update`; o valor nunca sai da máquina. A decisão
+vem do relatório JSON do Gitleaks, não do código de saída. Sem Gitleaks, com erro ou com a varredura passando de
+40 s, o comando passa (falha aberta): a nota de início da etapa diz quando não há Gitleaks, e o hook avisa o card
+quando a varredura falha. Sessão de descoberta não varre: ela já não pode commitar nem enviar. Só o clone do card
+entra na varredura: o hook roda fora do sandbox, e o `git add` e o Gitleaks rodam o filtro `clean`, o `textconv` e o
+`core.fsmonitor` da configuração do repositório em que trabalham. Um repositório que o agente criou fora do clone,
+com configuração gravável por ele, passa sem varredura, e o `git add` feito nele não é reproduzido.
 
 Um runner encerrado no meio de uma etapa (processo morto, máquina desligada) deixa a pasta da execução para trás.
 Quando ele volta, a limpeza mata o que sobrou do agente, apaga o worktree e fecha a etapa no board com
