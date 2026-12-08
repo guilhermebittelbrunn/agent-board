@@ -1,4 +1,4 @@
-export const KIT_VERSION = 4;
+export const KIT_VERSION = 5;
 export const KIT_VERSION_PATH = ".kanban/kit-version";
 
 const KIT_VERSION_TEXT = /^\s*(\d{1,6})\s*$/;

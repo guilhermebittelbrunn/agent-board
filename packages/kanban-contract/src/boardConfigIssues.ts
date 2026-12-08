@@ -13,6 +13,7 @@ export const BOARD_CONFIG_ISSUE_RULES = [
     "base_branch_unprotected",
     "pull_request_stage_duplicated",
     "pull_request_stage_not_last",
+    "discard_via_invalid",
     "yaml_syntax",
     "root_not_mapping",
     "other",
@@ -40,6 +41,7 @@ const RULES_FROM_REFINEMENTS = new Set<BoardConfigIssueRule>([
     "base_branch_unprotected",
     "pull_request_stage_duplicated",
     "pull_request_stage_not_last",
+    "discard_via_invalid",
 ]);
 
 export function formatIssuePath(path: readonly PropertyKey[]): string {

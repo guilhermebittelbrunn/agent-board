@@ -108,6 +108,15 @@ export const sharedUtilsTranslations = {
             CARD_NOT_FOUND: "Card não encontrado neste board.",
             CARD_NOT_READY:
                 "Este card ainda não está pronto para sair de Tarefas.",
+            AGENT_DISCARD_NOT_ALLOWED:
+                "Este board não deixa o agente descartar cards (discard.byAgent no board.yml).",
+            CARD_ALREADY_DISCARDED:
+                "Este card já foi descartado. Reabra para mexer nele.",
+            CARD_NOT_DISCARDED: "Este card não está descartado.",
+            CARD_NOT_DISCARDABLE:
+                "Só dá para descartar um card em Tarefas ou numa etapa.",
+            CARD_HAS_OPEN_PULL_REQUEST:
+                "Este card tem uma PR aberta. Feche a PR no GitHub antes de descartar.",
             CARD_STAGE_NOT_FOUND: "Esta coluna não existe mais no board.",
             CARD_ORDER_STALE:
                 "O quadro mudou enquanto você reordenava. Ele foi atualizado; tente de novo.",
@@ -120,6 +129,12 @@ export const sharedUtilsTranslations = {
                 "Só quem escreveu o comentário pode editá-lo ou apagá-lo.",
             CARD_ARTIFACT_PATH_INVALID:
                 "O caminho do artefato precisa apontar para um arquivo dentro do repositório.",
+            ARTIFACT_NOT_FOUND:
+                "Este arquivo não está no commit que a etapa registrou.",
+            ARTIFACT_TOO_LARGE:
+                "O arquivo passa de 1 MB, o limite da leitura no board. Abra no GitHub para ver.",
+            ARTIFACT_TYPE_NOT_PREVIEWABLE:
+                "Este tipo de arquivo não tem leitura no board. Abra no GitHub para ver.",
             CARD_RUN_ACTIVE:
                 "Este card já está rodando uma etapa. Pare a execução ou espere ela terminar.",
             CARD_RUN_NOT_ACTIVE: "Este card não está rodando nenhuma etapa.",

@@ -24,7 +24,7 @@ function columnBodyTag(column: BoardScreenColumn): "div" | "ol" | "ul" {
     return column.lane === "tasks" ? "ol" : "ul";
 }
 
-type BoardColumnProps = {
+export type BoardColumnProps = {
     column: BoardScreenColumn;
     count: number;
     color: ColumnColor | null;
@@ -33,6 +33,8 @@ type BoardColumnProps = {
     children: ReactNode;
     /** Shown on the Drafts column to whoever can start a spec draft. */
     onAdd?: () => void;
+    /** A control at the end of the header, such as the button that folds the column. */
+    headerAction?: ReactNode;
     onDragOver: (event: DragEvent<HTMLElement>) => void;
     onDragLeave: () => void;
     onDrop: (event: DragEvent<HTMLElement>) => void;
@@ -77,6 +79,7 @@ function ColumnSubtitle({
         drafts: columnsCopy.draftsHint,
         tasks: columnsCopy.tasksHint,
         done: columnsCopy.doneHint,
+        discarded: columnsCopy.discardedHint,
         notReady: columnsCopy.notReadyHint,
     } as const;
     return (
@@ -94,6 +97,7 @@ export function BoardColumn({
     boardsDictionary,
     children,
     onAdd,
+    headerAction,
     onDragOver,
     onDragLeave,
     onDrop,
@@ -166,6 +170,7 @@ export function BoardColumn({
                         <PlusIcon aria-hidden />
                     </Button>
                 ) : null}
+                {headerAction}
             </header>
             {count === 0 ? (
                 <div className="flex min-h-24 items-center justify-center text-balance rounded-md border border-border border-dashed px-3 py-6 text-center text-muted-foreground text-xs leading-relaxed">

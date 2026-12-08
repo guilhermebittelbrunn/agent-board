@@ -191,6 +191,15 @@ beforeEach(() => {
     ensureMock.mockResolvedValue({ ok: true });
 });
 
+const pendingDiscard = {
+    reason: "Reprovada.",
+    stageKey: "develop",
+    by: { kind: "person", userId: "p-owner", login: "octo" },
+    at: NOW,
+    pending: true,
+    recorded: null,
+};
+
 describe("settlePullRequest", () => {
     it("takes a merged card to Done, moved by the board", async () => {
         const id = seed("search-cards", {}, pullRequest({ state: "merged" }));
@@ -211,6 +220,50 @@ describe("settlePullRequest", () => {
             lane: "tasks",
             order: 5,
         });
+    });
+
+    it("takes a discarding card to Discarded, recorded when the pull request merged", async () => {
+        const id = seed(
+            "search-cards",
+            { discard: pendingDiscard },
+            pullRequest({ state: "merged" })
+        );
+
+        await settlePullRequest(board, id);
+
+        expect(await cards.repository.findById(id)).toMatchObject({
+            lane: "discarded",
+            discard: { pending: false, recorded: true },
+        });
+        expect(appendMock).toHaveBeenCalledWith(
+            expect.anything(),
+            expect.objectContaining({
+                markdown:
+                    "Registro do descarte mergeado; o card foi para Descartados.",
+            })
+        );
+    });
+
+    it("takes a discarding card to Discarded without the record when the pull request closed", async () => {
+        const id = seed(
+            "search-cards",
+            { discard: pendingDiscard },
+            pullRequest({ state: "closed" })
+        );
+
+        await settlePullRequest(board, id);
+
+        expect(await cards.repository.findById(id)).toMatchObject({
+            lane: "discarded",
+            discard: { pending: false, recorded: false },
+        });
+        expect(appendMock).toHaveBeenCalledWith(
+            expect.anything(),
+            expect.objectContaining({
+                markdown:
+                    "PR fechada sem merge: o card foi para Descartados sem o registro.",
+            })
+        );
     });
 
     it("waits for a live run", async () => {

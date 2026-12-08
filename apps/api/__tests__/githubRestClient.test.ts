@@ -295,6 +295,90 @@ describe("readFile", () => {
     });
 });
 
+describe("readFileUpTo", () => {
+    const path = `/repos/${REPO.owner}/${REPO.name}/contents/docs/a.md`;
+    const CAP = 100;
+    const HUGE_CAP = 10_000_000;
+
+    it("decodes a body under the cap and reports its size", async () => {
+        routes.push(
+            on(path, () =>
+                json({
+                    type: "file",
+                    sha: "abc",
+                    size: 3,
+                    encoding: "base64",
+                    content: Buffer.from("olá").toString("base64"),
+                })
+            )
+        );
+
+        expect(
+            await client().readFileUpTo(REPO, "docs/a.md", "c0ffee", CAP)
+        ).toEqual({
+            sha: "abc",
+            size: 3,
+            content: "olá",
+        });
+        expect(fetchMock.mock.calls[1][0]).toBe(`${API}${path}?ref=c0ffee`);
+    });
+
+    it("withholds the content over the cap", async () => {
+        routes.push(
+            on(path, () =>
+                json({
+                    type: "file",
+                    sha: "abc",
+                    size: CAP + 1,
+                    encoding: "base64",
+                    content: "eA==",
+                })
+            )
+        );
+
+        expect(
+            await client().readFileUpTo(REPO, "docs/a.md", "c0ffee", CAP)
+        ).toEqual({ sha: "abc", size: CAP + 1, content: null });
+    });
+
+    it("withholds the content when GitHub sends no body", async () => {
+        routes.push(
+            on(path, () =>
+                json({
+                    type: "file",
+                    sha: "abc",
+                    size: 5_000_000,
+                    encoding: "none",
+                    content: "",
+                })
+            )
+        );
+
+        expect(
+            await client().readFileUpTo(REPO, "docs/a.md", "c0ffee", HUGE_CAP)
+        ).toMatchObject({ content: null });
+    });
+
+    it("answers null for a missing file and for a directory", async () => {
+        routes.push(
+            on(path, () =>
+                json(
+                    { message: "Not Found" },
+                    { status: HTTP_STATUS.NOT_FOUND }
+                )
+            )
+        );
+        expect(
+            await client().readFileUpTo(REPO, "docs/a.md", "c0ffee", CAP)
+        ).toBeNull();
+
+        routes.unshift(on(path, () => json([{ type: "file", name: "x" }])));
+        expect(
+            await client().readFileUpTo(REPO, "docs/a.md", "c0ffee", CAP)
+        ).toBeNull();
+    });
+});
+
 describe("getCollaboratorRole", () => {
     const path = `/repos/${REPO.owner}/${REPO.name}/collaborators/octocat/permission`;
 

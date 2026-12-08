@@ -737,6 +737,24 @@ describe("planBacklogSync with a delivered spec", () => {
         );
     });
 
+    it("leaves a discarded card where it is, whatever its spec says", () => {
+        for (const status of ["approved", "done"]) {
+            const result = plan(
+                [card("a", { lane: "discarded" })],
+                [spec("a", { status })]
+            );
+
+            expect(
+                result.writes.some((write) => write.kind === "relocate")
+            ).toBe(false);
+            expect(
+                result.writes.some(
+                    (write) => write.kind !== "create" && "lane" in write.patch
+                )
+            ).toBe(false);
+        }
+    });
+
     it("keeps an orphan in Done", () => {
         const result = plan(
             [card("a", { lane: "done", doneBySync: true })],

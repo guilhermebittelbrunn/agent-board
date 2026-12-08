@@ -4,6 +4,7 @@ import type { CardPendingAsk, ResolvedAnswer } from "./cardEvent";
 import type { CardState } from "./cardState";
 import type { DiscoveryFocus, DiscoverySource } from "./discovery";
 import type { PullRequestCheck, PullRequestState } from "./pullRequest";
+import type { RunTrigger } from "./run";
 import type { AttachmentType } from "./specAuthoring";
 
 /** A person's answers to one `ask`, paired with the question event they close. */
@@ -91,10 +92,18 @@ export type AgentCardView = {
         specApproval: { login: string; at: string; sha: string } | null;
         /** Set while the card runs inside a cycle, where `ask` is refused. */
         cycleId: string | null;
+        /** Why the card is being discarded; set on the run of the `discard.via` stage. */
+        discard: {
+            reason: string;
+            stageKey: string | null;
+            by: "agent" | "person";
+            pending: boolean;
+        } | null;
     };
     run: {
         id: string;
         stageKey: string;
+        trigger: RunTrigger;
         command: string;
         model: StageConfig["model"];
         effort: StageConfig["effort"];

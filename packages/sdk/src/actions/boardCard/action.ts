@@ -3,6 +3,8 @@ import type { Response } from "../../client/type";
 import type {
     AnswerQuestionsRequest,
     AnswerQuestionsResultDTO,
+    CardArtifactContentDTO,
+    CardArtifactContentQuery,
     CardChangesDTO,
     CardCommentRequest,
     CardDTO,
@@ -13,8 +15,10 @@ import type {
     CardRunDTO,
     CardSpecContentDTO,
     CardSyncResultDTO,
+    DiscardCardRequest,
     MoveCardRequest,
     PullRequestActionRequest,
+    ReopenCardRequest,
     ReorderCardsRequest,
     RunSessionDTO,
     TriggerStageRequest,
@@ -97,6 +101,23 @@ export default class BoardCardActions {
         >({
             url: `${cardPath(boardId, slug)}/spec`,
             method: "GET",
+        });
+
+        return data.data;
+    }
+
+    async findArtifact(
+        boardId: string,
+        slug: string,
+        eventId: string,
+        query: CardArtifactContentQuery = {}
+    ): Promise<CardArtifactContentDTO> {
+        const { data } = await this.client.request<
+            Response<CardArtifactContentDTO>
+        >({
+            url: `${cardPath(boardId, slug)}/artifacts/${encodeURIComponent(eventId)}`,
+            method: "GET",
+            params: query.path ? { path: query.path } : {},
         });
 
         return data.data;
@@ -252,6 +273,34 @@ export default class BoardCardActions {
         const { data } = await this.client.request<Response<CardDTO>>({
             url: `${cardPath(boardId, slug)}/stop`,
             method: "POST",
+        });
+
+        return data.data;
+    }
+
+    async discard(
+        boardId: string,
+        slug: string,
+        body: DiscardCardRequest
+    ): Promise<CardDTO> {
+        const { data } = await this.client.request<Response<CardDTO>>({
+            url: `${cardPath(boardId, slug)}/discard`,
+            method: "POST",
+            data: body,
+        });
+
+        return data.data;
+    }
+
+    async reopen(
+        boardId: string,
+        slug: string,
+        body: ReopenCardRequest
+    ): Promise<CardDTO> {
+        const { data } = await this.client.request<Response<CardDTO>>({
+            url: `${cardPath(boardId, slug)}/reopen`,
+            method: "POST",
+            data: body,
         });
 
         return data.data;

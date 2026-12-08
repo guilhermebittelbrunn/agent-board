@@ -160,6 +160,16 @@ describe("toBoardConfigIssues", () => {
         ]);
     });
 
+    it("flags a discard.via that is not a stage", () => {
+        expect(issuesOf({ ...base, discard: { via: "ghost" } })).toEqual([
+            {
+                path: "discard.via",
+                rule: "discard_via_invalid",
+                params: { target: "ghost" },
+            },
+        ]);
+    });
+
     it("falls back to other for codes it does not know", () => {
         const input = { ...base };
         const result = parseBoardConfig(input);

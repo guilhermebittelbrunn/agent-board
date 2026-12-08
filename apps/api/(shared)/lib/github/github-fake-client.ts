@@ -71,6 +71,62 @@ function syntheticDraft(path: string): string | null {
     ].join("\n");
 }
 
+const ARTIFACT_PATH = /^docs\/features\/[a-z0-9]+(?:-[a-z0-9]+)*\//;
+const BYTES_PER_KIB = 1024;
+const BYTES_PER_MIB = BYTES_PER_KIB * BYTES_PER_KIB;
+const FAKE_LARGE_FILE_BYTES = 2 * BYTES_PER_MIB;
+const FAKE_CSV_ROWS = 250;
+
+const FAKE_PLAN_MARKDOWN = [
+    "# Plan",
+    "",
+    "| Step | Owner |",
+    "|------|-------|",
+    "| Contract | api |",
+    "",
+    "- [x] Read the spec",
+    "- [ ] Ship the preview",
+    "",
+    "<script>alert(1)</script>",
+    "",
+    "See the [notes](notes.md), the [backlog](../../../../specs/README.md), the [site](https://example.com) and ![print](print.png).",
+    "",
+].join("\n");
+
+const FAKE_NOTES_MARKDOWN = "# Notes\n\nBack to the [plan](analyze/plan.md).\n";
+
+function fakeCsv(): string {
+    const rows = Array.from(
+        { length: FAKE_CSV_ROWS },
+        (_, index) => `${index + 1},case ${index + 1},pass`
+    );
+    rows[1] = '2,"case 2, with a comma",pass';
+    return ["id,name,result", ...rows, ""].join("\n");
+}
+
+/** Artifacts a stage attaches under `docs/features/<slug>/`, answered at any commit. */
+function syntheticArtifact(path: string): string | null {
+    if (!ARTIFACT_PATH.test(path)) {
+        return null;
+    }
+    if (path.endsWith("/analyze/plan.md")) {
+        return FAKE_PLAN_MARKDOWN;
+    }
+    if (path.endsWith("/notes.md")) {
+        return FAKE_NOTES_MARKDOWN;
+    }
+    if (path.endsWith(".csv")) {
+        return fakeCsv();
+    }
+    if (path.endsWith(".json")) {
+        return '{\n  "stage": "develop",\n  "outcome": "success"\n}\n';
+    }
+    if (path.endsWith(".log") || path.endsWith(".txt")) {
+        return "line one\nline two\n";
+    }
+    return null;
+}
+
 /** Branches that make the fake refuse the pull request, to exercise the degraded mode. */
 export const FAKE_PULL_REQUEST_PERMISSION_BRANCH = "feat/qa-pr-permission";
 export const FAKE_PULL_REQUEST_REJECTED_BRANCH = "feat/qa-pr-rejected";
@@ -276,6 +332,30 @@ export function createGithubFakeClient(
                     return null;
                 }
                 return { content, sha: blobSha(content) };
+            });
+        },
+
+        readFileUpTo(repo, path, _ref, maxBytes) {
+            return settle(() => {
+                const sample = findSample(repo);
+                if (ARTIFACT_PATH.test(path) && path.includes(".large.")) {
+                    return FAKE_LARGE_FILE_BYTES > maxBytes
+                        ? {
+                              sha: blobSha(path),
+                              size: FAKE_LARGE_FILE_BYTES,
+                              content: null,
+                          }
+                        : null;
+                }
+                const content = sample.files[path] ?? syntheticArtifact(path);
+                if (content === null) {
+                    return null;
+                }
+                return {
+                    sha: blobSha(content),
+                    size: Buffer.byteLength(content, "utf8"),
+                    content,
+                };
             });
         },
 

@@ -55,6 +55,9 @@ export function cardColumnLabel(
     if (card.lane === "done") {
         return columns.done;
     }
+    if (card.lane === "discarded") {
+        return columns.discarded;
+    }
     if (card.lane === "tasks") {
         return card.ready
             ? columns.tasks

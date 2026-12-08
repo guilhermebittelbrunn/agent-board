@@ -267,10 +267,20 @@ export async function buildAgentCardView(input: {
                           sha: card.specApproval.sha,
                       },
             cycleId: run.cycleId,
+            discard:
+                card.discard === null
+                    ? null
+                    : {
+                          reason: card.discard.reason,
+                          stageKey: card.discard.stageKey,
+                          by: card.discard.by.kind,
+                          pending: card.discard.pending,
+                      },
         },
         run: {
             id: run.id,
             stageKey: run.stageKey,
+            trigger: run.trigger,
             command: run.command,
             model: run.model,
             effort: run.effort,

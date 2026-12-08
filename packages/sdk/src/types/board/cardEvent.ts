@@ -1,9 +1,11 @@
 import type {
     Answer,
     ArtifactImageType,
+    ArtifactPreviewKind,
     CardAction,
     CardEventAuthor,
     CardLane,
+    CardReopenTarget,
     Question,
     RequestedExecutor,
     ResolvedAnswer,
@@ -40,6 +42,22 @@ export type CardImageArtifactDTO = {
     label: string | null;
     previewUrl: string | null;
 };
+
+/** A committed file read at the commit its artifact event recorded. */
+export type CardArtifactContentDTO = {
+    eventId: string;
+    /** The path read: the event's own, or the one a relative link pointed to. */
+    path: string;
+    commitSha: string;
+    /** When the stage attached the artifact. */
+    attachedAt: string;
+    kind: ArtifactPreviewKind;
+    size: number;
+    content: string;
+};
+
+/** `path` opens another file of the repository at the same commit. */
+export type CardArtifactContentQuery = { path?: string };
 
 export type CardArtifactDTO = CardFileArtifactDTO | CardImageArtifactDTO;
 
@@ -80,7 +98,14 @@ export type CardEventDTO =
           action: CardAction;
           /** The executor the person asked for when triggering; `null` in automatic mode and on other actions. */
           requestedExecutor: Exclude<RequestedExecutor, "auto"> | null;
-      });
+      })
+    | (CardEventBase & {
+          type: "discarded";
+          reason: string;
+          /** The record stage the discard went through; `null` when the card went straight to Discarded. */
+          via: string | null;
+      })
+    | (CardEventBase & { type: "reopened"; target: CardReopenTarget });
 
 /** An event as the person reading the timeline sees it: `isOwn` marks their own comments. */
 export type CardEventViewDTO = CardEventDTO & { isOwn: boolean };
