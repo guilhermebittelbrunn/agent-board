@@ -3,6 +3,8 @@ import type { Response } from "../../client/type";
 import type {
     AnswerQuestionsRequest,
     AnswerQuestionsResultDTO,
+    CardArtifactContentDTO,
+    CardArtifactContentQuery,
     CardChangesDTO,
     CardCommentRequest,
     CardDTO,
@@ -97,6 +99,23 @@ export default class BoardCardActions {
         >({
             url: `${cardPath(boardId, slug)}/spec`,
             method: "GET",
+        });
+
+        return data.data;
+    }
+
+    async findArtifact(
+        boardId: string,
+        slug: string,
+        eventId: string,
+        query: CardArtifactContentQuery = {}
+    ): Promise<CardArtifactContentDTO> {
+        const { data } = await this.client.request<
+            Response<CardArtifactContentDTO>
+        >({
+            url: `${cardPath(boardId, slug)}/artifacts/${encodeURIComponent(eventId)}`,
+            method: "GET",
+            params: query.path ? { path: query.path } : {},
         });
 
         return data.data;

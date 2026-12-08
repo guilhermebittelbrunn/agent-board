@@ -1,6 +1,7 @@
 import type {
     Answer,
     ArtifactImageType,
+    ArtifactPreviewKind,
     CardAction,
     CardEventAuthor,
     CardLane,
@@ -40,6 +41,22 @@ export type CardImageArtifactDTO = {
     label: string | null;
     previewUrl: string | null;
 };
+
+/** A committed file read at the commit its artifact event recorded. */
+export type CardArtifactContentDTO = {
+    eventId: string;
+    /** The path read: the event's own, or the one a relative link pointed to. */
+    path: string;
+    commitSha: string;
+    /** When the stage attached the artifact. */
+    attachedAt: string;
+    kind: ArtifactPreviewKind;
+    size: number;
+    content: string;
+};
+
+/** `path` opens another file of the repository at the same commit. */
+export type CardArtifactContentQuery = { path?: string };
 
 export type CardArtifactDTO = CardFileArtifactDTO | CardImageArtifactDTO;
 
