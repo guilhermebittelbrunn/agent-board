@@ -56,6 +56,9 @@ vi.mock("@/(shared)/lib/board-notifications", () => ({
     notifyPullRequest: vi.fn(),
 }));
 
+vi.mock("@/(shared)/lib/backlog-audit/backlog-audit-pull-request", () => ({
+    openAuditPullRequest: vi.fn(),
+}));
 vi.mock("@/(shared)/repositories/discovery.repository", () => ({
     discoveryRepository: {
         findById: vi.fn(),

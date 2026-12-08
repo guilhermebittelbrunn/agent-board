@@ -88,6 +88,15 @@ agente lê o repositório num checkout da base, sem branch própria, e entrega c
 kit já traz o trecho "Descoberta". Atualize o runner antes de usar a feature: um runner antigo ignora o tipo
 da execução e monta o prompt com um slug vazio.
 
+### Auditoria do backlog
+
+O aviso de specs entregues e não arquivadas oferece uma auditoria: o board roda `/spec --sync --board <id-da-auditoria>`
+num runner local, numa branch própria, e abre a PR do que foi arquivado. O comando precisa da subseção
+"Auditoria do backlog" da seção "Modo board" deste kit, aberta pela linha `<!-- board-mode:backlog-audit -->`:
+sem ela o board recusa a auditoria com `BACKLOG_AUDIT_KIT_OUTDATED`. Quem importou antes da versão 4 do kit roda
+`node kit/apply.mjs ../caminho/do/repositorio --update` para receber a subseção. Atualize também o
+runner: um runner anterior à auditoria não relata o tipo e a execução termina como `runner_outdated`.
+
 ## Etapa de PR
 
 A etapa com `pullRequest` no `board.yml` (no kit, `pr`) é a de PR: ao entrar nela, o board abre a PR da

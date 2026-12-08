@@ -783,6 +783,25 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
 
 ## Entregues
 
+### `backlog-sync-audit` — 2026-12-07
+
+- **Como:** pipeline em modo board na branch `feat/backlog-sync-audit`; arquivada com `git mv` em
+  [`docs/features/backlog-sync-audit/spec.md`](../../docs/features/backlog-sync-audit/spec.md). PR ainda não aberta.
+- **Corte, 6 de 6, conferido no emulador e nos testes (`test/report.md`):**
+  - Detecção no sync: toast e aviso com a spec suspeita e o card que ela bloqueia (singular e plural).
+  - Auditoria disparada do aviso, com executor falso: fila, rodando, PR aberta, relatório.
+  - Uma por board: segundo disparo responde 409 `BACKLOG_AUDIT_ALREADY_ACTIVE`; merge da PR libera a trava.
+  - Papéis: `trigger` dispara, `prioritize` vê o aviso; `qa-reader` recebe 403.
+  - Caso da auditoria no `/spec` do repositório e do kit; kit antigo recusa com `BACKLOG_AUDIT_KIT_OUTDATED`.
+  - Sem runner, o sync segue e o botão fica desabilitado com o motivo.
+- **Placar do `/test`:** 18 critérios, 16 ✅, 0 ❌, 2 🔒. `pnpm test` do root: 14 de 14 tarefas.
+- **🔒:** execução real (worktree, push, `claude -p`, PR no GitHub, arquivamento idempotente) pede runner, Claude e
+  GitHub reais.
+- **Aberto:** título do aviso cortado no plural a 390 px (`line-clamp-1` do `AlertTitle`); push restrito à branch da
+  auditoria só vale no modo `acceptEdits`; o kit não distribui a skill `spec-audit`.
+- **Deriva:** a spec previa o disparo "com suspeitas (ou a pedido)"; a ação existe só no aviso de suspeitas, por
+  resposta dada no board em 2026-12-07. Registrada, sem mudança na spec.
+
 ### `cycle-controls` — 2026-12-07
 
 - **Como:** pipeline em modo board na branch `feat/cycle-controls`, sem PR ainda. Fechada pelo `/test` e arquivada com

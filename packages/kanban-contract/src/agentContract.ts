@@ -40,7 +40,7 @@ export const DECISION_RULES = [
 export type DecisionRule = (typeof DECISION_RULES)[number];
 const ATTACHMENT_ID = /^[0-9a-f-]{36}$/;
 
-// In a discovery run, `cardId` carries the id given to `--board`: the discovery, not a card.
+// In a discovery or audit run, `cardId` carries the id given to `--board`: the discovery or the audit, not a card.
 const cardRef = { cardId: z.string().min(1) };
 const stageRef = { ...cardRef, stage: z.string().min(1) };
 

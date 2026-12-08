@@ -1,7 +1,7 @@
 ---
 id: backlog-sync-audit
 title: Sincronizar o backlog com auditoria das specs entregues
-status: proposed
+status: done
 value: médio
 effort: G
 audience: time
@@ -9,8 +9,8 @@ phase: 3
 area: [packages/kanban-contract, packages/sdk, apps/api, apps/runner, apps/app, packages/internationalization, kit]
 depends_on: []
 contends_on: ["apps/api/app/(routes)/boards/[id]/cards/sync/route.ts", "apps/api/(shared)/lib/card-sync.ts", .claude/commands/spec.md]
-feature: null
-updated: 2026-12-04
+feature: backlog-sync-audit
+updated: 2026-12-07
 ---
 
 # Sincronizar o backlog com auditoria das specs entregues
@@ -18,8 +18,8 @@ updated: 2026-12-04
 > **Resumo**
 > - **O quê:** o "Sincronizar backlog" passa a avisar quais specs parecem entregues e não foram arquivadas, e a oferecer uma auditoria (`/spec --sync` no modo board) que roda num runner, arquiva o que foi entregue numa branch própria e devolve uma PR aberta pelo board.
 > - **Por quê:** o board resolve `depends_on` pelo status da spec no repositório. Uma spec entregue e mergeada sem fechamento continua `in-progress` e bloqueia quem depende dela até alguém rodar `/spec --sync` à mão.
-> - **Status:** `proposed` · valor médio · esforço G · time
-> - **Próximo passo:** aguardando triagem e as respostas das perguntas em aberto
+> - **Status:** `done` · valor médio · esforço G · time
+> - **Próximo passo:** entregue; arquivada em `docs/features/backlog-sync-audit/spec.md`
 
 ## Problema
 
@@ -65,7 +65,7 @@ falta de arquivamento é justamente uma trava.
   `packages/internationalization/translations/apps/app/pages/common/boards.ts:191` — o botão
   "Sincronizar backlog" e o resumo "criados, atualizados, órfãos".
 - `kit/apply.mjs:53` — `insertSection` não faz nada quando a seção de modo board já existe. Repositório importado antes
-  de uma mudança no kit não recebe a mudança sem reaplicar à mão. A [`kit-updates`](../../docs/features/kit-updates/spec.md) trata disso.
+  de uma mudança no kit não recebe a mudança sem reaplicar à mão. A [`kit-updates`](../kit-updates/spec.md) trata disso.
 - **Lacuna:** o board não detecta spec entregue e não arquivada, e não tem execução sem card que grave no repositório
   e termine numa PR.
 
@@ -80,8 +80,8 @@ falta de arquivamento é justamente uma trava.
   issue única lista o que está pendente e o que foi fechado, e um bot abre a PR de cada item. É a referência para "o
   board aponta o que está desatualizado e a correção chega como PR", não para o procedimento. Uma referência só; não
   há levantamento de prevalência.
-- [`docs/board/ROADMAP.md`](../../docs/board/ROADMAP.md) (G4) e
-  [`docs/board/ARCHITECTURE.md`](../../docs/board/ARCHITECTURE.md) (descoberta, uma por vez por board).
+- [`docs/board/ROADMAP.md`](../../board/ROADMAP.md) (G4) e
+  [`docs/board/ARCHITECTURE.md`](../../board/ARCHITECTURE.md) (descoberta, uma por vez por board).
 
 ## Proposta — corte de MVP
 
@@ -105,15 +105,15 @@ falta de arquivamento é justamente uma trava.
 ### Fora do corte
 
 - **Auditoria na nuvem.** A descoberta também não tem caminho de nuvem hoje; a escolha do executor por disparo é da
-  [`stage-executor-choice`](../../docs/features/stage-executor-choice/spec.md). Entra quando ela entrar.
+  [`stage-executor-choice`](../stage-executor-choice/spec.md). Entra quando ela entrar.
 - **Merge automático da PR da auditoria.** O merge continua manual, pela regra de `DECISIONS.md`.
 - **Sincronizar os cards de novo quando a PR da auditoria for mergeada.** Seria o fecho natural, mas o webhook de
   merge hoje só sabe de PR de card. Até lá, um clique em "Sincronizar backlog" depois do merge resolve.
 - **Liberar a dependência pelo estado do card** (card em Concluído conta como entregue, sem esperar o arquivamento).
   É barato, mas faz o board divergir do repositório, que é a fonte do backlog. Fica como pergunta.
-- **Atualizar o kit dos repositórios já importados.** É escopo da [`kit-updates`](../../docs/features/kit-updates/spec.md). Até ela existir,
+- **Atualizar o kit dos repositórios já importados.** É escopo da [`kit-updates`](../kit-updates/spec.md). Até ela existir,
   quem importou antes precisa reaplicar o kit para ter o fechamento no `/test` e a auditoria no `/spec`.
-- **Auditoria agendada.** Pode virar um passo da [`cycle-schedule`](cycle-schedule.md) depois.
+- **Auditoria agendada.** Pode virar um passo da [`cycle-schedule`](../../../specs/features/cycle-schedule.md) depois.
 
 ## Impacto por camada
 

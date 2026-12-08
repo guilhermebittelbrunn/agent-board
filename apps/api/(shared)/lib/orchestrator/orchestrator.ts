@@ -21,6 +21,7 @@ import {
 import type { BoardDTO } from "@repo/sdk/src/types";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import { logEvent } from "@repo/shared/utils/helpers/log";
+import { openAuditPullRequest } from "@/(shared)/lib/backlog-audit/backlog-audit-pull-request";
 import {
     notifyDiscoveryFinished,
     notifyStageResult,
@@ -40,7 +41,10 @@ import type { RunRecord } from "@/(shared)/mappers/run.mapper";
 import { cardRepository } from "@/(shared)/repositories/card.repository";
 import { cardEventRepository } from "@/(shared)/repositories/card-event.repository";
 import { discoveryRepository } from "@/(shared)/repositories/discovery.repository";
-import { runRepository } from "@/(shared)/repositories/run.repository";
+import {
+    type BacklogAuditRunResult,
+    runRepository,
+} from "@/(shared)/repositories/run.repository";
 import { onCycleItemSettled } from "./cycle";
 import {
     deadlineFor,
@@ -57,7 +61,11 @@ import {
     executorsForRuns,
     ownersWaitingForSlot,
 } from "./executor-choice";
-import { FAKE_DISCOVERY_PROPOSALS, isFakeDiscoveryDue } from "./fake-discovery";
+import {
+    FAKE_AUDIT_REPORT,
+    FAKE_DISCOVERY_PROPOSALS,
+    isFakeDiscoveryDue,
+} from "./fake-discovery";
 import { stageRetryText, usageLimitWaitText } from "./retry-events";
 
 export type Board = Pick<
@@ -315,7 +323,48 @@ export async function completeDiscoveryRun(input: {
     return { ignored: false };
 }
 
-/** Closes a run that ended without the agent saying so, whether it belongs to a card or a discovery. */
+/**
+ * Closes an audit run and its audit. A successful run opens the pull request first, so the run
+ * stays live (and a repeated result adopts the same pull request) if the board stops in between.
+ * There is no card to move and no retry.
+ */
+export async function completeBacklogAuditRun(input: {
+    board: Board;
+    runId: string;
+    outcome: StageOutcome;
+    endReason: RunEndReason;
+    summary: string | null;
+    now?: Date;
+}): Promise<{ ignored: boolean }> {
+    const now = input.now ?? new Date();
+    const run = await runRepository.findById(input.runId);
+    if (run === null || !run.active || run.auditId === null) {
+        return { ignored: true };
+    }
+    const result: BacklogAuditRunResult =
+        input.outcome === "success"
+            ? await openAuditPullRequest(input.board, run, input.summary, now)
+            : { status: "failed", pullRequest: null, pullRequestError: null };
+    const finished = await runRepository.finishBacklogAudit({
+        runId: input.runId,
+        close: {
+            status: "finished",
+            outcome: input.outcome,
+            endReason: input.endReason,
+            stoppedBy: null,
+        },
+        summary: input.summary,
+        result,
+        now,
+    });
+    if (finished.ignored) {
+        return { ignored: true };
+    }
+    await pumpBoard(input.board, now);
+    return { ignored: false };
+}
+
+/** Closes a run that ended without the agent saying so, whether it belongs to a card, a discovery or an audit. */
 export function endRun(input: {
     board: Board;
     run: Pick<RunRecord, "id" | "kind">;
@@ -324,16 +373,27 @@ export function endRun(input: {
     now: Date;
 }): Promise<{ ignored: boolean }> {
     const { board, run, outcome, endReason, now } = input;
-    return run.kind === "discovery"
-        ? completeDiscoveryRun({
-              board,
-              runId: run.id,
-              outcome,
-              endReason,
-              summary: null,
-              now,
-          })
-        : completeRun({ board, runId: run.id, outcome, endReason, now });
+    if (run.kind === "discovery") {
+        return completeDiscoveryRun({
+            board,
+            runId: run.id,
+            outcome,
+            endReason,
+            summary: null,
+            now,
+        });
+    }
+    if (run.kind === "audit") {
+        return completeBacklogAuditRun({
+            board,
+            runId: run.id,
+            outcome,
+            endReason,
+            summary: null,
+            now,
+        });
+    }
+    return completeRun({ board, runId: run.id, outcome, endReason, now });
 }
 
 /**
@@ -748,6 +808,30 @@ async function collectFakeDiscoveries(
     }
 }
 
+/**
+ * The test executor's audit: after the usual delay it ends with a fixed report, which opens the
+ * audit's pull request through the same path as the agent's `complete_stage`.
+ */
+async function collectFakeAudits(
+    board: Board,
+    runs: RunRecord[],
+    now: Date
+): Promise<void> {
+    for (const run of runs) {
+        if (!isFakeDiscoveryDue(run.startedAt, now)) {
+            continue;
+        }
+        await completeBacklogAuditRun({
+            board,
+            runId: run.id,
+            outcome: "success",
+            endReason: "agent",
+            summary: FAKE_AUDIT_REPORT,
+            now,
+        });
+    }
+}
+
 /** A board counted with no live run costs no query; a count off from the runs is written back. */
 async function liveRunsOf(
     board: Board,
@@ -836,6 +920,17 @@ export async function tick(
                 run.status === "running" &&
                 run.executor === "fake" &&
                 run.kind === "discovery" &&
+                !expiredIds.has(run.id)
+        ),
+        now
+    );
+    await collectFakeAudits(
+        board,
+        runs.filter(
+            (run) =>
+                run.status === "running" &&
+                run.executor === "fake" &&
+                run.kind === "audit" &&
                 !expiredIds.has(run.id)
         ),
         now

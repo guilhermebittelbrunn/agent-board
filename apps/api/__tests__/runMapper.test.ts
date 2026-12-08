@@ -18,6 +18,7 @@ const config = parseBoardConfig(SAMPLE_BOARD_CONFIGS.valid).data;
 const NEW_RUN = {
     kind: "card" as const,
     discoveryId: null,
+    auditId: null,
     boardId: "b1",
     cardId: "b1__search-cards",
     slug: "search-cards",
@@ -213,6 +214,7 @@ describe("runMapper", () => {
         expect(runMapper.toDTO({ id: "r1", ...old })).toMatchObject({
             kind: "card",
             discoveryId: null,
+            auditId: null,
         });
     });
 

@@ -22,8 +22,14 @@ import {
     uploadScript,
     withRunBin,
 } from "../src/session.ts";
-import { discoveryJobFixture, jobFixture, SECRET } from "./fixtures.ts";
+import {
+    auditJobFixture,
+    discoveryJobFixture,
+    jobFixture,
+    SECRET,
+} from "./fixtures.ts";
 
+const UPLOAD_GH_OR_WEB = /upload|gh |Web/;
 const SKIP_FLAG = "--dangerously-skip-permissions";
 const SETTINGS = "/r/settings.json";
 const HOME = "/home/me/.agent-board-runner";
@@ -654,6 +660,50 @@ describe("discovery session", () => {
         );
         expect(isSafeJob(discoveryJobFixture({ kind: "other" as never }))).toBe(
             false
+        );
+    });
+});
+
+describe("audit session", () => {
+    const job = auditJobFixture();
+    const BRANCH = "specs/backlog-audit-2026-12-07-a1";
+
+    it("prompts for the whole backlog, with the audit as the board target", () => {
+        expect(buildPrompt(job)).toBe("/spec --sync --board a1");
+    });
+
+    it("lets it commit and push only its own branch, with no web, upload or gh", () => {
+        const tools = boardModeTools(job);
+
+        expect(tools).toEqual(
+            expect.arrayContaining([
+                "mcp__kanban",
+                "Bash(git add:*)",
+                "Bash(git mv:*)",
+                "Bash(git commit:*)",
+                "Bash(git push)",
+                `Bash(git push origin ${BRANCH})`,
+                `Bash(git push -u origin ${BRANCH})`,
+                "Bash(git merge --no-edit origin/main)",
+            ])
+        );
+        expect(tools).not.toContain("Bash(git push:*)");
+        expect(tools.some((tool) => UPLOAD_GH_OR_WEB.test(tool))).toBe(false);
+    });
+
+    it("denies the web but not commit or push", () => {
+        expect(deniedTools(job, HOME)).toEqual([
+            ...READ_DENIALS,
+            "WebSearch",
+            "WebFetch",
+        ]);
+    });
+
+    it("accepts an empty slug and sends the hook the audit kind", () => {
+        expect(isSafeJob(job)).toBe(true);
+        expect(isSafeJob(auditJobFixture({ slug: "x" }))).toBe(false);
+        expect(protectedBranchHookConfig(job, "http://x", null).kind).toBe(
+            "audit"
         );
     });
 });

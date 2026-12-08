@@ -3,6 +3,7 @@ export * from "./agentContract";
 export * from "./agentResults";
 export * from "./artifactImage";
 export * from "./backlogApproval";
+export * from "./backlogAudit";
 export * from "./boardActivity";
 export * from "./boardConfig";
 export * from "./boardConfigDiff";
