@@ -232,6 +232,25 @@ class CardRepository extends BaseRepository<CardRecord> {
         return { live, removedSlugs };
     }
 
+    /** Cards in Done moved since `since`, newest first, up to `limit`; needs the composite index on `boardId`, `lane` and `movedAt`. Deleted ones are for the caller to drop. */
+    async listDoneSince(
+        boardId: string,
+        since: Date,
+        limit: number
+    ): Promise<CardRecord[]> {
+        const snapshot = await this.db
+            .collection(this.table)
+            .where("boardId", "==", boardId)
+            .where("lane", "==", "done")
+            .where("movedAt", ">=", since)
+            .orderBy("movedAt", "desc")
+            .limit(limit)
+            .get();
+        return snapshot.docs.map((docSnap) =>
+            this.toDTO(docSnap.id, docSnap.data() as Record<string, unknown>)
+        );
+    }
+
     async findBySlug(
         boardId: string,
         slug: string

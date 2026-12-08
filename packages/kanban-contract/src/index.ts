@@ -17,6 +17,7 @@ export * from "./discovery";
 export * from "./dispatchPause";
 export * from "./executorChoice";
 export * from "./firestoreQuota";
+export * from "./flowMetrics";
 export * from "./flowSettings";
 export * from "./identity";
 export * from "./kit";

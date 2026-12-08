@@ -258,6 +258,24 @@ class RunRepository extends BaseRepository<RunRecord> {
         );
     }
 
+    /** Ordered by `finishedAt`, which needs the composite index on `boardId` + `finishedAt`; live runs have none and stay out. */
+    async listFinishedSince(
+        boardId: string,
+        since: Date,
+        limit: number
+    ): Promise<RunRecord[]> {
+        const snapshot = await this.db
+            .collection(this.table)
+            .where("boardId", "==", boardId)
+            .where("finishedAt", ">=", since)
+            .orderBy("finishedAt", "desc")
+            .limit(limit)
+            .get();
+        return snapshot.docs.map((docSnap) =>
+            this.toDTO(docSnap.id, docSnap.data() as Record<string, unknown>)
+        );
+    }
+
     /** Equality on `cardId` only, so no composite index; a card holds a few dozen runs. */
     async listByCard(cardId: string): Promise<RunRecord[]> {
         const snapshot = await this.db

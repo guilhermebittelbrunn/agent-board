@@ -797,6 +797,20 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
 - **Deriva:** no emulador o plano do Novo ciclo mostra "Nuvem" e o ciclo grava Automático (sem tarefa real); em produção
   as duas leituras coincidem.
 
+### `flow-metrics` — 2026-12-07
+
+- **Como:** pipeline em modo board na branch `feat/flow-metrics`, ainda sem PR. Arquivada com `git mv` em
+  [`docs/features/flow-metrics/spec.md`](../../docs/features/flow-metrics/spec.md).
+- **Corte:** página Números por board (`boards/[id]/metrics`) com período de 7 ou 30 dias e papel `view`; chegada a
+  Aguardando PR, concluídas, intervenções e dias sem intervenção, respostas e aprovações à parte, falhas por etapa e
+  motivo, novas tentativas e tempo médio das runs bem-sucedidas. Cálculo em `@repo/kanban-contract`
+  (`src/flowMetrics.ts`), rota `GET /boards/:id/metrics` e três índices compostos em `firestore.indexes.json`.
+- **`/test`:** aprovado, sem defeito de código. 17 de 18 critérios ✅ e 1 🔒; kanban-contract 555 testes, api 2058 mais
+  193 no emulador (4 novos), app 1525. Interface conferida em claro, escuro e 390 px, com viewer e não membro. 🔒
+  estados carregando, vazio e erro na tela, aviso de teto de leitura, board sem etapa de PR e os índices em produção.
+- **Deriva:** nenhuma no corte. Mover direto da PR para Concluído não existe na interface, então "movimentos" dessa
+  transição só tem prova no unit.
+
 ### `kit-updates` — 2026-12-05
 
 - **Como:** pipeline em modo board na branch `feat/kit-updates`, fechado antes da PR com o `/spec --sync kit-updates` e

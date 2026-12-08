@@ -74,6 +74,19 @@ export function isRetryableFailure(
     return outcome === "failed" && RETRYABLE_END_REASONS.has(endReason);
 }
 
+/** From the runner picking the run up (or its start, when no runner did) to its end. */
+export function runDurationMs(run: {
+    claimedAt: string | null;
+    startedAt: string | null;
+    finishedAt: string | null;
+}): number | null {
+    const start = run.claimedAt ?? run.startedAt;
+    if (start === null || run.finishedAt === null) {
+        return null;
+    }
+    return Math.max(0, Date.parse(run.finishedAt) - Date.parse(start));
+}
+
 const FIVE_MINUTES_MS = 300_000;
 const ONE_HOUR_MS = 3_600_000;
 const EIGHT_DAYS_MS = 691_200_000;

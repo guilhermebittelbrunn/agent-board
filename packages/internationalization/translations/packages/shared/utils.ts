@@ -237,6 +237,8 @@ export const sharedUtilsTranslations = {
                 "A navegação expirou. Recarregue a lista.",
             PAGINATION_INDEX_MISSING:
                 "A listagem está indisponível no momento. Tente de novo em instantes.",
+            FLOW_METRICS_INDEX_MISSING:
+                "Os números estão indisponíveis no momento. Tente de novo em instantes.",
             NOTIFICATION_NOT_FOUND: "Notificação não encontrada.",
             NOTIFICATIONS_INDEX_MISSING:
                 "As notificações estão indisponíveis no momento. Tente de novo em instantes.",

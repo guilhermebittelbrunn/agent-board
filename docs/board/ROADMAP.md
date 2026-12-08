@@ -88,7 +88,7 @@ mostra custo; o consumo dessas três, medido no uso da conta do Claude, é o que
 |------|---------|
 | [`spec-discovery`](../features/spec-discovery/spec.md) | Propostas de spec com evidência, triadas no board |
 | [`cycle-schedule`](../../specs/features/cycle-schedule.md) | O ciclo começa sozinho em horário definido (substitui `schedules-and-budgets`, que saiu com custos e orçamento) |
-| [`flow-metrics`](../../specs/features/flow-metrics.md) | Números do fluxo por período, para registrar a prova de cada gate |
+| [`flow-metrics`](../features/flow-metrics/spec.md) | Números do fluxo por período, para registrar a prova de cada gate |
 | [`clickup-import`](../../specs/features/clickup-import.md) *(rejeitada)* | Tarefas do ClickUp como cards; rejeitada em 2026-12-04 |
 
 **G4:** uma semana em que o backlog anda sem você arrastar card. Perguntas no card continuam valendo: o
