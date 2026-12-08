@@ -5,7 +5,7 @@ task: -
 spec: sequential-flow
 branch: feat/sequential-flow
 epic: -
-updated: 2026-12-08 11:24
+updated: 2026-12-08 11:32
 ---
 
 # Pipeline: Fluxo em ordem, sem pular etapa
@@ -14,7 +14,7 @@ updated: 2026-12-08 11:24
 |---------|---------|------------------|-----------------|------------------|
 | analyze | done    | 2026-12-08 10:05 | analyze/plan.md | `flow.order` (`sequential` por padrão) no `board.yml`, regra pura `stageOrderRefusal` no contrato, `CARD_STAGE_OUT_OF_ORDER` (409) nas entradas de pessoa (`runs` e `move`), colunas apagadas com o motivo durante o arraste e menu "Mover" só com destinos válidos; descarte, ciclo e gatilhos de PR fora da regra |
 | develop | done    | 2026-12-08 11:24 | develop/handoff.md | `flow.order` e `stageOrderRefusal` no contrato, 409 `CARD_STAGE_OUT_OF_ORDER` em `runs` e `move`, coluna apagada com motivo e menu só com destinos válidos; typecheck, `pnpm check` e testes verdes |
-| review  | pending | -                | -               | -                |
+| review  | done    | 2026-12-08 11:32 | review/review.md | Sem bloqueante; copy de `CARD_STAGE_OUT_OF_ORDER` corrigida para todos os casos e motivo da coluna bloqueada truncado; gates estáticos limpos |
 | test    | pending | -                | -               | -                |
 | observe | pending | -                | -               | - (opcional)     |
 
