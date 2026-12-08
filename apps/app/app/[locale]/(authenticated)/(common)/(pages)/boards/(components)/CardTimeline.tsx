@@ -49,6 +49,8 @@ function groupTitle(
             return timelineCopy.groups.tasks;
         case "done":
             return timelineCopy.groups.done;
+        case "discarded":
+            return timelineCopy.groups.discarded;
         case "removed": {
             const removed = fillMessage(timelineCopy.groups.removedStage, {
                 key: label.stageKey,

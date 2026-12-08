@@ -61,6 +61,7 @@ const card = (slug: string, overrides: Partial<CardDTO> = {}): CardDTO => ({
     pullRequestError: null,
     pullRequestSyncedAt: null,
     doneBySync: false,
+    discard: null,
     cycleId: null,
     reworkLoops: 0,
     retries: 0,
@@ -196,6 +197,7 @@ describe("BoardListView", () => {
             "Análise",
             "Executando",
             "Concluído",
+            "Descartados",
         ]);
     });
 

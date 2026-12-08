@@ -9,6 +9,7 @@ export type FakeOutcome =
     | "needs_input"
     | "needs_rework"
     | "failed"
+    | "discarded"
     | "silent";
 
 // Runs the script directly instead of `pnpm --filter api fake-executor`, whose

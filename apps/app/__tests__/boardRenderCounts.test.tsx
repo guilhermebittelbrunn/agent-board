@@ -138,6 +138,7 @@ const card = (slug: string, overrides: Partial<CardDTO>): CardDTO => ({
     pullRequestError: null,
     pullRequestSyncedAt: null,
     doneBySync: false,
+    discard: null,
     cycleId: null,
     reworkLoops: 0,
     retries: 0,
@@ -262,10 +263,10 @@ beforeEach(resetCounts);
 afterEach(cleanup);
 
 describe("board render counts while dragging", () => {
-    it("draws the fixture board: 6 columns, 10 cards in each", () => {
+    it("draws the fixture board: 6 columns and an empty Discarded one, 10 cards in each", () => {
         const { columnCount } = draw();
 
-        expect(columnCount).toBe(PLACEMENTS.length);
+        expect(columnCount).toBe(PLACEMENTS.length + 1);
         expect(counts.columns.size).toBe(PLACEMENTS.length);
         // The Not ready column draws its own list, not BoardCardItem.
         expect(counts.cards.size).toBe(

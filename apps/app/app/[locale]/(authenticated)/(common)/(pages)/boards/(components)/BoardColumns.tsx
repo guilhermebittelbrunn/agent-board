@@ -18,14 +18,20 @@ import {
 import { BoardCardItem } from "./BoardCardItem";
 import { BoardColumn } from "./BoardColumn";
 import type { BoardsDictionary } from "./boardConfigIssueMessage";
-import { CardMoveMenu, type MoveDestination } from "./CardMoveMenu";
+import {
+    CardMoveMenu,
+    cardMenuAccess,
+    type MoveDestination,
+} from "./CardMoveMenu";
 import type { CardCycleLink } from "./cardCycleMark";
 import { columnColorOf } from "./columnColor";
+import { DiscardedColumn } from "./DiscardedColumn";
 import { emptyHintOf } from "./emptyHintOf";
 import {
     type BoardScreenColumn,
     type GroupedColumn,
     isCardInColumn,
+    isDiscardedColumn,
     isNotReadyColumn,
     moveTargetOf,
     reorderedSlugs,
@@ -52,6 +58,9 @@ type BoardColumnsProps = {
     /** The cycle link drawn on each card that a cycle runs or queues. */
     cycleLinkOf?: (card: CardDTO) => CardCycleLink | null;
     notReady: NotReadyActions;
+    /** Open the discard and reopen dialogs; absent for who cannot trigger. */
+    onDiscard?: (card: CardDTO) => void;
+    onReopen?: (card: CardDTO) => void;
 };
 
 const DRAG_TYPE = "text/plain";
@@ -87,6 +96,8 @@ type ColumnCardProps = {
     onDropOnCard: (column: BoardScreenColumn, index: number) => void;
     onMoveCard: (card: CardDTO, destination: MoveDestination) => void;
     onReorderCard: (card: CardDTO, columnId: string, index: number) => void;
+    onDiscard?: (card: CardDTO) => void;
+    onReopen?: (card: CardDTO) => void;
 };
 
 function ColumnCard({
@@ -106,6 +117,8 @@ function ColumnCard({
     onDropOnCard,
     onMoveCard,
     onReorderCard,
+    onDiscard,
+    onReopen,
 }: ColumnCardProps) {
     const isDragging = useBoardDragStore(
         (state) => state.dragging?.id === card.id
@@ -116,18 +129,23 @@ function ColumnCard({
             state.arrived.columnId === column.id
     );
     const isTasks = column.lane === "tasks";
-    const isRunning = card.activeRunId !== null;
-    const canMove = canPrioritize && !isRunning && card.lane !== "drafts";
-    const menu = canMove ? (
+    const { canMove, hasMenu } = cardMenuAccess(
+        card,
+        canPrioritize,
+        !!onDiscard
+    );
+    const menu = hasMenu ? (
         <span className="contents" data-card-menu={card.id}>
             <CardMoveMenu
                 boardsDictionary={boardsDictionary}
                 canTrigger={canTrigger}
                 card={card}
-                columns={screenColumns}
+                columns={canMove ? screenColumns : []}
+                onDiscard={onDiscard && (() => onDiscard(card))}
                 onMove={(destination) => onMoveCard(card, destination)}
+                onReopen={onReopen && (() => onReopen(card))}
                 onReorder={(target) => onReorderCard(card, column.id, target)}
-                queue={isTasks ? { index, size: columnSize } : null}
+                queue={isTasks && canMove ? { index, size: columnSize } : null}
             />
         </span>
     ) : null;
@@ -200,6 +218,8 @@ export function BoardColumns({
     onNewDraft,
     cycleLinkOf,
     notReady,
+    onDiscard,
+    onReopen,
 }: BoardColumnsProps) {
     const { start, over, leave, arrive, end, reset } = useBoardDragStore(
         useShallow((state) => ({
@@ -308,8 +328,11 @@ export function BoardColumns({
         >
             {columns.map(({ cards }, columnIndex) => {
                 const column = screenColumns[columnIndex];
+                const ColumnShell = isDiscardedColumn(column)
+                    ? DiscardedColumn
+                    : BoardColumn;
                 return (
-                    <BoardColumn
+                    <ColumnShell
                         boardsDictionary={boardsDictionary}
                         color={columnColorOf(column.id, columnColors)}
                         column={column}
@@ -365,16 +388,18 @@ export function BoardColumns({
                                     index={index}
                                     key={card.id}
                                     onCardDragStart={onCardDragStart}
+                                    onDiscard={onDiscard}
                                     onDragEnd={end}
                                     onDropOnCard={dropOn}
                                     onMoveCard={onMoveCard}
+                                    onReopen={onReopen}
                                     onReorderCard={onReorderCard}
                                     renderRunControls={renderRunControls}
                                     screenColumns={screenColumns}
                                 />
                             ))
                         )}
-                    </BoardColumn>
+                    </ColumnShell>
                 );
             })}
         </div>
