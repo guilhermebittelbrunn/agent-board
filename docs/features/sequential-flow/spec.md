@@ -1,7 +1,7 @@
 ---
 id: sequential-flow
 title: Fluxo em ordem, sem pular etapa
-status: in-progress
+status: done
 value: alto
 effort: M
 audience: time
@@ -46,8 +46,8 @@ trabalho.
 
 ## Referências
 
-- Colunas e gatilhos em [`docs/board/ARCHITECTURE.md`](../../docs/board/ARCHITECTURE.md) e
-  [`docs/board/DECISIONS.md`](../../docs/board/DECISIONS.md).
+- Colunas e gatilhos em [`docs/board/ARCHITECTURE.md`](../../board/ARCHITECTURE.md) e
+  [`docs/board/DECISIONS.md`](../../board/DECISIONS.md).
 
 ## Proposta — corte de MVP
 
@@ -109,3 +109,22 @@ trabalho.
 - Padrão `sequential` para todo board, inclusive este? — **recomendação:** sim. Este repositório também segue
   analyze → develop → review → test, e quem precisa do contrário declara `free`.
 - Voltar para uma etapa anterior continua livre? — **recomendação:** sim; é o caminho para refazer.
+
+## Entrega
+
+Entregue na branch `feat/sequential-flow`, sem PR ainda. Corte de MVP, 7 de 7, conferido no código e no `/test`
+(`test/report.md`):
+
+- Regra pura `stageOrderRefusal` em `packages/kanban-contract/src/cardFlow.ts:90`, usada pela API e pelo app.
+- `flow.order: sequential | free` no schema do `board.yml` (`packages/kanban-contract/src/boardConfig.ts:59`), padrão
+  `sequential`.
+- `CARD_STAGE_OUT_OF_ORDER` (409) em `decideTrigger` (`apps/api/(shared)/lib/orchestrator/decide.ts:111`) e em
+  `decideCardMove` (`apps/api/(shared)/lib/card-move.ts:59`).
+- Coluna apagada durante o arraste, com o motivo no tooltip (`BoardColumns.tsx`, `moveRefusal.ts`); o menu "Mover"
+  lista só os destinos válidos (`CardMoveMenu.tsx:114`).
+- Ciclo, gatilhos de PR e descarte ficam fora da regra.
+- `kit/.kanban/board.yml` documenta o `flow.order`.
+
+Placar do `/test`: 15 critérios, 0 ❌, 4 com ressalva 🔒 (cursor "não permitido", nome de etapa longo real, rota
+`discard` com `discard.via`, `flow.order: free` pelo app). Ficam abertos o `pnpm e2e` e o `pnpm test` da raiz com a
+porta 8080 livre.

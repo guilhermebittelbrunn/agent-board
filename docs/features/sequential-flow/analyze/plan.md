@@ -1,6 +1,6 @@
 # Plano: fluxo em ordem, sem pular etapa
 
-> Spec: [`specs/features/sequential-flow.md`](../../../../specs/features/sequential-flow.md) (aprovada no board).
+> Spec: [`sequential-flow`](../spec.md) (aprovada no board).
 > Depende de [`card-discard`](../../card-discard/spec.md), já entregue.
 > Branch: `feat/sequential-flow`.
 
