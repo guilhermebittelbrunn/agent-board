@@ -23,14 +23,21 @@ export type AgentDiscardRefusal = {
 
 /**
  * What the board refuses when an agent ends its stage as discarded: boards that did not opt in,
- * spec drafts, and a card holding an open pull request outside the record stage.
+ * spec drafts, and a card holding an open pull request outside the record stage. The record
+ * stage of a discard already under way may report `discarded`: it counts as its success.
  */
 export function agentDiscardRefusal(input: {
     board: Pick<Board, "config">;
     run: Pick<RunRecord, "stageKey">;
-    card: Pick<CardRecord, "pullRequest">;
+    card: Pick<CardRecord, "pullRequest" | "discard">;
 }): AgentDiscardRefusal | null {
     const { config } = input.board;
+    if (
+        input.card.discard?.pending === true &&
+        input.run.stageKey === config.discard.via
+    ) {
+        return null;
+    }
     if (!config.discard.byAgent || input.run.stageKey === SPEC_STAGE_KEY) {
         return {
             code: "AGENT_DISCARD_NOT_ALLOWED",
