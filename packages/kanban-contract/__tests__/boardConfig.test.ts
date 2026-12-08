@@ -450,3 +450,31 @@ describe("discard", () => {
         });
     });
 });
+
+describe("flow", () => {
+    it("defaults to sequential", () => {
+        expect(parseBoardConfig(minimalConfig).data?.flow).toEqual({
+            order: "sequential",
+        });
+    });
+
+    it("accepts free", () => {
+        const result = parseBoardConfig({
+            ...minimalConfig,
+            flow: { order: "free" },
+        });
+        expect(result.data?.flow.order).toBe("free");
+    });
+
+    it("rejects any other order as not_allowed", () => {
+        const input = { ...minimalConfig, flow: { order: "random" } };
+        const result = parseBoardConfig(input);
+        expect(result.success).toBe(false);
+        const issues = result.error
+            ? toBoardConfigIssues(result.error, input)
+            : [];
+        expect(issues).toContainEqual(
+            expect.objectContaining({ path: "flow.order", rule: "not_allowed" })
+        );
+    });
+});
