@@ -34,6 +34,9 @@ do merge de `feat/ui-ux-polish`, ou na mesma branch, em sequência ([lotes no `A
 | [`cycle-schedule`](features/cycle-schedule.md) | O ciclo começa sozinho à noite. Gate 4 | time | 3 | médio · P | `cycle-controls`; em produção, um relógio externo |
 | [`stage-executor-choice`](features/stage-executor-choice.md) | Quem dispara escolhe onde a etapa, o ciclo ou a descoberta roda: automático, runner local ou nuvem | time | 2 | médio · G | a tarefa direta 22 vem antes ou junto; falta aprovar |
 | [`backlog-sync-audit`](features/backlog-sync-audit.md) | "Sincronizar backlog" aponta spec entregue e não arquivada e oferece uma auditoria (`/spec --sync`) que volta como PR | time | 3 | médio · G | nada; falta aprovar e responder as perguntas da spec |
+| [`card-discard`](features/card-discard.md) | Coluna Descartados: o agente (se o `board.yml` permitir) ou a pessoa tira o card do fluxo com motivo, e "Reabrir" o traz de volta | time | 3 | alto · M | nada; falta aprovar. Pedida pelo idea-lab, que tem dez ideias reprovadas paradas em Triagem |
+| [`artifact-preview`](features/artifact-preview.md) | Ler o artefato da etapa (`triage.md`, `plan.md`, `review.md`) dentro do board, sem ir ao GitHub | time | 3 | alto · M | nada; falta aprovar |
+| [`sequential-flow`](features/sequential-flow.md) | O card só entra na primeira etapa e só avança depois de a atual passar; `flow.order: free` mantém o comportamento de hoje | time | 3 | alto · M | nada; falta aprovar. Mexe nos mesmos arquivos da `card-discard`: em sequência, não em paralelo |
 
 ## Rejeitadas e substituídas
 
