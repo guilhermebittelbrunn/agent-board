@@ -8,6 +8,7 @@ import {
     type RunPerson,
     type RunStatus,
     type RunTrigger,
+    runDurationMs,
     STAGE_EXECUTOR_KINDS,
     STAGE_OUTCOMES,
     type StageConfig,
@@ -268,14 +269,6 @@ export function toRunDTO(run: RunRecord): RunDTO {
         finishedAt: run.finishedAt,
         sandboxed: run.sandboxed,
     };
-}
-
-function runDurationMs(run: RunRecord): number | null {
-    const start = run.claimedAt ?? run.startedAt;
-    if (start === null || run.finishedAt === null) {
-        return null;
-    }
-    return Math.max(0, Date.parse(run.finishedAt) - Date.parse(start));
 }
 
 export function toCardRunDTO(run: RunRecord, attempt: number): CardRunDTO {

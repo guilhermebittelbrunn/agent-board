@@ -1,3 +1,4 @@
+/** biome-ignore-all lint/style/noMagicNumbers: counts, durations and instants are the fixtures of these cases; naming each one would hide what the case proves. */
 import { describe, expect, it } from "vitest";
 import {
     type CardLastRun,
@@ -8,6 +9,7 @@ import {
     isRetryableFailure,
     LAST_RUN_SUMMARY_MAX,
     retryBackoffMs,
+    runDurationMs,
     runSummaryHeadline,
     truncateRunSummary,
     USAGE_LIMIT_MAX_WAIT_MS,
@@ -422,5 +424,55 @@ describe("cardTurn", () => {
 
     it("is nobody's turn on an idle card with nothing pending", () => {
         expect(cardTurn(turnCard())).toBe("none");
+    });
+});
+
+describe("runDurationMs", () => {
+    const at = (iso: string | null) => iso;
+    it("measures from the claim when the runner picked the run up", () => {
+        expect(
+            runDurationMs({
+                claimedAt: at("2026-11-26T10:00:10.000Z"),
+                startedAt: at("2026-11-26T10:00:00.000Z"),
+                finishedAt: at("2026-11-26T10:01:10.000Z"),
+            })
+        ).toBe(60_000);
+    });
+
+    it("falls back to the start without a runner", () => {
+        expect(
+            runDurationMs({
+                claimedAt: null,
+                startedAt: "2026-11-26T10:00:00.000Z",
+                finishedAt: "2026-11-26T10:00:05.000Z",
+            })
+        ).toBe(5000);
+    });
+
+    it("is null without a start or an end", () => {
+        expect(
+            runDurationMs({
+                claimedAt: null,
+                startedAt: null,
+                finishedAt: "2026-11-26T10:00:05.000Z",
+            })
+        ).toBeNull();
+        expect(
+            runDurationMs({
+                claimedAt: null,
+                startedAt: "2026-11-26T10:00:00.000Z",
+                finishedAt: null,
+            })
+        ).toBeNull();
+    });
+
+    it("never goes negative", () => {
+        expect(
+            runDurationMs({
+                claimedAt: "2026-11-26T10:00:10.000Z",
+                startedAt: null,
+                finishedAt: "2026-11-26T10:00:00.000Z",
+            })
+        ).toBe(0);
     });
 });

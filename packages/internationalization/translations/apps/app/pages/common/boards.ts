@@ -139,6 +139,7 @@ export const commonBoardsPageTranslations = {
             board: "Quadro",
             cycles: "Ciclos",
             discoveries: "Descobertas",
+            metrics: "Números",
             settings: "Configuração",
             credentials: "Minhas credenciais",
             mobileMenu: {
@@ -824,6 +825,64 @@ export const commonBoardsPageTranslations = {
                 },
                 confirm: "Descartar",
                 cancel: "Cancelar",
+            },
+        },
+        metrics: {
+            title: "Números",
+            description:
+                "O que passou pelo board no período: entregas, quantas vezes alguém precisou intervir, falhas e tempo de cada etapa.",
+            loadError: "Não foi possível carregar os números.",
+            period: { label: "Período", days7: "7 dias", days30: "30 dias" },
+            range: "De {from} a {to} · calculado às {time}",
+            truncated:
+                "O período tem mais registros do que a página lê de uma vez. Os números podem estar abaixo do real.",
+            empty: "Nada passou pelo board neste período.",
+            summary: {
+                label: "Resumo do período",
+                reachedPullRequest: "Chegaram a {column}",
+                reachedPullRequestFallback: "Chegaram à PR",
+                noPullRequestStage: "Este board não tem etapa de PR.",
+                noValue: "—",
+                done: "Concluídas",
+                interventions: "Intervenções",
+                daysWithoutIntervention: "Dias sem intervenção",
+                daysOf: "{count} de {total}",
+                todayIncluded: "Conta o dia de hoje até agora.",
+                answers: "Respostas a perguntas",
+                approvals: "Aprovações e descartes",
+            },
+            interventions: {
+                title: "Intervenções por tipo",
+                columns: { kind: "Tipo", count: "Quantidade" },
+                kind: {
+                    move: "Movimentos manuais",
+                    trigger: "Etapas disparadas à mão",
+                    rerun: "Rodar de novo",
+                    stop: "Paradas",
+                    cycle_start: "Ciclos iniciados à mão",
+                },
+            },
+            stages: {
+                title: "Por etapa",
+                columns: {
+                    stage: "Etapa",
+                    succeeded: "Com sucesso",
+                    failed: "Falhas",
+                    retries: "Novas tentativas que deram certo",
+                    averageDuration: "Tempo médio",
+                },
+                retriesValue: "{succeeded} de {total}",
+                noDuration: "Sem dado",
+                empty: "Nenhuma execução no período.",
+            },
+            failures: {
+                title: "Falhas por motivo",
+                columns: {
+                    stage: "Etapa",
+                    reason: "Motivo",
+                    count: "Quantidade",
+                },
+                empty: "Nenhuma falha no período.",
             },
         },
         cardDetail: {

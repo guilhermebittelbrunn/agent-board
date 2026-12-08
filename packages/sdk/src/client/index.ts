@@ -11,6 +11,7 @@ import BoardCycleActions from "../actions/boardCycle/action";
 import BoardDiscoveryActions from "../actions/boardDiscovery/action";
 import BoardDraftActions from "../actions/boardDraft/action";
 import BoardMemberActions from "../actions/boardMember/action";
+import BoardMetricsActions from "../actions/boardMetrics/action";
 import FileActions from "../actions/file/action";
 import NotificationActions from "../actions/notification/action";
 import PushSubscriptionActions from "../actions/pushSubscription/action";
@@ -28,6 +29,7 @@ export class Client extends BaseClient {
     boardDiscovery!: BoardDiscoveryActions;
     boardDraft!: BoardDraftActions;
     boardMember!: BoardMemberActions;
+    boardMetrics!: BoardMetricsActions;
     file!: FileActions;
     notification!: NotificationActions;
     account!: AccountActions;
@@ -47,6 +49,7 @@ export class Client extends BaseClient {
         this.boardDiscovery = new BoardDiscoveryActions(this);
         this.boardDraft = new BoardDraftActions(this);
         this.boardMember = new BoardMemberActions(this);
+        this.boardMetrics = new BoardMetricsActions(this);
         this.file = new FileActions(this);
         this.notification = new NotificationActions(this);
         this.runner = new RunnerActions(this);
