@@ -2,6 +2,7 @@ import type {
     BoardColumnColors,
     CardActiveRun,
     CardLastRun,
+    RequestedExecutor,
     RunEndReason,
     RunSessionEvent,
     RunStatus,
@@ -30,6 +31,8 @@ export type RunDTO = {
     cycleId: string | null;
     /** `null` while the run waits in the queue; set when an executor takes it. */
     executor: StageExecutorKind | null;
+    /** What the person who triggered asked for; `executor` says who ran it. */
+    requestedExecutor: RequestedExecutor;
     status: RunStatus;
     outcome: StageOutcome | null;
     endReason: RunEndReason | null;
@@ -41,7 +44,11 @@ export type RunDTO = {
     sandboxed: boolean | null;
 };
 
-export type TriggerStageRequest = { stageKey: string; feedback?: string };
+export type TriggerStageRequest = {
+    stageKey: string;
+    feedback?: string;
+    requestedExecutor?: RequestedExecutor;
+};
 export type TriggerStageResultDTO = { card: CardDTO; run: RunDTO };
 
 /** `wipLimit: null` runs every card of the stage at once. */
@@ -67,6 +74,7 @@ export type CardRunDTO = {
     /** 1 on the first run of a stage; each `retry` run adds one. */
     attempt: number;
     executor: StageExecutorKind | null;
+    requestedExecutor: RequestedExecutor;
     status: RunStatus;
     outcome: StageOutcome | null;
     endReason: RunEndReason | null;

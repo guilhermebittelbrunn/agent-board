@@ -591,6 +591,7 @@ describe("orchestrator against the Firestore emulator", () => {
                     until: "pull_request",
                     concurrency: 1,
                     onFailure: "skip",
+                    requestedExecutor: "auto",
                 },
             },
             by: OCTO,
@@ -666,6 +667,7 @@ describe("orchestrator against the Firestore emulator", () => {
             until: "testing" as const,
             concurrency: 1 as const,
             onFailure: "skip" as const,
+            requestedExecutor: "auto" as const,
         };
         const results = await Promise.all(
             ["queue-a", "queue-b"].map((slug) =>
@@ -726,6 +728,7 @@ describe("orchestrator against the Firestore emulator", () => {
             until: "pull_request" as const,
             concurrency: 1 as const,
             onFailure: "skip" as const,
+            requestedExecutor: "auto" as const,
         };
         const running = await createCycle({
             board,
@@ -818,6 +821,7 @@ describe("orchestrator against the Firestore emulator", () => {
                     until: "pull_request",
                     concurrency: 2,
                     onFailure: "stop",
+                    requestedExecutor: "auto",
                 },
             },
             by: OCTO,
@@ -831,6 +835,7 @@ describe("orchestrator against the Firestore emulator", () => {
                     until: "testing",
                     concurrency: 1,
                     onFailure: "skip",
+                    requestedExecutor: "auto",
                 },
             },
             by: OCTO,

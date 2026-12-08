@@ -25,8 +25,13 @@ vi.mock("@/(shared)/repositories/runner.repository", () => ({
     },
 }));
 
-const { chooseExecutorFor, executorsForRuns, resolveExecutorFor } =
-    await import("@/(shared)/lib/orchestrator/executor-choice");
+const {
+    chooseExecutorFor,
+    executorOptionsFor,
+    executorsForRuns,
+    ownersWaitingForSlot,
+    resolveExecutorFor,
+} = await import("@/(shared)/lib/orchestrator/executor-choice");
 
 const NOW = new Date("2026-11-27T05:00:00.000Z");
 const onlineRunner = {
@@ -60,7 +65,13 @@ const run = (
     kind,
     stageKey,
     triggeredBy: { userId, login: userId },
+    requestedExecutor: "auto" as "auto" | "local" | "cloud",
 });
+
+const asking = (
+    base: ReturnType<typeof run>,
+    requestedExecutor: "local" | "cloud"
+) => ({ ...base, requestedExecutor });
 
 const KEY_BYTES = 32;
 const KEY_FILL = 7;
@@ -226,7 +237,7 @@ describe("the cloud executor choice", () => {
         expect(listOwnedMock).toHaveBeenCalledWith("b1", "u2");
     });
 
-    it("never gives a discovery run the cloud", async () => {
+    it("gives a discovery run the cloud of the spec stage when no runner serves it", async () => {
         listByUserMock.mockResolvedValue([]);
         listOwnedMock.mockResolvedValue([cloudTask("spec")]);
 
@@ -237,11 +248,43 @@ describe("the cloud executor choice", () => {
             "b1"
         );
 
-        expect(choices.get("d")).toEqual({
+        expect(choices.get("d")).toEqual({ ok: true, executor: "cloud" });
+    });
+
+    it("reads the tasks of a person who asked for the cloud even with a runner online", async () => {
+        listByUserMock.mockResolvedValue([onlineRunner]);
+        listOwnedMock.mockResolvedValue([cloudTask("analyze")]);
+
+        const choices = await executorsForRuns(
+            [
+                asking(run("cloud", "analyze"), "cloud"),
+                run("auto", "analyze", "u1"),
+            ],
+            config,
+            NOW,
+            "b1"
+        );
+
+        expect(choices.get("cloud")).toEqual({ ok: true, executor: "cloud" });
+        expect(choices.get("auto")).toEqual({ ok: true, executor: "local" });
+        expect(listOwnedMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("never moves a run that asked for the runner to the cloud", async () => {
+        listByUserMock.mockResolvedValue([]);
+        listOwnedMock.mockResolvedValue([cloudTask("analyze")]);
+
+        const choices = await executorsForRuns(
+            [asking(run("local", "analyze"), "local")],
+            config,
+            NOW,
+            "b1"
+        );
+
+        expect(choices.get("local")).toEqual({
             ok: false,
-            refusal: "no_executor",
+            refusal: "choice_unavailable",
         });
-        expect(listOwnedMock).not.toHaveBeenCalled();
     });
 
     it("stays off, with no read, without the key or the public URL", async () => {
@@ -283,5 +326,86 @@ describe("the cloud executor choice", () => {
 
         expect(await resolveExecutorFor("u1", NOW, "b1")).toBe("cloud");
         expect(await resolveExecutorFor("u1", NOW)).toBeNull();
+    });
+});
+
+describe("chooseExecutorFor with a requested executor", () => {
+    const scope = { boardId: "b1", stageKey: "analyze" };
+
+    it("reads the tasks for the cloud even when a runner serves the stage", async () => {
+        listByUserMock.mockResolvedValue([onlineRunner]);
+        listOwnedMock.mockResolvedValue([cloudTask("analyze")]);
+
+        expect(
+            await chooseExecutorFor(
+                "u1",
+                NOW,
+                { runners: ["local", "cloud"] },
+                { ...scope, requested: "cloud" }
+            )
+        ).toEqual({ ok: true, executor: "cloud" });
+    });
+
+    it("refuses a local request with no runner, without reading the tasks", async () => {
+        listByUserMock.mockResolvedValue([]);
+
+        expect(
+            await chooseExecutorFor(
+                "u1",
+                NOW,
+                { runners: ["local", "cloud"] },
+                { ...scope, requested: "local" }
+            )
+        ).toEqual({ ok: false, refusal: "choice_unavailable" });
+        expect(listOwnedMock).not.toHaveBeenCalled();
+    });
+});
+
+describe("ownersWaitingForSlot", () => {
+    const full = { ...onlineRunner, currentRunIds: ["x"], slots: 1 };
+    const late = (userId: string) => ({
+        kind: "card" as const,
+        triggeredBy: { userId, login: userId },
+    });
+
+    it("marks the owners whose online runners are all full, one read per owner", async () => {
+        listByUserMock.mockImplementation((userId: string) =>
+            Promise.resolve(userId === "u1" ? [full] : [])
+        );
+
+        const busy = await ownersWaitingForSlot(
+            [late("u1"), late("u1"), late("u2")],
+            NOW
+        );
+
+        expect([...busy]).toEqual(["u1:card"]);
+        expect(listByUserMock).toHaveBeenCalledTimes(2);
+    });
+
+    it("reads nothing when no run is late", async () => {
+        expect((await ownersWaitingForSlot([], NOW)).size).toBe(0);
+        expect(listByUserMock).not.toHaveBeenCalled();
+    });
+});
+
+describe("executorOptionsFor", () => {
+    it("builds the stages, the spec stage and the discovery from one read of each", async () => {
+        listByUserMock.mockResolvedValue([
+            { ...onlineRunner, currentRunIds: ["x"], slots: 1 },
+        ]);
+        listOwnedMock.mockResolvedValue([cloudTask("analyze")]);
+
+        const options = await executorOptionsFor(
+            "u1",
+            { id: "b1", config },
+            NOW
+        );
+
+        expect(options.stages.analyze).toEqual({ local: "busy", cloud: true });
+        expect(options.stages.review).toEqual({ local: null, cloud: false });
+        expect(options.stages.spec).toBeDefined();
+        expect(options.discovery.local).toBe("busy");
+        expect(listByUserMock).toHaveBeenCalledTimes(1);
+        expect(listOwnedMock).toHaveBeenCalledTimes(1);
     });
 });

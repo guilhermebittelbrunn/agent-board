@@ -1,6 +1,8 @@
+import { SPEC_STAGE_KEY } from "@repo/kanban-contract";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import { startDiscovery } from "@/(shared)/lib/discovery/discovery-start";
 import { chooseExecutorFor } from "@/(shared)/lib/orchestrator/executor-choice";
+import { executorRefusal } from "@/(shared)/lib/orchestrator/executor-refusal";
 import { pumpBoard } from "@/(shared)/lib/orchestrator/orchestrator";
 import { tickSafely } from "@/(shared)/lib/orchestrator/tick-safely";
 import { parseRequestJson } from "@/(shared)/lib/parse-request-json";
@@ -44,15 +46,16 @@ export const POST = requireBoardApi("trigger", async (req, ctx) => {
     const choice = await chooseExecutorFor(
         ctx.profile.id,
         now,
-        ctx.board.config.specAuthoring
+        ctx.board.config.specAuthoring,
+        {
+            boardId: ctx.board.id,
+            stageKey: SPEC_STAGE_KEY,
+            requested: parsed.value.requestedExecutor,
+        }
     );
     if (!choice.ok) {
-        return choice.refusal === "stage_not_served"
-            ? errorResponse("RUN_NO_CREDENTIAL_FOR_STAGE", HTTP_STATUS.CONFLICT)
-            : errorResponse(
-                  "RUN_EXECUTOR_UNAVAILABLE",
-                  HTTP_STATUS.SERVICE_UNAVAILABLE
-              );
+        const refusal = executorRefusal(choice.refusal);
+        return errorResponse(refusal.code, refusal.status);
     }
     const started = await startDiscovery({
         board: ctx.board,

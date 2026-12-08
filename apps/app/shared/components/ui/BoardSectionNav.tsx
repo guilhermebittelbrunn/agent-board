@@ -10,6 +10,7 @@ export type BoardSection =
     | "board"
     | "cycles"
     | "discoveries"
+    | "metrics"
     | "settings"
     | "credentials";
 
@@ -17,6 +18,7 @@ const SECTIONS: BoardSection[] = [
     "board",
     "cycles",
     "discoveries",
+    "metrics",
     "settings",
     "credentials",
 ];
@@ -24,6 +26,7 @@ const SECTIONS: BoardSection[] = [
 const SECTION_SEGMENTS: Record<string, BoardSection> = {
     cycles: "cycles",
     discoveries: "discoveries",
+    metrics: "metrics",
     settings: "settings",
     credentials: "credentials",
 };
@@ -54,6 +57,7 @@ export function BoardSectionNav({
         board: boardRoutes.detail(boardId).url,
         cycles: boardRoutes.cycles(boardId).url,
         discoveries: boardRoutes.discoveries(boardId).url,
+        metrics: boardRoutes.metrics(boardId).url,
         settings: boardRoutes.settings(boardId).url,
         credentials: boardRoutes.credentials(boardId).url,
     };

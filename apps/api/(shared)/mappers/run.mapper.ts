@@ -1,4 +1,6 @@
 import {
+    REQUESTED_EXECUTORS,
+    type RequestedExecutor,
     RUN_END_REASONS,
     RUN_KINDS,
     RUN_STATUSES,
@@ -8,6 +10,7 @@ import {
     type RunPerson,
     type RunStatus,
     type RunTrigger,
+    runDurationMs,
     STAGE_EXECUTOR_KINDS,
     STAGE_OUTCOMES,
     type StageConfig,
@@ -44,6 +47,8 @@ export type RunRecord = {
     triggeredBy: RunPerson;
     /** The cycle the run belongs to, copied from the card when the run is queued. */
     cycleId: string | null;
+    /** What the person who triggered asked for; `executor` is who ran it. */
+    requestedExecutor: RequestedExecutor;
     executor: StageExecutorKind | null;
     status: RunStatus;
     /** `true` while queued or running; equality on it is how a board finds its live runs. */
@@ -93,6 +98,7 @@ export type NewRun = Pick<
     | "trigger"
     | "triggeredBy"
     | "cycleId"
+    | "requestedExecutor"
 >;
 
 export function newRunDocument(
@@ -191,6 +197,11 @@ class RunMapper extends Mapper<RunFirestoreRow, RunRecord> {
                 login: "",
             },
             cycleId: textOrNull(record.cycleId),
+            requestedExecutor: oneOf(
+                REQUESTED_EXECUTORS,
+                record.requestedExecutor,
+                "auto"
+            ),
             executor: oneOf(STAGE_EXECUTOR_KINDS, record.executor, null),
             status,
             active: record.active === true,
@@ -259,6 +270,7 @@ export function toRunDTO(run: RunRecord): RunDTO {
         triggeredByLogin: run.triggeredBy.login,
         cycleId: run.cycleId,
         executor: run.executor,
+        requestedExecutor: run.requestedExecutor,
         status: run.status,
         outcome: run.outcome,
         endReason: run.endReason,
@@ -270,14 +282,6 @@ export function toRunDTO(run: RunRecord): RunDTO {
     };
 }
 
-function runDurationMs(run: RunRecord): number | null {
-    const start = run.claimedAt ?? run.startedAt;
-    if (start === null || run.finishedAt === null) {
-        return null;
-    }
-    return Math.max(0, Date.parse(run.finishedAt) - Date.parse(start));
-}
-
 export function toCardRunDTO(run: RunRecord, attempt: number): CardRunDTO {
     return {
         id: run.id,
@@ -286,6 +290,7 @@ export function toCardRunDTO(run: RunRecord, attempt: number): CardRunDTO {
         trigger: run.trigger,
         attempt,
         executor: run.executor,
+        requestedExecutor: run.requestedExecutor,
         status: run.status,
         outcome: run.outcome,
         endReason: run.endReason,

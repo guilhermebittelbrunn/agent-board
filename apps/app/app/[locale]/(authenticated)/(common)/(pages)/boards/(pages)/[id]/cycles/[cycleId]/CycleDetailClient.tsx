@@ -110,6 +110,7 @@ export function CycleDetailClient({ embedded }: CycleDetailClientProps = {}) {
                 <CycleSummary
                     boardsDictionary={boardsDictionary}
                     canStop={canTrigger}
+                    config={board.config}
                     counters={cycleCounters(
                         detail.cycle,
                         detail.cards,

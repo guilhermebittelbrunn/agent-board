@@ -98,10 +98,14 @@ describe("restoreRunDialogFocus", () => {
             boardsDictionary:
                 globalTranslations["pt-br"].apps.app.pages.common.boards,
             cards: [],
+            executorOptions: undefined,
+            isLoadingExecutorOptions: false,
             isPending: false,
             onCancel: vi.fn(),
             onCloseAutoFocus,
             onConfirm: vi.fn(),
+            onRequestedExecutorChange: vi.fn(),
+            requestedExecutor: "auto" as const,
         };
         const { rerender } = render(
             <TriggerStageDialog

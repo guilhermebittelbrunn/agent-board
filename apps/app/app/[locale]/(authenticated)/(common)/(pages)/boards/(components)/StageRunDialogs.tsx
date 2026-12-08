@@ -1,8 +1,11 @@
 "use client";
 
+import type { RequestedExecutor } from "@repo/kanban-contract";
 import type { BoardViewDTO, CardDTO } from "@repo/sdk/src/types";
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { apiErrorCodeOf } from "@/shared/lib/apiErrorCode";
 import { useBoardCardCrud } from "../(hooks)/useBoardCardCrud";
+import { useFindBoardExecutorOptions } from "../(hooks)/useFindBoardExecutorOptions";
 import { useListBoardCycles } from "../(hooks)/useListBoardCycles";
 import { useBoardAnnouncerStore } from "../(stores)/boardAnnouncerStore";
 import { useStageRunDialogStore } from "../(stores)/stageRunDialogStore";
@@ -76,7 +79,18 @@ export function StageRunDialogs({
     const { data: cycles } = useListBoardCycles(boardId);
     const trigger = useStageRunDialogStore((state) => state.trigger);
     const stopCard = useStageRunDialogStore((state) => state.stopCard);
-    const close = useStageRunDialogStore((state) => state.close);
+    const storeClose = useStageRunDialogStore((state) => state.close);
+    const [requestedExecutor, setRequestedExecutor] =
+        useState<RequestedExecutor>("auto");
+    const {
+        data: executorOptions,
+        isLoading: isLoadingExecutorOptions,
+        refetch: refetchExecutorOptions,
+    } = useFindBoardExecutorOptions(boardId, { enabled: trigger !== null });
+    const close = () => {
+        setRequestedExecutor("auto");
+        storeClose();
+    };
     const announce = useBoardAnnouncerStore((state) => state.announce);
     const cardCopy = boardsDictionary.board.card;
     const isTopHost = useIsTopHost();
@@ -107,12 +121,16 @@ export function StageRunDialogs({
     const columnOf = (stageKey: string | null) =>
         stageColumnName(board.config, stageKey, boardsDictionary) ?? "";
 
-    const confirmTrigger = (request: TriggerRequest) =>
+    const confirmTrigger = (
+        request: TriggerRequest,
+        chosen: RequestedExecutor
+    ) =>
         triggerMutation.mutate(
             {
                 card: request.card,
                 stageKey: request.stageKey,
                 feedback: request.feedback,
+                requestedExecutor: chosen,
             },
             {
                 onSuccess: (result) => {
@@ -128,6 +146,15 @@ export function StageRunDialogs({
                             }
                         )
                     );
+                },
+                onError: (error) => {
+                    if (
+                        apiErrorCodeOf(error) ===
+                        "RUN_EXECUTOR_CHOICE_UNAVAILABLE"
+                    ) {
+                        setRequestedExecutor("auto");
+                        refetchExecutorOptions();
+                    }
                 },
             }
         );
@@ -146,11 +173,21 @@ export function StageRunDialogs({
                 boardsDictionary={boardsDictionary}
                 cards={cards}
                 cycles={cycles}
+                executorOptions={
+                    trigger === null
+                        ? undefined
+                        : executorOptions?.stages[trigger.stageKey]
+                }
+                isLoadingExecutorOptions={
+                    trigger !== null && isLoadingExecutorOptions
+                }
                 isPending={triggerMutation.isPending}
                 onCancel={close}
                 onCloseAutoFocus={onCloseAutoFocus}
                 onConfirm={confirmTrigger}
+                onRequestedExecutorChange={setRequestedExecutor}
                 request={trigger}
+                requestedExecutor={requestedExecutor}
             />
             <StopRunDialog
                 boardsDictionary={boardsDictionary}

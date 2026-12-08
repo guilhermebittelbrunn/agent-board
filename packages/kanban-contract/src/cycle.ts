@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { type BoardConfig, findPullRequestStage } from "./boardConfig";
 import type { CardState } from "./cardState";
+import { requestedExecutorSchema } from "./requestedExecutor";
 
 export const MAX_CYCLE_SPECS = 10;
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -44,6 +45,7 @@ export const cycleOptionsSchema = z.object({
     until: z.enum(CYCLE_UNTIL),
     concurrency: z.union([z.literal(1), z.literal(2)]),
     onFailure: z.enum(CYCLE_ON_FAILURE),
+    requestedExecutor: requestedExecutorSchema.default("auto"),
 });
 export type CycleOptions = z.infer<typeof cycleOptionsSchema>;
 

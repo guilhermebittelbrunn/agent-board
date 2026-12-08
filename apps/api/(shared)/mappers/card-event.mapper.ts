@@ -57,6 +57,8 @@ export type CardEventDocument = {
     cycleId: string | null;
     editedAt: Date | null;
     action: CardAction | null;
+    /** The executor a person asked for when triggering; `null` in automatic mode and on every other event. */
+    requestedExecutor: "local" | "cloud" | null;
     /** Set only on person actions, which the store expires; the field is absent from the DTO. */
     expiresAt: Date | null;
 };
@@ -79,6 +81,7 @@ export type CardEventWrite = Pick<
             | "runId"
             | "cycleId"
             | "action"
+            | "requestedExecutor"
             | "expiresAt"
         >
     >;
@@ -103,6 +106,7 @@ export function cardEventDocument(write: CardEventWrite): CardEventDocument {
         cycleId: write.cycleId ?? null,
         editedAt: null,
         action: write.action ?? null,
+        requestedExecutor: write.requestedExecutor ?? null,
         expiresAt: write.expiresAt ?? null,
     };
 }
@@ -128,6 +132,9 @@ const asType = (value: unknown): CardEventType =>
 
 const asAction = (value: unknown): CardAction =>
     CARD_ACTIONS.includes(value as CardAction) ? (value as CardAction) : "move";
+
+const asRequestedExecutor = (value: unknown): "local" | "cloud" | null =>
+    value === "local" || value === "cloud" ? value : null;
 
 const asOutcome = (value: unknown): StageOutcome =>
     STAGE_OUTCOMES.includes(value as StageOutcome)
@@ -233,6 +240,9 @@ class CardEventMapper extends Mapper<CardEventFirestoreRow, CardEventDTO> {
                     ...base,
                     type: "action",
                     action: asAction(row.action),
+                    requestedExecutor: asRequestedExecutor(
+                        row.requestedExecutor
+                    ),
                 };
             default:
                 return {

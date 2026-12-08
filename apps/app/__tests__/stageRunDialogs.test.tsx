@@ -26,6 +26,16 @@ vi.mock(
     "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(hooks)/useListBoardCycles",
     () => ({ useListBoardCycles: () => ({ data: [] }) })
 );
+vi.mock(
+    "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(hooks)/useFindBoardExecutorOptions",
+    () => ({
+        useFindBoardExecutorOptions: () => ({
+            data: undefined,
+            isLoading: false,
+            refetch: vi.fn(),
+        }),
+    })
+);
 
 const { StageRunDialogs } = await import(
     "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/StageRunDialogs"

@@ -15,6 +15,7 @@ export const commonRoutesTranslations = {
                 cycle: "Ciclo",
                 discoveries: "Descobertas",
                 discovery: "Descoberta",
+                metrics: "Números",
             },
         },
         help: "Ajuda",

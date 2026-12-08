@@ -29,6 +29,7 @@ const DISCOVERY: NewDiscovery = {
     focus: "product",
     context: "",
     count: 5,
+    requestedExecutor: "auto",
     requestedBy: PERSON,
 };
 
@@ -45,6 +46,7 @@ const RUN: Omit<NewRun, "discoveryId" | "kind" | "branch"> = {
     trigger: "discovery",
     triggeredBy: PERSON,
     cycleId: null,
+    requestedExecutor: "auto",
 };
 
 const increment = (write: FakeWrite | undefined, field: string): number => {

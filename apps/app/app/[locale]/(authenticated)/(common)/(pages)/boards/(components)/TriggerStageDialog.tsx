@@ -12,11 +12,16 @@ import {
     DialogTitle,
 } from "@repo/design-system/components/ui/dialog";
 import { Form } from "@repo/design-system/components/ui/form";
+import { RadioGroupInput } from "@repo/design-system/components/ui/radio-group-input";
+import { Skeleton } from "@repo/design-system/components/ui/skeleton";
 import { getDictionary } from "@repo/internationalization/client";
 import {
     type BoardConfig,
     findStageConfig,
+    type RequestedExecutor,
     resolveBranchName,
+    type StageExecutorOptions,
+    showsExecutorPicker,
 } from "@repo/kanban-contract";
 import type { BoardViewDTO, CardDTO, CycleDTO } from "@repo/sdk/src/types";
 import { useEffect, useMemo } from "react";
@@ -27,6 +32,7 @@ import {
 } from "../(validations)/cardEventSchemas";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import { cardCycleMark, pendingCycleBySlug } from "./cardCycleMark";
+import { executorChoiceOptions } from "./executorChoiceOptions";
 import { stageColumnName } from "./stageColumnName";
 import { acceptsStageFeedback } from "./stageFeedback";
 
@@ -48,7 +54,15 @@ type TriggerStageDialogProps = {
     cycles?: readonly CycleDTO[];
     isPending: boolean;
     boardsDictionary: BoardsDictionary;
-    onConfirm: (request: TriggerRequest) => void;
+    /** What the stage offers the person; `undefined` while it loads or when it could not be read. */
+    executorOptions: StageExecutorOptions | undefined;
+    isLoadingExecutorOptions: boolean;
+    requestedExecutor: RequestedExecutor;
+    onRequestedExecutorChange: (value: RequestedExecutor) => void;
+    onConfirm: (
+        request: TriggerRequest,
+        requestedExecutor: RequestedExecutor
+    ) => void;
     onCancel: () => void;
     onCloseAutoFocus?: (event: Event) => void;
 };
@@ -117,41 +131,27 @@ function runDetails(
     ];
 }
 
-function RunNotices({
+function ColumnFullNotice({
     boardsDictionary,
     column,
-    executor,
     full,
     wipLimit,
 }: {
     boardsDictionary: BoardsDictionary;
     column: string;
-    executor: BoardViewDTO["executor"];
     full: boolean;
     wipLimit: number | null;
 }) {
-    const triggerCopy = boardsDictionary.trigger;
+    if (!full) {
+        return null;
+    }
     return (
-        <>
-            {full ? (
-                <p className="text-pretty rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-sm">
-                    {fillMessage(triggerCopy.wipFull, {
-                        column,
-                        wip: wipLimit,
-                    })}
-                </p>
-            ) : null}
-            {executor === "fake" ? (
-                <p className="text-muted-foreground text-xs">
-                    {triggerCopy.fakeExecutor}
-                </p>
-            ) : null}
-            {executor === "local" ? (
-                <p className="text-muted-foreground text-xs">
-                    {triggerCopy.localExecutor}
-                </p>
-            ) : null}
-        </>
+        <p className="text-pretty rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-sm">
+            {fillMessage(boardsDictionary.trigger.wipFull, {
+                column,
+                wip: wipLimit,
+            })}
+        </p>
     );
 }
 
@@ -190,6 +190,60 @@ function CycleQueueNotice({
     );
 }
 
+type ExecutorSectionProps = {
+    boardExecutor: BoardViewDTO["executor"];
+    boardsDictionary: BoardsDictionary;
+    executorOptions: StageExecutorOptions | undefined;
+    isLoading: boolean;
+    requestedExecutor: RequestedExecutor;
+    onChange: (value: RequestedExecutor) => void;
+};
+
+const EXECUTOR_NOTES = {
+    fake: "fakeExecutor",
+    local: "localExecutor",
+    cloud: "cloudExecutor",
+} as const;
+
+/** The picker when the person can choose; otherwise the line saying where the stage runs. */
+function ExecutorSection({
+    boardExecutor,
+    boardsDictionary,
+    executorOptions,
+    isLoading,
+    requestedExecutor,
+    onChange,
+}: ExecutorSectionProps) {
+    const choiceCopy = boardsDictionary.executorChoice;
+    if (isLoading) {
+        return (
+            <Skeleton
+                aria-label={choiceCopy.loading}
+                className="h-5 w-48"
+                role="status"
+            />
+        );
+    }
+    if (executorOptions !== undefined && showsExecutorPicker(executorOptions)) {
+        return (
+            <RadioGroupInput
+                label={choiceCopy.label}
+                onValueChange={(value) => onChange(value as RequestedExecutor)}
+                options={executorChoiceOptions(executorOptions, choiceCopy)}
+                value={requestedExecutor}
+            />
+        );
+    }
+    if (boardExecutor === null) {
+        return null;
+    }
+    return (
+        <p className="text-muted-foreground text-xs">
+            {boardsDictionary.trigger[EXECUTOR_NOTES[boardExecutor]]}
+        </p>
+    );
+}
+
 /** Confirms a stage run before it starts, showing what the agent will run and where. */
 export function TriggerStageDialog({
     request,
@@ -198,6 +252,10 @@ export function TriggerStageDialog({
     cycles,
     isPending,
     boardsDictionary,
+    executorOptions,
+    isLoadingExecutorOptions,
+    requestedExecutor,
+    onRequestedExecutorChange,
     onConfirm,
     onCancel,
     onCloseAutoFocus,
@@ -212,14 +270,19 @@ export function TriggerStageDialog({
     }, [request, reset]);
     const withFeedback =
         request !== null && acceptsStageFeedback(request, board.config);
+    const showsPicker =
+        executorOptions !== undefined && showsExecutorPicker(executorOptions);
     const submit = (values: StageFeedbackFormValues) => {
         if (request) {
-            onConfirm({
-                ...request,
-                feedback: withFeedback
-                    ? values.feedback.trim() || undefined
-                    : undefined,
-            });
+            onConfirm(
+                {
+                    ...request,
+                    feedback: withFeedback
+                        ? values.feedback.trim() || undefined
+                        : undefined,
+                },
+                showsPicker ? requestedExecutor : "auto"
+            );
         }
     };
     const stage =
@@ -301,10 +364,9 @@ export function TriggerStageDialog({
                         ))}
                     </dl>
                 ) : null}
-                <RunNotices
+                <ColumnFullNotice
                     boardsDictionary={boardsDictionary}
                     column={column}
-                    executor={board.executor}
                     full={
                         request !== null &&
                         isColumnFull(request, wipLimit, cards)
@@ -331,6 +393,14 @@ export function TriggerStageDialog({
                                 name="feedback"
                             />
                         ) : null}
+                        <ExecutorSection
+                            boardExecutor={board.executor}
+                            boardsDictionary={boardsDictionary}
+                            executorOptions={executorOptions}
+                            isLoading={isLoadingExecutorOptions}
+                            onChange={onRequestedExecutorChange}
+                            requestedExecutor={requestedExecutor}
+                        />
                         <DialogFooter>
                             <Button
                                 onClick={onCancel}

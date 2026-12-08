@@ -2,6 +2,7 @@ import {
     type BoardActivityDetail,
     boardActivityDetailSchema,
     type CardAction,
+    type RequestedExecutor,
 } from "@repo/kanban-contract";
 import type { UserDTO } from "@repo/sdk/src/types";
 import { logEvent } from "@repo/shared/utils/helpers/log";
@@ -27,7 +28,8 @@ const personOf = (actor: Actor) => ({
 export async function recordCardAction(
     actor: Actor,
     card: Pick<CardRecord, "id" | "boardId" | "lane" | "stageKey">,
-    action: CardAction
+    action: CardAction,
+    detail?: { requestedExecutor: RequestedExecutor }
 ): Promise<void> {
     try {
         await cardEventRepository.appendPersonAction({
@@ -38,6 +40,10 @@ export async function recordCardAction(
             type: "action",
             author: { kind: "person", ...personOf(actor) },
             action,
+            requestedExecutor:
+                detail?.requestedExecutor === "auto"
+                    ? null
+                    : (detail?.requestedExecutor ?? null),
         });
     } catch (error) {
         // Only the error name: a Firestore message echoes document paths and payloads.

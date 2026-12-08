@@ -69,6 +69,12 @@ Ordem de escolha da credencial quando alguém dispara uma etapa:
 2. Se ele não tiver, a **API key do board**, se o `owner` configurou.
 3. Se nada servir, o disparo é recusado e o motivo aparece no card.
 
+Quem dispara pode também escolher o executor: Automático, Runner local ou Nuvem (`requestedExecutor` na
+execução, separado de `executor`, que diz onde ela rodou). O seletor só aparece quando a pessoa tem os dois
+caminhos. Escolha explícita nunca cai no outro executor: se o escolhido não serve, o disparo é recusado com
+`RUN_EXECUTOR_CHOICE_UNAVAILABLE` (409), e uma escolha que perde o executor depois de enfileirada termina em
+`no_runner` (local) ou `no_credential` (nuvem). A API key do board só entra no Automático.
+
 Os commits saem no nome de quem executou cada etapa. A PR é aberta pelo board com o token de instalação,
 então o autor dela no GitHub é o bot do App (`<app>[bot]`). O `/mediate` disparado por comentário roda no
 executor de quem disparou a etapa de PR. `viewer` nunca dispara. Toda execução grava em `runs` quem disparou, com qual credencial e o modelo.

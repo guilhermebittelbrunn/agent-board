@@ -21,6 +21,7 @@ const view = (runId: string, cardId = "b1__search-cards") => ({
     stageKey: "analyze",
     command: "/analyze",
     cycleId: null as string | null,
+    discoveryId: null,
     startedAt: STARTED,
 });
 const elapsed = (ms: number) => new Date(STARTED.getTime() + ms);
@@ -132,6 +133,7 @@ describe("fake stage executor", () => {
             repository: { owner: "agent-board-demo", name: "sample-app" },
             triggeredBy: { userId: "p1", login: "octo" },
             cycleId: null,
+            discoveryId: null,
             baseBranch: "main",
         });
 

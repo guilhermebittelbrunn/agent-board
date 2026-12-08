@@ -5,6 +5,7 @@ import type {
     CardEventAuthor,
     CardLane,
     Question,
+    RequestedExecutor,
     ResolvedAnswer,
     StageDecision,
     StageOutcome,
@@ -69,7 +70,12 @@ export type CardEventDTO =
           markdown: string;
           editedAt: string | null;
       })
-    | (CardEventBase & { type: "action"; action: CardAction });
+    | (CardEventBase & {
+          type: "action";
+          action: CardAction;
+          /** The executor the person asked for when triggering; `null` in automatic mode and on other actions. */
+          requestedExecutor: Exclude<RequestedExecutor, "auto"> | null;
+      });
 
 /** An event as the person reading the timeline sees it: `isOwn` marks their own comments. */
 export type CardEventViewDTO = CardEventDTO & { isOwn: boolean };

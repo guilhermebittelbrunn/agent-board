@@ -74,6 +74,7 @@ const run = (overrides: Partial<CardRunDTO> = {}): CardRunDTO => ({
     trigger: "drag",
     attempt: 1,
     executor: "local",
+    requestedExecutor: "auto",
     status: "finished",
     outcome: "success",
     endReason: "agent",
