@@ -27,6 +27,7 @@ import { BoardActivitySection } from "../../../(components)/BoardActivitySection
 import { BoardBreadcrumb } from "../../../(components)/BoardBreadcrumb";
 import { BoardDiscoverySettingsForm } from "../../../(components)/BoardDiscoverySettingsForm";
 import { BoardFlowSettingsForm } from "../../../(components)/BoardFlowSettingsForm";
+import { BoardKitVersionNotice } from "../../../(components)/BoardKitVersionNotice";
 import { BoardMembersSection } from "../../../(components)/BoardMembersSection";
 import { BoardReloadResult } from "../../../(components)/BoardReloadResult";
 import { BoardSandboxSummary } from "../../../(components)/BoardSandboxSummary";
@@ -115,6 +116,10 @@ function SourceSection({
             >
                 {board.configSource.path}
             </code>
+            <BoardKitVersionNotice
+                board={board}
+                boardsDictionary={boardsDictionary}
+            />
             {reloadResult ? (
                 <BoardReloadResult
                     boardsDictionary={boardsDictionary}

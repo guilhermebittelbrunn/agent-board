@@ -2,3 +2,5 @@
 5fdc8026dc4e6b37d0dee5a6826259164e61964c:apps/runner/__tests__/credentials.test.ts:generic-api-key:80
 5d2268d1b45171e2a426af9026c2f76ecf5650ea:apps/runner/__tests__/runnerConstants.test.ts:generic-api-key:138
 0bb0a7f63334381f3f2282ffc43b381ae79128bf:packages/kanban-contract/__tests__/sessionLog.test.ts:generic-api-key:55
+24932a9ebf918108da24524a45eb1c6251ac3df4:apps/runner/__tests__/protectedBranchHook.test.ts:aws-access-token:173
+5820fa948f45580658c80d5937911f8e5216432c:apps/runner/__tests__/secretScan.test.ts:aws-access-token:21

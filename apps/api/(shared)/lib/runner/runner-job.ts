@@ -40,5 +40,6 @@ export function toRunnerJob(
             enabled: board.config.sandbox.enabled,
             allowedDomains: sandboxAllowedDomains(board.config),
         },
+        secretScan: { enabled: board.config.secretScan.enabled },
     };
 }
