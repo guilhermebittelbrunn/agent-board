@@ -1,7 +1,7 @@
 ---
 id: sequential-flow
 title: Fluxo em ordem, sem pular etapa
-status: proposed
+status: in-progress
 value: alto
 effort: M
 audience: time
@@ -9,8 +9,8 @@ phase: 3
 area: [packages/kanban-contract, apps/api, apps/app, packages/internationalization, kit]
 depends_on: [card-discard]
 contends_on: ["apps/api/(shared)/lib/orchestrator/decide.ts", "apps/api/(shared)/lib/card-move.ts", "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/BoardColumns.tsx"]
-feature: null
-updated: 2026-12-07
+feature: sequential-flow
+updated: 2026-12-08
 ---
 
 # Fluxo em ordem, sem pular etapa
@@ -22,8 +22,8 @@ updated: 2026-12-07
 > - **Por quê:** hoje dá para arrastar um card de Tarefas direto para qualquer coluna de etapa, e a etapa roda sem os
 >   artefatos que pressupõe. A saída antecipada passa a ser o descarte da `card-discard`, que pode levar o card
 >   à etapa de registro (`discard.via`) pulando as do meio.
-> - **Status:** `proposed` · valor alto · esforço M · time
-> - **Próximo passo:** aguardando triagem
+> - **Status:** `in-progress` · valor alto · esforço M · time
+> - **Próximo passo:** `/develop` (plano em `docs/features/sequential-flow/analyze/plan.md`)
 
 ## Problema
 
