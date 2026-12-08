@@ -797,6 +797,16 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
   Tempo e Racha Casa do idea-lab. Os três textos precisam de uma versão para o card em descarte, que diga
   Descartados. Tarefa direta 25 do `BACKLOG.md`; em 2026-12-08 virou a spec
   [`discard-pr-copy`](../features/discard-pr-copy.md).
+- **A64 — Etapa seguinte falha porque o worktree da anterior ainda existe.** O agente chama `complete_stage` de
+  dentro da sessão, e o board move o card e dispara a etapa seguinte na hora. Outro runner da mesma máquina, com o
+  mesmo `worktrees/` (`apps/runner/src/config.ts:29`), pega o job antes de o primeiro remover o worktree, o que só
+  acontece depois que a sessão termina (`apps/runner/src/run-job.ts:794-799`). O `worktreePlan`
+  (`apps/runner/src/git.ts:23-59`) roda `git worktree prune`, que não remove worktree que ainda existe no disco, e
+  o `git worktree add -B <branch>` recusa a branch: "fatal: 'idea/racha-casa' is already used by worktree". Visto em
+  2026-12-08 no idea-lab: a Marca do Racha Casa falhou na primeira tentativa logo depois do SEO e passou na
+  retentativa, 30 s depois. A pessoa vê "Falhou" na linha do tempo sem ter feito nada. Proposta: quando o `add`
+  falhar por esse motivo e o worktree dono estiver no `worktrees/` deste runner sem job ativo, removê-lo e tentar
+  de novo; com job ativo, esperar ele terminar. Tarefa direta 26 do `BACKLOG.md`.
 
 ## Entregues
 

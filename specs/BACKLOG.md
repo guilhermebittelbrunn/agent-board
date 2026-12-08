@@ -31,6 +31,7 @@ do merge de `feat/ui-ux-polish`, ou na mesma branch, em sequência ([lotes no `A
 | [`cycle-schedule`](features/cycle-schedule.md) | O ciclo começa sozinho à noite. Gate 4 | time | 3 | médio · P | liberada depois do merge de `feat/cycle-controls`; em produção, um relógio externo |
 | [`pr-merge-without-checks`](features/pr-merge-without-checks.md) | Repositório sem CI consegue merge pelo board: `pullRequest.requireChecks: false` libera a PR sem nenhum check; check que falha continua bloqueando | time | 3 | médio · P | nenhuma; mexe no `CardPullRequest.tsx`, como a `discard-pr-copy` |
 | [`discard-pr-copy`](features/discard-pr-copy.md) | Card em descarte diz Descartados, não Concluído, no selo, na nota da PR e na confirmação do merge | time | 3 | médio · P | nenhuma; mexe no `CardPullRequest.tsx`, como a `pr-merge-without-checks` |
+| [`artifacts-by-stage`](features/artifacts-by-stage.md) | Aba Artefatos agrupada pela etapa que gerou cada arquivo, com o resumo que o agente manda no `attach_artifact`, prints no grupo da etapa e prévia de HTML | time | 3 | alto · M | nenhuma |
 
 ## Rejeitadas e substituídas
 
@@ -95,6 +96,8 @@ do merge de `feat/ui-ux-polish`, ou na mesma branch, em sequência ([lotes no `A
 25. Card em descarte mostra "vai para Concluído" no detalhe e na confirmação do merge, mas no merge vai para
    Descartados. Ver [A63](reference/AUDIT.md#achados-e-pendências). Virou a spec
    [`discard-pr-copy`](features/discard-pr-copy.md) em 2026-12-08.
+26. Etapa seguinte falha na primeira tentativa porque o worktree da etapa anterior ainda existe na mesma máquina:
+   o runner que pega o job recusa a branch que outro worktree usa. Ver [A64](reference/AUDIT.md#achados-e-pendências).
 
 ## Precisam de decisão
 
