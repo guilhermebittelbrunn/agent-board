@@ -1,7 +1,7 @@
 ---
 id: discard-pr-copy
 title: Textos da PR de um card em descarte
-status: in-progress
+status: done
 value: médio
 effort: P
 audience: time
@@ -20,8 +20,8 @@ updated: 2026-12-09
 >   a confirmação do merge dizem que ele vai para Descartados.
 > - **Por quê:** hoje os três textos dizem Concluído. Quem vai mergear lê que vai entregar a ideia, quando na verdade
 >   vai descartá-la.
-> - **Status:** `in-progress` · valor médio · esforço P · time
-> - **Próximo passo:** `/develop` (plano em `docs/features/discard-pr-copy/analyze/plan.md`)
+> - **Status:** `done` · valor médio · esforço P · time
+> - **Próximo passo:** entregue em `feat/discard-pr-copy`; fechada com o merge da PR
 
 ## Problema
 
@@ -47,8 +47,8 @@ Visto em 2026-12-08 nos cards Cápsula do Tempo e Racha Casa do idea-lab.
 
 ## Referências
 
-- [A63](../reference/AUDIT.md#achados-e-pendências): o achado, com os cards do idea-lab.
-- [`card-discard`](../../docs/features/card-discard/spec.md): a etapa de registro e o `finishDiscard`.
+- [A63](../../../specs/reference/AUDIT.md#achados-e-pendências): o achado, com os cards do idea-lab.
+- [`card-discard`](../card-discard/spec.md): a etapa de registro e o `finishDiscard`.
 
 ## Proposta — corte de MVP
 
