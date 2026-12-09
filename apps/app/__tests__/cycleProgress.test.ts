@@ -21,6 +21,7 @@ const STAGES = [
             draft: true,
             mergeMethod: "merge" as const,
             autoResolveConflicts: true,
+            requireChecks: true,
         },
     },
 ];

@@ -110,9 +110,10 @@ confirmação), e qualquer membro vê o estado da PR (em dia, atrás da base, em
 "Sincronizar agora". O board também confere a PR no GitHub quando o card é lido, no máximo uma vez por minuto
 por board, para o caso de o webhook se perder.
 
-Duas chaves da etapa controlam isso: `onConflict` (comando do botão "Resolver conflitos"; o kit traz
-`/resolve-conflicts`) e `pullRequest.mergeMethod` (`merge`, `squash` ou `rebase`; padrão `merge`). Sem
-`onConflict`, o card mostra o conflito e o link para o GitHub, sem botão.
+Três chaves da etapa controlam isso: `onConflict` (comando do botão "Resolver conflitos"; o kit traz
+`/resolve-conflicts`), `pullRequest.mergeMethod` (`merge`, `squash` ou `rebase`; padrão `merge`) e
+`pullRequest.requireChecks` (padrão `true`; com `false`, uma PR sem nenhum check, de repositório sem CI, pode
+ser mergeada). Sem `onConflict`, o card mostra o conflito e o link para o GitHub, sem botão.
 
 `onChecksFailed` liga a correção automática de CI, e o kit já o traz ligado com `/fix-checks`: quando todos os
 checks da cabeça da PR terminam e algum falha, o board roda o comando, uma vez por commit e até

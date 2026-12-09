@@ -153,6 +153,7 @@ export const FAKE_PULL_REQUEST_BEHIND_BRANCH = "feat/qa-pr-behind";
 export const FAKE_PULL_REQUEST_CONFLICT_BRANCH = "feat/qa-pr-conflict";
 export const FAKE_PULL_REQUEST_CHECKS_FAILING_BRANCH =
     "feat/qa-pr-checks-failing";
+export const FAKE_PULL_REQUEST_NO_CHECKS_BRANCH = "feat/qa-pr-no-checks";
 export const FAKE_PULL_REQUEST_HEAD_MOVED_BRANCH = "feat/qa-pr-head-moved";
 export const FAKE_PULL_REQUEST_MERGED_BRANCH = "feat/qa-pr-merged";
 export const FAKE_PULL_REQUEST_CLOSED_BRANCH = "feat/qa-pr-closed";
@@ -162,6 +163,7 @@ const RESERVED_BRANCHES = [
     FAKE_PULL_REQUEST_BEHIND_BRANCH,
     FAKE_PULL_REQUEST_CONFLICT_BRANCH,
     FAKE_PULL_REQUEST_CHECKS_FAILING_BRANCH,
+    FAKE_PULL_REQUEST_NO_CHECKS_BRANCH,
     FAKE_PULL_REQUEST_HEAD_MOVED_BRANCH,
     FAKE_PULL_REQUEST_MERGED_BRANCH,
     FAKE_PULL_REQUEST_CLOSED_BRANCH,
@@ -466,6 +468,9 @@ export function createGithubFakeClient(
                 const entry = [...pullRequests.values()].find(
                     (candidate) => candidate.headSha === sha
                 );
+                if (entry?.head === FAKE_PULL_REQUEST_NO_CHECKS_BRANCH) {
+                    return [];
+                }
                 return [
                     {
                         app: "fake-ci",

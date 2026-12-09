@@ -1118,6 +1118,7 @@ export const commonBoardsPageTranslations = {
                 checks: {
                     title: "Checks",
                     empty: "Nenhum check concluído ainda",
+                    none: "Sem checks",
                     summary: {
                         pending: "Checks pendentes",
                         success: "Checks passando",

@@ -70,6 +70,10 @@ stages:
       # true: quando a PR entra em conflito com a base, o board roda o onConflict sozinho, uma vez
       # por commit da PR. Dá para mudar na tela de Configuração sem editar este arquivo.
       autoResolveConflicts: true
+      # true: "Fazer merge" só libera com todos os checks da cabeça da PR passando.
+      # false: libera também uma PR sem nenhum check (repositório sem CI); check falhando
+      # ou ainda rodando continua bloqueando. Mantenha true se o repositório tem CI.
+      requireChecks: true
 
 # Escrita de specs no board (coluna Rascunhos). Tudo opcional; estes são os padrões.
 # A chave de etapa "spec" é reservada para ela.

@@ -788,7 +788,7 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
   2026-12-08 no idea-lab: a PR #9, aberta pela Graduação para registrar um descarte, parou ali; o idea-lab ganhou um
   workflow de check para contornar. Proposta: `pullRequest.requireChecks` no `board.yml`, com padrão `true`; com
   `false`, nenhum check conta como liberado, e um check que falha continua bloqueando. Tarefa direta 24 do
-  `BACKLOG.md`; em 2026-12-08 virou a spec [`pr-merge-without-checks`](../features/pr-merge-without-checks.md).
+  `BACKLOG.md`; em 2026-12-08 virou a spec [`pr-merge-without-checks`](../../docs/features/pr-merge-without-checks/spec.md).
 - **A63 — Card em descarte diz que vai para Concluído.** Na etapa de registro da `card-discard`, o card espera o
   merge da PR e, no merge, vai para Descartados (`finishDiscard`, `orchestrator.ts:514-522`). O detalhe do card
   continua com os textos da etapa de PR comum: "O card vai para Concluído depois do merge"
@@ -809,6 +809,20 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
   de novo; com job ativo, esperar ele terminar. Tarefa direta 26 do `BACKLOG.md`.
 
 ## Entregues
+
+### `pr-merge-without-checks` — 2026-12-09
+
+- **Como:** pipeline em modo board, dentro de um ciclo, na branch `feat/pr-merge-without-checks`; arquivada com `git mv` em
+  [`docs/features/pr-merge-without-checks/spec.md`](../../docs/features/pr-merge-without-checks/spec.md). PR ainda não aberta.
+- **Corte, 5 de 5, conferido no código e no `/test` (`test/report.md`):** `stages[].pullRequest.requireChecks` no
+  contrato, padrão `true`; com `false`, PR sem check libera o merge e check com falha ou em andamento continua
+  recusando; mesma regra na rota, no botão e no "Sua vez"; "Sem checks" no bloco Checks; opção documentada em
+  `docs/board/IMPORT.md` e `kit/.kanban/board.yml`.
+- **Placar do `/test`:** 12 critérios, 0 ❌, 2 🔒. Suítes: contrato 732, api 2322, app 1727, i18n 33, emulador 197;
+  `pnpm test` da raiz com 14 de 14 tarefas. Fluxo percorrido no browser até o merge, em claro, escuro e mobile.
+- **🔒:** PR de registro de descarte (precisa de repositório real) e troca de `requireChecks` registrada na recarga da
+  configuração (sha fixo no GitHub falso).
+- **Deriva:** nenhuma. Baixo: o card do quadro mostra o ponto cinza de pendente enquanto o detalhe diz "Sem checks".
 
 ### `artifacts-by-stage` — 2026-12-09
 

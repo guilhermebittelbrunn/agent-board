@@ -13,6 +13,7 @@ import { getDictionary } from "@repo/internationalization/client";
 import {
     canPrioritizeCards,
     canTriggerStages,
+    pullRequestRequiresChecks,
     resolveColumnColors,
 } from "@repo/kanban-contract";
 import type { BoardViewDTO, CardDTO } from "@repo/sdk/src/types";
@@ -148,6 +149,7 @@ function CardHeaderMeta({ board, card, boardsDictionary }: CardSectionProps) {
                 <CardTurnBadge
                     boardsDictionary={boardsDictionary}
                     card={card}
+                    requireChecks={pullRequestRequiresChecks(board.config)}
                 />
             )}
             {card.orphan ? (
