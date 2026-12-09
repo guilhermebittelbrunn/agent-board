@@ -1,6 +1,6 @@
 # Plano: merge pelo board em repositório sem CI
 
-> Spec: [`pr-merge-without-checks`](../../../../specs/features/pr-merge-without-checks.md) (aprovada no board).
+> Spec: [`pr-merge-without-checks`](../spec.md) (aprovada no board).
 > Branch: `feat/pr-merge-without-checks`.
 > Análise feita em modo board, dentro de um ciclo: sem perguntas à pessoa. As decisões estão na seção 12.
 
