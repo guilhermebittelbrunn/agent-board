@@ -95,6 +95,21 @@ const FAKE_PLAN_MARKDOWN = [
 
 const FAKE_NOTES_MARKDOWN = "# Notes\n\nBack to the [plan](analyze/plan.md).\n";
 
+const FAKE_HTML = `<!doctype html>
+<html>
+<head>
+<style>body{font-family:sans-serif;padding:16px}h1{color:#0a5}</style>
+</head>
+<body>
+<h1>Home screen</h1>
+<p id="state">Script did not run.</p>
+<img alt="External image" src="https://example.com/external.png">
+<form action="https://example.com/submit"><button>Send</button></form>
+<script>document.getElementById("state").textContent = "SCRIPT RAN";</script>
+</body>
+</html>
+`;
+
 function fakeCsv(): string {
     const rows = Array.from(
         { length: FAKE_CSV_ROWS },
@@ -117,6 +132,9 @@ function syntheticArtifact(path: string): string | null {
     }
     if (path.endsWith(".csv")) {
         return fakeCsv();
+    }
+    if (path.endsWith(".html")) {
+        return FAKE_HTML;
     }
     if (path.endsWith(".json")) {
         return '{\n  "stage": "develop",\n  "outcome": "success"\n}\n';

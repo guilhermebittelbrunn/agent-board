@@ -112,6 +112,29 @@ describe("agentEventFromTool", () => {
         expect(result.ok && Object.keys(result.write)).not.toContain("state");
     });
 
+    it("stores the artifact summary, and none when it is empty or absent", () => {
+        const write = (summary?: string) => {
+            const result = agentEventFromTool(
+                {
+                    tool: "attach_artifact",
+                    input: attachArtifactInputSchema.parse({
+                        cardId: card.id,
+                        stage: "analyze",
+                        path: "docs/plan.md",
+                        commitSha: SHA,
+                        summary,
+                    }),
+                },
+                { card, config }
+            );
+            return result.ok ? result.write.artifact : null;
+        };
+
+        expect(write("Plan ready")).toMatchObject({ summary: "Plan ready" });
+        expect(write("   ")).toMatchObject({ summary: null });
+        expect(write()).toMatchObject({ summary: null });
+    });
+
     it("normalizes the artifact path and refuses one that leaves the repository", () => {
         const ok = agentEventFromTool(
             {
@@ -129,6 +152,7 @@ describe("agentEventFromTool", () => {
             kind: "file",
             path: "docs/features/x/plan.md",
             commitSha: SHA,
+            summary: null,
         });
 
         const refused = agentEventFromTool(

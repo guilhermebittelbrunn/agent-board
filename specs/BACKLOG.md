@@ -30,7 +30,6 @@ do merge de `feat/ui-ux-polish`, ou na mesma branch, em sequência ([lotes no `A
 |------|-------|-----------|------|-----------------|---------------|
 | [`cycle-schedule`](features/cycle-schedule.md) | O ciclo começa sozinho à noite. Gate 4 | time | 3 | médio · P | liberada depois do merge de `feat/cycle-controls`; em produção, um relógio externo |
 | [`discard-pr-copy`](features/discard-pr-copy.md) | Card em descarte diz Descartados, não Concluído, no selo, na nota da PR e na confirmação do merge | time | 3 | médio · P | liberada depois do merge de `feat/pr-merge-without-checks`; mexe no mesmo `CardPullRequest.tsx` |
-| [`artifacts-by-stage`](features/artifacts-by-stage.md) | Aba Artefatos agrupada pela etapa que gerou cada arquivo, com o resumo que o agente manda no `attach_artifact`, prints no grupo da etapa e prévia de HTML | time | 3 | alto · M | nenhuma |
 
 ## Rejeitadas e substituídas
 
@@ -144,6 +143,7 @@ foi entregue, então toda spec arquivada precisa de uma linha com link. Detalhes
 | spec | arquivada em | onde |
 |------|--------------|------|
 | `pr-merge-without-checks` | 2026-12-09 | [`docs/features/pr-merge-without-checks/spec.md`](../docs/features/pr-merge-without-checks/spec.md) (branch `feat/pr-merge-without-checks`, sem PR ainda) |
+| `artifacts-by-stage` | 2026-12-09 | [`docs/features/artifacts-by-stage/spec.md`](../docs/features/artifacts-by-stage/spec.md) (branch `feat/artifacts-by-stage`, sem PR ainda) |
 | `sequential-flow` | 2026-12-08 | [`docs/features/sequential-flow/spec.md`](../docs/features/sequential-flow/spec.md) (branch `feat/sequential-flow`, sem PR ainda) |
 | `artifact-preview` | 2026-12-08 | [`docs/features/artifact-preview/spec.md`](../docs/features/artifact-preview/spec.md) (branch `feat/artifact-preview`) |
 | `card-discard` | 2026-12-08 | [`docs/features/card-discard/spec.md`](../docs/features/card-discard/spec.md) (branch `feat/card-discard`) |

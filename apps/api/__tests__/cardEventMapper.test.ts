@@ -277,6 +277,37 @@ describe("cardEventMapper discard events", () => {
         });
     });
 
+    it("reads the summary of a file artifact and none from an older document", () => {
+        const artifactOf = (artifact: unknown) => {
+            const event = cardEventMapper.toDTO({
+                ...row({
+                    ...base,
+                    type: "update",
+                    author: { kind: "agent", name: "desenvolvedor" },
+                    markdown: "x",
+                }),
+                type: "artifact",
+                artifact,
+            });
+            return event.type === "artifact" ? event.artifact : null;
+        };
+
+        expect(
+            artifactOf({
+                kind: "file",
+                path: "a.md",
+                commitSha: "c",
+                summary: "Done",
+            })
+        ).toMatchObject({ summary: "Done" });
+        expect(
+            artifactOf({ kind: "file", path: "a.md", commitSha: "c" })
+        ).toMatchObject({ summary: null });
+        expect(
+            artifactOf({ kind: "image", contentType: "image/png", label: null })
+        ).not.toHaveProperty("summary");
+    });
+
     it("round trips a reopened event and defaults an unknown target to tasks", () => {
         expect(
             cardEventMapper.toDTO(

@@ -1399,7 +1399,13 @@ export const commonBoardsPageTranslations = {
                 openOnGithub: "Abrir {path} no GitHub",
                 openPreview: "Ler {path} no board",
                 stage: "Etapa: {stage}",
+                noSummary: "Sem resumo",
+                groups: {
+                    noStage: "Sem etapa",
+                    beforeReopen: "Antes da reabertura de {date}",
+                },
                 preview: {
+                    htmlFrame: "Prévia de {path}",
                     back: "Voltar",
                     copyLink: "Copiar link",
                     copied: "Copiado",
@@ -1416,7 +1422,6 @@ export const commonBoardsPageTranslations = {
                     },
                 },
                 images: {
-                    title: "Prints",
                     open: "Ampliar {label}",
                     untitled: "Print da etapa {stage}",
                     unavailable:

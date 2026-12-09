@@ -824,6 +824,23 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
   configuração (sha fixo no GitHub falso).
 - **Deriva:** nenhuma. Baixo: o card do quadro mostra o ponto cinza de pendente enquanto o detalhe diz "Sem checks".
 
+### `artifacts-by-stage` — 2026-12-09
+
+- **Como:** pipeline em modo board na branch `feat/artifacts-by-stage`; arquivada com `git mv` em
+  [`docs/features/artifacts-by-stage/spec.md`](../../docs/features/artifacts-by-stage/spec.md). PR ainda não aberta.
+- **Corte, 5 de 5, conferido no código e no `/test` (`test/report.md`):** `summary` opcional de até 280 caracteres no
+  `attachArtifactInputSchema` (`packages/kanban-contract/src/agentContract.ts:92`); regra do kit pede o resumo e a
+  versão do kit sobe para 6; aba agrupada por etapa na ordem das colunas (`groupArtifactsByStage`,
+  `latestArtifacts.ts:135`); prints no grupo da etapa e recolhido "Antes da reabertura"; `.html` em `iframe` com
+  `sandbox=""` e `srcdoc` (`ArtifactContent.tsx:118`).
+- **Placar do `/test`:** 14 critérios, 0 ❌, 3 com 🔒. Suítes: app 1739, api 2322, contrato 727, i18n 33, emulador 197;
+  `pnpm test` da raiz fechou.
+- **🔒:** contrato real com 281 caracteres e print em execução viva, papel `viewer`, HTML acima de 1 MiB em runtime.
+- **Aberto:** anel de foco cortado na linha do grupo recolhido (achado médio); miniatura expirada dentro do grupo sem
+  teste; o grupo de etapa removida mostra a chave crua.
+- **Deriva:** a spec dizia que imagem e fonte externas carregam no `iframe`; a CSP do board as bloqueia. Nota na seção
+  "Entrega" da spec.
+
 ### `sequential-flow` — 2026-12-08
 
 - **Como:** pipeline em modo board na branch `feat/sequential-flow`; arquivada com `git mv` em

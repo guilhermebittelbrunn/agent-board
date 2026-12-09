@@ -16,6 +16,9 @@ describe("artifactPreviewKindOf", () => {
         ["src/x.ts", "text"],
         ["notes.txt", "text"],
         ["README.MD", "markdown"],
+        ["screens/home.html", "html"],
+        ["screens/home.HTM", "html"],
+        ["screens/home.htm", "html"],
     ])("reads %s as %s", (path, kind) => {
         expect(artifactPreviewKindOf(path)).toBe(kind);
     });

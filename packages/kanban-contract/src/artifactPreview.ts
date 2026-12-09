@@ -5,7 +5,12 @@ export const ARTIFACT_PREVIEW_MAX_BYTES = BYTES_PER_KIB * BYTES_PER_KIB;
 
 export const ARTIFACT_CSV_PREVIEW_MAX_ROWS = 200;
 
-export const ARTIFACT_PREVIEW_KINDS = ["markdown", "text", "csv"] as const;
+export const ARTIFACT_PREVIEW_KINDS = [
+    "markdown",
+    "text",
+    "csv",
+    "html",
+] as const;
 export type ArtifactPreviewKind = (typeof ARTIFACT_PREVIEW_KINDS)[number];
 
 const TEXT_EXTENSIONS = [
@@ -26,7 +31,6 @@ const TEXT_EXTENSIONS = [
     "cjs",
     "css",
     "scss",
-    "html",
     "sh",
     "py",
     "rb",
@@ -46,6 +50,8 @@ const KIND_BY_EXTENSION: Record<string, ArtifactPreviewKind> = {
     md: "markdown",
     markdown: "markdown",
     csv: "csv",
+    html: "html",
+    htm: "html",
     ...Object.fromEntries(
         TEXT_EXTENSIONS.map((extension) => [extension, "text"])
     ),

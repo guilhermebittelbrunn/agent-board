@@ -33,6 +33,8 @@ export type CardFileArtifactDTO = {
     kind: "file";
     path: string;
     commitSha: string;
+    /** What the stage said the file holds, as plain text; `null` when it sent none. */
+    summary: string | null;
 };
 
 /** A picture uploaded by the stage; `previewUrl` is a short-lived link, `null` when it could not be signed. */

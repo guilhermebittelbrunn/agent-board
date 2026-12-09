@@ -115,6 +115,10 @@ describe("MCP, handshake era (2025-11-25 and earlier)", () => {
             "get_discovery",
             "propose_spec",
         ]);
+        const attach = tools.find((tool) => tool.name === "attach_artifact");
+        expect(attach?.inputSchema).toMatchObject({
+            properties: { summary: { type: "string", maxLength: 280 } },
+        });
         const ask = tools.find((tool) => tool.name === "ask");
         expect(ask?.inputSchema).toMatchObject({
             type: "object",
