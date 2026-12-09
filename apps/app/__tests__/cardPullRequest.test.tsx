@@ -570,6 +570,18 @@ describe("CardPullRequest state, sync and actions", () => {
         ).toBeNull();
     });
 
+    it("confirms the merge with Concluído when the discard is no longer pending", () => {
+        draw(prCard({ pullRequest: open(), discard: discarding(false) }));
+
+        fireEvent.click(button("Fazer merge") as HTMLElement);
+
+        expect(
+            screen.getByText(
+                "O GitHub faz o squash de feat/login em main. O card vai para Concluído."
+            )
+        ).toBeTruthy();
+    });
+
     it("cancelling the confirmation merges nothing", () => {
         draw(prCard({ pullRequest: open() }));
 
