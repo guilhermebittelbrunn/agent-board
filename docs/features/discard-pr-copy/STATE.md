@@ -5,7 +5,7 @@ task: -
 spec: discard-pr-copy
 branch: feat/discard-pr-copy
 epic: -
-updated: 2026-12-09 02:10
+updated: 2026-12-09 02:20
 ---
 
 # Pipeline: Textos da PR de um card em descarte
@@ -13,7 +13,7 @@ updated: 2026-12-09 02:10
 | etapa   | status  | quando           | artefato        | resumo (1 linha) |
 |---------|---------|------------------|-----------------|------------------|
 | analyze | done    | 2026-12-09 02:10 | analyze/plan.md | Com `isDiscarding(card)`, o próximo passo (`nextStepOf`), a nota do painel e a confirmação do merge (`CardPullRequest`) usam três chaves novas com sufixo `Discard` que dizem Descartados; selo "PR aberta" inalterado; testes de unidade e componente nos arquivos de hoje |
-| develop | pending | -                | -               | -                |
+| develop | done    | 2026-12-09 02:20 | develop/handoff.md | Três textos da PR dizem Descartados com `isDiscarding(card)`; 5 testes novos; check, typecheck e testes verdes |
 | review  | pending | -                | -               | -                |
 | test    | pending | -                | -               | -                |
 | observe | pending | -                | -               | - (opcional)     |
