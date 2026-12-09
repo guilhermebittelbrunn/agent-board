@@ -101,7 +101,7 @@ começar, e a retomada dispara uma vez por card.
 
 O GitHub falso do emulador guarda o estado da PR em memória e recusa ou muda de estado as branches
 `feat/qa-pr-permission` (403), `feat/qa-pr-rejected` (422), `feat/qa-pr-behind`, `feat/qa-pr-conflict`,
-`feat/qa-pr-checks-failing`, `feat/qa-pr-head-moved`, `feat/qa-pr-merged` e `feat/qa-pr-closed`;
+`feat/qa-pr-checks-failing`, `feat/qa-pr-no-checks` (sem suíte de checks), `feat/qa-pr-head-moved`, `feat/qa-pr-merged` e `feat/qa-pr-closed`;
 `pnpm --filter api github-webhook` manda os eventos.
 
 ## Executores
