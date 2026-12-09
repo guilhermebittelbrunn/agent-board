@@ -5,7 +5,7 @@ task: -
 spec: pr-merge-without-checks
 branch: feat/pr-merge-without-checks
 epic: -
-updated: 2026-12-09 00:34
+updated: 2026-12-09 00:45
 ---
 
 # Pipeline: Merge pelo board em repositório sem CI
@@ -13,7 +13,7 @@ updated: 2026-12-09 00:34
 | etapa   | status  | quando           | artefato        | resumo (1 linha) |
 |---------|---------|------------------|-----------------|------------------|
 | analyze | done    | 2026-12-09 00:34 | analyze/plan.md | `stages[].pullRequest.requireChecks` (padrão `true`) no contrato; com `false`, PR sem check na cabeça mergeia; a mesma regra na rota, no botão e no "Sua vez"; "Sem checks" no bloco Checks; branch `feat/qa-pr-no-checks` no GitHub falso para o QA |
-| develop | pending | -                | -               | -                |
+| develop | done    | 2026-12-09 00:45 | develop/handoff.md | `requireChecks` no contrato, rota, botão, "Sua vez" e bloco Checks; branch `feat/qa-pr-no-checks` no GitHub falso; kit e docs; testes de contrato, API e app |
 | review  | pending | -                | -               | -                |
 | test    | pending | -                | -               | -                |
 | observe | pending | -                | -               | - (opcional)     |
