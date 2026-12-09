@@ -1094,6 +1094,8 @@ export const commonBoardsPageTranslations = {
                     "Os disparos deste board estão pausados. {column} começa quando alguém retomar.",
                 pullRequestOpen:
                     "A PR está aberta e espera os checks e o merge. O card vai para Concluído depois do merge.",
+                pullRequestOpenDiscard:
+                    "A PR registra o descarte e espera os checks e o merge. O card vai para Descartados depois do merge.",
                 none: "Nada pendente agora.",
                 unknownStage: "a etapa",
             },
@@ -1152,6 +1154,8 @@ export const commonBoardsPageTranslations = {
                 retrying: "Abrindo…",
                 mergeNote:
                     "O board nunca mergeia sozinho: o merge só acontece quando alguém clica em Fazer merge. Quando a PR for mergeada, o card vai para Concluído.",
+                mergeNoteDiscard:
+                    "O board nunca mergeia sozinho: o merge só acontece quando alguém clica em Fazer merge. Quando a PR for mergeada, o card vai para Descartados.",
                 mergeability: {
                     clean: "Em dia com {base}",
                     behindOne: "Atrás de {base} por 1 commit",
@@ -1178,6 +1182,8 @@ export const commonBoardsPageTranslations = {
                     title: "Fazer merge da PR #{number}?",
                     description:
                         "O GitHub faz o {method} de {head} em {base}. O card vai para Concluído.",
+                    descriptionDiscard:
+                        "O GitHub faz o {method} de {head} em {base}. O card vai para Descartados.",
                     confirm: "Fazer merge",
                     cancel: "Cancelar",
                     method: {
