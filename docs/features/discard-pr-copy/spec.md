@@ -1,16 +1,16 @@
 ---
 id: discard-pr-copy
 title: Textos da PR de um card em descarte
-status: proposed
+status: done
 value: médio
 effort: P
 audience: time
 phase: 3
 area: [apps/app, packages/internationalization]
 depends_on: []
-contends_on: ["packages/internationalization/translations/apps/app/pages/common/boards.ts", "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/CardPullRequest.tsx", "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/CardTurnBadge.tsx"]
-feature: null
-updated: 2026-12-08
+contends_on: ["packages/internationalization/translations/apps/app/pages/common/boards.ts", "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/CardPullRequest.tsx", "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/nextStepOf.ts"]
+feature: discard-pr-copy
+updated: 2026-12-09
 ---
 
 # Textos da PR de um card em descarte
@@ -20,8 +20,8 @@ updated: 2026-12-08
 >   a confirmação do merge dizem que ele vai para Descartados.
 > - **Por quê:** hoje os três textos dizem Concluído. Quem vai mergear lê que vai entregar a ideia, quando na verdade
 >   vai descartá-la.
-> - **Status:** `proposed` · valor médio · esforço P · time
-> - **Próximo passo:** aguardando triagem
+> - **Status:** `done` · valor médio · esforço P · time
+> - **Próximo passo:** entregue em `feat/discard-pr-copy`; fechada com o merge da PR
 
 ## Problema
 
@@ -37,7 +37,9 @@ Visto em 2026-12-08 nos cards Cápsula do Tempo e Racha Casa do idea-lab.
 - `packages/sdk/src/types/board/card.ts:103`: `CardDTO.discard`, com `pending` enquanto o registro não terminou.
   `CardDiscardBanner.tsx:53-73` já usa esse campo para mostrar "Descartando".
 - Os três textos, em `packages/internationalization/translations/apps/app/pages/common/boards.ts`:
-  - `:1095`, `turn.pullRequestOpen`, usado em `CardTurnBadge.tsx:123`;
+  - `:1095`, `cardDetail.nextStep.pullRequestOpen`, usado em `nextStepOf.ts:120` (a linha "O que acontece agora" do
+    detalhe do card). O selo `CardTurnBadge.tsx:123` usa outra chave, `turn.pullRequestOpen` ("PR aberta"), que não fala
+    do destino;
   - `:1153`, `pullRequest.mergeNote`, usado em `CardPullRequest.tsx:542`;
   - `:1179`, `pullRequest.mergeConfirm.description`, usado em `CardPullRequest.tsx:416`.
 - `apps/app/__tests__/cardPullRequest.test.tsx:123` e `:510` conferem os textos de hoje.
@@ -45,8 +47,8 @@ Visto em 2026-12-08 nos cards Cápsula do Tempo e Racha Casa do idea-lab.
 
 ## Referências
 
-- [A63](../reference/AUDIT.md#achados-e-pendências): o achado, com os cards do idea-lab.
-- [`card-discard`](../../docs/features/card-discard/spec.md): a etapa de registro e o `finishDiscard`.
+- [A63](../../../specs/reference/AUDIT.md#achados-e-pendências): o achado, com os cards do idea-lab.
+- [`card-discard`](../card-discard/spec.md): a etapa de registro e o `finishDiscard`.
 
 ## Proposta — corte de MVP
 

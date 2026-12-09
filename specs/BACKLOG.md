@@ -29,7 +29,6 @@ do merge de `feat/ui-ux-polish`, ou na mesma branch, em sequência ([lotes no `A
 | spec | o quê | quem colhe | fase | valor · esforço | bloqueada por |
 |------|-------|-----------|------|-----------------|---------------|
 | [`cycle-schedule`](features/cycle-schedule.md) | O ciclo começa sozinho à noite. Gate 4 | time | 3 | médio · P | liberada depois do merge de `feat/cycle-controls`; em produção, um relógio externo |
-| [`discard-pr-copy`](features/discard-pr-copy.md) | Card em descarte diz Descartados, não Concluído, no selo, na nota da PR e na confirmação do merge | time | 3 | médio · P | liberada depois do merge de `feat/pr-merge-without-checks`; mexe no mesmo `CardPullRequest.tsx` |
 
 ## Rejeitadas e substituídas
 
@@ -93,7 +92,7 @@ do merge de `feat/ui-ux-polish`, ou na mesma branch, em sequência ([lotes no `A
    [`pr-merge-without-checks`](../docs/features/pr-merge-without-checks/spec.md) em 2026-12-08.
 25. Card em descarte mostra "vai para Concluído" no detalhe e na confirmação do merge, mas no merge vai para
    Descartados. Ver [A63](reference/AUDIT.md#achados-e-pendências). Virou a spec
-   [`discard-pr-copy`](features/discard-pr-copy.md) em 2026-12-08.
+   [`discard-pr-copy`](../docs/features/discard-pr-copy/spec.md) em 2026-12-08.
 26. Etapa seguinte falha na primeira tentativa porque o worktree da etapa anterior ainda existe na mesma máquina:
    o runner que pega o job recusa a branch que outro worktree usa. Ver [A64](reference/AUDIT.md#achados-e-pendências).
 
@@ -142,6 +141,7 @@ foi entregue, então toda spec arquivada precisa de uma linha com link. Detalhes
 
 | spec | arquivada em | onde |
 |------|--------------|------|
+| `discard-pr-copy` | 2026-12-09 | [`docs/features/discard-pr-copy/spec.md`](../docs/features/discard-pr-copy/spec.md) (branch `feat/discard-pr-copy`, sem PR ainda) |
 | `melhoras-gerais-em-ui-ux` | 2026-12-09 | [`docs/features/melhoras-gerais-em-ui-ux/spec.md`](../docs/features/melhoras-gerais-em-ui-ux/spec.md) (branch `feat/melhoras-gerais-em-ui-ux`) |
 | `pr-merge-without-checks` | 2026-12-09 | [`docs/features/pr-merge-without-checks/spec.md`](../docs/features/pr-merge-without-checks/spec.md) (branch `feat/pr-merge-without-checks`, sem PR ainda) |
 | `artifacts-by-stage` | 2026-12-09 | [`docs/features/artifacts-by-stage/spec.md`](../docs/features/artifacts-by-stage/spec.md) (branch `feat/artifacts-by-stage`, sem PR ainda) |
@@ -195,7 +195,7 @@ foi entregue, então toda spec arquivada precisa de uma linha com link. Detalhes
 
 ## Contadores
 
-`approved` 0 · `proposed` 3 · `in-progress` 5 · `deferred` 0 · `rejected` 1 · `superseded` 2 · entregues 46, contados no
+`approved` 0 · `proposed` 3 · `in-progress` 5 · `deferred` 0 · `rejected` 1 · `superseded` 2 · entregues 47, contados no
 disco em 2026-12-04. Quatro das `in-progress` (`board-dispatch-pause`, `melhorar-os-elementos-visuais-no`,
 `melhorias-na-ui-1-melhorias` e `preciso-que-voce-faca-melhorias`) chegaram pelas PRs #39 a #47
 e ainda não estão nas tabelas acima: falta a auditoria completa. Última auditoria: 2026-12-03

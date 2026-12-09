@@ -796,7 +796,7 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
   card vai para Concluído" (`:1153`) e a confirmação do merge (`:1179`). Visto em 2026-12-08 nos cards Cápsula do
   Tempo e Racha Casa do idea-lab. Os três textos precisam de uma versão para o card em descarte, que diga
   Descartados. Tarefa direta 25 do `BACKLOG.md`; em 2026-12-08 virou a spec
-  [`discard-pr-copy`](../features/discard-pr-copy.md).
+  [`discard-pr-copy`](../../docs/features/discard-pr-copy/spec.md).
 - **A64 — Etapa seguinte falha porque o worktree da anterior ainda existe.** O agente chama `complete_stage` de
   dentro da sessão, e o board move o card e dispara a etapa seguinte na hora. Outro runner da mesma máquina, com o
   mesmo `worktrees/` (`apps/runner/src/config.ts:29`), pega o job antes de o primeiro remover o worktree, o que só
@@ -810,6 +810,19 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
 
 ## Entregues
 
+### `discard-pr-copy` — 2026-12-09
+
+- **Como:** pipeline em modo board na branch `feat/discard-pr-copy`; arquivada com `git mv` em
+  [`docs/features/discard-pr-copy/spec.md`](../../docs/features/discard-pr-copy/spec.md). PR ainda não aberta.
+- **Corte, 2 de 2, conferido no código e no `/test`:** com `isDiscarding(card)`, o próximo passo (`nextStepOf.ts`), a
+  nota do painel e a confirmação do merge (`CardPullRequest.tsx`) usam três chaves novas com sufixo `Discard`, que
+  dizem Descartados; `discard: null` e `pending: false` voltam aos textos com Concluído; testes em
+  `cardNextStep.test.tsx` e `cardPullRequest.test.tsx`.
+- **Placar do `/test`:** 8 critérios ✅, 1 🔒 (layout no mobile e nos dois temas: o login com GitHub do emulador não
+  fechou no `agent-browser`). Suítes: app 1730, api 2318, runner 417, `test:emulator` 197, i18n 33.
+- **Deriva:** a spec apontava o selo (`CardTurnBadge`) como o primeiro texto; o texto com Concluído era
+  `cardDetail.nextStep.pullRequestOpen`, mostrado por `nextStepOf.ts`. O selo "PR aberta" não mudou. A spec estava
+  errada; a tabela "Impacto por camada" ainda cita `CardTurnBadge`.
 ### `melhoras-gerais-em-ui-ux` — 2026-12-09
 
 - **Como:** pipeline em modo board na branch `feat/melhoras-gerais-em-ui-ux`; arquivada com `git mv` em

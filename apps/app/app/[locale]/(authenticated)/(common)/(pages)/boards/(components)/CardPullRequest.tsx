@@ -24,6 +24,7 @@ import {
     canTriggerStages,
     findPullRequestStage,
     headChecks,
+    isDiscarding,
     type PullRequestAction,
     type PullRequestMergeability,
     pullRequestActionRefusal,
@@ -435,11 +436,16 @@ function PullRequestActions({
                             })}
                         </AlertDialogTitle>
                         <AlertDialogDescription>
-                            {fillMessage(copy.mergeConfirm.description, {
-                                method: copy.mergeConfirm.method[method],
-                                head: pullRequest.headRef,
-                                base: pullRequest.baseRef,
-                            })}
+                            {fillMessage(
+                                isDiscarding(card)
+                                    ? copy.mergeConfirm.descriptionDiscard
+                                    : copy.mergeConfirm.description,
+                                {
+                                    method: copy.mergeConfirm.method[method],
+                                    head: pullRequest.headRef,
+                                    base: pullRequest.baseRef,
+                                }
+                            )}
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
@@ -561,7 +567,9 @@ function OpenPullRequestState({
                     pullRequest={pullRequest}
                 />
             ) : null}
-            <p className="text-muted-foreground text-xs">{copy.mergeNote}</p>
+            <p className="text-muted-foreground text-xs">
+                {isDiscarding(card) ? copy.mergeNoteDiscard : copy.mergeNote}
+            </p>
         </>
     );
 }
