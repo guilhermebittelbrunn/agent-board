@@ -1,7 +1,7 @@
 ---
 id: pr-merge-without-checks
 title: Merge pelo board em repositório sem CI
-status: in-progress
+status: done
 value: médio
 effort: P
 audience: time
