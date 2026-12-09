@@ -101,6 +101,7 @@ export function agentEventFromTool(
                         kind: "file",
                         path,
                         commitSha: event.input.commitSha,
+                        summary: event.input.summary || null,
                     },
                 },
             };

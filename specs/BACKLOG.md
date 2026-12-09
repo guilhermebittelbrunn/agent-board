@@ -29,7 +29,6 @@ do merge de `feat/ui-ux-polish`, ou na mesma branch, em sequência ([lotes no `A
 | spec | o quê | quem colhe | fase | valor · esforço | bloqueada por |
 |------|-------|-----------|------|-----------------|---------------|
 | [`cycle-schedule`](features/cycle-schedule.md) | O ciclo começa sozinho à noite. Gate 4 | time | 3 | médio · P | liberada depois do merge de `feat/cycle-controls`; em produção, um relógio externo |
-| [`sequential-flow`](features/sequential-flow.md) | O card só entra na primeira etapa e só avança depois de a atual passar; o descarte é a saída antecipada; `flow.order: free` mantém o comportamento de hoje | time | 3 | alto · M | liberada depois do merge de `feat/card-discard`; as duas mexem nos mesmos arquivos |
 
 ## Rejeitadas e substituídas
 
@@ -87,6 +86,15 @@ do merge de `feat/ui-ux-polish`, ou na mesma branch, em sequência ([lotes no `A
    [A60](reference/AUDIT.md#achados-e-pendências).
 23. Em "Não prontas", esconder ou recolher as specs `rejected` e `superseded`: elas ficam em `specs/features/` como
    registro e não têm ação no board. Ver [A61](reference/AUDIT.md#achados-e-pendências).
+24. Repositório sem CI nunca consegue merge pelo board: com zero checks na cabeça da PR, o resumo fica `pending` e
+   "Fazer merge" não libera. Opção `pullRequest.requireChecks: false` no `board.yml`. Ver
+   [A62](reference/AUDIT.md#achados-e-pendências). Virou a spec
+   [`pr-merge-without-checks`](../docs/features/pr-merge-without-checks/spec.md) em 2026-12-08.
+25. Card em descarte mostra "vai para Concluído" no detalhe e na confirmação do merge, mas no merge vai para
+   Descartados. Ver [A63](reference/AUDIT.md#achados-e-pendências). Virou a spec
+   [`discard-pr-copy`](../docs/features/discard-pr-copy/spec.md) em 2026-12-08.
+26. Etapa seguinte falha na primeira tentativa porque o worktree da etapa anterior ainda existe na mesma máquina:
+   o runner que pega o job recusa a branch que outro worktree usa. Ver [A64](reference/AUDIT.md#achados-e-pendências).
 
 ## Precisam de decisão
 
@@ -127,12 +135,17 @@ O usuário reviu seis specs paradas em "Não prontas", sem ação no board:
 
 ## Entregues
 
-45 specs arquivadas em `docs/features/<slug>/spec.md`. O board lê esta tabela para saber que uma dependência
+47 specs arquivadas em `docs/features/<slug>/spec.md`. O board lê esta tabela para saber que uma dependência
 foi entregue, então toda spec arquivada precisa de uma linha com link. Detalhes da conferência no
 [`AUDIT.md`](reference/AUDIT.md).
 
 | spec | arquivada em | onde |
 |------|--------------|------|
+| `discard-pr-copy` | 2026-12-09 | [`docs/features/discard-pr-copy/spec.md`](../docs/features/discard-pr-copy/spec.md) (branch `feat/discard-pr-copy`, sem PR ainda) |
+| `melhoras-gerais-em-ui-ux` | 2026-12-09 | [`docs/features/melhoras-gerais-em-ui-ux/spec.md`](../docs/features/melhoras-gerais-em-ui-ux/spec.md) (branch `feat/melhoras-gerais-em-ui-ux`) |
+| `pr-merge-without-checks` | 2026-12-09 | [`docs/features/pr-merge-without-checks/spec.md`](../docs/features/pr-merge-without-checks/spec.md) (branch `feat/pr-merge-without-checks`, sem PR ainda) |
+| `artifacts-by-stage` | 2026-12-09 | [`docs/features/artifacts-by-stage/spec.md`](../docs/features/artifacts-by-stage/spec.md) (branch `feat/artifacts-by-stage`, sem PR ainda) |
+| `sequential-flow` | 2026-12-08 | [`docs/features/sequential-flow/spec.md`](../docs/features/sequential-flow/spec.md) (branch `feat/sequential-flow`, sem PR ainda) |
 | `artifact-preview` | 2026-12-08 | [`docs/features/artifact-preview/spec.md`](../docs/features/artifact-preview/spec.md) (branch `feat/artifact-preview`) |
 | `card-discard` | 2026-12-08 | [`docs/features/card-discard/spec.md`](../docs/features/card-discard/spec.md) (branch `feat/card-discard`) |
 | `backlog-sync-audit` | 2026-12-07 | [`docs/features/backlog-sync-audit/spec.md`](../docs/features/backlog-sync-audit/spec.md) (branch `feat/backlog-sync-audit`) |
@@ -182,7 +195,7 @@ foi entregue, então toda spec arquivada precisa de uma linha com link. Detalhes
 
 ## Contadores
 
-`approved` 0 · `proposed` 3 · `in-progress` 6 · `deferred` 0 · `rejected` 1 · `superseded` 2 · entregues 45, contados no
+`approved` 0 · `proposed` 3 · `in-progress` 5 · `deferred` 0 · `rejected` 1 · `superseded` 2 · entregues 47, contados no
 disco em 2026-12-04. Quatro das `in-progress` (`board-dispatch-pause`, `melhorar-os-elementos-visuais-no`,
 `melhorias-na-ui-1-melhorias` e `preciso-que-voce-faca-melhorias`) chegaram pelas PRs #39 a #47
 e ainda não estão nas tabelas acima: falta a auditoria completa. Última auditoria: 2026-12-03

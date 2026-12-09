@@ -501,6 +501,20 @@ describe("POST /boards/[id]/cards/[slug]/runs", () => {
         ).toEqual(["split it", null, null]);
     });
 
+    it("answers CARD_STAGE_OUT_OF_ORDER with 409 and records no action when the orchestrator refuses the order", async () => {
+        triggerStageMock.mockResolvedValue({
+            ok: false,
+            code: "CARD_STAGE_OUT_OF_ORDER",
+            status: HTTP_STATUS.CONFLICT,
+        });
+
+        const response = await trigger({ stageKey: "review" });
+
+        expect(response.status).toBe(HTTP_STATUS.CONFLICT);
+        expect(await errorCode(response)).toBe("CARD_STAGE_OUT_OF_ORDER");
+        expect(recordCardActionMock).not.toHaveBeenCalled();
+    });
+
     it("refuses a request over 20000 characters with VALIDATION_FAILED", async () => {
         const response = await trigger({
             stageKey: "analyze",

@@ -147,6 +147,22 @@ describe("ArtifactPreviewDialog", () => {
         ).toBe('{"a":1}');
     });
 
+    it("shows an html file in a sandboxed frame without script permissions", () => {
+        const page = "<h1>Home</h1><script>document.title='x'</script>";
+        artifactMock.mockReturnValue({
+            data: content({ kind: "html", path: "home.html", content: page }),
+            isLoading: false,
+            error: null,
+        });
+        draw();
+        const dialog = screen.getByRole("dialog");
+        const frame = dialog.querySelector("iframe");
+
+        expect(frame?.getAttribute("sandbox")).toBe("");
+        expect(frame?.getAttribute("srcdoc")).toBe(page);
+        expect(dialog.querySelector("script")).toBeNull();
+    });
+
     it("shows a CSV as a table cut at 200 rows with the note", () => {
         const body = Array.from({ length: ROWS }, (_, i) => `${i},x`).join(
             "\n"

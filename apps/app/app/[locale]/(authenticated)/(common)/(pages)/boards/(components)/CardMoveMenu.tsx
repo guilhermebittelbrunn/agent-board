@@ -5,9 +5,11 @@ import {
     ActionsMenu,
 } from "@repo/design-system/components/ui/action-menu";
 import {
+    type BoardConfig,
     cardDiscardRefusal,
     cardReopenRefusal,
     isDiscardedOrDiscarding,
+    stageOrderRefusal,
 } from "@repo/kanban-contract";
 import type { CardDTO } from "@repo/sdk/src/types";
 import {
@@ -35,6 +37,7 @@ export type MoveDestination = {
 type CardMoveMenuProps = {
     card: CardDTO;
     columns: BoardScreenColumn[];
+    config: BoardConfig;
     /** Position of the card in Tasks (0 on top) and the queue size; only for Tasks cards. */
     queue: { index: number; size: number } | null;
     /** Stage columns are offered only when the person can trigger a stage here. */
@@ -65,6 +68,7 @@ export function cardMenuAccess(
 export function CardMoveMenu({
     card,
     columns,
+    config,
     queue,
     canTrigger,
     boardsDictionary,
@@ -106,7 +110,8 @@ export function CardMoveMenu({
         if (
             !target ||
             isCardInColumn(card, column) ||
-            (target.lane === "stage" && !canTrigger)
+            (target.lane === "stage" && !canTrigger) ||
+            stageOrderRefusal(card, target, config) !== null
         ) {
             continue;
         }

@@ -24,6 +24,7 @@ const boardsDictionary =
 const config = parseBoardConfig({
     version: 1,
     name: "sample",
+    flow: { order: "free" },
     stages: [
         { key: "analyze", column: "Análise", command: "/analyze" },
         { key: "develop", column: "Executando", command: "/develop" },
@@ -107,7 +108,14 @@ const PENDING = card("pending", {
 
 const DELIVERED_TITLE = /Entregues/;
 
-const draw = (canPrioritize = true, canTrigger = true, cards = CARDS) => {
+const sequentialConfig = { ...config, flow: { order: "sequential" as const } };
+
+const draw = (
+    canPrioritize = true,
+    canTrigger = true,
+    cards = CARDS,
+    boardConfig = config
+) => {
     const onMove = vi.fn();
     const onReorder = vi.fn();
     render(
@@ -117,7 +125,8 @@ const draw = (canPrioritize = true, canTrigger = true, cards = CARDS) => {
             canTrigger={canTrigger}
             cardHref={(slug) => `/boards/b/cards/${slug}`}
             columnColors={{}}
-            columns={groupCardsByColumn(cards, config).columns}
+            columns={groupCardsByColumn(cards, boardConfig).columns}
+            config={boardConfig}
             notReady={notReady}
             onMove={onMove}
             onReorder={onReorder}
@@ -137,6 +146,7 @@ const draggableOf = (title: string) => {
 };
 
 const ANALYSIS_COLUMN = /^Análise/;
+const DEVELOP_COLUMN = /^Executando/;
 const NOT_READY_COLUMN = /^Não prontas/;
 const TRAILING_COUNT = /\d.*$/;
 const COLUMNS_BEFORE_TASKS = 3;
@@ -151,7 +161,90 @@ const dataTransfer = () => ({
     dropEffect: "",
 });
 
+const openMenuOf = async (title: string) => {
+    // Radix opens the menu on a left-button pointerdown, not on click.
+    fireEvent.pointerDown(
+        screen.getByRole("button", { name: `Ações de ${title}` }),
+        { button: 0, ctrlKey: false }
+    );
+    return await screen.findByRole("menu");
+};
+
 afterEach(cleanup);
+
+describe("BoardColumns and the stage order", () => {
+    it("blocks the column that skips a stage and says which stage to finish", () => {
+        const { onMove } = draw(true, true, CARDS, sequentialConfig);
+        const transfer = dataTransfer();
+        const develop = columnNamed(DEVELOP_COLUMN);
+
+        fireEvent.dragStart(draggableOf("Título shortcuts"), {
+            dataTransfer: transfer,
+        });
+
+        expect(develop.hasAttribute("data-drop-blocked")).toBe(true);
+        expect(within(develop).getByText("Termine Análise antes")).toBeTruthy();
+        expect(
+            columnNamed(ANALYSIS_COLUMN).hasAttribute("data-drop-blocked")
+        ).toBe(false);
+
+        fireEvent.dragOver(develop, { dataTransfer: transfer });
+        fireEvent.drop(develop, { dataTransfer: transfer });
+
+        expect(onMove).not.toHaveBeenCalled();
+        expect(develop.hasAttribute("data-drop-target")).toBe(false);
+    });
+
+    it("clears the blocked column when the drag ends", () => {
+        draw(true, true, CARDS, sequentialConfig);
+        const transfer = dataTransfer();
+        const dragged = draggableOf("Título shortcuts");
+
+        fireEvent.dragStart(dragged, { dataTransfer: transfer });
+        fireEvent.dragEnd(dragged, { dataTransfer: transfer });
+
+        expect(
+            columnNamed(DEVELOP_COLUMN).hasAttribute("data-drop-blocked")
+        ).toBe(false);
+    });
+
+    it("offers the next stage to a card whose run succeeded", async () => {
+        const succeeded = card("done-analysis", {
+            lane: "stage",
+            stageKey: "analyze",
+            lastRun: {
+                id: "r1",
+                stageKey: "analyze",
+                status: "finished",
+                outcome: "success",
+                endReason: null,
+                stoppedByLogin: null,
+                finishedAt: "2026-11-26T10:00:00.000Z",
+            },
+        });
+        draw(true, true, [succeeded], sequentialConfig);
+        const menu = await openMenuOf("Título done-analysis");
+        const labels = within(menu)
+            .getAllByRole("menuitem")
+            .map((item) => item.textContent);
+
+        expect(labels).toContain("Mover para Executando");
+    });
+
+    it("lists only the destinations the order allows in the move menu", async () => {
+        draw(true, true, CARDS, sequentialConfig);
+        const menu = await openMenuOf("Título search");
+        const labels = within(menu)
+            .getAllByRole("menuitem")
+            .map((item) => item.textContent);
+
+        expect(labels).toEqual([
+            "Descer",
+            "Mover para Análise",
+            "Mover para Concluído",
+        ]);
+    });
+});
 
 describe("BoardColumns dragging", () => {
     it("reorders Tasks when a card is dropped on another card of the queue", () => {
@@ -284,15 +377,6 @@ describe("BoardColumns dragging", () => {
 });
 
 describe("CardMoveMenu", () => {
-    const openMenuOf = async (title: string) => {
-        // Radix opens the menu on a left-button pointerdown, not on click.
-        fireEvent.pointerDown(
-            screen.getByRole("button", { name: `Ações de ${title}` }),
-            { button: 0, ctrlKey: false }
-        );
-        return await screen.findByRole("menu");
-    };
-
     it("offers only the moves that change the first card of Tasks", async () => {
         draw();
         const menu = await openMenuOf("Título search");
@@ -366,6 +450,7 @@ describe("CardMoveMenu", () => {
             groupCardsByColumn(cards, config).columns;
         const props = {
             columnColors: {},
+            config,
             boardsDictionary,
             canPrioritize: true,
             canTrigger: true,
@@ -410,6 +495,7 @@ describe("BoardColumns moved card entrance", () => {
     const props = {
         boardsDictionary,
         columnColors: {},
+        config,
         canPrioritize: true,
         canTrigger: true,
         cardHref: (slug: string) => `/boards/b/cards/${slug}`,

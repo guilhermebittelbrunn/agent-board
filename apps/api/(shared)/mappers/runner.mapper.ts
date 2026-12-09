@@ -120,7 +120,8 @@ export function toRunnerTokenHash(row: Record<string, unknown>): string | null {
 export function toRunnerDTO(
     runner: RunnerRecord,
     runs: RunRecord[],
-    now: Date
+    now: Date,
+    boardNames: ReadonlyMap<string, string>
 ): RunnerDTO {
     return {
         id: runner.id,
@@ -138,6 +139,7 @@ export function toRunnerDTO(
             .map((run) => ({
                 kind: run.kind,
                 boardId: run.boardId,
+                boardName: boardNames.get(run.boardId) ?? null,
                 cardId: run.cardId,
                 slug: run.slug,
                 stageKey: run.stageKey,

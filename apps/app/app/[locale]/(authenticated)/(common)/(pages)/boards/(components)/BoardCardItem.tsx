@@ -23,6 +23,7 @@ type BoardCardItemProps = {
     /** Just moved here from another column on this screen; plays the entrance once. */
     hasArrived?: boolean;
     boardsDictionary: BoardsDictionary;
+    requireChecks: boolean;
     menu: ReactNode;
     /** State, reason and run buttons; replaces the bare state badge when given. */
     runControls?: ReactNode;
@@ -88,9 +89,11 @@ function PullRequestLine({
 function CardStatusBadges({
     card,
     boardsDictionary,
+    requireChecks,
 }: {
     card: CardDTO;
     boardsDictionary: BoardsDictionary;
+    requireChecks: boolean;
 }) {
     const cardCopy = boardsDictionary.board.card;
     if (card.lane === "done" && !card.orphan && !card.doneBySync) {
@@ -105,6 +108,7 @@ function CardStatusBadges({
                 <CardTurnBadge
                     boardsDictionary={boardsDictionary}
                     card={card}
+                    requireChecks={requireChecks}
                 />
             )}
             {card.doneBySync ? (
@@ -160,6 +164,7 @@ export function BoardCardItem({
     isDragging,
     hasArrived = false,
     boardsDictionary,
+    requireChecks,
     menu,
     runControls,
     cycleLink,
@@ -171,7 +176,8 @@ export function BoardCardItem({
     const { onDetailClick } = useOpenDetail();
     const cardCopy = boardsDictionary.board.card;
     const shownState = displayCardState(card);
-    const awaitsYou = shownState !== "failed" && cardTurn(card) === "you";
+    const awaitsYou =
+        shownState !== "failed" && cardTurn(card, { requireChecks }) === "you";
 
     return (
         <Card
@@ -221,6 +227,7 @@ export function BoardCardItem({
                 <CardStatusBadges
                     boardsDictionary={boardsDictionary}
                     card={card}
+                    requireChecks={requireChecks}
                 />
             ) : null}
             {position === null ? runControls : null}

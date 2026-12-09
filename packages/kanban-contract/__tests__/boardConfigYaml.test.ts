@@ -29,6 +29,7 @@ describe("parseBoardConfigYaml", () => {
             draft: true,
             mergeMethod: "merge",
             autoResolveConflicts: true,
+            requireChecks: true,
         });
         expect(result.config.limits.maxPrCommentRunsPerHour).toBe(
             DEFAULT_PR_COMMENT_RUNS_PER_HOUR

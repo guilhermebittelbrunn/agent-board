@@ -1,6 +1,10 @@
 import type { CardDTO } from "@repo/sdk/src/types";
 import { describe, expect, it } from "vitest";
-import { groupNotReadyCards } from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/notReadyGroups";
+import {
+    blockedStatusOf,
+    discardableCards,
+    groupNotReadyCards,
+} from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/notReadyGroups";
 
 const card = (slug: string, overrides: Partial<CardDTO> = {}): CardDTO => ({
     id: `b__${slug}`,
@@ -116,5 +120,28 @@ describe("groupNotReadyCards", () => {
         });
 
         expect(keysOf([approved])).toEqual([["dependency", ["approved"]]]);
+    });
+});
+
+describe("discard helpers", () => {
+    const blocked = card("blocked", {
+        blockers: [{ reason: "status_blocked", status: "rejected" }],
+    });
+
+    it("reads the status the card was blocked on", () => {
+        expect(blockedStatusOf(blocked)).toBe("rejected");
+    });
+
+    it("leaves out cards with an active run or an open pull request", () => {
+        const running = card("running", { activeRunId: "r1" });
+        const withPr = card("pr", {
+            pullRequest: { state: "open" } as CardDTO["pullRequest"],
+        });
+        expect(
+            discardableCards({
+                key: "status",
+                cards: [blocked, running, withPr],
+            })
+        ).toEqual([blocked]);
     });
 });

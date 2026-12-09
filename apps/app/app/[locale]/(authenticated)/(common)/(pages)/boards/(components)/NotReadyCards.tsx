@@ -1,20 +1,28 @@
 "use client";
 
 import { Badge } from "@repo/design-system/components/ui/badge";
-import { buttonVariants } from "@repo/design-system/components/ui/button";
+import {
+    Button,
+    buttonVariants,
+} from "@repo/design-system/components/ui/button";
 import {
     Collapsible,
     CollapsibleContent,
     CollapsibleTrigger,
 } from "@repo/design-system/components/ui/collapsible";
-import type { BoardConfig } from "@repo/kanban-contract";
+import { type BoardConfig, cardDiscardRefusal } from "@repo/kanban-contract";
 import type { CardDTO } from "@repo/sdk/src/types";
 import { ChevronDownIcon } from "lucide-react";
 import Link from "next/link";
 import { BacklogApproveButton } from "./BacklogApproveButton";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import { blockerMessage } from "./cardBlockerMessage";
-import { groupNotReadyCards, type NotReadyGroup } from "./notReadyGroups";
+import {
+    blockedStatusOf,
+    discardableCards,
+    groupNotReadyCards,
+    type NotReadyGroup,
+} from "./notReadyGroups";
 import { SpecStatusBadge } from "./SpecStatusBadge";
 
 type NotReadyCardsProps = {
@@ -25,6 +33,9 @@ type NotReadyCardsProps = {
     approvingSlug: string | null;
     cardHref: (slug: string) => string;
     onApprove: (card: CardDTO) => void;
+    /** Absent for who cannot trigger; the status group then draws no discard action. */
+    onDiscard?: (card: CardDTO, initialReason: string) => void;
+    onDiscardAll?: (cards: CardDTO[], initialReason: string) => void;
 };
 
 export type NotReadyActions = Omit<
@@ -32,7 +43,7 @@ export type NotReadyActions = Omit<
     "cards" | "boardsDictionary" | "cardHref"
 >;
 
-type RowProps = Omit<NotReadyCardsProps, "cards">;
+type RowProps = Omit<NotReadyCardsProps, "cards" | "onDiscardAll">;
 
 function NotReadyRow({
     card,
@@ -42,7 +53,9 @@ function NotReadyRow({
     approvingSlug,
     cardHref,
     onApprove,
-}: RowProps & { card: CardDTO }) {
+    onDiscard,
+    discardable,
+}: RowProps & { card: CardDTO; discardable: boolean }) {
     const [blocker] = card.blockers;
     const reasonId = `not-ready-reason-${card.slug}`;
 
@@ -83,6 +96,29 @@ function NotReadyRow({
                     onApprove={onApprove}
                     reasonId={reasonId}
                 />
+                {discardable && onDiscard ? (
+                    <Button
+                        aria-label={fillMessage(
+                            boardsDictionary.board.notReady.discardAria,
+                            { title: card.title }
+                        )}
+                        onClick={() =>
+                            onDiscard(
+                                card,
+                                fillMessage(
+                                    boardsDictionary.board.notReady
+                                        .discardReason,
+                                    { status: blockedStatusOf(card) }
+                                )
+                            )
+                        }
+                        size="sm"
+                        type="button"
+                        variant="outline"
+                    >
+                        {boardsDictionary.board.notReady.discard}
+                    </Button>
+                ) : null}
             </span>
         </li>
     );
@@ -92,7 +128,15 @@ function GroupList({ group, ...row }: RowProps & { group: NotReadyGroup }) {
     return (
         <ul className="flex flex-col divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
             {group.cards.map((card) => (
-                <NotReadyRow card={card} key={card.id} {...row} />
+                <NotReadyRow
+                    card={card}
+                    discardable={
+                        group.key === "status" &&
+                        cardDiscardRefusal(card) === null
+                    }
+                    key={card.id}
+                    {...row}
+                />
             ))}
         </ul>
     );
@@ -123,6 +167,7 @@ export function NotReadyCards({
     cards,
     backlog,
     boardsDictionary,
+    onDiscardAll,
     ...row
 }: NotReadyCardsProps) {
     const groups = groupNotReadyCards(cards, backlog);
@@ -158,12 +203,40 @@ export function NotReadyCards({
                     </Collapsible>
                 ) : (
                     <section className="flex flex-col gap-2" key={group.key}>
-                        <h3 className="flex items-center gap-2 px-2 font-medium text-sm">
-                            <GroupTitle
-                                boardsDictionary={boardsDictionary}
-                                group={group}
-                            />
-                        </h3>
+                        <div className="flex flex-wrap items-center justify-between gap-2 px-2">
+                            <h3 className="flex items-center gap-2 font-medium text-sm">
+                                <GroupTitle
+                                    boardsDictionary={boardsDictionary}
+                                    group={group}
+                                />
+                            </h3>
+                            {group.key === "status" &&
+                            onDiscardAll &&
+                            discardableCards(group).length > 0 ? (
+                                <Button
+                                    aria-label={fillMessage(
+                                        boardsDictionary.board.notReady
+                                            .discardAllAria,
+                                        {
+                                            count: discardableCards(group)
+                                                .length,
+                                        }
+                                    )}
+                                    onClick={() =>
+                                        onDiscardAll(
+                                            discardableCards(group),
+                                            boardsDictionary.board.notReady
+                                                .discardAllReason
+                                        )
+                                    }
+                                    size="sm"
+                                    type="button"
+                                    variant="ghost"
+                                >
+                                    {boardsDictionary.board.notReady.discardAll}
+                                </Button>
+                            ) : null}
+                        </div>
                         <GroupList group={group} {...rowProps} />
                     </section>
                 )

@@ -780,8 +780,106 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
   registro, para o `/spec` não repropor a mesma coisa, e o board mostra as duas em "Status fora do fluxo"
   (`notReadyGroups.ts:29-30`) sem nenhuma ação. Com três specs nesses status em 2026-12-04, a coluna parece travada.
   Decisão de 2026-12-04: tarefa direta 23 do `BACKLOG.md`, esconder ou recolher esses dois status.
+- **A62 — Repositório sem CI nunca libera o merge pelo board.** `summarizeChecks`
+  (`packages/kanban-contract/src/pullRequest.ts:494`) devolve `pending` quando o commit da cabeça não tem nenhum
+  check, e `mergeRefusal` (`:659-666`) recusa o merge com `PULL_REQUEST_CHECKS_NOT_PASSING` enquanto o resumo não
+  for `success`. O cliente do GitHub também descarta as suítes sem check run (`github-rest-client.ts:552`). Num
+  repositório sem workflow, "Fazer merge" fica desabilitado para sempre e a etapa de PR não termina. Visto em
+  2026-12-08 no idea-lab: a PR #9, aberta pela Graduação para registrar um descarte, parou ali; o idea-lab ganhou um
+  workflow de check para contornar. Proposta: `pullRequest.requireChecks` no `board.yml`, com padrão `true`; com
+  `false`, nenhum check conta como liberado, e um check que falha continua bloqueando. Tarefa direta 24 do
+  `BACKLOG.md`; em 2026-12-08 virou a spec [`pr-merge-without-checks`](../../docs/features/pr-merge-without-checks/spec.md).
+- **A63 — Card em descarte diz que vai para Concluído.** Na etapa de registro da `card-discard`, o card espera o
+  merge da PR e, no merge, vai para Descartados (`finishDiscard`, `orchestrator.ts:514-522`). O detalhe do card
+  continua com os textos da etapa de PR comum: "O card vai para Concluído depois do merge"
+  (`packages/internationalization/translations/apps/app/pages/common/boards.ts:1095`), "Quando a PR for mergeada, o
+  card vai para Concluído" (`:1153`) e a confirmação do merge (`:1179`). Visto em 2026-12-08 nos cards Cápsula do
+  Tempo e Racha Casa do idea-lab. Os três textos precisam de uma versão para o card em descarte, que diga
+  Descartados. Tarefa direta 25 do `BACKLOG.md`; em 2026-12-08 virou a spec
+  [`discard-pr-copy`](../../docs/features/discard-pr-copy/spec.md).
+- **A64 — Etapa seguinte falha porque o worktree da anterior ainda existe.** O agente chama `complete_stage` de
+  dentro da sessão, e o board move o card e dispara a etapa seguinte na hora. Outro runner da mesma máquina, com o
+  mesmo `worktrees/` (`apps/runner/src/config.ts:29`), pega o job antes de o primeiro remover o worktree, o que só
+  acontece depois que a sessão termina (`apps/runner/src/run-job.ts:794-799`). O `worktreePlan`
+  (`apps/runner/src/git.ts:23-59`) roda `git worktree prune`, que não remove worktree que ainda existe no disco, e
+  o `git worktree add -B <branch>` recusa a branch: "fatal: 'idea/racha-casa' is already used by worktree". Visto em
+  2026-12-08 no idea-lab: a Marca do Racha Casa falhou na primeira tentativa logo depois do SEO e passou na
+  retentativa, 30 s depois. A pessoa vê "Falhou" na linha do tempo sem ter feito nada. Proposta: quando o `add`
+  falhar por esse motivo e o worktree dono estiver no `worktrees/` deste runner sem job ativo, removê-lo e tentar
+  de novo; com job ativo, esperar ele terminar. Tarefa direta 26 do `BACKLOG.md`.
 
 ## Entregues
+
+### `discard-pr-copy` — 2026-12-09
+
+- **Como:** pipeline em modo board na branch `feat/discard-pr-copy`; arquivada com `git mv` em
+  [`docs/features/discard-pr-copy/spec.md`](../../docs/features/discard-pr-copy/spec.md). PR ainda não aberta.
+- **Corte, 2 de 2, conferido no código e no `/test`:** com `isDiscarding(card)`, o próximo passo (`nextStepOf.ts`), a
+  nota do painel e a confirmação do merge (`CardPullRequest.tsx`) usam três chaves novas com sufixo `Discard`, que
+  dizem Descartados; `discard: null` e `pending: false` voltam aos textos com Concluído; testes em
+  `cardNextStep.test.tsx` e `cardPullRequest.test.tsx`.
+- **Placar do `/test`:** 8 critérios ✅, 1 🔒 (layout no mobile e nos dois temas: o login com GitHub do emulador não
+  fechou no `agent-browser`). Suítes: app 1730, api 2318, runner 417, `test:emulator` 197, i18n 33.
+- **Deriva:** a spec apontava o selo (`CardTurnBadge`) como o primeiro texto; o texto com Concluído era
+  `cardDetail.nextStep.pullRequestOpen`, mostrado por `nextStepOf.ts`. O selo "PR aberta" não mudou. A spec estava
+  errada; a tabela "Impacto por camada" ainda cita `CardTurnBadge`.
+### `melhoras-gerais-em-ui-ux` — 2026-12-09
+
+- **Como:** pipeline em modo board na branch `feat/melhoras-gerais-em-ui-ux`; arquivada com `git mv` em
+  [`docs/features/melhoras-gerais-em-ui-ux/spec.md`](../../docs/features/melhoras-gerais-em-ui-ux/spec.md).
+- **Corte, 11 de 11, conferido no código e no `/test` (`test/report.md`):** lista de runners sem cabeçalho com runner
+  online e sem linha de versão; um selo de board por runner (`boardName` lido em `GET /runners`), de largura fixa;
+  Descartar por linha e "Descartar todas" em "Status fora do fluxo", com motivo inicial editável, `discard.via` e
+  resultado parcial no lote.
+- **Placar do `/test`:** 0 ❌. Suítes: app 1743, api 2320, i18n 33, emulador 197.
+- **🔒:** viewer sem `trigger` no app, anúncio do `<output>` em leitor de tela, lote acima de 60 cards com rate limit.
+- **Aberto:** testes de unidade de `useCardDiscardDialogs` e do anúncio do lote.
+
+### `pr-merge-without-checks` — 2026-12-09
+
+- **Como:** pipeline em modo board, dentro de um ciclo, na branch `feat/pr-merge-without-checks`; arquivada com `git mv` em
+  [`docs/features/pr-merge-without-checks/spec.md`](../../docs/features/pr-merge-without-checks/spec.md). PR ainda não aberta.
+- **Corte, 5 de 5, conferido no código e no `/test` (`test/report.md`):** `stages[].pullRequest.requireChecks` no
+  contrato, padrão `true`; com `false`, PR sem check libera o merge e check com falha ou em andamento continua
+  recusando; mesma regra na rota, no botão e no "Sua vez"; "Sem checks" no bloco Checks; opção documentada em
+  `docs/board/IMPORT.md` e `kit/.kanban/board.yml`.
+- **Placar do `/test`:** 12 critérios, 0 ❌, 2 🔒. Suítes: contrato 732, api 2322, app 1727, i18n 33, emulador 197;
+  `pnpm test` da raiz com 14 de 14 tarefas. Fluxo percorrido no browser até o merge, em claro, escuro e mobile.
+- **🔒:** PR de registro de descarte (precisa de repositório real) e troca de `requireChecks` registrada na recarga da
+  configuração (sha fixo no GitHub falso).
+- **Deriva:** nenhuma. Baixo: o card do quadro mostra o ponto cinza de pendente enquanto o detalhe diz "Sem checks".
+
+### `artifacts-by-stage` — 2026-12-09
+
+- **Como:** pipeline em modo board na branch `feat/artifacts-by-stage`; arquivada com `git mv` em
+  [`docs/features/artifacts-by-stage/spec.md`](../../docs/features/artifacts-by-stage/spec.md). PR ainda não aberta.
+- **Corte, 5 de 5, conferido no código e no `/test` (`test/report.md`):** `summary` opcional de até 280 caracteres no
+  `attachArtifactInputSchema` (`packages/kanban-contract/src/agentContract.ts:92`); regra do kit pede o resumo e a
+  versão do kit sobe para 6; aba agrupada por etapa na ordem das colunas (`groupArtifactsByStage`,
+  `latestArtifacts.ts:135`); prints no grupo da etapa e recolhido "Antes da reabertura"; `.html` em `iframe` com
+  `sandbox=""` e `srcdoc` (`ArtifactContent.tsx:118`).
+- **Placar do `/test`:** 14 critérios, 0 ❌, 3 com 🔒. Suítes: app 1739, api 2322, contrato 727, i18n 33, emulador 197;
+  `pnpm test` da raiz fechou.
+- **🔒:** contrato real com 281 caracteres e print em execução viva, papel `viewer`, HTML acima de 1 MiB em runtime.
+- **Aberto:** anel de foco cortado na linha do grupo recolhido (achado médio); miniatura expirada dentro do grupo sem
+  teste; o grupo de etapa removida mostra a chave crua.
+- **Deriva:** a spec dizia que imagem e fonte externas carregam no `iframe`; a CSP do board as bloqueia. Nota na seção
+  "Entrega" da spec.
+
+### `sequential-flow` — 2026-12-08
+
+- **Como:** pipeline em modo board na branch `feat/sequential-flow`; arquivada com `git mv` em
+  [`docs/features/sequential-flow/spec.md`](../../docs/features/sequential-flow/spec.md). PR ainda não aberta.
+- **Corte, 7 de 7, conferido no código e no `/test` (`test/report.md`):** regra `stageOrderRefusal` no contrato;
+  `flow.order` com padrão `sequential`; `CARD_STAGE_OUT_OF_ORDER` (409) em `runs` e `move`; coluna apagada com o
+  motivo no arraste; menu "Mover" só com destinos válidos; ciclo, PR e descarte fora da regra; kit documenta o campo.
+- **Placar do `/test`:** 15 critérios, 0 ❌, 4 com ressalva 🔒. Suítes: app 1723, api 2318, contrato 718, i18n 33,
+  emulador 197. `pnpm test` da raiz não fechou por um Firestore alheio na porta 8080.
+- **🔒:** cursor "não permitido", nome de etapa longo real, rota `discard` com `discard.via`, `flow.order: free`
+  pelo app.
+- **Aberto:** `pnpm e2e` não rodado; o motivo da coluna bloqueada não aparece para quem usa o menu "Mover".
+- **Corrigido no `/test`:** um teste de emulador de disparos simultâneos pedia `develop` a partir de Tarefas e
+  quebraria com a regra nova.
 
 ### `artifact-preview` — 2026-12-08
 

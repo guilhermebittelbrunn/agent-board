@@ -39,7 +39,7 @@ export type CardEventFirestoreRow = Record<string, unknown> & { id: string };
 
 /** Events written before images existed carry no `kind` and read back as `file`. */
 export type CardArtifactDocument =
-    | { kind: "file"; path: string; commitSha: string }
+    | { kind: "file"; path: string; commitSha: string; summary: string | null }
     | { kind: "image"; contentType: ArtifactImageType; label: string | null };
 
 /** A person's review of one decision of a report, kept on the report itself. */
@@ -254,6 +254,7 @@ function toArtifact(value: unknown): CardArtifactDTO {
         kind: "file",
         path: text(artifact.path),
         commitSha: text(artifact.commitSha),
+        summary: textOrNull(artifact.summary),
     };
 }
 

@@ -3,6 +3,8 @@ import type { RunKind, RunnerHealth } from "@repo/kanban-contract";
 export type RunnerCurrentRunDTO = {
     kind: RunKind;
     boardId: string;
+    /** `null` when the board is gone or could not be read. */
+    boardName: string | null;
     cardId: string;
     slug: string;
     stageKey: string;

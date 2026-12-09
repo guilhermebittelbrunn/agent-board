@@ -41,6 +41,7 @@ function runner(id: string, overrides: Partial<RunnerDTO> = {}): RunnerDTO {
 const BUSY_RUN = {
     kind: "card" as const,
     boardId: "b1",
+    boardName: "acme/app",
     cardId: "b1__login",
     slug: "login",
     stageKey: "develop",
@@ -63,6 +64,8 @@ beforeEach(() => {
 afterEach(cleanup);
 
 const BIG_RUNNER_SLOTS = 3;
+const VERSION_LINE = /^Versão/;
+const INTRO_TITLE = "Seus runners";
 
 describe("runnerAvailability", () => {
     it("is free while an online runner has no run", () => {
@@ -182,7 +185,7 @@ describe("RunnersStatus", () => {
             name: "Rodando login · develop",
         });
         expect(link.getAttribute("href")).toBe("/pt-br/boards/b1/cards/login");
-        expect(screen.getByText("Versão 1.4.0")).toBeTruthy();
+        expect(screen.queryByText(VERSION_LINE)).toBeNull();
         expect(listRunnersMock).toHaveBeenLastCalledWith({
             poll: true,
             intervalMs: 15_000,
@@ -198,6 +201,7 @@ describe("RunnersStatus", () => {
                     {
                         kind: "audit",
                         boardId: "b1",
+                        boardName: "acme/app",
                         cardId: "a1",
                         slug: "",
                         stageKey: "spec",
@@ -222,14 +226,64 @@ describe("RunnersStatus", () => {
         expect(
             screen.getByText("Desatualizado: não pega descobertas de tarefas")
         ).toBeTruthy();
-        expect(
-            screen.getByText("Versão antiga, sem relatório de versão")
-        ).toBeTruthy();
+        expect(screen.queryByText(VERSION_LINE)).toBeNull();
         expect(
             screen.getByText(
                 "git pull && pnpm install && pnpm --filter runner install-bin"
             )
         ).toBeTruthy();
+    });
+
+    it("opens straight on the runners while one is online", () => {
+        givenRunners([runner("a")]);
+        render(<RunnersStatus />);
+        fireEvent.click(trigger());
+
+        expect(screen.queryByText(INTRO_TITLE)).toBeNull();
+    });
+
+    it("keeps the title with no runner registered or with all offline", () => {
+        givenRunners([]);
+        const first = render(<RunnersStatus />);
+        fireEvent.click(trigger());
+        expect(screen.getByText(INTRO_TITLE)).toBeTruthy();
+        first.unmount();
+
+        givenRunners([runner("a", { online: false })]);
+        render(<RunnersStatus />);
+        fireEvent.click(trigger());
+        expect(screen.getByText(INTRO_TITLE)).toBeTruthy();
+    });
+
+    it("shows one board badge per distinct board, with the full name in the title", () => {
+        givenRunners([
+            runner("a", {
+                slots: 3,
+                currentRuns: [
+                    BUSY_RUN,
+                    { ...BUSY_RUN, slug: "signup" },
+                    {
+                        ...BUSY_RUN,
+                        boardId: "b2",
+                        boardName: "acme/a-very-long-board-name",
+                    },
+                ],
+            }),
+        ]);
+        render(<RunnersStatus />);
+        fireEvent.click(trigger());
+
+        expect(screen.getAllByTitle("acme/app")).toHaveLength(1);
+        expect(screen.getByTitle("acme/a-very-long-board-name")).toBeTruthy();
+        expect(screen.getByText("No board acme/app")).toBeTruthy();
+    });
+
+    it("shows no board badge for an idle runner", () => {
+        givenRunners([runner("a")]);
+        render(<RunnersStatus />);
+        fireEvent.click(trigger());
+
+        expect(screen.queryByTitle("acme/app")).toBeNull();
     });
 
     it("with none online, shows the start command and the board credentials link", () => {

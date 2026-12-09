@@ -196,7 +196,7 @@ describe("orchestrator against the Firestore emulator", () => {
             triggerStage({
                 board,
                 slug: "twin-drag",
-                stageKey: "develop",
+                stageKey: "analyze",
                 by: OCTO,
                 now,
             }),

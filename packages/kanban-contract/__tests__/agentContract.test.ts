@@ -6,6 +6,7 @@ import {
     completeStageInputSchema,
     getAttachmentInputSchema,
     isUnfixableChecksRun,
+    MAX_ARTIFACT_SUMMARY,
     MAX_INFRA_PENDING_TEXT,
     type Question,
     questionSchema,
@@ -132,6 +133,37 @@ describe("attachArtifactInputSchema", () => {
         expect(attachArtifactInputSchema.safeParse(artifact("")).success).toBe(
             false
         );
+    });
+
+    it("takes the summary as optional", () => {
+        expect(
+            attachArtifactInputSchema.safeParse(artifact("a.md")).success
+        ).toBe(true);
+    });
+
+    it("accepts a summary of 280 characters and rejects one of 281", () => {
+        const withSummary = (summary: string) => ({
+            ...artifact("a.md"),
+            summary,
+        });
+        expect(
+            attachArtifactInputSchema.safeParse(
+                withSummary("s".repeat(MAX_ARTIFACT_SUMMARY))
+            ).success
+        ).toBe(true);
+        expect(
+            attachArtifactInputSchema.safeParse(
+                withSummary("s".repeat(MAX_ARTIFACT_SUMMARY + 1))
+            ).success
+        ).toBe(false);
+    });
+
+    it("trims the summary", () => {
+        const parsed = attachArtifactInputSchema.parse({
+            ...artifact("a.md"),
+            summary: "  Plan ready  ",
+        });
+        expect(parsed.summary).toBe("Plan ready");
     });
 });
 

@@ -251,7 +251,7 @@ describe("planTrigger", () => {
             pendingAsk: { eventId: "e-ask", stageKey: "analyze", count: 2 },
         });
 
-        const plan = planTrigger(waiting, { ...input, stageKey: "develop" });
+        const plan = planTrigger(waiting, input);
 
         expect(plan.ok).toBe(true);
         if (plan.ok) {
@@ -266,6 +266,41 @@ describe("planTrigger", () => {
             input
         );
         expect(plan).toMatchObject({ ok: true, card: { retries: 0 } });
+    });
+
+    it("refuses a person who skips the first stage", () => {
+        expect(planTrigger(card(), { ...input, stageKey: "develop" })).toEqual({
+            ok: false,
+            code: "CARD_STAGE_OUT_OF_ORDER",
+            status: 409,
+        });
+        expect(
+            planTrigger(card(), {
+                ...input,
+                stageKey: "develop",
+                trigger: "drag",
+            })
+        ).toMatchObject({ ok: false, code: "CARD_STAGE_OUT_OF_ORDER" });
+    });
+
+    it("lets a person skip stages when the board is free", () => {
+        const free = { ...config, flow: { order: "free" as const } };
+        expect(
+            planTrigger(card(), { ...input, config: free, stageKey: "develop" })
+        ).toMatchObject({ ok: true });
+    });
+
+    it("does not bind the starts the board makes itself", () => {
+        for (const trigger of ["cycle", "answer"] as const) {
+            expect(
+                planTrigger(card(), { ...input, stageKey: "review", trigger })
+            ).toMatchObject({ ok: true });
+        }
+        const plan = planTrigger(
+            card({ lane: "stage", stageKey: "analyze", state: "failed" }),
+            { ...input, stageKey: "review", trigger: "pr_comment" }
+        );
+        expect(plan).not.toMatchObject({ code: "CARD_STAGE_OUT_OF_ORDER" });
     });
 
     it("keeps the kind the caller forces, as an answer does", () => {

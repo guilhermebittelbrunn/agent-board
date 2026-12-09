@@ -179,6 +179,16 @@ const seed = (
         ...extra,
     });
 
+const succeededRun = (stageKey: string) => ({
+    id: `run-${stageKey}`,
+    stageKey,
+    status: "finished",
+    outcome: "success",
+    endReason: null,
+    stoppedByLogin: null,
+    finishedAt: NOW.toISOString(),
+});
+
 beforeEach(() => {
     cards = createFakeCardRepository();
     cardStore.current = cards;
@@ -407,7 +417,11 @@ describe("onPullRequestComment", () => {
 
 describe("triggerStage", () => {
     it("opens the pull request when a person sends the card straight to the pull request stage", async () => {
-        seed("search-cards", { lane: "tasks", stageKey: null }, null);
+        seed(
+            "search-cards",
+            { stageKey: "test", lastRun: succeededRun("test") },
+            null
+        );
 
         await triggerStage({
             board,
@@ -440,7 +454,11 @@ describe("triggerStage", () => {
     });
 
     it("does not open a pull request for an earlier stage", async () => {
-        seed("search-cards", { lane: "tasks", stageKey: null }, null);
+        seed(
+            "search-cards",
+            { stageKey: "review", lastRun: succeededRun("review") },
+            null
+        );
 
         await triggerStage({
             board,

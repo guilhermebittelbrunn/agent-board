@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { decideCardMove } from "@/(shared)/lib/card-move";
 
+const config = {
+    stages: ["analyze", "develop", "review"].map((key) => ({ key })),
+} as Parameters<typeof decideCardMove>[2];
+
 const readyInTasks = {
     lane: "tasks" as const,
     ready: true,
@@ -13,7 +17,8 @@ describe("decideCardMove", () => {
             expect(
                 decideCardMove(
                     { lane: "drafts", ready: false, activeRunId: null },
-                    { lane }
+                    { lane },
+                    config
                 )
             ).toEqual({
                 ok: false,
@@ -24,7 +29,7 @@ describe("decideCardMove", () => {
     });
 
     it("lets a ready card leave Tasks for Done", () => {
-        expect(decideCardMove(readyInTasks, { lane: "done" })).toEqual({
+        expect(decideCardMove(readyInTasks, { lane: "done" }, config)).toEqual({
             ok: true,
             unchanged: false,
         });
@@ -33,12 +38,12 @@ describe("decideCardMove", () => {
     it("keeps a card that is not ready in Tasks", () => {
         const notReady = { ...readyInTasks, ready: false };
 
-        expect(decideCardMove(notReady, { lane: "done" })).toEqual({
+        expect(decideCardMove(notReady, { lane: "done" }, config)).toEqual({
             ok: false,
             code: "CARD_NOT_READY",
             status: 409,
         });
-        expect(decideCardMove(notReady, { lane: "tasks" })).toEqual({
+        expect(decideCardMove(notReady, { lane: "tasks" }, config)).toEqual({
             ok: true,
             unchanged: true,
         });
@@ -51,11 +56,11 @@ describe("decideCardMove", () => {
             activeRunId: null,
         };
 
-        expect(decideCardMove(started, { lane: "done" })).toEqual({
+        expect(decideCardMove(started, { lane: "done" }, config)).toEqual({
             ok: true,
             unchanged: false,
         });
-        expect(decideCardMove(started, { lane: "tasks" })).toEqual({
+        expect(decideCardMove(started, { lane: "tasks" }, config)).toEqual({
             ok: true,
             unchanged: false,
         });
@@ -64,7 +69,7 @@ describe("decideCardMove", () => {
     it("reports a move to the same column as unchanged", () => {
         const done = { lane: "done" as const, ready: true, activeRunId: null };
 
-        expect(decideCardMove(done, { lane: "done" })).toEqual({
+        expect(decideCardMove(done, { lane: "done" }, config)).toEqual({
             ok: true,
             unchanged: true,
         });
@@ -78,7 +83,7 @@ describe("decideCardMove", () => {
         };
 
         for (const lane of ["tasks", "done"] as const) {
-            expect(decideCardMove(running, { lane })).toEqual({
+            expect(decideCardMove(running, { lane }, config)).toEqual({
                 ok: false,
                 code: "CARD_RUN_ACTIVE",
                 status: 409,
@@ -99,14 +104,70 @@ describe("decideCardMove on a discarded card", () => {
             },
         ]) {
             expect(
-                decideCardMove(card as Parameters<typeof decideCardMove>[0], {
-                    lane: "tasks",
-                })
+                decideCardMove(
+                    card as Parameters<typeof decideCardMove>[0],
+                    { lane: "tasks" },
+                    config
+                )
             ).toEqual({
                 ok: false,
                 code: "CARD_ALREADY_DISCARDED",
                 status: 409,
             });
         }
+    });
+});
+
+describe("decideCardMove and the stage order", () => {
+    const inStage = (stageKey: string) => ({
+        lane: "stage" as const,
+        ready: true,
+        activeRunId: null,
+        stageKey,
+        lastRun: null,
+    });
+    const outOfOrder = {
+        ok: false,
+        code: "CARD_STAGE_OUT_OF_ORDER",
+        status: 409,
+    };
+
+    it("refuses Done from a stage that is not the last", () => {
+        expect(
+            decideCardMove(inStage("develop"), { lane: "done" }, config)
+        ).toEqual(outOfOrder);
+    });
+
+    it("lets Done come from the last stage and from Tasks", () => {
+        expect(
+            decideCardMove(inStage("review"), { lane: "done" }, config)
+        ).toEqual({ ok: true, unchanged: false });
+        expect(decideCardMove(readyInTasks, { lane: "done" }, config)).toEqual({
+            ok: true,
+            unchanged: false,
+        });
+    });
+
+    it("accepts every move when the board is free", () => {
+        expect(
+            decideCardMove(
+                inStage("develop"),
+                { lane: "done" },
+                {
+                    ...config,
+                    flow: { order: "free" },
+                }
+            )
+        ).toEqual({ ok: true, unchanged: false });
+    });
+
+    it("tells a card that is not ready apart from one out of order", () => {
+        expect(
+            decideCardMove(
+                { ...readyInTasks, ready: false },
+                { lane: "done" },
+                config
+            )
+        ).toMatchObject({ code: "CARD_NOT_READY" });
     });
 });
