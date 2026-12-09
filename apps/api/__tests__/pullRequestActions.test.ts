@@ -185,13 +185,32 @@ const seed = (
         ...extra,
     });
 
+const withoutRequiredChecks = {
+    ...board,
+    config: {
+        ...config,
+        stages: config.stages.map((stage) =>
+            stage.pullRequest
+                ? {
+                      ...stage,
+                      pullRequest: {
+                          ...stage.pullRequest,
+                          requireChecks: false,
+                      },
+                  }
+                : stage
+        ),
+    },
+} as typeof board;
+
 const act = (
     action: Parameters<typeof runPullRequestAction>[0]["action"],
-    expectedHeadSha = SHA
+    expectedHeadSha = SHA,
+    actOn = board
 ) =>
     runPullRequestAction({
         action,
-        board,
+        board: actOn,
         slug: SLUG,
         expectedHeadSha,
         by: OCTO,
@@ -453,6 +472,44 @@ describe("merge", () => {
             ok: false,
             code: "PULL_REQUEST_NOT_MERGEABLE",
         });
+    });
+
+    it("refuses a pull request without checks by default", async () => {
+        seed();
+        github.listCheckSuites.mockResolvedValue([]);
+
+        expect(await act("merge")).toMatchObject({
+            ok: false,
+            code: "PULL_REQUEST_CHECKS_NOT_PASSING",
+        });
+        expect(github.mergePullRequest).not.toHaveBeenCalled();
+    });
+
+    it("merges a pull request without checks when the stage does not require them", async () => {
+        seed();
+        github.listCheckSuites.mockResolvedValue([]);
+
+        const result = await act("merge", SHA, withoutRequiredChecks);
+
+        expect(result.ok).toBe(true);
+        expect(github.mergePullRequest).toHaveBeenCalledWith(
+            expect.anything(),
+            PR_NUMBER,
+            { sha: SHA, method: "merge" }
+        );
+    });
+
+    it("still refuses a running check when the stage does not require checks", async () => {
+        seed();
+        github.listCheckSuites.mockResolvedValue([
+            { ...SUITES[0], conclusion: "in_progress" },
+        ]);
+
+        expect(await act("merge", SHA, withoutRequiredChecks)).toMatchObject({
+            ok: false,
+            code: "PULL_REQUEST_CHECKS_NOT_PASSING",
+        });
+        expect(github.mergePullRequest).not.toHaveBeenCalled();
     });
 
     it("refuses with failing checks", async () => {

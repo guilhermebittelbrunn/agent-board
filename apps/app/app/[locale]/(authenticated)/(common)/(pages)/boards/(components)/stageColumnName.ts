@@ -14,3 +14,10 @@ export function stageColumnName(
         config.stages.find((stage) => stage.key === stageKey)?.column ?? null
     );
 }
+
+/** Stage keys in the order the board shows their columns: Drafts first, then `board.yml`. */
+export function stageKeysInColumnOrder(
+    config: Pick<BoardConfig, "stages">
+): string[] {
+    return [SPEC_STAGE_KEY, ...config.stages.map((stage) => stage.key)];
+}

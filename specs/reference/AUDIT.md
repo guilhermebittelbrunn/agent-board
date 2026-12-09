@@ -788,7 +788,7 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
   2026-12-08 no idea-lab: a PR #9, aberta pela Graduação para registrar um descarte, parou ali; o idea-lab ganhou um
   workflow de check para contornar. Proposta: `pullRequest.requireChecks` no `board.yml`, com padrão `true`; com
   `false`, nenhum check conta como liberado, e um check que falha continua bloqueando. Tarefa direta 24 do
-  `BACKLOG.md`; em 2026-12-08 virou a spec [`pr-merge-without-checks`](../features/pr-merge-without-checks.md).
+  `BACKLOG.md`; em 2026-12-08 virou a spec [`pr-merge-without-checks`](../../docs/features/pr-merge-without-checks/spec.md).
 - **A63 — Card em descarte diz que vai para Concluído.** Na etapa de registro da `card-discard`, o card espera o
   merge da PR e, no merge, vai para Descartados (`finishDiscard`, `orchestrator.ts:514-522`). O detalhe do card
   continua com os textos da etapa de PR comum: "O card vai para Concluído depois do merge"
@@ -821,6 +821,37 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
 - **Placar do `/test`:** 0 ❌. Suítes: app 1743, api 2320, i18n 33, emulador 197.
 - **🔒:** viewer sem `trigger` no app, anúncio do `<output>` em leitor de tela, lote acima de 60 cards com rate limit.
 - **Aberto:** testes de unidade de `useCardDiscardDialogs` e do anúncio do lote.
+
+### `pr-merge-without-checks` — 2026-12-09
+
+- **Como:** pipeline em modo board, dentro de um ciclo, na branch `feat/pr-merge-without-checks`; arquivada com `git mv` em
+  [`docs/features/pr-merge-without-checks/spec.md`](../../docs/features/pr-merge-without-checks/spec.md). PR ainda não aberta.
+- **Corte, 5 de 5, conferido no código e no `/test` (`test/report.md`):** `stages[].pullRequest.requireChecks` no
+  contrato, padrão `true`; com `false`, PR sem check libera o merge e check com falha ou em andamento continua
+  recusando; mesma regra na rota, no botão e no "Sua vez"; "Sem checks" no bloco Checks; opção documentada em
+  `docs/board/IMPORT.md` e `kit/.kanban/board.yml`.
+- **Placar do `/test`:** 12 critérios, 0 ❌, 2 🔒. Suítes: contrato 732, api 2322, app 1727, i18n 33, emulador 197;
+  `pnpm test` da raiz com 14 de 14 tarefas. Fluxo percorrido no browser até o merge, em claro, escuro e mobile.
+- **🔒:** PR de registro de descarte (precisa de repositório real) e troca de `requireChecks` registrada na recarga da
+  configuração (sha fixo no GitHub falso).
+- **Deriva:** nenhuma. Baixo: o card do quadro mostra o ponto cinza de pendente enquanto o detalhe diz "Sem checks".
+
+### `artifacts-by-stage` — 2026-12-09
+
+- **Como:** pipeline em modo board na branch `feat/artifacts-by-stage`; arquivada com `git mv` em
+  [`docs/features/artifacts-by-stage/spec.md`](../../docs/features/artifacts-by-stage/spec.md). PR ainda não aberta.
+- **Corte, 5 de 5, conferido no código e no `/test` (`test/report.md`):** `summary` opcional de até 280 caracteres no
+  `attachArtifactInputSchema` (`packages/kanban-contract/src/agentContract.ts:92`); regra do kit pede o resumo e a
+  versão do kit sobe para 6; aba agrupada por etapa na ordem das colunas (`groupArtifactsByStage`,
+  `latestArtifacts.ts:135`); prints no grupo da etapa e recolhido "Antes da reabertura"; `.html` em `iframe` com
+  `sandbox=""` e `srcdoc` (`ArtifactContent.tsx:118`).
+- **Placar do `/test`:** 14 critérios, 0 ❌, 3 com 🔒. Suítes: app 1739, api 2322, contrato 727, i18n 33, emulador 197;
+  `pnpm test` da raiz fechou.
+- **🔒:** contrato real com 281 caracteres e print em execução viva, papel `viewer`, HTML acima de 1 MiB em runtime.
+- **Aberto:** anel de foco cortado na linha do grupo recolhido (achado médio); miniatura expirada dentro do grupo sem
+  teste; o grupo de etapa removida mostra a chave crua.
+- **Deriva:** a spec dizia que imagem e fonte externas carregam no `iframe`; a CSP do board as bloqueia. Nota na seção
+  "Entrega" da spec.
 
 ### `sequential-flow` — 2026-12-08
 

@@ -11,6 +11,7 @@ import {
     type BoardConfig,
     type ColumnColor,
     draftStatus,
+    pullRequestRequiresChecks,
 } from "@repo/kanban-contract";
 import type { CardDTO } from "@repo/sdk/src/types";
 import { ChevronDownIcon } from "lucide-react";
@@ -86,10 +87,12 @@ function RowBadges({
     card,
     cycleLink,
     boardsDictionary,
+    requireChecks,
 }: {
     card: CardDTO;
     cycleLink: CardCycleLink | null;
     boardsDictionary: BoardsDictionary;
+    requireChecks: boolean;
 }) {
     const cardCopy = boardsDictionary.board.card;
     if (card.lane === "drafts") {
@@ -122,6 +125,7 @@ function RowBadges({
                 <CardTurnBadge
                     boardsDictionary={boardsDictionary}
                     card={card}
+                    requireChecks={requireChecks}
                 />
             )}
             <CycleBadge boardsDictionary={boardsDictionary} link={cycleLink} />
@@ -218,6 +222,7 @@ function ListCardRow({
                     boardsDictionary={boardsDictionary}
                     card={card}
                     cycleLink={cycleLinkOf?.(card) ?? null}
+                    requireChecks={pullRequestRequiresChecks(config)}
                 />
             </div>
             <DiscardReason boardsDictionary={boardsDictionary} card={card} />

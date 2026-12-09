@@ -2,6 +2,7 @@ import {
     findPullRequestStage,
     type PullRequestAction,
     pullRequestActionRefusal,
+    pullRequestRequiresChecks,
     type RunPerson,
     type StageConfig,
     stageRunnersOf,
@@ -296,6 +297,7 @@ export async function runPullRequestAction(input: {
         pullRequest: fresh.pullRequest,
         activeRunId: fresh.activeRunId,
         conflictCommand: stage.onConflict,
+        requireChecks: pullRequestRequiresChecks(board.config),
     });
     if (refusal !== null) {
         return refuse(refusal, HTTP_STATUS.CONFLICT);

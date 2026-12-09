@@ -9,6 +9,7 @@ import {
     MAX_STAGE_TIMEOUT_MINUTES,
     MIN_STAGE_TIMEOUT_MINUTES,
     parseBoardConfig,
+    pullRequestRequiresChecks,
     resolveBranchName,
     SANDBOX_BASE_DOMAINS,
     sandboxAllowedDomains,
@@ -214,6 +215,7 @@ describe("pull request stage", () => {
             draft: true,
             mergeMethod: "merge",
             autoResolveConflicts: true,
+            requireChecks: true,
         });
         expect(result.data?.stages[0]?.pullRequest).toBeUndefined();
         expect(result.data?.limits.maxPrCommentRunsPerHour).toBe(
@@ -321,7 +323,43 @@ describe("pull request stage settings", () => {
             draft: true,
             mergeMethod: "merge",
             autoResolveConflicts: true,
+            requireChecks: true,
         });
+    });
+
+    it("accepts requireChecks false and refuses a non boolean", () => {
+        const accepted = parse({ pullRequest: { requireChecks: false } });
+        expect(
+            accepted.success &&
+                accepted.data.stages[3]?.pullRequest?.requireChecks
+        ).toBe(false);
+        expect(parse({ pullRequest: { requireChecks: "no" } }).success).toBe(
+            false
+        );
+    });
+
+    it("reads requireChecks as true without a pull request stage or without the field", () => {
+        const withStage = (pullRequest: Record<string, unknown>) => ({
+            stages: [
+                {
+                    key: "pr",
+                    column: "PR",
+                    command: "/observe",
+                    pullRequest,
+                },
+            ],
+        });
+        expect(
+            pullRequestRequiresChecks({
+                stages: minimalConfig.stages as never,
+            })
+        ).toBe(true);
+        expect(pullRequestRequiresChecks(withStage({}) as never)).toBe(true);
+        expect(
+            pullRequestRequiresChecks(
+                withStage({ requireChecks: false }) as never
+            )
+        ).toBe(false);
     });
 
     it("accepts squash and refuses an unknown method", () => {

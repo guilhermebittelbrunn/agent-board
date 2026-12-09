@@ -32,6 +32,7 @@ const draw = (overrides: Parameters<typeof runCard>[1] = {}) => {
         <CardTurnBadge
             boardsDictionary={boardsDictionary}
             card={runCard("search", overrides)}
+            requireChecks
         />
     );
     return container;

@@ -9,6 +9,7 @@ import {
     checksSettled,
     commitStatusCheck,
     failedChecks,
+    headChecks,
     isPrCommentTrigger,
     MAX_AUTO_CHECK_FIX_RUNS_PER_DAY,
     MAX_AUTO_CONFLICT_RUNS,
@@ -161,6 +162,12 @@ describe("summarizeChecks", () => {
         conclusion,
         headSha,
         at: AT,
+    });
+
+    it("headChecks keeps the current head and everything without a head", () => {
+        const list = [check("ci", "success"), check("ci", "failure", "old")];
+        expect(headChecks(list, "sha-1")).toEqual([list[0]]);
+        expect(headChecks(list, null)).toEqual(list);
     });
 
     it("is pending without a completed suite of the current head", () => {
@@ -596,12 +603,17 @@ describe("pullRequestActionRefusal", () => {
     const refusal = (
         action: Parameters<typeof pullRequestActionRefusal>[0],
         pr: CardPullRequest | null,
-        extra: { activeRunId?: string | null; conflictCommand?: string } = {}
+        extra: {
+            activeRunId?: string | null;
+            conflictCommand?: string;
+            requireChecks?: boolean;
+        } = {}
     ) =>
         pullRequestActionRefusal(action, {
             pullRequest: pr,
             activeRunId: extra.activeRunId ?? null,
             conflictCommand: extra.conflictCommand,
+            requireChecks: extra.requireChecks,
         });
 
     it("refuses every action without an open pull request", () => {
@@ -661,6 +673,81 @@ describe("pullRequestActionRefusal", () => {
             "PULL_REQUEST_CHECKS_NOT_PASSING"
         );
         expect(refusal("merge", open({ mergeability: "behind" }))).toBeNull();
+    });
+
+    describe("merge with requireChecks", () => {
+        const optional = { requireChecks: false };
+        const check = (conclusion: string, headSha = "sha-1") => ({
+            app: "ci",
+            name: "CI",
+            conclusion,
+            headSha,
+            at: AT,
+        });
+
+        it("keeps refusing an empty list without the option or with true", () => {
+            expect(refusal("merge", open({ checks: [] }))).toBe(
+                "PULL_REQUEST_CHECKS_NOT_PASSING"
+            );
+            expect(
+                refusal("merge", open({ checks: [] }), { requireChecks: true })
+            ).toBe("PULL_REQUEST_CHECKS_NOT_PASSING");
+        });
+
+        it("merges an empty list or green checks when false", () => {
+            expect(refusal("merge", open({ checks: [] }), optional)).toBeNull();
+            expect(refusal("merge", open(), optional)).toBeNull();
+            expect(
+                refusal(
+                    "merge",
+                    open({
+                        checks: [check("failure", "old")],
+                        mergeability: "behind",
+                    }),
+                    optional
+                )
+            ).toBeNull();
+        });
+
+        it("still refuses a running or failing check of the head", () => {
+            for (const conclusion of ["in_progress", "failure"]) {
+                expect(
+                    refusal(
+                        "merge",
+                        open({ checks: [check(conclusion)] }),
+                        optional
+                    )
+                ).toBe("PULL_REQUEST_CHECKS_NOT_PASSING");
+            }
+        });
+
+        it("still refuses a draft or an unmergeable pull request", () => {
+            expect(
+                refusal("merge", open({ checks: [], draft: true }), optional)
+            ).toBe("PULL_REQUEST_NOT_MERGEABLE");
+            for (const mergeability of [
+                "conflict",
+                "unknown",
+                "blocked",
+            ] as const) {
+                expect(
+                    refusal(
+                        "merge",
+                        open({ checks: [], mergeability }),
+                        optional
+                    )
+                ).toBe("PULL_REQUEST_NOT_MERGEABLE");
+            }
+        });
+
+        it("does not change the other actions", () => {
+            expect(
+                refusal("update_branch", open({ checks: [] }), optional)
+            ).toBe("PULL_REQUEST_NOT_BEHIND");
+            expect(
+                refusal("resolve_conflicts", open({ checks: [] }), optional)
+            ).toBe("PULL_REQUEST_CONFLICT_COMMAND_MISSING");
+        });
     });
 
     it("resolve_conflicts needs the command and a conflict", () => {

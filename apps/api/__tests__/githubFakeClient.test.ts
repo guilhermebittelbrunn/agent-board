@@ -371,6 +371,14 @@ describe("githubFakeClient pull request state", () => {
         expect(suites.map((suite) => suite.conclusion)).toEqual(["failure"]);
     });
 
+    it("reports no check on the no-checks branch", async () => {
+        const created = await open("feat/qa-pr-no-checks");
+
+        expect(await client.listCheckSuites(sample, created.headSha)).toEqual(
+            []
+        );
+    });
+
     it("answers 409 on the merge of the head-moved branch", async () => {
         const created = await open("feat/qa-pr-head-moved");
 
