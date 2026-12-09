@@ -1,0 +1,28 @@
+---
+slug: artifacts-by-stage
+title: Artefatos do card agrupados por etapa, com resumo
+task: -
+spec: artifacts-by-stage
+branch: feat/artifacts-by-stage
+epic: -
+updated: 2026-12-09 01:22
+---
+
+# Pipeline: Artefatos do card agrupados por etapa, com resumo
+
+| etapa   | status  | quando           | artefato        | resumo (1 linha) |
+|---------|---------|------------------|-----------------|------------------|
+| analyze | done    | 2026-12-09 01:22 | analyze/plan.md | `summary` opcional (até 280) no `attach_artifact`, gravado no mapa `artifact` do evento; função pura `groupArtifactsByStage` (ordem das colunas, prints no grupo, recolhido antes da última reabertura); prévia `html` em `iframe` com `sandbox=""` e `srcdoc`; kit pede o resumo e sobe para a versão 6 |
+| develop | pending | -                | -               | -                |
+| review  | pending | -                | -               | -                |
+| test    | pending | -                | -               | -                |
+| observe | pending | -                | -               | - (opcional)     |
+
+## Notas
+
+- Análise feita em modo board, dentro de um ciclo, sem perguntas. As 12 decisões estão na seção 11 do plano,
+  com a regra usada e a marca de produto.
+- Sem índice, regra do Firestore, variável de ambiente ou mudança de CSP. Evento antigo é lido com
+  `summary: null`, sem migração.
+- A CSP do board bloqueia imagem, fonte e CSS externos dentro do `iframe` do HTML, o que é mais restrito do que
+  a spec previa (decisão D6).
