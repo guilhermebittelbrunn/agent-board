@@ -196,7 +196,7 @@ describe("NotReadyCards", () => {
             ).toBeNull();
             fireEvent.click(
                 screen.getByRole("button", {
-                    name: "Descartar as 1 tarefas com status fora do fluxo",
+                    name: "Descartar todas as tarefas com status fora do fluxo (1)",
                 })
             );
 

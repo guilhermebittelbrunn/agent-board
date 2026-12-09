@@ -375,7 +375,7 @@ export const commonBoardsPageTranslations = {
                 discardAria: "Descartar {title}",
                 discardAll: "Descartar todas",
                 discardAllAria:
-                    "Descartar as {count} tarefas com status fora do fluxo",
+                    "Descartar todas as tarefas com status fora do fluxo ({count})",
                 discardReason: "Status {status} fora do fluxo do board",
                 discardAllReason: "Status fora do fluxo do board",
             },
@@ -424,9 +424,9 @@ export const commonBoardsPageTranslations = {
                 discarded: "{title} foi para Descartados.",
                 discardStarted:
                     "O board vai rodar {stage} para registrar o descarte.",
-                discardedMany: "{count} tarefas foram para Descartados.",
+                discardedMany: "Tarefas que foram para Descartados: {count}.",
                 discardStartedMany:
-                    "O board vai rodar {stage} para registrar o descarte de {count} tarefas.",
+                    "O board vai rodar {stage} uma vez por tarefa descartada ({count}).",
                 reopened: "{title} voltou para {column}.",
                 reordered: "{title} agora está na posição {position}.",
                 orphan: "Tarefa removida",
