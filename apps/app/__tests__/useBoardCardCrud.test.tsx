@@ -12,6 +12,7 @@ const {
     moveMock,
     triggerMock,
     stopMock,
+    discardMock,
     runNowMock,
     openPullRequestMock,
     pullRequestMocks,
@@ -31,6 +32,7 @@ const {
     moveMock: vi.fn(),
     triggerMock: vi.fn(),
     stopMock: vi.fn(),
+    discardMock: vi.fn(),
     runNowMock: vi.fn(),
     successAlertMock: vi.fn(),
     errorAlertMock: vi.fn(),
@@ -44,6 +46,7 @@ vi.mock("@/shared/lib/client", () => ({
             move: (...args: unknown[]) => moveMock(...args),
             trigger: (...args: unknown[]) => triggerMock(...args),
             stop: (...args: unknown[]) => stopMock(...args),
+            discard: (...args: unknown[]) => discardMock(...args),
             runNow: (...args: unknown[]) => runNowMock(...args),
             openPullRequest: (...args: unknown[]) =>
                 openPullRequestMock(...args),
@@ -163,6 +166,7 @@ beforeEach(() => {
         moveMock,
         triggerMock,
         stopMock,
+        discardMock,
         runNowMock,
         openPullRequestMock,
         ...Object.values(pullRequestMocks),
@@ -178,6 +182,80 @@ beforeEach(() => {
         },
     });
     queryClient.setQueryData(cardsKey, INITIAL);
+});
+
+describe("useBoardCardCrud discardManyMutation", () => {
+    const discarded = (slug: string) =>
+        card(slug, { lane: "discarded", state: "idle" });
+
+    it("stores each discarded card and reports a batch without refusals", async () => {
+        discardMock.mockImplementation((_boardId: string, slug: string) =>
+            Promise.resolve(discarded(slug))
+        );
+        const { result } = renderHook(() => useBoardCardCrud(BOARD_ID), {
+            wrapper,
+        });
+
+        let outcome: unknown;
+        await act(async () => {
+            outcome = await result.current.discardManyMutation.mutateAsync({
+                cards: [INITIAL[0] as CardDTO, INITIAL[1] as CardDTO],
+                reason: "Fora do fluxo",
+            });
+        });
+
+        expect(discardMock).toHaveBeenCalledTimes(2);
+        expect(discardMock).toHaveBeenCalledWith(BOARD_ID, "a", {
+            reason: "Fora do fluxo",
+        });
+        expect(outcome).toMatchObject({ discarded: 2, total: 2, refused: [] });
+        expect(
+            cached()
+                .filter((item) => item.lane === "discarded")
+                .map((item) => item.slug)
+        ).toEqual(["a", "b"]);
+        expect(cardsInvalidated()).toBe(false);
+        expect(errorAlertMock).not.toHaveBeenCalled();
+    });
+
+    it("keeps going after a refusal, translates it and reads the board again", async () => {
+        discardMock.mockImplementation((_boardId: string, slug: string) =>
+            slug === "b"
+                ? Promise.reject(apiError("CARD_RUN_ACTIVE"))
+                : Promise.resolve(discarded(slug))
+        );
+        const { result } = renderHook(() => useBoardCardCrud(BOARD_ID), {
+            wrapper,
+        });
+
+        let outcome:
+            | {
+                  discarded: number;
+                  total: number;
+                  refused: { card: CardDTO; message: string }[];
+              }
+            | undefined;
+        await act(async () => {
+            outcome = await result.current.discardManyMutation.mutateAsync({
+                cards: INITIAL,
+                reason: "Fora do fluxo",
+            });
+        });
+
+        expect(discardMock).toHaveBeenCalledTimes(PLURAL_SUSPECTS);
+        expect(outcome?.discarded).toBe(2);
+        expect(outcome?.total).toBe(PLURAL_SUSPECTS);
+        expect(outcome?.refused).toHaveLength(1);
+        expect(outcome?.refused[0]?.card.slug).toBe("b");
+        expect(outcome?.refused[0]?.message).not.toContain("CARD_RUN_ACTIVE");
+        expect(outcome?.refused[0]?.message.length).toBeGreaterThan(0);
+        expect(
+            cached()
+                .filter((item) => item.lane === "discarded")
+                .map((item) => item.slug)
+        ).toEqual(["a", "c"]);
+        expect(cardsInvalidated()).toBe(true);
+    });
 });
 
 describe("useBoardCardCrud", () => {
