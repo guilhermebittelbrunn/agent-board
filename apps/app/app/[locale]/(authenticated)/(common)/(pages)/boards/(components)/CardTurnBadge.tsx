@@ -23,6 +23,7 @@ const RETRY_TICK_MS = 5000;
 type CardTurnBadgeProps = {
     card: CardDTO;
     boardsDictionary: BoardsDictionary;
+    requireChecks: boolean;
 };
 
 function waitingLabel(
@@ -44,11 +45,15 @@ function waitingLabel(
 }
 
 /** The card state told as whose move it is: the runner's, a runner yet to come, or yours. */
-export function CardTurnBadge({ card, boardsDictionary }: CardTurnBadgeProps) {
+export function CardTurnBadge({
+    card,
+    boardsDictionary,
+    requireChecks,
+}: CardTurnBadgeProps) {
     const now = useNow(needsClock(card) ? RETRY_TICK_MS : null);
     const formatTime = useFormatDisplayTime();
     const dispatchPaused = useBoardDispatchPause(card.boardId) !== null;
-    const status = cardTurnStatus(card, now, { dispatchPaused });
+    const status = cardTurnStatus(card, now, { dispatchPaused, requireChecks });
     const cardCopy = boardsDictionary.board.card;
     const dataAttributes = {
         "data-card-state": displayCardState(card),

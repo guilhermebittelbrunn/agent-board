@@ -3,7 +3,11 @@
 import { Badge } from "@repo/design-system/components/ui/badge";
 import { Button } from "@repo/design-system/components/ui/button";
 import { cn } from "@repo/design-system/lib/utils";
-import { cardRunActions, effectiveLimits } from "@repo/kanban-contract";
+import {
+    cardRunActions,
+    effectiveLimits,
+    pullRequestRequiresChecks,
+} from "@repo/kanban-contract";
 import type { BoardViewDTO, CardDTO } from "@repo/sdk/src/types";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import { CardTurnBadge } from "./CardTurnBadge";
@@ -104,6 +108,7 @@ export function CardRunControls({
                 <CardTurnBadge
                     boardsDictionary={boardsDictionary}
                     card={card}
+                    requireChecks={pullRequestRequiresChecks(board.config)}
                 />
             ) : null}
             {card.lane === "stage" && card.reworkLoops > 0 ? (
