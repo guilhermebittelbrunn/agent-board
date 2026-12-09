@@ -138,12 +138,13 @@ O usuário reviu seis specs paradas em "Não prontas", sem ação no board:
 
 ## Entregues
 
-46 specs arquivadas em `docs/features/<slug>/spec.md`. O board lê esta tabela para saber que uma dependência
+47 specs arquivadas em `docs/features/<slug>/spec.md`. O board lê esta tabela para saber que uma dependência
 foi entregue, então toda spec arquivada precisa de uma linha com link. Detalhes da conferência no
 [`AUDIT.md`](reference/AUDIT.md).
 
 | spec | arquivada em | onde |
 |------|--------------|------|
+| `melhoras-gerais-em-ui-ux` | 2026-12-09 | [`docs/features/melhoras-gerais-em-ui-ux/spec.md`](../docs/features/melhoras-gerais-em-ui-ux/spec.md) (branch `feat/melhoras-gerais-em-ui-ux`) |
 | `sequential-flow` | 2026-12-08 | [`docs/features/sequential-flow/spec.md`](../docs/features/sequential-flow/spec.md) (branch `feat/sequential-flow`, sem PR ainda) |
 | `artifact-preview` | 2026-12-08 | [`docs/features/artifact-preview/spec.md`](../docs/features/artifact-preview/spec.md) (branch `feat/artifact-preview`) |
 | `card-discard` | 2026-12-08 | [`docs/features/card-discard/spec.md`](../docs/features/card-discard/spec.md) (branch `feat/card-discard`) |

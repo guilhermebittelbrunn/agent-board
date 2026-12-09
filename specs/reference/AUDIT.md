@@ -810,6 +810,18 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
 
 ## Entregues
 
+### `melhoras-gerais-em-ui-ux` — 2026-12-09
+
+- **Como:** pipeline em modo board na branch `feat/melhoras-gerais-em-ui-ux`; arquivada com `git mv` em
+  [`docs/features/melhoras-gerais-em-ui-ux/spec.md`](../../docs/features/melhoras-gerais-em-ui-ux/spec.md).
+- **Corte, 11 de 11, conferido no código e no `/test` (`test/report.md`):** lista de runners sem cabeçalho com runner
+  online e sem linha de versão; um selo de board por runner (`boardName` lido em `GET /runners`), de largura fixa;
+  Descartar por linha e "Descartar todas" em "Status fora do fluxo", com motivo inicial editável, `discard.via` e
+  resultado parcial no lote.
+- **Placar do `/test`:** 0 ❌. Suítes: app 1743, api 2320, i18n 33, emulador 197.
+- **🔒:** viewer sem `trigger` no app, anúncio do `<output>` em leitor de tela, lote acima de 60 cards com rate limit.
+- **Aberto:** testes de unidade de `useCardDiscardDialogs` e do anúncio do lote.
+
 ### `sequential-flow` — 2026-12-08
 
 - **Como:** pipeline em modo board na branch `feat/sequential-flow`; arquivada com `git mv` em
