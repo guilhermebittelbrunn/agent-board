@@ -464,6 +464,18 @@ describe("CardPullRequest state, sync and actions", () => {
         );
     });
 
+    it("shows the no-checks text to a viewer without any merge action", () => {
+        draw(
+            prCard({ pullRequest: open({ draft: false, checks: [] }) }),
+            "viewer",
+            CONFIG_WITHOUT_REQUIRED_CHECKS
+        );
+
+        expect(screen.getByText("Sem checks")).toBeTruthy();
+        expect(button("Fazer merge")).toBeNull();
+        expect(button("Marcar como pronta para review")).toBeNull();
+    });
+
     it("keeps the empty text and the merge disabled by default", () => {
         draw(prCard({ pullRequest: open({ draft: false, checks: [] }) }));
 
