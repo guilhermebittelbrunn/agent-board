@@ -89,7 +89,7 @@ const TOOL_DESCRIPTIONS: Record<(typeof AGENT_MCP_TOOLS)[number], string> = {
     post_update: "Add a progress note to the card's timeline.",
     ask: "Ask the people on the board up to four questions; end the stage with needs_input afterwards.",
     attach_artifact:
-        "Link a committed file (plan, handoff, review) to the card.",
+        "Link a committed file (plan, handoff, review) to the card, with a plain-text summary of one or two sentences saying what it concludes.",
     complete_stage:
         "Report the stage result with the summary; the board decides where the card goes. Outcome discarded drops the card from the flow with the first line of the summary as the reason, and only works when the board file sets discard.byAgent.",
     get_attachment:
