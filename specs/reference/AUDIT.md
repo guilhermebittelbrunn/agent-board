@@ -823,6 +823,18 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
 - **Deriva:** a spec apontava o selo (`CardTurnBadge`) como o primeiro texto; o texto com Concluído era
   `cardDetail.nextStep.pullRequestOpen`, mostrado por `nextStepOf.ts`. O selo "PR aberta" não mudou. A spec estava
   errada; a tabela "Impacto por camada" ainda cita `CardTurnBadge`.
+### `melhoras-gerais-em-ui-ux` — 2026-12-09
+
+- **Como:** pipeline em modo board na branch `feat/melhoras-gerais-em-ui-ux`; arquivada com `git mv` em
+  [`docs/features/melhoras-gerais-em-ui-ux/spec.md`](../../docs/features/melhoras-gerais-em-ui-ux/spec.md).
+- **Corte, 11 de 11, conferido no código e no `/test` (`test/report.md`):** lista de runners sem cabeçalho com runner
+  online e sem linha de versão; um selo de board por runner (`boardName` lido em `GET /runners`), de largura fixa;
+  Descartar por linha e "Descartar todas" em "Status fora do fluxo", com motivo inicial editável, `discard.via` e
+  resultado parcial no lote.
+- **Placar do `/test`:** 0 ❌. Suítes: app 1743, api 2320, i18n 33, emulador 197.
+- **🔒:** viewer sem `trigger` no app, anúncio do `<output>` em leitor de tela, lote acima de 60 cards com rate limit.
+- **Aberto:** testes de unidade de `useCardDiscardDialogs` e do anúncio do lote.
+
 ### `pr-merge-without-checks` — 2026-12-09
 
 - **Como:** pipeline em modo board, dentro de um ciclo, na branch `feat/pr-merge-without-checks`; arquivada com `git mv` em

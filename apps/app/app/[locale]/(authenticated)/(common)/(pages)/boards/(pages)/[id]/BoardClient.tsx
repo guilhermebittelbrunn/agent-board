@@ -92,7 +92,8 @@ type BoardScreenProps = {
     /** Absent for who cannot start a spec draft. */
     onNewDraft?: () => void;
     /** Absent for who cannot trigger a stage. */
-    onDiscard?: (card: CardDTO) => void;
+    onDiscard?: (card: CardDTO, initialReason?: string) => void;
+    onDiscardAll?: (cards: CardDTO[], initialReason?: string) => void;
     onReopen?: (card: CardDTO) => void;
 };
 
@@ -118,6 +119,7 @@ function BoardScreen({
     onApproveSpec,
     onNewDraft,
     onDiscard,
+    onDiscardAll,
     onReopen,
 }: BoardScreenProps) {
     const hasCardOnBoard = boardHasCard(grouped);
@@ -164,6 +166,8 @@ function BoardScreen({
         canApprove: canPrioritize,
         approvingSlug,
         onApprove: onApproveSpec,
+        onDiscard,
+        onDiscardAll,
     };
 
     return (
@@ -593,6 +597,7 @@ export function BoardClient({ initialView }: { initialView: BoardViewMode }) {
                         isResuming={pauseControls.isResuming}
                         onApproveSpec={specDrafts.approve}
                         onDiscard={discardDialogs.onDiscard}
+                        onDiscardAll={discardDialogs.onDiscardAll}
                         onMove={moveCard}
                         onNewDraft={specDrafts.open}
                         onReopen={discardDialogs.onReopen}

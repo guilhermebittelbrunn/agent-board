@@ -22,19 +22,37 @@ import {
     type DiscardCardFormValues,
 } from "../(validations)/discardCardFormSchema";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
+import type { DiscardRequest } from "./discardCards";
 
 type DiscardCardDialogProps = {
-    card: CardDTO | null;
+    request: DiscardRequest | null;
     board: Pick<BoardViewDTO, "config">;
     isPending: boolean;
     boardsDictionary: BoardsDictionary;
-    onConfirm: (card: CardDTO, reason: string) => Promise<unknown>;
+    onConfirm: (cards: CardDTO[], reason: string) => Promise<unknown>;
     onCancel: () => void;
 };
 
+type DiscardDialogCopy = BoardsDictionary["board"]["discardDialog"];
+
+function description(
+    copy: DiscardDialogCopy,
+    stage: string | undefined,
+    count: number
+): string {
+    if (count > 1) {
+        return stage
+            ? fillMessage(copy.descriptionViaMany, { stage, count })
+            : copy.descriptionMany;
+    }
+    return stage
+        ? fillMessage(copy.descriptionVia, { stage })
+        : copy.description;
+}
+
 /** Discarding asks why; the reason stays in the form when the API refuses, for a retry. */
 export function DiscardCardDialog({
-    card,
+    request,
     board,
     isPending,
     boardsDictionary,
@@ -54,17 +72,18 @@ export function DiscardCardDialog({
     const recordStage = findDiscardStage(board.config);
 
     useEffect(() => {
-        if (card === null) {
-            form.reset({ reason: "" });
-        }
-    }, [form, card]);
+        form.reset({ reason: request?.initialReason ?? "" });
+    }, [form, request]);
+
+    const cards = request?.cards ?? [];
+    const many = cards.length > 1;
 
     const onSubmit = async (values: DiscardCardFormValues) => {
-        if (card === null) {
+        if (request === null) {
             return;
         }
         try {
-            await onConfirm(card, values.reason);
+            await onConfirm(request.cards, values.reason);
         } catch {
             // The mutation already showed the error; the reason stays for a retry.
         }
@@ -77,21 +96,43 @@ export function DiscardCardDialog({
                     onCancel();
                 }
             }}
-            open={card !== null}
+            open={request !== null}
         >
             <DialogContent className="sm:max-w-lg">
                 <DialogHeader>
                     <DialogTitle>
-                        {fillMessage(copy.title, { title: card?.title ?? "" })}
+                        {many
+                            ? fillMessage(copy.titleMany, {
+                                  count: cards.length,
+                              })
+                            : fillMessage(copy.title, {
+                                  title: cards[0]?.title ?? "",
+                              })}
                     </DialogTitle>
                     <DialogDescription>
-                        {recordStage
-                            ? fillMessage(copy.descriptionVia, {
-                                  stage: recordStage.column,
-                              })
-                            : copy.description}
+                        {description(copy, recordStage?.column, cards.length)}
                     </DialogDescription>
                 </DialogHeader>
+                {request?.outcome ? (
+                    <output className="flex flex-col gap-1.5 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm">
+                        <p className="font-medium">
+                            {fillMessage(copy.partial, {
+                                discarded: request.outcome.discarded,
+                                total: request.outcome.total,
+                            })}
+                        </p>
+                        <ul className="flex flex-col gap-1 text-xs">
+                            {request.outcome.refused.map((refusal) => (
+                                <li key={refusal.card.id}>
+                                    {fillMessage(copy.refusedItem, {
+                                        title: refusal.card.title,
+                                        reason: refusal.message,
+                                    })}
+                                </li>
+                            ))}
+                        </ul>
+                    </output>
+                ) : null}
                 <Form {...form}>
                     <form
                         className="flex flex-col gap-4"

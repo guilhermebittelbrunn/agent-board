@@ -142,6 +142,7 @@ foi entregue, então toda spec arquivada precisa de uma linha com link. Detalhes
 | spec | arquivada em | onde |
 |------|--------------|------|
 | `discard-pr-copy` | 2026-12-09 | [`docs/features/discard-pr-copy/spec.md`](../docs/features/discard-pr-copy/spec.md) (branch `feat/discard-pr-copy`, sem PR ainda) |
+| `melhoras-gerais-em-ui-ux` | 2026-12-09 | [`docs/features/melhoras-gerais-em-ui-ux/spec.md`](../docs/features/melhoras-gerais-em-ui-ux/spec.md) (branch `feat/melhoras-gerais-em-ui-ux`) |
 | `pr-merge-without-checks` | 2026-12-09 | [`docs/features/pr-merge-without-checks/spec.md`](../docs/features/pr-merge-without-checks/spec.md) (branch `feat/pr-merge-without-checks`, sem PR ainda) |
 | `artifacts-by-stage` | 2026-12-09 | [`docs/features/artifacts-by-stage/spec.md`](../docs/features/artifacts-by-stage/spec.md) (branch `feat/artifacts-by-stage`, sem PR ainda) |
 | `sequential-flow` | 2026-12-08 | [`docs/features/sequential-flow/spec.md`](../docs/features/sequential-flow/spec.md) (branch `feat/sequential-flow`, sem PR ainda) |
