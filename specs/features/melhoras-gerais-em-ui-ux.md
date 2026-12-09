@@ -1,7 +1,7 @@
 ---
 id: melhoras-gerais-em-ui-ux
 title: Lista de runners mais enxuta, com o board de cada um, e descarte das tarefas com status fora do fluxo
-status: proposed
+status: in-progress
 value: médio
 effort: P
 audience: time
@@ -9,8 +9,8 @@ phase: 3
 area: [apps/app, apps/api, packages/sdk, packages/internationalization]
 depends_on: []
 contends_on: ["apps/app/shared/components/runners/RunnersStatus.tsx", "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/NotReadyCards.tsx"]
-feature: null
-updated: 2026-12-08
+feature: melhoras-gerais-em-ui-ux
+updated: 2026-12-09
 ---
 
 # Lista de runners mais enxuta, com o board de cada um, e descarte das tarefas com status fora do fluxo
@@ -18,8 +18,8 @@ updated: 2026-12-08
 > **Resumo**
 > - **O quê:** a lista de runners da barra superior perde o texto explicativo (que só aparece quando não há runner cadastrado ou online) e a linha de versão, e ganha, abaixo do status, um selo por board em que o runner está rodando. No grupo "Status fora do fluxo" de Não prontas, cada tarefa pode ir para Descartados, uma a uma ou todas de uma vez, com o motivo já preenchido.
 > - **Por quê:** quem já tem runners rodando lê a mesma explicação e um hash de versão com data ISO em toda abertura, sem saber em qual board cada um trabalha. E as tarefas com status `rejected`, `deferred` ou `superseded` ficam para sempre na coluna Tarefas, ocupando espaço sem nunca poderem andar.
-> - **Status:** `proposed` · valor médio · esforço P · time
-> - **Próximo passo:** aprovar a spec e rodar `/analyze melhoras-gerais-em-ui-ux`.
+> - **Status:** `in-progress` · valor médio · esforço P · time
+> - **Próximo passo:** `/develop` (plano em `docs/features/melhoras-gerais-em-ui-ux/analyze/plan.md`)
 
 ## Problema
 
