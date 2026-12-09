@@ -82,7 +82,7 @@ function CsvTable({
     );
 }
 
-/** A committed file drawn by its kind; every kind goes in as text nodes, never as markup. */
+/** A committed file drawn by its kind: text and tables as text nodes, HTML in a script-less sandboxed frame. */
 export function ArtifactContent({
     kind,
     content,
@@ -107,6 +107,22 @@ export function ArtifactContent({
                 content={content}
                 links={links}
                 onOpenRepoFile={onOpenRepoFile}
+            />
+        );
+    }
+    if (kind === "html") {
+        return (
+            <iframe
+                className="h-[70dvh] w-full rounded-md border border-border"
+                referrerPolicy="no-referrer"
+                sandbox=""
+                // A page with no background of its own is drawn on white, not on the board theme.
+                srcDoc={content}
+                style={{ backgroundColor: "white" }}
+                title={fillMessage(
+                    boardsDictionary.cardDetail.artifacts.preview.htmlFrame,
+                    { path: links.documentPath }
+                )}
             />
         );
     }
