@@ -1,7 +1,7 @@
 ---
 id: artifacts-by-stage
 title: Artefatos do card agrupados por etapa, com resumo
-status: in-progress
+status: done
 value: alto
 effort: M
 audience: time
@@ -52,9 +52,9 @@ dessa leitura rápida.
 
 ## Referências
 
-- [`artifact-preview`](../../docs/features/artifact-preview/spec.md): a leitura do artefato no board, que esta spec
+- [`artifact-preview`](../artifact-preview/spec.md): a leitura do artefato no board, que esta spec
   reaproveita.
-- Contrato dos agentes em [`docs/board/CONTRACT.md`](../../docs/board/CONTRACT.md).
+- Contrato dos agentes em [`docs/board/CONTRACT.md`](../../board/CONTRACT.md).
 - `sandbox` de iframe: <https://developer.mozilla.org/en-US/docs/Web/HTML/Element/iframe#sandbox>
 
 ## Proposta — corte de MVP
@@ -106,3 +106,9 @@ dessa leitura rápida.
 ## Perguntas em aberto
 
 - O nome do campo é `summary` ou `description`? — **recomendação:** `summary`, o mesmo nome do `complete_stage`.
+
+## Entrega
+
+Branch `feat/artifacts-by-stage`, sem PR ainda. Os cinco itens do corte estão no código e passaram no `/test`
+(`test/report.md`). O iframe da prévia de HTML roda sob a CSP do board, que bloqueia imagem, fonte e CSS externos;
+o texto "Riscos e trade-offs" acima, que dizia que carregavam, ficou mais permissivo do que o entregue.

@@ -31,7 +31,6 @@ do merge de `feat/ui-ux-polish`, ou na mesma branch, em sequência ([lotes no `A
 | [`cycle-schedule`](features/cycle-schedule.md) | O ciclo começa sozinho à noite. Gate 4 | time | 3 | médio · P | liberada depois do merge de `feat/cycle-controls`; em produção, um relógio externo |
 | [`pr-merge-without-checks`](features/pr-merge-without-checks.md) | Repositório sem CI consegue merge pelo board: `pullRequest.requireChecks: false` libera a PR sem nenhum check; check que falha continua bloqueando | time | 3 | médio · P | nenhuma; mexe no `CardPullRequest.tsx`, como a `discard-pr-copy` |
 | [`discard-pr-copy`](features/discard-pr-copy.md) | Card em descarte diz Descartados, não Concluído, no selo, na nota da PR e na confirmação do merge | time | 3 | médio · P | nenhuma; mexe no `CardPullRequest.tsx`, como a `pr-merge-without-checks` |
-| [`artifacts-by-stage`](features/artifacts-by-stage.md) | Aba Artefatos agrupada pela etapa que gerou cada arquivo, com o resumo que o agente manda no `attach_artifact`, prints no grupo da etapa e prévia de HTML | time | 3 | alto · M | nenhuma |
 
 ## Rejeitadas e substituídas
 
@@ -138,12 +137,13 @@ O usuário reviu seis specs paradas em "Não prontas", sem ação no board:
 
 ## Entregues
 
-46 specs arquivadas em `docs/features/<slug>/spec.md`. O board lê esta tabela para saber que uma dependência
+47 specs arquivadas em `docs/features/<slug>/spec.md`. O board lê esta tabela para saber que uma dependência
 foi entregue, então toda spec arquivada precisa de uma linha com link. Detalhes da conferência no
 [`AUDIT.md`](reference/AUDIT.md).
 
 | spec | arquivada em | onde |
 |------|--------------|------|
+| `artifacts-by-stage` | 2026-12-09 | [`docs/features/artifacts-by-stage/spec.md`](../docs/features/artifacts-by-stage/spec.md) (branch `feat/artifacts-by-stage`, sem PR ainda) |
 | `sequential-flow` | 2026-12-08 | [`docs/features/sequential-flow/spec.md`](../docs/features/sequential-flow/spec.md) (branch `feat/sequential-flow`, sem PR ainda) |
 | `artifact-preview` | 2026-12-08 | [`docs/features/artifact-preview/spec.md`](../docs/features/artifact-preview/spec.md) (branch `feat/artifact-preview`) |
 | `card-discard` | 2026-12-08 | [`docs/features/card-discard/spec.md`](../docs/features/card-discard/spec.md) (branch `feat/card-discard`) |
