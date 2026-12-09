@@ -9,7 +9,7 @@ import {
 import { artifactPreviewKindOf, type BoardConfig } from "@repo/kanban-contract";
 import type { CardEventViewDTO } from "@repo/sdk/src/types";
 import { ChevronDownIcon, ExternalLink, FileText } from "lucide-react";
-import { useContext } from "react";
+import { useContext, useId } from "react";
 import { useFormatDisplayDateTime } from "@/shared/lib/formatDisplayDateTime";
 import { ArtifactImageGallery } from "./ArtifactImageGallery";
 import { ArtifactPreviewContext } from "./artifactPreviewContext";
@@ -46,7 +46,9 @@ function ArtifactFileRow({
 }: FileRowProps) {
     const artifactsCopy = boardsDictionary.cardDetail.artifacts;
     const preview = useContext(ArtifactPreviewContext);
+    const summaryId = useId();
     const { path, commitSha, summary } = event.artifact;
+    const describedBy = summary ? summaryId : undefined;
     const githubUrl = githubFileUrl(owner, name, commitSha, path);
     const rowClassName =
         "group flex min-w-0 flex-1 items-start gap-2.5 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-accent";
@@ -69,7 +71,10 @@ function ArtifactFileRow({
                     </span>
                 </span>
                 {summary ? (
-                    <span className="whitespace-pre-line break-words text-muted-foreground text-sm">
+                    <span
+                        className="whitespace-pre-line break-words text-muted-foreground text-sm"
+                        id={summaryId}
+                    >
                         {summary}
                     </span>
                 ) : (
@@ -85,6 +90,7 @@ function ArtifactFileRow({
         return (
             <li>
                 <a
+                    aria-describedby={describedBy}
                     aria-label={fillMessage(artifactsCopy.openOnGithub, {
                         path,
                     })}
@@ -102,6 +108,7 @@ function ArtifactFileRow({
     return (
         <li className="flex items-start gap-1">
             <button
+                aria-describedby={describedBy}
                 aria-label={fillMessage(artifactsCopy.openPreview, { path })}
                 className={rowClassName}
                 onClick={() => preview.open({ eventId: event.id, path: null })}
