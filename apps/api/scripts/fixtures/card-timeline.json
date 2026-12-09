@@ -28,7 +28,8 @@
       "author": { "kind": "agent", "name": "planejador-tarefa" },
       "artifact": {
         "path": "docs/features/{slug}/analyze/plan.md",
-        "commitSha": "3f2a9c1e7b4d5a6f8e9c0b1a2d3e4f5a6b7c8d9e"
+        "commitSha": "3f2a9c1e7b4d5a6f8e9c0b1a2d3e4f5a6b7c8d9e",
+        "summary": "Primeira versão do plano: busca por título com filtro de etapa."
       }
     },
     {
@@ -124,7 +125,8 @@
       "author": { "kind": "agent", "name": "planejador-tarefa" },
       "artifact": {
         "path": "docs/features/{slug}/analyze/plan.md",
-        "commitSha": "9e8d7c6b5a4f3e2d1c0b9a8f7e6d5c4b3a2f1e0d"
+        "commitSha": "9e8d7c6b5a4f3e2d1c0b9a8f7e6d5c4b3a2f1e0d",
+        "summary": "Plano revisado depois das respostas: filtro de etapa fica fora da primeira entrega."
       }
     },
     {
@@ -136,7 +138,8 @@
       "author": { "kind": "agent", "name": "desenvolvedor" },
       "artifact": {
         "path": "docs/features/{slug}/develop/handoff.json",
-        "commitSha": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+        "commitSha": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+        "summary": "Resultado do desenvolvimento em JSON: 14 arquivos alterados, testes passando."
       }
     },
     {
@@ -148,7 +151,8 @@
       "author": { "kind": "agent", "name": "analista-qa" },
       "artifact": {
         "path": "docs/features/{slug}/test/results.csv",
-        "commitSha": "2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e"
+        "commitSha": "2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e",
+        "summary": "Tabela com os 30 casos de teste e o resultado de cada um."
       }
     },
     {
@@ -173,6 +177,45 @@
       "artifact": {
         "path": "docs/features/{slug}/test/screens.zip",
         "commitSha": "4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f70"
+      }
+    },
+    {
+      "key": "15",
+      "minutesAgo": 45,
+      "stageKey": "legacy",
+      "lane": "stage",
+      "type": "artifact",
+      "author": { "kind": "agent", "name": "agente-antigo" },
+      "artifact": {
+        "path": "docs/features/{slug}/graduation/PORTFOLIO.md",
+        "commitSha": "5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f7081",
+        "summary": "Portfólio da etapa que saiu do board.yml."
+      }
+    },
+    {
+      "key": "16",
+      "minutesAgo": 35,
+      "stageKey": null,
+      "lane": "stage",
+      "type": "reopened",
+      "target": "stage",
+      "author": {
+        "kind": "person",
+        "userId": "fixture-maintainer",
+        "login": "qa-maintainer"
+      }
+    },
+    {
+      "key": "17",
+      "minutesAgo": 12,
+      "stageKey": "test",
+      "lane": "stage",
+      "type": "artifact",
+      "author": { "kind": "agent", "name": "analista-qa" },
+      "artifact": {
+        "path": "docs/features/{slug}/screens/home.html",
+        "commitSha": "6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192",
+        "summary": "Tela inicial com a busca aberta, em HTML autocontido."
       }
     }
   ]

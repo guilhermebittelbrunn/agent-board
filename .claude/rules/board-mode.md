@@ -103,7 +103,9 @@ ninguém vai responder antes de o ciclo terminar:
 ## 4. Relatório e encerramento
 
 - Use `mcp__kanban__post_update` em marcos de trabalho longo (ex.: "API concluída, começando o app").
-- Ligue os artefatos com `mcp__kanban__attach_artifact` (caminho + sha do commit).
+- Ligue os artefatos com `mcp__kanban__attach_artifact` (caminho + sha do commit) e mande em `summary`, em
+  texto puro, uma ou duas frases (até 280 caracteres) com o que o arquivo conclui. O board mostra o resumo
+  ao lado do arquivo, no grupo da etapa.
 - **Prints da etapa** (`/test` de mudança visual): envie ao board pelo menos um print por tela tocada, em
   tema claro e escuro, com `label` dizendo a tela e o tema. O `.gitignore` descarta screenshots, então este
   é o único caminho em que o print sobrevive:

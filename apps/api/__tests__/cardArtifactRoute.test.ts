@@ -54,7 +54,7 @@ const fileEvent = (path = "docs/features/x/analyze/plan.md") => ({
     id: "e1",
     type: "artifact",
     createdAt: "2026-12-08T10:15:00.000Z",
-    artifact: { kind: "file", path, commitSha: SHA },
+    artifact: { kind: "file", path, commitSha: SHA, summary: null },
 });
 
 const call = (query = "") =>
@@ -123,6 +123,12 @@ describe("GET artifact content", () => {
             SHA,
             ONE_MIB
         );
+    });
+
+    it("reads an html file as html", async () => {
+        findInCardMock.mockResolvedValue(fileEvent("screens/home.html"));
+
+        expect((await (await call()).json()).data.kind).toBe("html");
     });
 
     it("refuses a path that leaves the repository", async () => {
