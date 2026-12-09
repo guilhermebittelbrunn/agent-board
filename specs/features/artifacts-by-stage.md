@@ -1,7 +1,7 @@
 ---
 id: artifacts-by-stage
 title: Artefatos do card agrupados por etapa, com resumo
-status: proposed
+status: in-progress
 value: alto
 effort: M
 audience: time
@@ -9,8 +9,8 @@ phase: 3
 area: [packages/kanban-contract, packages/sdk, apps/api, apps/app, packages/internationalization, kit]
 depends_on: []
 contends_on: ["packages/kanban-contract/src/agentContract.ts", "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/CardArtifacts.tsx", "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/latestArtifacts.ts"]
-feature: null
-updated: 2026-12-08
+feature: artifacts-by-stage
+updated: 2026-12-09
 ---
 
 # Artefatos do card agrupados por etapa, com resumo
@@ -21,8 +21,8 @@ updated: 2026-12-08
 >   mesmo grupo, o que veio antes de uma reabertura fica recolhido, e um artefato HTML abre no board.
 > - **Por quê:** hoje a aba é uma lista plana, do mais novo para o mais antigo, com o caminho do arquivo. Quem não
 >   conhece a estrutura do repositório não sabe qual etapa gerou cada arquivo nem o que ele diz sem abrir um por um.
-> - **Status:** `proposed` · valor alto · esforço M · time
-> - **Próximo passo:** aguardando triagem
+> - **Status:** `in-progress` · valor alto · esforço M · time
+> - **Próximo passo:** `/develop` (plano em `docs/features/artifacts-by-stage/analyze/plan.md`)
 
 ## Problema
 
