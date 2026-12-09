@@ -21,6 +21,7 @@ const draw = (cycleLink?: CardCycleLink | null) => {
             onDragEnd={vi.fn()}
             onDragStart={vi.fn()}
             position={1}
+            requireChecks
         />
     );
 };

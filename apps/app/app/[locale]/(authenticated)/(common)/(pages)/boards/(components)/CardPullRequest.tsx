@@ -23,10 +23,12 @@ import { getDictionary } from "@repo/internationalization/client";
 import {
     canTriggerStages,
     findPullRequestStage,
+    headChecks,
     isDiscarding,
     type PullRequestAction,
     type PullRequestMergeability,
     pullRequestActionRefusal,
+    pullRequestRequiresChecks,
 } from "@repo/kanban-contract";
 import type {
     BoardViewDTO,
@@ -93,14 +95,31 @@ function conclusionText(conclusion: string, copy: PullRequestCopy): string {
     );
 }
 
+/** The text that stands in for the checks list, or `null` when there is a list to show. */
+function emptyChecksCopy(
+    pullRequest: CardPullRequestDTO,
+    checksOptional: boolean,
+    copy: PullRequestCopy
+): string | null {
+    if (
+        checksOptional &&
+        headChecks(pullRequest.checks, pullRequest.headSha).length === 0
+    ) {
+        return copy.checks.none;
+    }
+    return pullRequest.checks.length === 0 ? copy.checks.empty : null;
+}
+
 function PullRequestDetails({
     pullRequest,
     copy,
     pendingCommand,
+    checksOptional,
 }: {
     pullRequest: CardPullRequestDTO;
     copy: PullRequestCopy;
     pendingCommand: string | null;
+    checksOptional: boolean;
 }) {
     const formatDateTime = useFormatDisplayDateTime();
     const openedCopy = pullRequest.openedByBoard
@@ -132,6 +151,8 @@ function PullRequestDetails({
                       : copy.closedBy,
                   { login: pullRequest.closedByLogin }
               );
+
+    const emptyChecksText = emptyChecksCopy(pullRequest, checksOptional, copy);
 
     return (
         <>
@@ -179,7 +200,7 @@ function PullRequestDetails({
             <section className="flex flex-col gap-1.5">
                 <h3 className={SUBHEADING_CLASS}>
                     {copy.checks.title}
-                    {pullRequest.checks.length > 0 ? (
+                    {emptyChecksText === null ? (
                         <span
                             className={cn(
                                 "font-normal",
@@ -190,11 +211,7 @@ function PullRequestDetails({
                         </span>
                     ) : null}
                 </h3>
-                {pullRequest.checks.length === 0 ? (
-                    <p className="text-muted-foreground text-sm">
-                        {copy.checks.empty}
-                    </p>
-                ) : (
+                {emptyChecksText === null ? (
                     <ul className="flex flex-col gap-1 text-sm">
                         {pullRequest.checks.map((check) => (
                             <li
@@ -218,6 +235,10 @@ function PullRequestDetails({
                             </li>
                         ))}
                     </ul>
+                ) : (
+                    <p className="text-muted-foreground text-sm">
+                        {emptyChecksText}
+                    </p>
                 )}
             </section>
             <section className="flex flex-col gap-1.5">
@@ -343,6 +364,7 @@ function PullRequestActions({
             pullRequest,
             activeRunId: card.activeRunId,
             conflictCommand,
+            requireChecks: pullRequestRequiresChecks(board.config),
         });
     const busy =
         markPullRequestReadyMutation.isPending ||
@@ -600,6 +622,7 @@ export function CardPullRequest({
             )}
             {pullRequest === null ? null : (
                 <PullRequestDetails
+                    checksOptional={!pullRequestRequiresChecks(board.config)}
                     copy={copy}
                     pendingCommand={pendingCommand}
                     pullRequest={pullRequest}

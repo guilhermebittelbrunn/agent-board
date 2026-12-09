@@ -83,6 +83,18 @@ const CONFIG_WITHOUT_CONFLICT_COMMAND = {
     })),
 };
 
+const CONFIG_WITHOUT_REQUIRED_CHECKS = {
+    ...PR_CONFIG,
+    stages: PR_CONFIG.stages.map((stage) =>
+        stage.pullRequest
+            ? {
+                  ...stage,
+                  pullRequest: { ...stage.pullRequest, requireChecks: false },
+              }
+            : stage
+    ),
+};
+
 const board = (
     role: "operator" | "viewer" = "operator",
     config: BoardViewDTO["config"] = PR_CONFIG
@@ -469,6 +481,41 @@ describe("CardPullRequest state, sync and actions", () => {
         expect(button("Sincronizando…")?.hasAttribute("disabled")).toBe(true);
     });
 
+    it("says there are no checks and lets the merge go when the stage does not require them", () => {
+        draw(
+            prCard({ pullRequest: open({ draft: false, checks: [] }) }),
+            "operator",
+            CONFIG_WITHOUT_REQUIRED_CHECKS
+        );
+
+        expect(screen.getByText("Sem checks")).toBeTruthy();
+        expect(screen.queryByText("Nenhum check concluído ainda")).toBeNull();
+        expect((button("Fazer merge") as HTMLButtonElement).disabled).toBe(
+            false
+        );
+    });
+
+    it("shows the no-checks text to a viewer without any merge action", () => {
+        draw(
+            prCard({ pullRequest: open({ draft: false, checks: [] }) }),
+            "viewer",
+            CONFIG_WITHOUT_REQUIRED_CHECKS
+        );
+
+        expect(screen.getByText("Sem checks")).toBeTruthy();
+        expect(button("Fazer merge")).toBeNull();
+        expect(button("Marcar como pronta para review")).toBeNull();
+    });
+
+    it("keeps the empty text and the merge disabled by default", () => {
+        draw(prCard({ pullRequest: open({ draft: false, checks: [] }) }));
+
+        expect(screen.getByText("Nenhum check concluído ainda")).toBeTruthy();
+        expect((button("Fazer merge") as HTMLButtonElement).disabled).toBe(
+            true
+        );
+    });
+
     it("marks a draft ready and disables the merge with the reason", () => {
         const card = prCard({ pullRequest: open({ draft: true }) });
         draw(card);
@@ -655,6 +702,7 @@ describe("BoardCardItem pull request line", () => {
                 onDragEnd={vi.fn()}
                 onDragStart={vi.fn()}
                 position={null}
+                requireChecks
             />
         );
 

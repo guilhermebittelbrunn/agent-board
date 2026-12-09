@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ArtifactPreviewContext } from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/artifactPreviewContext";
 import { CardArtifacts } from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/CardArtifacts";
 import { CardEventItem } from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/CardEventItem";
-import { artifactAt } from "./cardEventFixtures";
+import { artifactAt, withSummary } from "./cardEventFixtures";
 
 const boardsDictionary =
     globalTranslations["pt-br"].apps.app.pages.common.boards;
@@ -65,6 +65,27 @@ afterEach(() => {
 });
 
 describe("CardArtifacts with a preview provider", () => {
+    it("points the row to its summary for screen readers only when there is one", () => {
+        drawList([
+            withSummary(artifactAt("p1", 0, "docs/plan.md", SHA), "Resumo X"),
+            artifactAt("p2", 1, "docs/other.md", SHA),
+        ]);
+
+        const withText = screen.getByRole("button", {
+            name: "Ler docs/plan.md no board",
+        });
+        const describedBy = withText.getAttribute("aria-describedby");
+        expect(describedBy).toBeTruthy();
+        expect(
+            document.getElementById(describedBy as string)?.textContent
+        ).toBe("Resumo X");
+        expect(
+            screen
+                .getByRole("button", { name: "Ler docs/other.md no board" })
+                .hasAttribute("aria-describedby")
+        ).toBe(false);
+    });
+
     it("opens the preview of the event from the file row and keeps the GitHub link beside it", () => {
         drawList([artifactAt("p1", 0, "docs/plan.md", SHA)]);
 

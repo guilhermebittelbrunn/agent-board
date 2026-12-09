@@ -1,6 +1,10 @@
 "use client";
 
-import type { BoardConfig, ColumnColor } from "@repo/kanban-contract";
+import {
+    type BoardConfig,
+    type ColumnColor,
+    pullRequestRequiresChecks,
+} from "@repo/kanban-contract";
 import type { CardDTO } from "@repo/sdk/src/types";
 import {
     type DragEvent,
@@ -201,6 +205,7 @@ function ColumnCard({
                         : undefined
                 }
                 position={isTasks ? index + 1 : null}
+                requireChecks={pullRequestRequiresChecks(config)}
                 runControls={renderRunControls?.(card)}
             />
         </li>

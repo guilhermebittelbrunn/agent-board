@@ -1,7 +1,7 @@
 ---
 id: pr-merge-without-checks
 title: Merge pelo board em repositório sem CI
-status: proposed
+status: done
 value: médio
 effort: P
 audience: time
@@ -9,8 +9,8 @@ phase: 3
 area: [packages/kanban-contract, apps/api, apps/app, packages/internationalization, kit]
 depends_on: []
 contends_on: ["packages/kanban-contract/src/pullRequest.ts", "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/CardPullRequest.tsx"]
-feature: null
-updated: 2026-12-08
+feature: pr-merge-without-checks
+updated: 2026-12-09
 ---
 
 # Merge pelo board em repositório sem CI
@@ -20,8 +20,8 @@ updated: 2026-12-08
 >   check pode ser mergeada pelo botão "Fazer merge"; check que falha ou ainda roda continua bloqueando.
 > - **Por quê:** num repositório sem CI, o board lê "nenhum check" como "checks pendentes" e o botão nunca libera. A
 >   etapa de PR não termina pelo board, e o card que passa por ela para registrar um descarte não chega a Descartados.
-> - **Status:** `proposed` · valor médio · esforço P · time
-> - **Próximo passo:** aguardando triagem
+> - **Status:** `in-progress` · valor médio · esforço P · time
+> - **Próximo passo:** `/develop` (plano em `docs/features/pr-merge-without-checks/analyze/plan.md`)
 
 ## Problema
 

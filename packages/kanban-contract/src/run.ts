@@ -304,7 +304,12 @@ export type CardTurnInput = CardRunActionsInput & {
     pullRequest: PullRequestActionTarget | null;
 };
 
-function readyToMerge(card: CardTurnInput): boolean {
+export type CardTurnOptions = {
+    /** As `pullRequestRequiresChecks` of the board; absent means `true`. */
+    requireChecks?: boolean;
+};
+
+function readyToMerge(card: CardTurnInput, options: CardTurnOptions): boolean {
     return (
         card.lane === "stage" &&
         card.state === "idle" &&
@@ -312,6 +317,7 @@ function readyToMerge(card: CardTurnInput): boolean {
             pullRequest: card.pullRequest,
             activeRunId: card.activeRunId,
             conflictCommand: undefined,
+            requireChecks: options.requireChecks,
         }) === null
     );
 }
@@ -320,7 +326,10 @@ function readyToMerge(card: CardTurnInput): boolean {
  * Whose move it is on the card. `you`: a question, a failure, an approval or a merge waits for
  * a person. `waiting_runner`: the run is queued or started but no runner took it yet.
  */
-export function cardTurn(card: CardTurnInput): CardTurn {
+export function cardTurn(
+    card: CardTurnInput,
+    options: CardTurnOptions = {}
+): CardTurn {
     if (card.activeRunId !== null) {
         const phase =
             card.activeRun?.id === card.activeRunId
@@ -339,7 +348,7 @@ export function cardTurn(card: CardTurnInput): CardTurn {
         card.state === "failed" ||
         card.state === "waiting_input" ||
         isAwaitingApproval(card) ||
-        readyToMerge(card)
+        readyToMerge(card, options)
     ) {
         return "you";
     }

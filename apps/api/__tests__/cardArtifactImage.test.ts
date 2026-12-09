@@ -50,6 +50,7 @@ describe("artifact events", () => {
             kind: "file",
             path: "docs/plan.md",
             commitSha: SHA,
+            summary: null,
         });
     });
 
@@ -67,7 +68,12 @@ describe("artifact events", () => {
             ),
             cardEventMapper.toDTO(
                 eventRow(
-                    { kind: "file", path: "docs/plan.md", commitSha: "a" },
+                    {
+                        kind: "file",
+                        path: "docs/plan.md",
+                        commitSha: "a",
+                        summary: null,
+                    },
                     "file1"
                 )
             ),

@@ -351,6 +351,19 @@ describe("cardTurnStatus", () => {
         });
     });
 
+    it("is your turn to merge a pull request without checks only when they are optional", () => {
+        const card = openPullRequestCard({
+            draft: false,
+            mergeability: "clean",
+            checks: [],
+        });
+        expect(cardTurnStatus(card, NOW).kind).toBe("pull_request_open");
+        expect(cardTurnStatus(card, NOW, { requireChecks: false })).toEqual({
+            kind: "your_turn",
+            reason: "merge",
+        });
+    });
+
     it("waits on an open pull request that cannot be merged yet", () => {
         expect(cardTurnStatus(openPullRequestCard(), NOW)).toEqual({
             kind: "pull_request_open",
@@ -552,6 +565,7 @@ describe("CardTurnBadge", () => {
             <CardTurnBadge
                 boardsDictionary={boardsDictionary}
                 card={openPullRequestCard()}
+                requireChecks
             />
         );
         const badge = screen
@@ -566,6 +580,7 @@ describe("CardTurnBadge", () => {
             <CardTurnBadge
                 boardsDictionary={boardsDictionary}
                 card={runCard("calm")}
+                requireChecks
             />
         );
         const badge = screen.getByText("Parado");
@@ -577,6 +592,7 @@ describe("CardTurnBadge", () => {
             <CardTurnBadge
                 boardsDictionary={boardsDictionary}
                 card={live({})}
+                requireChecks
             />
         );
         expect(screen.getByText("Rodando em mac-studio")).toBeTruthy();
@@ -587,6 +603,7 @@ describe("CardTurnBadge", () => {
             <CardTurnBadge
                 boardsDictionary={boardsDictionary}
                 card={live({ phase: "waiting_runner", runnerName: null })}
+                requireChecks
             />
         );
         expect(screen.getByText("Esperando runner")).toBeTruthy();
@@ -606,6 +623,7 @@ describe("CardTurnBadge", () => {
                     notBefore: inTwoHours,
                     waitsForUsageLimit: true,
                 })}
+                requireChecks
             />
         );
         expect(screen.getByText(USAGE_LIMIT_BADGE)).toBeTruthy();
@@ -623,6 +641,7 @@ describe("CardTurnBadge", () => {
                     runnerName: null,
                     notBefore: inTwoMinutes,
                 })}
+                requireChecks
             />
         );
         expect(screen.getByText(RETRY_BADGE)).toBeTruthy();
@@ -637,6 +656,7 @@ describe("CardTurnBadge", () => {
             <CardTurnBadge
                 boardsDictionary={boardsDictionary}
                 card={live({ phase: "queued", runnerName: null })}
+                requireChecks
             />
         );
 
@@ -658,6 +678,7 @@ describe("CardTurnBadge", () => {
                         count: 1,
                     },
                 })}
+                requireChecks
             />
         );
         expect(screen.getByText("Sua vez")).toBeTruthy();

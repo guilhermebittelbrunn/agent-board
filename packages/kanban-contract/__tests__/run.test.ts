@@ -422,6 +422,44 @@ describe("cardTurn", () => {
         ).toBe("you");
     });
 
+    it("waits on a pull request without checks only when requireChecks is false", () => {
+        const readyWithout = (
+            checks: NonNullable<CardTurnInput["pullRequest"]>["checks"]
+        ) =>
+            turnCard({
+                stageKey: "pr",
+                pullRequest: {
+                    state: "open",
+                    draft: false,
+                    mergeability: "clean",
+                    behindBy: 0,
+                    headSha: "sha",
+                    checks,
+                },
+            });
+        expect(cardTurn(readyWithout([]))).toBe("none");
+        expect(cardTurn(readyWithout([]), { requireChecks: true })).toBe(
+            "none"
+        );
+        expect(cardTurn(readyWithout([]), { requireChecks: false })).toBe(
+            "you"
+        );
+        expect(
+            cardTurn(
+                readyWithout([
+                    {
+                        app: "ci",
+                        name: "ci",
+                        conclusion: "in_progress",
+                        headSha: "sha",
+                        at: "2026-11-26T10:00:00.000Z",
+                    },
+                ]),
+                { requireChecks: false }
+            )
+        ).toBe("none");
+    });
+
     it("is nobody's turn on an idle card with nothing pending", () => {
         expect(cardTurn(turnCard())).toBe("none");
     });

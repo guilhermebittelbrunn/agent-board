@@ -2,7 +2,11 @@
 
 import { cn } from "@repo/design-system/lib/utils";
 import { getDictionary } from "@repo/internationalization/client";
-import { type BoardConfig, cardTurn } from "@repo/kanban-contract";
+import {
+    type BoardConfig,
+    cardTurn,
+    pullRequestRequiresChecks,
+} from "@repo/kanban-contract";
 import type { CardDTO } from "@repo/sdk/src/types";
 import { ClockIcon } from "lucide-react";
 import Link from "next/link";
@@ -53,7 +57,8 @@ export function CardNextStep({
     const { dictionary } = getDictionary();
     const runnersCopy = dictionary.apps.app.shared.runners;
     const now = useNow(needsClock(card) ? RETRY_TICK_MS : null);
-    const turn = cardTurn(card);
+    const requireChecks = pullRequestRequiresChecks(config);
+    const turn = cardTurn(card, { requireChecks });
     const {
         data: runners,
         isSuccess,
@@ -75,7 +80,7 @@ export function CardNextStep({
     }, [runKey, refetch]);
     const formatDateTime = useFormatDisplayDateTime();
     const dispatchPaused = useBoardDispatchPause(card.boardId) !== null;
-    const status = cardTurnStatus(card, now, { dispatchPaused });
+    const status = cardTurnStatus(card, now, { dispatchPaused, requireChecks });
     const step = nextStepOf(
         {
             card,
