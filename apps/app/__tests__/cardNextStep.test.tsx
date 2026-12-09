@@ -79,6 +79,15 @@ const openPullRequestCard = (
         } as ReturnType<typeof runCard>["pullRequest"],
     });
 
+const discarding = (pending = true) => ({
+    reason: "Ideia fora do foco",
+    stageKey: "test",
+    by: { kind: "person" as const, userId: "u1", login: "qa-discard" },
+    at: "2026-12-08T10:00:00.000Z",
+    pending,
+    recorded: pending ? null : true,
+});
+
 const live = (run: Partial<CardActiveRun>) =>
     runCard("live", {
         state: "running",
@@ -492,6 +501,24 @@ describe("nextStepOf", () => {
         expect(step.message).toBe(
             boardsDictionary.cardDetail.nextStep.pullRequestOpen
         );
+    });
+
+    it("says the discard destination while the pull request of a discarding card is open", () => {
+        const step = stepFor({
+            ...openPullRequestCard(),
+            discard: discarding(),
+        });
+        expect(step.tone).toBe("waiting");
+        expect(step.message).toBe(
+            boardsDictionary.cardDetail.nextStep.pullRequestOpenDiscard
+        );
+    });
+
+    it("keeps the usual text when the discard is no longer pending", () => {
+        expect(
+            stepFor({ ...openPullRequestCard(), discard: discarding(false) })
+                .message
+        ).toBe(boardsDictionary.cardDetail.nextStep.pullRequestOpen);
     });
 
     it("says nothing is pending on an idle card", () => {
