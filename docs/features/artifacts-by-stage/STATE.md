@@ -5,7 +5,7 @@ task: -
 spec: artifacts-by-stage
 branch: feat/artifacts-by-stage
 epic: -
-updated: 2026-12-09 01:22
+updated: 2026-12-09 01:41
 ---
 
 # Pipeline: Artefatos do card agrupados por etapa, com resumo
@@ -13,7 +13,7 @@ updated: 2026-12-09 01:22
 | etapa   | status  | quando           | artefato        | resumo (1 linha) |
 |---------|---------|------------------|-----------------|------------------|
 | analyze | done    | 2026-12-09 01:22 | analyze/plan.md | `summary` opcional (até 280) no `attach_artifact`, gravado no mapa `artifact` do evento; função pura `groupArtifactsByStage` (ordem das colunas, prints no grupo, recolhido antes da última reabertura); prévia `html` em `iframe` com `sandbox=""` e `srcdoc`; kit pede o resumo e sobe para a versão 6 |
-| develop | pending | -                | -               | -                |
+| develop | done    | 2026-12-09 01:41 | develop/handoff.md | `summary` no contrato, API, DTO e mapper; aba agrupada por etapa com recolhido da reabertura; prévia `html` em `iframe` isolado; kit na versão 6; gates verdes, sem smoke |
 | review  | pending | -                | -               | -                |
 | test    | pending | -                | -               | -                |
 | observe | pending | -                | -               | - (opcional)     |
