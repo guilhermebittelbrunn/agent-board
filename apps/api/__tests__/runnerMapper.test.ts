@@ -54,9 +54,27 @@ describe("runnerMapper slots and current runs", () => {
                 runFixture({ id: "a", active: true }),
                 runFixture({ id: "b", active: false }),
             ],
-            new Date()
+            new Date(),
+            new Map()
         );
         expect(dto.slots).toBe(2);
         expect(dto.currentRuns).toHaveLength(1);
+    });
+
+    it("fills the board name from the map and null when the board is missing", () => {
+        const runs = [
+            runFixture({ id: "a", boardId: "b1" }),
+            runFixture({ id: "b", boardId: "b2" }),
+        ];
+        const dto = toRunnerDTO(
+            runnerFixture({ slots: 2 }),
+            runs,
+            new Date(),
+            new Map([["b1", "acme/app"]])
+        );
+        expect(dto.currentRuns.map((run) => run.boardName)).toEqual([
+            "acme/app",
+            null,
+        ]);
     });
 });
