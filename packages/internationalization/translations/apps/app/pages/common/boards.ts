@@ -321,6 +321,14 @@ export const commonBoardsPageTranslations = {
                     required: "Escreva o motivo.",
                     tooLong: "O motivo passa de {max} caracteres.",
                 },
+                titleMany: "Descartar {count} tarefas",
+                descriptionMany:
+                    "As tarefas saem do fluxo e vão para Descartados, todas com o mesmo motivo. Dá para reabrir cada uma depois.",
+                descriptionViaMany:
+                    "Antes de ir para Descartados, o board roda {stage} uma vez por tarefa: serão {count} execuções de agente.",
+                partial:
+                    "{discarded} de {total} foram para Descartados. Estas ficaram:",
+                refusedItem: "{title}: {reason}",
                 confirm: "Descartar",
                 cancel: "Cancelar",
             },
@@ -363,6 +371,13 @@ export const commonBoardsPageTranslations = {
                 },
                 approve: "Aprovar",
                 approveAria: "Aprovar {title}",
+                discard: "Descartar",
+                discardAria: "Descartar {title}",
+                discardAll: "Descartar todas",
+                discardAllAria:
+                    "Descartar as {count} tarefas com status fora do fluxo",
+                discardReason: "Status {status} fora do fluxo do board",
+                discardAllReason: "Status fora do fluxo do board",
             },
             blockers: {
                 frontmatterInvalid: "Frontmatter inválido na linha {line}",
@@ -409,6 +424,9 @@ export const commonBoardsPageTranslations = {
                 discarded: "{title} foi para Descartados.",
                 discardStarted:
                     "O board vai rodar {stage} para registrar o descarte.",
+                discardedMany: "{count} tarefas foram para Descartados.",
+                discardStartedMany:
+                    "O board vai rodar {stage} para registrar o descarte de {count} tarefas.",
                 reopened: "{title} voltou para {column}.",
                 reordered: "{title} agora está na posição {position}.",
                 orphan: "Tarefa removida",
