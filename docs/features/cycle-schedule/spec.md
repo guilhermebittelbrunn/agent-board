@@ -71,7 +71,7 @@ o board precisa disparar o ciclo sozinho, na ordem do board e respeitando os lim
 - A credencial de quem ligou a agenda só pode rodar o que essa pessoa disparou: para a regra de uso
   próprio, quem ligou a agenda é quem disparou. Se ela perder o papel no board, a agenda desliga.
 - A API não tem worker: o que depende do relógio roda no começo das leituras do board
-  (`apps/api/(shared)/lib/orchestrator/orchestrator.ts:712`). Sem ninguém com o board aberto à noite, a agenda precisa
+  (`tick` em `apps/api/(shared)/lib/orchestrator/orchestrator.ts:963`, chamado por `tickSafely` em `tick-safely.ts:15`). Sem ninguém com o board aberto à noite, a agenda precisa
   de um disparo externo. O `docs/PRE-PRODUCTION.md` lista as opções (Vercel Pro, função agendada no Firebase Blaze ou
   agendador externo chamando uma rota protegida por segredo). Pela mesma fonte, o cron do plano Hobby da Vercel roda
   no máximo uma vez por dia, com precisão de ±59 minutos (Vercel, consultado em 2026-11-26): pode bastar para uma

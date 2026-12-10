@@ -1,7 +1,7 @@
 ---
 id: melhorar-os-elementos-visuais-no
 title: Ícone de quem age no selo de status e selo de ciclo nos cards pendentes
-status: in-progress
+status: done
 value: médio
 effort: M
 audience: time
@@ -10,7 +10,7 @@ area: [apps/app, packages/internationalization, apps/api]
 depends_on: []
 contends_on: ["apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/BoardCardItem.tsx", "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/CardTurnBadge.tsx", "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/draftCardStatus.ts", "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/TriggerStageDialog.tsx"]
 feature: melhorar-os-elementos-visuais-no
-updated: 2026-12-02
+updated: 2026-12-09
 ---
 
 # Ícone de quem age no selo de status e selo de ciclo nos cards pendentes
@@ -18,8 +18,8 @@ updated: 2026-12-02
 > **Resumo**
 > - **O quê:** o selo de status de cada card ganha um ícone de robô quando a vez é da IA ("Escrevendo", "Rodando em…", "Na fila") e um ícone de pessoa quando a vez é sua ("Sua vez", "Aguardando você", "Spec pronta"). Cards de um ciclo ativo que ainda não começaram mostram o selo "Ciclo · na fila", e disparar um deles à mão pede confirmação.
 > - **Por quê:** hoje a pessoa separa "o que eu preciso fazer" de "o que eu estou esperando" lendo o texto e a cor de cada selo. E o card que está na fila de um ciclo parece um card solto em Tarefas, então dá para dispará-lo à mão e derrubar o item no ciclo.
-> - **Status:** `in-progress` · valor médio · esforço M · time
-> - **Próximo passo:** `/develop melhorar-os-elementos-visuais-no` (plano em [`docs/features/melhorar-os-elementos-visuais-no/analyze/plan.md`](../../docs/features/melhorar-os-elementos-visuais-no/analyze/plan.md))
+> - **Status:** `done` · valor médio · esforço M · time
+> - **Próximo passo:** nenhum. Entregue pela PR #39, mergeada em `main` em 2026-12-03; a conferência está na seção "Entrega".
 
 ## Problema
 
@@ -63,44 +63,44 @@ etapa num card que já tinha passado dela.
 - `apps/app/.../boards/(components)/useStageRunDialogs.tsx:26` — todo disparo de etapa, pelo board ou pelo detalhe
   do card, já passa por uma confirmação (`TriggerStageDialog`). O aviso de ciclo entra nesse diálogo.
 - **Lacuna:** nenhum selo diz de quem é a vez por forma, só por cor e texto. O card pendente de um ciclo não tem
-  marca nenhuma (achado A16 do [`AUDIT.md`](../reference/AUDIT.md#achados-e-pendências) e tarefa direta 3 do
-  [`BACKLOG.md`](../BACKLOG.md#tarefas-diretas)). Esta spec absorve os dois.
+  marca nenhuma (achado A16 do [`AUDIT.md`](../../../specs/reference/AUDIT.md#achados-e-pendências) e tarefa direta 3 do
+  [`BACKLOG.md`](../../../specs/BACKLOG.md#tarefas-diretas)). Esta spec absorve os dois.
 
 ## Referências
 
-- Achado A16 do `/test` da `cycle-runs`, em [`specs/reference/AUDIT.md`](../reference/AUDIT.md#achados-e-pendências).
-- Estados e transições do card: [`docs/board/README.md`](../../docs/board/README.md) e `packages/kanban-contract/src/run.ts`.
-- Referência visual do board: [`docs/design/README.md`](../../docs/design/README.md).
+- Achado A16 do `/test` da `cycle-runs`, em [`specs/reference/AUDIT.md`](../../../specs/reference/AUDIT.md#achados-e-pendências).
+- Estados e transições do card: [`docs/board/README.md`](../../board/README.md) e `packages/kanban-contract/src/run.ts`.
+- Referência visual do board: [`docs/design/README.md`](../../design/README.md).
 - WCAG 2.2, critério 1.4.1 (uso da cor): https://www.w3.org/WAI/WCAG22/Understanding/use-of-color.html, consultado
   em 2026-12-02. A cor não pode ser o único meio de passar uma informação; o ícone resolve isso para o selo.
 
 ## Proposta — corte de MVP
 
-- [ ] O selo de status mostra um ícone de robô quando a vez é da IA: "Rodando" / "Rodando em <runner>" no board e
+- [x] O selo de status mostra um ícone de robô quando a vez é da IA: "Rodando" / "Rodando em <runner>" no board e
   "Escrevendo" nos Rascunhos. Os estados de espera da IA ("Na fila", "Esperando runner", "Nova tentativa em…")
   trocam o relógio pelo robô: é a IA que vai agir, e você só espera.
-- [ ] O selo de status mostra um ícone de pessoa quando a vez é sua: "Sua vez" e "Falhou" no board, "Aguardando
+- [x] O selo de status mostra um ícone de pessoa quando a vez é sua: "Sua vez" e "Falhou" no board, "Aguardando
   você", "Spec pronta" e "Falhou" nos Rascunhos.
-- [ ] "Parado" (ninguém tem a vez) e os selos de Concluído continuam sem ícone.
-- [ ] O ícone aparece em todo lugar que desenha o selo de status: colunas, modo lista, detalhe do card, detalhe do
+- [x] "Parado" (ninguém tem a vez) e os selos de Concluído continuam sem ícone.
+- [x] O ícone aparece em todo lugar que desenha o selo de status: colunas, modo lista, detalhe do card, detalhe do
   rascunho e tabela de progresso do ciclo. Cor, ponto e texto atuais ficam como estão.
-- [ ] O ícone é decorativo para leitor de tela (`aria-hidden`); o texto do selo já diz o estado.
-- [ ] Todo card cujo item está `pending` num ciclo ativo (`queued` ou `running`) mostra o selo "Ciclo · na fila",
+- [x] O ícone é decorativo para leitor de tela (`aria-hidden`); o texto do selo já diz o estado.
+- [x] Todo card cujo item está `pending` num ciclo ativo (`queued` ou `running`) mostra o selo "Ciclo · na fila",
   inclusive quando o ciclo inteiro está na fila atrás de outro. O card que o ciclo já está rodando continua com o
   selo "Ciclo" de hoje.
-- [ ] O selo de ciclo leva à página do ciclo (`/boards/<id>/cycles/<cycleId>`), nos dois textos.
-- [ ] O selo "Ciclo · na fila" some quando o item deixa de estar pendente: começou, foi pulado ou o ciclo parou ou
+- [x] O selo de ciclo leva à página do ciclo (`/boards/<id>/cycles/<cycleId>`), nos dois textos.
+- [x] O selo "Ciclo · na fila" some quando o item deixa de estar pendente: começou, foi pulado ou o ciclo parou ou
   terminou.
-- [ ] Disparar à mão um card que está na fila de um ciclo mostra, no diálogo de confirmação do disparo, um aviso de
+- [x] Disparar à mão um card que está na fila de um ciclo mostra, no diálogo de confirmação do disparo, um aviso de
   que a spec está na fila daquele ciclo e que rodar agora a tira do fluxo dele. A pessoa pode confirmar mesmo
   assim; a API não bloqueia o disparo.
-- [ ] Textos novos no dicionário pt-br.
+- [x] Textos novos no dicionário pt-br.
 
 ### Fora do corte
 
 - Filtro "só o que é minha vez" no board. O ícone resolve a leitura visual; filtrar é outra funcionalidade.
 - Mudar as cores dos selos ou a faixa lateral amarela/vermelha dos cards. Já existem e continuam iguais.
-- Reordenar a fila de um ciclo ou tirar uma spec dele pelo card. Nenhuma spec cobre ainda; a [`cycle-controls`](../../docs/features/cycle-controls/spec.md) registra o pedido fora do corte.
+- Reordenar a fila de um ciclo ou tirar uma spec dele pelo card. Nenhuma spec cobre ainda; a [`cycle-controls`](../../features/cycle-controls/spec.md) registra o pedido fora do corte.
 
 ## Impacto por camada
 
@@ -120,7 +120,7 @@ etapa num card que já tinha passado dela.
   Marcar o card na API evita isso, mas cria um estado que precisa ser limpo quando o ciclo para, termina ou pula o item.
 - O disparo manual não é bloqueado, só avisado. Se a pessoa confirmar, o item ainda pode falhar no ciclo
   (`CARD_RUN_ACTIVE`) ou rodar a primeira etapa de novo. A escolha foi deixar a decisão com quem dispara; tirar a
-  spec do ciclo pelo card fica para depois (ver "Fora do corte" da [`cycle-controls`](../../docs/features/cycle-controls/spec.md)).
+  spec do ciclo pelo card fica para depois (ver "Fora do corte" da [`cycle-controls`](../../features/cycle-controls/spec.md)).
 
 ## Sinais de pronto
 
@@ -148,3 +148,17 @@ Respondidas no card em 2026-12-02:
 ## Perguntas em aberto
 
 Nenhuma.
+
+## Entrega
+
+Entregue pela PR #39 (`feat/melhorar-os-elementos-visuais-no`), mergeada em `main` em 2026-12-03 sem o fechamento na
+branch. A auditoria de 2026-12-09 conferiu os dez itens do corte no código de `main` (`498c2332`); a evidência está na
+seção "Entregues" do [`AUDIT.md`](../../../specs/reference/AUDIT.md#entregues). O `/test` passou com 1167 testes do
+app e conferiu os selos no navegador em claro, escuro e 375 px. Ficaram sem medição o papel `viewer`, a falha do
+`GET /cycles`, o selo de limite de uso e o selo do rascunho no navegador.
+
+O que mudou depois, por features posteriores, sem desfazer o corte:
+
+- "Board pausado" usa um ícone de pausa (`board-dispatch-pause`), e "PR aberta" usa o ícone de PR.
+- O selo de ciclo ganhou o estado "Ciclo pausado" (`cycle-controls`).
+- A célula "Concluído" da tabela de progresso do ciclo mostra um ícone de visto, que não indica de quem é a vez.

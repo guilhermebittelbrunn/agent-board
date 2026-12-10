@@ -1,7 +1,7 @@
 ---
 id: preciso-que-voce-faca-melhorias
 title: Usabilidade do board, detalhes em modal ou painel e "tarefa" no lugar de "spec"
-status: in-progress
+status: done
 value: alto
 effort: G
 audience: time
@@ -10,7 +10,7 @@ area: [apps/app, packages/internationalization, packages/design-system]
 depends_on: []
 contends_on: ["apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/BoardSectionNav.tsx", "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(pages)/[id]/cards/[slug]/CardDetailClient.tsx", "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(pages)/[id]/BoardClient.tsx"]
 feature: preciso-que-voce-faca-melhorias
-updated: 2026-12-02
+updated: 2026-12-09
 ---
 
 # Usabilidade do board, detalhes em modal ou painel e "tarefa" no lugar de "spec"
@@ -18,8 +18,8 @@ updated: 2026-12-02
 > **Resumo**
 > - **O quê:** um pacote de oito ajustes de usabilidade no app. O principal é escolher como abrir o detalhe de uma tarefa, ciclo ou descoberta (página inteira, modal ou painel lateral), com a escolha guardada no navegador. Junto vêm o detalhe reorganizado em abas com a atividade ao lado, links diretos no ciclo e na descoberta, "tarefa" no lugar de "spec" na interface, rascunho preservado no diálogo de nova tarefa, cabeçalho mais enxuto e menu lateral nas telas de configuração e de credenciais.
 > - **Por quê:** hoje todo detalhe troca de página, e voltar ao board custa um clique e a posição da rolagem. O detalhe do card esconde a spec atrás de uma aba e põe a atividade no meio da coluna principal. Fechar o diálogo de nova spec apaga o texto. O cabeçalho repete o nome do board três vezes, e as telas de configuração e de credenciais são uma pilha longa de cartões com muito texto.
-> - **Status:** `in-progress` · valor alto · esforço G · time · feature `preciso-que-voce-faca-melhorias`
-> - **Próximo passo:** `/develop preciso-que-voce-faca-melhorias` (plano em `docs/features/preciso-que-voce-faca-melhorias/analyze/plan.md`)
+> - **Status:** `done` · valor alto · esforço G · time
+> - **Próximo passo:** nenhum. Entregue pela PR #42, mergeada em `main` em 2026-12-03; a conferência está na seção "Entrega".
 
 ## Problema
 
@@ -74,10 +74,10 @@ Caminhos relativos a `apps/app/app/[locale]/(authenticated)/(common)/(pages)/boa
 ## Referências
 
 - Busca e atalho, que passam a respeitar o modo de detalhe:
-  [`adicionar-uma-barra-de-pesquisa`](adicionar-uma-barra-de-pesquisa.md).
-- Direção visual do board: [`design-overhaul`](../../docs/features/design-overhaul/spec.md) e
-  [`docs/design/README.md`](../../docs/design/README.md).
-- Telas e specs que as constroem: [`docs/board/SCREENS.md`](../../docs/board/SCREENS.md).
+  [`adicionar-uma-barra-de-pesquisa`](../adicionar-uma-barra-de-pesquisa/spec.md).
+- Direção visual do board: [`design-overhaul`](../../features/design-overhaul/spec.md) e
+  [`docs/design/README.md`](../../design/README.md).
+- Telas e specs que as constroem: [`docs/board/SCREENS.md`](../../board/SCREENS.md).
 - Rotas interceptadas e paralelas do Next.js, caminho natural para abrir um detalhe por cima do board mantendo a
   URL: https://nextjs.org/docs/app/building-your-application/routing/intercepting-routes (consultado em
   2026-12-02).
@@ -86,96 +86,96 @@ Caminhos relativos a `apps/app/app/[locale]/(authenticated)/(common)/(pages)/boa
 
 ### 1. Modo de abrir o detalhe
 
-- [ ] No canto superior direito do detalhe de tarefa, ciclo e descoberta há um seletor com três opções em ícone,
+- [x] No canto superior direito do detalhe de tarefa, ciclo e descoberta há um seletor com três opções em ícone,
       cada uma com rótulo acessível e dica ao passar o mouse: **Página inteira** (o comportamento de hoje),
       **Modal** e **Painel lateral**.
-- [ ] A escolha vale para os três tipos e fica guardada no `localStorage` do navegador. Sem escolha, o padrão é
+- [x] A escolha vale para os três tipos e fica guardada no `localStorage` do navegador. Sem escolha, o padrão é
       Página inteira.
-- [ ] **Modal:** o detalhe abre sobre a tela atual; clicar fora, `Esc` ou o botão de fechar devolvem a pessoa à
+- [x] **Modal:** o detalhe abre sobre a tela atual; clicar fora, `Esc` ou o botão de fechar devolvem a pessoa à
       tela de origem, na mesma rolagem.
-- [ ] **Painel lateral:** o detalhe abre num painel à direita, sem bloquear a tela de trás. A pessoa continua
+- [x] **Painel lateral:** o detalhe abre num painel à direita, sem bloquear a tela de trás. A pessoa continua
       arrastando cards, rolando e abrindo menus. O painel fecha pelo botão de fechar ou é substituído ao abrir
       outro detalhe.
-- [ ] O modo vale para toda entrada que abre um detalhe: card no board (kanban e lista), linha das listas de
+- [x] O modo vale para toda entrada que abre um detalhe: card no board (kanban e lista), linha das listas de
       ciclos e de descobertas, resultado da busca e os links novos dos itens 2b e 2c.
-- [ ] A URL muda para a do detalhe nos três modos. Recarregar a página ou abrir o link em outra aba mostra a
+- [x] A URL muda para a do detalhe nos três modos. Recarregar a página ou abrir o link em outra aba mostra a
       página inteira; o botão voltar do navegador fecha o modal ou o painel.
-- [ ] Em telas pequenas (abaixo de `md`), Modal e Painel lateral ocupam a tela toda.
+- [x] Em telas pequenas (abaixo de `md`), Modal e Painel lateral ocupam a tela toda.
 
 ### 2. Conteúdo do detalhe
 
 **a) Tarefa (card fora de Rascunhos)**
 
-- [ ] A coluna principal mostra, em abas, **Tarefa** (a spec, aba padrão), **Pedido** (texto e anexos, quando
+- [x] A coluna principal mostra, em abas, **Tarefa** (a spec, aba padrão), **Pedido** (texto e anexos, quando
       o card nasceu de um pedido) e **Artefatos**. O painel de artefatos da lateral deixa de existir.
-- [ ] A atividade (linha do tempo e comentários) vai para um bloco à direita com cara de conversa: mensagens em
+- [x] A atividade (linha do tempo e comentários) vai para um bloco à direita com cara de conversa: mensagens em
       ordem cronológica, a mais recente embaixo, altura máxima e rolagem própria, campo de comentário fixo no
       pé do bloco. Ao abrir, o bloco já está rolado até o fim.
-- [ ] Próximo passo, controles de execução e perguntas pendentes continuam acima das abas. PR e detalhes do card
+- [x] Próximo passo, controles de execução e perguntas pendentes continuam acima das abas. PR e detalhes do card
       ficam na lateral, acima da atividade.
-- [ ] No modal, no painel lateral e em telas estreitas, a atividade desce para baixo das abas, com a mesma altura
+- [x] No modal, no painel lateral e em telas estreitas, a atividade desce para baixo das abas, com a mesma altura
       máxima.
 
 **b) Ciclo**
 
-- [ ] O título de cada linha da tabela de progresso é link para o detalhe da tarefa, aberto no modo escolhido.
-- [ ] Abaixo da tabela, abas **Decisões** e **Para revisar**, com a contagem no rótulo.
-- [ ] A atividade do ciclo vai para o bloco de conversa à direita, igual ao da tarefa.
+- [x] O título de cada linha da tabela de progresso é link para o detalhe da tarefa, aberto no modo escolhido.
+- [x] Abaixo da tabela, abas **Decisões** e **Para revisar**, com a contagem no rótulo.
+- [x] A atividade do ciclo vai para o bloco de conversa à direita, igual ao da tarefa.
 
 **c) Descoberta**
 
-- [ ] Na lista de propostas decididas, o título de uma proposta aceita também é link para a tarefa, além do selo.
-- [ ] Um interruptor "Ocultar tarefas já iniciadas", desligado por padrão, esconde da lista as propostas
+- [x] Na lista de propostas decididas, o título de uma proposta aceita também é link para a tarefa, além do selo.
+- [x] Um interruptor "Ocultar tarefas já iniciadas", desligado por padrão, esconde da lista as propostas
       aceitas cuja tarefa já saiu de Rascunhos. Proposta aceita com tarefa ainda em Rascunhos, proposta
       recusada e proposta pendente continuam visíveis.
 
 ### 3. "Tarefa" no lugar de "spec"
 
-- [ ] Todo texto visível do app troca "spec"/"specs" por "tarefa"/"tarefas": botões, títulos, dicas, colunas da
+- [x] Todo texto visível do app troca "spec"/"specs" por "tarefa"/"tarefas": botões, títulos, dicas, colunas da
       tabela do ciclo, mensagens de erro (`apiErrors`), toasts e `aria-label`.
-- [ ] Nomes de código, `error.code`, rotas, o `board.yml`, a pasta `specs/` do repositório e os documentos em
+- [x] Nomes de código, `error.code`, rotas, o `board.yml`, a pasta `specs/` do repositório e os documentos em
       `docs/` não mudam.
-- [ ] A coluna "Tarefas" mantém o nome. Os textos ligados a ela passam a falar de tarefas aprovadas (por
+- [x] A coluna "Tarefas" mantém o nome. Os textos ligados a ela passam a falar de tarefas aprovadas (por
       exemplo, a dica "Specs aprovadas, na ordem do board" vira "Tarefas aprovadas, na ordem do board").
 
 ### 4. Rascunho preservado em "Nova tarefa"
 
-- [ ] Fechar o diálogo (botão, `Esc` ou clique fora) guarda o texto digitado. Ao reabrir no mesmo board, o
+- [x] Fechar o diálogo (botão, `Esc` ou clique fora) guarda o texto digitado. Ao reabrir no mesmo board, o
       texto volta.
-- [ ] O texto fica no `localStorage`, por board, e é apagado quando a tarefa é criada ou quando a pessoa usa um
+- [x] O texto fica no `localStorage`, por board, e é apagado quando a tarefa é criada ou quando a pessoa usa um
       botão "Descartar rascunho" no próprio diálogo.
-- [ ] Anexos já escolhidos não sobrevivem ao fechar: arquivo não cabe no `localStorage`. O diálogo avisa isso
+- [x] Anexos já escolhidos não sobrevivem ao fechar: arquivo não cabe no `localStorage`. O diálogo avisa isso
       quando há anexo e a pessoa fecha.
 
 ### 5. Cabeçalho
 
-- [ ] O bloco com o nome do board como título (`h1`) sai das páginas das seções; o nome fica só no breadcrumb.
-- [ ] A navegação entre seções sobe para a barra superior, centralizada, em todas as seções do board.
-- [ ] Na seção Board, uma faixa logo abaixo da barra traz o status do board à esquerda (repositório, base,
+- [x] O bloco com o nome do board como título (`h1`) sai das páginas das seções; o nome fica só no breadcrumb.
+- [x] A navegação entre seções sobe para a barra superior, centralizada, em todas as seções do board.
+- [x] Na seção Board, uma faixa logo abaixo da barra traz o status do board à esquerda (repositório, base,
       última sincronização, execuções), a busca ao centro e, à direita, Kanban/Lista, Sincronizar e Nova tarefa.
       As outras seções não têm essa faixa.
-- [ ] Em telas pequenas, a navegação vira um menu compacto na barra superior e a faixa quebra em linhas.
+- [x] Em telas pequenas, a navegação vira um menu compacto na barra superior e a faixa quebra em linhas.
 
 ### 6. Convite de membro
 
-- [ ] No cartão "Convidar pelo login do GitHub", o botão "Convidar" fica alinhado à base do campo e do seletor de
+- [x] No cartão "Convidar pelo login do GitHub", o botão "Convidar" fica alinhado à base do campo e do seletor de
       papel em qualquer largura, sem margem calculada à mão.
 
 ### 7. Configuração com menu lateral
 
-- [ ] A tela de configuração ganha um menu lateral com uma entrada por categoria (Arquivo do board, Etapas,
+- [x] A tela de configuração ganha um menu lateral com uma entrada por categoria (Arquivo do board, Etapas,
       Fluxo, Descoberta e as demais seções existentes). Clicar numa entrada mostra só aquela categoria; a
       categoria aberta aparece na URL, para recarregar e compartilhar.
-- [ ] Cada entrada do menu e cada título de seção têm ícone.
-- [ ] Em telas pequenas, o menu vira uma lista de seleção no topo.
+- [x] Cada entrada do menu e cada título de seção têm ícone.
+- [x] Em telas pequenas, o menu vira uma lista de seleção no topo.
 
 ### 8. Credenciais com menu lateral e menos texto
 
-- [ ] "Minhas credenciais" segue o mesmo modelo do item 7, com uma categoria por bloco de hoje (runners,
+- [x] "Minhas credenciais" segue o mesmo modelo do item 7, com uma categoria por bloco de hoje (runners,
       credenciais de execução, tarefas agendadas).
-- [ ] Parágrafos de ajuda viram frase curta mais um ícone de ajuda; passar o mouse ou focar o ícone mostra o
+- [x] Parágrafos de ajuda viram frase curta mais um ícone de ajuda; passar o mouse ou focar o ícone mostra o
       texto completo. O mesmo vale para a tela de configuração.
-- [ ] Ícones visuais nos títulos, nas linhas de status e nos botões principais das duas telas, todos do
+- [x] Ícones visuais nos títulos, nas linhas de status e nos botões principais das duas telas, todos do
       `lucide-react`, a biblioteca que o app já usa. O pedido citava `react-icons`; ele não entra.
 
 ### Fora do corte
@@ -265,3 +265,25 @@ Nenhuma. As quatro perguntas da primeira rodada foram respondidas no card em 202
 3. **Ícones:** `lucide-react`, sem dependência nova. Aplicado no item 8 e no impacto por camada.
 4. **Filtro da descoberta:** "já rodou" quer dizer que a tarefa saiu de Rascunhos; o interruptor começa
    desligado. Aplicado no item 2c.
+
+## Entrega
+
+Entregue pela PR #42 (`feat/preciso-que-voce-faca-melhorias`), mergeada em `main` em 2026-12-03 sem o fechamento na
+branch. O `STATE.md` ficou com `test` em `blocked` na rodada 3: nenhum defeito alto, um 🟡 (o campo de comentário fica
+abaixo da dobra a 1280x700 na página inteira) e dois 🟢 (foco e Esc; nome acessível do menu). A PR foi mergeada assim,
+e a [`melhorias-na-ui-1-melhorias`](../melhorias-na-ui-1-melhorias/spec.md) (PR #47) continuou o trabalho em cima dela.
+
+A auditoria de 2026-12-09 conferiu o corte no código de `main` (`498c2332`) e arquivou a spec com ressalvas. A
+evidência está na seção "Entregues" do [`AUDIT.md`](../../../specs/reference/AUDIT.md#entregues).
+
+- O 🟡 não foi remedido. Pela leitura do código, ele pode continuar: a PR #47 criou a coluna lateral do histórico só
+  para o modo Modal, e na página inteira o bloco de atividade manteve a altura máxima de antes. Virou tarefa direta no
+  [`BACKLOG.md`](../../../specs/BACKLOG.md#tarefas-diretas).
+- O menu do celular tem nome acessível hoje (`MobileNavMenu.tsx`).
+- "Tarefa" no lugar de "spec": entregue na PR #42. O aviso de sincronização do backlog, que chegou depois com a
+  `backlog-sync-audit`, voltou a dizer "spec" em três textos; registrado como achado no `AUDIT.md`.
+- Cabeçalho: entregue e depois refeito pela PR #47, com a navegação na barra global e Membros e Atividade no menu da
+  Configuração. A faixa do Board traz a busca e as ações, sem o status do board (repositório, base, execuções); a
+  última sincronização foi para a dica do botão Sincronizar.
+- O aviso de que os anexos não ficam no rascunho aparece como toast ao fechar, não como texto fixo no diálogo.
+- O detalhe do card ganhou uma quarta aba, Execuções, com a `run-session-log`.
