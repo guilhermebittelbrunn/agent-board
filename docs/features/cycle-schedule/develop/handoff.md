@@ -87,3 +87,10 @@ Nada abaixo foi medido por mim; o que os testes unitários cobrem é a lógica c
 - `CycleSummary` com `origin: "schedule"` e o texto de atividade `cycle_schedule` (`boardActivityText`) não têm teste dedicado.
 - `saveCycleSchedule` e `disableCycleSchedule` só passam por mock; a transação de salvar mantendo o dono quando desligada não tem teste de emulador.
 - `claimCycleScheduleSlot` com um board cujo mapa `cycleSchedule` está malformado: o mapper devolve `null` e a reserva é recusada, mas isso não tem teste.
+
+## Retrabalho após o `/test`
+
+- Os dias marcados da agenda agora usam o fundo e o texto do tema primário (`data-[state=on]`), o que deixa a
+  seleção legível também em somente leitura. Instrumento: typecheck do app, `pnpm check` e
+  `boardCycleScheduleForm.test` (13 passam). O contraste em si fica **a verificar no `/test`**.
+- O texto da seção passou de "1 hora" para "3 horas", igual a `CYCLE_SCHEDULE_CATCH_UP_MS`.
