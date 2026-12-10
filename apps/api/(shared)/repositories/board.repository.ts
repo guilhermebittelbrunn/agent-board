@@ -365,7 +365,8 @@ class BoardRepository extends BaseRepository<BoardDTO> {
     }
 
     /**
-     * Takes the slot in a transaction: `null` when the schedule is off or the slot was already taken.
+     * Takes the slot in a transaction: `null` when the schedule is off, was saved after the slot, or the
+     * slot was already taken.
      * Writes `lastRun` as `pending` before anything else runs, so two clocks never start two cycles.
      */
     async claimCycleScheduleSlot(
@@ -386,9 +387,11 @@ class BoardRepository extends BaseRepository<BoardDTO> {
             const stored = asRecord(data.cycleSchedule);
             const owner = toCycleScheduleOwner(stored.owner);
             const taken = slotMs(asRecord(stored.lastRun).slot);
+            const armedAt = slotMs(stored.armedAt);
             if (
                 stored.enabled !== true ||
                 owner === null ||
+                (armedAt !== null && slot.getTime() < armedAt) ||
                 (taken !== null && taken >= slot.getTime())
             ) {
                 return null;
