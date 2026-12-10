@@ -73,3 +73,7 @@ Validação visual não executada: a pilha subiu (`stack:up`) e o Chrome abre, m
 ## Estado de dev alterado
 
 Nenhum dado. Criado `node_modules` via install. Emuladores efêmeros.
+
+## Nova rodada após o merge com a base
+
+Depois de trazer `origin/main` para a branch: `pnpm check` sem erro (1525 arquivos); `pnpm turbo run typecheck test` com 26 tasks ok (app 207 arquivos, 1818 testes). A validação visual continua não executada, pelo mesmo motivo acima.
