@@ -250,6 +250,10 @@ export const sharedUtilsTranslations = {
                 "Esta proposta repete outra já enviada ou decidida neste board.",
             AGENT_PROPOSAL_EVIDENCE_NOT_ALLOWED:
                 "Esta descoberta não pesquisa na web, então a proposta não pode citar fontes de fora.",
+            AGENT_SPEC_DRAFT_MISSING:
+                "O rascunho não está na branch do card. Faça commit e push do arquivo antes de encerrar a escrita.",
+            AGENT_SPEC_DRAFT_INVALID:
+                "O cabeçalho do rascunho não abre ou não traz o id deste card. Corrija o arquivo, faça commit e push e encerre de novo.",
             BACKLOG_AUDIT_ALREADY_ACTIVE:
                 "Já existe uma auditoria do backlog na fila, rodando ou com PR aberta.",
             BACKLOG_AUDIT_KIT_OUTDATED:
