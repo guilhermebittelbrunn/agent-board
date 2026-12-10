@@ -6,6 +6,7 @@ import {
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import { z } from "zod";
 import type { AgentCallContext } from "./agent-context";
+import { agentErrorBody } from "./agent-error";
 import { callAgentTool } from "./agent-tools";
 
 /**
@@ -166,9 +167,7 @@ async function callTool(
         };
     }
     const outcome = await callAgentTool(name, args, ctx);
-    const payload = outcome.ok
-        ? outcome.data
-        : { error: { code: outcome.code } };
+    const payload = outcome.ok ? outcome.data : agentErrorBody(outcome);
     const content: McpContent[] =
         outcome.ok && name === "get_attachment"
             ? attachmentContent(outcome.data as AgentAttachmentContent)

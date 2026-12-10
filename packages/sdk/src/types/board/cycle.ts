@@ -3,6 +3,7 @@ import type {
     CycleExecutorPlanEntry,
     CycleItemStatus,
     CycleOptions,
+    CycleOrigin,
     CycleStatus,
     DecisionVerdict,
     ReviewCycleDecisionInput,
@@ -28,6 +29,7 @@ export type CycleDTO = {
     boardId: string;
     status: CycleStatus;
     endReason: CycleEndReason | null;
+    origin: CycleOrigin;
     options: CycleOptionsDTO;
     /** Where each stage runs, fixed when the cycle was created; empty on cycles that predate it. */
     executorPlan: CycleExecutorPlanEntry[];

@@ -6,26 +6,34 @@ import {
     type AgentEventResult,
     type GetAttachmentInput,
     isAgentContractTool,
+    SPEC_STAGE_KEY,
 } from "@repo/kanban-contract";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
+import { logEvent } from "@repo/shared/utils/helpers/log";
 import { agentDiscardRefusal } from "@/(shared)/lib/card-discard-rules";
 import {
     type AgentEventInput,
     agentEventFromTool,
 } from "@/(shared)/lib/card-events";
+import {
+    type GithubFile,
+    getGithubClient,
+} from "@/(shared)/lib/github/github-client";
 import { completeRun } from "@/(shared)/lib/orchestrator/orchestrator";
 import { holdRunnersOnUsageLimit } from "@/(shared)/lib/runner/usage-hold";
+import { checkSpecDraft, specDraftRef } from "@/(shared)/lib/spec-draft-check";
 import { isStorageConfigured, readObject } from "@/(shared)/lib/storage";
 import { cardEventRepository } from "@/(shared)/repositories/card-event.repository";
 import { buildAgentCardView } from "./agent-card-view";
 import type { AgentCallContext, AgentContext } from "./agent-context";
+import type { AgentRefusal } from "./agent-error";
 import { checkToolScope } from "./agent-scope";
 import { callAuditTool } from "./audit-tools";
 import { callDiscoveryTool, isDiscoveryTool } from "./discovery-tools";
 
 export type AgentToolOutcome =
     | { ok: true; data: unknown }
-    | { ok: false; code: string; status: number };
+    | ({ ok: false; status: number } & AgentRefusal);
 
 const refuse = (code: string, status: number): AgentToolOutcome => ({
     ok: false,
@@ -99,10 +107,59 @@ async function refuseDiscard(
     return refuse(refusal.code, refusal.status);
 }
 
+/**
+ * A writing round that ends in success must leave a draft the board can approve, so a broken
+ * header is refused while the agent can still fix it. GitHub being unavailable does not keep
+ * the run open: approving reads the file again.
+ */
+async function refuseUnapprovableDraft(
+    ctx: AgentContext
+): Promise<AgentToolOutcome | null> {
+    const github = getGithubClient();
+    if (github === null) {
+        return null;
+    }
+    const path = ctx.card.spec.path;
+    const ref = specDraftRef(ctx.card, ctx.board.config);
+    let file: GithubFile | null;
+    try {
+        file = await github.readFile(ctx.board.repository, path, ref);
+    } catch (error) {
+        logEvent("agent", "spec_draft_unchecked", {
+            runId: ctx.run.id,
+            reason: error instanceof Error ? error.name : "unknown",
+        });
+        return null;
+    }
+    const checked = checkSpecDraft(ctx.card.slug, file);
+    if (checked.ok) {
+        return null;
+    }
+    return {
+        ok: false,
+        code:
+            checked.problem.reason === "missing"
+                ? "AGENT_SPEC_DRAFT_MISSING"
+                : "AGENT_SPEC_DRAFT_INVALID",
+        status: HTTP_STATUS.UNPROCESSABLE_ENTITY,
+        detail: { path, ref, ...checked.problem },
+    };
+}
+
 async function completeStage(
     event: Extract<AgentEventInput, { tool: "complete_stage" }>,
     ctx: AgentContext
 ): Promise<AgentToolOutcome> {
+    if (
+        event.input.outcome === "success" &&
+        ctx.run.stageKey === SPEC_STAGE_KEY &&
+        ctx.card.lane === "drafts"
+    ) {
+        const refusal = await refuseUnapprovableDraft(ctx);
+        if (refusal !== null) {
+            return refusal;
+        }
+    }
     if (event.input.outcome === "discarded") {
         const refusal = agentDiscardRefusal({
             board: ctx.board,

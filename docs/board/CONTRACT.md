@@ -47,7 +47,7 @@ Quando o `run` fecha (`complete_stage`, parada, tempo limite ou falha no despach
 
 | Rota | O que faz |
 |------|-----------|
-| `POST /agent/tools/<ferramenta>` | Uma ferramenta por chamada; o corpo é a entrada dela. Responde `200 { "data": … }` ou `{ "error": { "code" } }` |
+| `POST /agent/tools/<ferramenta>` | Uma ferramenta por chamada; o corpo é a entrada dela. Responde `200 { "data": … }` ou `{ "error": { "code", "detail"? } }` |
 | `POST /agent/artifacts` | Envia um print da etapa ao card do `run` em `multipart/form-data`. Detalhes em [Prints da etapa](#prints-da-etapa) |
 | `POST /mcp` | Servidor MCP `kanban` em Streamable HTTP: uma mensagem JSON-RPC por POST, resposta `application/json`, sem sessão e sem SSE |
 | `GET /mcp`, `DELETE /mcp` | `405`: não há stream avulso nem sessão para encerrar |
@@ -59,7 +59,8 @@ O MCP atende as duas gerações do protocolo no mesmo endpoint. Pedido com `_met
 segue a revisão `2026-07-28`: `server/discover`, `tools/list` e `tools/call`, com os headers `MCP-Protocol-Version`,
 `Mcp-Method` e `Mcp-Name` conferidos contra o corpo. Pedido sem `_meta` segue as revisões com `initialize`
 (`2025-11-25`, `2025-06-18` e `2025-03-26`). `tools/list` traz seis ferramentas; `create_card` fica de fora.
-Recusa de ferramenta volta como resultado com `isError: true` e `{ "error": { "code" } }` no texto. Falha de token
+Recusa de ferramenta volta como resultado com `isError: true` e `{ "error": { "code", "detail"? } }` no texto. O
+`detail` só vem quando o board sabe dizer o que corrigir, como nas recusas do rascunho de spec. Falha de token
 responde `401` HTTP antes de qualquer JSON-RPC.
 
 Configuração do lado do agente:
@@ -87,6 +88,16 @@ pessoas diferentes que saem do mesmo endereço não dividem o mesmo balde.
 | `create_card` | `boardId`, `title`, `specMarkdown`, `parentCardId?` | Ainda não disponível: valida e confere o board, e responde `501 AGENT_TOOL_NOT_AVAILABLE`. Cards nascem da sincronização das specs do repositório, e um card sem arquivo de spec ficaria órfão |
 
 `outcome` ∈ `success` · `needs_input` · `needs_rework` · `failed` · `discarded`.
+
+Numa rodada de escrita de spec (etapa `spec` de um card em Rascunhos), `complete_stage` com `success` lê antes o
+arquivo em `spec.path` na branch do card, com a mesma checagem do botão Aprovar: frontmatter YAML válido, com `id`
+igual ao slug do card e `status`. Se o arquivo não está lá, responde `422 AGENT_SPEC_DRAFT_MISSING`; se o cabeçalho
+não serve, `422 AGENT_SPEC_DRAFT_INVALID`. Nos dois casos a run continua aberta e nada é gravado no card, para o
+agente corrigir, fazer commit e push e chamar de novo. O `detail` traz `path`, `ref` e `reason` (`missing`,
+`no_frontmatter`, `yaml_invalid`, `not_a_mapping`, `id_missing`, `status_missing` ou `id_mismatch`), mais `line` e
+`message` do parser do YAML, ou `id` e `expected` quando o id é outro. Um valor com `: ` sem aspas, como
+`resumo: Risco principal: …`, é o caso comum de `yaml_invalid`. Se o GitHub não responde, a rodada fecha e a
+checagem fica para a aprovação.
 
 `discarded` diz que a tarefa não deve seguir (já existe, perdeu o sentido, o pedido se contradiz), com o motivo na primeira linha do `summary`. Só vale se o `board.yml` tiver `discard.byAgent: true`, numa etapa que não seja `spec`, e só numa execução de card: sem a permissão, ou numa execução de descoberta ou auditoria, a ferramenta responde `403 AGENT_DISCARD_NOT_ALLOWED` e a run termina como `failed`, sem repetir; com PR aberta fora da etapa `discard.via`, responde `409 CARD_HAS_OPEN_PULL_REQUEST`.
 
@@ -124,6 +135,8 @@ Os tipos estão em `packages/kanban-contract/src/agentResults.ts`.
 | `AGENT_STAGE_MISMATCH` | 403 | `stage` diferente da etapa do `run` |
 | `AGENT_RUN_CLOSED` | 409 | Qualquer ferramenta menos `complete_stage` depois de o `run` fechar |
 | `AGENT_DISCARD_NOT_ALLOWED` | 403 | `complete_stage` com `discarded` sem `discard.byAgent`, na etapa `spec` ou numa execução de descoberta ou auditoria |
+| `AGENT_SPEC_DRAFT_MISSING` | 422 | `complete_stage` com `success` numa rodada de escrita sem o arquivo da spec na branch do card |
+| `AGENT_SPEC_DRAFT_INVALID` | 422 | `complete_stage` com `success` numa rodada de escrita cujo frontmatter não abre, não tem `id` ou `status`, ou tem outro `id`; o `detail` diz o motivo e a linha |
 | `AGENT_ASK_IN_CYCLE` | 409 | `ask` num `run` de ciclo: ninguém responde antes de o ciclo terminar, então o agente decide e registra em `decisions` |
 | `AGENT_TOOL_NOT_AVAILABLE` | 501 | `create_card`; as ferramentas de card numa execução de descoberta; as de descoberta numa execução de card |
 | `AGENT_DISCOVERY_MISMATCH` | 403 | `discoveryId` de outra execução |

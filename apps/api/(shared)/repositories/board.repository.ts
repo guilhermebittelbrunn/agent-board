@@ -1,12 +1,19 @@
-import type { BoardFlowOverrides, RunPerson } from "@repo/kanban-contract";
+import type {
+    BoardFlowOverrides,
+    CycleScheduleInput,
+    CycleScheduleOutcome,
+    RunPerson,
+} from "@repo/kanban-contract";
 import type {
     BoardBacklogSyncDTO,
     BoardColumnColorsDTO,
     BoardDiscoverySettingsDTO,
     BoardDTO,
     BoardStageSettingsDTO,
+    CycleScheduleDTO,
     RepositoryBoardLink,
 } from "@repo/sdk/src/types";
+import { normalizeFirestoreInstant } from "@repo/shared/utils";
 import type { Query } from "firebase-admin/firestore";
 import { isUsableDocumentId } from "@/(shared)/lib/pagination";
 import db from "../infra/database";
@@ -16,7 +23,10 @@ import {
     type BoardRecordInput,
     type BoardSyncState,
     boardMapper,
+    type CycleScheduleOwner,
     toBoardSyncState,
+    toCycleSchedule,
+    toCycleScheduleOwner,
 } from "../mappers/board.mapper";
 import {
     BOARD_MEMBER_TABLE,
@@ -28,6 +38,25 @@ export type BoardReloadPatch = Pick<
     BoardRecordInput,
     "name" | "repository" | "config" | "configSource"
 >;
+
+export type ScheduleRunResult = {
+    outcome: CycleScheduleOutcome;
+    code?: string | null;
+    cycleId?: string | null;
+};
+
+export type ClaimedCycleSchedule = {
+    schedule: CycleScheduleDTO;
+    owner: CycleScheduleOwner;
+};
+
+const asRecord = (value: unknown): Record<string, unknown> =>
+    value !== null && typeof value === "object"
+        ? (value as Record<string, unknown>)
+        : {};
+
+const slotMs = (value: unknown): number | null =>
+    value == null ? null : Date.parse(normalizeFirestoreInstant(value));
 
 class BoardRepository extends BaseRepository<BoardDTO> {
     constructor() {
@@ -287,6 +316,138 @@ class BoardRepository extends BaseRepository<BoardDTO> {
             .doc(id)
             .update({ flowSettings, updatedAt: new Date() });
         return this.findById(id);
+    }
+
+    /** Saving it on is turning it on again: the owner becomes whoever saved, and earlier slots never fire. */
+    async saveCycleSchedule(
+        id: string,
+        input: CycleScheduleInput,
+        by: CycleScheduleOwner,
+        now: Date
+    ): Promise<BoardDTO | null> {
+        if (!isUsableDocumentId(id)) {
+            return null;
+        }
+        const ref = this.db.collection(this.table).doc(id);
+        return await this.db.runTransaction(async (transaction) => {
+            const snapshot = await transaction.get(ref);
+            const data = snapshot.data();
+            if (!(snapshot.exists && data) || data.deletedAt != null) {
+                return null;
+            }
+            const previous = asRecord(data.cycleSchedule);
+            const cycleSchedule = {
+                ...input,
+                owner: input.enabled
+                    ? by
+                    : (toCycleScheduleOwner(previous.owner) ?? null),
+                armedAt: input.enabled ? now : (previous.armedAt ?? now),
+                disabledReason: null,
+                lastRun: previous.lastRun ?? null,
+                updatedAt: now,
+            };
+            transaction.update(ref, { cycleSchedule, updatedAt: now });
+            return this.toDTO(snapshot.id, { ...data, cycleSchedule });
+        });
+    }
+
+    /** The boards whose schedule is on; equality on one field, so no composite index. */
+    async listWithCycleScheduleOn(): Promise<BoardDTO[]> {
+        const snapshot = await this.db
+            .collection(this.table)
+            .where("cycleSchedule.enabled", "==", true)
+            .get();
+        return snapshot.docs
+            .filter((doc) => doc.data().deletedAt == null)
+            .map((doc) =>
+                this.toDTO(doc.id, doc.data() as Record<string, unknown>)
+            );
+    }
+
+    /**
+     * Takes the slot in a transaction: `null` when the schedule is off, was saved after the slot, or the
+     * slot was already taken.
+     * Writes `lastRun` as `pending` before anything else runs, so two clocks never start two cycles.
+     */
+    async claimCycleScheduleSlot(
+        id: string,
+        slot: Date,
+        now: Date
+    ): Promise<ClaimedCycleSchedule | null> {
+        if (!isUsableDocumentId(id)) {
+            return null;
+        }
+        const ref = this.db.collection(this.table).doc(id);
+        return await this.db.runTransaction(async (transaction) => {
+            const snapshot = await transaction.get(ref);
+            const data = snapshot.data();
+            if (!(snapshot.exists && data) || data.deletedAt != null) {
+                return null;
+            }
+            const stored = asRecord(data.cycleSchedule);
+            const owner = toCycleScheduleOwner(stored.owner);
+            const taken = slotMs(asRecord(stored.lastRun).slot);
+            const armedAt = slotMs(stored.armedAt);
+            if (
+                stored.enabled !== true ||
+                owner === null ||
+                (armedAt !== null && slot.getTime() < armedAt) ||
+                (taken !== null && taken >= slot.getTime())
+            ) {
+                return null;
+            }
+            const lastRun = {
+                slot,
+                outcome: "pending",
+                code: null,
+                cycleId: null,
+                at: now,
+            };
+            transaction.update(ref, { "cycleSchedule.lastRun": lastRun });
+            const schedule = toCycleSchedule({ ...stored, lastRun }, now);
+            return schedule === null ? null : { schedule, owner };
+        });
+    }
+
+    /** Writes the result only while the stored `lastRun.slot` is still `slot`. */
+    async recordCycleScheduleRun(
+        id: string,
+        slot: Date,
+        result: ScheduleRunResult,
+        now: Date
+    ): Promise<void> {
+        if (!isUsableDocumentId(id)) {
+            return;
+        }
+        const ref = this.db.collection(this.table).doc(id);
+        await this.db.runTransaction(async (transaction) => {
+            const snapshot = await transaction.get(ref);
+            const stored = asRecord(snapshot.data()?.cycleSchedule);
+            if (slotMs(asRecord(stored.lastRun).slot) !== slot.getTime()) {
+                return;
+            }
+            transaction.update(ref, {
+                "cycleSchedule.lastRun": {
+                    slot,
+                    outcome: result.outcome,
+                    code: result.code ?? null,
+                    cycleId: result.cycleId ?? null,
+                    at: now,
+                },
+            });
+        });
+    }
+
+    async disableCycleSchedule(
+        id: string,
+        reason: "owner_lost",
+        now: Date
+    ): Promise<void> {
+        await this.db.collection(this.table).doc(id).update({
+            "cycleSchedule.enabled": false,
+            "cycleSchedule.disabledReason": reason,
+            "cycleSchedule.updatedAt": now,
+        });
     }
 
     /** The link each id has for `userId`: their own board, someone else's, or none. */

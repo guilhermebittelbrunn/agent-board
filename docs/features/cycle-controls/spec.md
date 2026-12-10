@@ -63,7 +63,7 @@ só descobre o problema quando a segunda sai da base sem o código da primeira.
 - Reordenar a fila de um ciclo em andamento ou tirar uma spec dele pelo card. A
   [`melhorar-os-elementos-visuais-no`](../melhorar-os-elementos-visuais-no/spec.md) cita esse pedido; nenhuma spec o
   cobre ainda.
-- Agenda: spec [`cycle-schedule`](../../../specs/features/cycle-schedule.md).
+- Agenda: spec [`cycle-schedule`](../cycle-schedule/spec.md).
 
 ## Impacto por camada
 
