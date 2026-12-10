@@ -7,6 +7,7 @@ import type {
     BoardViewDTO,
     CycleDecisionDTO,
     CycleDetailDTO,
+    CycleInfraPendingDTO,
 } from "@repo/sdk/src/types";
 import { useParams } from "next/navigation";
 import { useState } from "react";
@@ -31,6 +32,10 @@ import {
     routeParamOf,
 } from "../../../../(components)/EmbeddedDetail";
 import { StopCycleDialog } from "../../../../(components)/StopCycleDialog";
+import {
+    type MarkInfraPendingInput,
+    useBoardCardCrud,
+} from "../../../../(hooks)/useBoardCardCrud";
 import { useBoardCycleCrud } from "../../../../(hooks)/useBoardCycleCrud";
 import { useFindBoardById } from "../../../../(hooks)/useFindBoardById";
 import { useFindBoardCycleById } from "../../../../(hooks)/useFindBoardCycleById";
@@ -115,6 +120,21 @@ function CycleConversation({
     );
 }
 
+function infraPendingToggle(
+    canTrigger: boolean,
+    mark: (input: MarkInfraPendingInput) => void
+) {
+    return canTrigger
+        ? (item: CycleInfraPendingDTO) =>
+              mark({
+                  slug: item.slug,
+                  eventId: item.eventId,
+                  index: item.index,
+                  done: item.done === null,
+              })
+        : undefined;
+}
+
 type CycleDetailClientProps = {
     embedded?: { boardId: string; cycleId: string };
 };
@@ -141,6 +161,7 @@ export function CycleDetailClient({ embedded }: CycleDetailClientProps = {}) {
     } = useFindBoardCycleById(id, cycleId);
     const { stopCycleMutation, pauseCycleMutation, resumeCycleMutation } =
         useBoardCycleCrud(id);
+    const { markInfraPendingMutation } = useBoardCardCrud(id);
 
     const error = boardError ?? cycleError;
     const isLoading = isBoardLoading || isCycleLoading;
@@ -190,6 +211,11 @@ export function CycleDetailClient({ embedded }: CycleDetailClientProps = {}) {
                     config={board.config}
                     cycle={detail.cycle}
                     infraPending={detail.infraPending}
+                    isPending={markInfraPendingMutation.isPending}
+                    onToggle={infraPendingToggle(
+                        canTrigger,
+                        markInfraPendingMutation.mutate
+                    )}
                 />
                 <CycleConversation
                     board={board}

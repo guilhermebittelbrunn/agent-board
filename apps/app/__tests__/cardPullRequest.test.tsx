@@ -17,12 +17,14 @@ vi.mock(
     () => ({ useBoardDispatchPause: () => null })
 );
 
-const { mutateMock, pending, actions } = vi.hoisted(() => {
+const { mutateMock, pending, actions, cardEvents } = vi.hoisted(() => {
     const action = () => ({ mutate: vi.fn(), isPending: false });
     return {
         mutateMock: vi.fn(),
         pending: { value: false },
+        cardEvents: { value: [] as unknown[] },
         actions: {
+            markInfraPendingMutation: action(),
             syncPullRequestMutation: action(),
             markPullRequestReadyMutation: action(),
             updatePullRequestBranchMutation: action(),
@@ -41,6 +43,17 @@ vi.mock(
                 isPending: pending.value,
             },
             ...actions,
+        }),
+    })
+);
+
+vi.mock(
+    "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(hooks)/useListCardEvents",
+    () => ({
+        useListCardEvents: () => ({
+            data: cardEvents.value,
+            isLoading: false,
+            error: null,
         }),
     })
 );
@@ -162,6 +175,7 @@ const draw = (
 beforeEach(() => {
     mutateMock.mockReset();
     pending.value = false;
+    cardEvents.value = [];
     for (const mutation of Object.values(actions)) {
         mutation.mutate.mockReset();
         mutation.isPending = false;
@@ -686,6 +700,127 @@ describe("CardPullRequest state, sync and actions", () => {
         );
 
         expect(screen.queryByRole("button")).toBeNull();
+    });
+});
+
+const reportWithInfra = (
+    infraPendingDone: Record<number, { byLogin: string; at: string }> = {}
+) => ({
+    id: "report-1",
+    type: "report",
+    stageKey: "test",
+    infraPending: ["Criar a variável.", "Publicar a regra."],
+    infraPendingDone,
+});
+
+describe("CardPullRequest infrastructure pending", () => {
+    const open = () =>
+        pullRequest({
+            draft: false,
+            checksSummary: "success",
+            checks: [
+                {
+                    app: "ci",
+                    name: "CI",
+                    conclusion: "success",
+                    headSha: "sha",
+                    at: "2026-11-27T10:00:00.000Z",
+                },
+            ],
+        });
+    const button = (name: string) => screen.queryByRole("button", { name });
+
+    it("lists the pending items with a mark button for an operator", () => {
+        cardEvents.value = [
+            reportWithInfra({
+                0: { byLogin: "octo", at: "2026-12-10T16:00:00.000Z" },
+            }),
+        ];
+        draw(prCard({ pullRequest: open() }));
+
+        expect(screen.getByText("Pendências de infraestrutura")).toBeTruthy();
+        const texts = screen
+            .getAllByRole("listitem")
+            .map((item) => item.textContent ?? "");
+        const openAt = texts.findIndex((text) =>
+            text.includes("Publicar a regra.")
+        );
+        const doneAt = texts.findIndex((text) =>
+            text.includes("Criar a variável.")
+        );
+        expect(openAt).toBeLessThan(doneAt);
+        expect(
+            screen.getByText("Feita por octo em em-2026-12-10T16:00:00.000Z")
+        ).toBeTruthy();
+
+        fireEvent.click(button("Marcar como feita") as HTMLElement);
+
+        expect(actions.markInfraPendingMutation.mutate).toHaveBeenCalledWith({
+            slug: "login",
+            eventId: "report-1",
+            index: 1,
+            done: true,
+        });
+        fireEvent.click(button("Reabrir") as HTMLElement);
+        expect(
+            actions.markInfraPendingMutation.mutate
+        ).toHaveBeenLastCalledWith({
+            slug: "login",
+            eventId: "report-1",
+            index: 0,
+            done: false,
+        });
+    });
+
+    it("shows the list without buttons to a viewer", () => {
+        cardEvents.value = [reportWithInfra()];
+        draw(prCard({ pullRequest: open() }), "viewer");
+
+        expect(screen.getByText("Criar a variável.")).toBeTruthy();
+        expect(button("Marcar como feita")).toBeNull();
+    });
+
+    it("lists only the open items in the merge confirmation and still merges", () => {
+        cardEvents.value = [
+            reportWithInfra({
+                0: { byLogin: "octo", at: "2026-12-10T16:00:00.000Z" },
+            }),
+        ];
+        const card = prCard({ pullRequest: open() });
+        draw(card);
+
+        fireEvent.click(button("Fazer merge") as HTMLElement);
+
+        const dialog = screen.getByRole("alertdialog");
+        expect(dialog.textContent).toContain("Pendências abertas (1)");
+        expect(dialog.textContent).toContain("Publicar a regra.");
+        expect(dialog.textContent).not.toContain("Criar a variável.");
+        expect(dialog.textContent).toContain("O merge segue liberado.");
+
+        fireEvent.click(
+            screen
+                .getAllByRole("button", { name: "Fazer merge" })
+                .at(-1) as HTMLElement
+        );
+        expect(actions.mergePullRequestMutation.mutate).toHaveBeenCalledWith(
+            card
+        );
+    });
+
+    it("leaves the confirmation as it was when nothing is open", () => {
+        cardEvents.value = [
+            reportWithInfra({
+                0: { byLogin: "octo", at: "2026-12-10T16:00:00.000Z" },
+                1: { byLogin: "octo", at: "2026-12-10T16:00:00.000Z" },
+            }),
+        ];
+        draw(prCard({ pullRequest: open() }));
+
+        fireEvent.click(button("Fazer merge") as HTMLElement);
+
+        expect(screen.getByRole("alertdialog").textContent).not.toContain(
+            "Pendências abertas"
+        );
     });
 });
 

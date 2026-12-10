@@ -28,6 +28,12 @@ export type TriggerCardInput = {
 
 export type DiscardCardInput = { card: CardDTO; reason: string };
 export type DiscardManyInput = { cards: CardDTO[]; reason: string };
+export type MarkInfraPendingInput = {
+    slug: string;
+    eventId: string;
+    index: number;
+    done: boolean;
+};
 export type ReopenCardInput = { card: CardDTO; target: CardReopenTarget };
 
 type Snapshot = { previous: CardDTO[] | undefined };
@@ -72,6 +78,8 @@ export const useBoardCardCrud = (boardId: string) => {
     const { dictionary, locale } = getDictionary();
     const queryClient = useQueryClient();
     const boardCopy = dictionary.apps.app.pages.common.boards.board;
+    const infraPendingCopy =
+        dictionary.apps.app.pages.common.boards.cardDetail.infraPending;
     const cardsKey = queryKeys.boards.cards(boardId);
 
     const showError = (error: unknown) =>
@@ -278,6 +286,32 @@ export const useBoardCardCrud = (boardId: string) => {
         },
     });
 
+    const markInfraPendingMutation = useMutation({
+        mutationFn: ({ slug, ...body }: MarkInfraPendingInput) =>
+            apiClient.boardCard.markInfraPending(boardId, slug, body),
+        onSuccess: async (_event, { slug, done }) => {
+            successAlert(
+                done
+                    ? infraPendingCopy.markedToast
+                    : infraPendingCopy.reopenedToast
+            );
+            await Promise.all([
+                queryClient.invalidateQueries({
+                    queryKey: queryKeys.boards.cardEvents(boardId, slug),
+                }),
+                queryClient.invalidateQueries({
+                    queryKey: queryKeys.boards.cycles(boardId),
+                }),
+            ]);
+        },
+        onError: async (error, { slug }) => {
+            showError(error);
+            await queryClient.invalidateQueries({
+                queryKey: queryKeys.boards.cardEvents(boardId, slug),
+            });
+        },
+    });
+
     const runNowMutation = useMutation({
         mutationFn: (card: CardDTO) =>
             apiClient.boardCard.runNow(boardId, card.slug),
@@ -389,5 +423,6 @@ export const useBoardCardCrud = (boardId: string) => {
         discardManyMutation,
         reopenMutation,
         runNowMutation,
+        markInfraPendingMutation,
     };
 };
