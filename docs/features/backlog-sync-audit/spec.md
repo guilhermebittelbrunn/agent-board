@@ -113,7 +113,7 @@ falta de arquivamento é justamente uma trava.
   É barato, mas faz o board divergir do repositório, que é a fonte do backlog. Fica como pergunta.
 - **Atualizar o kit dos repositórios já importados.** É escopo da [`kit-updates`](../kit-updates/spec.md). Até ela existir,
   quem importou antes precisa reaplicar o kit para ter o fechamento no `/test` e a auditoria no `/spec`.
-- **Auditoria agendada.** Pode virar um passo da [`cycle-schedule`](../../../specs/features/cycle-schedule.md) depois.
+- **Auditoria agendada.** Pode virar um passo da [`cycle-schedule`](../cycle-schedule/spec.md) depois.
 
 ## Impacto por camada
 

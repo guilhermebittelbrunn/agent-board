@@ -1,7 +1,7 @@
 ---
 id: runner-secret-scan
 title: Runner barra segredo antes do commit do agente
-status: in-progress
+status: done
 value: alto
 effort: M
 audience: confianca
@@ -10,7 +10,7 @@ area: [apps/runner, packages/kanban-contract, apps/api, apps/app]
 depends_on: []
 contends_on: [apps/runner/src/protected-branch.ts, packages/kanban-contract/src/boardConfig.ts, packages/kanban-contract/src/cardEvent.ts]
 feature: runner-secret-scan
-updated: 2026-12-04
+updated: 2026-12-09
 ---
 
 # Runner barra segredo antes do commit do agente
@@ -18,8 +18,8 @@ updated: 2026-12-04
 > **Resumo**
 > - **O quê:** toda sessão do runner varre o que o agente vai commitar e recusa o commit com senha, token ou chave, avisando o card.
 > - **Por quê:** os artefatos de `docs/features/` são versionados e já levaram senha de teste para o histórico duas vezes. O CI só olha depois do push, e o push no modo board acontece sem ninguém revisar.
-> - **Status:** `in-progress` · valor alto · esforço M · confianca
-> - **Próximo passo:** `/develop` (plano em `docs/features/runner-secret-scan/analyze/plan.md`)
+> - **Status:** `done` · valor alto · esforço M · confianca
+> - **Próximo passo:** nenhum. Entregue pela PR #54, mergeada em `main` em 2026-12-07; a conferência está na seção "Entrega".
 
 ## Problema
 
@@ -47,11 +47,11 @@ repositório importado de outra pessoa, nem a instrução nem o job de CI existe
 
 ## Proposta — corte de MVP
 
-- [ ] Antes de um `git commit` do agente, o runner varre o que está no índice com o Gitleaks e recusa o commit quando encontra algo. A recusa traz arquivo, linha e regra, com o valor redigido.
-- [ ] Antes de um `git push`, varre os commits que ainda não estão no remoto, para cobrir commit feito por fora do hook.
-- [ ] O card recebe um evento "commit recusado: possível segredo em `<arquivo>:<linha>`", e o agente recebe a recusa como saída da ferramenta para corrigir e tentar de novo.
-- [ ] O `board.yml` aceita desligar a checagem; ligada por padrão. Falso positivo se resolve com `gitleaks:allow` ou `.gitleaksignore` no repositório, que o Gitleaks já lê sozinho.
-- [ ] Sem o Gitleaks instalado, o runner avisa uma vez no início da sessão, com aviso no card, e segue (falha aberta, como o hook de branch).
+- [x] Antes de um `git commit` do agente, o runner varre o que está no índice com o Gitleaks e recusa o commit quando encontra algo. A recusa traz arquivo, linha e regra, com o valor redigido.
+- [x] Antes de um `git push`, varre os commits que ainda não estão no remoto, para cobrir commit feito por fora do hook.
+- [x] O card recebe um evento "commit recusado: possível segredo em `<arquivo>:<linha>`", e o agente recebe a recusa como saída da ferramenta para corrigir e tentar de novo.
+- [x] O `board.yml` aceita desligar a checagem; ligada por padrão. Falso positivo se resolve com `gitleaks:allow` ou `.gitleaksignore` no repositório, que o Gitleaks já lê sozinho.
+- [x] Sem o Gitleaks instalado, o runner avisa uma vez no início da sessão, com aviso no card, e segue (falha aberta, como o hook de branch).
 
 ### Fora do corte
 
@@ -84,3 +84,18 @@ repositório importado de outra pessoa, nem a instrução nem o job de CI existe
 
 - Falha aberta ou fechada sem scanner? **Recomendação:** aberta, com aviso no card. Afeta o último item do corte.
 - Qual scanner? **Recomendação:** Gitleaks, que o CI já usa e que lê as mesmas exceções. Afeta o corte inteiro e o pré-requisito de infra.
+
+## Entrega
+
+Entregue pela PR #54 (`feat/runner-secret-scan`), mergeada em `main` em 2026-12-07 sem o fechamento na branch. A
+auditoria de 2026-12-09 conferiu os cinco itens do corte no código de `main` (`498c2332`); a evidência está na seção
+"Entregues" do [`AUDIT.md`](../../../specs/reference/AUDIT.md#entregues). O `/test` não achou defeito de código
+(runner 398, api 2026, contrato 523 testes, `stack:run pnpm test` verde). O Gitleaks real dentro de uma sessão do
+`claude` ficou sem medição, com roteiro manual no relatório. Pré-requisito de máquina: Gitleaks no `PATH` de cada
+runner, registrado no `docs/PRE-PRODUCTION.md`.
+
+O que saiu diferente do texto acima:
+
+- Só as sessões de card varrem. A descoberta e a auditoria do backlog rodam sem a varredura.
+- O aviso no card diz "O runner recusou um commit: possível segredo em `<arquivo>:<linha>`…".
+- Um erro durante a varredura também deixa o commit passar, com aviso no card, como acontece quando falta o Gitleaks.

@@ -53,8 +53,8 @@ para destravar o botão.
 
 ## Referências
 
-- [A62](../reference/AUDIT.md#achados-e-pendências): o achado, com o caso do idea-lab.
-- [`card-discard`](../../docs/features/card-discard/spec.md): a etapa de registro do descarte (`discard.via`).
+- [A62](../../../specs/reference/AUDIT.md#achados-e-pendências): o achado, com o caso do idea-lab.
+- [`card-discard`](../card-discard/spec.md): a etapa de registro do descarte (`discard.via`).
 - GitHub REST, suítes de check de um commit:
   <https://docs.github.com/en/rest/checks/suites#list-check-suites-for-a-git-reference>
 

@@ -216,6 +216,16 @@ export function CycleSummary({
                     <p className="text-muted-foreground text-sm tabular-nums">
                         {summaryLine(cycle, boardsDictionary)}
                     </p>
+                    {cycle.origin === "schedule" ? (
+                        <p className="text-muted-foreground text-sm">
+                            {fillMessage(
+                                boardsDictionary.cycles.origin.schedule,
+                                {
+                                    login: cycle.startedByLogin,
+                                }
+                            )}
+                        </p>
+                    ) : null}
                     {pauseLine ? (
                         <p
                             aria-live="polite"

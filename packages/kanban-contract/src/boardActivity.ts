@@ -29,6 +29,7 @@ export const BOARD_ACTIVITY_KINDS = [
     "spec_discard",
     "dispatch_pause",
     "dispatch_resume",
+    "cycle_schedule",
 ] as const;
 export type BoardActivityKind = (typeof BOARD_ACTIVITY_KINDS)[number];
 
@@ -86,7 +87,8 @@ export type BoardActivityDetail =
     | { kind: "credential_remove"; stageKey: string }
     | { kind: "spec_discard"; slug: string; title: string }
     | { kind: "dispatch_pause"; stoppedRuns: number }
-    | { kind: "dispatch_resume" };
+    | { kind: "dispatch_resume" }
+    | { kind: "cycle_schedule"; enabled: boolean };
 
 const MAX_TEXT = 500;
 const text = z.string().max(MAX_TEXT);
@@ -221,6 +223,9 @@ export const boardActivityDetailSchema = z.discriminatedUnion("kind", [
         })
         .strict(),
     z.object({ kind: z.literal("dispatch_resume") }).strict(),
+    z
+        .object({ kind: z.literal("cycle_schedule"), enabled: z.boolean() })
+        .strict(),
 ]) as unknown as z.ZodType<BoardActivityDetail>;
 
 type StageSettingValues = { wipLimit: number | null; approvalGate: boolean };
