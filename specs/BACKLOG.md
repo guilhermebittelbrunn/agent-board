@@ -22,7 +22,6 @@ Nenhuma.
 
 | spec | o quê | quem colhe | fase | valor · esforço | bloqueada por |
 |------|-------|-----------|------|-----------------|---------------|
-| [`cycle-schedule`](features/cycle-schedule.md) | O ciclo começa sozinho à noite. Gate 4 | time | 3 | médio · P | nada no código; em produção, um relógio externo |
 
 ## Rejeitadas e substituídas
 
@@ -30,7 +29,7 @@ Nenhuma.
 |------|--------|--------|
 | [`clickup-import`](features/clickup-import.md) | `rejected` | Valor baixo; o `/analyze` já aceita o ID do ClickUp. Decisão de 2026-12-04. |
 | [`github-actions-runner`](features/github-actions-runner.md) | `superseded` | A nuvem ([`cloud-routines-runner`](../docs/features/cloud-routines-runner/spec.md)) já roda etapas fora da máquina de quem dispara. Decisão de 2026-12-04. |
-| [`schedules-and-budgets`](features/schedules-and-budgets.md) | `superseded` | Custos e orçamento saíram do escopo; a agenda virou [`cycle-schedule`](features/cycle-schedule.md). |
+| [`schedules-and-budgets`](features/schedules-and-budgets.md) | `superseded` | Custos e orçamento saíram do escopo; a agenda virou [`cycle-schedule`](../docs/features/cycle-schedule/spec.md). |
 
 ## Tarefas diretas
 
@@ -109,6 +108,7 @@ foi entregue, então toda spec arquivada precisa de uma linha com link. Detalhes
 
 | spec | arquivada em | onde |
 |------|--------------|------|
+| `cycle-schedule` | 2026-12-10 | [`docs/features/cycle-schedule/spec.md`](../docs/features/cycle-schedule/spec.md) (PR #78) |
 | `board-dispatch-pause` | 2026-12-09 | [`docs/features/board-dispatch-pause/spec.md`](../docs/features/board-dispatch-pause/spec.md) (PR #45; arquivada na auditoria) |
 | `melhorar-os-elementos-visuais-no` | 2026-12-09 | [`docs/features/melhorar-os-elementos-visuais-no/spec.md`](../docs/features/melhorar-os-elementos-visuais-no/spec.md) (PR #39; arquivada na auditoria) |
 | `preciso-que-voce-faca-melhorias` | 2026-12-09 | [`docs/features/preciso-que-voce-faca-melhorias/spec.md`](../docs/features/preciso-que-voce-faca-melhorias/spec.md) (PR #42, com ressalva; arquivada na auditoria) |
@@ -172,5 +172,5 @@ foi entregue, então toda spec arquivada precisa de uma linha com link. Detalhes
 
 ## Contadores
 
-`approved` 0 · `proposed` 1 · `in-progress` 0 · `deferred` 0 · `rejected` 1 · `superseded` 2 · entregues 60, contados no
-disco em 2026-12-09. Última auditoria: 2026-12-09 ([`AUDIT.md`](reference/AUDIT.md)).
+`approved` 0 · `proposed` 0 · `in-progress` 0 · `deferred` 0 · `rejected` 1 · `superseded` 2 · entregues 61 (60 da auditoria de 2026-12-09 + cycle-schedule), contados no
+disco em 2026-12-10. Última auditoria: 2026-12-09 ([`AUDIT.md`](reference/AUDIT.md)).

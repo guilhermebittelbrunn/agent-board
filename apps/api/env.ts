@@ -3,6 +3,8 @@ import { keys as core } from "@repo/next-config/keys";
 import { createEnv } from "@t3-oss/env-nextjs";
 import { z } from "zod";
 
+const CRON_SECRET_MIN_LENGTH = 32;
+
 export const env = createEnv({
     extends: [auth(), core()],
     // Firestore is the API's database, reached with this service account. Unlike the
@@ -34,6 +36,9 @@ export const env = createEnv({
         WEB_PUSH_VAPID_PRIVATE_KEY: z.string().optional(),
         // `sub` of the VAPID token: a mailto: or https: URL. Falls back to NEXT_PUBLIC_APP_URL.
         WEB_PUSH_SUBJECT: z.string().optional(),
+        // Secret of GET /cron/cycle-schedules. Without it the route answers 503; Vercel sends it
+        // as a bearer token on its own when the variable exists in the project.
+        CRON_SECRET: z.string().min(CRON_SECRET_MIN_LENGTH).optional(),
     },
     // Redeclared even though `core()` already provides it: `skipValidation` makes
     // createEnv answer with this module's own `runtimeEnv` and drop everything inherited,
@@ -59,6 +64,7 @@ export const env = createEnv({
         WEB_PUSH_VAPID_PRIVATE_KEY:
             process.env.WEB_PUSH_VAPID_PRIVATE_KEY || undefined,
         WEB_PUSH_SUBJECT: process.env.WEB_PUSH_SUBJECT || undefined,
+        CRON_SECRET: process.env.CRON_SECRET || undefined,
         NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
     },
     skipValidation: process.env.NODE_ENV === "development",

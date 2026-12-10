@@ -262,6 +262,20 @@ describe("resolveBoardAccess", () => {
         expect(managing?.code).toBe("BOARD_ROLE_INSUFFICIENT");
     });
 
+    it("lets a maintainer edit the cycle schedule and refuses an operator", async () => {
+        members.seedInvite(BOARD_ID, "guest", "operator");
+        roles.guest = "write";
+        expect(
+            (await refusal(await resolve(GUEST, "editCycleSchedule")))?.code
+        ).toBe("BOARD_ROLE_INSUFFICIENT");
+
+        members.documents.clear();
+        invalidateMember(`${BOARD_ID}__guest`);
+        members.seedInvite(BOARD_ID, "guest", "maintainer");
+        roles.guest = "maintain";
+        expect((await resolve(GUEST, "editCycleSchedule")).ok).toBe(true);
+    });
+
     it("lets operators trigger and maintainers manage members", async () => {
         members.seedInvite(BOARD_ID, "guest", "maintainer");
         roles.guest = "maintain";

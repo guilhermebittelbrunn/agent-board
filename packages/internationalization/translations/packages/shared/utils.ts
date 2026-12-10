@@ -214,6 +214,9 @@ export const sharedUtilsTranslations = {
             RUNNER_CODE_INVALID:
                 "Código inválido ou vencido. Gere outro no board.",
             RUNNER_NOT_FOUND: "Runner não encontrado.",
+            CRON_NOT_CONFIGURED:
+                "O relógio da agenda de ciclos está desligado neste ambiente.",
+            CRON_UNAUTHORIZED: "Chamada do relógio sem o segredo correto.",
             WEB_PUSH_NOT_CONFIGURED:
                 "Os avisos no celular estão desligados neste ambiente.",
             PUSH_ENDPOINT_NOT_ALLOWED:
