@@ -108,6 +108,10 @@ vi.mock("@/(shared)/repositories/card-event.repository", () => ({
     cardEventRepository: proxyTo(eventStore),
 }));
 
+vi.mock("@/(shared)/repositories/board-activity.repository", () => ({
+    boardActivityRepository: {},
+}));
+
 vi.mock("@/(shared)/lib/orchestrator/orchestrator", () => ({
     resumeAfterAnswer: (...args: unknown[]) => resumeAfterAnswerMock(...args),
 }));
@@ -123,6 +127,9 @@ const { PATCH: EDIT, DELETE: REMOVE } = await import(
 );
 const { POST: ANSWER } = await import(
     "@/app/(routes)/boards/[id]/cards/[slug]/answers/route"
+);
+const { POST: MARK_INFRA_PENDING } = await import(
+    "@/app/(routes)/boards/[id]/cards/[slug]/infra-pending/route"
 );
 
 const BOARD_ID = "agent-board-demo--sample-app";
@@ -618,5 +625,148 @@ describe("timeline routes and the card's position", () => {
         await answer({ questionEventId: questionId, answers: VALID_ANSWERS });
 
         expect(cardPosition()).toEqual(before);
+    });
+});
+
+describe("POST /boards/[id]/cards/[slug]/infra-pending", () => {
+    let reportId: string;
+    const mark = (body: unknown, as: Person = "operator", slug = SLUG) =>
+        MARK_INFRA_PENDING(request(as, { method: "POST", body }), ctxOf(slug));
+    const actions = () =>
+        [...events.documents.values()].filter(
+            (document) => document.type === "action"
+        );
+
+    beforeEach(() => {
+        reportId = events.seed({
+            ...stageEvent,
+            type: "report",
+            markdown: "### Analyze",
+            outcome: "success",
+            infraPending: ["Create the variable.", "Publish the rule."],
+        });
+    });
+
+    it("marks an item as done and records the action with its text", async () => {
+        const response = await mark({
+            eventId: reportId,
+            index: 0,
+            done: true,
+        });
+        const data = await dataOf<CardEventViewDTO>(response);
+
+        expect(response.status).toBe(HTTP_STATUS.OK);
+        expect(data).toMatchObject({
+            type: "report",
+            infraPendingDone: { 0: { byLogin: "qa-writer" } },
+        });
+        expect(actions()).toMatchObject([
+            {
+                action: "infra_pending_done",
+                infraPending: ["Create the variable."],
+            },
+        ]);
+    });
+
+    it("does not record a second action when the item is already in that state", async () => {
+        await mark({ eventId: reportId, index: 0, done: true });
+        const again = await mark({ eventId: reportId, index: 0, done: true });
+        const neverDone = await mark({
+            eventId: reportId,
+            index: 1,
+            done: false,
+        });
+
+        expect(again.status).toBe(HTTP_STATUS.OK);
+        expect(neverDone.status).toBe(HTTP_STATUS.OK);
+        expect(actions()).toHaveLength(1);
+    });
+
+    it("opens an item again and records the reopen", async () => {
+        await mark({ eventId: reportId, index: 0, done: true });
+        const response = await mark({
+            eventId: reportId,
+            index: 0,
+            done: false,
+        });
+        const data = await dataOf<CardEventViewDTO>(response);
+
+        expect(data).toMatchObject({ infraPendingDone: {} });
+        expect(actions().map((document) => document.action)).toEqual([
+            "infra_pending_done",
+            "infra_pending_reopened",
+        ]);
+    });
+
+    it("answers 404 for a card that does not exist", async () => {
+        const response = await mark(
+            { eventId: reportId, index: 0, done: true },
+            "operator",
+            "missing"
+        );
+
+        expect(response.status).toBe(HTTP_STATUS.NOT_FOUND);
+        expect(await errorCode(response)).toBe("CARD_NOT_FOUND");
+    });
+
+    it("answers 404 for an index past the list and for an unknown event", async () => {
+        for (const body of [
+            { eventId: reportId, index: 2, done: true },
+            { eventId: "nope", index: 0, done: true },
+        ]) {
+            const response = await mark(body);
+
+            expect(response.status).toBe(HTTP_STATUS.NOT_FOUND);
+            expect(await errorCode(response)).toBe(
+                "CARD_INFRA_PENDING_NOT_FOUND"
+            );
+        }
+        expect(actions()).toHaveLength(0);
+    });
+
+    it("answers 404 for an event that is not a report or belongs to another card", async () => {
+        const otherCardReport = events.seed({
+            ...stageEvent,
+            cardId: `${BOARD_ID}__other`,
+            type: "report",
+            markdown: "### Other",
+            outcome: "success",
+            infraPending: ["Elsewhere."],
+        });
+        const update = events.seed({
+            ...stageEvent,
+            type: "update",
+            markdown: "x",
+        });
+        for (const eventId of [otherCardReport, update]) {
+            const response = await mark({ eventId, index: 0, done: true });
+
+            expect(response.status).toBe(HTTP_STATUS.NOT_FOUND);
+            expect(await errorCode(response)).toBe(
+                "CARD_INFRA_PENDING_NOT_FOUND"
+            );
+        }
+        expect(actions()).toHaveLength(0);
+    });
+
+    it("answers 400 for an invalid body", async () => {
+        const response = await mark({
+            eventId: reportId,
+            index: 10,
+            done: true,
+        });
+
+        expect(response.status).toBe(HTTP_STATUS.BAD_REQUEST);
+        expect(await errorCode(response)).toBe("VALIDATION_FAILED");
+    });
+
+    it("refuses a viewer", async () => {
+        const response = await mark(
+            { eventId: reportId, index: 0, done: true },
+            "reader"
+        );
+
+        expect(response.status).toBe(HTTP_STATUS.FORBIDDEN);
+        expect(await errorCode(response)).toBe("BOARD_ROLE_INSUFFICIENT");
     });
 });
