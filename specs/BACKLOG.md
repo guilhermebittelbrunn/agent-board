@@ -10,9 +10,9 @@ a fonte do conteúdo. Contrato e frontmatter: [`README.md`](README.md). Que tela
 Estado de `main` depois da PR #73, mergeada em 2026-12-09 (`498c2332`). A auditoria de 2026-12-09 arquivou nove specs
 entregues pelas PRs #39, #42, #45, #46, #47, #52, #53 e #54.
 
-Nenhuma spec está `approved`. A única spec viva com as dependências em `main` é a
-[`cycle-schedule`](features/cycle-schedule.md), ainda `proposed`: aprovada, o próximo comando é
-`/analyze cycle-schedule`.
+Nenhuma spec está `approved`. Duas specs vivas têm as dependências em `main`, ambas `proposed`:
+[`cycle-schedule`](features/cycle-schedule.md) e [`stage-result-badge`](features/stage-result-badge.md). Aprovada,
+o próximo comando é `/analyze <id>`.
 
 ## Em andamento
 
@@ -23,6 +23,7 @@ Nenhuma.
 | spec | o quê | quem colhe | fase | valor · esforço | bloqueada por |
 |------|-------|-----------|------|-----------------|---------------|
 | [`cycle-schedule`](features/cycle-schedule.md) | O ciclo começa sozinho à noite. Gate 4 | time | 3 | médio · P | nada no código; em produção, um relógio externo |
+| [`stage-result-badge`](features/stage-result-badge.md) | O resultado de cada etapa ("Reprovada · 23/35") aparece como selo no card, na Lista e no detalhe | time | 3 | alto · P | nada |
 
 ## Rejeitadas e substituídas
 
