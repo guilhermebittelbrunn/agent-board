@@ -251,6 +251,7 @@ export function BoardCycleScheduleForm({
                                                 aria-label={
                                                     cycleCopy.daysAria[day]
                                                 }
+                                                className="data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[state=on]:hover:bg-primary/90 data-[state=on]:hover:text-primary-foreground"
                                                 key={day}
                                                 value={String(day)}
                                             >
