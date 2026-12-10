@@ -5,7 +5,7 @@ task: -
 spec: cycle-schedule
 branch: feat/cycle-schedule
 epic: -
-updated: 2026-12-08 19:34
+updated: 2026-12-09 23:58
 ---
 
 # Pipeline: agenda de ciclos
@@ -13,7 +13,7 @@ updated: 2026-12-08 19:34
 | etapa   | status  | quando           | artefato        | resumo (1 linha) |
 |---------|---------|------------------|-----------------|------------------|
 | analyze | done    | 2026-12-08 19:34 | analyze/plan.md | Agenda em `board.cycleSchedule` (hora, dias ISO, fuso IANA, specs, opções, dono); vencimento puro no contrato com janela de 3 h e idempotência por `lastRun.slot` reservado em transação; relógio pelo `tickSafely` e por `GET /cron/cycle-schedules` com `CRON_SECRET` (cron diário no Hobby); dono rechecado no GitHub a cada disparo e desligado se perder o papel; recusa de credencial notifica o dono |
-| develop | pending | -                | -               | -                |
+| develop | done    | 2026-12-09 23:58 | develop/handoff.md | Agenda em `board.cycleSchedule` com vencimento puro no contrato, reserva do horário em transação, `PUT /boards/:id/cycle-schedule`, `GET /cron/cycle-schedules` com `CRON_SECRET`, gancho no `tickSafely`, aba Ciclo e agenda na Configuração; typecheck, `pnpm check` e testes verdes, teste de emulador escrito mas não executado (sem `firebase` CLI) |
 | review  | pending | -                | -               | -                |
 | test    | pending | -                | -               | -                |
 | observe | pending | -                | -               | - (opcional)     |
