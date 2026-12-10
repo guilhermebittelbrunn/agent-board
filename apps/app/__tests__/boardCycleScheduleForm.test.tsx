@@ -122,6 +122,8 @@ describe("BoardCycleScheduleForm", () => {
     });
 
     it("sends the form with the zone of the browser", async () => {
+        const browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        zone.current = browserZone;
         const { onSave } = draw(null);
 
         fireEvent.click(screen.getByRole("switch"));
@@ -136,7 +138,7 @@ describe("BoardCycleScheduleForm", () => {
                 time: "22:00",
                 days: [1, 2, 3, 4, 5],
                 specCount: 4,
-                timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+                timeZone: browserZone,
                 options: {
                     until: "pull_request",
                     concurrency: 1,
