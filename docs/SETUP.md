@@ -129,6 +129,7 @@ Só na `apps/api`. Opcional, e string vazia conta como ausente.
 | `WEB_PUSH_VAPID_PRIVATE_KEY` | Chave privada VAPID (P-256, 32 bytes em base64url) que assina o push para os dispositivos; a pública sai dela. Opcional: sem ela a seção "Celular e aba fechada" da conta fica escondida. Como gerar em [`PRE-PRODUCTION.md`](PRE-PRODUCTION.md). |
 | `WEB_PUSH_SUBJECT` | `sub` do token VAPID, uma URL `https:` ou um `mailto:`. Opcional: cai para `NEXT_PUBLIC_APP_URL`. |
 | `API_PUBLIC_URL` | Origem HTTPS pública da API, como a sessão na nuvem a alcança (`https://api.exemplo.dev`). Vai no texto de disparo como `apiUrl`. |
+| `CRON_SECRET` | Segredo da rota `GET /cron/cycle-schedules`, o relógio que começa os ciclos agendados quando ninguém está com o board aberto. Pelo menos 32 caracteres (`openssl rand -hex 32`). Opcional: sem ele a rota responde `503 CRON_NOT_CONFIGURED` e a agenda só dispara enquanto alguém lê o board. A Vercel manda `Authorization: Bearer <valor>` sozinha quando a variável existe no projeto. Ver [`PRE-PRODUCTION.md`](PRE-PRODUCTION.md). |
 
 Com `FIRESTORE_EMULATOR_HOST` preenchido e a variável vazia, a API usa uma chave fixa de desenvolvimento, que só
 serve para o projeto `demo-*`. Só o host do emulador de Auth não basta: os documentos cifrados moram no Firestore.

@@ -110,6 +110,27 @@ describe("describeNotification", () => {
     });
 });
 
+describe("cycle_schedule_failed", () => {
+    it("usa o texto de perda do dono quando a agenda foi desligada", () => {
+        const refused = describeNotification(notificationsCopy, {
+            type: "cycle_schedule_failed",
+            params: { ...FULL_PARAMS, reason: "refused", ownerLogin: "octo" },
+        });
+        const lost = describeNotification(notificationsCopy, {
+            type: "cycle_schedule_failed",
+            params: {
+                ...FULL_PARAMS,
+                reason: "owner_lost",
+                ownerLogin: "octo",
+            },
+        });
+
+        expect(refused.body).toContain("não começou");
+        expect(lost.body).toContain("@octo perdeu o papel");
+        expect(notificationLevel("cycle_schedule_failed")).toBe("warning");
+    });
+});
+
 describe("notificationHref", () => {
     it.each([
         ["stage_failed", "/pt-br/boards/b1/cards/login"],
@@ -117,6 +138,7 @@ describe("notificationHref", () => {
         ["pr_conflict", "/pt-br/boards/b1/cards/login"],
         ["discovery_finished", "/pt-br/boards/b1/discoveries/d1"],
         ["cycle_finished", "/pt-br/boards/b1/cycles/c1"],
+        ["cycle_schedule_failed", "/pt-br/boards/b1/settings"],
     ])("leva %s para %s", (type, href) => {
         expect(notificationHref("pt-br", { type, params: FULL_PARAMS })).toBe(
             href

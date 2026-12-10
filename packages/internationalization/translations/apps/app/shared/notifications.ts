@@ -68,6 +68,12 @@ export const notificationsTranslations = {
                 failedBody:
                     "O ciclo do board {boardName} parou com falha: {done} de {total} tarefas concluídas.",
             },
+            cycle_schedule_failed: {
+                title: "Ciclo agendado não começou",
+                body: "O ciclo agendado do board {boardName} não começou. Abra a configuração do board para ver o motivo.",
+                ownerLostBody:
+                    "A agenda de ciclos do board {boardName} foi desligada: @{ownerLogin} perdeu o papel no board.",
+            },
         },
         fallback: {
             title: "Nova notificação",
