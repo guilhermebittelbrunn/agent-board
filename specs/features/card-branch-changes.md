@@ -1,7 +1,7 @@
 ---
 id: card-branch-changes
 title: Arquivos alterados da branch no detalhe do card
-status: proposed
+status: in-progress
 value: alto
 effort: M
 audience: time
@@ -9,7 +9,7 @@ phase: 2
 area: [packages/kanban-contract, packages/sdk, apps/api, apps/app, packages/internationalization]
 depends_on: []
 contends_on: ["apps/api/(shared)/lib/github/github-rest-client.ts", "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(pages)/[id]/cards/[slug]/CardDetailClient.tsx"]
-feature: null
+feature: card-branch-changes
 updated: 2026-12-10
 ---
 
@@ -18,8 +18,8 @@ updated: 2026-12-10
 > **Resumo**
 > - **O quê:** o detalhe do card mostra o que a branch dele mudou em relação à base: linhas adicionadas e removidas, número de arquivos e a lista de arquivos com status e +/- de cada um, com link para o GitHub.
 > - **Por quê:** hoje o board permite fazer merge sem mostrar uma linha do que o agente mudou. Para saber se a etapa tocou 3 arquivos ou 60, é preciso abrir o GitHub.
-> - **Status:** `proposed` · valor alto · esforço M · time
-> - **Próximo passo:** aguardando triagem
+> - **Status:** `in-progress` · valor alto · esforço M · time
+> - **Próximo passo:** `/develop`
 
 ## Problema
 
