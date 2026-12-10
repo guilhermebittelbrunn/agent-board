@@ -16,6 +16,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/shared/lib/client";
 import { queryKeys } from "@/shared/lib/queryKeys";
 import { fillMessage } from "../(components)/boardConfigIssueMessage";
+import { discardInOrder } from "../(components)/discardCards";
 
 export type MoveCardInput = { card: CardDTO; target: MoveCardRequest };
 export type TriggerCardInput = {
@@ -26,6 +27,7 @@ export type TriggerCardInput = {
 };
 
 export type DiscardCardInput = { card: CardDTO; reason: string };
+export type DiscardManyInput = { cards: CardDTO[]; reason: string };
 export type ReopenCardInput = { card: CardDTO; target: CardReopenTarget };
 
 type Snapshot = { previous: CardDTO[] | undefined };
@@ -241,6 +243,28 @@ export const useBoardCardCrud = (boardId: string) => {
         },
     });
 
+    const discardManyMutation = useMutation({
+        mutationFn: async ({ cards, reason }: DiscardManyInput) => {
+            const { stored, outcome } = await discardInOrder(
+                cards,
+                (card) =>
+                    apiClient.boardCard.discard(boardId, card.slug, { reason }),
+                (error) => handleClientError(new FormattedError(error, locale))
+            );
+            for (const card of stored) {
+                storeCard(card);
+            }
+            await Promise.all(stored.map(refreshEvents));
+            return outcome;
+        },
+        onSuccess: async (outcome) => {
+            if (outcome.refused.length > 0) {
+                await queryClient.invalidateQueries({ queryKey: cardsKey });
+            }
+        },
+        onError: showError,
+    });
+
     const reopenMutation = useMutation({
         mutationFn: ({ card, target }: ReopenCardInput) =>
             apiClient.boardCard.reopen(boardId, card.slug, { target }),
@@ -362,6 +386,7 @@ export const useBoardCardCrud = (boardId: string) => {
         triggerMutation,
         stopMutation,
         discardMutation,
+        discardManyMutation,
         reopenMutation,
         runNowMutation,
     };

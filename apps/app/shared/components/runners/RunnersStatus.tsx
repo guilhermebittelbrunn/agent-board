@@ -21,11 +21,13 @@ import {
     runnerAvailability,
     takesDiscoveries,
 } from "@/shared/lib/runnerAvailability";
+import { runnerBoards } from "@/shared/lib/runnerBoards";
 import { RUNNER_SETUP_COMMANDS } from "@/shared/lib/runnerCommands";
 
 const RUNNERS_IDLE_POLL_MS = 120_000;
 const RUNNERS_OPEN_POLL_MS = 15_000;
 const POPOVER_EDGE_GAP_PX = 12;
+const STATUS_COLUMN_CLASS = "w-24";
 
 const DOT_TONE: Record<RunnerAvailabilityTone, string> = {
     free: "bg-success",
@@ -131,37 +133,60 @@ function RunnerRow({
     runnersCopy: RunnersCopy;
     onNavigate: () => void;
 }) {
+    const boards = runnerBoards(runner);
     return (
-        <li className="flex flex-col gap-1 px-4 py-3">
-            <div className="flex items-center justify-between gap-2">
+        <li className="flex items-start justify-between gap-3 px-4 py-3">
+            <div className="flex min-w-0 flex-col gap-1">
                 <span
                     className="min-w-0 truncate font-medium font-mono text-[13px]"
                     translate="no"
                 >
                     {runner.name}
                 </span>
+                <RunnerActivity
+                    locale={locale}
+                    onNavigate={onNavigate}
+                    runner={runner}
+                    runnersCopy={runnersCopy}
+                />
+                {takesDiscoveries(runner) ? null : (
+                    <p className="text-warning text-xs">
+                        {runnersCopy.outdated}
+                    </p>
+                )}
+            </div>
+            <div
+                className={cn(
+                    "flex shrink-0 flex-col gap-1",
+                    STATUS_COLUMN_CLASS
+                )}
+            >
                 <Badge
+                    className="w-full"
                     dot
                     pulse={runner.currentRuns.length > 0}
                     variant={runner.online ? "success" : "neutral"}
                 >
                     {runner.online ? runnersCopy.online : runnersCopy.offline}
                 </Badge>
+                {boards.map((board) => (
+                    <Badge
+                        className="w-full justify-start"
+                        key={board.boardId}
+                        title={board.boardName}
+                        variant="outline"
+                    >
+                        <span className="sr-only">
+                            {fill(runnersCopy.boardBadge, {
+                                name: board.boardName,
+                            })}
+                        </span>
+                        <span aria-hidden className="min-w-0 truncate">
+                            {board.boardName}
+                        </span>
+                    </Badge>
+                ))}
             </div>
-            <RunnerActivity
-                locale={locale}
-                onNavigate={onNavigate}
-                runner={runner}
-                runnersCopy={runnersCopy}
-            />
-            <p className="text-muted-foreground text-xs">
-                {runner.version
-                    ? fill(runnersCopy.version, { version: runner.version })
-                    : runnersCopy.versionUnknown}
-            </p>
-            {takesDiscoveries(runner) ? null : (
-                <p className="text-warning text-xs">{runnersCopy.outdated}</p>
-            )}
         </li>
     );
 }
@@ -203,6 +228,7 @@ export default function RunnersStatus() {
     const ordered = [...runners].sort(
         (left, right) => Number(right.online) - Number(left.online)
     );
+    const showIntro = ordered.length === 0 || isOffline;
     const close = () => setOpen(false);
 
     return (
@@ -247,12 +273,16 @@ export default function RunnersStatus() {
                 className="w-[min(22rem,calc(100vw-1.5rem))] p-0"
                 collisionPadding={POPOVER_EDGE_GAP_PX}
             >
-                <div className="flex flex-col gap-0.5 border-b px-4 py-3">
-                    <p className="font-semibold text-sm">{runnersCopy.title}</p>
-                    <p className="text-muted-foreground text-xs">
-                        {runnersCopy.description}
-                    </p>
-                </div>
+                {showIntro ? (
+                    <div className="flex flex-col gap-0.5 border-b px-4 py-3">
+                        <p className="font-semibold text-sm">
+                            {runnersCopy.title}
+                        </p>
+                        <p className="text-muted-foreground text-xs">
+                            {runnersCopy.description}
+                        </p>
+                    </div>
+                ) : null}
                 {ordered.length === 0 ? (
                     <p className="px-4 py-3 text-muted-foreground text-sm">
                         {runnersCopy.empty}
@@ -282,7 +312,7 @@ export default function RunnersStatus() {
                         hint={runnersCopy.updateHint}
                     />
                 ) : null}
-                {boardId && (isOffline || ordered.length === 0) ? (
+                {boardId && showIntro ? (
                     <div className="border-t px-4 py-2.5">
                         <Link
                             className="text-signal text-sm underline-offset-2 hover:underline"

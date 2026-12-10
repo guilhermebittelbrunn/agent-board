@@ -83,6 +83,18 @@ const CONFIG_WITHOUT_CONFLICT_COMMAND = {
     })),
 };
 
+const CONFIG_WITHOUT_REQUIRED_CHECKS = {
+    ...PR_CONFIG,
+    stages: PR_CONFIG.stages.map((stage) =>
+        stage.pullRequest
+            ? {
+                  ...stage,
+                  pullRequest: { ...stage.pullRequest, requireChecks: false },
+              }
+            : stage
+    ),
+};
+
 const board = (
     role: "operator" | "viewer" = "operator",
     config: BoardViewDTO["config"] = PR_CONFIG
@@ -121,6 +133,15 @@ const pullRequest = (
 
 const MERGE_NOTE =
     "O board nunca mergeia sozinho: o merge só acontece quando alguém clica em Fazer merge. Quando a PR for mergeada, o card vai para Concluído.";
+
+const discarding = (isPending = true) => ({
+    reason: "Ideia fora do foco",
+    stageKey: "test",
+    by: { kind: "person" as const, userId: "u1", login: "qa-discard" },
+    at: "2026-12-08T10:00:00.000Z",
+    pending: isPending,
+    recorded: isPending ? null : true,
+});
 
 const prCard = (overrides: Partial<CardDTO> = {}) =>
     runCard("login", { stageKey: "pr", ...overrides });
@@ -172,6 +193,28 @@ describe("CardPullRequest", () => {
         ).toBeTruthy();
         expect(screen.getByText("Nenhum check concluído ainda")).toBeTruthy();
         expect(screen.getByText("Nenhuma review ainda")).toBeTruthy();
+        expect(screen.getByText(MERGE_NOTE)).toBeTruthy();
+    });
+
+    it("tells the card goes to Descartados in the note of a discarding card", () => {
+        draw(prCard({ pullRequest: pullRequest(), discard: discarding() }));
+
+        expect(
+            screen.getByText(
+                "O board nunca mergeia sozinho: o merge só acontece quando alguém clica em Fazer merge. Quando a PR for mergeada, o card vai para Descartados."
+            )
+        ).toBeTruthy();
+        expect(screen.queryByText(MERGE_NOTE)).toBeNull();
+    });
+
+    it("keeps the usual note when the discard is no longer pending", () => {
+        draw(
+            prCard({
+                pullRequest: pullRequest(),
+                discard: discarding(false),
+            })
+        );
+
         expect(screen.getByText(MERGE_NOTE)).toBeTruthy();
     });
 
@@ -438,6 +481,41 @@ describe("CardPullRequest state, sync and actions", () => {
         expect(button("Sincronizando…")?.hasAttribute("disabled")).toBe(true);
     });
 
+    it("says there are no checks and lets the merge go when the stage does not require them", () => {
+        draw(
+            prCard({ pullRequest: open({ draft: false, checks: [] }) }),
+            "operator",
+            CONFIG_WITHOUT_REQUIRED_CHECKS
+        );
+
+        expect(screen.getByText("Sem checks")).toBeTruthy();
+        expect(screen.queryByText("Nenhum check concluído ainda")).toBeNull();
+        expect((button("Fazer merge") as HTMLButtonElement).disabled).toBe(
+            false
+        );
+    });
+
+    it("shows the no-checks text to a viewer without any merge action", () => {
+        draw(
+            prCard({ pullRequest: open({ draft: false, checks: [] }) }),
+            "viewer",
+            CONFIG_WITHOUT_REQUIRED_CHECKS
+        );
+
+        expect(screen.getByText("Sem checks")).toBeTruthy();
+        expect(button("Fazer merge")).toBeNull();
+        expect(button("Marcar como pronta para review")).toBeNull();
+    });
+
+    it("keeps the empty text and the merge disabled by default", () => {
+        draw(prCard({ pullRequest: open({ draft: false, checks: [] }) }));
+
+        expect(screen.getByText("Nenhum check concluído ainda")).toBeTruthy();
+        expect((button("Fazer merge") as HTMLButtonElement).disabled).toBe(
+            true
+        );
+    });
+
     it("marks a draft ready and disables the merge with the reason", () => {
         const card = prCard({ pullRequest: open({ draft: true }) });
         draw(card);
@@ -522,6 +600,35 @@ describe("CardPullRequest state, sync and actions", () => {
         );
     });
 
+    it("confirms the merge of a discarding card with Descartados as the destination", () => {
+        draw(prCard({ pullRequest: open(), discard: discarding() }));
+
+        fireEvent.click(button("Fazer merge") as HTMLElement);
+
+        expect(
+            screen.getByText(
+                "O GitHub faz o squash de feat/login em main. O card vai para Descartados."
+            )
+        ).toBeTruthy();
+        expect(
+            screen.queryByText(
+                "O GitHub faz o squash de feat/login em main. O card vai para Concluído."
+            )
+        ).toBeNull();
+    });
+
+    it("confirms the merge with Concluído when the discard is no longer pending", () => {
+        draw(prCard({ pullRequest: open(), discard: discarding(false) }));
+
+        fireEvent.click(button("Fazer merge") as HTMLElement);
+
+        expect(
+            screen.getByText(
+                "O GitHub faz o squash de feat/login em main. O card vai para Concluído."
+            )
+        ).toBeTruthy();
+    });
+
     it("cancelling the confirmation merges nothing", () => {
         draw(prCard({ pullRequest: open() }));
 
@@ -595,6 +702,7 @@ describe("BoardCardItem pull request line", () => {
                 onDragEnd={vi.fn()}
                 onDragStart={vi.fn()}
                 position={null}
+                requireChecks
             />
         );
 

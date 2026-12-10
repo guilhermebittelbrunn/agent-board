@@ -74,9 +74,9 @@ function waitingRunnerStatus(
 export function cardTurnStatus(
     card: CardDTO,
     now: number,
-    options: { dispatchPaused?: boolean } = {}
+    options: { dispatchPaused?: boolean; requireChecks?: boolean } = {}
 ): CardTurnStatus {
-    const turn = cardTurn(card);
+    const turn = cardTurn(card, { requireChecks: options.requireChecks });
     const run = liveRun(card);
     if (turn === "runner") {
         return { kind: "running", runnerName: run?.runnerName ?? null };

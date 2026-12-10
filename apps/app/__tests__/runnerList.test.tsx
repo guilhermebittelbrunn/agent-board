@@ -69,6 +69,7 @@ describe("RunnerList", () => {
         const run = (slug: string) => ({
             kind: "card" as const,
             boardId: "b",
+            boardName: "acme/app",
             cardId: `b__${slug}`,
             slug,
             stageKey: "analyze",
@@ -100,6 +101,7 @@ describe("RunnerList", () => {
                     {
                         kind: "audit",
                         boardId: "b",
+                        boardName: "acme/app",
                         cardId: "a1",
                         slug: "",
                         stageKey: "spec",

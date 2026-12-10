@@ -356,7 +356,8 @@ const FIXABLE_CONCLUSIONS = new Set([
 ]);
 const UNFINISHED_CHECK = "in_progress";
 
-function headChecks(
+/** Only suites of the current head count: a push makes the older results stale. */
+export function headChecks(
     checks: PullRequestCheck[],
     headSha: string | null
 ): PullRequestCheck[] {
@@ -490,15 +491,11 @@ export function canRunPrComment(
     return limit > 0 && pruneCommentRuns(runsAt, now).length < limit;
 }
 
-/** Only suites of the current head count: a push makes the older results stale. */
 export function summarizeChecks(
     checks: PullRequestCheck[],
     headSha: string | null
 ): PullRequestChecksSummary {
-    const current =
-        headSha === null
-            ? checks
-            : checks.filter((check) => check.headSha === headSha);
+    const current = headChecks(checks, headSha);
     if (current.some((check) => FAILURE_CONCLUSIONS.has(check.conclusion))) {
         return "failure";
     }
@@ -656,9 +653,18 @@ const UNMERGEABLE: readonly PullRequestMergeability[] = [
     "blocked",
 ];
 
-function mergeRefusal(pullRequest: PullRequestActionTarget): string | null {
+function mergeRefusal(
+    pullRequest: PullRequestActionTarget,
+    requireChecks: boolean
+): string | null {
     if (pullRequest.draft || UNMERGEABLE.includes(pullRequest.mergeability)) {
         return "PULL_REQUEST_NOT_MERGEABLE";
+    }
+    if (
+        !requireChecks &&
+        headChecks(pullRequest.checks, pullRequest.headSha).length === 0
+    ) {
+        return null;
     }
     return summarizeChecks(pullRequest.checks, pullRequest.headSha) ===
         "success"
@@ -685,6 +691,8 @@ export function pullRequestActionRefusal(
         pullRequest: PullRequestActionTarget | null;
         activeRunId: string | null;
         conflictCommand: string | undefined;
+        /** `false` when the pull request stage sets `requireChecks: false`; absent means `true`. */
+        requireChecks?: boolean;
     }
 ): string | null {
     const { pullRequest, activeRunId, conflictCommand } = input;
@@ -698,7 +706,7 @@ export function pullRequestActionRefusal(
         case "update_branch":
             return updateBranchRefusal(pullRequest);
         case "merge":
-            return mergeRefusal(pullRequest);
+            return mergeRefusal(pullRequest, input.requireChecks ?? true);
         case "resolve_conflicts":
             return resolveConflictsRefusal(pullRequest, conflictCommand);
         default:

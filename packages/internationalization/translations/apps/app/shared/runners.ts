@@ -15,8 +15,7 @@ export const runnersTranslations = {
         running: "Rodando {slug} · {stage}",
         runningDiscovery: "Rodando uma descoberta de tarefas",
         runningAudit: "Rodando a auditoria do backlog",
-        version: "Versão {version}",
-        versionUnknown: "Versão antiga, sem relatório de versão",
+        boardBadge: "No board {name}",
         outdated: "Desatualizado: não pega descobertas de tarefas",
         updateHint: "Para atualizar, rode no clone do agent-board:",
         startHint:

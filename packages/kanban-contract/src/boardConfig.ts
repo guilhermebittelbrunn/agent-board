@@ -104,6 +104,8 @@ export const stagePullRequestSchema = z.object({
     mergeMethod: z.enum(PULL_REQUEST_MERGE_METHODS).default("merge"),
     /** The board runs the stage's `onConflict` by itself when the pull request conflicts with the base. */
     autoResolveConflicts: z.boolean().default(true),
+    /** `false` lets the board merge a pull request whose head has no check at all; a failing or running check still blocks it. */
+    requireChecks: z.boolean().default(true),
 });
 
 export const stageConfigSchema = z.object({
@@ -321,6 +323,13 @@ export function findPullRequestStage(
     config: Pick<BoardConfig, "stages">
 ): StageConfig | undefined {
     return config.stages.find((stage) => stage.pullRequest !== undefined);
+}
+
+/** A stored config the schema no longer accepts may lack the field; the default stands in. */
+export function pullRequestRequiresChecks(
+    config: Pick<BoardConfig, "stages">
+): boolean {
+    return findPullRequestStage(config)?.pullRequest?.requireChecks ?? true;
 }
 
 /** The stage that records a discard, `undefined` without `discard.via` or when the stage left the board. */

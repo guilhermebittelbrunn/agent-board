@@ -321,6 +321,14 @@ export const commonBoardsPageTranslations = {
                     required: "Escreva o motivo.",
                     tooLong: "O motivo passa de {max} caracteres.",
                 },
+                titleMany: "Descartar {count} tarefas",
+                descriptionMany:
+                    "As tarefas saem do fluxo e vão para Descartados, todas com o mesmo motivo. Dá para reabrir cada uma depois.",
+                descriptionViaMany:
+                    "Antes de ir para Descartados, o board roda {stage} uma vez por tarefa: serão {count} execuções de agente.",
+                partial:
+                    "{discarded} de {total} foram para Descartados. Estas ficaram:",
+                refusedItem: "{title}: {reason}",
                 confirm: "Descartar",
                 cancel: "Cancelar",
             },
@@ -363,6 +371,13 @@ export const commonBoardsPageTranslations = {
                 },
                 approve: "Aprovar",
                 approveAria: "Aprovar {title}",
+                discard: "Descartar",
+                discardAria: "Descartar {title}",
+                discardAll: "Descartar todas",
+                discardAllAria:
+                    "Descartar todas as tarefas com status fora do fluxo ({count})",
+                discardReason: "Status {status} fora do fluxo do board",
+                discardAllReason: "Status fora do fluxo do board",
             },
             blockers: {
                 frontmatterInvalid: "Frontmatter inválido na linha {line}",
@@ -409,6 +424,9 @@ export const commonBoardsPageTranslations = {
                 discarded: "{title} foi para Descartados.",
                 discardStarted:
                     "O board vai rodar {stage} para registrar o descarte.",
+                discardedMany: "Tarefas que foram para Descartados: {count}.",
+                discardStartedMany:
+                    "O board vai rodar {stage} uma vez por tarefa descartada ({count}).",
                 reopened: "{title} voltou para {column}.",
                 reordered: "{title} agora está na posição {position}.",
                 orphan: "Tarefa removida",
@@ -1094,6 +1112,8 @@ export const commonBoardsPageTranslations = {
                     "Os disparos deste board estão pausados. {column} começa quando alguém retomar.",
                 pullRequestOpen:
                     "A PR está aberta e espera os checks e o merge. O card vai para Concluído depois do merge.",
+                pullRequestOpenDiscard:
+                    "A PR registra o descarte e espera os checks e o merge. O card vai para Descartados depois do merge.",
                 none: "Nada pendente agora.",
                 unknownStage: "a etapa",
             },
@@ -1118,6 +1138,7 @@ export const commonBoardsPageTranslations = {
                 checks: {
                     title: "Checks",
                     empty: "Nenhum check concluído ainda",
+                    none: "Sem checks",
                     summary: {
                         pending: "Checks pendentes",
                         success: "Checks passando",
@@ -1152,6 +1173,8 @@ export const commonBoardsPageTranslations = {
                 retrying: "Abrindo…",
                 mergeNote:
                     "O board nunca mergeia sozinho: o merge só acontece quando alguém clica em Fazer merge. Quando a PR for mergeada, o card vai para Concluído.",
+                mergeNoteDiscard:
+                    "O board nunca mergeia sozinho: o merge só acontece quando alguém clica em Fazer merge. Quando a PR for mergeada, o card vai para Descartados.",
                 mergeability: {
                     clean: "Em dia com {base}",
                     behindOne: "Atrás de {base} por 1 commit",
@@ -1178,6 +1201,8 @@ export const commonBoardsPageTranslations = {
                     title: "Fazer merge da PR #{number}?",
                     description:
                         "O GitHub faz o {method} de {head} em {base}. O card vai para Concluído.",
+                    descriptionDiscard:
+                        "O GitHub faz o {method} de {head} em {base}. O card vai para Descartados.",
                     confirm: "Fazer merge",
                     cancel: "Cancelar",
                     method: {
@@ -1398,7 +1423,13 @@ export const commonBoardsPageTranslations = {
                 openOnGithub: "Abrir {path} no GitHub",
                 openPreview: "Ler {path} no board",
                 stage: "Etapa: {stage}",
+                noSummary: "Sem resumo",
+                groups: {
+                    noStage: "Sem etapa",
+                    beforeReopen: "Antes da reabertura de {date}",
+                },
                 preview: {
+                    htmlFrame: "Prévia de {path}",
                     back: "Voltar",
                     copyLink: "Copiar link",
                     copied: "Copiado",
@@ -1415,7 +1446,6 @@ export const commonBoardsPageTranslations = {
                     },
                 },
                 images: {
-                    title: "Prints",
                     open: "Ampliar {label}",
                     untitled: "Print da etapa {stage}",
                     unavailable:

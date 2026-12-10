@@ -83,10 +83,13 @@ export const askInputSchema = z.object({
     questions: z.array(questionSchema).min(1).max(MAX_QUESTIONS),
 });
 
+export const MAX_ARTIFACT_SUMMARY = 280;
+
 export const attachArtifactInputSchema = z.object({
     ...stageRef,
     path: z.string().min(1).max(MAX_ARTIFACT_PATH),
     commitSha: z.string().regex(COMMIT_SHA),
+    summary: z.string().trim().max(MAX_ARTIFACT_SUMMARY).optional(),
 });
 
 export const MAX_UNFIXABLE_CHECKS = 20;

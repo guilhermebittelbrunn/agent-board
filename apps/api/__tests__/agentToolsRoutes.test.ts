@@ -1,4 +1,8 @@
-import { MAX_INFRA_PENDING, parseBoardConfig } from "@repo/kanban-contract";
+import {
+    MAX_ARTIFACT_SUMMARY,
+    MAX_INFRA_PENDING,
+    parseBoardConfig,
+} from "@repo/kanban-contract";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import type { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -461,6 +465,29 @@ describe("agent tools", () => {
             })
         );
         expect(agentEvents()).toHaveLength(1);
+    });
+
+    it("stores the trimmed summary of an artifact and refuses one over 280 characters", async () => {
+        const refused = await call("attach_artifact", {
+            ...ref,
+            path: "docs/x.md",
+            commitSha: SHA,
+            summary: "s".repeat(MAX_ARTIFACT_SUMMARY + 1),
+        });
+        expect((await errorOf(refused)).code).toBe("VALIDATION_FAILED");
+        expect(agentEvents()).toHaveLength(0);
+
+        await dataOf(
+            await call("attach_artifact", {
+                ...ref,
+                path: "docs/x.md",
+                commitSha: SHA,
+                summary: "  Plan with **bold** and <b>tags</b>  ",
+            })
+        );
+        expect(agentEvents()[0]?.artifact).toMatchObject({
+            summary: "Plan with **bold** and <b>tags</b>",
+        });
     });
 
     it("records the report, then lets completeRun decide, once", async () => {
@@ -931,7 +958,12 @@ describe("get_card", () => {
             lane: "stage",
             type: "artifact",
             author: { kind: "agent", name: "planejador-tarefa" },
-            artifact: { kind: "file", path: "docs/plan.md", commitSha: SHA },
+            artifact: {
+                kind: "file",
+                path: "docs/plan.md",
+                commitSha: SHA,
+                summary: null,
+            },
         });
         events.seed({
             boardId: BOARD_ID,
