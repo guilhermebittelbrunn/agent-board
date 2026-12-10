@@ -772,6 +772,21 @@ describe("CardPullRequest infrastructure pending", () => {
         });
     });
 
+    it("ties each mark button to the text of its own item", () => {
+        cardEvents.value = [reportWithInfra()];
+        draw(prCard({ pullRequest: open() }));
+
+        const buttons = screen.getAllByRole("button", {
+            name: "Marcar como feita",
+        });
+        const described = buttons.map((item) => {
+            const id = item.getAttribute("aria-describedby") ?? "";
+            return document.getElementById(id)?.textContent;
+        });
+
+        expect(described).toEqual(["Criar a variável.", "Publicar a regra."]);
+    });
+
     it("shows the list without buttons to a viewer", () => {
         cardEvents.value = [reportWithInfra()];
         draw(prCard({ pullRequest: open() }), "viewer");
