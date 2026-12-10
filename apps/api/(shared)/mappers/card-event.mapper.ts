@@ -244,7 +244,7 @@ function asDecisionReviews(
     return reviews;
 }
 
-/** Marks are keyed by the item's position; a key outside the list's range or without a person and a time is dropped. */
+/** Marks are keyed by the item's position; a key past the contract's item limit or without a person and a time is dropped. */
 function asInfraPendingDone(
     value: unknown
 ): Record<number, InfraPendingDoneDTO> {
