@@ -1807,7 +1807,7 @@ export const commonBoardsPageTranslations = {
                     "7": "Domingo",
                 },
                 picks: "Pega as primeiras specs de Tarefas, na ordem do board. Se já houver um ciclo rodando, espera ele terminar.",
-                late: "Pode começar até 1 hora depois do horário.",
+                late: "Pode começar até 3 horas depois do horário.",
                 optionsTitle: "Como o ciclo agendado roda",
                 owner: "Roda com a credencial de @{login}.",
                 ownerChange:
