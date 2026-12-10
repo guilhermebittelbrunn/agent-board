@@ -675,6 +675,9 @@ export const commonBoardsPageTranslations = {
                 one: "uma por vez",
                 two: "até 2 ao mesmo tempo",
             },
+            origin: {
+                schedule: "Iniciado pela agenda de @{login}",
+            },
             new: {
                 title: "Novo ciclo",
                 description:
@@ -1487,6 +1490,8 @@ export const commonBoardsPageTranslations = {
                 dispatch_pause_stopped:
                     "{login} pausou os disparos e parou {count} execuções",
                 dispatch_resume: "{login} retomou os disparos do board",
+                cycle_schedule_on: "{login} ligou a agenda de ciclos",
+                cycle_schedule_off: "{login} desligou a agenda de ciclos",
                 unknown:
                     "{login} fez uma mudança que esta versão não sabe mostrar",
             },
@@ -1699,6 +1704,7 @@ export const commonBoardsPageTranslations = {
                 source: "Arquivo do board",
                 stages: "Etapas",
                 flow: "Fluxo",
+                cycle: "Ciclo e agenda",
                 discovery: "Descoberta",
                 members: "Membros",
                 activity: "Atividade",
@@ -1728,6 +1734,10 @@ export const commonBoardsPageTranslations = {
                 flow: {
                     short: "O board tenta de novo sozinho quando uma etapa falha.",
                     full: "Quando uma etapa falha por erro do agente, por tempo esgotado ou porque nenhum runner a pegou, o board tenta de novo sozinho, esperando 30 s, 2 min e 5 min entre as tentativas. O que você muda aqui vale só para este board e passa por cima do board.yml.",
+                },
+                cycle: {
+                    short: "O ciclo agendado roda com a credencial de quem salvou a agenda.",
+                    full: "No horário marcado, o board cria um ciclo com as primeiras specs de Tarefas e roda no seu runner ou na sua tarefa agendada, como se você tivesse clicado em Novo ciclo. Quem salva a agenda ligada vira o dono dela. Se o dono perder o papel no board, a agenda desliga sozinha.",
                 },
             },
             flow: {
@@ -1766,6 +1776,70 @@ export const commonBoardsPageTranslations = {
                     maxPrCommentRunsPerHour: "Respostas a comentários de PR",
                     maxPrCommentRunsPerHourValue: "até {count} por hora",
                 },
+            },
+            cycle: {
+                title: "Rodar um ciclo sozinho",
+                description:
+                    "No horário, o board cria um ciclo com as primeiras specs de Tarefas.",
+                readOnly: "Só maintainer ou owner muda a agenda.",
+                enabled: "Rodar um ciclo sozinho",
+                time: "Horário",
+                timeZone: "Horário de {timeZone}.",
+                specCount: "Specs por ciclo",
+                specCountHint: "De 1 a {max}.",
+                days: {
+                    label: "Dias",
+                    "1": "Seg",
+                    "2": "Ter",
+                    "3": "Qua",
+                    "4": "Qui",
+                    "5": "Sex",
+                    "6": "Sáb",
+                    "7": "Dom",
+                },
+                daysAria: {
+                    "1": "Segunda-feira",
+                    "2": "Terça-feira",
+                    "3": "Quarta-feira",
+                    "4": "Quinta-feira",
+                    "5": "Sexta-feira",
+                    "6": "Sábado",
+                    "7": "Domingo",
+                },
+                picks: "Pega as primeiras specs de Tarefas, na ordem do board. Se já houver um ciclo rodando, espera ele terminar.",
+                late: "Pode começar até 1 hora depois do horário.",
+                optionsTitle: "Como o ciclo agendado roda",
+                owner: "Roda com a credencial de @{login}.",
+                ownerChange:
+                    "Ao salvar, o ciclo agendado passa a rodar com a sua credencial.",
+                noExecutor:
+                    "Você não tem runner online nem tarefa agendada para a primeira etapa agora. Sem isso, o ciclo agendado não começa.",
+                next: "Próximo ciclo: {date}.",
+                ownerLost:
+                    "Desligada porque @{login} perdeu o papel no board. Ligue de novo para rodar com a sua credencial.",
+                last: {
+                    pending: "Último horário ({date}): começando.",
+                    started: "Último horário ({date}): ciclo iniciado.",
+                    queued: "Último horário ({date}): ciclo na fila, atrás do que estava rodando.",
+                    no_specs:
+                        "Último horário ({date}): nenhuma spec pronta em Tarefas.",
+                    previous_active:
+                        "Último horário ({date}): o ciclo agendado anterior ainda não tinha terminado.",
+                    refused: "Último horário ({date}): não começou. {reason}",
+                    refusedUnknown:
+                        "Último horário ({date}): não começou. Veja o motivo na notificação.",
+                    owner_lost:
+                        "Último horário ({date}): o dono da agenda perdeu o papel no board.",
+                    missed: "Último horário ({date}): perdido, ninguém abriu o board nem acionou o relógio a tempo.",
+                },
+                viewCycle: "Ver ciclo",
+                validation: {
+                    time: "Use um horário de 00:00 a 23:59.",
+                    days: "Marque ao menos um dia.",
+                    specCount: "Use um número inteiro de 1 a {max}.",
+                },
+                save: "Salvar agenda",
+                saved: "Agenda salva.",
             },
             reloadResult: {
                 unchanged: "Nada mudou desde a última leitura ({sha}).",
