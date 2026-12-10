@@ -106,6 +106,8 @@ export const sharedUtilsTranslations = {
             BOARD_RELOAD_STAGE_HAS_CARDS:
                 "A nova configuração remove uma coluna que ainda tem cards. Mova os cards antes de recarregar.",
             CARD_NOT_FOUND: "Card não encontrado neste board.",
+            CARD_INFRA_PENDING_NOT_FOUND:
+                "Essa pendência não está mais no relatório da etapa.",
             CARD_NOT_READY:
                 "Este card ainda não está pronto para sair de Tarefas.",
             AGENT_DISCARD_NOT_ALLOWED:
