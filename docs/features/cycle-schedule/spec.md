@@ -1,7 +1,7 @@
 ---
 id: cycle-schedule
 title: Agenda de ciclos
-status: in-progress
+status: done
 value: médio
 effort: P
 audience: time
@@ -10,7 +10,7 @@ area: [apps/api, apps/app]
 depends_on: [cycle-controls, execution-credentials]
 contends_on: []
 feature: cycle-schedule
-updated: 2026-12-08
+updated: 2026-12-10
 ---
 
 # Agenda de ciclos
@@ -18,8 +18,8 @@ updated: 2026-12-08
 > **Resumo**
 > - **O quê:** o board inicia um ciclo sozinho, em dias e horário definidos, com as primeiras specs de Tarefas.
 > - **Por quê:** features prontas para revisar de manhã, sem alguém precisar iniciar o ciclo à noite.
-> - **Status:** `in-progress` · valor médio · esforço P · time
-> - **Próximo passo:** `/develop cycle-schedule`. Em produção, o horário depende de um relógio externo (ver "Riscos").
+> - **Status:** `done` · valor médio · esforço P · time
+> - **Próximo passo:** entregue na branch `feat/cycle-schedule`. Em produção, o horário depende de um relógio externo (ver "Riscos").
 
 ## Problema
 
@@ -28,10 +28,10 @@ o board precisa disparar o ciclo sozinho, na ordem do board e respeitando os lim
 
 ## O que já existe no repo
 
-- Spec [`cycle-runs`](../../docs/features/cycle-runs/spec.md), entregue: ciclo com várias specs, opções e fila.
-- Spec [`cycle-controls`](../../docs/features/cycle-controls/spec.md): pausar e retomar o ciclo e revisar as decisões, que a agenda pressupõe.
+- Spec [`cycle-runs`](../../features/cycle-runs/spec.md), entregue: ciclo com várias specs, opções e fila.
+- Spec [`cycle-controls`](../../features/cycle-controls/spec.md): pausar e retomar o ciclo e revisar as decisões, que a agenda pressupõe.
 - Spec `execution-credentials` — credencial de cada membro.
-- Spec [`cloud-routines-runner`](../../docs/features/cloud-routines-runner/spec.md), entregue: etapas numa tarefa agendada do Claude Code, o que deixa o ciclo noturno rodar com o computador desligado.
+- Spec [`cloud-routines-runner`](../../features/cloud-routines-runner/spec.md), entregue: etapas numa tarefa agendada do Claude Code, o que deixa o ciclo noturno rodar com o computador desligado.
 - **Lacuna:** agenda por board e a escolha da credencial quando ninguém está disparando na hora.
 
 ## Referências
@@ -39,8 +39,8 @@ o board precisa disparar o ciclo sozinho, na ordem do board e respeitando os lim
 - Telas: aba Ciclo e agenda da
   [Configuração](https://claude.ai/artifact/HmEgc6dwaEXChE9y3ftSEt#artboard-Settings) · ciclo noturno em
   [Meus boards](https://claude.ai/artifact/HmEgc6dwaEXChE9y3ftSEt#artboard-Boards). Mapa completo em
-  [`docs/board/SCREENS.md`](../../docs/board/SCREENS.md).
-- [`docs/board/ACCESS.md`](../../docs/board/ACCESS.md#com-que-credencial-a-execução-roda) — uso próprio da
+  [`docs/board/SCREENS.md`](../../board/SCREENS.md).
+- [`docs/board/ACCESS.md`](../../board/ACCESS.md#com-que-credencial-a-execução-roda) — uso próprio da
   assinatura.
 
 ## Proposta — corte de MVP

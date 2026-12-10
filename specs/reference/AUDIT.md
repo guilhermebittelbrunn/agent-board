@@ -810,6 +810,26 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
 
 ## Entregues
 
+### `cycle-schedule` — 2026-12-10
+
+- **Como:** pipeline em modo board na branch `feat/cycle-schedule`; arquivada com `git mv` em
+  [`docs/features/cycle-schedule/spec.md`](../../docs/features/cycle-schedule/spec.md). PR ainda não aberta. O
+  `/test` bloqueou na primeira rodada (contraste do dia marcado e texto "1 hora"); o retrabalho fechou os dois.
+- **Corte, 5 de 5, conferido no código e no `/test`:** agenda por board em `board.cycleSchedule` com horário, dias,
+  fuso e número de specs, salva por `PUT /boards/:id/cycle-schedule` (maintainer+); vencimento puro em
+  `packages/kanban-contract/src/cycleSchedule.ts`, reservado em transação (`claimCycleScheduleSlot`), disparado pelo
+  `tickSafely` e por `GET /cron/cycle-schedules` com `CRON_SECRET`; ciclo manual ativo faz o agendado esperar na
+  fila; dono rechecado no GitHub a cada disparo, com `owner_lost` e `refused` notificando; o ciclo passa por
+  `createCycle`, então o `wipLimit` das colunas vale.
+- **Placar do `/test`, rodada 2:** contraste do dia marcado 3,3:1 no pior caso (somente leitura, claro) e 16:1 ou mais
+  no editável; texto "3 horas" na tela. Suítes: app 1802, api 2361, `test:emulator` 202, kanban-contract 760,
+  i18n 33; `pnpm test` na raiz 14/14.
+- **🔒 sem medição:** fila atrás de ciclo manual e `wipLimit` no navegador; `PUT` de operator com 403; `owner_lost`,
+  `refused`, `missed` e `no_specs` fora de teste unitário; fuso divergente na tela; item do sino; janela de 3 h com
+  o cron diário da Vercel em produção; índice de `cycleSchedule.enabled` em produção.
+- **Deriva:** nenhuma no corte. A spec dizia só "cron"; a entrega usa o relógio da leitura do board mais a rota
+  `GET /cron/cycle-schedules`, como a própria seção de riscos previa.
+
 ### `discard-pr-copy` — 2026-12-09
 
 - **Como:** pipeline em modo board na branch `feat/discard-pr-copy`; arquivada com `git mv` em
