@@ -61,6 +61,8 @@ describe("personEventGroup", () => {
             approve_stage: "approval",
             approve_spec: "approval",
             discard_spec: "approval",
+            infra_pending_done: null,
+            infra_pending_reopened: null,
         });
     });
 
