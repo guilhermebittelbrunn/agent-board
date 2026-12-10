@@ -1,0 +1,25 @@
+---
+slug: infra-pending-checklist
+title: Pendências de infraestrutura no card, marcáveis e lembradas antes do merge
+task: -
+spec: infra-pending-checklist
+branch: feat/infra-pending-checklist
+epic: -
+updated: 2026-12-10 13:15
+---
+
+# Pipeline: Pendências de infraestrutura no card, marcáveis e lembradas antes do merge
+
+| etapa   | status  | quando           | artefato        | resumo (1 linha) |
+|---------|---------|------------------|-----------------|------------------|
+| analyze | done    | 2026-12-10 13:15 | analyze/plan.md | `infraPendingDone` por posição no `report` (molde de `decisionReviews`); `POST .../infra-pending` sob `trigger`; lista no relatório, no painel da PR, na confirmação do merge (só abertas) e no ciclo; ações novas na linha do tempo; regra do kit em qualquer etapa, `KIT_VERSION` 7 |
+| develop | pending | -                | -               | -                |
+| review  | pending | -                | -               | -                |
+| test    | pending | -                | -               | -                |
+| observe | pending | -                | -               | - (opcional)     |
+
+## Notas
+
+- Análise feita em modo board, dentro de um ciclo, sem perguntas. As duas perguntas da spec seguiram a
+  recomendação dela (merge só lista; ciclo usa a mesma marca). As decisões estão na seção 13 do plano.
+- Sem índice, regra do Firestore, variável de ambiente ou credencial nova.
