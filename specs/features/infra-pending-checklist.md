@@ -1,7 +1,7 @@
 ---
 id: infra-pending-checklist
 title: Pendências de infraestrutura no card, marcáveis e lembradas antes do merge
-status: proposed
+status: in-progress
 value: médio
 effort: M
 audience: time
@@ -9,8 +9,8 @@ phase: 3
 area: [packages/kanban-contract, packages/sdk, apps/api, apps/app, packages/internationalization, kit]
 depends_on: []
 contends_on: [kit/.claude/rules/board-mode.md, "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/CardPullRequest.tsx", "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/CardEventItem.tsx"]
-feature: null
-updated: 2026-12-09
+feature: infra-pending-checklist
+updated: 2026-12-10
 ---
 
 # Pendências de infraestrutura no card, marcáveis e lembradas antes do merge
@@ -18,8 +18,8 @@ updated: 2026-12-09
 > **Resumo**
 > - **O quê:** as pendências de infraestrutura que o agente informa ao fechar uma etapa (variável de ambiente, credencial, regra a publicar) aparecem no card de qualquer etapa, cada uma pode ser marcada como feita, e a confirmação do merge lista as que seguem abertas.
 > - **Por quê:** hoje o board só mostra essas pendências na tela de um ciclo. Fora do ciclo elas ficam no texto do relatório, e nada lembra delas na hora do merge, que é quando a falta de uma variável vira um deploy quebrado.
-> - **Status:** `proposed` · valor médio · esforço M · time
-> - **Próximo passo:** aguardando triagem
+> - **Status:** `in-progress` · valor médio · esforço M · time · feature [`infra-pending-checklist`](../../docs/features/infra-pending-checklist/analyze/plan.md)
+> - **Próximo passo:** `/develop infra-pending-checklist`
 
 ## Problema
 
