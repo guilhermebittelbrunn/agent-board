@@ -3,6 +3,10 @@
 Marcados `[x]` os critérios que passaram nesta etapa (teste automatizado, emulador ou execução no app). `[ ]` indica
 falha ou critério que ficou sem medição; o motivo e o meio de cada um estão em `test/report.md`.
 
+Rodada 2 (reteste após o retrabalho): o critério "Tema e responsivo" passou a `[x]` com contraste medido no app, e o
+texto da janela de tolerância foi conferido na tela. Os demais critérios vêm da rodada 1; o diff entre as rodadas só
+tocou o estilo do dia marcado e a copy da janela.
+
 - [x] **Ligar a agenda na Configuração**
   Um maintainer ou owner abre Configuração › Ciclo e agenda, liga "Rodar um ciclo sozinho", escolhe horário, dias e
   specs por ciclo e salva. A tela passa a mostrar "Roda com a credencial de @login", o próximo ciclo e o aviso
@@ -84,11 +88,15 @@ falha ou critério que ficou sem medição; o motivo e o meio de cada um estão 
   `cycle_schedule_failed` tem nível de aviso, abre `/settings` e o switch "Ciclo agendado que não começou" aparece
   ligado por padrão em Conta › Notificações.
 
-- [ ] **Tema e responsivo**
+- [x] **Tema e responsivo**
   A seção funciona em tema claro e escuro e em 390 px, com os dias da semana quebrando sem rolagem horizontal e rótulo
-  acessível em cada dia. **Falhou no estado dos dias**: o dia marcado se distingue do desmarcado por uma diferença de
-  fundo de cerca de 1,1:1 a 1,2:1 (claro e escuro), e para quem só lê os sete botões parecem iguais. Layout e rótulos
-  passam; o contraste do estado selecionado não.
+  acessível em cada dia. O dia marcado usa fundo e texto do tema primário e se distingue do desmarcado com pelo menos
+  3:1, inclusive em somente leitura (controles a 50% de opacidade). Medido na rodada 2: editável, 16,0:1 no escuro e
+  17,0:1 no claro; somente leitura, 4,8:1 no escuro e 3,3:1 no claro.
+
+- [x] **Janela de tolerância dita na tela**
+  A linha "Próximo ciclo" termina em "Pode começar até 3 horas depois do horário.", o mesmo valor de
+  `CYCLE_SCHEDULE_CATCH_UP_MS`. Visto no app como maintainer e como operator.
 
 ## Roteiro de teste manual
 
@@ -120,5 +128,5 @@ na API. Entre pelo GitHub do emulador com uma conta de QA (`qa-<feature>@example
    ciclo, motivo traduzido na seção ("… não começou. Nenhum runner seu está online…") e aviso no sino com link para
    Configuração.
 9. **Visual.** Repita os passos 1 e 3 em tema claro, escuro e 390 px. Esperado: sem rolagem horizontal, foco visível nos
-   dias, e dia marcado distinguível do desmarcado (hoje não é; ver o critério de tema).
+   dias, e dia marcado distinguível do desmarcado (3:1 ou mais, também para quem só lê).
 10. **Conta.** Conta › Notificações: o switch "Ciclo agendado que não começou" aparece ligado.
