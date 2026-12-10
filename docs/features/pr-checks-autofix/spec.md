@@ -1,7 +1,7 @@
 ---
 id: pr-checks-autofix
 title: Agente corrige o CI que falhou na PR do card
-status: in-progress
+status: done
 value: alto
 effort: M
 audience: time
@@ -10,7 +10,7 @@ area: [packages/kanban-contract, apps/api, apps/app, kit]
 depends_on: []
 contends_on: [packages/kanban-contract/src/boardConfig.ts, packages/kanban-contract/src/pullRequest.ts]
 feature: pr-checks-autofix
-updated: 2026-12-03
+updated: 2026-12-09
 ---
 
 # Agente corrige o CI que falhou na PR do card
@@ -18,8 +18,8 @@ updated: 2026-12-03
 > **Resumo**
 > - **O quê:** checks da PR em falha disparam sozinhos um comando de correção na branch do card, com teto de tentativas.
 > - **Por quê:** hoje o card chega em Aguardando PR com CI vermelho e fica parado até alguém ler o log e arrastar o card de volta.
-> - **Status:** `in-progress` · valor alto · esforço M · time. A PR #35 entregou o gatilho, o teto e o `failedChecks` no `get_card`; falta o comando `/fix-checks` no kit, então o gatilho não tem o que rodar e `onChecksFailed` segue comentado nos dois `board.yml`.
-> - **Próximo passo:** `/analyze pr-checks-autofix` para a fatia 2 (ver "Entrega parcial").
+> - **Status:** `done` · valor alto · esforço M · time
+> - **Próximo passo:** nenhum. Entregue pela PR #35 e #53, mergeada em `main` em 2026-12-05; a conferência está na seção "Entrega".
 
 ## Problema
 
@@ -41,12 +41,12 @@ O board já reage a conflito com a base (`onConflict`) e a comentário de revis�
 
 ## Proposta — corte de MVP
 
-- [ ] Campo opcional `onChecksFailed` (comando) na etapa de PR do `board.yml`; sem ele, nada muda.
-- [ ] Quando todos os checks da cabeça atual terminam e o resumo é `failure`, o board dispara o comando com gatilho novo `pr_checks`, uma vez por SHA de cabeça.
-- [ ] Teto de tentativas por PR (padrão 2); passado o teto, o card vai para "esperando você" com o nome dos checks que falharam.
-- [ ] `get_card` traz, na PR, os checks com falha (app, nome, conclusão, SHA) como dado; o agente lê o log com as próprias ferramentas.
-- [ ] O kit ganha um comando de correção de CI que reproduz o check localmente, corrige e dá push na branch do card, sem merge.
-- [ ] A linha do tempo do card registra cada disparo e o resultado.
+- [x] Campo opcional `onChecksFailed` (comando) na etapa de PR do `board.yml`; sem ele, nada muda.
+- [x] Quando todos os checks da cabeça atual terminam e o resumo é `failure`, o board dispara o comando com gatilho novo `pr_checks`, uma vez por SHA de cabeça.
+- [x] Teto de tentativas por PR (padrão 2); passado o teto, o card vai para "esperando você" com o nome dos checks que falharam.
+- [x] `get_card` traz, na PR, os checks com falha (app, nome, conclusão, SHA) como dado; o agente lê o log com as próprias ferramentas.
+- [x] O kit ganha um comando de correção de CI que reproduz o check localmente, corrige e dá push na branch do card, sem merge.
+- [x] A linha do tempo do card registra cada disparo e o resultado.
 
 ### Fora do corte
 
@@ -100,3 +100,22 @@ importado tem; o board de exemplo do emulador já liga o campo (`github-sample-r
 Deriva aceita como melhor que o texto: o disparo usa `failedChecks` (exclui `cancelled` e `action_required`) em vez de
 `summarizeChecks === "failure"`, tem um fusível de 10 disparos por dia por board, pula PR em conflito, card dentro de
 ciclo e card com run ativa, e o teto virou `limits.maxCheckFixRunsPerPr` do board em vez de campo da etapa.
+
+## Entrega
+
+Fechada na auditoria de 2026-12-09, no código de `main` em `498c2332`. A PR #35 (2026-12-02) entregou os quatro
+primeiros itens, conferidos na "Entrega parcial" acima. A PR #53, da
+[`runner-corrigindo-pipiline-hoje-ja`](../runner-corrigindo-pipiline-hoje-ja/spec.md), mergeada em 2026-12-05, entregou
+o resto: o comando `/fix-checks` no kit e neste repositório, a cópia dele pelo `apply.mjs`, os subcomandos de leitura
+do `gh` liberados no runner e o resultado da correção no card. A evidência por item está na seção "Entregues" do
+[`AUDIT.md`](../../../specs/reference/AUDIT.md#entregues).
+
+O `STATE.md` da `runner-corrigindo-pipiline-hoje-ja` previa marcar esta spec como `superseded`. A auditoria a arquivou
+como `done`: o corte inteiro está no código, e `superseded` deixaria em `specs/` uma spec já entregue.
+
+O que saiu diferente do texto acima, além da deriva já registrada na "Entrega parcial":
+
+- O board grava sozinho cada disparo e o resultado "nada corrigível", com o motivo de cada check. Quando há push, o
+  resultado chega pelo `post_update` e pelo relatório que o `/fix-checks` manda o agente escrever; o app não mostra o
+  `checksReport` com `pushed: true`.
+- O `onChecksFailed` só é lido na etapa de PR, embora o schema aceite o campo em qualquer etapa.

@@ -1,7 +1,7 @@
 ---
 id: melhorias-na-ui-1-melhorias
 title: Navegação na barra superior, colunas com cor, detalhe da tarefa com histórico lateral e guia de uso
-status: in-progress
+status: done
 value: alto
 effort: G
 audience: time
@@ -10,7 +10,7 @@ area: [apps/app, apps/api, packages/kanban-contract, packages/sdk, packages/inte
 depends_on: []
 contends_on: ["apps/app/shared/components/ui/Navbar.tsx", "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/BoardSectionNav.tsx", "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(pages)/[id]/cards/[slug]/CardDetailClient.tsx"]
 feature: melhorias-na-ui-1-melhorias
-updated: 2026-12-03
+updated: 2026-12-09
 ---
 
 # Navegação na barra superior, colunas com cor, detalhe da tarefa com histórico lateral e guia de uso
@@ -18,8 +18,8 @@ updated: 2026-12-03
 > **Resumo**
 > - **O quê:** um pacote de ajustes de interface em sete frentes. As seções do board passam para a barra superior (no celular, um botão flutuante abre um menu lateral) e a linha de resumo sob o título dá lugar ao breadcrumb. As colunas do kanban ocupam a altura da tela e ganham uma cor por status, escolhida na Configuração. O diálogo de nova tarefa aceita arquivos arrastados em qualquer ponto e perde os avisos. O detalhe da tarefa abre com "Detalhes" no topo, o histórico numa coluna lateral recolhível e o pedido renderizado como markdown. Membros e Atividade entram no menu lateral da Configuração. O bloco "Como as execuções rodam" vira uma página Ajuda, com perguntas e respostas sobre o board, aberta pelo menu do usuário.
 > - **Por quê:** hoje o board gasta duas faixas de cabeçalho antes da primeira coluna, num monitor de 27" as colunas param no meio da tela e a barra de rolagem horizontal aparece cedo, no celular os controles ocupam três linhas, e no detalhe da tarefa a informação mais consultada (em que etapa está, quem está rodando, a tentativa atual) fica espalhada.
-> - **Status:** `in-progress` · valor alto · esforço G · time · feature [`melhorias-na-ui-1-melhorias`](../../docs/features/melhorias-na-ui-1-melhorias/STATE.md)
-> - **Próximo passo:** `/develop melhorias-na-ui-1-melhorias`. O plano está em [`analyze/plan.md`](../../docs/features/melhorias-na-ui-1-melhorias/analyze/plan.md).
+> - **Status:** `done` · valor alto · esforço G · time
+> - **Próximo passo:** nenhum. Entregue pela PR #47, mergeada em `main` em 2026-12-03; a conferência está na seção "Entrega".
 
 ## Problema
 
@@ -56,56 +56,56 @@ As colunas não têm cor, então o nome do status atual, onde aparece fora do ka
 ## Referências
 
 - Print do ClickUp anexado ao pedido: detalhe da tarefa em modal largo, com o conteúdo à esquerda e os comentários e o histórico numa coluna à direita, recolhível por um botão na borda.
-- Direção visual do board: [`docs/features/design-overhaul/spec.md`](../../docs/features/design-overhaul/spec.md) e [`docs/design/README.md`](../../docs/design/README.md).
-- Spec anterior que criou os modos de abertura do detalhe e o menu lateral da Configuração: [`preciso-que-voce-faca-melhorias`](preciso-que-voce-faca-melhorias.md).
+- Direção visual do board: [`docs/features/design-overhaul/spec.md`](../../features/design-overhaul/spec.md) e [`docs/design/README.md`](../../design/README.md).
+- Spec anterior que criou os modos de abertura do detalhe e o menu lateral da Configuração: [`preciso-que-voce-faca-melhorias`](../preciso-que-voce-faca-melhorias/spec.md).
 
 ## Proposta — corte de MVP
 
 **1. Board**
 
-- [ ] A linha de resumo sob o título sai. No desktop, o breadcrumb (Boards › nome do board, mais a página atual quando não é o kanban) ocupa o lugar dela. No celular, nenhum dos dois aparece.
-- [ ] O horário da última sincronização do backlog passa para a dica do botão Sincronizar.
-- [ ] No kanban, as colunas crescem até o fim da janela, seja qual for a altura do monitor, e a barra de rolagem horizontal fica colada no rodapé da área do board. A rolagem horizontal só aparece quando as colunas não cabem na largura.
-- [ ] Dentro de um board, as seções aparecem centralizadas na barra superior global, na mesma faixa dos itens do usuário. Fora de um board (lista de boards, novo board, conta), a barra fica como hoje. A segunda faixa de cabeçalho deixa de existir nas páginas do board.
-- [ ] No celular, a barra superior mostra só a marca. Um botão flutuante de menu no canto superior direito, com margem para as bordas, abre um menu lateral com as seções do board (quando a pessoa está num board) e os itens do usuário: runners, notificações, tema e perfil. Fora de um board, o menu traz só os itens do usuário.
-- [ ] No celular, a alternância de visualização e o botão Sincronizar mostram só o ícone (com nome acessível), e a busca fica na mesma linha deles.
+- [x] A linha de resumo sob o título sai. No desktop, o breadcrumb (Boards › nome do board, mais a página atual quando não é o kanban) ocupa o lugar dela. No celular, nenhum dos dois aparece.
+- [x] O horário da última sincronização do backlog passa para a dica do botão Sincronizar.
+- [x] No kanban, as colunas crescem até o fim da janela, seja qual for a altura do monitor, e a barra de rolagem horizontal fica colada no rodapé da área do board. A rolagem horizontal só aparece quando as colunas não cabem na largura.
+- [x] Dentro de um board, as seções aparecem centralizadas na barra superior global, na mesma faixa dos itens do usuário. Fora de um board (lista de boards, novo board, conta), a barra fica como hoje. A segunda faixa de cabeçalho deixa de existir nas páginas do board.
+- [x] No celular, a barra superior mostra só a marca. Um botão flutuante de menu no canto superior direito, com margem para as bordas, abre um menu lateral com as seções do board (quando a pessoa está num board) e os itens do usuário: runners, notificações, tema e perfil. Fora de um board, o menu traz só os itens do usuário.
+- [x] No celular, a alternância de visualização e o botão Sincronizar mostram só o ícone (com nome acessível), e a busca fica na mesma linha deles.
 
 **2. Diálogo de nova tarefa**
 
-- [ ] Arrastar arquivos para qualquer ponto do diálogo os anexa, com destaque visual enquanto o arquivo está sobre ele. As regras de tipo, tamanho e quantidade continuam as mesmas do botão.
-- [ ] Saem a explicação das etapas e a linha de qual runner vai rodar.
-- [ ] O botão de enviar passa a dizer "Criar".
+- [x] Arrastar arquivos para qualquer ponto do diálogo os anexa, com destaque visual enquanto o arquivo está sobre ele. As regras de tipo, tamanho e quantidade continuam as mesmas do botão.
+- [x] Saem a explicação das etapas e a linha de qual runner vai rodar.
+- [x] O botão de enviar passa a dizer "Criar".
 
 **3. Detalhe da tarefa**
 
-- [ ] Abrir o detalhe não mostra nenhuma dica de ferramenta até o ponteiro ou o teclado chegar ao seletor de modo.
-- [ ] No celular, o seletor de modo e o botão de tela cheia não aparecem.
-- [ ] No modo modal, o diálogo fica mais largo e o histórico vai para uma coluna à direita, com um botão para recolher e expandir. A escolha fica guardada no navegador.
-- [ ] "Detalhes" é o primeiro bloco do conteúdo e inclui o "O que acontece agora".
-- [ ] "Tentativa N de M" e o botão Parar ficam na mesma linha, no canto superior direito do detalhe.
-- [ ] A aba "Pedido" renderiza o texto como markdown, com o mesmo componente da aba da spec.
+- [x] Abrir o detalhe não mostra nenhuma dica de ferramenta até o ponteiro ou o teclado chegar ao seletor de modo.
+- [x] No celular, o seletor de modo e o botão de tela cheia não aparecem.
+- [x] No modo modal, o diálogo fica mais largo e o histórico vai para uma coluna à direita, com um botão para recolher e expandir. A escolha fica guardada no navegador.
+- [x] "Detalhes" é o primeiro bloco do conteúdo e inclui o "O que acontece agora".
+- [x] "Tentativa N de M" e o botão Parar ficam na mesma linha, no canto superior direito do detalhe.
+- [x] A aba "Pedido" renderiza o texto como markdown, com o mesmo componente da aba da spec.
 
 **4. Cor por status**
 
-- [ ] Cada coluna tem uma cor, aplicada ao fundo do título da coluna, com contraste legível nos temas claro e escuro. Vale para as etapas do `board.yml` e para as raias fixas (Rascunhos, Tarefas, Concluído).
-- [ ] A cor é escolhida na Configuração, na seção Etapas, a partir de uma paleta fixa de cores nomeadas. Cada cor da paleta tem um par claro e escuro com contraste conferido, então não existe escolha que deixe o título ilegível.
-- [ ] Enquanto ninguém escolhe, cada coluna recebe uma cor padrão da paleta pela posição, para o board já abrir colorido.
-- [ ] A escolha vale para o board inteiro e fica guardada junto dos outros ajustes por etapa da Configuração, sem mexer no `board.yml`. Só quem pode configurar o board altera; os demais veem a cor sem poder mudar. A mudança aparece na Atividade, como as de limite e aprovação.
-- [ ] A mesma cor marca o nome do status atual onde ele aparece fora do kanban: na visão Lista, no detalhe da tarefa e nos resultados da busca.
+- [x] Cada coluna tem uma cor, aplicada ao fundo do título da coluna, com contraste legível nos temas claro e escuro. Vale para as etapas do `board.yml` e para as raias fixas (Rascunhos, Tarefas, Concluído).
+- [x] A cor é escolhida na Configuração, na seção Etapas, a partir de uma paleta fixa de cores nomeadas. Cada cor da paleta tem um par claro e escuro com contraste conferido, então não existe escolha que deixe o título ilegível.
+- [x] Enquanto ninguém escolhe, cada coluna recebe uma cor padrão da paleta pela posição, para o board já abrir colorido.
+- [x] A escolha vale para o board inteiro e fica guardada junto dos outros ajustes por etapa da Configuração, sem mexer no `board.yml`. Só quem pode configurar o board altera; os demais veem a cor sem poder mudar. A mudança aparece na Atividade, como as de limite e aprovação.
+- [x] A mesma cor marca o nome do status atual onde ele aparece fora do kanban: na visão Lista, no detalhe da tarefa e nos resultados da busca.
 
 **5. Membros e Atividade na Configuração**
 
-- [ ] Membros e Atividade saem da navegação do board e viram itens do menu lateral da Configuração. Atividade só aparece para quem pode lê-la, como hoje. As URLs antigas levam ao item correspondente.
+- [x] Membros e Atividade saem da navegação do board e viram itens do menu lateral da Configuração. Atividade só aparece para quem pode lê-la, como hoje. As URLs antigas levam ao item correspondente.
 
 **6. Configuração**
 
-- [ ] A tela de Configuração ganha uma disposição mais compacta: menu lateral fixo, conteúdo de cada seção com largura de leitura, cabeçalho de seção e ações alinhados no topo.
+- [x] A tela de Configuração ganha uma disposição mais compacta: menu lateral fixo, conteúdo de cada seção com largura de leitura, cabeçalho de seção e ações alinhados no topo.
 
 **7. Guia de uso**
 
-- [ ] "Como as execuções rodam" sai de "Minhas credenciais".
-- [ ] Um guia de perguntas e respostas explica o board: o que é cada coluna, como uma tarefa anda de etapa, o que fazer quando o agente pergunta, o que são runner, ciclo e descoberta, por que uma etapa não começou e quem pode fazer o quê. O conteúdo atual de "Como as execuções rodam" entra como uma das respostas.
-- [ ] O guia é uma página Ajuda própria, aberta por um item do menu do usuário na barra superior. Ela não depende de board: abre do mesmo jeito dentro e fora de um.
+- [x] "Como as execuções rodam" sai de "Minhas credenciais".
+- [x] Um guia de perguntas e respostas explica o board: o que é cada coluna, como uma tarefa anda de etapa, o que fazer quando o agente pergunta, o que são runner, ciclo e descoberta, por que uma etapa não começou e quem pode fazer o quê. O conteúdo atual de "Como as execuções rodam" entra como uma das respostas.
+- [x] O guia é uma página Ajuda própria, aberta por um item do menu do usuário na barra superior. Ela não depende de board: abre do mesmo jeito dentro e fora de um.
 
 ### Fora do corte
 
@@ -163,3 +163,18 @@ Nenhuma. As três perguntas da primeira rodada foram respondidas no card em 2026
 1. **Cor das colunas:** escolhida na Configuração. Aplicado no item 4, no impacto por camada e nos riscos.
 2. **Lugar do guia:** uma página Ajuda aberta pelo menu do usuário. Aplicado no item 7.
 3. **Menu no celular:** seções do board e itens do usuário, com a barra superior mostrando só a marca. Aplicado no item 1 e nos riscos.
+
+## Entrega
+
+Entregue pela PR #47 (`feat/melhorias-na-ui-1-melhorias`), mergeada em `main` em 2026-12-03 sem o fechamento na
+branch. A auditoria de 2026-12-09 conferiu os 25 itens do corte no código de `main` (`498c2332`); a evidência está na
+seção "Entregues" do [`AUDIT.md`](../../../specs/reference/AUDIT.md#entregues). Na segunda rodada, o `/test` mediu e
+viu corrigidos no navegador os quatro defeitos da primeira, com app 1472, api 1987, contrato 481 e i18n 33 testes.
+
+O que saiu diferente do texto acima:
+
+- O breadcrumb fica no cabeçalho da página do board, não na barra global.
+- O diálogo de nova tarefa guarda uma frase curta de descrição; a explicação das etapas e a linha do runner saíram.
+- A Ajuda ganhou também a pergunta sobre segredos, que saiu de Minhas credenciais junto com "Como as execuções
+  rodam".
+- Não há teste do `BoardSyncButton` nem dos redirecionamentos de Membros e Atividade.
