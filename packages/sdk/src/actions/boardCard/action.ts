@@ -16,6 +16,7 @@ import type {
     CardSpecContentDTO,
     CardSyncResultDTO,
     DiscardCardRequest,
+    MarkInfraPendingRequest,
     MoveCardRequest,
     PullRequestActionRequest,
     ReopenCardRequest,
@@ -246,6 +247,20 @@ export default class BoardCardActions {
             Response<AnswerQuestionsResultDTO>
         >({
             url: `${cardPath(boardId, slug)}/answers`,
+            method: "POST",
+            data: body,
+        });
+
+        return data.data;
+    }
+
+    async markInfraPending(
+        boardId: string,
+        slug: string,
+        body: MarkInfraPendingRequest
+    ): Promise<CardEventViewDTO> {
+        const { data } = await this.client.request<Response<CardEventViewDTO>>({
+            url: `${cardPath(boardId, slug)}/infra-pending`,
             method: "POST",
             data: body,
         });
