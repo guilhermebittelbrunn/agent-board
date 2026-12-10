@@ -11,6 +11,13 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { runBoard } from "./runCardFixtures";
 
+const zone = vi.hoisted(() => ({
+    current: "America/Sao_Paulo" as string | undefined,
+}));
+vi.mock("@/shared/providers/DisplayTimeZoneProvider", () => ({
+    useDisplayTimeZone: () => zone.current,
+}));
+
 vi.mock("next/navigation", () => ({
     useRouter: () => ({ back: vi.fn(), push: vi.fn() }),
 }));
@@ -83,6 +90,7 @@ function draw(
 }
 
 beforeEach(() => {
+    zone.current = "America/Sao_Paulo";
     globalThis.ResizeObserver ??= class {
         observe() {
             return;
@@ -214,5 +222,42 @@ describe("BoardCycleScheduleForm", () => {
             screen.queryByRole("button", { name: "Salvar agenda" })
         ).toBeNull();
         expect(screen.getByText(READ_ONLY_LINE)).toBeTruthy();
+    });
+
+    it("shows the editor the zone the save will write, not the stored one", () => {
+        zone.current = "Europe/Lisbon";
+        draw({ ...SAVED, timeZone: "America/Sao_Paulo" });
+
+        expect(screen.getByText("Horário de Europe/Lisbon.")).toBeTruthy();
+        expect(screen.queryByText("Horário de America/Sao_Paulo.")).toBeNull();
+    });
+
+    it("sends the zone shown to the editor even when the saved one differs", async () => {
+        zone.current = "Europe/Lisbon";
+        const { onSave } = draw({ ...SAVED, timeZone: "America/Sao_Paulo" });
+
+        fireEvent.change(screen.getByLabelText("Specs por ciclo"), {
+            target: { value: "4" },
+        });
+        fireEvent.click(screen.getByRole("button", { name: "Salvar agenda" }));
+
+        await waitFor(() =>
+            expect(onSave).toHaveBeenCalledWith(
+                expect.objectContaining({ timeZone: "Europe/Lisbon" })
+            )
+        );
+    });
+
+    it("shows the saved zone to someone who can only read", () => {
+        zone.current = "Europe/Lisbon";
+        draw({ ...SAVED, timeZone: "America/Sao_Paulo" }, { canEdit: false });
+
+        expect(screen.getByText("Horário de America/Sao_Paulo.")).toBeTruthy();
+    });
+
+    it("names the group of days for assistive technology", () => {
+        draw(SAVED);
+
+        expect(screen.getByRole("toolbar", { name: "Dias" })).toBeTruthy();
     });
 });
