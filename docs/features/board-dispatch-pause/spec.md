@@ -1,7 +1,7 @@
 ---
 id: board-dispatch-pause
 title: Pausar todos os disparos do board com um botão
-status: in-progress
+status: done
 value: médio
 effort: M
 audience: confianca
@@ -10,7 +10,7 @@ area: [packages/kanban-contract, packages/sdk, apps/api, apps/app]
 depends_on: []
 contends_on: ["apps/api/(shared)/lib/orchestrator/orchestrator.ts"]
 feature: board-dispatch-pause
-updated: 2026-12-03
+updated: 2026-12-09
 ---
 
 # Pausar todos os disparos do board com um botão
@@ -18,8 +18,8 @@ updated: 2026-12-03
 > **Resumo**
 > - **O quê:** um interruptor por board que segura na fila todo disparo novo até alguém retomar e, se a pessoa marcar, para as execuções em andamento.
 > - **Por quê:** quando os agentes começam a errar em série, hoje é preciso parar card a card, e enquanto isso retentativas e comentários de PR continuam abrindo execuções.
-> - **Status:** `in-progress` · valor médio · esforço M · confianca
-> - **Próximo passo:** `/develop` (plano em `docs/features/board-dispatch-pause/analyze/plan.md`)
+> - **Status:** `done` · valor médio · esforço M · confianca
+> - **Próximo passo:** nenhum. Entregue pela PR #45, mergeada em `main` em 2026-12-03; a conferência está na seção "Entrega".
 
 ## Problema
 
@@ -54,23 +54,23 @@ ciclos rodando sem acompanhamento, e a `cycle-schedule` a caminho, a falta de um
 
 ## Referências
 
-- Riscos de agente sem supervisão com permissão de escrita em [`docs/board/DECISIONS.md`](../../docs/board/DECISIONS.md).
-- Pausa de ciclo prevista na [`cycle-controls`](../../docs/features/cycle-controls/spec.md), a fatia 2 do ciclo. Lá a pausa é do ciclo (parar depois da etapa
+- Riscos de agente sem supervisão com permissão de escrita em [`docs/board/DECISIONS.md`](../../board/DECISIONS.md).
+- Pausa de ciclo prevista na [`cycle-controls`](../../features/cycle-controls/spec.md), a fatia 2 do ciclo. Lá a pausa é do ciclo (parar depois da etapa
   atual); aqui é do board inteiro, para qualquer gatilho.
 
 ## Proposta — corte de MVP
 
-- [ ] Botão "Pausar disparos" no cabeçalho do board, com confirmação, para quem tem papel `operator` ou acima. A API
+- [x] Botão "Pausar disparos" no cabeçalho do board, com confirmação, para quem tem papel `operator` ou acima. A API
   recusa pausar e retomar vindos de papel abaixo disso.
-- [ ] Com o board pausado, nenhuma run sai da fila: o orquestrador continua criando as runs de todos os gatilhos, mas
+- [x] Com o board pausado, nenhuma run sai da fila: o orquestrador continua criando as runs de todos os gatilhos, mas
   não promove nenhuma. O card que ficou esperando mostra "Board pausado" no lugar do estado de fila.
-- [ ] Na confirmação, a opção "Parar também as execuções em andamento", desmarcada. Marcada, ela tem o mesmo efeito
+- [x] Na confirmação, a opção "Parar também as execuções em andamento", desmarcada. Marcada, ela tem o mesmo efeito
   de parar cada card que está rodando ou esperando o runner.
-- [ ] Faixa fixa no topo do board enquanto pausado, com quem pausou e quando, visível para todos os membros,
+- [x] Faixa fixa no topo do board enquanto pausado, com quem pausou e quando, visível para todos os membros,
   inclusive `viewer`. O botão "Retomar" fica na faixa, só para `operator` ou acima.
-- [ ] Retomar libera a fila na ordem normal, respeitando o WIP de cada coluna. Retentativas cujo `notBefore` já passou
+- [x] Retomar libera a fila na ordem normal, respeitando o WIP de cada coluna. Retentativas cujo `notBefore` já passou
   saem na hora, e comentários de PR acumulados viram um disparo por card.
-- [ ] Pausar um board já pausado, ou retomar um que não está, não muda nada e não dá erro.
+- [x] Pausar um board já pausado, ou retomar um que não está, não muda nada e não dá erro.
 
 ### Fora do corte
 
@@ -123,3 +123,19 @@ Nenhuma. Respostas da triagem, já aplicadas no corte acima:
 - **Ciclo em andamento:** continua `running` e espera a retomada. A pausa não muda o estado do ciclo.
 - **`viewer`** vê a faixa de pausa e não vê o botão.
 - **Comentários de PR acumulados** viram um disparo por card, como o `unhandledCommentAt` já faz.
+
+## Entrega
+
+Entregue pela PR #45 (`feat/board-dispatch-pause`), mergeada em `main` em 2026-12-03 sem o fechamento na branch. A
+auditoria de 2026-12-09 conferiu os seis itens do corte no código de `main` (`498c2332`); a evidência por item está na
+seção "Entregues" do [`AUDIT.md`](../../../specs/reference/AUDIT.md#entregues). O `/test` passou com a suíte e o
+emulador (JDK 21), percorreu a tela em claro, escuro e 390 px e deixou sem medição o ciclo, o webhook de PR e o
+operador com permissão `read` no GitHub.
+
+O que saiu diferente do texto acima:
+
+- A faixa de pausa fica no topo do conteúdo do board, abaixo do cabeçalho, e rola com a página. O texto pedia uma faixa
+  fixa.
+- No celular, o botão de pausar mostra só o ícone, com o nome no `aria-label`.
+- Além do selo, o próximo passo no detalhe do card avisa que o board está pausado, e o diálogo de confirmação mostra
+  quantas execuções estão rodando.

@@ -1,7 +1,7 @@
 ---
 id: runner-corrigindo-pipiline-hoje-ja
 title: Runner corrige a pipeline da PR e o card da PR aparece abaixo dos detalhes
-status: in-progress
+status: done
 value: alto
 effort: M
 audience: time
@@ -10,7 +10,7 @@ area: [kit, .claude, apps/api, apps/app, packages/kanban-contract, packages/inte
 depends_on: []
 contends_on: ["apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(pages)/[id]/cards/[slug]/CardDetailClient.tsx", "apps/api/(shared)/lib/pull-request/pull-request-checks.ts", "apps/api/(shared)/lib/github/github-rest-client.ts", packages/kanban-contract/src/pullRequest.ts, kit/apply.mjs]
 feature: runner-corrigindo-pipiline-hoje-ja
-updated: 2026-12-04
+updated: 2026-12-09
 ---
 
 # Runner corrige a pipeline da PR e o card da PR aparece abaixo dos detalhes
@@ -18,8 +18,8 @@ updated: 2026-12-04
 > **Resumo**
 > - **O quê:** quando um check da PR do card falha, o runner lê o log, decide se o erro é corrigível por código, corrige e dá push para a pipeline rodar de novo. Se não for (rate limit de deploy na Vercel, cota, segredo ausente), não mexe na branch, não gasta tentativa e o card espera você com o motivo. O board passa a ler commit status, então a falha de deploy da Vercel aparece no card. Junto, o card da PR fica logo abaixo do bloco "Detalhes" na tela do card.
 > - **Por quê:** o board já dispara uma correção quando o CI fica vermelho, mas nenhum repositório tem o comando que ela roda, então a PR fica parada até alguém ler o log. E um erro que não é de código não deve gastar tentativa nem virar commit inútil.
-> - **Status:** `in-progress` · valor alto · esforço M · time. Absorve a fatia 2 da [`pr-checks-autofix`](pr-checks-autofix.md), que vira `superseded` no fechamento desta.
-> - **Próximo passo:** `/develop runner-corrigindo-pipiline-hoje-ja` (plano em `docs/features/runner-corrigindo-pipiline-hoje-ja/analyze/plan.md`).
+> - **Status:** `done` · valor alto · esforço M · time
+> - **Próximo passo:** nenhum. Entregue pela PR #53, mergeada em `main` em 2026-12-05; a conferência está na seção "Entrega".
 
 ## Problema
 
@@ -41,12 +41,12 @@ Na tela do card, a PR fica na coluna lateral (página inteira) ou depois das aba
 - `.kanban/board.yml:60-61` e `kit/.kanban/board.yml:62-63`: `onChecksFailed: /fix-checks` comentado, com o aviso de que o kit ainda não traz o comando. `kit/README.md:71-74` repete o aviso.
 - `apps/api/(shared)/lib/github/github-rest-client.ts:492-510`: o board lê só check suites com pelo menos um check run. Na cabeça da PR #49 deste repositório (`815a31c0`), consultada pelo `gh api` em 2026-12-04, as suítes dos apps `vercel` e `cursor` estão `queued` com 0 check runs e são descartadas; o mesmo SHA não tem nenhum commit status nem deployment. Então o canal em que a Vercel publica o deploy ainda precisa ser confirmado numa PR em que ela de fato fez deploy.
 - `apps/app/.../cards/[slug]/CardDetailClient.tsx:205-326` (`CardDetails`, o bloco "Detalhes"): no modo janela lado a lado, o `CardPullRequest` já vem logo abaixo dele (`:468-474`). Na página inteira, fica na coluna lateral acima do histórico (`:512-519`); no painel lateral, a coluna lateral desce para depois das abas.
-- A spec [`pr-checks-autofix`](pr-checks-autofix.md) (`in-progress`) lista o que falta na fatia 2 dela: o `/fix-checks`, a cópia pelo `apply.mjs`, a permissão de `gh run view` no runner e o resultado da run na linha do tempo. Esta spec absorve tudo isso.
+- A spec [`pr-checks-autofix`](../pr-checks-autofix/spec.md) (`in-progress`) lista o que falta na fatia 2 dela: o `/fix-checks`, a cópia pelo `apply.mjs`, a permissão de `gh run view` no runner e o resultado da run na linha do tempo. Esta spec absorve tudo isso.
 - **Lacuna:** não existe o comando de correção, nada separa erro de código de erro de ambiente, o deploy da Vercel não aparece como check, o resultado da correção não chega à linha do tempo e o card da PR não tem posição fixa em relação aos detalhes.
 
 ## Referências
 
-- Spec [`pr-checks-autofix`](pr-checks-autofix.md), seção "Entrega parcial" (conferida em 2026-12-03).
+- Spec [`pr-checks-autofix`](../pr-checks-autofix/spec.md), seção "Entrega parcial" (conferida em 2026-12-03).
 - Comando `kit/.claude/commands/resolve-conflicts.md`, modelo de comando de PR sem pessoa no teclado.
 - `docs/board/DECISIONS.md`: merge nunca automático.
 - GitHub CLI, `gh run view --log-failed` e `gh pr checks`: https://cli.github.com/manual/gh_run_view
@@ -56,19 +56,19 @@ Na tela do card, a PR fica na coluna lateral (página inteira) ou depois das aba
 
 ### Fatia 1: correção da pipeline
 
-- [ ] O kit e este repositório ganham o comando `/fix-checks`, disparado pelo `onChecksFailed`. Ele lê os checks com falha do `get_card`, abre o log de cada um com o `gh` e classifica cada falha em **corrigível** (lint, formatação, typecheck, teste, build quebrado pelo código da branch) ou **não corrigível** (rate limit ou cota de provedor de deploy, como a Vercel; cota ou indisponibilidade do GitHub Actions; segredo ou variável ausente no ambiente; falha de infraestrutura do runner do CI).
-- [ ] Para as corrigíveis: reproduz localmente, corrige, roda os gates do repositório e dá push na branch do card, o que dispara a pipeline de novo. Nunca merge, nunca `--force`, nunca rebase.
-- [ ] Com falhas dos dois tipos, corrige as corrigíveis e registra as outras no relatório. Essa run conta como tentativa do teto por PR.
-- [ ] Quando nenhuma falha é corrigível, não há commit nem push, a run **não conta** como tentativa do teto por PR e o card vai direto para "esperando você" com o motivo de cada check (por exemplo, "Vercel: rate limit de deploy") e o que a pessoa precisa fazer.
-- [ ] O board passa a ler também os commit status da cabeça da PR e trata cada um como check do card: aparece no resumo de checks, entra no `failedChecks` do `get_card` e no gatilho do `onChecksFailed`. Se a Vercel publicar por deployment status em vez de commit status, o `/analyze` decide qual dos dois ler, com a mesma finalidade.
-- [ ] O `apply.mjs` copia o comando para o repositório importado, e o runner libera os subcomandos de leitura do `gh` que o comando usa.
-- [ ] A linha do tempo do card registra o resultado de cada correção: o que foi corrigido (com o commit), o que ficou para a pessoa e por quê.
-- [ ] `onChecksFailed: /fix-checks` vem ligado no `.kanban/board.yml` deste repositório e no `kit/.kanban/board.yml`, e o `kit/README.md` troca o aviso de "o kit ainda não traz o comando" pela explicação do que o comando faz e de como desligar.
+- [x] O kit e este repositório ganham o comando `/fix-checks`, disparado pelo `onChecksFailed`. Ele lê os checks com falha do `get_card`, abre o log de cada um com o `gh` e classifica cada falha em **corrigível** (lint, formatação, typecheck, teste, build quebrado pelo código da branch) ou **não corrigível** (rate limit ou cota de provedor de deploy, como a Vercel; cota ou indisponibilidade do GitHub Actions; segredo ou variável ausente no ambiente; falha de infraestrutura do runner do CI).
+- [x] Para as corrigíveis: reproduz localmente, corrige, roda os gates do repositório e dá push na branch do card, o que dispara a pipeline de novo. Nunca merge, nunca `--force`, nunca rebase.
+- [x] Com falhas dos dois tipos, corrige as corrigíveis e registra as outras no relatório. Essa run conta como tentativa do teto por PR.
+- [x] Quando nenhuma falha é corrigível, não há commit nem push, a run **não conta** como tentativa do teto por PR e o card vai direto para "esperando você" com o motivo de cada check (por exemplo, "Vercel: rate limit de deploy") e o que a pessoa precisa fazer.
+- [x] O board passa a ler também os commit status da cabeça da PR e trata cada um como check do card: aparece no resumo de checks, entra no `failedChecks` do `get_card` e no gatilho do `onChecksFailed`. Se a Vercel publicar por deployment status em vez de commit status, o `/analyze` decide qual dos dois ler, com a mesma finalidade.
+- [x] O `apply.mjs` copia o comando para o repositório importado, e o runner libera os subcomandos de leitura do `gh` que o comando usa.
+- [x] A linha do tempo do card registra o resultado de cada correção: o que foi corrigido (com o commit), o que ficou para a pessoa e por quê.
+- [x] `onChecksFailed: /fix-checks` vem ligado no `.kanban/board.yml` deste repositório e no `kit/.kanban/board.yml`, e o `kit/README.md` troca o aviso de "o kit ainda não traz o comando" pela explicação do que o comando faz e de como desligar.
 
 ### Fatia 2: card da PR abaixo dos detalhes
 
-- [ ] Quando o card tem PR, o card da PR aparece logo abaixo do bloco "Detalhes", na coluna principal, nos três modos de abrir o card (página inteira, janela e painel lateral). A coluna lateral fica só com o histórico.
-- [ ] Sem PR, nada muda no layout.
+- [x] Quando o card tem PR, o card da PR aparece logo abaixo do bloco "Detalhes", na coluna principal, nos três modos de abrir o card (página inteira, janela e painel lateral). A coluna lateral fica só com o histórico.
+- [x] Sem PR, nada muda no layout.
 
 ### Fora do corte
 
@@ -121,3 +121,23 @@ Decidido sem pergunta: o card da PR vai abaixo de "Detalhes" nos três modos de 
 ## Perguntas em aberto
 
 Nenhuma.
+
+## Entrega
+
+Entregue pela PR #53 (`feat/runner-corrigindo-pipiline-hoje-ja`), mergeada em `main` em 2026-12-05 sem o fechamento
+na branch. A auditoria de 2026-12-09 conferiu os dez itens das duas fatias no código de `main` (`498c2332`); a
+evidência está na seção "Entregues" do [`AUDIT.md`](../../../specs/reference/AUDIT.md#entregues). O `/test` não achou
+defeito de código, criou 4 testes (18 casos) e conferiu a tela nos três modos. O `test:emulator` e um `/fix-checks`
+real ficaram sem medição por falta de ambiente. Infra pendente no `docs/PRE-PRODUCTION.md`: a permissão
+`Commit statuses: Read-only` e o evento `Status` no GitHub App, e o `gh` autenticado na máquina do runner.
+
+Com esta entrega, a [`pr-checks-autofix`](../pr-checks-autofix/spec.md) ficou completa e foi arquivada como `done` na
+mesma auditoria.
+
+O que saiu diferente do texto acima:
+
+- O board grava sozinho, na linha do tempo, só o resultado "nada corrigível", com o motivo de cada check. Quando há
+  push, o resultado vem do `post_update` e do relatório que o comando manda o agente escrever; o app não lê o
+  `checksReport` com `pushed: true`.
+- Commit status pendente há mais de 30 minutos deixa de segurar o disparo.
+- Nenhum teste cobre a posição do card da PR abaixo de Detalhes; ela foi conferida no navegador.
