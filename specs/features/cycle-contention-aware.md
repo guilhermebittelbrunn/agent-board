@@ -1,7 +1,7 @@
 ---
 id: cycle-contention-aware
 title: Ciclo não roda em paralelo duas specs que mexem nos mesmos arquivos
-status: proposed
+status: in-progress
 value: médio
 effort: P
 audience: time
@@ -9,7 +9,7 @@ phase: 3
 area: [packages/kanban-contract, apps/api, apps/app]
 depends_on: []
 contends_on: ["apps/api/(shared)/lib/orchestrator/cycle.ts", "packages/kanban-contract/src/specFrontmatter.ts"]
-feature: null
+feature: cycle-contention-aware
 updated: 2026-12-10
 ---
 
@@ -18,8 +18,8 @@ updated: 2026-12-10
 > **Resumo**
 > - **O quê:** num ciclo com concorrência 2, o board escolhe a próxima spec entre as que não disputam arquivos (`contends_on`) com a que já está rodando; sem candidata livre, espera a vaga.
 > - **Por quê:** duas specs que alteram o mesmo arquivo em paralelo terminam em PRs que conflitam entre si, e a segunda volta para `onConflict` ou para a pessoa.
-> - **Status:** `proposed` · valor médio · esforço P · time
-> - **Próximo passo:** aguardando triagem
+> - **Status:** `in-progress` · valor médio · esforço P · time · plano em [`docs/features/cycle-contention-aware/analyze/plan.md`](../../docs/features/cycle-contention-aware/analyze/plan.md)
+> - **Próximo passo:** `/develop`
 
 ## Problema
 
