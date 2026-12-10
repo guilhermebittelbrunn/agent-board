@@ -160,7 +160,9 @@ export function BoardCycleScheduleForm({
         form.reset(initialValues);
     }, [form, initialValues]);
 
-    const timeZone = schedule?.timeZone ?? displayTimeZone;
+    const timeZone = canEdit
+        ? (displayTimeZone ?? schedule?.timeZone)
+        : (schedule?.timeZone ?? displayTimeZone);
     const takesOver =
         schedule?.enabled === true &&
         schedule.ownerUserId !== null &&
@@ -168,7 +170,9 @@ export function BoardCycleScheduleForm({
 
     const onSubmit = async (values: CycleScheduleFormValues) => {
         const zone =
-            displayTimeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
+            displayTimeZone ??
+            schedule?.timeZone ??
+            Intl.DateTimeFormat().resolvedOptions().timeZone;
         try {
             await onSave(toCycleScheduleRequest(values, zone));
         } catch {
@@ -232,6 +236,7 @@ export function BoardCycleScheduleForm({
                                 <FormLabel>{cycleCopy.days.label}</FormLabel>
                                 <FormControl>
                                     <ToggleGroup
+                                        aria-label={cycleCopy.days.label}
                                         className="flex-wrap"
                                         disabled={!canEdit}
                                         onValueChange={field.onChange}
