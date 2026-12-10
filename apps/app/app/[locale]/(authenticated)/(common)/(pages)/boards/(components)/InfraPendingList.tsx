@@ -2,6 +2,7 @@
 
 import { Button } from "@repo/design-system/components/ui/button";
 import { cn } from "@repo/design-system/lib/utils";
+import { useId } from "react";
 import { useFormatDisplayDateTime } from "@/shared/lib/formatDisplayDateTime";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import type { InfraPendingItem } from "./infraPendingOf";
@@ -27,11 +28,13 @@ export function InfraPendingList<Item extends InfraPendingItem>({
 }: InfraPendingListProps<Item>) {
     const copy = boardsDictionary.cardDetail.infraPending;
     const formatDateTime = useFormatDisplayDateTime();
+    const listId = useId();
 
     return (
         <ul className="flex flex-col gap-2">
             {items.map((item) => {
                 const stage = stageName?.(item.stageKey) ?? null;
+                const textId = `${listId}-${item.eventId}-${item.index}`;
                 return (
                     <li
                         className="flex items-start justify-between gap-3"
@@ -44,6 +47,7 @@ export function InfraPendingList<Item extends InfraPendingItem>({
                                     item.done &&
                                         "text-muted-foreground line-through"
                                 )}
+                                id={textId}
                             >
                                 {item.text}
                             </p>
@@ -63,6 +67,7 @@ export function InfraPendingList<Item extends InfraPendingItem>({
                         </div>
                         {onToggle ? (
                             <Button
+                                aria-describedby={textId}
                                 disabled={isPending}
                                 onClick={() => onToggle(item)}
                                 size="sm"
