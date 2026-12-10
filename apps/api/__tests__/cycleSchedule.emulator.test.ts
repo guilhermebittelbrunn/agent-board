@@ -13,6 +13,8 @@ const { boardRepository } = await import(
 const RUN_ID = randomUUID();
 const ON_ID = `emu-schedule-on-${RUN_ID}`;
 const OFF_ID = `emu-schedule-off-${RUN_ID}`;
+const OLD_ID = `emu-schedule-old-${RUN_ID}`;
+const BROKEN_ID = `emu-schedule-broken-${RUN_ID}`;
 const SLOT = new Date("2026-12-09T01:00:00.000Z");
 const NOW = new Date("2026-12-09T01:05:00.000Z");
 
@@ -45,7 +47,9 @@ async function seed(id: string, enabled: boolean) {
 
 afterAll(async () => {
     await Promise.all(
-        [ON_ID, OFF_ID].map((id) => db().collection("board").doc(id).delete())
+        [ON_ID, OFF_ID, OLD_ID, BROKEN_ID].map((id) =>
+            db().collection("board").doc(id).delete()
+        )
     );
 });
 
@@ -102,5 +106,37 @@ describe("cycle schedule against the Firestore emulator", () => {
 
         expect(ids).toContain(ON_ID);
         expect(ids).not.toContain(OFF_ID);
+    });
+
+    it("refuses a slot older than the last save", async () => {
+        await seed(OLD_ID, true);
+        const beforeSave = new Date("2026-12-07T01:00:00.000Z");
+
+        expect(
+            await boardRepository.claimCycleScheduleSlot(
+                OLD_ID,
+                beforeSave,
+                NOW
+            )
+        ).toBeNull();
+        const stored = (
+            await db().collection("board").doc(OLD_ID).get()
+        ).data();
+        expect(stored?.cycleSchedule.lastRun).toBeNull();
+    });
+
+    it("refuses the claim when the stored schedule is malformed", async () => {
+        await db()
+            .collection("board")
+            .doc(BROKEN_ID)
+            .set({
+                name: BROKEN_ID,
+                deletedAt: null,
+                cycleSchedule: { enabled: true, time: "not-a-time", days: [] },
+            });
+
+        expect(
+            await boardRepository.claimCycleScheduleSlot(BROKEN_ID, SLOT, NOW)
+        ).toBeNull();
     });
 });
