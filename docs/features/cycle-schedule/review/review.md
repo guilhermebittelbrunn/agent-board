@@ -218,3 +218,158 @@ Commits realizados:
 - `docs(features): cycle-schedule review`, com este arquivo e o `STATE.md`
 
 Os três foram enviados para `origin/feat/cycle-schedule` no fim da etapa (modo board).
+
+---
+
+# Segunda revisão: retrabalho depois do `/test`
+
+O `/test` bloqueou por dois defeitos: o dia marcado da agenda tinha contraste de cerca de 1,1:1 com o fundo, e
+a seção dizia "1 hora" quando a janela de recuperação é de 3 h. Esta revisão cobre os commits do retrabalho
+(`git diff 31ca3e2b..HEAD`: `4e0643ea`, `dc31f469`, `12cf4010`) e passou pelo diff completo
+(`git diff origin/main...HEAD`, 67 arquivos) só para ver se o retrabalho afetou algo vizinho. Não afetou: as
+duas mudanças de código são uma `className` e uma string.
+
+## Branch
+
+- `feat/cycle-schedule`, reutilizada. No modo board quem nomeia a branch é o board.
+- Base: `origin/main` buscada de novo nesta etapa; `git log HEAD..origin/main` vazio.
+- Regex de `.claude/rules/git-commits.md`: `branch OK: feat/cycle-schedule`.
+
+## Os dois bloqueios do `/test`
+
+**Contraste do dia marcado: resolvido no código.** `BoardCycleScheduleForm.tsx:254` passa a `ToggleGroupItem`
+a classe `data-[state=on]:bg-primary data-[state=on]:text-primary-foreground`, com as variantes de hover
+correspondentes. O `cn` do design system usa `tailwind-merge`, então essa classe substitui o
+`data-[state=on]:bg-accent` de `toggleVariants` (`packages/design-system/components/ui/toggle.tsx:9`) em vez de
+competir com ele. Os hovers com `data-[state=on]:hover:` têm especificidade maior que o `hover:bg-accent` da
+variante `outline`, e o dia marcado não volta a ficar claro sob o cursor.
+
+Nos tokens de `packages/design-system/styles/globals.css`, `--primary` é quase preto no tema claro (L 0,225) e
+quase branco no escuro (L 0,955), sobre um `--card` branco (L 1) e escuro (L 0,195). O dia marcado vira um chip
+invertido. A conta abaixo é estimativa feita a partir dos tokens, com a cor tratada como neutra, e não substitui
+a medição:
+
+| Caso | Chip × card | Texto × chip |
+|------|-------------|--------------|
+| claro, editável | ~17:1 | ~16:1 |
+| escuro, editável | ~16:1 | ~16:1 |
+| claro, só leitura (`disabled:opacity-50`) | ~3,3:1 | ~3,3:1 |
+| escuro, só leitura | ~4,8:1 | ~4,8:1 |
+
+O caso que motivou o bloqueio é o de quem só lê: o grupo fica `disabled`, e `toggleVariants` aplica
+`opacity-50` ao botão inteiro. Pela estimativa, o chip marcado ainda passa dos 3:1 da WCAG 1.4.11 nos dois temas,
+mas no claro fica perto do limite. Controle desabilitado é isento desse critério; o motivo de medir é o operator
+precisar ler quais dias estão ligados. Vai para a lista do `/test`.
+
+O padrão segue o que o app já faz com `ToggleGroupItem`: `BoardViewToggle.tsx:48`, `FlowMetricsPeriodToggle.tsx:47`
+e `DetailModeSwitch.tsx:65` também sobrescrevem `data-[state=on]` por `className` com tokens do tema. Nenhuma cor
+fixa entrou.
+
+**Texto da janela: resolvido.** `packages/internationalization/translations/apps/app/pages/common/boards.ts:1810`
+agora diz "Pode começar até 3 horas depois do horário.", o que bate com `CYCLE_SCHEDULE_CATCH_UP_MS = 3 * 60 * 60 * 1000`
+(`packages/kanban-contract/src/cycleSchedule.ts:7`). O limite é inclusivo (`late > CYCLE_SCHEDULE_CATCH_UP_MS`
+vira `missed`, `cycleSchedule.ts:180`), então "até 3 horas" está certo. A chave `late` só é usada em
+`BoardCycleScheduleForm.tsx:91`. Uma busca por "1 hora", "uma hora" e "janela de 1" em
+`packages/internationalization`, `apps/app`, `apps/api`, `docs/board`, `specs` e `docs/PRE-PRODUCTION.md` não
+achou outro texto com a janela antiga, e nenhum teste fixa a string.
+
+## Achados
+
+### 🔴 Bloqueante
+
+Nenhum. Nada exige reimplementar.
+
+### 🟡 Atenção
+
+Nenhum.
+
+### 🟢 Sugestão / nit
+
+- `packages/design-system/components/ui/toggle.tsx:9`: a base anima só `color` e `box-shadow`
+  (`transition-[color,box-shadow]`). Com o chip invertido, ao marcar um dia o fundo troca na hora e o texto leva
+  150 ms para clarear, então por um instante o texto escuro fica sobre o fundo escuro (e o contrário ao
+  desmarcar). É o caso "propriedades coordenadas fora de sincronia" do `STANDARDS.md` da `review-animations`.
+  O defeito já existia no primitivo e o retrabalho o deixou mais visível. Sem ação: corrigir no design system
+  atinge todos os toggles do app e foge do escopo. Se o `/test` notar o piscar, a correção local é
+  `transition-[color,background-color,box-shadow]` na `className` do item.
+- `boards.ts:1810`: o "3 horas" está escrito à mão e pode divergir da constante de novo, como já aconteceu com o
+  "1 hora". Uma alternativa seria `{hours}` preenchido a partir de `CYCLE_SCHEDULE_CATCH_UP_MS`, mas isso traz a
+  questão do plural. Sem ação; fica como lacuna de teste abaixo.
+- O `/test` citou `FlowMetricsPeriodToggle` com o mesmo estilo. Ele é um controle segmentado (trilha `bg-muted`,
+  item marcado `bg-card` com sombra e texto `foreground` contra `muted-foreground`), não o `outline` com
+  `bg-accent` da agenda, e está fora deste diff. Sem ação.
+
+### ✅ OK
+
+- Só tokens do tema (`primary`, `primary-foreground`), nenhuma cor fixa.
+- O estado marcado continua exposto como `aria-pressed` pelo `ToggleGroup` do Radix; a diferença visual é de
+  luminância, não só de matiz.
+- Foco: o anel `focus-visible:ring-ring/50` não mudou. Sobre o chip escuro no tema claro, o anel `--ring`
+  (L 0,52, matiz 272) aparece pela borda externa.
+- Nenhum comentário novo no código.
+- `web-design-guidelines` por leitura: nada novo além do contraste em só leitura, que vai para medição.
+
+## Correções aplicadas
+
+Nenhuma. O retrabalho resolve os dois bloqueios e não há problema claro para corrigir.
+
+## Raio de impacto
+
+- A `className` vale só para os sete `ToggleGroupItem` da agenda; o primitivo do design system não mudou.
+- A chave `late` tem um consumidor (`BoardCycleScheduleForm.tsx:91`).
+
+## Verificar no `/test`
+
+1. **Contraste do dia marcado, editável.** Configuração do board como maintainer, agenda com segunda, quarta e
+   sexta marcadas, temas claro e escuro. Medir chip × card e texto × chip; a estimativa é ~17:1 e ~16:1.
+2. **Contraste em só leitura.** Mesma agenda aberta por um operator (grupo desabilitado, `opacity-50`), claro e
+   escuro, desktop e 390 px. Medir chip marcado × card e chip marcado × chip desmarcado. A estimativa no claro é
+   ~3,3:1, perto do limite; se ficar abaixo de 3:1, o defeito do relatório continua aberto.
+3. **Hover sobre dia marcado.** Passar o cursor num dia marcado: o chip continua escuro (`bg-primary/90`) com
+   texto claro, sem voltar ao `bg-accent`.
+4. **Troca de estado.** Marcar e desmarcar um dia em velocidade reduzida (DevTools, animações a 10%): ver se o
+   texto some por um instante durante a troca (nit da `review-animations` acima).
+5. **Texto da janela.** Com a agenda ligada, a linha "Próximo ciclo" termina em "Pode começar até 3 horas depois
+   do horário."
+
+## Lacunas de teste
+
+Vereditos sobre as lacunas que o `/test` deixou:
+
+- `saveCycleSchedule` e `disableCycleSchedule` sem teste de emulador: **continua aberta**. O retrabalho não tocou
+  esse caminho.
+- Janela de 3 h com o cron da Vercel: **fora de escopo** (só em produção, segue em `docs/PRE-PRODUCTION.md`).
+
+Lacuna nova:
+
+- Nenhum teste liga o texto `late` à constante. Um teste no `@repo/internationalization` ou no
+  `boardCycleScheduleForm.test` que confira o número de horas da copy contra
+  `CYCLE_SCHEDULE_CATCH_UP_MS / 3_600_000` impediria a divergência de voltar.
+
+## Decisões em aberto
+
+Nenhuma. Decisões técnicas desta etapa:
+
+- Não mexer na transição do `Toggle` no design system: o efeito é curto, pré-existente e atinge todos os toggles.
+- Não trocar o "3 horas" por um placeholder: a lacuna de teste cobre a divergência com menos mudança.
+
+## Gates
+
+| Gate | Resultado |
+|------|-----------|
+| `pnpm --filter app typecheck` | sem erro |
+| `pnpm check` | 1519 arquivos, sem erro |
+| `pnpm --filter api test apiErrorCodes` | 2 passam |
+
+Suítes Vitest não rodadas nesta etapa. O handoff do retrabalho registra `boardCycleScheduleForm.test` com 13
+testes passando.
+
+## Plano de commits
+
+1. `docs(features): cycle-schedule review rework`
+   - `docs/features/cycle-schedule/review/review.md`
+   - `docs/features/cycle-schedule/STATE.md`
+
+Commits realizados:
+
+- `docs(features): cycle-schedule review rework`, o próprio commit desta revisão, com este arquivo e o `STATE.md`. Sem commit de código: a revisão não aplicou correção. Enviado ao remoto na branch `feat/cycle-schedule` pelo modo board.
