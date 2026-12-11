@@ -227,13 +227,15 @@ export function CardBranchChanges({
     return (
         <Card className="gap-4 p-4">
             <Collapsible className="flex flex-col gap-4">
-                <CollapsibleTrigger className="group flex min-h-6 w-full items-center justify-between gap-2 rounded-sm text-left font-semibold text-sm tracking-tight focus-visible:outline-2 focus-visible:outline-ring [&[data-state=open]>svg]:rotate-180">
-                    {copy.title}
-                    <ChevronDownIcon
-                        aria-hidden
-                        className="size-4 transition-transform duration-150 ease-(--ease-out)"
-                    />
-                </CollapsibleTrigger>
+                <h2>
+                    <CollapsibleTrigger className="group flex min-h-6 w-full items-center justify-between gap-2 rounded-sm text-left font-semibold text-sm tracking-tight focus-visible:outline-2 focus-visible:outline-ring [&[data-state=open]>svg]:rotate-180">
+                        {copy.title}
+                        <ChevronDownIcon
+                            aria-hidden
+                            className="size-4 transition-transform duration-150 ease-(--ease-out)"
+                        />
+                    </CollapsibleTrigger>
+                </h2>
                 <CollapsibleContent>
                     <BranchChangesContent
                         boardId={board.id}
