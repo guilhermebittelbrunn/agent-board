@@ -41,6 +41,7 @@ const card = (overrides: Partial<CardRecord> = {}): CardRecord => ({
         status: "approved",
         ref: null,
         dependsOn: [],
+        contendsOn: [],
     },
     ready: true,
     orphan: false,

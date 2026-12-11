@@ -996,6 +996,18 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
 - **Placar do `/test`:** app 1810, api 2380, `test:emulator` 202, kanban-contract 767, i18n 33; `pnpm test` na raiz
   14/14. Achado de layout (selo transbordava o painel Atividade em 1440 px) corrigido depois da medição.
 - **🔒:** 403 de `viewer` ao vivo (coberto por teste de rota) e runner real com `--model` e `--effort`.
+### `stage-result-badge` — 2026-12-11
+
+- **Como:** pipeline em modo board na branch `feat/stage-result-badge`; arquivada com `git mv` em
+  [`docs/features/stage-result-badge/spec.md`](../../docs/features/stage-result-badge/spec.md). PR ainda não aberta.
+- **Corte, 7 de 7, conferido no código e no `/test`:** `result` opcional (`label` até 40, `tone` em 4 valores) no
+  `complete_stage` (`packages/kanban-contract/src/stageResult.ts`, `agentContract.ts`); último resultado por etapa
+  em `stageResults`, gravado na transação do `finishOnCard`; selo do mais recente no quadro, inclusive em Concluído e
+  Descartados; coluna de resultado na Lista, ordenada por `tone`; bloco por etapa no detalhe; kit 7.
+- **Placar do `/test`:** app 1824, api 2379, `test:emulator` 203, kanban-contract 766, i18n 33; `pnpm test` na raiz
+  14/14; contraste AA medido em claro e escuro.
+- **🔒 sem medição:** papel `viewer`, `caution` no quadro, modal e Rascunhos, aviso de kit 6 na Configuração.
+- **Deriva:** nenhuma. Desvio de layout médio: o selo não alinha em coluna exata na Lista em desktop.
 
 ### `cycle-schedule` — 2026-12-10
 

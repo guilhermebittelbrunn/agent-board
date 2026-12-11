@@ -1,3 +1,4 @@
+import { STAGE_RESULT_LABEL_MAX } from "@repo/kanban-contract";
 import { Timestamp } from "firebase-admin/firestore";
 import { describe, expect, it } from "vitest";
 import {
@@ -8,6 +9,7 @@ import {
 } from "@/(shared)/mappers/card.mapper";
 
 const AT = "2026-11-26T10:00:00.000Z";
+const LONG_LABEL = 60;
 
 describe("cardMapper", () => {
     it("turns Firestore timestamps into ISO strings", () => {
@@ -60,6 +62,21 @@ describe("cardMapper", () => {
         expect(
             cardMapper.toDTO({ id: "b__x", boardId: "b", slug: "x" }).retries
         ).toBe(0);
+    });
+
+    it("reads contendsOn and falls back to an empty list when it is absent or malformed", () => {
+        const read = (spec: Record<string, unknown> | undefined) =>
+            cardMapper.toDTO({
+                id: "b__x",
+                boardId: "b",
+                slug: "x",
+                spec,
+            }).spec.contendsOn;
+
+        expect(read({ contendsOn: ["x.ts", false, ""] })).toEqual(["x.ts"]);
+        expect(read({ contendsOn: "x.ts" })).toEqual([]);
+        expect(read({ path: "specs/features/x.md" })).toEqual([]);
+        expect(read(undefined)).toEqual([]);
     });
 
     it("fills defaults for a document missing optional fields", () => {
@@ -374,6 +391,64 @@ describe("cardMapper", () => {
         const card = cardMapper.toDTO({ id: "b__x", movedByUserId: "p1" });
 
         expect(toCardDTO(card)).not.toHaveProperty("movedByUserId");
+    });
+});
+
+describe("cardMapper stage results", () => {
+    const stored = (label: unknown, tone: unknown, at: unknown) => ({
+        label,
+        tone,
+        at,
+    });
+    const read = (stageResults: unknown) =>
+        cardMapper.toDTO({ id: "b__x", stageResults }).stageResults;
+
+    it("turns the map into an array ordered by when each stage reported", () => {
+        expect(
+            read({
+                review: stored(
+                    "Aprovada",
+                    "positive",
+                    Timestamp.fromDate(new Date("2026-11-26T12:00:00.000Z"))
+                ),
+                "pr-check": stored("2 achados", "caution", AT),
+            })
+        ).toEqual([
+            {
+                stageKey: "pr-check",
+                label: "2 achados",
+                tone: "caution",
+                at: AT,
+            },
+            {
+                stageKey: "review",
+                label: "Aprovada",
+                tone: "positive",
+                at: "2026-11-26T12:00:00.000Z",
+            },
+        ]);
+    });
+
+    it("drops an entry with an unknown tone, an empty label or no date", () => {
+        expect(
+            read({
+                a: stored("Ok", "great", AT),
+                b: stored("   ", "neutral", AT),
+                c: stored("Ok", "neutral", null),
+                d: stored("Ok", "neutral", AT),
+            })
+        ).toMatchObject([{ stageKey: "d" }]);
+    });
+
+    it("cuts a stored label to 40 characters", () => {
+        expect(
+            read({ a: stored("x".repeat(LONG_LABEL), "neutral", AT) })?.[0]
+                ?.label
+        ).toBe("x".repeat(STAGE_RESULT_LABEL_MAX));
+    });
+
+    it("reads a document without the field as an empty list", () => {
+        expect(read(undefined)).toEqual([]);
     });
 });
 

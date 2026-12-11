@@ -46,6 +46,7 @@ export type BacklogSpec = {
     /** `""` when the frontmatter does not open. */
     status: string;
     dependsOn: string[];
+    contendsOn: string[];
     frontmatterError: SpecFrontmatterError | null;
 };
 
@@ -96,11 +97,12 @@ async function readSpecFile(
                 title: firstHeading(file.content) ?? slug,
                 status: "",
                 dependsOn: [],
+                contendsOn: [],
                 frontmatterError: parsed.error,
             },
         };
     }
-    const { id, title, status, dependsOn } = parsed.spec;
+    const { id, title, status, dependsOn, contendsOn } = parsed.spec;
     return {
         kind: "spec",
         spec: {
@@ -110,6 +112,7 @@ async function readSpecFile(
             title: title ?? firstHeading(file.content) ?? id,
             status,
             dependsOn,
+            contendsOn,
             frontmatterError: null,
         },
     };
@@ -214,6 +217,8 @@ const sameFields = (card: CardRecord, update: SyncedUpdate): boolean => {
         JSON.stringify(card.blockers) === JSON.stringify(fields.blockers) &&
         JSON.stringify(card.spec.dependsOn) ===
             JSON.stringify(fields.spec.dependsOn) &&
+        JSON.stringify(card.spec.contendsOn) ===
+            JSON.stringify(fields.spec.contendsOn) &&
         sameScalarFields(card, fields)
     );
 };
@@ -378,6 +383,7 @@ function syncedFields(
                 status: spec.status,
                 ref: null,
                 dependsOn: spec.dependsOn,
+                contendsOn: spec.contendsOn,
             },
             blockers,
             ready: isCardReady({

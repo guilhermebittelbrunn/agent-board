@@ -19,6 +19,7 @@ import {
     type StageExecutorChoice,
     type StageExecutorRefusal,
     type StageOutcome,
+    type StageResult,
     stageRunnersOf,
 } from "@repo/kanban-contract";
 import type { BoardDTO } from "@repo/sdk/src/types";
@@ -224,6 +225,8 @@ export async function completeRun(input: {
     /** The reset time the runner read from the CLI, with `endReason: "usage_limited"`. */
     usageResetAt?: string | null;
     checksReport?: ChecksReport;
+    /** The short result the stage reported; the card keeps the last one of each stage. */
+    stageResult?: StageResult;
     /** The trigger of the run being closed, which decides whether a checks report counts. */
     trigger?: string;
     /** A failure the board must not repeat on its own, whatever its reason. */
@@ -250,6 +253,7 @@ export async function completeRun(input: {
                 : { usageResetAt: new Date(usageResetAt) }),
         },
         summary: input.summary ?? null,
+        stageResult: input.stageResult ?? null,
         config: board.config,
         plan: (card, run, cycle) =>
             planCompletion({
@@ -1030,6 +1034,7 @@ export async function tick(
                 runId: run.id,
                 outcome: report.outcome,
                 endReason: "agent",
+                stageResult: report.result,
                 now,
             });
         }
