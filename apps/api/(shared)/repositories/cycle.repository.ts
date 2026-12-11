@@ -26,7 +26,7 @@ const BOARD_TABLE = "board";
 
 export type NewCycle = Pick<
     CycleRecord,
-    "boardId" | "options" | "executorPlan" | "items" | "startedBy"
+    "boardId" | "options" | "executorPlan" | "items" | "startedBy" | "origin"
 >;
 
 export type CreateCycleResult =

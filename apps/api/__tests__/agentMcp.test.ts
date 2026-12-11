@@ -161,6 +161,37 @@ describe("MCP, handshake era (2025-11-25 and earlier)", () => {
         });
     });
 
+    it("passes the detail of a refusal on to the agent", async () => {
+        const detail = {
+            path: "specs/features/c.md",
+            reason: "yaml_invalid",
+            line: 4,
+        };
+        callAgentToolMock.mockResolvedValueOnce({
+            ok: false,
+            code: "AGENT_SPEC_DRAFT_INVALID",
+            status: 422,
+            detail,
+        });
+
+        const refused = await legacy("tools/call", {
+            name: "complete_stage",
+            arguments: {},
+        });
+
+        expect(refused.body?.result).toEqual({
+            content: [
+                {
+                    type: "text",
+                    text: JSON.stringify({
+                        error: { code: "AGENT_SPEC_DRAFT_INVALID", detail },
+                    }),
+                },
+            ],
+            isError: true,
+        });
+    });
+
     it("answers ping and refuses an unknown method with -32601", async () => {
         expect((await legacy("ping")).body?.result).toEqual({});
         expect((await legacy("resources/list")).body?.error?.code).toBe(
