@@ -90,6 +90,8 @@ type ListCardRowProps = {
     onReorderCard: ReorderCard;
     onDiscard?: (card: CardDTO) => void;
     onReopen?: (card: CardDTO) => void;
+    /** Whether any card on the board has a result, so every row keeps the same slot for it. */
+    resultSlot: boolean;
 };
 
 function RowBadges({
@@ -167,6 +169,35 @@ function DiscardReason({
     );
 }
 
+/** A fixed-width slot on `md+`, so the badges line up from row to row; an empty one takes no room on mobile. */
+function RowResult({
+    card,
+    config,
+    boardsDictionary,
+}: {
+    card: CardDTO;
+    config: BoardConfig;
+    boardsDictionary: BoardsDictionary;
+}) {
+    const latest = latestStageResult(card);
+    return (
+        <div
+            className={cn(
+                "min-w-0 md:flex md:w-44 md:shrink-0",
+                latest ? "flex" : "hidden"
+            )}
+        >
+            {latest ? (
+                <StageResultBadge
+                    boardsDictionary={boardsDictionary}
+                    config={config}
+                    result={latest}
+                />
+            ) : null}
+        </div>
+    );
+}
+
 function ListCardRow({
     card,
     index,
@@ -183,10 +214,10 @@ function ListCardRow({
     onReorderCard,
     onDiscard,
     onReopen,
+    resultSlot,
 }: ListCardRowProps) {
     const { onDetailClick } = useOpenDetail();
     const isTasks = column.lane === "tasks";
-    const latest = latestStageResult(card);
     const { canMove, hasMenu } = cardMenuAccess(
         card,
         canPrioritize,
@@ -227,15 +258,13 @@ function ListCardRow({
                     {card.title}
                 </Link>
             </div>
-            <div className="flex min-w-0 md:w-44 md:shrink-0">
-                {latest ? (
-                    <StageResultBadge
-                        boardsDictionary={boardsDictionary}
-                        config={config}
-                        result={latest}
-                    />
-                ) : null}
-            </div>
+            {resultSlot ? (
+                <RowResult
+                    boardsDictionary={boardsDictionary}
+                    card={card}
+                    config={config}
+                />
+            ) : null}
             <div className="flex flex-wrap items-center gap-1">
                 <RowBadges
                     boardsDictionary={boardsDictionary}
@@ -289,6 +318,7 @@ type SectionBodyProps = {
     notReady: NotReadyActions;
     onDiscard?: (card: CardDTO) => void;
     onReopen?: (card: CardDTO) => void;
+    resultSlot: boolean;
 };
 
 function SectionBody({
@@ -307,6 +337,7 @@ function SectionBody({
     notReady,
     onDiscard,
     onReopen,
+    resultSlot,
 }: SectionBodyProps) {
     if (isNotReadyColumn(column)) {
         return (
@@ -350,6 +381,7 @@ function SectionBody({
                     onMoveCard={onMoveCard}
                     onReopen={onReopen}
                     onReorderCard={onReorderCard}
+                    resultSlot={resultSlot}
                     screenColumns={screenColumns}
                 />
             ))}
@@ -521,6 +553,7 @@ export function BoardListView({
                         onMoveCard={onMoveCard}
                         onReopen={onReopen}
                         onReorderCard={onReorderCard}
+                        resultSlot={hasResults}
                         screenColumns={screenColumns}
                     />
                 );
