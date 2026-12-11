@@ -5,7 +5,7 @@ task: -
 spec: stage-result-badge
 branch: feat/stage-result-badge
 epic: -
-updated: 2026-12-11 09:42
+updated: 2026-12-11 09:58
 ---
 
 # Pipeline: Resultado da etapa no card
@@ -14,7 +14,7 @@ updated: 2026-12-11 09:42
 |---------|---------|------------------|-----------------|------------------|
 | analyze | done    | 2026-12-11 08:42 | analyze/plan.md | `result` opcional (`label` até 40, `tone` em 4 valores) no `complete_stage`; mapa `stageResults` por etapa gravado na transação do `finishOnCard`; selo do mais recente no quadro (Concluído e Descartados inclusive), slot e ordem por `tone` na Lista, bloco por etapa no detalhe; kit 7 |
 | develop | done    | 2026-12-11 09:42 | develop/handoff.md | `result` no contrato, `stageResults` gravado na transação do `finishOnCard`, selo no quadro, ordem e slot na Lista, bloco no detalhe, kit 7; emulador não rodou (JDK 17) |
-| review  | pending | -                | -               | -                |
+| review  | done    | 2026-12-11 09:58 | review/review.md | Sem bloqueante; slot do selo na Lista passa a existir só em quadro com resultado; emulador e gravação real ficam para o `/test` |
 | test    | pending | -                | -               | -                |
 | observe | pending | -                | -               | - (opcional)     |
 
