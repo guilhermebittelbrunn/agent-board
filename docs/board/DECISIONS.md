@@ -65,9 +65,10 @@ uso for de equipe ou cobrado por API.
 
 Três detalhes pesam no desenho:
 
-- **Modelo e esforço.** No runner próprio, vêm da configuração da coluna ou da troca feita por quem disparou. Nas tarefas agendadas, o modelo é o
-  do cadastro da tarefa; a sessão principal roda num modelo barato e passa o modelo da etapa ao subagente,
-  como os comandos já fazem (`desenvolvedor` e `analista-qa` usam `sonnet`, `observador-tarefa` usa `haiku`).
+- **Modelo e esforço.** Vêm da configuração da coluna ou da troca feita por quem disparou aquela execução. No
+  runner próprio, valem para a sessão inteira. Nas tarefas agendadas, o modelo da sessão principal é o do
+  cadastro da tarefa (um modelo barato), e o modelo da execução chega só aos subagentes, como os comandos já
+  fazem (`desenvolvedor` e `analista-qa` usam `sonnet`, `observador-tarefa` usa `haiku`).
 - **Retorno ao board.** A sessão na nuvem só acessa domínios liberados. Cadastrar o board como connector MCP
   no claude.ai evita isso, porque o tráfego de connectors passa pelos servidores da Anthropic.
 - **Regra de login.** A documentação do Agent SDK proíbe oferecer login do claude.ai em produtos de terceiros
