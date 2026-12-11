@@ -29,6 +29,7 @@ export type CardSpecDTO = {
     status: string;
     ref: string | null;
     dependsOn: string[];
+    contendsOn: string[];
 };
 
 export type CardAttachmentDTO = {

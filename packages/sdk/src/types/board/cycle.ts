@@ -20,6 +20,8 @@ export type CycleItemDTO = {
     code: string | null;
     startedAt: string | null;
     endedAt: string | null;
+    /** Files the spec changes, as read when the cycle was created. */
+    contendsOn: string[];
 };
 
 export type CycleDTO = {
