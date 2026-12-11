@@ -1,0 +1,28 @@
+---
+slug: stage-result-badge
+title: Resultado da etapa no card
+task: -
+spec: stage-result-badge
+branch: feat/stage-result-badge
+epic: -
+updated: 2026-12-11 08:42
+---
+
+# Pipeline: Resultado da etapa no card
+
+| etapa   | status  | quando           | artefato        | resumo (1 linha) |
+|---------|---------|------------------|-----------------|------------------|
+| analyze | done    | 2026-12-11 08:42 | analyze/plan.md | `result` opcional (`label` até 40, `tone` em 4 valores) no `complete_stage`; mapa `stageResults` por etapa gravado na transação do `finishOnCard`; selo do mais recente no quadro (Concluído e Descartados inclusive), slot e ordem por `tone` na Lista, bloco por etapa no detalhe; kit 7 |
+| develop | pending | -                | -               | -                |
+| review  | pending | -                | -               | -                |
+| test    | pending | -                | -               | -                |
+| observe | pending | -                | -               | - (opcional)     |
+
+## Notas
+
+- Análise feita em modo board, sem perguntas. As 17 decisões estão na seção 11 do plano, com a regra usada e a
+  marca de produto.
+- Sem índice, regra do Firestore, variável de ambiente ou mudança de CSP. Card antigo é lido com
+  `stageResults: []`, sem migração.
+- `label` acima de 40 caracteres é recusado com 400 `VALIDATION_FAILED`, como todo texto do contrato dos agentes
+  (decisão D3).
