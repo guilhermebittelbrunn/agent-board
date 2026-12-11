@@ -1,7 +1,7 @@
 ---
 id: dispatch-model-override
 title: Escolher modelo e esforço ao disparar ou refazer uma etapa
-status: in-progress
+status: done
 value: médio
 effort: P
 audience: time
@@ -18,8 +18,8 @@ updated: 2026-12-11
 > **Resumo**
 > - **O quê:** no mesmo lugar em que se escolhe onde a etapa roda, dá para trocar o modelo (`opus`, `sonnet`, `haiku`) e o esforço só para aquela execução.
 > - **Por quê:** quando uma etapa falha ou volta com rework, a saída mais comum é tentar de novo com mais capacidade; hoje isso exige um commit no `board.yml` que vale para todos os cards.
-> - **Status:** `in-progress` · valor médio · esforço P · time
-> - **Próximo passo:** `/develop` (plano em `docs/features/dispatch-model-override/analyze/plan.md`)
+> - **Status:** `done` · valor médio · esforço P · time
+> - **Próximo passo:** nenhum; entregue na branch `feat/dispatch-model-override`
 
 ## Problema
 
@@ -72,3 +72,14 @@ Cada etapa tem modelo e esforço fixos no `.kanban/board.yml` (padrão `sonnet` 
 ## Perguntas em aberto
 
 - Quem pode trocar o modelo: qualquer papel que dispara ou só `admin`? — **recomendação:** qualquer papel que dispara, igual à escolha do executor. Nenhuma seção depende do contrário; se a escolha for "só `admin`", muda apenas o guard da API e a visibilidade dos campos no diálogo.
+
+## Entrega
+
+Branch `feat/dispatch-model-override`, PR ainda não aberta. Os quatro itens do corte foram conferidos no código e no `/test`:
+
+- Diálogo de disparo e de refazer com modelo e esforço numa seção recolhida, já preenchidos com os da etapa (`TriggerStageDialog.tsx`, `StageRunDialogs.tsx`).
+- A troca vale só para a run: `modelOverride` fica na run e no evento de ação, e a linha do tempo mostra um selo quando difere do padrão. Retry, `usage_limit` e retomada depois de resposta herdam a troca.
+- `POST .../runs` valida `model` e `effort` contra os enums de `@repo/kanban-contract` e exige o mesmo papel do disparo; não há `error.code` novo.
+- Ciclos e disparos automáticos seguem o padrão da etapa.
+
+Ficam 🔒 no `/test`: o 403 de `viewer` ao vivo (só teste de rota) e o runner real com `--model` e `--effort`.
