@@ -7,6 +7,7 @@ import type {
     CardPendingAsk,
     CardPullRequest,
     CardReopenTarget,
+    CardStageResult,
     CardState,
     PullRequestChecksSummary,
     PullRequestReviewState,
@@ -14,6 +15,8 @@ import type {
 import type { BacklogSuspectDTO } from "./backlogAudit";
 import type { BoardDispatchPauseDTO } from "./board";
 import type { CardActiveRunDTO, CardLastRunDTO, RunDTO } from "./run";
+
+export type CardStageResultDTO = CardStageResult;
 
 export type {
     AttachmentType,
@@ -124,6 +127,8 @@ export type CardDTO = {
     /** What the active run is doing; absent or `null` without one, or on a card written before it existed. */
     activeRun?: CardActiveRunDTO | null;
     lastRun: CardLastRunDTO | null;
+    /** The last result each stage reported, oldest first; absent on a card written before results existed. */
+    stageResults?: CardStageResultDTO[];
     pullRequest: CardPullRequestDTO | null;
     pullRequestError: CardPullRequestErrorDTO | null;
     /** Last time the pull request was checked on GitHub and the card showed it; `null` before the first. */

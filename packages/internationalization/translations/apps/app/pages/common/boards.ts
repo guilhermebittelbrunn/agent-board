@@ -408,8 +408,17 @@ export const commonBoardsPageTranslations = {
                 label: "Modo de exibição do quadro",
                 kanban: "Kanban",
                 list: "Lista",
+                sort: {
+                    label: "Ordem da lista",
+                    board: "Ordem do quadro",
+                    result: "Resultado",
+                },
             },
             card: {
+                result: {
+                    stagePrefix: "Resultado de {stage}:",
+                    title: "{stage}: {label}",
+                },
                 actions: "Ações de {title}",
                 position: "Posição {position}",
                 moveTo: "Mover para {column}",
@@ -1085,6 +1094,9 @@ export const commonBoardsPageTranslations = {
             },
         },
         cardDetail: {
+            stageResults: {
+                title: "Resultados",
+            },
             nextStep: {
                 title: "O que acontece agora",
                 running:
