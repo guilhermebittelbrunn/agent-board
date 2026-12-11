@@ -1,4 +1,4 @@
-import type { CardEventAuthor } from "@repo/kanban-contract";
+import type { CardEventAuthor, RunPerson } from "@repo/kanban-contract";
 import type { CardEventDTO } from "@repo/sdk/src/types";
 import { planAnswer } from "@/(shared)/lib/card-events";
 import type { CardRecord } from "@/(shared)/mappers/card.mapper";
@@ -11,6 +11,7 @@ import type {
     AnswerQuestionsCommand,
     AnswerQuestionsResult,
     AppendAgentEventResult,
+    SetInfraPendingDoneResult,
 } from "@/(shared)/repositories/card-event.repository";
 import type { FakeCardRepository } from "./fakeCardRepository";
 
@@ -117,6 +118,58 @@ export function createFakeCardEventRepository(cards: FakeCardRepository) {
             findInCard(cardId: string, eventId: string) {
                 const event = read(eventId);
                 return Promise.resolve(event?.cardId === cardId ? event : null);
+            },
+            appendPersonAction(write: CardEventWrite) {
+                return Promise.resolve(read(insert(write)));
+            },
+            setInfraPendingDone(input: {
+                cardId: string;
+                eventId: string;
+                index: number;
+                done: boolean;
+                by: RunPerson;
+                at: Date;
+            }): Promise<SetInfraPendingDoneResult> {
+                const event = read(input.eventId);
+                if (
+                    event?.type !== "report" ||
+                    event.cardId !== input.cardId ||
+                    input.index >= event.infraPending.length
+                ) {
+                    return Promise.resolve({
+                        ok: false,
+                        code: "CARD_INFRA_PENDING_NOT_FOUND",
+                    });
+                }
+                const text = event.infraPending[input.index] ?? "";
+                const key = String(input.index);
+                const stored = (documents.get(input.eventId)
+                    ?.infraPendingDone ?? {}) as Record<string, unknown>;
+                if ((stored[key] !== undefined) === input.done) {
+                    return Promise.resolve({
+                        ok: true,
+                        changed: false,
+                        event,
+                        text,
+                    });
+                }
+                const { [key]: _removed, ...rest } = stored;
+                documents.set(input.eventId, {
+                    ...documents.get(input.eventId),
+                    infraPendingDone: input.done
+                        ? { ...stored, [key]: { by: input.by, at: input.at } }
+                        : rest,
+                });
+                const updated = read(input.eventId);
+                if (updated === null) {
+                    throw new Error("stored event was not readable");
+                }
+                return Promise.resolve({
+                    ok: true,
+                    changed: true,
+                    event: updated,
+                    text,
+                });
             },
             appendComment(
                 card: CardRecord,

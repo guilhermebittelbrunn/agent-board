@@ -6,6 +6,7 @@ import type {
     CardEventAuthor,
     CardLane,
     CardReopenTarget,
+    MarkInfraPendingInput,
     Question,
     RequestedExecutor,
     ResolvedAnswer,
@@ -64,6 +65,8 @@ export type CardArtifactContentQuery = { path?: string };
 
 export type CardArtifactDTO = CardFileArtifactDTO | CardImageArtifactDTO;
 
+export type InfraPendingDoneDTO = { byLogin: string; at: string };
+
 export type CardEventDTO =
     | (CardEventBase & { type: "update"; markdown: string })
     | (CardEventBase & {
@@ -88,6 +91,8 @@ export type CardEventDTO =
           decisions: StageDecision[];
           /** Infrastructure work the agent noted outside the code. */
           infraPending: string[];
+          /** Who marked each infrastructure item as done, by its index; an absent index is open. */
+          infraPendingDone: Record<number, InfraPendingDoneDTO>;
           /** A person's review of each decision, by its index. */
           decisionReviews: Record<number, CycleDecisionReviewDTO>;
       })
@@ -103,6 +108,8 @@ export type CardEventDTO =
           requestedExecutor: Exclude<RequestedExecutor, "auto"> | null;
           /** The model and effort the person picked when they differ from the stage; `null` otherwise. */
           modelOverride: RunModelChoice | null;
+          /** The infrastructure item a mark or reopen refers to; `null` on other actions. */
+          infraPendingText: string | null;
       })
     | (CardEventBase & {
           type: "discarded";
@@ -114,6 +121,8 @@ export type CardEventDTO =
 
 /** An event as the person reading the timeline sees it: `isOwn` marks their own comments. */
 export type CardEventViewDTO = CardEventDTO & { isOwn: boolean };
+
+export type MarkInfraPendingRequest = MarkInfraPendingInput;
 
 export type CardCommentRequest = { markdown: string };
 

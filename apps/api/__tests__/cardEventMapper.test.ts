@@ -1,4 +1,4 @@
-import { MAX_STAGE_DECISIONS } from "@repo/kanban-contract";
+import { MAX_INFRA_PENDING, MAX_STAGE_DECISIONS } from "@repo/kanban-contract";
 import { Timestamp } from "firebase-admin/firestore";
 import { describe, expect, it } from "vitest";
 import { cardIdFor, cardMapper } from "@/(shared)/mappers/card.mapper";
@@ -45,6 +45,7 @@ describe("cardEventMapper", () => {
             outcome: "success",
             decisions: [],
             infraPending: [],
+            infraPendingDone: {},
             decisionReviews: {},
             runId: null,
             createdAt: AT,
@@ -97,6 +98,60 @@ describe("cardEventMapper", () => {
         expect(
             Object.keys((event as { decisionReviews: object }).decisionReviews)
         ).toEqual(["0"]);
+    });
+
+    it("reads the infra pending marks and drops the invalid ones", () => {
+        const done = { by: { userId: "u1", login: "octo" }, at: stamp };
+        const event = cardEventMapper.toDTO({
+            ...row({
+                ...base,
+                type: "report",
+                author: { kind: "agent", name: "planejador-tarefa" },
+                markdown: "### Analyze",
+                outcome: "success",
+                infraPending: ["A", "B"],
+            }),
+            infraPendingDone: {
+                "0": done,
+                "1": { by: { userId: "u1", login: "octo" } },
+                "2": { at: stamp },
+                [String(MAX_INFRA_PENDING)]: done,
+            },
+        });
+
+        expect(event).toMatchObject({
+            infraPendingDone: { 0: { byLogin: "octo", at: AT } },
+        });
+        expect(
+            Object.keys(
+                (event as { infraPendingDone: object }).infraPendingDone
+            )
+        ).toEqual(["0"]);
+    });
+
+    it("reads the item an action refers to", () => {
+        const withText = cardEventMapper.toDTO(
+            row({
+                ...base,
+                type: "action",
+                author: { kind: "person", userId: "u1", login: "octo" },
+                action: "infra_pending_done",
+                infraPending: ["Create the variable."],
+            })
+        );
+        const without = cardEventMapper.toDTO(
+            row({
+                ...base,
+                type: "action",
+                author: { kind: "person", userId: "u1", login: "octo" },
+                action: "move",
+            })
+        );
+
+        expect(withText).toMatchObject({
+            infraPendingText: "Create the variable.",
+        });
+        expect(without).toMatchObject({ infraPendingText: null });
     });
 
     it("reads a comment's edit time and its author", () => {

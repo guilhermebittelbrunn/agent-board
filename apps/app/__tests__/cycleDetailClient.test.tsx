@@ -65,6 +65,14 @@ vi.mock(
     })
 );
 vi.mock(
+    "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(hooks)/useBoardCardCrud",
+    () => ({
+        useBoardCardCrud: () => ({
+            markInfraPendingMutation: { isPending: false, mutate: vi.fn() },
+        }),
+    })
+);
+vi.mock(
     "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(hooks)/useBoardCycleCrud",
     () => ({
         useBoardCycleCrud: () => ({
@@ -602,6 +610,8 @@ describe("tela do ciclo", () => {
                     stageKey: "develop",
                     text: "Definir **FIREBASE_KEY** no ambiente.",
                     at: "2026-11-27T10:05:00.000Z",
+                    index: 0,
+                    done: null,
                 },
             ],
         };

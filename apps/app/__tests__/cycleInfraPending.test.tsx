@@ -1,6 +1,6 @@
 import type { CycleInfraPendingDTO } from "@repo/sdk/src/types";
-import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { RUN_CONFIG } from "./runCardFixtures";
 
 const { globalTranslations } = await import(
@@ -15,6 +15,8 @@ const boardsDictionary = globalTranslations["pt-br"].apps.app.pages.common
 const copy =
     globalTranslations["pt-br"].apps.app.pages.common.boards.cycles.detail
         .infra;
+
+const DONE_BY = /Feita por octo em/;
 
 const cycle = {
     items: [
@@ -32,16 +34,22 @@ const entry = (
     stageKey: "develop",
     text: "Criar o bucket",
     at: "2026-11-27T22:00:00.000Z",
+    index: 0,
+    done: null,
     ...overrides,
 });
 
-const renderList = (infraPending: CycleInfraPendingDTO[]) =>
+const renderList = (
+    infraPending: CycleInfraPendingDTO[],
+    onToggle?: (item: CycleInfraPendingDTO) => void
+) =>
     render(
         <CycleInfraPending
             boardsDictionary={boardsDictionary}
             config={RUN_CONFIG}
             cycle={cycle}
             infraPending={infraPending}
+            onToggle={onToggle}
         />
     );
 
@@ -77,5 +85,26 @@ describe("CycleInfraPending", () => {
         expect(
             screen.getByText("<b>negrito</b> [link](http://x)")
         ).toBeTruthy();
+    });
+
+    it("shows who marked an item as done and offers the toggle only with a handler", () => {
+        const done = entry({
+            done: { byLogin: "octo", at: "2026-11-28T10:00:00.000Z" },
+        });
+        const { unmount } = renderList([done]);
+
+        expect(screen.getByText(DONE_BY)).toBeTruthy();
+        expect(screen.queryByRole("button")).toBeNull();
+        unmount();
+
+        const onToggle = vi.fn();
+        renderList([done, entry({ index: 1, text: "Outra" })], onToggle);
+        fireEvent.click(screen.getByRole("button", { name: "Reabrir" }));
+        fireEvent.click(
+            screen.getByRole("button", { name: "Marcar como feita" })
+        );
+
+        expect(onToggle).toHaveBeenCalledTimes(2);
+        expect(onToggle.mock.calls[0]?.[0]).toBe(done);
     });
 });

@@ -10,6 +10,7 @@ import type {
     StageDecision,
 } from "@repo/kanban-contract";
 import type { CardDTO } from "./card";
+import type { InfraPendingDoneDTO } from "./cardEvent";
 
 export type CycleOptionsDTO = CycleOptions;
 
@@ -74,6 +75,8 @@ export type CycleInfraPendingDTO = {
     stageKey: string | null;
     text: string;
     at: string;
+    index: number;
+    done: InfraPendingDoneDTO | null;
 };
 
 export type CycleActivityDTO = {

@@ -29,6 +29,7 @@ const actionEvent = (
     action,
     requestedExecutor,
     modelOverride,
+    infraPendingText: null,
     createdAt: "2026-12-02T15:40:00.000Z",
     updatedAt: "2026-12-02T15:40:00.000Z",
     isOwn: false,
@@ -63,9 +64,21 @@ const EXPECTED: Record<CardAction, string> = {
     stop: "joao-pm parou a etapa",
     approve_spec: "joao-pm aprovou a tarefa",
     discard_spec: "joao-pm descartou a tarefa",
+    infra_pending_done:
+        "joao-pm marcou uma pendência de infraestrutura como feita",
+    infra_pending_reopened: "joao-pm reabriu uma pendência de infraestrutura",
 };
 
 describe("CardEventItem action events", () => {
+    it("shows the infrastructure item an action refers to", () => {
+        renderEvent({
+            ...actionEvent("infra_pending_done", "tasks"),
+            infraPendingText: "Criar a variável.",
+        } as CardEventViewDTO);
+
+        expect(screen.getByText("Criar a variável.")).toBeTruthy();
+    });
+
     it.each(CARD_ACTIONS)("reads %s with the author's login", (action) => {
         renderEvent(actionEvent(action, "tasks"));
 

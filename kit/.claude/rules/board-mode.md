@@ -59,9 +59,6 @@ ninguém vai responder antes de o ciclo terminar:
   `repo_pattern` ou `least_impact`). Cada decisão tem até 500 caracteres; são no máximo 20 por etapa.
 - O que no modo board normal viraria pergunta (produto, escopo, nome visível) vai com `product: true`: o
   board mostra essas decisões em "Para revisar".
-- Pendência de infraestrutura (variável de ambiente, credencial, bucket, regra a publicar) vai também em
-  `complete_stage.infraPending`, uma por item, até 10 de até 300 caracteres; o board lista por spec na tela do
-  ciclo.
 - Uma resposta em `get_card.answers` cujo `questionEventId` aponta para um relatório é a revisão de uma decisão
   tomada num ciclo: siga a nova resposta no lugar da decisão original.
 - `needs_input` só quando a etapa não tem como seguir nem com a recomendação. A spec sai do ciclo e espera
@@ -122,6 +119,11 @@ ninguém vai responder antes de o ciclo terminar:
   `AGENT_ARTIFACT_LIMIT_REACHED`): reduza o print ou fique com os que importam, sem encerrar a etapa por
   isso. Sem o comando (`--board local`), pule o envio e diga isso na Verificação. Nada de e-mail, nome
   ou foto de pessoa real no print. Ele ilustra o relatório; a evidência continua sendo o texto.
+- Trabalho fora do código que a etapa encontrou (variável de ambiente, credencial, bucket, índice, regra a
+  publicar, permissão do GitHub App) vai em `complete_stage.infraPending`, em qualquer etapa, dentro ou fora
+  de um ciclo: uma por item, até 10 de até 300 caracteres. O board mostra no relatório, no painel da PR e na
+  confirmação do merge, e a pessoa marca cada uma como feita. Repita na seção **Pendências** do `summary` só
+  o que não for de infraestrutura.
 - Termine **sempre** com `mcp__kanban__complete_stage`:
   - `success` — a etapa cumpriu o critério de saída;
   - `needs_input` — há perguntas (seção 2);

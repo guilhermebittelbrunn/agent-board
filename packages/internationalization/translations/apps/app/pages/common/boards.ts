@@ -1101,6 +1101,14 @@ export const commonBoardsPageTranslations = {
             },
         },
         cardDetail: {
+            infraPending: {
+                title: "Pendências de infraestrutura",
+                markDone: "Marcar como feita",
+                reopen: "Reabrir",
+                doneBy: "Feita por {login} em {when}",
+                markedToast: "Pendência marcada como feita.",
+                reopenedToast: "Pendência reaberta.",
+            },
             stageResults: {
                 title: "Resultados",
             },
@@ -1249,6 +1257,9 @@ export const commonBoardsPageTranslations = {
                         "O GitHub faz o {method} de {head} em {base}. O card vai para Concluído.",
                     descriptionDiscard:
                         "O GitHub faz o {method} de {head} em {base}. O card vai para Descartados.",
+                    openInfraPending: "Pendências abertas ({count})",
+                    openInfraPendingNote:
+                        "O merge segue liberado. Confira se cada uma já foi feita no ambiente de destino.",
                     confirm: "Fazer merge",
                     cancel: "Cancelar",
                     method: {
@@ -1450,6 +1461,10 @@ export const commonBoardsPageTranslations = {
                     stop: "{login} parou a etapa",
                     approve_spec: "{login} aprovou a tarefa",
                     discard_spec: "{login} descartou a tarefa",
+                    infra_pending_done:
+                        "{login} marcou uma pendência de infraestrutura como feita",
+                    infra_pending_reopened:
+                        "{login} reabriu uma pendência de infraestrutura",
                 },
                 outcomes: {
                     success: "Concluída",

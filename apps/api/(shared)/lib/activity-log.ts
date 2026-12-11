@@ -31,8 +31,9 @@ export async function recordCardAction(
     card: Pick<CardRecord, "id" | "boardId" | "lane" | "stageKey">,
     action: CardAction,
     detail?: {
-        requestedExecutor: RequestedExecutor;
-        modelOverride: RunModelChoice | null;
+        requestedExecutor?: RequestedExecutor;
+        modelOverride?: RunModelChoice | null;
+        infraPendingText?: string;
     }
 ): Promise<void> {
     try {
@@ -49,6 +50,9 @@ export async function recordCardAction(
                     ? null
                     : (detail?.requestedExecutor ?? null),
             modelOverride: detail?.modelOverride ?? null,
+            ...(detail?.infraPendingText
+                ? { infraPending: [detail.infraPendingText] }
+                : {}),
         });
     } catch (error) {
         // Only the error name: a Firestore message echoes document paths and payloads.

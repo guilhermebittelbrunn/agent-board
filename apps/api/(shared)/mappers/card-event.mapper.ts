@@ -28,6 +28,7 @@ import type {
     CardEventDTO,
     CardEventViewDTO,
     CycleDecisionReviewDTO,
+    InfraPendingDoneDTO,
 } from "@repo/sdk/src/types";
 import type { AllOptional } from "@repo/shared/utils";
 import { normalizeFirestoreInstant } from "@repo/shared/utils";
@@ -53,6 +54,9 @@ export type DecisionReviewDocument = {
     applyCode: string | null;
 };
 
+/** Who marked one infrastructure item of a report as done, kept on the report itself. */
+export type InfraPendingDoneDocument = { by: RunPerson; at: Date };
+
 /**
  * What a card event stores. Every field exists on every document, `null` where the type
  * does not use it, so a query never has to tell a missing field from an empty one.
@@ -73,6 +77,7 @@ export type CardEventDocument = {
     outcome: StageOutcome | null;
     decisions: StageDecision[] | null;
     infraPending: string[] | null;
+    infraPendingDone: Record<string, InfraPendingDoneDocument> | null;
     decisionReviews: Record<string, DecisionReviewDocument> | null;
     runId: string | null;
     /** Copied from the run, so a cycle reads its activity in one query. */
@@ -146,6 +151,7 @@ export function cardEventDocument(write: CardEventWrite): CardEventDocument {
         outcome: write.outcome ?? null,
         decisions: write.decisions ?? null,
         infraPending: write.infraPending ?? null,
+        infraPendingDone: null,
         decisionReviews: null,
         runId: write.runId ?? null,
         cycleId: write.cycleId ?? null,
@@ -241,6 +247,31 @@ function asDecisionReviews(
         }
     }
     return reviews;
+}
+
+/** Marks are keyed by the item's position; a key past the contract's item limit or without a person and a time is dropped. */
+function asInfraPendingDone(
+    value: unknown
+): Record<number, InfraPendingDoneDTO> {
+    const marks: Record<number, InfraPendingDoneDTO> = {};
+    for (const [key, item] of Object.entries(asRecord(value))) {
+        const index = Number(key);
+        const mark = asRecord(item);
+        const by = toRunPerson(mark.by);
+        if (
+            by !== null &&
+            mark.at != null &&
+            Number.isInteger(index) &&
+            index >= 0 &&
+            index < MAX_INFRA_PENDING
+        ) {
+            marks[index] = {
+                byLogin: by.login,
+                at: normalizeFirestoreInstant(mark.at),
+            };
+        }
+    }
+    return marks;
 }
 
 function toArtifact(value: unknown): CardArtifactDTO {
@@ -352,6 +383,7 @@ class CardEventMapper extends Mapper<CardEventFirestoreRow, CardEventDTO> {
                     outcome: asOutcome(row.outcome),
                     decisions: asDecisions(row.decisions),
                     infraPending: asInfraPending(row.infraPending),
+                    infraPendingDone: asInfraPendingDone(row.infraPendingDone),
                     decisionReviews: asDecisionReviews(row.decisionReviews),
                 };
             case "comment":
@@ -373,6 +405,8 @@ class CardEventMapper extends Mapper<CardEventFirestoreRow, CardEventDTO> {
                         row.requestedExecutor
                     ),
                     modelOverride: modelChoiceOrNull(row.modelOverride),
+                    infraPendingText:
+                        asInfraPending(row.infraPending)[0] ?? null,
                 };
             case "discarded":
             case "reopened":

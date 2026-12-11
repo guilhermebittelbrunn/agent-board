@@ -25,6 +25,8 @@ import { ArtifactPreviewContext } from "./artifactPreviewContext";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import { ReadOnlyQuestion } from "./CardQuestions";
 import { githubFileUrl } from "./githubFileUrl";
+import { InfraPendingList } from "./InfraPendingList";
+import { infraPendingOf } from "./infraPendingOf";
 import { type SpecLinkBase, SpecMarkdown } from "./SpecMarkdown";
 import { shortSha } from "./shortSha";
 
@@ -250,6 +252,39 @@ function CommentEditor({
     );
 }
 
+function ActionEventBody({
+    event,
+    timelineCopy,
+    boardsDictionary,
+}: {
+    event: Extract<CardEventViewDTO, { type: "action" }>;
+    timelineCopy: TimelineCopy;
+    boardsDictionary: BoardsDictionary;
+}): ReactNode {
+    return (
+        <>
+            {event.modelOverride === null ? null : (
+                <Badge
+                    className="h-auto w-fit max-w-full whitespace-normal"
+                    variant="outline"
+                >
+                    {fillMessage(timelineCopy.modelOverride, {
+                        model: event.modelOverride.model,
+                        effort: boardsDictionary.effort[
+                            event.modelOverride.effort
+                        ],
+                    })}
+                </Badge>
+            )}
+            {event.infraPendingText === null ? null : (
+                <p className="max-w-[70ch] whitespace-pre-wrap break-words text-muted-foreground text-sm">
+                    {event.infraPendingText}
+                </p>
+            )}
+        </>
+    );
+}
+
 function EventBody({
     event,
     links,
@@ -262,18 +297,12 @@ function EventBody({
 
     switch (event.type) {
         case "action":
-            return event.modelOverride === null ? null : (
-                <Badge
-                    className="h-auto w-fit max-w-full whitespace-normal"
-                    variant="outline"
-                >
-                    {fillMessage(timelineCopy.modelOverride, {
-                        model: event.modelOverride.model,
-                        effort: boardsDictionary.effort[
-                            event.modelOverride.effort
-                        ],
-                    })}
-                </Badge>
+            return (
+                <ActionEventBody
+                    boardsDictionary={boardsDictionary}
+                    event={event}
+                    timelineCopy={timelineCopy}
+                />
             );
         case "reopened":
             return null;
@@ -298,6 +327,17 @@ function EventBody({
                         {timelineCopy.outcomes[event.outcome]}
                     </Badge>
                     <SpecMarkdown content={event.markdown} links={links} />
+                    {event.infraPending.length > 0 ? (
+                        <div className="flex flex-col gap-2 border-t pt-3">
+                            <h3 className="font-medium text-sm">
+                                {detailCopy.infraPending.title}
+                            </h3>
+                            <InfraPendingList
+                                boardsDictionary={boardsDictionary}
+                                items={infraPendingOf([event])}
+                            />
+                        </div>
+                    ) : null}
                 </div>
             );
         case "question":

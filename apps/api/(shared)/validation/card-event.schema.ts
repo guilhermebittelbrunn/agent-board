@@ -3,6 +3,8 @@ import {
     answerQuestionsInputSchema,
     type CardCommentInput,
     cardCommentInputSchema,
+    type MarkInfraPendingInput,
+    markInfraPendingInputSchema,
 } from "@repo/kanban-contract";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 
@@ -27,6 +29,15 @@ export function parseAnswerQuestions(
     body: unknown
 ): Parsed<AnswerQuestionsInput> {
     const parsed = answerQuestionsInputSchema.safeParse(body);
+    return parsed.success
+        ? { ok: true, value: parsed.data }
+        : validationFailed();
+}
+
+export function parseMarkInfraPending(
+    body: unknown
+): Parsed<MarkInfraPendingInput> {
+    const parsed = markInfraPendingInputSchema.safeParse(body);
     return parsed.success
         ? { ok: true, value: parsed.data }
         : validationFailed();
