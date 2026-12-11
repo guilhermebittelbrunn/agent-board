@@ -1142,6 +1142,29 @@ export const commonBoardsPageTranslations = {
             },
             doneBySync:
                 "A tarefa já estava entregue no repositório quando o backlog foi sincronizado. Nenhuma etapa rodou no board.",
+            changes: {
+                title: "Mudanças",
+                summary: "{files} arquivos · em {sha}",
+                summaryOne: "1 arquivo · em {sha}",
+                linesLabel:
+                    "{additions} linhas adicionadas, {deletions} removidas",
+                openOnGithub: "Ver no GitHub",
+                empty: "Nenhuma mudança em relação a {base}.",
+                missing:
+                    "A branch ainda não está no GitHub. Ela aparece aqui depois do primeiro push.",
+                truncatedExact:
+                    "Mostrando {shown} de {total} arquivos. Veja a lista completa no GitHub.",
+                truncatedPartial:
+                    "A branch mudou mais de {shown} arquivos. A lista e os totais contam só os {shown} primeiros; veja tudo no GitHub.",
+                retry: "Tentar de novo",
+                renamedFrom: "{from} → {to}",
+                statuses: {
+                    added: "Novo",
+                    modified: "Alterado",
+                    removed: "Removido",
+                    renamed: "Renomeado",
+                },
+            },
             pullRequest: {
                 title: "Pull request",
                 openOnGithub: "Abrir PR no GitHub",

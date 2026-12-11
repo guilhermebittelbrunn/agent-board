@@ -5,6 +5,7 @@ import { z } from "zod";
 import type { GithubAppCredentials } from "./github-app-config";
 import { createAppJwt } from "./github-app-jwt";
 import type {
+    GithubChangedFile,
     GithubClient,
     GithubFile,
     GithubPullRequest,
@@ -28,6 +29,7 @@ const MS_PER_SECOND = 1000;
 // GitHub serves at most 100 items per page.
 const PAGE_SIZE = 100;
 const MAX_PAGES = 10;
+const MAX_PULL_REQUEST_FILE_PAGES = 3;
 const NEXT_PAGE_LINK = /<([^>]+)>;\s*rel="next"/;
 
 const installationsSchema = z.array(z.object({ id: z.number().int() }));
@@ -97,6 +99,26 @@ const pullRequestSchema = z.object({
 
 const compareSchema = z.object({ behind_by: z.number().int() });
 
+const changedFileSchema = z.object({
+    filename: z.string(),
+    previous_filename: z.string().optional(),
+    status: z.string(),
+    additions: z.number().int().nonnegative(),
+    deletions: z.number().int().nonnegative(),
+});
+
+const compareChangesSchema = z.object({
+    merge_base_commit: z.object({ sha: z.string() }),
+    commits: z.array(z.object({ sha: z.string() })),
+    files: z.array(changedFileSchema).optional(),
+});
+
+const pullRequestStatsSchema = z.object({
+    additions: z.number().int(),
+    deletions: z.number().int(),
+    changed_files: z.number().int(),
+});
+
 const checkSuitesSchema = z.object({
     check_suites: z.array(
         z.object({
@@ -155,6 +177,16 @@ const toPullRequest = (
     closedByLogin: body.merged_by?.login ?? null,
     mergeable: body.mergeable ?? null,
     mergeableState: body.mergeable_state ?? null,
+});
+
+const toChangedFile = (
+    file: z.infer<typeof changedFileSchema>
+): GithubChangedFile => ({
+    filename: file.filename,
+    previousFilename: file.previous_filename ?? null,
+    status: file.status,
+    additions: file.additions,
+    deletions: file.deletions,
 });
 
 type Auth = { scheme: "Bearer" | "token"; credential: string };
@@ -252,11 +284,13 @@ export function createGithubRestClient(
         now = Date.now,
     }: GithubRestClientOptions = {}
 ): GithubClient {
+    // biome-ignore lint/nursery/useMaxParams: one request helper, the headers are the only optional tail.
     async function send(
         url: string,
         auth: Auth,
         method: "GET" | "POST" | "PUT" = "GET",
-        body?: unknown
+        body?: unknown,
+        extraHeaders: Record<string, string> = {}
     ): Promise<Response> {
         let response: Response;
         try {
@@ -270,6 +304,7 @@ export function createGithubRestClient(
                     ...(body === undefined
                         ? {}
                         : { "Content-Type": "application/json" }),
+                    ...extraHeaders,
                 },
                 ...(body === undefined ? {} : { body: JSON.stringify(body) }),
                 signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
@@ -336,11 +371,12 @@ export function createGithubRestClient(
     async function paginate<T>(
         firstUrl: string,
         auth: () => Auth | Promise<Auth>,
-        readPage: (response: Response) => Promise<T[]>
+        readPage: (response: Response) => Promise<T[]>,
+        maxPages = MAX_PAGES
     ): Promise<T[]> {
         const items: T[] = [];
         let url: string | null = firstUrl;
-        for (let page = 0; url && page < MAX_PAGES; page++) {
+        for (let page = 0; url && page < maxPages; page++) {
             const response = await send(url, await auth());
             if (!response.ok) {
                 throw classify(response);
@@ -350,7 +386,7 @@ export function createGithubRestClient(
         }
         if (url) {
             logEvent("github", "pagination-truncated", {
-                maxItems: MAX_PAGES * PAGE_SIZE,
+                maxItems: maxPages * PAGE_SIZE,
             });
         }
         return items;
@@ -537,6 +573,60 @@ export function createGithubRestClient(
                 throw classify(response);
             }
             return (await readJson(response, compareSchema)).behind_by;
+        },
+
+        async compareChanges(repo, base, head, etag) {
+            const response = await send(
+                `${GITHUB_API_ORIGIN}${repositoryPath(repo)}/compare/${encodeFilePath(base)}...${encodeFilePath(head)}`,
+                await installationAuth(repo.installationId),
+                "GET",
+                undefined,
+                etag ? { "If-None-Match": etag } : {}
+            );
+            if (response.status === HTTP_STATUS.NOT_MODIFIED) {
+                return { kind: "not_modified" };
+            }
+            if (response.status === HTTP_STATUS.NOT_FOUND) {
+                return { kind: "missing" };
+            }
+            if (!response.ok) {
+                throw classify(response);
+            }
+            const body = await readJson(response, compareChangesSchema);
+            return {
+                kind: "ok",
+                etag: response.headers.get("etag"),
+                headSha: body.commits.at(-1)?.sha ?? body.merge_base_commit.sha,
+                files: (body.files ?? []).map(toChangedFile),
+            };
+        },
+
+        async listPullRequestFiles(repo, number) {
+            return await paginate(
+                `${GITHUB_API_ORIGIN}${repositoryPath(repo)}/pulls/${number}/files?per_page=${PAGE_SIZE}`,
+                () => installationAuth(repo.installationId),
+                async (response) =>
+                    (await readJson(response, z.array(changedFileSchema))).map(
+                        toChangedFile
+                    ),
+                MAX_PULL_REQUEST_FILE_PAGES
+            );
+        },
+
+        async getPullRequestDiffStats(repo, number) {
+            const response = await send(
+                `${GITHUB_API_ORIGIN}${repositoryPath(repo)}/pulls/${number}`,
+                await installationAuth(repo.installationId)
+            );
+            if (!response.ok) {
+                throw classify(response);
+            }
+            const body = await readJson(response, pullRequestStatsSchema);
+            return {
+                additions: body.additions,
+                deletions: body.deletions,
+                changedFiles: body.changed_files,
+            };
         },
 
         async listCheckSuites(repo, sha) {

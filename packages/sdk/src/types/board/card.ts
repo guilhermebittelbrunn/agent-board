@@ -1,5 +1,7 @@
 import type {
     AttachmentType,
+    BranchChangedFile,
+    BranchChangesSummary,
     CardBlocker,
     CardDiscard,
     CardLane,
@@ -162,6 +164,18 @@ export type CardListMeta = {
     /** The board's pause as of this read, so an open board learns about it while it polls. */
     dispatchPause: BoardDispatchPauseDTO | null;
 };
+
+export type CardBranchChangedFileDTO = BranchChangedFile & { url: string };
+
+/** `missing`: the branch is not on GitHub and there is no pull request to read. */
+export type CardBranchChangesDTO =
+    | { status: "missing"; base: string; branch: string | null }
+    | (Omit<BranchChangesSummary, "files"> & {
+          status: "ready";
+          /** The pull request files tab, or the comparison while there is none. */
+          url: string;
+          files: CardBranchChangedFileDTO[];
+      });
 
 export type CardChangesDTO = { cards: CardDTO[]; meta: CardListMeta };
 
