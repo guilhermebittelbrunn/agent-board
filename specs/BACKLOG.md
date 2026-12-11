@@ -106,6 +106,7 @@ foi entregue, então toda spec arquivada precisa de uma linha com link. Detalhes
 
 | spec | arquivada em | onde |
 |------|--------------|------|
+| `dispatch-model-override` | 2026-12-11 | [`docs/features/dispatch-model-override/spec.md`](../docs/features/dispatch-model-override/spec.md) (branch `feat/dispatch-model-override`) |
 | `stage-result-badge` | 2026-12-11 | [`docs/features/stage-result-badge/spec.md`](../docs/features/stage-result-badge/spec.md) (branch `feat/stage-result-badge`) |
 | `cycle-schedule` | 2026-12-10 | [`docs/features/cycle-schedule/spec.md`](../docs/features/cycle-schedule/spec.md) (PR #78) |
 | `board-dispatch-pause` | 2026-12-09 | [`docs/features/board-dispatch-pause/spec.md`](../docs/features/board-dispatch-pause/spec.md) (PR #45; arquivada na auditoria) |
@@ -171,5 +172,5 @@ foi entregue, então toda spec arquivada precisa de uma linha com link. Detalhes
 
 ## Contadores
 
-`approved` 0 · `proposed` 0 · `in-progress` 0 · `deferred` 0 · `rejected` 1 · `superseded` 2 · entregues 62 (60 da auditoria de 2026-12-09 + cycle-schedule + stage-result-badge), contados no
+`approved` 0 · `proposed` 0 · `in-progress` 0 · `deferred` 0 · `rejected` 1 · `superseded` 2 · entregues 63 (60 da auditoria de 2026-12-09 + cycle-schedule + stage-result-badge + dispatch-model-override), contados no
 disco em 2026-12-10. Última auditoria: 2026-12-09 ([`AUDIT.md`](reference/AUDIT.md)).

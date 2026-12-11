@@ -262,6 +262,19 @@ function EventBody({
 
     switch (event.type) {
         case "action":
+            return event.modelOverride === null ? null : (
+                <Badge
+                    className="h-auto w-fit max-w-full whitespace-normal"
+                    variant="outline"
+                >
+                    {fillMessage(timelineCopy.modelOverride, {
+                        model: event.modelOverride.model,
+                        effort: boardsDictionary.effort[
+                            event.modelOverride.effort
+                        ],
+                    })}
+                </Badge>
+            );
         case "reopened":
             return null;
         case "discarded":
