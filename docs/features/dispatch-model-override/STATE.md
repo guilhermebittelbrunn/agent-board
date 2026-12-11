@@ -5,7 +5,7 @@ task: -
 spec: dispatch-model-override
 branch: feat/dispatch-model-override
 epic: -
-updated: 2026-12-11 08:16
+updated: 2026-12-11 10:05
 ---
 
 # Pipeline: escolher modelo e esforço ao disparar ou refazer uma etapa
@@ -13,7 +13,7 @@ updated: 2026-12-11 08:16
 | etapa   | status  | quando           | artefato        | resumo (1 linha) |
 |---------|---------|------------------|-----------------|------------------|
 | analyze | done    | 2026-12-11 08:16 | analyze/plan.md | `modelOverride` na run e no evento de ação; `model`/`effort` opcionais em `POST .../runs` (só essa rota dispara); campos recolhidos no diálogo; herança em `retry`/`usage_limit`/`answer`; runner e nuvem sem mudança; sem `error.code` novo |
-| develop | pending | -                | -               | -                |
+| develop | done    | 2026-12-11 10:05 | develop/handoff.md | `modelOverride` na run e no evento de ação; seção recolhida no diálogo; herança em `retry`/`usage_limit`/`answer`; teste de emulador escrito, não rodado (sem JDK 21) |
 | review  | pending | -                | -               | -                |
 | test    | pending | -                | -               | -                |
 | observe | pending | -                | -               | - (opcional)     |
