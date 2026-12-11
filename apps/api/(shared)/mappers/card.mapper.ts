@@ -610,6 +610,7 @@ class CardMapper extends Mapper<CardFirestoreRow, CardRecord> {
                 status: String(spec.status ?? ""),
                 ref: textOrNull(spec.ref),
                 dependsOn: stringList(spec.dependsOn),
+                contendsOn: stringList(spec.contendsOn),
             },
             ready: record.ready === true,
             orphan: record.orphan === true,

@@ -798,6 +798,7 @@ export const commonBoardsPageTranslations = {
                     pullRequestDraft: "#{number} rascunho",
                     reworkLoop: "volta {loop}",
                     queuedHint: "O andamento aparece quando o ciclo começar.",
+                    contention: "Espera por {list}: mexem nos mesmos arquivos.",
                 },
                 decisions: {
                     title: "Decisões tomadas sem você",

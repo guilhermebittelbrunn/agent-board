@@ -64,6 +64,21 @@ describe("cardMapper", () => {
         ).toBe(0);
     });
 
+    it("reads contendsOn and falls back to an empty list when it is absent or malformed", () => {
+        const read = (spec: Record<string, unknown> | undefined) =>
+            cardMapper.toDTO({
+                id: "b__x",
+                boardId: "b",
+                slug: "x",
+                spec,
+            }).spec.contendsOn;
+
+        expect(read({ contendsOn: ["x.ts", false, ""] })).toEqual(["x.ts"]);
+        expect(read({ contendsOn: "x.ts" })).toEqual([]);
+        expect(read({ path: "specs/features/x.md" })).toEqual([]);
+        expect(read(undefined)).toEqual([]);
+    });
+
     it("fills defaults for a document missing optional fields", () => {
         const card = cardMapper.toDTO({ id: "b__x", boardId: "b", slug: "x" });
 
