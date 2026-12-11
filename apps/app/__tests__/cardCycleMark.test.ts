@@ -22,6 +22,7 @@ const cycle = (
         code: null,
         startedAt: null,
         endedAt: null,
+        contendsOn: [],
     })),
 });
 
