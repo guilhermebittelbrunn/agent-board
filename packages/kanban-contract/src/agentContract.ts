@@ -13,6 +13,7 @@ import {
     proposalSlugSchema,
 } from "./discovery";
 import { RUNNER_EXITS } from "./runner";
+import { stageResultSchema } from "./stageResult";
 
 export const MAX_MARKDOWN = 20_000;
 const MAX_HEADER = 24;
@@ -111,6 +112,7 @@ export const completeStageInputSchema = z.object({
     ...stageRef,
     outcome: z.enum(STAGE_OUTCOMES),
     summary: z.string().min(1).max(MAX_MARKDOWN),
+    result: stageResultSchema.optional(),
     decisions: z.array(stageDecisionSchema).max(MAX_STAGE_DECISIONS).optional(),
     infraPending: z
         .array(z.string().trim().min(1).max(MAX_INFRA_PENDING_TEXT))
