@@ -5,6 +5,7 @@ import type {
     AnswerQuestionsResultDTO,
     CardArtifactContentDTO,
     CardArtifactContentQuery,
+    CardBranchChangesDTO,
     CardChangesDTO,
     CardCommentRequest,
     CardDTO,
@@ -100,6 +101,20 @@ export default class BoardCardActions {
             Response<CardSpecContentDTO>
         >({
             url: `${cardPath(boardId, slug)}/spec`,
+            method: "GET",
+        });
+
+        return data.data;
+    }
+
+    async findBranchChanges(
+        boardId: string,
+        slug: string
+    ): Promise<CardBranchChangesDTO> {
+        const { data } = await this.client.request<
+            Response<CardBranchChangesDTO>
+        >({
+            url: `${cardPath(boardId, slug)}/branch-changes`,
             method: "GET",
         });
 
