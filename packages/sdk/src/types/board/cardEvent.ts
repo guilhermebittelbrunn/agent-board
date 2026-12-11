@@ -9,6 +9,7 @@ import type {
     Question,
     RequestedExecutor,
     ResolvedAnswer,
+    RunModelChoice,
     StageDecision,
     StageOutcome,
 } from "@repo/kanban-contract";
@@ -100,6 +101,8 @@ export type CardEventDTO =
           action: CardAction;
           /** The executor the person asked for when triggering; `null` in automatic mode and on other actions. */
           requestedExecutor: Exclude<RequestedExecutor, "auto"> | null;
+          /** The model and effort the person picked when they differ from the stage; `null` otherwise. */
+          modelOverride: RunModelChoice | null;
       })
     | (CardEventBase & {
           type: "discarded";

@@ -434,6 +434,50 @@ describe("useBoardCardCrud", () => {
         expect(triggerMock).toHaveBeenCalledWith(BOARD_ID, "a", body);
     });
 
+    it.each([
+        {
+            label: "sends the model and effort chosen for the run",
+            choice: { model: "opus", effort: "high" } as const,
+            body: { stageKey: "analyze", model: "opus", effort: "high" },
+        },
+        {
+            label: "sends only the field that was changed",
+            choice: { effort: "max" } as const,
+            body: { stageKey: "analyze", effort: "max" },
+        },
+        {
+            label: "leaves both fields out when nothing was changed",
+            choice: {},
+            body: { stageKey: "analyze" },
+        },
+    ])("$label", async ({ choice, body }) => {
+        triggerMock.mockResolvedValue({
+            card: card("a", {
+                lane: "stage",
+                stageKey: "analyze",
+                state: "running",
+            }),
+            run: { id: "r1" },
+        });
+        const { result } = renderHook(() => useBoardCardCrud(BOARD_ID), {
+            wrapper,
+        });
+
+        await act(async () => {
+            await result.current.triggerMutation.mutateAsync({
+                card: INITIAL[0] as CardDTO,
+                stageKey: "analyze",
+                ...choice,
+            });
+        });
+
+        const sent = triggerMock.mock.calls.at(-1)?.[2] as Record<
+            string,
+            unknown
+        >;
+        expect(sent).toEqual(body);
+    });
+
     it("rolls a refused trigger back and reads the board again", async () => {
         triggerMock.mockRejectedValue(apiError("CARD_RUN_ACTIVE"));
         const { result } = renderHook(() => useBoardCardCrud(BOARD_ID), {

@@ -1,8 +1,19 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { HookFormTextarea } from "@repo/design-system/components/form/hookform";
-import { Button } from "@repo/design-system/components/ui/button";
+import {
+    HookFormSelect,
+    HookFormTextarea,
+} from "@repo/design-system/components/form/hookform";
+import {
+    Button,
+    buttonVariants,
+} from "@repo/design-system/components/ui/button";
+import {
+    Collapsible,
+    CollapsibleContent,
+    CollapsibleTrigger,
+} from "@repo/design-system/components/ui/collapsible";
 import {
     Dialog,
     DialogContent,
@@ -17,18 +28,22 @@ import { Skeleton } from "@repo/design-system/components/ui/skeleton";
 import { getDictionary } from "@repo/internationalization/client";
 import {
     type BoardConfig,
+    effortSchema,
     findStageConfig,
+    modelAliasSchema,
     type RequestedExecutor,
+    type RunModelChoice,
     resolveBranchName,
     type StageExecutorOptions,
     showsExecutorPicker,
 } from "@repo/kanban-contract";
 import type { BoardViewDTO, CardDTO, CycleDTO } from "@repo/sdk/src/types";
+import { ChevronDownIcon } from "lucide-react";
 import { useEffect, useMemo } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import {
-    buildStageFeedbackSchema,
-    type StageFeedbackFormValues,
+    buildTriggerStageSchema,
+    type TriggerStageFormValues,
 } from "../(validations)/cardEventSchemas";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import { cardCycleMark, pendingCycleBySlug } from "./cardCycleMark";
@@ -43,6 +58,8 @@ export type TriggerRequest = {
     stageKey: string;
     kind: TriggerKind;
     feedback?: string;
+    model?: RunModelChoice["model"];
+    effort?: RunModelChoice["effort"];
 };
 
 type TriggerStageDialogProps = {
@@ -98,13 +115,22 @@ function isColumnFull(
 
 type StageConfigEntry = NonNullable<ReturnType<typeof findStageConfig>>;
 
-function runDetails(
-    request: TriggerRequest,
-    stage: StageConfigEntry,
-    config: BoardConfig,
-    boardsDictionary: BoardsDictionary
-) {
+function runDetails({
+    request,
+    stage,
+    config,
+    boardsDictionary,
+    chosen,
+}: {
+    request: TriggerRequest;
+    stage: StageConfigEntry;
+    config: BoardConfig;
+    boardsDictionary: BoardsDictionary;
+    chosen: RunModelChoice;
+}): { label: string; value: string; note?: string; mono: boolean }[] {
     const triggerCopy = boardsDictionary.trigger;
+    const differs =
+        chosen.model !== stage.model || chosen.effort !== stage.effort;
     return [
         {
             label: triggerCopy.command,
@@ -113,7 +139,13 @@ function runDetails(
         },
         {
             label: triggerCopy.modelAndEffort,
-            value: `${stage.model} · ${boardsDictionary.effort[stage.effort]}`,
+            value: `${chosen.model} · ${boardsDictionary.effort[chosen.effort]}`,
+            note: differs
+                ? fillMessage(triggerCopy.modelChoice.stageDefault, {
+                      model: stage.model,
+                      effort: boardsDictionary.effort[stage.effort],
+                  })
+                : undefined,
             mono: false,
         },
         {
@@ -155,16 +187,34 @@ function ColumnFullNotice({
     );
 }
 
-function useStageFeedbackForm() {
+function useTriggerStageForm(
+    stage: StageConfigEntry | undefined,
+    open: boolean
+) {
     const { dictionary } = getDictionary();
     const schema = useMemo(
-        () => buildStageFeedbackSchema(dictionary),
+        () => buildTriggerStageSchema(dictionary),
         [dictionary]
     );
-    return useForm<StageFeedbackFormValues>({
+    const stageModel = stage?.model ?? "sonnet";
+    const stageEffort = stage?.effort ?? "medium";
+    const form = useForm<TriggerStageFormValues>({
         resolver: zodResolver(schema),
-        defaultValues: { feedback: "" },
+        defaultValues: { feedback: "", model: stageModel, effort: stageEffort },
     });
+    const { reset } = form;
+    useEffect(() => {
+        reset({
+            feedback: "",
+            model: open ? stageModel : "sonnet",
+            effort: open ? stageEffort : "medium",
+        });
+    }, [open, stageModel, stageEffort, reset]);
+    const [model, effort] = useWatch({
+        control: form.control,
+        name: ["model", "effort"],
+    });
+    return { form, stageModel, stageEffort, chosen: { model, effort } };
 }
 
 function CycleQueueNotice({
@@ -187,6 +237,54 @@ function CycleQueueNotice({
         <p className="text-pretty rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-sm">
             {message}
         </p>
+    );
+}
+
+function ModelChoiceSection({
+    boardsDictionary,
+}: {
+    boardsDictionary: BoardsDictionary;
+}) {
+    const choiceCopy = boardsDictionary.trigger.modelChoice;
+    return (
+        <Collapsible className="flex flex-col gap-3">
+            <CollapsibleTrigger
+                className={buttonVariants({
+                    variant: "ghost",
+                    className:
+                        "group -ml-2 h-auto w-fit gap-2 whitespace-normal px-2 py-1 text-left font-medium text-sm [&[data-state=open]>svg]:rotate-180",
+                })}
+            >
+                {choiceCopy.toggle}
+                <ChevronDownIcon
+                    aria-hidden
+                    className="size-4 shrink-0 text-muted-foreground transition-transform duration-150 ease-(--ease-out)"
+                />
+            </CollapsibleTrigger>
+            <CollapsibleContent className="flex flex-col gap-3">
+                <div className="grid gap-3 sm:grid-cols-2">
+                    <HookFormSelect<TriggerStageFormValues>
+                        label={choiceCopy.model}
+                        name="model"
+                        options={modelAliasSchema.options.map((model) => ({
+                            value: model,
+                            label: model,
+                        }))}
+                    />
+                    <HookFormSelect<TriggerStageFormValues>
+                        label={choiceCopy.effort}
+                        name="effort"
+                        options={effortSchema.options.map((effort) => ({
+                            value: effort,
+                            label: boardsDictionary.effort[effort],
+                        }))}
+                    />
+                </div>
+                <p className="text-pretty text-muted-foreground text-xs">
+                    {choiceCopy.hint}
+                </p>
+            </CollapsibleContent>
+        </Collapsible>
     );
 }
 
@@ -261,18 +359,19 @@ export function TriggerStageDialog({
     onCloseAutoFocus,
 }: TriggerStageDialogProps) {
     const triggerCopy = boardsDictionary.trigger;
-    const form = useStageFeedbackForm();
-    const { reset } = form;
-    useEffect(() => {
-        if (request === null) {
-            reset({ feedback: "" });
-        }
-    }, [request, reset]);
+    const stage =
+        request === null || request === undefined
+            ? undefined
+            : findStageConfig(board.config, request.stageKey);
+    const { form, stageModel, stageEffort, chosen } = useTriggerStageForm(
+        stage,
+        request !== null
+    );
     const withFeedback =
         request !== null && acceptsStageFeedback(request, board.config);
     const showsPicker =
         executorOptions !== undefined && showsExecutorPicker(executorOptions);
-    const submit = (values: StageFeedbackFormValues) => {
+    const submit = (values: TriggerStageFormValues) => {
         if (request) {
             onConfirm(
                 {
@@ -280,15 +379,17 @@ export function TriggerStageDialog({
                     feedback: withFeedback
                         ? values.feedback.trim() || undefined
                         : undefined,
+                    model:
+                        values.model === stageModel ? undefined : values.model,
+                    effort:
+                        values.effort === stageEffort
+                            ? undefined
+                            : values.effort,
                 },
                 showsPicker ? requestedExecutor : "auto"
             );
         }
     };
-    const stage =
-        request === null || request === undefined
-            ? undefined
-            : findStageConfig(board.config, request.stageKey);
     const column =
         stageColumnName(
             board.config,
@@ -320,7 +421,13 @@ export function TriggerStageDialog({
 
     const details =
         request && stage
-            ? runDetails(request, stage, board.config, boardsDictionary)
+            ? runDetails({
+                  request,
+                  stage,
+                  config: board.config,
+                  boardsDictionary,
+                  chosen,
+              })
             : [];
 
     return (
@@ -360,6 +467,11 @@ export function TriggerStageDialog({
                                 >
                                     {detail.value}
                                 </dd>
+                                {detail.note ? (
+                                    <dd className="text-muted-foreground text-xs">
+                                        {detail.note}
+                                    </dd>
+                                ) : null}
                             </div>
                         ))}
                     </dl>
@@ -385,7 +497,7 @@ export function TriggerStageDialog({
                         onSubmit={form.handleSubmit(submit)}
                     >
                         {withFeedback ? (
-                            <HookFormTextarea<StageFeedbackFormValues>
+                            <HookFormTextarea<TriggerStageFormValues>
                                 className="max-h-40 overflow-y-auto"
                                 hint={triggerCopy.feedbackDescription}
                                 id="trigger-stage-feedback"
@@ -393,6 +505,9 @@ export function TriggerStageDialog({
                                 name="feedback"
                             />
                         ) : null}
+                        <ModelChoiceSection
+                            boardsDictionary={boardsDictionary}
+                        />
                         <ExecutorSection
                             boardExecutor={board.executor}
                             boardsDictionary={boardsDictionary}

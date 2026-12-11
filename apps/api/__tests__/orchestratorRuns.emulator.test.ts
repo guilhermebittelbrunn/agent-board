@@ -605,6 +605,7 @@ describe("orchestrator against the Firestore emulator", () => {
             slug: "silent-retry",
             stageKey: "analyze",
             by: OCTO,
+            modelChoice: { model: "haiku", effort: "max" },
             now: start,
         });
 
@@ -634,9 +635,15 @@ describe("orchestrator against the Firestore emulator", () => {
             activeRunId: waiting?.activeRunId,
             activeRun: { phase: "running" },
         });
-        expect((await runsOf(cardId)).map((run) => run.trigger).sort()).toEqual(
-            ["drag", "retry"]
-        );
+        const runs = await runsOf(cardId);
+        expect(runs.map((run) => run.trigger).sort()).toEqual([
+            "drag",
+            "retry",
+        ]);
+        expect(runs.map((run) => run.modelOverride)).toEqual([
+            { model: "haiku", effort: "max" },
+            { model: "haiku", effort: "max" },
+        ]);
     });
 
     it("runs a cycle one spec at a time past the approval gate and closes it", async () => {

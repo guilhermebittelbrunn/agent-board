@@ -998,6 +998,18 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
 - **Deriva:** sem PR, a segunda abertura faz uma requisição condicional (304) em vez de zero; com PR, a base é a da
   PR; a seção aparece para todo card com branch fora de Tarefas.
 
+### `dispatch-model-override` — 2026-12-11
+
+- **Como:** pipeline em modo board na branch `feat/dispatch-model-override`; arquivada com `git mv` em
+  [`docs/features/dispatch-model-override/spec.md`](../../docs/features/dispatch-model-override/spec.md). PR ainda não
+  aberta.
+- **Corte, 4 de 4, conferido no código e no `/test`:** `modelOverride` na run e no evento de ação; `model` e `effort`
+  opcionais em `POST .../runs`, validados pelos enums do contrato; seção recolhida no diálogo de disparo e de refazer;
+  selo na linha do tempo e na aba Execuções; herança em `retry`, `usage_limit` e retomada; ciclos e disparos
+  automáticos no padrão da etapa.
+- **Placar do `/test`:** app 1810, api 2380, `test:emulator` 202, kanban-contract 767, i18n 33; `pnpm test` na raiz
+  14/14. Achado de layout (selo transbordava o painel Atividade em 1440 px) corrigido depois da medição.
+- **🔒:** 403 de `viewer` ao vivo (coberto por teste de rota) e runner real com `--model` e `--effort`.
 ### `stage-result-badge` — 2026-12-11
 
 - **Como:** pipeline em modo board na branch `feat/stage-result-badge`; arquivada com `git mv` em

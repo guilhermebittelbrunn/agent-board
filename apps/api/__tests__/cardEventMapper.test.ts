@@ -234,6 +234,30 @@ describe("cardEventMapper action events", () => {
         expect(event).not.toHaveProperty("expiresAt");
     });
 
+    it("keeps a model override and reads a missing or invalid one as null", () => {
+        const override = { model: "opus", effort: "high" } as const;
+        const withOverride = row({
+            ...base,
+            type: "action",
+            author: person,
+            action: "rerun",
+            modelOverride: override,
+        });
+
+        expect(cardEventMapper.toDTO(withOverride)).toMatchObject({
+            modelOverride: override,
+        });
+        expect(
+            cardEventMapper.toDTO({ ...withOverride, modelOverride: undefined })
+        ).toMatchObject({ modelOverride: null });
+        expect(
+            cardEventMapper.toDTO({
+                ...withOverride,
+                modelOverride: { model: "gpt", effort: "high" },
+            })
+        ).toMatchObject({ modelOverride: null });
+    });
+
     it("falls back to move for an action this version does not know", () => {
         const event = cardEventMapper.toDTO({
             ...row({ ...base, type: "action", author: person }),

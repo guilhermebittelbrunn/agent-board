@@ -33,6 +33,7 @@ const NEW_RUN = {
     triggeredBy: { userId: "p1", login: "octo" },
     cycleId: null,
     requestedExecutor: "auto" as const,
+    modelOverride: null,
 };
 
 describe("runMapper", () => {
@@ -273,6 +274,41 @@ describe("run requested executor", () => {
         });
         expect(toRunDTO(cloud).requestedExecutor).toBe("cloud");
         expect(toCardRunDTO(cloud, 1).requestedExecutor).toBe("cloud");
+    });
+});
+
+describe("run model override", () => {
+    const override = { model: "sonnet", effort: "max" } as const;
+
+    it("reads a run without it, or with an invalid one, as null", () => {
+        const { modelOverride: _omitted, ...document } = newRunDocument(
+            NEW_RUN,
+            new Date(AT)
+        );
+
+        expect(runMapper.toDTO({ id: "r1", ...document }).modelOverride).toBe(
+            null
+        );
+        expect(
+            runMapper.toDTO({
+                id: "r1",
+                ...document,
+                modelOverride: { model: "gpt", effort: "max" },
+            }).modelOverride
+        ).toBe(null);
+    });
+
+    it("carries a stored override into both DTOs", () => {
+        const record = runMapper.toDTO({
+            id: "r1",
+            ...newRunDocument(
+                { ...NEW_RUN, modelOverride: override },
+                new Date(AT)
+            ),
+        });
+
+        expect(toRunDTO(record).modelOverride).toEqual(override);
+        expect(toCardRunDTO(record, 1).modelOverride).toEqual(override);
     });
 });
 

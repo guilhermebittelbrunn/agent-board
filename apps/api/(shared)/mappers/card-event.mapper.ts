@@ -16,6 +16,7 @@ import {
     MAX_STAGE_DECISIONS,
     type Question,
     type ResolvedAnswer,
+    type RunModelChoice,
     type RunPerson,
     STAGE_OUTCOMES,
     type StageDecision,
@@ -31,7 +32,7 @@ import type {
 import type { AllOptional } from "@repo/shared/utils";
 import { normalizeFirestoreInstant } from "@repo/shared/utils";
 import Mapper from "./Mapper";
-import { toRunPerson } from "./run.mapper";
+import { modelChoiceOrNull, toRunPerson } from "./run.mapper";
 
 export const CARD_EVENT_TABLE = "cardEvent";
 
@@ -80,6 +81,8 @@ export type CardEventDocument = {
     action: CardAction | null;
     /** The executor a person asked for when triggering; `null` in automatic mode and on every other event. */
     requestedExecutor: "local" | "cloud" | null;
+    /** The model and effort a person picked when triggering, when they differ from the stage; `null` otherwise. */
+    modelOverride: RunModelChoice | null;
     /** On `discarded`: why the card was discarded; `null` on every other event. */
     reason: string | null;
     /** On `discarded`: the record stage the discard went through, `null` without one. */
@@ -110,6 +113,7 @@ export type CardEventWrite = Pick<
             | "cycleId"
             | "action"
             | "requestedExecutor"
+            | "modelOverride"
             | "reason"
             | "via"
             | "target"
@@ -148,6 +152,7 @@ export function cardEventDocument(write: CardEventWrite): CardEventDocument {
         editedAt: null,
         action: write.action ?? null,
         requestedExecutor: write.requestedExecutor ?? null,
+        modelOverride: write.modelOverride ?? null,
         ...discardFieldsOf(write),
         expiresAt: write.expiresAt ?? null,
     };
@@ -367,6 +372,7 @@ class CardEventMapper extends Mapper<CardEventFirestoreRow, CardEventDTO> {
                     requestedExecutor: asRequestedExecutor(
                         row.requestedExecutor
                     ),
+                    modelOverride: modelChoiceOrNull(row.modelOverride),
                 };
             case "discarded":
             case "reopened":

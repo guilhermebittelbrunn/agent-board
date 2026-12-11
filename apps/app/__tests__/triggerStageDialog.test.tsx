@@ -19,6 +19,7 @@ const AUTO_OPTION = /^Automático/;
 const LOCAL_OPTION = /^Runner local/;
 const CLOUD_OPTION = /^Nuvem/;
 
+const STAGE_DEFAULT_NOTE = /padrão da etapa:/;
 const AGAIN = /de novo/;
 const DROPPED = /soltou/;
 
@@ -89,6 +90,50 @@ describe("TriggerStageDialog", () => {
         expect(
             screen.getByText("Executor de teste: o resultado é simulado.")
         ).toBeTruthy();
+    });
+
+    it("keeps the model fields closed, filled with the stage's, and confirms without a change", async () => {
+        const { onConfirm } = draw();
+
+        expect(screen.queryByText("Esforço")).toBeNull();
+        fireEvent.click(
+            screen.getByRole("button", { name: "Trocar modelo e esforço" })
+        );
+        expect(screen.getByText("Modelo")).toBeTruthy();
+        expect(screen.getByText("Esforço")).toBeTruthy();
+        expect(screen.queryByText(STAGE_DEFAULT_NOTE)).toBeNull();
+
+        fireEvent.click(
+            screen.getByRole("button", { name: "Disparar Análise" })
+        );
+        await waitFor(() => expect(onConfirm).toHaveBeenCalledTimes(1));
+        expect(onConfirm.mock.calls[0]?.[0]).toMatchObject({
+            model: undefined,
+            effort: undefined,
+        });
+    });
+
+    it("sends the chosen model and effort and shows the stage's as the default", async () => {
+        Element.prototype.scrollIntoView = vi.fn();
+        const { onConfirm } = draw();
+
+        fireEvent.click(
+            screen.getByRole("button", { name: "Trocar modelo e esforço" })
+        );
+        const [modelSelect] = screen.getAllByRole("combobox");
+        fireEvent.keyDown(modelSelect as HTMLElement, { key: "Enter" });
+        fireEvent.click(await screen.findByRole("option", { name: "haiku" }));
+
+        expect(await screen.findByText("haiku · alto")).toBeTruthy();
+        expect(screen.getByText("padrão da etapa: opus · alto")).toBeTruthy();
+        fireEvent.click(
+            screen.getByRole("button", { name: "Disparar Análise" })
+        );
+        await waitFor(() => expect(onConfirm).toHaveBeenCalledTimes(1));
+        expect(onConfirm.mock.calls[0]?.[0]).toMatchObject({
+            model: "haiku",
+            effort: undefined,
+        });
     });
 
     it("warns that the card waits when the column is at its limit", () => {

@@ -6,6 +6,7 @@ import {
     type CardEventAuthor,
     type CardLane,
     type CycleItemResult,
+    inheritedModelOverride,
     isBacklogAuditLive,
     type RunPerson,
     type RunTrigger,
@@ -889,6 +890,10 @@ class RunRepository extends BaseRepository<RunRecord> {
                             previous: run.requestedExecutor,
                             cyclePlan: cyclePlanOf(card, cycle, leavesCycle),
                         }),
+                        modelChoice: inheritedModelOverride(
+                            next.trigger,
+                            run.modelOverride
+                        ),
                         command: next.command,
                     }),
                     now,
