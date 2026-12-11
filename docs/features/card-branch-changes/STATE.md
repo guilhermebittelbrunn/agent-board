@@ -5,7 +5,7 @@ task: -
 spec: card-branch-changes
 branch: feat/card-branch-changes
 epic: -
-updated: 2026-12-10 17:17
+updated: 2026-12-11 08:33
 ---
 
 # Pipeline — Arquivos alterados da branch no detalhe do card
@@ -13,7 +13,7 @@ updated: 2026-12-10 17:17
 | etapa   | status  | quando           | artefato        | resumo (1 linha) |
 |---------|---------|------------------|-----------------|------------------|
 | analyze | done    | 2026-12-10 17:17 | analyze/plan.md | Rota `GET .../cards/{slug}/branch-changes` sob `view`, cache em `cardBranchChanges/{cardId}` pela sha da cabeça (com PR) ou por ETag (sem PR), PR mergeada lida pela própria PR, seção "Mudanças" recolhida no detalhe; nenhum `error.code` novo |
-| develop | pending | -                | -               | -                |
+| develop | done    | 2026-12-11 08:33 | develop/handoff.md | Rota `branch-changes`, cache `cardBranchChanges`, cliente GitHub (compare, arquivos e totais da PR), seção "Mudanças" recolhida e textos pt-br; sem `error.code` novo |
 | review  | pending | -                | -               | -                |
 | test    | pending | -                | -               | -                |
 | observe | pending | -                | -               | - (opcional)     |
