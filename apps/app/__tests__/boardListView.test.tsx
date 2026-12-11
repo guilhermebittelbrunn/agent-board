@@ -373,6 +373,34 @@ describe("BoardListView stage result", () => {
         ).toBeTruthy();
     });
 
+    it("reserves no result column on a board without results", () => {
+        const { container } = render(
+            <BoardListView
+                boardsDictionary={boardsDictionary}
+                canPrioritize
+                canTrigger
+                cardHref={(slug) => `/boards/b/cards/${slug}`}
+                columnColors={{}}
+                columns={groupCardsByColumn(CARDS, config).columns}
+                config={config}
+                notReady={notReady}
+                onMove={vi.fn()}
+                onReorder={vi.fn()}
+            />
+        );
+
+        expect(container.querySelector(".md\\:w-44")).toBeNull();
+    });
+
+    it("keeps one fixed-width result slot per row once a card has a result", () => {
+        draw(true, true, WITH_RESULTS);
+        fireEvent.click(screen.getByRole("button", { name: DONE_TITLE }));
+
+        const slots = document.querySelectorAll(".md\\:w-44");
+        const rows = document.querySelectorAll("a[href*='/cards/']").length;
+        expect(slots.length).toBe(rows);
+    });
+
     it("sorts Done by result, and keeps the Tasks queue where it is", () => {
         draw(true, true, [
             card("first", { order: 0 }),
