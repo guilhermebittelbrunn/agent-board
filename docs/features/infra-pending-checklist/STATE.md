@@ -5,7 +5,7 @@ task: -
 spec: infra-pending-checklist
 branch: feat/infra-pending-checklist
 epic: -
-updated: 2026-12-10 18:30
+updated: 2026-12-11 08:36
 ---
 
 # Pipeline: Pendências de infraestrutura no card, marcáveis e lembradas antes do merge
@@ -16,7 +16,7 @@ updated: 2026-12-10 18:30
 | develop | done    | 2026-12-10 13:31 | develop/handoff.md | Contrato, SDK, rota `infra-pending`, lista no relatório/painel da PR/ciclo, bloco no diálogo do merge, i18n e kit 7; typecheck, `pnpm check` e testes verdes; teste de emulador escrito e não rodado |
 | review  | done    | 2026-12-10 13:35 | review/review.md | Sem bloqueio; duas correções leves (aria-describedby, texto de comentário); gates estáticos verdes |
 | test    | done    | 2026-12-10 18:30 | test/report.md | Todos os testes verdes (app 1785, api 2338, contrato 746, emulador ok); CA12 (tema/mobile) e passada no navegador não verificados |
-| observe | pending | -                | -               | - (opcional)     |
+| observe | done    | 2026-12-11 08:36 | observacao.md | Observação para o card: pendências no relatório, marcáveis no painel da PR e listadas no merge; avisa QA sobre tema claro/escuro e 390 px |
 
 ## Notas
 
