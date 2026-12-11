@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
     firstHeading,
+    MAX_SPEC_CONTENDS_ON,
     parseSpecFrontmatter,
     SPEC_FRONTMATTER_MESSAGE_MAX,
     specBody,
@@ -43,6 +44,7 @@ describe("parseSpecFrontmatter", () => {
                 title: "Busca por texto",
                 status: "approved",
                 dependsOn: [],
+                contendsOn: [],
             },
         });
     });
@@ -68,7 +70,13 @@ describe("parseSpecFrontmatter", () => {
             parseSpecFrontmatter("---\nid: x\nstatus: proposed\n---\n# T\n")
         ).toEqual({
             ok: true,
-            spec: { id: "x", title: null, status: "proposed", dependsOn: [] },
+            spec: {
+                id: "x",
+                title: null,
+                status: "proposed",
+                dependsOn: [],
+                contendsOn: [],
+            },
         });
     });
 
@@ -134,6 +142,28 @@ describe("parseSpecFrontmatter", () => {
         expect(read("")).toEqual([]);
         expect(read("depends_on: a\n")).toEqual([]);
         expect(read("depends_on: [a, 3]\n")).toEqual([]);
+    });
+
+    it("reads contends_on as normalized, unique paths capped at the limit", () => {
+        const read = (value: string) => {
+            const result = parseSpecFrontmatter(
+                `---\nid: x\nstatus: proposed\n${value}---\n`
+            );
+            return result?.ok ? result.spec.contendsOn : "failed";
+        };
+
+        expect(read("")).toEqual([]);
+        expect(read("contends_on: a/b.ts\n")).toEqual([]);
+        expect(read("contends_on: [a/b.ts, 3]\n")).toEqual([]);
+        expect(
+            read(
+                'contends_on: ["./a/b.ts", " a/b.ts ", "a//b.ts", "c/", "./"]\n'
+            )
+        ).toEqual(["a/b.ts", "c"]);
+        const many = Array.from({ length: 30 }, (_, i) => `f${i}.ts`);
+        expect(read(`contends_on: [${many.join(", ")}]\n`)).toHaveLength(
+            MAX_SPEC_CONTENDS_ON
+        );
     });
 
     it("refuses custom tags instead of running them", () => {
