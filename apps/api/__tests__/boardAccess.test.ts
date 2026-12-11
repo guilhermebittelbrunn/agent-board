@@ -102,6 +102,10 @@ const client: GithubClient = {
     findLatestPullRequest: () => Promise.resolve(null),
     getPullRequest: () => Promise.reject(new Error("unused")),
     compareBehindBy: () => Promise.resolve(0),
+    compareChanges: () => Promise.resolve({ kind: "missing" }),
+    listPullRequestFiles: () => Promise.resolve([]),
+    getPullRequestDiffStats: () =>
+        Promise.resolve({ additions: 0, deletions: 0, changedFiles: 0 }),
     listCheckSuites: () => Promise.resolve([]),
     listCommitStatuses: () => Promise.resolve([]),
     markReadyForReview: () => Promise.resolve(),
