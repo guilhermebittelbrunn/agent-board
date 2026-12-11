@@ -53,6 +53,12 @@ function RunSummary({
                   date: formatDateTime(run.startedAt),
               }),
         runRunnerLabel(run, runsCopy),
+        run.modelOverride === null
+            ? null
+            : fillMessage(runsCopy.modelOverride, {
+                  model: run.modelOverride.model,
+                  effort: boardsDictionary.effort[run.modelOverride.effort],
+              }),
         run.durationMs === null
             ? null
             : formatRunDuration(run.durationMs, runsCopy),
