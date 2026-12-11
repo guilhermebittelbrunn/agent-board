@@ -1,7 +1,7 @@
 ---
 id: stage-result-badge
 title: Resultado da etapa no card
-status: in-progress
+status: done
 value: alto
 effort: P
 audience: time
@@ -20,8 +20,8 @@ updated: 2026-12-11
 >   resultado como selo no quadro, na lista e no detalhe.
 > - **Por quê:** hoje o resultado de uma etapa só aparece no texto do relatório e nos artefatos. Num board com
 >   dezenas de cards, quem acompanha abre um por um e lê parágrafos para achar uma nota.
-> - **Status:** `in-progress` · valor alto · esforço P · time
-> - **Próximo passo:** `/develop stage-result-badge`, com o plano em
+> - **Status:** `done` · valor alto · esforço P · time
+> - **Próximo passo:** entregue na branch `feat/stage-result-badge`; plano em
 >   `docs/features/stage-result-badge/analyze/plan.md`.
 
 ## Problema
