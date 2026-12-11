@@ -111,4 +111,10 @@ describe("GET card branch changes", () => {
             expect(await codeOf(response)).toBe(code);
         }
     );
+
+    it("rethrows an error that does not come from GitHub", async () => {
+        readMock.mockRejectedValue(new Error("boom"));
+
+        await expect(call()).rejects.toThrow("boom");
+    });
 });

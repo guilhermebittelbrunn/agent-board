@@ -47,4 +47,26 @@ describe("cardBranchChangesMapper", () => {
             },
         ]);
     });
+
+    it("persists only the whitelisted keys, without id, keeping a null etag", () => {
+        const persisted = cardBranchChangesMapper.toPersistence({
+            id: "c1",
+            boardId: "b1",
+            cardId: "c1",
+            etag: null,
+            additions: 0,
+            createdAt: "x",
+            updatedAt: "x",
+            deletedAt: null,
+            unknown: "x",
+            patch: "secret",
+        } as never);
+
+        expect(persisted).toEqual({
+            boardId: "b1",
+            cardId: "c1",
+            etag: null,
+            additions: 0,
+        });
+    });
 });

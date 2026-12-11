@@ -176,6 +176,28 @@ describe("readCardBranchChanges", () => {
         });
     });
 
+    it("keys the stored entry by the pull request head even when the compare reports another last commit", async () => {
+        compareChanges.mockResolvedValue({
+            kind: "ok",
+            etag: null,
+            headSha: OTHER_SHA,
+            files: [file("a.ts")],
+        });
+        const card = cardOf({ pullRequest: pullRequest() });
+
+        await read(card);
+
+        expect(saveMock).toHaveBeenCalledWith(
+            "c1",
+            expect.objectContaining({ head: SHA, headSha: SHA })
+        );
+        findByCardIdMock.mockResolvedValue(
+            saveMock.mock.calls[0][1] as Record<string, unknown>
+        );
+        await read(card);
+        expect(compareChanges).toHaveBeenCalledTimes(1);
+    });
+
     it("reads again when the head or the base changed", async () => {
         findByCardIdMock.mockResolvedValue(stored());
         await read(
