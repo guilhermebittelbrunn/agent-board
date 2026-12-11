@@ -14,6 +14,7 @@ import {
     type CardPendingAsk,
     type CardPullRequest,
     type CardRunPhase,
+    type CardStageResult,
     type CardState,
     isArtifactImageType,
     isAttachmentType,
@@ -30,7 +31,10 @@ import {
     type RunEndReason,
     type RunStatus,
     STAGE_OUTCOMES,
+    STAGE_RESULT_LABEL_MAX,
+    STAGE_RESULT_TONES,
     type StageOutcome,
+    type StageResult,
     summarizeChecks,
     summarizeReviews,
 } from "@repo/kanban-contract";
@@ -189,6 +193,42 @@ function toDiscard(value: unknown): CardDiscard | null {
 /** The stored shape of a discard: the instant as a `Date`, which Firestore keeps as a `Timestamp`. */
 export function discardDocument(discard: CardDiscard): Record<string, unknown> {
     return { ...discard, at: new Date(discard.at) };
+}
+
+/** The stored shape of one stage result: the instant as a `Date`, which Firestore keeps as a `Timestamp`. */
+export function stageResultDocument(
+    result: StageResult,
+    at: Date
+): Record<string, unknown> {
+    return { label: result.label, tone: result.tone, at };
+}
+
+function toStageResults(value: unknown): CardStageResult[] {
+    return Object.entries(asRecord(value))
+        .map(([stageKey, entry]) => {
+            const stored = asRecord(entry);
+            const label = textOrNull(stored.label)
+                ?.trim()
+                .slice(0, STAGE_RESULT_LABEL_MAX);
+            const tone = STAGE_RESULT_TONES.find(
+                (candidate) => candidate === stored.tone
+            );
+            if (!(label && tone) || stored.at == null) {
+                return null;
+            }
+            return {
+                stageKey,
+                label,
+                tone,
+                at: normalizeFirestoreInstant(stored.at),
+            };
+        })
+        .filter((result): result is CardStageResult => result !== null)
+        .sort(
+            (left, right) =>
+                left.at.localeCompare(right.at) ||
+                left.stageKey.localeCompare(right.stageKey)
+        );
 }
 
 const asOrigin = (value: unknown): CardOrigin =>
@@ -593,6 +633,7 @@ class CardMapper extends Mapper<CardFirestoreRow, CardRecord> {
                 textOrNull(record.activeRunId)
             ),
             lastRun: toLastRun(record.lastRun),
+            stageResults: toStageResults(record.stageResults),
             pullRequest: toPullRequest(record.pullRequest),
             pullRequestError: toPullRequestError(record.pullRequestError),
             pullRequestSyncedAt: instantOrNull(record.pullRequestSyncedAt),
