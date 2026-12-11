@@ -34,6 +34,9 @@ export const CYCLE_ITEM_STATUSES = [
 ] as const;
 export type CycleItemStatus = (typeof CYCLE_ITEM_STATUSES)[number];
 
+export const CYCLE_ORIGINS = ["manual", "schedule"] as const;
+export type CycleOrigin = (typeof CYCLE_ORIGINS)[number];
+
 export const CYCLE_UNTIL = ["testing", "pull_request"] as const;
 export type CycleUntil = (typeof CYCLE_UNTIL)[number];
 

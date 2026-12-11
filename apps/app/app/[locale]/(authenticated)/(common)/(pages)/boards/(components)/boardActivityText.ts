@@ -229,6 +229,16 @@ export function describeBoardActivity(
                 changes: [],
             };
         }
+        case "cycle_schedule":
+            return {
+                headline: fillMessage(
+                    detail.enabled
+                        ? activityCopy.kinds.cycle_schedule_on
+                        : activityCopy.kinds.cycle_schedule_off,
+                    { login }
+                ),
+                changes: [],
+            };
         case "dispatch_resume":
             return {
                 headline: fillMessage(activityCopy.kinds.dispatch_resume, {

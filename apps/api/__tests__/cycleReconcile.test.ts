@@ -58,6 +58,7 @@ const cycle = (
     boardId: "b",
     status,
     endReason: status === "stopped" ? "stopped" : null,
+    origin: "manual",
     options: {
         until: "testing",
         concurrency: 1,

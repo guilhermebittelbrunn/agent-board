@@ -89,6 +89,7 @@ const cycle = (overrides: Partial<CycleDTO>): CycleDTO => ({
     boardId: BOARD_ID,
     status: "running",
     endReason: null,
+    origin: "manual",
     options: {
         until: "pull_request",
         concurrency: 1,

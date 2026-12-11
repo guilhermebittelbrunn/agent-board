@@ -9,10 +9,7 @@ import {
     SPEC_STAGE_KEY,
     specDraftPath,
 } from "@repo/kanban-contract";
-import {
-    firstHeading,
-    parseSpecFrontmatter,
-} from "@repo/kanban-contract/spec-frontmatter";
+import { firstHeading } from "@repo/kanban-contract/spec-frontmatter";
 import type { BoardDTO, CardRequestDTO } from "@repo/sdk/src/types";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import {
@@ -24,6 +21,7 @@ import { cardRepository } from "@/(shared)/repositories/card.repository";
 import { cleanAttachmentName } from "./attachment-name";
 import { RESERVED_CARD_SLUGS } from "./card-sync";
 import type { GithubClient, GithubFile } from "./github/github-client";
+import { checkSpecDraft } from "./spec-draft-check";
 import {
     isAttachmentObjectPath,
     isOwnedBy,
@@ -327,8 +325,8 @@ export function planSpecApproval(input: {
             HTTP_STATUS.UNPROCESSABLE_ENTITY
         );
     }
-    const parsed = parseSpecFrontmatter(file.content);
-    if (!parsed?.ok || parsed.spec.id !== card.slug) {
+    const checked = checkSpecDraft(card.slug, file);
+    if (!checked.ok) {
         return refuse(
             "CARD_SPEC_DRAFT_INVALID",
             HTTP_STATUS.UNPROCESSABLE_ENTITY
@@ -343,14 +341,14 @@ export function planSpecApproval(input: {
             ready: true,
             order: input.order,
             title:
-                parsed.spec.title ?? firstHeading(file.content) ?? card.title,
+                checked.spec.title ?? firstHeading(file.content) ?? card.title,
             spec: {
                 path: card.spec.path,
                 sha: file.sha,
                 status: config.backlog.readyStatus,
                 ref: card.branch,
-                dependsOn: parsed.spec.dependsOn,
-                contendsOn: parsed.spec.contendsOn,
+                dependsOn: checked.spec.dependsOn,
+                contendsOn: checked.spec.contendsOn,
             },
             specApproval: {
                 userId: by.userId,

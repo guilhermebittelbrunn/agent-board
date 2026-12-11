@@ -15,6 +15,7 @@ import {
     checkDraftApprovable,
     planSpecApproval,
 } from "@/(shared)/lib/spec-draft";
+import { specDraftRef } from "@/(shared)/lib/spec-draft-check";
 import type { CardRecord } from "@/(shared)/mappers/card.mapper";
 import { cardRepository } from "@/(shared)/repositories/card.repository";
 import { type BoardAuthContext, requireBoardApi } from "@/app/(guards)/board";
@@ -90,7 +91,7 @@ export const POST = requireBoardApi<CardRouteParams>(
             file = await github.readFile(
                 ctx.board.repository,
                 card.spec.path,
-                card.spec.ref ?? card.branch ?? ctx.board.config.baseBranch
+                specDraftRef(card, ctx.board.config)
             );
         } catch (error) {
             const response = githubErrorResponse(error);

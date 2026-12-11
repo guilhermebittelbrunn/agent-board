@@ -46,6 +46,16 @@ describe("cycleMapper", () => {
         });
     });
 
+    it("reads a cycle written before origins as manual", () => {
+        expect(cycleMapper.toDTO({ id: "c1", boardId: "b1" }).origin).toBe(
+            "manual"
+        );
+        expect(
+            cycleMapper.toDTO({ id: "c1", boardId: "b1", origin: "schedule" })
+                .origin
+        ).toBe("schedule");
+    });
+
     it("reads the stored plan and drops an entry it cannot read", () => {
         const cycle = cycleMapper.toDTO({
             id: "c1",

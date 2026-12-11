@@ -6,6 +6,7 @@ import {
     type CycleEvent,
     type CycleExecutorPlanEntry,
     type CycleItemResult,
+    type CycleOrigin,
     type CycleState,
     cycleStageKeys,
     holdsCycleLock,
@@ -51,7 +52,9 @@ const refuse = (code: string, status: number): OrchestratorRefusal => ({
 });
 
 /** A card a cycle may take: a ready spec in Tasks that nothing else is running. */
-const isCycleCandidate = (card: CardRecord | undefined): card is CardRecord =>
+export const isCycleCandidate = (
+    card: CardRecord | undefined
+): card is CardRecord =>
     card !== undefined &&
     card.lane === "tasks" &&
     card.ready &&
@@ -146,6 +149,7 @@ export async function createCycle(input: {
     board: Board;
     input: CreateCycleInput;
     by: RunPerson;
+    origin?: CycleOrigin;
     now: Date;
 }): Promise<CreateCycleOutcome> {
     const { board, by, now } = input;
@@ -160,6 +164,7 @@ export async function createCycle(input: {
             executorPlan: checked.plan,
             items: checked.cards.map(newItem),
             startedBy: by,
+            origin: input.origin ?? "manual",
         },
         now,
     });

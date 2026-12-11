@@ -118,6 +118,7 @@ const liveCycle = (status: CycleDTO["status"], slugs: string[]): CycleDTO => ({
     boardId: BOARD_ID,
     status,
     endReason: null,
+    origin: "manual",
     options: {
         until: "pull_request",
         concurrency: 1,
