@@ -132,6 +132,7 @@ const liveCycle = (status: CycleDTO["status"], slugs: string[]): CycleDTO => ({
         code: null,
         startedAt: null,
         endedAt: null,
+        contendsOn: [],
     })),
     startedByLogin: "qa-owner",
     stoppedByLogin: null,

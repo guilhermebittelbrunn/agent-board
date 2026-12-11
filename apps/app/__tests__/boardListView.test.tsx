@@ -45,6 +45,7 @@ const card = (slug: string, overrides: Partial<CardDTO> = {}): CardDTO => ({
         status: "approved",
         ref: null,
         dependsOn: [],
+        contendsOn: [],
     },
     ready: true,
     orphan: false,
@@ -95,6 +96,7 @@ const CARDS = [
             status: "done",
             ref: null,
             dependsOn: [],
+            contendsOn: [],
         },
     }),
 ];
@@ -329,6 +331,7 @@ describe("BoardListView not-ready section", () => {
             status: "proposed",
             ref: null,
             dependsOn: [],
+            contendsOn: [],
         },
     });
 

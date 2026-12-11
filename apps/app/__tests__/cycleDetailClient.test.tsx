@@ -104,6 +104,7 @@ const cycle = (overrides: Partial<CycleDTO>): CycleDTO => ({
             code: null,
             startedAt: "2026-11-27T10:00:00.000Z",
             endedAt: null,
+            contendsOn: [],
         },
     ],
     startedByLogin: "qa-owner",
@@ -147,6 +148,8 @@ const detailOf = (overrides: Partial<CycleDTO> = {}): CycleDetailDTO => ({
     infraPending: [],
     activity: [],
 });
+
+const SHARED_FILES = /mexem nos mesmos arquivos/;
 
 describe("tela do ciclo", () => {
     beforeEach(() => {
@@ -317,6 +320,39 @@ describe("tela do ciclo", () => {
         ).toBe(
             `https://github.com/acme/sample-app/blob/${RUN_CONFIG.baseBranch}/docs/x.md`
         );
+    });
+
+    it("diz com qual spec o item pendente disputa arquivos, só com duas vagas", () => {
+        const base = cycle({}).items[0] as CycleDTO["items"][number];
+        const items = [
+            { ...base, contendsOn: ["x.ts"] },
+            {
+                ...base,
+                slug: "beta",
+                title: "Título beta",
+                status: "pending" as const,
+                startedAt: null,
+                contendsOn: ["x.ts"],
+            },
+        ];
+        const options = cycle({}).options;
+        state.detail = detailOf({
+            items,
+            options: { ...options, concurrency: 2 },
+        });
+        const { unmount } = render(<CycleDetailClient />);
+
+        expect(
+            screen.getByText(
+                "Espera por Título alpha: mexem nos mesmos arquivos."
+            )
+        ).toBeTruthy();
+        expect(screen.getAllByText(SHARED_FILES)).toHaveLength(1);
+        unmount();
+
+        state.detail = detailOf({ items });
+        render(<CycleDetailClient />);
+        expect(screen.queryByText(SHARED_FILES)).toBeNull();
     });
 
     it("mostra o estado de cada spec como selo com ponto", () => {

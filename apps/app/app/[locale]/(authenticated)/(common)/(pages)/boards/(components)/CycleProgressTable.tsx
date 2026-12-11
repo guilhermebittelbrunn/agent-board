@@ -160,6 +160,18 @@ export function CycleProgressTable({
                                     >
                                         {itemStatus[row.status]}
                                     </Badge>
+                                    {row.waitsFor.length > 0 ? (
+                                        <p className="mt-1 text-pretty text-muted-foreground text-xs">
+                                            {fillMessage(
+                                                progressCopy.contention,
+                                                {
+                                                    list: row.waitsFor.join(
+                                                        ", "
+                                                    ),
+                                                }
+                                            )}
+                                        </p>
+                                    ) : null}
                                 </th>
                                 {row.cells.map((cell, index) => (
                                     <td
