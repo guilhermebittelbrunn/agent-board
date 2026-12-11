@@ -1,7 +1,7 @@
 ---
 id: card-branch-changes
 title: Arquivos alterados da branch no detalhe do card
-status: in-progress
+status: done
 value: alto
 effort: M
 audience: time
@@ -10,7 +10,7 @@ area: [packages/kanban-contract, packages/sdk, apps/api, apps/app, packages/inte
 depends_on: []
 contends_on: ["apps/api/(shared)/lib/github/github-rest-client.ts", "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(pages)/[id]/cards/[slug]/CardDetailClient.tsx"]
 feature: card-branch-changes
-updated: 2026-12-10
+updated: 2026-12-11
 ---
 
 # Arquivos alterados da branch no detalhe do card

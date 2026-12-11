@@ -984,6 +984,20 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
 
 ## Entregues
 
+### `card-branch-changes` — 2026-12-11
+
+- **Como:** pipeline em modo board na branch `feat/card-branch-changes`; arquivada com `git mv` em
+  [`docs/features/card-branch-changes/spec.md`](../../docs/features/card-branch-changes/spec.md). PR ainda não aberta.
+- **Corte, 6 de 6, conferido no código e no `/test`:** rota `GET /boards/:id/cards/:slug/branch-changes` sob `view`,
+  cache em `cardBranchChanges/{cardId}` pela sha da cabeça (com PR) ou por ETag (sem PR), seção "Mudanças" recolhida
+  no detalhe com totais, lista, status, links para o GitHub, aviso de corte em 300 e estados vazio, carregando e erro.
+- **Placar do `/test`:** 17 de 18 critérios verificados no emulador; suítes api 2411, app 1813, i18n 33;
+  `pnpm stack:run pnpm test` 14/14.
+- **🔒 sem medição:** 304 com ETag entre tokens da instalação, compare por branch com barra, âncora `#diff-` e corte
+  real em 300 contra o GitHub; poll do card sem requisição.
+- **Deriva:** sem PR, a segunda abertura faz uma requisição condicional (304) em vez de zero; com PR, a base é a da
+  PR; a seção aparece para todo card com branch fora de Tarefas.
+
 ### `cycle-schedule` — 2026-12-10
 
 - **Como:** pipeline em modo board na branch `feat/cycle-schedule`; arquivada com `git mv` em

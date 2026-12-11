@@ -102,12 +102,13 @@ saíram nesta rodada (3, 22, 24 e 25) estão em "Tarefas diretas entregues" no `
 
 ## Entregues
 
-60 specs arquivadas em `docs/features/<slug>/spec.md`. O board lê esta tabela para saber que uma dependência
+62 specs arquivadas em `docs/features/<slug>/spec.md`. O board lê esta tabela para saber que uma dependência
 foi entregue, então toda spec arquivada precisa de uma linha com link. Detalhes da conferência no
 [`AUDIT.md`](reference/AUDIT.md).
 
 | spec | arquivada em | onde |
 |------|--------------|------|
+| `card-branch-changes` | 2026-12-11 | [`docs/features/card-branch-changes/spec.md`](../docs/features/card-branch-changes/spec.md) (branch `feat/card-branch-changes`) |
 | `cycle-schedule` | 2026-12-10 | [`docs/features/cycle-schedule/spec.md`](../docs/features/cycle-schedule/spec.md) (PR #78) |
 | `board-dispatch-pause` | 2026-12-09 | [`docs/features/board-dispatch-pause/spec.md`](../docs/features/board-dispatch-pause/spec.md) (PR #45; arquivada na auditoria) |
 | `melhorar-os-elementos-visuais-no` | 2026-12-09 | [`docs/features/melhorar-os-elementos-visuais-no/spec.md`](../docs/features/melhorar-os-elementos-visuais-no/spec.md) (PR #39; arquivada na auditoria) |
@@ -172,5 +173,5 @@ foi entregue, então toda spec arquivada precisa de uma linha com link. Detalhes
 
 ## Contadores
 
-`approved` 0 · `proposed` 1 · `in-progress` 0 · `deferred` 0 · `rejected` 1 · `superseded` 2 · entregues 61 (60 da auditoria de 2026-12-09 + cycle-schedule), contados no
+`approved` 0 · `proposed` 1 · `in-progress` 0 · `deferred` 0 · `rejected` 1 · `superseded` 2 · entregues 62 (60 da auditoria de 2026-12-09 + cycle-schedule + card-branch-changes), contados no
 disco em 2026-12-10. Última auditoria: 2026-12-09 ([`AUDIT.md`](reference/AUDIT.md)).
