@@ -1,7 +1,7 @@
 ---
 id: dispatch-model-override
 title: Escolher modelo e esforço ao disparar ou refazer uma etapa
-status: proposed
+status: in-progress
 value: médio
 effort: P
 audience: time
@@ -9,8 +9,8 @@ phase: 2
 area: [packages/kanban-contract, apps/api, apps/app, packages/sdk]
 depends_on: []
 contends_on: ["packages/kanban-contract/src/requestedExecutor.ts"]
-feature: null
-updated: 2026-12-10
+feature: dispatch-model-override
+updated: 2026-12-11
 ---
 
 # Escolher modelo e esforço ao disparar ou refazer uma etapa
@@ -18,8 +18,8 @@ updated: 2026-12-10
 > **Resumo**
 > - **O quê:** no mesmo lugar em que se escolhe onde a etapa roda, dá para trocar o modelo (`opus`, `sonnet`, `haiku`) e o esforço só para aquela execução.
 > - **Por quê:** quando uma etapa falha ou volta com rework, a saída mais comum é tentar de novo com mais capacidade; hoje isso exige um commit no `board.yml` que vale para todos os cards.
-> - **Status:** `proposed` · valor médio · esforço P · time
-> - **Próximo passo:** aguardando triagem
+> - **Status:** `in-progress` · valor médio · esforço P · time
+> - **Próximo passo:** `/develop` (plano em `docs/features/dispatch-model-override/analyze/plan.md`)
 
 ## Problema
 
