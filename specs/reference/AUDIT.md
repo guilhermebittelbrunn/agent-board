@@ -984,6 +984,21 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
 
 ## Entregues
 
+### `infra-pending-checklist` — 2026-12-11
+
+- **Como:** pipeline em modo board na branch `feat/infra-pending-checklist`; arquivada com `git mv` em
+  [`docs/features/infra-pending-checklist/spec.md`](../../docs/features/infra-pending-checklist/spec.md). PR ainda
+  não aberta.
+- **Corte, 5 de 5, conferido no `/test`:** a regra do modo board (kit versão 7 e este repositório) pede
+  `infraPending` em qualquer etapa; o relatório do card lista as pendências da etapa; o painel da PR lista as
+  abertas do card, com "Marcar como feita" gravando quem e quando e registrando ação na timeline; a confirmação do
+  merge mostra só as abertas e não bloqueia; a rota `infra-pending` exige `trigger` (viewer recebe 403).
+- **Placar do `/test`:** app 1818, api 2338, kanban-contract 746, i18n 33; `test:emulator` 199, com
+  `cardInfraPending.emulator.test.ts` 2/2; `pnpm test` na raiz 14/14; `pnpm check` e typecheck sem erro.
+- **🔒 sem medição:** passada no navegador em claro, escuro e 390 px (CA12); painel aberto direto no detalhe sem
+  piscar; estado de erro do toggle sem teste de componente; `kit/apply.mjs --update` com a regra nova.
+- **Deriva:** nenhuma no corte. A tela do ciclo passou a usar a mesma marca de feito, como a spec recomendava.
+
 ### `cycle-schedule` — 2026-12-10
 
 - **Como:** pipeline em modo board na branch `feat/cycle-schedule`; arquivada com `git mv` em
