@@ -5,7 +5,7 @@ task: -
 spec: card-branch-changes
 branch: feat/card-branch-changes
 epic: -
-updated: 2026-12-11 08:47
+updated: 2026-12-11 12:44
 ---
 
 # Pipeline — Arquivos alterados da branch no detalhe do card
@@ -15,7 +15,7 @@ updated: 2026-12-11 08:47
 | analyze | done    | 2026-12-10 17:17 | analyze/plan.md | Rota `GET .../cards/{slug}/branch-changes` sob `view`, cache em `cardBranchChanges/{cardId}` pela sha da cabeça (com PR) ou por ETag (sem PR), PR mergeada lida pela própria PR, seção "Mudanças" recolhida no detalhe; nenhum `error.code` novo |
 | develop | done    | 2026-12-11 08:33 | develop/handoff.md | Rota `branch-changes`, cache `cardBranchChanges`, cliente GitHub (compare, arquivos e totais da PR), seção "Mudanças" recolhida e textos pt-br; sem `error.code` novo |
 | review  | done    | 2026-12-11 08:47 | review/review.md | Sem bloqueante; corrigida a sha gravada com PR (o cache não acertava acima de 250 commits nem no emulador), whitelist no mapper e `h2` no gatilho da seção |
-| test    | pending | -                | -               | -                |
+| test    | done    | 2026-12-11 12:44 | test/report.md | 18 critérios (17 verificados, 1 🔒 GitHub real); testes api 2411, app 1813, root 14/14 via stack:run; 4 testes novos; 8 itens do review verificados no emulador (7 confirmados, 1 em parte, GitHub real 🔒); sem defeito de código |
 | observe | pending | -                | -               | - (opcional)     |
 
 ## Notas
