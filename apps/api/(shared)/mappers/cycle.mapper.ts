@@ -133,6 +133,13 @@ function toExecutorPlan(value: unknown): CycleExecutorPlanEntry[] {
     });
 }
 
+const textList = (value: unknown): string[] =>
+    Array.isArray(value)
+        ? value.filter(
+              (item): item is string => typeof item === "string" && item !== ""
+          )
+        : [];
+
 function toItem(value: unknown): CycleItemRecord | null {
     const item = asRecord(value);
     const slug = textOrNull(item.slug);
@@ -151,6 +158,7 @@ function toItem(value: unknown): CycleItemRecord | null {
         code: textOrNull(item.code),
         startedAt: instantOrNull(item.startedAt),
         endedAt: instantOrNull(item.endedAt),
+        contendsOn: textList(item.contendsOn),
     };
 }
 

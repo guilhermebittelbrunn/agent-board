@@ -9,6 +9,7 @@ import {
     type CycleState,
     cycleStageKeys,
     holdsCycleLock,
+    pickCycleStarts,
     planCycleExecutors,
     plannedExecutor,
     type RunPerson,
@@ -138,6 +139,7 @@ const newItem = (card: CardRecord): CycleItemRecord => ({
     code: null,
     startedAt: null,
     endedAt: null,
+    contendsOn: card.spec.contendsOn,
 });
 
 export async function createCycle(input: {
@@ -483,15 +485,15 @@ export async function reconcileCycle(
 /**
  * The advance that marks items running is the same write that takes their slot, so a free
  * slot next to a pending item only survives a process that stopped before that advance.
+ * A free slot next to pending items that share a file with a running one is a wait, not a
+ * lost advance.
  */
 function hasIdleSlot(cycle: CycleRecord): boolean {
     const running = cycle.items.filter(
         (item) => item.status === "running"
     ).length;
-    return (
-        cycle.items.some((item) => item.status === "pending") &&
-        running < cycle.options.concurrency
-    );
+    const slots = cycle.options.concurrency - running;
+    return slots > 0 && pickCycleStarts(cycle.items, slots).length > 0;
 }
 
 /**

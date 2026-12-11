@@ -194,6 +194,7 @@ describe("planSpecApproval", () => {
                     status: "approved",
                     ref: "feat/slack-alerts",
                     dependsOn: [],
+                    contendsOn: [],
                 },
                 specApproval: {
                     userId: "u1",
@@ -213,6 +214,16 @@ describe("planSpecApproval", () => {
             )
         ).toMatchObject({
             patch: { spec: { dependsOn: ["billing", "auth"] } },
+        });
+    });
+
+    it("keeps the contends_on of the file on the card", () => {
+        expect(
+            plan(
+                "---\nid: slack-alerts\nstatus: proposed\ncontends_on: [./a/b.ts]\n---\n"
+            )
+        ).toMatchObject({
+            patch: { spec: { contendsOn: ["a/b.ts"] } },
         });
     });
 

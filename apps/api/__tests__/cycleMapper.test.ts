@@ -25,6 +25,7 @@ describe("cycleMapper", () => {
                     code: null,
                     startedAt: Timestamp.fromDate(new Date(AT)),
                     endedAt: null,
+                    contendsOn: [],
                 },
             ],
             startedBy: { userId: "u1", login: "octo" },
@@ -93,9 +94,28 @@ describe("cycleMapper", () => {
                 code: null,
                 startedAt: null,
                 endedAt: null,
+                contendsOn: [],
             },
         ]);
         expect(cycle.startedBy).toEqual({ userId: "", login: "" });
+    });
+
+    it("reads contendsOn and falls back to an empty list when it is malformed", () => {
+        const cycle = cycleMapper.toDTO({
+            id: "c1",
+            boardId: "b1",
+            items: [
+                { slug: "a", contendsOn: ["x.ts", true, ""] },
+                { slug: "b", contendsOn: "x.ts" },
+                { slug: "c" },
+            ],
+        });
+
+        expect(cycle.items.map((item) => item.contendsOn)).toEqual([
+            ["x.ts"],
+            [],
+            [],
+        ]);
     });
 
     it("reads the pause and sends it to the DTO", () => {
@@ -137,6 +157,7 @@ describe("cycleMapper", () => {
                     code: null,
                     startedAt: AT,
                     endedAt: null,
+                    contendsOn: [],
                 },
             ])[0]?.startedAt
         ).toEqual(new Date(AT));
