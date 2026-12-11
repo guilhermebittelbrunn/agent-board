@@ -30,6 +30,7 @@ export * from "./pullRequest";
 export * from "./requestedExecutor";
 export * from "./roles";
 export * from "./run";
+export * from "./runModel";
 export * from "./runner";
 export * from "./scheduledTask";
 export * from "./sessionLog";
