@@ -61,7 +61,9 @@ type PullRequestHead = NonNullable<CardRecord["pullRequest"]>;
 type Reading = {
     input: ReadInput;
     base: string;
-    persist: (record: CardBranchChangesInput) => Promise<CardBranchChangesDTO>;
+    persist: (
+        record: Omit<CardBranchChangesInput, "boardId" | "cardId">
+    ) => Promise<CardBranchChangesDTO>;
 };
 
 async function readMergedPullRequest(
@@ -75,8 +77,6 @@ async function readMergedPullRequest(
     const files = listed.slice(0, MAX_BRANCH_CHANGED_FILES).map(toChangedFile);
     const headSha = pullRequest.headSha as string;
     return persist({
-        boardId: board.id,
-        cardId: "",
         base,
         head: headSha,
         headSha,
@@ -126,11 +126,9 @@ async function readByCompare(
               )
             : null;
     return persist({
-        boardId: board.id,
-        cardId: "",
         base,
         head,
-        headSha: result.headSha,
+        headSha: pullRequest ? head : result.headSha,
         etag: pullRequest ? null : result.etag,
         source: "compare",
         additions: stats?.additions ?? sum(files, "additions"),
@@ -171,7 +169,7 @@ export async function readCardBranchChanges(
         input,
         base,
         persist: async (record) => {
-            const entry = { ...record, cardId: card.id };
+            const entry = { ...record, boardId: board.id, cardId: card.id };
             await cardBranchChangesRepository.save(card.id, entry);
             const now = new Date().toISOString();
             return presentBranchChanges(

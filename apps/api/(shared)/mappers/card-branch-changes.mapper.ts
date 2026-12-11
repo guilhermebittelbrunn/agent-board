@@ -28,6 +28,22 @@ export type CardBranchChangesRecord = BranchChangesSummary & {
     deletedAt: string | null;
 };
 
+const PERSISTED_KEYS = [
+    "boardId",
+    "cardId",
+    "base",
+    "head",
+    "headSha",
+    "etag",
+    "source",
+    "additions",
+    "deletions",
+    "changedFiles",
+    "totalsExact",
+    "truncated",
+    "files",
+] as const;
+
 const storedFileSchema = z.object({
     path: z.string(),
     previousPath: z.string().nullable().catch(null),
@@ -81,8 +97,14 @@ class CardBranchChangesMapper extends Mapper<
     toPersistence(
         input: AllOptional<CardBranchChangesRecord> | Record<string, unknown>
     ): AllOptional<Record<string, unknown>> {
-        const { id: _id, ...rest } = input as Record<string, unknown>;
-        return rest as AllOptional<Record<string, unknown>>;
+        const source = input as Record<string, unknown>;
+        const out: Record<string, unknown> = {};
+        for (const key of PERSISTED_KEYS) {
+            if (source[key] !== undefined) {
+                out[key] = source[key];
+            }
+        }
+        return out as AllOptional<Record<string, unknown>>;
     }
 }
 
