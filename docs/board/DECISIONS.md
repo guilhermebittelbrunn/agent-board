@@ -65,7 +65,7 @@ uso for de equipe ou cobrado por API.
 
 Três detalhes pesam no desenho:
 
-- **Modelo e esforço.** No runner próprio, vêm da configuração da coluna. Nas tarefas agendadas, o modelo é o
+- **Modelo e esforço.** No runner próprio, vêm da configuração da coluna ou da troca feita por quem disparou. Nas tarefas agendadas, o modelo é o
   do cadastro da tarefa; a sessão principal roda num modelo barato e passa o modelo da etapa ao subagente,
   como os comandos já fazem (`desenvolvedor` e `analista-qa` usam `sonnet`, `observador-tarefa` usa `haiku`).
 - **Retorno ao board.** A sessão na nuvem só acessa domínios liberados. Cadastrar o board como connector MCP
@@ -141,6 +141,7 @@ preview. Os dois têm mitigação barata se entrarem desde o MVP.
 | Conflito da PR | Um agente resolve a pedido (`onConflict`, gatilho `pr_conflict`, comando `/resolve-conflicts`), com merge da base na branch do card e sem rebase. O "Atualizar com a base" sem conflito é só a chamada `update-branch` do GitHub, sem agente |
 | CI vermelho da PR | Com `onChecksFailed` na etapa de PR, um agente corrige sozinho (gatilho `pr_checks`, comando `/fix-checks`), uma vez por commit e até `maxCheckFixRunsPerPr` vezes por PR; depois o card espera uma pessoa. Sem merge automático |
 | Executores no MVP | Runner local (Agent SDK) primeiro; nuvem (tarefas agendadas com gatilho de API) na fase 2 |
+| Modelo e esforço de cada execução | Quem dispara pode trocar modelo e esforço só daquela execução (`modelOverride` na run); o padrão continua no `board.yml`. Ciclos e disparos automáticos usam o padrão da etapa |
 | Executor de cada execução | Quem dispara escolhe Automático, Runner local ou Nuvem (`requestedExecutor`); o board não tem executor padrão. Automático segue a ordem de credencial de `ACCESS.md`; escolha explícita não faz fallback |
 
 ## Em aberto
