@@ -2,6 +2,8 @@ import {
     type BoardFlowSettingsInput,
     boardFlowSettingsSchema,
     columnColorsSchema,
+    effortSchema,
+    modelAliasSchema,
     type RunnerClaimInput,
     requestedExecutorSchema,
     runnerClaimSchema,
@@ -23,6 +25,8 @@ const triggerStageSchema = z.object({
     stageKey: z.string().regex(STAGE_KEY),
     feedback: stageFeedbackSchema.optional(),
     requestedExecutor: requestedExecutorSchema.default("auto"),
+    model: modelAliasSchema.optional(),
+    effort: effortSchema.optional(),
 });
 
 const stageSettingsSchema = z.object({

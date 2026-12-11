@@ -52,6 +52,7 @@ const boardsDictionary =
 const runsCopy = boardsDictionary.cardDetail.runs;
 
 const BOARD_ID = "b1";
+const OVERRIDE_FACT = /opus · esforço alto \(trocado no disparo\)/;
 const SLUG = "search-cards";
 const POLL_MS = 15_000;
 const FINISHED_AT = "2026-12-03T10:11:00.000Z";
@@ -75,6 +76,7 @@ const run = (overrides: Partial<CardRunDTO> = {}): CardRunDTO => ({
     attempt: 1,
     executor: "local",
     requestedExecutor: "auto",
+    modelOverride: null,
     status: "finished",
     outcome: "success",
     endReason: "agent",
@@ -310,6 +312,21 @@ describe("CardRuns", () => {
         renderRuns();
 
         expect(await screen.findByText("boom")).toBeTruthy();
+    });
+
+    it("shows the model override only on the run that has one", async () => {
+        listRunsMock.mockResolvedValue([
+            run({
+                id: "run2",
+                modelOverride: { model: "opus", effort: "high" },
+            }),
+            run({ id: "run1" }),
+        ]);
+
+        renderRuns();
+
+        await screen.findAllByRole("button");
+        expect(screen.getAllByText(OVERRIDE_FACT)).toHaveLength(1);
     });
 
     it("lists a row per run and reads the session only of the opened one", async () => {

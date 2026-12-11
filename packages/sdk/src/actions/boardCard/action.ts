@@ -5,6 +5,7 @@ import type {
     AnswerQuestionsResultDTO,
     CardArtifactContentDTO,
     CardArtifactContentQuery,
+    CardBranchChangesDTO,
     CardChangesDTO,
     CardCommentRequest,
     CardDTO,
@@ -16,6 +17,7 @@ import type {
     CardSpecContentDTO,
     CardSyncResultDTO,
     DiscardCardRequest,
+    MarkInfraPendingRequest,
     MoveCardRequest,
     PullRequestActionRequest,
     ReopenCardRequest,
@@ -100,6 +102,20 @@ export default class BoardCardActions {
             Response<CardSpecContentDTO>
         >({
             url: `${cardPath(boardId, slug)}/spec`,
+            method: "GET",
+        });
+
+        return data.data;
+    }
+
+    async findBranchChanges(
+        boardId: string,
+        slug: string
+    ): Promise<CardBranchChangesDTO> {
+        const { data } = await this.client.request<
+            Response<CardBranchChangesDTO>
+        >({
+            url: `${cardPath(boardId, slug)}/branch-changes`,
             method: "GET",
         });
 
@@ -246,6 +262,20 @@ export default class BoardCardActions {
             Response<AnswerQuestionsResultDTO>
         >({
             url: `${cardPath(boardId, slug)}/answers`,
+            method: "POST",
+            data: body,
+        });
+
+        return data.data;
+    }
+
+    async markInfraPending(
+        boardId: string,
+        slug: string,
+        body: MarkInfraPendingRequest
+    ): Promise<CardEventViewDTO> {
+        const { data } = await this.client.request<Response<CardEventViewDTO>>({
+            url: `${cardPath(boardId, slug)}/infra-pending`,
             method: "POST",
             data: body,
         });

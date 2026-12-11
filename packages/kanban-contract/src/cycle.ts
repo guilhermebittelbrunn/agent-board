@@ -34,6 +34,9 @@ export const CYCLE_ITEM_STATUSES = [
 ] as const;
 export type CycleItemStatus = (typeof CYCLE_ITEM_STATUSES)[number];
 
+export const CYCLE_ORIGINS = ["manual", "schedule"] as const;
+export type CycleOrigin = (typeof CYCLE_ORIGINS)[number];
+
 export const CYCLE_UNTIL = ["testing", "pull_request"] as const;
 export type CycleUntil = (typeof CYCLE_UNTIL)[number];
 
@@ -72,6 +75,8 @@ export type CycleItemState = {
     code: string | null;
     startedAt: string | null;
     endedAt: string | null;
+    /** Files the spec changes, copied from its frontmatter when the cycle was created. */
+    contendsOn: string[];
 };
 
 export type CycleState<Item extends CycleItemState = CycleItemState> = {
@@ -206,19 +211,16 @@ export function advanceCycle<Item extends CycleItemState>(
     const running = settled.items.filter(
         (item) => item.status === "running"
     ).length;
-    let slots =
+    const slots =
         cycle.status === "paused"
             ? 0
             : Math.max(0, cycle.options.concurrency - running);
-    const start: string[] = [];
-    const items = settled.items.map((item) => {
-        if (slots === 0 || item.status !== "pending") {
-            return item;
-        }
-        slots -= 1;
-        start.push(item.slug);
-        return { ...item, status: "running" as const, startedAt: at };
-    });
+    const start = pickCycleStarts(settled.items, slots);
+    const items = settled.items.map((item) =>
+        start.includes(item.slug)
+            ? { ...item, status: "running" as const, startedAt: at }
+            : item
+    );
     const open = items.some(
         (item) => item.status === "pending" || item.status === "running"
     );
@@ -235,6 +237,59 @@ export function advanceCycle<Item extends CycleItemState>(
         start: [],
         ended: true,
     };
+}
+
+const crosses = (a: readonly string[], b: readonly string[]): boolean =>
+    a.length > 0 && b.length > 0 && a.some((path) => b.includes(path));
+
+/** The pending items that take the free slots, in cycle order, skipping one whose files cross a busy item's. */
+export function pickCycleStarts<Item extends CycleItemState>(
+    items: readonly Item[],
+    slots: number
+): string[] {
+    const busy = items.filter((item) => item.status === "running");
+    const start: string[] = [];
+    for (const item of items) {
+        if (start.length >= slots) {
+            break;
+        }
+        if (
+            item.status !== "pending" ||
+            busy.some((other) => crosses(item.contendsOn, other.contendsOn))
+        ) {
+            continue;
+        }
+        busy.push(item);
+        start.push(item.slug);
+    }
+    return start;
+}
+
+export type CycleContention = {
+    slug: string;
+    /** Running items that change a file this one changes, in cycle order. */
+    with: string[];
+};
+
+/** Pending items held back by a running one; empty with concurrency 1, where the order alone decides. */
+export function cycleContentions(
+    cycle: Pick<CycleState, "options" | "items">
+): CycleContention[] {
+    if (cycle.options.concurrency === 1) {
+        return [];
+    }
+    const running = cycle.items.filter((item) => item.status === "running");
+    return cycle.items.flatMap((item) => {
+        if (item.status !== "pending") {
+            return [];
+        }
+        const holders = running.filter((other) =>
+            crosses(item.contendsOn, other.contendsOn)
+        );
+        return holders.length === 0
+            ? []
+            : [{ slug: item.slug, with: holders.map((other) => other.slug) }];
+    });
 }
 
 /** A queued or running cycle stopped by a person: nothing pending starts, the running stop. */

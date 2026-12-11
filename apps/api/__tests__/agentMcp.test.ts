@@ -119,6 +119,25 @@ describe("MCP, handshake era (2025-11-25 and earlier)", () => {
         expect(attach?.inputSchema).toMatchObject({
             properties: { summary: { type: "string", maxLength: 280 } },
         });
+        const complete = tools.find((tool) => tool.name === "complete_stage");
+        expect(complete?.inputSchema).toMatchObject({
+            properties: {
+                result: {
+                    properties: {
+                        label: { type: "string", maxLength: 40 },
+                        tone: {
+                            enum: [
+                                "positive",
+                                "caution",
+                                "negative",
+                                "neutral",
+                            ],
+                        },
+                    },
+                },
+            },
+        });
+        expect(complete?.description).toContain("result");
         const ask = tools.find((tool) => tool.name === "ask");
         expect(ask?.inputSchema).toMatchObject({
             type: "object",
@@ -155,6 +174,37 @@ describe("MCP, handshake era (2025-11-25 and earlier)", () => {
                 {
                     type: "text",
                     text: '{"error":{"code":"VALIDATION_FAILED"}}',
+                },
+            ],
+            isError: true,
+        });
+    });
+
+    it("passes the detail of a refusal on to the agent", async () => {
+        const detail = {
+            path: "specs/features/c.md",
+            reason: "yaml_invalid",
+            line: 4,
+        };
+        callAgentToolMock.mockResolvedValueOnce({
+            ok: false,
+            code: "AGENT_SPEC_DRAFT_INVALID",
+            status: 422,
+            detail,
+        });
+
+        const refused = await legacy("tools/call", {
+            name: "complete_stage",
+            arguments: {},
+        });
+
+        expect(refused.body?.result).toEqual({
+            content: [
+                {
+                    type: "text",
+                    text: JSON.stringify({
+                        error: { code: "AGENT_SPEC_DRAFT_INVALID", detail },
+                    }),
                 },
             ],
             isError: true,

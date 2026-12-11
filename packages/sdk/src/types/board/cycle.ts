@@ -3,12 +3,14 @@ import type {
     CycleExecutorPlanEntry,
     CycleItemStatus,
     CycleOptions,
+    CycleOrigin,
     CycleStatus,
     DecisionVerdict,
     ReviewCycleDecisionInput,
     StageDecision,
 } from "@repo/kanban-contract";
 import type { CardDTO } from "./card";
+import type { InfraPendingDoneDTO } from "./cardEvent";
 
 export type CycleOptionsDTO = CycleOptions;
 
@@ -20,6 +22,8 @@ export type CycleItemDTO = {
     code: string | null;
     startedAt: string | null;
     endedAt: string | null;
+    /** Files the spec changes, as read when the cycle was created. */
+    contendsOn: string[];
 };
 
 export type CycleDTO = {
@@ -27,6 +31,7 @@ export type CycleDTO = {
     boardId: string;
     status: CycleStatus;
     endReason: CycleEndReason | null;
+    origin: CycleOrigin;
     options: CycleOptionsDTO;
     /** Where each stage runs, fixed when the cycle was created; empty on cycles that predate it. */
     executorPlan: CycleExecutorPlanEntry[];
@@ -70,6 +75,8 @@ export type CycleInfraPendingDTO = {
     stageKey: string | null;
     text: string;
     at: string;
+    index: number;
+    done: InfraPendingDoneDTO | null;
 };
 
 export type CycleActivityDTO = {

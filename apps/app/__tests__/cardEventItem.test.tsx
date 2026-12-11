@@ -19,6 +19,7 @@ const boardsDictionary =
 
 const AT = "2026-11-26T10:00:00.000Z";
 const EDIT_MENU = /ações do comentário/i;
+const DONE_BY = /Feita por octo em/;
 
 const commentEvent = (
     runId: string | null,
@@ -56,7 +57,53 @@ const draw = (event: CardEventViewDTO) =>
         </ul>
     );
 
+const reportEvent = (
+    infraPending: string[],
+    infraPendingDone: Record<number, { byLogin: string; at: string }> = {}
+): CardEventViewDTO => ({
+    id: "r1",
+    boardId: "b",
+    cardId: "c",
+    stageKey: "analyze",
+    lane: "stage",
+    author: { kind: "agent", name: "planejador-tarefa" },
+    runId: "run-1",
+    isOwn: false,
+    createdAt: AT,
+    updatedAt: AT,
+    type: "report",
+    markdown: "### Analyze",
+    outcome: "success",
+    decisions: [],
+    infraPending,
+    infraPendingDone,
+    decisionReviews: {},
+});
+
 afterEach(cleanup);
+
+describe("CardEventItem infrastructure pending", () => {
+    it("lists the items of a report as plain text with who marked them", () => {
+        draw(
+            reportEvent(["Criar a **variável**.", "Publicar a regra."], {
+                1: { byLogin: "octo", at: AT },
+            })
+        );
+
+        expect(screen.getByText("Pendências de infraestrutura")).toBeTruthy();
+        expect(screen.getByText("Criar a **variável**.")).toBeTruthy();
+        expect(screen.getByText(DONE_BY)).toBeTruthy();
+        expect(
+            screen.queryByRole("button", { name: "Marcar como feita" })
+        ).toBeNull();
+    });
+
+    it("shows no section for a report without items", () => {
+        draw(reportEvent([]));
+
+        expect(screen.queryByText("Pendências de infraestrutura")).toBeNull();
+    });
+});
 
 describe("CardEventItem", () => {
     it("titles a comment tied to a run as a request of that run", () => {

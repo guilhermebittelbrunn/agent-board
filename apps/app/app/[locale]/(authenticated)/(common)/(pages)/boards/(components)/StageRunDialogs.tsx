@@ -131,6 +131,8 @@ export function StageRunDialogs({
                 stageKey: request.stageKey,
                 feedback: request.feedback,
                 requestedExecutor: chosen,
+                model: request.model,
+                effort: request.effort,
             },
             {
                 onSuccess: (result) => {

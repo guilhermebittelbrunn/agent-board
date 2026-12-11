@@ -66,6 +66,7 @@ const draft = (overrides: Partial<CardDTO> = {}): CardDTO =>
             status: "proposed",
             ref: "feat/aviso-no-slack",
             dependsOn: [],
+            contendsOn: [],
         },
         branch: "feat/aviso-no-slack",
         request: {

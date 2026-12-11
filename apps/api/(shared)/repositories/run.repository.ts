@@ -6,12 +6,14 @@ import {
     type CardEventAuthor,
     type CardLane,
     type CycleItemResult,
+    inheritedModelOverride,
     isBacklogAuditLive,
     type RunPerson,
     type RunTrigger,
     retryBackoffMs,
     SPEC_STAGE_KEY,
     type StageExecutorKind,
+    type StageResult,
 } from "@repo/kanban-contract";
 import type { BoardDTO } from "@repo/sdk/src/types";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
@@ -49,6 +51,7 @@ import {
     cardMapper,
     discardDocument,
     pullRequestDocument,
+    stageResultDocument,
 } from "../mappers/card.mapper";
 import {
     CARD_EVENT_TABLE,
@@ -261,6 +264,21 @@ const cyclePlanOf = (
     card.cycleId !== null && !leavesCycle && cycle !== null
         ? cycle.executorPlan
         : null;
+
+/** Replaces the stage's own entry of the result map; the other stages' entries stay as they are. */
+const stageResultPatch = (
+    stageKey: string,
+    stageResult: StageResult | null,
+    at: Date
+) =>
+    stageResult === null
+        ? {}
+        : {
+              [`stageResults.${stageKey}`]: stageResultDocument(
+                  stageResult,
+                  at
+              ),
+          };
 
 /**
  * Every write that changes a card's run goes through a transaction here, so two people
@@ -760,6 +778,7 @@ class RunRepository extends BaseRepository<RunRecord> {
         close: RunClose;
         /** The stage report; the card keeps it, cut short, to say why the run ended. */
         summary?: string | null;
+        stageResult?: StageResult | null;
         plan: (
             card: CardRecord,
             run: RunRecord,
@@ -820,6 +839,7 @@ class RunRepository extends BaseRepository<RunRecord> {
                     planned: input.plan(card, run, cycle),
                     close,
                     summary: input.summary ?? null,
+                    stageResult: input.stageResult ?? null,
                     config: input.config,
                     nextRef,
                     now,
@@ -838,6 +858,7 @@ class RunRepository extends BaseRepository<RunRecord> {
             planned: CompletionPlan;
             close: RunClose;
             summary: string | null;
+            stageResult: StageResult | null;
             config: BoardDTO["config"];
             nextRef: DocumentReference;
             now: Date;
@@ -869,6 +890,10 @@ class RunRepository extends BaseRepository<RunRecord> {
                             previous: run.requestedExecutor,
                             cyclePlan: cyclePlanOf(card, cycle, leavesCycle),
                         }),
+                        modelChoice: inheritedModelOverride(
+                            next.trigger,
+                            run.modelOverride
+                        ),
                         command: next.command,
                     }),
                     now,
@@ -889,6 +914,7 @@ class RunRepository extends BaseRepository<RunRecord> {
             ),
             ...(nextRunId === null ? {} : { pendingAsk: null }),
             lastRun: lastRunOf(run, input.close, now, input.summary),
+            ...stageResultPatch(run.stageKey, input.stageResult, now),
             ...(moved ? { movedAt: now } : {}),
             ...pullRequestPatch(pullRequest),
             ...discardPatch(discard, position.lane),

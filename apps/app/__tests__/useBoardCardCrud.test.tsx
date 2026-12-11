@@ -15,11 +15,13 @@ const {
     discardMock,
     runNowMock,
     openPullRequestMock,
+    markInfraPendingMock,
     pullRequestMocks,
     successAlertMock,
     errorAlertMock,
 } = vi.hoisted(() => ({
     openPullRequestMock: vi.fn(),
+    markInfraPendingMock: vi.fn(),
     pullRequestMocks: {
         syncPullRequest: vi.fn(),
         markPullRequestReady: vi.fn(),
@@ -48,6 +50,8 @@ vi.mock("@/shared/lib/client", () => ({
             stop: (...args: unknown[]) => stopMock(...args),
             discard: (...args: unknown[]) => discardMock(...args),
             runNow: (...args: unknown[]) => runNowMock(...args),
+            markInfraPending: (...args: unknown[]) =>
+                markInfraPendingMock(...args),
             openPullRequest: (...args: unknown[]) =>
                 openPullRequestMock(...args),
             syncPullRequest: (...args: unknown[]) =>
@@ -86,6 +90,7 @@ const card = (slug: string, overrides: Partial<CardDTO> = {}): CardDTO => ({
         status: "approved",
         ref: null,
         dependsOn: [],
+        contendsOn: [],
     },
     ready: true,
     orphan: false,
@@ -169,6 +174,7 @@ beforeEach(() => {
         discardMock,
         runNowMock,
         openPullRequestMock,
+        markInfraPendingMock,
         ...Object.values(pullRequestMocks),
         successAlertMock,
         errorAlertMock,
@@ -182,6 +188,73 @@ beforeEach(() => {
         },
     });
     queryClient.setQueryData(cardsKey, INITIAL);
+});
+
+describe("useBoardCardCrud markInfraPendingMutation", () => {
+    const eventsKey = queryKeys.boards.cardEvents(BOARD_ID, "a");
+    const cyclesKey = queryKeys.boards.cycles(BOARD_ID);
+    const input = { slug: "a", eventId: "e1", index: 0, done: true };
+
+    it("calls the SDK and reads the card's events and the cycles again", async () => {
+        markInfraPendingMock.mockResolvedValue({});
+        queryClient.setQueryData(eventsKey, []);
+        queryClient.setQueryData(cyclesKey, []);
+        const { result } = renderHook(() => useBoardCardCrud(BOARD_ID), {
+            wrapper,
+        });
+
+        await act(() =>
+            result.current.markInfraPendingMutation.mutateAsync(input)
+        );
+
+        expect(markInfraPendingMock).toHaveBeenCalledWith(BOARD_ID, "a", {
+            eventId: "e1",
+            index: 0,
+            done: true,
+        });
+        expect(successAlertMock).toHaveBeenCalledWith(
+            "Pendência marcada como feita."
+        );
+        expect(queryClient.getQueryState(eventsKey)?.isInvalidated).toBe(true);
+        expect(queryClient.getQueryState(cyclesKey)?.isInvalidated).toBe(true);
+    });
+
+    it("says the item was reopened", async () => {
+        markInfraPendingMock.mockResolvedValue({});
+        const { result } = renderHook(() => useBoardCardCrud(BOARD_ID), {
+            wrapper,
+        });
+
+        await act(() =>
+            result.current.markInfraPendingMutation.mutateAsync({
+                ...input,
+                done: false,
+            })
+        );
+
+        expect(successAlertMock).toHaveBeenCalledWith("Pendência reaberta.");
+    });
+
+    it("shows the error and reads the events again when the item is gone", async () => {
+        markInfraPendingMock.mockRejectedValue(
+            apiError("CARD_INFRA_PENDING_NOT_FOUND")
+        );
+        queryClient.setQueryData(eventsKey, []);
+        const { result } = renderHook(() => useBoardCardCrud(BOARD_ID), {
+            wrapper,
+        });
+
+        await act(async () => {
+            await result.current.markInfraPendingMutation
+                .mutateAsync(input)
+                .catch(() => null);
+        });
+
+        expect(errorAlertMock).toHaveBeenCalledWith(
+            expect.stringContaining("não está mais no relatório")
+        );
+        expect(queryClient.getQueryState(eventsKey)?.isInvalidated).toBe(true);
+    });
 });
 
 describe("useBoardCardCrud discardManyMutation", () => {
@@ -431,6 +504,50 @@ describe("useBoardCardCrud", () => {
         });
 
         expect(triggerMock).toHaveBeenCalledWith(BOARD_ID, "a", body);
+    });
+
+    it.each([
+        {
+            label: "sends the model and effort chosen for the run",
+            choice: { model: "opus", effort: "high" } as const,
+            body: { stageKey: "analyze", model: "opus", effort: "high" },
+        },
+        {
+            label: "sends only the field that was changed",
+            choice: { effort: "max" } as const,
+            body: { stageKey: "analyze", effort: "max" },
+        },
+        {
+            label: "leaves both fields out when nothing was changed",
+            choice: {},
+            body: { stageKey: "analyze" },
+        },
+    ])("$label", async ({ choice, body }) => {
+        triggerMock.mockResolvedValue({
+            card: card("a", {
+                lane: "stage",
+                stageKey: "analyze",
+                state: "running",
+            }),
+            run: { id: "r1" },
+        });
+        const { result } = renderHook(() => useBoardCardCrud(BOARD_ID), {
+            wrapper,
+        });
+
+        await act(async () => {
+            await result.current.triggerMutation.mutateAsync({
+                card: INITIAL[0] as CardDTO,
+                stageKey: "analyze",
+                ...choice,
+            });
+        });
+
+        const sent = triggerMock.mock.calls.at(-1)?.[2] as Record<
+            string,
+            unknown
+        >;
+        expect(sent).toEqual(body);
     });
 
     it("rolls a refused trigger back and reads the board again", async () => {

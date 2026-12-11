@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import type {
+    GithubChangedFile,
     GithubClient,
     GithubPullRequest,
     GithubRepository,
@@ -157,6 +158,15 @@ export const FAKE_PULL_REQUEST_NO_CHECKS_BRANCH = "feat/qa-pr-no-checks";
 export const FAKE_PULL_REQUEST_HEAD_MOVED_BRANCH = "feat/qa-pr-head-moved";
 export const FAKE_PULL_REQUEST_MERGED_BRANCH = "feat/qa-pr-merged";
 export const FAKE_PULL_REQUEST_CLOSED_BRANCH = "feat/qa-pr-closed";
+/** Branches that give the changed-files section a state to exercise. */
+export const FAKE_CHANGES_EMPTY_BRANCH = "feat/qa-changes-empty";
+export const FAKE_CHANGES_MISSING_BRANCH = "feat/qa-changes-missing";
+export const FAKE_CHANGES_MANY_BRANCH = "feat/qa-changes-many";
+export const FAKE_CHANGES_ERROR_BRANCH = "feat/qa-changes-error";
+const FAKE_MANY_FILES = 300;
+const FAKE_MANY_FILES_TOTAL = 412;
+const FAKE_MANY_FILES_ADDITIONS = 5120;
+const FAKE_MANY_FILES_DELETIONS = 1308;
 const RESERVED_BRANCHES = [
     FAKE_PULL_REQUEST_PERMISSION_BRANCH,
     FAKE_PULL_REQUEST_REJECTED_BRANCH,
@@ -178,6 +188,55 @@ const FAKE_PULL_REQUEST_COMMITS = 3;
 
 const sha1 = (value: string): string =>
     createHash("sha1").update(value).digest("hex");
+
+const FAKE_CHANGED_FILES: GithubChangedFile[] = [
+    {
+        filename: "apps/api/new-feature.ts",
+        previousFilename: null,
+        status: "added",
+        additions: 30,
+        deletions: 0,
+    },
+    {
+        filename: "apps/app/page.tsx",
+        previousFilename: null,
+        status: "modified",
+        additions: 12,
+        deletions: 6,
+    },
+    {
+        filename: "docs/old-notes.md",
+        previousFilename: null,
+        status: "removed",
+        additions: 0,
+        deletions: 20,
+    },
+    {
+        filename: "docs/notes.md",
+        previousFilename: "docs/draft-notes.md",
+        status: "renamed",
+        additions: 2,
+        deletions: 1,
+    },
+];
+
+const fakeManyFiles = (): GithubChangedFile[] =>
+    Array.from({ length: FAKE_MANY_FILES }, (_, index) => ({
+        filename: `packages/generated/file-${index + 1}.ts`,
+        previousFilename: null,
+        status: "added",
+        additions: 1,
+        deletions: 0,
+    }));
+
+function fakeChangedFiles(head: string): GithubChangedFile[] {
+    if (head === FAKE_CHANGES_EMPTY_BRANCH) {
+        return [];
+    }
+    return head === FAKE_CHANGES_MANY_BRANCH
+        ? fakeManyFiles()
+        : FAKE_CHANGED_FILES;
+}
 
 const numberFor = (head: string): number =>
     (Number.parseInt(sha1(head).slice(0, HASH_PREFIX_LENGTH), HEX_RADIX) %
@@ -459,6 +518,54 @@ export function createGithubFakeClient(
                     (candidate) => candidate.headSha === headSha
                 );
                 return entry?.behindBy ?? 0;
+            });
+        },
+
+        compareChanges(repo, _base, head, etag) {
+            return settle(() => {
+                findSample(repo);
+                if (head === FAKE_CHANGES_MISSING_BRANCH) {
+                    return { kind: "missing" as const };
+                }
+                if (head === FAKE_CHANGES_ERROR_BRANCH) {
+                    throw new GithubApiError(
+                        "unavailable",
+                        HTTP_STATUS.BAD_GATEWAY
+                    );
+                }
+                const fakeEtag = `"fake-${sha1(head)}"`;
+                if (etag === fakeEtag) {
+                    return { kind: "not_modified" as const };
+                }
+                return {
+                    kind: "ok" as const,
+                    etag: fakeEtag,
+                    headSha: sha1(`head:${head}`),
+                    files: fakeChangedFiles(head),
+                };
+            });
+        },
+
+        listPullRequestFiles(repo, number) {
+            return settle(() => fakeChangedFiles(recall(repo, number).head));
+        },
+
+        getPullRequestDiffStats(repo, number) {
+            return settle(() => {
+                const { head } = recall(repo, number);
+                if (head === FAKE_CHANGES_MANY_BRANCH) {
+                    return {
+                        additions: FAKE_MANY_FILES_ADDITIONS,
+                        deletions: FAKE_MANY_FILES_DELETIONS,
+                        changedFiles: FAKE_MANY_FILES_TOTAL,
+                    };
+                }
+                const files = fakeChangedFiles(head);
+                return {
+                    additions: files.reduce((sum, f) => sum + f.additions, 0),
+                    deletions: files.reduce((sum, f) => sum + f.deletions, 0),
+                    changedFiles: files.length,
+                };
             });
         },
 

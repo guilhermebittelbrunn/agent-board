@@ -11,6 +11,7 @@ import {
     isUnfixableChecksRun,
     type RequestedExecutor,
     type RunEndReason,
+    type RunModelChoice,
     type RunPerson,
     type RunTrigger,
     resolvePullRequestClosure,
@@ -18,6 +19,7 @@ import {
     type StageExecutorChoice,
     type StageExecutorRefusal,
     type StageOutcome,
+    type StageResult,
     stageRunnersOf,
 } from "@repo/kanban-contract";
 import type { BoardDTO } from "@repo/sdk/src/types";
@@ -105,6 +107,7 @@ export async function triggerStage(input: {
     cycleId?: string;
     feedback?: string | null;
     requestedExecutor?: RequestedExecutor;
+    modelChoice?: Partial<RunModelChoice> | null;
     /** With the `discard` trigger: what the card records while its record stage runs. */
     discard?: CardDiscard;
     now?: Date;
@@ -121,6 +124,7 @@ export async function triggerStage(input: {
                 trigger: input.trigger,
                 cycleId: input.cycleId,
                 requestedExecutor: input.requestedExecutor,
+                modelChoice: input.modelChoice,
                 discard: input.discard,
             }),
         input.feedback
@@ -221,6 +225,8 @@ export async function completeRun(input: {
     /** The reset time the runner read from the CLI, with `endReason: "usage_limited"`. */
     usageResetAt?: string | null;
     checksReport?: ChecksReport;
+    /** The short result the stage reported; the card keeps the last one of each stage. */
+    stageResult?: StageResult;
     /** The trigger of the run being closed, which decides whether a checks report counts. */
     trigger?: string;
     /** A failure the board must not repeat on its own, whatever its reason. */
@@ -247,6 +253,7 @@ export async function completeRun(input: {
                 : { usageResetAt: new Date(usageResetAt) }),
         },
         summary: input.summary ?? null,
+        stageResult: input.stageResult ?? null,
         config: board.config,
         plan: (card, run, cycle) =>
             planCompletion({
@@ -665,10 +672,9 @@ export async function resumeAfterAnswer(input: {
         card.lastRun === null
             ? null
             : await runRepository.findById(card.lastRun.id);
-    const requested =
-        asked !== null && asked.triggeredBy.userId === input.by.userId
-            ? asked.requestedExecutor
-            : "auto";
+    const sameAsker =
+        asked !== null && asked.triggeredBy.userId === input.by.userId;
+    const requested = sameAsker ? asked.requestedExecutor : "auto";
     const choice = await chooseExecutorFor(
         input.by.userId,
         input.now,
@@ -686,6 +692,7 @@ export async function resumeAfterAnswer(input: {
         trigger: "answer",
         now: input.now,
         requestedExecutor: requested,
+        modelChoice: sameAsker ? asked.modelOverride : null,
     });
 }
 
@@ -1027,6 +1034,7 @@ export async function tick(
                 runId: run.id,
                 outcome: report.outcome,
                 endReason: "agent",
+                stageResult: report.result,
                 now,
             });
         }

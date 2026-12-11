@@ -102,6 +102,11 @@ export const commonAccountPageTranslations = {
                     label: "Ciclo encerrado",
                     description: "Um ciclo terminou ou parou por falha.",
                 },
+                cycle_schedule_failed: {
+                    label: "Ciclo agendado que não começou",
+                    description:
+                        "A agenda de ciclos não conseguiu começar um ciclo ou foi desligada.",
+                },
                 stage_finished: {
                     label: "Etapa concluída",
                     description: "Uma etapa terminou com sucesso.",

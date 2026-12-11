@@ -49,6 +49,7 @@ export async function startDiscovery(input: {
             triggeredBy: by,
             cycleId: null,
             requestedExecutor: params.requestedExecutor,
+            modelOverride: null,
         },
         now: input.now ?? new Date(),
     });

@@ -6,9 +6,11 @@ import {
     type CycleEvent,
     type CycleExecutorPlanEntry,
     type CycleItemResult,
+    type CycleOrigin,
     type CycleState,
     cycleStageKeys,
     holdsCycleLock,
+    pickCycleStarts,
     planCycleExecutors,
     plannedExecutor,
     type RunPerson,
@@ -50,7 +52,9 @@ const refuse = (code: string, status: number): OrchestratorRefusal => ({
 });
 
 /** A card a cycle may take: a ready spec in Tasks that nothing else is running. */
-const isCycleCandidate = (card: CardRecord | undefined): card is CardRecord =>
+export const isCycleCandidate = (
+    card: CardRecord | undefined
+): card is CardRecord =>
     card !== undefined &&
     card.lane === "tasks" &&
     card.ready &&
@@ -138,12 +142,14 @@ const newItem = (card: CardRecord): CycleItemRecord => ({
     code: null,
     startedAt: null,
     endedAt: null,
+    contendsOn: card.spec.contendsOn,
 });
 
 export async function createCycle(input: {
     board: Board;
     input: CreateCycleInput;
     by: RunPerson;
+    origin?: CycleOrigin;
     now: Date;
 }): Promise<CreateCycleOutcome> {
     const { board, by, now } = input;
@@ -158,6 +164,7 @@ export async function createCycle(input: {
             executorPlan: checked.plan,
             items: checked.cards.map(newItem),
             startedBy: by,
+            origin: input.origin ?? "manual",
         },
         now,
     });
@@ -483,15 +490,15 @@ export async function reconcileCycle(
 /**
  * The advance that marks items running is the same write that takes their slot, so a free
  * slot next to a pending item only survives a process that stopped before that advance.
+ * A free slot next to pending items that share a file with a running one is a wait, not a
+ * lost advance.
  */
 function hasIdleSlot(cycle: CycleRecord): boolean {
     const running = cycle.items.filter(
         (item) => item.status === "running"
     ).length;
-    return (
-        cycle.items.some((item) => item.status === "pending") &&
-        running < cycle.options.concurrency
-    );
+    const slots = cycle.options.concurrency - running;
+    return slots > 0 && pickCycleStarts(cycle.items, slots).length > 0;
 }
 
 /**

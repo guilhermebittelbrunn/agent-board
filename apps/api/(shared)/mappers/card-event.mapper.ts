@@ -16,6 +16,7 @@ import {
     MAX_STAGE_DECISIONS,
     type Question,
     type ResolvedAnswer,
+    type RunModelChoice,
     type RunPerson,
     STAGE_OUTCOMES,
     type StageDecision,
@@ -27,11 +28,12 @@ import type {
     CardEventDTO,
     CardEventViewDTO,
     CycleDecisionReviewDTO,
+    InfraPendingDoneDTO,
 } from "@repo/sdk/src/types";
 import type { AllOptional } from "@repo/shared/utils";
 import { normalizeFirestoreInstant } from "@repo/shared/utils";
 import Mapper from "./Mapper";
-import { toRunPerson } from "./run.mapper";
+import { modelChoiceOrNull, toRunPerson } from "./run.mapper";
 
 export const CARD_EVENT_TABLE = "cardEvent";
 
@@ -51,6 +53,9 @@ export type DecisionReviewDocument = {
     appliedAt: Date | null;
     applyCode: string | null;
 };
+
+/** Who marked one infrastructure item of a report as done, kept on the report itself. */
+export type InfraPendingDoneDocument = { by: RunPerson; at: Date };
 
 /**
  * What a card event stores. Every field exists on every document, `null` where the type
@@ -72,6 +77,7 @@ export type CardEventDocument = {
     outcome: StageOutcome | null;
     decisions: StageDecision[] | null;
     infraPending: string[] | null;
+    infraPendingDone: Record<string, InfraPendingDoneDocument> | null;
     decisionReviews: Record<string, DecisionReviewDocument> | null;
     runId: string | null;
     /** Copied from the run, so a cycle reads its activity in one query. */
@@ -80,6 +86,8 @@ export type CardEventDocument = {
     action: CardAction | null;
     /** The executor a person asked for when triggering; `null` in automatic mode and on every other event. */
     requestedExecutor: "local" | "cloud" | null;
+    /** The model and effort a person picked when triggering, when they differ from the stage; `null` otherwise. */
+    modelOverride: RunModelChoice | null;
     /** On `discarded`: why the card was discarded; `null` on every other event. */
     reason: string | null;
     /** On `discarded`: the record stage the discard went through, `null` without one. */
@@ -110,6 +118,7 @@ export type CardEventWrite = Pick<
             | "cycleId"
             | "action"
             | "requestedExecutor"
+            | "modelOverride"
             | "reason"
             | "via"
             | "target"
@@ -142,12 +151,14 @@ export function cardEventDocument(write: CardEventWrite): CardEventDocument {
         outcome: write.outcome ?? null,
         decisions: write.decisions ?? null,
         infraPending: write.infraPending ?? null,
+        infraPendingDone: null,
         decisionReviews: null,
         runId: write.runId ?? null,
         cycleId: write.cycleId ?? null,
         editedAt: null,
         action: write.action ?? null,
         requestedExecutor: write.requestedExecutor ?? null,
+        modelOverride: write.modelOverride ?? null,
         ...discardFieldsOf(write),
         expiresAt: write.expiresAt ?? null,
     };
@@ -236,6 +247,31 @@ function asDecisionReviews(
         }
     }
     return reviews;
+}
+
+/** Marks are keyed by the item's position; a key past the contract's item limit or without a person and a time is dropped. */
+function asInfraPendingDone(
+    value: unknown
+): Record<number, InfraPendingDoneDTO> {
+    const marks: Record<number, InfraPendingDoneDTO> = {};
+    for (const [key, item] of Object.entries(asRecord(value))) {
+        const index = Number(key);
+        const mark = asRecord(item);
+        const by = toRunPerson(mark.by);
+        if (
+            by !== null &&
+            mark.at != null &&
+            Number.isInteger(index) &&
+            index >= 0 &&
+            index < MAX_INFRA_PENDING
+        ) {
+            marks[index] = {
+                byLogin: by.login,
+                at: normalizeFirestoreInstant(mark.at),
+            };
+        }
+    }
+    return marks;
 }
 
 function toArtifact(value: unknown): CardArtifactDTO {
@@ -347,6 +383,7 @@ class CardEventMapper extends Mapper<CardEventFirestoreRow, CardEventDTO> {
                     outcome: asOutcome(row.outcome),
                     decisions: asDecisions(row.decisions),
                     infraPending: asInfraPending(row.infraPending),
+                    infraPendingDone: asInfraPendingDone(row.infraPendingDone),
                     decisionReviews: asDecisionReviews(row.decisionReviews),
                 };
             case "comment":
@@ -367,6 +404,9 @@ class CardEventMapper extends Mapper<CardEventFirestoreRow, CardEventDTO> {
                     requestedExecutor: asRequestedExecutor(
                         row.requestedExecutor
                     ),
+                    modelOverride: modelChoiceOrNull(row.modelOverride),
+                    infraPendingText:
+                        asInfraPending(row.infraPending)[0] ?? null,
                 };
             case "discarded":
             case "reopened":

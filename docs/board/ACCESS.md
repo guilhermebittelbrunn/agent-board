@@ -75,6 +75,9 @@ caminhos. Escolha explícita nunca cai no outro executor: se o escolhido não se
 `RUN_EXECUTOR_CHOICE_UNAVAILABLE` (409), e uma escolha que perde o executor depois de enfileirada termina em
 `no_runner` (local) ou `no_credential` (nuvem). A API key do board só entra no Automático.
 
+Quem dispara escolhe também o modelo e o esforço daquela execução (`model` e `effort` no corpo do disparo, valores do
+`board.yml`); a escolha vale só para a run e exige o mesmo papel do disparo.
+
 Os commits saem no nome de quem executou cada etapa. A PR é aberta pelo board com o token de instalação,
 então o autor dela no GitHub é o bot do App (`<app>[bot]`). O `/mediate` disparado por comentário roda no
 executor de quem disparou a etapa de PR. `viewer` nunca dispara. Toda execução grava em `runs` quem disparou, com qual credencial e o modelo.
