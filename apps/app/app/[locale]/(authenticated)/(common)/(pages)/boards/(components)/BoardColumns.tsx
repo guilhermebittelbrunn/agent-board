@@ -168,6 +168,7 @@ function ColumnCard({
             <BoardCardItem
                 boardsDictionary={boardsDictionary}
                 card={card}
+                config={config}
                 cycleLink={cycleLinkOf?.(card) ?? null}
                 draggable={canMove}
                 hasArrived={hasArrived}

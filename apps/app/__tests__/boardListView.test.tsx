@@ -138,6 +138,7 @@ const TASKS_TITLE = /^Tarefas/;
 const NOT_READY_TITLE = /^Não prontas/;
 const WAITING_GROUP = /Aguardando/;
 const SECTIONS_BEFORE_TASKS = 3;
+const NEGATIVE_NOTE = /^Nota negative$/;
 const DONE_TITLE = /^Concluído/;
 const CARD_MENU_TRIGGER = /^Ações de/;
 
@@ -316,6 +317,85 @@ describe("BoardListView", () => {
         fireEvent.error(screen.getByRole("img"));
 
         expect(screen.queryByRole("img")).toBeNull();
+    });
+});
+
+describe("BoardListView stage result", () => {
+    const result = (tone: "positive" | "negative", at: string) => [
+        { stageKey: "analyze", label: `Nota ${tone}`, tone, at },
+    ];
+    const WITH_RESULTS = [
+        card("queued", {
+            order: 0,
+            stageResults: result("negative", "2026-11-26T10:00:00.000Z"),
+        }),
+        card("bad", {
+            lane: "done",
+            ready: false,
+            stageResults: result("negative", "2026-11-26T10:00:00.000Z"),
+        }),
+        card("plain", { lane: "done", ready: false }),
+        card("good", {
+            lane: "done",
+            ready: false,
+            stageResults: result("positive", "2026-11-26T10:00:00.000Z"),
+        }),
+    ];
+    const SORT_GROUP = "Ordem da lista";
+
+    const rowsOf = (sectionTitle: RegExp) =>
+        within(
+            screen
+                .getByRole("heading", { name: sectionTitle })
+                .closest("section") as HTMLElement
+        )
+            .getAllByRole("link")
+            .map((link) => link.textContent);
+
+    it("shows the badge on the row that has a result", () => {
+        draw(true, true, WITH_RESULTS);
+        fireEvent.click(screen.getByRole("button", { name: DONE_TITLE }));
+
+        expect(screen.getAllByText("Nota positive")).toHaveLength(1);
+        expect(screen.getAllByText(NEGATIVE_NOTE)).toHaveLength(2);
+    });
+
+    it("offers the order switch only when a card has a result", () => {
+        draw();
+        expect(
+            screen.queryByRole("radiogroup", { name: SORT_GROUP })
+        ).toBeNull();
+
+        cleanup();
+        draw(true, true, WITH_RESULTS);
+        expect(
+            screen.getByRole("radiogroup", { name: SORT_GROUP })
+        ).toBeTruthy();
+    });
+
+    it("sorts Done by result, and keeps the Tasks queue where it is", () => {
+        draw(true, true, [
+            card("first", { order: 0 }),
+            card("second", {
+                order: 1,
+                stageResults: result("positive", "2026-11-26T10:00:00.000Z"),
+            }),
+            ...WITH_RESULTS.slice(1),
+        ]);
+        fireEvent.click(screen.getByRole("button", { name: DONE_TITLE }));
+        const boardOrder = rowsOf(DONE_TITLE);
+
+        fireEvent.click(screen.getByRole("radio", { name: "Resultado" }));
+
+        expect(rowsOf(DONE_TITLE)).toEqual([
+            "Título good",
+            "Título bad",
+            "Título plain",
+        ]);
+        expect(rowsOf(TASKS_TITLE)).toEqual(["Título first", "Título second"]);
+
+        fireEvent.click(screen.getByRole("radio", { name: "Ordem do quadro" }));
+        expect(rowsOf(DONE_TITLE)).toEqual(boardOrder);
     });
 });
 
