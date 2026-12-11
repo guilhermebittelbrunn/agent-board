@@ -5,7 +5,7 @@ task: -
 spec: dispatch-model-override
 branch: feat/dispatch-model-override
 epic: -
-updated: 2026-12-11 12:50
+updated: 2026-12-11 12:45
 ---
 
 # Pipeline: escolher modelo e esforço ao disparar ou refazer uma etapa
@@ -16,7 +16,7 @@ updated: 2026-12-11 12:50
 | develop | done    | 2026-12-11 10:05 | develop/handoff.md | `modelOverride` na run e no evento de ação; seção recolhida no diálogo; herança em `retry`/`usage_limit`/`answer`; teste de emulador escrito, não rodado (sem JDK 21) |
 | review  | done    | 2026-12-11 10:15 | review/review.md | sem bloqueante; herança, guard e disparos automáticos conferidos por leitura; `DECISIONS.md` corrigido; emulador e UI ficam para o `/test` |
 | test    | done    | 2026-12-11 12:50 | test/report.md | Suíte verde (app 1810, api 2380, contrato 767, emulador 202); e2e no app confirma troca, selo e fato; selo que transbordava o painel Atividade corrigido; viewer ao vivo e runner real ficam 🔒 |
-| observe | pending | -                | -               | - (opcional)     |
+| observe | done    | 2026-12-11 12:45 | observacao.md | Escolha de modelo e esforço por disparo, só para a execução; selo na linha do tempo; nuvem mantém o modelo da sessão principal; aviso de QA sobre o selo em 1440 px |
 
 ## Notas
 
