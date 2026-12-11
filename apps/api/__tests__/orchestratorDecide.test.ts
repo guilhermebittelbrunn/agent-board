@@ -93,6 +93,7 @@ const run = (overrides: Partial<RunRecord> = {}): RunRecord => ({
     triggeredBy: OCTO,
     cycleId: null,
     requestedExecutor: "auto",
+    modelOverride: null,
     executor: null,
     status: "queued",
     active: true,
@@ -882,6 +883,45 @@ describe("planCompletion inside a paused cycle", () => {
         });
 
         expect(plan.next?.trigger).toBe("retry");
+    });
+});
+
+describe("model choice of the runs", () => {
+    const input = { stageKey: "analyze", config, by: OCTO, now: NOW };
+    const stage = config.stages.find((item) => item.key === "analyze");
+
+    it("keeps the stage's model and effort without a choice", () => {
+        expect(planTrigger(card(), input)).toMatchObject({
+            run: {
+                model: stage?.model,
+                effort: stage?.effort,
+                modelOverride: null,
+            },
+        });
+    });
+
+    it("stores the chosen model and effort as an override", () => {
+        expect(
+            planTrigger(card(), {
+                ...input,
+                modelChoice: { model: "haiku", effort: "max" },
+            })
+        ).toMatchObject({
+            run: {
+                model: "haiku",
+                effort: "max",
+                modelOverride: { model: "haiku", effort: "max" },
+            },
+        });
+    });
+
+    it("is not an override when the choice equals the stage", () => {
+        expect(
+            planTrigger(card(), {
+                ...input,
+                modelChoice: { model: stage?.model, effort: stage?.effort },
+            })
+        ).toMatchObject({ run: { modelOverride: null } });
     });
 });
 

@@ -11,6 +11,7 @@ import {
     isUnfixableChecksRun,
     type RequestedExecutor,
     type RunEndReason,
+    type RunModelChoice,
     type RunPerson,
     type RunTrigger,
     resolvePullRequestClosure,
@@ -105,6 +106,7 @@ export async function triggerStage(input: {
     cycleId?: string;
     feedback?: string | null;
     requestedExecutor?: RequestedExecutor;
+    modelChoice?: Partial<RunModelChoice> | null;
     /** With the `discard` trigger: what the card records while its record stage runs. */
     discard?: CardDiscard;
     now?: Date;
@@ -121,6 +123,7 @@ export async function triggerStage(input: {
                 trigger: input.trigger,
                 cycleId: input.cycleId,
                 requestedExecutor: input.requestedExecutor,
+                modelChoice: input.modelChoice,
                 discard: input.discard,
             }),
         input.feedback
@@ -665,10 +668,9 @@ export async function resumeAfterAnswer(input: {
         card.lastRun === null
             ? null
             : await runRepository.findById(card.lastRun.id);
-    const requested =
-        asked !== null && asked.triggeredBy.userId === input.by.userId
-            ? asked.requestedExecutor
-            : "auto";
+    const sameAsker =
+        asked !== null && asked.triggeredBy.userId === input.by.userId;
+    const requested = sameAsker ? asked.requestedExecutor : "auto";
     const choice = await chooseExecutorFor(
         input.by.userId,
         input.now,
@@ -686,6 +688,7 @@ export async function resumeAfterAnswer(input: {
         trigger: "answer",
         now: input.now,
         requestedExecutor: requested,
+        modelChoice: sameAsker ? asked.modelOverride : null,
     });
 }
 
