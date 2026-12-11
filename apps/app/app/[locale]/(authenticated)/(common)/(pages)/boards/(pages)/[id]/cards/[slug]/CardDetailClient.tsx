@@ -39,6 +39,7 @@ import {
     fillMessage,
 } from "../../../../(components)/boardConfigIssueMessage";
 import { CardActivityPanel } from "../../../../(components)/CardActivityPanel";
+import { CardBranchChanges } from "../../../../(components)/CardBranchChanges";
 import { CardContentTabs } from "../../../../(components)/CardContentTabs";
 import { CardDiscardBanner } from "../../../../(components)/CardDiscardBanner";
 import { CardNextStep } from "../../../../(components)/CardNextStep";
@@ -477,6 +478,11 @@ function CardPageBody({
                 }
             />
             <CardPullRequest
+                board={board}
+                boardsDictionary={boardsDictionary}
+                card={card}
+            />
+            <CardBranchChanges
                 board={board}
                 boardsDictionary={boardsDictionary}
                 card={card}
