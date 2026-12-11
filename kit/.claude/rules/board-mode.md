@@ -135,6 +135,10 @@ ninguém vai responder antes de o ciclo terminar:
     `discard.via`, o board roda antes a etapa de registro: ela chega com `run.trigger: "discard"` e o
     motivo em `card.discard.reason` no `get_card`; nessa etapa, registre o descarte como a etapa pede e termine
     com `success`.
+- Quando a etapa dá um veredito ou uma nota, mande também `result`: `label` com um rótulo curto que a pessoa
+  entende sem abrir o card (texto puro, até 40 caracteres, ex.: `Reprovada · 23/35`, `2 achados críticos`,
+  `3 de 12 critérios falharam`) e `tone` ∈ `positive` · `caution` · `negative` · `neutral`. O board mostra o
+  rótulo como selo no card, com a cor do `tone`. Sem veredito, não mande: o selo da etapa anterior continua.
 - O `summary` segue este molde:
 
 ```markdown

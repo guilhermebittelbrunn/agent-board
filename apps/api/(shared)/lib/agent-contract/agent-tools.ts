@@ -188,6 +188,7 @@ async function completeStage(
         usageResetAt: closing.usageResetAt,
         summary: event.input.summary,
         checksReport: event.input.checksReport,
+        stageResult: event.input.result,
         trigger: ctx.run.trigger,
         now: ctx.now,
     });

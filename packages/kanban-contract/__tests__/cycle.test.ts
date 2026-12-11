@@ -5,6 +5,7 @@ import {
     type CycleOptions,
     type CycleState,
     createCycleInputSchema,
+    cycleContentions,
     cycleDependencyWarnings,
     cycleHoldStageKey,
     cycleItemResult,
@@ -13,6 +14,7 @@ import {
     isCycleActive,
     MAX_CYCLE_SPECS,
     MAX_DECISION_ANSWER,
+    pickCycleStarts,
     reviewCycleDecisionInputSchema,
     stopCycleItems,
 } from "../src/cycle";
@@ -53,7 +55,8 @@ const options = (overrides: Partial<CycleOptions> = {}): CycleOptions => ({
 
 function cycle(
     slugs: string[],
-    overrides: Partial<CycleOptions> = {}
+    overrides: Partial<CycleOptions> = {},
+    files: Record<string, string[]> = {}
 ): CycleState {
     return {
         status: "running",
@@ -65,6 +68,7 @@ function cycle(
             code: null,
             startedAt: null,
             endedAt: null,
+            contendsOn: files[slug] ?? [],
         })),
     };
 }
@@ -278,6 +282,74 @@ describe("advanceCycle", () => {
     it("starts nothing on a queued cycle", () => {
         const queued: CycleState = { ...cycle(["a"]), status: "queued" };
         expect(advanceCycle(queued, null, AT).start).toEqual([]);
+    });
+});
+
+describe("file contention", () => {
+    const two = { concurrency: 2 } as const;
+    const files = {
+        a: ["x.ts"],
+        b: ["x.ts"],
+        c: [],
+    };
+
+    it("skips an item that shares a file with one starting in the same advance", () => {
+        const first = advanceCycle(
+            cycle(["a", "b", "c"], two, files),
+            null,
+            AT
+        );
+        expect(first.start).toEqual(["a", "c"]);
+        const next = advanceCycle(
+            first.cycle,
+            { slug: "a", result: "done" },
+            AT
+        );
+        expect(next.start).toEqual(["b"]);
+    });
+
+    it("keeps the slot free and the cycle open when every pending item is held back", () => {
+        const first = advanceCycle(cycle(["a", "b"], two, files), null, AT);
+        expect(first.start).toEqual(["a"]);
+        expect(statuses(first.cycle)).toEqual(["running", "pending"]);
+        const again = advanceCycle(first.cycle, null, AT);
+        expect(again.start).toEqual([]);
+        expect(again.ended).toBe(false);
+    });
+
+    it("runs in cycle order with one slot, whatever the files", () => {
+        const first = advanceCycle(cycle(["a", "b", "c"], {}, files), null, AT);
+        expect(first.start).toEqual(["a"]);
+        const next = advanceCycle(
+            first.cycle,
+            { slug: "a", result: "done" },
+            AT
+        );
+        expect(next.start).toEqual(["b"]);
+    });
+
+    it("treats items without files as free", () => {
+        const first = advanceCycle(cycle(["a", "b", "c"], two), null, AT);
+        expect(first.start).toEqual(["a", "b"]);
+    });
+
+    it("picks nothing with no slots", () => {
+        expect(pickCycleStarts(cycle(["a"]).items, 0)).toEqual([]);
+    });
+
+    it("lists pending items held by running ones, only with two slots", () => {
+        const running = advanceCycle(
+            cycle(["a", "b", "c"], two, files),
+            null,
+            AT
+        ).cycle;
+        expect(cycleContentions(running)).toEqual([{ slug: "b", with: ["a"] }]);
+        expect(
+            cycleContentions({
+                ...running,
+                options: { ...running.options, concurrency: 1 },
+            })
+        ).toEqual([]);
     });
 });
 

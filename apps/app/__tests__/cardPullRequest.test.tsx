@@ -845,6 +845,7 @@ describe("BoardCardItem pull request line", () => {
             <BoardCardItem
                 boardsDictionary={boardsDictionary}
                 card={card}
+                config={PR_CONFIG}
                 draggable={false}
                 href="/boards/b/cards/login"
                 isDragging={false}

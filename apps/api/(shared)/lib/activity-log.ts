@@ -3,6 +3,7 @@ import {
     boardActivityDetailSchema,
     type CardAction,
     type RequestedExecutor,
+    type RunModelChoice,
 } from "@repo/kanban-contract";
 import type { UserDTO } from "@repo/sdk/src/types";
 import { logEvent } from "@repo/shared/utils/helpers/log";
@@ -31,6 +32,7 @@ export async function recordCardAction(
     action: CardAction,
     detail?: {
         requestedExecutor?: RequestedExecutor;
+        modelOverride?: RunModelChoice | null;
         infraPendingText?: string;
     }
 ): Promise<void> {
@@ -47,6 +49,7 @@ export async function recordCardAction(
                 detail?.requestedExecutor === "auto"
                     ? null
                     : (detail?.requestedExecutor ?? null),
+            modelOverride: detail?.modelOverride ?? null,
             ...(detail?.infraPendingText
                 ? { infraPending: [detail.infraPendingText] }
                 : {}),

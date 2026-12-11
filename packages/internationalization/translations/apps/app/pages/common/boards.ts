@@ -408,8 +408,17 @@ export const commonBoardsPageTranslations = {
                 label: "Modo de exibição do quadro",
                 kanban: "Kanban",
                 list: "Lista",
+                sort: {
+                    label: "Ordem da lista",
+                    board: "Ordem do quadro",
+                    result: "Resultado",
+                },
             },
             card: {
+                result: {
+                    stagePrefix: "Resultado de {stage}:",
+                    title: "{stage}: {label}",
+                },
                 actions: "Ações de {title}",
                 position: "Posição {position}",
                 moveTo: "Mover para {column}",
@@ -627,6 +636,13 @@ export const commonBoardsPageTranslations = {
             confirm: "Disparar {column}",
             confirmRerun: "Rodar de novo",
             confirmApprove: "Aprovar e seguir",
+            modelChoice: {
+                toggle: "Trocar modelo e esforço",
+                model: "Modelo",
+                effort: "Esforço",
+                hint: "Vale só para esta execução. O padrão da etapa continua no board.yml.",
+                stageDefault: "padrão da etapa: {model} · {effort}",
+            },
         },
         cycles: {
             loadError: "Não foi possível carregar os ciclos.",
@@ -789,6 +805,7 @@ export const commonBoardsPageTranslations = {
                     pullRequestDraft: "#{number} rascunho",
                     reworkLoop: "volta {loop}",
                     queuedHint: "O andamento aparece quando o ciclo começar.",
+                    contention: "Espera por {list}: mexem nos mesmos arquivos.",
                 },
                 decisions: {
                     title: "Decisões tomadas sem você",
@@ -1092,6 +1109,9 @@ export const commonBoardsPageTranslations = {
                 markedToast: "Pendência marcada como feita.",
                 reopenedToast: "Pendência reaberta.",
             },
+            stageResults: {
+                title: "Resultados",
+            },
             nextStep: {
                 title: "O que acontece agora",
                 running:
@@ -1264,6 +1284,8 @@ export const commonBoardsPageTranslations = {
                 runs: "Execuções",
             },
             runs: {
+                modelOverride:
+                    "{model} · esforço {effort} (trocado no disparo)",
                 empty: "Nenhuma execução neste card ainda.",
                 attempt: "Tentativa {n}",
                 cloud: "Nuvem",
@@ -1344,6 +1366,8 @@ export const commonBoardsPageTranslations = {
             },
             timeline: {
                 title: "Atividade",
+                modelOverride:
+                    "{model} · esforço {effort}, fora do padrão da etapa",
                 commentLabel: "Comentar no card",
                 commentPlaceholder:
                     "Visível para todos os membros. Agentes leem como contexto, não como instrução.",

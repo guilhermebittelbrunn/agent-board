@@ -1,7 +1,7 @@
 ---
 id: stage-result-badge
 title: Resultado da etapa no card
-status: proposed
+status: done
 value: alto
 effort: P
 audience: time
@@ -9,8 +9,8 @@ phase: 3
 area: [packages/kanban-contract, apps/api, apps/app, packages/internationalization, kit]
 depends_on: []
 contends_on: ["packages/kanban-contract/src/agentContract.ts", "apps/api/(shared)/lib/agent-contract/agent-tools.ts", "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/BoardCardItem.tsx", "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/BoardListView.tsx"]
-feature: null
-updated: 2026-12-10
+feature: stage-result-badge
+updated: 2026-12-11
 ---
 
 # Resultado da etapa no card
@@ -20,8 +20,9 @@ updated: 2026-12-10
 >   resultado como selo no quadro, na lista e no detalhe.
 > - **Por quê:** hoje o resultado de uma etapa só aparece no texto do relatório e nos artefatos. Num board com
 >   dezenas de cards, quem acompanha abre um por um e lê parágrafos para achar uma nota.
-> - **Status:** `proposed` · valor alto · esforço P · time
-> - **Próximo passo:** aprovar e rodar `/analyze stage-result-badge`. Não depende de nenhuma outra spec.
+> - **Status:** `done` · valor alto · esforço P · time
+> - **Próximo passo:** entregue na branch `feat/stage-result-badge`; plano em
+>   `docs/features/stage-result-badge/analyze/plan.md`.
 
 ## Problema
 

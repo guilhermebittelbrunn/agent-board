@@ -252,6 +252,39 @@ function CommentEditor({
     );
 }
 
+function ActionEventBody({
+    event,
+    timelineCopy,
+    boardsDictionary,
+}: {
+    event: Extract<CardEventViewDTO, { type: "action" }>;
+    timelineCopy: TimelineCopy;
+    boardsDictionary: BoardsDictionary;
+}): ReactNode {
+    return (
+        <>
+            {event.modelOverride === null ? null : (
+                <Badge
+                    className="h-auto w-fit max-w-full whitespace-normal"
+                    variant="outline"
+                >
+                    {fillMessage(timelineCopy.modelOverride, {
+                        model: event.modelOverride.model,
+                        effort: boardsDictionary.effort[
+                            event.modelOverride.effort
+                        ],
+                    })}
+                </Badge>
+            )}
+            {event.infraPendingText === null ? null : (
+                <p className="max-w-[70ch] whitespace-pre-wrap break-words text-muted-foreground text-sm">
+                    {event.infraPendingText}
+                </p>
+            )}
+        </>
+    );
+}
+
 function EventBody({
     event,
     links,
@@ -264,10 +297,12 @@ function EventBody({
 
     switch (event.type) {
         case "action":
-            return event.infraPendingText === null ? null : (
-                <p className="max-w-[70ch] whitespace-pre-wrap break-words text-muted-foreground text-sm">
-                    {event.infraPendingText}
-                </p>
+            return (
+                <ActionEventBody
+                    boardsDictionary={boardsDictionary}
+                    event={event}
+                    timelineCopy={timelineCopy}
+                />
             );
         case "reopened":
             return null;

@@ -403,3 +403,48 @@ describe("checksReportSchema and isUnfixableChecksRun", () => {
         );
     });
 });
+
+describe("completeStageInputSchema result", () => {
+    const base = {
+        cardId: "b1__a",
+        stage: "analyze",
+        outcome: "success",
+        summary: "ok",
+    };
+    const MAX_LABEL = 40;
+    const parse = (result: unknown) =>
+        completeStageInputSchema.safeParse({ ...base, result });
+
+    it("keeps the result optional", () => {
+        expect(completeStageInputSchema.safeParse(base).success).toBe(true);
+    });
+
+    it("accepts a label of 40 characters and refuses 41", () => {
+        expect(
+            parse({ label: "a".repeat(MAX_LABEL), tone: "positive" }).success
+        ).toBe(true);
+        expect(
+            parse({ label: "a".repeat(MAX_LABEL + 1), tone: "positive" })
+                .success
+        ).toBe(false);
+    });
+
+    it("refuses an empty or blank label", () => {
+        expect(parse({ label: "", tone: "neutral" }).success).toBe(false);
+        expect(parse({ label: "   ", tone: "neutral" }).success).toBe(false);
+    });
+
+    it("trims the label before counting", () => {
+        const parsed = parse({
+            label: `  ${"a".repeat(MAX_LABEL)}  `,
+            tone: "caution",
+        });
+        expect(parsed.success && parsed.data.result?.label).toBe(
+            "a".repeat(MAX_LABEL)
+        );
+    });
+
+    it("refuses a tone outside the list", () => {
+        expect(parse({ label: "Ok", tone: "great" }).success).toBe(false);
+    });
+});

@@ -291,6 +291,69 @@ describe("orchestrator against the Firestore emulator", () => {
         });
     });
 
+    it("keeps the last result of each stage on the card, and a stage without one erases nothing", async () => {
+        const board = await createBoard();
+        const cardId = await createCard(board.id, "stage-results");
+        const now = new Date("2026-11-26T10:00:00.000Z");
+        const triggered = await triggerStage({
+            board,
+            slug: "stage-results",
+            stageKey: "analyze",
+            by: OCTO,
+            now,
+        });
+        if (!triggered.ok) {
+            throw new Error(triggered.code);
+        }
+        const finishActive = async (
+            outcome: "success" | "needs_rework",
+            stageResult?: { label: string; tone: "positive" | "negative" }
+        ) => {
+            const card = await cardRepository.findById(cardId);
+            await completeRun({
+                board,
+                runId: card?.activeRunId as string,
+                outcome,
+                endReason: "agent",
+                stageResult,
+                now,
+            });
+            return (await cardRepository.findById(cardId))?.stageResults;
+        };
+
+        await finishActive("success", { label: "Aprovada", tone: "positive" });
+        const afterSilent = await finishActive("success");
+        expect(afterSilent).toMatchObject([
+            { stageKey: "analyze", label: "Aprovada", tone: "positive" },
+        ]);
+
+        await finishActive("needs_rework", {
+            label: "Reprovada · 12/35",
+            tone: "negative",
+        });
+        await finishActive("success");
+        const replaced = await finishActive("success", {
+            label: "Aprovada · 30/35",
+            tone: "positive",
+        });
+
+        expect(replaced).toHaveLength(2);
+        expect(replaced).toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({
+                    stageKey: "analyze",
+                    label: "Aprovada",
+                }),
+                expect.objectContaining({
+                    stageKey: "review",
+                    label: "Aprovada · 30/35",
+                    tone: "positive",
+                    at: now.toISOString(),
+                }),
+            ])
+        );
+    });
+
     it("keeps the second card queued when the column's limit is one", async () => {
         const board = await createBoard({
             analyze: { wipLimit: 1, approvalGate: false },
@@ -542,6 +605,7 @@ describe("orchestrator against the Firestore emulator", () => {
             slug: "silent-retry",
             stageKey: "analyze",
             by: OCTO,
+            modelChoice: { model: "haiku", effort: "max" },
             now: start,
         });
 
@@ -571,9 +635,15 @@ describe("orchestrator against the Firestore emulator", () => {
             activeRunId: waiting?.activeRunId,
             activeRun: { phase: "running" },
         });
-        expect((await runsOf(cardId)).map((run) => run.trigger).sort()).toEqual(
-            ["drag", "retry"]
-        );
+        const runs = await runsOf(cardId);
+        expect(runs.map((run) => run.trigger).sort()).toEqual([
+            "drag",
+            "retry",
+        ]);
+        expect(runs.map((run) => run.modelOverride)).toEqual([
+            { model: "haiku", effort: "max" },
+            { model: "haiku", effort: "max" },
+        ]);
     });
 
     it("runs a cycle one spec at a time past the approval gate and closes it", async () => {

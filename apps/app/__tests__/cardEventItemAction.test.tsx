@@ -1,5 +1,9 @@
 import { globalTranslations } from "@repo/internationalization/translations/global";
-import { CARD_ACTIONS, type CardAction } from "@repo/kanban-contract";
+import {
+    CARD_ACTIONS,
+    type CardAction,
+    type RunModelChoice,
+} from "@repo/kanban-contract";
 import type { CardEventViewDTO } from "@repo/sdk/src/types";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -11,7 +15,8 @@ const boardsDictionary =
 const actionEvent = (
     action: CardAction,
     lane: CardEventViewDTO["lane"] = "stage",
-    requestedExecutor: "local" | "cloud" | null = null
+    requestedExecutor: "local" | "cloud" | null = null,
+    modelOverride: RunModelChoice | null = null
 ): CardEventViewDTO => ({
     id: "e1",
     boardId: "b",
@@ -23,6 +28,7 @@ const actionEvent = (
     type: "action",
     action,
     requestedExecutor,
+    modelOverride,
     infraPendingText: null,
     createdAt: "2026-12-02T15:40:00.000Z",
     updatedAt: "2026-12-02T15:40:00.000Z",
@@ -45,6 +51,8 @@ const renderEvent = (event: CardEventViewDTO) =>
             />
         </ol>
     );
+
+const OUT_OF_STAGE_DEFAULT = /fora do padrão da etapa/;
 
 afterEach(cleanup);
 
@@ -99,6 +107,22 @@ describe("CardEventItem action events", () => {
         renderEvent(actionEvent("stop", "stage", "cloud"));
 
         expect(screen.getByText("joao-pm parou a etapa")).toBeTruthy();
+    });
+
+    it("badges an action that changed the model and says nothing without it", () => {
+        renderEvent(
+            actionEvent("rerun", "stage", null, {
+                model: "opus",
+                effort: "high",
+            })
+        );
+        expect(
+            screen.getByText("opus · esforço alto, fora do padrão da etapa")
+        ).toBeTruthy();
+
+        cleanup();
+        renderEvent(actionEvent("rerun"));
+        expect(screen.queryByText(OUT_OF_STAGE_DEFAULT)).toBeNull();
     });
 
     it("names Done as the destination of a move into Done", () => {

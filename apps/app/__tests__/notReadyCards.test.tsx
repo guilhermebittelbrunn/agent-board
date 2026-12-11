@@ -29,6 +29,7 @@ const card = (slug: string, overrides: Partial<CardDTO> = {}): CardDTO => ({
         status: "proposed",
         ref: null,
         dependsOn: [],
+        contendsOn: [],
     },
     ready: false,
     orphan: false,
@@ -69,12 +70,26 @@ const waiting = card("waiting", {
 });
 const deferred = card("deferred", {
     title: "Sincronização legada",
-    spec: { path: "p", sha: "x", status: "deferred", ref: null, dependsOn: [] },
+    spec: {
+        path: "p",
+        sha: "x",
+        status: "deferred",
+        ref: null,
+        dependsOn: [],
+        contendsOn: [],
+    },
     blockers: [{ reason: "status_blocked", status: "deferred" }],
 });
 const delivered = card("shipped", {
     title: "Fork enxuto",
-    spec: { path: "p", sha: "x", status: "done", ref: null, dependsOn: [] },
+    spec: {
+        path: "p",
+        sha: "x",
+        status: "done",
+        ref: null,
+        dependsOn: [],
+        contendsOn: [],
+    },
 });
 
 const renderList = (

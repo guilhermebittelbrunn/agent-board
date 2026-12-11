@@ -348,6 +348,7 @@ export function planSpecApproval(input: {
                 status: config.backlog.readyStatus,
                 ref: card.branch,
                 dependsOn: checked.spec.dependsOn,
+                contendsOn: checked.spec.contendsOn,
             },
             specApproval: {
                 userId: by.userId,

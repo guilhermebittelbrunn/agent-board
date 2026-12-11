@@ -89,6 +89,7 @@ const item = (
     code: null,
     startedAt: status === "pending" ? null : STARTED,
     endedAt: null,
+    contendsOn: [],
 });
 
 const finishedCard = (slug: string): CardRecord =>
@@ -105,6 +106,19 @@ describe("reconcileCycle", () => {
     beforeEach(() => {
         applyAdvanceMock.mockReset();
         applyAdvanceMock.mockResolvedValue(null);
+    });
+
+    it("leaves a free slot alone when the only pending item shares a file with a running one", async () => {
+        const waiting = cycle("running", [
+            { ...item("alpha", "running"), contendsOn: ["x.ts"] },
+            { ...item("beta", "pending"), contendsOn: ["x.ts"] },
+        ]);
+        waiting.options.concurrency = 2;
+
+        const held = { ...finishedCard("alpha"), cycleId: "c1" };
+
+        expect(await reconcileCycle(board, waiting, [held], NOW)).toBe(false);
+        expect(applyAdvanceMock).not.toHaveBeenCalled();
     });
 
     it("leaves a paused cycle with a free slot alone", async () => {

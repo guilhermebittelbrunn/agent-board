@@ -58,6 +58,10 @@ export const POST = requireBoardApi<CardRouteParams>(
             by: { userId: ctx.profile.id, login: ctx.member.login },
             feedback: parsed.value.feedback || null,
             requestedExecutor,
+            modelChoice: {
+                model: parsed.value.model,
+                effort: parsed.value.effort,
+            },
         });
         if (!result.ok) {
             return errorResponse(result.code, result.status);
@@ -66,6 +70,7 @@ export const POST = requireBoardApi<CardRouteParams>(
         if (action) {
             await recordCardAction(ctx, result.card, action, {
                 requestedExecutor: result.run.requestedExecutor,
+                modelOverride: result.run.modelOverride,
             });
         }
         return Response.json(

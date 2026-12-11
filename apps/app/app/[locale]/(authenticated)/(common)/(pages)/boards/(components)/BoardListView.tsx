@@ -6,6 +6,10 @@ import {
     CollapsibleContent,
     CollapsibleTrigger,
 } from "@repo/design-system/components/ui/collapsible";
+import {
+    ToggleGroup,
+    ToggleGroupItem,
+} from "@repo/design-system/components/ui/toggle-group";
 import { cn } from "@repo/design-system/lib/utils";
 import {
     type BoardConfig,
@@ -16,7 +20,7 @@ import {
 import type { CardDTO } from "@repo/sdk/src/types";
 import { ChevronDownIcon } from "lucide-react";
 import Link from "next/link";
-import { memo, useCallback, useId } from "react";
+import { memo, useCallback, useId, useState } from "react";
 import { useLatest } from "@/shared/hooks/useLatest";
 import { boardColumnTitle } from "./boardColumnTitle";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
@@ -40,6 +44,8 @@ import {
 } from "./groupCardsByColumn";
 import { type NotReadyActions, NotReadyCards } from "./NotReadyCards";
 import { SpecStatusBadge } from "./SpecStatusBadge";
+import { StageResultBadge } from "./StageResultBadge";
+import { latestStageResult, sortByStageResult } from "./stageResults";
 import { TurnActorIcon } from "./TurnActorIcon";
 import { draftTurnActor } from "./turnActor";
 import { useMovedCardMenuFocus } from "./useMovedCardMenuFocus";
@@ -62,6 +68,9 @@ type BoardListViewProps = {
     onReopen?: (card: CardDTO) => void;
 };
 
+const LIST_ORDERS = ["board", "result"] as const;
+type ListOrder = (typeof LIST_ORDERS)[number];
+
 type MoveCard = (card: CardDTO, destination: MoveDestination) => void;
 type ReorderCard = (card: CardDTO, columnId: string, index: number) => void;
 
@@ -81,6 +90,8 @@ type ListCardRowProps = {
     onReorderCard: ReorderCard;
     onDiscard?: (card: CardDTO) => void;
     onReopen?: (card: CardDTO) => void;
+    /** Whether any card on the board has a result, so every row keeps the same slot for it. */
+    resultSlot: boolean;
 };
 
 function RowBadges({
@@ -158,6 +169,35 @@ function DiscardReason({
     );
 }
 
+/** A fixed-width slot on `md+`, so the badges line up from row to row; an empty one takes no room on mobile. */
+function RowResult({
+    card,
+    config,
+    boardsDictionary,
+}: {
+    card: CardDTO;
+    config: BoardConfig;
+    boardsDictionary: BoardsDictionary;
+}) {
+    const latest = latestStageResult(card);
+    return (
+        <div
+            className={cn(
+                "min-w-0 md:flex md:w-44 md:shrink-0",
+                latest ? "flex" : "hidden"
+            )}
+        >
+            {latest ? (
+                <StageResultBadge
+                    boardsDictionary={boardsDictionary}
+                    config={config}
+                    result={latest}
+                />
+            ) : null}
+        </div>
+    );
+}
+
 function ListCardRow({
     card,
     index,
@@ -174,6 +214,7 @@ function ListCardRow({
     onReorderCard,
     onDiscard,
     onReopen,
+    resultSlot,
 }: ListCardRowProps) {
     const { onDetailClick } = useOpenDetail();
     const isTasks = column.lane === "tasks";
@@ -217,6 +258,13 @@ function ListCardRow({
                     {card.title}
                 </Link>
             </div>
+            {resultSlot ? (
+                <RowResult
+                    boardsDictionary={boardsDictionary}
+                    card={card}
+                    config={config}
+                />
+            ) : null}
             <div className="flex flex-wrap items-center gap-1">
                 <RowBadges
                     boardsDictionary={boardsDictionary}
@@ -270,6 +318,7 @@ type SectionBodyProps = {
     notReady: NotReadyActions;
     onDiscard?: (card: CardDTO) => void;
     onReopen?: (card: CardDTO) => void;
+    resultSlot: boolean;
 };
 
 function SectionBody({
@@ -288,6 +337,7 @@ function SectionBody({
     notReady,
     onDiscard,
     onReopen,
+    resultSlot,
 }: SectionBodyProps) {
     if (isNotReadyColumn(column)) {
         return (
@@ -331,6 +381,7 @@ function SectionBody({
                     onMoveCard={onMoveCard}
                     onReopen={onReopen}
                     onReorderCard={onReorderCard}
+                    resultSlot={resultSlot}
                     screenColumns={screenColumns}
                 />
             ))}
@@ -415,6 +466,12 @@ export function BoardListView({
         (column) => column.lane === "stage"
     )?.id;
     const latest = useLatest({ columns, onMove, onReorder });
+    const [order, setOrder] = useState<ListOrder>("board");
+    const sortCopy = boardsDictionary.board.view.sort;
+    const hasResults = columns.some(({ cards }) =>
+        cards.some((card) => latestStageResult(card) !== null)
+    );
+    const byResult = hasResults && order === "result";
 
     const onMoveCard = useCallback(
         (card: CardDTO, destination: MoveDestination) => {
@@ -446,6 +503,30 @@ export function BoardListView({
 
     return (
         <div className="flex flex-col gap-3" ref={containerRef}>
+            {hasResults ? (
+                <ToggleGroup
+                    aria-label={sortCopy.label}
+                    className="h-8 gap-0.5 self-start rounded-md bg-muted p-0.5"
+                    onValueChange={(next) => {
+                        if (next === "board" || next === "result") {
+                            setOrder(next);
+                        }
+                    }}
+                    spacing={1}
+                    type="single"
+                    value={order}
+                >
+                    {LIST_ORDERS.map((option) => (
+                        <ToggleGroupItem
+                            className="h-7 min-w-0 rounded-sm px-2.5 text-[13px] text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs dark:data-[state=on]:bg-accent"
+                            key={option}
+                            value={option}
+                        >
+                            {sortCopy[option]}
+                        </ToggleGroupItem>
+                    ))}
+                </ToggleGroup>
+            ) : null}
             {columns.map(({ cards }, columnIndex) => {
                 const column = screenColumns[columnIndex];
                 return (
@@ -454,7 +535,13 @@ export function BoardListView({
                         canPrioritize={canPrioritize}
                         canTrigger={canTrigger}
                         cardHref={cardHref}
-                        cards={cards}
+                        cards={
+                            byResult &&
+                            column.lane !== "tasks" &&
+                            !isNotReadyColumn(column)
+                                ? sortByStageResult(cards)
+                                : cards
+                        }
                         color={columnColorOf(column.id, columnColors)}
                         column={column}
                         config={config}
@@ -466,6 +553,7 @@ export function BoardListView({
                         onMoveCard={onMoveCard}
                         onReopen={onReopen}
                         onReorderCard={onReorderCard}
+                        resultSlot={hasResults}
                         screenColumns={screenColumns}
                     />
                 );

@@ -35,6 +35,7 @@ export async function startBacklogAudit(input: {
             triggeredBy: by,
             cycleId: null,
             requestedExecutor: "local",
+            modelOverride: null,
         },
         now: input.now ?? new Date(),
     });

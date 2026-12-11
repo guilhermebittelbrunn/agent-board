@@ -133,6 +133,7 @@ const CARD_ID = `${BOARD_ID}__${SLUG}`;
 const RUN_ID = "run1";
 const TWO_HOURS_MS = 7_200_000;
 const SHA_LENGTH = 40;
+const OVER_LABEL_MAX = 41;
 const TOKEN = `kbr_${RUN_ID}_${RUN_SECRET}`;
 const SHA = "a".repeat(SHA_LENGTH);
 const parsed = parseBoardConfig(SAMPLE_BOARD_CONFIGS.valid);
@@ -671,6 +672,42 @@ describe("agent tools", () => {
         expect(holdForUsageMock).not.toHaveBeenCalled();
     });
 
+    it("hands the stage result to completeRun, trimmed, and none when absent", async () => {
+        await call("complete_stage", {
+            ...ref,
+            outcome: "success",
+            summary: "### Triagem",
+            result: { label: "  Reprovada · 23/35 ", tone: "negative" },
+        });
+        expect(completeRunMock).toHaveBeenLastCalledWith(
+            expect.objectContaining({
+                stageResult: { label: "Reprovada · 23/35", tone: "negative" },
+            })
+        );
+
+        await call("complete_stage", {
+            ...ref,
+            outcome: "success",
+            summary: "### Triagem",
+        });
+        expect(completeRunMock.mock.lastCall?.[0].stageResult).toBeUndefined();
+    });
+
+    it("refuses a result label over 40 characters without closing the stage", async () => {
+        const response = await call("complete_stage", {
+            ...ref,
+            outcome: "success",
+            summary: "### Triagem",
+            result: { label: "a".repeat(OVER_LABEL_MAX), tone: "neutral" },
+        });
+
+        expect(await errorOf(response)).toMatchObject({
+            status: HTTP_STATUS.BAD_REQUEST,
+            code: "VALIDATION_FAILED",
+        });
+        expect(completeRunMock).not.toHaveBeenCalled();
+    });
+
     it("refuses a reset time that is not an ISO instant", async () => {
         const response = await call("complete_stage", {
             ...ref,
@@ -847,6 +884,16 @@ describe("complete_stage with the discarded outcome", () => {
             })
         );
         expect(completeRunMock.mock.calls[0][0].noRetry).toBeUndefined();
+    });
+
+    it("does not pass the result of a refused discard to completeRun", async () => {
+        await call("complete_stage", {
+            ...discarded,
+            result: { label: "Nota 3", tone: "negative" },
+        });
+
+        expect(completeRunMock).toHaveBeenCalledTimes(1);
+        expect(completeRunMock.mock.calls[0][0].stageResult).toBeUndefined();
     });
 
     it("refuses with 403, reports a failure with the board's note and closes without a retry", async () => {

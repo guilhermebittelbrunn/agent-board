@@ -48,6 +48,7 @@ import {
     type CardRunCommand,
     CardRunControls,
 } from "../../../../(components)/CardRunControls";
+import { CardStageResults } from "../../../../(components)/CardStageResults";
 import { CardTurnBadge } from "../../../../(components)/CardTurnBadge";
 import { blockerMessage } from "../../../../(components)/cardBlockerMessage";
 import {
@@ -459,6 +460,11 @@ function CardPageBody({
     }
     const main = (
         <div className="flex min-w-0 flex-col gap-6">
+            <CardStageResults
+                boardsDictionary={boardsDictionary}
+                card={card}
+                config={board.config}
+            />
             {card.discard ? (
                 <CardDiscardBanner
                     board={board}
