@@ -17,6 +17,9 @@ const HOUR = 3_600_000;
 const MINUTE = 60_000;
 const SECOND = 1000;
 const APP_JWT_AUTHORIZATION = /^Bearer [\w-]+\.[\w-]+\.[\w-]+$/;
+const MAX_FILE_PAGES = 3;
+const TOTAL_FILES = 412;
+const PULL_REQUEST_NUMBER = 5;
 const REPO = { installationId: 7, owner: "octo", name: "repo" };
 
 type Route = (url: URL, init: RequestInit) => Response | undefined;
@@ -639,6 +642,156 @@ describe("pull request reads and actions", () => {
         );
 
         expect(await client().compareBehindBy(REPO, "main", SHA)).toBe(2);
+    });
+
+    describe("changed files", () => {
+        const FILE = {
+            filename: "a.ts",
+            status: "renamed",
+            previous_filename: "b.ts",
+            additions: 3,
+            deletions: 1,
+            patch: "@@ secret diff",
+        };
+        const comparePath = `${REPO_PATH}/compare/main...feat/login`;
+        const compare = (init: ResponseInit = {}, commits = [{ sha: SHA }]) =>
+            json(
+                {
+                    merge_base_commit: { sha: "base-sha" },
+                    commits,
+                    files: [FILE],
+                },
+                init
+            );
+
+        it("compares by name without pagination, keeping the head and dropping the patch", async () => {
+            routes.push(
+                on(comparePath, () =>
+                    compare({ headers: { etag: 'W/"abc"' } }, [
+                        { sha: "older" },
+                        { sha: SHA },
+                    ])
+                )
+            );
+
+            const result = await client().compareChanges(
+                REPO,
+                "main",
+                "feat/login",
+                null
+            );
+
+            expect(new URL(lastCall()[0]).search).toBe("");
+            expect(result).toEqual({
+                kind: "ok",
+                etag: 'W/"abc"',
+                headSha: SHA,
+                files: [
+                    {
+                        filename: "a.ts",
+                        previousFilename: "b.ts",
+                        status: "renamed",
+                        additions: 3,
+                        deletions: 1,
+                    },
+                ],
+            });
+        });
+
+        it("falls back to the merge base when the branch has no commits", async () => {
+            routes.push(on(comparePath, () => compare({}, [])));
+
+            const result = await client().compareChanges(
+                REPO,
+                "main",
+                "feat/login",
+                null
+            );
+
+            expect(result).toMatchObject({ kind: "ok", headSha: "base-sha" });
+        });
+
+        it("sends the stored ETag and reads a 304 as not modified", async () => {
+            routes.push(
+                on(
+                    comparePath,
+                    () =>
+                        new Response(null, { status: HTTP_STATUS.NOT_MODIFIED })
+                )
+            );
+
+            const result = await client().compareChanges(
+                REPO,
+                "main",
+                "feat/login",
+                'W/"abc"'
+            );
+
+            expect(result).toEqual({ kind: "not_modified" });
+            expect(
+                (lastCall()[1].headers as Record<string, string>)[
+                    "If-None-Match"
+                ]
+            ).toBe('W/"abc"');
+        });
+
+        it("reads a 404 as a branch that is not there", async () => {
+            routes.push(
+                on(
+                    comparePath,
+                    () => new Response(null, { status: HTTP_STATUS.NOT_FOUND })
+                )
+            );
+
+            expect(
+                await client().compareChanges(REPO, "main", "feat/login", null)
+            ).toEqual({ kind: "missing" });
+        });
+
+        it("reads at most three pages of pull request files", async () => {
+            let pages = 0;
+            routes.push(
+                on(`${REPO_PATH}/pulls/${PULL_REQUEST_NUMBER}/files`, () => {
+                    pages++;
+                    return json([FILE], {
+                        headers: {
+                            link: `<${API}${REPO_PATH}/pulls/${PULL_REQUEST_NUMBER}/files?page=${pages + 1}>; rel="next"`,
+                        },
+                    });
+                })
+            );
+
+            const files = await client().listPullRequestFiles(
+                REPO,
+                PULL_REQUEST_NUMBER
+            );
+
+            expect(pages).toBe(MAX_FILE_PAGES);
+            expect(files).toHaveLength(MAX_FILE_PAGES);
+        });
+
+        it("reads the diff totals of a pull request", async () => {
+            routes.push(
+                on(`${REPO_PATH}/pulls/${PULL_REQUEST_NUMBER}`, () =>
+                    json({
+                        additions: 10,
+                        deletions: 4,
+                        changed_files: TOTAL_FILES,
+                    })
+                )
+            );
+
+            expect(
+                await client().getPullRequestDiffStats(
+                    REPO,
+                    PULL_REQUEST_NUMBER
+                )
+            ).toEqual({
+                additions: 10,
+                deletions: 4,
+                changedFiles: TOTAL_FILES,
+            });
+        });
     });
 
     it("reads the check suites, skipping the ones without runs and marking the unfinished", async () => {
