@@ -1,7 +1,7 @@
 ---
 id: pr-preview-link
 title: Link do deploy de preview da PR no card
-status: in-progress
+status: done
 value: médio
 effort: P
 audience: time
@@ -18,8 +18,8 @@ updated: 2026-12-14
 > **Resumo**
 > - **O quê:** o card em Aguardando PR mostra o link do deploy de preview da PR e se ele está pronto, em andamento ou falhou.
 > - **Por quê:** antes do merge, quem revisa quer abrir a mudança rodando; hoje precisa ir ao GitHub e caçar o comentário ou o deployment do provedor.
-> - **Status:** `in-progress` · valor médio · esforço P · time
-> - **Próximo passo:** `/develop`
+> - **Status:** `done` · valor médio · esforço P · time
+> - **Próximo passo:** nenhum; entregue na branch `feat/pr-preview-link`
 
 ## Problema
 

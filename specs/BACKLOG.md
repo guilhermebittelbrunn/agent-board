@@ -100,12 +100,13 @@ saíram nesta rodada (3, 22, 24 e 25) estão em "Tarefas diretas entregues" no `
 
 ## Entregues
 
-62 specs arquivadas em `docs/features/<slug>/spec.md`. O board lê esta tabela para saber que uma dependência
+63 specs arquivadas em `docs/features/<slug>/spec.md`. O board lê esta tabela para saber que uma dependência
 foi entregue, então toda spec arquivada precisa de uma linha com link. Detalhes da conferência no
 [`AUDIT.md`](reference/AUDIT.md).
 
 | spec | arquivada em | onde |
 |------|--------------|------|
+| `pr-preview-link` | 2026-12-14 | [`docs/features/pr-preview-link/spec.md`](../docs/features/pr-preview-link/spec.md) (branch `feat/pr-preview-link`; PR ainda não aberta) |
 | `infra-pending-checklist` | 2026-12-11 | [`docs/features/infra-pending-checklist/spec.md`](../docs/features/infra-pending-checklist/spec.md) (branch `feat/infra-pending-checklist`; PR ainda não aberta) |
 | `card-branch-changes` | 2026-12-11 | [`docs/features/card-branch-changes/spec.md`](../docs/features/card-branch-changes/spec.md) (branch `feat/card-branch-changes`) |
 | `dispatch-model-override` | 2026-12-11 | [`docs/features/dispatch-model-override/spec.md`](../docs/features/dispatch-model-override/spec.md) (branch `feat/dispatch-model-override`) |

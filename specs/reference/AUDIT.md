@@ -984,6 +984,21 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
 
 ## Entregues
 
+### `pr-preview-link` — 2026-12-14
+
+- **Como:** pipeline em modo board na branch `feat/pr-preview-link`; arquivada com `git mv` em
+  [`docs/features/pr-preview-link/spec.md`](../../docs/features/pr-preview-link/spec.md). PR ainda não aberta.
+- **Corte, 3 de 3, conferido no código e no `/test`:** o webhook trata `deployment_status` pela cabeça de uma PR
+  aberta e guarda um preview por ambiente, com estado e link (`environment_url`, com `target_url` como reserva); o
+  card em Aguardando PR e o detalhe mostram link e estado, e um push troca o link; sem deployment, nada aparece.
+- **Placar do `/test`:** api 2464 (7 testes novos), app 1870, kanban-contract 796, i18n 33; `test:emulator` 205 pela
+  `pnpm stack:run`; `pnpm check` e typecheck sem erro. Os 12 critérios de aceite passam.
+- **🔒 sem medição:** payload real de `deployment_status` de um provedor, `inactive` real com duas PRs no mesmo
+  ambiente, clique abrindo a nova aba, papéis `viewer`, `operator` e `maintainer` na tela, foco por teclado no link do
+  card.
+- **Deriva:** `inactive` não apaga o preview, porque o GitHub o envia quando outra PR publica no mesmo ambiente.
+  Fica de infra: assinar `Deployment status` e dar `Deployments: Read-only` ao GitHub App.
+
 ### `infra-pending-checklist` — 2026-12-11
 
 - **Como:** pipeline em modo board na branch `feat/infra-pending-checklist`; arquivada com `git mv` em
