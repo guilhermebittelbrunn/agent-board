@@ -5,7 +5,7 @@ task: -
 spec: pr-check-links
 branch: feat/pr-check-links
 epic: -
-updated: 2026-12-14 14:27
+updated: 2026-12-14 14:45
 ---
 
 # Pipeline — Link de cada check da PR no card
@@ -13,7 +13,7 @@ updated: 2026-12-14 14:27
 | etapa   | status  | quando           | artefato        | resumo (1 linha) |
 |---------|---------|------------------|-----------------|------------------|
 | analyze | done    | 2026-12-14 14:27 | analyze/plan.md | `url` opcional em `PullRequestCheck` (só `https`); status usa `target_url`, suíte usa o `html_url` do run que falhou (ou o primeiro), lido de `check-runs` só quando as suítes mudam; link no painel da PR e no relatório de não corrigíveis |
-| develop | pending | -                | -               | -                |
+| develop | done    | 2026-12-14 14:45 | develop/handoff.md | Link do check no painel e no relatório do `/fix-checks`, com `https` validado em 3 pontos; falta a frase do Passo 5 nos dois `fix-checks.md` (edição bloqueada por permissão) |
 | review  | pending | -                | -               | -                |
 | test    | pending | -                | -               | -                |
 | observe | pending | -                | -               | - (opcional)     |
