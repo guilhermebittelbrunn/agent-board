@@ -130,6 +130,7 @@ const SEARCH_CARDS_SPEC = `---
 id: search-cards
 title: Busca por texto nos cards
 status: approved
+contends_on: ["apps/app/board/Board.tsx"]
 ---
 
 # Busca por texto nos cards
@@ -175,6 +176,7 @@ Ainda em triagem.
 const KEYBOARD_SHORTCUTS_SPEC = `---
 id: keyboard-shortcuts
 status: approved
+contends_on: ["./apps/app/board/Board.tsx"]
 ---
 
 # Atalhos de teclado no quadro
@@ -271,10 +273,10 @@ Entregue.
 `;
 
 /**
- * The backlog of `sample-app`: three ready specs, one still proposed, one delivered, a
- * README without frontmatter, a link to a file that does not exist, two specs whose
- * frontmatter does not open, two deferred ones and two that wait on a dependency, so a
- * sync exercises every outcome.
+ * The backlog of `sample-app`: three ready specs (two change the same file), one still
+ * proposed, one delivered, a README without frontmatter, a link to a file that does not
+ * exist, two specs whose frontmatter does not open, two deferred ones and two that wait on
+ * a dependency, so a sync exercises every outcome.
  */
 export const SAMPLE_BACKLOG_FILES: Readonly<Record<string, string>> = {
     [SAMPLE_BACKLOG_INDEX_PATH]: SAMPLE_BACKLOG_INDEX,

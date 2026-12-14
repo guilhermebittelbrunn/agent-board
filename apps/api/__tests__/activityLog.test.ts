@@ -52,15 +52,18 @@ describe("recordCardAction", () => {
             author: { kind: "person", userId: "u1", login: "octo" },
             action: "move",
             requestedExecutor: null,
+            modelOverride: null,
         });
     });
 
-    it("stores an explicit executor choice and nothing for automatic", async () => {
+    it("stores an explicit executor choice, the model override and nothing for automatic", async () => {
         await recordCardAction(actor, card, "trigger", {
             requestedExecutor: "cloud",
+            modelOverride: null,
         });
         await recordCardAction(actor, card, "trigger", {
             requestedExecutor: "auto",
+            modelOverride: { model: "opus", effort: "high" },
         });
 
         expect(appendPersonActionMock.mock.calls[0]?.[0]).toMatchObject({
@@ -68,6 +71,7 @@ describe("recordCardAction", () => {
         });
         expect(appendPersonActionMock.mock.calls[1]?.[0]).toMatchObject({
             requestedExecutor: null,
+            modelOverride: { model: "opus", effort: "high" },
         });
     });
 

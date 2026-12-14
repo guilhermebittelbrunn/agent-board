@@ -400,6 +400,45 @@ describe("POST /boards/:id/cycles", () => {
         );
     });
 
+    it("copies the files of each card and skips the item that shares one with a running spec", async () => {
+        contextMock.mockResolvedValue(contextOf({ onlineSlots: 2 }));
+        for (const [slug, contendsOn] of [
+            ["alpha", ["x.ts"]],
+            ["beta", ["x.ts"]],
+            ["gamma", []],
+        ] as const) {
+            cards.seed(BOARD_ID, slug, {
+                spec: {
+                    path: `specs/features/${slug}.md`,
+                    sha: "seeded",
+                    status: "approved",
+                    contendsOn,
+                },
+            });
+        }
+        const response = await create(["alpha", "beta", "gamma"], {
+            concurrency: 2,
+        });
+        const { data } = (await response.json()) as {
+            data: { items: { status: string; contendsOn: string[] }[] };
+        };
+
+        expect(data.items.map((item) => item.contendsOn)).toEqual([
+            ["x.ts"],
+            ["x.ts"],
+            [],
+        ]);
+        expect(data.items.map((item) => item.status)).toEqual([
+            "running",
+            "pending",
+            "running",
+        ]);
+        expect(triggerMock.mock.calls.map(([call]) => call.slug)).toEqual([
+            "alpha",
+            "gamma",
+        ]);
+    });
+
     it("queues a second cycle while one runs", async () => {
         await create(["alpha"]);
         const response = await create(["beta"]);

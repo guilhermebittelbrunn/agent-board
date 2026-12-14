@@ -1,5 +1,7 @@
 import type {
     AttachmentType,
+    BranchChangedFile,
+    BranchChangesSummary,
     CardBlocker,
     CardDiscard,
     CardLane,
@@ -7,6 +9,7 @@ import type {
     CardPendingAsk,
     CardPullRequest,
     CardReopenTarget,
+    CardStageResult,
     CardState,
     PullRequestChecksSummary,
     PullRequestReviewState,
@@ -14,6 +17,8 @@ import type {
 import type { BacklogSuspectDTO } from "./backlogAudit";
 import type { BoardDispatchPauseDTO } from "./board";
 import type { CardActiveRunDTO, CardLastRunDTO, RunDTO } from "./run";
+
+export type CardStageResultDTO = CardStageResult;
 
 export type {
     AttachmentType,
@@ -29,6 +34,7 @@ export type CardSpecDTO = {
     status: string;
     ref: string | null;
     dependsOn: string[];
+    contendsOn: string[];
 };
 
 export type CardAttachmentDTO = {
@@ -123,6 +129,8 @@ export type CardDTO = {
     /** What the active run is doing; absent or `null` without one, or on a card written before it existed. */
     activeRun?: CardActiveRunDTO | null;
     lastRun: CardLastRunDTO | null;
+    /** The last result each stage reported, oldest first; absent on a card written before results existed. */
+    stageResults?: CardStageResultDTO[];
     pullRequest: CardPullRequestDTO | null;
     pullRequestError: CardPullRequestErrorDTO | null;
     /** Last time the pull request was checked on GitHub and the card showed it; `null` before the first. */
@@ -156,6 +164,18 @@ export type CardListMeta = {
     /** The board's pause as of this read, so an open board learns about it while it polls. */
     dispatchPause: BoardDispatchPauseDTO | null;
 };
+
+export type CardBranchChangedFileDTO = BranchChangedFile & { url: string };
+
+/** `missing`: the branch is not on GitHub and there is no pull request to read. */
+export type CardBranchChangesDTO =
+    | { status: "missing"; base: string; branch: string | null }
+    | (Omit<BranchChangesSummary, "files"> & {
+          status: "ready";
+          /** The pull request files tab, or the comparison while there is none. */
+          url: string;
+          files: CardBranchChangedFileDTO[];
+      });
 
 export type CardChangesDTO = { cards: CardDTO[]; meta: CardListMeta };
 

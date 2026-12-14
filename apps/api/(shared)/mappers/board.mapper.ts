@@ -3,8 +3,12 @@ import {
     type BoardConfig,
     type BoardFlowOverrides,
     boardColumns,
+    CYCLE_SCHEDULE_OUTCOMES,
+    type CycleScheduleOutcome,
     columnColorSchema,
+    cycleScheduleInputSchema,
     MAX_STAGE_RETRIES,
+    nextScheduleSlot,
     parseBoardConfig,
     resolveFlowSettings,
 } from "@repo/kanban-contract";
@@ -19,6 +23,8 @@ import type {
     BoardStageSettingsDTO,
     CardSyncSkipDTO,
     CardSyncSkipReason,
+    CycleScheduleDTO,
+    CycleScheduleLastRunDTO,
 } from "@repo/sdk/src/types";
 import type { AllOptional } from "@repo/shared/utils";
 import { normalizeFirestoreInstant } from "@repo/shared/utils";
@@ -40,6 +46,7 @@ export type BoardRecordInput = Omit<
     | "discoverySettings"
     | "flowSettings"
     | "dispatchPause"
+    | "cycleSchedule"
 > & {
     configSource: Omit<BoardConfigSourceDTO, "readAt"> & { readAt: Date };
 };
@@ -304,6 +311,81 @@ export function toDispatchPause(value: unknown): BoardDispatchPauseDTO | null {
     };
 }
 
+export type CycleScheduleOwner = {
+    userId: string;
+    login: string;
+    githubId: string;
+};
+
+export function toCycleScheduleOwner(
+    value: unknown
+): CycleScheduleOwner | null {
+    const owner = asRecord(value);
+    return typeof owner.userId === "string" &&
+        typeof owner.login === "string" &&
+        typeof owner.githubId === "string"
+        ? {
+              userId: owner.userId,
+              login: owner.login,
+              githubId: owner.githubId,
+          }
+        : null;
+}
+
+function toCycleScheduleLastRun(
+    value: unknown
+): CycleScheduleLastRunDTO | null {
+    const stored = asRecord(value);
+    const outcome = CYCLE_SCHEDULE_OUTCOMES.find(
+        (candidate: CycleScheduleOutcome) => candidate === stored.outcome
+    );
+    if (outcome === undefined || stored.slot == null) {
+        return null;
+    }
+    return {
+        slot: normalizeFirestoreInstant(stored.slot),
+        outcome,
+        code: typeof stored.code === "string" ? stored.code : null,
+        cycleId: typeof stored.cycleId === "string" ? stored.cycleId : null,
+        at: normalizeFirestoreInstant(stored.at ?? stored.slot),
+    };
+}
+
+/** Missing or malformed reads as no schedule, so a board written before the feature has it off. */
+export function toCycleSchedule(
+    value: unknown,
+    now: Date
+): CycleScheduleDTO | null {
+    const stored = asRecord(value);
+    const input = cycleScheduleInputSchema.safeParse({
+        enabled: stored.enabled,
+        time: stored.time,
+        days: stored.days,
+        specCount: stored.specCount,
+        timeZone: stored.timeZone,
+        options: stored.options,
+    });
+    if (!input.success || stored.armedAt == null) {
+        return null;
+    }
+    const owner = toCycleScheduleOwner(stored.owner);
+    return {
+        ...input.data,
+        ownerUserId: owner?.userId ?? null,
+        ownerLogin: owner?.login ?? null,
+        armedAt: normalizeFirestoreInstant(stored.armedAt),
+        disabledReason:
+            stored.disabledReason === "owner_lost" ? "owner_lost" : null,
+        lastRun: toCycleScheduleLastRun(stored.lastRun),
+        nextRunAt: input.data.enabled
+            ? (nextScheduleSlot(input.data, now)?.toISOString() ?? null)
+            : null,
+        updatedAt: normalizeFirestoreInstant(
+            stored.updatedAt ?? stored.armedAt
+        ),
+    };
+}
+
 class BoardMapper extends Mapper<BoardFirestoreRow, BoardDTO> {
     toDTO(row: BoardFirestoreRow): BoardDTO {
         const { id, ...record } = row;
@@ -341,6 +423,7 @@ class BoardMapper extends Mapper<BoardFirestoreRow, BoardDTO> {
                 toFlowOverrides(record.flowSettings)
             ),
             dispatchPause: toDispatchPause(record.dispatchPause),
+            cycleSchedule: toCycleSchedule(record.cycleSchedule, new Date()),
             createdAt: normalizeFirestoreInstant(record.createdAt),
             updatedAt: normalizeFirestoreInstant(record.updatedAt),
             deletedAt:

@@ -71,6 +71,11 @@ export function canManageMembers(role: BoardRole | null): boolean {
     return role !== null && boardRank(role) >= boardRank("maintainer");
 }
 
+/** The schedule starts cycles on its owner's credential, so editing it takes the role that manages the board's people. */
+export function canEditCycleSchedule(role: BoardRole | null): boolean {
+    return role !== null && boardRank(role) >= boardRank("maintainer");
+}
+
 export function canConfigureBoard(role: BoardRole | null): boolean {
     return role === "owner";
 }

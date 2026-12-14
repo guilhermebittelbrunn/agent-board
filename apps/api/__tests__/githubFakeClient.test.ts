@@ -529,4 +529,52 @@ describe("githubFakeClient pull request state", () => {
             ).toBeNull();
         });
     });
+    describe("changed files", () => {
+        const sampleRepo = repo("sample-app");
+
+        it("lists one file of each status for an ordinary branch and answers 304 to its ETag", async () => {
+            const first = await client.compareChanges(
+                sampleRepo,
+                "main",
+                "feat/ordinary",
+                null
+            );
+            if (first.kind !== "ok") {
+                throw new Error("expected ok");
+            }
+            expect(first.files.map((file) => file.status).sort()).toEqual([
+                "added",
+                "modified",
+                "removed",
+                "renamed",
+            ]);
+            expect(
+                await client.compareChanges(
+                    sampleRepo,
+                    "main",
+                    "feat/ordinary",
+                    first.etag
+                )
+            ).toEqual({ kind: "not_modified" });
+        });
+
+        it("gives each reserved branch its state", async () => {
+            const read = (head: string) =>
+                client.compareChanges(sampleRepo, "main", head, null);
+
+            expect(await read("feat/qa-changes-empty")).toMatchObject({
+                kind: "ok",
+                files: [],
+            });
+            expect(await read("feat/qa-changes-missing")).toEqual({
+                kind: "missing",
+            });
+            expect(await read("feat/qa-changes-many")).toMatchObject({
+                files: { length: 300 },
+            });
+            await expect(read("feat/qa-changes-error")).rejects.toMatchObject({
+                kind: "unavailable",
+            });
+        });
+    });
 });

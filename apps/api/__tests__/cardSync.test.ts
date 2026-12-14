@@ -18,6 +18,7 @@ const spec = (
     title: id,
     status: "approved",
     dependsOn: [],
+    contendsOn: [],
     frontmatterError: null,
     ...overrides,
 });
@@ -219,6 +220,23 @@ describe("planBacklogSync", () => {
         ]);
     });
 
+    it("stores contendsOn on the card and refreshes a card that lacks it, sha unchanged", () => {
+        const result = plan(
+            [card("a")],
+            [spec("a", { sha: "sha-a", contendsOn: ["x/y.ts"] })]
+        );
+
+        expect(result.summary.unchanged).toBe(0);
+        expect(result.writes).toEqual([
+            expect.objectContaining({
+                kind: "update",
+                patch: expect.objectContaining({
+                    spec: expect.objectContaining({ contendsOn: ["x/y.ts"] }),
+                }),
+            }),
+        ]);
+    });
+
     it("updates the status and readiness without touching the order", () => {
         const result = plan(
             [card("a", { order: 4 })],
@@ -237,6 +255,7 @@ describe("planBacklogSync", () => {
                         status: "proposed",
                         ref: null,
                         dependsOn: [],
+                        contendsOn: [],
                     },
                 }),
             },

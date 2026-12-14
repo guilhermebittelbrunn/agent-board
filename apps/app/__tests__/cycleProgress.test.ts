@@ -33,12 +33,62 @@ const item = (slug: string, status: CycleDTO["items"][number]["status"]) => ({
     code: null,
     startedAt: null,
     endedAt: null,
+    contendsOn: [],
 });
 
-const cycle = (items: CycleDTO["items"]) => ({ items });
+const cycle = (items: CycleDTO["items"], concurrency: 1 | 2 = 1) => ({
+    items,
+    options: {
+        until: "pull_request" as const,
+        concurrency,
+        onFailure: "skip" as const,
+        requestedExecutor: "auto" as const,
+    },
+});
 
 const card = (slug: string, overrides: Partial<CardDTO>): CardDTO =>
     runCard(slug, { lane: "tasks", stageKey: null, ...overrides });
+
+describe("cycleProgress waitsFor", () => {
+    const files = (
+        slug: string,
+        status: CycleDTO["items"][number]["status"],
+        contendsOn: string[]
+    ) => ({ ...item(slug, status), title: `Title ${slug}`, contendsOn });
+
+    it("names the running item a pending one shares a file with", () => {
+        const rows = cycleProgress(
+            cycle(
+                [
+                    files("a", "running", ["x.ts"]),
+                    files("b", "pending", ["x.ts"]),
+                    files("c", "pending", []),
+                ],
+                2
+            ),
+            [],
+            STAGES
+        );
+
+        expect(rows.map((row) => row.waitsFor)).toEqual([[], ["Title a"], []]);
+    });
+
+    it("is empty with one slot", () => {
+        const rows = cycleProgress(
+            cycle(
+                [
+                    files("a", "running", ["x.ts"]),
+                    files("b", "pending", ["x.ts"]),
+                ],
+                1
+            ),
+            [],
+            STAGES
+        );
+
+        expect(rows.map((row) => row.waitsFor)).toEqual([[], []]);
+    });
+});
 
 describe("cycleProgress", () => {
     it("marks stages before the current one done and after it pending", () => {

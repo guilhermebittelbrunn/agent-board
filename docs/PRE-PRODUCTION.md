@@ -328,7 +328,8 @@ Opções, todas com custo:
   consultado em 2026-11-26).
 - Firebase Blaze, com uma função agendada. Cloud Functions não existem no plano Spark
   ([Firebase pricing](https://firebase.google.com/pricing), consultado em 2026-11-26).
-- Um agendador externo chamando uma rota protegida por segredo, que ainda teria de ser criada.
+- Um agendador externo chamando uma rota protegida por segredo. A rota existe desde a agenda de ciclos: ver
+  "Relógio da agenda de ciclos" abaixo.
 
 **Por quê:** a API não tem worker. O que depende de evento (disparo, resultado, parada, resposta) roda no próprio
 request. O que depende do relógio (o prazo de cada execução e, no emulador, a resposta do executor de teste) roda no
@@ -346,6 +347,35 @@ board fecha a execução vencida na hora (spec `cycle-runs`). Continua dependend
 **Como verificar:** no emulador, `pnpm --filter api fake-executor script <boardId> <slug> silent`, disparar a etapa,
 esperar o card ficar Rodando e rodar `pnpm --filter api fake-executor expire <boardId> <slug>`. O card continua
 Rodando no Firestore até o quadro ser aberto; ao abrir, vira "Falhou" com "O agente não respondeu em 45 min.".
+
+### Relógio da agenda de ciclos (spec `cycle-schedule`, 2026-12-09)
+
+**O que fazer:**
+
+1. Gerar um segredo com `openssl rand -hex 32` e criar `CRON_SECRET` nas variáveis do projeto da API na Vercel.
+   A Vercel passa a mandar `Authorization: Bearer <valor>` em cada chamada do cron. Sem a variável,
+   `GET /cron/cycle-schedules` responde `503 CRON_NOT_CONFIGURED`; com um segredo errado, `401 CRON_UNAUTHORIZED`.
+2. Conferir que o deploy da API leu o `vercel.json`: ele traz um cron diário em `/cron/cycle-schedules`, às
+   01:00 UTC (22:00 em São Paulo).
+3. Decidir o relógio. Opções:
+   - Plano Hobby: o cron roda uma vez por dia, em qualquer minuto da hora marcada
+     ([Vercel, Usage & Pricing for Cron Jobs](https://vercel.com/docs/cron-jobs/usage-and-pricing), consultado em
+     2026-11-26). Serve a um horário noturno único. A agenda deve usar um horário igual ao do cron ou até 3 horas
+     antes dele.
+   - Horários diferentes por board: um agendador externo gratuito chamando
+     `GET /cron/cycle-schedules` com o header `Authorization: Bearer <CRON_SECRET>` a cada 15 minutos, ou Vercel
+     Pro com cron por minuto.
+
+**Por quê:** a API não tem worker. Com o board aberto, a leitura de 5 em 5 segundos já começa o ciclo no horário.
+Com ninguém olhando, só um relógio externo chama a rota.
+
+**O que acontece sem ele:** a agenda dispara na primeira leitura do board depois do horário, até 3 horas depois.
+Passadas as 3 horas sem leitura nem chamada da rota, o horário é registrado como perdido ("perdido, ninguém abriu o
+board nem acionou o relógio a tempo" na Configuração) e nenhum ciclo começa fora de hora; o próximo horário segue
+normal. A rota só varre agendas ligadas e responde contagens, nunca dados de board.
+
+**Como verificar:** `curl -H "Authorization: Bearer $CRON_SECRET" https://<api>/cron/cycle-schedules` responde
+`{"data":{"boards":N,"fired":M}}`; sem o header, `401`.
 
 ### Token do agente no connector MCP da nuvem (spec `agent-contract`, 2026-11-26)
 

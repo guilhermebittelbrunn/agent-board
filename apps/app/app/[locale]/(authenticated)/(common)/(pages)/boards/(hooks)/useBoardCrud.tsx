@@ -3,6 +3,7 @@ import { getDictionary } from "@repo/internationalization/client";
 import type {
     BoardReloadResultDTO,
     BoardViewDTO,
+    UpdateBoardCycleScheduleRequest,
     UpdateBoardDiscoverySettingsRequest,
     UpdateBoardFlowSettingsRequest,
     UpdateBoardStageSettingsRequest,
@@ -121,6 +122,21 @@ export const useBoardCrud = ({ onCreated }: UseBoardCrudOptions = {}) => {
         onError: (error) => errorAlert(formatClientError(error)),
     });
 
+    const updateCycleScheduleMutation = useMutation({
+        mutationFn: (input: {
+            id: string;
+            body: UpdateBoardCycleScheduleRequest;
+        }): Promise<BoardViewDTO> =>
+            apiClient.board.updateCycleSchedule(input.id, input.body),
+        onSuccess: (board) => {
+            queryClient.setQueryData(queryKeys.boards.detail(board.id), board);
+            successAlert(
+                dictionary.apps.app.pages.common.boards.settings.cycle.saved
+            );
+        },
+        onError: (error) => errorAlert(formatClientError(error)),
+    });
+
     const pauseDispatchesMutation = useMutation({
         mutationFn: (input: {
             id: string;
@@ -166,5 +182,6 @@ export const useBoardCrud = ({ onCreated }: UseBoardCrudOptions = {}) => {
         updateStageSettingsMutation,
         updateDiscoverySettingsMutation,
         updateFlowSettingsMutation,
+        updateCycleScheduleMutation,
     };
 };

@@ -2,11 +2,16 @@
 
 import { Button } from "@repo/design-system/components/ui/button";
 import { getDictionary } from "@repo/internationalization/client";
-import { canConfigureBoard, canManageMembers } from "@repo/kanban-contract";
+import {
+    canConfigureBoard,
+    canEditCycleSchedule,
+    canManageMembers,
+} from "@repo/kanban-contract";
 import type { BoardViewDTO } from "@repo/sdk/src/types";
 import FormattedError from "@repo/shared/utils/helpers/formattedError";
 import { handleClientError } from "@repo/shared/utils/helpers/handleClientError";
 import {
+    CalendarClockIcon,
     FileCode2Icon,
     HistoryIcon,
     LayersIcon,
@@ -22,9 +27,11 @@ import { Container } from "@/shared/components/ui/Container";
 import { PageHeader } from "@/shared/components/ui/PageHeader";
 import { SectionMenuLayout } from "@/shared/components/ui/SectionMenuLayout";
 import { SettingsSection } from "@/shared/components/ui/SettingsSection";
+import { useMyAccount } from "@/shared/hooks/useMyAccount";
 import { useFormatDisplayDateTime } from "@/shared/lib/formatDisplayDateTime";
 import { BoardActivitySection } from "../../../(components)/BoardActivitySection";
 import { BoardBreadcrumb } from "../../../(components)/BoardBreadcrumb";
+import { BoardCycleScheduleForm } from "../../../(components)/BoardCycleScheduleForm";
 import { BoardDiscoverySettingsForm } from "../../../(components)/BoardDiscoverySettingsForm";
 import { BoardFlowSettingsForm } from "../../../(components)/BoardFlowSettingsForm";
 import { BoardKitVersionNotice } from "../../../(components)/BoardKitVersionNotice";
@@ -193,7 +200,9 @@ export function BoardSettingsClient() {
         updateStageSettingsMutation,
         updateDiscoverySettingsMutation,
         updateFlowSettingsMutation,
+        updateCycleScheduleMutation,
     } = useBoardCrud();
+    const { data: account } = useMyAccount();
     const { dictionary, locale } = getDictionary();
     const boardsDictionary = dictionary.apps.app.pages.common.boards;
     const settingsCopy = boardsDictionary.settings;
@@ -204,6 +213,7 @@ export function BoardSettingsClient() {
     const role = board?.access.effectiveRole ?? null;
     const canReload = canConfigureBoard(role);
     const canReadActivity = canManageMembers(role);
+    const canEditSchedule = canEditCycleSchedule(role);
     const reloadResult =
         reloadBoardMutation.data && reloadBoardMutation.variables === id
             ? reloadBoardMutation.data
@@ -243,6 +253,21 @@ export function BoardSettingsClient() {
                       isSaving={updateFlowSettingsMutation.isPending}
                       onSave={(body) =>
                           updateFlowSettingsMutation.mutateAsync({
+                              id: board.id,
+                              body,
+                          })
+                      }
+                  />
+              ),
+              cycle: (
+                  <BoardCycleScheduleForm
+                      board={board}
+                      boardsDictionary={boardsDictionary}
+                      canEdit={canEditSchedule}
+                      currentUserId={account?.id}
+                      isSaving={updateCycleScheduleMutation.isPending}
+                      onSave={(body) =>
+                          updateCycleScheduleMutation.mutateAsync({
                               id: board.id,
                               body,
                           })
@@ -314,6 +339,11 @@ export function BoardSettingsClient() {
                             key: "flow",
                             label: settingsCopy.menu.flow,
                             icon: <WorkflowIcon aria-hidden />,
+                        },
+                        {
+                            key: "cycle",
+                            label: settingsCopy.menu.cycle,
+                            icon: <CalendarClockIcon aria-hidden />,
                         },
                         {
                             key: "discovery",

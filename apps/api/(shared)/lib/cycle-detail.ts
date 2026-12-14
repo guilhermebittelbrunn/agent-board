@@ -47,12 +47,14 @@ export function toCycleDetail(
     );
     const infraPending: CycleInfraPendingDTO[] = events.flatMap((event) =>
         event.type === "report"
-            ? event.infraPending.map((text) => ({
+            ? event.infraPending.map((text, index) => ({
                   eventId: event.id,
                   slug: slugByCard.get(event.cardId) ?? "",
                   stageKey: event.stageKey,
                   text,
                   at: event.createdAt,
+                  index,
+                  done: event.infraPendingDone[index] ?? null,
               }))
             : []
     );

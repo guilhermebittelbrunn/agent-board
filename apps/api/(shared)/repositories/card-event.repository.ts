@@ -55,6 +55,10 @@ export type ReviewDecisionResult =
           code: "CYCLE_DECISION_NOT_FOUND" | "CYCLE_DECISION_ALREADY_APPLIED";
       };
 
+export type SetInfraPendingDoneResult =
+    | { ok: true; changed: boolean; event: CardEventDTO; text: string }
+    | { ok: false; code: "CARD_INFRA_PENDING_NOT_FOUND" };
+
 export type DecisionRef = { eventId: string; index: number };
 
 export type ClaimedChange = DecisionRef & {
@@ -498,6 +502,78 @@ class CardEventRepository extends BaseRepository<CardEventDTO> {
                             [String(input.index)]: input.review,
                         },
                     }),
+                };
+            }
+        );
+    }
+
+    /**
+     * Marks one infrastructure item of a card's report as done, or opens it again. The whole
+     * map is rewritten because the field starts out `null`; a mark that changes nothing
+     * writes nothing.
+     */
+    async setInfraPendingDone(input: {
+        boardId: string;
+        cardId: string;
+        eventId: string;
+        index: number;
+        done: boolean;
+        by: RunPerson;
+        at: Date;
+    }): Promise<SetInfraPendingDoneResult> {
+        if (!isUsableDocumentId(input.eventId)) {
+            return { ok: false, code: "CARD_INFRA_PENDING_NOT_FOUND" };
+        }
+        const ref = this.db.collection(this.table).doc(input.eventId);
+        return await this.db.runTransaction(
+            async (transaction): Promise<SetInfraPendingDoneResult> => {
+                const snap = await transaction.get(ref);
+                const data = snap.data();
+                const event =
+                    snap.exists && data?.deletedAt == null
+                        ? this.toDTO(snap.id, data ?? {})
+                        : null;
+                if (
+                    event === null ||
+                    data === undefined ||
+                    event.type !== "report" ||
+                    event.cardId !== input.cardId ||
+                    input.index >= event.infraPending.length
+                ) {
+                    return { ok: false, code: "CARD_INFRA_PENDING_NOT_FOUND" };
+                }
+                const text = event.infraPending[input.index] ?? "";
+                const key = String(input.index);
+                const stored = (data.infraPendingDone ?? {}) as Record<
+                    string,
+                    unknown
+                >;
+                if ((stored[key] !== undefined) === input.done) {
+                    return { ok: true, changed: false, event, text };
+                }
+                const { [key]: _removed, ...rest } = stored;
+                const next = input.done
+                    ? { ...stored, [key]: { by: input.by, at: input.at } }
+                    : rest;
+                transaction.update(ref, {
+                    infraPendingDone: next,
+                    updatedAt: input.at,
+                });
+                transaction.update(this.cardRef(input.cardId), {
+                    updatedAt: input.at,
+                });
+                bumpBoardInTransaction(transaction, this.db, input.boardId, {
+                    now: input.at,
+                });
+                return {
+                    ok: true,
+                    changed: true,
+                    event: this.toDTO(snap.id, {
+                        ...data,
+                        infraPendingDone: next,
+                        updatedAt: input.at,
+                    }),
+                    text,
                 };
             }
         );

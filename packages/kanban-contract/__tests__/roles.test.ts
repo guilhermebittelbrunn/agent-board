@@ -3,6 +3,7 @@ import {
     canAnswerQuestions,
     canChangeMember,
     canCommentOnCards,
+    canEditCycleSchedule,
     canGrantRole,
     canManageMembers,
     canPauseDispatches,
@@ -153,5 +154,15 @@ describe("member rules", () => {
                 { id: "x", role: "viewer" }
             )
         ).toBe(false);
+    });
+});
+
+describe("canEditCycleSchedule", () => {
+    it("takes maintainer or above", () => {
+        expect(canEditCycleSchedule(null)).toBe(false);
+        expect(canEditCycleSchedule("viewer")).toBe(false);
+        expect(canEditCycleSchedule("operator")).toBe(false);
+        expect(canEditCycleSchedule("maintainer")).toBe(true);
+        expect(canEditCycleSchedule("owner")).toBe(true);
     });
 });

@@ -12,6 +12,7 @@ export const NOTIFICATION_TYPES = [
     "pr_merged",
     "discovery_finished",
     "cycle_finished",
+    "cycle_schedule_failed",
 ] as const;
 
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
@@ -57,6 +58,12 @@ export type NotificationParamsByType = {
         total: number;
         failed: boolean;
     };
+    cycle_schedule_failed: BoardParams & {
+        reason: "refused" | "owner_lost";
+        /** The API error code that kept the cycle from starting, on `refused`. */
+        code: string | null;
+        ownerLogin: string;
+    };
 };
 
 /** The API counts unread notifications up to this number; the badge reads `99+` from here on. */
@@ -98,6 +105,7 @@ export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
     pr_merged: false,
     discovery_finished: true,
     cycle_finished: true,
+    cycle_schedule_failed: true,
     browser: false,
 };
 

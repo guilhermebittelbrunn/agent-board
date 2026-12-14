@@ -38,7 +38,11 @@ import type {
 import { useState } from "react";
 import { useFormatDisplayDateTime } from "@/shared/lib/formatDisplayDateTime";
 import { useBoardCardCrud } from "../(hooks)/useBoardCardCrud";
+import { useListCardEvents } from "../(hooks)/useListCardEvents";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
+import { InfraPendingList } from "./InfraPendingList";
+import { type InfraPendingItem, infraPendingOf } from "./infraPendingOf";
+import { stageColumnName } from "./stageColumnName";
 
 type CardPullRequestProps = {
     board: BoardViewDTO;
@@ -343,12 +347,14 @@ function PullRequestActions({
     pullRequest,
     copy,
     errorText,
+    openInfra,
 }: {
     board: BoardViewDTO;
     card: CardDTO;
     pullRequest: CardPullRequestDTO;
     copy: PullRequestCopy;
     errorText: (code: string) => string;
+    openInfra: InfraPendingItem[];
 }) {
     const {
         markPullRequestReadyMutation,
@@ -447,6 +453,29 @@ function PullRequestActions({
                                 }
                             )}
                         </AlertDialogDescription>
+                        {openInfra.length > 0 ? (
+                            <div className="flex flex-col gap-2 text-sm">
+                                <p className="font-medium">
+                                    {fillMessage(
+                                        copy.mergeConfirm.openInfraPending,
+                                        { count: openInfra.length }
+                                    )}
+                                </p>
+                                <ul className="flex max-h-60 flex-col gap-1 overflow-y-auto">
+                                    {openInfra.map((item) => (
+                                        <li
+                                            className="whitespace-pre-wrap break-words"
+                                            key={`${item.eventId}-${item.index}`}
+                                        >
+                                            {item.text}
+                                        </li>
+                                    ))}
+                                </ul>
+                                <p className="text-muted-foreground text-xs">
+                                    {copy.mergeConfirm.openInfraPendingNote}
+                                </p>
+                            </div>
+                        ) : null}
                     </AlertDialogHeader>
                     <AlertDialogFooter>
                         <AlertDialogCancel type="button" variant="outline">
@@ -541,12 +570,14 @@ function OpenPullRequestState({
     pullRequest,
     copy,
     errorText,
+    openInfra,
 }: {
     board: BoardViewDTO;
     card: CardDTO;
     pullRequest: CardPullRequestDTO;
     copy: PullRequestCopy;
     errorText: (code: string) => string;
+    openInfra: InfraPendingItem[];
 }) {
     return (
         <>
@@ -564,6 +595,7 @@ function OpenPullRequestState({
                     card={card}
                     copy={copy}
                     errorText={errorText}
+                    openInfra={openInfra}
                     pullRequest={pullRequest}
                 />
             ) : null}
@@ -581,7 +613,10 @@ export function CardPullRequest({
     boardsDictionary,
 }: CardPullRequestProps) {
     const { dictionary } = getDictionary();
-    const { syncPullRequestMutation } = useBoardCardCrud(board.id);
+    const { syncPullRequestMutation, markInfraPendingMutation } =
+        useBoardCardCrud(board.id);
+    const { data: events } = useListCardEvents(board.id, card.slug);
+    const infraItems = infraPendingOf(events);
     const copy = boardsDictionary.cardDetail.pullRequest;
     const { pullRequest, pullRequestError } = card;
     const utilsCopy = dictionary.packages.utils;
@@ -628,12 +663,43 @@ export function CardPullRequest({
                     pullRequest={pullRequest}
                 />
             )}
+            {infraItems.length > 0 ? (
+                <div className="flex flex-col gap-2">
+                    <h3 className="font-medium text-sm">
+                        {boardsDictionary.cardDetail.infraPending.title}
+                    </h3>
+                    <InfraPendingList
+                        boardsDictionary={boardsDictionary}
+                        isPending={markInfraPendingMutation.isPending}
+                        items={infraItems}
+                        onToggle={
+                            canTriggerStages(board.access.effectiveRole)
+                                ? (item) =>
+                                      markInfraPendingMutation.mutate({
+                                          slug: card.slug,
+                                          eventId: item.eventId,
+                                          index: item.index,
+                                          done: item.done === null,
+                                      })
+                                : undefined
+                        }
+                        stageName={(stageKey) =>
+                            stageColumnName(
+                                board.config,
+                                stageKey,
+                                boardsDictionary
+                            )
+                        }
+                    />
+                </div>
+            ) : null}
             {pullRequest?.state === "open" ? (
                 <OpenPullRequestState
                     board={board}
                     card={card}
                     copy={copy}
                     errorText={errorText}
+                    openInfra={infraItems.filter((item) => item.done === null)}
                     pullRequest={pullRequest}
                 />
             ) : null}

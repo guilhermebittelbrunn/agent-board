@@ -31,7 +31,10 @@ export const INTERVENTION_KINDS = [
 export type InterventionKind = (typeof INTERVENTION_KINDS)[number];
 
 /** Every card action is classified; a new action does not compile until it is. */
-const CARD_ACTION_GROUP: Record<CardAction, "intervention" | "approval"> = {
+const CARD_ACTION_GROUP: Record<
+    CardAction,
+    "intervention" | "approval" | null
+> = {
     move: "intervention",
     trigger: "intervention",
     rerun: "intervention",
@@ -39,6 +42,8 @@ const CARD_ACTION_GROUP: Record<CardAction, "intervention" | "approval"> = {
     approve_stage: "approval",
     approve_spec: "approval",
     discard_spec: "approval",
+    infra_pending_done: null,
+    infra_pending_reopened: null,
 };
 
 export type PersonEventGroup = "intervention" | "answer" | "approval";

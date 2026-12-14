@@ -39,6 +39,7 @@ import {
     fillMessage,
 } from "../../../../(components)/boardConfigIssueMessage";
 import { CardActivityPanel } from "../../../../(components)/CardActivityPanel";
+import { CardBranchChanges } from "../../../../(components)/CardBranchChanges";
 import { CardContentTabs } from "../../../../(components)/CardContentTabs";
 import { CardDiscardBanner } from "../../../../(components)/CardDiscardBanner";
 import { CardNextStep } from "../../../../(components)/CardNextStep";
@@ -48,6 +49,7 @@ import {
     type CardRunCommand,
     CardRunControls,
 } from "../../../../(components)/CardRunControls";
+import { CardStageResults } from "../../../../(components)/CardStageResults";
 import { CardTurnBadge } from "../../../../(components)/CardTurnBadge";
 import { blockerMessage } from "../../../../(components)/cardBlockerMessage";
 import {
@@ -459,6 +461,11 @@ function CardPageBody({
     }
     const main = (
         <div className="flex min-w-0 flex-col gap-6">
+            <CardStageResults
+                boardsDictionary={boardsDictionary}
+                card={card}
+                config={board.config}
+            />
             {card.discard ? (
                 <CardDiscardBanner
                     board={board}
@@ -477,6 +484,11 @@ function CardPageBody({
                 }
             />
             <CardPullRequest
+                board={board}
+                boardsDictionary={boardsDictionary}
+                card={card}
+            />
+            <CardBranchChanges
                 board={board}
                 boardsDictionary={boardsDictionary}
                 card={card}

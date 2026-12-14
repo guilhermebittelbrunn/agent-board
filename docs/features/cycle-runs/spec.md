@@ -73,7 +73,7 @@ specs, com commit na branch de cada card e um relatório do que foi decidido sem
 - Fatia 2, separada em 2026-12-04 na spec [`cycle-controls`](../cycle-controls/spec.md):
   pausar e retomar, "Mudar" e "Concordo" nas decisões, pendências de infraestrutura na tela do ciclo e aviso de
   spec dependente em Novo ciclo.
-- Agenda: spec [`cycle-schedule`](../../../specs/features/cycle-schedule.md).
+- Agenda: spec [`cycle-schedule`](../cycle-schedule/spec.md).
 - Mais de duas specs ao mesmo tempo.
 - Ciclo que começa em Rascunhos.
 

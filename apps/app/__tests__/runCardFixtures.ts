@@ -54,6 +54,7 @@ export const runCard = (
         status: "approved",
         ref: null,
         dependsOn: [],
+        contendsOn: [],
     },
     ready: true,
     orphan: false,

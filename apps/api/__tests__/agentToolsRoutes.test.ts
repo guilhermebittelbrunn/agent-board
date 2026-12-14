@@ -133,6 +133,7 @@ const CARD_ID = `${BOARD_ID}__${SLUG}`;
 const RUN_ID = "run1";
 const TWO_HOURS_MS = 7_200_000;
 const SHA_LENGTH = 40;
+const OVER_LABEL_MAX = 41;
 const TOKEN = `kbr_${RUN_ID}_${RUN_SECRET}`;
 const SHA = "a".repeat(SHA_LENGTH);
 const parsed = parseBoardConfig(SAMPLE_BOARD_CONFIGS.valid);
@@ -671,6 +672,42 @@ describe("agent tools", () => {
         expect(holdForUsageMock).not.toHaveBeenCalled();
     });
 
+    it("hands the stage result to completeRun, trimmed, and none when absent", async () => {
+        await call("complete_stage", {
+            ...ref,
+            outcome: "success",
+            summary: "### Triagem",
+            result: { label: "  Reprovada · 23/35 ", tone: "negative" },
+        });
+        expect(completeRunMock).toHaveBeenLastCalledWith(
+            expect.objectContaining({
+                stageResult: { label: "Reprovada · 23/35", tone: "negative" },
+            })
+        );
+
+        await call("complete_stage", {
+            ...ref,
+            outcome: "success",
+            summary: "### Triagem",
+        });
+        expect(completeRunMock.mock.lastCall?.[0].stageResult).toBeUndefined();
+    });
+
+    it("refuses a result label over 40 characters without closing the stage", async () => {
+        const response = await call("complete_stage", {
+            ...ref,
+            outcome: "success",
+            summary: "### Triagem",
+            result: { label: "a".repeat(OVER_LABEL_MAX), tone: "neutral" },
+        });
+
+        expect(await errorOf(response)).toMatchObject({
+            status: HTTP_STATUS.BAD_REQUEST,
+            code: "VALIDATION_FAILED",
+        });
+        expect(completeRunMock).not.toHaveBeenCalled();
+    });
+
     it("refuses a reset time that is not an ISO instant", async () => {
         const response = await call("complete_stage", {
             ...ref,
@@ -849,6 +886,16 @@ describe("complete_stage with the discarded outcome", () => {
         expect(completeRunMock.mock.calls[0][0].noRetry).toBeUndefined();
     });
 
+    it("does not pass the result of a refused discard to completeRun", async () => {
+        await call("complete_stage", {
+            ...discarded,
+            result: { label: "Nota 3", tone: "negative" },
+        });
+
+        expect(completeRunMock).toHaveBeenCalledTimes(1);
+        expect(completeRunMock.mock.calls[0][0].stageResult).toBeUndefined();
+    });
+
     it("refuses with 403, reports a failure with the board's note and closes without a retry", async () => {
         const response = await call("complete_stage", discarded);
 
@@ -914,6 +961,141 @@ describe("complete_stage with the discarded outcome", () => {
         expect(completeRunMock).toHaveBeenCalledWith(
             expect.objectContaining({ outcome: "failed", noRetry: true })
         );
+    });
+});
+
+describe("complete_stage of a spec writing round", () => {
+    const SPEC_PATH = `specs/features/${SLUG}.md`;
+    const BRANCH = `feat/${SLUG}`;
+    const finished = {
+        cardId: CARD_ID,
+        stage: "spec",
+        outcome: "success",
+        summary: "Rascunho escrito.",
+    };
+    const readFileMock = vi.fn();
+    const draftOnBranch = (content: string | null) => {
+        readFileMock.mockResolvedValue(
+            content === null ? null : { content, sha: "blob1" }
+        );
+    };
+
+    beforeEach(() => {
+        readFileMock.mockReset();
+        getGithubClientMock.mockReturnValue({ readFile: readFileMock });
+        cards.documents.set(CARD_ID, {
+            ...cards.documents.get(CARD_ID),
+            lane: "drafts",
+            stageKey: "spec",
+            spec: { path: SPEC_PATH, sha: "", status: "", ref: BRANCH },
+        });
+        findWithTokenMock.mockResolvedValue({
+            run: runRecord({ stageKey: "spec" }),
+            token: storedToken(),
+        });
+    });
+
+    it("closes the round when the draft on the card branch can be approved", async () => {
+        draftOnBranch(`---\nid: ${SLUG}\nstatus: proposed\n---\n# Busca\n`);
+
+        const data = await dataOf<{ ignored: boolean }>(
+            await call("complete_stage", finished)
+        );
+
+        expect(data).toEqual({ ignored: false });
+        expect(readFileMock).toHaveBeenCalledWith(
+            board.repository,
+            SPEC_PATH,
+            BRANCH
+        );
+        expect(completeRunMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("refuses a header that is not valid YAML, with the line, and keeps the run open", async () => {
+        draftOnBranch(
+            `---\nid: ${SLUG}\nstatus: proposed\nresumo: Busca de cards. Risco principal: o índice.\n---\n`
+        );
+
+        const response = await call("complete_stage", finished);
+
+        expect(response.status).toBe(HTTP_STATUS.UNPROCESSABLE_ENTITY);
+        expect(await response.json()).toEqual({
+            error: {
+                code: "AGENT_SPEC_DRAFT_INVALID",
+                detail: {
+                    path: SPEC_PATH,
+                    ref: BRANCH,
+                    reason: "yaml_invalid",
+                    line: 4,
+                    message: expect.any(String),
+                },
+            },
+        });
+        expect(completeRunMock).not.toHaveBeenCalled();
+        expect(agentEvents()).toEqual([]);
+    });
+
+    it("refuses another id with the one it expected", async () => {
+        draftOnBranch("---\nid: card-search\nstatus: proposed\n---\n");
+
+        const body = (await (
+            await call("complete_stage", finished)
+        ).json()) as {
+            error: { code: string; detail: Record<string, unknown> };
+        };
+
+        expect(body.error.code).toBe("AGENT_SPEC_DRAFT_INVALID");
+        expect(body.error.detail).toMatchObject({
+            reason: "id_mismatch",
+            id: "card-search",
+            expected: SLUG,
+        });
+    });
+
+    it("refuses a draft that is not on the card branch", async () => {
+        draftOnBranch(null);
+
+        expect(await errorOf(await call("complete_stage", finished))).toEqual({
+            status: HTTP_STATUS.UNPROCESSABLE_ENTITY,
+            code: "AGENT_SPEC_DRAFT_MISSING",
+        });
+        expect(completeRunMock).not.toHaveBeenCalled();
+    });
+
+    it("does not read the draft when the round does not succeed", async () => {
+        draftOnBranch("# Sem cabeçalho\n");
+
+        await dataOf(
+            await call("complete_stage", { ...finished, outcome: "failed" })
+        );
+
+        expect(readFileMock).not.toHaveBeenCalled();
+        expect(completeRunMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("closes the round when GitHub cannot be read, leaving the check to the approval", async () => {
+        readFileMock.mockRejectedValue(new Error("boom"));
+
+        await dataOf(await call("complete_stage", finished));
+
+        expect(completeRunMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("does not read the spec when another stage succeeds", async () => {
+        findWithTokenMock.mockResolvedValue({
+            run: runRecord(),
+            token: storedToken(),
+        });
+
+        await dataOf(
+            await call("complete_stage", {
+                ...ref,
+                outcome: "success",
+                summary: "ok",
+            })
+        );
+
+        expect(readFileMock).not.toHaveBeenCalled();
     });
 });
 
