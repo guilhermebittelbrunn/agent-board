@@ -31,6 +31,9 @@ export const PULL_REQUEST_SYNC_NOW_FLOOR_MS = 5000;
 export const MAX_PULL_REQUEST_SYNCS_PER_READ = 5;
 
 export const MAX_PULL_REQUEST_CHECKS = 20;
+export const MAX_PULL_REQUEST_PREVIEWS = 5;
+export const MAX_PREVIEW_URL_LENGTH = 2048;
+export const MAX_PREVIEW_ENVIRONMENT_LENGTH = 100;
 const STALE_PENDING_STATUS_MINUTES = 30;
 const ONE_MINUTE_MS = 60_000;
 export const STALE_PENDING_STATUS_MS =
@@ -51,6 +54,29 @@ export type PullRequestCheck = {
     source?: PullRequestCheckSource;
     /** The commit status description; suites have none. */
     description?: string | null;
+};
+
+export const PULL_REQUEST_PREVIEW_STATES = [
+    "pending",
+    "queued",
+    "in_progress",
+    "success",
+    "failure",
+    "error",
+] as const;
+export type PullRequestPreviewState =
+    (typeof PULL_REQUEST_PREVIEW_STATES)[number];
+export type PullRequestPreviewSummary = "pending" | "success" | "failure";
+
+/** The latest deployment status of one environment for a head. */
+export type PullRequestPreview = {
+    environment: string;
+    state: PullRequestPreviewState;
+    url: string | null;
+    deploymentId: number;
+    statusId: number;
+    headSha: string;
+    at: string;
 };
 
 /** The latest review of one person. */
@@ -100,6 +126,8 @@ export type CardPullRequest = {
     checksRunsAt?: string[];
     /** The head on which the board stopped trying and handed the card to a person. */
     checksEscalatedSha?: string | null;
+    /** Deploy previews, one per environment; read through `headPreviews`. */
+    previews?: PullRequestPreview[];
 };
 
 /** A GitHub webhook already reduced to what changes on the card. */
@@ -140,7 +168,22 @@ export type PullRequestEvent =
           headSha: string;
           at: string;
       }
+    | {
+          kind: "deployment_status";
+          environment: string;
+          state: PullRequestPreviewState | "inactive";
+          url: string | null;
+          deploymentId: number;
+          statusId: number;
+          headSha: string;
+          at: string;
+      }
     | { kind: "comment"; login: string; at: string };
+
+type DeploymentStatusEvent = Extract<
+    PullRequestEvent,
+    { kind: "deployment_status" }
+>;
 
 const SUCCESS_CONCLUSIONS = new Set(["success", "neutral", "skipped"]);
 const FAILURE_CONCLUSIONS = new Set([
@@ -204,6 +247,73 @@ function withCheck(
     return [...others, check].slice(-MAX_PULL_REQUEST_CHECKS);
 }
 
+/** Only http(s) links of a sane length reach the screen; the value comes from a third party. */
+export function safePreviewUrl(
+    value: string | null | undefined
+): string | null {
+    if (!value || value.length > MAX_PREVIEW_URL_LENGTH) {
+        return null;
+    }
+    try {
+        const url = new URL(value);
+        return url.protocol === "https:" || url.protocol === "http:"
+            ? url.toString()
+            : null;
+    } catch {
+        return null;
+    }
+}
+
+export function previewSummary(
+    state: PullRequestPreviewState
+): PullRequestPreviewSummary {
+    if (state === "success") {
+        return "success";
+    }
+    return state === "failure" || state === "error" ? "failure" : "pending";
+}
+
+/** Only previews of the current head count: a push makes the older links stale. */
+export function headPreviews(
+    previews: PullRequestPreview[] | undefined,
+    headSha: string | null
+): PullRequestPreview[] {
+    return headSha === null
+        ? []
+        : (previews ?? []).filter((preview) => preview.headSha === headSha);
+}
+
+const isOlderPreview = (
+    stored: PullRequestPreview,
+    event: { deploymentId: number; statusId: number }
+) =>
+    stored.deploymentId > event.deploymentId ||
+    (stored.deploymentId === event.deploymentId &&
+        stored.statusId > event.statusId);
+
+function withPreview(
+    previews: PullRequestPreview[],
+    event: DeploymentStatusEvent
+): PullRequestPreview[] {
+    const stored = previews.find(
+        (item) => item.environment === event.environment
+    );
+    // Deliveries arrive out of order; a late status must not undo a newer one.
+    if (stored !== undefined && isOlderPreview(stored, event)) {
+        return previews;
+    }
+    const others = previews.filter(
+        (item) => item.environment !== event.environment
+    );
+    if (event.state === "inactive") {
+        return others;
+    }
+    const { kind: _kind, ...preview } = event;
+    return [...others, { ...preview, state: event.state }].slice(
+        -MAX_PULL_REQUEST_PREVIEWS
+    );
+}
+
 export function applyPullRequestEvent(
     pullRequest: CardPullRequest,
     event: PullRequestEvent
@@ -241,6 +351,7 @@ export function applyPullRequestEvent(
                 mergeability: "unknown",
                 behindBy: null,
                 checks: [],
+                previews: [],
             };
         case "edited":
             return { ...pullRequest, title: event.title };
@@ -275,6 +386,11 @@ export function applyPullRequestEvent(
             return {
                 ...pullRequest,
                 checks: withCheck(pullRequest.checks, commitStatusCheck(event)),
+            };
+        case "deployment_status":
+            return {
+                ...pullRequest,
+                previews: withPreview(pullRequest.previews ?? [], event),
             };
         default:
             return pullRequest;
@@ -597,6 +713,7 @@ export function applyPullRequestSnapshot(
             ? null
             : (snapshot.closedByLogin ?? pullRequest.closedByLogin),
         checks,
+        previews: headPreviews(pullRequest.previews, snapshot.headSha),
     };
 }
 
