@@ -1,7 +1,7 @@
 ---
 id: boards-waiting-overview
 title: Meus boards mostra o que espera você em cada board
-status: proposed
+status: in-progress
 value: médio
 effort: P
 audience: time
@@ -9,8 +9,8 @@ phase: 3
 area: [packages/sdk, apps/api, apps/app, packages/internationalization]
 depends_on: []
 contends_on: ["apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/BoardCard.tsx"]
-feature: null
-updated: 2026-12-10
+feature: boards-waiting-overview
+updated: 2026-12-14
 ---
 
 # Meus boards mostra o que espera você em cada board
@@ -18,8 +18,8 @@ updated: 2026-12-10
 > **Resumo**
 > - **O quê:** cada board na tela Meus boards mostra quantos cards esperam resposta, quantos falharam e quantos estão em Aguardando PR, contados no momento em que a página abre.
 > - **Por quê:** depois de um ciclo noturno, ou com mais de um board, a pessoa precisa entrar em cada board para descobrir o que travou. O sino de notificações conta o que aconteceu, não o que continua parado.
-> - **Status:** `proposed` · valor médio · esforço P · time
-> - **Próximo passo:** aguardando triagem
+> - **Status:** `in-progress` · valor médio · esforço P · time
+> - **Próximo passo:** `/develop boards-waiting-overview`
 
 ## Problema
 
