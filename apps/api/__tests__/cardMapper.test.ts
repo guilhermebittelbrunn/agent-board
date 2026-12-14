@@ -592,6 +592,74 @@ describe("cardMapper pull request", () => {
         });
     });
 
+    describe("previews", () => {
+        const preview = (extra: Record<string, unknown> = {}) => ({
+            environment: "Preview – app",
+            state: "success",
+            url: "https://app-preview.example.com/",
+            deploymentId: 42,
+            statusId: 9001,
+            headSha: "sha-1",
+            at: Timestamp.fromDate(new Date(AT)),
+            ...extra,
+        });
+        const read = (previews: unknown) =>
+            cardMapper.toDTO({
+                id: "b__x",
+                boardId: "b",
+                slug: "x",
+                pullRequest: { ...stored, previews },
+            });
+
+        it("reads Timestamps, drops invalid items and nulls an unsafe link", () => {
+            const card = read([
+                preview(),
+                preview({ environment: "unsafe", url: "javascript:alert(1)" }),
+                preview({ environment: "bad-state", state: "weird" }),
+                preview({ environment: "" }),
+                preview({ environment: "no-ids", deploymentId: "x" }),
+            ]);
+
+            expect(card.pullRequest?.previews).toEqual([
+                expect.objectContaining({
+                    environment: "Preview – app",
+                    at: AT,
+                }),
+                expect.objectContaining({ environment: "unsafe", url: null }),
+            ]);
+        });
+
+        it("stores the instant back as a Date", () => {
+            const pullRequest = cardMapper.toDTO({
+                id: "b__x",
+                boardId: "b",
+                slug: "x",
+                pullRequest: { ...stored, previews: [preview()] },
+            }).pullRequest;
+            if (pullRequest === null || pullRequest === undefined) {
+                throw new Error("pull request expected");
+            }
+
+            const document = pullRequestDocument(pullRequest) as {
+                previews: { at: unknown }[];
+            };
+            expect(document.previews[0]?.at).toEqual(new Date(AT));
+        });
+
+        it("exposes only the previews of the current head, and none for an old card", () => {
+            const dto = (previews: unknown) =>
+                toCardDTO(read(previews)).pullRequest?.previews;
+
+            expect(
+                dto([
+                    preview(),
+                    preview({ environment: "old", headSha: "sha-0" }),
+                ])
+            ).toHaveLength(1);
+            expect(dto(undefined)).toEqual([]);
+        });
+    });
+
     it("keeps the checks run history out of the DTO", () => {
         const dto = toCardDTO(
             cardMapper.toDTO({

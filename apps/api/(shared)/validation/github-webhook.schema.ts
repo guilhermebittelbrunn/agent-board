@@ -64,6 +64,22 @@ export const statusEventSchema = z.object({
     installation: installationSchema,
 });
 
+export const deploymentStatusEventSchema = z.object({
+    deployment_status: z.object({
+        id: z.number().int(),
+        state: z.string().min(1),
+        environment_url: z.string().nullish(),
+        target_url: z.string().nullish(),
+    }),
+    deployment: z.object({
+        id: z.number().int(),
+        sha: z.string().min(1),
+        environment: z.string().min(1),
+    }),
+    repository: repositoryRefSchema,
+    installation: installationSchema,
+});
+
 export const checkSuiteEventSchema = z.object({
     action: z.string(),
     check_suite: z.object({

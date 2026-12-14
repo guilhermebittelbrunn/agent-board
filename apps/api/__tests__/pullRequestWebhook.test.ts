@@ -142,6 +142,23 @@ const statusPayload = (sha = "sha-1", state = "failure") => ({
     installation,
 });
 
+const deploymentPayload = (
+    status: Record<string, unknown> = {},
+    sha = "sha-1"
+) => ({
+    action: "created",
+    deployment_status: {
+        id: 9001,
+        state: "success",
+        environment_url: "https://app-preview.example.com",
+        target_url: "https://deploys.example.com/app",
+        ...status,
+    },
+    deployment: { id: 42, sha, environment: "Preview – app" },
+    repository,
+    installation,
+});
+
 describe("parsePullRequestWebhook", () => {
     const parse = (event: string, payload: unknown) =>
         parsePullRequestWebhook(event, payload, NOW);
@@ -262,6 +279,57 @@ describe("parsePullRequestWebhook", () => {
             },
         });
         expect(parse("status", { sha: "sha-1" })).toBe("invalid");
+    });
+
+    it("reads a deployment status by its head and prefers environment_url", () => {
+        expect(parse("deployment_status", deploymentPayload())).toEqual({
+            repositoryFullName: "agent-board-demo/sample-app",
+            installationId: 1,
+            numbers: [],
+            headSha: "sha-1",
+            event: {
+                kind: "deployment_status",
+                environment: "Preview – app",
+                state: "success",
+                url: "https://app-preview.example.com/",
+                deploymentId: 42,
+                statusId: 9001,
+                headSha: "sha-1",
+                at: AT,
+            },
+        });
+    });
+
+    it("falls back to target_url and drops links that are not http(s)", () => {
+        const url = (status: Record<string, unknown>) =>
+            (
+                parse("deployment_status", deploymentPayload(status)) as {
+                    event: { url: string | null };
+                }
+            ).event.url;
+        expect(url({ environment_url: "" })).toBe(
+            "https://deploys.example.com/app"
+        );
+        expect(url({ environment_url: null })).toBe(
+            "https://deploys.example.com/app"
+        );
+        expect(
+            url({
+                environment_url: "javascript:alert(1)",
+                target_url: undefined,
+            })
+        ).toBeNull();
+    });
+
+    it("ignores an unknown state and refuses a payload without deployment", () => {
+        expect(
+            parse("deployment_status", deploymentPayload({ state: "weird" }))
+        ).toBeNull();
+        expect(
+            parse("deployment_status", {
+                deployment_status: { id: 1, state: "success" },
+            })
+        ).toBe("invalid");
     });
 
     it("answers invalid for a payload out of shape", () => {
@@ -502,6 +570,55 @@ describe("handlePullRequestWebhook", () => {
 
             const result = await handle("status", {
                 ...statusPayload(),
+                installation: { id: 99 },
+            });
+
+            expect(result).toEqual({ ok: true, handled: false });
+        });
+    });
+
+    describe("a deployment status", () => {
+        it("lands on the open card whose head it names, without the checks fix", async () => {
+            const id = seedWithPullRequest();
+
+            const result = await handle(
+                "deployment_status",
+                deploymentPayload()
+            );
+
+            expect(result).toEqual({ ok: true, handled: true });
+            expect(
+                (await cards.repository.findById(id))?.pullRequest?.previews
+            ).toEqual([
+                {
+                    environment: "Preview – app",
+                    state: "success",
+                    url: "https://app-preview.example.com/",
+                    deploymentId: 42,
+                    statusId: 9001,
+                    headSha: "sha-1",
+                    at: AT,
+                },
+            ]);
+            expect(checksMock).not.toHaveBeenCalled();
+        });
+
+        it("ignores a head no open pull request has", async () => {
+            seedWithPullRequest();
+
+            const result = await handle(
+                "deployment_status",
+                deploymentPayload({}, "sha-9")
+            );
+
+            expect(result).toEqual({ ok: true, handled: false });
+        });
+
+        it("ignores an event from another installation", async () => {
+            seedWithPullRequest();
+
+            const result = await handle("deployment_status", {
+                ...deploymentPayload(),
                 installation: { id: 99 },
             });
 
