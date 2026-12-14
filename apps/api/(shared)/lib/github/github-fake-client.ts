@@ -75,6 +75,7 @@ function syntheticDraft(path: string): string | null {
 const ARTIFACT_PATH = /^docs\/features\/[a-z0-9]+(?:-[a-z0-9]+)*\//;
 const BYTES_PER_KIB = 1024;
 const BYTES_PER_MIB = BYTES_PER_KIB * BYTES_PER_KIB;
+const FAKE_CHECK_SUITE_ID = 1;
 const FAKE_LARGE_FILE_BYTES = 2 * BYTES_PER_MIB;
 const FAKE_CSV_ROWS = 250;
 
@@ -580,6 +581,7 @@ export function createGithubFakeClient(
                 }
                 return [
                     {
+                        id: FAKE_CHECK_SUITE_ID,
                         app: "fake-ci",
                         name: "Fake CI",
                         conclusion:
@@ -591,6 +593,29 @@ export function createGithubFakeClient(
                         at: new Date().toISOString(),
                     },
                 ];
+            });
+        },
+
+        listCheckRuns(repo, sha) {
+            return settle(() => {
+                findSample(repo);
+                const entry = [...pullRequests.values()].find(
+                    (candidate) => candidate.headSha === sha
+                );
+                return entry?.head === FAKE_PULL_REQUEST_NO_CHECKS_BRANCH
+                    ? []
+                    : [
+                          {
+                              id: FAKE_CHECK_SUITE_ID,
+                              suiteId: FAKE_CHECK_SUITE_ID,
+                              conclusion:
+                                  entry?.head ===
+                                  FAKE_PULL_REQUEST_CHECKS_FAILING_BRANCH
+                                      ? "failure"
+                                      : "success",
+                              url: `https://github.com/${repo.owner}/${repo.name}/actions/runs/${FAKE_CHECK_SUITE_ID}`,
+                          },
+                      ];
             });
         },
 
