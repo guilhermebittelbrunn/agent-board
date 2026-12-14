@@ -627,6 +627,98 @@ describe("handlePullRequestWebhook", () => {
 
             expect(result).toEqual({ ok: true, handled: false });
         });
+
+        it("keeps the stored preview when the deployment goes inactive", async () => {
+            const id = seedWithPullRequest();
+            await handle("deployment_status", deploymentPayload());
+
+            const result = await handle(
+                "deployment_status",
+                deploymentPayload({ id: 9002, state: "inactive" })
+            );
+
+            expect(result).toEqual({ ok: true, handled: false });
+            const previews = (await cards.repository.findById(id))?.pullRequest
+                ?.previews;
+            expect(previews).toHaveLength(1);
+            expect(previews?.[0]).toMatchObject({
+                state: "success",
+                statusId: 9001,
+            });
+        });
+
+        it("keeps one preview per environment", async () => {
+            const id = seedWithPullRequest();
+            await handle("deployment_status", deploymentPayload());
+            await handle("deployment_status", {
+                ...deploymentPayload({ id: 9100 }),
+                deployment: {
+                    id: 43,
+                    sha: "sha-1",
+                    environment: "Preview – api",
+                },
+            });
+
+            const previews = (await cards.repository.findById(id))?.pullRequest
+                ?.previews;
+
+            expect(previews?.map((item) => item.environment).sort()).toEqual([
+                "Preview – api",
+                "Preview – app",
+            ]);
+        });
+
+        it("does not let a late status undo a newer one", async () => {
+            const id = seedWithPullRequest();
+            await handle("deployment_status", deploymentPayload());
+
+            await handle(
+                "deployment_status",
+                deploymentPayload({ id: 9000, state: "pending" })
+            );
+
+            const previews = (await cards.repository.findById(id))?.pullRequest
+                ?.previews;
+            expect(previews).toHaveLength(1);
+            expect(previews?.[0]).toMatchObject({
+                state: "success",
+                statusId: 9001,
+            });
+        });
+
+        it("answers 400 GITHUB_WEBHOOK_PAYLOAD_INVALID when the deployment is missing", async () => {
+            seedWithPullRequest();
+
+            const result = await handle("deployment_status", {
+                deployment_status: { id: 1, state: "success" },
+                repository,
+                installation,
+            });
+
+            expect(result).toMatchObject({
+                ok: false,
+                code: "GITHUB_WEBHOOK_PAYLOAD_INVALID",
+            });
+        });
+
+        it("writes nothing on a card whose pull request is closed", async () => {
+            const id = seedWithPullRequest();
+            await handle(
+                "pull_request",
+                pullRequestPayload("closed", { merged: false })
+            );
+
+            const result = await handle(
+                "deployment_status",
+                deploymentPayload()
+            );
+
+            expect(result).toEqual({ ok: true, handled: false });
+            expect(
+                (await cards.repository.findById(id))?.pullRequest?.previews ??
+                    []
+            ).toEqual([]);
+        });
     });
 
     describe("a push", () => {
