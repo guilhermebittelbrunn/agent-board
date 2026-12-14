@@ -1,4 +1,4 @@
-import { findPullRequestStage } from "@repo/kanban-contract";
+import { canViewBoard, findPullRequestStage } from "@repo/kanban-contract";
 import type { BoardWaitingDTO, UserDTO } from "@repo/sdk/src/types";
 import { boardRepository } from "@/(shared)/repositories/board.repository";
 import { boardMemberRepository } from "@/(shared)/repositories/board-member.repository";
@@ -21,7 +21,7 @@ export async function listWaitingOf(
     const members = await boardMemberRepository.listActiveByGithubId(github.id);
     const boards = await boardRepository.listByIds(
         members
-            .filter((member) => member.effectiveRole !== null)
+            .filter((member) => canViewBoard(member.effectiveRole))
             .map((member) => member.boardId)
     );
     return mapWithConcurrency(boards, COUNT_CONCURRENCY, async (board) => ({
