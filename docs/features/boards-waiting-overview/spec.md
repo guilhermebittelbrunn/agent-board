@@ -1,7 +1,7 @@
 ---
 id: boards-waiting-overview
 title: Meus boards mostra o que espera você em cada board
-status: in-progress
+status: done
 value: médio
 effort: P
 audience: time
@@ -18,8 +18,8 @@ updated: 2026-12-14
 > **Resumo**
 > - **O quê:** cada board na tela Meus boards mostra quantos cards esperam resposta, quantos falharam e quantos estão em Aguardando PR, contados no momento em que a página abre.
 > - **Por quê:** depois de um ciclo noturno, ou com mais de um board, a pessoa precisa entrar em cada board para descobrir o que travou. O sino de notificações conta o que aconteceu, não o que continua parado.
-> - **Status:** `in-progress` · valor médio · esforço P · time
-> - **Próximo passo:** `/develop boards-waiting-overview`
+> - **Status:** `done` · valor médio · esforço P · time
+> - **Próximo passo:** entregue; arquivada com a feature.
 
 ## Problema
 
@@ -60,13 +60,13 @@ trabalho.
 
 ## Proposta — corte de MVP
 
-- [ ] No cartão de cada board em Meus boards, até três contagens: esperando resposta (`waiting_input`), com falha
+- [x] No cartão de cada board em Meus boards, até três contagens: esperando resposta (`waiting_input`), com falha
   (`failed`) e em Aguardando PR. Contagem zero não aparece; um board sem nada parado fica como hoje.
-- [ ] Clicar no cartão ou numa contagem abre o board.
-- [ ] A API devolve as contagens de todos os boards da pessoa numa chamada, sob `requireSessionApi`, só para boards
+- [x] Clicar no cartão ou numa contagem abre o board.
+- [x] A API devolve as contagens de todos os boards da pessoa numa chamada, sob `requireSessionApi`, só para boards
   em que ela é membro, com contagem agregada do Firestore em vez de ler os cards.
-- [ ] As contagens são lidas ao abrir a página e ao voltar para a aba. Não há polling.
-- [ ] Texto acessível em cada contagem ("2 cards esperando resposta"), vindo do dicionário.
+- [x] As contagens são lidas ao abrir a página e ao voltar para a aba. Não há polling.
+- [x] Texto acessível em cada contagem ("2 cards esperando resposta"), vindo do dicionário.
 
 ### Fora do corte
 
@@ -108,3 +108,14 @@ trabalho.
 
 - Cards em Aguardando PR entram na contagem: o merge é sempre de uma pessoa e é o que mais fica esquecido.
 - O total somado no título da página fica fora do MVP.
+
+## Entrega
+
+Entregue na branch `feat/boards-waiting-overview`. `GET /boards/waiting` (sob `requireSessionApi`) devolve, por board
+em que a pessoa é membro ativo com acesso de leitura, três contagens agregadas: esperando resposta, com falha e em
+Aguardando PR. Cada contagem usa só igualdade, então não pede índice composto. O cartão de Meus boards mostra os
+selos, com texto acessível em singular e plural, e o hook relê ao abrir a página e ao voltar para a aba, sem polling.
+Um card em Aguardando PR com `failed` conta só em falha.
+
+Divergência registrada: board legado sem membro gravado não ganha contagem até a primeira checagem de acesso.
+Sem medição: o índice em produção, que o emulador não cobra.
