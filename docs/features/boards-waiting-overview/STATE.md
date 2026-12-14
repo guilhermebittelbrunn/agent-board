@@ -5,7 +5,7 @@ task: -
 spec: boards-waiting-overview
 branch: feat/boards-waiting-overview
 epic: -
-updated: 2026-12-14 15:06
+updated: 2026-12-14 15:20
 ---
 
 # Pipeline: Meus boards mostra o que espera você em cada board
@@ -13,7 +13,7 @@ updated: 2026-12-14 15:06
 | etapa   | status  | quando           | artefato        | resumo (1 linha) |
 |---------|---------|------------------|-----------------|------------------|
 | analyze | done    | 2026-12-14 15:06 | analyze/plan.md | `GET /boards/waiting` sob `requireSessionApi`, filtrado pelo papel efetivo gravado no membro; três `count()` por board só com igualdade (sem índice composto); baldes disjuntos pelo `state` (Aguardando PR só `idle`, falha na etapa da PR conta em falha); selos no `BoardCard` com texto acessível no singular e no plural |
-| develop | pending | -                | -               | -                |
+| develop | done    | 2026-12-14 15:20 | develop/handoff.md | `GET /boards/waiting` + `countWaiting`, selos no `BoardCard`, hook com `staleTime: 0` e refetch no foco; testes da API e do app verdes, sem smoke |
 | review  | pending | -                | -               | -                |
 | test    | pending | -                | -               | -                |
 | observe | pending | -                | -               | - (opcional)     |
