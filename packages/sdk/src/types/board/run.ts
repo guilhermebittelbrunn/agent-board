@@ -4,6 +4,7 @@ import type {
     CardLastRun,
     RequestedExecutor,
     RunEndReason,
+    RunModelChoice,
     RunSessionEvent,
     RunStatus,
     RunTrigger,
@@ -33,6 +34,8 @@ export type RunDTO = {
     executor: StageExecutorKind | null;
     /** What the person who triggered asked for; `executor` says who ran it. */
     requestedExecutor: RequestedExecutor;
+    /** What the person chose when it differs from the stage; `null` when the run uses the stage's model and effort. */
+    modelOverride: RunModelChoice | null;
     status: RunStatus;
     outcome: StageOutcome | null;
     endReason: RunEndReason | null;
@@ -48,6 +51,8 @@ export type TriggerStageRequest = {
     stageKey: string;
     feedback?: string;
     requestedExecutor?: RequestedExecutor;
+    model?: RunModelChoice["model"];
+    effort?: RunModelChoice["effort"];
 };
 export type TriggerStageResultDTO = { card: CardDTO; run: RunDTO };
 
@@ -75,6 +80,8 @@ export type CardRunDTO = {
     attempt: number;
     executor: StageExecutorKind | null;
     requestedExecutor: RequestedExecutor;
+    /** What the person chose when it differs from the stage; `null` when the run uses the stage's model and effort. */
+    modelOverride: RunModelChoice | null;
     status: RunStatus;
     outcome: StageOutcome | null;
     endReason: RunEndReason | null;

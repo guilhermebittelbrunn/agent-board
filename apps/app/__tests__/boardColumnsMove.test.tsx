@@ -45,6 +45,7 @@ const card = (slug: string, overrides: Partial<CardDTO> = {}): CardDTO => ({
         status: "approved",
         ref: null,
         dependsOn: [],
+        contendsOn: [],
     },
     ready: true,
     orphan: false,
@@ -103,6 +104,7 @@ const PENDING = card("pending", {
         status: "proposed",
         ref: null,
         dependsOn: [],
+        contendsOn: [],
     },
 });
 
@@ -616,6 +618,7 @@ describe("BoardColumns not-ready column", () => {
                     status: "done",
                     ref: null,
                     dependsOn: [],
+                    contendsOn: [],
                 },
             }),
         ]);

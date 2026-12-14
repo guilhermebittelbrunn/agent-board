@@ -1,11 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { MAX_MARKDOWN, type Question } from "../src/agentContract";
+import {
+    MAX_INFRA_PENDING,
+    MAX_MARKDOWN,
+    type Question,
+} from "../src/agentContract";
 import {
     answerQuestionsInputSchema,
     cardActionFromTrigger,
     cardCommentInputSchema,
     displayCardState,
     MAX_ANSWER_TEXT,
+    markInfraPendingInputSchema,
     resolveAnswers,
     stageFeedbackSchema,
 } from "../src/cardEvent";
@@ -196,4 +201,27 @@ describe("cardActionFromTrigger", () => {
             expect(cardActionFromTrigger(trigger)).toBeNull();
         }
     );
+});
+
+describe("markInfraPendingInputSchema", () => {
+    it.each([0, MAX_INFRA_PENDING - 1])("accepts index %i", (index) => {
+        expect(
+            markInfraPendingInputSchema.safeParse({
+                eventId: "ev1",
+                index,
+                done: true,
+            }).success
+        ).toBe(true);
+    });
+
+    it.each([
+        { eventId: "ev1", index: MAX_INFRA_PENDING, done: true },
+        { eventId: "ev1", index: -1, done: true },
+        { eventId: "ev1", index: 0 },
+        { eventId: "", index: 0, done: false },
+    ])("rejects %j", (input) => {
+        expect(markInfraPendingInputSchema.safeParse(input).success).toBe(
+            false
+        );
+    });
 });

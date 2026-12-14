@@ -127,6 +127,7 @@ const VALID_DETAILS: BoardActivityDetail[] = [
     { kind: "spec_discard", slug: "login", title: "Login" },
     { kind: "dispatch_pause", stoppedRuns: 3 },
     { kind: "dispatch_resume" },
+    { kind: "cycle_schedule", enabled: true },
 ];
 
 describe("dispatch_pause", () => {

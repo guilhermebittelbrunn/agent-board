@@ -33,6 +33,7 @@ const LEVELS: Record<NotificationType, NotificationLevel> = {
     pr_merged: "info",
     discovery_finished: "info",
     cycle_finished: "info",
+    cycle_schedule_failed: "warning",
 };
 
 const textParam = (params: NotificationParams, key: string): string | null => {
@@ -61,6 +62,9 @@ function notificationPath(
     const cycleId = textParam(params, "cycleId");
     if (notification.type === "cycle_finished" && cycleId) {
         return `${board}/cycles/${encodeURIComponent(cycleId)}`;
+    }
+    if (notification.type === "cycle_schedule_failed") {
+        return `${board}/settings`;
     }
     const cardSlug = textParam(params, "cardSlug");
     return cardSlug ? `${board}/cards/${encodeURIComponent(cardSlug)}` : board;
@@ -105,13 +109,17 @@ export function describeNotification(
     if (!isKnownType(notification.type)) {
         return copy.fallback;
     }
-    const typeCopy: { title: string; body: string; failedBody?: string } =
-        copy.types[notification.type];
+    const typeCopy: {
+        title: string;
+        body: string;
+        failedBody?: string;
+        ownerLostBody?: string;
+    } = copy.types[notification.type];
     const params = displayParams(copy, notification);
     const body =
-        params.failed === true && typeCopy.failedBody
-            ? typeCopy.failedBody
-            : typeCopy.body;
+        (params.failed === true && typeCopy.failedBody) ||
+        (params.reason === "owner_lost" && typeCopy.ownerLostBody) ||
+        typeCopy.body;
     return {
         title: interpolate(typeCopy.title, params),
         body: interpolate(body, params),

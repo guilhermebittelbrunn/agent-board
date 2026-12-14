@@ -25,9 +25,11 @@ import {
     pruneCommentRuns,
     type RequestedExecutor,
     type RunEndReason,
+    type RunModelChoice,
     type RunPerson,
     type RunTrigger,
     resolveBranchName,
+    resolveRunModel,
     resolveTransition,
     SPEC_STAGE_KEY,
     type StageConfig,
@@ -145,9 +147,11 @@ export function newRunFor(input: {
     by: RunPerson;
     cycleId: string | null;
     requestedExecutor: RequestedExecutor;
+    modelChoice?: Partial<RunModelChoice> | null;
     command?: string;
 }): NewRun {
     const { card, stage } = input;
+    const chosen = resolveRunModel(stage, input.modelChoice);
     return {
         kind: "card",
         discoveryId: null,
@@ -158,8 +162,9 @@ export function newRunFor(input: {
         stageKey: stage.key,
         command: input.command ?? stage.command,
         agent: input.command === undefined ? (stage.agent ?? null) : null,
-        model: stage.model,
-        effort: stage.effort,
+        model: chosen.model,
+        effort: chosen.effort,
+        modelOverride: chosen.override,
         maxTurns: input.config.limits.maxTurnsPerStage,
         branch: input.branch,
         trigger: input.trigger,
@@ -223,6 +228,7 @@ export function planTrigger(
         trigger?: RunTrigger;
         cycleId?: string;
         requestedExecutor?: RequestedExecutor;
+        modelChoice?: Partial<RunModelChoice> | null;
         /** Set with the `discard` trigger: what the card records while its record stage runs. */
         discard?: CardDiscard;
     }
@@ -269,6 +275,7 @@ export function planTrigger(
             cycleId,
             command: prRun?.command,
             requestedExecutor: input.requestedExecutor ?? "auto",
+            modelChoice: input.modelChoice,
         }),
         card: {
             lane: decision.stage.key === SPEC_STAGE_KEY ? "drafts" : "stage",

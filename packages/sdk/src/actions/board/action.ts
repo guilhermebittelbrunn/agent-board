@@ -7,6 +7,7 @@ import type {
     CreateBoardRequest,
     ImportableRepositoryDTO,
     PauseBoardDispatchesRequest,
+    UpdateBoardCycleScheduleRequest,
     UpdateBoardDiscoverySettingsRequest,
     UpdateBoardFlowSettingsRequest,
     UpdateBoardStageSettingsRequest,
@@ -113,6 +114,19 @@ export default class BoardActions {
         const { data } = await this.client.request<Response<BoardViewDTO>>({
             url: `/boards/${encodeURIComponent(id)}/flow-settings`,
             method: "PATCH",
+            data: body,
+        });
+
+        return data.data;
+    }
+
+    async updateCycleSchedule(
+        id: string,
+        body: UpdateBoardCycleScheduleRequest
+    ): Promise<BoardViewDTO> {
+        const { data } = await this.client.request<Response<BoardViewDTO>>({
+            url: `/boards/${encodeURIComponent(id)}/cycle-schedule`,
+            method: "PUT",
             data: body,
         });
 

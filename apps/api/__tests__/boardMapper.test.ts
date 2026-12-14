@@ -5,6 +5,7 @@ import { SAMPLE_BOARD_CONFIGS } from "@/(shared)/lib/github/github-sample-reposi
 import {
     boardMapper,
     toColumnColors,
+    toCycleSchedule,
     toDiscoverySettings,
     toFlowOverrides,
 } from "@/(shared)/mappers/board.mapper";
@@ -68,6 +69,7 @@ describe("boardMapper.toDTO", () => {
                 },
             },
             dispatchPause: null,
+            cycleSchedule: null,
             createdAt: CREATED,
             updatedAt: CREATED,
             deletedAt: null,
@@ -382,5 +384,67 @@ describe("toColumnColors", () => {
 
     it("reads an absent value as no colors", () => {
         expect(toColumnColors(undefined, config)).toEqual({});
+    });
+});
+
+describe("toCycleSchedule", () => {
+    const now = new Date("2026-12-08T22:40:00.000Z");
+    const stored = {
+        enabled: true,
+        time: "22:00",
+        // biome-ignore lint/style/noMagicNumbers: weekdays are the fixture of these cases
+        days: [1, 2, 3, 4, 5],
+        specCount: 3,
+        timeZone: "America/Sao_Paulo",
+        options: { until: "pull_request", concurrency: 1, onFailure: "skip" },
+        owner: { userId: "u1", login: "octocat", githubId: "7" },
+        armedAt: Timestamp.fromDate(now),
+        disabledReason: null,
+        lastRun: null,
+        updatedAt: Timestamp.fromDate(now),
+    };
+
+    it.each([
+        ["missing", undefined],
+        ["not an object", "on"],
+        ["with a bad time", { ...stored, time: "25:00" }],
+        ["without armedAt", { ...stored, armedAt: undefined }],
+    ])("reads %s as no schedule", (_label, value) => {
+        expect(toCycleSchedule(value, now)).toBeNull();
+    });
+
+    it("reads a stored schedule with the next run and the owner without the GitHub id", () => {
+        expect(toCycleSchedule(stored, now)).toMatchObject({
+            enabled: true,
+            ownerUserId: "u1",
+            ownerLogin: "octocat",
+            armedAt: now.toISOString(),
+            lastRun: null,
+            nextRunAt: "2026-12-09T01:00:00.000Z",
+        });
+    });
+
+    it("has no next run while off and normalizes the last run", () => {
+        const schedule = toCycleSchedule(
+            {
+                ...stored,
+                enabled: false,
+                lastRun: {
+                    slot: Timestamp.fromDate(now),
+                    outcome: "refused",
+                    code: "RUN_EXECUTOR_UNAVAILABLE",
+                    at: Timestamp.fromDate(now),
+                },
+            },
+            now
+        );
+        expect(schedule?.nextRunAt).toBeNull();
+        expect(schedule?.lastRun).toEqual({
+            slot: now.toISOString(),
+            outcome: "refused",
+            code: "RUN_EXECUTOR_UNAVAILABLE",
+            cycleId: null,
+            at: now.toISOString(),
+        });
     });
 });

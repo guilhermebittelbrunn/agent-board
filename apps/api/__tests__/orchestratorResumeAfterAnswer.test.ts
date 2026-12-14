@@ -208,6 +208,40 @@ describe("resumeAfterAnswer", () => {
         }
     );
 
+    it.each([
+        ["the person who triggered the run that asked", "u1", true],
+        ["someone else", "u2", false],
+    ] as const)(
+        "answers by %s with the model choice it inherits: %s",
+        async (_who, runBy, inherits) => {
+            const override = { model: "opus", effort: "high" } as const;
+            findBySlugMock.mockResolvedValue(
+                waitingCard({ lastRun: { id: "r0" } })
+            );
+            findRunMock.mockResolvedValue({
+                triggeredBy: { userId: runBy, login: runBy },
+                requestedExecutor: "auto",
+                modelOverride: override,
+            });
+            chooseMock.mockResolvedValue({ ok: true, executor: "fake" });
+
+            await resumeAfterAnswer({
+                board,
+                slug: "search-cards",
+                by: BY,
+                now: NOW,
+            });
+
+            const planner = enqueueMock.mock.calls[0]?.[1] as (
+                card: unknown
+            ) => { run?: { model: string; modelOverride: unknown } };
+            const plan = planner(waitingCard({ lastRun: { id: "r0" } }));
+            expect(plan.run?.modelOverride ?? null).toEqual(
+                inherits ? override : null
+            );
+        }
+    );
+
     it("reads the runners of a draft from specAuthoring", async () => {
         findBySlugMock.mockResolvedValue(
             waitingCard({ lane: "drafts", stageKey: "spec" })

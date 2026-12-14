@@ -49,6 +49,7 @@ async function seedRun(): Promise<string> {
                     triggeredBy: { userId: "p1", login: "octo" },
                     cycleId: null,
                     requestedExecutor: "auto",
+                    modelOverride: null,
                 },
                 AT
             ),

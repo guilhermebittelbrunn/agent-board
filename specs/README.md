@@ -35,7 +35,7 @@ audience: time            # time | dx | confianca — quem colhe o benefício
 phase: 1                  # fase do roadmap (docs/board/ROADMAP.md)
 area: [apps/api, apps/app, packages/kanban-contract]
 depends_on: []            # ordem: specs que precisam vir antes
-contends_on: []           # arquivos compartilhados existentes que a spec altera
+contends_on: []           # arquivos compartilhados que a spec altera; o ciclo do board não roda junto specs que cruzam
 feature: null             # slug em docs/features/ depois do /analyze; null até lá
 updated: 2026-11-25
 ---

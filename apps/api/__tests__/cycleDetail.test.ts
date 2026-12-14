@@ -52,6 +52,9 @@ const report = (overrides: Partial<CardEventDTO> = {}) =>
             { decision: "Second", rule: "least_impact", product: false },
         ],
         infraPending: ["Set the env.", "Publish the rule."],
+        infraPendingDone: {
+            1: { byLogin: "octo", at: AT },
+        },
         decisionReviews: {
             1: {
                 verdict: "agree",
@@ -96,6 +99,12 @@ describe("toCycleDetail", () => {
             eventId: "ev2",
             slug: "alpha",
             stageKey: "analyze",
+            index: 0,
+            done: null,
+        });
+        expect(detail.infraPending[1]).toMatchObject({
+            index: 1,
+            done: { byLogin: "octo", at: AT },
         });
     });
 });

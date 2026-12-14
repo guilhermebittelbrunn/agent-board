@@ -40,6 +40,7 @@ vi.mock("@/(shared)/repositories/card.repository", () => ({
     ),
 }));
 
+const { checkSpecDraft } = await import("@/(shared)/lib/spec-draft-check");
 const {
     createSpecDraft,
     isDraftSlugFree,
@@ -194,6 +195,7 @@ describe("planSpecApproval", () => {
                     status: "approved",
                     ref: "feat/slack-alerts",
                     dependsOn: [],
+                    contendsOn: [],
                 },
                 specApproval: {
                     userId: "u1",
@@ -216,6 +218,16 @@ describe("planSpecApproval", () => {
         });
     });
 
+    it("keeps the contends_on of the file on the card", () => {
+        expect(
+            plan(
+                "---\nid: slack-alerts\nstatus: proposed\ncontends_on: [./a/b.ts]\n---\n"
+            )
+        ).toMatchObject({
+            patch: { spec: { contendsOn: ["a/b.ts"] } },
+        });
+    });
+
     it("refuses a missing file, a file without frontmatter and another id", () => {
         expect(plan(null)).toMatchObject({ code: "CARD_SPEC_DRAFT_MISSING" });
         expect(plan("# Sem cabeçalho\n")).toMatchObject({
@@ -224,6 +236,49 @@ describe("planSpecApproval", () => {
         expect(plan("---\nid: other\nstatus: proposed\n---\n")).toMatchObject({
             code: "CARD_SPEC_DRAFT_INVALID",
         });
+    });
+});
+
+describe("checkSpecDraft", () => {
+    const file = (content: string) => ({ content, sha: "blob1" });
+
+    it("says what stops the draft from being approved", () => {
+        expect(checkSpecDraft("alerts", null)).toEqual({
+            ok: false,
+            problem: { reason: "missing" },
+        });
+        expect(checkSpecDraft("alerts", file("# Alertas\n"))).toEqual({
+            ok: false,
+            problem: { reason: "no_frontmatter" },
+        });
+        expect(
+            checkSpecDraft("alerts", file("---\nid: alerts\n---\n"))
+        ).toEqual({
+            ok: false,
+            problem: { reason: "status_missing", line: null, message: null },
+        });
+        expect(
+            checkSpecDraft(
+                "alerts",
+                file(
+                    "---\nid: alerts\nstatus: proposed\nresumo: Alertas: por e-mail.\n---\n"
+                )
+            )
+        ).toMatchObject({
+            ok: false,
+            problem: { reason: "yaml_invalid", line: 4 },
+        });
+    });
+
+    it("accepts a quoted value with a colon", () => {
+        expect(
+            checkSpecDraft(
+                "alerts",
+                file(
+                    '---\nid: alerts\nstatus: proposed\nresumo: "Alertas: por e-mail."\n---\n'
+                )
+            )
+        ).toMatchObject({ ok: true, spec: { id: "alerts" } });
     });
 });
 

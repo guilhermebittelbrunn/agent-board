@@ -3,6 +3,7 @@ import {
     CYCLE_EXECUTOR_FALLBACKS,
     CYCLE_ITEM_STATUSES,
     CYCLE_ON_FAILURE,
+    CYCLE_ORIGINS,
     CYCLE_STATUSES,
     CYCLE_UNTIL,
     type CycleEndReason,
@@ -12,6 +13,7 @@ import {
     type CycleItemStatus,
     type CycleOnFailure,
     type CycleOptions,
+    type CycleOrigin,
     type CycleStatus,
     type CycleUntil,
     REQUESTED_EXECUTORS,
@@ -39,6 +41,7 @@ export type CycleRecord = {
     boardId: string;
     status: CycleStatus;
     endReason: CycleEndReason | null;
+    origin: CycleOrigin;
     options: CycleOptions;
     /** Where each stage runs, fixed at creation; empty on cycles that predate it. */
     executorPlan: CycleExecutorPlanEntry[];
@@ -58,6 +61,7 @@ const PERSISTED_KEYS = [
     "boardId",
     "status",
     "endReason",
+    "origin",
     "options",
     "executorPlan",
     "items",
@@ -133,6 +137,13 @@ function toExecutorPlan(value: unknown): CycleExecutorPlanEntry[] {
     });
 }
 
+const textList = (value: unknown): string[] =>
+    Array.isArray(value)
+        ? value.filter(
+              (item): item is string => typeof item === "string" && item !== ""
+          )
+        : [];
+
 function toItem(value: unknown): CycleItemRecord | null {
     const item = asRecord(value);
     const slug = textOrNull(item.slug);
@@ -151,6 +162,7 @@ function toItem(value: unknown): CycleItemRecord | null {
         code: textOrNull(item.code),
         startedAt: instantOrNull(item.startedAt),
         endedAt: instantOrNull(item.endedAt),
+        contendsOn: textList(item.contendsOn),
     };
 }
 
@@ -177,6 +189,7 @@ class CycleMapper extends Mapper<CycleFirestoreRow, CycleRecord> {
             )
                 ? (record.endReason as CycleEndReason)
                 : null,
+            origin: oneOf(CYCLE_ORIGINS, record.origin, "manual"),
             options: toOptions(record.options),
             executorPlan: toExecutorPlan(record.executorPlan),
             items: Array.isArray(record.items)
@@ -221,6 +234,7 @@ export function toCycleDTO(cycle: CycleRecord): CycleDTO {
         boardId: cycle.boardId,
         status: cycle.status,
         endReason: cycle.endReason,
+        origin: cycle.origin,
         options: cycle.options,
         executorPlan: cycle.executorPlan,
         items: cycle.items.map(({ cardId: _cardId, ...item }) => item),
