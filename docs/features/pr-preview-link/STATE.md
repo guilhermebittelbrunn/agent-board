@@ -5,7 +5,7 @@ task: -
 spec: pr-preview-link
 branch: feat/pr-preview-link
 epic: -
-updated: 2026-12-14 16:40
+updated: 2026-12-14 16:36
 ---
 
 # Pipeline: link do deploy de preview da PR no card
@@ -16,7 +16,7 @@ updated: 2026-12-14 16:40
 | develop | done    | 2026-12-14 16:03 | develop/handoff.md | Contrato, SDK, webhook `deployment_status`, mapper, script do emulador, seção Preview no detalhe e linha no card, i18n e docs; typecheck, `pnpm check` e testes passam |
 | review  | done    | 2026-12-14 16:10 | review/review.md | Sem bloqueante; `inactive` deixou de apagar o preview, porque o GitHub o manda quando outra PR publica no mesmo ambiente; typecheck, `pnpm check` e cobertura do `apiErrors` passam |
 | test    | done    | 2026-12-14 16:40 | test/report.md  | 12 critérios passam; 7 testes novos; typecheck e check limpos; e2e em claro, escuro e 375 px; `api#test:emulator` falhou no `pnpm test` da raiz só por porta 8080 ocupada por terceiro e passou no `stack:run`; payload real do GitHub 🔒 |
-| observe | pending | -                | -               | - (opcional)     |
+| observe | done    | 2026-12-14 16:36 | observacao.md | Preview da PR aparece no card de Aguardando PR e no detalhe; dono do GitHub App precisa assinar o evento e dar permissão de leitura de deployments |
 
 ## Notas
 
