@@ -1,7 +1,7 @@
 ---
 id: pr-preview-link
 title: Link do deploy de preview da PR no card
-status: proposed
+status: in-progress
 value: médio
 effort: P
 audience: time
@@ -9,8 +9,8 @@ phase: 2
 area: [apps/api, apps/app, packages/kanban-contract]
 depends_on: []
 contends_on: ["apps/api/(shared)/lib/pull-request/pull-request-webhook.ts"]
-feature: null
-updated: 2026-12-10
+feature: pr-preview-link
+updated: 2026-12-14
 ---
 
 # Link do deploy de preview da PR no card
@@ -18,8 +18,8 @@ updated: 2026-12-10
 > **Resumo**
 > - **O quê:** o card em Aguardando PR mostra o link do deploy de preview da PR e se ele está pronto, em andamento ou falhou.
 > - **Por quê:** antes do merge, quem revisa quer abrir a mudança rodando; hoje precisa ir ao GitHub e caçar o comentário ou o deployment do provedor.
-> - **Status:** `proposed` · valor médio · esforço P · time
-> - **Próximo passo:** aguardando triagem
+> - **Status:** `in-progress` · valor médio · esforço P · time
+> - **Próximo passo:** `/develop`
 
 ## Problema
 
