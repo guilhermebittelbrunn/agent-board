@@ -1,7 +1,7 @@
 ---
 id: pr-check-links
 title: Link de cada check da PR no card
-status: proposed
+status: in-progress
 value: médio
 effort: P
 audience: time
@@ -9,8 +9,8 @@ phase: 2
 area: [packages/kanban-contract, apps/api, apps/app, packages/internationalization]
 depends_on: []
 contends_on: ["apps/api/(shared)/lib/github/github-rest-client.ts", packages/kanban-contract/src/pullRequest.ts, "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/CardPullRequest.tsx"]
-feature: null
-updated: 2026-12-09
+feature: pr-check-links
+updated: 2026-12-14
 ---
 
 # Link de cada check da PR no card
@@ -18,8 +18,8 @@ updated: 2026-12-09
 > **Resumo**
 > - **O quê:** cada check no painel da PR do card vira um link para o log ou a página de origem dele, e, numa segunda fatia, o painel mostra o link do deploy de preview da cabeça da PR.
 > - **Por quê:** quando o CI falha e a correção automática desiste, ou quando a pessoa quer ver a tela nova pelo celular, o board mostra o nome do check e o resultado, mas não leva a lugar nenhum.
-> - **Status:** `proposed` · valor médio · esforço P · time
-> - **Próximo passo:** aguardando triagem
+> - **Status:** `in-progress` · valor médio · esforço P · time · plano em [`docs/features/pr-check-links/analyze/plan.md`](../../docs/features/pr-check-links/analyze/plan.md)
+> - **Próximo passo:** `/develop pr-check-links`
 
 ## Problema
 
