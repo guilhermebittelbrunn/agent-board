@@ -5,7 +5,6 @@ import {
     PULL_REQUEST_PREVIEW_STATES,
     PULL_REQUEST_REVIEW_STATES,
     type PullRequestEvent,
-    type PullRequestPreviewState,
     type PullRequestReviewState,
     personPushPatch,
     safePreviewUrl,
@@ -35,11 +34,6 @@ export const PULL_REQUEST_WEBHOOK_EVENTS = [
     "status",
     "deployment_status",
 ] as const;
-
-const PREVIEW_EVENT_STATES = new Set<string>([
-    ...PULL_REQUEST_PREVIEW_STATES,
-    "inactive",
-]);
 
 export const isPullRequestWebhook = (event: string): boolean =>
     (PULL_REQUEST_WEBHOOK_EVENTS as readonly string[]).includes(event);
@@ -245,7 +239,13 @@ function parseDeploymentStatus(
         return "invalid";
     }
     const { deployment_status: status, deployment } = parsed.data;
-    if (!PREVIEW_EVENT_STATES.has(status.state)) {
+    // GitHub marks a deployment `inactive` whenever any other ref deploys to the same
+    // environment name, so it does not mean this preview went away; a push or a newer
+    // deployment of the environment is what replaces it.
+    const state = PULL_REQUEST_PREVIEW_STATES.find(
+        (item) => item === status.state
+    );
+    if (state === undefined) {
         return null;
     }
     return {
@@ -259,7 +259,7 @@ function parseDeploymentStatus(
                 0,
                 MAX_PREVIEW_ENVIRONMENT_LENGTH
             ),
-            state: status.state as PullRequestPreviewState | "inactive",
+            state,
             url:
                 safePreviewUrl(status.environment_url) ??
                 safePreviewUrl(status.target_url),

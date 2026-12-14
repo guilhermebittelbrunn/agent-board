@@ -321,7 +321,10 @@ describe("parsePullRequestWebhook", () => {
         ).toBeNull();
     });
 
-    it("ignores an unknown state and refuses a payload without deployment", () => {
+    it("ignores inactive and unknown states and refuses a payload without deployment", () => {
+        expect(
+            parse("deployment_status", deploymentPayload({ state: "inactive" }))
+        ).toBeNull();
         expect(
             parse("deployment_status", deploymentPayload({ state: "weird" }))
         ).toBeNull();
