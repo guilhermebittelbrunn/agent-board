@@ -1178,15 +1178,6 @@ describe("deploy previews", () => {
         expect(oldDeployment.previews?.[0]?.state).toBe("success");
     });
 
-    it("removes the environment on inactive", () => {
-        const stored = applyPullRequestEvent(pullRequest(), deployment());
-        const next = applyPullRequestEvent(
-            stored,
-            deployment({ state: "inactive", statusId: 101 })
-        );
-        expect(next.previews).toEqual([]);
-    });
-
     it("keeps at most the newest environments", () => {
         let next = pullRequest();
         for (let index = 0; index < MAX_PULL_REQUEST_PREVIEWS + 2; index++) {

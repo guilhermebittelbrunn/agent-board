@@ -171,7 +171,7 @@ export type PullRequestEvent =
     | {
           kind: "deployment_status";
           environment: string;
-          state: PullRequestPreviewState | "inactive";
+          state: PullRequestPreviewState;
           url: string | null;
           deploymentId: number;
           statusId: number;
@@ -305,13 +305,8 @@ function withPreview(
     const others = previews.filter(
         (item) => item.environment !== event.environment
     );
-    if (event.state === "inactive") {
-        return others;
-    }
     const { kind: _kind, ...preview } = event;
-    return [...others, { ...preview, state: event.state }].slice(
-        -MAX_PULL_REQUEST_PREVIEWS
-    );
+    return [...others, preview].slice(-MAX_PULL_REQUEST_PREVIEWS);
 }
 
 export function applyPullRequestEvent(
