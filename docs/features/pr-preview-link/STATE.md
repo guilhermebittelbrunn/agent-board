@@ -5,7 +5,7 @@ task: -
 spec: pr-preview-link
 branch: feat/pr-preview-link
 epic: -
-updated: 2026-12-14 16:03
+updated: 2026-12-14 16:10
 ---
 
 # Pipeline: link do deploy de preview da PR no card
@@ -14,7 +14,7 @@ updated: 2026-12-14 16:03
 |---------|---------|------------------|-----------------|------------------|
 | analyze | done    | 2026-12-14 15:51 | analyze/plan.md | Webhook `deployment_status` casado pela cabeça da PR aberta grava um preview por ambiente em `pullRequest.previews`; o DTO só expõe os da cabeça atual; seção "Preview" no detalhe e linha no card de Aguardando PR; sem `error.code` novo |
 | develop | done    | 2026-12-14 16:03 | develop/handoff.md | Contrato, SDK, webhook `deployment_status`, mapper, script do emulador, seção Preview no detalhe e linha no card, i18n e docs; typecheck, `pnpm check` e testes passam |
-| review  | pending | -                | -               | -                |
+| review  | done    | 2026-12-14 16:10 | review/review.md | Sem bloqueante; `inactive` deixou de apagar o preview, porque o GitHub o manda quando outra PR publica no mesmo ambiente; typecheck, `pnpm check` e cobertura do `apiErrors` passam |
 | test    | pending | -                | -               | -                |
 | observe | pending | -                | -               | - (opcional)     |
 
