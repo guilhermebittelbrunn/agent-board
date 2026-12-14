@@ -10,6 +10,7 @@ vi.mock(
                     id: "b",
                     name: "sample",
                     repository: { owner: "acme", name: "sample" },
+                    access: { effectiveRole: "owner" },
                 },
             ],
             isLoading: false,
@@ -18,9 +19,37 @@ vi.mock(
     })
 );
 
+const { boardCardMock, waitingState } = vi.hoisted(() => ({
+    boardCardMock: vi.fn(),
+    waitingState: { isLoading: false },
+}));
+
+vi.mock(
+    "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(hooks)/useListBoardsWaiting",
+    () => ({
+        useListBoardsWaiting: () => ({
+            data: [
+                {
+                    boardId: "b",
+                    waitingInput: 2,
+                    failed: 0,
+                    awaitingPullRequest: 0,
+                },
+            ],
+            isLoading: waitingState.isLoading,
+            error: null,
+        }),
+    })
+);
+
 vi.mock(
     "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/BoardCard",
-    () => ({ BoardCard: () => null })
+    () => ({
+        BoardCard: (props: unknown) => {
+            boardCardMock(props);
+            return null;
+        },
+    })
 );
 
 vi.mock("next/navigation", () => ({
@@ -38,7 +67,11 @@ const { globalTranslations } = await import(
 
 const listCopy = globalTranslations["pt-br"].apps.app.pages.common.boards.list;
 
-afterEach(cleanup);
+afterEach(() => {
+    cleanup();
+    boardCardMock.mockReset();
+    waitingState.isLoading = false;
+});
 
 describe("BoardsListClient", () => {
     it("offers New board as a link to the create page", () => {
@@ -49,5 +82,24 @@ describe("BoardsListClient", () => {
         expect(
             screen.queryByRole("button", { name: listCopy.newBoard })
         ).toBeNull();
+    });
+
+    it("hands each card the counts of its own board", () => {
+        render(<BoardsListClient />);
+
+        expect(boardCardMock.mock.calls[0]?.[0]).toMatchObject({
+            waiting: { boardId: "b", waitingInput: 2 },
+            waitingLoading: false,
+        });
+    });
+
+    it("marks the counts as loading on boards with access", () => {
+        waitingState.isLoading = true;
+
+        render(<BoardsListClient />);
+
+        expect(boardCardMock.mock.calls[0]?.[0]).toMatchObject({
+            waitingLoading: true,
+        });
     });
 });
