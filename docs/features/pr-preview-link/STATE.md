@@ -5,7 +5,7 @@ task: -
 spec: pr-preview-link
 branch: feat/pr-preview-link
 epic: -
-updated: 2026-12-14 15:51
+updated: 2026-12-14 16:03
 ---
 
 # Pipeline: link do deploy de preview da PR no card
@@ -13,7 +13,7 @@ updated: 2026-12-14 15:51
 | etapa   | status  | quando           | artefato        | resumo (1 linha) |
 |---------|---------|------------------|-----------------|------------------|
 | analyze | done    | 2026-12-14 15:51 | analyze/plan.md | Webhook `deployment_status` casado pela cabeça da PR aberta grava um preview por ambiente em `pullRequest.previews`; o DTO só expõe os da cabeça atual; seção "Preview" no detalhe e linha no card de Aguardando PR; sem `error.code` novo |
-| develop | pending | -                | -               | -                |
+| develop | done    | 2026-12-14 16:03 | develop/handoff.md | Contrato, SDK, webhook `deployment_status`, mapper, script do emulador, seção Preview no detalhe e linha no card, i18n e docs; typecheck, `pnpm check` e testes passam |
 | review  | pending | -                | -               | -                |
 | test    | pending | -                | -               | -                |
 | observe | pending | -                | -               | - (opcional)     |
