@@ -71,11 +71,16 @@ export function BoardWaitingCounts({
     }
 
     return (
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap gap-1.5 tabular-nums">
             {badges.map((badge) => (
-                <Badge dot={badge.dot} key={badge.key} variant={badge.variant}>
+                <Badge
+                    className="max-w-full"
+                    dot={badge.dot}
+                    key={badge.key}
+                    variant={badge.variant}
+                >
                     {badge.icon ? <GitPullRequestIcon aria-hidden /> : null}
-                    <span aria-hidden>
+                    <span aria-hidden className="min-w-0 truncate">
                         {fillMessage(badge.visible, {
                             count: badge.count,
                             column,
