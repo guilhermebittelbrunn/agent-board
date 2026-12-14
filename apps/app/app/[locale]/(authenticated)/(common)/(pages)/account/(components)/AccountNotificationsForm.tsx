@@ -33,6 +33,7 @@ const TYPE_ORDER: NotificationType[] = [
     "pr_conflict",
     "discovery_finished",
     "cycle_finished",
+    "cycle_schedule_failed",
     "stage_finished",
     "card_moved",
     "retry_scheduled",

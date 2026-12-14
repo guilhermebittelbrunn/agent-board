@@ -46,6 +46,7 @@ const card = (overrides: Partial<CardDTO> = {}): CardDTO => ({
         status: "approved",
         ref: null,
         dependsOn: [],
+        contendsOn: [],
     },
     ready: true,
     orphan: false,

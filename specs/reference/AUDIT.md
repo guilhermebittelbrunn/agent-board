@@ -984,6 +984,80 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
 
 ## Entregues
 
+### `infra-pending-checklist` — 2026-12-11
+
+- **Como:** pipeline em modo board na branch `feat/infra-pending-checklist`; arquivada com `git mv` em
+  [`docs/features/infra-pending-checklist/spec.md`](../../docs/features/infra-pending-checklist/spec.md). PR ainda
+  não aberta.
+- **Corte, 5 de 5, conferido no `/test`:** a regra do modo board (kit versão 7 e este repositório) pede
+  `infraPending` em qualquer etapa; o relatório do card lista as pendências da etapa; o painel da PR lista as
+  abertas do card, com "Marcar como feita" gravando quem e quando e registrando ação na timeline; a confirmação do
+  merge mostra só as abertas e não bloqueia; a rota `infra-pending` exige `trigger` (viewer recebe 403).
+- **Placar do `/test`:** app 1818, api 2338, kanban-contract 746, i18n 33; `test:emulator` 199, com
+  `cardInfraPending.emulator.test.ts` 2/2; `pnpm test` na raiz 14/14; `pnpm check` e typecheck sem erro.
+- **🔒 sem medição:** passada no navegador em claro, escuro e 390 px (CA12); painel aberto direto no detalhe sem
+  piscar; estado de erro do toggle sem teste de componente; `kit/apply.mjs --update` com a regra nova.
+- **Deriva:** nenhuma no corte. A tela do ciclo passou a usar a mesma marca de feito, como a spec recomendava.
+
+### `card-branch-changes` — 2026-12-11
+
+- **Como:** pipeline em modo board na branch `feat/card-branch-changes`; arquivada com `git mv` em
+  [`docs/features/card-branch-changes/spec.md`](../../docs/features/card-branch-changes/spec.md). PR ainda não aberta.
+- **Corte, 6 de 6, conferido no código e no `/test`:** rota `GET /boards/:id/cards/:slug/branch-changes` sob `view`,
+  cache em `cardBranchChanges/{cardId}` pela sha da cabeça (com PR) ou por ETag (sem PR), seção "Mudanças" recolhida
+  no detalhe com totais, lista, status, links para o GitHub, aviso de corte em 300 e estados vazio, carregando e erro.
+- **Placar do `/test`:** 17 de 18 critérios verificados no emulador; suítes api 2411, app 1813, i18n 33;
+  `pnpm stack:run pnpm test` 14/14.
+- **🔒 sem medição:** 304 com ETag entre tokens da instalação, compare por branch com barra, âncora `#diff-` e corte
+  real em 300 contra o GitHub; poll do card sem requisição.
+- **Deriva:** sem PR, a segunda abertura faz uma requisição condicional (304) em vez de zero; com PR, a base é a da
+  PR; a seção aparece para todo card com branch fora de Tarefas.
+
+### `dispatch-model-override` — 2026-12-11
+
+- **Como:** pipeline em modo board na branch `feat/dispatch-model-override`; arquivada com `git mv` em
+  [`docs/features/dispatch-model-override/spec.md`](../../docs/features/dispatch-model-override/spec.md). PR ainda não
+  aberta.
+- **Corte, 4 de 4, conferido no código e no `/test`:** `modelOverride` na run e no evento de ação; `model` e `effort`
+  opcionais em `POST .../runs`, validados pelos enums do contrato; seção recolhida no diálogo de disparo e de refazer;
+  selo na linha do tempo e na aba Execuções; herança em `retry`, `usage_limit` e retomada; ciclos e disparos
+  automáticos no padrão da etapa.
+- **Placar do `/test`:** app 1810, api 2380, `test:emulator` 202, kanban-contract 767, i18n 33; `pnpm test` na raiz
+  14/14. Achado de layout (selo transbordava o painel Atividade em 1440 px) corrigido depois da medição.
+- **🔒:** 403 de `viewer` ao vivo (coberto por teste de rota) e runner real com `--model` e `--effort`.
+### `stage-result-badge` — 2026-12-11
+
+- **Como:** pipeline em modo board na branch `feat/stage-result-badge`; arquivada com `git mv` em
+  [`docs/features/stage-result-badge/spec.md`](../../docs/features/stage-result-badge/spec.md). PR ainda não aberta.
+- **Corte, 7 de 7, conferido no código e no `/test`:** `result` opcional (`label` até 40, `tone` em 4 valores) no
+  `complete_stage` (`packages/kanban-contract/src/stageResult.ts`, `agentContract.ts`); último resultado por etapa
+  em `stageResults`, gravado na transação do `finishOnCard`; selo do mais recente no quadro, inclusive em Concluído e
+  Descartados; coluna de resultado na Lista, ordenada por `tone`; bloco por etapa no detalhe; kit 7.
+- **Placar do `/test`:** app 1824, api 2379, `test:emulator` 203, kanban-contract 766, i18n 33; `pnpm test` na raiz
+  14/14; contraste AA medido em claro e escuro.
+- **🔒 sem medição:** papel `viewer`, `caution` no quadro, modal e Rascunhos, aviso de kit 6 na Configuração.
+- **Deriva:** nenhuma. Desvio de layout médio: o selo não alinha em coluna exata na Lista em desktop.
+
+### `cycle-schedule` — 2026-12-10
+
+- **Como:** pipeline em modo board na branch `feat/cycle-schedule`; arquivada com `git mv` em
+  [`docs/features/cycle-schedule/spec.md`](../../docs/features/cycle-schedule/spec.md). PR ainda não aberta. O
+  `/test` bloqueou na primeira rodada (contraste do dia marcado e texto "1 hora"); o retrabalho fechou os dois.
+- **Corte, 5 de 5, conferido no código e no `/test`:** agenda por board em `board.cycleSchedule` com horário, dias,
+  fuso e número de specs, salva por `PUT /boards/:id/cycle-schedule` (maintainer+); vencimento puro em
+  `packages/kanban-contract/src/cycleSchedule.ts`, reservado em transação (`claimCycleScheduleSlot`), disparado pelo
+  `tickSafely` e por `GET /cron/cycle-schedules` com `CRON_SECRET`; ciclo manual ativo faz o agendado esperar na
+  fila; dono rechecado no GitHub a cada disparo, com `owner_lost` e `refused` notificando; o ciclo passa por
+  `createCycle`, então o `wipLimit` das colunas vale.
+- **Placar do `/test`, rodada 2:** contraste do dia marcado 3,3:1 no pior caso (somente leitura, claro) e 16:1 ou mais
+  no editável; texto "3 horas" na tela. Suítes: app 1802, api 2361, `test:emulator` 202, kanban-contract 760,
+  i18n 33; `pnpm test` na raiz 14/14.
+- **🔒 sem medição:** fila atrás de ciclo manual e `wipLimit` no navegador; `PUT` de operator com 403; `owner_lost`,
+  `refused`, `missed` e `no_specs` fora de teste unitário; fuso divergente na tela; item do sino; janela de 3 h com
+  o cron diário da Vercel em produção; índice de `cycleSchedule.enabled` em produção.
+- **Deriva:** nenhuma no corte. A spec dizia só "cron"; a entrega usa o relógio da leitura do board mais a rota
+  `GET /cron/cycle-schedules`, como a própria seção de riscos previa.
+
 ### Rodada de 2026-12-09, auditoria completa
 
 As nove entraram em `main` pelas PRs #39, #42, #45, #46, #47, #52, #53 e #54 sem o fechamento na branch, e a auditoria

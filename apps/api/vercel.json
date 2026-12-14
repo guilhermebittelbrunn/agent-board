@@ -6,5 +6,11 @@
       "production": true
     }
   },
-  "ignoreCommand": "node scripts/skip-ci.js"
+  "ignoreCommand": "node scripts/skip-ci.js",
+  "crons": [
+    {
+      "path": "/cron/cycle-schedules",
+      "schedule": "0 1 * * *"
+    }
+  ]
 }

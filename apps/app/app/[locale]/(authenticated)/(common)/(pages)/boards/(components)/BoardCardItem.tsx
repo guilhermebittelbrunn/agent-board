@@ -3,7 +3,11 @@
 import { Badge } from "@repo/design-system/components/ui/badge";
 import { Card } from "@repo/design-system/components/ui/card";
 import { cn } from "@repo/design-system/lib/utils";
-import { cardTurn, displayCardState } from "@repo/kanban-contract";
+import {
+    type BoardConfig,
+    cardTurn,
+    displayCardState,
+} from "@repo/kanban-contract";
 import type { CardDTO } from "@repo/sdk/src/types";
 import Link from "next/link";
 import type { DragEvent, ReactNode } from "react";
@@ -11,10 +15,13 @@ import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import { CardTurnBadge } from "./CardTurnBadge";
 import { CycleBadge } from "./CycleBadge";
 import type { CardCycleLink } from "./cardCycleMark";
+import { StageResultBadge } from "./StageResultBadge";
+import { latestStageResult } from "./stageResults";
 import { useOpenDetail } from "./useOpenDetail";
 
 type BoardCardItemProps = {
     card: CardDTO;
+    config: Pick<BoardConfig, "stages">;
     href: string;
     /** 1-based position, shown only for cards in Tasks. */
     position: number | null;
@@ -156,8 +163,31 @@ function CardMeta({
     );
 }
 
+/** The newest result a stage reported on the card; nothing for a card without one. */
+function CardResult({
+    card,
+    config,
+    boardsDictionary,
+}: {
+    card: CardDTO;
+    config: Pick<BoardConfig, "stages">;
+    boardsDictionary: BoardsDictionary;
+}) {
+    const result = latestStageResult(card);
+    return result === null ? null : (
+        <div className="flex min-w-0">
+            <StageResultBadge
+                boardsDictionary={boardsDictionary}
+                config={config}
+                result={result}
+            />
+        </div>
+    );
+}
+
 export function BoardCardItem({
     card,
+    config,
     href,
     position,
     draggable,
@@ -223,6 +253,11 @@ export function BoardCardItem({
                 </Link>
                 {menu}
             </div>
+            <CardResult
+                boardsDictionary={boardsDictionary}
+                card={card}
+                config={config}
+            />
             {position === null && !runControls ? (
                 <CardStatusBadges
                     boardsDictionary={boardsDictionary}

@@ -197,6 +197,22 @@ describe("fake-executor.mjs", () => {
     });
 });
 
+describe("fakeReport result", () => {
+    it("reports one result per outcome, and none for failed", () => {
+        expect(fakeReport(view("r1"), "success").result).toEqual({
+            label: "Teste · 30/35",
+            tone: "positive",
+        });
+        expect(fakeReport(view("r1"), "needs_input").result?.tone).toBe(
+            "caution"
+        );
+        expect(fakeReport(view("r1"), "needs_rework").result?.tone).toBe(
+            "negative"
+        );
+        expect(fakeReport(view("r1"), "failed").result).toBeUndefined();
+    });
+});
+
 describe("fakeReport inside a cycle", () => {
     const inCycle = (command: string) => ({
         ...view("r9"),

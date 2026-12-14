@@ -1,6 +1,6 @@
 import { globalTranslations } from "@repo/internationalization/translations/global";
 import type { CycleDTO, DiscoveryDetailDTO } from "@repo/sdk/src/types";
-import { cleanup, render } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CycleSummary } from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/CycleSummary";
 import { DiscoveryDetailHeader } from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/DiscoveryDetailHeader";
@@ -92,5 +92,64 @@ describe("live status regions", () => {
         expect(liveRegionText(container)).toBe(
             `1 / 3 ${boardsDictionary.cycles.detail.counters.done}`
         );
+    });
+
+    describe("origin of the cycle", () => {
+        const cycleOf = (origin: "manual" | "schedule") =>
+            ({
+                status: "running",
+                origin,
+                endReason: null,
+                options: {
+                    concurrency: 1,
+                    until: "done",
+                    requestedExecutor: "auto",
+                },
+                executorPlan: [],
+                items: [],
+                startedByLogin: "octo",
+                stoppedByLogin: null,
+                startedAt: "2026-12-02T10:00:00.000Z",
+                finishedAt: null,
+                createdAt: "2026-12-02T10:00:00.000Z",
+            }) as unknown as CycleDTO;
+
+        const drawSummary = (cycle: CycleDTO) =>
+            render(
+                <CycleSummary
+                    boardsDictionary={boardsDictionary}
+                    canControl={false}
+                    config={{ stages: [] }}
+                    counters={{
+                        pullRequests: 0,
+                        done: 0,
+                        decisions: 0,
+                        review: 0,
+                        elapsedMs: null,
+                    }}
+                    cycle={cycle}
+                    isPausePending={false}
+                    onPause={vi.fn()}
+                    onResume={vi.fn()}
+                    onStop={vi.fn()}
+                    pauseState={null}
+                />
+            );
+
+        it("names the schedule and its owner when the cycle came from the schedule", () => {
+            drawSummary(cycleOf("schedule"));
+
+            expect(
+                screen.getByText("Iniciado pela agenda de @octo")
+            ).toBeTruthy();
+        });
+
+        it("says nothing about the schedule on a manual cycle", () => {
+            drawSummary(cycleOf("manual"));
+
+            expect(
+                screen.queryByText("Iniciado pela agenda de @octo")
+            ).toBeNull();
+        });
     });
 });

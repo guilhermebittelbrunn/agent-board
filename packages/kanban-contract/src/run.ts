@@ -7,6 +7,7 @@ import {
     type PullRequestActionTarget,
     pullRequestActionRefusal,
 } from "./pullRequest";
+import type { StageResult } from "./stageResult";
 
 export const RUN_STATUSES = [
     "queued",
@@ -256,6 +257,7 @@ export type ExecutorReport = {
     summary: string;
     questions?: Question[];
     decisions?: StageDecision[];
+    result?: StageResult;
 };
 
 export type StageDispatchFailure =

@@ -128,6 +128,9 @@ vi.mock("@/(shared)/repositories/run.repository", () => ({
 vi.mock("@/(shared)/repositories/card-event.repository", () => ({
     cardEventRepository: { appendAgentEvent: vi.fn() },
 }));
+vi.mock("@/(shared)/lib/orchestrator/cycle-schedule", () => ({
+    runDueCycleSchedule: vi.fn(),
+}));
 vi.mock("@/(shared)/lib/orchestrator/cycle", () => ({
     onCycleItemSettled: vi.fn(),
 }));

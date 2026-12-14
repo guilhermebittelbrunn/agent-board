@@ -10,9 +10,7 @@ a fonte do conteúdo. Contrato e frontmatter: [`README.md`](README.md). Que tela
 Estado de `main` depois da PR #73, mergeada em 2026-12-09 (`498c2332`). A auditoria de 2026-12-09 arquivou nove specs
 entregues pelas PRs #39, #42, #45, #46, #47, #52, #53 e #54.
 
-Nenhuma spec está `approved`. A única spec viva com as dependências em `main` é a
-[`cycle-schedule`](features/cycle-schedule.md), ainda `proposed`: aprovada, o próximo comando é
-`/analyze cycle-schedule`.
+Nenhuma spec viva na fila: a `stage-result-badge` foi entregue e arquivada na branch `feat/stage-result-badge`.
 
 ## Em andamento
 
@@ -22,7 +20,6 @@ Nenhuma.
 
 | spec | o quê | quem colhe | fase | valor · esforço | bloqueada por |
 |------|-------|-----------|------|-----------------|---------------|
-| [`cycle-schedule`](features/cycle-schedule.md) | O ciclo começa sozinho à noite. Gate 4 | time | 3 | médio · P | nada no código; em produção, um relógio externo |
 
 ## Rejeitadas e substituídas
 
@@ -30,7 +27,7 @@ Nenhuma.
 |------|--------|--------|
 | [`clickup-import`](features/clickup-import.md) | `rejected` | Valor baixo; o `/analyze` já aceita o ID do ClickUp. Decisão de 2026-12-04. |
 | [`github-actions-runner`](features/github-actions-runner.md) | `superseded` | A nuvem ([`cloud-routines-runner`](../docs/features/cloud-routines-runner/spec.md)) já roda etapas fora da máquina de quem dispara. Decisão de 2026-12-04. |
-| [`schedules-and-budgets`](features/schedules-and-budgets.md) | `superseded` | Custos e orçamento saíram do escopo; a agenda virou [`cycle-schedule`](features/cycle-schedule.md). |
+| [`schedules-and-budgets`](features/schedules-and-budgets.md) | `superseded` | Custos e orçamento saíram do escopo; a agenda virou [`cycle-schedule`](../docs/features/cycle-schedule/spec.md). |
 
 ## Tarefas diretas
 
@@ -103,12 +100,17 @@ saíram nesta rodada (3, 22, 24 e 25) estão em "Tarefas diretas entregues" no `
 
 ## Entregues
 
-60 specs arquivadas em `docs/features/<slug>/spec.md`. O board lê esta tabela para saber que uma dependência
+62 specs arquivadas em `docs/features/<slug>/spec.md`. O board lê esta tabela para saber que uma dependência
 foi entregue, então toda spec arquivada precisa de uma linha com link. Detalhes da conferência no
 [`AUDIT.md`](reference/AUDIT.md).
 
 | spec | arquivada em | onde |
 |------|--------------|------|
+| `infra-pending-checklist` | 2026-12-11 | [`docs/features/infra-pending-checklist/spec.md`](../docs/features/infra-pending-checklist/spec.md) (branch `feat/infra-pending-checklist`; PR ainda não aberta) |
+| `card-branch-changes` | 2026-12-11 | [`docs/features/card-branch-changes/spec.md`](../docs/features/card-branch-changes/spec.md) (branch `feat/card-branch-changes`) |
+| `dispatch-model-override` | 2026-12-11 | [`docs/features/dispatch-model-override/spec.md`](../docs/features/dispatch-model-override/spec.md) (branch `feat/dispatch-model-override`) |
+| `stage-result-badge` | 2026-12-11 | [`docs/features/stage-result-badge/spec.md`](../docs/features/stage-result-badge/spec.md) (branch `feat/stage-result-badge`) |
+| `cycle-schedule` | 2026-12-10 | [`docs/features/cycle-schedule/spec.md`](../docs/features/cycle-schedule/spec.md) (PR #78) |
 | `board-dispatch-pause` | 2026-12-09 | [`docs/features/board-dispatch-pause/spec.md`](../docs/features/board-dispatch-pause/spec.md) (PR #45; arquivada na auditoria) |
 | `melhorar-os-elementos-visuais-no` | 2026-12-09 | [`docs/features/melhorar-os-elementos-visuais-no/spec.md`](../docs/features/melhorar-os-elementos-visuais-no/spec.md) (PR #39; arquivada na auditoria) |
 | `preciso-que-voce-faca-melhorias` | 2026-12-09 | [`docs/features/preciso-que-voce-faca-melhorias/spec.md`](../docs/features/preciso-que-voce-faca-melhorias/spec.md) (PR #42, com ressalva; arquivada na auditoria) |
@@ -172,5 +174,5 @@ foi entregue, então toda spec arquivada precisa de uma linha com link. Detalhes
 
 ## Contadores
 
-`approved` 0 · `proposed` 1 · `in-progress` 0 · `deferred` 0 · `rejected` 1 · `superseded` 2 · entregues 60, contados no
-disco em 2026-12-09. Última auditoria: 2026-12-09 ([`AUDIT.md`](reference/AUDIT.md)).
+`approved` 0 · `proposed` 0 · `in-progress` 0 · `deferred` 0 · `rejected` 1 · `superseded` 2 · entregues 65 (60 da auditoria de 2026-12-09 + cycle-schedule + stage-result-badge + card-branch-changes + dispatch-model-override + infra-pending-checklist), contados no
+disco em 2026-12-10. Última auditoria: 2026-12-09 ([`AUDIT.md`](reference/AUDIT.md)).

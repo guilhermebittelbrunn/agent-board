@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BoardCardItem } from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/BoardCardItem";
 import type { CardCycleLink } from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/cardCycleMark";
-import { runCard } from "./runCardFixtures";
+import { RUN_CONFIG, runCard } from "./runCardFixtures";
 
 const boardsDictionary =
     globalTranslations["pt-br"].apps.app.pages.common.boards;
@@ -13,6 +13,7 @@ const draw = (cycleLink?: CardCycleLink | null) => {
         <BoardCardItem
             boardsDictionary={boardsDictionary}
             card={runCard("search", { lane: "tasks", stageKey: null })}
+            config={RUN_CONFIG}
             cycleLink={cycleLink}
             draggable
             href="/boards/b/cards/search"

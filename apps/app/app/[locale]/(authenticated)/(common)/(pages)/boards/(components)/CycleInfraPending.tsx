@@ -2,6 +2,7 @@ import type { BoardConfig } from "@repo/kanban-contract";
 import type { CycleDTO, CycleInfraPendingDTO } from "@repo/sdk/src/types";
 import { EmptyState } from "@/shared/components/ui/EmptyState";
 import type { BoardsDictionary } from "./boardConfigIssueMessage";
+import { InfraPendingList } from "./InfraPendingList";
 import { stageColumnName } from "./stageColumnName";
 
 type CycleInfraPendingProps = {
@@ -9,6 +10,8 @@ type CycleInfraPendingProps = {
     cycle: Pick<CycleDTO, "items">;
     config: Pick<BoardConfig, "stages">;
     boardsDictionary: BoardsDictionary;
+    onToggle?: (item: CycleInfraPendingDTO) => void;
+    isPending?: boolean;
 };
 
 /**
@@ -20,6 +23,8 @@ export function CycleInfraPending({
     cycle,
     config,
     boardsDictionary,
+    onToggle,
+    isPending,
 }: CycleInfraPendingProps) {
     const copy = boardsDictionary.cycles.detail.infra;
     const groups = cycle.items
@@ -51,25 +56,19 @@ export function CycleInfraPending({
                             <h3 className="font-medium text-sm">
                                 {item.title}
                             </h3>
-                            <ul className="flex flex-col gap-1.5">
-                                {entries.map((entry, index) => (
-                                    <li
-                                        className="flex flex-col gap-0.5"
-                                        key={`${entry.eventId}-${index}`}
-                                    >
-                                        <p className="whitespace-pre-wrap break-words text-sm">
-                                            {entry.text}
-                                        </p>
-                                        <span className="text-muted-foreground text-xs">
-                                            {stageColumnName(
-                                                config,
-                                                entry.stageKey,
-                                                boardsDictionary
-                                            ) ?? entry.stageKey}
-                                        </span>
-                                    </li>
-                                ))}
-                            </ul>
+                            <InfraPendingList
+                                boardsDictionary={boardsDictionary}
+                                isPending={isPending}
+                                items={entries}
+                                onToggle={onToggle}
+                                stageName={(stageKey) =>
+                                    stageColumnName(
+                                        config,
+                                        stageKey,
+                                        boardsDictionary
+                                    ) ?? stageKey
+                                }
+                            />
                         </div>
                     ))}
                 </div>

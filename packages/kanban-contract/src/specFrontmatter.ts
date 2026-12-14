@@ -5,7 +5,10 @@ export type SpecFrontmatter = {
     title: string | null;
     status: string;
     dependsOn: string[];
+    contendsOn: string[];
 };
+
+export const MAX_SPEC_CONTENDS_ON = 20;
 
 export const SPEC_FRONTMATTER_ERROR_CODES = [
     "yaml_invalid",
@@ -69,13 +72,29 @@ function lineOf(block: string, offset: number | undefined): number | null {
     return 1 + OPENING_LINES + breaks;
 }
 
-function dependsOnOf(value: unknown): string[] {
+function textListOf(value: unknown): string[] {
     if (!Array.isArray(value)) {
         return [];
     }
     return value.every((item) => textOf(item) !== null)
         ? value.map((item) => textOf(item) as string)
         : [];
+}
+
+/** Trims, drops a leading `./`, a trailing `/` and repeated slashes; `""` when nothing is left. */
+export function normalizeContendedPath(path: string): string {
+    let normalized = path.trim().replace(/\/{2,}/g, "/");
+    while (normalized.startsWith("./")) {
+        normalized = normalized.slice(2);
+    }
+    return normalized.endsWith("/") ? normalized.slice(0, -1) : normalized;
+}
+
+function contendsOnOf(value: unknown): string[] {
+    const paths = textListOf(value)
+        .map(normalizeContendedPath)
+        .filter((path) => path.length > 0);
+    return [...new Set(paths)].slice(0, MAX_SPEC_CONTENDS_ON);
 }
 
 function splitFrontmatter(
@@ -157,7 +176,8 @@ export function parseSpecFrontmatter(text: string): SpecFrontmatterResult {
             id,
             title: textOf(record.title),
             status,
-            dependsOn: dependsOnOf(record.depends_on),
+            dependsOn: textListOf(record.depends_on),
+            contendsOn: contendsOnOf(record.contends_on),
         },
     };
 }

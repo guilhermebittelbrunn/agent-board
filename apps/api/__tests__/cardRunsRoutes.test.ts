@@ -382,6 +382,7 @@ const minimalRun = (cardId: string) => ({
     branch: "feat/search-cards",
     trigger: "drag",
     requestedExecutor: "auto",
+    modelOverride: null,
     triggeredBy: { userId: PEOPLE.operator.id, login: "qa-writer" },
     executor: "fake",
     status: "running",
@@ -429,6 +430,7 @@ describe("POST /boards/[id]/cards/[slug]/runs", () => {
                 branch: "feat/search-cards",
                 trigger: "drag",
                 requestedExecutor: "auto",
+                modelOverride: null,
                 triggeredBy: { userId: PEOPLE.operator.id, login: "qa-writer" },
                 executor: "fake",
                 status: "running",
@@ -461,7 +463,7 @@ describe("POST /boards/[id]/cards/[slug]/runs", () => {
             }),
             expect.objectContaining({ stageKey: "analyze", lane: "stage" }),
             "trigger",
-            { requestedExecutor: "auto" }
+            { requestedExecutor: "auto", modelOverride: null }
         );
         expect(data.card).toMatchObject({
             state: "running",
@@ -557,7 +559,7 @@ describe("POST /boards/[id]/cards/[slug]/runs", () => {
                 expect.anything(),
                 expect.objectContaining({ stageKey: "analyze" }),
                 action,
-                { requestedExecutor: "auto" }
+                { requestedExecutor: "auto", modelOverride: null }
             );
         }
     );
@@ -683,7 +685,33 @@ describe("POST /boards/[id]/cards/[slug]/runs", () => {
             expect.anything(),
             expect.anything(),
             "trigger",
-            { requestedExecutor: "cloud" }
+            { requestedExecutor: "cloud", modelOverride: null }
+        );
+    });
+
+    it("hands the chosen model and effort to the orchestrator and records the override", async () => {
+        const card = await runningCard();
+        const override = { model: "opus", effort: "high" } as const;
+        triggerStageMock.mockResolvedValue({
+            ok: true,
+            card: { ...card, lane: "stage", stageKey: "analyze" },
+            run: {
+                ...minimalRun(card.id),
+                trigger: "rerun",
+                modelOverride: override,
+            },
+        });
+
+        await trigger({ stageKey: "analyze", ...override });
+
+        expect(triggerStageMock).toHaveBeenCalledWith(
+            expect.objectContaining({ modelChoice: override })
+        );
+        expect(recordCardActionMock).toHaveBeenCalledWith(
+            expect.anything(),
+            expect.anything(),
+            "rerun",
+            expect.objectContaining({ modelOverride: override })
         );
     });
 
@@ -707,6 +735,9 @@ describe("POST /boards/[id]/cards/[slug]/runs", () => {
             { stageKey: "Bad Key" },
             { stageKey: 3 },
             { stageKey: "analyze", requestedExecutor: "gpu" },
+            { stageKey: "analyze", model: "gpt" },
+            { stageKey: "analyze", effort: null },
+            { stageKey: "analyze", model: 3 },
         ]) {
             const response = await trigger(body);
 

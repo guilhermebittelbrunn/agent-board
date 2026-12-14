@@ -256,4 +256,17 @@ describe("BoardActivityItem", () => {
             )
         ).toBeTruthy();
     });
+
+    it("reads the schedule turning on and off as a headline", () => {
+        renderItem({ kind: "cycle_schedule", enabled: true });
+        expect(
+            screen.getByText("joao-pm ligou a agenda de ciclos")
+        ).toBeTruthy();
+
+        cleanup();
+        renderItem({ kind: "cycle_schedule", enabled: false });
+        expect(
+            screen.getByText("joao-pm desligou a agenda de ciclos")
+        ).toBeTruthy();
+    });
 });

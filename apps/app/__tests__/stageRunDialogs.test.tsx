@@ -99,6 +99,38 @@ describe("StageRunDialogs trigger", () => {
         ).toBe("split it");
     });
 
+    it("passes the model chosen in the dialog to the trigger mutation", async () => {
+        Element.prototype.scrollIntoView = vi.fn();
+        const card = runCard("search");
+        useStageRunDialogStore.getState().requestTrigger({
+            card,
+            stageKey: "analyze",
+            kind: "rerun",
+        });
+        render(
+            <StageRunDialogs
+                board={runBoard() as BoardViewDTO}
+                boardId="b1"
+                boardsDictionary={boardsDictionary}
+                cards={[card]}
+            />
+        );
+
+        fireEvent.click(
+            screen.getByRole("button", { name: "Trocar modelo e esforço" })
+        );
+        const comboboxes = screen.getAllByRole("combobox");
+        fireEvent.keyDown(comboboxes[0] as HTMLElement, { key: "Enter" });
+        fireEvent.click(await screen.findByRole("option", { name: "haiku" }));
+        fireEvent.click(screen.getByRole("button", { name: "Rodar de novo" }));
+
+        await waitFor(() => expect(triggerMutate).toHaveBeenCalled());
+        expect(triggerMutate.mock.calls[0][0]).toMatchObject({
+            stageKey: "analyze",
+            model: "haiku",
+        });
+    });
+
     it("closes the dialog when the run starts", async () => {
         triggerMutate.mockImplementation((_input, options) =>
             options.onSuccess({ run: { status: "queued" } })

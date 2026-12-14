@@ -21,6 +21,9 @@ vi.mock("next/navigation", () => ({
     useSearchParams: () => new URLSearchParams(nav.query),
     useParams: () => ({ locale: "pt-br", id: BOARD_ID }),
 }));
+vi.mock("@/shared/hooks/useMyAccount", () => ({
+    useMyAccount: () => ({ data: { id: "u1" } }),
+}));
 vi.mock("@/shared/components/ui/Header", () => ({ Header: () => null }));
 vi.mock(
     "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/BoardSectionNav",
@@ -43,6 +46,7 @@ vi.mock(
                 repository: { name: "sample-app", defaultBranch: "main" },
                 kitVersion: kit.version,
                 discoverySettings: { webSearch: true },
+                cycleSchedule: null,
                 flowSettings: {
                     maxStageRetries: { value: 2, source: "yml", yml: 2 },
                     autoResolveConflicts: {
@@ -77,6 +81,7 @@ vi.mock(
                 updateStageSettingsMutation: idle,
                 updateDiscoverySettingsMutation: idle,
                 updateFlowSettingsMutation: idle,
+                updateCycleScheduleMutation: idle,
             }),
         };
     }
@@ -178,6 +183,31 @@ describe("BoardSettingsClient", () => {
             .getAllByRole("heading", { level: 2 })
             .map((heading) => heading.textContent);
         expect(titles).toEqual([settingsCopy.flow.title]);
+    });
+
+    it("shows the cycle schedule for ?section=cycle, open to a maintainer and read-only to an operator", () => {
+        access.effectiveRole = "maintainer";
+        nav.query = "section=cycle";
+        const { unmount } = render(<BoardSettingsClient />);
+
+        const schedule = sectionTitled(settingsCopy.cycle.title);
+        expect(
+            within(schedule).getByRole("button", {
+                name: settingsCopy.cycle.save,
+            })
+        ).toBeTruthy();
+        unmount();
+
+        access.effectiveRole = "operator";
+        render(<BoardSettingsClient />);
+        expect(
+            within(sectionTitled(settingsCopy.cycle.title)).queryByRole(
+                "button",
+                {
+                    name: settingsCopy.cycle.save,
+                }
+            )
+        ).toBeNull();
     });
 
     it("leaves the flow fields read-only for someone who is not the owner", () => {

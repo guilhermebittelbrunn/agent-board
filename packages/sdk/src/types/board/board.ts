@@ -5,6 +5,8 @@ import type {
     BoardFlowSettings,
     BoardFlowSettingsInput,
     BoardStagesDiff,
+    CycleScheduleInput,
+    CycleScheduleOutcome,
     GithubRepoRole,
 } from "@repo/kanban-contract";
 import type { BoardBacklogSyncDTO } from "./card";
@@ -50,10 +52,35 @@ export type BoardDTO = {
     flowSettings: BoardFlowSettingsDTO;
     /** `null` while the board dispatches; set while every new run waits in the queue. */
     dispatchPause: BoardDispatchPauseDTO | null;
+    /** `null` until someone saves a schedule. */
+    cycleSchedule: CycleScheduleDTO | null;
     createdAt: string;
     updatedAt: string;
     deletedAt: string | null;
 };
+
+export type CycleScheduleLastRunDTO = {
+    /** The scheduled instant the run answers to. */
+    slot: string;
+    outcome: CycleScheduleOutcome;
+    /** The API error code that kept the cycle from starting, on `refused`. */
+    code: string | null;
+    cycleId: string | null;
+    at: string;
+};
+
+export type CycleScheduleDTO = CycleScheduleInput & {
+    ownerUserId: string | null;
+    ownerLogin: string | null;
+    armedAt: string;
+    disabledReason: "owner_lost" | null;
+    lastRun: CycleScheduleLastRunDTO | null;
+    /** Computed on read; `null` while the schedule is off. */
+    nextRunAt: string | null;
+    updatedAt: string;
+};
+
+export type UpdateBoardCycleScheduleRequest = CycleScheduleInput;
 
 export type BoardDispatchPauseDTO = BoardDispatchPause;
 export type PauseBoardDispatchesRequest = { stopRuns: boolean };

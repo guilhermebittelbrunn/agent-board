@@ -75,6 +75,30 @@ export type GithubPullRequestInput = {
     draft: boolean;
 };
 
+export type GithubChangedFile = {
+    filename: string;
+    previousFilename: string | null;
+    status: string;
+    additions: number;
+    deletions: number;
+};
+
+export type GithubCompareResult =
+    | { kind: "not_modified" }
+    | { kind: "missing" }
+    | {
+          kind: "ok";
+          etag: string | null;
+          headSha: string;
+          files: GithubChangedFile[];
+      };
+
+export type GithubDiffStats = {
+    additions: number;
+    deletions: number;
+    changedFiles: number;
+};
+
 export type GithubClient = {
     listInstallationRepositories(): Promise<GithubRepository[]>;
     readFile(
@@ -113,6 +137,20 @@ export type GithubClient = {
         base: string,
         headSha: string
     ): Promise<number>;
+    compareChanges(
+        repo: GithubRepositoryRef,
+        base: string,
+        head: string,
+        etag: string | null
+    ): Promise<GithubCompareResult>;
+    listPullRequestFiles(
+        repo: GithubRepositoryRef,
+        number: number
+    ): Promise<GithubChangedFile[]>;
+    getPullRequestDiffStats(
+        repo: GithubRepositoryRef,
+        number: number
+    ): Promise<GithubDiffStats>;
     listCheckSuites(
         repo: GithubRepositoryRef,
         sha: string
