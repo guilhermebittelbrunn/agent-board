@@ -481,6 +481,16 @@ export const commonBoardsPageTranslations = {
                         success: "checks passando",
                         failure: "checks falhando",
                     },
+                    preview: {
+                        label: "Preview",
+                        more: "+{count}",
+                        open: "Abrir {environment} em nova aba",
+                        state: {
+                            pending: "preview em andamento",
+                            success: "preview pronto",
+                            failure: "preview falhou",
+                        },
+                    },
                 },
                 runActions: {
                     rerun: "Rodar de novo",
@@ -1210,6 +1220,15 @@ export const commonBoardsPageTranslations = {
                         startup_failure: "Falhou ao iniciar",
                         in_progress: "Em andamento",
                         other: "{conclusion}",
+                    },
+                },
+                previews: {
+                    title: "Preview",
+                    open: "Abrir {environment} em nova aba",
+                    state: {
+                        pending: "Em andamento",
+                        success: "Pronto",
+                        failure: "Falhou",
                     },
                 },
                 reviews: {
