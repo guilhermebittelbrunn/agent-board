@@ -1,6 +1,6 @@
 ---
 id: delivery-notes
-title: Notas da entrega: o que o board entregou no período, pronto para copiar
+title: "Notas da entrega: o que o board entregou no período, pronto para copiar"
 status: proposed
 value: médio
 effort: P
