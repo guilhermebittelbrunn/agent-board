@@ -2205,6 +2205,27 @@ describe("planContinue", () => {
         });
     });
 
+    it("keeps the command of a pull request run that hit the limit, without agent", () => {
+        const planned = plan(continuable(), {
+            ...previous,
+            command: "/mediate",
+        });
+
+        expect(planned).toMatchObject({
+            ok: true,
+            run: { trigger: "continue", command: "/mediate", agent: null },
+        });
+    });
+
+    it("keeps the command of the previous run when it is the stage command", () => {
+        const planned = plan(continuable());
+
+        expect(planned).toMatchObject({
+            ok: true,
+            run: { command: previous.command },
+        });
+    });
+
     it("never retries a failed continuation on its own", () => {
         const completion = planCompletion({
             card: {
