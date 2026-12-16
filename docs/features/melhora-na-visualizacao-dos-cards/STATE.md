@@ -5,7 +5,7 @@ task: -
 spec: melhora-na-visualizacao-dos-cards
 branch: feat/melhora-na-visualizacao-dos-cards
 epic: -
-updated: 2026-12-16 16:08
+updated: 2026-12-16 16:38
 ---
 
 # Pipeline — Melhora na visualização dos cards
@@ -13,7 +13,7 @@ updated: 2026-12-16 16:08
 | etapa   | status  | quando           | artefato        | resumo (1 linha) |
 |---------|---------|------------------|-----------------|------------------|
 | analyze | done    | 2026-12-16 16:08 | analyze/plan.md | Capa de 120 px no Kanban e nenhuma na Lista; API grava a capa só se o card não tiver uma; setas ↑/↓ no detalhe pela ordem de `groupCardsByColumn`; celular abre em página sem seletor; seletor reabre o detalhe via `openOverPage` no provider e `location.replace` |
-| develop | pending | -                | -               | -                |
+| develop | done    | 2026-12-16 16:38 | develop/handoff.md | Capa no Kanban, primeira imagem vira capa, setas na coluna, celular em página e seletor que reabre o detalhe; typecheck, `pnpm check` e testes do app e da API passam, emulador não rodou (JDK 17) |
 | review  | pending | -                | -               | -                |
 | test    | pending | -                | -               | -                |
 | observe | pending | -                | -               | - (opcional)     |
