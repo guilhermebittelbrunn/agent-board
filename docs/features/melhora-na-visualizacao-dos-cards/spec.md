@@ -1,7 +1,7 @@
 ---
 id: melhora-na-visualizacao-dos-cards
 title: Melhora na visualização dos cards
-status: in-progress
+status: done
 value: médio
 effort: M
 audience: time
