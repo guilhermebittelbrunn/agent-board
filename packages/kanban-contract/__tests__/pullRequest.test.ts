@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+    applyBaseCheckFailure,
     applyPullRequestEvent,
     applyPullRequestSnapshot,
     autoChecksDecision,
     autoConflictHead,
+    BASE_CHECKS_WATCH_MS,
+    type BaseCheckSuite,
+    baseChecksWatching,
     type CardPullRequest,
     canRunPrComment,
     checksSettled,
@@ -225,6 +229,7 @@ describe("applyPullRequestEvent", () => {
                 kind: "closed",
                 merged: true,
                 byLogin: "x",
+                mergeCommitSha: "merge-1",
                 at: AT,
             })
         ).toMatchObject({ state: "merged", closedAt: AT, closedByLogin: "x" });
@@ -233,6 +238,7 @@ describe("applyPullRequestEvent", () => {
                 kind: "closed",
                 merged: false,
                 byLogin: "y",
+                mergeCommitSha: null,
                 at: AT,
             })
         ).toMatchObject({ state: "closed", closedByLogin: "y" });
@@ -249,9 +255,27 @@ describe("applyPullRequestEvent", () => {
                 kind: "closed",
                 merged: true,
                 byLogin: "app[bot]",
+                mergeCommitSha: null,
                 at: "2026-11-28T10:00:00.000Z",
             })
         ).toEqual(merged);
+    });
+
+    it("fills in a missing merge commit without touching who closed it", () => {
+        const merged = pullRequest({
+            state: "merged",
+            closedAt: AT,
+            closedByLogin: "person",
+        });
+        expect(
+            applyPullRequestEvent(merged, {
+                kind: "closed",
+                merged: true,
+                byLogin: "app[bot]",
+                mergeCommitSha: "merge-1",
+                at: "2026-11-28T10:00:00.000Z",
+            })
+        ).toEqual({ ...merged, mergeCommitSha: "merge-1" });
     });
 
     it("reopens, toggles the draft and renames", () => {
@@ -470,6 +494,7 @@ describe("applyPullRequestSnapshot", () => {
         behindBy: 0,
         closedAt: null,
         closedByLogin: null,
+        mergeCommitSha: null,
         checks: null,
         ...extra,
     });
@@ -1120,5 +1145,103 @@ describe("personPushPatch", () => {
                 previousHeadSha: "sha-1",
             }).state
         ).toBeUndefined();
+    });
+});
+
+describe("base checks after a merge", () => {
+    const MERGED_AT = "2026-11-27T10:00:00.000Z";
+    const merged = (extra: Partial<CardPullRequest> = {}) =>
+        pullRequest({
+            state: "merged",
+            closedAt: MERGED_AT,
+            mergeCommitSha: "merge-1",
+            ...extra,
+        });
+    const at = (offsetMs: number) => new Date(Date.parse(MERGED_AT) + offsetMs);
+    const suite = (extra: Partial<BaseCheckSuite> = {}): BaseCheckSuite => ({
+        id: 9,
+        app: "github-actions",
+        name: "GitHub Actions",
+        conclusion: "failure",
+        headSha: "merge-1",
+        headBranch: "main",
+        ...extra,
+    });
+    const url =
+        "https://github.com/acme/app/commit/merge-1/checks?check_suite_id=9";
+
+    it("watches only a merged card whose merge commit matches", () => {
+        expect(baseChecksWatching(merged(), "merge-1", at(1))).toBe(true);
+        expect(baseChecksWatching(merged(), "other", at(1))).toBe(false);
+        expect(
+            baseChecksWatching(
+                merged({ mergeCommitSha: null }),
+                "merge-1",
+                at(1)
+            )
+        ).toBe(false);
+        expect(
+            baseChecksWatching(
+                pullRequest({ mergeCommitSha: "merge-1" }),
+                "merge-1",
+                at(1)
+            )
+        ).toBe(false);
+        expect(baseChecksWatching(null, "merge-1", at(1))).toBe(false);
+    });
+
+    it("stops watching after a day or after the first failure", () => {
+        expect(
+            baseChecksWatching(merged(), "merge-1", at(BASE_CHECKS_WATCH_MS))
+        ).toBe(true);
+        expect(
+            baseChecksWatching(
+                merged(),
+                "merge-1",
+                at(BASE_CHECKS_WATCH_MS + 1)
+            )
+        ).toBe(false);
+        const failed = applyBaseCheckFailure(merged(), suite(), url, at(1));
+        expect(failed).not.toBeNull();
+        expect(baseChecksWatching(failed, "merge-1", at(2))).toBe(false);
+    });
+
+    it("records the failed suite", () => {
+        expect(
+            applyBaseCheckFailure(merged(), suite(), url, at(MINUTE_MS))
+        ).toMatchObject({
+            baseCheckFailure: {
+                app: "github-actions",
+                name: "GitHub Actions",
+                conclusion: "failure",
+                url,
+                at: at(MINUTE_MS).toISOString(),
+            },
+        });
+    });
+
+    it.each(["success", "neutral", "skipped", "cancelled"])(
+        "ignores a %s suite",
+        (conclusion) => {
+            expect(
+                applyBaseCheckFailure(
+                    merged(),
+                    suite({ conclusion }),
+                    url,
+                    at(1)
+                )
+            ).toBeNull();
+        }
+    );
+
+    it("ignores a failure outside the watch window", () => {
+        expect(
+            applyBaseCheckFailure(
+                merged(),
+                suite(),
+                url,
+                at(BASE_CHECKS_WATCH_MS + 1)
+            )
+        ).toBeNull();
     });
 });
