@@ -1,5 +1,6 @@
 "use client";
 
+import { useIsMobile } from "@repo/design-system/hooks/useMediaQuery";
 import { type MouseEvent, useContext } from "react";
 import { useDetailOpenMode } from "@/shared/lib/detailOpenPreference";
 import {
@@ -16,8 +17,9 @@ const isModifiedClick = (event: MouseEvent) =>
 
 export function useOpenDetail() {
     const mode = useDetailOpenMode();
+    const isMobile = useIsMobile();
     const context = useContext(DetailOverlayContext);
-    const opensInOverlay = mode !== "page" && context !== null;
+    const opensInOverlay = mode !== "page" && !isMobile && context !== null;
 
     const openDetail = (target: DetailTarget, href: string): boolean => {
         if (!opensInOverlay) {

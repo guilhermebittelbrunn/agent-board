@@ -51,12 +51,23 @@ export type PullRequestCheck = {
     source?: PullRequestCheckSource;
     /** The commit status description; suites have none. */
     description?: string | null;
+    /** Absent: not resolved yet. `null`: no known link. Always `https` when set. */
+    url?: string | null;
 };
 
 /** The latest review of one person. */
 export type PullRequestReview = {
     login: string;
     state: PullRequestReviewState;
+    at: string;
+};
+
+/** The first failed suite of the base branch on the commit a merge left there. */
+export type BaseCheckFailure = {
+    app: string;
+    name: string;
+    conclusion: string;
+    url: string;
     at: string;
 };
 
@@ -100,11 +111,21 @@ export type CardPullRequest = {
     checksRunsAt?: string[];
     /** The head on which the board stopped trying and handed the card to a person. */
     checksEscalatedSha?: string | null;
+    /** The commit the merge left on the base; a squash makes it differ from the head. */
+    mergeCommitSha?: string | null;
+    /** The first failed suite of the base on the merge commit, within a day of the merge. */
+    baseCheckFailure?: BaseCheckFailure | null;
 };
 
 /** A GitHub webhook already reduced to what changes on the card. */
 export type PullRequestEvent =
-    | { kind: "closed"; merged: boolean; byLogin: string; at: string }
+    | {
+          kind: "closed";
+          merged: boolean;
+          byLogin: string;
+          mergeCommitSha: string | null;
+          at: string;
+      }
     | {
           kind: "reopened" | "ready_for_review" | "converted_to_draft";
           at: string;
@@ -137,6 +158,7 @@ export type PullRequestEvent =
           context: string;
           state: string;
           description: string | null;
+          url: string | null;
           headSha: string;
           at: string;
       }
@@ -150,6 +172,52 @@ const FAILURE_CONCLUSIONS = new Set([
     "action_required",
     "startup_failure",
 ]);
+
+export function isFailureConclusion(conclusion: string): boolean {
+    return FAILURE_CONCLUSIONS.has(conclusion);
+}
+
+const MAX_CHECK_URL_LENGTH = 2048;
+
+/** Status and check links come from any integration with repository access, so only plain `https` is kept. */
+export function checkLinkOf(value: unknown): string | null {
+    if (typeof value !== "string" || value.length > MAX_CHECK_URL_LENGTH) {
+        return null;
+    }
+    let url: URL;
+    try {
+        url = new URL(value);
+    } catch {
+        return null;
+    }
+    return url.protocol === "https:" &&
+        url.username === "" &&
+        url.password === ""
+        ? url.href
+        : null;
+}
+
+export function checkLinkHost(value: string | null | undefined): string | null {
+    const link = checkLinkOf(value);
+    return link === null ? null : new URL(link).host;
+}
+
+/** The link of the head check named `label` (by name or app, ignoring case), if one is resolved. */
+export function findCheckLink(
+    checks: PullRequestCheck[],
+    headSha: string | null,
+    label: string
+): string | null {
+    const wanted = label.trim().toLowerCase();
+    const match = checks.find(
+        (check) =>
+            check.headSha === headSha &&
+            typeof check.url === "string" &&
+            (check.name.trim().toLowerCase() === wanted ||
+                check.app.trim().toLowerCase() === wanted)
+    );
+    return match?.url ?? null;
+}
 
 function withReview(
     reviews: PullRequestReview[],
@@ -179,6 +247,7 @@ export function commitStatusCheck(status: {
     context: string;
     state: string;
     description: string | null;
+    url?: string | null;
     headSha: string;
     at: string;
 }): PullRequestCheck {
@@ -190,6 +259,7 @@ export function commitStatusCheck(status: {
         at: status.at,
         source: "status",
         description: status.description,
+        url: checkLinkOf(status.url),
     };
 }
 
@@ -213,13 +283,16 @@ export function applyPullRequestEvent(
             const state = event.merged ? "merged" : "closed";
             // The webhook of a merge made by the board names the App's bot; keep the person already recorded.
             if (pullRequest.state === state) {
-                return pullRequest;
+                return event.mergeCommitSha && !pullRequest.mergeCommitSha
+                    ? { ...pullRequest, mergeCommitSha: event.mergeCommitSha }
+                    : pullRequest;
             }
             return {
                 ...pullRequest,
                 state,
                 closedAt: event.at,
                 closedByLogin: event.byLogin,
+                mergeCommitSha: event.merged ? event.mergeCommitSha : null,
             };
         }
         case "reopened":
@@ -354,6 +427,67 @@ const FIXABLE_CONCLUSIONS = new Set([
     "timed_out",
     "startup_failure",
 ]);
+
+export const isFixableConclusion = (conclusion: string) =>
+    FIXABLE_CONCLUSIONS.has(conclusion);
+
+export const BASE_CHECKS_WATCH_MS = 86_400_000;
+
+/** A finished check suite of the base branch, reduced to what the card needs. */
+export type BaseCheckSuite = {
+    id: number;
+    app: string;
+    name: string;
+    conclusion: string;
+    headSha: string;
+    headBranch: string;
+};
+
+/** A merged card is watched until its first base failure or a day after the merge. */
+export function baseChecksWatching(
+    pullRequest: CardPullRequest | null,
+    sha: string,
+    now: Date
+): boolean {
+    if (
+        pullRequest?.state !== "merged" ||
+        pullRequest.mergeCommitSha !== sha ||
+        pullRequest.baseCheckFailure ||
+        !pullRequest.closedAt
+    ) {
+        return false;
+    }
+    return (
+        now.getTime() - Date.parse(pullRequest.closedAt) <= BASE_CHECKS_WATCH_MS
+    );
+}
+
+/** `null` when the card is not being watched or the suite did not fail in a way worth reporting. */
+export function applyBaseCheckFailure(
+    pullRequest: CardPullRequest,
+    suite: BaseCheckSuite,
+    url: string,
+    now: Date
+): CardPullRequest | null {
+    if (
+        !(
+            isFixableConclusion(suite.conclusion) &&
+            baseChecksWatching(pullRequest, suite.headSha, now)
+        )
+    ) {
+        return null;
+    }
+    return {
+        ...pullRequest,
+        baseCheckFailure: {
+            app: suite.app,
+            name: suite.name,
+            conclusion: suite.conclusion,
+            url,
+            at: now.toISOString(),
+        },
+    };
+}
 const UNFINISHED_CHECK = "in_progress";
 
 /** Only suites of the current head count: a push makes the older results stale. */
@@ -533,6 +667,8 @@ export type PullRequestSnapshot = {
     behindBy: number | null;
     closedAt: string | null;
     closedByLogin: string | null;
+    /** `null` when GitHub did not send it, which keeps the stored one. */
+    mergeCommitSha: string | null;
     /** `null` when the suites were not read, which keeps the stored ones. */
     checks: PullRequestCheck[] | null;
 };
@@ -596,6 +732,9 @@ export function applyPullRequestSnapshot(
         closedByLogin: open
             ? null
             : (snapshot.closedByLogin ?? pullRequest.closedByLogin),
+        mergeCommitSha: open
+            ? null
+            : (snapshot.mergeCommitSha ?? pullRequest.mergeCommitSha ?? null),
         checks,
     };
 }
@@ -618,6 +757,7 @@ export function pullRequestSnapshotChanged(
         before.behindBy !== after.behindBy ||
         before.closedAt !== after.closedAt ||
         before.closedByLogin !== after.closedByLogin ||
+        (before.mergeCommitSha ?? null) !== (after.mergeCommitSha ?? null) ||
         JSON.stringify(before.checks) !== JSON.stringify(after.checks)
     );
 }

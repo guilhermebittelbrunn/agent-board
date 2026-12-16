@@ -1,5 +1,6 @@
 import {
     applyPullRequestEvent,
+    type BaseCheckSuite,
     isPrCommentTrigger,
     PULL_REQUEST_REVIEW_STATES,
     type PullRequestEvent,
@@ -19,6 +20,7 @@ import {
     pullRequestReviewEventSchema,
     statusEventSchema,
 } from "@/(shared)/validation/github-webhook.schema";
+import { recordBaseCheckSuite } from "./pull-request-base-checks";
 import { fixChecksAutomatically } from "./pull-request-checks";
 import { recordPullRequestClosed } from "./pull-request-closure";
 
@@ -43,6 +45,14 @@ export type ParsedPullRequestWebhook = {
     numbers: number[];
     headSha?: string;
     event: PullRequestEvent;
+};
+
+/** A suite finished on a commit no pull request owns: the base branch after a merge. */
+export type ParsedBaseCheckSuite = {
+    kind: "base";
+    repositoryFullName: string;
+    installationId: number | null;
+    suite: BaseCheckSuite;
 };
 
 const PULL_REQUEST_ACTIONS = new Set([
@@ -81,6 +91,7 @@ function parsePullRequest(
                     pr.merged === true && pr.merged_by
                         ? pr.merged_by.login
                         : parsed.data.sender.login,
+                mergeCommitSha: pr.merge_commit_sha ?? null,
                 at,
             };
             break;
@@ -172,18 +183,31 @@ function parseIssueComment(
 function parseCheckSuite(
     payload: unknown,
     at: string
-): ParsedPullRequestWebhook | null | "invalid" {
+): ParsedPullRequestWebhook | ParsedBaseCheckSuite | null | "invalid" {
     const parsed = checkSuiteEventSchema.safeParse(payload);
     if (!parsed.success) {
         return "invalid";
     }
     const suite = parsed.data.check_suite;
-    if (
-        parsed.data.action !== "completed" ||
-        suite.pull_requests.length === 0 ||
-        !suite.conclusion
-    ) {
+    if (parsed.data.action !== "completed" || !suite.conclusion) {
         return null;
+    }
+    if (suite.pull_requests.length === 0) {
+        return suite.head_branch
+            ? {
+                  kind: "base",
+                  repositoryFullName: parsed.data.repository.full_name,
+                  installationId: parsed.data.installation?.id ?? null,
+                  suite: {
+                      id: suite.id,
+                      app: suite.app.slug,
+                      name: suite.app.name ?? suite.app.slug,
+                      conclusion: suite.conclusion,
+                      headSha: suite.head_sha,
+                      headBranch: suite.head_branch,
+                  },
+              }
+            : null;
     }
     return {
         repositoryFullName: parsed.data.repository.full_name,
@@ -219,6 +243,7 @@ function parseStatus(
             context: status.context,
             state: status.state,
             description: status.description ?? null,
+            url: status.target_url ?? null,
             headSha: status.sha,
             at,
         },
@@ -227,14 +252,14 @@ function parseStatus(
 
 /**
  * `null` when the event does not concern a card (an action the board ignores, a comment on
- * an issue, a suite without pull requests); `"invalid"` when the payload is not the shape
+ * an issue, a suite with neither pull requests nor a branch); `"invalid"` when the payload is not the shape
  * GitHub documents.
  */
 export function parsePullRequestWebhook(
     event: string,
     payload: unknown,
     now: Date
-): ParsedPullRequestWebhook | null | "invalid" {
+): ParsedPullRequestWebhook | ParsedBaseCheckSuite | null | "invalid" {
     const at = now.toISOString();
     switch (event) {
         case "pull_request":
@@ -351,6 +376,12 @@ export async function handlePullRequestWebhook(
             board.repository.installationId !== parsed.installationId
         ) {
             return { ok: true, handled: false };
+        }
+        if ("kind" in parsed) {
+            return {
+                ok: true,
+                handled: await recordBaseCheckSuite(board, parsed, now),
+            };
         }
         const numbers =
             parsed.headSha === undefined

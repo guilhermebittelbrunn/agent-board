@@ -1,6 +1,6 @@
 import { globalTranslations } from "@repo/internationalization/translations/global";
 import type { CardDTO } from "@repo/sdk/src/types";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BoardCardItem } from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/BoardCardItem";
 import { RUN_CONFIG, runCard } from "./runCardFixtures";
@@ -88,5 +88,77 @@ describe("BoardCardItem stage result", () => {
             container.querySelector("[title$='achados críticos']")
         ).toBeNull();
         expect(screen.queryByText(RESULT_PREFIX)).toBeNull();
+    });
+});
+
+describe("BoardCardItem cover", () => {
+    const withCover = () =>
+        runCard("x", {
+            lane: "done",
+            stageKey: null,
+            coverImage: {
+                eventId: "e1",
+                label: null,
+                url: "https://storage.example/cover.png",
+            },
+        });
+
+    it("shows the cover as a picture that cannot be dragged away from the card", () => {
+        draw(withCover());
+
+        const cover = screen.getByRole("img");
+        expect(cover.getAttribute("alt")).toBe("Capa de Título x");
+        expect(cover.getAttribute("src")).toBe(
+            "https://storage.example/cover.png"
+        );
+        expect(cover.getAttribute("draggable")).toBe("false");
+    });
+
+    it("shows no picture on a card without a cover", () => {
+        draw(runCard("x", { lane: "done", stageKey: null }));
+
+        expect(screen.queryByRole("img")).toBeNull();
+    });
+
+    it("drops a cover whose link stopped working and keeps the title", () => {
+        draw(withCover());
+
+        fireEvent.error(screen.getByRole("img"));
+
+        expect(screen.queryByRole("img")).toBeNull();
+        expect(screen.getByText("Título x")).toBeTruthy();
+    });
+});
+
+describe("BoardCardItem base checks", () => {
+    const failure = {
+        app: "github-actions",
+        name: "GitHub Actions",
+        conclusion: "failure",
+        url: "https://github.com/acme/app/commit/m1/checks?check_suite_id=9",
+        at: "2026-12-16T10:04:12.000Z",
+    };
+    const merged = { state: "merged", baseCheckFailure: failure } as never;
+
+    it("flags a card in Done whose base CI failed after the merge", () => {
+        draw(
+            runCard("x", {
+                lane: "done",
+                stageKey: null,
+                pullRequest: merged,
+            })
+        );
+
+        expect(
+            screen.getByText(boardsDictionary.board.card.baseChecksFailed)
+        ).toBeTruthy();
+    });
+
+    it("shows no flag on a card in Done without a failure", () => {
+        draw(runCard("x", { lane: "done", stageKey: null }));
+
+        expect(
+            screen.queryByText(boardsDictionary.board.card.baseChecksFailed)
+        ).toBeNull();
     });
 });

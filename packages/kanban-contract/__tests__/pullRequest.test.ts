@@ -1,15 +1,23 @@
 import { describe, expect, it } from "vitest";
 import {
+    applyBaseCheckFailure,
     applyPullRequestEvent,
     applyPullRequestSnapshot,
     autoChecksDecision,
     autoConflictHead,
+    BASE_CHECKS_WATCH_MS,
+    type BaseCheckSuite,
+    baseChecksWatching,
     type CardPullRequest,
     canRunPrComment,
+    checkLinkHost,
+    checkLinkOf,
     checksSettled,
     commitStatusCheck,
     failedChecks,
+    findCheckLink,
     headChecks,
+    isFailureConclusion,
     isPrCommentTrigger,
     MAX_AUTO_CHECK_FIX_RUNS_PER_DAY,
     MAX_AUTO_CONFLICT_RUNS,
@@ -225,6 +233,7 @@ describe("applyPullRequestEvent", () => {
                 kind: "closed",
                 merged: true,
                 byLogin: "x",
+                mergeCommitSha: "merge-1",
                 at: AT,
             })
         ).toMatchObject({ state: "merged", closedAt: AT, closedByLogin: "x" });
@@ -233,6 +242,7 @@ describe("applyPullRequestEvent", () => {
                 kind: "closed",
                 merged: false,
                 byLogin: "y",
+                mergeCommitSha: null,
                 at: AT,
             })
         ).toMatchObject({ state: "closed", closedByLogin: "y" });
@@ -249,9 +259,27 @@ describe("applyPullRequestEvent", () => {
                 kind: "closed",
                 merged: true,
                 byLogin: "app[bot]",
+                mergeCommitSha: null,
                 at: "2026-11-28T10:00:00.000Z",
             })
         ).toEqual(merged);
+    });
+
+    it("fills in a missing merge commit without touching who closed it", () => {
+        const merged = pullRequest({
+            state: "merged",
+            closedAt: AT,
+            closedByLogin: "person",
+        });
+        expect(
+            applyPullRequestEvent(merged, {
+                kind: "closed",
+                merged: true,
+                byLogin: "app[bot]",
+                mergeCommitSha: "merge-1",
+                at: "2026-11-28T10:00:00.000Z",
+            })
+        ).toEqual({ ...merged, mergeCommitSha: "merge-1" });
     });
 
     it("reopens, toggles the draft and renames", () => {
@@ -470,6 +498,7 @@ describe("applyPullRequestSnapshot", () => {
         behindBy: 0,
         closedAt: null,
         closedByLogin: null,
+        mergeCommitSha: null,
         checks: null,
         ...extra,
     });
@@ -895,6 +924,7 @@ describe("commit statuses as checks", () => {
                 context: "Vercel – app",
                 state: "failure",
                 description: null,
+                url: null,
                 headSha: "sha-1",
                 at: AT,
             }
@@ -912,6 +942,7 @@ describe("commit statuses as checks", () => {
             context: "ci",
             state: "pending",
             description: null,
+            url: null,
             headSha: "sha-1",
             at: AT,
         });
@@ -920,6 +951,7 @@ describe("commit statuses as checks", () => {
             context: "ci",
             state: "failure",
             description: null,
+            url: null,
             headSha: "sha-1",
             at: AT,
         });
@@ -1120,5 +1152,215 @@ describe("personPushPatch", () => {
                 previousHeadSha: "sha-1",
             }).state
         ).toBeUndefined();
+    });
+});
+
+describe("base checks after a merge", () => {
+    const MERGED_AT = "2026-11-27T10:00:00.000Z";
+    const merged = (extra: Partial<CardPullRequest> = {}) =>
+        pullRequest({
+            state: "merged",
+            closedAt: MERGED_AT,
+            mergeCommitSha: "merge-1",
+            ...extra,
+        });
+    const at = (offsetMs: number) => new Date(Date.parse(MERGED_AT) + offsetMs);
+    const suite = (extra: Partial<BaseCheckSuite> = {}): BaseCheckSuite => ({
+        id: 9,
+        app: "github-actions",
+        name: "GitHub Actions",
+        conclusion: "failure",
+        headSha: "merge-1",
+        headBranch: "main",
+        ...extra,
+    });
+    const url =
+        "https://github.com/acme/app/commit/merge-1/checks?check_suite_id=9";
+
+    it("watches only a merged card whose merge commit matches", () => {
+        expect(baseChecksWatching(merged(), "merge-1", at(1))).toBe(true);
+        expect(baseChecksWatching(merged(), "other", at(1))).toBe(false);
+        expect(
+            baseChecksWatching(
+                merged({ mergeCommitSha: null }),
+                "merge-1",
+                at(1)
+            )
+        ).toBe(false);
+        expect(
+            baseChecksWatching(
+                pullRequest({ mergeCommitSha: "merge-1" }),
+                "merge-1",
+                at(1)
+            )
+        ).toBe(false);
+        expect(baseChecksWatching(null, "merge-1", at(1))).toBe(false);
+    });
+
+    it("stops watching after a day or after the first failure", () => {
+        expect(
+            baseChecksWatching(merged(), "merge-1", at(BASE_CHECKS_WATCH_MS))
+        ).toBe(true);
+        expect(
+            baseChecksWatching(
+                merged(),
+                "merge-1",
+                at(BASE_CHECKS_WATCH_MS + 1)
+            )
+        ).toBe(false);
+        const failed = applyBaseCheckFailure(merged(), suite(), url, at(1));
+        expect(failed).not.toBeNull();
+        expect(baseChecksWatching(failed, "merge-1", at(2))).toBe(false);
+    });
+
+    it("records the failed suite", () => {
+        expect(
+            applyBaseCheckFailure(merged(), suite(), url, at(MINUTE_MS))
+        ).toMatchObject({
+            baseCheckFailure: {
+                app: "github-actions",
+                name: "GitHub Actions",
+                conclusion: "failure",
+                url,
+                at: at(MINUTE_MS).toISOString(),
+            },
+        });
+    });
+
+    it.each(["success", "neutral", "skipped", "cancelled"])(
+        "ignores a %s suite",
+        (conclusion) => {
+            expect(
+                applyBaseCheckFailure(
+                    merged(),
+                    suite({ conclusion }),
+                    url,
+                    at(1)
+                )
+            ).toBeNull();
+        }
+    );
+
+    it("ignores a failure outside the watch window", () => {
+        expect(
+            applyBaseCheckFailure(
+                merged(),
+                suite(),
+                url,
+                at(BASE_CHECKS_WATCH_MS + 1)
+            )
+        ).toBeNull();
+    });
+});
+
+const MAX_LINK_LENGTH = 2048;
+
+describe("check links", () => {
+    it("keeps an https link, normalized", () => {
+        expect(checkLinkOf("https://Vercel.com/acme/app?x=1")).toBe(
+            "https://vercel.com/acme/app?x=1"
+        );
+    });
+
+    it.each([
+        ["http", "http://vercel.com/a"],
+        ["javascript", "javascript:alert(1)"],
+        ["data", "data:text/html,x"],
+        ["relative", "/actions/runs/1"],
+        ["empty", ""],
+        ["not a string", true],
+        ["credentials", "https://user:pass@vercel.com/a"],
+        ["user only", "https://user@vercel.com/a"],
+        ["too long", `https://vercel.com/${"a".repeat(MAX_LINK_LENGTH)}`],
+    ])("refuses %s", (_name, value) => {
+        expect(checkLinkOf(value)).toBeNull();
+    });
+
+    it("reads the host only from an acceptable link", () => {
+        expect(checkLinkHost("https://vercel.com/acme")).toBe("vercel.com");
+        expect(checkLinkHost("http://vercel.com/acme")).toBeNull();
+        expect(checkLinkHost(null)).toBeNull();
+        expect(checkLinkHost(undefined)).toBeNull();
+    });
+
+    it("exposes the failure conclusions", () => {
+        expect(isFailureConclusion("timed_out")).toBe(true);
+        expect(isFailureConclusion("success")).toBe(false);
+    });
+
+    const linked = (
+        name: string,
+        url: string | null | undefined,
+        headSha = "sha-1"
+    ) => ({
+        app: `${name}-app`,
+        name,
+        conclusion: "failure",
+        headSha,
+        at: AT,
+        ...(url === undefined ? {} : { url }),
+    });
+
+    it("finds the head check by name or app, ignoring case and spaces", () => {
+        const checks = [linked("CI", "https://github.com/a/1")];
+
+        expect(findCheckLink(checks, "sha-1", " ci ")).toBe(
+            "https://github.com/a/1"
+        );
+        expect(findCheckLink(checks, "sha-1", "CI-APP")).toBe(
+            "https://github.com/a/1"
+        );
+    });
+
+    it("ignores an old head, a check without a link and a name that does not match", () => {
+        const checks = [
+            linked("old", "https://github.com/a/2", "sha-0"),
+            linked("none", null),
+            linked("unresolved", undefined),
+        ];
+
+        expect(findCheckLink(checks, "sha-1", "old")).toBeNull();
+        expect(findCheckLink(checks, "sha-1", "none")).toBeNull();
+        expect(findCheckLink(checks, "sha-1", "unresolved")).toBeNull();
+        expect(findCheckLink(checks, "sha-1", "other")).toBeNull();
+    });
+
+    it("reads a status link as https or null", () => {
+        const status = (url?: string | null) =>
+            commitStatusCheck({
+                context: "Vercel",
+                state: "success",
+                description: null,
+                url,
+                headSha: "sha-1",
+                at: AT,
+            });
+
+        expect(status("https://vercel.com/a").url).toBe("https://vercel.com/a");
+        expect(status("http://vercel.com/a").url).toBeNull();
+        expect(status(undefined).url).toBeNull();
+    });
+
+    it("stores the link of a commit status event and none for a suite event", () => {
+        const withStatus = applyPullRequestEvent(pullRequest(), {
+            kind: "commit_status",
+            context: "Vercel",
+            state: "success",
+            description: null,
+            url: "https://vercel.com/a",
+            headSha: "sha-1",
+            at: AT,
+        });
+        const withSuite = applyPullRequestEvent(pullRequest(), {
+            kind: "check_suite_completed",
+            app: "ci",
+            name: "CI",
+            conclusion: "success",
+            headSha: "sha-1",
+            at: AT,
+        });
+
+        expect(withStatus.checks[0]?.url).toBe("https://vercel.com/a");
+        expect(withSuite.checks[0]).not.toHaveProperty("url");
     });
 });

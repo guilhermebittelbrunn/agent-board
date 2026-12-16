@@ -75,6 +75,7 @@ function syntheticDraft(path: string): string | null {
 const ARTIFACT_PATH = /^docs\/features\/[a-z0-9]+(?:-[a-z0-9]+)*\//;
 const BYTES_PER_KIB = 1024;
 const BYTES_PER_MIB = BYTES_PER_KIB * BYTES_PER_KIB;
+const FAKE_CHECK_SUITE_ID = 1;
 const FAKE_LARGE_FILE_BYTES = 2 * BYTES_PER_MIB;
 const FAKE_CSV_ROWS = 250;
 
@@ -255,6 +256,7 @@ type FakePullRequestState = {
     conflict: boolean;
     closedAt: string | null;
     closedByLogin: string | null;
+    mergeCommitSha: string | null;
 };
 
 const stateKey = (repo: GithubRepositoryRef, number: number): string =>
@@ -285,6 +287,7 @@ function initialState(
         conflict: head === FAKE_PULL_REQUEST_CONFLICT_BRANCH,
         closedAt: closedState === "open" ? null : new Date().toISOString(),
         closedByLogin: closedState === "merged" ? FAKE_MERGER_LOGIN : null,
+        mergeCommitSha: closedState === "merged" ? sha1(`merge:${head}`) : null,
     };
 }
 
@@ -307,6 +310,7 @@ function toGithubPullRequest(
         closedByLogin: entry.closedByLogin,
         mergeable: entry.state === "open" ? !entry.conflict : null,
         mergeableState: entry.conflict ? "dirty" : "clean",
+        mergeCommitSha: entry.mergeCommitSha,
     };
 }
 
@@ -580,6 +584,7 @@ export function createGithubFakeClient(
                 }
                 return [
                     {
+                        id: FAKE_CHECK_SUITE_ID,
                         app: "fake-ci",
                         name: "Fake CI",
                         conclusion:
@@ -591,6 +596,29 @@ export function createGithubFakeClient(
                         at: new Date().toISOString(),
                     },
                 ];
+            });
+        },
+
+        listCheckRuns(repo, sha) {
+            return settle(() => {
+                findSample(repo);
+                const entry = [...pullRequests.values()].find(
+                    (candidate) => candidate.headSha === sha
+                );
+                return entry?.head === FAKE_PULL_REQUEST_NO_CHECKS_BRANCH
+                    ? []
+                    : [
+                          {
+                              id: FAKE_CHECK_SUITE_ID,
+                              suiteId: FAKE_CHECK_SUITE_ID,
+                              conclusion:
+                                  entry?.head ===
+                                  FAKE_PULL_REQUEST_CHECKS_FAILING_BRANCH
+                                      ? "failure"
+                                      : "success",
+                              url: `https://github.com/${repo.owner}/${repo.name}/actions/runs/${FAKE_CHECK_SUITE_ID}`,
+                          },
+                      ];
             });
         },
 
@@ -646,6 +674,8 @@ export function createGithubFakeClient(
                 entry.state = "merged";
                 entry.closedAt = new Date().toISOString();
                 entry.closedByLogin = FAKE_BOT_LOGIN;
+                entry.mergeCommitSha = sha1(`merge:${entry.head}`);
+                return { sha: entry.mergeCommitSha };
             });
         },
     };

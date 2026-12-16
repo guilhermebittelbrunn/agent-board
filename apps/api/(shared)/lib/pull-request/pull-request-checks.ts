@@ -31,7 +31,8 @@ const checkNames = (failed: Failed): string =>
 /** `null` when GitHub cannot be read, so nothing is decided on stale suites. */
 async function readHeadChecks(
     board: ConflictBoard,
-    headSha: string
+    headSha: string,
+    stored: PullRequestCheck[]
 ): Promise<PullRequestCheck[] | null> {
     const client = getGithubClient();
     if (client === null) {
@@ -45,7 +46,8 @@ async function readHeadChecks(
                 owner: board.repository.owner,
                 name: board.repository.name,
             },
-            headSha
+            headSha,
+            stored
         );
         return checks.slice(-MAX_PULL_REQUEST_CHECKS);
     } catch (error) {
@@ -241,7 +243,11 @@ export async function fixChecksAutomatically(
     ) {
         return false;
     }
-    const fresh = await readHeadChecks(board, pullRequest.headSha);
+    const fresh = await readHeadChecks(
+        board,
+        pullRequest.headSha,
+        pullRequest.checks
+    );
     if (fresh === null) {
         return false;
     }

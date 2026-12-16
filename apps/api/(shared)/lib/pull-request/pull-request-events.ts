@@ -4,6 +4,13 @@ import { cardEventRepository } from "@/(shared)/repositories/card-event.reposito
 /** The board writes these itself: no agent ran, so the author is the board. */
 const BOARD_AUTHOR = { kind: "agent", name: "agent-board" } as const;
 
+const escapeLinkText = (text: string) => text.replace(/[\\[\]]/g, "\\$&");
+
+const checkLabel = (item: { check: string; url: string | null }) =>
+    item.url === null
+        ? item.check
+        : `[${escapeLinkText(item.check)}](<${item.url}>)`;
+
 export const pullRequestEventText = {
     opened: (number: number, draft: boolean) =>
         `PR #${number} aberta${draft ? " como rascunho" : ""}.`,
@@ -36,15 +43,27 @@ export const pullRequestEventText = {
         `Os checks da PR #${number} continuam falhando (${checks}) depois de ${max} correções automáticas. O card espera você; um push seu zera a contagem.`,
     checksUnfixable: (
         number: number,
-        items: { check: string; reason: string; action: string }[]
+        items: {
+            check: string;
+            reason: string;
+            action: string;
+            url: string | null;
+        }[]
     ) =>
         [
             `Nenhuma falha dos checks da PR #${number} se corrige com código. A tentativa não contou e o card espera você.`,
             ...items.map(
                 (item) =>
-                    `- **${item.check}**: ${item.reason}. O que fazer: ${item.action}.`
+                    `- **${checkLabel(item)}**: ${item.reason}. O que fazer: ${item.action}.`
             ),
         ].join("\n"),
+    baseChecksFailed: (
+        number: number,
+        base: string,
+        check: string,
+        url: string
+    ) =>
+        `O CI de ${base} falhou depois do merge da PR #${number}: [${check}](${url}).`,
     commentLimit: (limit: number, command: string) =>
         `Limite de ${limit} ${command} por hora atingido; o comentário novo fica esperando.`,
 };

@@ -1,6 +1,7 @@
 import {
     type ArtifactImageType,
     type AttachmentType,
+    type BaseCheckFailure,
     CARD_BLOCKER_REASONS,
     CARD_LANES,
     CARD_RUN_PHASES,
@@ -16,6 +17,7 @@ import {
     type CardRunPhase,
     type CardStageResult,
     type CardState,
+    checkLinkOf,
     isArtifactImageType,
     isAttachmentType,
     PULL_REQUEST_MERGEABILITIES,
@@ -420,6 +422,13 @@ const instantList = (value: unknown): string[] =>
               .map((item) => normalizeFirestoreInstant(item))
         : [];
 
+function storedCheckLink(value: unknown): string | null | undefined {
+    if (value === null) {
+        return null;
+    }
+    return typeof value === "string" ? checkLinkOf(value) : undefined;
+}
+
 function toCheck(value: unknown): PullRequestCheck | null {
     const check = asRecord(value);
     const app = textOrNull(check.app);
@@ -427,6 +436,7 @@ function toCheck(value: unknown): PullRequestCheck | null {
     if (app === null || conclusion === null) {
         return null;
     }
+    const url = storedCheckLink(check.url);
     return {
         app,
         name: String(check.name ?? app),
@@ -439,6 +449,7 @@ function toCheck(value: unknown): PullRequestCheck | null {
                   description: textOrNull(check.description),
               }
             : {}),
+        ...(url === undefined ? {} : { url }),
     };
 }
 
@@ -475,6 +486,21 @@ function toChecksFields(
                 : 0,
         checksRunsAt: instantList(pr.checksRunsAt),
         checksEscalatedSha: textOrNull(pr.checksEscalatedSha),
+    };
+}
+
+function toBaseCheckFailure(value: unknown): BaseCheckFailure | null {
+    const failure = asRecord(value);
+    const url = textOrNull(failure.url);
+    if (url === null) {
+        return null;
+    }
+    return {
+        app: String(failure.app ?? ""),
+        name: String(failure.name ?? ""),
+        conclusion: String(failure.conclusion ?? ""),
+        url,
+        at: normalizeFirestoreInstant(failure.at),
     };
 }
 
@@ -524,6 +550,8 @@ function toPullRequest(value: unknown): CardPullRequest | null {
         conflictAttemptSha: textOrNull(pr.conflictAttemptSha),
         conflictRunsAt: instantList(pr.conflictRunsAt),
         ...toChecksFields(pr),
+        mergeCommitSha: textOrNull(pr.mergeCommitSha),
+        baseCheckFailure: toBaseCheckFailure(pr.baseCheckFailure),
     };
 }
 
@@ -557,6 +585,13 @@ export function pullRequestDocument(
         checksAttempts: pullRequest.checksAttempts ?? 0,
         checksRunsAt: (pullRequest.checksRunsAt ?? []).map(toDate),
         checksEscalatedSha: pullRequest.checksEscalatedSha ?? null,
+        mergeCommitSha: pullRequest.mergeCommitSha ?? null,
+        baseCheckFailure: pullRequest.baseCheckFailure
+            ? {
+                  ...pullRequest.baseCheckFailure,
+                  at: toDate(pullRequest.baseCheckFailure.at),
+              }
+            : null,
     };
 }
 
@@ -571,6 +606,13 @@ function toCoverImage(value: unknown): CardCoverImageRecord | null {
         contentType: cover.contentType,
         label: textOrNull(cover.label),
     };
+}
+
+export function coverAfterUpload(
+    stored: unknown,
+    uploaded: CardCoverImageRecord
+): CardCoverImageRecord | null {
+    return toCoverImage(stored) === null ? uploaded : null;
 }
 
 function toArtifactUploads(value: unknown): CardArtifactUploads | null {

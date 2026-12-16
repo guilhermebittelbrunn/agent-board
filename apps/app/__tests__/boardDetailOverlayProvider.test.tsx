@@ -4,9 +4,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BoardDetailOverlayProvider } from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/BoardDetailOverlayProvider";
 import { DetailOverlayContext } from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/detailOverlayContext";
 
-const { pathnameMock } = vi.hoisted(() => ({ pathnameMock: vi.fn() }));
+const { pathnameMock, replaceMock } = vi.hoisted(() => ({
+    pathnameMock: vi.fn(),
+    replaceMock: vi.fn(),
+}));
 
-vi.mock("next/navigation", () => ({ usePathname: () => pathnameMock() }));
+vi.mock("next/navigation", () => ({
+    usePathname: () => pathnameMock(),
+    useRouter: () => ({ replace: replaceMock }),
+}));
 vi.mock(
     "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/DetailOverlay",
     () => ({
@@ -42,6 +48,7 @@ const openCard = (slug: string, href: string) =>
 describe("BoardDetailOverlayProvider", () => {
     beforeEach(() => {
         window.history.replaceState(null, "", BOARD_PATH);
+        replaceMock.mockClear();
         pathnameMock.mockImplementation(() => window.location.pathname);
     });
     afterEach(cleanup);
@@ -156,5 +163,59 @@ describe("BoardDetailOverlayProvider", () => {
         );
 
         expect(screen.getByTestId("overlay").textContent).toBe(SECOND);
+    });
+
+    describe("openOverPage", () => {
+        const reopen = () =>
+            act(() =>
+                context.openOverPage(
+                    { kind: "card", slug: "alpha" },
+                    FIRST,
+                    BOARD_PATH
+                )
+            );
+
+        it("goes back to the board and opens the detail once the path arrives", () => {
+            const pushState = vi.spyOn(window.history, "pushState");
+            window.history.replaceState(null, "", FIRST);
+            pathnameMock.mockReturnValue(FIRST);
+            const view = draw();
+
+            reopen();
+            expect(replaceMock).toHaveBeenCalledWith(BOARD_PATH);
+            expect(screen.queryByTestId("overlay")).toBeNull();
+
+            pathnameMock.mockReturnValue(BOARD_PATH);
+            view.rerender(
+                <BoardDetailOverlayProvider boardId="b">
+                    <Capture />
+                </BoardDetailOverlayProvider>
+            );
+
+            expect(pushState.mock.calls[0]?.[2]).toBe(FIRST);
+            expect(screen.getByTestId("overlay").textContent).toBe(FIRST);
+            pushState.mockRestore();
+        });
+
+        it("drops the pending detail when the router lands somewhere else", () => {
+            pathnameMock.mockReturnValue(FIRST);
+            const view = draw();
+
+            reopen();
+            pathnameMock.mockReturnValue("/pt-br/boards/b/members");
+            view.rerender(
+                <BoardDetailOverlayProvider boardId="b">
+                    <Capture />
+                </BoardDetailOverlayProvider>
+            );
+            pathnameMock.mockReturnValue(BOARD_PATH);
+            view.rerender(
+                <BoardDetailOverlayProvider boardId="b">
+                    <Capture />
+                </BoardDetailOverlayProvider>
+            );
+
+            expect(screen.queryByTestId("overlay")).toBeNull();
+        });
     });
 });

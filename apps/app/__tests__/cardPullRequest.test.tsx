@@ -64,6 +64,7 @@ vi.mock("@/shared/lib/formatDisplayDateTime", () => ({
 }));
 
 const PULL_REQUEST_LINE = /PR #12/;
+const OPEN_CHECK_LINK = /Abrir o check/;
 
 const boardsDictionary =
     globalTranslations["pt-br"].apps.app.pages.common.boards;
@@ -265,6 +266,72 @@ describe("CardPullRequest", () => {
         expect(
             screen.getByText("Comentário novo esperando o /mediate")
         ).toBeTruthy();
+    });
+
+    describe("check links", () => {
+        const withCheck = (extra: object) =>
+            draw(
+                prCard({
+                    pullRequest: pullRequest({
+                        checks: [
+                            {
+                                app: "vercel",
+                                name: "Vercel",
+                                conclusion: "success",
+                                headSha: "sha",
+                                at: "2026-11-27T10:00:00.000Z",
+                                ...extra,
+                            },
+                        ],
+                        checksSummary: "success",
+                    }),
+                })
+            );
+
+        it("opens an https check in a new tab, naming the domain", () => {
+            withCheck({ url: "https://vercel.com/acme/app/9xYz" });
+
+            const link = screen.getByRole("link", {
+                name: "Abrir o check Vercel em vercel.com",
+            });
+            expect(link.getAttribute("href")).toBe(
+                "https://vercel.com/acme/app/9xYz"
+            );
+            expect(link.getAttribute("target")).toBe("_blank");
+            expect(link.getAttribute("rel")).toContain("noopener");
+            expect(link.getAttribute("title")).toBe("vercel.com");
+        });
+
+        it("links a commit status the same way", () => {
+            withCheck({
+                source: "status",
+                description: null,
+                url: "https://vercel.com/acme/app/9xYz",
+            });
+
+            expect(
+                screen.getByRole("link", {
+                    name: "Abrir o check Vercel em vercel.com",
+                })
+            ).toBeTruthy();
+        });
+
+        it.each([
+            ["null", { url: null }],
+            ["missing", {}],
+            ["http", { url: "http://vercel.com/a" }],
+            ["javascript", { url: "javascript:alert(1)" }],
+        ])(
+            "shows the name without a link when the link is %s",
+            (_name, extra) => {
+                withCheck(extra);
+
+                expect(screen.getByText("Vercel")).toBeTruthy();
+                expect(
+                    screen.queryByRole("link", { name: OPEN_CHECK_LINK })
+                ).toBeNull();
+            }
+        );
     });
 
     it("lists a status and a suite of the same name apart, with the unfinished status in progress", () => {
