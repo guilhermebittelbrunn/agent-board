@@ -57,6 +57,21 @@ describe("SpecMarkdown", () => {
         }
     });
 
+    it("draws a bold link whose text has escaped brackets without the backslashes", () => {
+        const { container } = draw(
+            "**[lint \\[node 22\\]](<https://github.com/acme/app/runs/7>)**, **[sem link]**"
+        );
+
+        const anchor = container.querySelector("strong a");
+        expect(anchor?.textContent).toBe("lint [node 22]");
+        expect(anchor?.getAttribute("href")).toBe(
+            "https://github.com/acme/app/runs/7"
+        );
+        expect(anchor?.getAttribute("target")).toBe("_blank");
+        expect(anchor?.getAttribute("rel")).toContain("noopener");
+        expect(container.querySelectorAll("a")).toHaveLength(1);
+    });
+
     it("points relative links at the file on GitHub, resolved from the spec folder", () => {
         draw(
             "[atalhos](keyboard-shortcuts.md) and [doc](../../docs/x.md#topo)"

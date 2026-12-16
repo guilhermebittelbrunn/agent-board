@@ -51,6 +51,8 @@ export type PullRequestCheck = {
     source?: PullRequestCheckSource;
     /** The commit status description; suites have none. */
     description?: string | null;
+    /** Absent: not resolved yet. `null`: no known link. Always `https` when set. */
+    url?: string | null;
 };
 
 /** The latest review of one person. */
@@ -137,6 +139,7 @@ export type PullRequestEvent =
           context: string;
           state: string;
           description: string | null;
+          url: string | null;
           headSha: string;
           at: string;
       }
@@ -150,6 +153,52 @@ const FAILURE_CONCLUSIONS = new Set([
     "action_required",
     "startup_failure",
 ]);
+
+export function isFailureConclusion(conclusion: string): boolean {
+    return FAILURE_CONCLUSIONS.has(conclusion);
+}
+
+const MAX_CHECK_URL_LENGTH = 2048;
+
+/** Status and check links come from any integration with repository access, so only plain `https` is kept. */
+export function checkLinkOf(value: unknown): string | null {
+    if (typeof value !== "string" || value.length > MAX_CHECK_URL_LENGTH) {
+        return null;
+    }
+    let url: URL;
+    try {
+        url = new URL(value);
+    } catch {
+        return null;
+    }
+    return url.protocol === "https:" &&
+        url.username === "" &&
+        url.password === ""
+        ? url.href
+        : null;
+}
+
+export function checkLinkHost(value: string | null | undefined): string | null {
+    const link = checkLinkOf(value);
+    return link === null ? null : new URL(link).host;
+}
+
+/** The link of the head check named `label` (by name or app, ignoring case), if one is resolved. */
+export function findCheckLink(
+    checks: PullRequestCheck[],
+    headSha: string | null,
+    label: string
+): string | null {
+    const wanted = label.trim().toLowerCase();
+    const match = checks.find(
+        (check) =>
+            check.headSha === headSha &&
+            typeof check.url === "string" &&
+            (check.name.trim().toLowerCase() === wanted ||
+                check.app.trim().toLowerCase() === wanted)
+    );
+    return match?.url ?? null;
+}
 
 function withReview(
     reviews: PullRequestReview[],
@@ -179,6 +228,7 @@ export function commitStatusCheck(status: {
     context: string;
     state: string;
     description: string | null;
+    url?: string | null;
     headSha: string;
     at: string;
 }): PullRequestCheck {
@@ -190,6 +240,7 @@ export function commitStatusCheck(status: {
         at: status.at,
         source: "status",
         description: status.description,
+        url: checkLinkOf(status.url),
     };
 }
 

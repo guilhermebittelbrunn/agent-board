@@ -6,6 +6,7 @@ import { GithubApiError } from "@/(shared)/lib/github/github-errors";
 import { createGithubFakeClient } from "@/(shared)/lib/github/github-fake-client";
 import { createGithubPermissionCache } from "@/(shared)/lib/github/github-permission-cache";
 import { SAMPLE_BOARD_CONFIGS } from "@/(shared)/lib/github/github-sample-repositories";
+import { listHeadChecks } from "@/(shared)/lib/pull-request/pull-request-head-checks";
 import { cardMapper } from "@/(shared)/mappers/card.mapper";
 import {
     createFakeBoardMemberRepository,
@@ -563,7 +564,7 @@ describe("GET /boards/[id]/cards pull request check budget", () => {
             body: "",
             draft: false,
         });
-        const suites = await client.listCheckSuites(repo, created.headSha);
+        const suites = await listHeadChecks(client, repo, created.headSha);
         return cardMapper.toDTO({
             id: `${BOARD_ID}__a`,
             boardId: BOARD_ID,
