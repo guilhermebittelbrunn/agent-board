@@ -58,7 +58,7 @@ export const notificationsTranslations = {
             },
             base_checks_failed: {
                 title: "CI da base falhou",
-                body: "O CI de {cardTitle} falhou na base depois do merge da PR #{prNumber} ({checkName}), no board {boardName}.",
+                body: "Depois do merge da PR #{prNumber} de {cardTitle}, o CI da base falhou ({checkName}), no board {boardName}.",
             },
             discovery_finished: {
                 title: "Descoberta concluída",
