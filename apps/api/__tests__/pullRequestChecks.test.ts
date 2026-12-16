@@ -28,6 +28,7 @@ vi.mock("@/(shared)/lib/github/github-client", () => ({
     getGithubClient: () => ({
         listCheckSuites: (...args: unknown[]) => listSuitesMock(...args),
         listCommitStatuses: (...args: unknown[]) => listStatusesMock(...args),
+        listCheckRuns: () => Promise.resolve([]),
     }),
 }));
 vi.mock("@/(shared)/lib/orchestrator/executor-choice", () => ({
