@@ -5,7 +5,7 @@ task: -
 spec: run-data-retention
 branch: feat/run-data-retention
 epic: -
-updated: 2026-12-16 00:53
+updated: 2026-12-16 01:02
 ---
 
 # Pipeline: Prints de cards fora do fluxo expiram sozinhos
@@ -13,7 +13,7 @@ updated: 2026-12-16 00:53
 | etapa   | status  | quando           | artefato        | resumo (1 linha) |
 |---------|---------|------------------|-----------------|------------------|
 | analyze | done    | 2026-12-16 00:53 | analyze/plan.md | `retention.imageDays` no `board.yml` (padrão 90, `0` desliga), cron diário `GET /cron/artifact-retention` que apaga os prints de cards em Concluído/Descartados há mais que o prazo (pelo `movedAt`), marca `artifact.expiredAt` e tira a capa; galeria e linha do tempo mostram "Print expirado" |
-| develop | pending | -                | -               | -                |
+| develop | done    | 2026-12-16 01:02 | develop/handoff.md | Contrato, SDK, rota `/cron/artifact-retention`, varredura, galeria e chip "Print expirado" e docs prontos; testes unitários passam, teste de emulador escrito e não executado (JDK 17) |
 | review  | pending | -                | -               | -                |
 | test    | pending | -                | -               | -                |
 | observe | pending | -                | -               | - (opcional)     |
