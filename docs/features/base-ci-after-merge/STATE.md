@@ -5,7 +5,7 @@ task: -
 spec: base-ci-after-merge
 branch: feat/base-ci-after-merge
 epic: -
-updated: 2026-12-16 00:17
+updated: 2026-12-16 00:24
 ---
 
 # Pipeline — Card concluído avisa quando o CI da base quebra depois do merge
@@ -14,7 +14,7 @@ updated: 2026-12-16 00:17
 |---------|---------|------------------|-----------------|------------------|
 | analyze | done    | 2026-12-16 00:02 | analyze/plan.md | O merge guarda `mergeCommitSha`; uma `check_suite` com falha na base, no mesmo sha e em até 24h, grava `baseCheckFailure`, escreve evento, mostra selo e notifica quem disparou a última etapa; o botão abre o diálogo de rascunho preenchido. Sem rota, índice ou `error.code` novo |
 | develop | done    | 2026-12-16 00:17 | develop/handoff.md | O merge guarda `mergeCommitSha`; `check_suite` com falha na base grava `baseCheckFailure`, evento, selo, notificação e botão que abre o rascunho preenchido; gates verdes |
-| review  | pending | -                | -               | -                |
+| review  | done    | 2026-12-16 00:24 | review/review.md | Sem bloqueante; JSDoc do parser e texto da notificação corrigidos; suite da base com PR de release aberta fica como decisão em aberto; gates estáticos verdes |
 | test    | pending | -                | -               | -                |
 | observe | pending | -                | -               | - (opcional)     |
 
