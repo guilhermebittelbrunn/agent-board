@@ -111,7 +111,7 @@ const client: GithubClient = {
     listCheckRuns: () => Promise.resolve([]),
     markReadyForReview: () => Promise.resolve(),
     updatePullRequestBranch: () => Promise.resolve(),
-    mergePullRequest: () => Promise.resolve(),
+    mergePullRequest: () => Promise.resolve({ sha: null }),
     getCollaboratorRole: (_repo, username) => {
         lookups += 1;
         return Promise.resolve(roles[username] ?? "none");

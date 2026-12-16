@@ -158,6 +158,14 @@ export function DiscoveryDetailClient({
                         <div className="flex justify-end">
                             <DetailModeSwitch
                                 boardsDictionary={boardsDictionary}
+                                reopen={{
+                                    target: { kind: "discovery", discoveryId },
+                                    href: routes.boards.discovery(
+                                        id,
+                                        discoveryId
+                                    ).url,
+                                    baseHref: routes.boards.discoveries(id).url,
+                                }}
                             />
                         </div>
                     </div>
