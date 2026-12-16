@@ -670,6 +670,12 @@ em paralelo, o que consome o limite de uso da assinatura do Claude mais rápido.
 trava por repositório faz o clone e o `git fetch` rodarem um runner por vez. Um runner revogado no board tem a
 credencial apagada da máquina no próximo `start`. A pasta antiga, com um único `config.json`, é convertida sozinha.
 
+Quando uma etapa de card para no limite de turnos, o runner não apaga o worktree: ele fica em `worktrees/<id>` e o runner
+grava uma marca em `kept/<id>.json` com o repositório e a hora. O board oferece "Continuar" por 72 horas, e a
+continuação roda nessa mesma pasta. Passado o prazo, o runner remove a pasta e a marca no começo do próximo trabalho e ao
+iniciar. "Rodar de novo" na mesma máquina também libera o worktree guardado. O worktree pode ocupar espaço de
+disco (dependências instaladas) até lá.
+
 Cada linha do terminal leva o id curto do runner, o mesmo que o board mostra ao lado do nome em "Minhas
 credenciais", e as linhas de uma etapa levam também o card e o id curto da run (`[spec-a · Xk2abc]`), para ler
 várias etapas ao mesmo tempo. A etapa em andamento aparece ferramenta a ferramenta: os subagentes vêm recuados, as negações de
