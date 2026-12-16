@@ -14,6 +14,7 @@ import {
     CARD_TABLE,
     type CardRecord,
     cardMapper,
+    coverAfterUpload,
 } from "../mappers/card.mapper";
 import {
     CARD_EVENT_TABLE,
@@ -303,7 +304,7 @@ class CardEventRepository extends BaseRepository<CardEventDTO> {
     }
 
     /**
-     * Writes a picture event and makes it the card's cover. The run must still be the
+     * Writes a picture event and makes it the card's cover when the card has none yet. The run must still be the
      * card's, and the count of pictures it uploaded is checked and raised in the same
      * transaction, so two uploads at once cannot both pass the limit.
      */
@@ -337,8 +338,12 @@ class CardEventRepository extends BaseRepository<CardEventDTO> {
                 return "AGENT_ARTIFACT_LIMIT_REACHED" as const;
             }
             transaction.set(ref, document);
+            const cover = coverAfterUpload(current?.coverImage, {
+                eventId,
+                ...image,
+            });
             transaction.update(cardRef, {
-                coverImage: { eventId, ...image },
+                ...(cover ? { coverImage: cover } : {}),
                 artifactUploads: { runId: write.runId, count: count + 1 },
                 updatedAt: at,
             });

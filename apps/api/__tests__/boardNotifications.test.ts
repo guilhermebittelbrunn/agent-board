@@ -52,6 +52,7 @@ vi.mock("@/(shared)/lib/push-notifications", () => ({
 
 const {
     emitBoardNotifications,
+    notifyBaseChecksFailed,
     notifyBoardQuietly,
     notifyCycleFinished,
     notifyDiscoveryFinished,
@@ -605,6 +606,45 @@ describe("notifyStageResult", () => {
             })
         ).resolves.toBeUndefined();
         expect(listMembersMock).not.toHaveBeenCalled();
+    });
+});
+
+describe("notifyBaseChecksFailed", () => {
+    const FAILED_CARD = {
+        ...CARD,
+        lane: "done",
+        pullRequest: {
+            number: 12,
+            mergeCommitSha: "m1",
+            dispatchAs: { userId: "u1", login: "octo" },
+            baseCheckFailure: { name: "GitHub Actions" },
+        },
+    } as never;
+
+    it("avisa só quem disparou a última etapa, com a chave do commit de merge", async () => {
+        findRunMock.mockResolvedValue({
+            id: "r1",
+            triggeredBy: { userId: "u2", login: "dev" },
+        });
+
+        await notifyBaseChecksFailed(BOARD, FAILED_CARD);
+
+        expect(recipientsOf()).toEqual(["u2"]);
+        expect(emitOnceMock.mock.calls[0]?.[0]).toMatchObject({
+            type: "base_checks_failed",
+            params: { prNumber: 12, checkName: "GitHub Actions" },
+        });
+        expect(emitOnceMock.mock.calls[0]?.[1]).toBe(
+            "base_checks_failed_b1__login_m1_u2"
+        );
+    });
+
+    it("cai para quem abriu a PR quando a última run não existe mais", async () => {
+        findRunMock.mockResolvedValue(null);
+
+        await notifyBaseChecksFailed(BOARD, FAILED_CARD);
+
+        expect(recipientsOf()).toEqual(["u1"]);
     });
 });
 

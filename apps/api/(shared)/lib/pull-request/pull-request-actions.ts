@@ -125,7 +125,7 @@ async function merge(context: ActionContext): Promise<CardRecord> {
         return card;
     }
     const method = stage.pullRequest?.mergeMethod ?? "merge";
-    await client.mergePullRequest(repo, pullRequest.number, {
+    const merged = await client.mergePullRequest(repo, pullRequest.number, {
         sha: pullRequest.headSha,
         method,
     });
@@ -144,6 +144,8 @@ async function merge(context: ActionContext): Promise<CardRecord> {
                     state: "merged",
                     closedAt: now.toISOString(),
                     closedByLogin: by.login,
+                    mergeCommitSha:
+                        merged.sha ?? stored.pullRequest.mergeCommitSha ?? null,
                 },
                 pullRequestSyncedAt: now,
             };
