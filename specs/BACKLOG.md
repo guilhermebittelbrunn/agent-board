@@ -100,12 +100,13 @@ saíram nesta rodada (3, 22, 24 e 25) estão em "Tarefas diretas entregues" no `
 
 ## Entregues
 
-62 specs arquivadas em `docs/features/<slug>/spec.md`. O board lê esta tabela para saber que uma dependência
+63 specs arquivadas em `docs/features/<slug>/spec.md`. O board lê esta tabela para saber que uma dependência
 foi entregue, então toda spec arquivada precisa de uma linha com link. Detalhes da conferência no
 [`AUDIT.md`](reference/AUDIT.md).
 
 | spec | arquivada em | onde |
 |------|--------------|------|
+| `ask-reply-from-notification` | 2026-12-16 | [`docs/features/ask-reply-from-notification/spec.md`](../docs/features/ask-reply-from-notification/spec.md) (branch `feat/ask-reply-from-notification`; PR ainda não aberta) |
 | `infra-pending-checklist` | 2026-12-11 | [`docs/features/infra-pending-checklist/spec.md`](../docs/features/infra-pending-checklist/spec.md) (branch `feat/infra-pending-checklist`; PR ainda não aberta) |
 | `card-branch-changes` | 2026-12-11 | [`docs/features/card-branch-changes/spec.md`](../docs/features/card-branch-changes/spec.md) (branch `feat/card-branch-changes`) |
 | `dispatch-model-override` | 2026-12-11 | [`docs/features/dispatch-model-override/spec.md`](../docs/features/dispatch-model-override/spec.md) (branch `feat/dispatch-model-override`) |
@@ -174,5 +175,5 @@ foi entregue, então toda spec arquivada precisa de uma linha com link. Detalhes
 
 ## Contadores
 
-`approved` 0 · `proposed` 0 · `in-progress` 0 · `deferred` 0 · `rejected` 1 · `superseded` 2 · entregues 65 (60 da auditoria de 2026-12-09 + cycle-schedule + stage-result-badge + card-branch-changes + dispatch-model-override + infra-pending-checklist), contados no
+`approved` 0 · `proposed` 0 · `in-progress` 0 · `deferred` 0 · `rejected` 1 · `superseded` 2 · entregues 66 (60 da auditoria de 2026-12-09 + cycle-schedule + stage-result-badge + card-branch-changes + dispatch-model-override + infra-pending-checklist + ask-reply-from-notification), contados no
 disco em 2026-12-10. Última auditoria: 2026-12-09 ([`AUDIT.md`](reference/AUDIT.md)).

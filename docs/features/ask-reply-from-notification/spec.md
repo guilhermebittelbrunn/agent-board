@@ -1,7 +1,7 @@
 ---
 id: ask-reply-from-notification
 title: Aceitar a recomendação do agente direto da notificação
-status: in-progress
+status: done
 value: médio
 effort: M
 audience: time
@@ -18,8 +18,8 @@ updated: 2026-12-16
 > **Resumo**
 > - **O quê:** a notificação de "etapa parou com pergunta" mostra "Aceitar recomendação" quando há uma pergunta só e ela tem opção recomendada; o botão responde e o board redispara a etapa.
 > - **Por quê:** boa parte das perguntas é respondida com a recomendação; abrir o board no celular, achar o card e clicar a opção é o que segura o fluxo enquanto a pessoa está fora do computador.
-> - **Status:** `in-progress` · valor médio · esforço M · time
-> - **Próximo passo:** `/develop`
+> - **Status:** `done` · valor médio · esforço M · time
+> - **Próximo passo:** entregue na branch `feat/ask-reply-from-notification`
 
 ## Problema
 
