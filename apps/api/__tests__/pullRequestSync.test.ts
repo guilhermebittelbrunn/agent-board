@@ -484,6 +484,24 @@ describe("card without a stored pull request", () => {
         expect(card.pullRequestError).toBeNull();
     });
 
+    it("keeps the merge commit of a branch pull request that was already merged", async () => {
+        const id = seed("search-cards", null, withError);
+        const merged = remote({
+            state: "merged",
+            closedAt: AT,
+            closedByLogin: "octocat",
+            mergeCommitSha: "merge-sha-1",
+        });
+        github.findLatestPullRequest.mockResolvedValue(merged);
+        github.getPullRequest.mockResolvedValue(merged);
+
+        await reconcilePullRequests(board, null, NOW);
+
+        expect((await read(id)).pullRequest?.mergeCommitSha).toBe(
+            "merge-sha-1"
+        );
+    });
+
     it("adopts an open pull request, clears the error and says so", async () => {
         const id = seed("search-cards", null, withError);
         github.findLatestPullRequest.mockResolvedValue(remote());

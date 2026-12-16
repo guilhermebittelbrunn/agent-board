@@ -80,6 +80,7 @@ const BOARD_ID = "agent-board-demo--sample-app";
 const NOW = new Date("2026-11-27T10:00:00.000Z");
 const AT = NOW.toISOString();
 const PR_NUMBER = 12;
+const RELEASE_PR_NUMBER = 99;
 const OTHER_PR_NUMBER = 13;
 const HOUR_MS = 3_600_000;
 const OVER_A_DAY = 25;
@@ -600,6 +601,34 @@ describe("handlePullRequestWebhook", () => {
             ).toEqual({ ok: true, handled: false });
 
             expect(listSpy).not.toHaveBeenCalled();
+        });
+
+        it("does not reach the merged card when an open pull request lists the suite", async () => {
+            const id = seedMerged();
+
+            expect(
+                await handle(
+                    "check_suite",
+                    checkSuitePayload("failure", [RELEASE_PR_NUMBER], "main")
+                )
+            ).toEqual({ ok: true, handled: false });
+
+            expect(
+                (await cards.repository.findById(id))?.pullRequest
+                    ?.baseCheckFailure
+            ).toBeNull();
+            expect(appendMock).not.toHaveBeenCalled();
+            expect(notifyBaseMock).not.toHaveBeenCalled();
+        });
+
+        it("ignores a suite that names no branch", async () => {
+            seedMerged();
+
+            expect(
+                await handle("check_suite", checkSuitePayload("failure", []))
+            ).toEqual({ ok: true, handled: false });
+
+            expect(notifyBaseMock).not.toHaveBeenCalled();
         });
 
         it("ignores a suite on another commit and a merge older than a day", async () => {
