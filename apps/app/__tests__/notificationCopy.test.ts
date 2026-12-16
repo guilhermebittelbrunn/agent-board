@@ -24,6 +24,7 @@ const FULL_PARAMS = {
     attempt: 2,
     maxAttempts: 3,
     prNumber: 42,
+    checkName: "GitHub Actions",
     discoveryId: "d1",
     proposals: 5,
     cycleId: "c1",
