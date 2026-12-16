@@ -5,7 +5,7 @@ task: -
 spec: delivery-notes
 branch: feat/delivery-notes
 epic: -
-updated: 2026-12-16 11:10
+updated: 2026-12-16 11:32
 ---
 
 # Pipeline: notas da entrega na página Números
@@ -16,7 +16,7 @@ updated: 2026-12-16 11:10
 | develop | done    | 2026-12-16 10:20 | develop/handoff.md | Contrato, API e app implementados; `deliveries` nas métricas e seção "Entregas do período" com cópia em markdown; typecheck, `pnpm check` e testes passando |
 | review  | done    | 2026-12-16 10:23 | review/review.md | Sem bloqueante; aviso `⚠` quebrado em várias linhas deixava de ser removido da observação e foi corrigido no contrato; gates estáticos passando; sem índice novo |
 | test    | done    | 2026-12-16 11:10 | test/report.md  | 809 testes do contrato, 2447 da API e 1872 do app passando, `pnpm test` da raiz 14 de 14; passada no emulador confirmou ordem, observação, aviso quebrado, cópia, vazio, leitor, não-membro (404), claro, escuro e 390 px; 3 achados visuais médios e baixos |
-| observe | pending | -                | -               | - (opcional)     |
+| observe | done    | 2026-12-16 11:32 | observacao.md   | Observação de negócio da entrega: página Números lista os cards concluídos e copia como markdown; sem aviso de deploy |
 
 ## Notas
 - Análise feita dentro de um ciclo, sem perguntas: as decisões de produto (D3 a D9 do plano) seguem a spec ou o menor impacto e aparecem em "Para revisar" no board.
