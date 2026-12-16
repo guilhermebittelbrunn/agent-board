@@ -1,0 +1,23 @@
+---
+slug: delivery-notes
+title: Notas da entrega na página Números
+task: -
+spec: delivery-notes
+branch: feat/delivery-notes
+epic: -
+updated: 2026-12-16 10:00
+---
+
+# Pipeline: notas da entrega na página Números
+
+| etapa   | status  | quando           | artefato        | resumo (1 linha) |
+|---------|---------|------------------|-----------------|------------------|
+| analyze | done    | 2026-12-16 10:00 | analyze/plan.md | `GET /boards/:id/metrics` devolve `deliveries` (título, slug, PR, data do merge, observação) com teto de 50 e aviso; a observação é o `update` de agente mais recente na etapa de PR fora dos runs `pr_comment`/`pr_conflict`/`pr_checks`, lida sem gravar nada; seção "Entregas do período" com cópia em markdown e toast |
+| develop | pending | -                | -               | -                |
+| review  | pending | -                | -               | -                |
+| test    | pending | -                | -               | -                |
+| observe | pending | -                | -               | - (opcional)     |
+
+## Notas
+- Análise feita dentro de um ciclo, sem perguntas: as decisões de produto (D3 a D9 do plano) seguem a spec ou o menor impacto e aparecem em "Para revisar" no board.
+- Sem índice, variável de ambiente ou regra nova a publicar.
