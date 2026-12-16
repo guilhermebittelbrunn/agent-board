@@ -441,14 +441,14 @@ describe("runJob keeping the worktree of a turn limit", () => {
         execFileSync(process.execPath, [FIXTURE, repos]);
         const home = path.join(root, "home");
         process.env.AGENT_BOARD_RUNNER_TOKEN = RUNNER_TOKEN;
-        const context = (): JobContext => ({
+        const context = (keepWorktrees = false): JobContext => ({
             apiUrl,
             runner: { name: "qa-runner", id: "rnQa01xyz" },
             home,
             repoBase: `file://${repos}`,
             agent: { command: process.execPath, args: [STUB] },
             permissions: { mode: "acceptEdits", allow: [] },
-            keepWorktrees: false,
+            keepWorktrees,
             api: createRunnerApi(apiUrl, RUNNER_TOKEN),
             log: () => null,
             signal: new AbortController().signal,
@@ -457,10 +457,13 @@ describe("runJob keeping the worktree of a turn limit", () => {
                 path: "/usr/bin/gitleaks",
             }),
         });
-        const hitTurnLimit = async () => {
+        const hitTurnLimit = async (keepWorktrees = false) => {
             process.env.STUB_TURNS = "5";
             process.env.STUB_HANG = "1";
-            const result = await runJob(jobFixture({ maxTurns: 2 }), context());
+            const result = await runJob(
+                jobFixture({ maxTurns: 2 }),
+                context(keepWorktrees)
+            );
             Reflect.deleteProperty(process.env, "STUB_TURNS");
             Reflect.deleteProperty(process.env, "STUB_HANG");
             completed = false;
@@ -513,6 +516,57 @@ describe("runJob keeping the worktree of a turn limit", () => {
         expect(await readdir(path.join(home, "kept"))).toEqual([]);
         const finish = calls.find((call) => call.path.endsWith("/finish"));
         expect(finish?.body.worktreeKept).toBeUndefined();
+    });
+
+    it("keeps the folder after a continuation that ends well when the runner keeps all worktrees, and drops the mark", async () => {
+        const { home, context, hitTurnLimit } = await setup();
+        await hitTurnLimit(true);
+        const sessionId = String(
+            calls.find((call) => call.path.endsWith("/finish"))?.body.sessionId
+        );
+        calls.length = 0;
+
+        const result = await runJob(
+            jobFixture({
+                runId: "run2",
+                runToken: `kbr_run2_${SECRET}`,
+                resume: { sessionId, worktreeId: "run1" },
+            }),
+            context(true)
+        );
+
+        expect(result.exit).toBe("exited");
+        expect(existsSync(path.join(home, "worktrees", "run1"))).toBe(true);
+        expect(await readdir(path.join(home, "kept"))).toEqual([]);
+        const finish = calls.find((call) => call.path.endsWith("/finish"));
+        expect(finish?.body.worktreeKept).toBeUndefined();
+    });
+
+    it("marks the same folder again when the continuation hits the turn limit too", async () => {
+        const { home, context, hitTurnLimit } = await setup();
+        await hitTurnLimit(true);
+        const sessionId = String(
+            calls.find((call) => call.path.endsWith("/finish"))?.body.sessionId
+        );
+        calls.length = 0;
+
+        process.env.STUB_TURNS = "5";
+        process.env.STUB_HANG = "1";
+        const result = await runJob(
+            jobFixture({
+                runId: "run2",
+                runToken: `kbr_run2_${SECRET}`,
+                maxTurns: 2,
+                resume: { sessionId, worktreeId: "run1" },
+            }),
+            context(true)
+        );
+
+        expect(result.exit).toBe("turn_limit");
+        expect(await readdir(path.join(home, "kept"))).toEqual(["run1.json"]);
+        expect(existsSync(path.join(home, "worktrees", "run1"))).toBe(true);
+        const finish = calls.find((call) => call.path.endsWith("/finish"));
+        expect(finish?.body.worktreeKept).toBe(true);
     });
 
     it("closes the stage as failed when the kept folder is gone", async () => {
