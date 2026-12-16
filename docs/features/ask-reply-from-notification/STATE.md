@@ -5,7 +5,7 @@ task: -
 spec: ask-reply-from-notification
 branch: feat/ask-reply-from-notification
 epic: -
-updated: 2026-12-16 08:59
+updated: 2026-12-16 09:25
 ---
 
 # Pipeline: aceitar a recomendação do agente direto da notificação
@@ -13,7 +13,7 @@ updated: 2026-12-16 08:59
 | etapa   | status  | quando           | artefato        | resumo (1 linha) |
 |---------|---------|------------------|-----------------|------------------|
 | analyze | done    | 2026-12-16 08:59 | analyze/plan.md | Regra `canReplyFromNotification`/`recommendedReplyOf` no contrato; token `kbp_` de uso único (coleção `pushReplyToken`, hash, 24 h, consumo transacional); `POST /push-replies` com `resolveBoardAccess("answer")` e o helper `answerCardQuestions` extraído da rota `answers`; `sw.js` com `actions` chamando `/api/push-replies` do próprio app, que repassa pelo SDK |
-| develop | pending | -                | -               | -                |
+| develop | done    | 2026-12-16 09:25 | develop/handoff.md | Contrato, SDK, helper `answerCardQuestions`, token `kbp_` com `POST /push-replies`, `reply` no push, route handler e `sw.js`, i18n e TTL; typecheck, `pnpm check` e Vitest verdes; teste de emulador escrito e não rodado (JDK 17) |
 | review  | pending | -                | -               | -                |
 | test    | pending | -                | -               | -                |
 | observe | pending | -                | -               | - (opcional)     |
