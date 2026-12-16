@@ -224,6 +224,7 @@ function parseStatus(
             context: status.context,
             state: status.state,
             description: status.description ?? null,
+            url: status.target_url ?? null,
             headSha: status.sha,
             at,
         },

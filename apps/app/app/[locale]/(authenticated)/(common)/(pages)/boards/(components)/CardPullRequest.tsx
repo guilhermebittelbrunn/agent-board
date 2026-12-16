@@ -22,6 +22,7 @@ import { cn } from "@repo/design-system/lib/utils";
 import { getDictionary } from "@repo/internationalization/client";
 import {
     canTriggerStages,
+    checkLinkHost,
     findPullRequestStage,
     headChecks,
     isDiscarding,
@@ -36,6 +37,7 @@ import type {
     CardDTO,
     CardPullRequestDTO,
 } from "@repo/sdk/src/types";
+import { ExternalLinkIcon } from "lucide-react";
 import { useState } from "react";
 import { useFormatDisplayDateTime } from "@/shared/lib/formatDisplayDateTime";
 import { useBoardCardCrud } from "../(hooks)/useBoardCardCrud";
@@ -103,6 +105,36 @@ function conclusionText(conclusion: string, copy: PullRequestCopy): string {
     return (
         known[conclusion] ??
         fillMessage(copy.checks.conclusion.other, { conclusion })
+    );
+}
+
+function CheckName({
+    check,
+    openLabel,
+}: {
+    check: CardPullRequestDTO["checks"][number];
+    openLabel: string;
+}) {
+    const link = check.url ?? null;
+    const host = checkLinkHost(link);
+    if (link === null || host === null) {
+        return <span className="min-w-0 flex-1 truncate">{check.name}</span>;
+    }
+    return (
+        <a
+            aria-label={fillMessage(openLabel, { name: check.name, host })}
+            className="flex min-w-0 flex-1 items-center gap-1 rounded-xs underline-offset-2 hover:text-signal hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            href={link}
+            rel="noreferrer noopener"
+            target="_blank"
+            title={host}
+        >
+            <span className="truncate">{check.name}</span>
+            <ExternalLinkIcon
+                aria-hidden
+                className="size-3 shrink-0 text-muted-foreground"
+            />
+        </a>
     );
 }
 
@@ -295,9 +327,10 @@ function PullRequestDetails({
                                             "bg-muted-foreground/60"
                                     )}
                                 />
-                                <span className="min-w-0 flex-1 truncate">
-                                    {check.name}
-                                </span>
+                                <CheckName
+                                    check={check}
+                                    openLabel={copy.checks.open}
+                                />
                                 <span className="shrink-0 text-muted-foreground text-xs">
                                     {conclusionText(check.conclusion, copy)}
                                 </span>
