@@ -5,6 +5,7 @@ import {
     MAX_PULL_REQUEST_SYNCS_PER_READ,
     PULL_REQUEST_SYNC_INTERVAL_MS,
     PULL_REQUEST_SYNC_NOW_FLOOR_MS,
+    type PullRequestCheck,
     type PullRequestSnapshot,
     pullRequestSnapshotChanged,
     type RunPerson,
@@ -66,7 +67,8 @@ const repositoryOf = (board: Board): GithubRepositoryRef => ({
 async function readSnapshot(
     client: GithubClient,
     repo: GithubRepositoryRef,
-    remote: GithubPullRequest
+    remote: GithubPullRequest,
+    stored: PullRequestCheck[]
 ): Promise<PullRequestSnapshot> {
     const open = remote.state === "open";
     const behindBy =
@@ -74,7 +76,7 @@ async function readSnapshot(
             ? await client.compareBehindBy(repo, remote.baseRef, remote.headSha)
             : null;
     const checks = open
-        ? await listHeadChecks(client, repo, remote.headSha)
+        ? await listHeadChecks(client, repo, remote.headSha, stored)
         : null;
     return {
         state: remote.state,
@@ -139,7 +141,12 @@ async function syncStoredPullRequest(
     const { board, card, client, pullRequest, force, now } = input;
     const repo = repositoryOf(board);
     const remote = await client.getPullRequest(repo, pullRequest.number);
-    const snapshot = await readSnapshot(client, repo, remote);
+    const snapshot = await readSnapshot(
+        client,
+        repo,
+        remote,
+        pullRequest.checks
+    );
     const changed = pullRequestSnapshotChanged(
         pullRequest,
         applyPullRequestSnapshot(pullRequest, snapshot)
@@ -234,7 +241,7 @@ async function syncUnopenedPullRequest(
     if (person === null) {
         return card;
     }
-    const snapshot = await readSnapshot(client, repo, remote);
+    const snapshot = await readSnapshot(client, repo, remote, []);
     const pullRequest = adoptedPullRequest(remote, snapshot, person, now);
     const stored = await cardRepository.updatePullRequest(card.id, (current) =>
         current.pullRequest === null
