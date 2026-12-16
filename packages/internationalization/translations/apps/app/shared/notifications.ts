@@ -56,6 +56,10 @@ export const notificationsTranslations = {
                 title: "PR mergeada",
                 body: "A PR #{prNumber} de {cardTitle} foi mergeada, no board {boardName}.",
             },
+            base_checks_failed: {
+                title: "CI da base falhou",
+                body: "Depois do merge da PR #{prNumber} de {cardTitle}, o CI da base falhou ({checkName}), no board {boardName}.",
+            },
             discovery_finished: {
                 title: "Descoberta concluída",
                 body: "A descoberta do board {boardName} trouxe {proposals} propostas.",

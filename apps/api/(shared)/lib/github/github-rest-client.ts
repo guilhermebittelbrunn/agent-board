@@ -95,7 +95,10 @@ const pullRequestSchema = z.object({
     closed_at: z.string().nullish(),
     mergeable: z.boolean().nullish(),
     mergeable_state: z.string().nullish(),
+    merge_commit_sha: z.string().nullish(),
 });
+
+const mergeResponseSchema = z.object({ sha: z.string().nullish() });
 
 const compareSchema = z.object({ behind_by: z.number().int() });
 
@@ -190,6 +193,8 @@ const toPullRequest = (
     closedByLogin: body.merged_by?.login ?? null,
     mergeable: body.mergeable ?? null,
     mergeableState: body.mergeable_state ?? null,
+    mergeCommitSha:
+        stateOf(body) === "merged" ? (body.merge_commit_sha ?? null) : null,
 });
 
 const toChangedFile = (
@@ -746,6 +751,10 @@ export function createGithubRestClient(
             if (!response.ok) {
                 throw classifyWrite(response);
             }
+            const merged = mergeResponseSchema.safeParse(
+                await response.json().catch(() => null)
+            );
+            return { sha: merged.success ? (merged.data.sha ?? null) : null };
         },
     };
 }

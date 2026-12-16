@@ -1,6 +1,7 @@
 import {
     type ArtifactImageType,
     type AttachmentType,
+    type BaseCheckFailure,
     CARD_BLOCKER_REASONS,
     CARD_LANES,
     CARD_RUN_PHASES,
@@ -488,6 +489,21 @@ function toChecksFields(
     };
 }
 
+function toBaseCheckFailure(value: unknown): BaseCheckFailure | null {
+    const failure = asRecord(value);
+    const url = textOrNull(failure.url);
+    if (url === null) {
+        return null;
+    }
+    return {
+        app: String(failure.app ?? ""),
+        name: String(failure.name ?? ""),
+        conclusion: String(failure.conclusion ?? ""),
+        url,
+        at: normalizeFirestoreInstant(failure.at),
+    };
+}
+
 function toPullRequest(value: unknown): CardPullRequest | null {
     const pr = asRecord(value);
     if (typeof pr.number !== "number" || !Number.isInteger(pr.number)) {
@@ -534,6 +550,8 @@ function toPullRequest(value: unknown): CardPullRequest | null {
         conflictAttemptSha: textOrNull(pr.conflictAttemptSha),
         conflictRunsAt: instantList(pr.conflictRunsAt),
         ...toChecksFields(pr),
+        mergeCommitSha: textOrNull(pr.mergeCommitSha),
+        baseCheckFailure: toBaseCheckFailure(pr.baseCheckFailure),
     };
 }
 
@@ -567,6 +585,13 @@ export function pullRequestDocument(
         checksAttempts: pullRequest.checksAttempts ?? 0,
         checksRunsAt: (pullRequest.checksRunsAt ?? []).map(toDate),
         checksEscalatedSha: pullRequest.checksEscalatedSha ?? null,
+        mergeCommitSha: pullRequest.mergeCommitSha ?? null,
+        baseCheckFailure: pullRequest.baseCheckFailure
+            ? {
+                  ...pullRequest.baseCheckFailure,
+                  at: toDate(pullRequest.baseCheckFailure.at),
+              }
+            : null,
     };
 }
 
@@ -581,6 +606,13 @@ function toCoverImage(value: unknown): CardCoverImageRecord | null {
         contentType: cover.contentType,
         label: textOrNull(cover.label),
     };
+}
+
+export function coverAfterUpload(
+    stored: unknown,
+    uploaded: CardCoverImageRecord
+): CardCoverImageRecord | null {
+    return toCoverImage(stored) === null ? uploaded : null;
 }
 
 function toArtifactUploads(value: unknown): CardArtifactUploads | null {

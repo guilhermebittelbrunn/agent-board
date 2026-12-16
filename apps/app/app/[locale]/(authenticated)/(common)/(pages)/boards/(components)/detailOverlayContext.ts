@@ -11,6 +11,11 @@ export type DetailOverlayContextValue = {
     overlay: DetailOverlayState | null;
     open: (target: DetailTarget, href: string) => void;
     close: () => void;
+    openOverPage: (
+        target: DetailTarget,
+        href: string,
+        baseHref: string
+    ) => void;
 };
 
 export const DetailOverlayContext =
@@ -18,8 +23,11 @@ export const DetailOverlayContext =
 
 const QUERY_OR_HASH = /[?#]/;
 
+export const pathOfHref = (href: string): string =>
+    href.split(QUERY_OR_HASH)[0];
+
 export function isSameDetailPath(href: string, pathname: string): boolean {
-    return href.split(QUERY_OR_HASH)[0] === pathname;
+    return pathOfHref(href) === pathname;
 }
 
 export function detailTargetOf(

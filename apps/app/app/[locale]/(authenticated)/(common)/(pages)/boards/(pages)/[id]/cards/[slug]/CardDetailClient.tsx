@@ -40,6 +40,7 @@ import {
 } from "../../../../(components)/boardConfigIssueMessage";
 import { CardActivityPanel } from "../../../../(components)/CardActivityPanel";
 import { CardBranchChanges } from "../../../../(components)/CardBranchChanges";
+import { CardColumnNav } from "../../../../(components)/CardColumnNav";
 import { CardContentTabs } from "../../../../(components)/CardContentTabs";
 import { CardDiscardBanner } from "../../../../(components)/CardDiscardBanner";
 import { CardNextStep } from "../../../../(components)/CardNextStep";
@@ -699,8 +700,19 @@ export function CardDetailClient({ embedded }: CardDetailClientProps = {}) {
                                     boardsDictionary,
                                     onCommand
                                 )}
+                                <CardColumnNav
+                                    boardId={id}
+                                    boardsDictionary={boardsDictionary}
+                                    embedded={false}
+                                    slug={slug}
+                                />
                                 <DetailModeSwitch
                                     boardsDictionary={boardsDictionary}
+                                    reopen={{
+                                        target: { kind: "card", slug },
+                                        href: routes.boards.card(id, slug).url,
+                                        baseHref: routes.boards.detail(id).url,
+                                    }}
                                 />
                             </>
                         }
