@@ -1204,6 +1204,7 @@ export const commonBoardsPageTranslations = {
                     title: "Checks",
                     empty: "Nenhum check concluído ainda",
                     none: "Sem checks",
+                    open: "Abrir o check {name} em {host}",
                     summary: {
                         pending: "Checks pendentes",
                         success: "Checks passando",
