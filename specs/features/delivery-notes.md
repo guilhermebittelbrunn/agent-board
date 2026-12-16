@@ -1,7 +1,7 @@
 ---
 id: delivery-notes
 title: "Notas da entrega: o que o board entregou no período, pronto para copiar"
-status: proposed
+status: in-progress
 value: médio
 effort: P
 audience: time
@@ -9,8 +9,8 @@ phase: 3
 area: [packages/kanban-contract, apps/api, apps/app]
 depends_on: []
 contends_on: [packages/kanban-contract/src/flowMetrics.ts]
-feature: null
-updated: 2026-12-15
+feature: delivery-notes
+updated: 2026-12-16
 ---
 
 # Notas da entrega: o que o board entregou no período, pronto para copiar
@@ -18,8 +18,8 @@ updated: 2026-12-15
 > **Resumo**
 > - **O quê:** a página de Métricas ganha a lista dos cards concluídos no período (título, PR, data do merge e a observação de negócio, quando houver) e um botão "Copiar como markdown".
 > - **Por quê:** o board sabe o que foi entregue, mas para contar isso a alguém a pessoa abre card por card ou monta a lista à mão a partir das PRs.
-> - **Status:** `proposed` · valor médio · esforço P · time
-> - **Próximo passo:** aguardando triagem
+> - **Status:** `in-progress` · valor médio · esforço P · time
+> - **Próximo passo:** `/develop` (plano em `docs/features/delivery-notes/analyze/plan.md`)
 
 ## Problema
 
