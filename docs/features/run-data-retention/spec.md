@@ -1,7 +1,7 @@
 ---
 id: run-data-retention
 title: Prints de cards fora do fluxo expiram sozinhos
-status: in-progress
+status: done
 value: médio
 effort: M
 audience: confianca
@@ -18,8 +18,8 @@ updated: 2026-12-16
 > **Resumo**
 > - **O quê:** os prints que o `/test` sobe para o Storage são apagados depois de um prazo contado a partir da saída do card do fluxo (concluído ou descartado). O padrão é 90 dias, configurável no `board.yml`.
 > - **Por quê:** os prints se acumulam a cada etapa visual, podem mostrar dado de tela e caminho de máquina, e ninguém os abre depois do merge. O log de sessão já expira; os prints não.
-> - **Status:** `in-progress` · valor médio · esforço M · confianca
-> - **Próximo passo:** `/develop`
+> - **Status:** `done` · valor médio · esforço M · confianca
+> - **Próximo passo:** entregue; arquivada na branch `feat/run-data-retention`
 
 ## Problema
 
