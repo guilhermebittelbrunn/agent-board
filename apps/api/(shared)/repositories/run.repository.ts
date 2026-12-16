@@ -8,6 +8,7 @@ import {
     type CycleItemResult,
     inheritedModelOverride,
     isBacklogAuditLive,
+    RUN_TRIGGERS,
     type RunPerson,
     type RunTrigger,
     retryBackoffMs,
@@ -371,6 +372,28 @@ class RunRepository extends BaseRepository<RunRecord> {
         return snapshot.docs.map((docSnap) =>
             this.toDTO(docSnap.id, docSnap.data() as Record<string, unknown>)
         );
+    }
+
+    /** The trigger of each run behind these ids; runs that are gone or have no known trigger are left out. */
+    async findTriggers(
+        ids: readonly string[]
+    ): Promise<Map<string, RunTrigger>> {
+        const usable = [...new Set(ids)].filter((id) => isUsableDocumentId(id));
+        const triggers = new Map<string, RunTrigger>();
+        if (usable.length === 0) {
+            return triggers;
+        }
+        const snapshots = await this.db.getAll(
+            ...usable.map((id) => this.db.collection(this.table).doc(id))
+        );
+        for (const snapshot of snapshots) {
+            const raw = snapshot.data()?.trigger;
+            const trigger = RUN_TRIGGERS.find((known) => known === raw);
+            if (trigger) {
+                triggers.set(snapshot.id, trigger);
+            }
+        }
+        return triggers;
     }
 
     /**
