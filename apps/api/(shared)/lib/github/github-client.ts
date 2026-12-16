@@ -54,6 +54,7 @@ export type GithubPullRequest = {
 
 /** The latest check suite of one GitHub App on a commit. */
 export type GithubCheckSuite = {
+    id: number;
     app: string;
     name: string;
     conclusion: string;
@@ -65,8 +66,16 @@ export type GithubCommitStatus = {
     context: string;
     state: string;
     description: string | null;
+    url: string | null;
     headSha: string;
     at: string;
+};
+
+export type GithubCheckRun = {
+    id: number;
+    suiteId: number | null;
+    conclusion: string | null;
+    url: string | null;
 };
 
 export type GithubPullRequestInput = {
@@ -161,6 +170,10 @@ export type GithubClient = {
         repo: GithubRepositoryRef,
         sha: string
     ): Promise<GithubCommitStatus[]>;
+    listCheckRuns(
+        repo: GithubRepositoryRef,
+        sha: string
+    ): Promise<GithubCheckRun[]>;
     markReadyForReview(
         repo: GithubRepositoryRef,
         nodeId: string

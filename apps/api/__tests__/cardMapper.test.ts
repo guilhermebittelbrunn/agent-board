@@ -524,6 +524,45 @@ describe("cardMapper pull request", () => {
         });
     });
 
+    it("keeps an https check link, keeps null and drops anything else", () => {
+        const at = Timestamp.fromDate(new Date(AT));
+        const check = (url: unknown) => ({
+            app: "ci",
+            name: "ci",
+            conclusion: "success",
+            headSha: "sha-1",
+            at,
+            ...(url === undefined ? {} : { url }),
+        });
+        const card = cardMapper.toDTO({
+            id: "b__x",
+            boardId: "b",
+            slug: "x",
+            pullRequest: {
+                ...stored,
+                checks: [
+                    check("https://github.com/acme/app/runs/1"),
+                    check("http://github.com/acme/app/runs/1"),
+                    check("javascript:alert(1)"),
+                    check(null),
+                    check(undefined),
+                    check(true),
+                ],
+            },
+        });
+
+        const urls = card.pullRequest?.checks.map((item) => item.url);
+        expect(urls).toEqual([
+            "https://github.com/acme/app/runs/1",
+            null,
+            null,
+            null,
+            undefined,
+            undefined,
+        ]);
+        expect(card.pullRequest?.checks[4]).not.toHaveProperty("url");
+    });
+
     it("keeps who runs the comments in the API and derives the summaries", () => {
         const dto = toCardDTO(
             cardMapper.toDTO({

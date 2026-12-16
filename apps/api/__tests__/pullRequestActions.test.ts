@@ -26,6 +26,7 @@ const { cardStore, clientRef, appendMock, triggerMock, chooseMock, github } =
             compareBehindBy: vi.fn(),
             listCheckSuites: vi.fn(),
             listCommitStatuses: vi.fn().mockResolvedValue([]),
+            listCheckRuns: vi.fn().mockResolvedValue([]),
             markReadyForReview: vi.fn(),
             updatePullRequestBranch: vi.fn(),
             mergePullRequest: vi.fn(),
@@ -236,6 +237,7 @@ beforeEach(() => {
     github.compareBehindBy.mockResolvedValue(0);
     github.listCheckSuites.mockResolvedValue(SUITES);
     github.listCommitStatuses.mockResolvedValue([]);
+    github.listCheckRuns.mockResolvedValue([]);
     github.markReadyForReview.mockResolvedValue(undefined);
     github.updatePullRequestBranch.mockResolvedValue(undefined);
     github.mergePullRequest.mockResolvedValue({ sha: "merge-sha" });

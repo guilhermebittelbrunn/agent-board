@@ -590,6 +590,8 @@ describe("pull request reads and actions", () => {
     const REPO_PATH = `/repos/${REPO.owner}/${REPO.name}`;
     const PR_NUMBER = 12;
     const SHA_LENGTH = 40;
+    const CI_SUITE_ID = 11;
+    const LINT_SUITE_ID = 13;
     const SHA = "a".repeat(SHA_LENGTH);
     const FULL = {
         number: 12,
@@ -803,6 +805,7 @@ describe("pull request reads and actions", () => {
                 json({
                     check_suites: [
                         {
+                            id: CI_SUITE_ID,
                             head_sha: SHA,
                             status: "completed",
                             conclusion: "success",
@@ -811,6 +814,7 @@ describe("pull request reads and actions", () => {
                             app: { slug: "ci", name: "CI" },
                         },
                         {
+                            id: 12,
                             head_sha: SHA,
                             status: "queued",
                             conclusion: null,
@@ -818,6 +822,7 @@ describe("pull request reads and actions", () => {
                             app: { slug: "idle", name: "Idle" },
                         },
                         {
+                            id: LINT_SUITE_ID,
                             head_sha: SHA,
                             status: "in_progress",
                             conclusion: null,
@@ -832,10 +837,42 @@ describe("pull request reads and actions", () => {
 
         const suites = await client().listCheckSuites(REPO, SHA);
 
-        expect(suites.map((suite) => [suite.app, suite.conclusion])).toEqual([
-            ["ci", "success"],
-            ["lint", "in_progress"],
+        expect(
+            suites.map((suite) => [suite.id, suite.app, suite.conclusion])
+        ).toEqual([
+            [CI_SUITE_ID, "ci", "success"],
+            [LINT_SUITE_ID, "lint", "in_progress"],
         ]);
+    });
+
+    it("reads the check runs of a head with the suite and page link of each", async () => {
+        routes.push(
+            on(`${REPO_PATH}/commits/${SHA}/check-runs`, () =>
+                json({
+                    total_count: 2,
+                    check_runs: [
+                        {
+                            id: 456,
+                            conclusion: "failure",
+                            html_url: "https://github.com/acme/app/runs/456",
+                            check_suite: { id: 99 },
+                        },
+                        { id: 457, conclusion: null },
+                    ],
+                })
+            )
+        );
+
+        expect(await client().listCheckRuns(REPO, SHA)).toEqual([
+            {
+                id: 456,
+                suiteId: 99,
+                conclusion: "failure",
+                url: "https://github.com/acme/app/runs/456",
+            },
+            { id: 457, suiteId: null, conclusion: null, url: null },
+        ]);
+        expect(lastCall()[0]).toContain("per_page=100");
     });
 
     it("reads the combined commit status and returns nothing for a commit without one", async () => {
@@ -850,6 +887,12 @@ describe("pull request reads and actions", () => {
                             context: "Vercel – app",
                             state: "failure",
                             description: "Rate limited",
+                            target_url: "https://vercel.com/acme/app/9xYz",
+                            updated_at: "2026-11-29T10:00:00Z",
+                        },
+                        {
+                            context: "codecov/patch",
+                            state: "success",
                             updated_at: "2026-11-29T10:00:00Z",
                         },
                     ],
@@ -870,6 +913,15 @@ describe("pull request reads and actions", () => {
                 context: "Vercel – app",
                 state: "failure",
                 description: "Rate limited",
+                url: "https://vercel.com/acme/app/9xYz",
+                headSha: SHA,
+                at: "2026-11-29T10:00:00Z",
+            },
+            {
+                context: "codecov/patch",
+                state: "success",
+                description: null,
+                url: null,
                 headSha: SHA,
                 at: "2026-11-29T10:00:00Z",
             },

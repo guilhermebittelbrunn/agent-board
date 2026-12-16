@@ -108,6 +108,7 @@ const client: GithubClient = {
         Promise.resolve({ additions: 0, deletions: 0, changedFiles: 0 }),
     listCheckSuites: () => Promise.resolve([]),
     listCommitStatuses: () => Promise.resolve([]),
+    listCheckRuns: () => Promise.resolve([]),
     markReadyForReview: () => Promise.resolve(),
     updatePullRequestBranch: () => Promise.resolve(),
     mergePullRequest: () => Promise.resolve({ sha: null }),

@@ -17,6 +17,7 @@ import {
     type CardRunPhase,
     type CardStageResult,
     type CardState,
+    checkLinkOf,
     isArtifactImageType,
     isAttachmentType,
     PULL_REQUEST_MERGEABILITIES,
@@ -421,6 +422,13 @@ const instantList = (value: unknown): string[] =>
               .map((item) => normalizeFirestoreInstant(item))
         : [];
 
+function storedCheckLink(value: unknown): string | null | undefined {
+    if (value === null) {
+        return null;
+    }
+    return typeof value === "string" ? checkLinkOf(value) : undefined;
+}
+
 function toCheck(value: unknown): PullRequestCheck | null {
     const check = asRecord(value);
     const app = textOrNull(check.app);
@@ -428,6 +436,7 @@ function toCheck(value: unknown): PullRequestCheck | null {
     if (app === null || conclusion === null) {
         return null;
     }
+    const url = storedCheckLink(check.url);
     return {
         app,
         name: String(check.name ?? app),
@@ -440,6 +449,7 @@ function toCheck(value: unknown): PullRequestCheck | null {
                   description: textOrNull(check.description),
               }
             : {}),
+        ...(url === undefined ? {} : { url }),
     };
 }
 
