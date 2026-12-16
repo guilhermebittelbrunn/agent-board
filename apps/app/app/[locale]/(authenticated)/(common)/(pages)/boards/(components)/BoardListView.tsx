@@ -24,7 +24,6 @@ import { memo, useCallback, useId, useState } from "react";
 import { useLatest } from "@/shared/hooks/useLatest";
 import { boardColumnTitle } from "./boardColumnTitle";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
-import { CardCoverThumbnail } from "./CardCoverThumbnail";
 import {
     CardMoveMenu,
     cardMenuAccess,
@@ -237,14 +236,6 @@ function ListCardRow({
                     >
                         {index + 1}
                     </span>
-                ) : null}
-                {card.coverImage ? (
-                    <CardCoverThumbnail
-                        alt={fillMessage(boardsDictionary.board.card.cover, {
-                            title: card.title,
-                        })}
-                        cover={card.coverImage}
-                    />
                 ) : null}
                 <Link
                     className="min-w-0 break-words rounded-xs font-medium text-[13px] leading-5 outline-none hover:underline hover:underline-offset-2 focus-visible:ring-2 focus-visible:ring-ring"

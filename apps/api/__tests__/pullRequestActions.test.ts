@@ -143,6 +143,7 @@ const remote = (extra: Partial<GithubPullRequest> = {}): GithubPullRequest => ({
     closedByLogin: null,
     mergeable: true,
     mergeableState: "clean",
+    mergeCommitSha: null,
     ...extra,
 });
 
@@ -239,7 +240,7 @@ beforeEach(() => {
     github.listCheckRuns.mockResolvedValue([]);
     github.markReadyForReview.mockResolvedValue(undefined);
     github.updatePullRequestBranch.mockResolvedValue(undefined);
-    github.mergePullRequest.mockResolvedValue(undefined);
+    github.mergePullRequest.mockResolvedValue({ sha: "merge-sha" });
     chooseMock.mockResolvedValue({ ok: true });
 });
 
@@ -441,6 +442,7 @@ describe("merge", () => {
         expect(card?.pullRequest).toMatchObject({
             state: "merged",
             closedByLogin: "octo",
+            mergeCommitSha: "merge-sha",
         });
         expect(timeline()).toEqual([
             "PR #12 mergeada por @octo pelo board (merge).",
@@ -458,6 +460,7 @@ describe("merge", () => {
                     closedByLogin: "app[bot]",
                 } as CardPullRequest,
             }));
+            return { sha: null };
         });
 
         const result = await act("merge");

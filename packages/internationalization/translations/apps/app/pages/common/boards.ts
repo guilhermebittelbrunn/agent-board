@@ -451,10 +451,11 @@ export const commonBoardsPageTranslations = {
                 reordered: "{title} agora está na posição {position}.",
                 orphan: "Tarefa removida",
                 doneBySync: "Entregue no repositório",
+                baseChecksFailed: "CI da base falhou",
                 cycleBadge: "Ciclo",
                 cycleBadgePending: "Ciclo · na fila",
                 cycleBadgePaused: "Ciclo pausado",
-                cover: "Print mais recente de {title}",
+                cover: "Capa de {title}",
                 reworkLoop: "Volta {loop} de {max}",
                 retryAttempt: "Tentativa {attempt} de {max}",
                 triggered: "{title}: {column} disparada.",
@@ -1112,6 +1113,10 @@ export const commonBoardsPageTranslations = {
             },
         },
         cardDetail: {
+            columnNav: {
+                previous: "Card anterior nesta coluna",
+                next: "Próximo card nesta coluna",
+            },
             infraPending: {
                 title: "Pendências de infraestrutura",
                 markDone: "Marcar como feita",
@@ -1200,6 +1205,14 @@ export const commonBoardsPageTranslations = {
                 adoptedByBoard: "adotada pelo board em {when}",
                 closedBy: "Fechada sem merge por @{login}",
                 mergedBy: "Mergeada por @{login}",
+                baseChecks: {
+                    title: "CI da base",
+                    failed: "O CI de {base} falhou depois do merge.",
+                    checkLink: "Ver {name} no GitHub",
+                    openFix: "Abrir card de correção",
+                    fixDraftText:
+                        "Corrigir o CI de {base} que quebrou depois do merge de {cardTitle} ({cardSlug}, PR #{prNumber}).\n\nCheck que falhou: {checkName}\n{checkUrl}",
+                },
                 checks: {
                     title: "Checks",
                     empty: "Nenhum check concluído ainda",

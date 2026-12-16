@@ -31,6 +31,7 @@ const LEVELS: Record<NotificationType, NotificationLevel> = {
     pr_opened: "info",
     pr_conflict: "warning",
     pr_merged: "info",
+    base_checks_failed: "error",
     discovery_finished: "info",
     cycle_finished: "info",
     cycle_schedule_failed: "warning",

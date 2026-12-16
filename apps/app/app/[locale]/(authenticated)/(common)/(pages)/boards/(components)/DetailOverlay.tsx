@@ -24,6 +24,7 @@ import { useDetailOpenMode } from "@/shared/lib/detailOpenPreference";
 import { CardDetailClient } from "../(pages)/[id]/cards/[slug]/CardDetailClient";
 import { CycleDetailClient } from "../(pages)/[id]/cycles/[cycleId]/CycleDetailClient";
 import { DiscoveryDetailClient } from "../(pages)/[id]/discoveries/[discoveryId]/DiscoveryDetailClient";
+import { CardColumnNav } from "./CardColumnNav";
 import { DetailModeSwitch } from "./DetailModeSwitch";
 import type { DetailOverlayState } from "./detailOverlayContext";
 
@@ -59,20 +60,23 @@ function OverlayBody({
 }
 
 function OverlayToolbar({
-    href,
+    boardId,
+    overlay,
     onClose,
     onPage,
 }: {
-    href: string;
+    boardId: string;
+    overlay: DetailOverlayState;
     onClose: () => void;
     onPage: () => void;
 }) {
     const { dictionary } = getDictionary();
     const boardsDictionary = dictionary.apps.app.pages.common.boards;
     const modeCopy = boardsDictionary.detailMode;
+    const { href, target } = overlay;
     return (
-        <div className="flex items-center justify-end gap-2 border-b px-4 py-2 md:justify-between">
-            <div className="hidden md:block">
+        <div className="flex items-center justify-between gap-2 border-b px-4 py-2">
+            <div className="flex items-center gap-2">
                 <DetailModeSwitch
                     boardsDictionary={boardsDictionary}
                     onChange={(mode) => {
@@ -81,6 +85,14 @@ function OverlayToolbar({
                         }
                     }}
                 />
+                {target.kind === "card" ? (
+                    <CardColumnNav
+                        boardId={boardId}
+                        boardsDictionary={boardsDictionary}
+                        embedded
+                        slug={target.slug}
+                    />
+                ) : null}
             </div>
             <div className="flex items-center gap-1">
                 <a
@@ -127,11 +139,12 @@ export function DetailOverlay({
 
     const toolbar = (
         <OverlayToolbar
-            href={overlay.href}
+            boardId={boardId}
             onClose={onClose}
             onPage={() => {
-                window.location.assign(overlay.href);
+                window.location.replace(overlay.href);
             }}
+            overlay={overlay}
         />
     );
     const body: ReactNode = (
