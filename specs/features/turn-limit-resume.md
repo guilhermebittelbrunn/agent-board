@@ -1,7 +1,7 @@
 ---
 id: turn-limit-resume
 title: Etapa que bateu o limite de turnos continua de onde parou
-status: proposed
+status: in-progress
 value: alto
 effort: M
 audience: time
@@ -9,8 +9,8 @@ phase: 1
 area: [packages/kanban-contract, apps/api, apps/runner, apps/app]
 depends_on: []
 contends_on: [apps/runner/src/session.ts, apps/runner/src/run-job.ts]
-feature: null
-updated: 2026-12-15
+feature: turn-limit-resume
+updated: 2026-12-16
 ---
 
 # Etapa que bateu o limite de turnos continua de onde parou
@@ -18,8 +18,8 @@ updated: 2026-12-15
 > **Resumo**
 > - **O quê:** quando a sessão termina por `turn_limit`, o card oferece "Continuar", que retoma a mesma conversa do Claude Code no mesmo worktree com mais um lote de turnos.
 > - **Por quê:** refazer a etapa joga fora tudo o que a sessão leu e decidiu; o agente recomeça a exploração e muitas vezes bate no limite de novo.
-> - **Status:** `proposed` · valor alto · esforço M · time
-> - **Próximo passo:** aguardando triagem
+> - **Status:** `in-progress` · valor alto · esforço M · time
+> - **Próximo passo:** `/develop`
 
 ## Problema
 
