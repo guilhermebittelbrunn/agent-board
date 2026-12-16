@@ -86,7 +86,7 @@ export type TriggerResult =
 
 export type StopResult = OrchestratorRefusal | { ok: true; card: CardRecord };
 
-async function readBack(
+export async function readBack(
     cardId: string,
     runId: string
 ): Promise<{ card: CardRecord; run: RunRecord } | null> {
@@ -943,7 +943,9 @@ async function endRunsWithoutRunner(
     const busy = await ownersWaitingForSlot(late, now);
     const orphaned = [
         ...findUnclaimed(late, now, (run) =>
-            busy.has(`${run.triggeredBy.userId}:${run.kind}`)
+            run.continuation === null
+                ? busy.has(`${run.triggeredBy.userId}:${run.kind}`)
+                : busy.has(`runner:${run.continuation.runnerId}`)
         ).map((run) => ({
             run,
             endReason: "no_runner" as const,

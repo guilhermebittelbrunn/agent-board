@@ -105,6 +105,22 @@ describe("isRunnerAvailable", () => {
 describe("pickClaimable", () => {
     const runner = runnerFixture();
 
+    it("hands a continuation only to the runner that kept its worktree", () => {
+        const continuation = {
+            fromRunId: "r0",
+            runnerId: "runnerB",
+            sessionId: "sess-1",
+            worktreeId: "r0",
+            number: 1,
+        };
+        const runs = [runFixture({ id: "resume", continuation })];
+
+        expect(pickClaimable(runs, runner, NOW)).toBeNull();
+        expect(
+            pickClaimable(runs, runnerFixture({ id: "runnerB" }), NOW)?.id
+        ).toBe("resume");
+    });
+
     it("ignores runs of another person, of the fake executor, already claimed or past the deadline", () => {
         const runs = [
             runFixture({

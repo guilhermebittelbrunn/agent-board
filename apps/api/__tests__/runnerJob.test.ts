@@ -26,6 +26,30 @@ describe("toRunnerJob", () => {
         ]);
     });
 
+    it("sends resume only for a continuation", () => {
+        const board = { repository, config: parsed.data } as never;
+        const plain = toRunnerJob(runFixture(), board, "kbr_run1_secret");
+        const resumed = toRunnerJob(
+            runFixture({
+                continuation: {
+                    fromRunId: "r0",
+                    runnerId: "runnerA",
+                    sessionId: "sess-1",
+                    worktreeId: "r0",
+                    number: 1,
+                },
+            }),
+            board,
+            "kbr_run1_secret"
+        );
+
+        expect(plain.resume).toBeNull();
+        expect(resumed.resume).toEqual({
+            sessionId: "sess-1",
+            worktreeId: "r0",
+        });
+    });
+
     it("follows the board's own list, not a fixed one", () => {
         const job = toRunnerJob(
             runFixture(),

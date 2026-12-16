@@ -46,5 +46,12 @@ export function toRunnerJob(
             allowedDomains: sandboxAllowedDomains(board.config),
         },
         secretScan: { enabled: board.config.secretScan.enabled },
+        resume:
+            run.continuation === null
+                ? null
+                : {
+                      sessionId: run.continuation.sessionId,
+                      worktreeId: run.continuation.worktreeId,
+                  },
     };
 }

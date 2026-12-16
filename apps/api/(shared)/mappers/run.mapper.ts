@@ -34,6 +34,16 @@ export const modelChoiceOrNull = (value: unknown): RunModelChoice | null => {
 
 export type RunFirestoreRow = Record<string, unknown> & { id: string };
 
+/** Ties a continuation to the runner, session and worktree it resumes. */
+export type RunContinuation = {
+    fromRunId: string;
+    runnerId: string;
+    sessionId: string;
+    worktreeId: string;
+    /** 1 for the first continuation of a stage. */
+    number: number;
+};
+
 /** The stored run as the API sees it; `RunDTO` is what leaves the API. */
 export type RunRecord = {
     id: string;
@@ -83,6 +93,12 @@ export type RunRecord = {
     runnerFinishedAt: string | null;
     /** Reported by the runner's finish; `null` when no runner said (older runner, fake or cloud). */
     sandboxed: boolean | null;
+    /** The Claude session id the runner reported at finish; `null` when no session opened. */
+    sessionId: string | null;
+    /** Folder under the runner's `worktrees/` kept for a continuation; `null` when it was removed. */
+    worktreeId: string | null;
+    /** Set on a continuation run; it only goes to the runner that kept the worktree. */
+    continuation: RunContinuation | null;
     /** A retry waits until this instant before it starts or is claimed. */
     notBefore: string | null;
     createdAt: string;
@@ -111,7 +127,7 @@ export type NewRun = Pick<
     | "cycleId"
     | "requestedExecutor"
     | "modelOverride"
->;
+> & { continuation?: RunContinuation | null };
 
 export function newRunDocument(
     run: NewRun,
@@ -138,6 +154,9 @@ export function newRunDocument(
         claimedAt: null,
         runnerFinishedAt: null,
         sandboxed: null,
+        sessionId: null,
+        worktreeId: null,
+        continuation: run.continuation ?? null,
         notBefore,
         tokenHash: null,
         tokenExpiresAt: null,
@@ -174,6 +193,27 @@ function oneOf<T extends string>(
     fallback: T | null
 ): T | null {
     return values.includes(value as T) ? (value as T) : fallback;
+}
+
+function toContinuation(value: unknown): RunContinuation | null {
+    const continuation = asRecord(value);
+    const fromRunId = textOrNull(continuation.fromRunId);
+    const runnerId = textOrNull(continuation.runnerId);
+    const sessionId = textOrNull(continuation.sessionId);
+    const worktreeId = textOrNull(continuation.worktreeId);
+    const { number } = continuation;
+    if (
+        fromRunId === null ||
+        runnerId === null ||
+        sessionId === null ||
+        worktreeId === null ||
+        typeof number !== "number" ||
+        !Number.isInteger(number) ||
+        number < 1
+    ) {
+        return null;
+    }
+    return { fromRunId, runnerId, sessionId, worktreeId, number };
 }
 
 export function toRunPerson(value: unknown): RunPerson | null {
@@ -235,6 +275,9 @@ class RunMapper extends Mapper<RunFirestoreRow, RunRecord> {
             runnerFinishedAt: instantOrNull(record.runnerFinishedAt),
             sandboxed:
                 typeof record.sandboxed === "boolean" ? record.sandboxed : null,
+            sessionId: textOrNull(record.sessionId),
+            worktreeId: textOrNull(record.worktreeId),
+            continuation: toContinuation(record.continuation),
             notBefore: instantOrNull(record.notBefore),
             createdAt: normalizeFirestoreInstant(record.createdAt),
             updatedAt: normalizeFirestoreInstant(record.updatedAt),

@@ -10,6 +10,7 @@ import {
     type CardDiscard,
     type CardLane,
     type CardLastRun,
+    type CardLastRunContinuation,
     type CardOrigin,
     type CardPendingAsk,
     type CardPullRequest,
@@ -363,7 +364,27 @@ function toLastRun(value: unknown): CardLastRun | null {
         stoppedByLogin: textOrNull(run.stoppedByLogin),
         finishedAt: instantOrNull(run.finishedAt),
         summary: textOrNull(run.summary),
+        continuation: toLastRunContinuation(run.continuation),
     };
+}
+
+function toLastRunContinuation(value: unknown): CardLastRunContinuation | null {
+    const continuation = asRecord(value);
+    const runnerName = textOrNull(continuation.runnerName);
+    const ownerLogin = textOrNull(continuation.ownerLogin);
+    const keptAt = instantOrNull(continuation.keptAt);
+    const { continuations } = continuation;
+    if (
+        runnerName === null ||
+        ownerLogin === null ||
+        keptAt === null ||
+        typeof continuations !== "number" ||
+        !Number.isInteger(continuations) ||
+        continuations < 0
+    ) {
+        return null;
+    }
+    return { runnerName, ownerLogin, keptAt, continuations };
 }
 
 /** Only the active run's own entry counts: one left behind by an earlier run reads as none. */
