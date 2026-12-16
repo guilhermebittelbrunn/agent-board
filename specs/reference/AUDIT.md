@@ -984,6 +984,18 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
 
 ## Entregues
 
+### `melhora-na-visualizacao-dos-cards` — 2026-12-16
+
+- **Como:** pipeline em modo board na branch `feat/melhora-na-visualizacao-dos-cards`; arquivada com `git mv` em
+  [`docs/features/melhora-na-visualizacao-dos-cards/spec.md`](../../docs/features/melhora-na-visualizacao-dos-cards/spec.md).
+  PR ainda não aberta.
+- **Corte, 6 de 6, conferido no `/test`:** Lista sem miniatura; capa de 120 px no Kanban, sem espaço para card sem
+  imagem; `coverImage` gravada só no primeiro upload elegível; setas ↑/↓ na ordem do Kanban; celular em página sem
+  seletor; seletor que reabre o detalhe no modo escolhido.
+- **Placar:** 14 critérios aprovados, nenhum reprovado; Vitest do app (1906) e da API (2475) verdes, emulador verde.
+- **🔒:** ciclo e descoberta no navegador, Descartados, `POST /agent/artifacts` real, corrida de dois uploads.
+- **Deriva:** nenhuma. Capa dos cards antigos fica como estava, sem migração, como a spec recomendava.
+
 ### `base-ci-after-merge` — 2026-12-16
 
 - **Como:** pipeline em modo board na branch `feat/base-ci-after-merge`; arquivada com `git mv` em

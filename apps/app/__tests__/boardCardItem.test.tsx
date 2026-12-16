@@ -1,6 +1,6 @@
 import { globalTranslations } from "@repo/internationalization/translations/global";
 import type { CardDTO } from "@repo/sdk/src/types";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BoardCardItem } from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/BoardCardItem";
 import { RUN_CONFIG, runCard } from "./runCardFixtures";
@@ -88,6 +88,45 @@ describe("BoardCardItem stage result", () => {
             container.querySelector("[title$='achados críticos']")
         ).toBeNull();
         expect(screen.queryByText(RESULT_PREFIX)).toBeNull();
+    });
+});
+
+describe("BoardCardItem cover", () => {
+    const withCover = () =>
+        runCard("x", {
+            lane: "done",
+            stageKey: null,
+            coverImage: {
+                eventId: "e1",
+                label: null,
+                url: "https://storage.example/cover.png",
+            },
+        });
+
+    it("shows the cover as a picture that cannot be dragged away from the card", () => {
+        draw(withCover());
+
+        const cover = screen.getByRole("img");
+        expect(cover.getAttribute("alt")).toBe("Capa de Título x");
+        expect(cover.getAttribute("src")).toBe(
+            "https://storage.example/cover.png"
+        );
+        expect(cover.getAttribute("draggable")).toBe("false");
+    });
+
+    it("shows no picture on a card without a cover", () => {
+        draw(runCard("x", { lane: "done", stageKey: null }));
+
+        expect(screen.queryByRole("img")).toBeNull();
+    });
+
+    it("drops a cover whose link stopped working and keeps the title", () => {
+        draw(withCover());
+
+        fireEvent.error(screen.getByRole("img"));
+
+        expect(screen.queryByRole("img")).toBeNull();
+        expect(screen.getByText("Título x")).toBeTruthy();
     });
 });
 

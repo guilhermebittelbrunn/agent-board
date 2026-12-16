@@ -264,7 +264,14 @@ export function CycleDetailClient({ embedded }: CycleDetailClientProps = {}) {
             <Container
                 header={
                     <div className="flex justify-end">
-                        <DetailModeSwitch boardsDictionary={boardsDictionary} />
+                        <DetailModeSwitch
+                            boardsDictionary={boardsDictionary}
+                            reopen={{
+                                target: { kind: "cycle", cycleId },
+                                href: routes.boards.cycle(id, cycleId).url,
+                                baseHref: routes.boards.cycles(id).url,
+                            }}
+                        />
                     </div>
                 }
                 loadError={shownError}

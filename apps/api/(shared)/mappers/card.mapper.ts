@@ -608,6 +608,13 @@ function toCoverImage(value: unknown): CardCoverImageRecord | null {
     };
 }
 
+export function coverAfterUpload(
+    stored: unknown,
+    uploaded: CardCoverImageRecord
+): CardCoverImageRecord | null {
+    return toCoverImage(stored) === null ? uploaded : null;
+}
+
 function toArtifactUploads(value: unknown): CardArtifactUploads | null {
     const uploads = asRecord(value);
     const runId = textOrNull(uploads.runId);
