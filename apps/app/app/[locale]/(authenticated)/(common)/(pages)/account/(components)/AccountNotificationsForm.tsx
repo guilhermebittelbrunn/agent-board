@@ -38,6 +38,7 @@ const TYPE_ORDER: NotificationType[] = [
     "card_moved",
     "retry_scheduled",
     "pr_merged",
+    "base_checks_failed",
 ];
 
 type AccountNotificationsFormProps = {

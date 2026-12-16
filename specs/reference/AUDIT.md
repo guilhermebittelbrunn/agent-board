@@ -984,6 +984,23 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
 
 ## Entregues
 
+### `base-ci-after-merge` — 2026-12-16
+
+- **Como:** pipeline em modo board na branch `feat/base-ci-after-merge`; arquivada com `git mv` em
+  [`docs/features/base-ci-after-merge/spec.md`](../../docs/features/base-ci-after-merge/spec.md). PR ainda não
+  aberta.
+- **Corte, 5 de 5, conferido no `/test`:** o merge guarda `mergeCommitSha`; `check_suite` com falha na base, no
+  mesmo sha e em até 24 horas, grava `baseCheckFailure`; o card concluído ganha selo `negative` e evento na
+  linha do tempo; quem disparou a última etapa recebe notificação; "Abrir card de correção" abre o diálogo de
+  rascunho preenchido, sem disparar etapa. Verde, outra branch, sha desconhecido e mais de 24 horas não mudam o
+  card; entrega repetida gera um evento e uma notificação.
+- **Placar do `/test`:** app 1873, api 2461, kanban-contract 798, i18n 33, sdk 16; `pnpm check` e typecheck sem
+  erro; `test:emulator` 205 com pilha própria.
+- **🔒 sem medição:** `sha` real da resposta de `PUT .../merge` (sem GitHub App); executor nulo e `triggeredBy`
+  em tela. `pnpm test` na raiz falhou só em `api#test:emulator`, por um `java` alheio na porta 8080.
+- **Deriva:** a suite da base com PR de release aberta (`pull_requests` preenchido) é ignorada; fica como decisão
+  em aberto do review.
+
 ### `infra-pending-checklist` — 2026-12-11
 
 - **Como:** pipeline em modo board na branch `feat/infra-pending-checklist`; arquivada com `git mv` em

@@ -10,6 +10,7 @@ export const NOTIFICATION_TYPES = [
     "pr_opened",
     "pr_conflict",
     "pr_merged",
+    "base_checks_failed",
     "discovery_finished",
     "cycle_finished",
     "cycle_schedule_failed",
@@ -47,6 +48,7 @@ export type NotificationParamsByType = {
     pr_opened: CardParams & { prNumber: number };
     pr_conflict: CardParams & { prNumber: number };
     pr_merged: CardParams & { prNumber: number };
+    base_checks_failed: CardParams & { prNumber: number; checkName: string };
     discovery_finished: BoardParams & {
         discoveryId: string;
         proposals: number;
@@ -103,6 +105,7 @@ export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
     pr_opened: true,
     pr_conflict: true,
     pr_merged: false,
+    base_checks_failed: true,
     discovery_finished: true,
     cycle_finished: true,
     cycle_schedule_failed: true,
