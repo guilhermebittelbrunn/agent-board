@@ -1,7 +1,7 @@
 ---
 id: base-ci-after-merge
 title: Card concluído avisa quando o CI da base quebra depois do merge
-status: in-progress
+status: done
 value: médio
 effort: M
 audience: time
@@ -18,8 +18,8 @@ updated: 2026-12-16
 > **Resumo**
 > - **O quê:** depois do merge, o board acompanha os checks do commit de merge na branch base; se algum falhar, o card concluído ganha um selo, quem disparou recebe notificação e o card oferece "Abrir card de correção".
 > - **Por quê:** com specs andando em paralelo, duas PRs verdes isoladas podem quebrar a base juntas, e hoje ninguém fica sabendo pelo board.
-> - **Status:** `in-progress` · valor médio · esforço M · time
-> - **Próximo passo:** `/develop`
+> - **Status:** `done` · valor médio · esforço M · time
+> - **Próximo passo:** nenhum, entregue na branch `feat/base-ci-after-merge`
 
 ## Problema
 
