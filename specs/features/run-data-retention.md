@@ -1,7 +1,7 @@
 ---
 id: run-data-retention
 title: Prints de cards fora do fluxo expiram sozinhos
-status: proposed
+status: in-progress
 value: médio
 effort: M
 audience: confianca
@@ -9,8 +9,8 @@ phase: 3
 area: [packages/kanban-contract, packages/sdk, apps/api, apps/app]
 depends_on: []
 contends_on: [apps/api/vercel.json, packages/kanban-contract/src/boardConfig.ts]
-feature: null
-updated: 2026-12-15
+feature: run-data-retention
+updated: 2026-12-16
 ---
 
 # Prints de cards fora do fluxo expiram sozinhos
@@ -18,8 +18,8 @@ updated: 2026-12-15
 > **Resumo**
 > - **O quê:** os prints que o `/test` sobe para o Storage são apagados depois de um prazo contado a partir da saída do card do fluxo (concluído ou descartado). O padrão é 90 dias, configurável no `board.yml`.
 > - **Por quê:** os prints se acumulam a cada etapa visual, podem mostrar dado de tela e caminho de máquina, e ninguém os abre depois do merge. O log de sessão já expira; os prints não.
-> - **Status:** `proposed` · valor médio · esforço M · confianca
-> - **Próximo passo:** aguardando triagem
+> - **Status:** `in-progress` · valor médio · esforço M · confianca
+> - **Próximo passo:** `/develop`
 
 ## Problema
 
