@@ -267,6 +267,10 @@ export function planContinue(
                 cycleId: null,
                 requestedExecutor: "local",
                 modelChoice: previous.modelOverride,
+                command:
+                    previous.command === stage.command
+                        ? undefined
+                        : previous.command,
             }),
             continuation: {
                 fromRunId: previous.id,
