@@ -183,6 +183,11 @@ grava o evento. O print mais recente vira a capa do card (`CardDTO.coverImage`),
 app recebe links assinados de leitura que valem 12 horas: `previewUrl` nos eventos e `coverImage.url` no card.
 Os dois são assinados ao responder, nunca gravados.
 
+Os prints expiram: uma rotina diária (`GET /cron/artifact-retention`, protegida pelo `CRON_SECRET`) apaga do
+bucket os prints de cards em Concluído ou Descartados há mais que `retention.imageDays` dias (padrão 90, `0`
+desliga), contados de `card.movedAt`. Cada evento ganha `artifact.expiredAt` (o DTO passa a trazer
+`expiredAt` e `previewUrl: null`) e o card perde a capa. Card ainda no fluxo não perde print.
+
 O corpo vai inteiro numa função serverless, que recusa mais de 4,5 MB antes de o handler rodar; o teto de
 3 MiB deixa folga para o envelope do multipart. O `get_card` continua listando só os arquivos versionados em
 `artifacts`.
