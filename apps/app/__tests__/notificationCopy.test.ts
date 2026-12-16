@@ -111,6 +111,23 @@ describe("describeNotification", () => {
     });
 });
 
+describe("base_checks_failed", () => {
+    it("nomeia a PR, o card e o check sem atribuir o CI ao card", () => {
+        const { title, body } = describeNotification(notificationsCopy, {
+            type: "base_checks_failed",
+            params: FULL_PARAMS,
+        });
+
+        expect(title).toBe(notificationsCopy.types.base_checks_failed.title);
+        expect(body).toContain("PR #42");
+        expect(body).toContain("Login pelo GitHub");
+        expect(body).toContain("GitHub Actions");
+        expect(body).toContain("agent-board");
+        expect(body).not.toContain("falhou na base");
+        expect(notificationLevel("base_checks_failed")).toBe("error");
+    });
+});
+
 describe("cycle_schedule_failed", () => {
     it("usa o texto de perda do dono quando a agenda foi desligada", () => {
         const refused = describeNotification(notificationsCopy, {
