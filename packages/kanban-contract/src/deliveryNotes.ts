@@ -23,21 +23,27 @@ const LINE_BREAK = /\r?\n/;
 const WARNING_MARK = "⚠";
 
 /**
- * The business paragraphs of the observation: no rule, no headings and no warning lines (those
- * are for whoever deploys), flattened to one line and cut at a word boundary.
+ * The business paragraphs of the observation: no rule, no headings and no warnings (those are for
+ * whoever deploys; a wrapped warning runs until the blank line), flattened to one line and cut at
+ * a word boundary.
  */
 export function deliveryObservationText(markdown: string): string | null {
-    const text = markdown
-        .split(LINE_BREAK)
-        .map((line) => line.trim())
-        .filter(
-            (line) =>
-                line !== "" &&
-                line !== "---" &&
-                !line.startsWith("#") &&
-                !line.startsWith(WARNING_MARK)
-        )
-        .join(" ");
+    const kept: string[] = [];
+    let inWarning = false;
+    for (const raw of markdown.split(LINE_BREAK)) {
+        const line = raw.trim();
+        if (line === "") {
+            inWarning = false;
+            continue;
+        }
+        if (line.startsWith(WARNING_MARK)) {
+            inWarning = true;
+        }
+        if (!(inWarning || line === "---" || line.startsWith("#"))) {
+            kept.push(line);
+        }
+    }
+    const text = kept.join(" ");
     if (text === "") {
         return null;
     }
