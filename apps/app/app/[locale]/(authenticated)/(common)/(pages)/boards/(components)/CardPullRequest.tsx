@@ -42,6 +42,7 @@ import { useFormatDisplayDateTime } from "@/shared/lib/formatDisplayDateTime";
 import { useBoardCardCrud } from "../(hooks)/useBoardCardCrud";
 import { useListCardEvents } from "../(hooks)/useListCardEvents";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
+import { CardBaseChecksFailure } from "./CardBaseChecksFailure";
 import { InfraPendingList } from "./InfraPendingList";
 import { type InfraPendingItem, infraPendingOf } from "./infraPendingOf";
 import { stageColumnName } from "./stageColumnName";
@@ -689,12 +690,22 @@ export function CardPullRequest({
                 />
             )}
             {pullRequest === null ? null : (
-                <PullRequestDetails
-                    checksOptional={!pullRequestRequiresChecks(board.config)}
-                    copy={copy}
-                    pendingCommand={pendingCommand}
-                    pullRequest={pullRequest}
-                />
+                <>
+                    <CardBaseChecksFailure
+                        board={board}
+                        boardsDictionary={boardsDictionary}
+                        card={card}
+                        pullRequest={pullRequest}
+                    />
+                    <PullRequestDetails
+                        checksOptional={
+                            !pullRequestRequiresChecks(board.config)
+                        }
+                        copy={copy}
+                        pendingCommand={pendingCommand}
+                        pullRequest={pullRequest}
+                    />
+                </>
             )}
             {infraItems.length > 0 ? (
                 <div className="flex flex-col gap-2">

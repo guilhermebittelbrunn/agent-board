@@ -90,3 +90,36 @@ describe("BoardCardItem stage result", () => {
         expect(screen.queryByText(RESULT_PREFIX)).toBeNull();
     });
 });
+
+describe("BoardCardItem base checks", () => {
+    const failure = {
+        app: "github-actions",
+        name: "GitHub Actions",
+        conclusion: "failure",
+        url: "https://github.com/acme/app/commit/m1/checks?check_suite_id=9",
+        at: "2026-12-16T10:04:12.000Z",
+    };
+    const merged = { state: "merged", baseCheckFailure: failure } as never;
+
+    it("flags a card in Done whose base CI failed after the merge", () => {
+        draw(
+            runCard("x", {
+                lane: "done",
+                stageKey: null,
+                pullRequest: merged,
+            })
+        );
+
+        expect(
+            screen.getByText(boardsDictionary.board.card.baseChecksFailed)
+        ).toBeTruthy();
+    });
+
+    it("shows no flag on a card in Done without a failure", () => {
+        draw(runCard("x", { lane: "done", stageKey: null }));
+
+        expect(
+            screen.queryByText(boardsDictionary.board.card.baseChecksFailed)
+        ).toBeNull();
+    });
+});

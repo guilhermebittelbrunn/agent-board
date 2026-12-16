@@ -366,6 +366,36 @@ export function notifyPullRequest(
     });
 }
 
+/** Whoever triggered the last stage hears it; a card that never ran falls back to who opened the pull request. */
+export function notifyBaseChecksFailed(
+    board: NotifiedBoard,
+    card: NotifiedCard & Pick<CardRecord, "lastRun" | "pullRequest">
+): Promise<void> {
+    return quietly("base_checks_failed", async () => {
+        const { pullRequest } = card;
+        if (!pullRequest?.baseCheckFailure) {
+            return;
+        }
+        const run = card.lastRun
+            ? await runRepository.findById(card.lastRun.id)
+            : null;
+        const recipient =
+            run?.triggeredBy.userId ?? pullRequest.dispatchAs.userId;
+        await emitBoardNotifications(board, [
+            {
+                type: "base_checks_failed",
+                dedupeKey: `${card.id}_${pullRequest.mergeCommitSha}`,
+                card,
+                recipientIds: [recipient],
+                params: {
+                    prNumber: pullRequest.number,
+                    checkName: pullRequest.baseCheckFailure.name,
+                },
+            },
+        ]);
+    });
+}
+
 export function notifyDiscoveryFinished(input: {
     board: NotifiedBoard;
     discoveryId: string | null;

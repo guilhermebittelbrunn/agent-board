@@ -103,7 +103,13 @@ function CardStatusBadges({
     requireChecks: boolean;
 }) {
     const cardCopy = boardsDictionary.board.card;
-    if (card.lane === "done" && !card.orphan && !card.doneBySync) {
+    const baseChecksFailed = Boolean(card.pullRequest?.baseCheckFailure);
+    if (
+        card.lane === "done" &&
+        !card.orphan &&
+        !card.doneBySync &&
+        !baseChecksFailed
+    ) {
         return null;
     }
     return (
@@ -118,6 +124,9 @@ function CardStatusBadges({
                     requireChecks={requireChecks}
                 />
             )}
+            {baseChecksFailed ? (
+                <Badge variant="destructive">{cardCopy.baseChecksFailed}</Badge>
+            ) : null}
             {card.doneBySync ? (
                 <Badge variant="outline">{cardCopy.doneBySync}</Badge>
             ) : null}

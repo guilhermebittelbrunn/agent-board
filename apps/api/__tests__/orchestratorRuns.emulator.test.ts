@@ -494,6 +494,7 @@ describe("orchestrator against the Firestore emulator", () => {
                           kind: "closed",
                           merged: true,
                           byLogin: "qa-pr-flow",
+                          mergeCommitSha: null,
                           at: new Date().toISOString(),
                       }),
                   }
