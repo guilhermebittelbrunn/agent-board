@@ -251,7 +251,7 @@ function parseStatus(
 
 /**
  * `null` when the event does not concern a card (an action the board ignores, a comment on
- * an issue, a suite without pull requests); `"invalid"` when the payload is not the shape
+ * an issue, a suite with neither pull requests nor a branch); `"invalid"` when the payload is not the shape
  * GitHub documents.
  */
 export function parsePullRequestWebhook(
