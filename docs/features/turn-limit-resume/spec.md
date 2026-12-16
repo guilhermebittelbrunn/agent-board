@@ -1,7 +1,7 @@
 ---
 id: turn-limit-resume
 title: Etapa que bateu o limite de turnos continua de onde parou
-status: in-progress
+status: done
 value: alto
 effort: M
 audience: time
