@@ -1,0 +1,26 @@
+---
+slug: run-data-retention
+title: Prints de cards fora do fluxo expiram sozinhos
+task: -
+spec: run-data-retention
+branch: feat/run-data-retention
+epic: -
+updated: 2026-12-16 00:53
+---
+
+# Pipeline: Prints de cards fora do fluxo expiram sozinhos
+
+| etapa   | status  | quando           | artefato        | resumo (1 linha) |
+|---------|---------|------------------|-----------------|------------------|
+| analyze | done    | 2026-12-16 00:53 | analyze/plan.md | `retention.imageDays` no `board.yml` (padrão 90, `0` desliga), cron diário `GET /cron/artifact-retention` que apaga os prints de cards em Concluído/Descartados há mais que o prazo (pelo `movedAt`), marca `artifact.expiredAt` e tira a capa; galeria e linha do tempo mostram "Print expirado" |
+| develop | pending | -                | -               | -                |
+| review  | pending | -                | -               | -                |
+| test    | pending | -                | -               | -                |
+| observe | pending | -                | -               | - (opcional)     |
+
+## Notas
+
+- Análise feita dentro de um ciclo, sem perguntas. As decisões estão na seção 12 do plano; as de produto são
+  D1 (nome da chave), D5 (copy "Print expirado") e D10 (cards e boards apagados fora da varredura).
+- Sem índice novo (reaproveita `card (boardId, lane, movedAt DESC)`), sem regra nova e sem variável nova. O
+  cron novo no `apps/api/vercel.json` depende do `CRON_SECRET` que a agenda de ciclos já pede.
