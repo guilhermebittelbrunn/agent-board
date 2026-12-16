@@ -138,6 +138,7 @@ const statusPayload = (sha = "sha-1", state = "failure") => ({
     context: "Vercel – app",
     state,
     description: "Rate limited",
+    target_url: "https://vercel.com/acme/app/9xYz",
     repository,
     installation,
 });
@@ -257,11 +258,20 @@ describe("parsePullRequestWebhook", () => {
                 context: "Vercel – app",
                 state: "failure",
                 description: "Rate limited",
+                url: "https://vercel.com/acme/app/9xYz",
                 headSha: "sha-1",
                 at: AT,
             },
         });
         expect(parse("status", { sha: "sha-1" })).toBe("invalid");
+    });
+
+    it("reads a commit status without target_url as having no link", () => {
+        const { target_url: _omitted, ...payload } = statusPayload();
+
+        expect(parse("status", payload)).toMatchObject({
+            event: { kind: "commit_status", url: null },
+        });
     });
 
     it("answers invalid for a payload out of shape", () => {
@@ -463,6 +473,7 @@ describe("handlePullRequestWebhook", () => {
                     at: AT,
                     source: "status",
                     description: "Rate limited",
+                    url: "https://vercel.com/acme/app/9xYz",
                 },
             ]);
             expect(checksMock).toHaveBeenCalledWith(

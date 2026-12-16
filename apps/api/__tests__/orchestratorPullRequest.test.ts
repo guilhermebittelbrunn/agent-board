@@ -579,6 +579,59 @@ describe("completeRun", () => {
             expect(markdown).toContain("Esperar a renovação da cota");
         });
 
+        it("links a reported check that matches a head check, escaping brackets in the name", async () => {
+            const check = {
+                app: "vercel",
+                name: "Vercel – app",
+                conclusion: "failure",
+                headSha: "sha-1",
+                at: "2026-11-27T09:00:00.000Z",
+            };
+            const id = seed(
+                "search-cards",
+                {},
+                pullRequest({
+                    checks: [
+                        { ...check, url: "https://vercel.com/acme/app/9xYz" },
+                        {
+                            ...check,
+                            app: "lint[1]",
+                            name: "lint[1]",
+                            url: "https://github.com/acme/app/runs/2",
+                        },
+                        {
+                            ...check,
+                            app: "codecov",
+                            name: "codecov",
+                            url: null,
+                        },
+                    ],
+                })
+            );
+
+            await finishChecks(id, {
+                checksReport: {
+                    pushed: false,
+                    unfixable: [
+                        { ...unfixable[0], check: "vercel – APP" },
+                        { ...unfixable[0], check: "lint[1]" },
+                        { ...unfixable[0], check: "codecov" },
+                        { ...unfixable[0], check: "unknown" },
+                    ],
+                },
+            });
+
+            const markdown = appendMock.mock.calls[0]?.[1]?.markdown as string;
+            expect(markdown).toContain(
+                "- **[vercel – APP](<https://vercel.com/acme/app/9xYz>)**"
+            );
+            expect(markdown).toContain(
+                "- **[lint\\[1\\]](<https://github.com/acme/app/runs/2>)**"
+            );
+            expect(markdown).toContain("- **codecov**");
+            expect(markdown).toContain("- **unknown**");
+        });
+
         it("tells the plan that the run found nothing to fix", async () => {
             const id = seed("search-cards");
 

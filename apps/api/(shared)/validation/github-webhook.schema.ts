@@ -60,6 +60,7 @@ export const statusEventSchema = z.object({
     context: z.string().min(1),
     state: z.string().min(1),
     description: z.string().nullish(),
+    target_url: z.string().nullish(),
     repository: repositoryRefSchema,
     installation: installationSchema,
 });

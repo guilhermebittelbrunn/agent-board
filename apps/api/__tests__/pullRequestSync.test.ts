@@ -32,6 +32,7 @@ const {
         compareBehindBy: vi.fn(),
         listCheckSuites: vi.fn(),
         listCommitStatuses: vi.fn().mockResolvedValue([]),
+        listCheckRuns: vi.fn().mockResolvedValue([]),
     },
 }));
 
@@ -181,6 +182,7 @@ const stored = (extra: Partial<CardPullRequest> = {}): CardPullRequest => ({
             conclusion: "success",
             headSha: SHA,
             at: AT,
+            url: null,
         },
     ],
     reviews: [],
@@ -190,7 +192,14 @@ const stored = (extra: Partial<CardPullRequest> = {}): CardPullRequest => ({
 });
 
 const suites = [
-    { app: "fake-ci", name: "CI", conclusion: "success", headSha: SHA, at: AT },
+    {
+        id: 1,
+        app: "fake-ci",
+        name: "CI",
+        conclusion: "success",
+        headSha: SHA,
+        at: AT,
+    },
 ];
 
 let cards: FakeCardRepository;
@@ -235,6 +244,7 @@ beforeEach(() => {
     github.compareBehindBy.mockResolvedValue(0);
     github.listCheckSuites.mockResolvedValue(suites);
     github.listCommitStatuses.mockResolvedValue([]);
+    github.listCheckRuns.mockResolvedValue([]);
     github.findLatestPullRequest.mockResolvedValue(null);
 });
 

@@ -6,6 +6,7 @@ import {
     type ExecutorReport,
     effectiveConfig,
     effectiveLimits,
+    findCheckLink,
     findDiscardStage,
     findPullRequestStage,
     isUnfixableChecksRun,
@@ -162,14 +163,22 @@ async function appendUnfixableChecks(
     report: ChecksReport
 ): Promise<void> {
     const card = await cardRepository.findById(cardId);
-    if (card?.pullRequest == null) {
+    const pullRequest = card?.pullRequest;
+    if (card == null || pullRequest == null) {
         return;
     }
     await appendBoardUpdate(
         card,
         pullRequestEventText.checksUnfixable(
-            card.pullRequest.number,
-            report.unfixable
+            pullRequest.number,
+            report.unfixable.map((item) => ({
+                ...item,
+                url: findCheckLink(
+                    pullRequest.checks,
+                    pullRequest.headSha,
+                    item.check
+                ),
+            }))
         )
     );
 }
