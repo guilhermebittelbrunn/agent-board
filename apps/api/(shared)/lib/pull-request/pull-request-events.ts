@@ -45,6 +45,13 @@ export const pullRequestEventText = {
                     `- **${item.check}**: ${item.reason}. O que fazer: ${item.action}.`
             ),
         ].join("\n"),
+    baseChecksFailed: (
+        number: number,
+        base: string,
+        check: string,
+        url: string
+    ) =>
+        `O CI de ${base} falhou depois do merge da PR #${number}: [${check}](${url}).`,
     commentLimit: (limit: number, command: string) =>
         `Limite de ${limit} ${command} por hora atingido; o comentário novo fica esperando.`,
 };

@@ -544,6 +544,7 @@ describe("pull requests", () => {
             closedByLogin: null,
             mergeable: null,
             mergeableState: null,
+            mergeCommitSha: null,
         });
     });
 
@@ -606,6 +607,7 @@ describe("pull request reads and actions", () => {
         closed_at: "2026-11-29T10:00:00Z",
         mergeable: false,
         mergeable_state: "dirty",
+        merge_commit_sha: "merge-sha",
     };
     const lastCall = () => fetchMock.mock.calls.at(-1) as [string, RequestInit];
 
@@ -620,6 +622,7 @@ describe("pull request reads and actions", () => {
             closedByLogin: "octocat",
             mergeable: false,
             mergeableState: "dirty",
+            mergeCommitSha: "merge-sha",
         });
     });
 
@@ -922,13 +925,17 @@ describe("pull request reads and actions", () => {
 
     it("merges with the sha and the method", async () => {
         routes.push(
-            on(`${REPO_PATH}/pulls/12/merge`, () => json({ merged: true }))
+            on(`${REPO_PATH}/pulls/12/merge`, () =>
+                json({ merged: true, sha: "merge-sha" })
+            )
         );
 
-        await client().mergePullRequest(REPO, PR_NUMBER, {
+        const merged = await client().mergePullRequest(REPO, PR_NUMBER, {
             sha: SHA,
             method: "squash",
         });
+
+        expect(merged).toEqual({ sha: "merge-sha" });
 
         const [, init] = lastCall();
         expect(init.method).toBe("PUT");

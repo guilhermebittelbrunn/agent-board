@@ -24,6 +24,7 @@ export const pullRequestEventSchema = z.object({
         draft: z.boolean().optional(),
         merged: z.boolean().nullish(),
         merged_by: loginSchema.nullish(),
+        merge_commit_sha: z.string().nullish(),
         commits: z.number().int().nonnegative().optional(),
         head: z.object({ ref: z.string(), sha: z.string() }),
     }),
@@ -67,6 +68,8 @@ export const statusEventSchema = z.object({
 export const checkSuiteEventSchema = z.object({
     action: z.string(),
     check_suite: z.object({
+        id: z.number().int(),
+        head_branch: z.string().nullish(),
         head_sha: z.string(),
         conclusion: z.string().nullish(),
         app: z.object({ slug: z.string().min(1), name: z.string().optional() }),

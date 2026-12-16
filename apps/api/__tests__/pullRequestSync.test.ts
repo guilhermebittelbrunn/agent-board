@@ -153,6 +153,7 @@ const remote = (extra: Partial<GithubPullRequest> = {}): GithubPullRequest => ({
     closedByLogin: null,
     mergeable: true,
     mergeableState: "clean",
+    mergeCommitSha: null,
     ...extra,
 });
 
@@ -362,7 +363,12 @@ describe("reconcilePullRequests selection and writes", () => {
     it("moves a card whose pull request was merged on GitHub to Done, with the webhook's text", async () => {
         const id = seed("search-cards");
         github.getPullRequest.mockResolvedValue(
-            remote({ state: "merged", closedAt: AT, closedByLogin: "octocat" })
+            remote({
+                state: "merged",
+                closedAt: AT,
+                closedByLogin: "octocat",
+                mergeCommitSha: "merge-sha",
+            })
         );
 
         await reconcilePullRequests(board, null, NOW);
@@ -370,6 +376,7 @@ describe("reconcilePullRequests selection and writes", () => {
         const card = await read(id);
         expect(card.lane).toBe("done");
         expect(card.pullRequest?.state).toBe("merged");
+        expect(card.pullRequest?.mergeCommitSha).toBe("merge-sha");
         expect(appendMock).toHaveBeenCalledTimes(1);
         expect(appendMock.mock.calls[0][1]).toMatchObject({
             markdown: "PR #12 mergeada por @octocat.",

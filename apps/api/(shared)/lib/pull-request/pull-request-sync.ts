@@ -91,6 +91,7 @@ async function readSnapshot(
         behindBy,
         closedAt: remote.closedAt,
         closedByLogin: remote.closedByLogin,
+        mergeCommitSha: remote.mergeCommitSha,
         checks,
     };
 }
