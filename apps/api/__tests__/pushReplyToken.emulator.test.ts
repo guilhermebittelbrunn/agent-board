@@ -12,6 +12,7 @@ const { parsePushReplyToken } = await import(
 
 const NOW = new Date();
 const CLICKS = 8;
+const SHA256_HEX = /^[0-9a-f]{64}$/;
 const created: string[] = [];
 
 afterAll(async () => {
@@ -52,5 +53,34 @@ describe("pushReplyTokenRepository against the emulator", () => {
                     !result.ok && result.code === "PUSH_REPLY_TOKEN_USED"
             )
         ).toHaveLength(CLICKS - 1);
+    });
+    it("stores the expiry and the use as Timestamps and only the hash of the secret", async () => {
+        const token = await pushReplyTokenRepository.issue(
+            {
+                userId: "emu-user",
+                boardId: "emu-board",
+                cardId: "emu-board__login",
+                questionEventId: "emu-question",
+                option: 0,
+            },
+            NOW
+        );
+        const parsed = parsePushReplyToken(token);
+        if (parsed === null) {
+            throw new Error("token did not parse");
+        }
+        created.push(parsed.id);
+        await pushReplyTokenRepository.consume(parsed, NOW);
+
+        const snapshot = await getFirestoreAdmin()
+            .collection("pushReplyToken")
+            .doc(parsed.id)
+            .get();
+        const data = snapshot.data() ?? {};
+
+        expect(data.expiresAt?.toDate).toBeTypeOf("function");
+        expect(data.usedAt?.toDate).toBeTypeOf("function");
+        expect(data.secretHash).toMatch(SHA256_HEX);
+        expect(JSON.stringify(data)).not.toContain(parsed.secret);
     });
 });
