@@ -41,6 +41,7 @@ afterAll(async () => {
         eventIds.map((id) => db().collection("cardEvent").doc(id).delete())
     );
     await db().collection("card").doc(CARD_ID).delete();
+    await db().collection("board").doc(BOARD_ID).delete();
 });
 
 describe("card cover against the Firestore emulator", () => {
