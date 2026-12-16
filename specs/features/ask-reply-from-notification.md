@@ -1,7 +1,7 @@
 ---
 id: ask-reply-from-notification
 title: Aceitar a recomendação do agente direto da notificação
-status: proposed
+status: in-progress
 value: médio
 effort: M
 audience: time
@@ -9,8 +9,8 @@ phase: 3
 area: [packages/kanban-contract, apps/api, apps/app]
 depends_on: []
 contends_on: [apps/app/public/sw.js, apps/api/(shared)/lib/board-notifications.ts]
-feature: null
-updated: 2026-12-15
+feature: ask-reply-from-notification
+updated: 2026-12-16
 ---
 
 # Aceitar a recomendação do agente direto da notificação
@@ -18,8 +18,8 @@ updated: 2026-12-15
 > **Resumo**
 > - **O quê:** a notificação de "etapa parou com pergunta" mostra "Aceitar recomendação" quando há uma pergunta só e ela tem opção recomendada; o botão responde e o board redispara a etapa.
 > - **Por quê:** boa parte das perguntas é respondida com a recomendação; abrir o board no celular, achar o card e clicar a opção é o que segura o fluxo enquanto a pessoa está fora do computador.
-> - **Status:** `proposed` · valor médio · esforço M · time
-> - **Próximo passo:** aguardando triagem
+> - **Status:** `in-progress` · valor médio · esforço M · time
+> - **Próximo passo:** `/develop`
 
 ## Problema
 
