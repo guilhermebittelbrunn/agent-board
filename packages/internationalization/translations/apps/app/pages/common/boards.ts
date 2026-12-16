@@ -443,7 +443,7 @@ export const commonBoardsPageTranslations = {
                 cycleBadge: "Ciclo",
                 cycleBadgePending: "Ciclo · na fila",
                 cycleBadgePaused: "Ciclo pausado",
-                cover: "Print mais recente de {title}",
+                cover: "Capa de {title}",
                 reworkLoop: "Volta {loop} de {max}",
                 retryAttempt: "Tentativa {attempt} de {max}",
                 triggered: "{title}: {column} disparada.",
@@ -1101,6 +1101,10 @@ export const commonBoardsPageTranslations = {
             },
         },
         cardDetail: {
+            columnNav: {
+                previous: "Card anterior nesta coluna",
+                next: "Próximo card nesta coluna",
+            },
             infraPending: {
                 title: "Pendências de infraestrutura",
                 markDone: "Marcar como feita",
