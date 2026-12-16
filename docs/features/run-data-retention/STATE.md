@@ -5,7 +5,7 @@ task: -
 spec: run-data-retention
 branch: feat/run-data-retention
 epic: -
-updated: 2026-12-16 01:24
+updated: 2026-12-16 01:27
 ---
 
 # Pipeline: Prints de cards fora do fluxo expiram sozinhos
@@ -16,7 +16,7 @@ updated: 2026-12-16 01:24
 | develop | done    | 2026-12-16 01:02 | develop/handoff.md | Contrato, SDK, rota `/cron/artifact-retention`, varredura, galeria e chip "Print expirado" e docs prontos; testes unitários passam, teste de emulador escrito e não executado (JDK 17) |
 | review  | done    | 2026-12-16 01:09 | review/review.md | Aprovado sem correção: cron com o mesmo desenho do `cycle-schedules`, varredura idempotente, índice existente; 4 sugestões 🟢 e teste de emulador ainda não executado (JDK 17) |
 | test    | done    | 2026-12-16 01:24 | test/report.md | Cron medido ao vivo (cards: 2, images: 4, segunda rodada zerada, card no fluxo intacto), emulador 209 testes ok com JDK 21, "Print expirado" visto em claro, escuro e 390 px; 2 critérios 🔒 (imagem viva bloqueada pelo CSP da pilha; cron da Vercel) |
-| observe | pending | -                | -               | - (opcional)     |
+| observe | done    | 2026-12-16 01:27 | observacao.md | Prints de cards fora do fluxo expiram após 90 dias (prazo por board); aviso ao CTO sobre CRON_SECRET, armazenamento e primeira rodada sem carência |
 
 ## Notas
 
