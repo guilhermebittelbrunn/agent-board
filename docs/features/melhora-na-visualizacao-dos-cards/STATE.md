@@ -5,7 +5,7 @@ task: -
 spec: melhora-na-visualizacao-dos-cards
 branch: feat/melhora-na-visualizacao-dos-cards
 epic: -
-updated: 2026-12-16 16:46
+updated: 2026-12-16 17:22
 ---
 
 # Pipeline — Melhora na visualização dos cards
@@ -15,7 +15,7 @@ updated: 2026-12-16 16:46
 | analyze | done    | 2026-12-16 16:08 | analyze/plan.md | Capa de 120 px no Kanban e nenhuma na Lista; API grava a capa só se o card não tiver uma; setas ↑/↓ no detalhe pela ordem de `groupCardsByColumn`; celular abre em página sem seletor; seletor reabre o detalhe via `openOverPage` no provider e `location.replace` |
 | develop | done    | 2026-12-16 16:38 | develop/handoff.md | Capa no Kanban, primeira imagem vira capa, setas na coluna, celular em página e seletor que reabre o detalhe; typecheck, `pnpm check` e testes do app e da API passam, emulador não rodou (JDK 17) |
 | review  | done    | 2026-12-16 16:46 | review/review.md | Sem bloqueante; seletor reabre também ao clicar no modo já marcado na página e teste de emulador apaga o board que cria; typecheck e `pnpm check` limpos |
-| test    | pending | -                | -               | -                |
+| test    | done    | 2026-12-16 17:22 | test/report.md  | Testes passam (app 1906, api 2475, emulador 206); capa, setas, celular e seletor medidos no navegador; ciclo e descoberta 🔒; `pnpm test` do root cai só pelo Firestore alheio em 8080 |
 | observe | pending | -                | -               | - (opcional)     |
 
 ## Notas
