@@ -37,6 +37,26 @@ describe("deliveryObservationText", () => {
         );
     });
 
+    it("drops a warning wrapped over several lines until the next blank line", () => {
+        const markdown = [
+            "Parágrafo de negócio.",
+            "",
+            "⚠️ **Deploy:** publicar o índice",
+            "e rodar a migração",
+            "",
+            "Outro parágrafo.",
+        ].join("\n");
+        expect(deliveryObservationText(markdown)).toBe(
+            "Parágrafo de negócio. Outro parágrafo."
+        );
+    });
+
+    it("answers null when the whole observation is a warning that wraps", () => {
+        expect(
+            deliveryObservationText("⚠️ Aviso\ncontinuação do aviso")
+        ).toBeNull();
+    });
+
     it("answers null when nothing is left", () => {
         expect(
             deliveryObservationText("---\n### Observação\n⚠️ Aviso")
