@@ -1,7 +1,7 @@
 ---
 id: melhora-na-visualizacao-dos-cards
 title: Melhora na visualização dos cards
-status: proposed
+status: in-progress
 value: médio
 effort: M
 audience: time
@@ -9,7 +9,7 @@ phase: 1
 area: [apps/app, apps/api, packages/sdk, packages/internationalization]
 depends_on: []
 contends_on: ["apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/BoardCardItem.tsx", "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/BoardListView.tsx", "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/DetailModeSwitch.tsx"]
-feature: null
+feature: melhora-na-visualizacao-dos-cards
 updated: 2026-12-16
 ---
 
@@ -18,8 +18,8 @@ updated: 2026-12-16
 > **Resumo**
 > - **O quê:** capa de imagem nos cards do Kanban (e não mais na Lista), botões de subir/descer entre os cards da mesma coluna, detalhe sempre em página no celular e correção do seletor de modo de abertura.
 > - **Por quê:** a Lista serve para ver muitas tarefas juntas e a miniatura atrapalha; o Kanban é onde a imagem ajuda a reconhecer o card; navegar entre cards hoje exige voltar ao board; o seletor de modo não reflete a escolha na tela aberta.
-> - **Status:** `proposed` · valor médio · esforço M · time
-> - **Próximo passo:** `/analyze melhora-na-visualizacao-dos-cards`
+> - **Status:** `in-progress` · valor médio · esforço M · time · feature `melhora-na-visualizacao-dos-cards`
+> - **Próximo passo:** `/develop melhora-na-visualizacao-dos-cards`
 
 ## Problema
 
