@@ -269,6 +269,39 @@ class CardRepository extends BaseRepository<CardRecord> {
         );
     }
 
+    /** Cards in `lane` that left the flow at or before `cutoff`; reuses the composite index on `boardId`, `lane` and `movedAt` descending. Deleted ones are for the caller to drop. */
+    async listLeftFlowBefore(
+        boardId: string,
+        lane: "done" | "discarded",
+        cutoff: Date
+    ): Promise<CardRecord[]> {
+        const snapshot = await this.db
+            .collection(this.table)
+            .where("boardId", "==", boardId)
+            .where("lane", "==", lane)
+            .where("movedAt", "<=", cutoff)
+            .orderBy("movedAt", "desc")
+            .get();
+        return snapshot.docs.map((docSnap) =>
+            this.toDTO(docSnap.id, docSnap.data() as Record<string, unknown>)
+        );
+    }
+
+    /** Drops the cover only while it still points at `eventId`; a newer picture keeps its place. */
+    async clearCover(id: string, eventId: string, now: Date): Promise<void> {
+        const ref = this.db.collection(this.table).doc(id);
+        await this.db.runTransaction(async (transaction) => {
+            const data = (await transaction.get(ref)).data();
+            if (data?.coverImage?.eventId !== eventId) {
+                return;
+            }
+            transaction.update(ref, { coverImage: null, updatedAt: now });
+            bumpBoardInTransaction(transaction, this.db, boardIdOf(data), {
+                now,
+            });
+        });
+    }
+
     async findBySlug(
         boardId: string,
         slug: string
