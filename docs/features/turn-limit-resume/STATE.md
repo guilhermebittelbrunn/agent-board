@@ -1,0 +1,25 @@
+---
+slug: turn-limit-resume
+title: Etapa que bateu o limite de turnos continua de onde parou
+task: -
+spec: turn-limit-resume
+branch: feat/turn-limit-resume
+epic: -
+updated: 2026-12-16 01:37
+---
+
+# Pipeline: etapa que bateu o limite de turnos continua de onde parou
+
+| etapa   | status  | quando           | artefato        | resumo (1 linha) |
+|---------|---------|------------------|-----------------|------------------|
+| analyze | done    | 2026-12-16 01:37 | analyze/plan.md | Disparo `continue` no contrato; `sessionId`, `worktreeId` e `continuation` na execução; runner mantém o worktree em `turn_limit` e retoma com `--resume` na mesma pasta; claim preso ao runner; uma continuação por etapa, janela de 72 h; botão "Continuar" no card com motivo quando bloqueado |
+| develop | pending | -                | -               | -                |
+| review  | pending | -                | -               | -                |
+| test    | pending | -                | -               | -                |
+| observe | pending | -                | -               | - (opcional)     |
+
+## Notas
+
+- A spec foi aprovada no board e passou a `in-progress` com `feature: turn-limit-resume`.
+- Análise feita dentro de um ciclo, sem perguntas: as 16 decisões estão na seção 12 do plano, três delas de produto.
+- Deploy: a API sobe antes do runner novo.
