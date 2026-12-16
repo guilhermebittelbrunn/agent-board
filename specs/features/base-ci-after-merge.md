@@ -1,7 +1,7 @@
 ---
 id: base-ci-after-merge
 title: Card concluído avisa quando o CI da base quebra depois do merge
-status: proposed
+status: in-progress
 value: médio
 effort: M
 audience: time
@@ -9,8 +9,8 @@ phase: 3
 area: [packages/kanban-contract, apps/api, apps/app]
 depends_on: []
 contends_on: ["apps/api/(shared)/lib/pull-request/pull-request-webhook.ts"]
-feature: null
-updated: 2026-12-15
+feature: base-ci-after-merge
+updated: 2026-12-16
 ---
 
 # Card concluído avisa quando o CI da base quebra depois do merge
@@ -18,8 +18,8 @@ updated: 2026-12-15
 > **Resumo**
 > - **O quê:** depois do merge, o board acompanha os checks do commit de merge na branch base; se algum falhar, o card concluído ganha um selo, quem disparou recebe notificação e o card oferece "Abrir card de correção".
 > - **Por quê:** com specs andando em paralelo, duas PRs verdes isoladas podem quebrar a base juntas, e hoje ninguém fica sabendo pelo board.
-> - **Status:** `proposed` · valor médio · esforço M · time
-> - **Próximo passo:** aguardando triagem
+> - **Status:** `in-progress` · valor médio · esforço M · time
+> - **Próximo passo:** `/develop`
 
 ## Problema
 
