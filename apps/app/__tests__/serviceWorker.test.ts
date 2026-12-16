@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
+import { ACCEPT_RECOMMENDATION_ACTION } from "@repo/kanban-contract";
 import { describe, expect, it, vi } from "vitest";
 
 const SCRIPT = readFileSync(path.resolve(__dirname, "../public/sw.js"), "utf8");
@@ -80,6 +81,30 @@ const clickEvent = (
 };
 
 describe("sw.js", () => {
+    it("uses the same action id the contract defines for accepting the recommendation", async () => {
+        const { listeners, showNotification } = loadWorker();
+        const push = pushEvent({
+            json: () => ({
+                id: "waiting_input_r1_u1",
+                title: "t",
+                body: "b",
+                url: "/pt-br/boards/b1/cards/login",
+                reply: { token: OPAQUE_TOKEN, action: "Aceitar" },
+            }),
+        });
+
+        listeners.get("push")?.(push.event);
+        await push.settled();
+
+        const options = showNotification.mock.calls[0] as unknown as [
+            string,
+            { actions?: { action: string }[] },
+        ];
+        expect(options[1].actions?.[0]?.action).toBe(
+            ACCEPT_RECOMMENDATION_ACTION
+        );
+    });
+
     it("listens only to push and notificationclick", () => {
         const { listeners } = loadWorker();
 
