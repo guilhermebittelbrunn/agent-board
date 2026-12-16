@@ -213,6 +213,31 @@ describe("expireArtifactImages", () => {
         );
     });
 
+    it("processes no card in later lanes and boards once the limit is reached in the first lane", async () => {
+        const many = Array.from(
+            { length: ARTIFACT_RETENTION_CARDS_PER_RUN },
+            (_, i) => card(`c${i}`)
+        );
+        mocks.findAll.mockResolvedValue([board("b1", 90), board("b2", 90)]);
+        mocks.listLeftFlowBefore.mockImplementation((boardId, lane) =>
+            Promise.resolve(
+                boardId === "b1" && lane === "done"
+                    ? many
+                    : [card(`late-${boardId}-${lane}`)]
+            )
+        );
+
+        const result = await expireArtifactImages(NOW);
+
+        expect(result.cards).toBe(ARTIFACT_RETENTION_CARDS_PER_RUN);
+        expect(result.boards).toBe(2);
+        const cleared = mocks.clearCover.mock.calls.map((call) => call[0]);
+        expect(cleared).toHaveLength(ARTIFACT_RETENTION_CARDS_PER_RUN);
+        expect(cleared.some((id) => String(id).startsWith("late-"))).toBe(
+            false
+        );
+    });
+
     it("goes on with the next card when one fails", async () => {
         mocks.listLeftFlowBefore.mockImplementation((_b, lane) =>
             Promise.resolve(lane === "done" ? [card("c1"), card("c2")] : [])
