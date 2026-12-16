@@ -52,9 +52,11 @@ export function DetailModeSwitch({
                 aria-label={modeCopy.label}
                 className="hidden h-8 gap-0.5 rounded-md bg-muted p-0.5 md:flex"
                 onValueChange={(next) => {
-                    const picked = DETAIL_OPEN_MODES.find(
-                        (item) => item === next
-                    );
+                    // Clicking the selected mode reports "". A full page reached by reload or a new
+                    // tab can show an overlay mode as selected, and that click must still reopen it.
+                    const picked =
+                        DETAIL_OPEN_MODES.find((item) => item === next) ??
+                        (reopen ? mode : undefined);
                     if (picked) {
                         storeDetailOpenMode(picked);
                         onChange?.(picked);
