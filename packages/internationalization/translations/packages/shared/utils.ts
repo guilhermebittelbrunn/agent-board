@@ -142,6 +142,16 @@ export const sharedUtilsTranslations = {
             CARD_RUN_ACTIVE:
                 "Este card já está rodando uma etapa. Pare a execução ou espere ela terminar.",
             CARD_RUN_NOT_ACTIVE: "Este card não está rodando nenhuma etapa.",
+            CARD_CONTINUE_UNAVAILABLE:
+                "Esta etapa não tem sessão guardada para continuar. Rode de novo.",
+            CARD_CONTINUE_LIMIT_REACHED:
+                "Esta etapa já continuou uma vez. Rode de novo para começar do zero.",
+            CARD_CONTINUE_EXPIRED:
+                "A sessão guardada expirou no runner. Rode de novo para começar do zero.",
+            CARD_CONTINUE_NOT_OWNED:
+                "Só quem disparou a etapa pode continuar, porque a sessão roda no runner e na assinatura dessa pessoa.",
+            CARD_CONTINUE_RUNNER_UNAVAILABLE:
+                "O runner que guardou a sessão está offline ou foi removido. Inicie o runner ou rode de novo.",
             CARD_RUN_NOT_WAITING:
                 "Esta etapa já começou ou não está esperando a hora dela.",
             CARD_RUN_NOT_OWNED:
@@ -226,6 +236,14 @@ export const sharedUtilsTranslations = {
             PUSH_SUBSCRIPTION_LIMIT_REACHED:
                 "Você já tem 10 dispositivos. Remova um para ativar outro.",
             PUSH_SUBSCRIPTION_NOT_FOUND: "Dispositivo não encontrado.",
+            PUSH_REPLY_TOKEN_INVALID:
+                "Este link de resposta não vale. Abra o card para responder.",
+            PUSH_REPLY_TOKEN_EXPIRED:
+                "Esta notificação venceu. Abra o card para responder.",
+            PUSH_REPLY_TOKEN_USED:
+                "Esta notificação já foi usada para responder.",
+            PUSH_REPLY_UNAVAILABLE:
+                "Não deu para falar com o board agora. Abra o card para responder.",
             RUNNER_RUN_MISMATCH: "Esta execução não pertence a este runner.",
             AGENT_TOKEN_INVALID: "Token de execução inválido.",
             AGENT_TOKEN_EXPIRED: "O token desta execução expirou.",

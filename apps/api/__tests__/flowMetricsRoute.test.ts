@@ -9,6 +9,8 @@ const mocks = vi.hoisted(() => ({
     events: vi.fn(),
     cards: vi.fn(),
     cycles: vi.fn(),
+    stageUpdates: vi.fn(),
+    triggers: vi.fn(),
 }));
 
 const BOARD_ID = "b1";
@@ -34,10 +36,16 @@ vi.mock("@/app/(guards)/board", () => ({
         },
 }));
 vi.mock("@/(shared)/repositories/run.repository", () => ({
-    runRepository: { listFinishedSince: mocks.runs },
+    runRepository: {
+        listFinishedSince: mocks.runs,
+        findTriggers: mocks.triggers,
+    },
 }));
 vi.mock("@/(shared)/repositories/card-event.repository", () => ({
-    cardEventRepository: { listPersonEventsSince: mocks.events },
+    cardEventRepository: {
+        listPersonEventsSince: mocks.events,
+        listStageUpdates: mocks.stageUpdates,
+    },
 }));
 vi.mock("@/(shared)/repositories/card.repository", () => ({
     cardRepository: { listDoneSince: mocks.cards },
@@ -61,7 +69,33 @@ beforeEach(() => {
     mocks.events.mockReset().mockResolvedValue([]);
     mocks.cards.mockReset().mockResolvedValue([]);
     mocks.cycles.mockReset().mockResolvedValue([]);
+    mocks.stageUpdates.mockReset().mockResolvedValue([]);
+    mocks.triggers.mockReset().mockResolvedValue(new Map());
 });
+
+const doneCard = (slug: string) => ({
+    id: `${BOARD_ID}__${slug}`,
+    slug,
+    title: slug,
+    movedAt: new Date().toISOString(),
+    doneBySync: false,
+    deletedAt: null,
+    pullRequest: null,
+});
+
+const update = (runId: string, markdown: string, createdAt: string) => ({
+    type: "update",
+    author: { kind: "agent", name: "observador-tarefa" },
+    markdown,
+    runId,
+    createdAt,
+});
+
+type Deliveries = {
+    data: {
+        deliveries: { slug: string; observation: string | null }[];
+    };
+};
 
 describe("GET /boards/[id]/metrics", () => {
     it("answers the metrics for the default period and asks for the view capability", async () => {
@@ -104,6 +138,69 @@ describe("GET /boards/[id]/metrics", () => {
             data: { truncated: boolean };
         };
         expect(data.truncated).toBe(true);
+    });
+
+    it("answers each delivery with the observation of the stage command run, not the pull request report", async () => {
+        mocks.cards.mockResolvedValue([doneCard("a"), doneCard("b")]);
+        mocks.stageUpdates.mockImplementation(async (cardId: string) =>
+            cardId.endsWith("__a")
+                ? [
+                      update(
+                          "r1",
+                          "### Observação\n\nPassa a listar.",
+                          "2026-12-01T10:00:00Z"
+                      ),
+                      update(
+                          "r2",
+                          "Relatório do mediate.",
+                          "2026-12-02T10:00:00Z"
+                      ),
+                  ]
+                : []
+        );
+        mocks.triggers.mockResolvedValue(
+            new Map([
+                ["r1", "drag"],
+                ["r2", "pr_comment"],
+            ])
+        );
+
+        const response = await route.GET(get(), params());
+        const { data } = (await response.json()) as Deliveries;
+
+        expect(mocks.stageUpdates).toHaveBeenCalledWith("b1__a", "pr");
+        expect(
+            data.deliveries.map((item) => [item.slug, item.observation])
+        ).toEqual([
+            ["a", "Passa a listar."],
+            ["b", null],
+        ]);
+    });
+
+    it("does not look for observations when the board has no pull request stage", async () => {
+        const stages = BOARD.config.stages;
+        BOARD.config.stages = [stages[0] as (typeof stages)[number]];
+        mocks.cards.mockResolvedValue([doneCard("a")]);
+        try {
+            const response = await route.GET(get(), params());
+            const { data } = (await response.json()) as Deliveries;
+            expect(data.deliveries[0]?.observation).toBeNull();
+            expect(mocks.stageUpdates).not.toHaveBeenCalled();
+        } finally {
+            BOARD.config.stages = stages;
+        }
+    });
+
+    it("answers 200 with empty observations when reading them fails", async () => {
+        mocks.cards.mockResolvedValue([doneCard("a")]);
+        mocks.stageUpdates.mockRejectedValue(new Error("boom"));
+
+        const response = await route.GET(get(), params());
+        const { data } = (await response.json()) as Deliveries;
+
+        expect(response.status).toBe(HTTP_STATUS.OK);
+        expect(data.deliveries).toHaveLength(1);
+        expect(data.deliveries[0]?.observation).toBeNull();
     });
 
     it.each([

@@ -1,5 +1,6 @@
 import {
     type BoardConfig,
+    type CardContinueRefusal,
     type CardDiscard,
     type CardLane,
     type CardLastRun,
@@ -11,6 +12,7 @@ import {
     type CycleItemResult,
     canRetryStage,
     canRunPrComment,
+    cardContinueRefusal,
     cardDiscardRefusal,
     cycleHoldStageKey,
     cycleItemResult,
@@ -204,6 +206,88 @@ function discardTriggerRefusal(
         (card.discard?.pending === true && card.stageKey !== input.stageKey)
         ? refuse("CARD_ALREADY_DISCARDED", HTTP_STATUS.CONFLICT)
         : null;
+}
+
+const CONTINUE_REFUSAL_CODE: Record<CardContinueRefusal, string> = {
+    not_continuable: "CARD_CONTINUE_UNAVAILABLE",
+    limit_reached: "CARD_CONTINUE_LIMIT_REACHED",
+    expired: "CARD_CONTINUE_EXPIRED",
+};
+
+/** The code `POST /continue` answers with when the card cannot continue its stage. */
+export const continueRefusalCode = (refusal: CardContinueRefusal): string =>
+    CONTINUE_REFUSAL_CODE[refusal];
+
+/**
+ * A continuation resumes the session `previous` left on a runner. It repeats the card's
+ * checks inside the transaction, because the card may have changed since the route read it.
+ */
+export function planContinue(
+    card: CardRecord | null,
+    input: {
+        previous: RunRecord;
+        config: BoardConfig;
+        by: RunPerson;
+        now: Date;
+    }
+): TriggerPlan {
+    if (card === null) {
+        return refuse("CARD_NOT_FOUND", HTTP_STATUS.NOT_FOUND);
+    }
+    if (card.activeRunId !== null) {
+        return refuse("CARD_RUN_ACTIVE", HTTP_STATUS.CONFLICT);
+    }
+    const refusal = cardContinueRefusal(card, input.now);
+    if (refusal !== null) {
+        return refuse(continueRefusalCode(refusal), HTTP_STATUS.CONFLICT);
+    }
+    const { previous } = input;
+    if (
+        card.lastRun?.id !== previous.id ||
+        previous.sessionId === null ||
+        previous.worktreeId === null ||
+        previous.runnerId === null
+    ) {
+        return refuse("CARD_CONTINUE_UNAVAILABLE", HTTP_STATUS.CONFLICT);
+    }
+    const stage = findStageConfig(input.config, previous.stageKey);
+    if (stage === undefined) {
+        return refuse("CARD_STAGE_NOT_FOUND", HTTP_STATUS.UNPROCESSABLE_ENTITY);
+    }
+    return {
+        ok: true,
+        run: {
+            ...newRunFor({
+                card,
+                stage,
+                config: input.config,
+                branch: previous.branch,
+                trigger: "continue",
+                by: input.by,
+                cycleId: null,
+                requestedExecutor: "local",
+                modelChoice: previous.modelOverride,
+                command:
+                    previous.command === stage.command
+                        ? undefined
+                        : previous.command,
+            }),
+            continuation: {
+                fromRunId: previous.id,
+                runnerId: previous.runnerId,
+                sessionId: previous.sessionId,
+                worktreeId: previous.worktreeId,
+                number: (card.lastRun.continuation?.continuations ?? 0) + 1,
+            },
+        },
+        card: {
+            state: "queued",
+            pendingAsk: null,
+            cycleId: null,
+            retries: 0,
+            updatedAt: input.now,
+        },
+    };
 }
 
 /**
@@ -772,6 +856,7 @@ export function planCompletion(input: {
     const retryable =
         cycleStartsRuns &&
         input.noRetry !== true &&
+        run.trigger !== "continue" &&
         isRetryableFailure(input.outcome, input.endReason);
     const usageWait = planUsageWaitIfAny(input, cycleStartsRuns, cycle);
     if (usageWait !== null) {

@@ -3,6 +3,7 @@ import { isSafeSandbox } from "./sandbox.ts";
 
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const ID = /^[A-Za-z0-9_-]{1,200}$/;
+const SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9-]{0,63}$/;
 const COMMAND = /^\/[a-z][a-z0-9-]*$/;
 const STAGE_KEY = /^[a-z][a-z0-9-]*$/;
 const REPO_PART = /^[A-Za-z0-9._-]{1,100}$/;
@@ -45,6 +46,20 @@ function isSafeSecretScan(value: unknown): boolean {
     );
 }
 
+/** Both reach `claude --resume` and a folder under `worktrees/`; a leading `-` or a `/` would escape that. */
+function isSafeResume(value: unknown): boolean {
+    if (value === undefined || value === null) {
+        return true;
+    }
+    const resume = value as Record<string, unknown>;
+    return (
+        typeof resume.sessionId === "string" &&
+        SESSION_ID.test(resume.sessionId) &&
+        typeof resume.worktreeId === "string" &&
+        ID.test(resume.worktreeId)
+    );
+}
+
 /** Owner and name become folders under the runner's home, so `.` and `..` are refused. */
 function isRepoPart(value: string): boolean {
     return REPO_PART.test(value) && value !== "." && value !== "..";
@@ -72,6 +87,8 @@ export function isSafeJob(job: RunnerJob): boolean {
         hasSafeProtectedBranches(job) &&
         isSafeSandbox(job.sandbox) &&
         isSafeSecretScan(job.secretScan) &&
+        isSafeResume(job.resume) &&
+        (job.resume == null || job.kind === "card") &&
         isRepoPart(job.repository.owner) &&
         isRepoPart(job.repository.name) &&
         !Number.isNaN(Date.parse(job.deadlineAt)) &&

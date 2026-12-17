@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import {
     afterEach,
     beforeAll,
@@ -18,6 +18,10 @@ vi.mock(
             <div data-testid="card-body">{embedded.slug}</div>
         ),
     })
+);
+vi.mock(
+    "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/CardColumnNav",
+    () => ({ CardColumnNav: () => <div data-testid="column-nav" /> })
 );
 vi.mock(
     "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(pages)/[id]/cycles/[cycleId]/CycleDetailClient",
@@ -122,5 +126,36 @@ describe("DetailOverlay", () => {
             />
         );
         expect(screen.getByTestId("cycle-body")).not.toBeNull();
+    });
+
+    it("shows the column arrows for a card and not for a cycle", () => {
+        storeDetailOpenMode("modal");
+        draw();
+        expect(screen.getByTestId("column-nav")).not.toBeNull();
+        cleanup();
+
+        render(
+            <DetailOverlay
+                boardId="b"
+                onClose={vi.fn()}
+                overlay={{
+                    target: { kind: "cycle", cycleId: "c1" },
+                    href: "/pt-br/boards/b/cycles/c1",
+                }}
+            />
+        );
+        expect(screen.queryByTestId("column-nav")).toBeNull();
+    });
+
+    it("replaces the history entry when the mode switch picks the full page", () => {
+        storeDetailOpenMode("modal");
+        const replace = vi.fn();
+        vi.stubGlobal("location", { ...window.location, replace });
+        draw();
+
+        fireEvent.click(screen.getByRole("radio", { name: "Página inteira" }));
+
+        expect(replace).toHaveBeenCalledWith(HREF);
+        vi.unstubAllGlobals();
     });
 });

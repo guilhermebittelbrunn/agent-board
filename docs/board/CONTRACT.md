@@ -183,6 +183,11 @@ grava o evento. O print mais recente vira a capa do card (`CardDTO.coverImage`),
 app recebe links assinados de leitura que valem 12 horas: `previewUrl` nos eventos e `coverImage.url` no card.
 Os dois são assinados ao responder, nunca gravados.
 
+Os prints expiram: uma rotina diária (`GET /cron/artifact-retention`, protegida pelo `CRON_SECRET`) apaga do
+bucket os prints de cards em Concluído ou Descartados há mais que `retention.imageDays` dias (padrão 90, `0`
+desliga), contados de `card.movedAt`. Cada evento ganha `artifact.expiredAt` (o DTO passa a trazer
+`expiredAt` e `previewUrl: null`) e o card perde a capa. Card ainda no fluxo não perde print.
+
 O corpo vai inteiro numa função serverless, que recusa mais de 4,5 MB antes de o handler rodar; o teto de
 3 MiB deixa folga para o envelope do multipart. O `get_card` continua listando só os arquivos versionados em
 `artifacts`.
@@ -213,7 +218,7 @@ fala com a API em HTTP; os tipos das respostas estão em `packages/kanban-contra
 | `POST /runner/register` | o código de registro | `{ code, name }` → `{ runnerId, name, token }`. O código é gerado em "Minhas credenciais", vale 10 minutos e serve uma vez |
 | `POST /runner/claim` | `Bearer kbl_…` | `{ version?, kinds?, health?, slots? }` → `{ job }` com o próximo `run` local de quem registrou o runner, de um tipo que está em `kinds`, ou `{ job: null }`. Atualiza o último contato |
 | `POST /runner/runs/<runId>/heartbeat` | `Bearer kbl_…` | `{ turns, session? }` → `{ active, sessionSeq? }`. `active: false` quer dizer que o `run` foi parado no board e o runner encerra a sessão. `session` é o lote do registro da sessão (ver abaixo); `sessionSeq` é o último evento que o board guardou |
-| `POST /runner/runs/<runId>/finish` | `Bearer kbl_…` | `{ turns, durationMs, exit, sessionId?, session? }`. Libera a vaga do runner e grava na linha do tempo quanto a etapa levou. Repetido, não grava nada |
+| `POST /runner/runs/<runId>/finish` | `Bearer kbl_…` | `{ turns, durationMs, exit, sessionId?, worktreeKept?, session? }`. Libera a vaga do runner e grava na linha do tempo quanto a etapa levou. Grava `sessionId` no `run`. `worktreeKept: true` diz que o runner guardou o worktree depois de um `turn_limit`; só então o `run` ganha `worktreeId` e o `lastRun` do card ganha `continuation`. Repetido, não grava nada |
 
 O token do runner tem o formato `kbl_<runnerId>_<segredo>`, igual ao de execução com outro prefixo, para que um nunca
 sirva no lugar do outro. O board guarda só o hash, e revogar o runner na tela faz a próxima chamada responder
@@ -266,13 +271,15 @@ execuções do card) e `GET /boards/<id>/cards/<slug>/runs/<runId>/session`, amb
   runs locais dessa pessoa que esperavam runner: o `notBefore` vai para o fim da trava e o prazo anda junto.
   `POST /boards/<id>/cards/<slug>/run-now` solta a trava e tira o `notBefore`, só para quem disparou a run.
 
+**Continuar depois do limite de turnos.** `POST /boards/<id>/cards/<slug>/continue` (capacidade `trigger`, sem corpo) cria um `run` com `trigger: "continue"` na mesma etapa, preso ao runner que guardou a sessão. A API responde `CARD_CONTINUE_UNAVAILABLE`, `CARD_CONTINUE_LIMIT_REACHED` (uma continuação por etapa), `CARD_CONTINUE_EXPIRED` (72 h depois de `keptAt`), `CARD_CONTINUE_NOT_OWNED` (403, só o dono do runner continua), `CARD_CONTINUE_RUNNER_UNAVAILABLE`, `CARD_RUN_ACTIVE` ou `CARD_NOT_FOUND`. Só o runner dono da continuação a recebe no `claim`, e o job traz `resume: { sessionId, worktreeId }` (`null` nos demais). Com `resume`, o runner roda `claude -p "<instrução de continuação>" --resume <sessionId>` em `worktrees/<worktreeId>`, com o mesmo `--max-turns`, sem `environment.install` e sem recriar o worktree. Se a pasta sumiu ou não está na branch do job, fecha a etapa como falha com o texto "O worktree da sessão anterior não existe mais nesta máquina; rode a etapa de novo.". Uma continuação que falha não é repetida sozinha.
+
 O que o runner faz por `run`: clona ou atualiza o repositório, cria um worktree na branch do card, avisa o início com
 `post_update`, roda `environment.install`, roda `claude -p "<comando> <slug> --board <card>"` (com `--cycle <ciclo>` no fim quando o `run` é de um ciclo) com o modelo, o esforço e
 o limite de turnos da etapa, e conta os turnos da sessão principal. Quando a sessão termina sem ter fechado a etapa
 (Ctrl+C, limite de turnos, erro ou saída sem `complete_stage`), o runner chama `complete_stage` com `failed` e o
 motivo. Um trabalho que a versão do runner não sabe validar é recusado antes do git, com `runnerExit: "rejected"`, e o
 board registra `runner_outdated`, que não repete sozinho. Se o agente já tinha fechado, essa chamada volta `{ "ignored": true }`. Parada no board e prazo vencido são
-fechados pelo próprio board. Por último, `finish`, e o worktree é apagado. Um `finish` com `exit: "deadline"` de um
+fechados pelo próprio board. Por último, `finish`, e o worktree é apagado, menos quando a sessão terminou em `turn_limit` com `session_id`: aí ele fica para a continuação (veja acima). Um `finish` com `exit: "deadline"` de um
 `run` de ciclo faz o board aplicar o prazo na hora, para o ciclo seguir sem ninguém abrir a tela.
 
 Permissões da sessão: o padrão é `--permission-mode acceptEdits` com a lista `permissions.allow` do

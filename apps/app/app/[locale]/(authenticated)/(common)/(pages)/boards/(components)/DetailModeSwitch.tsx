@@ -11,6 +11,7 @@ import {
     TooltipTrigger,
 } from "@repo/design-system/components/ui/tooltip";
 import { AppWindowIcon, Maximize2Icon, PanelRightIcon } from "lucide-react";
+import { useContext } from "react";
 import {
     DETAIL_OPEN_MODES,
     type DetailOpenMode,
@@ -18,6 +19,10 @@ import {
     useDetailOpenMode,
 } from "@/shared/lib/detailOpenPreference";
 import type { BoardsDictionary } from "./boardConfigIssueMessage";
+import {
+    DetailOverlayContext,
+    type DetailTarget,
+} from "./detailOverlayContext";
 
 const ICON_OF = {
     page: Maximize2Icon,
@@ -28,27 +33,40 @@ const ICON_OF = {
 type DetailModeSwitchProps = {
     boardsDictionary: BoardsDictionary;
     onChange?: (mode: DetailOpenMode) => void;
+    /** The detail shown full page, reopened over `baseHref` when an overlay mode is picked. */
+    reopen?: { target: DetailTarget; href: string; baseHref: string };
 };
 
 export function DetailModeSwitch({
     boardsDictionary,
     onChange,
+    reopen,
 }: DetailModeSwitchProps) {
     const modeCopy = boardsDictionary.detailMode;
     const mode = useDetailOpenMode();
+    const overlayContext = useContext(DetailOverlayContext);
 
     return (
         <TooltipProvider>
             <ToggleGroup
                 aria-label={modeCopy.label}
-                className="h-8 gap-0.5 rounded-md bg-muted p-0.5"
+                className="hidden h-8 gap-0.5 rounded-md bg-muted p-0.5 md:flex"
                 onValueChange={(next) => {
-                    const picked = DETAIL_OPEN_MODES.find(
-                        (item) => item === next
-                    );
+                    // Clicking the selected mode reports "". A full page reached by reload or a new
+                    // tab can show an overlay mode as selected, and that click must still reopen it.
+                    const picked =
+                        DETAIL_OPEN_MODES.find((item) => item === next) ??
+                        (reopen ? mode : undefined);
                     if (picked) {
                         storeDetailOpenMode(picked);
                         onChange?.(picked);
+                        if (picked !== "page" && reopen && overlayContext) {
+                            overlayContext.openOverPage(
+                                reopen.target,
+                                reopen.href,
+                                reopen.baseHref
+                            );
+                        }
                     }
                 }}
                 spacing={1}

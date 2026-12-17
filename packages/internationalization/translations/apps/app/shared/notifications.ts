@@ -56,6 +56,10 @@ export const notificationsTranslations = {
                 title: "PR mergeada",
                 body: "A PR #{prNumber} de {cardTitle} foi mergeada, no board {boardName}.",
             },
+            base_checks_failed: {
+                title: "CI da base falhou",
+                body: "Depois do merge da PR #{prNumber} de {cardTitle}, o CI da base falhou ({checkName}), no board {boardName}.",
+            },
             discovery_finished: {
                 title: "Descoberta concluída",
                 body: "A descoberta do board {boardName} trouxe {proposals} propostas.",
@@ -78,6 +82,14 @@ export const notificationsTranslations = {
         fallback: {
             title: "Nova notificação",
             body: "Há uma atualização em um dos seus boards.",
+        },
+        reply: {
+            body: "{cardTitle} pergunta: {question} Recomendação: {optionLabel}.",
+            action: "Aceitar recomendação",
+            doneTitle: "Resposta enviada",
+            doneBody: 'Você aceitou "{optionLabel}" em {cardTitle}.',
+            failedTitle: "Não deu para responder pela notificação",
+            failedBody: "Toque para abrir o card e responder por lá.",
         },
         unknownStage: "a etapa",
         unknownRunner: "o seu runner",

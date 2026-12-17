@@ -18,8 +18,11 @@ import {
 import { isSafeJob } from "./job.ts";
 import {
     type Leftover,
+    markKeptWorktree,
     releaseBranchWorktrees,
+    sweepKeptWorktrees,
     sweepLeftoverRuns,
+    unmarkKeptWorktree,
     writeAgentPid,
     writeRunFile,
     writeRunnerPid,
@@ -268,16 +271,53 @@ async function addWorktree(
     }
 }
 
+const repoDirOf = (job: RunnerJob, ctx: JobContext): string =>
+    path.join(
+        runnerPaths(ctx.home).repos,
+        job.repository.owner,
+        job.repository.name
+    );
+
+const WORKTREE_GONE =
+    "O worktree da sessão anterior não existe mais nesta máquina; rode a etapa de novo.";
+
+/** A continuation reuses the folder the previous run kept; it must still be there and on the card's branch. */
+async function resumeWorktree(
+    job: RunnerJob,
+    ctx: JobContext,
+    worktreeDir: string
+): Promise<string> {
+    const repoDir = repoDirOf(job, ctx);
+    if (!(existsSync(worktreeDir) && existsSync(path.join(repoDir, ".git")))) {
+        throw new StepFailed(WORKTREE_GONE);
+    }
+    const head = await runGit({
+        args: ["rev-parse", "--abbrev-ref", "HEAD"],
+        cwd: worktreeDir,
+    });
+    if (head.code !== 0 || head.stdout.trim() !== job.branch) {
+        throw new StepFailed(WORKTREE_GONE);
+    }
+    return repoDir;
+}
+
+/** Drops a worktree from its repository's registry and from disk. */
+export async function removeWorktree(
+    repoDir: string,
+    worktreeDir: string
+): Promise<void> {
+    await withRepoLock(`${repoDir}.lock`, () =>
+        runGitSteps(removeWorktreePlan(repoDir, worktreeDir))
+    ).catch(() => null);
+    await rm(worktreeDir, { recursive: true, force: true });
+}
+
 async function prepareWorktree(
     job: RunnerJob,
     ctx: JobContext,
     worktreeDir: string
 ): Promise<string> {
-    const repoDir = path.join(
-        runnerPaths(ctx.home).repos,
-        job.repository.owner,
-        job.repository.name
-    );
+    const repoDir = repoDirOf(job, ctx);
     try {
         await withRepoLock(`${repoDir}.lock`, () =>
             addWorktree(job, ctx, worktreeDir, repoDir)
@@ -507,7 +547,7 @@ async function runSession(
         job.kind === "card"
             ? withRunBin(baseEnv, await writeUploadScript(job, ctx, dirs))
             : baseEnv;
-    if (job.install !== null) {
+    if (job.install !== null && !job.resume) {
         ctx.log(`instalando dependências: ${job.install}`);
         if (
             (await runShell(job.install, dirs.worktreeDir, env, ctx.log)) !== 0
@@ -700,6 +740,58 @@ function outcomeOfFailure(
     return { ...base, exit: "error", detail: "Erro inesperado no runner." };
 }
 
+/** The folder of a card stage that hit the turn limit with a session to resume; every other end removes it. */
+function keptRepoDirOf(
+    job: RunnerJob,
+    outcome: SessionOutcome,
+    repoDir: string | null
+): string | null {
+    return outcome.exit === "turn_limit" &&
+        job.kind === "card" &&
+        outcome.sessionId !== null
+        ? repoDir
+        : null;
+}
+
+const openWorktree = (job: RunnerJob, ctx: JobContext, worktreeDir: string) =>
+    job.resume
+        ? resumeWorktree(job, ctx, worktreeDir)
+        : prepareWorktree(job, ctx, worktreeDir);
+
+/** The folder a continuation is about to use is unmarked first, so the sweep never removes it from under the run. */
+async function sweepBeforeRun(
+    job: RunnerJob,
+    ctx: JobContext,
+    paths: ReturnType<typeof runnerPaths>,
+    worktreeId: string
+): Promise<void> {
+    const liveRuns = ctx.liveRuns ?? new Set<string>();
+    if (job.resume) {
+        await unmarkKeptWorktree(paths.kept, worktreeId);
+    }
+    await reportLeftovers(await sweepLeftoverRuns(paths, liveRuns), ctx);
+    await sweepKeptWorktrees(paths, Date.now(), removeWorktree);
+}
+
+/** Marks the folder for a continuation, or removes it unless the runner was told to keep every worktree. */
+async function settleWorktree(input: {
+    keptRepoDir: string | null;
+    repoDir: string | null;
+    keepAll: boolean;
+    keptDir: string;
+    worktreeId: string;
+    worktreeDir: string;
+}): Promise<void> {
+    if (input.keptRepoDir !== null) {
+        await markKeptWorktree(input.keptDir, input.worktreeId, {
+            repoDir: input.keptRepoDir,
+            keptAt: new Date().toISOString(),
+        });
+    } else if (!input.keepAll && input.repoDir !== null) {
+        await removeWorktree(input.repoDir, input.worktreeDir);
+    }
+}
+
 /**
  * Runs one claimed stage from start to end. Whatever happens, the board hears back: the
  * runner closes the stage as failed when the agent could not, reports the time, and
@@ -710,10 +802,10 @@ export async function runJob(
     parent: JobContext
 ): Promise<JobResult> {
     const ctx: JobContext = { ...parent, log: runLog(parent.log, job) };
-    const liveRuns = ctx.liveRuns ?? new Set<string>();
     const paths = runnerPaths(ctx.home);
+    const worktreeId = job.resume?.worktreeId ?? job.runId;
     const dirs: RunDirs = {
-        worktreeDir: path.join(paths.worktrees, job.runId),
+        worktreeDir: path.join(paths.worktrees, worktreeId),
         runDir: path.join(paths.runs, job.runId),
         logsDir: paths.logs,
     };
@@ -733,7 +825,7 @@ export async function runJob(
         }
         assertSandboxReady(sandboxOf(job), ctx);
         assertNotInterrupted(ctx);
-        await reportLeftovers(await sweepLeftoverRuns(paths, liveRuns), ctx);
+        await sweepBeforeRun(job, ctx, paths, worktreeId);
         await ensurePrivateDir(paths.worktrees);
         await ensurePrivateDir(dirs.runDir);
         await writeRunnerPid(dirs.runDir);
@@ -745,9 +837,10 @@ export async function runJob(
             kind: job.kind,
             runToken: job.runToken,
             runner: ctx.runner,
+            ...(job.resume ? { worktreeId } : {}),
         });
         await ensurePrivateDir(paths.logs);
-        repoDir = await prepareWorktree(job, ctx, dirs.worktreeDir);
+        repoDir = await openWorktree(job, ctx, dirs.worktreeDir);
         assertNotInterrupted(ctx);
         outcome = await runSession(job, ctx, dirs, { repoDir, sessionLog });
     } catch (error) {
@@ -775,6 +868,7 @@ export async function runJob(
     }
     const durationMs = Date.now() - startedAt;
     const tail = sessionLog.tail();
+    const keptRepoDir = keptRepoDirOf(job, outcome, repoDir);
     await ctx.api
         .finish(job.runId, {
             turns: outcome.turns,
@@ -787,17 +881,19 @@ export async function runJob(
                 ? {}
                 : { sandboxed: outcome.sandboxed }),
             ...(tail === null ? {} : { session: tail }),
+            ...(keptRepoDir === null ? {} : { worktreeKept: true }),
         })
         .catch(tellBoard(ctx));
 
     await rm(dirs.runDir, { recursive: true, force: true });
-    if (!ctx.keepWorktrees && repoDir !== null) {
-        const removalRepo = repoDir;
-        await withRepoLock(`${removalRepo}.lock`, () =>
-            runGitSteps(removeWorktreePlan(removalRepo, dirs.worktreeDir))
-        ).catch(() => null);
-        await rm(dirs.worktreeDir, { recursive: true, force: true });
-    }
+    await settleWorktree({
+        keptRepoDir,
+        repoDir,
+        keepAll: ctx.keepWorktrees,
+        keptDir: paths.kept,
+        worktreeId,
+        worktreeDir: dirs.worktreeDir,
+    });
     ctx.log(
         `${jobLabel(job)}: ${outcome.exit} · ${outcome.turns} turnos · ${Math.round(durationMs / MS_PER_SECOND)} s`
     );

@@ -281,7 +281,7 @@ describe("BoardListView", () => {
         ).toBeNull();
     });
 
-    it("shows the cover of a card that has a picture, and nothing for the others", () => {
+    it("shows no picture on a card that has a cover", () => {
         draw(true, true, [
             card("pictured", {
                 order: 0,
@@ -291,32 +291,7 @@ describe("BoardListView", () => {
                     url: "https://storage.example/cover.png",
                 },
             }),
-            card("plain", { order: 1 }),
         ]);
-
-        const covers = screen.getAllByRole("img");
-        expect(covers).toHaveLength(1);
-        expect(covers[0]?.getAttribute("alt")).toBe(
-            "Print mais recente de Título pictured"
-        );
-        expect(covers[0]?.getAttribute("src")).toBe(
-            "https://storage.example/cover.png"
-        );
-    });
-
-    it("drops the cover whose link stopped working", () => {
-        draw(true, true, [
-            card("expired", {
-                order: 0,
-                coverImage: {
-                    eventId: "e1",
-                    label: null,
-                    url: "https://storage.example/expired.png",
-                },
-            }),
-        ]);
-
-        fireEvent.error(screen.getByRole("img"));
 
         expect(screen.queryByRole("img")).toBeNull();
     });

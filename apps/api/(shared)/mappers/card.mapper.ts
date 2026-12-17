@@ -1,6 +1,7 @@
 import {
     type ArtifactImageType,
     type AttachmentType,
+    type BaseCheckFailure,
     CARD_BLOCKER_REASONS,
     CARD_LANES,
     CARD_RUN_PHASES,
@@ -10,19 +11,25 @@ import {
     type CardDiscard,
     type CardLane,
     type CardLastRun,
+    type CardLastRunContinuation,
     type CardOrigin,
     type CardPendingAsk,
     type CardPullRequest,
     type CardRunPhase,
     type CardStageResult,
     type CardState,
+    checkLinkOf,
+    headPreviews,
     isArtifactImageType,
     isAttachmentType,
     PULL_REQUEST_MERGEABILITIES,
+    PULL_REQUEST_PREVIEW_STATES,
     PULL_REQUEST_REVIEW_STATES,
     PULL_REQUEST_STATES,
     type PullRequestCheck,
     type PullRequestMergeability,
+    type PullRequestPreview,
+    type PullRequestPreviewState,
     type PullRequestReview,
     type PullRequestReviewState,
     type PullRequestState,
@@ -35,6 +42,7 @@ import {
     STAGE_RESULT_TONES,
     type StageOutcome,
     type StageResult,
+    safePreviewUrl,
     summarizeChecks,
     summarizeReviews,
 } from "@repo/kanban-contract";
@@ -363,7 +371,27 @@ function toLastRun(value: unknown): CardLastRun | null {
         stoppedByLogin: textOrNull(run.stoppedByLogin),
         finishedAt: instantOrNull(run.finishedAt),
         summary: textOrNull(run.summary),
+        continuation: toLastRunContinuation(run.continuation),
     };
+}
+
+function toLastRunContinuation(value: unknown): CardLastRunContinuation | null {
+    const continuation = asRecord(value);
+    const runnerName = textOrNull(continuation.runnerName);
+    const ownerLogin = textOrNull(continuation.ownerLogin);
+    const keptAt = instantOrNull(continuation.keptAt);
+    const { continuations } = continuation;
+    if (
+        runnerName === null ||
+        ownerLogin === null ||
+        keptAt === null ||
+        typeof continuations !== "number" ||
+        !Number.isInteger(continuations) ||
+        continuations < 0
+    ) {
+        return null;
+    }
+    return { runnerName, ownerLogin, keptAt, continuations };
 }
 
 /** Only the active run's own entry counts: one left behind by an earlier run reads as none. */
@@ -420,6 +448,13 @@ const instantList = (value: unknown): string[] =>
               .map((item) => normalizeFirestoreInstant(item))
         : [];
 
+function storedCheckLink(value: unknown): string | null | undefined {
+    if (value === null) {
+        return null;
+    }
+    return typeof value === "string" ? checkLinkOf(value) : undefined;
+}
+
 function toCheck(value: unknown): PullRequestCheck | null {
     const check = asRecord(value);
     const app = textOrNull(check.app);
@@ -427,6 +462,7 @@ function toCheck(value: unknown): PullRequestCheck | null {
     if (app === null || conclusion === null) {
         return null;
     }
+    const url = storedCheckLink(check.url);
     return {
         app,
         name: String(check.name ?? app),
@@ -439,6 +475,32 @@ function toCheck(value: unknown): PullRequestCheck | null {
                   description: textOrNull(check.description),
               }
             : {}),
+        ...(url === undefined ? {} : { url }),
+    };
+}
+
+function toPreview(value: unknown): PullRequestPreview | null {
+    const preview = asRecord(value);
+    const environment = textOrNull(preview.environment);
+    const state = PULL_REQUEST_PREVIEW_STATES.find(
+        (item) => item === preview.state
+    ) as PullRequestPreviewState | undefined;
+    if (
+        environment === null ||
+        state === undefined ||
+        typeof preview.deploymentId !== "number" ||
+        typeof preview.statusId !== "number"
+    ) {
+        return null;
+    }
+    return {
+        environment,
+        state,
+        url: safePreviewUrl(textOrNull(preview.url)),
+        deploymentId: preview.deploymentId,
+        statusId: preview.statusId,
+        headSha: String(preview.headSha ?? ""),
+        at: normalizeFirestoreInstant(preview.at),
     };
 }
 
@@ -475,6 +537,21 @@ function toChecksFields(
                 : 0,
         checksRunsAt: instantList(pr.checksRunsAt),
         checksEscalatedSha: textOrNull(pr.checksEscalatedSha),
+    };
+}
+
+function toBaseCheckFailure(value: unknown): BaseCheckFailure | null {
+    const failure = asRecord(value);
+    const url = textOrNull(failure.url);
+    if (url === null) {
+        return null;
+    }
+    return {
+        app: String(failure.app ?? ""),
+        name: String(failure.name ?? ""),
+        conclusion: String(failure.conclusion ?? ""),
+        url,
+        at: normalizeFirestoreInstant(failure.at),
     };
 }
 
@@ -518,12 +595,15 @@ function toPullRequest(value: unknown): CardPullRequest | null {
                 ? pr.behindBy
                 : null,
         checks: listOf(pr.checks, toCheck),
+        previews: listOf(pr.previews, toPreview),
         reviews: listOf(pr.reviews, toReview),
         commentRunsAt: instantList(pr.commentRunsAt),
         unhandledCommentAt: instantOrNull(pr.unhandledCommentAt),
         conflictAttemptSha: textOrNull(pr.conflictAttemptSha),
         conflictRunsAt: instantList(pr.conflictRunsAt),
         ...toChecksFields(pr),
+        mergeCommitSha: textOrNull(pr.mergeCommitSha),
+        baseCheckFailure: toBaseCheckFailure(pr.baseCheckFailure),
     };
 }
 
@@ -542,6 +622,10 @@ export function pullRequestDocument(
             ...check,
             at: toDate(check.at),
         })),
+        previews: (pullRequest.previews ?? []).map((preview) => ({
+            ...preview,
+            at: toDate(preview.at),
+        })),
         reviews: pullRequest.reviews.map((review) => ({
             ...review,
             at: toDate(review.at),
@@ -557,6 +641,13 @@ export function pullRequestDocument(
         checksAttempts: pullRequest.checksAttempts ?? 0,
         checksRunsAt: (pullRequest.checksRunsAt ?? []).map(toDate),
         checksEscalatedSha: pullRequest.checksEscalatedSha ?? null,
+        mergeCommitSha: pullRequest.mergeCommitSha ?? null,
+        baseCheckFailure: pullRequest.baseCheckFailure
+            ? {
+                  ...pullRequest.baseCheckFailure,
+                  at: toDate(pullRequest.baseCheckFailure.at),
+              }
+            : null,
     };
 }
 
@@ -571,6 +662,13 @@ function toCoverImage(value: unknown): CardCoverImageRecord | null {
         contentType: cover.contentType,
         label: textOrNull(cover.label),
     };
+}
+
+export function coverAfterUpload(
+    stored: unknown,
+    uploaded: CardCoverImageRecord
+): CardCoverImageRecord | null {
+    return toCoverImage(stored) === null ? uploaded : null;
 }
 
 function toArtifactUploads(value: unknown): CardArtifactUploads | null {
@@ -680,10 +778,12 @@ function toPullRequestDTO(
         nodeId: _nodeId,
         conflictRunsAt: _conflictRunsAt,
         checksRunsAt: _checksRunsAt,
+        previews,
         ...visible
     } = pullRequest;
     return {
         ...visible,
+        previews: headPreviews(previews, pullRequest.headSha),
         checksSummary: summarizeChecks(pullRequest.checks, pullRequest.headSha),
         reviewsSummary: summarizeReviews(pullRequest.reviews),
         pendingComment:

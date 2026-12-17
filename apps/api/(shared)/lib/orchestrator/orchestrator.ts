@@ -6,6 +6,7 @@ import {
     type ExecutorReport,
     effectiveConfig,
     effectiveLimits,
+    findCheckLink,
     findDiscardStage,
     findPullRequestStage,
     isUnfixableChecksRun,
@@ -86,7 +87,7 @@ export type TriggerResult =
 
 export type StopResult = OrchestratorRefusal | { ok: true; card: CardRecord };
 
-async function readBack(
+export async function readBack(
     cardId: string,
     runId: string
 ): Promise<{ card: CardRecord; run: RunRecord } | null> {
@@ -162,14 +163,22 @@ async function appendUnfixableChecks(
     report: ChecksReport
 ): Promise<void> {
     const card = await cardRepository.findById(cardId);
-    if (card?.pullRequest == null) {
+    const pullRequest = card?.pullRequest;
+    if (card == null || pullRequest == null) {
         return;
     }
     await appendBoardUpdate(
         card,
         pullRequestEventText.checksUnfixable(
-            card.pullRequest.number,
-            report.unfixable
+            pullRequest.number,
+            report.unfixable.map((item) => ({
+                ...item,
+                url: findCheckLink(
+                    pullRequest.checks,
+                    pullRequest.headSha,
+                    item.check
+                ),
+            }))
         )
     );
 }
@@ -943,7 +952,9 @@ async function endRunsWithoutRunner(
     const busy = await ownersWaitingForSlot(late, now);
     const orphaned = [
         ...findUnclaimed(late, now, (run) =>
-            busy.has(`${run.triggeredBy.userId}:${run.kind}`)
+            run.continuation === null
+                ? busy.has(`${run.triggeredBy.userId}:${run.kind}`)
+                : busy.has(`runner:${run.continuation.runnerId}`)
         ).map((run) => ({
             run,
             endReason: "no_runner" as const,

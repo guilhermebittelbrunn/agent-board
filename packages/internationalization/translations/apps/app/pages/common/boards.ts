@@ -22,6 +22,17 @@ export const commonBoardsPageTranslations = {
             stagesCount: "{count} etapas",
             readFrom: "lido de {ref} em {sha}",
             loadError: "Não foi possível carregar os seus boards.",
+            waiting: {
+                waitingInput: "{count} aguardando você",
+                waitingInputLabel: "{count} cards esperando resposta",
+                waitingInputLabelOne: "1 card esperando resposta",
+                failed: "{count} com falha",
+                failedLabel: "{count} cards com falha",
+                failedLabelOne: "1 card com falha",
+                pullRequest: "{count} em {column}",
+                pullRequestLabel: "{count} cards em {column}",
+                pullRequestLabelOne: "1 card em {column}",
+            },
         },
         firstAccess: {
             title: "Comece pelo seu primeiro board",
@@ -440,16 +451,18 @@ export const commonBoardsPageTranslations = {
                 reordered: "{title} agora está na posição {position}.",
                 orphan: "Tarefa removida",
                 doneBySync: "Entregue no repositório",
+                baseChecksFailed: "CI da base falhou",
                 cycleBadge: "Ciclo",
                 cycleBadgePending: "Ciclo · na fila",
                 cycleBadgePaused: "Ciclo pausado",
-                cover: "Print mais recente de {title}",
+                cover: "Capa de {title}",
                 reworkLoop: "Volta {loop} de {max}",
                 retryAttempt: "Tentativa {attempt} de {max}",
                 triggered: "{title}: {column} disparada.",
                 queued: "{title} entrou na fila de {column}.",
                 stopped: "{title}: execução parada.",
                 startedNow: "{title} vai rodar agora.",
+                continued: "{title} vai continuar de onde parou.",
                 runReason: {
                     timeout: "O agente não respondeu em {minutes} min.",
                     turnLimit: "A sessão passou do limite de {turns} turnos.",
@@ -472,6 +485,12 @@ export const commonBoardsPageTranslations = {
                     sandboxUnavailable:
                         "Esta máquina não roda o sandbox que o board pede. Veja o motivo na linha do tempo e rode de novo.",
                     awaitingApproval: "Plano pronto · aguarda sua aprovação",
+                    continueOn:
+                        "Continuar retoma a sessão no runner {runner}, de {login}.",
+                    continueLimit:
+                        "Esta etapa já continuou uma vez. Rode de novo para começar do zero.",
+                    continueExpired:
+                        "O runner descarta a sessão guardada depois de {hours} h. Rode de novo para começar do zero.",
                 },
                 pullRequest: {
                     open: "PR #{number}",
@@ -480,6 +499,16 @@ export const commonBoardsPageTranslations = {
                         pending: "checks pendentes",
                         success: "checks passando",
                         failure: "checks falhando",
+                    },
+                    preview: {
+                        label: "Preview",
+                        more: "+{count}",
+                        open: "Abrir {environment} em nova aba",
+                        state: {
+                            pending: "preview em andamento",
+                            success: "preview pronto",
+                            failure: "preview falhou",
+                        },
                     },
                 },
                 runActions: {
@@ -491,6 +520,8 @@ export const commonBoardsPageTranslations = {
                     approveAria: "Aprovar e seguir: {title}",
                     runNow: "Rodar agora",
                     runNowAria: "Rodar agora: {title}",
+                    continue: "Continuar",
+                    continueAria: "Continuar de onde parou: {title}",
                     cancelWait: "Cancelar espera",
                     cancelWaitAria: "Cancelar espera: {title}",
                 },
@@ -1073,6 +1104,7 @@ export const commonBoardsPageTranslations = {
                     move: "Movimentos manuais",
                     trigger: "Etapas disparadas à mão",
                     rerun: "Rodar de novo",
+                    continue_stage: "Continuar",
                     stop: "Paradas",
                     cycle_start: "Ciclos iniciados à mão",
                 },
@@ -1090,6 +1122,22 @@ export const commonBoardsPageTranslations = {
                 noDuration: "Sem dado",
                 empty: "Nenhuma execução no período.",
             },
+            deliveries: {
+                title: "Entregas do período",
+                copy: "Copiar como markdown",
+                copied: "Lista copiada como markdown.",
+                copyFailed: "Não foi possível copiar a lista.",
+                empty: "Nenhum card concluído neste período.",
+                truncated:
+                    "O período tem mais entregas do que a página lista. Aparecem as {count} mais recentes.",
+                deliveredAt: "Concluído em {when}",
+                pullRequest: "PR #{number}",
+                pullRequestAria: "Abrir a PR #{number} no GitHub",
+                noPullRequest: "Sem PR",
+                doneBySync: "Concluído pela sincronização do backlog",
+                noObservation: "Sem observação de negócio.",
+                markdownHeading: "Entregas de {from} a {to}",
+            },
             failures: {
                 title: "Falhas por motivo",
                 columns: {
@@ -1101,6 +1149,10 @@ export const commonBoardsPageTranslations = {
             },
         },
         cardDetail: {
+            columnNav: {
+                previous: "Card anterior nesta coluna",
+                next: "Próximo card nesta coluna",
+            },
             infraPending: {
                 title: "Pendências de infraestrutura",
                 markDone: "Marcar como feita",
@@ -1189,10 +1241,19 @@ export const commonBoardsPageTranslations = {
                 adoptedByBoard: "adotada pelo board em {when}",
                 closedBy: "Fechada sem merge por @{login}",
                 mergedBy: "Mergeada por @{login}",
+                baseChecks: {
+                    title: "CI da base",
+                    failed: "O CI de {base} falhou depois do merge.",
+                    checkLink: "Ver {name} no GitHub",
+                    openFix: "Abrir card de correção",
+                    fixDraftText:
+                        "Corrigir o CI de {base} que quebrou depois do merge de {cardTitle} ({cardSlug}, PR #{prNumber}).\n\nCheck que falhou: {checkName}\n{checkUrl}",
+                },
                 checks: {
                     title: "Checks",
                     empty: "Nenhum check concluído ainda",
                     none: "Sem checks",
+                    open: "Abrir o check {name} em {host}",
                     summary: {
                         pending: "Checks pendentes",
                         success: "Checks passando",
@@ -1210,6 +1271,15 @@ export const commonBoardsPageTranslations = {
                         startup_failure: "Falhou ao iniciar",
                         in_progress: "Em andamento",
                         other: "{conclusion}",
+                    },
+                },
+                previews: {
+                    title: "Preview",
+                    open: "Abrir {environment} em nova aba",
+                    state: {
+                        pending: "Em andamento",
+                        success: "Pronto",
+                        failure: "Falhou",
                     },
                 },
                 reviews: {
@@ -1457,6 +1527,7 @@ export const commonBoardsPageTranslations = {
                     move: "{login} moveu para {lane}",
                     trigger: "{login} disparou a etapa",
                     rerun: "{login} rodou a etapa de novo",
+                    continue_stage: "{login} continuou a etapa",
                     approve_stage: "{login} aprovou a etapa",
                     stop: "{login} parou a etapa",
                     approve_spec: "{login} aprovou a tarefa",
@@ -1515,6 +1586,7 @@ export const commonBoardsPageTranslations = {
                     untitled: "Print da etapa {stage}",
                     unavailable:
                         "O link do print expirou. Recarregue a página.",
+                    expired: "Print expirado",
                 },
             },
         },

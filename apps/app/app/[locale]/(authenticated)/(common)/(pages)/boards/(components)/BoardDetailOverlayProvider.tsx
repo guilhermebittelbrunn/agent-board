@@ -1,6 +1,6 @@
 "use client";
 
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
     type ReactNode,
     useCallback,
@@ -15,6 +15,7 @@ import {
     type DetailOverlayState,
     type DetailTarget,
     isSameDetailPath,
+    pathOfHref,
 } from "./detailOverlayContext";
 
 type BoardDetailOverlayProviderProps = {
@@ -33,6 +34,10 @@ export function BoardDetailOverlayProvider({
     const [overlay, setOverlay] = useState<DetailOverlayState | null>(null);
     const overlayRef = useRef<DetailOverlayState | null>(null);
     const pathname = usePathname();
+    const router = useRouter();
+    const pendingRef = useRef<
+        (DetailOverlayState & { basePath: string }) | null
+    >(null);
 
     const update = useCallback((next: DetailOverlayState | null) => {
         overlayRef.current = next;
@@ -54,6 +59,18 @@ export function BoardDetailOverlayProvider({
         [update]
     );
 
+    const openOverPage = useCallback(
+        (target: DetailTarget, href: string, baseHref: string) => {
+            pendingRef.current = {
+                target,
+                href,
+                basePath: pathOfHref(baseHref),
+            };
+            router.replace(baseHref);
+        },
+        [router]
+    );
+
     const close = useCallback(() => {
         if (overlayRef.current) {
             window.history.back();
@@ -73,6 +90,14 @@ export function BoardDetailOverlayProvider({
         // of a fresh overlay still sees the old path; only a real path change can close it.
         const pathnameChanged = previousPathname.current !== pathname;
         previousPathname.current = pathname;
+        const pending = pendingRef.current;
+        if (pending && pathnameChanged) {
+            pendingRef.current = null;
+            if (pending.basePath === pathname) {
+                open(pending.target, pending.href);
+                return;
+            }
+        }
         const current = overlayRef.current;
         if (
             pathnameChanged &&
@@ -81,11 +106,11 @@ export function BoardDetailOverlayProvider({
         ) {
             update(null);
         }
-    }, [pathname, update]);
+    }, [open, pathname, update]);
 
     const value = useMemo(
-        () => ({ overlay, open, close }),
-        [overlay, open, close]
+        () => ({ overlay, open, close, openOverPage }),
+        [overlay, open, close, openOverPage]
     );
 
     return (

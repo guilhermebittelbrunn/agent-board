@@ -524,6 +524,45 @@ describe("cardMapper pull request", () => {
         });
     });
 
+    it("keeps an https check link, keeps null and drops anything else", () => {
+        const at = Timestamp.fromDate(new Date(AT));
+        const check = (url: unknown) => ({
+            app: "ci",
+            name: "ci",
+            conclusion: "success",
+            headSha: "sha-1",
+            at,
+            ...(url === undefined ? {} : { url }),
+        });
+        const card = cardMapper.toDTO({
+            id: "b__x",
+            boardId: "b",
+            slug: "x",
+            pullRequest: {
+                ...stored,
+                checks: [
+                    check("https://github.com/acme/app/runs/1"),
+                    check("http://github.com/acme/app/runs/1"),
+                    check("javascript:alert(1)"),
+                    check(null),
+                    check(undefined),
+                    check(true),
+                ],
+            },
+        });
+
+        const urls = card.pullRequest?.checks.map((item) => item.url);
+        expect(urls).toEqual([
+            "https://github.com/acme/app/runs/1",
+            null,
+            null,
+            null,
+            undefined,
+            undefined,
+        ]);
+        expect(card.pullRequest?.checks[4]).not.toHaveProperty("url");
+    });
+
     it("keeps who runs the comments in the API and derives the summaries", () => {
         const dto = toCardDTO(
             cardMapper.toDTO({
@@ -589,6 +628,123 @@ describe("cardMapper pull request", () => {
             checksAttempts: 0,
             checksRunsAt: [],
             checksEscalatedSha: null,
+        });
+    });
+
+    describe("previews", () => {
+        const preview = (extra: Record<string, unknown> = {}) => ({
+            environment: "Preview – app",
+            state: "success",
+            url: "https://app-preview.example.com/",
+            deploymentId: 42,
+            statusId: 9001,
+            headSha: "sha-1",
+            at: Timestamp.fromDate(new Date(AT)),
+            ...extra,
+        });
+        const read = (previews: unknown) =>
+            cardMapper.toDTO({
+                id: "b__x",
+                boardId: "b",
+                slug: "x",
+                pullRequest: { ...stored, previews },
+            });
+
+        it("reads Timestamps, drops invalid items and nulls an unsafe link", () => {
+            const card = read([
+                preview(),
+                preview({ environment: "unsafe", url: "javascript:alert(1)" }),
+                preview({ environment: "bad-state", state: "weird" }),
+                preview({ environment: "" }),
+                preview({ environment: "no-ids", deploymentId: "x" }),
+            ]);
+
+            expect(card.pullRequest?.previews).toEqual([
+                expect.objectContaining({
+                    environment: "Preview – app",
+                    at: AT,
+                }),
+                expect.objectContaining({ environment: "unsafe", url: null }),
+            ]);
+        });
+
+        it("stores the instant back as a Date", () => {
+            const pullRequest = cardMapper.toDTO({
+                id: "b__x",
+                boardId: "b",
+                slug: "x",
+                pullRequest: { ...stored, previews: [preview()] },
+            }).pullRequest;
+            if (pullRequest === null || pullRequest === undefined) {
+                throw new Error("pull request expected");
+            }
+
+            const document = pullRequestDocument(pullRequest) as {
+                previews: { at: unknown }[];
+            };
+            expect(document.previews[0]?.at).toEqual(new Date(AT));
+        });
+
+        it("exposes only the previews of the current head, and none for an old card", () => {
+            const dto = (previews: unknown) =>
+                toCardDTO(read(previews)).pullRequest?.previews;
+
+            expect(
+                dto([
+                    preview(),
+                    preview({ environment: "old", headSha: "sha-0" }),
+                ])
+            ).toHaveLength(1);
+            expect(dto(undefined)).toEqual([]);
+        });
+    });
+
+    it("round-trips the merge commit and the base check failure", () => {
+        const failure = {
+            app: "github-actions",
+            name: "GitHub Actions",
+            conclusion: "failure",
+            url: "https://github.com/acme/app/commit/m1/checks?check_suite_id=9",
+            at: AT,
+        };
+        const card = cardMapper.toDTO({
+            id: "b__x",
+            boardId: "b",
+            slug: "x",
+            pullRequest: {
+                ...stored,
+                mergeCommitSha: "m1",
+                baseCheckFailure: {
+                    ...failure,
+                    at: Timestamp.fromDate(new Date(AT)),
+                },
+            },
+        });
+
+        expect(card.pullRequest).toMatchObject({
+            mergeCommitSha: "m1",
+            baseCheckFailure: failure,
+        });
+        if (card.pullRequest === null) {
+            throw new Error("expected a pull request");
+        }
+        expect(pullRequestDocument(card.pullRequest)).toMatchObject({
+            mergeCommitSha: "m1",
+            baseCheckFailure: { ...failure, at: new Date(AT) },
+        });
+    });
+
+    it("reads a document from before the base checks as nothing recorded", () => {
+        const card = cardMapper.toDTO({
+            id: "b__x",
+            boardId: "b",
+            slug: "x",
+            pullRequest: stored,
+        });
+
+        expect(card.pullRequest).toMatchObject({
+            mergeCommitSha: null,
+            baseCheckFailure: null,
         });
     });
 

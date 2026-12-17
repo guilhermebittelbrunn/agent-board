@@ -95,7 +95,10 @@ const pullRequestSchema = z.object({
     closed_at: z.string().nullish(),
     mergeable: z.boolean().nullish(),
     mergeable_state: z.string().nullish(),
+    merge_commit_sha: z.string().nullish(),
 });
+
+const mergeResponseSchema = z.object({ sha: z.string().nullish() });
 
 const compareSchema = z.object({ behind_by: z.number().int() });
 
@@ -122,6 +125,7 @@ const pullRequestStatsSchema = z.object({
 const checkSuitesSchema = z.object({
     check_suites: z.array(
         z.object({
+            id: z.number().int(),
             head_sha: z.string(),
             status: z.string().nullish(),
             conclusion: z.string().nullish(),
@@ -139,7 +143,19 @@ const commitStatusSchema = z.object({
             context: z.string(),
             state: z.string(),
             description: z.string().nullish(),
+            target_url: z.string().nullish(),
             updated_at: z.string().nullish(),
+        })
+    ),
+});
+
+const checkRunsSchema = z.object({
+    check_runs: z.array(
+        z.object({
+            id: z.number().int(),
+            conclusion: z.string().nullish(),
+            html_url: z.string().nullish(),
+            check_suite: z.object({ id: z.number().int() }).nullish(),
         })
     ),
 });
@@ -177,6 +193,8 @@ const toPullRequest = (
     closedByLogin: body.merged_by?.login ?? null,
     mergeable: body.mergeable ?? null,
     mergeableState: body.mergeable_state ?? null,
+    mergeCommitSha:
+        stateOf(body) === "merged" ? (body.merge_commit_sha ?? null) : null,
 });
 
 const toChangedFile = (
@@ -641,6 +659,7 @@ export function createGithubRestClient(
             return body.check_suites
                 .filter((suite) => suite.latest_check_runs_count !== 0)
                 .map((suite) => ({
+                    id: suite.id,
                     app: suite.app.slug,
                     name: suite.app.name ?? suite.app.slug,
                     conclusion:
@@ -665,8 +684,26 @@ export function createGithubRestClient(
                 context: status.context,
                 state: status.state,
                 description: status.description ?? null,
+                url: status.target_url ?? null,
                 headSha: body.sha,
                 at: status.updated_at ?? new Date(now()).toISOString(),
+            }));
+        },
+
+        async listCheckRuns(repo, sha) {
+            const response = await send(
+                `${GITHUB_API_ORIGIN}${repositoryPath(repo)}/commits/${encodeURIComponent(sha)}/check-runs?per_page=100`,
+                await installationAuth(repo.installationId)
+            );
+            if (!response.ok) {
+                throw classify(response);
+            }
+            const body = await readJson(response, checkRunsSchema);
+            return body.check_runs.map((run) => ({
+                id: run.id,
+                suiteId: run.check_suite?.id ?? null,
+                conclusion: run.conclusion ?? null,
+                url: run.html_url ?? null,
             }));
         },
 
@@ -714,6 +751,10 @@ export function createGithubRestClient(
             if (!response.ok) {
                 throw classifyWrite(response);
             }
+            const merged = mergeResponseSchema.safeParse(
+                await response.json().catch(() => null)
+            );
+            return { sha: merged.success ? (merged.data.sha ?? null) : null };
         },
     };
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { isSafeJob } from "../src/job.ts";
-import { jobFixture } from "./fixtures.ts";
+import { discoveryJobFixture, jobFixture } from "./fixtures.ts";
 
 const repository = (owner: string, name: string) => ({
     repository: { owner, name, baseBranch: "main" },
@@ -56,5 +56,38 @@ describe("isSafeJob", () => {
                 isSafeJob(jobFixture({ secretScan: secretScan as never }))
             ).toBe(false);
         }
+    });
+
+    it("accepts a continuation and a job without one", () => {
+        const resume = { sessionId: "9f1c2d3e-aaaa-4bbb", worktreeId: "run1" };
+        expect(isSafeJob(jobFixture({ resume }))).toBe(true);
+        expect(isSafeJob(jobFixture({ resume: null }))).toBe(true);
+        expect(isSafeJob(jobFixture({ resume: undefined }))).toBe(true);
+    });
+
+    it("refuses a session id that could become a flag or a worktree id that leaves worktrees/", () => {
+        for (const resume of [
+            { sessionId: "-x", worktreeId: "run1" },
+            { sessionId: "a b", worktreeId: "run1" },
+            { sessionId: "", worktreeId: "run1" },
+            { sessionId: "abc", worktreeId: "../run1" },
+            { sessionId: "abc", worktreeId: "a/b" },
+            { sessionId: "abc", worktreeId: ".." },
+            { sessionId: 1, worktreeId: "run1" },
+        ]) {
+            expect(isSafeJob(jobFixture({ resume: resume as never }))).toBe(
+                false
+            );
+        }
+    });
+
+    it("refuses a continuation outside a card run", () => {
+        expect(
+            isSafeJob(
+                discoveryJobFixture({
+                    resume: { sessionId: "abc", worktreeId: "run1" },
+                })
+            )
+        ).toBe(false);
     });
 });

@@ -14,7 +14,7 @@ const { runnerRepository } = await import(
 );
 
 const SUFFIX = randomUUID().slice(0, 8);
-const RUNNER = { id: `emu-session-runner-${SUFFIX}` };
+const RUNNER = { id: `emu-session-runner-${SUFFIX}`, name: "mac" };
 const AT = new Date("2026-12-03T10:00:00.000Z");
 const THIRTY_DAYS_MS = 30 * 86_400_000;
 const usedRuns: string[] = [];
@@ -194,7 +194,13 @@ describe("run session in the runner's transactions", () => {
         const finished = await runnerRepository.finishRun(
             RUNNER,
             runId,
-            { turns: 2, sandboxed: null, session: { events: [tool(2)] } },
+            {
+                turns: 2,
+                sandboxed: null,
+                sessionId: null,
+                worktreeKept: false,
+                session: { events: [tool(2)] },
+            },
             AT
         );
         const late = await runnerRepository.recordTurns(
@@ -222,7 +228,7 @@ describe("run session in the runner's transactions", () => {
         await runnerRepository.finishRun(
             RUNNER,
             runId,
-            { turns: 1, sandboxed: null },
+            { turns: 1, sandboxed: null, sessionId: null, worktreeKept: false },
             AT
         );
 

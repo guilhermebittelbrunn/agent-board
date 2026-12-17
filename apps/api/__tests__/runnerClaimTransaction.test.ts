@@ -601,9 +601,9 @@ describe("runnerRepository.finishRun", () => {
         seedRun("runB", { runnerId: "runnerA" });
 
         const result = await runnerRepository.finishRun(
-            { id: "runnerA" },
+            { id: "runnerA", name: "mac" },
             "runA",
-            { turns: 1, sandboxed: null },
+            { turns: 1, sandboxed: null, sessionId: null, worktreeKept: false },
             NOW
         );
 
