@@ -16,7 +16,7 @@ updated: 2026-12-17
 # Preparar o repositório pelo board na criação do board
 
 > **Resumo**
-> - **O quê:** o wizard de Novo board passa a aceitar qualquer repositório em que a pessoa é admin ou maintain (pelo link, com a instalação do GitHub App no caminho) e, quando falta o pipeline, abre uma PR que leva ao repositório o preset do agent-board guardado no ai-tooling: `board.yml`, agents, comandos, regras, hooks, docs e todas as skills que eles citam.
+> - **O quê:** o wizard de Novo board passa a aceitar qualquer repositório em que a pessoa é admin ou maintain (pelo link, com a instalação do GitHub App no caminho) e, quando falta o pipeline, abre uma PR que leva ao repositório o pipeline genérico do ai-tooling (`generic/`, tag `generic/v1.0.0`): `board.yml`, agents, comandos, regras, hooks, docs e todas as skills que eles citam.
 > - **Por quê:** hoje só dá para criar board em repositório que já tem o App instalado e o kit aplicado à mão com `node kit/apply.mjs`. Quem parte de um repositório comum não tem `board.yml` nem os agents, e o wizard só mostra o erro.
 > - **Status:** `approved` · valor alto · esforço G · time
 > - **Próximo passo:** `/analyze board-repo-setup`
@@ -48,10 +48,19 @@ quebradas, e na nuvem a `humanizer` já não existe hoje.
   "Modo board" nos comandos que já existem. É a regra de mesclagem que o preset precisa repetir.
 - `apps/app/.../boards/(pages)/new/NewBoardClient.tsx`: wizard de dois passos (Repositório e Ler o board.yml), com
   `BoardColumnsPreview` e `BoardRulesSummary`, que servem para o preview.
-- Repositório `guilhermebittelbrunn/ai-tooling`: já agrupa agents, comandos e regras por projeto em `projects/<nome>/`.
-  Ainda não tem o pipeline do agent-board nem as skills.
+- Repositório `guilhermebittelbrunn/ai-tooling`, tag `generic/v1.0.0`: o pipeline do agent-board sem a stack, em
+  `generic/`. Traz os agents, os comandos (inclusive o `/adapt-pipeline`), as regras, o hook, o `settings.json`, os docs
+  que os agents citam, os modelos de `.kanban/` e o esqueleto de `specs/`. Também tem:
+  - `generic/manifest.yml`: o destino, o modo e a condição de cada arquivo;
+  - `generic/skills/`: as skills próprias;
+  - `generic/skills-lock.json` e `generic/scripts/fetch-skills.py`: as 20 skills de terceiros, fixadas no commit de
+    origem;
+  - `.claude/scripts/check-skill-refs.py`: a checagem de referências;
+  - `generic/install.sh`: faz a mesma instalação pela linha de comando.
+
+  A versão com a stack do agent-board fica em `projects/agent-board/`.
 - **Lacuna:** não há como escolher repositório fora das instalações, nem gerar `board.yml`, nem levar o pipeline e as
-  skills ao repositório a partir do board.
+  skills ao repositório a partir do board. O preset existe; falta o board consumi-lo.
 
 ## Referências
 
@@ -94,33 +103,39 @@ quebradas, e na nuvem a `humanizer` já não existe hoje.
 
 ### Preset no ai-tooling
 
-- [ ] Pasta `presets/agent-board/` no ai-tooling com um `manifest.yml` que diz, para cada arquivo, o destino e o modo
-  (`create`, `section`, `adapt`). O board lê o preset numa versão fixa (tag) e registra a versão no `board.yml`.
+- [ ] O board lê o preset pelo endereço público do ai-tooling, na tag fixada por uma variável de ambiente da API
+  (hoje `generic/v1.0.0`): o `generic/manifest.yml` decide o que entra, para onde e em que modo (`create`,
+  `section`, `adapt`, `lock`), e o campo `when` liga cada arquivo às opções do formulário (etapas ligadas, backlog
+  por specs). A tag usada fica registrada no comentário de topo do `board.yml` gerado.
 - [ ] O preset leva o pipeline inteiro do agent-board: os agents, os comandos, as regras (`board-mode`,
   `git-commits`, `code-comments`, `writing-skills`), o hook que bloqueia escrita em branch protegida, o
-  `settings.json` com a allow list do `agent-browser`, a `cycle-policy.md` e os docs que os agents citam
-  (`docs/review-checklist.md`, `docs/feature-analysis-guide.md`).
-- [ ] O preset leva as 25 skills, em três grupos:
-  - base do pipeline, copiadas como estão: `ponytail`, `caveman`, `humanizer`, `brainstorming`, `spec-audit`,
-    `security-audit`, `agent-browser`;
-  - design e motion, copiadas como estão, com LICENSE e NOTICE: `frontend-design`, `ui-ux-pro-max`,
+  `settings.json` com a allow list do `agent-browser`, a `cycle-policy.md`, os docs que os agents citam
+  (`docs/review-checklist.md`, `docs/feature-analysis-guide.md`, `docs/TASK-PIPELINE.md`), o esqueleto de `specs/`
+  e a seção "Pipeline de agentes" do `CLAUDE.md`.
+- [ ] As 25 skills chegam ao repositório em `.claude/skills/`:
+  - próprias, lidas de `generic/skills/`: `spec-audit` e as de stack `write-tests`, `new-crud`, `new-api-route` e
+    `i18n-sync`;
+  - de terceiros, baixadas da origem no commit fixado em `generic/skills-lock.json`, com a licença de cada uma. O
+    ai-tooling não guarda cópia delas. São as de base (`ponytail`, `caveman`, `humanizer`, `brainstorming`,
+    `security-audit`, `agent-browser`), as de design e motion (`frontend-design`, `ui-ux-pro-max`,
     `design-taste-frontend`, `hallmark`, `impeccable`, `anti-ui-slop`, `ui-design`, `emil-design-eng`,
-    `review-animations`, `improve-animations`, `animation-vocabulary`, `web-design-guidelines`, `founder-brand`;
-  - adaptadas à stack, com o mesmo nome e o mesmo papel: `write-tests`, `new-crud`, `new-api-route`, `i18n-sync`,
-    `vercel-react-best-practices`.
-- [ ] Um `skills-lock.json` no repositório alvo registra origem, versão e sha de cada skill.
-- [ ] Os agents ficam com a mesma base do agent-board. Os trechos que falam da stack do agent-board (SDK, Firestore,
-  dicionário de traduções) ficam marcados no preset, para a adaptação saber o que pode trocar.
+    `review-animations`, `improve-animations`, `animation-vocabulary`, `web-design-guidelines`, `founder-brand`) e a
+    `vercel-react-best-practices`, que os agents só acionam quando o projeto usa React.
+- [ ] O lock vai junto para `.claude/skills-lock.json`, e o `.claude/scripts/check-skill-refs.py` vai junto para o
+  repositório.
+- [ ] Os agents ficam com a mesma base do agent-board. O que depende da stack já está entre
+  `<!-- stack:begin <id> -->` e `<!-- stack:end <id> -->`, com uma instrução de descoberta que funciona sem
+  adaptação.
 
 ### Adaptação à stack
 
 - [ ] Opção "Adaptar à stack lendo o código", ligada por padrão quando a stack difere da do agent-board. Um runner
-  roda um comando novo, `/adapt-pipeline`, na branch da PR: lê o código, reescreve as skills do grupo de stack, os
-  trechos marcados dos agents e as invariantes de `docs/review-checklist.md`, e faz um commit na mesma PR.
+  roda o `/adapt-pipeline` do preset na branch da PR, com `--board`: lê o código, reescreve só os blocos
+  `stack:begin`/`stack:end` e as quatro skills de stack, e faz um commit na mesma PR.
 - [ ] A adaptação não remove nem troca skill de base ou de design, e não muda quais skills cada agent cita. Pode
   passar a citar skills que o repositório já tinha.
-- [ ] Antes de a PR sair de rascunho, uma checagem confere que toda skill citada por um agent ou comando existe no
-  repositório. Se faltar alguma, a PR não fica pronta e o wizard mostra qual.
+- [ ] Antes de a PR sair de rascunho, o `check-skill-refs.py` confere que toda skill citada por um agent ou comando
+  existe no repositório e que todo bloco de stack fecha. Se falhar, a PR não fica pronta e o wizard mostra o motivo.
 - [ ] O `setup.sh` gerado instala a CLI do `agent-browser` e confere o `python3` que a `ui-ux-pro-max` usa.
 
 ### Depois da PR
@@ -137,8 +152,8 @@ quebradas, e na nuvem a `humanizer` já não existe hoje.
   própria.
 - Criar o board lendo o `board.yml` da branch da PR, antes do merge.
 - Atualizar o preset num repositório que já tem board (levar a versão nova do ai-tooling por outra PR).
-- Trocar o `kit/apply.mjs` para baixar o preset do ai-tooling. Até lá, o kit e o preset precisam ser mantidos em
-  sincronia à mão.
+- Aposentar o `kit/` em favor do `generic/install.sh` do ai-tooling. Até lá, o kit e o preset precisam ser mantidos
+  em sincronia à mão.
 
 ## Impacto por camada
 
@@ -149,19 +164,22 @@ quebradas, e na nuvem a `humanizer` já não existe hoje.
 | `apps/api` | Rota de verificação por link com o JWT do App; leitura do preset no ai-tooling; gravação em lote pela Git Database API; PR de preparo; tratamento do webhook `pull_request` para o wizard; disparo do `/adapt-pipeline` no runner |
 | `apps/app` | Wizard de três passos com as abas do passo 1, o formulário e o preview do passo 2, a tela de andamento da PR e o passo 3 |
 | `packages/internationalization` | Textos novos do wizard e códigos de erro novos em `apiErrors` |
-| Infra/env | Setup URL do GitHub App apontando para `/boards/new`; versão do preset numa variável de ambiente da API; preset e skills publicados no ai-tooling |
+| Infra/env | Setup URL do GitHub App apontando para `/boards/new`; tag do preset numa variável de ambiente da API (`generic/v1.0.0`); acesso de saída da API a `raw.githubusercontent.com` e `codeload.github.com` |
 
 ## Riscos e trade-offs
 
-- Os agents do agent-board citam regras da stack dele. Se os trechos de stack não ficarem bem marcados no preset, a
-  adaptação reescreve demais ou de menos. É trabalho no ai-tooling antes da primeira PR de preparo.
+- O `/adapt-pipeline` ainda não rodou num repositório real. O primeiro uso pode mostrar bloco de stack faltando ou
+  instrução insuficiente; a correção vai para o ai-tooling numa tag nova.
 - As skills de design pesam: `hallmark`, `design-taste-frontend`, `impeccable` e `ui-ux-pro-max` somam cerca de
-  14 MB em cada repositório. A Git Database API aceita, mas a PR fica grande.
+  14 MB em cada repositório, e o board baixa todas da origem a cada PR de preparo. A Git Database API aceita, mas a
+  PR fica grande.
+- Skill de terceiro cujo repositório some ou é reescrito quebra a PR de preparo. O board precisa mostrar qual skill
+  falhou em vez de abrir a PR sem ela.
 - Kit e preset vão divergir enquanto o `kit/apply.mjs` não ler do ai-tooling.
 - A adaptação depende de um runner disponível. Sem runner, a PR fica em rascunho esperando, ou a pessoa desliga a
   adaptação e recebe as skills de stack iguais às do agent-board.
-- As skills de terceiros têm licenças próprias (MIT, Apache 2.0). O preset precisa manter LICENSE e NOTICE de cada
-  uma.
+- A `ui-ux-pro-max` e a `brainstorming` fixadas no lock não são idênticas às cópias do agent-board: a primeira foi
+  fixada num commit coerente da origem, e a segunda difere em dois scripts auxiliares.
 
 ## Sinais de pronto
 
@@ -173,12 +191,13 @@ quebradas, e na nuvem a `humanizer` já não existe hoje.
 - Um repositório com arquivos próprios (comandos, skills) termina a PR com esses arquivos intactos, salvo o que a
   pessoa escolheu substituir.
 
+## Decisões
+
+- O board lê o preset pelo endereço público do ai-tooling numa tag fixa, sem instalar o GitHub App nele.
+- O `/adapt-pipeline` vive no preset, para evoluir junto com os agents que ele adapta.
+- As skills de terceiros vêm da origem pelo lock; o ai-tooling não redistribui nenhuma.
+
 ## Perguntas em aberto
 
-- Onde o board lê o preset: pelo GitHub App instalado no ai-tooling ou pelo endereço público do repositório?
-  **Recomendação:** endereço público numa tag fixa, porque o ai-tooling é público e assim o App não precisa ser
-  instalado nele.
-- O `/adapt-pipeline` vive no preset ou no próprio agent-board? **Recomendação:** no preset, para o comando evoluir
-  junto com os agents que ele adapta.
 - A PR de preparo usa `chore/agent-board-setup` ou o `branchPattern` do board? **Recomendação:**
   `chore/agent-board-setup`, porque o `branchPattern` só existe depois do merge do `board.yml`.
