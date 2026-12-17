@@ -18,6 +18,7 @@ import FileActions from "../actions/file/action";
 import NotificationActions from "../actions/notification/action";
 import PushReplyActions from "../actions/pushReply/action";
 import PushSubscriptionActions from "../actions/pushSubscription/action";
+import RepoSetupActions from "../actions/repoSetup/action";
 import RunnerActions from "../actions/runner/action";
 import BaseClient, { type Config } from "./base";
 
@@ -38,6 +39,7 @@ export class Client extends BaseClient {
     file!: FileActions;
     notification!: NotificationActions;
     account!: AccountActions;
+    repoSetup!: RepoSetupActions;
     runner!: RunnerActions;
     pushReply!: PushReplyActions;
     pushSubscription!: PushSubscriptionActions;
@@ -60,6 +62,7 @@ export class Client extends BaseClient {
         this.boardMetrics = new BoardMetricsActions(this);
         this.file = new FileActions(this);
         this.notification = new NotificationActions(this);
+        this.repoSetup = new RepoSetupActions(this);
         this.runner = new RunnerActions(this);
         this.pushReply = new PushReplyActions(this);
         this.pushSubscription = new PushSubscriptionActions(this);
