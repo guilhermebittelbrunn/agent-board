@@ -64,7 +64,11 @@ quebradas, e na nuvem a `humanizer` já não existe hoje.
 
 ## Referências
 
-- Protótipo navegável do wizard novo, feito na sessão de descoberta de 2026-12-17 (fora do repositório).
+- Protótipo navegável do wizard novo:
+  [`docs/design/prototypes/board-repo-setup.html`](../../docs/design/prototypes/board-repo-setup.html). Abre direto
+  no navegador e mostra os três passos, as abas do passo 1, o modal de instalação do App, o formulário com o
+  preview em abas (`board.yml`, Skills, Arquivos, Colunas), o andamento da PR de preparo e as notas técnicas. Vale
+  para fluxo, estados e textos; cor e componentes seguem o design system.
 - GitHub: [instalar um GitHub App com repositórios pré-selecionados](https://docs.github.com/en/apps/sharing-github-apps/sharing-your-github-app),
   [Setup URL](https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/about-the-setup-url),
   [`GET /repos/{owner}/{repo}/installation`](https://docs.github.com/en/rest/apps/apps#get-a-repository-installation-for-the-authenticated-app)
