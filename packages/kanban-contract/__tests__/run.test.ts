@@ -1,13 +1,18 @@
+/** biome-ignore-all lint/style/noMagicNumbers: counts, durations and instants are the fixtures of these cases; naming each one would hide what the case proves. */
 import { describe, expect, it } from "vitest";
 import {
+    type CardContinueRefusal,
     type CardLastRun,
     type CardRunActionsInput,
     type CardTurnInput,
+    cardContinueRefusal,
     cardRunActions,
     cardTurn,
     isRetryableFailure,
     LAST_RUN_SUMMARY_MAX,
+    RUN_CONTINUE_WINDOW_MS,
     retryBackoffMs,
+    runDurationMs,
     runSummaryHeadline,
     truncateRunSummary,
     USAGE_LIMIT_MAX_WAIT_MS,
@@ -420,7 +425,167 @@ describe("cardTurn", () => {
         ).toBe("you");
     });
 
+    it("waits on a pull request without checks only when requireChecks is false", () => {
+        const readyWithout = (
+            checks: NonNullable<CardTurnInput["pullRequest"]>["checks"]
+        ) =>
+            turnCard({
+                stageKey: "pr",
+                pullRequest: {
+                    state: "open",
+                    draft: false,
+                    mergeability: "clean",
+                    behindBy: 0,
+                    headSha: "sha",
+                    checks,
+                },
+            });
+        expect(cardTurn(readyWithout([]))).toBe("none");
+        expect(cardTurn(readyWithout([]), { requireChecks: true })).toBe(
+            "none"
+        );
+        expect(cardTurn(readyWithout([]), { requireChecks: false })).toBe(
+            "you"
+        );
+        expect(
+            cardTurn(
+                readyWithout([
+                    {
+                        app: "ci",
+                        name: "ci",
+                        conclusion: "in_progress",
+                        headSha: "sha",
+                        at: "2026-11-26T10:00:00.000Z",
+                    },
+                ]),
+                { requireChecks: false }
+            )
+        ).toBe("none");
+    });
+
     it("is nobody's turn on an idle card with nothing pending", () => {
         expect(cardTurn(turnCard())).toBe("none");
+    });
+});
+
+describe("runDurationMs", () => {
+    const at = (iso: string | null) => iso;
+    it("measures from the claim when the runner picked the run up", () => {
+        expect(
+            runDurationMs({
+                claimedAt: at("2026-11-26T10:00:10.000Z"),
+                startedAt: at("2026-11-26T10:00:00.000Z"),
+                finishedAt: at("2026-11-26T10:01:10.000Z"),
+            })
+        ).toBe(60_000);
+    });
+
+    it("falls back to the start without a runner", () => {
+        expect(
+            runDurationMs({
+                claimedAt: null,
+                startedAt: "2026-11-26T10:00:00.000Z",
+                finishedAt: "2026-11-26T10:00:05.000Z",
+            })
+        ).toBe(5000);
+    });
+
+    it("is null without a start or an end", () => {
+        expect(
+            runDurationMs({
+                claimedAt: null,
+                startedAt: null,
+                finishedAt: "2026-11-26T10:00:05.000Z",
+            })
+        ).toBeNull();
+        expect(
+            runDurationMs({
+                claimedAt: null,
+                startedAt: "2026-11-26T10:00:00.000Z",
+                finishedAt: null,
+            })
+        ).toBeNull();
+    });
+
+    it("never goes negative", () => {
+        expect(
+            runDurationMs({
+                claimedAt: "2026-11-26T10:00:10.000Z",
+                startedAt: null,
+                finishedAt: "2026-11-26T10:00:00.000Z",
+            })
+        ).toBe(0);
+    });
+});
+
+describe("cardContinueRefusal", () => {
+    const keptAt = "2026-12-10T10:00:00.000Z";
+    const now = new Date("2026-12-10T12:00:00.000Z");
+    const continuable = (
+        continuations = 0,
+        overrides: Partial<CardRunActionsInput> = {}
+    ): CardRunActionsInput =>
+        card({
+            state: "failed",
+            lastRun: lastRun({
+                status: "finished",
+                outcome: "failed",
+                endReason: "turn_limit",
+                continuation: {
+                    runnerName: "mac",
+                    ownerLogin: "ana",
+                    keptAt,
+                    continuations,
+                },
+            }),
+            ...overrides,
+        });
+
+    it("allows a failed card whose stage hit the turn limit and kept its worktree", () => {
+        expect(cardContinueRefusal(continuable(), now)).toBeNull();
+    });
+
+    it.each<[string, CardRunActionsInput]>([
+        [
+            "without a continuation",
+            continuable(0, {
+                lastRun: lastRun({ endReason: "turn_limit" }),
+            }),
+        ],
+        ["on another stage", continuable(0, { stageKey: "develop" })],
+        ["with an active run", continuable(0, { activeRunId: "r2" })],
+        ["in another state", continuable(0, { state: "idle" })],
+        [
+            "after another end reason",
+            continuable(0, {
+                lastRun: lastRun({
+                    endReason: "timeout",
+                    continuation: {
+                        runnerName: "mac",
+                        ownerLogin: "ana",
+                        keptAt,
+                        continuations: 0,
+                    },
+                }),
+            }),
+        ],
+    ])("is not continuable %s", (_label, input) => {
+        const refusal: CardContinueRefusal | null = cardContinueRefusal(
+            input,
+            now
+        );
+        expect(refusal).toBe("not_continuable");
+    });
+
+    it("refuses a stage that already continued", () => {
+        expect(cardContinueRefusal(continuable(1), now)).toBe("limit_reached");
+    });
+
+    it("expires exactly at the end of the window", () => {
+        const edge = new Date(Date.parse(keptAt) + RUN_CONTINUE_WINDOW_MS);
+        expect(
+            cardContinueRefusal(continuable(), new Date(edge.getTime() - 1))
+        ).toBeNull();
+        expect(cardContinueRefusal(continuable(), edge)).toBe("expired");
     });
 });

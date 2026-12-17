@@ -9,6 +9,7 @@ import {
     MAX_STAGE_TIMEOUT_MINUTES,
     MIN_STAGE_TIMEOUT_MINUTES,
     parseBoardConfig,
+    pullRequestRequiresChecks,
     resolveBranchName,
     SANDBOX_BASE_DOMAINS,
     sandboxAllowedDomains,
@@ -214,6 +215,7 @@ describe("pull request stage", () => {
             draft: true,
             mergeMethod: "merge",
             autoResolveConflicts: true,
+            requireChecks: true,
         });
         expect(result.data?.stages[0]?.pullRequest).toBeUndefined();
         expect(result.data?.limits.maxPrCommentRunsPerHour).toBe(
@@ -321,7 +323,43 @@ describe("pull request stage settings", () => {
             draft: true,
             mergeMethod: "merge",
             autoResolveConflicts: true,
+            requireChecks: true,
         });
+    });
+
+    it("accepts requireChecks false and refuses a non boolean", () => {
+        const accepted = parse({ pullRequest: { requireChecks: false } });
+        expect(
+            accepted.success &&
+                accepted.data.stages[3]?.pullRequest?.requireChecks
+        ).toBe(false);
+        expect(parse({ pullRequest: { requireChecks: "no" } }).success).toBe(
+            false
+        );
+    });
+
+    it("reads requireChecks as true without a pull request stage or without the field", () => {
+        const withStage = (pullRequest: Record<string, unknown>) => ({
+            stages: [
+                {
+                    key: "pr",
+                    column: "PR",
+                    command: "/observe",
+                    pullRequest,
+                },
+            ],
+        });
+        expect(
+            pullRequestRequiresChecks({
+                stages: minimalConfig.stages as never,
+            })
+        ).toBe(true);
+        expect(pullRequestRequiresChecks(withStage({}) as never)).toBe(true);
+        expect(
+            pullRequestRequiresChecks(
+                withStage({ requireChecks: false }) as never
+            )
+        ).toBe(false);
     });
 
     it("accepts squash and refuses an unknown method", () => {
@@ -341,6 +379,27 @@ describe("pull request stage settings", () => {
     it("accepts onChecksFailed only as a slash command", () => {
         expect(parse({ onChecksFailed: "/fix-checks" }).success).toBe(true);
         expect(parse({ onChecksFailed: "fix-checks" }).success).toBe(false);
+    });
+});
+
+describe("secretScan", () => {
+    const withSecretScan = (secretScan: unknown) =>
+        parseBoardConfig({ ...minimalConfig, secretScan });
+
+    it("is on when the block is absent", () => {
+        expect(parseBoardConfig(minimalConfig).data?.secretScan).toEqual({
+            enabled: true,
+        });
+    });
+
+    it("accepts turning it off", () => {
+        expect(withSecretScan({ enabled: false }).data?.secretScan).toEqual({
+            enabled: false,
+        });
+    });
+
+    it("refuses a switch that is not a boolean", () => {
+        expect(withSecretScan({ enabled: "no" }).success).toBe(false);
     });
 });
 
@@ -419,5 +478,41 @@ describe("sandbox", () => {
             ...SANDBOX_BASE_DOMAINS,
             "pypi.org",
         ]);
+    });
+});
+
+describe("discard", () => {
+    it("defaults to no agent discard and no record stage", () => {
+        expect(parseBoardConfig(minimalConfig).data?.discard).toEqual({
+            byAgent: false,
+        });
+    });
+});
+
+describe("flow", () => {
+    it("defaults to sequential", () => {
+        expect(parseBoardConfig(minimalConfig).data?.flow).toEqual({
+            order: "sequential",
+        });
+    });
+
+    it("accepts free", () => {
+        const result = parseBoardConfig({
+            ...minimalConfig,
+            flow: { order: "free" },
+        });
+        expect(result.data?.flow.order).toBe("free");
+    });
+
+    it("rejects any other order as not_allowed", () => {
+        const input = { ...minimalConfig, flow: { order: "random" } };
+        const result = parseBoardConfig(input);
+        expect(result.success).toBe(false);
+        const issues = result.error
+            ? toBoardConfigIssues(result.error, input)
+            : [];
+        expect(issues).toContainEqual(
+            expect.objectContaining({ path: "flow.order", rule: "not_allowed" })
+        );
     });
 });

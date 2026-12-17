@@ -151,3 +151,9 @@ export function isFakeDiscoveryDue(
         now.getTime() - Date.parse(startedAt) >= FAKE_RUN_DURATION_MS
     );
 }
+
+export const FAKE_AUDIT_REPORT = [
+    "## Auditoria do backlog",
+    "",
+    "Execução de teste: nenhuma spec foi lida e nada foi alterado no repositório.",
+].join("\n");

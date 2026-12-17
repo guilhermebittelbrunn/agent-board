@@ -1,12 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { MAX_MARKDOWN, type Question } from "../src/agentContract";
+import {
+    MAX_INFRA_PENDING,
+    MAX_MARKDOWN,
+    type Question,
+} from "../src/agentContract";
 import {
     answerQuestionsInputSchema,
     cardActionFromTrigger,
     cardCommentInputSchema,
     displayCardState,
     MAX_ANSWER_TEXT,
+    markInfraPendingInputSchema,
     resolveAnswers,
+    stageFeedbackSchema,
 } from "../src/cardEvent";
 
 const QUESTIONS: Question[] = [
@@ -169,11 +175,25 @@ describe("displayCardState", () => {
     });
 });
 
+describe("stageFeedbackSchema", () => {
+    it("trims, accepts empty and refuses past the comment limit", () => {
+        expect(stageFeedbackSchema.parse("  split it  ")).toBe("split it");
+        expect(stageFeedbackSchema.parse("   ")).toBe("");
+        expect(
+            stageFeedbackSchema.safeParse("x".repeat(MAX_MARKDOWN)).success
+        ).toBe(true);
+        expect(
+            stageFeedbackSchema.safeParse("x".repeat(MAX_MARKDOWN + 1)).success
+        ).toBe(false);
+    });
+});
+
 describe("cardActionFromTrigger", () => {
     it("maps the starts a person makes", () => {
         expect(cardActionFromTrigger("drag")).toBe("trigger");
         expect(cardActionFromTrigger("rerun")).toBe("rerun");
         expect(cardActionFromTrigger("approve")).toBe("approve_stage");
+        expect(cardActionFromTrigger("continue")).toBe("continue_stage");
     });
 
     it.each(["cycle", "retry", "answer", "pr_comment"] as const)(
@@ -182,4 +202,27 @@ describe("cardActionFromTrigger", () => {
             expect(cardActionFromTrigger(trigger)).toBeNull();
         }
     );
+});
+
+describe("markInfraPendingInputSchema", () => {
+    it.each([0, MAX_INFRA_PENDING - 1])("accepts index %i", (index) => {
+        expect(
+            markInfraPendingInputSchema.safeParse({
+                eventId: "ev1",
+                index,
+                done: true,
+            }).success
+        ).toBe(true);
+    });
+
+    it.each([
+        { eventId: "ev1", index: MAX_INFRA_PENDING, done: true },
+        { eventId: "ev1", index: -1, done: true },
+        { eventId: "ev1", index: 0 },
+        { eventId: "", index: 0, done: false },
+    ])("rejects %j", (input) => {
+        expect(markInfraPendingInputSchema.safeParse(input).success).toBe(
+            false
+        );
+    });
 });

@@ -10,6 +10,13 @@ import {
     shortRunnerId,
 } from "@repo/kanban-contract";
 import type { BoardDTO, RunnerDTO } from "@repo/sdk/src/types";
+import {
+    CircleDashedIcon,
+    ClockAlertIcon,
+    PlayIcon,
+    WifiIcon,
+    WifiOffIcon,
+} from "lucide-react";
 import { EmptyState } from "@/shared/components/ui/EmptyState";
 import { useFormatDisplayDateTime } from "@/shared/lib/formatDisplayDateTime";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
@@ -25,7 +32,7 @@ type RunnerListProps = {
 
 /** A run on this board reads by its column; a run on another board only has its stage key here. */
 function stageLabel(
-    run: NonNullable<RunnerDTO["currentRun"]>,
+    run: RunnerDTO["currentRuns"][number],
     board: RunnerListProps["board"],
     boardsDictionary: BoardsDictionary
 ): string {
@@ -38,28 +45,89 @@ function stageLabel(
     );
 }
 
-function activityLine(
-    runner: RunnerDTO,
+function runLine(
+    run: RunnerDTO["currentRuns"][number],
     board: RunnerListProps["board"],
+    boardsDictionary: BoardsDictionary
+): string {
+    const runnersCopy = boardsDictionary.credentials.runners;
+    if (run.kind === "discovery") {
+        return runnersCopy.busyDiscovery;
+    }
+    if (run.kind === "audit") {
+        return runnersCopy.busyAudit;
+    }
+    return fillMessage(runnersCopy.busy, {
+        slug: run.slug,
+        stage: stageLabel(run, board, boardsDictionary),
+    });
+}
+
+function idleLine(
+    runner: RunnerDTO,
     boardsDictionary: BoardsDictionary,
     formatDateTime: (value: string) => string
 ): string {
     const runnersCopy = boardsDictionary.credentials.runners;
-    if (runner.currentRun?.kind === "discovery") {
-        return runnersCopy.busyDiscovery;
-    }
-    if (runner.currentRun) {
-        return fillMessage(runnersCopy.busy, {
-            slug: runner.currentRun.slug,
-            stage: stageLabel(runner.currentRun, board, boardsDictionary),
-        });
-    }
     if (!runner.online) {
         return fillMessage(runnersCopy.offlineSince, {
             date: formatDateTime(runner.lastSeenAt),
         });
     }
     return runnersCopy.idle;
+}
+
+function ActivityIcon({ runner }: { runner: RunnerDTO }) {
+    const className = "size-3.5 shrink-0 text-muted-foreground";
+    if (runner.currentRuns.length > 0) {
+        return <PlayIcon aria-hidden className={className} />;
+    }
+    if (!runner.online) {
+        return <ClockAlertIcon aria-hidden className={className} />;
+    }
+    return <CircleDashedIcon aria-hidden className={className} />;
+}
+
+function RunnerActivity({
+    runner,
+    board,
+    boardsDictionary,
+    formatDateTime,
+}: {
+    runner: RunnerDTO;
+    board: RunnerListProps["board"];
+    boardsDictionary: BoardsDictionary;
+    formatDateTime: (value: string) => string;
+}) {
+    const runnersCopy = boardsDictionary.credentials.runners;
+    return (
+        <>
+            {runner.slots > 1 && runner.online ? (
+                <p className="text-sm tabular-nums">
+                    {fillMessage(runnersCopy.slotsBusy, {
+                        busy: runner.currentRuns.length,
+                        slots: runner.slots,
+                    })}
+                </p>
+            ) : null}
+            {runner.currentRuns.length > 0 ? (
+                runner.currentRuns.map((run) => (
+                    <p
+                        className="flex items-center gap-1.5 text-sm"
+                        key={run.cardId || run.boardId}
+                    >
+                        <ActivityIcon runner={runner} />
+                        {runLine(run, board, boardsDictionary)}
+                    </p>
+                ))
+            ) : (
+                <p className="flex items-center gap-1.5 text-sm">
+                    <ActivityIcon runner={runner} />
+                    {idleLine(runner, boardsDictionary, formatDateTime)}
+                </p>
+            )}
+        </>
+    );
 }
 
 function healthOf(runner: RunnerDTO, now: Date) {
@@ -186,11 +254,22 @@ export function RunnerList({
                                 </span>
                                 <Badge
                                     dot
-                                    pulse={runner.currentRun !== null}
+                                    pulse={runner.currentRuns.length > 0}
                                     variant={
                                         runner.online ? "success" : "neutral"
                                     }
                                 >
+                                    {runner.online ? (
+                                        <WifiIcon
+                                            aria-hidden
+                                            className="size-3"
+                                        />
+                                    ) : (
+                                        <WifiOffIcon
+                                            aria-hidden
+                                            className="size-3"
+                                        />
+                                    )}
                                     {runner.online
                                         ? runnersCopy.online
                                         : runnersCopy.offline}
@@ -201,14 +280,12 @@ export function RunnerList({
                                     runner={runner}
                                 />
                             </div>
-                            <p className="text-sm">
-                                {activityLine(
-                                    runner,
-                                    board,
-                                    boardsDictionary,
-                                    formatDateTime
-                                )}
-                            </p>
+                            <RunnerActivity
+                                board={board}
+                                boardsDictionary={boardsDictionary}
+                                formatDateTime={formatDateTime}
+                                runner={runner}
+                            />
                             <HealthDetails
                                 dictionary={boardsDictionary}
                                 formatDateTime={formatDateTime}

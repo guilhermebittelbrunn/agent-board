@@ -1,4 +1,5 @@
 import {
+    type CardDiscard,
     LAST_RUN_SUMMARY_MAX,
     parseBoardConfig,
     type RunEndReason,
@@ -10,8 +11,10 @@ import {
     decideTrigger,
     findExpired,
     lastRunOf,
+    nextRequestedExecutor,
     pickPromotions,
     planCompletion,
+    planContinue,
     planTrigger,
     promotedPhase,
     startOf,
@@ -38,6 +41,8 @@ const card = (overrides: Partial<CardRecord> = {}): CardRecord => ({
         sha: "x",
         status: "approved",
         ref: null,
+        dependsOn: [],
+        contendsOn: [],
     },
     ready: true,
     orphan: false,
@@ -60,6 +65,7 @@ const card = (overrides: Partial<CardRecord> = {}): CardRecord => ({
     pullRequestSyncedAt: null,
     pullRequestCheckedAt: null,
     doneBySync: false,
+    discard: null,
     cycleId: null,
     movedAt: null,
     movedByUserId: null,
@@ -74,6 +80,7 @@ const run = (overrides: Partial<RunRecord> = {}): RunRecord => ({
     id: "r1",
     kind: "card",
     discoveryId: null,
+    auditId: null,
     boardId: "b1",
     cardId: "b1__search-cards",
     slug: "search-cards",
@@ -87,6 +94,8 @@ const run = (overrides: Partial<RunRecord> = {}): RunRecord => ({
     trigger: "drag",
     triggeredBy: OCTO,
     cycleId: null,
+    requestedExecutor: "auto",
+    modelOverride: null,
     executor: null,
     status: "queued",
     active: true,
@@ -101,9 +110,13 @@ const run = (overrides: Partial<RunRecord> = {}): RunRecord => ({
     turns: null,
     lastHeartbeatAt: null,
     runnerId: null,
+    runnerName: null,
     claimedAt: null,
     runnerFinishedAt: null,
     sandboxed: null,
+    sessionId: null,
+    worktreeId: null,
+    continuation: null,
     notBefore: null,
     createdAt: "2026-11-26T09:00:00.000Z",
     updatedAt: "2026-11-26T09:00:00.000Z",
@@ -244,7 +257,7 @@ describe("planTrigger", () => {
             pendingAsk: { eventId: "e-ask", stageKey: "analyze", count: 2 },
         });
 
-        const plan = planTrigger(waiting, { ...input, stageKey: "develop" });
+        const plan = planTrigger(waiting, input);
 
         expect(plan.ok).toBe(true);
         if (plan.ok) {
@@ -259,6 +272,41 @@ describe("planTrigger", () => {
             input
         );
         expect(plan).toMatchObject({ ok: true, card: { retries: 0 } });
+    });
+
+    it("refuses a person who skips the first stage", () => {
+        expect(planTrigger(card(), { ...input, stageKey: "develop" })).toEqual({
+            ok: false,
+            code: "CARD_STAGE_OUT_OF_ORDER",
+            status: 409,
+        });
+        expect(
+            planTrigger(card(), {
+                ...input,
+                stageKey: "develop",
+                trigger: "drag",
+            })
+        ).toMatchObject({ ok: false, code: "CARD_STAGE_OUT_OF_ORDER" });
+    });
+
+    it("lets a person skip stages when the board is free", () => {
+        const free = { ...config, flow: { order: "free" as const } };
+        expect(
+            planTrigger(card(), { ...input, config: free, stageKey: "develop" })
+        ).toMatchObject({ ok: true });
+    });
+
+    it("does not bind the starts the board makes itself", () => {
+        for (const trigger of ["cycle", "answer"] as const) {
+            expect(
+                planTrigger(card(), { ...input, stageKey: "review", trigger })
+            ).toMatchObject({ ok: true });
+        }
+        const plan = planTrigger(
+            card({ lane: "stage", stageKey: "analyze", state: "failed" }),
+            { ...input, stageKey: "review", trigger: "pr_comment" }
+        );
+        expect(plan).not.toMatchObject({ code: "CARD_STAGE_OUT_OF_ORDER" });
     });
 
     it("keeps the kind the caller forces, as an answer does", () => {
@@ -515,7 +563,12 @@ describe("cycles in the trigger and the completion", () => {
         until: "testing" | "pull_request" = "pull_request"
     ) => ({
         status,
-        options: { until, concurrency: 1 as const, onFailure: "skip" as const },
+        options: {
+            until,
+            concurrency: 1 as const,
+            onFailure: "skip" as const,
+            requestedExecutor: "auto" as const,
+        },
     });
     const completeIn = (
         outcome: Parameters<typeof planCompletion>[0]["outcome"],
@@ -784,6 +837,147 @@ describe("planCompletion retries inside a cycle", () => {
     });
 });
 
+describe("planCompletion inside a paused cycle", () => {
+    const complete = (stageKey: string, approvalGate = false) =>
+        planCompletion({
+            card: {
+                state: "running",
+                reworkLoops: 0,
+                retries: 0,
+                pullRequest: null,
+            },
+            run: { stageKey },
+            outcome: "success",
+            endReason: "agent",
+            config,
+            stageSettings: approvalGate
+                ? { [stageKey]: { wipLimit: null, approvalGate: true } }
+                : {},
+            now: NOW,
+            cycle: {
+                status: "paused",
+                options: { until: "pull_request" },
+            } as never,
+        });
+
+    it("queues the next stage and skips the approval gate", () => {
+        const plan = complete("analyze", true);
+
+        expect(plan.next).not.toBeNull();
+        expect(plan.cycleItem).toBeNull();
+    });
+
+    it("keeps the retry of a failed stage in the queue", () => {
+        const plan = planCompletion({
+            card: {
+                state: "running",
+                reworkLoops: 0,
+                retries: 0,
+                pullRequest: null,
+            },
+            run: { stageKey: "develop" },
+            outcome: "failed",
+            endReason: "agent",
+            config,
+            stageSettings: {},
+            now: NOW,
+            cycle: {
+                status: "paused",
+                options: { until: "pull_request" },
+            } as never,
+        });
+
+        expect(plan.next?.trigger).toBe("retry");
+    });
+});
+
+describe("model choice of the runs", () => {
+    const input = { stageKey: "analyze", config, by: OCTO, now: NOW };
+    const stage = config.stages.find((item) => item.key === "analyze");
+
+    it("keeps the stage's model and effort without a choice", () => {
+        expect(planTrigger(card(), input)).toMatchObject({
+            run: {
+                model: stage?.model,
+                effort: stage?.effort,
+                modelOverride: null,
+            },
+        });
+    });
+
+    it("stores the chosen model and effort as an override", () => {
+        expect(
+            planTrigger(card(), {
+                ...input,
+                modelChoice: { model: "haiku", effort: "max" },
+            })
+        ).toMatchObject({
+            run: {
+                model: "haiku",
+                effort: "max",
+                modelOverride: { model: "haiku", effort: "max" },
+            },
+        });
+    });
+
+    it("is not an override when the choice equals the stage", () => {
+        expect(
+            planTrigger(card(), {
+                ...input,
+                modelChoice: { model: stage?.model, effort: stage?.effort },
+            })
+        ).toMatchObject({ run: { modelOverride: null } });
+    });
+});
+
+describe("requested executor of the runs", () => {
+    it("stores the request on the run, automatic by default", () => {
+        const input = { stageKey: "analyze", config, by: OCTO, now: NOW };
+
+        expect(planTrigger(card(), input)).toMatchObject({
+            run: { requestedExecutor: "auto" },
+        });
+        expect(
+            planTrigger(card(), { ...input, requestedExecutor: "cloud" })
+        ).toMatchObject({ run: { requestedExecutor: "cloud" } });
+    });
+
+    it.each([
+        ["retry", "cloud"],
+        ["usage_limit", "cloud"],
+        ["transition", "auto"],
+        ["pr_comment", "auto"],
+    ] as const)(
+        "outside a cycle a %s run asks for %s after a cloud run",
+        (trigger, expected) => {
+            expect(
+                nextRequestedExecutor({
+                    trigger,
+                    stageKey: "analyze",
+                    previous: "cloud",
+                    cyclePlan: null,
+                })
+            ).toBe(expected);
+        }
+    );
+
+    it("inside a cycle follows the plan of the stage, and automatic for a stage outside it", () => {
+        const cyclePlan = [
+            { stageKey: "analyze", executor: "cloud" as const, fallback: null },
+        ];
+        const next = (stageKey: string) =>
+            nextRequestedExecutor({
+                trigger: "transition",
+                stageKey,
+                previous: "local",
+                cyclePlan,
+            });
+
+        expect(next("analyze")).toBe("cloud");
+        expect(next("review")).toBe("auto");
+    });
+});
+
 describe("lastRunOf", () => {
     it("keeps the stage report on the card, cut at the limit", () => {
         const close = {
@@ -822,6 +1016,57 @@ describe("pickPromotions", () => {
             queuedAt: "2026-11-26T09:03:00.000Z",
         }),
     ];
+
+    it("holds the queued runs of the paused cycle and promotes the others", () => {
+        const held = run({
+            id: "held",
+            stageKey: "analyze",
+            cycleId: "c1",
+            queuedAt: "2026-11-26T09:00:00.000Z",
+        });
+
+        expect(
+            pickPromotions([held, ...runs], {}, { heldCycleId: "c1" }).map(
+                (picked) => picked.id
+            )
+        ).toEqual(["b", "a", "c"]);
+        expect(
+            pickPromotions([held], {}, { heldCycleId: null }).map(
+                (picked) => picked.id
+            )
+        ).toEqual(["held"]);
+    });
+
+    it("counts the running runs of the paused cycle against the stage limit", () => {
+        const runningHeld = run({
+            id: "going",
+            stageKey: "analyze",
+            cycleId: "c1",
+            status: "running",
+        });
+        const other = run({ id: "other", stageKey: "analyze" });
+
+        expect(
+            pickPromotions(
+                [runningHeld, other],
+                { analyze: { wipLimit: 1, approvalGate: false } },
+                { heldCycleId: "c1" }
+            )
+        ).toEqual([]);
+    });
+
+    it("promotes nothing while the board is paused, with a free slot or a due retry", () => {
+        const now = new Date("2026-11-26T10:00:00.000Z");
+        const due = run({ id: "due", notBefore: "2026-11-26T09:59:59.000Z" });
+
+        expect(pickPromotions(runs, {}, { paused: true })).toEqual([]);
+        expect(pickPromotions([due], {}, { now, paused: true })).toEqual([]);
+        expect(
+            pickPromotions([due], {}, { now, paused: false }).map(
+                (picked) => picked.id
+            )
+        ).toEqual(["due"]);
+    });
 
     it("holds a retry until its time, unless its executor waits for the time itself", () => {
         const now = new Date("2026-11-26T10:00:00.000Z");
@@ -891,6 +1136,27 @@ describe("findExpired and deadlineFor", () => {
     });
 });
 
+describe("toStageDispatch discovery id", () => {
+    it("carries the discovery id of a discovery run", () => {
+        const dispatch = toStageDispatch(
+            run({ kind: "discovery", discoveryId: "d1", cardId: "" }),
+            {
+                config,
+                repository: {
+                    installationId: 1,
+                    owner: "o",
+                    name: "n",
+                    fullName: "o/n",
+                    defaultBranch: "main",
+                    private: false,
+                },
+            }
+        );
+
+        expect(dispatch.discoveryId).toBe("d1");
+    });
+});
+
 describe("toStageDispatch", () => {
     it("sends only the expected fields", () => {
         expect(
@@ -924,6 +1190,7 @@ describe("toStageDispatch", () => {
                 "triggeredBy",
                 "cycleId",
                 "kind",
+                "discoveryId",
                 "baseBranch",
             ].sort()
         );
@@ -975,6 +1242,66 @@ describe("pull request comment runs", () => {
             stageSettings: {},
             now: NOW,
         });
+
+    it("gives the attempt back when a checks run finds nothing to fix", () => {
+        const plan = planCompletion({
+            card: {
+                state: "running",
+                reworkLoops: 0,
+                retries: 0,
+                pullRequest: openPullRequest({
+                    checksAttempts: 1,
+                    checksAttemptSha: "sha",
+                }),
+            },
+            run: { stageKey: "pr", trigger: "pr_checks" },
+            endReason: "agent",
+            outcome: "needs_input",
+            checksUnfixable: true,
+            config,
+            stageSettings: {},
+            now: NOW,
+        });
+
+        expect(plan.card.state).toBe("waiting_input");
+        expect(plan.card.pullRequest).toMatchObject({
+            checksAttempts: 0,
+            checksEscalatedSha: "sha",
+        });
+    });
+
+    it("keeps the attempt spent when the head moved since the attempt began", () => {
+        const plan = planCompletion({
+            card: {
+                state: "running",
+                reworkLoops: 0,
+                retries: 0,
+                pullRequest: openPullRequest({
+                    headSha: "sha-new",
+                    checksAttempts: 1,
+                    checksAttemptSha: "sha-old",
+                }),
+            },
+            run: { stageKey: "pr", trigger: "pr_checks" },
+            endReason: "agent",
+            outcome: "needs_input",
+            checksUnfixable: true,
+            config,
+            stageSettings: {},
+            now: NOW,
+        });
+
+        expect(plan.card.pullRequest).toBeUndefined();
+    });
+
+    it("leaves the pull request alone when the run pushed", () => {
+        const plan = finish(
+            openPullRequest({ checksAttempts: 1 }),
+            "needs_input"
+        );
+
+        expect(plan.card.pullRequest).toBeUndefined();
+    });
 
     it("runs /mediate when a comment waited for the run to end", () => {
         const plan = finish(
@@ -1307,6 +1634,7 @@ describe("retries that depend on the cycle and on the run's command", () => {
                     until: "pull_request",
                     concurrency: 1,
                     onFailure: "skip",
+                    requestedExecutor: "auto",
                 },
             },
         });
@@ -1503,5 +1831,417 @@ describe("planCompletion on a usage limit", () => {
         expect(plan.next).toBeNull();
         expect(plan.card.state).toBe("failed");
         expect(plan.cycleItem).toBe("failed");
+    });
+});
+
+describe("discard", () => {
+    const withDiscard = (discard: Record<string, unknown>) => {
+        const result = parseBoardConfig({
+            ...SAMPLE_BOARD_CONFIGS.valid,
+            discard,
+        });
+        if (!result.success) {
+            throw new Error("sample config is invalid");
+        }
+        return result.data;
+    };
+    const personDiscard = (extra: Partial<CardDiscard> = {}): CardDiscard => ({
+        reason: "Reprovada.",
+        stageKey: "analyze",
+        by: { kind: "person", userId: "p-owner", login: "octo" },
+        at: NOW.toISOString(),
+        pending: true,
+        recorded: null,
+        ...extra,
+    });
+    const complete = (
+        outcome: "discarded" | "success" | "needs_rework",
+        stageKey: string,
+        options: {
+            config?: typeof config;
+            discard?: CardDiscard | null;
+            summary?: string;
+            cycle?: boolean;
+        } = {}
+    ) =>
+        planCompletion({
+            card: {
+                state: "running",
+                reworkLoops: 1,
+                retries: 0,
+                pullRequest: null,
+                discard: options.discard ?? null,
+            },
+            run: { id: "run-9", stageKey },
+            outcome,
+            endReason: "agent",
+            summary: options.summary,
+            config: options.config ?? withDiscard({ byAgent: true }),
+            now: NOW,
+            stageSettings: {},
+            cycle: options.cycle
+                ? {
+                      status: "running",
+                      options: { until: "develop", executor: "auto" },
+                  }
+                : null,
+        } as unknown as Parameters<typeof planCompletion>[0]);
+
+    it("sends the card to Discarded with the reason from the summary and the agent as author", () => {
+        const plan = complete("discarded", "analyze", {
+            summary: "### Nota 3 na Triagem\n\ncorpo",
+        });
+
+        expect(plan.card).toMatchObject({
+            lane: "discarded",
+            stageKey: null,
+            state: "idle",
+            discard: {
+                reason: "Nota 3 na Triagem",
+                stageKey: "analyze",
+                by: { kind: "agent", runId: "run-9", stageKey: "analyze" },
+                pending: false,
+                recorded: null,
+            },
+        });
+        expect(plan.next).toBeNull();
+        expect(plan.discard).toBe("finished");
+    });
+
+    it("queues the record stage with the discard trigger when the board has discard.via", () => {
+        const plan = complete("discarded", "analyze", {
+            config: withDiscard({ byAgent: true, via: "develop" }),
+            summary: "Reprovada.",
+        });
+
+        expect(plan.card).toMatchObject({
+            lane: "stage",
+            stageKey: "develop",
+            state: "queued",
+            discard: { reason: "Reprovada.", pending: true },
+        });
+        expect(plan.next).toMatchObject({
+            stage: { key: "develop" },
+            trigger: "discard",
+        });
+        expect(plan.discard).toBe("started");
+    });
+
+    it("waits for the merge on a record stage with a pull request", () => {
+        const plan = complete("success", "pr", {
+            config: withDiscard({ via: "pr" }),
+            discard: personDiscard({ stageKey: "develop" }),
+        });
+
+        expect(plan.card).toMatchObject({
+            lane: "stage",
+            stageKey: "pr",
+            state: "idle",
+            discard: { pending: true },
+        });
+        expect(plan.next).toBeNull();
+        expect(plan.discard).toBeUndefined();
+    });
+
+    it("finishes with the record when the record stage has no pull request", () => {
+        const plan = complete("success", "develop", {
+            config: withDiscard({ via: "develop" }),
+            discard: personDiscard(),
+        });
+
+        expect(plan.card).toMatchObject({
+            lane: "discarded",
+            stageKey: null,
+            discard: { pending: false, recorded: true },
+        });
+        expect(plan.discard).toBe("finished");
+    });
+
+    it("does not send a discarding card back through onRework", () => {
+        const plan = complete("needs_rework", "review", {
+            config: withDiscard({ via: "review" }),
+            discard: personDiscard(),
+        });
+
+        expect(plan.card).toMatchObject({
+            stageKey: "review",
+            state: "waiting_input",
+        });
+        expect(plan.next).toBeNull();
+    });
+
+    it("closes the cycle item as stopped, even when the cycle is paused", () => {
+        for (const status of ["running", "paused"] as const) {
+            const plan = planCompletion({
+                card: {
+                    state: "running",
+                    reworkLoops: 0,
+                    retries: 0,
+                    pullRequest: null,
+                },
+                run: { id: "run-9", stageKey: "analyze" },
+                outcome: "discarded",
+                endReason: "agent",
+                summary: "Reprovada.",
+                config: withDiscard({ byAgent: true, via: "develop" }),
+                now: NOW,
+                stageSettings: {},
+                cycle: {
+                    status,
+                    options: { until: "develop", executor: "auto" },
+                } as unknown as Parameters<typeof planCompletion>[0]["cycle"],
+            });
+
+            expect(plan.cycleItem).toBe("stopped");
+            expect(plan.next).toMatchObject({ trigger: "discard" });
+        }
+    });
+
+    it("does not retry a failure the board marked as final", () => {
+        const plan = planCompletion({
+            card: {
+                state: "running",
+                reworkLoops: 0,
+                retries: 0,
+                pullRequest: null,
+            },
+            run: { stageKey: "analyze" },
+            outcome: "failed",
+            endReason: "agent",
+            noRetry: true,
+            config,
+            now: NOW,
+            stageSettings: {},
+        });
+
+        expect(plan.card.state).toBe("failed");
+        expect(plan.next).toBeNull();
+    });
+
+    describe("planTrigger with the discard trigger", () => {
+        const discard = personDiscard({ pending: true });
+        const input = {
+            stageKey: "develop",
+            config: withDiscard({ via: "develop" }),
+            by: OCTO,
+            now: NOW,
+            trigger: "discard" as const,
+            discard,
+        };
+
+        it("queues the record stage for a card that is not ready and writes the discard", () => {
+            const plan = planTrigger(
+                card({ ready: false, lane: "tasks" }),
+                input
+            );
+
+            expect(plan).toMatchObject({
+                ok: true,
+                run: { stageKey: "develop", trigger: "discard" },
+                card: {
+                    lane: "stage",
+                    stageKey: "develop",
+                    state: "queued",
+                    discard: { reason: "Reprovada.", pending: true },
+                },
+            });
+        });
+
+        it("refuses drafts, Done, live runs, open pull requests and discarded cards", () => {
+            const refused = (overrides: Partial<CardRecord>) =>
+                planTrigger(card(overrides), input);
+
+            expect(refused({ lane: "drafts", stageKey: "spec" })).toMatchObject(
+                {
+                    code: "CARD_NOT_DISCARDABLE",
+                }
+            );
+            expect(refused({ lane: "done" })).toMatchObject({
+                code: "CARD_NOT_DISCARDABLE",
+            });
+            expect(refused({ lane: "discarded" })).toMatchObject({
+                code: "CARD_ALREADY_DISCARDED",
+            });
+            expect(
+                refused({
+                    lane: "stage",
+                    stageKey: "analyze",
+                    activeRunId: "r1",
+                })
+            ).toMatchObject({ code: "CARD_RUN_ACTIVE" });
+        });
+    });
+
+    describe("planTrigger on a discarded or discarding card", () => {
+        const pending = personDiscard();
+
+        it("refuses any trigger on a discarded card", () => {
+            expect(
+                planTrigger(card({ lane: "discarded" }), {
+                    stageKey: "analyze",
+                    config,
+                    by: OCTO,
+                    now: NOW,
+                })
+            ).toMatchObject({ ok: false, code: "CARD_ALREADY_DISCARDED" });
+        });
+
+        it("lets a discarding card run its own stage again and refuses the others", () => {
+            const discarding = card({
+                lane: "stage",
+                stageKey: "develop",
+                state: "idle",
+                discard: pending,
+            });
+
+            expect(
+                planTrigger(discarding, {
+                    stageKey: "develop",
+                    config,
+                    by: OCTO,
+                    now: NOW,
+                })
+            ).toMatchObject({ ok: true, run: { trigger: "rerun" } });
+            expect(
+                planTrigger(discarding, {
+                    stageKey: "review",
+                    config,
+                    by: OCTO,
+                    now: NOW,
+                })
+            ).toMatchObject({ ok: false, code: "CARD_ALREADY_DISCARDED" });
+        });
+    });
+});
+
+describe("planContinue", () => {
+    const continuable = (overrides: Partial<CardRecord> = {}): CardRecord =>
+        card({
+            lane: "stage",
+            stageKey: "develop",
+            state: "failed",
+            lastRun: {
+                id: "r1",
+                stageKey: "develop",
+                status: "finished",
+                outcome: "failed",
+                endReason: "turn_limit",
+                stoppedByLogin: null,
+                finishedAt: NOW.toISOString(),
+                continuation: {
+                    runnerName: "mac",
+                    ownerLogin: "octo",
+                    keptAt: NOW.toISOString(),
+                    continuations: 0,
+                },
+            },
+            ...overrides,
+        });
+    const previous = run({
+        id: "r1",
+        stageKey: "develop",
+        runnerId: "runnerA",
+        sessionId: "sess-1",
+        worktreeId: "r1",
+        modelOverride: { model: "sonnet", effort: "low" },
+    });
+    const plan = (current: CardRecord | null, prev: RunRecord = previous) =>
+        planContinue(current, {
+            previous: prev,
+            config,
+            by: OCTO,
+            now: NOW,
+        });
+
+    it("refuses a card that is gone, running or no longer continuable", () => {
+        expect(plan(null)).toMatchObject({ ok: false, code: "CARD_NOT_FOUND" });
+        expect(plan(continuable({ activeRunId: "r2" }))).toMatchObject({
+            ok: false,
+            code: "CARD_RUN_ACTIVE",
+        });
+        expect(plan(continuable({ state: "idle" }))).toMatchObject({
+            ok: false,
+            code: "CARD_CONTINUE_UNAVAILABLE",
+        });
+        expect(
+            plan(
+                continuable({
+                    lastRun: {
+                        ...continuable().lastRun,
+                        id: "r9",
+                    } as CardRecord["lastRun"],
+                })
+            )
+        ).toMatchObject({ ok: false, code: "CARD_CONTINUE_UNAVAILABLE" });
+    });
+
+    it("refuses a run that kept no session", () => {
+        expect(
+            plan(continuable(), { ...previous, sessionId: null })
+        ).toMatchObject({ ok: false, code: "CARD_CONTINUE_UNAVAILABLE" });
+    });
+
+    it("queues a local run tied to the runner, outside any cycle", () => {
+        const planned = plan(continuable());
+
+        expect(planned).toMatchObject({
+            ok: true,
+            run: {
+                trigger: "continue",
+                requestedExecutor: "local",
+                cycleId: null,
+                stageKey: "develop",
+                maxTurns: config.limits.maxTurnsPerStage,
+                modelOverride: { model: "sonnet", effort: "low" },
+                continuation: {
+                    fromRunId: "r1",
+                    runnerId: "runnerA",
+                    sessionId: "sess-1",
+                    worktreeId: "r1",
+                    number: 1,
+                },
+            },
+            card: { state: "queued", retries: 0, cycleId: null },
+        });
+    });
+
+    it("keeps the command of a pull request run that hit the limit, without agent", () => {
+        const planned = plan(continuable(), {
+            ...previous,
+            command: "/mediate",
+        });
+
+        expect(planned).toMatchObject({
+            ok: true,
+            run: { trigger: "continue", command: "/mediate", agent: null },
+        });
+    });
+
+    it("keeps the command of the previous run when it is the stage command", () => {
+        const planned = plan(continuable());
+
+        expect(planned).toMatchObject({
+            ok: true,
+            run: { command: previous.command },
+        });
+    });
+
+    it("never retries a failed continuation on its own", () => {
+        const completion = planCompletion({
+            card: {
+                state: "running",
+                reworkLoops: 0,
+                retries: 0,
+                pullRequest: null,
+            },
+            run: { stageKey: "develop", trigger: "continue" },
+            outcome: "failed",
+            endReason: "agent",
+            config,
+            stageSettings: {},
+            now: NOW,
+        });
+
+        expect(completion.next).toBeNull();
     });
 });

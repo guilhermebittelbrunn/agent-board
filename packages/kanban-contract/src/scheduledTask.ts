@@ -30,8 +30,11 @@ export function buildScheduledTaskFireText(
         v: SCHEDULED_TASK_FIRE_TEXT_VERSION,
         apiUrl: extra.apiUrl,
         runToken: extra.runToken,
-        cardId: dispatch.cardId,
-        slug: dispatch.slug,
+        cardId:
+            dispatch.kind === "discovery"
+                ? (dispatch.discoveryId ?? "")
+                : dispatch.cardId,
+        slug: dispatch.kind === "discovery" ? "" : dispatch.slug,
         stage: dispatch.stageKey,
         command: dispatch.command,
         branch: dispatch.branch,

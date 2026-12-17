@@ -21,7 +21,7 @@ export function resolveActiveRunRefetchMs(
         : ACTIVE_RUN_REFETCH_MS;
 }
 
-const activeRunRefetchMs = resolveActiveRunRefetchMs(
+export const activeRunRefetchMs = resolveActiveRunRefetchMs(
     process.env.NEXT_PUBLIC_BOARD_REFETCH_MS,
     isEmulated()
 );

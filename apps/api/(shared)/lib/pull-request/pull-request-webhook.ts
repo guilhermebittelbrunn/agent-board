@@ -1,5 +1,6 @@
 import {
     applyPullRequestEvent,
+    type BaseCheckSuite,
     isPrCommentTrigger,
     PULL_REQUEST_REVIEW_STATES,
     type PullRequestEvent,
@@ -17,7 +18,9 @@ import {
     issueCommentEventSchema,
     pullRequestEventSchema,
     pullRequestReviewEventSchema,
+    statusEventSchema,
 } from "@/(shared)/validation/github-webhook.schema";
+import { recordBaseCheckSuite } from "./pull-request-base-checks";
 import { fixChecksAutomatically } from "./pull-request-checks";
 import { recordPullRequestClosed } from "./pull-request-closure";
 
@@ -26,17 +29,30 @@ export const PULL_REQUEST_WEBHOOK_EVENTS = [
     "pull_request_review",
     "issue_comment",
     "check_suite",
+    "status",
 ] as const;
 
 export const isPullRequestWebhook = (event: string): boolean =>
     (PULL_REQUEST_WEBHOOK_EVENTS as readonly string[]).includes(event);
 
-/** A webhook reduced to the cards it touches; one check suite can cover several pull requests. */
+/**
+ * A webhook reduced to the cards it touches; one check suite can cover several pull requests.
+ * A commit status carries no pull request number, so `headSha` finds the cards instead.
+ */
 export type ParsedPullRequestWebhook = {
     repositoryFullName: string;
     installationId: number | null;
     numbers: number[];
+    headSha?: string;
     event: PullRequestEvent;
+};
+
+/** A suite finished on a commit no pull request owns: the base branch after a merge. */
+export type ParsedBaseCheckSuite = {
+    kind: "base";
+    repositoryFullName: string;
+    installationId: number | null;
+    suite: BaseCheckSuite;
 };
 
 const PULL_REQUEST_ACTIONS = new Set([
@@ -75,6 +91,7 @@ function parsePullRequest(
                     pr.merged === true && pr.merged_by
                         ? pr.merged_by.login
                         : parsed.data.sender.login,
+                mergeCommitSha: pr.merge_commit_sha ?? null,
                 at,
             };
             break;
@@ -166,18 +183,31 @@ function parseIssueComment(
 function parseCheckSuite(
     payload: unknown,
     at: string
-): ParsedPullRequestWebhook | null | "invalid" {
+): ParsedPullRequestWebhook | ParsedBaseCheckSuite | null | "invalid" {
     const parsed = checkSuiteEventSchema.safeParse(payload);
     if (!parsed.success) {
         return "invalid";
     }
     const suite = parsed.data.check_suite;
-    if (
-        parsed.data.action !== "completed" ||
-        suite.pull_requests.length === 0 ||
-        !suite.conclusion
-    ) {
+    if (parsed.data.action !== "completed" || !suite.conclusion) {
         return null;
+    }
+    if (suite.pull_requests.length === 0) {
+        return suite.head_branch
+            ? {
+                  kind: "base",
+                  repositoryFullName: parsed.data.repository.full_name,
+                  installationId: parsed.data.installation?.id ?? null,
+                  suite: {
+                      id: suite.id,
+                      app: suite.app.slug,
+                      name: suite.app.name ?? suite.app.slug,
+                      conclusion: suite.conclusion,
+                      headSha: suite.head_sha,
+                      headBranch: suite.head_branch,
+                  },
+              }
+            : null;
     }
     return {
         repositoryFullName: parsed.data.repository.full_name,
@@ -194,16 +224,42 @@ function parseCheckSuite(
     };
 }
 
+function parseStatus(
+    payload: unknown,
+    at: string
+): ParsedPullRequestWebhook | "invalid" {
+    const parsed = statusEventSchema.safeParse(payload);
+    if (!parsed.success) {
+        return "invalid";
+    }
+    const status = parsed.data;
+    return {
+        repositoryFullName: status.repository.full_name,
+        installationId: status.installation?.id ?? null,
+        numbers: [],
+        headSha: status.sha,
+        event: {
+            kind: "commit_status",
+            context: status.context,
+            state: status.state,
+            description: status.description ?? null,
+            url: status.target_url ?? null,
+            headSha: status.sha,
+            at,
+        },
+    };
+}
+
 /**
  * `null` when the event does not concern a card (an action the board ignores, a comment on
- * an issue, a suite without pull requests); `"invalid"` when the payload is not the shape
+ * an issue, a suite with neither pull requests nor a branch); `"invalid"` when the payload is not the shape
  * GitHub documents.
  */
 export function parsePullRequestWebhook(
     event: string,
     payload: unknown,
     now: Date
-): ParsedPullRequestWebhook | null | "invalid" {
+): ParsedPullRequestWebhook | ParsedBaseCheckSuite | null | "invalid" {
     const at = now.toISOString();
     switch (event) {
         case "pull_request":
@@ -214,6 +270,8 @@ export function parsePullRequestWebhook(
             return parseIssueComment(payload, at);
         case "check_suite":
             return parseCheckSuite(payload, at);
+        case "status":
+            return parseStatus(payload, at);
         default:
             return null;
     }
@@ -265,10 +323,25 @@ async function applyToCard(
         });
     } else if (isPrCommentTrigger(event)) {
         await onPullRequestComment(board, card.id, now);
-    } else if (event.kind === "check_suite_completed") {
+    } else if (
+        event.kind === "check_suite_completed" ||
+        event.kind === "commit_status"
+    ) {
         await fixChecksAutomatically(board, updated, now);
     }
     return true;
+}
+
+async function openPullRequestNumbersAt(
+    boardId: string,
+    headSha: string
+): Promise<number[]> {
+    const cards = await cardRepository.listByBoard(boardId);
+    return cards.flatMap(({ pullRequest }) =>
+        pullRequest?.state === "open" && pullRequest.headSha === headSha
+            ? [pullRequest.number]
+            : []
+    );
 }
 
 /**
@@ -304,8 +377,18 @@ export async function handlePullRequestWebhook(
         ) {
             return { ok: true, handled: false };
         }
+        if ("kind" in parsed) {
+            return {
+                ok: true,
+                handled: await recordBaseCheckSuite(board, parsed, now),
+            };
+        }
+        const numbers =
+            parsed.headSha === undefined
+                ? parsed.numbers
+                : await openPullRequestNumbersAt(board.id, parsed.headSha);
         let handled = false;
-        for (const number of parsed.numbers) {
+        for (const number of numbers) {
             handled =
                 (await applyToCard(board, number, parsed.event, now)) ||
                 handled;

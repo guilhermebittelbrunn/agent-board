@@ -26,6 +26,30 @@ describe("toRunnerJob", () => {
         ]);
     });
 
+    it("sends resume only for a continuation", () => {
+        const board = { repository, config: parsed.data } as never;
+        const plain = toRunnerJob(runFixture(), board, "kbr_run1_secret");
+        const resumed = toRunnerJob(
+            runFixture({
+                continuation: {
+                    fromRunId: "r0",
+                    runnerId: "runnerA",
+                    sessionId: "sess-1",
+                    worktreeId: "r0",
+                    number: 1,
+                },
+            }),
+            board,
+            "kbr_run1_secret"
+        );
+
+        expect(plain.resume).toBeNull();
+        expect(resumed.resume).toEqual({
+            sessionId: "sess-1",
+            worktreeId: "r0",
+        });
+    });
+
     it("follows the board's own list, not a fixed one", () => {
         const job = toRunnerJob(
             runFixture(),
@@ -73,5 +97,43 @@ describe("toRunnerJob", () => {
             enabled: true,
             allowedDomains: [...SANDBOX_BASE_DOMAINS, "pypi.org"],
         });
+    });
+
+    it("targets the audit, with no slug, on the audit's own branch", () => {
+        const job = toRunnerJob(
+            runFixture({
+                kind: "audit",
+                auditId: "a1",
+                cardId: "",
+                slug: "",
+                stageKey: "spec",
+                command: "/spec",
+                branch: "specs/backlog-audit-2026-12-07-a1",
+            }),
+            { repository, config: parsed.data } as never,
+            "kbr_run1_secret"
+        );
+
+        expect(job).toMatchObject({
+            kind: "audit",
+            cardId: "a1",
+            slug: "",
+            branch: "specs/backlog-audit-2026-12-07-a1",
+            discovery: null,
+        });
+    });
+
+    it("sends the board's secret scan switch, on unless the board turns it off", () => {
+        const sendWith = (config: unknown) =>
+            toRunnerJob(
+                runFixture(),
+                { repository, config } as never,
+                "kbr_run1_secret"
+            ).secretScan;
+
+        expect(sendWith(parsed.data)).toEqual({ enabled: true });
+        expect(
+            sendWith({ ...parsed.data, secretScan: { enabled: false } })
+        ).toEqual({ enabled: false });
     });
 });

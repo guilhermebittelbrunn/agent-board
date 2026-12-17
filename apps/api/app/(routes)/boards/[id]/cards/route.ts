@@ -29,6 +29,7 @@ export const GET = requireBoardApi("view", async (req, ctx) => {
         at,
         mode,
         removedSlugs,
+        dispatchPause: ctx.board.dispatchPause,
     });
 
     const known = query.value.revision;

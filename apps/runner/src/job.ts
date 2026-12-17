@@ -3,12 +3,13 @@ import { isSafeSandbox } from "./sandbox.ts";
 
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const ID = /^[A-Za-z0-9_-]{1,200}$/;
+const SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9-]{0,63}$/;
 const COMMAND = /^\/[a-z][a-z0-9-]*$/;
 const STAGE_KEY = /^[a-z][a-z0-9-]*$/;
 const REPO_PART = /^[A-Za-z0-9._-]{1,100}$/;
 const BRANCH = /^[A-Za-z0-9._/-]{1,200}$/;
 /** Copy of `RUN_KINDS` in `@repo/kanban-contract`, which the CLI cannot import at run time. */
-export const RUN_KINDS: readonly string[] = ["card", "discovery"];
+export const RUN_KINDS: readonly string[] = ["card", "discovery", "audit"];
 const MODELS = ["opus", "sonnet", "haiku"];
 const EFFORTS = ["low", "medium", "high", "xhigh", "max"];
 
@@ -36,6 +37,29 @@ function hasSafeProtectedBranches(job: RunnerJob): boolean {
     );
 }
 
+function isSafeSecretScan(value: unknown): boolean {
+    return (
+        value === undefined ||
+        (value !== null &&
+            typeof value === "object" &&
+            typeof (value as Record<string, unknown>).enabled === "boolean")
+    );
+}
+
+/** Both reach `claude --resume` and a folder under `worktrees/`; a leading `-` or a `/` would escape that. */
+function isSafeResume(value: unknown): boolean {
+    if (value === undefined || value === null) {
+        return true;
+    }
+    const resume = value as Record<string, unknown>;
+    return (
+        typeof resume.sessionId === "string" &&
+        SESSION_ID.test(resume.sessionId) &&
+        typeof resume.worktreeId === "string" &&
+        ID.test(resume.worktreeId)
+    );
+}
+
 /** Owner and name become folders under the runner's home, so `.` and `..` are refused. */
 function isRepoPart(value: string): boolean {
     return REPO_PART.test(value) && value !== "." && value !== "..";
@@ -51,7 +75,7 @@ export function isSafeJob(job: RunnerJob): boolean {
         ID.test(job.runId) &&
         ID.test(job.boardId) &&
         ID.test(job.cardId) &&
-        (job.kind === "discovery" ? job.slug === "" : SLUG.test(job.slug)) &&
+        (job.kind === "card" ? SLUG.test(job.slug) : job.slug === "") &&
         STAGE_KEY.test(job.stageKey) &&
         COMMAND.test(job.command) &&
         MODELS.includes(job.model) &&
@@ -62,6 +86,9 @@ export function isSafeJob(job: RunnerJob): boolean {
         isGitRef(job.repository.baseBranch) &&
         hasSafeProtectedBranches(job) &&
         isSafeSandbox(job.sandbox) &&
+        isSafeSecretScan(job.secretScan) &&
+        isSafeResume(job.resume) &&
+        (job.resume == null || job.kind === "card") &&
         isRepoPart(job.repository.owner) &&
         isRepoPart(job.repository.name) &&
         !Number.isNaN(Date.parse(job.deadlineAt)) &&

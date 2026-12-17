@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { cardMapper, toCardDTO } from "@/(shared)/mappers/card.mapper";
+import {
+    cardMapper,
+    coverAfterUpload,
+    toCardDTO,
+} from "@/(shared)/mappers/card.mapper";
 import { cardEventMapper } from "@/(shared)/mappers/card-event.mapper";
 
 const { storageOnMock, signReadUrlMock } = vi.hoisted(() => ({
@@ -50,6 +54,7 @@ describe("artifact events", () => {
             kind: "file",
             path: "docs/plan.md",
             commitSha: SHA,
+            summary: null,
         });
     });
 
@@ -67,7 +72,12 @@ describe("artifact events", () => {
             ),
             cardEventMapper.toDTO(
                 eventRow(
-                    { kind: "file", path: "docs/plan.md", commitSha: "a" },
+                    {
+                        kind: "file",
+                        path: "docs/plan.md",
+                        commitSha: "a",
+                        summary: null,
+                    },
                     "file1"
                 )
             ),
@@ -120,7 +130,7 @@ describe("card cover", () => {
         expect(signReadUrlMock).not.toHaveBeenCalled();
     });
 
-    it("signs the newest picture and keeps the upload counter inside the API", async () => {
+    it("signs the stored cover and keeps the upload counter inside the API", async () => {
         const card = await presentCard(
             cardRow({
                 coverImage: {
@@ -160,5 +170,39 @@ describe("card cover", () => {
                 .coverImage
         ).toBeNull();
         expect(toCardDTO(cardRow()).coverImage).toBeNull();
+    });
+
+    describe("coverAfterUpload", () => {
+        const uploaded = {
+            eventId: "new",
+            contentType: "image/png" as const,
+            label: null,
+        };
+
+        it("takes the upload when the card has no cover", () => {
+            expect(coverAfterUpload(undefined, uploaded)).toEqual(uploaded);
+            expect(coverAfterUpload(null, uploaded)).toEqual(uploaded);
+        });
+
+        it("keeps a valid cover", () => {
+            expect(
+                coverAfterUpload(
+                    { eventId: "old", contentType: "image/jpeg" },
+                    uploaded
+                )
+            ).toBeNull();
+        });
+
+        it("replaces a cover with an unknown type or no event id", () => {
+            expect(
+                coverAfterUpload(
+                    { eventId: "old", contentType: "image/gif" },
+                    uploaded
+                )
+            ).toEqual(uploaded);
+            expect(
+                coverAfterUpload({ contentType: "image/png" }, uploaded)
+            ).toEqual(uploaded);
+        });
     });
 });

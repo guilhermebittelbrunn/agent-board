@@ -1,15 +1,21 @@
 import type {
     Answer,
     ArtifactImageType,
+    ArtifactPreviewKind,
     CardAction,
     CardEventAuthor,
     CardLane,
+    CardReopenTarget,
+    MarkInfraPendingInput,
     Question,
+    RequestedExecutor,
     ResolvedAnswer,
+    RunModelChoice,
     StageDecision,
     StageOutcome,
 } from "@repo/kanban-contract";
 import type { CardDTO } from "./card";
+import type { CycleDecisionReviewDTO } from "./cycle";
 
 type CardEventBase = {
     id: string;
@@ -29,6 +35,8 @@ export type CardFileArtifactDTO = {
     kind: "file";
     path: string;
     commitSha: string;
+    /** What the stage said the file holds, as plain text; `null` when it sent none. */
+    summary: string | null;
 };
 
 /** A picture uploaded by the stage; `previewUrl` is a short-lived link, `null` when it could not be signed. */
@@ -39,7 +47,25 @@ export type CardImageArtifactDTO = {
     previewUrl: string | null;
 };
 
+/** A committed file read at the commit its artifact event recorded. */
+export type CardArtifactContentDTO = {
+    eventId: string;
+    /** The path read: the event's own, or the one a relative link pointed to. */
+    path: string;
+    commitSha: string;
+    /** When the stage attached the artifact. */
+    attachedAt: string;
+    kind: ArtifactPreviewKind;
+    size: number;
+    content: string;
+};
+
+/** `path` opens another file of the repository at the same commit. */
+export type CardArtifactContentQuery = { path?: string };
+
 export type CardArtifactDTO = CardFileArtifactDTO | CardImageArtifactDTO;
+
+export type InfraPendingDoneDTO = { byLogin: string; at: string };
 
 export type CardEventDTO =
     | (CardEventBase & { type: "update"; markdown: string })
@@ -63,16 +89,40 @@ export type CardEventDTO =
           outcome: StageOutcome;
           /** What the agent decided without asking; empty outside a cycle. */
           decisions: StageDecision[];
+          /** Infrastructure work the agent noted outside the code. */
+          infraPending: string[];
+          /** Who marked each infrastructure item as done, by its index; an absent index is open. */
+          infraPendingDone: Record<number, InfraPendingDoneDTO>;
+          /** A person's review of each decision, by its index. */
+          decisionReviews: Record<number, CycleDecisionReviewDTO>;
       })
     | (CardEventBase & {
           type: "comment";
           markdown: string;
           editedAt: string | null;
       })
-    | (CardEventBase & { type: "action"; action: CardAction });
+    | (CardEventBase & {
+          type: "action";
+          action: CardAction;
+          /** The executor the person asked for when triggering; `null` in automatic mode and on other actions. */
+          requestedExecutor: Exclude<RequestedExecutor, "auto"> | null;
+          /** The model and effort the person picked when they differ from the stage; `null` otherwise. */
+          modelOverride: RunModelChoice | null;
+          /** The infrastructure item a mark or reopen refers to; `null` on other actions. */
+          infraPendingText: string | null;
+      })
+    | (CardEventBase & {
+          type: "discarded";
+          reason: string;
+          /** The record stage the discard went through; `null` when the card went straight to Discarded. */
+          via: string | null;
+      })
+    | (CardEventBase & { type: "reopened"; target: CardReopenTarget });
 
 /** An event as the person reading the timeline sees it: `isOwn` marks their own comments. */
 export type CardEventViewDTO = CardEventDTO & { isOwn: boolean };
+
+export type MarkInfraPendingRequest = MarkInfraPendingInput;
 
 export type CardCommentRequest = { markdown: string };
 

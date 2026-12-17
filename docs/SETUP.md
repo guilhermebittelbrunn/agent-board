@@ -129,6 +129,7 @@ Só na `apps/api`. Opcional, e string vazia conta como ausente.
 | `WEB_PUSH_VAPID_PRIVATE_KEY` | Chave privada VAPID (P-256, 32 bytes em base64url) que assina o push para os dispositivos; a pública sai dela. Opcional: sem ela a seção "Celular e aba fechada" da conta fica escondida. Como gerar em [`PRE-PRODUCTION.md`](PRE-PRODUCTION.md). |
 | `WEB_PUSH_SUBJECT` | `sub` do token VAPID, uma URL `https:` ou um `mailto:`. Opcional: cai para `NEXT_PUBLIC_APP_URL`. |
 | `API_PUBLIC_URL` | Origem HTTPS pública da API, como a sessão na nuvem a alcança (`https://api.exemplo.dev`). Vai no texto de disparo como `apiUrl`. |
+| `CRON_SECRET` | Segredo da rota `GET /cron/cycle-schedules`, o relógio que começa os ciclos agendados quando ninguém está com o board aberto. Pelo menos 32 caracteres (`openssl rand -hex 32`). Opcional: sem ele a rota responde `503 CRON_NOT_CONFIGURED` e a agenda só dispara enquanto alguém lê o board. A Vercel manda `Authorization: Bearer <valor>` sozinha quando a variável existe no projeto. Ver [`PRE-PRODUCTION.md`](PRE-PRODUCTION.md). |
 
 Com `FIRESTORE_EMULATOR_HOST` preenchido e a variável vazia, a API usa uma chave fixa de desenvolvimento, que só
 serve para o projeto `demo-*`. Só o host do emulador de Auth não basta: os documentos cifrados moram no Firestore.
@@ -253,6 +254,25 @@ aparecer um falso positivo, marque a linha com o comentário `gitleaks:allow` ou
 do achado (o campo `Fingerprint` da saída com `--verbose`) num `.gitleaksignore` na raiz. Os dois são lidos pelo binário
 sem configuração. Um segredo de verdade não se resolve assim: revogue a chave no provedor e reescreva a
 branch antes do merge.
+
+#### Nas sessões do runner
+
+O runner local usa o mesmo Gitleaks antes de o agente commitar. O hook `PreToolUse` que já recusa commit em
+branch protegida roda a varredura quando o comando é um `git commit` (o que vai entrar no commit, incluindo o
+`git add` e o `-a` da mesma linha) ou um `git push` (os commits que nenhuma ref remota alcança ainda). Com
+achado, o comando é recusado: o agente recebe arquivo, linha, regra e fingerprint, nunca o valor, e o card
+recebe um aviso com a mesma informação. O falso positivo se resolve como acima, com `gitleaks:allow` na linha ou
+a fingerprint num `.gitleaksignore`.
+
+O Gitleaks é pré-requisito da máquina que roda o runner (`brew install gitleaks` no macOS; no Linux, o binário do
+release com o SHA-256 conferido, como no job `secrets`); o runner não o instala. Sem ele no `PATH`, ou com um
+Gitleaks sem o subcomando `git`, a etapa segue sem varredura e a nota de início do card diz isso. Se a varredura
+falha ou passa de 40 s num commit, o commit passa e o card recebe um aviso; se o hook inteiro passa de 60 s (um
+commit e um push na mesma linha, cada um perto do limite), o Claude Code libera o comando sem aviso. Só o clone do
+card é varrido: um repositório que o agente criou fora dele passa direto. Para desligar, `secretScan.enabled:
+false` no `board.yml`. O hook lê o texto do comando: alias, `sh -c` e script que chama git escapam, e o job
+`secrets` do CI só vigia este repositório. A push protection do GitHub (Settings, Code security) completa a
+defesa do lado do servidor nos repositórios importados.
 
 ### Auditoria de dependências
 
@@ -580,7 +600,7 @@ pnpm --filter runner cli start --home "$TMP/home" --repo-base "file://$TMP/repos
 Com o runner ligado, arrastar um card para uma etapa faz o diálogo dizer "Roda no seu runner local.". O agente de
 teste lê o card, posta um evento, commita um arquivo em `docs/features/<slug>/runner-smoke/` e faz push para o
 repositório bare, e fecha a etapa. As variáveis `STUB_OUTCOME` (ou `STUB_OUTCOME_<ETAPA>`: `success`, `needs_input`,
-`needs_rework`, `failed`, `none`), `STUB_TURNS` e `STUB_HANG=1` mudam o comportamento dele. Para o limite de turnos,
+`needs_rework`, `failed`, `none`), `STUB_TURNS`, `STUB_HANG=1` e `STUB_SESSION=1` (cada turno ganha texto, `Bash` com descrição e chamada de subagente, com um token do runner, um do GitHub e uma linha `API_KEY=` montados em tempo de execução para provar a máscara) mudam o comportamento dele. Para o limite de turnos,
 use `STUB_TURNS` acima do `maxTurnsPerStage` junto com `STUB_HANG=1`, senão o agente termina antes de o runner
 encerrá-lo.
 
@@ -602,9 +622,11 @@ O runner é da pessoa, não do board: ele roda o que ela dispara em qualquer boa
 ```bash
 agent-board-runner register <código> --api https://<api>   # o --api fica guardado para os próximos registros
 agent-board-runner start                                    # em cada terminal, roda o próximo runner livre
+agent-board-runner start --slots 2                          # um runner rodando até 2 etapas ao mesmo tempo (1 a 4)
 agent-board-runner list                                     # runners desta máquina e quais estão rodando
 agent-board-runner start --api http://localhost:3002        # só os runners registrados nessa API
 agent-board-runner service install                          # deixa este runner como serviço (launchd/systemd)
+agent-board-runner service install --slots 2                # o serviço roda até 2 etapas ao mesmo tempo
 agent-board-runner doctor                                   # confere Claude Code, login, git, gh e Node
 ```
 
@@ -640,14 +662,23 @@ de usuário só sobe depois do login, a menos que você rode uma vez `loginctl e
 
 Todos os runners de uma máquina ficam na mesma pasta (`--home`, padrão `~/.agent-board-runner`), com uma credencial
 por runner em `runners/`. Cada `register` adiciona um runner, e o nome ganha um número quando o da máquina já está
-em uso (`macbook-2`). Para rodar duas etapas ao mesmo tempo, registre dois runners e abra um `start`
-em cada terminal: o segundo pega o runner que o primeiro não está usando, e um terceiro avisa que todos estão
-ocupados. `--runner <id ou nome>` escolhe um runner específico. Clones, worktrees e logs são compartilhados, e uma
+em uso (`macbook-2`). Para rodar etapas ao mesmo tempo, o caminho mais simples é um runner só com
+`start --slots <n>` (de 1 a 4; o padrão é 1): cada vaga pega o seu trabalho, no seu worktree, e o card de cada uma
+vai até o fim sem esperar o outro. Também dá para registrar mais runners e abrir um `start` em cada terminal: o
+segundo pega o runner que o primeiro não está usando, e um terceiro avisa que todos estão ocupados. As etapas rodam
+em paralelo, o que consome o limite de uso da assinatura do Claude mais rápido. `--runner <id ou nome>` escolhe um runner específico. Clones, worktrees e logs são compartilhados, e uma
 trava por repositório faz o clone e o `git fetch` rodarem um runner por vez. Um runner revogado no board tem a
 credencial apagada da máquina no próximo `start`. A pasta antiga, com um único `config.json`, é convertida sozinha.
 
+Quando uma etapa de card para no limite de turnos, o runner não apaga o worktree: ele fica em `worktrees/<id>` e o runner
+grava uma marca em `kept/<id>.json` com o repositório e a hora. O board oferece "Continuar" por 72 horas, e a
+continuação roda nessa mesma pasta. Passado o prazo, o runner remove a pasta e a marca no começo do próximo trabalho e ao
+iniciar. "Rodar de novo" na mesma máquina também libera o worktree guardado. O worktree pode ocupar espaço de
+disco (dependências instaladas) até lá.
+
 Cada linha do terminal leva o id curto do runner, o mesmo que o board mostra ao lado do nome em "Minhas
-credenciais". A etapa em andamento aparece ferramenta a ferramenta: os subagentes vêm recuados, as negações de
+credenciais", e as linhas de uma etapa levam também o card e o id curto da run (`[spec-a · Xk2abc]`), para ler
+várias etapas ao mesmo tempo. A etapa em andamento aparece ferramenta a ferramenta: os subagentes vêm recuados, as negações de
 permissão são marcadas com `✗` e há uma linha de progresso por minuto. O stream completo da sessão fica em
 `<home>/logs/<runId>.jsonl`.
 

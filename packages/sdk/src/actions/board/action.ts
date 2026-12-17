@@ -4,8 +4,11 @@ import type {
     BoardImportPreviewDTO,
     BoardReloadResultDTO,
     BoardViewDTO,
+    BoardWaitingDTO,
     CreateBoardRequest,
     ImportableRepositoryDTO,
+    PauseBoardDispatchesRequest,
+    UpdateBoardCycleScheduleRequest,
     UpdateBoardDiscoverySettingsRequest,
     UpdateBoardFlowSettingsRequest,
     UpdateBoardStageSettingsRequest,
@@ -22,6 +25,17 @@ export default class BoardActions {
             url: "/boards",
             method: "GET",
         });
+
+        return data.data;
+    }
+
+    async listWaiting(): Promise<BoardWaitingDTO[]> {
+        const { data } = await this.client.request<Response<BoardWaitingDTO[]>>(
+            {
+                url: "/boards/waiting",
+                method: "GET",
+            }
+        );
 
         return data.data;
     }
@@ -113,6 +127,41 @@ export default class BoardActions {
             url: `/boards/${encodeURIComponent(id)}/flow-settings`,
             method: "PATCH",
             data: body,
+        });
+
+        return data.data;
+    }
+
+    async updateCycleSchedule(
+        id: string,
+        body: UpdateBoardCycleScheduleRequest
+    ): Promise<BoardViewDTO> {
+        const { data } = await this.client.request<Response<BoardViewDTO>>({
+            url: `/boards/${encodeURIComponent(id)}/cycle-schedule`,
+            method: "PUT",
+            data: body,
+        });
+
+        return data.data;
+    }
+
+    async pauseDispatches(
+        id: string,
+        body: PauseBoardDispatchesRequest
+    ): Promise<BoardViewDTO> {
+        const { data } = await this.client.request<Response<BoardViewDTO>>({
+            url: `/boards/${encodeURIComponent(id)}/pause`,
+            method: "POST",
+            data: body,
+        });
+
+        return data.data;
+    }
+
+    async resumeDispatches(id: string): Promise<BoardViewDTO> {
+        const { data } = await this.client.request<Response<BoardViewDTO>>({
+            url: `/boards/${encodeURIComponent(id)}/resume`,
+            method: "POST",
         });
 
         return data.data;

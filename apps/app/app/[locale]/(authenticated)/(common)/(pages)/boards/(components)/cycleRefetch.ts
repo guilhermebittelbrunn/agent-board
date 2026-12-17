@@ -1,10 +1,11 @@
+import { isCycleActive } from "@repo/kanban-contract";
 import type { CycleDTO } from "@repo/sdk/src/types";
 
-/** How often a cycle is read again while it waits in the queue or runs. */
+/** How often a cycle is read again while it waits in the queue, runs or is paused. */
 export const ACTIVE_CYCLE_REFETCH_MS = 15_000;
 
 export const isCycleLive = (cycle: Pick<CycleDTO, "status">): boolean =>
-    cycle.status === "queued" || cycle.status === "running";
+    isCycleActive(cycle.status);
 
 /** The `refetchInterval` of a query of cycles: polls only while one is live. */
 export function activeCycleRefetchInterval(

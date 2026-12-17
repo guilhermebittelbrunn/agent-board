@@ -174,6 +174,20 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("ScheduledTaskSection rows", () => {
+    it("shows the short description with a help button for the full text", async () => {
+        listMock.mockResolvedValue(credentials());
+        draw();
+
+        const cloudCopy = boardsDictionary.credentials.cloud;
+        expect(
+            await screen.findByText(cloudCopy.descriptionShort)
+        ).toBeTruthy();
+        expect(
+            screen.getByRole("button", { name: "Mais sobre esta seção" })
+        ).toBeTruthy();
+        expect(screen.queryByText(cloudCopy.description)).toBeNull();
+    });
+
     it("shows one row per stage with saved, missing and local-only states", async () => {
         listMock.mockResolvedValue(credentials());
         draw();

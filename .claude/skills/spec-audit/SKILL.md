@@ -113,12 +113,17 @@ Para cada `docs/features/*/STATE.md`:
 Uma spec `done` **sai de `specs/`** e passa a viver junto da feature que a implementou. É isso que mantém
 `specs/` como "o que falta" em vez de virar um arquivo morto crescente.
 
+0. **Já arquivada por outra branch?** Se `specs/features/<id>.md` não existe e
+   `docs/features/<slug>/spec.md` existe com o mesmo `id`, a spec já foi arquivada (o fechamento de uma
+   branch ou outra auditoria chegou antes). Não mova nada; só garanta que "Entregues" tem uma linha dela,
+   sem duplicar.
 1. Descubra o `<slug>` da feature: pelo `feature:` do frontmatter, ou pelo `docs/features/*/STATE.md` que
    traz `spec: <id>`. **Sem slug identificado, não mova** — reporte e peça a decisão.
 2. Confirme que `docs/features/<slug>/` existe. Se não existir, algo está errado (spec entregue sem
    feature registrada): reporte em vez de criar a pasta.
-3. **Se `docs/features/<slug>/spec.md` já existir, PARE.** Não sobrescreva e **nunca** use `git mv -f`:
-   ou a spec já foi arquivada (e a que está em `specs/` é duplicata a investigar), ou duas specs
+3. **Se `docs/features/<slug>/spec.md` já existir _e_ `specs/features/<id>.md` também, PARE.** Não
+   sobrescreva e **nunca** use `git mv -f`: ou a spec já foi arquivada (e a que está em `specs/` é
+   duplicata a investigar), ou duas specs
    diferentes apontam para a mesma feature. Reporte a colisão com os dois caminhos e peça decisão.
 4. Atualize o frontmatter **antes** de mover: `status: done`, `feature: <slug>`, `updated` de hoje.
 5. Mova preservando o histórico do arquivo:
@@ -277,8 +282,8 @@ a spec daquela feature** e mexe o mínimo no `BACKLOG.md`.
   auditoria completa.
 - `docs/features/<slug>/STATE.md` existe, traz `spec: <id>` e tem `analyze`, `develop`, `review` e `test`
   em `done`. `test` em `blocked` significa defeito aberto: a spec não está entregue.
-- `specs/features/<id>.md` existe nesta branch. Se ela já estiver em `docs/features/<slug>/spec.md`, o
-  fechamento já foi feito; confira só se o `BACKLOG.md` bate.
+- `specs/features/<id>.md` existe nesta branch. Se ela já estiver em `docs/features/<slug>/spec.md` (§4.1,
+  passo 0), o fechamento já foi feito; confira só se o `BACKLOG.md` bate.
 
 ### Passos
 

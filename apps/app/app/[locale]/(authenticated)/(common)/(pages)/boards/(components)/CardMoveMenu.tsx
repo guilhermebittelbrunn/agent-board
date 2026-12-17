@@ -4,12 +4,21 @@ import {
     type ActionMenuItem,
     ActionsMenu,
 } from "@repo/design-system/components/ui/action-menu";
+import {
+    type BoardConfig,
+    cardDiscardRefusal,
+    cardReopenRefusal,
+    isDiscardedOrDiscarding,
+    stageOrderRefusal,
+} from "@repo/kanban-contract";
 import type { CardDTO } from "@repo/sdk/src/types";
 import {
     ArrowDownIcon,
     ArrowRightIcon,
     ArrowUpIcon,
     ArrowUpToLineIcon,
+    Trash2Icon,
+    Undo2Icon,
 } from "lucide-react";
 import { boardColumnTitle } from "./boardColumnTitle";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
@@ -28,6 +37,7 @@ export type MoveDestination = {
 type CardMoveMenuProps = {
     card: CardDTO;
     columns: BoardScreenColumn[];
+    config: BoardConfig;
     /** Position of the card in Tasks (0 on top) and the queue size; only for Tasks cards. */
     queue: { index: number; size: number } | null;
     /** Stage columns are offered only when the person can trigger a stage here. */
@@ -35,19 +45,37 @@ type CardMoveMenuProps = {
     boardsDictionary: BoardsDictionary;
     onMove: (destination: MoveDestination) => void;
     onReorder: (index: number) => void;
+    onDiscard?: () => void;
+    onReopen?: () => void;
 };
 
 const ICON_CLASS = "size-4";
+
+/** Moving needs `canPrioritize`; the menu itself also shows for who can only discard or reopen. */
+export function cardMenuAccess(
+    card: CardDTO,
+    canPrioritize: boolean,
+    hasDiscardActions: boolean
+) {
+    const idle = card.activeRunId === null && card.lane !== "drafts";
+    return {
+        canMove: canPrioritize && idle && !isDiscardedOrDiscarding(card),
+        hasMenu: idle && (canPrioritize || hasDiscardActions),
+    };
+}
 
 /** The keyboard and touch path for everything dragging does. */
 export function CardMoveMenu({
     card,
     columns,
+    config,
     queue,
     canTrigger,
     boardsDictionary,
     onMove,
     onReorder,
+    onDiscard,
+    onReopen,
 }: CardMoveMenuProps) {
     const cardCopy = boardsDictionary.board.card;
     const items: ActionMenuItem[] = [];
@@ -82,7 +110,8 @@ export function CardMoveMenu({
         if (
             !target ||
             isCardInColumn(card, column) ||
-            (target.lane === "stage" && !canTrigger)
+            (target.lane === "stage" && !canTrigger) ||
+            stageOrderRefusal(card, target, config) !== null
         ) {
             continue;
         }
@@ -93,6 +122,23 @@ export function CardMoveMenu({
                 column: boardColumnTitle(column, boardsDictionary),
             }),
             onClick: () => onMove({ column, target }),
+        });
+    }
+
+    if (onReopen && cardReopenRefusal(card) === null) {
+        items.push({
+            icon: <Undo2Icon aria-hidden className={ICON_CLASS} />,
+            key: "reopen",
+            label: cardCopy.reopen,
+            onClick: onReopen,
+        });
+    }
+    if (onDiscard && cardDiscardRefusal(card) === null) {
+        items.push({
+            icon: <Trash2Icon aria-hidden className={ICON_CLASS} />,
+            key: "discard",
+            label: cardCopy.discard,
+            onClick: onDiscard,
         });
     }
 

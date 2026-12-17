@@ -24,6 +24,13 @@ export type GithubRepository = GithubRepositoryRef & {
 
 export type GithubFile = { content: string; sha: string };
 
+/** `content` is `null` when the file is over the cap or GitHub withheld its body. */
+export type GithubFileReadout = {
+    sha: string;
+    size: number;
+    content: string | null;
+};
+
 export type GithubPullRequest = {
     number: number;
     url: string;
@@ -41,15 +48,34 @@ export type GithubPullRequest = {
     /** `null` while GitHub still computes it; also `null` on listings, which do not carry it. */
     mergeable: boolean | null;
     mergeableState: string | null;
+    /** The commit the merge left on the base; `null` while the pull request is not merged. */
+    mergeCommitSha: string | null;
 };
 
 /** The latest check suite of one GitHub App on a commit. */
 export type GithubCheckSuite = {
+    id: number;
     app: string;
     name: string;
     conclusion: string;
     headSha: string;
     at: string;
+};
+
+export type GithubCommitStatus = {
+    context: string;
+    state: string;
+    description: string | null;
+    url: string | null;
+    headSha: string;
+    at: string;
+};
+
+export type GithubCheckRun = {
+    id: number;
+    suiteId: number | null;
+    conclusion: string | null;
+    url: string | null;
 };
 
 export type GithubPullRequestInput = {
@@ -60,6 +86,30 @@ export type GithubPullRequestInput = {
     draft: boolean;
 };
 
+export type GithubChangedFile = {
+    filename: string;
+    previousFilename: string | null;
+    status: string;
+    additions: number;
+    deletions: number;
+};
+
+export type GithubCompareResult =
+    | { kind: "not_modified" }
+    | { kind: "missing" }
+    | {
+          kind: "ok";
+          etag: string | null;
+          headSha: string;
+          files: GithubChangedFile[];
+      };
+
+export type GithubDiffStats = {
+    additions: number;
+    deletions: number;
+    changedFiles: number;
+};
+
 export type GithubClient = {
     listInstallationRepositories(): Promise<GithubRepository[]>;
     readFile(
@@ -67,6 +117,12 @@ export type GithubClient = {
         path: string,
         ref: string
     ): Promise<GithubFile | null>;
+    readFileUpTo(
+        repo: GithubRepositoryRef,
+        path: string,
+        ref: string,
+        maxBytes: number
+    ): Promise<GithubFileReadout | null>;
     getCollaboratorRole(
         repo: GithubRepositoryRef,
         username: string
@@ -92,10 +148,32 @@ export type GithubClient = {
         base: string,
         headSha: string
     ): Promise<number>;
+    compareChanges(
+        repo: GithubRepositoryRef,
+        base: string,
+        head: string,
+        etag: string | null
+    ): Promise<GithubCompareResult>;
+    listPullRequestFiles(
+        repo: GithubRepositoryRef,
+        number: number
+    ): Promise<GithubChangedFile[]>;
+    getPullRequestDiffStats(
+        repo: GithubRepositoryRef,
+        number: number
+    ): Promise<GithubDiffStats>;
     listCheckSuites(
         repo: GithubRepositoryRef,
         sha: string
     ): Promise<GithubCheckSuite[]>;
+    listCommitStatuses(
+        repo: GithubRepositoryRef,
+        sha: string
+    ): Promise<GithubCommitStatus[]>;
+    listCheckRuns(
+        repo: GithubRepositoryRef,
+        sha: string
+    ): Promise<GithubCheckRun[]>;
     markReadyForReview(
         repo: GithubRepositoryRef,
         nodeId: string
@@ -109,7 +187,7 @@ export type GithubClient = {
         repo: GithubRepositoryRef,
         number: number,
         input: { sha: string; method: PullRequestMergeMethod }
-    ): Promise<void>;
+    ): Promise<{ sha: string | null }>;
 };
 
 let restClient: GithubClient | null = null;

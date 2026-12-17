@@ -9,6 +9,7 @@ const {
     findByReferenceIdMock,
     listByUserMock,
     findRunsByIdsMock,
+    listBoardsByIdsMock,
     revokeOwnedMock,
     createRegistrationMock,
 } = vi.hoisted(() => ({
@@ -16,6 +17,7 @@ const {
     findByReferenceIdMock: vi.fn(),
     listByUserMock: vi.fn(),
     findRunsByIdsMock: vi.fn(),
+    listBoardsByIdsMock: vi.fn(),
     revokeOwnedMock: vi.fn(),
     createRegistrationMock: vi.fn(),
 }));
@@ -28,6 +30,12 @@ vi.mock("@/(shared)/repositories/user.repository", () => ({
     userRepository: {
         findByReferenceId: (...args: unknown[]) =>
             findByReferenceIdMock(...args),
+    },
+}));
+
+vi.mock("@/(shared)/repositories/board.repository", () => ({
+    boardRepository: {
+        listByIds: (...args: unknown[]) => listBoardsByIdsMock(...args),
     },
 }));
 
@@ -79,6 +87,7 @@ beforeEach(() => {
         findByReferenceIdMock,
         listByUserMock,
         findRunsByIdsMock,
+        listBoardsByIdsMock,
         revokeOwnedMock,
         createRegistrationMock,
     ]) {
@@ -91,15 +100,38 @@ beforeEach(() => {
         Promise.resolve(profileOf(uid.replace("uid-", "") as Person))
     );
     findRunsByIdsMock.mockResolvedValue(new Map());
+    listBoardsByIdsMock.mockResolvedValue([]);
 });
+
+const LISTED_SLOTS = 3;
 
 describe("GET /runners", () => {
     it("lists the person's runners without any secret or owner id", async () => {
-        const busy = runnerFixture({ id: "busy", currentRunId: "run1" });
+        const busy = runnerFixture({
+            id: "busy",
+            slots: LISTED_SLOTS,
+            currentRunIds: ["run1", "run2"],
+        });
         listByUserMock.mockResolvedValue([runnerFixture(), busy]);
         findRunsByIdsMock.mockResolvedValue(
-            new Map([["run1", runFixture({ runnerId: "busy" })]])
+            new Map([
+                ["run1", runFixture({ runnerId: "busy" })],
+                [
+                    "run2",
+                    runFixture({
+                        id: "run2",
+                        runnerId: "busy",
+                        slug: "other-card",
+                        cardId: "agent-board-demo--sample-app__other-card",
+                        stageKey: "develop",
+                    }),
+                ],
+            ])
         );
+
+        listBoardsByIdsMock.mockResolvedValue([
+            { id: "agent-board-demo--sample-app", name: "demo/sample-app" },
+        ]);
 
         const response = await LIST(request("octo"));
         const body = (await response.json()) as { data: RunnerDTO[] };
@@ -108,16 +140,51 @@ describe("GET /runners", () => {
         expect(listByUserMock).toHaveBeenCalledWith("p-octo");
         expect(raw).not.toContain("tokenHash");
         expect(raw).not.toContain("userId");
-        expect(
-            body.data.find((runner) => runner.id === "busy")?.currentRun
-        ).toEqual({
-            kind: "card",
-            boardId: "agent-board-demo--sample-app",
-            cardId: "agent-board-demo--sample-app__search-cards",
-            slug: "search-cards",
-            stageKey: "analyze",
-        });
+        const listed = body.data.find((runner) => runner.id === "busy");
+        expect(listed?.slots).toBe(LISTED_SLOTS);
+        expect(listed?.currentRuns).toEqual([
+            {
+                kind: "card",
+                boardId: "agent-board-demo--sample-app",
+                boardName: "demo/sample-app",
+                cardId: "agent-board-demo--sample-app__search-cards",
+                slug: "search-cards",
+                stageKey: "analyze",
+            },
+            {
+                kind: "card",
+                boardId: "agent-board-demo--sample-app",
+                boardName: "demo/sample-app",
+                cardId: "agent-board-demo--sample-app__other-card",
+                slug: "other-card",
+                stageKey: "develop",
+            },
+        ]);
         expect(body.data.every((runner) => runner.online)).toBe(true);
+    });
+
+    it("reads the boards of the active runs in one call and nulls a missing one", async () => {
+        listByUserMock.mockResolvedValue([
+            runnerFixture({ id: "busy", currentRunIds: ["a", "b", "c"] }),
+        ]);
+        findRunsByIdsMock.mockResolvedValue(
+            new Map([
+                ["a", runFixture({ id: "a", boardId: "b1" })],
+                ["b", runFixture({ id: "b", boardId: "gone" })],
+                ["c", runFixture({ id: "c", boardId: "stale", active: false })],
+            ])
+        );
+        listBoardsByIdsMock.mockResolvedValue([{ id: "b1", name: "acme/app" }]);
+
+        const response = await LIST(request("octo"));
+        const body = (await response.json()) as { data: RunnerDTO[] };
+
+        expect(listBoardsByIdsMock).toHaveBeenCalledTimes(1);
+        expect(listBoardsByIdsMock).toHaveBeenCalledWith(["b1", "gone"]);
+        expect(body.data[0]?.currentRuns.map((run) => run.boardName)).toEqual([
+            "acme/app",
+            null,
+        ]);
     });
 
     it("returns the health a runner reported, and null for one that did not", async () => {

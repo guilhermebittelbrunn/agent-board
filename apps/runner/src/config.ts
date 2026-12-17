@@ -28,8 +28,15 @@ export const runnerPaths = (home: string) => ({
     repos: path.join(home, "repos"),
     worktrees: path.join(home, "worktrees"),
     runs: path.join(home, "runs"),
+    /** One mark per worktree kept after a turn limit, until its stage continues or it expires. */
+    kept: path.join(home, "kept"),
     logs: path.join(home, "logs"),
 });
+
+/** Same value as `RUN_CONTINUE_WINDOW_MS` in `@repo/kanban-contract`, which this CLI cannot import at run time. */
+const KEPT_WORKTREE_HOURS = 72;
+const MS_PER_HOUR = 3_600_000;
+export const KEPT_WORKTREE_TTL_MS = KEPT_WORKTREE_HOURS * MS_PER_HOUR;
 
 export async function ensurePrivateDir(dir: string): Promise<void> {
     await mkdir(dir, { recursive: true, mode: 0o700 });

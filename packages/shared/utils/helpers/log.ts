@@ -8,6 +8,7 @@ export type LogScope =
     | "agent"
     | "auth"
     | "credential"
+    | "flow-metrics"
     | "github"
     | "notifications"
     | "orchestrator"

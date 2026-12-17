@@ -35,7 +35,8 @@ const runner = (id: string): RunnerDTO => ({
     version: null,
     kinds: ["card", "discovery"],
     health: null,
-    currentRun: null,
+    slots: 1,
+    currentRuns: [],
 });
 
 afterEach(cleanup);
@@ -62,6 +63,76 @@ describe("RunnerList", () => {
                 name: "Revogar o runner Guilhermes-MacBook-Air (id 1weWj1)",
             })
         ).toBeTruthy();
+    });
+
+    describe("slots", () => {
+        const run = (slug: string) => ({
+            kind: "card" as const,
+            boardId: "b",
+            boardName: "acme/app",
+            cardId: `b__${slug}`,
+            slug,
+            stageKey: "analyze",
+        });
+        const show = (overrides: Partial<RunnerDTO>) =>
+            render(
+                <RunnerList
+                    board={{ id: "b", config: parsedConfig.data }}
+                    boardsDictionary={boardsDictionary}
+                    canRevoke
+                    onRevoke={() => null}
+                    runners={[{ ...runner("r1"), ...overrides }]}
+                />
+            );
+
+        it("shows the occupancy and one line per run for a runner with several slots", () => {
+            show({ slots: 3, currentRuns: [run("alpha"), run("beta")] });
+
+            expect(screen.getByText("2 de 3 vagas ocupadas")).toBeTruthy();
+            expect(
+                screen.getByText("Ocupado com alpha · Análise")
+            ).toBeTruthy();
+            expect(screen.getByText("Ocupado com beta · Análise")).toBeTruthy();
+        });
+
+        it("labels an audit run with the audit copy, not a card slug", () => {
+            show({
+                currentRuns: [
+                    {
+                        kind: "audit",
+                        boardId: "b",
+                        boardName: "acme/app",
+                        cardId: "a1",
+                        slug: "",
+                        stageKey: "spec",
+                    },
+                ],
+            });
+
+            expect(
+                screen.getByText("Ocupado com a auditoria do backlog")
+            ).toBeTruthy();
+        });
+
+        it("shows zero occupied slots for an idle online runner with several slots", () => {
+            show({ slots: 2 });
+
+            expect(screen.getByText("0 de 2 vagas ocupadas")).toBeTruthy();
+            expect(
+                screen.getByText(boardsDictionary.credentials.runners.idle)
+            ).toBeTruthy();
+        });
+
+        it("leaves out the occupancy line for a runner with one slot", () => {
+            show({ slots: 1, currentRuns: [run("alpha")] });
+
+            expect(
+                screen.queryByText((text) => text.includes("vagas ocupadas"))
+            ).toBeNull();
+            expect(
+                screen.getByText("Ocupado com alpha · Análise")
+            ).toBeTruthy();
+        });
     });
 
     describe("health", () => {

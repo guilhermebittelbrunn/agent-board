@@ -1,6 +1,13 @@
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import {
+    mkdir,
+    mkdtemp,
+    readdir,
+    readFile,
+    rm,
+    writeFile,
+} from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import os from "node:os";
@@ -8,7 +15,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { createRunnerApi } from "../src/api.ts";
-import { type JobContext, runJob } from "../src/run-job.ts";
+import { type JobContext, resolvePermissions, runJob } from "../src/run-job.ts";
 import { discoveryJobFixture, jobFixture, SECRET } from "./fixtures.ts";
 
 const scripts = path.resolve(
@@ -86,6 +93,9 @@ afterEach(async () => {
     completed = false;
     Reflect.deleteProperty(process.env, "STUB_OUTCOME");
     Reflect.deleteProperty(process.env, "STUB_USAGE_LIMIT");
+    Reflect.deleteProperty(process.env, "STUB_SESSION");
+    Reflect.deleteProperty(process.env, "STUB_TURNS");
+    Reflect.deleteProperty(process.env, "STUB_HANG");
     Reflect.deleteProperty(process.env, "STUB_SETTINGS_COPY");
     Reflect.deleteProperty(process.env, "AGENT_BOARD_RUNNER_TOKEN");
     if (root !== "") {
@@ -115,6 +125,7 @@ async function run(
         log: () => null,
         signal: new AbortController().signal,
         blockedReason,
+        checkGitleaks: async () => ({ ok: true, path: "/usr/bin/gitleaks" }),
         ...extra,
     });
     return { result, repos, home };
@@ -122,6 +133,32 @@ async function run(
 
 const toolCalls = (name: string) =>
     calls.filter((call) => call.path === `/agent/tools/${name}`);
+
+describe("runJob with the runner already shutting down", () => {
+    it("closes the stage as interrupted without cloning anything", async () => {
+        const controller = new AbortController();
+        controller.abort();
+
+        const { result, home } = await run(jobFixture(), undefined, {
+            signal: controller.signal,
+        });
+
+        expect(result.exit).toBe("interrupted");
+        expect(
+            toolCalls("complete_stage").map((call) => ({
+                outcome: call.body.outcome,
+                runnerExit: call.body.runnerExit,
+            }))
+        ).toEqual([{ outcome: "failed", runnerExit: "interrupted" }]);
+        const finish = calls.filter(
+            (call) => call.path === "/runner/runs/run1/finish"
+        );
+        expect(finish).toHaveLength(1);
+        expect(finish[0]?.body).toMatchObject({ exit: "interrupted" });
+        expect(existsSync(path.join(home, "repos"))).toBe(false);
+        expect(existsSync(path.join(home, "worktrees"))).toBe(false);
+    });
+});
 
 describe("runJob with the stub agent and a local bare repository", () => {
     it("clones, works on the card's branch, pushes, reports and cleans up", async () => {
@@ -171,6 +208,72 @@ describe("runJob with the stub agent and a local bare repository", () => {
         expect(String(closing?.body.summary)).toContain(
             "O agente terminou sem chamar complete_stage."
         );
+    });
+});
+
+describe("runJob log lines", () => {
+    it("prefixes every line with the card and the short run id, install output included", async () => {
+        const lines: string[] = [];
+
+        await run(jobFixture({ install: "echo installing-deps" }), undefined, {
+            log: (line) => lines.push(line),
+        });
+
+        expect(lines.length).toBeGreaterThan(0);
+        expect(
+            lines.every((line) => line.startsWith("[search-cards · run1] "))
+        ).toBe(true);
+        expect(lines).toContain("[search-cards · run1]   installing-deps");
+    });
+
+    it("labels a discovery by name instead of a slug", async () => {
+        const lines: string[] = [];
+
+        await run(discoveryJobFixture({ runId: "disc42xyz" }), undefined, {
+            log: (line) => lines.push(line),
+        });
+
+        expect(
+            lines.every((line) => line.startsWith("[descoberta · disc42] "))
+        ).toBe(true);
+    });
+});
+
+describe("runJob and the session summary", () => {
+    const finishBody = () =>
+        calls.find((call) => call.path.endsWith("/finish"))?.body as {
+            session?: { events: Record<string, unknown>[] };
+        };
+
+    it("sends the tail of the session with the finish, masked and without subagent text", async () => {
+        process.env.STUB_SESSION = "1";
+
+        await run();
+
+        const events = finishBody().session?.events ?? [];
+        const serialized = JSON.stringify(events);
+        expect(events.length).toBeGreaterThan(0);
+        expect(events.map((event) => event.seq)).toEqual(
+            events.map((_event, index) => index + 1)
+        );
+        expect(events.some((event) => event.subagent === true)).toBe(true);
+        expect(serialized).toContain("***");
+        expect(serialized).not.toContain("kbr_");
+        expect(serialized).not.toContain("ghp_");
+        expect(serialized).not.toContain("API_KEY=c3");
+        expect(serialized).not.toContain("Texto do subagente");
+        expect(serialized).toContain("<b>x</b>");
+    });
+
+    it("sends only the tool calls when the agent printed no text", async () => {
+        await run();
+
+        const events = finishBody().session?.events ?? [];
+        expect(events.map((event) => event.kind)).toEqual([
+            "tool",
+            "tool",
+            "tool",
+        ]);
     });
 });
 
@@ -328,6 +431,170 @@ describe("runJob after a run that left its worktree behind", () => {
         ).toEqual(["success", "failed", "success", "failed"]);
         expect(await readdir(path.join(home, "worktrees"))).toEqual([]);
         expect(await readdir(path.join(home, "runs"))).toEqual([]);
+    });
+});
+
+describe("runJob keeping the worktree of a turn limit", () => {
+    async function setup() {
+        root = await mkdtemp(path.join(os.tmpdir(), "runner-job-"));
+        const repos = path.join(root, "repos");
+        execFileSync(process.execPath, [FIXTURE, repos]);
+        const home = path.join(root, "home");
+        process.env.AGENT_BOARD_RUNNER_TOKEN = RUNNER_TOKEN;
+        const context = (keepWorktrees = false): JobContext => ({
+            apiUrl,
+            runner: { name: "qa-runner", id: "rnQa01xyz" },
+            home,
+            repoBase: `file://${repos}`,
+            agent: { command: process.execPath, args: [STUB] },
+            permissions: { mode: "acceptEdits", allow: [] },
+            keepWorktrees,
+            api: createRunnerApi(apiUrl, RUNNER_TOKEN),
+            log: () => null,
+            signal: new AbortController().signal,
+            checkGitleaks: async () => ({
+                ok: true,
+                path: "/usr/bin/gitleaks",
+            }),
+        });
+        const hitTurnLimit = async (keepWorktrees = false) => {
+            process.env.STUB_TURNS = "5";
+            process.env.STUB_HANG = "1";
+            const result = await runJob(
+                jobFixture({ maxTurns: 2 }),
+                context(keepWorktrees)
+            );
+            Reflect.deleteProperty(process.env, "STUB_TURNS");
+            Reflect.deleteProperty(process.env, "STUB_HANG");
+            completed = false;
+            return result;
+        };
+        return { home, context, hitTurnLimit };
+    }
+
+    it("keeps the worktree, writes the mark and tells the board", async () => {
+        const { home, hitTurnLimit } = await setup();
+
+        const result = await hitTurnLimit();
+
+        expect(result.exit).toBe("turn_limit");
+        const finish = calls.filter((call) => call.path.endsWith("/finish"));
+        expect(finish[0]?.body).toMatchObject({
+            exit: "turn_limit",
+            worktreeKept: true,
+        });
+        expect(typeof finish[0]?.body.sessionId).toBe("string");
+        expect(existsSync(path.join(home, "worktrees", "run1"))).toBe(true);
+        const mark = JSON.parse(
+            await readFile(path.join(home, "kept", "run1.json"), "utf8")
+        );
+        expect(mark.repoDir).toContain(
+            path.join("agent-board-demo", "sample-app")
+        );
+    });
+
+    it("resumes in the kept folder, skips the install and removes everything when it ends well", async () => {
+        const { home, context, hitTurnLimit } = await setup();
+        await hitTurnLimit();
+        const sessionId = String(
+            calls.find((call) => call.path.endsWith("/finish"))?.body.sessionId
+        );
+        calls.length = 0;
+
+        const result = await runJob(
+            jobFixture({
+                runId: "run2",
+                runToken: `kbr_run2_${SECRET}`,
+                install: "exit 1",
+                resume: { sessionId, worktreeId: "run1" },
+            }),
+            context()
+        );
+
+        expect(result.exit).toBe("exited");
+        expect(await readdir(path.join(home, "worktrees"))).toEqual([]);
+        expect(await readdir(path.join(home, "kept"))).toEqual([]);
+        const finish = calls.find((call) => call.path.endsWith("/finish"));
+        expect(finish?.body.worktreeKept).toBeUndefined();
+    });
+
+    it("keeps the folder after a continuation that ends well when the runner keeps all worktrees, and drops the mark", async () => {
+        const { home, context, hitTurnLimit } = await setup();
+        await hitTurnLimit(true);
+        const sessionId = String(
+            calls.find((call) => call.path.endsWith("/finish"))?.body.sessionId
+        );
+        calls.length = 0;
+
+        const result = await runJob(
+            jobFixture({
+                runId: "run2",
+                runToken: `kbr_run2_${SECRET}`,
+                resume: { sessionId, worktreeId: "run1" },
+            }),
+            context(true)
+        );
+
+        expect(result.exit).toBe("exited");
+        expect(existsSync(path.join(home, "worktrees", "run1"))).toBe(true);
+        expect(await readdir(path.join(home, "kept"))).toEqual([]);
+        const finish = calls.find((call) => call.path.endsWith("/finish"));
+        expect(finish?.body.worktreeKept).toBeUndefined();
+    });
+
+    it("marks the same folder again when the continuation hits the turn limit too", async () => {
+        const { home, context, hitTurnLimit } = await setup();
+        await hitTurnLimit(true);
+        const sessionId = String(
+            calls.find((call) => call.path.endsWith("/finish"))?.body.sessionId
+        );
+        calls.length = 0;
+
+        process.env.STUB_TURNS = "5";
+        process.env.STUB_HANG = "1";
+        const result = await runJob(
+            jobFixture({
+                runId: "run2",
+                runToken: `kbr_run2_${SECRET}`,
+                maxTurns: 2,
+                resume: { sessionId, worktreeId: "run1" },
+            }),
+            context(true)
+        );
+
+        expect(result.exit).toBe("turn_limit");
+        expect(await readdir(path.join(home, "kept"))).toEqual(["run1.json"]);
+        expect(existsSync(path.join(home, "worktrees", "run1"))).toBe(true);
+        const finish = calls.find((call) => call.path.endsWith("/finish"));
+        expect(finish?.body.worktreeKept).toBe(true);
+    });
+
+    it("closes the stage as failed when the kept folder is gone", async () => {
+        const { context } = await setup();
+
+        const result = await runJob(
+            jobFixture({
+                runId: "run2",
+                runToken: `kbr_run2_${SECRET}`,
+                resume: { sessionId: "abc-123", worktreeId: "missing" },
+            }),
+            context()
+        );
+
+        expect(result.exit).toBe("error");
+        expect(String(toolCalls("complete_stage")[0]?.body.summary)).toContain(
+            "O worktree da sessão anterior não existe mais"
+        );
+        expect(toolCalls("get_card")).toHaveLength(0);
+    });
+
+    it("does not keep the worktree for other ends", async () => {
+        const { home, context } = await setup();
+
+        await runJob(jobFixture(), context());
+
+        expect(await readdir(path.join(home, "worktrees"))).toEqual([]);
+        expect(existsSync(path.join(home, "kept"))).toBe(false);
     });
 });
 
@@ -502,5 +769,283 @@ describe("runJob of a board that asks for the sandbox", () => {
 
         expect(result.exit).toBe("exited");
         expect(finishBody()).toMatchObject({ sandboxed: false });
+    });
+});
+
+describe("runJob and the secret scan", () => {
+    async function runCopyingSettings(
+        job: ReturnType<typeof jobFixture>,
+        extra: Partial<JobContext> = {}
+    ) {
+        const copyDir = await mkdtemp(
+            path.join(os.tmpdir(), "runner-settings-")
+        );
+        const copy = path.join(copyDir, "settings.json");
+        process.env.STUB_SETTINGS_COPY = copy;
+        const lines: string[] = [];
+        await run(job, undefined, {
+            log: (line) => lines.push(line),
+            ...extra,
+        });
+        const hookConfig = JSON.parse(
+            await readFile(`${copy}.hook.json`, "utf8")
+        );
+        await rm(copyDir, { recursive: true, force: true });
+        return { hookConfig, lines };
+    }
+
+    it("gives the hook the Gitleaks it found and keeps the start note as is", async () => {
+        const { hookConfig } = await runCopyingSettings(jobFixture());
+
+        expect(hookConfig.secretScan).toEqual({
+            gitleaks: "/usr/bin/gitleaks",
+            gitCommonDir: expect.any(String),
+        });
+        expect(toolCalls("post_update")[0]?.body.markdown).toBe(
+            "Runner `qa-runner` (id `rnQa01`) começou `/analyze search-cards` na branch `feat/search-cards`."
+        );
+    });
+
+    it("warns in the terminal and on the card when the machine has no Gitleaks, and the hook gets none", async () => {
+        const { hookConfig, lines } = await runCopyingSettings(jobFixture(), {
+            checkGitleaks: async () => ({
+                ok: false,
+                reason: "o Gitleaks não está no PATH desta máquina",
+            }),
+        });
+
+        expect(hookConfig.secretScan).toBeNull();
+        expect(lines).toContain(
+            "[search-cards · run1] aviso: varredura de segredo desligada nesta etapa: o Gitleaks não está no PATH desta máquina"
+        );
+        expect(toolCalls("post_update")[0]?.body.markdown).toContain(
+            "Varredura de segredo desligada nesta etapa: o Gitleaks não está no PATH desta máquina."
+        );
+    });
+
+    it("does not look for Gitleaks when the board turned the scan off", async () => {
+        let looked = false;
+        const { hookConfig } = await runCopyingSettings(
+            jobFixture({ secretScan: { enabled: false } }),
+            {
+                checkGitleaks: () => {
+                    looked = true;
+                    return Promise.resolve({
+                        ok: true,
+                        path: "/usr/bin/gitleaks",
+                    });
+                },
+            }
+        );
+
+        expect(looked).toBe(false);
+        expect(hookConfig.secretScan).toBeNull();
+        expect(toolCalls("post_update")[0]?.body.markdown).toContain(
+            "Varredura de segredo desligada no `board.yml`."
+        );
+    });
+});
+
+describe("resolvePermissions and the repository's deny rules", () => {
+    async function repo(deny: string[] | null): Promise<string> {
+        const dir = await mkdtemp(path.join(os.tmpdir(), "runner-perm-"));
+        if (deny !== null) {
+            await mkdir(path.join(dir, ".claude"));
+            await writeFile(
+                path.join(dir, ".claude", "settings.json"),
+                JSON.stringify({ permissions: { allow: ["Bash(ls)"], deny } })
+            );
+        }
+        return dir;
+    }
+
+    it("reads deny in skip mode and says how many rules it applied", async () => {
+        const dir = await repo(["Bash(cat .env)", "Read(./.env)"]);
+        const lines: string[] = [];
+
+        const permissions = await resolvePermissions(
+            { permissions: { mode: "skip" }, log: (line) => lines.push(line) },
+            dir
+        );
+
+        expect(permissions).toEqual({
+            mode: "skip",
+            deny: ["Bash(cat .env)", "Read(./.env)"],
+        });
+        expect(lines).toEqual([
+            "permissions.deny do repositório: 2 regras aplicadas (Bash(cat .env), Read(./.env))",
+        ]);
+        await rm(dir, { recursive: true, force: true });
+    });
+
+    it("returns allow and deny in acceptEdits, and says none without deny", async () => {
+        const withDeny = await repo(["Bash(cat .env)"]);
+        const without = await repo(null);
+        const lines: string[] = [];
+        const ctx = {
+            permissions: {
+                mode: "acceptEdits" as const,
+                allow: [] as string[],
+            },
+            log: (line: string) => lines.push(line),
+        };
+
+        expect(await resolvePermissions(ctx, withDeny)).toEqual({
+            mode: "acceptEdits",
+            allow: ["Bash(ls)"],
+            deny: ["Bash(cat .env)"],
+        });
+        await resolvePermissions(ctx, without);
+
+        expect(lines[0]).toBe(
+            "permissions.deny do repositório: 1 regra aplicada (Bash(cat .env))"
+        );
+        expect(lines).toContain(
+            "permissions.deny do repositório: nenhuma regra"
+        );
+        await rm(withDeny, { recursive: true, force: true });
+        await rm(without, { recursive: true, force: true });
+    });
+});
+
+const LAST_THREE = 3;
+
+describe("runJob with a repository that denies tools", () => {
+    const SEED_SETTINGS = JSON.stringify({
+        permissions: {
+            allow: ["Bash(cat .env)"],
+            deny: ["Bash(cat .env)", "Read(./.env)"],
+        },
+    });
+
+    async function runAndReadArgv(
+        permissions: JobContext["permissions"],
+        settings: string | null
+    ) {
+        root = await mkdtemp(path.join(os.tmpdir(), "runner-job-"));
+        const repos = path.join(root, "repos");
+        execFileSync(process.execPath, [FIXTURE, repos]);
+        if (settings !== null) {
+            const clone = path.join(root, "seed");
+            const git = (...args: string[]) =>
+                execFileSync("git", args, { cwd: clone, stdio: "pipe" });
+            execFileSync(
+                "git",
+                [
+                    "clone",
+                    path.join(repos, "agent-board-demo", "sample-app.git"),
+                    clone,
+                ],
+                { stdio: "pipe" }
+            );
+            await mkdir(path.join(clone, ".claude"));
+            await writeFile(
+                path.join(clone, ".claude", "settings.json"),
+                settings
+            );
+            git("add", ".");
+            git(
+                "-c",
+                "user.name=qa",
+                "-c",
+                "user.email=qa@localhost",
+                "-c",
+                "commit.gpgsign=false",
+                "commit",
+                "-m",
+                "chore: settings"
+            );
+            git("push", "origin", "main");
+        }
+        const argvFile = path.join(root, "argv.json");
+        const wrapper = path.join(root, "record-argv.mjs");
+        await writeFile(
+            wrapper,
+            [
+                'import { writeFileSync } from "node:fs";',
+                `writeFileSync(${JSON.stringify(argvFile)}, JSON.stringify(process.argv.slice(3)));`,
+                "process.argv.splice(1, 1);",
+                `await import(${JSON.stringify(STUB)});`,
+            ].join("\n")
+        );
+        const lines: string[] = [];
+        process.env.AGENT_BOARD_RUNNER_TOKEN = RUNNER_TOKEN;
+        const result = await runJob(jobFixture(), {
+            apiUrl,
+            runner: { name: "qa-runner", id: "rnQa01xyz" },
+            home: path.join(root, "home"),
+            repoBase: `file://${repos}`,
+            agent: { command: process.execPath, args: [wrapper, STUB] },
+            permissions,
+            keepWorktrees: false,
+            api: createRunnerApi(apiUrl, RUNNER_TOKEN),
+            log: (line) => lines.push(line),
+            signal: new AbortController().signal,
+        });
+        const argv = JSON.parse(await readFile(argvFile, "utf8")) as string[];
+        return { result, argv, lines };
+    }
+
+    it("hands the repository's deny rules to the session in acceptEdits and removes them from the allowed tools", async () => {
+        const { result, argv, lines } = await runAndReadArgv(
+            { mode: "acceptEdits", allow: [] },
+            SEED_SETTINGS
+        );
+
+        expect(result.exit).toBe("exited");
+        const denied = argv.slice(
+            argv.indexOf("--disallowedTools") + 1,
+            argv.indexOf("--permission-mode")
+        );
+        expect(denied.slice(-2)).toEqual(["Bash(cat .env)", "Read(./.env)"]);
+        expect(argv.slice(argv.indexOf("--allowedTools"))).not.toContain(
+            "Bash(cat .env)"
+        );
+        expect(
+            lines.some((line) =>
+                line.endsWith(
+                    "permissions.deny do repositório: 2 regras aplicadas (Bash(cat .env), Read(./.env))"
+                )
+            )
+        ).toBe(true);
+    });
+
+    it("hands the repository's deny rules to the session with --dangerously-skip-permissions", async () => {
+        const { argv, lines } = await runAndReadArgv(
+            { mode: "skip" },
+            SEED_SETTINGS
+        );
+
+        expect(argv.slice(-LAST_THREE)).toEqual([
+            "Bash(cat .env)",
+            "Read(./.env)",
+            "--dangerously-skip-permissions",
+        ]);
+        expect(
+            lines.some((line) =>
+                line.endsWith(
+                    "permissions.deny do repositório: 2 regras aplicadas (Bash(cat .env), Read(./.env))"
+                )
+            )
+        ).toBe(true);
+    });
+
+    it("sends only the runner's own read denials when the repository has no deny rules", async () => {
+        const { argv, lines } = await runAndReadArgv(
+            { mode: "acceptEdits", allow: [] },
+            null
+        );
+
+        const denied = argv.slice(
+            argv.indexOf("--disallowedTools") + 1,
+            argv.indexOf("--permission-mode")
+        );
+        expect(denied.length).toBeGreaterThan(0);
+        expect(denied.every((rule) => rule.startsWith("Read("))).toBe(true);
+        expect(
+            lines.some((line) =>
+                line.endsWith("permissions.deny do repositório: nenhuma regra")
+            )
+        ).toBe(true);
     });
 });

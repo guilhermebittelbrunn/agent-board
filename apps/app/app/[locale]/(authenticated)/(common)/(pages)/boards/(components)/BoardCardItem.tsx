@@ -3,17 +3,26 @@
 import { Badge } from "@repo/design-system/components/ui/badge";
 import { Card } from "@repo/design-system/components/ui/card";
 import { cn } from "@repo/design-system/lib/utils";
-import { cardTurn, displayCardState } from "@repo/kanban-contract";
+import {
+    type BoardConfig,
+    cardTurn,
+    displayCardState,
+} from "@repo/kanban-contract";
 import type { CardDTO } from "@repo/sdk/src/types";
 import Link from "next/link";
 import type { DragEvent, ReactNode } from "react";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
+import { CardCover } from "./CardCover";
 import { CardTurnBadge } from "./CardTurnBadge";
 import { CycleBadge } from "./CycleBadge";
 import type { CardCycleLink } from "./cardCycleMark";
+import { StageResultBadge } from "./StageResultBadge";
+import { latestStageResult } from "./stageResults";
+import { useOpenDetail } from "./useOpenDetail";
 
 type BoardCardItemProps = {
     card: CardDTO;
+    config: Pick<BoardConfig, "stages">;
     href: string;
     /** 1-based position, shown only for cards in Tasks. */
     position: number | null;
@@ -22,6 +31,7 @@ type BoardCardItemProps = {
     /** Just moved here from another column on this screen; plays the entrance once. */
     hasArrived?: boolean;
     boardsDictionary: BoardsDictionary;
+    requireChecks: boolean;
     menu: ReactNode;
     /** State, reason and run buttons; replaces the bare state badge when given. */
     runControls?: ReactNode;
@@ -87,22 +97,37 @@ function PullRequestLine({
 function CardStatusBadges({
     card,
     boardsDictionary,
+    requireChecks,
 }: {
     card: CardDTO;
     boardsDictionary: BoardsDictionary;
+    requireChecks: boolean;
 }) {
     const cardCopy = boardsDictionary.board.card;
-    if (card.lane === "done" && !card.orphan && !card.doneBySync) {
+    const baseChecksFailed = Boolean(card.pullRequest?.baseCheckFailure);
+    if (
+        card.lane === "done" &&
+        !card.orphan &&
+        !card.doneBySync &&
+        !baseChecksFailed
+    ) {
         return null;
     }
     return (
         <div className="flex flex-wrap items-center gap-1">
-            {card.lane === "done" ? null : (
+            {card.discard?.pending ? (
+                <Badge variant="outline">{cardCopy.discarding}</Badge>
+            ) : null}
+            {card.lane === "done" || card.lane === "discarded" ? null : (
                 <CardTurnBadge
                     boardsDictionary={boardsDictionary}
                     card={card}
+                    requireChecks={requireChecks}
                 />
             )}
+            {baseChecksFailed ? (
+                <Badge variant="destructive">{cardCopy.baseChecksFailed}</Badge>
+            ) : null}
             {card.doneBySync ? (
                 <Badge variant="outline">{cardCopy.doneBySync}</Badge>
             ) : null}
@@ -148,14 +173,38 @@ function CardMeta({
     );
 }
 
+/** The newest result a stage reported on the card; nothing for a card without one. */
+function CardResult({
+    card,
+    config,
+    boardsDictionary,
+}: {
+    card: CardDTO;
+    config: Pick<BoardConfig, "stages">;
+    boardsDictionary: BoardsDictionary;
+}) {
+    const result = latestStageResult(card);
+    return result === null ? null : (
+        <div className="flex min-w-0">
+            <StageResultBadge
+                boardsDictionary={boardsDictionary}
+                config={config}
+                result={result}
+            />
+        </div>
+    );
+}
+
 export function BoardCardItem({
     card,
+    config,
     href,
     position,
     draggable,
     isDragging,
     hasArrived = false,
     boardsDictionary,
+    requireChecks,
     menu,
     runControls,
     cycleLink,
@@ -164,9 +213,11 @@ export function BoardCardItem({
     onDragOver,
     onDrop,
 }: BoardCardItemProps) {
+    const { onDetailClick } = useOpenDetail();
     const cardCopy = boardsDictionary.board.card;
     const shownState = displayCardState(card);
-    const awaitsYou = shownState !== "failed" && cardTurn(card) === "you";
+    const awaitsYou =
+        shownState !== "failed" && cardTurn(card, { requireChecks }) === "you";
 
     return (
         <Card
@@ -188,6 +239,12 @@ export function BoardCardItem({
             onDragStart={onDragStart}
             onDrop={onDrop}
         >
+            {card.coverImage ? (
+                <CardCover
+                    alt={fillMessage(cardCopy.cover, { title: card.title })}
+                    cover={card.coverImage}
+                />
+            ) : null}
             <div className="flex items-start gap-2">
                 {position === null ? null : (
                     <span
@@ -202,19 +259,39 @@ export function BoardCardItem({
                     data-card-link={card.id}
                     draggable={false}
                     href={href}
+                    onClick={onDetailClick(
+                        { kind: "card", slug: card.slug },
+                        href
+                    )}
                     title={card.title}
                 >
                     {card.title}
                 </Link>
                 {menu}
             </div>
+            <CardResult
+                boardsDictionary={boardsDictionary}
+                card={card}
+                config={config}
+            />
             {position === null && !runControls ? (
                 <CardStatusBadges
                     boardsDictionary={boardsDictionary}
                     card={card}
+                    requireChecks={requireChecks}
                 />
             ) : null}
             {position === null ? runControls : null}
+            {card.lane === "discarded" && card.discard ? (
+                <p
+                    className="line-clamp-2 break-words text-muted-foreground text-xs"
+                    title={card.discard.reason}
+                >
+                    {fillMessage(cardCopy.discardedReason, {
+                        reason: card.discard.reason,
+                    })}
+                </p>
+            ) : null}
             <CycleBadge
                 boardsDictionary={boardsDictionary}
                 link={cycleLink ?? null}

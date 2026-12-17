@@ -1,4 +1,4 @@
-import type { BoardMemberDTO } from "@repo/sdk/src/types";
+import type { BoardMemberDTO, BoardViewDTO } from "@repo/sdk/src/types";
 import {
     cleanup,
     fireEvent,
@@ -36,27 +36,7 @@ vi.mock("next/navigation", () => ({
     useRouter: () => ({ push: vi.fn() }),
     useParams: () => ({ locale: "pt-br", id: BOARD_ID }),
 }));
-vi.mock("@/shared/components/ui/Header", () => ({ Header: () => null }));
 
-vi.mock(
-    "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(hooks)/useFindBoardById",
-    () => ({
-        useFindBoardById: () => ({
-            data: {
-                id: BOARD_ID,
-                name: "sample-app",
-                access: {
-                    role: "owner",
-                    githubRole: "admin",
-                    effectiveRole: "owner",
-                    checkedAt: null,
-                },
-            },
-            isLoading: false,
-            error: null,
-        }),
-    })
-);
 vi.mock(
     "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(hooks)/useListBoardMembers",
     () => ({
@@ -125,10 +105,6 @@ vi.mock(
     "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/BoardRolesGuide",
     () => ({ BoardRolesGuide: () => null })
 );
-vi.mock(
-    "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/BoardSectionNav",
-    () => ({ BoardSectionNav: () => null })
-);
 
 /**
  * The Radix select does not open in jsdom, so a stand-in shows the bound value and lets the
@@ -151,11 +127,22 @@ vi.mock("@repo/design-system/components/ui/select", () => ({
     ),
 }));
 
-const { BoardMembersClient } = await import(
-    "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(pages)/[id]/members/BoardMembersClient"
+const { BoardMembersSection } = await import(
+    "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/BoardMembersSection"
 );
 
-describe("diálogo Mudar papel na tela de membros", () => {
+const board = {
+    id: BOARD_ID,
+    name: "sample-app",
+    access: {
+        role: "owner",
+        githubRole: "admin",
+        effectiveRole: "owner",
+        checkedAt: null,
+    },
+} as BoardViewDTO;
+
+describe("diálogo Mudar papel na seção de membros", () => {
     beforeEach(() => {
         hookState.isFetching = false;
         changeRoleMock.mockReset();
@@ -164,7 +151,7 @@ describe("diálogo Mudar papel na tela de membros", () => {
     afterEach(cleanup);
 
     it("mantém o papel escolhido quando a tela renderiza de novo com o diálogo aberto", async () => {
-        const { rerender } = render(<BoardMembersClient />);
+        const { rerender } = render(<BoardMembersSection board={board} />);
 
         fireEvent.click(
             screen.getByRole("button", { name: "abrir qa-writer" })
@@ -181,9 +168,9 @@ describe("diálogo Mudar papel na tela de membros", () => {
         expect(screen.getByTestId("role-value").textContent).toBe("viewer");
 
         hookState.isFetching = true;
-        rerender(<BoardMembersClient />);
+        rerender(<BoardMembersSection board={board} />);
         hookState.isFetching = false;
-        rerender(<BoardMembersClient />);
+        rerender(<BoardMembersSection board={board} />);
 
         expect(screen.getByTestId("role-value").textContent).toBe("viewer");
 
@@ -197,7 +184,7 @@ describe("diálogo Mudar papel na tela de membros", () => {
     });
 
     it("não oferece mudar o papel do dono nem o da própria pessoa", () => {
-        render(<BoardMembersClient />);
+        render(<BoardMembersSection board={board} />);
 
         expect(
             screen.queryByRole("button", { name: "abrir qa-owner" })

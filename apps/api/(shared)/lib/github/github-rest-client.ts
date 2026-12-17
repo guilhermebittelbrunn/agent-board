@@ -5,6 +5,7 @@ import { z } from "zod";
 import type { GithubAppCredentials } from "./github-app-config";
 import { createAppJwt } from "./github-app-jwt";
 import type {
+    GithubChangedFile,
     GithubClient,
     GithubFile,
     GithubPullRequest,
@@ -28,6 +29,7 @@ const MS_PER_SECOND = 1000;
 // GitHub serves at most 100 items per page.
 const PAGE_SIZE = 100;
 const MAX_PAGES = 10;
+const MAX_PULL_REQUEST_FILE_PAGES = 3;
 const NEXT_PAGE_LINK = /<([^>]+)>;\s*rel="next"/;
 
 const installationsSchema = z.array(z.object({ id: z.number().int() }));
@@ -60,6 +62,18 @@ const contentSchema = z.union([
     z.array(z.unknown()),
 ]);
 
+const sizedContentSchema = z.union([
+    z.object({
+        type: z.literal("file"),
+        sha: z.string(),
+        size: z.number().int().nonnegative(),
+        encoding: z.string(),
+        content: z.string(),
+    }),
+    z.object({ type: z.string() }),
+    z.array(z.unknown()),
+]);
+
 const collaboratorPermissionSchema = z.object({
     permission: z.enum(["admin", "write", "read", "none"]),
     role_name: z.string().optional(),
@@ -81,19 +95,67 @@ const pullRequestSchema = z.object({
     closed_at: z.string().nullish(),
     mergeable: z.boolean().nullish(),
     mergeable_state: z.string().nullish(),
+    merge_commit_sha: z.string().nullish(),
 });
 
+const mergeResponseSchema = z.object({ sha: z.string().nullish() });
+
 const compareSchema = z.object({ behind_by: z.number().int() });
+
+const changedFileSchema = z.object({
+    filename: z.string(),
+    previous_filename: z.string().optional(),
+    status: z.string(),
+    additions: z.number().int().nonnegative(),
+    deletions: z.number().int().nonnegative(),
+});
+
+const compareChangesSchema = z.object({
+    merge_base_commit: z.object({ sha: z.string() }),
+    commits: z.array(z.object({ sha: z.string() })),
+    files: z.array(changedFileSchema).optional(),
+});
+
+const pullRequestStatsSchema = z.object({
+    additions: z.number().int(),
+    deletions: z.number().int(),
+    changed_files: z.number().int(),
+});
 
 const checkSuitesSchema = z.object({
     check_suites: z.array(
         z.object({
+            id: z.number().int(),
             head_sha: z.string(),
             status: z.string().nullish(),
             conclusion: z.string().nullish(),
             updated_at: z.string().nullish(),
             latest_check_runs_count: z.number().int().optional(),
             app: z.object({ slug: z.string(), name: z.string().nullish() }),
+        })
+    ),
+});
+
+const commitStatusSchema = z.object({
+    sha: z.string(),
+    statuses: z.array(
+        z.object({
+            context: z.string(),
+            state: z.string(),
+            description: z.string().nullish(),
+            target_url: z.string().nullish(),
+            updated_at: z.string().nullish(),
+        })
+    ),
+});
+
+const checkRunsSchema = z.object({
+    check_runs: z.array(
+        z.object({
+            id: z.number().int(),
+            conclusion: z.string().nullish(),
+            html_url: z.string().nullish(),
+            check_suite: z.object({ id: z.number().int() }).nullish(),
         })
     ),
 });
@@ -131,6 +193,18 @@ const toPullRequest = (
     closedByLogin: body.merged_by?.login ?? null,
     mergeable: body.mergeable ?? null,
     mergeableState: body.mergeable_state ?? null,
+    mergeCommitSha:
+        stateOf(body) === "merged" ? (body.merge_commit_sha ?? null) : null,
+});
+
+const toChangedFile = (
+    file: z.infer<typeof changedFileSchema>
+): GithubChangedFile => ({
+    filename: file.filename,
+    previousFilename: file.previous_filename ?? null,
+    status: file.status,
+    additions: file.additions,
+    deletions: file.deletions,
 });
 
 type Auth = { scheme: "Bearer" | "token"; credential: string };
@@ -228,11 +302,13 @@ export function createGithubRestClient(
         now = Date.now,
     }: GithubRestClientOptions = {}
 ): GithubClient {
+    // biome-ignore lint/nursery/useMaxParams: one request helper, the headers are the only optional tail.
     async function send(
         url: string,
         auth: Auth,
         method: "GET" | "POST" | "PUT" = "GET",
-        body?: unknown
+        body?: unknown,
+        extraHeaders: Record<string, string> = {}
     ): Promise<Response> {
         let response: Response;
         try {
@@ -246,6 +322,7 @@ export function createGithubRestClient(
                     ...(body === undefined
                         ? {}
                         : { "Content-Type": "application/json" }),
+                    ...extraHeaders,
                 },
                 ...(body === undefined ? {} : { body: JSON.stringify(body) }),
                 signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
@@ -312,11 +389,12 @@ export function createGithubRestClient(
     async function paginate<T>(
         firstUrl: string,
         auth: () => Auth | Promise<Auth>,
-        readPage: (response: Response) => Promise<T[]>
+        readPage: (response: Response) => Promise<T[]>,
+        maxPages = MAX_PAGES
     ): Promise<T[]> {
         const items: T[] = [];
         let url: string | null = firstUrl;
-        for (let page = 0; url && page < MAX_PAGES; page++) {
+        for (let page = 0; url && page < maxPages; page++) {
             const response = await send(url, await auth());
             if (!response.ok) {
                 throw classify(response);
@@ -326,7 +404,7 @@ export function createGithubRestClient(
         }
         if (url) {
             logEvent("github", "pagination-truncated", {
-                maxItems: MAX_PAGES * PAGE_SIZE,
+                maxItems: maxPages * PAGE_SIZE,
             });
         }
         return items;
@@ -385,6 +463,32 @@ export function createGithubRestClient(
             return {
                 content: Buffer.from(body.content, "base64").toString("utf8"),
                 sha: body.sha,
+            };
+        },
+
+        async readFileUpTo(repo, path, ref, maxBytes) {
+            const response = await send(
+                `${GITHUB_API_ORIGIN}${repositoryPath(repo)}/contents/${encodeFilePath(path)}?ref=${encodeURIComponent(ref)}`,
+                await installationAuth(repo.installationId)
+            );
+            if (response.status === HTTP_STATUS.NOT_FOUND) {
+                return null;
+            }
+            if (!response.ok) {
+                throw classify(response);
+            }
+            const body = await readJson(response, sizedContentSchema);
+            if (Array.isArray(body) || !("sha" in body)) {
+                return null;
+            }
+            // Between 1 and 100 MB the Contents API answers `encoding: "none"` with an empty body.
+            if (body.size > maxBytes || body.encoding !== "base64") {
+                return { sha: body.sha, size: body.size, content: null };
+            }
+            return {
+                sha: body.sha,
+                size: body.size,
+                content: Buffer.from(body.content, "base64").toString("utf8"),
             };
         },
 
@@ -489,6 +593,60 @@ export function createGithubRestClient(
             return (await readJson(response, compareSchema)).behind_by;
         },
 
+        async compareChanges(repo, base, head, etag) {
+            const response = await send(
+                `${GITHUB_API_ORIGIN}${repositoryPath(repo)}/compare/${encodeFilePath(base)}...${encodeFilePath(head)}`,
+                await installationAuth(repo.installationId),
+                "GET",
+                undefined,
+                etag ? { "If-None-Match": etag } : {}
+            );
+            if (response.status === HTTP_STATUS.NOT_MODIFIED) {
+                return { kind: "not_modified" };
+            }
+            if (response.status === HTTP_STATUS.NOT_FOUND) {
+                return { kind: "missing" };
+            }
+            if (!response.ok) {
+                throw classify(response);
+            }
+            const body = await readJson(response, compareChangesSchema);
+            return {
+                kind: "ok",
+                etag: response.headers.get("etag"),
+                headSha: body.commits.at(-1)?.sha ?? body.merge_base_commit.sha,
+                files: (body.files ?? []).map(toChangedFile),
+            };
+        },
+
+        async listPullRequestFiles(repo, number) {
+            return await paginate(
+                `${GITHUB_API_ORIGIN}${repositoryPath(repo)}/pulls/${number}/files?per_page=${PAGE_SIZE}`,
+                () => installationAuth(repo.installationId),
+                async (response) =>
+                    (await readJson(response, z.array(changedFileSchema))).map(
+                        toChangedFile
+                    ),
+                MAX_PULL_REQUEST_FILE_PAGES
+            );
+        },
+
+        async getPullRequestDiffStats(repo, number) {
+            const response = await send(
+                `${GITHUB_API_ORIGIN}${repositoryPath(repo)}/pulls/${number}`,
+                await installationAuth(repo.installationId)
+            );
+            if (!response.ok) {
+                throw classify(response);
+            }
+            const body = await readJson(response, pullRequestStatsSchema);
+            return {
+                additions: body.additions,
+                deletions: body.deletions,
+                changedFiles: body.changed_files,
+            };
+        },
+
         async listCheckSuites(repo, sha) {
             const response = await send(
                 `${GITHUB_API_ORIGIN}${repositoryPath(repo)}/commits/${encodeURIComponent(sha)}/check-suites`,
@@ -501,6 +659,7 @@ export function createGithubRestClient(
             return body.check_suites
                 .filter((suite) => suite.latest_check_runs_count !== 0)
                 .map((suite) => ({
+                    id: suite.id,
                     app: suite.app.slug,
                     name: suite.app.name ?? suite.app.slug,
                     conclusion:
@@ -510,6 +669,42 @@ export function createGithubRestClient(
                     headSha: suite.head_sha,
                     at: suite.updated_at ?? new Date(now()).toISOString(),
                 }));
+        },
+
+        async listCommitStatuses(repo, sha) {
+            const response = await send(
+                `${GITHUB_API_ORIGIN}${repositoryPath(repo)}/commits/${encodeURIComponent(sha)}/status`,
+                await installationAuth(repo.installationId)
+            );
+            if (!response.ok) {
+                throw classify(response);
+            }
+            const body = await readJson(response, commitStatusSchema);
+            return body.statuses.map((status) => ({
+                context: status.context,
+                state: status.state,
+                description: status.description ?? null,
+                url: status.target_url ?? null,
+                headSha: body.sha,
+                at: status.updated_at ?? new Date(now()).toISOString(),
+            }));
+        },
+
+        async listCheckRuns(repo, sha) {
+            const response = await send(
+                `${GITHUB_API_ORIGIN}${repositoryPath(repo)}/commits/${encodeURIComponent(sha)}/check-runs?per_page=100`,
+                await installationAuth(repo.installationId)
+            );
+            if (!response.ok) {
+                throw classify(response);
+            }
+            const body = await readJson(response, checkRunsSchema);
+            return body.check_runs.map((run) => ({
+                id: run.id,
+                suiteId: run.check_suite?.id ?? null,
+                conclusion: run.conclusion ?? null,
+                url: run.html_url ?? null,
+            }));
         },
 
         async markReadyForReview(repo, nodeId) {
@@ -556,6 +751,10 @@ export function createGithubRestClient(
             if (!response.ok) {
                 throw classifyWrite(response);
             }
+            const merged = mergeResponseSchema.safeParse(
+                await response.json().catch(() => null)
+            );
+            return { sha: merged.success ? (merged.data.sha ?? null) : null };
         },
     };
 }

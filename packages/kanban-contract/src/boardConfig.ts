@@ -46,6 +46,28 @@ export const sandboxConfigSchema = z
     })
     .prefault({});
 
+export const discardConfigSchema = z
+    .object({
+        byAgent: z.boolean().default(false),
+        via: z.string().regex(STAGE_KEY).optional(),
+    })
+    .prefault({});
+
+export const FLOW_ORDERS = ["sequential", "free"] as const;
+export type FlowOrder = (typeof FLOW_ORDERS)[number];
+
+export const flowConfigSchema = z
+    .object({
+        order: z.enum(FLOW_ORDERS).default("sequential"),
+    })
+    .prefault({});
+
+export const secretScanConfigSchema = z
+    .object({
+        enabled: z.boolean().default(true),
+    })
+    .prefault({});
+
 export const modelAliasSchema = z.enum(["opus", "sonnet", "haiku"]);
 export const effortSchema = z.enum(["low", "medium", "high", "xhigh", "max"]);
 export const runnerKindSchema = z.enum(["local", "cloud", "github-actions"]);
@@ -82,6 +104,8 @@ export const stagePullRequestSchema = z.object({
     mergeMethod: z.enum(PULL_REQUEST_MERGE_METHODS).default("merge"),
     /** The board runs the stage's `onConflict` by itself when the pull request conflicts with the base. */
     autoResolveConflicts: z.boolean().default(true),
+    /** `false` lets the board merge a pull request whose head has no check at all; a failing or running check still blocks it. */
+    requireChecks: z.boolean().default(true),
 });
 
 export const stageConfigSchema = z.object({
@@ -101,6 +125,22 @@ export const stageConfigSchema = z.object({
 });
 
 type StageInput = z.infer<typeof stageConfigSchema>;
+
+function refineDiscardVia(
+    via: string | undefined,
+    stageKeys: string[],
+    ctx: z.RefinementCtx
+): void {
+    if (via === undefined || stageKeys.includes(via)) {
+        return;
+    }
+    ctx.addIssue({
+        code: "custom",
+        message: `discard.via "${via}" is not a stage`,
+        path: ["discard", "via"],
+        params: { rule: "discard_via_invalid", target: via },
+    });
+}
 
 // A merge takes the card straight to Done, so no stage may come after the pull request one.
 function refinePullRequestStage(
@@ -207,6 +247,9 @@ export const boardConfigSchema = z
             })
             .prefault({}),
         sandbox: sandboxConfigSchema,
+        discard: discardConfigSchema,
+        flow: flowConfigSchema,
+        secretScan: secretScanConfigSchema,
     })
     .superRefine((config, ctx) => {
         const stageKeys = config.stages.map((stage) => stage.key);
@@ -255,6 +298,8 @@ export const boardConfigSchema = z
 
         refinePullRequestStage(config.stages, ctx);
 
+        refineDiscardVia(config.discard.via, stageKeys, ctx);
+
         // Agents never commit on the base branch, so it has to be protected too.
         if (!config.protectedBranches.includes(config.baseBranch)) {
             ctx.addIssue({
@@ -278,6 +323,23 @@ export function findPullRequestStage(
     config: Pick<BoardConfig, "stages">
 ): StageConfig | undefined {
     return config.stages.find((stage) => stage.pullRequest !== undefined);
+}
+
+/** A stored config the schema no longer accepts may lack the field; the default stands in. */
+export function pullRequestRequiresChecks(
+    config: Pick<BoardConfig, "stages">
+): boolean {
+    return findPullRequestStage(config)?.pullRequest?.requireChecks ?? true;
+}
+
+/** The stage that records a discard, `undefined` without `discard.via` or when the stage left the board. */
+export function findDiscardStage(
+    config: Pick<BoardConfig, "stages" | "discard">
+): StageConfig | undefined {
+    const { via } = config.discard;
+    return via === undefined
+        ? undefined
+        : config.stages.find((stage) => stage.key === via);
 }
 
 export function sandboxAllowedDomains(

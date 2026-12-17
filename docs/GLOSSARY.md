@@ -119,6 +119,10 @@ Modelo completo em [`docs/board/`](board/README.md).
   termina com commit e push na branch do card e a sessão nunca espera resposta no terminal.
 - **Runner / executor** — quem roda a etapa: runner local (Agent SDK na máquina-alvo), nuvem (tarefa
   agendada do Claude Code com gatilho de API) e, depois, GitHub Actions.
+- **Intervenção** — ação de uma pessoa que a página Números conta contra os dias sem intervenção: mover um
+  card para Tarefas ou Concluído, arrastar um card para uma etapa, rodar de novo, parar uma run e iniciar um
+  ciclo à mão. Responder perguntas, aprovar etapa ou spec e descartar spec são contados à parte; pausar e
+  retomar disparos não conta.
 - **Papel efetivo** — o menor entre o papel no board (owner, maintainer, operator, viewer) e a permissão da
   pessoa no repositório do GitHub. É o que os guards do board conferem.
 - **Kit** — o que um repositório recebe para entrar num board (`kit/apply.mjs`): `.kanban/board.yml`, a regra

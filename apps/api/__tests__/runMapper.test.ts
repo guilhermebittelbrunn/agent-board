@@ -6,6 +6,7 @@ import { toStageSettings } from "@/(shared)/mappers/board.mapper";
 import {
     newRunDocument,
     runMapper,
+    toCardRunDTO,
     toRunDTO,
     toRunTokenState,
 } from "@/(shared)/mappers/run.mapper";
@@ -17,6 +18,7 @@ const config = parseBoardConfig(SAMPLE_BOARD_CONFIGS.valid).data;
 const NEW_RUN = {
     kind: "card" as const,
     discoveryId: null,
+    auditId: null,
     boardId: "b1",
     cardId: "b1__search-cards",
     slug: "search-cards",
@@ -30,6 +32,8 @@ const NEW_RUN = {
     trigger: "drag" as const,
     triggeredBy: { userId: "p1", login: "octo" },
     cycleId: null,
+    requestedExecutor: "auto" as const,
+    modelOverride: null,
 };
 
 describe("runMapper", () => {
@@ -58,6 +62,31 @@ describe("runMapper", () => {
             claimedAt: null,
             runnerFinishedAt: null,
         });
+    });
+
+    it("reads a run stored before the runner name was kept as having no name", () => {
+        const run = runMapper.toDTO({
+            id: "r1",
+            ...NEW_RUN,
+            runnerId: "runnerA",
+            queuedAt: at(),
+            createdAt: at(),
+            updatedAt: at(),
+            deletedAt: null,
+        });
+
+        expect(run.runnerName).toBeNull();
+        expect(
+            runMapper.toDTO({
+                id: "r1",
+                ...NEW_RUN,
+                runnerName: "macbook",
+                queuedAt: at(),
+                createdAt: at(),
+                updatedAt: at(),
+                deletedAt: null,
+            }).runnerName
+        ).toBe("macbook");
     });
 
     it("turns Firestore timestamps into ISO strings", () => {
@@ -186,6 +215,7 @@ describe("runMapper", () => {
         expect(runMapper.toDTO({ id: "r1", ...old })).toMatchObject({
             kind: "card",
             discoveryId: null,
+            auditId: null,
         });
     });
 
@@ -223,6 +253,62 @@ describe("runMapper", () => {
         expect(dto).not.toHaveProperty("triggeredBy");
         expect(dto).not.toHaveProperty("stoppedBy");
         expect(dto).not.toHaveProperty("sessionUrl");
+    });
+});
+
+describe("run requested executor", () => {
+    it("reads a run without it as automatic and carries a stored one into both DTOs", () => {
+        const { requestedExecutor: _omitted, ...document } = newRunDocument(
+            NEW_RUN,
+            new Date(AT)
+        );
+        const old = runMapper.toDTO({ id: "r1", ...document });
+        expect(old.requestedExecutor).toBe("auto");
+
+        const cloud = runMapper.toDTO({
+            id: "r1",
+            ...newRunDocument(
+                { ...NEW_RUN, requestedExecutor: "cloud" },
+                new Date(AT)
+            ),
+        });
+        expect(toRunDTO(cloud).requestedExecutor).toBe("cloud");
+        expect(toCardRunDTO(cloud, 1).requestedExecutor).toBe("cloud");
+    });
+});
+
+describe("run model override", () => {
+    const override = { model: "sonnet", effort: "max" } as const;
+
+    it("reads a run without it, or with an invalid one, as null", () => {
+        const { modelOverride: _omitted, ...document } = newRunDocument(
+            NEW_RUN,
+            new Date(AT)
+        );
+
+        expect(runMapper.toDTO({ id: "r1", ...document }).modelOverride).toBe(
+            null
+        );
+        expect(
+            runMapper.toDTO({
+                id: "r1",
+                ...document,
+                modelOverride: { model: "gpt", effort: "max" },
+            }).modelOverride
+        ).toBe(null);
+    });
+
+    it("carries a stored override into both DTOs", () => {
+        const record = runMapper.toDTO({
+            id: "r1",
+            ...newRunDocument(
+                { ...NEW_RUN, modelOverride: override },
+                new Date(AT)
+            ),
+        });
+
+        expect(toRunDTO(record).modelOverride).toEqual(override);
+        expect(toCardRunDTO(record, 1).modelOverride).toEqual(override);
     });
 });
 

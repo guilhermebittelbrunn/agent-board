@@ -197,7 +197,7 @@ function changedDir(cwd: string, target: string | undefined): string {
     return path.resolve(cwd, target);
 }
 
-type GitInvocation = { dir: string; subcommand: string; args: string[] };
+export type GitInvocation = { dir: string; subcommand: string; args: string[] };
 
 function gitInvocation(words: string[], cwd: string): GitInvocation | null {
     let index = 0;
@@ -258,9 +258,13 @@ function destinationOf(
     return target === "HEAD" ? head() : branchName(target);
 }
 
-type PushArgs = { refspecs: string[]; force: boolean; everyBranch: boolean };
+export type PushArgs = {
+    refspecs: string[];
+    force: boolean;
+    everyBranch: boolean;
+};
 
-function readPushArgs(args: string[]): PushArgs {
+export function readPushArgs(args: string[]): PushArgs {
     const positional: string[] = [];
     let force = false;
     let everyBranch = false;
@@ -337,6 +341,25 @@ function gitRefusal(
     return null;
 }
 
+const GIT_WRITES = new Set(["add", "commit", "push"]);
+
+/** The `git add`, `commit` and `push` a shell line runs, in order, each with the directory a `cd` or `-C` left it in. */
+export function findGitWrites(command: string, cwd: string): GitInvocation[] {
+    const found: GitInvocation[] = [];
+    let dir = cwd;
+    for (const words of splitCommands(command)) {
+        if (CHANGE_DIR.has(words[0] as string)) {
+            dir = changedDir(dir, words[1]);
+            continue;
+        }
+        const git = gitInvocation(words, dir);
+        if (git !== null && GIT_WRITES.has(git.subcommand)) {
+            found.push(git);
+        }
+    }
+    return found;
+}
+
 /**
  * Reads a shell command and tells whether it commits on a protected branch, pushes to one or
  * force pushes. It reads text: an alias, a script or `sh -c` that runs git gets through, which
@@ -346,14 +369,8 @@ export function findProtectedWrite(
     command: string,
     ctx: ProtectedWriteContext
 ): ProtectedWrite | null {
-    let cwd = ctx.cwd;
-    for (const words of splitCommands(command)) {
-        if (CHANGE_DIR.has(words[0] as string)) {
-            cwd = changedDir(cwd, words[1]);
-            continue;
-        }
-        const git = gitInvocation(words, cwd);
-        const refusal = git === null ? null : gitRefusal(git, ctx);
+    for (const git of findGitWrites(command, ctx.cwd)) {
+        const refusal = gitRefusal(git, ctx);
         if (refusal !== null) {
             return refusal;
         }

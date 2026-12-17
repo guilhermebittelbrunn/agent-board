@@ -5,6 +5,7 @@ import {
     SPEC_STAGE_KEY,
     type StageConfig,
 } from "./boardConfig";
+import type { RequestedExecutor } from "./requestedExecutor";
 import type { StageExecutorKind } from "./run";
 
 export const CREDENTIAL_KINDS = ["local_runner", "scheduled_task"] as const;
@@ -56,11 +57,33 @@ export function stageRunnersOf(
 export type StageExecutorRefusal =
     | "no_executor"
     | "stage_not_served"
-    | "runner_outdated";
+    | "runner_outdated"
+    | "choice_unavailable";
 
 export type StageExecutorChoice =
     | { ok: true; executor: StageExecutorKind }
     | { ok: false; refusal: StageExecutorRefusal };
+
+function chooseRequestedExecutor(input: {
+    stageRunners: readonly RunnerKind[];
+    hasOnlineRunner: boolean;
+    hasCloudTask?: boolean;
+    emulated: boolean;
+    requested: Exclude<RequestedExecutor, "auto">;
+}): StageExecutorChoice {
+    const accepted = input.stageRunners.includes(input.requested);
+    const available =
+        input.requested === "local"
+            ? input.hasOnlineRunner
+            : Boolean(input.hasCloudTask);
+    if (accepted && available) {
+        return { ok: true, executor: input.requested };
+    }
+    if (accepted && input.emulated) {
+        return { ok: true, executor: "fake" };
+    }
+    return { ok: false, refusal: "choice_unavailable" };
+}
 
 /**
  * `no_executor` means the person could be served by bringing a runner online; `stage_not_served` means
@@ -75,7 +98,15 @@ export function chooseStageExecutor(input: {
     /** The person registered a scheduled task for this stage and the board can reach the cloud. */
     hasCloudTask?: boolean;
     emulated: boolean;
+    /** `local` or `cloud` accepts only that executor, or the fake one against the emulator. */
+    requested?: RequestedExecutor;
 }): StageExecutorChoice {
+    if (input.requested !== undefined && input.requested !== "auto") {
+        return chooseRequestedExecutor({
+            ...input,
+            requested: input.requested,
+        });
+    }
     const acceptsLocal = input.stageRunners.includes("local");
     const acceptsCloud = input.stageRunners.includes("cloud");
     if (acceptsLocal && input.hasOnlineRunner) {

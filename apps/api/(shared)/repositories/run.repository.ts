@@ -1,11 +1,19 @@
 import {
+    type BacklogAuditStatus,
+    backlogAuditBranch,
     type CardActiveRun,
+    type CardDiscard,
+    type CardEventAuthor,
     type CardLane,
     type CycleItemResult,
+    inheritedModelOverride,
+    isBacklogAuditLive,
     type RunPerson,
     type RunTrigger,
     retryBackoffMs,
+    SPEC_STAGE_KEY,
     type StageExecutorKind,
+    type StageResult,
 } from "@repo/kanban-contract";
 import type { BoardDTO } from "@repo/sdk/src/types";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
@@ -18,6 +26,7 @@ import {
     type CompletionPlan,
     lastRunOf,
     newRunFor,
+    nextRequestedExecutor,
     type OrchestratorRefusal,
     promotedPhase,
     type RunClose,
@@ -26,14 +35,28 @@ import {
 } from "@/(shared)/lib/orchestrator/decide";
 import { isUsableDocumentId } from "@/(shared)/lib/pagination";
 import db from "../infra/database";
+import {
+    BACKLOG_AUDIT_TABLE,
+    type BacklogAuditPullRequest,
+    type BacklogAuditRecord,
+    backlogAuditMapper,
+    type NewBacklogAudit,
+    newBacklogAuditDocument,
+} from "../mappers/backlog-audit.mapper";
 import { boardMapper } from "../mappers/board.mapper";
 import {
     activeRunDocument,
     CARD_TABLE,
     type CardRecord,
     cardMapper,
+    discardDocument,
     pullRequestDocument,
+    stageResultDocument,
 } from "../mappers/card.mapper";
+import {
+    CARD_EVENT_TABLE,
+    cardEventDocument,
+} from "../mappers/card-event.mapper";
 import {
     CYCLE_TABLE,
     type CycleRecord,
@@ -73,6 +96,12 @@ export type FinishedNextRun = {
 /** The card left its cycle with this result; the caller records it on the cycle. */
 export type FinishedCycleItem = { id: string; result: CycleItemResult };
 
+/** A discard the result started (the card now waits on the record stage) or finished (the card is in Discarded). */
+export type FinishedDiscard = {
+    phase: "started" | "finished";
+    record: CardDiscard;
+};
+
 export type FinishResult =
     | { ignored: true }
     | {
@@ -85,6 +114,7 @@ export type FinishResult =
           /** When a retry may start; `null` or absent when the next run is not a retry. */
           nextNotBefore?: Date | null;
           cycle: FinishedCycleItem | null;
+          discard?: FinishedDiscard | null;
       };
 
 export type EnqueueDiscoveryResult =
@@ -94,6 +124,20 @@ export type EnqueueDiscoveryResult =
 export type FinishDiscoveryResult =
     | { ignored: true }
     | { ignored: false; discoveryId: string | null };
+
+export type EnqueueBacklogAuditResult =
+    | OrchestratorRefusal
+    | { ok: true; audit: BacklogAuditRecord; runId: string };
+
+export type BacklogAuditRunResult = {
+    status: BacklogAuditStatus;
+    pullRequest: BacklogAuditPullRequest | null;
+    pullRequestError: string | null;
+};
+
+export type FinishBacklogAuditResult =
+    | { ignored: true }
+    | { ignored: false; auditId: string | null };
 
 export type SetTokenResult = { ok: true; expiresAt: string } | { ok: false };
 
@@ -205,10 +249,53 @@ function liveCard(snapshot: DocumentSnapshot): CardRecord | null {
     return cardMapper.toDTO({ id: snapshot.id, ...data });
 }
 
+const pausedCycleIdOf = (boardData: Record<string, unknown>): string | null =>
+    typeof boardData.pausedCycleId === "string" &&
+    boardData.pausedCycleId !== ""
+        ? boardData.pausedCycleId
+        : null;
+
+/** The plan of the cycle the card stays in; `null` once it leaves, so the inheritance rule applies. */
+const cyclePlanOf = (
+    card: Pick<CardRecord, "cycleId">,
+    cycle: CycleRecord | null,
+    leavesCycle: boolean
+) =>
+    card.cycleId !== null && !leavesCycle && cycle !== null
+        ? cycle.executorPlan
+        : null;
+
+/** Replaces the stage's own entry of the result map; the other stages' entries stay as they are. */
+const stageResultPatch = (
+    stageKey: string,
+    stageResult: StageResult | null,
+    at: Date
+) =>
+    stageResult === null
+        ? {}
+        : {
+              [`stageResults.${stageKey}`]: stageResultDocument(
+                  stageResult,
+                  at
+              ),
+          };
+
 /**
  * Every write that changes a card's run goes through a transaction here, so two people
  * dragging the same card, or a result arriving twice, cannot both win.
  */
+function discardPatch(
+    discard: CardDiscard | undefined,
+    lane: CardRecord["lane"]
+): Record<string, unknown> {
+    return {
+        ...(discard === undefined ? {} : { discard: discardDocument(discard) }),
+        ...(lane === "discarded"
+            ? { pendingAsk: null, doneBySync: false }
+            : {}),
+    };
+}
+
 class RunRepository extends BaseRepository<RunRecord> {
     constructor() {
         super(db, RUN_TABLE, runMapper);
@@ -216,6 +303,27 @@ class RunRepository extends BaseRepository<RunRecord> {
 
     private cardRef(cardId: string) {
         return this.db.collection(CARD_TABLE).doc(cardId);
+    }
+
+    /** Equality on `cardId` only, so no composite index; a card holds a few dozen runs, sorted here. */
+    async listByCard(cardId: string): Promise<RunRecord[]> {
+        const snapshot = await this.db
+            .collection(this.table)
+            .where("cardId", "==", cardId)
+            .get();
+        return snapshot.docs
+            .map((docSnap) =>
+                this.toDTO(
+                    docSnap.id,
+                    docSnap.data() as Record<string, unknown>
+                )
+            )
+            .filter((run) => run.deletedAt === null)
+            .sort(
+                (left, right) =>
+                    left.queuedAt.localeCompare(right.queuedAt) ||
+                    left.id.localeCompare(right.id)
+            );
     }
 
     private async readCycle(
@@ -241,6 +349,24 @@ class RunRepository extends BaseRepository<RunRecord> {
             .collection(this.table)
             .where("boardId", "==", boardId)
             .where("active", "==", true)
+            .get();
+        return snapshot.docs.map((docSnap) =>
+            this.toDTO(docSnap.id, docSnap.data() as Record<string, unknown>)
+        );
+    }
+
+    /** Ordered by `finishedAt`, which needs the composite index on `boardId` + `finishedAt`; live runs have none and stay out. */
+    async listFinishedSince(
+        boardId: string,
+        since: Date,
+        limit: number
+    ): Promise<RunRecord[]> {
+        const snapshot = await this.db
+            .collection(this.table)
+            .where("boardId", "==", boardId)
+            .where("finishedAt", ">=", since)
+            .orderBy("finishedAt", "desc")
+            .limit(limit)
             .get();
         return snapshot.docs.map((docSnap) =>
             this.toDTO(docSnap.id, docSnap.data() as Record<string, unknown>)
@@ -326,7 +452,8 @@ class RunRepository extends BaseRepository<RunRecord> {
 
     async enqueueOnCard(
         cardId: string,
-        plan: (card: CardRecord | null) => TriggerPlan
+        plan: (card: CardRecord | null) => TriggerPlan,
+        feedback: { markdown: string; author: CardEventAuthor } | null = null
     ): Promise<EnqueueResult> {
         if (!isUsableDocumentId(cardId)) {
             return {
@@ -345,6 +472,30 @@ class RunRepository extends BaseRepository<RunRecord> {
                 }
                 const now = decided.card.updatedAt as Date;
                 transaction.set(runRef, newRunDocument(decided.run, now));
+                if (feedback !== null) {
+                    transaction.set(
+                        this.db.collection(CARD_EVENT_TABLE).doc(),
+                        {
+                            ...cardEventDocument({
+                                boardId: decided.run.boardId,
+                                cardId,
+                                stageKey: decided.run.stageKey,
+                                lane:
+                                    decided.run.stageKey === SPEC_STAGE_KEY
+                                        ? "drafts"
+                                        : "stage",
+                                type: "comment",
+                                author: feedback.author,
+                                markdown: feedback.markdown,
+                                runId: runRef.id,
+                                cycleId: null,
+                            }),
+                            createdAt: now,
+                            updatedAt: now,
+                            deletedAt: null,
+                        }
+                    );
+                }
                 transaction.update(cardRef, {
                     ...decided.card,
                     activeRunId: runRef.id,
@@ -368,7 +519,7 @@ class RunRepository extends BaseRepository<RunRecord> {
      */
     async enqueueDiscovery(input: {
         discovery: NewDiscovery;
-        run: Omit<NewRun, "discoveryId" | "kind" | "branch">;
+        run: Omit<NewRun, "discoveryId" | "auditId" | "kind" | "branch">;
         now: Date;
     }): Promise<EnqueueDiscoveryResult> {
         const { now } = input;
@@ -406,6 +557,7 @@ class RunRepository extends BaseRepository<RunRecord> {
                             ...input.run,
                             kind: "discovery",
                             discoveryId: discoveryRef.id,
+                            auditId: null,
                             branch: `discovery/${discoveryRef.id}`,
                         },
                         now
@@ -486,6 +638,137 @@ class RunRepository extends BaseRepository<RunRecord> {
     }
 
     /**
+     * Creates a backlog audit and its run together, unless the board already has one queued,
+     * running or with its pull request still open. Like a discovery, it changes no card, so
+     * the board revision stays.
+     */
+    async enqueueBacklogAudit(input: {
+        audit: NewBacklogAudit;
+        run: Omit<NewRun, "discoveryId" | "auditId" | "kind" | "branch">;
+        now: Date;
+    }): Promise<EnqueueBacklogAuditResult> {
+        const { now } = input;
+        const auditRef = this.db.collection(BACKLOG_AUDIT_TABLE).doc();
+        const runRef = this.db.collection(this.table).doc();
+        const branch = backlogAuditBranch(auditRef.id, now);
+        const liveQuery = this.db
+            .collection(BACKLOG_AUDIT_TABLE)
+            .where("boardId", "==", input.audit.boardId);
+        return await this.db.runTransaction(
+            async (transaction): Promise<EnqueueBacklogAuditResult> => {
+                const existing = await transaction.get(liveQuery);
+                const live = existing.docs.some((docSnap) => {
+                    const data = docSnap.data();
+                    return (
+                        data.deletedAt == null &&
+                        isBacklogAuditLive(data.status as BacklogAuditStatus)
+                    );
+                });
+                if (live) {
+                    return {
+                        ok: false,
+                        code: "BACKLOG_AUDIT_ALREADY_ACTIVE",
+                        status: HTTP_STATUS.CONFLICT,
+                    };
+                }
+                const document = newBacklogAuditDocument(
+                    input.audit,
+                    { runId: runRef.id, branch },
+                    now
+                );
+                transaction.set(
+                    runRef,
+                    newRunDocument(
+                        {
+                            ...input.run,
+                            kind: "audit",
+                            discoveryId: null,
+                            auditId: auditRef.id,
+                            branch,
+                        },
+                        now
+                    )
+                );
+                transaction.set(auditRef, document);
+                bumpBoardInTransaction(
+                    transaction,
+                    this.db,
+                    input.audit.boardId,
+                    { now, activeRuns: 1, revise: false }
+                );
+                return {
+                    ok: true,
+                    audit: backlogAuditMapper.toDTO({
+                        id: auditRef.id,
+                        ...document,
+                    }),
+                    runId: runRef.id,
+                };
+            }
+        );
+    }
+
+    /**
+     * Closes a live audit run and the audit with it, in one transaction. A run that is no
+     * longer live is left alone, which is what makes a repeated result harmless.
+     */
+    async finishBacklogAudit(input: {
+        runId: string;
+        close: RunClose;
+        summary: string | null;
+        result: BacklogAuditRunResult;
+        now: Date;
+    }): Promise<FinishBacklogAuditResult> {
+        if (!isUsableDocumentId(input.runId)) {
+            return { ignored: true };
+        }
+        const { now, close, result } = input;
+        const runRef = this.db.collection(this.table).doc(input.runId);
+        return await this.db.runTransaction(
+            async (transaction): Promise<FinishBacklogAuditResult> => {
+                const runSnap = await transaction.get(runRef);
+                const runData = runSnap.data();
+                if (!(runSnap.exists && runData && runData.active === true)) {
+                    return { ignored: true };
+                }
+                const run = this.toDTO(runSnap.id, runData);
+                transaction.update(runRef, {
+                    ...close,
+                    active: false,
+                    finishedAt: now,
+                    updatedAt: now,
+                });
+                if (run.auditId !== null) {
+                    transaction.update(
+                        this.db
+                            .collection(BACKLOG_AUDIT_TABLE)
+                            .doc(run.auditId),
+                        {
+                            status: result.status,
+                            endReason: close.endReason,
+                            summary: input.summary,
+                            pullRequest: result.pullRequest,
+                            pullRequestError: result.pullRequestError,
+                            pullRequestCheckedAt: result.pullRequest
+                                ? now
+                                : null,
+                            activeRunId: null,
+                            finishedAt: now,
+                            updatedAt: now,
+                        }
+                    );
+                }
+                bumpBoardInTransaction(transaction, this.db, run.boardId, {
+                    now,
+                    activeRuns: -1,
+                    revise: false,
+                });
+                return { ignored: false, auditId: run.auditId };
+            }
+        );
+    }
+
+    /**
      * Closes a live run and moves its card as `plan` decides, creating the next run when the
      * card goes on to another stage. A run that is no longer live is left alone, which is
      * what makes a repeated result harmless.
@@ -495,6 +778,7 @@ class RunRepository extends BaseRepository<RunRecord> {
         close: RunClose;
         /** The stage report; the card keeps it, cut short, to say why the run ended. */
         summary?: string | null;
+        stageResult?: StageResult | null;
         plan: (
             card: CardRecord,
             run: RunRecord,
@@ -555,6 +839,7 @@ class RunRepository extends BaseRepository<RunRecord> {
                     planned: input.plan(card, run, cycle),
                     close,
                     summary: input.summary ?? null,
+                    stageResult: input.stageResult ?? null,
                     config: input.config,
                     nextRef,
                     now,
@@ -573,13 +858,14 @@ class RunRepository extends BaseRepository<RunRecord> {
             planned: CompletionPlan;
             close: RunClose;
             summary: string | null;
+            stageResult: StageResult | null;
             config: BoardDTO["config"];
             nextRef: DocumentReference;
             now: Date;
         }
     ): FinishResult {
         const { card, run, cycle, planned, now } = input;
-        const { pullRequest, ...position } = planned.card;
+        const { pullRequest, discard, ...position } = planned.card;
         // A cycle document that is gone cannot hold the card either.
         const leavesCycle =
             card.cycleId !== null &&
@@ -598,6 +884,16 @@ class RunRepository extends BaseRepository<RunRecord> {
                         trigger: next.trigger,
                         by: run.triggeredBy,
                         cycleId: leavesCycle ? null : card.cycleId,
+                        requestedExecutor: nextRequestedExecutor({
+                            trigger: next.trigger,
+                            stageKey: next.stage.key,
+                            previous: run.requestedExecutor,
+                            cyclePlan: cyclePlanOf(card, cycle, leavesCycle),
+                        }),
+                        modelChoice: inheritedModelOverride(
+                            next.trigger,
+                            run.modelOverride
+                        ),
                         command: next.command,
                     }),
                     now,
@@ -618,8 +914,10 @@ class RunRepository extends BaseRepository<RunRecord> {
             ),
             ...(nextRunId === null ? {} : { pendingAsk: null }),
             lastRun: lastRunOf(run, input.close, now, input.summary),
+            ...stageResultPatch(run.stageKey, input.stageResult, now),
             ...(moved ? { movedAt: now } : {}),
             ...pullRequestPatch(pullRequest),
+            ...discardPatch(discard, position.lane),
             ...(leavesCycle ? { cycleId: null } : {}),
             updatedAt: now,
         });
@@ -638,6 +936,10 @@ class RunRepository extends BaseRepository<RunRecord> {
             cycle:
                 cycle !== null && planned.cycleItem !== null
                     ? { id: cycle.id, result: planned.cycleItem }
+                    : null,
+            discard:
+                discard !== undefined && planned.discard !== undefined
+                    ? { phase: planned.discard, record: discard }
                     : null,
         };
     }
@@ -779,7 +1081,11 @@ class RunRepository extends BaseRepository<RunRecord> {
      */
     async promote(input: {
         boardId: string;
-        pick: (runs: RunRecord[], board: BoardDTO) => RunRecord[];
+        pick: (
+            runs: RunRecord[],
+            board: BoardDTO,
+            held: { pausedCycleId: string | null }
+        ) => RunRecord[];
         executorFor: (run: RunRecord) => StageExecutorKind | null;
         /** From when the stage timeout counts: now, or the later start of a retry. */
         deadlineFor: (startedAt: Date, board: BoardDTO) => Date;
@@ -801,7 +1107,9 @@ class RunRepository extends BaseRepository<RunRecord> {
             const runs = (await transaction.get(activeQuery)).docs.map(
                 (docSnap) => this.toDTO(docSnap.id, docSnap.data())
             );
-            const picked = input.pick(runs, board);
+            const picked = input.pick(runs, board, {
+                pausedCycleId: pausedCycleIdOf(boardData),
+            });
             if (picked.length === 0) {
                 return [];
             }
@@ -828,29 +1136,34 @@ class RunRepository extends BaseRepository<RunRecord> {
                     deadlineAt: new Date(run.deadlineAt as string),
                     updatedAt: now,
                 });
-                if (run.kind === "discovery") {
-                    if (run.discoveryId !== null) {
-                        transaction.update(
-                            this.db
-                                .collection(DISCOVERY_TABLE)
-                                .doc(run.discoveryId),
-                            {
-                                status: "running",
-                                startedAt: now,
-                                updatedAt: now,
-                            }
-                        );
-                    }
+                if (run.kind === "card") {
+                    transaction.update(this.cardRef(run.cardId), {
+                        state: "running",
+                        activeRun: activeRunDocument(promotedRun(run)),
+                        updatedAt: now,
+                    });
                     continue;
                 }
-                transaction.update(this.cardRef(run.cardId), {
-                    state: "running",
-                    activeRun: activeRunDocument(promotedRun(run)),
-                    updatedAt: now,
-                });
+                const parent = this.cardlessParentRef(run);
+                if (parent !== null) {
+                    transaction.update(parent, {
+                        status: "running",
+                        startedAt: now,
+                        updatedAt: now,
+                    });
+                }
             }
             return started;
         });
+    }
+
+    /** The discovery or audit a run without a card works for, `null` when the run lost its link. */
+    private cardlessParentRef(run: RunRecord): DocumentReference | null {
+        const [table, id] =
+            run.kind === "audit"
+                ? [BACKLOG_AUDIT_TABLE, run.auditId]
+                : [DISCOVERY_TABLE, run.discoveryId];
+        return id === null ? null : this.db.collection(table).doc(id);
     }
 }
 

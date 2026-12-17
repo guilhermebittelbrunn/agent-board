@@ -5,7 +5,22 @@ import { fixChecksAutomatically } from "@/(shared)/lib/pull-request/pull-request
 import { resolveConflictsAutomatically } from "@/(shared)/lib/pull-request/pull-request-conflict";
 import { reconcilePullRequests } from "@/(shared)/lib/pull-request/pull-request-sync";
 import type { BoardSyncState } from "@/(shared)/mappers/board.mapper";
+import { runDueCycleSchedule } from "./cycle-schedule";
 import { tick } from "./orchestrator";
+
+async function runScheduleSafely(board: BoardDTO, now: Date): Promise<void> {
+    try {
+        await runDueCycleSchedule(board, now);
+    } catch (error) {
+        if (isFirestoreQuotaError(error)) {
+            throw error;
+        }
+        logEvent("orchestrator", "cycle_schedule_failed", {
+            boardId: board.id,
+            name: error instanceof Error ? error.name : "unknown",
+        });
+    }
+}
 
 /**
  * A board read never fails because a timeout or a fake result could not be applied. An
@@ -28,6 +43,7 @@ export async function tickSafely(
             name: error instanceof Error ? error.name : "unknown",
         });
     }
+    await runScheduleSafely(board, now);
     try {
         const checked = await reconcilePullRequests(board, sync, now);
         for (const card of checked) {

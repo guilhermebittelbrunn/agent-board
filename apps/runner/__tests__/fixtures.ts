@@ -29,6 +29,7 @@ export const jobFixture = (overrides: Partial<RunnerJob> = {}): RunnerJob => ({
     cycleId: null,
     discovery: null,
     sandbox: { enabled: false, allowedDomains: [] },
+    secretScan: { enabled: true },
     ...overrides,
 });
 
@@ -44,5 +45,20 @@ export const discoveryJobFixture = (
         agent: null,
         branch: "discovery/d1",
         discovery: { webSearch: true },
+        ...overrides,
+    });
+
+export const auditJobFixture = (
+    overrides: Partial<RunnerJob> = {}
+): RunnerJob =>
+    jobFixture({
+        kind: "audit",
+        cardId: "a1",
+        slug: "",
+        stageKey: "spec",
+        command: "/spec",
+        agent: null,
+        branch: "specs/backlog-audit-2026-12-07-a1",
+        discovery: null,
         ...overrides,
     });

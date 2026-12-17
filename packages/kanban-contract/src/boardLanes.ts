@@ -1,7 +1,13 @@
 import type { CardBlocker } from "./backlogApproval";
 import type { BoardConfig } from "./boardConfig";
 
-export const CARD_LANES = ["drafts", "tasks", "stage", "done"] as const;
+export const CARD_LANES = [
+    "drafts",
+    "tasks",
+    "stage",
+    "done",
+    "discarded",
+] as const;
 export type CardLane = (typeof CARD_LANES)[number];
 
 export type BoardStageColumn = {

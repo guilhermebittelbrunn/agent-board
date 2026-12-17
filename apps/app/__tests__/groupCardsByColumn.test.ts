@@ -27,7 +27,14 @@ const card = (slug: string, overrides: Partial<CardDTO> = {}): CardDTO => ({
     boardId: "b",
     slug,
     title: slug,
-    spec: { path: `specs/${slug}.md`, sha: "x", status: "approved", ref: null },
+    spec: {
+        path: `specs/${slug}.md`,
+        sha: "x",
+        status: "approved",
+        ref: null,
+        dependsOn: [],
+        contendsOn: [],
+    },
     ready: true,
     orphan: false,
     lane: "tasks",
@@ -44,6 +51,7 @@ const card = (slug: string, overrides: Partial<CardDTO> = {}): CardDTO => ({
     pullRequestError: null,
     pullRequestSyncedAt: null,
     doneBySync: false,
+    discard: null,
     cycleId: null,
     reworkLoops: 0,
     retries: 0,
@@ -59,6 +67,8 @@ const card = (slug: string, overrides: Partial<CardDTO> = {}): CardDTO => ({
 
 const boardsDictionary =
     globalTranslations["pt-br"].apps.app.pages.common.boards;
+
+const REMOVED_COLUMN_FROM_END = 3;
 
 const slugsByColumn = (cards: CardDTO[]) =>
     groupCardsByColumn(cards, config).columns.map(
@@ -83,6 +93,7 @@ describe("groupCardsByColumn", () => {
             ["stage:analyze", []],
             ["stage:develop", ["c"]],
             ["done", ["d"]],
+            ["discarded", []],
         ]);
     });
 
@@ -103,6 +114,7 @@ describe("groupCardsByColumn", () => {
             "stage:analyze",
             "stage:develop",
             "done",
+            "discarded",
         ]);
         expect(grouped.columns[1]?.cards.map((item) => item.slug)).toEqual([
             "proposed",
@@ -176,8 +188,39 @@ describe("groupCardsByColumn", () => {
                     lane: "done",
                     movedAt: "2026-11-26T09:00:00.000Z",
                 }),
-            ]).at(-1)
+            ]).at(-2)
         ).toEqual(["done", ["early", "late"]]);
+    });
+
+    it("puts discarded cards last, newest first, and never as a drop target", () => {
+        const discard = (at: string) => ({
+            reason: "no longer needed",
+            stageKey: null,
+            by: { kind: "person" as const, userId: "u", login: "ana" },
+            at,
+            pending: false,
+            recorded: null,
+        });
+        const grouped = groupCardsByColumn(
+            [
+                card("old", {
+                    lane: "discarded",
+                    discard: discard("2026-11-26T09:00:00.000Z"),
+                    movedAt: "2026-11-26T09:00:00.000Z",
+                }),
+                card("new", {
+                    lane: "discarded",
+                    discard: discard("2026-11-26T12:00:00.000Z"),
+                    movedAt: "2026-11-26T12:00:00.000Z",
+                }),
+            ],
+            config
+        );
+        const last = grouped.columns.at(-1);
+
+        expect(last?.column.id).toBe("discarded");
+        expect(last?.cards.map((item) => item.slug)).toEqual(["new", "old"]);
+        expect(last && moveTargetOf(last.column)).toBeNull();
     });
 
     it("gives a card in a removed stage its own column instead of dropping it", () => {
@@ -185,7 +228,7 @@ describe("groupCardsByColumn", () => {
             [card("lost", { lane: "stage", stageKey: "deploy" })],
             config
         );
-        const removed = grouped.columns.at(-2);
+        const removed = grouped.columns.at(-REMOVED_COLUMN_FROM_END);
 
         expect(removed?.column).toMatchObject({
             id: "removed:deploy",
