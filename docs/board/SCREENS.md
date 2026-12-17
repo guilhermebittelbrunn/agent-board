@@ -18,7 +18,7 @@ celular e nos dois temas (regra de ouro 11 do [`CLAUDE.md`](../../CLAUDE.md)).
 | Landing (`/{locale}`, pública) | sem tela no desenho; o vídeo sai de [`agent-board.gif`](../design/agent-board.gif) | `app-cleanup` |
 | Cabeçalho e menu do avatar (todas as telas com sessão) | o cabeçalho de [`Main`](../design/screens/Main.dc.html) | `app-cleanup` |
 | [Entrar](https://claude.ai/artifact/HmEgc6dwaEXChE9y3ftSEt#artboard-Login) | [`Login`](../design/screens/Login.dc.html) ([imagem](../design/screenshots/Login.png)) | `github-sign-in` |
-| [Meus boards](https://claude.ai/artifact/HmEgc6dwaEXChE9y3ftSEt#artboard-Boards) | [`Boards`](../design/screens/Boards.dc.html) ([imagem](../design/screenshots/Boards.png)) | `board-import`; ciclo noturno de `cycle-schedule` |
+| [Meus boards](https://claude.ai/artifact/HmEgc6dwaEXChE9y3ftSEt#artboard-Boards) | [`Boards`](../design/screens/Boards.dc.html) ([imagem](../design/screenshots/Boards.png)) | `board-import`; `boards-waiting-overview`; ciclo noturno de `cycle-schedule` |
 | [Novo board](https://claude.ai/artifact/HmEgc6dwaEXChE9y3ftSEt#artboard-NewBoard) | [`NewBoard`](../design/screens/NewBoard.dc.html) ([imagem](../design/screenshots/NewBoard.png)) | `board-import`, `github-app-integration` |
 
 ## 2 · Quadro, disparo e cards
@@ -64,7 +64,7 @@ celular e nos dois temas (regra de ouro 11 do [`CLAUDE.md`](../../CLAUDE.md)).
 | [Spec em escrita](https://claude.ai/artifact/HmEgc6dwaEXChE9y3ftSEt#artboard-SpecDraft) | [`SpecDraft`](../design/screens/SpecDraft.dc.html) ([imagem](../design/screenshots/SpecDraft.png)) | `spec-authoring` |
 | [Descobrir specs](https://claude.ai/artifact/HmEgc6dwaEXChE9y3ftSEt#artboard-Discover) | [`Discover`](../design/screens/Discover.dc.html) ([imagem](../design/screenshots/Discover.png)) | `spec-discovery` |
 | [Propostas de uma descoberta](https://claude.ai/artifact/HmEgc6dwaEXChE9y3ftSEt#artboard-DiscoverResults) | [`DiscoverResults`](../design/screens/DiscoverResults.dc.html) ([imagem](../design/screenshots/DiscoverResults.png)) | `spec-discovery` |
-| Números do fluxo | Sem desenho: usa as peças da lista de ciclos (`boards/(pages)/[id]/metrics`) | `flow-metrics` |
+| Números do fluxo | Sem desenho: usa as peças da lista de ciclos (`boards/(pages)/[id]/metrics`); a seção "Entregas do período" lista os cards concluídos e copia a lista em markdown | `flow-metrics` |
 
 ## 7 · Ciclo
 

@@ -345,6 +345,16 @@ export default class BoardCardActions {
         return data.data;
     }
 
+    /** Continues the stage that hit the turn limit, on the runner that kept its session. */
+    async continueStage(boardId: string, slug: string): Promise<CardDTO> {
+        const { data } = await this.client.request<Response<CardDTO>>({
+            url: `${cardPath(boardId, slug)}/continue`,
+            method: "POST",
+        });
+
+        return data.data;
+    }
+
     /** Opens (or adopts) the pull request of a card on the pull request stage; idempotent. */
     async openPullRequest(boardId: string, slug: string): Promise<CardDTO> {
         const { data } = await this.client.request<Response<CardDTO>>({

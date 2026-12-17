@@ -71,6 +71,12 @@ Tarefas, sempre depois de a execução viva terminar (`settlePullRequest`); come
 dispara o `onPrComment` com `trigger: pr_comment`, ou fica esperando a execução viva acabar ou o limite por
 hora liberar (`unhandledCommentAt`).
 
+No merge o card guarda o sha do commit de merge (`pullRequest.mergeCommitSha`). Durante 24 horas, uma
+`check_suite` concluída na branch base com esse sha e sem PR associada que falhe (`failure`, `timed_out` ou
+`startup_failure`) grava `pullRequest.baseCheckFailure`, escreve um evento na linha do tempo e notifica quem
+disparou a última etapa (`base_checks_failed`). A primeira falha encerra o acompanhamento; o card em Concluído
+mostra o selo "CI da base falhou" e o botão "Abrir card de correção" abre o diálogo de rascunho preenchido.
+
 O webhook não é o único caminho: `reconcilePullRequests` (chamada pelo `tickSafely` a cada leitura do board)
 confere no GitHub os cards parados na etapa de PR, no máximo uma vez por minuto por board
 (`pullRequestCheckedAt` no documento do board, lido de graça pelo guard) e até 5 cards por vez, e só escreve

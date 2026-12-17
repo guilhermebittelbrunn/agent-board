@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { cardMapper, toCardDTO } from "@/(shared)/mappers/card.mapper";
+import {
+    cardMapper,
+    coverAfterUpload,
+    toCardDTO,
+} from "@/(shared)/mappers/card.mapper";
 import { cardEventMapper } from "@/(shared)/mappers/card-event.mapper";
 
 const { storageOnMock, signReadUrlMock } = vi.hoisted(() => ({
@@ -86,6 +90,7 @@ describe("artifact events", () => {
             contentType: "image/webp",
             label: "Lista",
             previewUrl: SIGNED,
+            expiredAt: null,
         });
         expect(file).toBe(events[1]);
         expect(signReadUrlMock).toHaveBeenCalledTimes(1);
@@ -110,6 +115,27 @@ describe("artifact events", () => {
     });
 });
 
+describe("expired pictures", () => {
+    it("leaves an expired picture without a link and signs nothing", async () => {
+        const expired = cardEventMapper.toDTO(
+            eventRow({
+                kind: "image",
+                contentType: "image/png",
+                expiredAt: new Date("2026-12-17T04:00:00.000Z"),
+            })
+        );
+
+        const [event] = await withArtifactPreviews([expired]);
+
+        expect(event).toBe(expired);
+        expect(event?.type === "artifact" && event.artifact).toMatchObject({
+            previewUrl: null,
+            expiredAt: "2026-12-17T04:00:00.000Z",
+        });
+        expect(signReadUrlMock).not.toHaveBeenCalled();
+    });
+});
+
 describe("card cover", () => {
     const cardRow = (extra: Record<string, unknown> = {}) =>
         cardMapper.toDTO({
@@ -126,7 +152,7 @@ describe("card cover", () => {
         expect(signReadUrlMock).not.toHaveBeenCalled();
     });
 
-    it("signs the newest picture and keeps the upload counter inside the API", async () => {
+    it("signs the stored cover and keeps the upload counter inside the API", async () => {
         const card = await presentCard(
             cardRow({
                 coverImage: {
@@ -166,5 +192,39 @@ describe("card cover", () => {
                 .coverImage
         ).toBeNull();
         expect(toCardDTO(cardRow()).coverImage).toBeNull();
+    });
+
+    describe("coverAfterUpload", () => {
+        const uploaded = {
+            eventId: "new",
+            contentType: "image/png" as const,
+            label: null,
+        };
+
+        it("takes the upload when the card has no cover", () => {
+            expect(coverAfterUpload(undefined, uploaded)).toEqual(uploaded);
+            expect(coverAfterUpload(null, uploaded)).toEqual(uploaded);
+        });
+
+        it("keeps a valid cover", () => {
+            expect(
+                coverAfterUpload(
+                    { eventId: "old", contentType: "image/jpeg" },
+                    uploaded
+                )
+            ).toBeNull();
+        });
+
+        it("replaces a cover with an unknown type or no event id", () => {
+            expect(
+                coverAfterUpload(
+                    { eventId: "old", contentType: "image/gif" },
+                    uploaded
+                )
+            ).toEqual(uploaded);
+            expect(
+                coverAfterUpload({ contentType: "image/png" }, uploaded)
+            ).toEqual(uploaded);
+        });
     });
 });

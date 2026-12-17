@@ -55,6 +55,7 @@ export const RUN_TRIGGERS = [
     "usage_limit",
     "backlog_audit",
     "discard",
+    "continue",
 ] as const;
 export type RunTrigger = (typeof RUN_TRIGGERS)[number];
 
@@ -92,9 +93,14 @@ export function runDurationMs(run: {
 
 const FIVE_MINUTES_MS = 300_000;
 const ONE_HOUR_MS = 3_600_000;
+const CONTINUE_WINDOW_HOURS = 72;
 const EIGHT_DAYS_MS = 691_200_000;
 const USAGE_LIMIT_MARGIN_MS = FIVE_MINUTES_MS;
 const USAGE_LIMIT_FALLBACK_WAIT_MS = ONE_HOUR_MS;
+/** How many times one stage may continue a session that hit the turn limit. */
+export const MAX_STAGE_CONTINUATIONS = 1;
+/** The runner drops a kept worktree after this long; the board stops offering to continue at the same time. */
+export const RUN_CONTINUE_WINDOW_MS = CONTINUE_WINDOW_HOURS * ONE_HOUR_MS;
 /** The weekly allowance resets within a week; anything further is not a reset time. */
 export const USAGE_LIMIT_MAX_WAIT_MS = EIGHT_DAYS_MS;
 
@@ -180,6 +186,15 @@ export type StageExecutorKind = (typeof STAGE_EXECUTOR_KINDS)[number];
 
 export type RunPerson = { userId: string; login: string };
 
+export type CardLastRunContinuation = {
+    runnerName: string;
+    /** Who triggered the run, which is the owner of the runner. */
+    ownerLogin: string;
+    keptAt: string;
+    /** Continuations this stage already made; 0 on the original run. */
+    continuations: number;
+};
+
 /** The last run of a card, kept on the card so the board explains its state without reading runs. */
 export type CardLastRun = {
     id: string;
@@ -191,6 +206,8 @@ export type CardLastRun = {
     finishedAt: string | null;
     /** The stage report, cut at `LAST_RUN_SUMMARY_MAX`; absent on runs closed before it was kept. */
     summary?: string | null;
+    /** Set when the runner kept the worktree after a turn limit; absent elsewhere. */
+    continuation?: CardLastRunContinuation | null;
 };
 
 export const CARD_RUN_PHASES = ["queued", "waiting_runner", "running"] as const;
@@ -403,4 +420,40 @@ export function cardRunActions(
     }
     const approve = isAwaitingApproval(card);
     return { rerun: !approve && canRunAgain(card), stop: false, approve };
+}
+
+export const CARD_CONTINUE_REFUSALS = [
+    "not_continuable",
+    "limit_reached",
+    "expired",
+] as const;
+export type CardContinueRefusal = (typeof CARD_CONTINUE_REFUSALS)[number];
+
+/** Why a card cannot continue its stage; `null` when it can. Shared by the API and the screen. */
+export function cardContinueRefusal(
+    card: Pick<
+        CardRunActionsInput,
+        "lane" | "stageKey" | "state" | "activeRunId" | "lastRun"
+    >,
+    now: Date
+): CardContinueRefusal | null {
+    const { lastRun } = card;
+    const continuation = lastRun?.continuation ?? null;
+    if (
+        !(card.lane === "stage" || card.lane === "drafts") ||
+        card.activeRunId !== null ||
+        card.state !== "failed" ||
+        lastRun?.endReason !== "turn_limit" ||
+        lastRun.stageKey !== card.stageKey ||
+        continuation === null
+    ) {
+        return "not_continuable";
+    }
+    if (continuation.continuations >= MAX_STAGE_CONTINUATIONS) {
+        return "limit_reached";
+    }
+    return now.getTime() >=
+        Date.parse(continuation.keptAt) + RUN_CONTINUE_WINDOW_MS
+        ? "expired"
+        : null;
 }

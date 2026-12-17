@@ -26,11 +26,18 @@ export type AgentPermissions =
     | { mode: "acceptEdits"; allow: string[]; deny?: string[] }
     | { mode: "skip"; deny?: string[] };
 
+/** What a continuation tells the session it resumes; the rest of the stage is already in the conversation. */
+export const CONTINUE_PROMPT =
+    "Você parou no limite de turnos desta etapa. Continue de onde parou, sem refazer a exploração: termine o que falta, faça commit e push na branch do card e encerre com complete_stage.";
+
 /**
  * Only the expected fields: the spec and the answers reach the agent through `get_card`.
  * `--cycle` tells the agent nobody answers before the cycle ends, so it decides on its own.
  */
 export function buildPrompt(job: RunnerJob): string {
+    if (job.resume) {
+        return CONTINUE_PROMPT;
+    }
     const prompt = {
         discovery: `${job.command} --board ${job.cardId}`,
         audit: `${job.command} --sync --board ${job.cardId}`,
@@ -146,6 +153,7 @@ export function buildAgentArgs(
     const args = [
         "-p",
         buildPrompt(job),
+        ...(job.resume ? ["--resume", job.resume.sessionId] : []),
         "--model",
         job.model,
         "--effort",

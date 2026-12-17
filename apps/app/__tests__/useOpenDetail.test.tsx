@@ -4,6 +4,12 @@ import { DetailOverlayContext } from "@/app/[locale]/(authenticated)/(common)/(p
 import { useOpenDetail } from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/useOpenDetail";
 import { storeDetailOpenMode } from "@/shared/lib/detailOpenPreference";
 
+const { isMobileMock } = vi.hoisted(() => ({ isMobileMock: vi.fn() }));
+
+vi.mock("@repo/design-system/hooks/useMediaQuery", () => ({
+    useIsMobile: () => isMobileMock(),
+}));
+
 const open = vi.fn();
 const target = { kind: "card", slug: "alpha" } as const;
 
@@ -19,7 +25,12 @@ function Probe() {
 const renderProbe = () =>
     render(
         <DetailOverlayContext.Provider
-            value={{ overlay: null, open, close: vi.fn() }}
+            value={{
+                overlay: null,
+                open,
+                close: vi.fn(),
+                openOverPage: vi.fn(),
+            }}
         >
             <Probe />
         </DetailOverlayContext.Provider>
@@ -29,6 +40,7 @@ describe("useOpenDetail", () => {
     beforeEach(() => {
         window.localStorage.clear();
         open.mockClear();
+        isMobileMock.mockReturnValue(false);
     });
     afterEach(cleanup);
 
@@ -53,6 +65,15 @@ describe("useOpenDetail", () => {
         const notPrevented = fireEvent.click(screen.getByText("link"), {
             ctrlKey: true,
         });
+        expect(notPrevented).toBe(true);
+        expect(open).not.toHaveBeenCalled();
+    });
+
+    it("lets the link navigate on a phone even with the modal saved", () => {
+        storeDetailOpenMode("modal");
+        isMobileMock.mockReturnValue(true);
+        renderProbe();
+        const notPrevented = fireEvent.click(screen.getByText("link"));
         expect(notPrevented).toBe(true);
         expect(open).not.toHaveBeenCalled();
     });

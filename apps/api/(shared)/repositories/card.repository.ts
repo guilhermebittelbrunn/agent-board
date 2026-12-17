@@ -8,6 +8,7 @@ import {
     cardReopenRefusal,
     type ReopenPlacement,
 } from "@repo/kanban-contract";
+import type { BoardWaitingDTO } from "@repo/sdk/src/types";
 import { normalizeFirestoreInstant } from "@repo/shared/utils";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import type { QuerySnapshot } from "firebase-admin/firestore";
@@ -136,9 +137,35 @@ function pullRequestPatchFields(
     };
 }
 
+export type BoardWaitingCounts = Omit<BoardWaitingDTO, "boardId">;
+
 class CardRepository extends BaseRepository<CardRecord> {
     constructor() {
         super(db, CARD_TABLE, cardMapper);
+    }
+
+    /** Equalities only, so the single-field indexes serve every count without a composite index. */
+    async countWaiting(
+        boardId: string,
+        pullRequestStageKey: string | null
+    ): Promise<BoardWaitingCounts> {
+        const live = this.db
+            .collection(this.table)
+            .where("boardId", "==", boardId)
+            .where("deletedAt", "==", null);
+        const [waitingInput, failed, awaitingPullRequest] = await Promise.all([
+            this.countQuery(live.where("state", "==", "waiting_input")),
+            this.countQuery(live.where("state", "==", "failed")),
+            pullRequestStageKey === null
+                ? 0
+                : this.countQuery(
+                      live
+                          .where("lane", "==", "stage")
+                          .where("stageKey", "==", pullRequestStageKey)
+                          .where("state", "==", "idle")
+                  ),
+        ]);
+        return { waitingInput, failed, awaitingPullRequest };
     }
 
     /** A board holds tens of specs, and the board screen needs all of them at once. */
@@ -267,6 +294,39 @@ class CardRepository extends BaseRepository<CardRecord> {
         return snapshot.docs.map((docSnap) =>
             this.toDTO(docSnap.id, docSnap.data() as Record<string, unknown>)
         );
+    }
+
+    /** Cards in `lane` that left the flow at or before `cutoff`; reuses the composite index on `boardId`, `lane` and `movedAt` descending. Deleted ones are for the caller to drop. */
+    async listLeftFlowBefore(
+        boardId: string,
+        lane: "done" | "discarded",
+        cutoff: Date
+    ): Promise<CardRecord[]> {
+        const snapshot = await this.db
+            .collection(this.table)
+            .where("boardId", "==", boardId)
+            .where("lane", "==", lane)
+            .where("movedAt", "<=", cutoff)
+            .orderBy("movedAt", "desc")
+            .get();
+        return snapshot.docs.map((docSnap) =>
+            this.toDTO(docSnap.id, docSnap.data() as Record<string, unknown>)
+        );
+    }
+
+    /** Drops the cover only while it still points at `eventId`; a newer picture keeps its place. */
+    async clearCover(id: string, eventId: string, now: Date): Promise<void> {
+        const ref = this.db.collection(this.table).doc(id);
+        await this.db.runTransaction(async (transaction) => {
+            const data = (await transaction.get(ref)).data();
+            if (data?.coverImage?.eventId !== eventId) {
+                return;
+            }
+            transaction.update(ref, { coverImage: null, updatedAt: now });
+            bumpBoardInTransaction(transaction, this.db, boardIdOf(data), {
+                now,
+            });
+        });
     }
 
     async findBySlug(

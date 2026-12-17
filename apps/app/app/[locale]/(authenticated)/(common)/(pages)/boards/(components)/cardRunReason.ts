@@ -1,7 +1,9 @@
 import {
     type BoardConfig,
     type CardLastRun,
+    cardContinueRefusal,
     isAwaitingApproval,
+    RUN_CONTINUE_WINDOW_MS,
     runSummaryHeadline,
 } from "@repo/kanban-contract";
 import type { CardDTO } from "@repo/sdk/src/types";
@@ -37,7 +39,7 @@ export function cardRunReason(
     if (card.state !== "failed") {
         return null;
     }
-    return failureReason(lastRun, config, boardsDictionary);
+    return failureReason(card, lastRun, config, boardsDictionary);
 }
 
 function columnOf(
@@ -51,7 +53,35 @@ function columnOf(
     );
 }
 
+const MS_PER_HOUR = 3_600_000;
+
+/** What "Continuar" means for this card; `null` when the card has no kept session to continue. */
+function continueReason(
+    card: CardDTO,
+    lastRun: CardLastRun,
+    boardsDictionary: BoardsDictionary
+): string | null {
+    const reasonCopy = boardsDictionary.board.card.runReason;
+    const refusal = cardContinueRefusal(card, new Date());
+    if (refusal === "limit_reached") {
+        return reasonCopy.continueLimit;
+    }
+    if (refusal === "expired") {
+        return fillMessage(reasonCopy.continueExpired, {
+            hours: RUN_CONTINUE_WINDOW_MS / MS_PER_HOUR,
+        });
+    }
+    if (refusal !== null || !lastRun.continuation) {
+        return null;
+    }
+    return fillMessage(reasonCopy.continueOn, {
+        runner: lastRun.continuation.runnerName,
+        login: lastRun.continuation.ownerLogin,
+    });
+}
+
 function failureReason(
+    card: CardDTO,
     lastRun: CardLastRun,
     config: Pick<BoardConfig, "limits" | "stages">,
     boardsDictionary: BoardsDictionary
@@ -63,9 +93,11 @@ function failureReason(
         });
     }
     if (lastRun.endReason === "turn_limit") {
-        return fillMessage(reasonCopy.turnLimit, {
+        const base = fillMessage(reasonCopy.turnLimit, {
             turns: config.limits.maxTurnsPerStage,
         });
+        const extra = continueReason(card, lastRun, boardsDictionary);
+        return extra === null ? base : `${base} ${extra}`;
     }
     if (lastRun.endReason === "dispatch_failed") {
         return reasonCopy.dispatchFailed;

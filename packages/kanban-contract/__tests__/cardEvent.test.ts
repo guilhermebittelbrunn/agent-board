@@ -193,6 +193,7 @@ describe("cardActionFromTrigger", () => {
         expect(cardActionFromTrigger("drag")).toBe("trigger");
         expect(cardActionFromTrigger("rerun")).toBe("rerun");
         expect(cardActionFromTrigger("approve")).toBe("approve_stage");
+        expect(cardActionFromTrigger("continue")).toBe("continue_stage");
     });
 
     it.each(["cycle", "retry", "answer", "pr_comment"] as const)(

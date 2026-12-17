@@ -75,6 +75,8 @@ export type RunnerHeartbeatWrite = {
 export type RunnerFinishWrite = {
     turns: number;
     sandboxed: boolean | null;
+    sessionId: string | null;
+    worktreeKept: boolean;
     session?: RunnerSessionBatch;
 };
 
@@ -535,6 +537,47 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
         );
     }
 
+    /**
+     * A card-run that hit the turn limit with its worktree kept can continue: the card learns
+     * so, unless another run already took its place. Returns the worktree to record on the run.
+     */
+    private async keepWorktreeForContinuation(
+        transaction: Transaction,
+        input: {
+            run: RunRecord;
+            runnerName: string;
+            write: RunnerFinishWrite;
+            now: Date;
+        }
+    ): Promise<string | null> {
+        const { run, write, now } = input;
+        const keeps =
+            write.worktreeKept &&
+            write.sessionId !== null &&
+            run.kind === "card" &&
+            run.endReason === "turn_limit";
+        if (!(keeps && isUsableDocumentId(run.cardId))) {
+            return null;
+        }
+        const cardRef = this.db.collection(CARD_TABLE).doc(run.cardId);
+        const lastRun = liveRow(await transaction.get(cardRef))?.lastRun as
+            | { id?: unknown }
+            | undefined;
+        if (lastRun?.id === run.id) {
+            transaction.update(cardRef, {
+                "lastRun.continuation": {
+                    runnerName: run.runnerName ?? input.runnerName,
+                    ownerLogin: run.triggeredBy.login,
+                    keptAt: now.toISOString(),
+                    continuations: run.continuation?.number ?? 0,
+                },
+                updatedAt: now,
+            });
+            bumpBoardInTransaction(transaction, this.db, run.boardId, { now });
+        }
+        return run.continuation?.worktreeId ?? run.id;
+    }
+
     /** The card the run belongs to, while that run is still its active one; read before any write. */
     private async cardOfRun(
         transaction: Transaction,
@@ -642,7 +685,7 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
      * wins; a repeated one reports `recorded: false` and writes nothing.
      */
     async finishRun(
-        runner: Pick<RunnerRecord, "id">,
+        runner: Pick<RunnerRecord, "id" | "name">,
         runId: string,
         write: RunnerFinishWrite,
         now: Date
@@ -664,9 +707,15 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
                 }
                 const sessionRef = runSessionRef(this.db, runId);
                 const stored = await transaction.get(sessionRef);
+                const worktreeId = await this.keepWorktreeForContinuation(
+                    transaction,
+                    { run, runnerName: runner.name, write, now }
+                );
                 transaction.update(ref, {
                     turns: write.turns,
                     sandboxed: write.sandboxed,
+                    sessionId: write.sessionId,
+                    worktreeId,
                     runnerFinishedAt: now,
                     updatedAt: now,
                 });
@@ -692,6 +741,7 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
                         ...run,
                         turns: write.turns,
                         sandboxed: write.sandboxed,
+                        sessionId: write.sessionId,
                         runnerFinishedAt: now.toISOString(),
                     },
                     recorded: true,

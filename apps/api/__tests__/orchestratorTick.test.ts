@@ -250,6 +250,40 @@ describe("tick with local and fake runs", () => {
         ]);
     });
 
+    it("keeps a late continuation waiting while its own runner is online and full", async () => {
+        const continued = () =>
+            runFixture({
+                id: "continued",
+                startedAt: isoBefore(TEN_MINUTES_MS),
+                continuation: {
+                    fromRunId: "prev",
+                    runnerId: "runnerA",
+                    sessionId: "sess-1",
+                    worktreeId: "prev",
+                    number: 1,
+                },
+            });
+
+        store.runs = [continued()];
+        waitingOwnersMock.mockResolvedValue(new Set(["u1:card"]));
+        await tick(board, NOW);
+        expect(store.closed).toEqual([
+            { id: "continued", endReason: "no_runner" },
+        ]);
+
+        store.closed = [];
+        store.runs = [continued()];
+        waitingOwnersMock.mockResolvedValue(new Set(["runner:runnerA"]));
+        await tick(board, NOW);
+        expect(store.closed).toEqual([]);
+
+        waitingOwnersMock.mockResolvedValue(new Set());
+        await tick(board, NOW);
+        expect(store.closed).toEqual([
+            { id: "continued", endReason: "no_runner" },
+        ]);
+    });
+
     it("ends with runner_lost only the claimed run whose runner went silent", async () => {
         const claimed = {
             startedAt: isoBefore(TEN_MINUTES_MS),

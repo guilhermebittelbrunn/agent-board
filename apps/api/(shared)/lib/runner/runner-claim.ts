@@ -75,7 +75,7 @@ export function deferForUsageHold(
  */
 export function pickClaimable(
     runs: RunRecord[],
-    runner: Pick<RunnerRecord, "userId" | "kinds">,
+    runner: Pick<RunnerRecord, "id" | "userId" | "kinds">,
     now: Date
 ): RunRecord | null {
     const claimable = runs.filter(
@@ -85,6 +85,8 @@ export function pickClaimable(
             run.executor === "local" &&
             run.runnerId === null &&
             run.triggeredBy.userId === runner.userId &&
+            (run.continuation === null ||
+                run.continuation.runnerId === runner.id) &&
             runner.kinds.includes(run.kind) &&
             waitsUntil(run) <= now.getTime() &&
             run.deadlineAt !== null &&

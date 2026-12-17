@@ -12,6 +12,7 @@ const {
     settleMock,
     commentMock,
     checksMock,
+    notifyBaseMock,
 } = vi.hoisted(() => ({
     cardStore: { current: null as FakeCardRepository | null },
     findBoardMock: vi.fn(),
@@ -19,6 +20,7 @@ const {
     settleMock: vi.fn(),
     commentMock: vi.fn(),
     checksMock: vi.fn(),
+    notifyBaseMock: vi.fn(),
 }));
 
 // Not `importActual`: the real module reads `@/env`, which validates every variable.
@@ -27,6 +29,7 @@ vi.mock("@/(shared)/lib/board-notifications", () => ({
     notifyDiscoveryFinished: vi.fn(),
     notifyCycleFinished: vi.fn(),
     notifyPullRequest: vi.fn(),
+    notifyBaseChecksFailed: (...args: unknown[]) => notifyBaseMock(...args),
 }));
 
 vi.mock("@/(shared)/lib/github/github-client", () => ({
@@ -77,7 +80,10 @@ const BOARD_ID = "agent-board-demo--sample-app";
 const NOW = new Date("2026-11-27T10:00:00.000Z");
 const AT = NOW.toISOString();
 const PR_NUMBER = 12;
+const RELEASE_PR_NUMBER = 99;
 const OTHER_PR_NUMBER = 13;
+const HOUR_MS = 3_600_000;
+const OVER_A_DAY = 25;
 const repository = { full_name: "agent-board-demo/sample-app" };
 const installation = { id: 1 };
 
@@ -120,10 +126,13 @@ const commentPayload = (withPullRequest = true) => ({
 
 const checkSuitePayload = (
     conclusion: string | null,
-    numbers = [PR_NUMBER]
+    numbers = [PR_NUMBER],
+    headBranch?: string
 ) => ({
     action: "completed",
     check_suite: {
+        id: 9,
+        head_branch: headBranch,
         head_sha: "sha-1",
         conclusion,
         app: { slug: "github-actions", name: "GitHub Actions" },
@@ -177,7 +186,13 @@ describe("parsePullRequestWebhook", () => {
             repositoryFullName: "agent-board-demo/sample-app",
             installationId: 1,
             numbers: [PR_NUMBER],
-            event: { kind: "closed", merged: true, byLogin: "merger", at: AT },
+            event: {
+                kind: "closed",
+                merged: true,
+                byLogin: "merger",
+                mergeCommitSha: null,
+                at: AT,
+            },
         });
     });
 
@@ -262,6 +277,44 @@ describe("parsePullRequestWebhook", () => {
             parse("check_suite", checkSuitePayload("success", []))
         ).toBeNull();
         expect(parse("check_suite", checkSuitePayload(null))).toBeNull();
+    });
+
+    it("reads a suite without a pull request as a base suite, when it names a branch", () => {
+        expect(
+            parse("check_suite", checkSuitePayload("failure", [], "main"))
+        ).toEqual({
+            kind: "base",
+            repositoryFullName: "agent-board-demo/sample-app",
+            installationId: 1,
+            suite: {
+                id: 9,
+                app: "github-actions",
+                name: "GitHub Actions",
+                conclusion: "failure",
+                headSha: "sha-1",
+                headBranch: "main",
+            },
+        });
+        expect(
+            parse("check_suite", checkSuitePayload("failure", []))
+        ).toBeNull();
+    });
+
+    it("reads the merge commit of a closed pull request", () => {
+        expect(
+            parse(
+                "pull_request",
+                pullRequestPayload("closed", {
+                    merged: true,
+                    merge_commit_sha: "merge-1",
+                })
+            )
+        ).toMatchObject({
+            event: { kind: "closed", mergeCommitSha: "merge-1" },
+        });
+        expect(
+            parse("pull_request", pullRequestPayload("closed"))
+        ).toMatchObject({ event: { kind: "closed", mergeCommitSha: null } });
     });
 
     it("reads a commit status by its head, with no pull request number", () => {
@@ -410,6 +463,7 @@ describe("handlePullRequestWebhook", () => {
             settleMock,
             commentMock,
             checksMock,
+            notifyBaseMock,
         ]) {
             mock.mockReset();
         }
@@ -523,6 +577,157 @@ describe("handlePullRequestWebhook", () => {
             expect.objectContaining({ id }),
             NOW
         );
+    });
+
+    it("keeps the merge commit of a merge and completes one a merge by the board left out", async () => {
+        const id = seedWithPullRequest();
+
+        await handle(
+            "pull_request",
+            pullRequestPayload("closed", {
+                merged: true,
+                merged_by: { login: "merger" },
+                merge_commit_sha: "merge-1",
+            })
+        );
+
+        expect(
+            (await cards.repository.findById(id))?.pullRequest
+        ).toMatchObject({ state: "merged", mergeCommitSha: "merge-1" });
+    });
+
+    describe("a check suite on the base branch", () => {
+        const MERGED_AT = new Date(NOW.getTime() - HOUR_MS).toISOString();
+        const baseBoard = { ...board, config: { baseBranch: "main" } };
+        const suite = (conclusion = "failure", branch = "main") =>
+            checkSuitePayload(conclusion, [], branch);
+
+        const seedMerged = (extra: Record<string, unknown> = {}) => {
+            const id = seedWithPullRequest();
+            const document = cards.documents.get(id) as Record<string, unknown>;
+            cards.documents.set(id, {
+                ...document,
+                lane: "done",
+                pullRequest: {
+                    ...(document.pullRequest as Record<string, unknown>),
+                    state: "merged",
+                    closedAt: new Date(MERGED_AT),
+                    mergeCommitSha: "sha-1",
+                    ...extra,
+                },
+            });
+            return id;
+        };
+
+        beforeEach(() => {
+            findBoardMock.mockResolvedValue(baseBoard);
+        });
+
+        it("records the failure once, writes the timeline and notifies", async () => {
+            const id = seedMerged();
+
+            expect(await handle("check_suite", suite())).toEqual({
+                ok: true,
+                handled: true,
+            });
+            expect(await handle("check_suite", suite("timed_out"))).toEqual({
+                ok: true,
+                handled: false,
+            });
+
+            const card = await cards.repository.findById(id);
+            expect(card?.pullRequest?.baseCheckFailure).toEqual({
+                app: "github-actions",
+                name: "GitHub Actions",
+                conclusion: "failure",
+                url: "https://github.com/agent-board-demo/sample-app/commit/sha-1/checks?check_suite_id=9",
+                at: AT,
+            });
+            expect(appendMock).toHaveBeenCalledTimes(1);
+            expect(appendMock.mock.calls[0][1].markdown).toBe(
+                "O CI de main falhou depois do merge da PR #12: [GitHub Actions](https://github.com/agent-board-demo/sample-app/commit/sha-1/checks?check_suite_id=9)."
+            );
+            expect(notifyBaseMock).toHaveBeenCalledTimes(1);
+            expect(notifyBaseMock).toHaveBeenCalledWith(
+                baseBoard,
+                expect.objectContaining({ id })
+            );
+        });
+
+        it.each(["success", "neutral", "skipped", "cancelled"])(
+            "leaves the card alone on a %s suite",
+            async (conclusion) => {
+                const id = seedMerged();
+
+                expect(await handle("check_suite", suite(conclusion))).toEqual({
+                    ok: true,
+                    handled: false,
+                });
+
+                expect(
+                    (await cards.repository.findById(id))?.pullRequest
+                        ?.baseCheckFailure
+                ).toBeNull();
+                expect(appendMock).not.toHaveBeenCalled();
+                expect(notifyBaseMock).not.toHaveBeenCalled();
+            }
+        );
+
+        it("ignores a suite of another branch without reading the cards", async () => {
+            seedMerged();
+            const listSpy = vi.spyOn(cards.repository, "listByBoard");
+
+            expect(
+                await handle("check_suite", suite("failure", "feat/other"))
+            ).toEqual({ ok: true, handled: false });
+
+            expect(listSpy).not.toHaveBeenCalled();
+        });
+
+        it("does not reach the merged card when an open pull request lists the suite", async () => {
+            const id = seedMerged();
+
+            expect(
+                await handle(
+                    "check_suite",
+                    checkSuitePayload("failure", [RELEASE_PR_NUMBER], "main")
+                )
+            ).toEqual({ ok: true, handled: false });
+
+            expect(
+                (await cards.repository.findById(id))?.pullRequest
+                    ?.baseCheckFailure
+            ).toBeNull();
+            expect(appendMock).not.toHaveBeenCalled();
+            expect(notifyBaseMock).not.toHaveBeenCalled();
+        });
+
+        it("ignores a suite that names no branch", async () => {
+            seedMerged();
+
+            expect(
+                await handle("check_suite", checkSuitePayload("failure", []))
+            ).toEqual({ ok: true, handled: false });
+
+            expect(notifyBaseMock).not.toHaveBeenCalled();
+        });
+
+        it("ignores a suite on another commit and a merge older than a day", async () => {
+            seedMerged({ mergeCommitSha: "other" });
+            expect(await handle("check_suite", suite())).toEqual({
+                ok: true,
+                handled: false,
+            });
+
+            const old = new Date(NOW.getTime() - HOUR_MS * OVER_A_DAY);
+            cards.documents.clear();
+            seedMerged({ closedAt: old });
+            expect(await handle("check_suite", suite())).toEqual({
+                ok: true,
+                handled: false,
+            });
+            expect(notifyBaseMock).not.toHaveBeenCalled();
+        });
     });
 
     describe("a commit status", () => {

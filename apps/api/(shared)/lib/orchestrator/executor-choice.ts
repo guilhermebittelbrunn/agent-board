@@ -247,7 +247,10 @@ export async function executorsForRuns(
     );
 }
 
-/** `userId:kind` of the late runs whose owner has runners online that are all full. */
+/**
+ * `userId:kind` of the late runs whose owner has runners online that are all full, and
+ * `runner:<id>` of each available runner, which a continuation waits for.
+ */
 export async function ownersWaitingForSlot(
     late: Pick<RunRecord, "kind" | "triggeredBy">[],
     now: Date
@@ -255,6 +258,11 @@ export async function ownersWaitingForSlot(
     const busy = new Set<string>();
     for (const userId of new Set(late.map((run) => run.triggeredBy.userId))) {
         const runners = await runnerRepository.listByUser(userId);
+        for (const runner of runners) {
+            if (isRunnerAvailable(runner, now)) {
+                busy.add(`runner:${runner.id}`);
+            }
+        }
         const kinds = new Set(
             late
                 .filter((run) => run.triggeredBy.userId === userId)

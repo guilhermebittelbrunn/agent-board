@@ -35,6 +35,7 @@ const {
 
 const NOW = new Date("2026-11-27T05:00:00.000Z");
 const onlineRunner = {
+    id: "runnerA",
     lastSeenAt: NOW.toISOString(),
     deletedAt: null,
     kinds: ["card", "discovery"],
@@ -378,7 +379,9 @@ describe("ownersWaitingForSlot", () => {
             NOW
         );
 
-        expect([...busy]).toEqual(["u1:card"]);
+        expect([...busy].sort()).toEqual(
+            [`runner:${full.id}`, "u1:card"].sort()
+        );
         expect(listByUserMock).toHaveBeenCalledTimes(2);
     });
 

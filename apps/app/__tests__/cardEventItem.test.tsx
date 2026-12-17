@@ -10,6 +10,7 @@ vi.mock(
     })
 );
 
+const { expiredImageAt } = await import("./cardEventFixtures");
 const { CardEventItem } = await import(
     "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/CardEventItem"
 );
@@ -124,5 +125,18 @@ describe("CardEventItem", () => {
         draw(commentEvent("run-1", false));
 
         expect(screen.queryByLabelText(EDIT_MENU)).toBeNull();
+    });
+});
+
+describe("CardEventItem with a picture", () => {
+    it("shows an expired picture as a chip with no link", () => {
+        const { container } = draw(expiredImageAt("i1", 0, "Lista"));
+
+        expect(container.querySelector("a")).toBeNull();
+        expect(
+            screen.getByText(
+                boardsDictionary.cardDetail.artifacts.images.expired
+            )
+        ).toBeTruthy();
     });
 });

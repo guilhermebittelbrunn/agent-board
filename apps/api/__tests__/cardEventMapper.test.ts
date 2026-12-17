@@ -387,6 +387,38 @@ describe("cardEventMapper discard events", () => {
         ).not.toHaveProperty("summary");
     });
 
+    it("reads when a picture expired as an ISO instant, and a missing mark as null", () => {
+        const expiredAt = new Date("2026-12-17T04:00:12.000Z");
+        const artifactOf = (artifact: Record<string, unknown>) => {
+            const event = cardEventMapper.toDTO({
+                ...row({
+                    ...base,
+                    type: "update",
+                    author: { kind: "agent", name: "desenvolvedor" },
+                    markdown: "x",
+                }),
+                type: "artifact",
+                artifact,
+            });
+            return event.type === "artifact" ? event.artifact : null;
+        };
+
+        expect(
+            artifactOf({ kind: "image", contentType: "image/png", expiredAt })
+        ).toMatchObject({ expiredAt: expiredAt.toISOString() });
+        expect(
+            artifactOf({ kind: "image", contentType: "image/png" })
+        ).toMatchObject({ expiredAt: null });
+        expect(
+            artifactOf({
+                kind: "file",
+                path: "a.md",
+                commitSha: "c",
+                expiredAt,
+            })
+        ).not.toHaveProperty("expiredAt");
+    });
+
     it("round trips a reopened event and defaults an unknown target to tasks", () => {
         expect(
             cardEventMapper.toDTO(

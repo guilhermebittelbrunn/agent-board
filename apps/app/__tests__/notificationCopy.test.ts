@@ -24,6 +24,7 @@ const FULL_PARAMS = {
     attempt: 2,
     maxAttempts: 3,
     prNumber: 42,
+    checkName: "GitHub Actions",
     discoveryId: "d1",
     proposals: 5,
     cycleId: "c1",
@@ -107,6 +108,23 @@ describe("describeNotification", () => {
                 params: {},
             })
         ).toEqual(notificationsCopy.fallback);
+    });
+});
+
+describe("base_checks_failed", () => {
+    it("nomeia a PR, o card e o check sem atribuir o CI ao card", () => {
+        const { title, body } = describeNotification(notificationsCopy, {
+            type: "base_checks_failed",
+            params: FULL_PARAMS,
+        });
+
+        expect(title).toBe(notificationsCopy.types.base_checks_failed.title);
+        expect(body).toContain("PR #42");
+        expect(body).toContain("Login pelo GitHub");
+        expect(body).toContain("GitHub Actions");
+        expect(body).toContain("agent-board");
+        expect(body).not.toContain("falhou na base");
+        expect(notificationLevel("base_checks_failed")).toBe("error");
     });
 });
 

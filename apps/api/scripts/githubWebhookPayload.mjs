@@ -63,6 +63,7 @@ export function buildWebhook(kind, { fullName, pullRequest, login, app }) {
         body: {
             action: "completed",
             check_suite: {
+                id: 1,
                 head_sha: pr.head.sha,
                 conclusion,
                 app: { slug: app, name: app },

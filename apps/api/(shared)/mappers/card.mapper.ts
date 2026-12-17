@@ -1,6 +1,7 @@
 import {
     type ArtifactImageType,
     type AttachmentType,
+    type BaseCheckFailure,
     CARD_BLOCKER_REASONS,
     CARD_LANES,
     CARD_RUN_PHASES,
@@ -10,6 +11,7 @@ import {
     type CardDiscard,
     type CardLane,
     type CardLastRun,
+    type CardLastRunContinuation,
     type CardOrigin,
     type CardPendingAsk,
     type CardPullRequest,
@@ -369,7 +371,27 @@ function toLastRun(value: unknown): CardLastRun | null {
         stoppedByLogin: textOrNull(run.stoppedByLogin),
         finishedAt: instantOrNull(run.finishedAt),
         summary: textOrNull(run.summary),
+        continuation: toLastRunContinuation(run.continuation),
     };
+}
+
+function toLastRunContinuation(value: unknown): CardLastRunContinuation | null {
+    const continuation = asRecord(value);
+    const runnerName = textOrNull(continuation.runnerName);
+    const ownerLogin = textOrNull(continuation.ownerLogin);
+    const keptAt = instantOrNull(continuation.keptAt);
+    const { continuations } = continuation;
+    if (
+        runnerName === null ||
+        ownerLogin === null ||
+        keptAt === null ||
+        typeof continuations !== "number" ||
+        !Number.isInteger(continuations) ||
+        continuations < 0
+    ) {
+        return null;
+    }
+    return { runnerName, ownerLogin, keptAt, continuations };
 }
 
 /** Only the active run's own entry counts: one left behind by an earlier run reads as none. */
@@ -518,6 +540,21 @@ function toChecksFields(
     };
 }
 
+function toBaseCheckFailure(value: unknown): BaseCheckFailure | null {
+    const failure = asRecord(value);
+    const url = textOrNull(failure.url);
+    if (url === null) {
+        return null;
+    }
+    return {
+        app: String(failure.app ?? ""),
+        name: String(failure.name ?? ""),
+        conclusion: String(failure.conclusion ?? ""),
+        url,
+        at: normalizeFirestoreInstant(failure.at),
+    };
+}
+
 function toPullRequest(value: unknown): CardPullRequest | null {
     const pr = asRecord(value);
     if (typeof pr.number !== "number" || !Number.isInteger(pr.number)) {
@@ -565,6 +602,8 @@ function toPullRequest(value: unknown): CardPullRequest | null {
         conflictAttemptSha: textOrNull(pr.conflictAttemptSha),
         conflictRunsAt: instantList(pr.conflictRunsAt),
         ...toChecksFields(pr),
+        mergeCommitSha: textOrNull(pr.mergeCommitSha),
+        baseCheckFailure: toBaseCheckFailure(pr.baseCheckFailure),
     };
 }
 
@@ -602,6 +641,13 @@ export function pullRequestDocument(
         checksAttempts: pullRequest.checksAttempts ?? 0,
         checksRunsAt: (pullRequest.checksRunsAt ?? []).map(toDate),
         checksEscalatedSha: pullRequest.checksEscalatedSha ?? null,
+        mergeCommitSha: pullRequest.mergeCommitSha ?? null,
+        baseCheckFailure: pullRequest.baseCheckFailure
+            ? {
+                  ...pullRequest.baseCheckFailure,
+                  at: toDate(pullRequest.baseCheckFailure.at),
+              }
+            : null,
     };
 }
 
@@ -616,6 +662,13 @@ function toCoverImage(value: unknown): CardCoverImageRecord | null {
         contentType: cover.contentType,
         label: textOrNull(cover.label),
     };
+}
+
+export function coverAfterUpload(
+    stored: unknown,
+    uploaded: CardCoverImageRecord
+): CardCoverImageRecord | null {
+    return toCoverImage(stored) === null ? uploaded : null;
 }
 
 function toArtifactUploads(value: unknown): CardArtifactUploads | null {

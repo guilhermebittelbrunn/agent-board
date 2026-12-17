@@ -284,6 +284,7 @@ function toArtifact(value: unknown): CardArtifactDTO {
                 : "image/png",
             label: textOrNull(artifact.label),
             previewUrl: null,
+            expiredAt: instantOrNull(artifact.expiredAt),
         };
     }
     return {

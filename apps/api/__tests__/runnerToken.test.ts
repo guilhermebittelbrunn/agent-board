@@ -85,6 +85,25 @@ describe("finishMarkdown", () => {
         expect(markdown).toContain("Sessão local: `0b6f1c2e`");
     });
 
+    it("says the worktree stayed only when the runner kept it", () => {
+        const input = {
+            turns: 84,
+            durationMs: 720_000,
+            exit: "turn_limit" as const,
+        };
+        const runner = { id: "c704GbOe9oeb", name: "macbook" };
+
+        expect(
+            finishMarkdown({ command: "/develop" }, runner, {
+                ...input,
+                worktreeKept: true,
+            })
+        ).toContain("O worktree ficou nesta máquina para a etapa continuar.");
+        expect(
+            finishMarkdown({ command: "/develop" }, runner, input)
+        ).not.toContain("worktree");
+    });
+
     it("adds no exit line when the agent exited on its own", () => {
         const markdown = finishMarkdown(
             { command: "/develop" },

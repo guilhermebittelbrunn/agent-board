@@ -86,7 +86,7 @@ export type CardPullRequestDTO = Omit<
     previews: PullRequestPreview[];
 };
 
-/** The most recent picture a stage uploaded to the card; `url` is a short-lived link. */
+/** The first picture a stage uploaded to the card (cards covered before that rule keep the newest); `url` is a short-lived link. */
 export type CardCoverImageDTO = {
     eventId: string;
     label: string | null;

@@ -33,6 +33,7 @@ import { useDisplayTimeZone } from "@/shared/providers/DisplayTimeZoneProvider";
 import { BoardBreadcrumb } from "../../../(components)/BoardBreadcrumb";
 import { BoardSearchTrigger } from "../../../(components)/BoardSearchTrigger";
 import { fillMessage } from "../../../(components)/boardConfigIssueMessage";
+import { FlowDeliveries } from "../../../(components)/FlowDeliveries";
 import { FlowMetricsPeriodToggle } from "../../../(components)/FlowMetricsPeriodToggle";
 import { FlowMetricsSummary } from "../../../(components)/FlowMetricsSummary";
 import { FlowMetricsTables } from "../../../(components)/FlowMetricsTables";
@@ -59,13 +60,16 @@ function MetricsBody({
     const { dictionary, locale } = getDictionary();
     const boardsDictionary = dictionary.apps.app.pages.common.boards;
     const copy = boardsDictionary.metrics;
+    const range = {
+        from: formatDay(metrics.firstDay, locale),
+        to: formatDay(metrics.lastDay, locale),
+    };
 
     return (
         <div className="flex flex-col gap-6">
             <p className="text-muted-foreground text-sm">
                 {fillMessage(copy.range, {
-                    from: formatDay(metrics.firstDay, locale),
-                    to: formatDay(metrics.lastDay, locale),
+                    ...range,
                     time: formatTime(metrics.computedAt),
                 })}
             </p>
@@ -81,6 +85,12 @@ function MetricsBody({
                 pullRequestStageKey={
                     findPullRequestStage(board.config)?.key ?? null
                 }
+            />
+            <FlowDeliveries
+                boardId={board.id}
+                boardsDictionary={boardsDictionary}
+                metrics={metrics}
+                range={range}
             />
             {isFlowMetricsEmpty(metrics) ? (
                 <Empty className="border">

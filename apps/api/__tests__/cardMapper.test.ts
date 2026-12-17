@@ -699,6 +699,55 @@ describe("cardMapper pull request", () => {
         });
     });
 
+    it("round-trips the merge commit and the base check failure", () => {
+        const failure = {
+            app: "github-actions",
+            name: "GitHub Actions",
+            conclusion: "failure",
+            url: "https://github.com/acme/app/commit/m1/checks?check_suite_id=9",
+            at: AT,
+        };
+        const card = cardMapper.toDTO({
+            id: "b__x",
+            boardId: "b",
+            slug: "x",
+            pullRequest: {
+                ...stored,
+                mergeCommitSha: "m1",
+                baseCheckFailure: {
+                    ...failure,
+                    at: Timestamp.fromDate(new Date(AT)),
+                },
+            },
+        });
+
+        expect(card.pullRequest).toMatchObject({
+            mergeCommitSha: "m1",
+            baseCheckFailure: failure,
+        });
+        if (card.pullRequest === null) {
+            throw new Error("expected a pull request");
+        }
+        expect(pullRequestDocument(card.pullRequest)).toMatchObject({
+            mergeCommitSha: "m1",
+            baseCheckFailure: { ...failure, at: new Date(AT) },
+        });
+    });
+
+    it("reads a document from before the base checks as nothing recorded", () => {
+        const card = cardMapper.toDTO({
+            id: "b__x",
+            boardId: "b",
+            slug: "x",
+            pullRequest: stored,
+        });
+
+        expect(card.pullRequest).toMatchObject({
+            mergeCommitSha: null,
+            baseCheckFailure: null,
+        });
+    });
+
     it("keeps the checks run history out of the DTO", () => {
         const dto = toCardDTO(
             cardMapper.toDTO({

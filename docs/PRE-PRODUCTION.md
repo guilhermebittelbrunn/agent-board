@@ -377,6 +377,27 @@ normal. A rota só varre agendas ligadas e responde contagens, nunca dados de bo
 **Como verificar:** `curl -H "Authorization: Bearer $CRON_SECRET" https://<api>/cron/cycle-schedules` responde
 `{"data":{"boards":N,"fired":M}}`; sem o header, `401`.
 
+### Expiração dos prints (spec `run-data-retention`, 2026-12-16)
+
+**O que fazer:**
+
+1. Conferir que o `CRON_SECRET` do item "Relógio da agenda de ciclos" existe no projeto da API na Vercel. A rota
+   usa o mesmo segredo; sem ele, `GET /cron/artifact-retention` responde `503 CRON_NOT_CONFIGURED`.
+2. Conferir que o deploy da API leu o `vercel.json`: o cron novo é diário, em `/cron/artifact-retention`, às
+   04:00 UTC.
+3. Ter o Cloud Storage configurado (item 12). Sem bucket a rota responde `503 STORAGE_NOT_CONFIGURED` e não
+   marca nada.
+
+**Por quê:** os prints das etapas ficam no bucket para sempre. A rotina apaga os de cards que saíram do fluxo há
+mais que `retention.imageDays` (padrão 90 dias).
+
+**Aviso da primeira rodada:** não há backfill. Na primeira rodada em produção, todo card que saiu do fluxo há
+mais de 90 dias perde os prints, no máximo 50 cards por dia. Quem quiser manter mais tempo põe
+`retention.imageDays` no `board.yml` antes do deploy.
+
+**Como verificar:** `curl -H "Authorization: Bearer $CRON_SECRET" https://<api>/cron/artifact-retention`
+responde `{"data":{"boards":N,"cards":M,"images":K,"failed":0}}`; sem o header, `401`.
+
 ### Token do agente no connector MCP da nuvem (spec `agent-contract`, 2026-11-26)
 
 **O que fazer:** decidir, na spec `cloud-routines-runner`, como a sessão agendada na nuvem recebe o token da execução.
@@ -542,6 +563,27 @@ ativa de novo em cada dispositivo.
 
 **Como verificar:** com a API publicada, `GET /push-subscriptions` devolve `publicKey` com 87 caracteres, e a seção
 "Celular e aba fechada" aparece na conta.
+
+### Aceitar a recomendação pela notificação (spec `ask-reply-from-notification`, 2026-12-16)
+
+**O que fazer:**
+
+- [ ] Publicar a política de TTL de `pushReplyToken.expiresAt`: `firebase deploy --only firestore:indexes`. Sem ela os
+      documentos vencidos ficam na coleção; a rota continua recusando o token pelo `expiresAt`.
+- [ ] Confirmar que `NEXT_PUBLIC_API_URL` está definida no app em produção: o botão chama `/api/push-replies` no app, e
+      o app repassa à API por essa variável. Sem ela o botão responde `PUSH_REPLY_UNAVAILABLE` e o card abre.
+- [ ] Verificação em aparelho real: Android no Chrome e iPhone com o board na Tela de Início. Fazer um agente chamar
+      `ask` com uma pergunta e `recommended`, tocar "Aceitar recomendação" e conferir a notificação "Resposta enviada" e
+      a resposta no card com o seu login. Repetir no Firefox, que só deixa abrir janela logo depois do clique.
+
+**Por quê:** o botão de ação da notificação depende do navegador e do sistema: o Chrome no Android mostra até dois, e o
+macOS só mostra botões em alertas expandidos. Só um aparelho real prova o que cada um desenha.
+
+**O que acontece sem ela:** a notificação continua com o texto de hoje quando o navegador ignora botões, e o toque abre
+o card.
+
+**Como verificar:** depois do deploy, `POST /push-replies` com um token inventado devolve
+`401 PUSH_REPLY_TOKEN_INVALID`, e o Firestore passa a listar a política de TTL em `pushReplyToken`.
 
 **Reverter:** reverter os commits da feature. A coleção `pushSubscription` fica sem leitor; apagá-la é um script
 avulso.
