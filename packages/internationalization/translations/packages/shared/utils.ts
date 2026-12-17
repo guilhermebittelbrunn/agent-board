@@ -53,6 +53,8 @@ export const sharedUtilsTranslations = {
                 "O evento do GitHub chegou num formato inesperado.",
             GITHUB_REPOSITORY_NOT_ACCESSIBLE:
                 "O GitHub App do board não tem acesso a este repositório.",
+            REPO_SETUP_ROLE_TOO_LOW:
+                "Você precisa ser admin ou maintain no repositório.",
             GITHUB_RATE_LIMITED:
                 "O GitHub limitou as chamadas do board por alguns minutos. Tente de novo em instantes.",
             GITHUB_UNAVAILABLE:

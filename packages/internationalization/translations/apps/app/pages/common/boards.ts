@@ -76,6 +76,28 @@ export const commonBoardsPageTranslations = {
                 private: "Privado",
                 empty: "Nenhum repositório em que você é admin tem o GitHub App instalado.",
                 loadError: "Não foi possível listar os repositórios.",
+                tabs: {
+                    withApp: "Com o App ({count})",
+                    withAppNoCount: "Com o App",
+                    link: "Colar link",
+                },
+            },
+            link: {
+                label: "Link do repositório",
+                placeholder: "github.com/dono/repositorio ou dono/repositorio",
+                verify: "Verificar",
+                invalid:
+                    "Cole o link do repositório no GitHub ou escreva dono/repositorio.",
+                ready: "GitHub App instalado · acesso confirmado",
+                choose: "Escolher",
+                appMissing: {
+                    title: "O GitHub App ainda não está neste repositório",
+                    description:
+                        "Instale o App para o board ler o repositório. Ao terminar, o GitHub traz você de volta aqui. Se o repositório não existir ou for privado e você não tiver acesso, ele também aparece como sem o App.",
+                    install: "Instalar o App",
+                    installUnavailable:
+                        "Instale o GitHub App do board neste repositório pelo GitHub e verifique de novo.",
+                },
             },
             readConfig: {
                 title: "Ler o board.yml",
