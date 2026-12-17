@@ -145,6 +145,15 @@ export async function deleteObjectQuietly(path: string): Promise<void> {
     }
 }
 
+/** Unlike `deleteObjectQuietly`, a failure reaches the caller: a sweep must not record a picture as gone while it is still stored. */
+export async function deleteObjects(paths: string[]): Promise<void> {
+    await Promise.all(
+        paths.map((path) =>
+            bucket().file(path).delete({ ignoreNotFound: true })
+        )
+    );
+}
+
 export async function listObjectPaths(prefix: string): Promise<string[]> {
     const [files] = await bucket().getFiles({ prefix });
     return files.map((file) => file.name);

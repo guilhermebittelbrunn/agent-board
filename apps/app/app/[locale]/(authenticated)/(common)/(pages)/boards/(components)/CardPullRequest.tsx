@@ -28,6 +28,7 @@ import {
     isDiscarding,
     type PullRequestAction,
     type PullRequestMergeability,
+    previewSummary,
     pullRequestActionRefusal,
     pullRequestRequiresChecks,
 } from "@repo/kanban-contract";
@@ -91,6 +92,12 @@ const MERGEABILITY_TONE: Record<PullRequestMergeability, string> = {
     unknown: "text-muted-foreground",
 };
 
+const PREVIEW_DOT = {
+    pending: "bg-muted-foreground motion-safe:animate-pulse",
+    success: "bg-success",
+    failure: "bg-destructive",
+} as const;
+
 const SUBHEADING_CLASS =
     "flex flex-wrap items-baseline justify-between gap-x-2 font-medium text-muted-foreground text-xs";
 
@@ -145,6 +152,63 @@ function emptyChecksCopy(
         return copy.checks.none;
     }
     return pullRequest.checks.length === 0 ? copy.checks.empty : null;
+}
+
+function PullRequestPreviews({
+    pullRequest,
+    copy,
+}: {
+    pullRequest: CardPullRequestDTO;
+    copy: PullRequestCopy;
+}) {
+    const { previews } = pullRequest;
+    if (pullRequest.state !== "open" || previews.length === 0) {
+        return null;
+    }
+    return (
+        <section className="flex flex-col gap-1.5">
+            <h3 className={SUBHEADING_CLASS}>{copy.previews.title}</h3>
+            <ul className="flex flex-col gap-1 text-sm">
+                {previews.map((preview) => {
+                    const summary = previewSummary(preview.state);
+                    return (
+                        <li
+                            className="flex items-center gap-2"
+                            key={preview.environment}
+                        >
+                            <span
+                                aria-hidden
+                                className={cn(
+                                    "size-1.5 shrink-0 rounded-full",
+                                    PREVIEW_DOT[summary]
+                                )}
+                            />
+                            {preview.url === null ? (
+                                <span className="min-w-0 flex-1 truncate">
+                                    {preview.environment}
+                                </span>
+                            ) : (
+                                <a
+                                    className="min-w-0 flex-1 truncate underline-offset-2 hover:text-signal hover:underline"
+                                    href={preview.url}
+                                    rel="noopener noreferrer"
+                                    target="_blank"
+                                    title={fillMessage(copy.previews.open, {
+                                        environment: preview.environment,
+                                    })}
+                                >
+                                    {preview.environment}
+                                </a>
+                            )}
+                            <span className="shrink-0 text-muted-foreground text-xs">
+                                {copy.previews.state[summary]}
+                            </span>
+                        </li>
+                    );
+                })}
+            </ul>
+        </section>
+    );
 }
 
 function PullRequestDetails({
@@ -234,6 +298,7 @@ function PullRequestDetails({
                     </output>
                 )}
             </div>
+            <PullRequestPreviews copy={copy} pullRequest={pullRequest} />
             <section className="flex flex-col gap-1.5">
                 <h3 className={SUBHEADING_CLASS}>
                     {copy.checks.title}

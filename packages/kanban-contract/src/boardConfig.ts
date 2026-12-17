@@ -68,6 +68,20 @@ export const secretScanConfigSchema = z
     })
     .prefault({});
 
+export const DEFAULT_IMAGE_RETENTION_DAYS = 90;
+export const MAX_IMAGE_RETENTION_DAYS = 3650;
+
+export const retentionConfigSchema = z
+    .object({
+        imageDays: z
+            .number()
+            .int()
+            .min(0)
+            .max(MAX_IMAGE_RETENTION_DAYS)
+            .default(DEFAULT_IMAGE_RETENTION_DAYS),
+    })
+    .prefault({});
+
 export const modelAliasSchema = z.enum(["opus", "sonnet", "haiku"]);
 export const effortSchema = z.enum(["low", "medium", "high", "xhigh", "max"]);
 export const runnerKindSchema = z.enum(["local", "cloud", "github-actions"]);
@@ -250,6 +264,7 @@ export const boardConfigSchema = z
         discard: discardConfigSchema,
         flow: flowConfigSchema,
         secretScan: secretScanConfigSchema,
+        retention: retentionConfigSchema,
     })
     .superRefine((config, ctx) => {
         const stageKeys = config.stages.map((stage) => stage.key);
@@ -330,6 +345,13 @@ export function pullRequestRequiresChecks(
     config: Pick<BoardConfig, "stages">
 ): boolean {
     return findPullRequestStage(config)?.pullRequest?.requireChecks ?? true;
+}
+
+/** A stored config the schema no longer accepts may lack the block; the default stands in. */
+export function imageRetentionDays(
+    config: Pick<BoardConfig, "retention">
+): number {
+    return config.retention?.imageDays ?? DEFAULT_IMAGE_RETENTION_DAYS;
 }
 
 /** The stage that records a discard, `undefined` without `discard.via` or when the stage left the board. */
