@@ -53,6 +53,10 @@ export const sharedUtilsTranslations = {
                 "O evento do GitHub chegou num formato inesperado.",
             GITHUB_REPOSITORY_NOT_ACCESSIBLE:
                 "O GitHub App do board não tem acesso a este repositório.",
+            REPO_SETUP_PRESET_NOT_CONFIGURED:
+                "O preparo de repositórios não está configurado neste ambiente. Aplique o kit no repositório e continue pelo passo seguinte.",
+            REPO_SETUP_PRESET_UNAVAILABLE:
+                "Não foi possível ler o preset do pipeline agora. Tente de novo em instantes.",
             REPO_SETUP_ROLE_TOO_LOW:
                 "Você precisa ser admin ou maintain no repositório.",
             GITHUB_RATE_LIMITED:
