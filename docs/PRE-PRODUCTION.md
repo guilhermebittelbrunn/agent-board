@@ -564,6 +564,27 @@ ativa de novo em cada dispositivo.
 **Como verificar:** com a API publicada, `GET /push-subscriptions` devolve `publicKey` com 87 caracteres, e a seção
 "Celular e aba fechada" aparece na conta.
 
+### Aceitar a recomendação pela notificação (spec `ask-reply-from-notification`, 2026-12-16)
+
+**O que fazer:**
+
+- [ ] Publicar a política de TTL de `pushReplyToken.expiresAt`: `firebase deploy --only firestore:indexes`. Sem ela os
+      documentos vencidos ficam na coleção; a rota continua recusando o token pelo `expiresAt`.
+- [ ] Confirmar que `NEXT_PUBLIC_API_URL` está definida no app em produção: o botão chama `/api/push-replies` no app, e
+      o app repassa à API por essa variável. Sem ela o botão responde `PUSH_REPLY_UNAVAILABLE` e o card abre.
+- [ ] Verificação em aparelho real: Android no Chrome e iPhone com o board na Tela de Início. Fazer um agente chamar
+      `ask` com uma pergunta e `recommended`, tocar "Aceitar recomendação" e conferir a notificação "Resposta enviada" e
+      a resposta no card com o seu login. Repetir no Firefox, que só deixa abrir janela logo depois do clique.
+
+**Por quê:** o botão de ação da notificação depende do navegador e do sistema: o Chrome no Android mostra até dois, e o
+macOS só mostra botões em alertas expandidos. Só um aparelho real prova o que cada um desenha.
+
+**O que acontece sem ela:** a notificação continua com o texto de hoje quando o navegador ignora botões, e o toque abre
+o card.
+
+**Como verificar:** depois do deploy, `POST /push-replies` com um token inventado devolve
+`401 PUSH_REPLY_TOKEN_INVALID`, e o Firestore passa a listar a política de TTL em `pushReplyToken`.
+
 **Reverter:** reverter os commits da feature. A coleção `pushSubscription` fica sem leitor; apagá-la é um script
 avulso.
 
