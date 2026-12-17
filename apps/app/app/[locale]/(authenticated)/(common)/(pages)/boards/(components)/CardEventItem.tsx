@@ -8,19 +8,25 @@ import { Button } from "@repo/design-system/components/ui/button";
 import { Form } from "@repo/design-system/components/ui/form";
 import { cn } from "@repo/design-system/lib/utils";
 import { getDictionary } from "@repo/internationalization/client";
-import type { StageOutcome } from "@repo/kanban-contract";
+import {
+    artifactPreviewKindOf,
+    type StageOutcome,
+} from "@repo/kanban-contract";
 import type { CardEventViewDTO } from "@repo/sdk/src/types";
 import { FileText, ImageIcon } from "lucide-react";
-import { type ReactNode, useMemo, useState } from "react";
+import { type ReactNode, useContext, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useFormatDisplayDateTime } from "@/shared/lib/formatDisplayDateTime";
 import {
     buildCardCommentSchema,
     type CardCommentFormValues,
 } from "../(validations)/cardEventSchemas";
+import { ArtifactPreviewContext } from "./artifactPreviewContext";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import { ReadOnlyQuestion } from "./CardQuestions";
 import { githubFileUrl } from "./githubFileUrl";
+import { InfraPendingList } from "./InfraPendingList";
+import { infraPendingOf } from "./infraPendingOf";
 import { type SpecLinkBase, SpecMarkdown } from "./SpecMarkdown";
 import { shortSha } from "./shortSha";
 
@@ -48,6 +54,7 @@ const OUTCOME_VARIANT: Record<
     needs_input: "warning",
     needs_rework: "warning",
     failed: "destructive",
+    discarded: "warning",
 };
 
 const AGENT_DOT = "bg-signal";
@@ -58,6 +65,7 @@ const OUTCOME_DOT: Record<StageOutcome, string> = {
     needs_input: "bg-warning",
     needs_rework: "bg-warning",
     failed: "bg-destructive",
+    discarded: "bg-muted-foreground",
 };
 
 function dotTone(event: CardEventViewDTO, pendingEventId: string | null) {
@@ -72,6 +80,7 @@ function dotTone(event: CardEventViewDTO, pendingEventId: string | null) {
         case "comment":
         case "answer":
         case "action":
+        case "reopened":
             return PERSON_DOT;
         default:
             return AGENT_DOT;
@@ -86,10 +95,42 @@ function authorName(event: CardEventViewDTO): string {
         : event.author.login;
 }
 
+function discardHeadline(
+    event: CardEventViewDTO,
+    timelineCopy: TimelineCopy,
+    login: string
+): string | null {
+    if (event.type === "discarded") {
+        return event.via === null
+            ? fillMessage(timelineCopy.discarded, { login })
+            : fillMessage(timelineCopy.discardedVia, {
+                  login,
+                  stage: event.via,
+              });
+    }
+    if (event.type === "reopened") {
+        return event.target === "stage" && event.stageKey !== null
+            ? fillMessage(timelineCopy.reopenedStage, {
+                  login,
+                  stage: event.stageKey,
+              })
+            : fillMessage(timelineCopy.reopenedTasks, { login });
+    }
+    return null;
+}
+
 function headline(event: CardEventViewDTO, timelineCopy: TimelineCopy): string {
     const login = authorName(event);
     if (event.type === "action") {
-        return fillMessage(timelineCopy.actions[event.action], {
+        const onExecutor =
+            event.requestedExecutor === null
+                ? undefined
+                : (
+                      timelineCopy.actionsOn as Partial<
+                          Record<string, Record<string, string>>
+                      >
+                  )[event.action]?.[event.requestedExecutor];
+        return fillMessage(onExecutor ?? timelineCopy.actions[event.action], {
             login,
             lane:
                 event.lane === "done"
@@ -98,12 +139,17 @@ function headline(event: CardEventViewDTO, timelineCopy: TimelineCopy): string {
         });
     }
     if (event.type === "comment") {
-        return fillMessage(timelineCopy.commented, { login });
+        return fillMessage(
+            event.runId === null
+                ? timelineCopy.commented
+                : timelineCopy.requested,
+            { login }
+        );
     }
     if (event.type === "answer") {
         return fillMessage(timelineCopy.answered, { login });
     }
-    return login;
+    return discardHeadline(event, timelineCopy, login) ?? login;
 }
 
 function QuestionStatus({
@@ -206,6 +252,39 @@ function CommentEditor({
     );
 }
 
+function ActionEventBody({
+    event,
+    timelineCopy,
+    boardsDictionary,
+}: {
+    event: Extract<CardEventViewDTO, { type: "action" }>;
+    timelineCopy: TimelineCopy;
+    boardsDictionary: BoardsDictionary;
+}): ReactNode {
+    return (
+        <>
+            {event.modelOverride === null ? null : (
+                <Badge
+                    className="h-auto w-fit max-w-full whitespace-normal"
+                    variant="outline"
+                >
+                    {fillMessage(timelineCopy.modelOverride, {
+                        model: event.modelOverride.model,
+                        effort: boardsDictionary.effort[
+                            event.modelOverride.effort
+                        ],
+                    })}
+                </Badge>
+            )}
+            {event.infraPendingText === null ? null : (
+                <p className="max-w-[70ch] whitespace-pre-wrap break-words text-muted-foreground text-sm">
+                    {event.infraPendingText}
+                </p>
+            )}
+        </>
+    );
+}
+
 function EventBody({
     event,
     links,
@@ -214,10 +293,25 @@ function EventBody({
 }: Omit<CardEventItemProps, "actions">): ReactNode {
     const detailCopy = boardsDictionary.cardDetail;
     const timelineCopy = detailCopy.timeline;
+    const preview = useContext(ArtifactPreviewContext);
 
     switch (event.type) {
         case "action":
+            return (
+                <ActionEventBody
+                    boardsDictionary={boardsDictionary}
+                    event={event}
+                    timelineCopy={timelineCopy}
+                />
+            );
+        case "reopened":
             return null;
+        case "discarded":
+            return (
+                <p className="max-w-[70ch] whitespace-pre-wrap break-words text-sm">
+                    {event.reason}
+                </p>
+            );
         case "update":
             return <SpecMarkdown content={event.markdown} links={links} />;
         case "comment":
@@ -233,6 +327,17 @@ function EventBody({
                         {timelineCopy.outcomes[event.outcome]}
                     </Badge>
                     <SpecMarkdown content={event.markdown} links={links} />
+                    {event.infraPending.length > 0 ? (
+                        <div className="flex flex-col gap-2 border-t pt-3">
+                            <h3 className="font-medium text-sm">
+                                {detailCopy.infraPending.title}
+                            </h3>
+                            <InfraPendingList
+                                boardsDictionary={boardsDictionary}
+                                items={infraPendingOf([event])}
+                            />
+                        </div>
+                    ) : null}
                 </div>
             );
         case "question":
@@ -312,21 +417,10 @@ function EventBody({
                 );
             }
             const { path, commitSha } = event.artifact;
-            return (
-                <a
-                    aria-label={fillMessage(detailCopy.artifacts.openOnGithub, {
-                        path,
-                    })}
-                    className="flex w-fit max-w-full items-center gap-2 rounded-md border border-border bg-card px-2 py-1 text-sm transition-colors hover:bg-accent"
-                    href={githubFileUrl(
-                        links.owner,
-                        links.name,
-                        commitSha,
-                        path
-                    )}
-                    rel="noreferrer noopener"
-                    target="_blank"
-                >
+            const chipClassName =
+                "flex w-fit max-w-full items-center gap-2 rounded-md border border-border bg-card px-2 py-1 text-left text-sm transition-colors hover:bg-accent";
+            const chip = (
+                <>
                     <FileText
                         aria-hidden
                         className="size-3.5 shrink-0 text-muted-foreground"
@@ -343,6 +437,41 @@ function EventBody({
                     >
                         {shortSha(commitSha)}
                     </span>
+                </>
+            );
+            if (preview !== null && artifactPreviewKindOf(path) !== null) {
+                return (
+                    <button
+                        aria-label={fillMessage(
+                            detailCopy.artifacts.openPreview,
+                            { path }
+                        )}
+                        className={chipClassName}
+                        onClick={() =>
+                            preview.open({ eventId: event.id, path: null })
+                        }
+                        type="button"
+                    >
+                        {chip}
+                    </button>
+                );
+            }
+            return (
+                <a
+                    aria-label={fillMessage(detailCopy.artifacts.openOnGithub, {
+                        path,
+                    })}
+                    className={chipClassName}
+                    href={githubFileUrl(
+                        links.owner,
+                        links.name,
+                        commitSha,
+                        path
+                    )}
+                    rel="noreferrer noopener"
+                    target="_blank"
+                >
+                    {chip}
                 </a>
             );
         }

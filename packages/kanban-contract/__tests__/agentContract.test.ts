@@ -2,8 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
     askInputSchema,
     attachArtifactInputSchema,
+    checksReportSchema,
     completeStageInputSchema,
     getAttachmentInputSchema,
+    isUnfixableChecksRun,
+    MAX_ARTIFACT_SUMMARY,
+    MAX_INFRA_PENDING_TEXT,
     type Question,
     questionSchema,
 } from "../src/agentContract";
@@ -130,6 +134,37 @@ describe("attachArtifactInputSchema", () => {
             false
         );
     });
+
+    it("takes the summary as optional", () => {
+        expect(
+            attachArtifactInputSchema.safeParse(artifact("a.md")).success
+        ).toBe(true);
+    });
+
+    it("accepts a summary of 280 characters and rejects one of 281", () => {
+        const withSummary = (summary: string) => ({
+            ...artifact("a.md"),
+            summary,
+        });
+        expect(
+            attachArtifactInputSchema.safeParse(
+                withSummary("s".repeat(MAX_ARTIFACT_SUMMARY))
+            ).success
+        ).toBe(true);
+        expect(
+            attachArtifactInputSchema.safeParse(
+                withSummary("s".repeat(MAX_ARTIFACT_SUMMARY + 1))
+            ).success
+        ).toBe(false);
+    });
+
+    it("trims the summary", () => {
+        const parsed = attachArtifactInputSchema.parse({
+            ...artifact("a.md"),
+            summary: "  Plan ready  ",
+        });
+        expect(parsed.summary).toBe("Plan ready");
+    });
 });
 
 describe("getAttachmentInputSchema", () => {
@@ -216,6 +251,53 @@ describe("completeStageInputSchema decisions", () => {
     });
 });
 
+describe("completeStageInputSchema discarded", () => {
+    it("accepts the discarded outcome", () => {
+        expect(
+            completeStageInputSchema.safeParse({
+                cardId: "b1__a",
+                stage: "triage",
+                outcome: "discarded",
+                summary: "Nota 3: mercado pequeno.",
+            }).success
+        ).toBe(true);
+    });
+});
+
+describe("completeStageInputSchema infraPending", () => {
+    const base = {
+        cardId: "b1__a",
+        stage: "analyze",
+        outcome: "success",
+        summary: "ok",
+    };
+
+    it("accepts 10 items and no field", () => {
+        expect(completeStageInputSchema.safeParse(base).success).toBe(true);
+        expect(
+            completeStageInputSchema.safeParse({
+                ...base,
+                infraPending: Array.from({ length: 10 }, () => "Set the env."),
+            }).success
+        ).toBe(true);
+    });
+
+    it("refuses 11 items and a text over 300 characters", () => {
+        expect(
+            completeStageInputSchema.safeParse({
+                ...base,
+                infraPending: Array.from({ length: 11 }, () => "x"),
+            }).success
+        ).toBe(false);
+        expect(
+            completeStageInputSchema.safeParse({
+                ...base,
+                infraPending: ["x".repeat(MAX_INFRA_PENDING_TEXT + 1)],
+            }).success
+        ).toBe(false);
+    });
+});
+
 describe("completeStageInputSchema runnerExit", () => {
     const base = {
         cardId: "b1__a",
@@ -269,5 +351,100 @@ describe("completeStageInputSchema usageResetAt", () => {
                 usageResetAt: "3:45pm",
             }).success
         ).toBe(false);
+    });
+});
+
+describe("checksReportSchema and isUnfixableChecksRun", () => {
+    const unfixable = [
+        { check: "Vercel", reason: "rate limit", action: "redeploy" },
+    ];
+
+    it("accepts a report and refuses one without the push flag", () => {
+        expect(
+            checksReportSchema.safeParse({ pushed: false, unfixable }).success
+        ).toBe(true);
+        expect(checksReportSchema.safeParse({ unfixable }).success).toBe(false);
+        expect(
+            checksReportSchema.safeParse({
+                pushed: false,
+                unfixable: [{ check: "", reason: "x", action: "y" }],
+            }).success
+        ).toBe(false);
+    });
+
+    it("counts as unfixable only without a push, with items, on a needs_input checks run", () => {
+        const run = {
+            trigger: "pr_checks",
+            outcome: "needs_input",
+            checksReport: { pushed: false, unfixable },
+        };
+
+        expect(isUnfixableChecksRun(run)).toBe(true);
+        expect(isUnfixableChecksRun({ ...run, trigger: "comment" })).toBe(
+            false
+        );
+        expect(isUnfixableChecksRun({ ...run, outcome: "success" })).toBe(
+            false
+        );
+        expect(
+            isUnfixableChecksRun({
+                ...run,
+                checksReport: { pushed: true, unfixable },
+            })
+        ).toBe(false);
+        expect(
+            isUnfixableChecksRun({
+                ...run,
+                checksReport: { pushed: false, unfixable: [] },
+            })
+        ).toBe(false);
+        expect(isUnfixableChecksRun({ ...run, checksReport: undefined })).toBe(
+            false
+        );
+    });
+});
+
+describe("completeStageInputSchema result", () => {
+    const base = {
+        cardId: "b1__a",
+        stage: "analyze",
+        outcome: "success",
+        summary: "ok",
+    };
+    const MAX_LABEL = 40;
+    const parse = (result: unknown) =>
+        completeStageInputSchema.safeParse({ ...base, result });
+
+    it("keeps the result optional", () => {
+        expect(completeStageInputSchema.safeParse(base).success).toBe(true);
+    });
+
+    it("accepts a label of 40 characters and refuses 41", () => {
+        expect(
+            parse({ label: "a".repeat(MAX_LABEL), tone: "positive" }).success
+        ).toBe(true);
+        expect(
+            parse({ label: "a".repeat(MAX_LABEL + 1), tone: "positive" })
+                .success
+        ).toBe(false);
+    });
+
+    it("refuses an empty or blank label", () => {
+        expect(parse({ label: "", tone: "neutral" }).success).toBe(false);
+        expect(parse({ label: "   ", tone: "neutral" }).success).toBe(false);
+    });
+
+    it("trims the label before counting", () => {
+        const parsed = parse({
+            label: `  ${"a".repeat(MAX_LABEL)}  `,
+            tone: "caution",
+        });
+        expect(parsed.success && parsed.data.result?.label).toBe(
+            "a".repeat(MAX_LABEL)
+        );
+    });
+
+    it("refuses a tone outside the list", () => {
+        expect(parse({ label: "Ok", tone: "great" }).success).toBe(false);
     });
 });

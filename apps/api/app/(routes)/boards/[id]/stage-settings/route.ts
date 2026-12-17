@@ -1,4 +1,8 @@
-import { diffStageSettings } from "@repo/kanban-contract";
+import {
+    boardColumns,
+    diffColumnColors,
+    diffStageSettings,
+} from "@repo/kanban-contract";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import { recordBoardActivity } from "@/(shared)/lib/activity-log";
 import { toBoardView } from "@/(shared)/lib/board-view";
@@ -9,7 +13,7 @@ import { boardRepository } from "@/(shared)/repositories/board.repository";
 import { parseStageSettings } from "@/(shared)/validation/run.schema";
 import { requireBoardApi } from "@/app/(guards)/board";
 
-/** The board's own limits and approval per stage; columns, commands and models stay in board.yml. */
+/** The board's own limits, approval and colors per stage; columns, commands and models stay in board.yml. */
 export const PATCH = requireBoardApi("configure", async (req, ctx) => {
     const body = await parseRequestJson(req);
     if (!body.ok) {
@@ -20,7 +24,14 @@ export const PATCH = requireBoardApi("configure", async (req, ctx) => {
         return parsed.response;
     }
     const known = new Set(ctx.board.config.stages.map((stage) => stage.key));
-    if (Object.keys(parsed.value.stages).some((key) => !known.has(key))) {
+    const columnIds = new Set<string>(
+        boardColumns(ctx.board.config).map((column) => column.id)
+    );
+    const colors = parsed.value.colors;
+    if (
+        Object.keys(parsed.value.stages).some((key) => !known.has(key)) ||
+        (colors && Object.keys(colors).some((id) => !columnIds.has(id)))
+    ) {
         return Response.json(
             { error: { code: "VALIDATION_FAILED" } },
             { status: HTTP_STATUS.BAD_REQUEST }
@@ -33,7 +44,8 @@ export const PATCH = requireBoardApi("configure", async (req, ctx) => {
     );
     const updated = await boardRepository.updateStageSettings(
         ctx.board.id,
-        stageSettings
+        stageSettings,
+        colors
     );
     if (!updated) {
         return Response.json(
@@ -41,7 +53,10 @@ export const PATCH = requireBoardApi("configure", async (req, ctx) => {
             { status: HTTP_STATUS.NOT_FOUND }
         );
     }
-    const changes = diffStageSettings(ctx.board.stageSettings, stageSettings);
+    const changes = [
+        ...diffStageSettings(ctx.board.stageSettings, stageSettings),
+        ...(colors ? diffColumnColors(ctx.board.columnColors, colors) : []),
+    ];
     if (changes.length > 0) {
         await recordBoardActivity(
             { ...ctx, boardId: ctx.board.id },

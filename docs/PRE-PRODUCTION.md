@@ -228,6 +228,9 @@ A chave restrita responde **403**; **400** quer dizer que ela aceita chamada de 
 - [ ] As políticas de TTL em `boardActivity.expiresAt` e em `cardEvent.expiresAt` ativas no console, pelo
       mesmo deploy. Só os eventos de ação de pessoa no card gravam `expiresAt`; comentários, perguntas e
       relatórios ficam sem prazo
+- [ ] A política de TTL em `runSession.expiresAt` ativa no console, pelo mesmo deploy. Sem ela, os registros
+      de sessão passam dos 30 dias e só o armazenamento cresce. O emulador não aplica TTL, então a exclusão só
+      se confere em produção
 - [ ] Os índices de `entity` e os dois de `user` (`deletedAt` + `type`, `deletedAt` + `lastAccessAt`)
       apagados no console, ou com `--force` no deploy
 
@@ -325,7 +328,8 @@ Opções, todas com custo:
   consultado em 2026-11-26).
 - Firebase Blaze, com uma função agendada. Cloud Functions não existem no plano Spark
   ([Firebase pricing](https://firebase.google.com/pricing), consultado em 2026-11-26).
-- Um agendador externo chamando uma rota protegida por segredo, que ainda teria de ser criada.
+- Um agendador externo chamando uma rota protegida por segredo. A rota existe desde a agenda de ciclos: ver
+  "Relógio da agenda de ciclos" abaixo.
 
 **Por quê:** a API não tem worker. O que depende de evento (disparo, resultado, parada, resposta) roda no próprio
 request. O que depende do relógio (o prazo de cada execução e, no emulador, a resposta do executor de teste) roda no
@@ -343,6 +347,35 @@ board fecha a execução vencida na hora (spec `cycle-runs`). Continua dependend
 **Como verificar:** no emulador, `pnpm --filter api fake-executor script <boardId> <slug> silent`, disparar a etapa,
 esperar o card ficar Rodando e rodar `pnpm --filter api fake-executor expire <boardId> <slug>`. O card continua
 Rodando no Firestore até o quadro ser aberto; ao abrir, vira "Falhou" com "O agente não respondeu em 45 min.".
+
+### Relógio da agenda de ciclos (spec `cycle-schedule`, 2026-12-09)
+
+**O que fazer:**
+
+1. Gerar um segredo com `openssl rand -hex 32` e criar `CRON_SECRET` nas variáveis do projeto da API na Vercel.
+   A Vercel passa a mandar `Authorization: Bearer <valor>` em cada chamada do cron. Sem a variável,
+   `GET /cron/cycle-schedules` responde `503 CRON_NOT_CONFIGURED`; com um segredo errado, `401 CRON_UNAUTHORIZED`.
+2. Conferir que o deploy da API leu o `vercel.json`: ele traz um cron diário em `/cron/cycle-schedules`, às
+   01:00 UTC (22:00 em São Paulo).
+3. Decidir o relógio. Opções:
+   - Plano Hobby: o cron roda uma vez por dia, em qualquer minuto da hora marcada
+     ([Vercel, Usage & Pricing for Cron Jobs](https://vercel.com/docs/cron-jobs/usage-and-pricing), consultado em
+     2026-11-26). Serve a um horário noturno único. A agenda deve usar um horário igual ao do cron ou até 3 horas
+     antes dele.
+   - Horários diferentes por board: um agendador externo gratuito chamando
+     `GET /cron/cycle-schedules` com o header `Authorization: Bearer <CRON_SECRET>` a cada 15 minutos, ou Vercel
+     Pro com cron por minuto.
+
+**Por quê:** a API não tem worker. Com o board aberto, a leitura de 5 em 5 segundos já começa o ciclo no horário.
+Com ninguém olhando, só um relógio externo chama a rota.
+
+**O que acontece sem ele:** a agenda dispara na primeira leitura do board depois do horário, até 3 horas depois.
+Passadas as 3 horas sem leitura nem chamada da rota, o horário é registrado como perdido ("perdido, ninguém abriu o
+board nem acionou o relógio a tempo" na Configuração) e nenhum ciclo começa fora de hora; o próximo horário segue
+normal. A rota só varre agendas ligadas e responde contagens, nunca dados de board.
+
+**Como verificar:** `curl -H "Authorization: Bearer $CRON_SECRET" https://<api>/cron/cycle-schedules` responde
+`{"data":{"boards":N,"fired":M}}`; sem o header, `401`.
 
 ### Token do agente no connector MCP da nuvem (spec `agent-contract`, 2026-11-26)
 
@@ -510,6 +543,27 @@ ativa de novo em cada dispositivo.
 **Como verificar:** com a API publicada, `GET /push-subscriptions` devolve `publicKey` com 87 caracteres, e a seção
 "Celular e aba fechada" aparece na conta.
 
+### Aceitar a recomendação pela notificação (spec `ask-reply-from-notification`, 2026-12-16)
+
+**O que fazer:**
+
+- [ ] Publicar a política de TTL de `pushReplyToken.expiresAt`: `firebase deploy --only firestore:indexes`. Sem ela os
+      documentos vencidos ficam na coleção; a rota continua recusando o token pelo `expiresAt`.
+- [ ] Confirmar que `NEXT_PUBLIC_API_URL` está definida no app em produção: o botão chama `/api/push-replies` no app, e
+      o app repassa à API por essa variável. Sem ela o botão responde `PUSH_REPLY_UNAVAILABLE` e o card abre.
+- [ ] Verificação em aparelho real: Android no Chrome e iPhone com o board na Tela de Início. Fazer um agente chamar
+      `ask` com uma pergunta e `recommended`, tocar "Aceitar recomendação" e conferir a notificação "Resposta enviada" e
+      a resposta no card com o seu login. Repetir no Firefox, que só deixa abrir janela logo depois do clique.
+
+**Por quê:** o botão de ação da notificação depende do navegador e do sistema: o Chrome no Android mostra até dois, e o
+macOS só mostra botões em alertas expandidos. Só um aparelho real prova o que cada um desenha.
+
+**O que acontece sem ela:** a notificação continua com o texto de hoje quando o navegador ignora botões, e o toque abre
+o card.
+
+**Como verificar:** depois do deploy, `POST /push-replies` com um token inventado devolve
+`401 PUSH_REPLY_TOKEN_INVALID`, e o Firestore passa a listar a política de TTL em `pushReplyToken`.
+
 **Reverter:** reverter os commits da feature. A coleção `pushSubscription` fica sem leitor; apagá-la é um script
 avulso.
 
@@ -583,6 +637,69 @@ Num Claude Code anterior à 2.1.285, o `.claude/settings.json` do repositório a
 **Como verificar:** a linha do tempo do card mostra "Sessão com sandbox." e a etapa fecha com `success`. Se o
 `git push` falhar com erro de credencial, a correção prevista é `excludedCommands: ["git push *"]` no bloco que o
 runner escreve.
+
+### Varredura de segredo do runner (spec `runner-secret-scan`, 2026-12-04)
+
+- [ ] Gitleaks no `PATH` de cada máquina que roda o runner
+- [ ] Uma etapa real que tente commitar um segredo de teste, recusada com arquivo e linha no card
+
+**O que fazer:** instalar o Gitleaks em cada máquina com runner (`brew install gitleaks` no macOS; no Linux, o
+binário do release com o SHA-256 conferido, como no job `secrets` do CI) e rodar `pnpm --filter runner
+install-bin` para levar o hook novo. Depois pedir a um agente, numa etapa de teste, que grave uma chave montada em
+tempo de execução num arquivo e commite.
+
+**Por quê:** o runner não instala o Gitleaks. Sem ele, a etapa segue sem varredura e só a nota de início do card
+avisa. O teste real mede o que a suíte não mede: o binário de verdade dentro do hook do Claude Code.
+
+**O que acontece sem isso:** a etapa roda como antes, sem a barreira contra segredo no commit; o job `secrets` do CI
+continua valendo para este repositório, não para os importados.
+
+**Como verificar:** a linha do tempo do card traz "O runner recusou um commit: possível segredo em `arquivo:linha`"
+e o histórico final da branch não tem o valor.
+
+---
+
+### Correção automática de CI com commit status (spec `runner-corrigindo-pipiline-hoje-ja`, 2026-12-04)
+
+- [ ] GitHub App do board com a permissão `Commit statuses: Read-only` e o evento `Status` assinado
+- [ ] `gh auth status` ok nas máquinas dos runners, com leitura ao Actions do repositório dos cards
+- [ ] Uma PR com lint quebrado recebe o commit de correção do `/fix-checks`
+- [ ] Uma PR com o deploy da Vercel limitado fica em "esperando você" sem gastar tentativa
+
+**O que fazer:** no painel do App (Settings, Developer settings, GitHub Apps), em Permissions, dar `Commit
+statuses: Read-only` em Repository permissions e marcar `Status` em Subscribe to events; cada instalação aceita a
+permissão nova. Em cada máquina de runner, `gh auth status`. Depois, abrir uma PR de teste com um `pnpm check`
+quebrado e outra com um check que falha por motivo de ambiente.
+
+**Por quê:** o board não via o deploy da Vercel, que publica commit status e não check suite. Sem a permissão, a
+leitura de status responde 403 e o board segue só com as suítes, como antes; sem o evento, a releitura de 60
+segundos cobre o webhook. O `gh run view` e o `gh pr checks` só funcionam com o `gh` autenticado na máquina.
+
+**O que acontece sem isso:** o board continua vendo só as suítes. Uma falha de deploy não dispara o
+`/fix-checks` e não aparece nos checks do card. Em runner com `sandbox.enabled`, confira também se
+`api.github.com` está liberado para o `gh`.
+
+**Como verificar:** a linha do tempo mostra "Checks da PR #N falharam" seguido do commit de correção, ou "Nenhuma
+falha dos checks da PR #N se corrige com código" com o motivo e o que fazer de cada check.
+
+### Índices da página Números (spec `flow-metrics`, 2026-12-07)
+
+- [ ] Os três índices compostos novos estão publicados: `run (boardId, finishedAt desc)`, `cardEvent (boardId, type, createdAt desc)` e `card (boardId, lane, movedAt desc)`
+- [ ] A página Números de um board abre sem erro e o log da API não tem `index-missing`
+
+**O que fazer:** `npx -y firebase-tools@latest deploy --only firestore:indexes`. Esperar os índices saírem de
+"Criando" em Firestore, Índices.
+
+**Por quê:** a página lê `run`, `cardEvent` e `card` com igualdade, intervalo e ordenação no mesmo campo, e o
+Firestore exige índice composto para isso. O emulador não exige, então nenhum teste local acusa a falta.
+
+**O que acontece sem isso:** `GET /boards/:id/metrics` responde 503 `FLOW_METRICS_INDEX_MISSING` e a página mostra
+"Os números estão indisponíveis no momento". O resto do board segue igual.
+
+**Como verificar:** abrir Números em um board com histórico e conferir que os números aparecem; procurar
+`[flow-metrics] index-missing` no log da API. Cada abertura sem cache lê cerca de 600 documentos no volume de
+referência (40 features por mês) e até 2.550 no teto; se `truncated` aparecer com frequência ou a aba de uso
+passar de 40 mil leituras num dia, reavaliar um agregado gravado.
 
 ---
 

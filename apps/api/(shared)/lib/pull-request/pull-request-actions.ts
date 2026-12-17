@@ -2,6 +2,7 @@ import {
     findPullRequestStage,
     type PullRequestAction,
     pullRequestActionRefusal,
+    pullRequestRequiresChecks,
     type RunPerson,
     type StageConfig,
     stageRunnersOf,
@@ -124,7 +125,7 @@ async function merge(context: ActionContext): Promise<CardRecord> {
         return card;
     }
     const method = stage.pullRequest?.mergeMethod ?? "merge";
-    await client.mergePullRequest(repo, pullRequest.number, {
+    const merged = await client.mergePullRequest(repo, pullRequest.number, {
         sha: pullRequest.headSha,
         method,
     });
@@ -143,6 +144,8 @@ async function merge(context: ActionContext): Promise<CardRecord> {
                     state: "merged",
                     closedAt: now.toISOString(),
                     closedByLogin: by.login,
+                    mergeCommitSha:
+                        merged.sha ?? stored.pullRequest.mergeCommitSha ?? null,
                 },
                 pullRequestSyncedAt: now,
             };
@@ -296,6 +299,7 @@ export async function runPullRequestAction(input: {
         pullRequest: fresh.pullRequest,
         activeRunId: fresh.activeRunId,
         conflictCommand: stage.onConflict,
+        requireChecks: pullRequestRequiresChecks(board.config),
     });
     if (refusal !== null) {
         return refuse(refusal, HTTP_STATUS.CONFLICT);

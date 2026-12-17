@@ -21,6 +21,7 @@ const view = (runId: string, cardId = "b1__search-cards") => ({
     stageKey: "analyze",
     command: "/analyze",
     cycleId: null as string | null,
+    discoveryId: null,
     startedAt: STARTED,
 });
 const elapsed = (ms: number) => new Date(STARTED.getTime() + ms);
@@ -132,6 +133,7 @@ describe("fake stage executor", () => {
             repository: { owner: "agent-board-demo", name: "sample-app" },
             triggeredBy: { userId: "p1", login: "octo" },
             cycleId: null,
+            discoveryId: null,
             baseBranch: "main",
         });
 
@@ -192,6 +194,22 @@ describe("fake-executor.mjs", () => {
         expect(result.stderr).toContain(
             'the target project is "agent-board-prod"'
         );
+    });
+});
+
+describe("fakeReport result", () => {
+    it("reports one result per outcome, and none for failed", () => {
+        expect(fakeReport(view("r1"), "success").result).toEqual({
+            label: "Teste · 30/35",
+            tone: "positive",
+        });
+        expect(fakeReport(view("r1"), "needs_input").result?.tone).toBe(
+            "caution"
+        );
+        expect(fakeReport(view("r1"), "needs_rework").result?.tone).toBe(
+            "negative"
+        );
+        expect(fakeReport(view("r1"), "failed").result).toBeUndefined();
     });
 });
 

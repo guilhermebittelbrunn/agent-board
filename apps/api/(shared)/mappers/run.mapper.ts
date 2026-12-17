@@ -1,27 +1,48 @@
 import {
+    REQUESTED_EXECUTORS,
+    type RequestedExecutor,
     RUN_END_REASONS,
     RUN_KINDS,
     RUN_STATUSES,
     RUN_TRIGGERS,
     type RunEndReason,
     type RunKind,
+    type RunModelChoice,
     type RunPerson,
     type RunStatus,
     type RunTrigger,
+    runDurationMs,
+    runModelChoiceSchema,
     STAGE_EXECUTOR_KINDS,
     STAGE_OUTCOMES,
     type StageConfig,
     type StageExecutorKind,
     type StageOutcome,
+    shortRunnerId,
 } from "@repo/kanban-contract";
-import type { RunDTO } from "@repo/sdk/src/types";
+import type { CardRunDTO, RunDTO } from "@repo/sdk/src/types";
 import type { AllOptional } from "@repo/shared/utils";
 import { normalizeFirestoreInstant } from "@repo/shared/utils";
 import Mapper from "./Mapper";
 
 export const RUN_TABLE = "run";
 
+export const modelChoiceOrNull = (value: unknown): RunModelChoice | null => {
+    const parsed = runModelChoiceSchema.safeParse(value);
+    return parsed.success ? parsed.data : null;
+};
+
 export type RunFirestoreRow = Record<string, unknown> & { id: string };
+
+/** Ties a continuation to the runner, session and worktree it resumes. */
+export type RunContinuation = {
+    fromRunId: string;
+    runnerId: string;
+    sessionId: string;
+    worktreeId: string;
+    /** 1 for the first continuation of a stage. */
+    number: number;
+};
 
 /** The stored run as the API sees it; `RunDTO` is what leaves the API. */
 export type RunRecord = {
@@ -29,6 +50,8 @@ export type RunRecord = {
     /** `discovery` runs have no card: `cardId` and `slug` are empty and `discoveryId` is set. */
     kind: RunKind;
     discoveryId: string | null;
+    /** `audit` runs have no card either: `auditId` points to the backlog audit. */
+    auditId: string | null;
     boardId: string;
     cardId: string;
     slug: string;
@@ -43,6 +66,9 @@ export type RunRecord = {
     triggeredBy: RunPerson;
     /** The cycle the run belongs to, copied from the card when the run is queued. */
     cycleId: string | null;
+    /** What the person who triggered asked for; `executor` is who ran it. */
+    requestedExecutor: RequestedExecutor;
+    modelOverride: RunModelChoice | null;
     executor: StageExecutorKind | null;
     status: RunStatus;
     /** `true` while queued or running; equality on it is how a board finds its live runs. */
@@ -60,11 +86,19 @@ export type RunRecord = {
     lastHeartbeatAt: string | null;
     /** The local runner that claimed the run; heartbeat and finish check it. */
     runnerId: string | null;
+    /** The runner's name when it claimed the run; `null` on runs claimed before it was kept. */
+    runnerName: string | null;
     claimedAt: string | null;
     /** Set by the runner's finish, once, so a repeated finish writes nothing. */
     runnerFinishedAt: string | null;
     /** Reported by the runner's finish; `null` when no runner said (older runner, fake or cloud). */
     sandboxed: boolean | null;
+    /** The Claude session id the runner reported at finish; `null` when no session opened. */
+    sessionId: string | null;
+    /** Folder under the runner's `worktrees/` kept for a continuation; `null` when it was removed. */
+    worktreeId: string | null;
+    /** Set on a continuation run; it only goes to the runner that kept the worktree. */
+    continuation: RunContinuation | null;
     /** A retry waits until this instant before it starts or is claimed. */
     notBefore: string | null;
     createdAt: string;
@@ -77,6 +111,7 @@ export type NewRun = Pick<
     RunRecord,
     | "kind"
     | "discoveryId"
+    | "auditId"
     | "boardId"
     | "cardId"
     | "slug"
@@ -90,7 +125,9 @@ export type NewRun = Pick<
     | "trigger"
     | "triggeredBy"
     | "cycleId"
->;
+    | "requestedExecutor"
+    | "modelOverride"
+> & { continuation?: RunContinuation | null };
 
 export function newRunDocument(
     run: NewRun,
@@ -113,9 +150,13 @@ export function newRunDocument(
         turns: null,
         lastHeartbeatAt: null,
         runnerId: null,
+        runnerName: null,
         claimedAt: null,
         runnerFinishedAt: null,
         sandboxed: null,
+        sessionId: null,
+        worktreeId: null,
+        continuation: run.continuation ?? null,
         notBefore,
         tokenHash: null,
         tokenExpiresAt: null,
@@ -154,6 +195,27 @@ function oneOf<T extends string>(
     return values.includes(value as T) ? (value as T) : fallback;
 }
 
+function toContinuation(value: unknown): RunContinuation | null {
+    const continuation = asRecord(value);
+    const fromRunId = textOrNull(continuation.fromRunId);
+    const runnerId = textOrNull(continuation.runnerId);
+    const sessionId = textOrNull(continuation.sessionId);
+    const worktreeId = textOrNull(continuation.worktreeId);
+    const { number } = continuation;
+    if (
+        fromRunId === null ||
+        runnerId === null ||
+        sessionId === null ||
+        worktreeId === null ||
+        typeof number !== "number" ||
+        !Number.isInteger(number) ||
+        number < 1
+    ) {
+        return null;
+    }
+    return { fromRunId, runnerId, sessionId, worktreeId, number };
+}
+
 export function toRunPerson(value: unknown): RunPerson | null {
     const person = asRecord(value);
     const userId = textOrNull(person.userId);
@@ -171,6 +233,7 @@ class RunMapper extends Mapper<RunFirestoreRow, RunRecord> {
             id,
             kind: oneOf(RUN_KINDS, record.kind, "card"),
             discoveryId: textOrNull(record.discoveryId),
+            auditId: textOrNull(record.auditId),
             boardId: String(record.boardId ?? ""),
             cardId: String(record.cardId ?? ""),
             slug: String(record.slug ?? ""),
@@ -187,6 +250,12 @@ class RunMapper extends Mapper<RunFirestoreRow, RunRecord> {
                 login: "",
             },
             cycleId: textOrNull(record.cycleId),
+            requestedExecutor: oneOf(
+                REQUESTED_EXECUTORS,
+                record.requestedExecutor,
+                "auto"
+            ),
+            modelOverride: modelChoiceOrNull(record.modelOverride),
             executor: oneOf(STAGE_EXECUTOR_KINDS, record.executor, null),
             status,
             active: record.active === true,
@@ -201,10 +270,14 @@ class RunMapper extends Mapper<RunFirestoreRow, RunRecord> {
             turns: typeof record.turns === "number" ? record.turns : null,
             lastHeartbeatAt: instantOrNull(record.lastHeartbeatAt),
             runnerId: textOrNull(record.runnerId),
+            runnerName: textOrNull(record.runnerName),
             claimedAt: instantOrNull(record.claimedAt),
             runnerFinishedAt: instantOrNull(record.runnerFinishedAt),
             sandboxed:
                 typeof record.sandboxed === "boolean" ? record.sandboxed : null,
+            sessionId: textOrNull(record.sessionId),
+            worktreeId: textOrNull(record.worktreeId),
+            continuation: toContinuation(record.continuation),
             notBefore: instantOrNull(record.notBefore),
             createdAt: normalizeFirestoreInstant(record.createdAt),
             updatedAt: normalizeFirestoreInstant(record.updatedAt),
@@ -254,6 +327,8 @@ export function toRunDTO(run: RunRecord): RunDTO {
         triggeredByLogin: run.triggeredBy.login,
         cycleId: run.cycleId,
         executor: run.executor,
+        requestedExecutor: run.requestedExecutor,
+        modelOverride: run.modelOverride,
         status: run.status,
         outcome: run.outcome,
         endReason: run.endReason,
@@ -262,5 +337,29 @@ export function toRunDTO(run: RunRecord): RunDTO {
         deadlineAt: run.deadlineAt,
         finishedAt: run.finishedAt,
         sandboxed: run.sandboxed,
+    };
+}
+
+export function toCardRunDTO(run: RunRecord, attempt: number): CardRunDTO {
+    return {
+        id: run.id,
+        stageKey: run.stageKey,
+        command: run.command,
+        trigger: run.trigger,
+        attempt,
+        executor: run.executor,
+        requestedExecutor: run.requestedExecutor,
+        modelOverride: run.modelOverride,
+        status: run.status,
+        outcome: run.outcome,
+        endReason: run.endReason,
+        runnerName: run.runnerName,
+        runnerShortId:
+            run.runnerId === null ? null : shortRunnerId(run.runnerId),
+        queuedAt: run.queuedAt,
+        startedAt: run.claimedAt ?? run.startedAt,
+        finishedAt: run.finishedAt,
+        durationMs: runDurationMs(run),
+        turns: run.turns,
     };
 }

@@ -29,10 +29,14 @@ export const RUN_CONFIG = parsed.data;
 
 export const runBoard = (
     overrides: Partial<BoardViewDTO> = {}
-): Pick<BoardViewDTO, "config" | "executor" | "stageSettings"> => ({
+): Pick<
+    BoardViewDTO,
+    "config" | "executor" | "stageSettings" | "columnColors"
+> => ({
     config: RUN_CONFIG,
     executor: "fake",
     stageSettings: {},
+    columnColors: {},
     ...overrides,
 });
 
@@ -44,7 +48,14 @@ export const runCard = (
     boardId: "b",
     slug,
     title: `Título ${slug}`,
-    spec: { path: `specs/${slug}.md`, sha: "x", status: "approved", ref: null },
+    spec: {
+        path: `specs/${slug}.md`,
+        sha: "x",
+        status: "approved",
+        ref: null,
+        dependsOn: [],
+        contendsOn: [],
+    },
     ready: true,
     orphan: false,
     lane: "stage",
@@ -61,6 +72,7 @@ export const runCard = (
     pullRequestError: null,
     pullRequestSyncedAt: null,
     doneBySync: false,
+    discard: null,
     cycleId: null,
     reworkLoops: 0,
     retries: 0,

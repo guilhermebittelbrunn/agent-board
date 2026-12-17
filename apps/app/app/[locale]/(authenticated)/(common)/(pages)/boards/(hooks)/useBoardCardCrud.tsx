@@ -1,6 +1,11 @@
 import useAlert from "@repo/design-system/hooks/useAlert";
 import { getDictionary } from "@repo/internationalization/client";
-import { SPEC_STAGE_KEY } from "@repo/kanban-contract";
+import {
+    type CardReopenTarget,
+    type RequestedExecutor,
+    type RunModelChoice,
+    SPEC_STAGE_KEY,
+} from "@repo/kanban-contract";
 import type {
     BoardViewDTO,
     CardDTO,
@@ -12,9 +17,27 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/shared/lib/client";
 import { queryKeys } from "@/shared/lib/queryKeys";
 import { fillMessage } from "../(components)/boardConfigIssueMessage";
+import { discardInOrder } from "../(components)/discardCards";
 
 export type MoveCardInput = { card: CardDTO; target: MoveCardRequest };
-export type TriggerCardInput = { card: CardDTO; stageKey: string };
+export type TriggerCardInput = {
+    card: CardDTO;
+    stageKey: string;
+    feedback?: string;
+    requestedExecutor?: RequestedExecutor;
+    model?: RunModelChoice["model"];
+    effort?: RunModelChoice["effort"];
+};
+
+export type DiscardCardInput = { card: CardDTO; reason: string };
+export type DiscardManyInput = { cards: CardDTO[]; reason: string };
+export type MarkInfraPendingInput = {
+    slug: string;
+    eventId: string;
+    index: number;
+    done: boolean;
+};
+export type ReopenCardInput = { card: CardDTO; target: CardReopenTarget };
 
 type Snapshot = { previous: CardDTO[] | undefined };
 
@@ -58,6 +81,8 @@ export const useBoardCardCrud = (boardId: string) => {
     const { dictionary, locale } = getDictionary();
     const queryClient = useQueryClient();
     const boardCopy = dictionary.apps.app.pages.common.boards.board;
+    const infraPendingCopy =
+        dictionary.apps.app.pages.common.boards.cardDetail.infraPending;
     const cardsKey = queryKeys.boards.cards(boardId);
 
     const showError = (error: unknown) =>
@@ -93,16 +118,32 @@ export const useBoardCardCrud = (boardId: string) => {
                         ? { ...board, backlogSync: result.backlogSync }
                         : board
             );
+            const { suspectTotal } = result.backlogSync;
+            const summary = {
+                created: result.created,
+                updated: result.updated,
+                orphaned: result.orphaned,
+            };
+            const summaryTemplate =
+                suspectTotal === 1
+                    ? boardCopy.syncSummaryWithOneSuspect
+                    : boardCopy.syncSummaryWithSuspects;
             successAlert(
-                fillMessage(boardCopy.syncSummary, {
-                    created: result.created,
-                    updated: result.updated,
-                    orphaned: result.orphaned,
-                })
+                suspectTotal > 0
+                    ? fillMessage(summaryTemplate, {
+                          ...summary,
+                          suspects: suspectTotal,
+                      })
+                    : fillMessage(boardCopy.syncSummary, summary)
             );
-            await queryClient.invalidateQueries({
-                queryKey: queryKeys.boards.detail(boardId),
-            });
+            await Promise.all([
+                queryClient.invalidateQueries({
+                    queryKey: queryKeys.boards.detail(boardId),
+                }),
+                queryClient.invalidateQueries({
+                    queryKey: queryKeys.boards.backlogAudit(boardId),
+                }),
+            ]);
         },
         onError: showError,
     });
@@ -152,8 +193,21 @@ export const useBoardCardCrud = (boardId: string) => {
         });
 
     const triggerMutation = useMutation({
-        mutationFn: ({ card, stageKey }: TriggerCardInput) =>
-            apiClient.boardCard.trigger(boardId, card.slug, { stageKey }),
+        mutationFn: ({
+            card,
+            stageKey,
+            feedback,
+            requestedExecutor,
+            model,
+            effort,
+        }: TriggerCardInput) =>
+            apiClient.boardCard.trigger(boardId, card.slug, {
+                stageKey,
+                ...(feedback ? { feedback } : {}),
+                requestedExecutor,
+                ...(model ? { model } : {}),
+                ...(effort ? { effort } : {}),
+            }),
         onMutate: ({ card, stageKey }) =>
             applyOptimistic((cards) =>
                 cards.map((current) =>
@@ -190,9 +244,97 @@ export const useBoardCardCrud = (boardId: string) => {
         },
     });
 
+    // Both write on the timeline and may start the record stage, so the events are read again.
+    const discardMutation = useMutation({
+        mutationFn: ({ card, reason }: DiscardCardInput) =>
+            apiClient.boardCard.discard(boardId, card.slug, { reason }),
+        onSuccess: async (card) => {
+            storeCard(card);
+            await refreshEvents(card);
+        },
+        onError: async (error) => {
+            showError(error);
+            await queryClient.invalidateQueries({ queryKey: cardsKey });
+        },
+    });
+
+    const discardManyMutation = useMutation({
+        mutationFn: async ({ cards, reason }: DiscardManyInput) => {
+            const { stored, outcome } = await discardInOrder(
+                cards,
+                (card) =>
+                    apiClient.boardCard.discard(boardId, card.slug, { reason }),
+                (error) => handleClientError(new FormattedError(error, locale))
+            );
+            for (const card of stored) {
+                storeCard(card);
+            }
+            await Promise.all(stored.map(refreshEvents));
+            return outcome;
+        },
+        onSuccess: async (outcome) => {
+            if (outcome.refused.length > 0) {
+                await queryClient.invalidateQueries({ queryKey: cardsKey });
+            }
+        },
+        onError: showError,
+    });
+
+    const reopenMutation = useMutation({
+        mutationFn: ({ card, target }: ReopenCardInput) =>
+            apiClient.boardCard.reopen(boardId, card.slug, { target }),
+        onSuccess: async (card) => {
+            storeCard(card);
+            await refreshEvents(card);
+        },
+        onError: async (error) => {
+            showError(error);
+            await queryClient.invalidateQueries({ queryKey: cardsKey });
+        },
+    });
+
+    const markInfraPendingMutation = useMutation({
+        mutationFn: ({ slug, ...body }: MarkInfraPendingInput) =>
+            apiClient.boardCard.markInfraPending(boardId, slug, body),
+        onSuccess: async (_event, { slug, done }) => {
+            successAlert(
+                done
+                    ? infraPendingCopy.markedToast
+                    : infraPendingCopy.reopenedToast
+            );
+            await Promise.all([
+                queryClient.invalidateQueries({
+                    queryKey: queryKeys.boards.cardEvents(boardId, slug),
+                }),
+                queryClient.invalidateQueries({
+                    queryKey: queryKeys.boards.cycles(boardId),
+                }),
+            ]);
+        },
+        onError: async (error, { slug }) => {
+            showError(error);
+            await queryClient.invalidateQueries({
+                queryKey: queryKeys.boards.cardEvents(boardId, slug),
+            });
+        },
+    });
+
     const runNowMutation = useMutation({
         mutationFn: (card: CardDTO) =>
             apiClient.boardCard.runNow(boardId, card.slug),
+        onSuccess: async (card) => {
+            storeCard(card);
+            await refreshEvents(card);
+        },
+        onError: async (error) => {
+            showError(error);
+            await queryClient.invalidateQueries({ queryKey: cardsKey });
+        },
+    });
+
+    const continueMutation = useMutation({
+        mutationFn: (card: CardDTO) =>
+            apiClient.boardCard.continueStage(boardId, card.slug),
         onSuccess: async (card) => {
             storeCard(card);
             await refreshEvents(card);
@@ -297,6 +439,11 @@ export const useBoardCardCrud = (boardId: string) => {
         moveMutation,
         triggerMutation,
         stopMutation,
+        discardMutation,
+        discardManyMutation,
+        reopenMutation,
         runNowMutation,
+        continueMutation,
+        markInfraPendingMutation,
     };
 };

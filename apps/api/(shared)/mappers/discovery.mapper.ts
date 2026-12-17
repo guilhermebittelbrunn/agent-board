@@ -14,6 +14,8 @@ import {
     type ProposalEffort,
     type ProposalStatus,
     type ProposalValue,
+    REQUESTED_EXECUTORS,
+    type RequestedExecutor,
     RUN_END_REASONS,
     type RunEndReason,
     type RunPerson,
@@ -64,6 +66,7 @@ export type DiscoveryRecord = {
     focus: DiscoveryFocus;
     context: string;
     count: number;
+    requestedExecutor: RequestedExecutor;
     requestedBy: RunPerson;
     runId: string;
     activeRunId: string | null;
@@ -165,7 +168,13 @@ export const proposalsDocument = (proposals: DiscoveryProposalRecord[]) =>
 /** What a new discovery stores when it is queued. */
 export type NewDiscovery = Pick<
     DiscoveryRecord,
-    "boardId" | "sources" | "focus" | "context" | "count" | "requestedBy"
+    | "boardId"
+    | "sources"
+    | "focus"
+    | "context"
+    | "count"
+    | "requestedExecutor"
+    | "requestedBy"
 >;
 
 export function newDiscoveryDocument(
@@ -209,6 +218,11 @@ class DiscoveryMapper extends Mapper<DiscoveryFirestoreRow, DiscoveryRecord> {
             context: String(record.context ?? ""),
             count:
                 typeof record.count === "number" ? record.count : DEFAULT_COUNT,
+            requestedExecutor: oneOf(
+                REQUESTED_EXECUTORS,
+                record.requestedExecutor,
+                "auto"
+            ),
             requestedBy: toRunPerson(record.requestedBy) ?? {
                 userId: "",
                 login: "",
@@ -274,6 +288,7 @@ export function toDiscoveryDTO(discovery: DiscoveryRecord): DiscoveryDTO {
         focus: discovery.focus,
         context: discovery.context,
         count: discovery.count,
+        requestedExecutor: discovery.requestedExecutor,
         counts: discoveryCounts(discovery.proposals),
         requestedByLogin: discovery.requestedBy.login,
         createdAt: discovery.createdAt,

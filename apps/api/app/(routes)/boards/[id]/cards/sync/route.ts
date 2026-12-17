@@ -1,3 +1,4 @@
+import { backlogSuspects } from "@repo/kanban-contract";
 import type { CardSyncResultDTO } from "@repo/sdk/src/types";
 import { presentCards } from "@/(shared)/lib/card-artifact-image";
 import { sortCards } from "@/(shared)/lib/card-order";
@@ -33,6 +34,12 @@ export const POST = requireBoardApi("prioritize", async (_req, ctx) => {
     });
     await cardRepository.applySync(ctx.board.id, plan.writes);
     const skipped = [...read.skipped, ...plan.skipped];
+    const cards = await cardRepository.listByBoard(ctx.board.id);
+    const { suspects, total: suspectTotal } = backlogSuspects({
+        cards,
+        specs: read.specs,
+        backlog: ctx.board.config.backlog,
+    });
     const backlogSync = await boardRepository.recordBacklogSync(ctx.board.id, {
         indexPath: read.index.path,
         indexSha: read.index.sha,
@@ -41,8 +48,9 @@ export const POST = requireBoardApi("prioritize", async (_req, ctx) => {
         specCount: plan.specCount,
         skipped: skipped.slice(0, BACKLOG_SYNC_MAX_FILES),
         skippedTotal: skipped.length,
+        suspects,
+        suspectTotal,
     });
-    const cards = await cardRepository.listByBoard(ctx.board.id);
 
     const data: CardSyncResultDTO = {
         ...plan.summary,

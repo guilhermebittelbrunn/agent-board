@@ -31,6 +31,8 @@ const {
         findLatestPullRequest: vi.fn(),
         compareBehindBy: vi.fn(),
         listCheckSuites: vi.fn(),
+        listCommitStatuses: vi.fn().mockResolvedValue([]),
+        listCheckRuns: vi.fn().mockResolvedValue([]),
     },
 }));
 
@@ -86,7 +88,7 @@ vi.mock("@/(shared)/lib/orchestrator/orchestrator", () => ({
             return;
         }
         const closure = resolvePullRequestClosure(card, "pr");
-        if (closure !== null) {
+        if (closure !== null && closure.lane !== "discarded") {
             await store.repository.move(cardId, {
                 lane: closure.lane,
                 movedByUserId: null,
@@ -152,6 +154,7 @@ const remote = (extra: Partial<GithubPullRequest> = {}): GithubPullRequest => ({
     closedByLogin: null,
     mergeable: true,
     mergeableState: "clean",
+    mergeCommitSha: null,
     ...extra,
 });
 
@@ -180,6 +183,7 @@ const stored = (extra: Partial<CardPullRequest> = {}): CardPullRequest => ({
             conclusion: "success",
             headSha: SHA,
             at: AT,
+            url: null,
         },
     ],
     reviews: [],
@@ -189,7 +193,14 @@ const stored = (extra: Partial<CardPullRequest> = {}): CardPullRequest => ({
 });
 
 const suites = [
-    { app: "fake-ci", name: "CI", conclusion: "success", headSha: SHA, at: AT },
+    {
+        id: 1,
+        app: "fake-ci",
+        name: "CI",
+        conclusion: "success",
+        headSha: SHA,
+        at: AT,
+    },
 ];
 
 let cards: FakeCardRepository;
@@ -233,6 +244,8 @@ beforeEach(() => {
     github.getPullRequest.mockResolvedValue(remote());
     github.compareBehindBy.mockResolvedValue(0);
     github.listCheckSuites.mockResolvedValue(suites);
+    github.listCommitStatuses.mockResolvedValue([]);
+    github.listCheckRuns.mockResolvedValue([]);
     github.findLatestPullRequest.mockResolvedValue(null);
 });
 
@@ -360,7 +373,12 @@ describe("reconcilePullRequests selection and writes", () => {
     it("moves a card whose pull request was merged on GitHub to Done, with the webhook's text", async () => {
         const id = seed("search-cards");
         github.getPullRequest.mockResolvedValue(
-            remote({ state: "merged", closedAt: AT, closedByLogin: "octocat" })
+            remote({
+                state: "merged",
+                closedAt: AT,
+                closedByLogin: "octocat",
+                mergeCommitSha: "merge-sha",
+            })
         );
 
         await reconcilePullRequests(board, null, NOW);
@@ -368,6 +386,7 @@ describe("reconcilePullRequests selection and writes", () => {
         const card = await read(id);
         expect(card.lane).toBe("done");
         expect(card.pullRequest?.state).toBe("merged");
+        expect(card.pullRequest?.mergeCommitSha).toBe("merge-sha");
         expect(appendMock).toHaveBeenCalledTimes(1);
         expect(appendMock.mock.calls[0][1]).toMatchObject({
             markdown: "PR #12 mergeada por @octocat.",
@@ -473,6 +492,24 @@ describe("card without a stored pull request", () => {
         const card = await read(id);
         expect(card.lane).toBe("done");
         expect(card.pullRequestError).toBeNull();
+    });
+
+    it("keeps the merge commit of a branch pull request that was already merged", async () => {
+        const id = seed("search-cards", null, withError);
+        const merged = remote({
+            state: "merged",
+            closedAt: AT,
+            closedByLogin: "octocat",
+            mergeCommitSha: "merge-sha-1",
+        });
+        github.findLatestPullRequest.mockResolvedValue(merged);
+        github.getPullRequest.mockResolvedValue(merged);
+
+        await reconcilePullRequests(board, null, NOW);
+
+        expect((await read(id)).pullRequest?.mergeCommitSha).toBe(
+            "merge-sha-1"
+        );
     });
 
     it("adopts an open pull request, clears the error and says so", async () => {

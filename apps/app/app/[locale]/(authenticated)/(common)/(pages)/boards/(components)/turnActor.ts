@@ -9,6 +9,7 @@ const OF_TURN: Record<CardTurnStatus["kind"], TurnActor> = {
     retry: "agent",
     queued: "agent",
     waiting_runner: "agent",
+    dispatch_paused: "person",
     your_turn: "person",
     failed: "person",
     pull_request_open: null,

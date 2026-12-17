@@ -22,20 +22,30 @@ import { cn } from "@repo/design-system/lib/utils";
 import { getDictionary } from "@repo/internationalization/client";
 import {
     canTriggerStages,
+    checkLinkHost,
     findPullRequestStage,
+    headChecks,
+    isDiscarding,
     type PullRequestAction,
     type PullRequestMergeability,
     pullRequestActionRefusal,
+    pullRequestRequiresChecks,
 } from "@repo/kanban-contract";
 import type {
     BoardViewDTO,
     CardDTO,
     CardPullRequestDTO,
 } from "@repo/sdk/src/types";
+import { ExternalLinkIcon } from "lucide-react";
 import { useState } from "react";
 import { useFormatDisplayDateTime } from "@/shared/lib/formatDisplayDateTime";
 import { useBoardCardCrud } from "../(hooks)/useBoardCardCrud";
+import { useListCardEvents } from "../(hooks)/useListCardEvents";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
+import { CardBaseChecksFailure } from "./CardBaseChecksFailure";
+import { InfraPendingList } from "./InfraPendingList";
+import { type InfraPendingItem, infraPendingOf } from "./infraPendingOf";
+import { stageColumnName } from "./stageColumnName";
 
 type CardPullRequestProps = {
     board: BoardViewDTO;
@@ -92,14 +102,61 @@ function conclusionText(conclusion: string, copy: PullRequestCopy): string {
     );
 }
 
+function CheckName({
+    check,
+    openLabel,
+}: {
+    check: CardPullRequestDTO["checks"][number];
+    openLabel: string;
+}) {
+    const link = check.url ?? null;
+    const host = checkLinkHost(link);
+    if (link === null || host === null) {
+        return <span className="min-w-0 flex-1 truncate">{check.name}</span>;
+    }
+    return (
+        <a
+            aria-label={fillMessage(openLabel, { name: check.name, host })}
+            className="flex min-w-0 flex-1 items-center gap-1 rounded-xs underline-offset-2 hover:text-signal hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            href={link}
+            rel="noreferrer noopener"
+            target="_blank"
+            title={host}
+        >
+            <span className="truncate">{check.name}</span>
+            <ExternalLinkIcon
+                aria-hidden
+                className="size-3 shrink-0 text-muted-foreground"
+            />
+        </a>
+    );
+}
+
+/** The text that stands in for the checks list, or `null` when there is a list to show. */
+function emptyChecksCopy(
+    pullRequest: CardPullRequestDTO,
+    checksOptional: boolean,
+    copy: PullRequestCopy
+): string | null {
+    if (
+        checksOptional &&
+        headChecks(pullRequest.checks, pullRequest.headSha).length === 0
+    ) {
+        return copy.checks.none;
+    }
+    return pullRequest.checks.length === 0 ? copy.checks.empty : null;
+}
+
 function PullRequestDetails({
     pullRequest,
     copy,
     pendingCommand,
+    checksOptional,
 }: {
     pullRequest: CardPullRequestDTO;
     copy: PullRequestCopy;
     pendingCommand: string | null;
+    checksOptional: boolean;
 }) {
     const formatDateTime = useFormatDisplayDateTime();
     const openedCopy = pullRequest.openedByBoard
@@ -131,6 +188,8 @@ function PullRequestDetails({
                       : copy.closedBy,
                   { login: pullRequest.closedByLogin }
               );
+
+    const emptyChecksText = emptyChecksCopy(pullRequest, checksOptional, copy);
 
     return (
         <>
@@ -178,7 +237,7 @@ function PullRequestDetails({
             <section className="flex flex-col gap-1.5">
                 <h3 className={SUBHEADING_CLASS}>
                     {copy.checks.title}
-                    {pullRequest.checks.length > 0 ? (
+                    {emptyChecksText === null ? (
                         <span
                             className={cn(
                                 "font-normal",
@@ -189,16 +248,12 @@ function PullRequestDetails({
                         </span>
                     ) : null}
                 </h3>
-                {pullRequest.checks.length === 0 ? (
-                    <p className="text-muted-foreground text-sm">
-                        {copy.checks.empty}
-                    </p>
-                ) : (
+                {emptyChecksText === null ? (
                     <ul className="flex flex-col gap-1 text-sm">
                         {pullRequest.checks.map((check) => (
                             <li
                                 className="flex items-center gap-2"
-                                key={check.app}
+                                key={`${check.source ?? "suite"}:${check.app}`}
                             >
                                 <span
                                     aria-hidden
@@ -208,15 +263,20 @@ function PullRequestDetails({
                                             "bg-muted-foreground/60"
                                     )}
                                 />
-                                <span className="min-w-0 flex-1 truncate">
-                                    {check.name}
-                                </span>
+                                <CheckName
+                                    check={check}
+                                    openLabel={copy.checks.open}
+                                />
                                 <span className="shrink-0 text-muted-foreground text-xs">
                                     {conclusionText(check.conclusion, copy)}
                                 </span>
                             </li>
                         ))}
                     </ul>
+                ) : (
+                    <p className="text-muted-foreground text-sm">
+                        {emptyChecksText}
+                    </p>
                 )}
             </section>
             <section className="flex flex-col gap-1.5">
@@ -321,12 +381,14 @@ function PullRequestActions({
     pullRequest,
     copy,
     errorText,
+    openInfra,
 }: {
     board: BoardViewDTO;
     card: CardDTO;
     pullRequest: CardPullRequestDTO;
     copy: PullRequestCopy;
     errorText: (code: string) => string;
+    openInfra: InfraPendingItem[];
 }) {
     const {
         markPullRequestReadyMutation,
@@ -342,6 +404,7 @@ function PullRequestActions({
             pullRequest,
             activeRunId: card.activeRunId,
             conflictCommand,
+            requireChecks: pullRequestRequiresChecks(board.config),
         });
     const busy =
         markPullRequestReadyMutation.isPending ||
@@ -413,12 +476,40 @@ function PullRequestActions({
                             })}
                         </AlertDialogTitle>
                         <AlertDialogDescription>
-                            {fillMessage(copy.mergeConfirm.description, {
-                                method: copy.mergeConfirm.method[method],
-                                head: pullRequest.headRef,
-                                base: pullRequest.baseRef,
-                            })}
+                            {fillMessage(
+                                isDiscarding(card)
+                                    ? copy.mergeConfirm.descriptionDiscard
+                                    : copy.mergeConfirm.description,
+                                {
+                                    method: copy.mergeConfirm.method[method],
+                                    head: pullRequest.headRef,
+                                    base: pullRequest.baseRef,
+                                }
+                            )}
                         </AlertDialogDescription>
+                        {openInfra.length > 0 ? (
+                            <div className="flex flex-col gap-2 text-sm">
+                                <p className="font-medium">
+                                    {fillMessage(
+                                        copy.mergeConfirm.openInfraPending,
+                                        { count: openInfra.length }
+                                    )}
+                                </p>
+                                <ul className="flex max-h-60 flex-col gap-1 overflow-y-auto">
+                                    {openInfra.map((item) => (
+                                        <li
+                                            className="whitespace-pre-wrap break-words"
+                                            key={`${item.eventId}-${item.index}`}
+                                        >
+                                            {item.text}
+                                        </li>
+                                    ))}
+                                </ul>
+                                <p className="text-muted-foreground text-xs">
+                                    {copy.mergeConfirm.openInfraPendingNote}
+                                </p>
+                            </div>
+                        ) : null}
                     </AlertDialogHeader>
                     <AlertDialogFooter>
                         <AlertDialogCancel type="button" variant="outline">
@@ -513,12 +604,14 @@ function OpenPullRequestState({
     pullRequest,
     copy,
     errorText,
+    openInfra,
 }: {
     board: BoardViewDTO;
     card: CardDTO;
     pullRequest: CardPullRequestDTO;
     copy: PullRequestCopy;
     errorText: (code: string) => string;
+    openInfra: InfraPendingItem[];
 }) {
     return (
         <>
@@ -536,10 +629,13 @@ function OpenPullRequestState({
                     card={card}
                     copy={copy}
                     errorText={errorText}
+                    openInfra={openInfra}
                     pullRequest={pullRequest}
                 />
             ) : null}
-            <p className="text-muted-foreground text-xs">{copy.mergeNote}</p>
+            <p className="text-muted-foreground text-xs">
+                {isDiscarding(card) ? copy.mergeNoteDiscard : copy.mergeNote}
+            </p>
         </>
     );
 }
@@ -551,7 +647,10 @@ export function CardPullRequest({
     boardsDictionary,
 }: CardPullRequestProps) {
     const { dictionary } = getDictionary();
-    const { syncPullRequestMutation } = useBoardCardCrud(board.id);
+    const { syncPullRequestMutation, markInfraPendingMutation } =
+        useBoardCardCrud(board.id);
+    const { data: events } = useListCardEvents(board.id, card.slug);
+    const infraItems = infraPendingOf(events);
     const copy = boardsDictionary.cardDetail.pullRequest;
     const { pullRequest, pullRequestError } = card;
     const utilsCopy = dictionary.packages.utils;
@@ -591,18 +690,60 @@ export function CardPullRequest({
                 />
             )}
             {pullRequest === null ? null : (
-                <PullRequestDetails
-                    copy={copy}
-                    pendingCommand={pendingCommand}
-                    pullRequest={pullRequest}
-                />
+                <>
+                    <CardBaseChecksFailure
+                        board={board}
+                        boardsDictionary={boardsDictionary}
+                        card={card}
+                        pullRequest={pullRequest}
+                    />
+                    <PullRequestDetails
+                        checksOptional={
+                            !pullRequestRequiresChecks(board.config)
+                        }
+                        copy={copy}
+                        pendingCommand={pendingCommand}
+                        pullRequest={pullRequest}
+                    />
+                </>
             )}
+            {infraItems.length > 0 ? (
+                <div className="flex flex-col gap-2">
+                    <h3 className="font-medium text-sm">
+                        {boardsDictionary.cardDetail.infraPending.title}
+                    </h3>
+                    <InfraPendingList
+                        boardsDictionary={boardsDictionary}
+                        isPending={markInfraPendingMutation.isPending}
+                        items={infraItems}
+                        onToggle={
+                            canTriggerStages(board.access.effectiveRole)
+                                ? (item) =>
+                                      markInfraPendingMutation.mutate({
+                                          slug: card.slug,
+                                          eventId: item.eventId,
+                                          index: item.index,
+                                          done: item.done === null,
+                                      })
+                                : undefined
+                        }
+                        stageName={(stageKey) =>
+                            stageColumnName(
+                                board.config,
+                                stageKey,
+                                boardsDictionary
+                            )
+                        }
+                    />
+                </div>
+            ) : null}
             {pullRequest?.state === "open" ? (
                 <OpenPullRequestState
                     board={board}
                     card={card}
                     copy={copy}
                     errorText={errorText}
+                    openInfra={infraItems.filter((item) => item.done === null)}
                     pullRequest={pullRequest}
                 />
             ) : null}

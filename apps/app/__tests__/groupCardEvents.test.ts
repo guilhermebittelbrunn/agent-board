@@ -16,7 +16,7 @@ if (!config) {
 }
 
 describe("groupCardEvents", () => {
-    it("groups by stage, newest group and newest event on top", () => {
+    it("groups by stage, oldest group and oldest event first", () => {
         const groups = groupCardEvents(
             [
                 updateAt("a1", 0, "analyze"),
@@ -27,17 +27,17 @@ describe("groupCardEvents", () => {
         );
 
         expect(groups.map((group) => group.label)).toEqual([
+            { kind: "stage", stageKey: "analyze", column: "Análise", loop: 0 },
             {
                 kind: "stage",
                 stageKey: "develop",
                 column: "Executando",
                 loop: 0,
             },
-            { kind: "stage", stageKey: "analyze", column: "Análise", loop: 0 },
         ]);
-        expect(groups[1]?.events.map((event) => event.id)).toEqual([
-            "a2",
+        expect(groups[0]?.events.map((event) => event.id)).toEqual([
             "a1",
+            "a2",
         ]);
     });
 
@@ -48,8 +48,8 @@ describe("groupCardEvents", () => {
         );
 
         expect(groups[0]?.events.map((event) => event.id)).toEqual([
-            "a2",
             "a1",
+            "a2",
         ]);
     });
 
@@ -64,9 +64,9 @@ describe("groupCardEvents", () => {
         );
 
         expect(groups.map((group) => group.label.kind)).toEqual([
-            "done",
-            "stage",
             "tasks",
+            "stage",
+            "done",
         ]);
     });
 
@@ -96,14 +96,14 @@ describe("groupCardEvents", () => {
                 kind: "stage",
                 stageKey: "develop",
                 column: "Executando",
-                loop: 1,
+                loop: 0,
             },
             { kind: "stage", stageKey: "analyze", column: "Análise", loop: 0 },
             {
                 kind: "stage",
                 stageKey: "develop",
                 column: "Executando",
-                loop: 0,
+                loop: 1,
             },
         ]);
         expect(new Set(groups.map((group) => group.id)).size).toBe(

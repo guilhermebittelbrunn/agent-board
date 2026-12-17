@@ -1,3 +1,5 @@
+import type { CardLane } from "@repo/kanban-contract";
+
 export const NOTIFICATION_TYPES = [
     "stage_failed",
     "runner_offline",
@@ -8,8 +10,10 @@ export const NOTIFICATION_TYPES = [
     "pr_opened",
     "pr_conflict",
     "pr_merged",
+    "base_checks_failed",
     "discovery_finished",
     "cycle_finished",
+    "cycle_schedule_failed",
 ] as const;
 
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
@@ -38,12 +42,13 @@ export type NotificationParamsByType = {
     waiting_input: CardParams;
     card_moved: CardParams & {
         toStageTitle: string | null;
-        toLane: "drafts" | "tasks" | "stage" | "done";
+        toLane: CardLane;
     };
     retry_scheduled: CardParams & { attempt: number; maxAttempts: number };
     pr_opened: CardParams & { prNumber: number };
     pr_conflict: CardParams & { prNumber: number };
     pr_merged: CardParams & { prNumber: number };
+    base_checks_failed: CardParams & { prNumber: number; checkName: string };
     discovery_finished: BoardParams & {
         discoveryId: string;
         proposals: number;
@@ -54,6 +59,12 @@ export type NotificationParamsByType = {
         done: number;
         total: number;
         failed: boolean;
+    };
+    cycle_schedule_failed: BoardParams & {
+        reason: "refused" | "owner_lost";
+        /** The API error code that kept the cycle from starting, on `refused`. */
+        code: string | null;
+        ownerLogin: string;
     };
 };
 
@@ -94,8 +105,10 @@ export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
     pr_opened: true,
     pr_conflict: true,
     pr_merged: false,
+    base_checks_failed: true,
     discovery_finished: true,
     cycle_finished: true,
+    cycle_schedule_failed: true,
     browser: false,
 };
 

@@ -1,15 +1,24 @@
 import {
+    type CardDiscard,
+    cardDiscardRefusal,
+    cardReopenRefusal,
+    type ReopenPlacement,
+} from "@repo/kanban-contract";
+import {
     type CardRecord,
     cardIdFor,
     cardMapper,
+    discardDocument,
     pullRequestDocument,
 } from "@/(shared)/mappers/card.mapper";
 import type {
     BacklogApprovalDecision,
     BacklogApprovalResult,
+    CardDiscardResult,
     CardMovePatch,
     CardMoveResult,
     CardPullRequestPatch,
+    CardReopenResult,
     CardSyncWrite,
     DraftWriteRefusal,
 } from "@/(shared)/repositories/card.repository";
@@ -167,6 +176,96 @@ export function createFakeCardRepository() {
                         ? { ok: true, card: moved }
                         : { ok: false, code: "CARD_NOT_FOUND" }
                 );
+            },
+            discard(
+                id: string,
+                input: { discard: CardDiscard; movedByUserId: string | null }
+            ): Promise<CardDiscardResult> {
+                const current = read(id);
+                if (current === null) {
+                    return Promise.resolve({
+                        ok: false,
+                        code: "CARD_NOT_FOUND",
+                    });
+                }
+                const refusal = cardDiscardRefusal(current);
+                if (refusal !== null) {
+                    return Promise.resolve({ ok: false, code: refusal });
+                }
+                documents.set(id, {
+                    ...documents.get(id),
+                    lane: "discarded",
+                    stageKey: null,
+                    state: "idle",
+                    cycleId: null,
+                    discard: discardDocument({
+                        ...input.discard,
+                        pending: false,
+                        recorded: null,
+                    }),
+                    movedByUserId: input.movedByUserId,
+                });
+                return Promise.resolve({
+                    ok: true,
+                    card: read(id) as CardRecord,
+                });
+            },
+            reopen(
+                id: string,
+                input: {
+                    placement: (card: CardRecord) => ReopenPlacement;
+                    order: number;
+                    movedByUserId: string | null;
+                }
+            ): Promise<CardReopenResult> {
+                const current = read(id);
+                if (current === null) {
+                    return Promise.resolve({
+                        ok: false,
+                        code: "CARD_NOT_FOUND",
+                    });
+                }
+                const refusal = cardReopenRefusal(current);
+                if (refusal !== null) {
+                    return Promise.resolve({ ok: false, code: refusal });
+                }
+                const placement = input.placement(current);
+                documents.set(id, {
+                    ...documents.get(id),
+                    lane: placement.lane,
+                    stageKey:
+                        placement.lane === "stage" ? placement.stageKey : null,
+                    state: "idle",
+                    reworkLoops: 0,
+                    retries: 0,
+                    discard: null,
+                    lastRun: null,
+                    ...(placement.lane === "tasks"
+                        ? { order: input.order }
+                        : {}),
+                    movedByUserId: input.movedByUserId,
+                });
+                return Promise.resolve({
+                    ok: true,
+                    card: read(id) as CardRecord,
+                });
+            },
+            finishDiscard(id: string, input: { recorded: boolean }) {
+                const document = documents.get(id);
+                if (document?.discard) {
+                    documents.set(id, {
+                        ...document,
+                        lane: "discarded",
+                        stageKey: null,
+                        state: "idle",
+                        discard: {
+                            ...(document.discard as object),
+                            pending: false,
+                            recorded: input.recorded,
+                        },
+                    });
+                }
+                return Promise.resolve();
             },
             findByPullRequest: (boardId: string, number: number) =>
                 Promise.resolve(

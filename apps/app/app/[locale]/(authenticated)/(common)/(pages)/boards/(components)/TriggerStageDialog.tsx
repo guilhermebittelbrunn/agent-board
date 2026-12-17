@@ -1,6 +1,19 @@
 "use client";
 
-import { Button } from "@repo/design-system/components/ui/button";
+import { zodResolver } from "@hookform/resolvers/zod";
+import {
+    HookFormSelect,
+    HookFormTextarea,
+} from "@repo/design-system/components/form/hookform";
+import {
+    Button,
+    buttonVariants,
+} from "@repo/design-system/components/ui/button";
+import {
+    Collapsible,
+    CollapsibleContent,
+    CollapsibleTrigger,
+} from "@repo/design-system/components/ui/collapsible";
 import {
     Dialog,
     DialogContent,
@@ -9,15 +22,34 @@ import {
     DialogHeader,
     DialogTitle,
 } from "@repo/design-system/components/ui/dialog";
+import { Form } from "@repo/design-system/components/ui/form";
+import { RadioGroupInput } from "@repo/design-system/components/ui/radio-group-input";
+import { Skeleton } from "@repo/design-system/components/ui/skeleton";
+import { getDictionary } from "@repo/internationalization/client";
 import {
     type BoardConfig,
+    effortSchema,
     findStageConfig,
+    modelAliasSchema,
+    type RequestedExecutor,
+    type RunModelChoice,
     resolveBranchName,
+    type StageExecutorOptions,
+    showsExecutorPicker,
 } from "@repo/kanban-contract";
 import type { BoardViewDTO, CardDTO, CycleDTO } from "@repo/sdk/src/types";
+import { ChevronDownIcon } from "lucide-react";
+import { useEffect, useMemo } from "react";
+import { useForm, useWatch } from "react-hook-form";
+import {
+    buildTriggerStageSchema,
+    type TriggerStageFormValues,
+} from "../(validations)/cardEventSchemas";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import { cardCycleMark, pendingCycleBySlug } from "./cardCycleMark";
+import { executorChoiceOptions } from "./executorChoiceOptions";
 import { stageColumnName } from "./stageColumnName";
+import { acceptsStageFeedback } from "./stageFeedback";
 
 export type TriggerKind = "drag" | "rerun" | "approve";
 
@@ -25,6 +57,9 @@ export type TriggerRequest = {
     card: CardDTO;
     stageKey: string;
     kind: TriggerKind;
+    feedback?: string;
+    model?: RunModelChoice["model"];
+    effort?: RunModelChoice["effort"];
 };
 
 type TriggerStageDialogProps = {
@@ -36,7 +71,15 @@ type TriggerStageDialogProps = {
     cycles?: readonly CycleDTO[];
     isPending: boolean;
     boardsDictionary: BoardsDictionary;
-    onConfirm: (request: TriggerRequest) => void;
+    /** What the stage offers the person; `undefined` while it loads or when it could not be read. */
+    executorOptions: StageExecutorOptions | undefined;
+    isLoadingExecutorOptions: boolean;
+    requestedExecutor: RequestedExecutor;
+    onRequestedExecutorChange: (value: RequestedExecutor) => void;
+    onConfirm: (
+        request: TriggerRequest,
+        requestedExecutor: RequestedExecutor
+    ) => void;
     onCancel: () => void;
     onCloseAutoFocus?: (event: Event) => void;
 };
@@ -70,6 +113,110 @@ function isColumnFull(
     return running >= wipLimit;
 }
 
+type StageConfigEntry = NonNullable<ReturnType<typeof findStageConfig>>;
+
+function runDetails({
+    request,
+    stage,
+    config,
+    boardsDictionary,
+    chosen,
+}: {
+    request: TriggerRequest;
+    stage: StageConfigEntry;
+    config: BoardConfig;
+    boardsDictionary: BoardsDictionary;
+    chosen: RunModelChoice;
+}): { label: string; value: string; note?: string; mono: boolean }[] {
+    const triggerCopy = boardsDictionary.trigger;
+    const differs =
+        chosen.model !== stage.model || chosen.effort !== stage.effort;
+    return [
+        {
+            label: triggerCopy.command,
+            value: `${stage.command} ${request.card.slug}`,
+            mono: true,
+        },
+        {
+            label: triggerCopy.modelAndEffort,
+            value: `${chosen.model} · ${boardsDictionary.effort[chosen.effort]}`,
+            note: differs
+                ? fillMessage(triggerCopy.modelChoice.stageDefault, {
+                      model: stage.model,
+                      effort: boardsDictionary.effort[stage.effort],
+                  })
+                : undefined,
+            mono: false,
+        },
+        {
+            label: triggerCopy.branch,
+            value: branchOf(request.card, config),
+            mono: true,
+        },
+        {
+            label: triggerCopy.limit,
+            value: fillMessage(triggerCopy.turns, {
+                count: config.limits.maxTurnsPerStage,
+            }),
+            mono: false,
+        },
+    ];
+}
+
+function ColumnFullNotice({
+    boardsDictionary,
+    column,
+    full,
+    wipLimit,
+}: {
+    boardsDictionary: BoardsDictionary;
+    column: string;
+    full: boolean;
+    wipLimit: number | null;
+}) {
+    if (!full) {
+        return null;
+    }
+    return (
+        <p className="text-pretty rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-sm">
+            {fillMessage(boardsDictionary.trigger.wipFull, {
+                column,
+                wip: wipLimit,
+            })}
+        </p>
+    );
+}
+
+function useTriggerStageForm(
+    stage: StageConfigEntry | undefined,
+    open: boolean
+) {
+    const { dictionary } = getDictionary();
+    const schema = useMemo(
+        () => buildTriggerStageSchema(dictionary),
+        [dictionary]
+    );
+    const stageModel = stage?.model ?? "sonnet";
+    const stageEffort = stage?.effort ?? "medium";
+    const form = useForm<TriggerStageFormValues>({
+        resolver: zodResolver(schema),
+        defaultValues: { feedback: "", model: stageModel, effort: stageEffort },
+    });
+    const { reset } = form;
+    useEffect(() => {
+        reset({
+            feedback: "",
+            model: open ? stageModel : "sonnet",
+            effort: open ? stageEffort : "medium",
+        });
+    }, [open, stageModel, stageEffort, reset]);
+    const [model, effort] = useWatch({
+        control: form.control,
+        name: ["model", "effort"],
+    });
+    return { form, stageModel, stageEffort, chosen: { model, effort } };
+}
+
 function CycleQueueNotice({
     request,
     cycles,
@@ -93,6 +240,108 @@ function CycleQueueNotice({
     );
 }
 
+function ModelChoiceSection({
+    boardsDictionary,
+}: {
+    boardsDictionary: BoardsDictionary;
+}) {
+    const choiceCopy = boardsDictionary.trigger.modelChoice;
+    return (
+        <Collapsible className="flex flex-col gap-3">
+            <CollapsibleTrigger
+                className={buttonVariants({
+                    variant: "ghost",
+                    className:
+                        "group -ml-2 h-auto w-fit gap-2 whitespace-normal px-2 py-1 text-left font-medium text-sm [&[data-state=open]>svg]:rotate-180",
+                })}
+            >
+                {choiceCopy.toggle}
+                <ChevronDownIcon
+                    aria-hidden
+                    className="size-4 shrink-0 text-muted-foreground transition-transform duration-150 ease-(--ease-out)"
+                />
+            </CollapsibleTrigger>
+            <CollapsibleContent className="flex flex-col gap-3">
+                <div className="grid gap-3 sm:grid-cols-2">
+                    <HookFormSelect<TriggerStageFormValues>
+                        label={choiceCopy.model}
+                        name="model"
+                        options={modelAliasSchema.options.map((model) => ({
+                            value: model,
+                            label: model,
+                        }))}
+                    />
+                    <HookFormSelect<TriggerStageFormValues>
+                        label={choiceCopy.effort}
+                        name="effort"
+                        options={effortSchema.options.map((effort) => ({
+                            value: effort,
+                            label: boardsDictionary.effort[effort],
+                        }))}
+                    />
+                </div>
+                <p className="text-pretty text-muted-foreground text-xs">
+                    {choiceCopy.hint}
+                </p>
+            </CollapsibleContent>
+        </Collapsible>
+    );
+}
+
+type ExecutorSectionProps = {
+    boardExecutor: BoardViewDTO["executor"];
+    boardsDictionary: BoardsDictionary;
+    executorOptions: StageExecutorOptions | undefined;
+    isLoading: boolean;
+    requestedExecutor: RequestedExecutor;
+    onChange: (value: RequestedExecutor) => void;
+};
+
+const EXECUTOR_NOTES = {
+    fake: "fakeExecutor",
+    local: "localExecutor",
+    cloud: "cloudExecutor",
+} as const;
+
+/** The picker when the person can choose; otherwise the line saying where the stage runs. */
+function ExecutorSection({
+    boardExecutor,
+    boardsDictionary,
+    executorOptions,
+    isLoading,
+    requestedExecutor,
+    onChange,
+}: ExecutorSectionProps) {
+    const choiceCopy = boardsDictionary.executorChoice;
+    if (isLoading) {
+        return (
+            <Skeleton
+                aria-label={choiceCopy.loading}
+                className="h-5 w-48"
+                role="status"
+            />
+        );
+    }
+    if (executorOptions !== undefined && showsExecutorPicker(executorOptions)) {
+        return (
+            <RadioGroupInput
+                label={choiceCopy.label}
+                onValueChange={(value) => onChange(value as RequestedExecutor)}
+                options={executorChoiceOptions(executorOptions, choiceCopy)}
+                value={requestedExecutor}
+            />
+        );
+    }
+    if (boardExecutor === null) {
+        return null;
+    }
+    return (
+        <p className="text-muted-foreground text-xs">
+            {boardsDictionary.trigger[EXECUTOR_NOTES[boardExecutor]]}
+        </p>
+    );
+}
+
 /** Confirms a stage run before it starts, showing what the agent will run and where. */
 export function TriggerStageDialog({
     request,
@@ -101,6 +350,10 @@ export function TriggerStageDialog({
     cycles,
     isPending,
     boardsDictionary,
+    executorOptions,
+    isLoadingExecutorOptions,
+    requestedExecutor,
+    onRequestedExecutorChange,
     onConfirm,
     onCancel,
     onCloseAutoFocus,
@@ -110,6 +363,33 @@ export function TriggerStageDialog({
         request === null || request === undefined
             ? undefined
             : findStageConfig(board.config, request.stageKey);
+    const { form, stageModel, stageEffort, chosen } = useTriggerStageForm(
+        stage,
+        request !== null
+    );
+    const withFeedback =
+        request !== null && acceptsStageFeedback(request, board.config);
+    const showsPicker =
+        executorOptions !== undefined && showsExecutorPicker(executorOptions);
+    const submit = (values: TriggerStageFormValues) => {
+        if (request) {
+            onConfirm(
+                {
+                    ...request,
+                    feedback: withFeedback
+                        ? values.feedback.trim() || undefined
+                        : undefined,
+                    model:
+                        values.model === stageModel ? undefined : values.model,
+                    effort:
+                        values.effort === stageEffort
+                            ? undefined
+                            : values.effort,
+                },
+                showsPicker ? requestedExecutor : "auto"
+            );
+        }
+    };
     const column =
         stageColumnName(
             board.config,
@@ -141,30 +421,13 @@ export function TriggerStageDialog({
 
     const details =
         request && stage
-            ? [
-                  {
-                      label: triggerCopy.command,
-                      value: `${stage.command} ${request.card.slug}`,
-                      mono: true,
-                  },
-                  {
-                      label: triggerCopy.modelAndEffort,
-                      value: `${stage.model} · ${boardsDictionary.effort[stage.effort]}`,
-                      mono: false,
-                  },
-                  {
-                      label: triggerCopy.branch,
-                      value: branchOf(request.card, board.config),
-                      mono: true,
-                  },
-                  {
-                      label: triggerCopy.limit,
-                      value: fillMessage(triggerCopy.turns, {
-                          count: board.config.limits.maxTurnsPerStage,
-                      }),
-                      mono: false,
-                  },
-              ]
+            ? runDetails({
+                  request,
+                  stage,
+                  config: board.config,
+                  boardsDictionary,
+                  chosen,
+              })
             : [];
 
     return (
@@ -176,7 +439,10 @@ export function TriggerStageDialog({
             }}
             open={request !== null}
         >
-            <DialogContent onCloseAutoFocus={onCloseAutoFocus}>
+            <DialogContent
+                className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
+                onCloseAutoFocus={onCloseAutoFocus}
+            >
                 <DialogHeader>
                     <DialogTitle>{fillMessage(title, { column })}</DialogTitle>
                     <DialogDescription>{description}</DialogDescription>
@@ -201,51 +467,71 @@ export function TriggerStageDialog({
                                 >
                                     {detail.value}
                                 </dd>
+                                {detail.note ? (
+                                    <dd className="text-muted-foreground text-xs">
+                                        {detail.note}
+                                    </dd>
+                                ) : null}
                             </div>
                         ))}
                     </dl>
                 ) : null}
-                {request && isColumnFull(request, wipLimit, cards) ? (
-                    <p className="text-pretty rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-sm">
-                        {fillMessage(triggerCopy.wipFull, {
-                            column,
-                            wip: wipLimit,
-                        })}
-                    </p>
-                ) : null}
+                <ColumnFullNotice
+                    boardsDictionary={boardsDictionary}
+                    column={column}
+                    full={
+                        request !== null &&
+                        isColumnFull(request, wipLimit, cards)
+                    }
+                    wipLimit={wipLimit}
+                />
                 <CycleQueueNotice
                     cycles={cycles}
                     message={triggerCopy.cyclePending}
                     request={request}
                 />
-                {board.executor === "fake" ? (
-                    <p className="text-muted-foreground text-xs">
-                        {triggerCopy.fakeExecutor}
-                    </p>
-                ) : null}
-                {board.executor === "local" ? (
-                    <p className="text-muted-foreground text-xs">
-                        {triggerCopy.localExecutor}
-                    </p>
-                ) : null}
-                <DialogFooter>
-                    <Button onClick={onCancel} type="button" variant="outline">
-                        {kind === "drag"
-                            ? triggerCopy.cancel
-                            : triggerCopy.cancelRerun}
-                    </Button>
-                    <Button
-                        loading={isPending}
-                        onClick={() => {
-                            if (request) {
-                                onConfirm(request);
-                            }
-                        }}
-                        type="button"
+                <Form {...form}>
+                    <form
+                        className="flex flex-col gap-4"
+                        noValidate
+                        onSubmit={form.handleSubmit(submit)}
                     >
-                        {confirm}
-                    </Button>
-                </DialogFooter>
+                        {withFeedback ? (
+                            <HookFormTextarea<TriggerStageFormValues>
+                                className="max-h-40 overflow-y-auto"
+                                hint={triggerCopy.feedbackDescription}
+                                id="trigger-stage-feedback"
+                                label={triggerCopy.feedbackLabel}
+                                name="feedback"
+                            />
+                        ) : null}
+                        <ModelChoiceSection
+                            boardsDictionary={boardsDictionary}
+                        />
+                        <ExecutorSection
+                            boardExecutor={board.executor}
+                            boardsDictionary={boardsDictionary}
+                            executorOptions={executorOptions}
+                            isLoading={isLoadingExecutorOptions}
+                            onChange={onRequestedExecutorChange}
+                            requestedExecutor={requestedExecutor}
+                        />
+                        <DialogFooter>
+                            <Button
+                                onClick={onCancel}
+                                type="button"
+                                variant="outline"
+                            >
+                                {kind === "drag"
+                                    ? triggerCopy.cancel
+                                    : triggerCopy.cancelRerun}
+                            </Button>
+                            <Button loading={isPending} type="submit">
+                                {confirm}
+                            </Button>
+                        </DialogFooter>
+                    </form>
+                </Form>
             </DialogContent>
         </Dialog>
     );

@@ -25,6 +25,7 @@ describe("cycleMapper", () => {
                     code: null,
                     startedAt: Timestamp.fromDate(new Date(AT)),
                     endedAt: null,
+                    contendsOn: [],
                 },
             ],
             startedBy: { userId: "u1", login: "octo" },
@@ -45,6 +46,38 @@ describe("cycleMapper", () => {
         });
     });
 
+    it("reads a cycle written before origins as manual", () => {
+        expect(cycleMapper.toDTO({ id: "c1", boardId: "b1" }).origin).toBe(
+            "manual"
+        );
+        expect(
+            cycleMapper.toDTO({ id: "c1", boardId: "b1", origin: "schedule" })
+                .origin
+        ).toBe("schedule");
+    });
+
+    it("reads the stored plan and drops an entry it cannot read", () => {
+        const cycle = cycleMapper.toDTO({
+            id: "c1",
+            boardId: "b1",
+            executorPlan: [
+                { stageKey: "analyze", executor: "cloud", fallback: null },
+                {
+                    stageKey: "test",
+                    executor: "auto",
+                    fallback: "no_cloud_task",
+                },
+                { stageKey: "x", executor: "gpu", fallback: null },
+                { executor: "cloud" },
+            ],
+        });
+
+        expect(cycle.executorPlan).toEqual([
+            { stageKey: "analyze", executor: "cloud", fallback: null },
+            { stageKey: "test", executor: "auto", fallback: "no_cloud_task" },
+        ]);
+    });
+
     it("fills what an item or the options lack, and drops an item without slug", () => {
         const cycle = cycleMapper.toDTO({
             id: "c1",
@@ -59,7 +92,9 @@ describe("cycleMapper", () => {
             until: "pull_request",
             concurrency: 1,
             onFailure: "skip",
+            requestedExecutor: "auto",
         });
+        expect(cycle.executorPlan).toEqual([]);
         expect(cycle.items).toEqual([
             {
                 slug: "alpha",
@@ -69,9 +104,47 @@ describe("cycleMapper", () => {
                 code: null,
                 startedAt: null,
                 endedAt: null,
+                contendsOn: [],
             },
         ]);
         expect(cycle.startedBy).toEqual({ userId: "", login: "" });
+    });
+
+    it("reads contendsOn and falls back to an empty list when it is malformed", () => {
+        const cycle = cycleMapper.toDTO({
+            id: "c1",
+            boardId: "b1",
+            items: [
+                { slug: "a", contendsOn: ["x.ts", true, ""] },
+                { slug: "b", contendsOn: "x.ts" },
+                { slug: "c" },
+            ],
+        });
+
+        expect(cycle.items.map((item) => item.contendsOn)).toEqual([
+            ["x.ts"],
+            [],
+            [],
+        ]);
+    });
+
+    it("reads the pause and sends it to the DTO", () => {
+        const cycle = cycleMapper.toDTO({
+            id: "c1",
+            boardId: "b1",
+            status: "paused",
+            options: {},
+            items: [],
+            pausedAt: Timestamp.fromDate(new Date(AT)),
+            pausedBy: { userId: "u1", login: "octo" },
+        });
+
+        expect(cycle.status).toBe("paused");
+        expect(cycle.pausedAt).toBe(AT);
+        expect(toCycleDTO(cycle)).toMatchObject({
+            pausedAt: AT,
+            pausedByLogin: "octo",
+        });
     });
 
     it("persists only the known fields", () => {
@@ -94,6 +167,7 @@ describe("cycleMapper", () => {
                     code: null,
                     startedAt: AT,
                     endedAt: null,
+                    contendsOn: [],
                 },
             ])[0]?.startedAt
         ).toEqual(new Date(AT));

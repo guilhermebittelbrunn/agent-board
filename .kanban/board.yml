@@ -57,8 +57,8 @@ stages:
     onConflict: /resolve-conflicts
     # CI vermelho na PR: o board roda este comando sozinho quando todos os checks da cabeça terminam e algum
     # falhou, uma vez por commit e até limits.maxCheckFixRunsPerPr vezes por PR (um push seu zera a conta).
-    # Ligue só com o comando em .claude/commands/fix-checks.md: o kit ainda não o traz.
-    # onChecksFailed: /fix-checks
+    # O comando vem em .claude/commands/fix-checks.md. Para desligar, apague ou comente esta linha.
+    onChecksFailed: /fix-checks
     # Esta etapa abre a PR da branch do card (só uma etapa pode ter, e ela é a última).
     # draft: true abre como rascunho; false abre pronta para review.
     pullRequest:

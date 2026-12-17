@@ -17,6 +17,13 @@ const counts = vi.hoisted(() => ({
 }));
 
 vi.mock(
+    "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(hooks)/useBoardDispatchPause",
+    () => ({
+        useBoardDispatchPause: () => null,
+    })
+);
+
+vi.mock(
     "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/BoardCardItem",
     async (importOriginal) => {
         const actual =
@@ -92,6 +99,7 @@ const boardsDictionary =
 const config = parseBoardConfig({
     version: 1,
     name: "sample",
+    flow: { order: "free" },
     stages: [
         { key: "analyze", column: "Análise", command: "/analyze" },
         { key: "develop", column: "Executando", command: "/develop" },
@@ -108,7 +116,14 @@ const card = (slug: string, overrides: Partial<CardDTO>): CardDTO => ({
     boardId: "b",
     slug,
     title: `Título ${slug}`,
-    spec: { path: `specs/${slug}.md`, sha: "x", status: "approved", ref: null },
+    spec: {
+        path: `specs/${slug}.md`,
+        sha: "x",
+        status: "approved",
+        ref: null,
+        dependsOn: [],
+        contendsOn: [],
+    },
     ready: true,
     orphan: false,
     lane: "tasks",
@@ -125,6 +140,7 @@ const card = (slug: string, overrides: Partial<CardDTO>): CardDTO => ({
     pullRequestError: null,
     pullRequestSyncedAt: null,
     doneBySync: false,
+    discard: null,
     cycleId: null,
     reworkLoops: 0,
     retries: 0,
@@ -167,7 +183,7 @@ const notReady = {
 };
 
 /** The same callbacks on every render, as the board page keeps them, so only the cards may change. */
-const draw = () => {
+const draw = (boardConfig = config) => {
     const onMove = vi.fn();
     const onReorder = vi.fn();
     const tree = (cards: CardDTO[]) => (
@@ -178,7 +194,9 @@ const draw = () => {
                     canPrioritize
                     canTrigger
                     cardHref={cardHref}
+                    columnColors={{}}
                     columns={groupCardsByColumn(cards, config).columns}
+                    config={boardConfig}
                     notReady={notReady}
                     onMove={onMove}
                     onReorder={onReorder}
@@ -248,10 +266,10 @@ beforeEach(resetCounts);
 afterEach(cleanup);
 
 describe("board render counts while dragging", () => {
-    it("draws the fixture board: 6 columns, 10 cards in each", () => {
+    it("draws the fixture board: 6 columns and an empty Discarded one, 10 cards in each", () => {
         const { columnCount } = draw();
 
-        expect(columnCount).toBe(PLACEMENTS.length);
+        expect(columnCount).toBe(PLACEMENTS.length + 1);
         expect(counts.columns.size).toBe(PLACEMENTS.length);
         // The Not ready column draws its own list, not BoardCardItem.
         expect(counts.cards.size).toBe(
@@ -316,6 +334,23 @@ describe("board render counts while dragging", () => {
             ]);
             expect(result.columnRenders).toBe(2);
         }
+    });
+});
+
+describe("board render counts when the stage order blocks a column", () => {
+    it("starting a drag re-renders the dragged card, its column and the blocked column only", () => {
+        draw({ ...config, flow: { order: "sequential" } });
+        resetCounts();
+
+        fireEvent.dragStart(draggableOf("Título task-3"), {
+            dataTransfer: dataTransfer(),
+        });
+
+        expect([...counts.cards.keys()]).toEqual(["b__task-3"]);
+        expect([...counts.columns.keys()].sort()).toEqual([
+            "stage:develop",
+            "tasks",
+        ]);
     });
 });
 

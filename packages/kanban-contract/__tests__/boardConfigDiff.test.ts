@@ -86,6 +86,7 @@ describe("diffBoardStages with a pull request stage", () => {
                         draft: true,
                         mergeMethod: "merge",
                         autoResolveConflicts: true,
+                        requireChecks: true,
                     },
                 }),
             ],
@@ -95,6 +96,7 @@ describe("diffBoardStages with a pull request stage", () => {
                         draft: false,
                         mergeMethod: "merge",
                         autoResolveConflicts: true,
+                        requireChecks: true,
                     },
                 }),
             ]
@@ -113,6 +115,7 @@ describe("diffBoardStages with a pull request stage", () => {
                         draft: true,
                         mergeMethod: "merge",
                         autoResolveConflicts: true,
+                        requireChecks: true,
                     },
                 }),
             ],
@@ -122,6 +125,7 @@ describe("diffBoardStages with a pull request stage", () => {
                         draft: true,
                         mergeMethod: "merge",
                         autoResolveConflicts: false,
+                        requireChecks: true,
                     },
                 }),
             ]
@@ -132,6 +136,38 @@ describe("diffBoardStages with a pull request stage", () => {
         ]);
     });
 
+    it("reports a changed requireChecks", () => {
+        const base = {
+            draft: true,
+            mergeMethod: "merge" as const,
+            autoResolveConflicts: true,
+        };
+        const diff = diffBoardStages(
+            [stage("pr", { pullRequest: { ...base, requireChecks: true } })],
+            [stage("pr", { pullRequest: { ...base, requireChecks: false } })]
+        );
+        expect(diff.changed).toEqual([
+            { key: "pr", column: "PR", fields: ["pullRequest"] },
+        ]);
+    });
+
+    it("treats a missing requireChecks as true", () => {
+        const stored = {
+            draft: true,
+            mergeMethod: "merge",
+            autoResolveConflicts: true,
+        };
+        const diff = diffBoardStages(
+            [stage("pr", { pullRequest: stored as never })],
+            [
+                stage("pr", {
+                    pullRequest: { ...stored, requireChecks: true } as never,
+                }),
+            ]
+        );
+        expect(isEmptyStagesDiff(diff)).toBe(true);
+    });
+
     it("reports nothing for the same draft setting", () => {
         const diff = diffBoardStages(
             [
@@ -140,6 +176,7 @@ describe("diffBoardStages with a pull request stage", () => {
                         draft: true,
                         mergeMethod: "merge",
                         autoResolveConflicts: true,
+                        requireChecks: true,
                     },
                 }),
             ],
@@ -149,6 +186,7 @@ describe("diffBoardStages with a pull request stage", () => {
                         draft: true,
                         mergeMethod: "merge",
                         autoResolveConflicts: true,
+                        requireChecks: true,
                     },
                 }),
             ]

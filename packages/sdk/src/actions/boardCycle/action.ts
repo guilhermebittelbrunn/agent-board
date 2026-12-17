@@ -1,6 +1,12 @@
 import type { Client } from "../../client/index";
 import type { Response } from "../../client/type";
-import type { CreateCycleRequest, CycleDetailDTO, CycleDTO } from "../../types";
+import type {
+    CreateCycleRequest,
+    CycleDecisionDTO,
+    CycleDetailDTO,
+    CycleDTO,
+    ReviewCycleDecisionRequest,
+} from "../../types";
 
 const cyclesPath = (boardId: string) =>
     `/boards/${encodeURIComponent(boardId)}/cycles`;
@@ -46,6 +52,38 @@ export default class BoardCycleActions {
         const { data } = await this.client.request<Response<CycleDTO>>({
             url: `${cyclePath(boardId, cycleId)}/stop`,
             method: "POST",
+        });
+
+        return data.data;
+    }
+
+    async pause(boardId: string, cycleId: string): Promise<CycleDTO> {
+        const { data } = await this.client.request<Response<CycleDTO>>({
+            url: `${cyclePath(boardId, cycleId)}/pause`,
+            method: "POST",
+        });
+
+        return data.data;
+    }
+
+    async resume(boardId: string, cycleId: string): Promise<CycleDTO> {
+        const { data } = await this.client.request<Response<CycleDTO>>({
+            url: `${cyclePath(boardId, cycleId)}/resume`,
+            method: "POST",
+        });
+
+        return data.data;
+    }
+
+    async reviewDecision(
+        boardId: string,
+        cycleId: string,
+        body: ReviewCycleDecisionRequest
+    ): Promise<CycleDecisionDTO> {
+        const { data } = await this.client.request<Response<CycleDecisionDTO>>({
+            url: `${cyclePath(boardId, cycleId)}/decisions`,
+            method: "POST",
+            data: body,
         });
 
         return data.data;

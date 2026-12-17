@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { chmod, mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { createInterface } from "node:readline";
 import type { RunnerExit, RunnerJob } from "@repo/kanban-contract";
 import { createActivityLog } from "./activity.ts";
 import { ApiError, type RunnerApi } from "./api.ts";
@@ -17,8 +18,11 @@ import {
 import { isSafeJob } from "./job.ts";
 import {
     type Leftover,
+    markKeptWorktree,
     releaseBranchWorktrees,
+    sweepKeptWorktrees,
     sweepLeftoverRuns,
+    unmarkKeptWorktree,
     writeAgentPid,
     writeRunFile,
     writeRunnerPid,
@@ -30,9 +34,11 @@ import {
     type RunnerIdentity,
     redactHome,
     runnerClosesStage,
+    type SecretScanState,
     startNote,
 } from "./report.ts";
 import {
+    findOnPath,
     type JobSandbox,
     onPath,
     type SandboxSupport,
@@ -41,6 +47,12 @@ import {
     sandboxSupport,
 } from "./sandbox.ts";
 import {
+    type GitleaksSupport,
+    gitleaksSupport,
+    runQuietly,
+    type ScanScope,
+} from "./secret-scan.ts";
+import {
     type AgentPermissions,
     buildAgentArgs,
     buildAgentEnv,
@@ -48,11 +60,14 @@ import {
     protectedBranchHookCommand,
     protectedBranchHookConfig,
     readAllowList,
+    readDenyList,
+    secretScanOf,
     sessionSettings,
     UPLOAD_COMMAND,
     uploadScript,
     withRunBin,
 } from "./session.ts";
+import { createSessionLog, type SessionLog } from "./session-log.ts";
 import { provideStageCommand } from "./stage-command.ts";
 import {
     type HeartbeatAnswer,
@@ -72,6 +87,8 @@ export type JobContext = {
     keepWorktrees: boolean;
     api: RunnerApi;
     log: (line: string) => void;
+    /** Runs this process is running now; the leftover sweep never touches them. */
+    liveRuns?: ReadonlySet<string>;
     signal: AbortSignal;
     /** Set when the machine cannot run the stage; the run is closed as failed with this text. */
     blockedReason?: string;
@@ -79,6 +96,8 @@ export type JobContext = {
     killGraceMs?: number;
     /** Whether this machine runs the Claude Code sandbox; tests answer without looking. */
     checkSandbox?: () => SandboxSupport;
+    /** Whether this machine has a Gitleaks that can scan; tests answer without looking. */
+    checkGitleaks?: () => Promise<GitleaksSupport>;
 };
 
 export type JobResult = {
@@ -127,17 +146,48 @@ function assertSandboxReady(sandbox: JobSandbox, ctx: JobContext): void {
     }
 }
 
+function assertNotInterrupted(ctx: Pick<JobContext, "signal">): void {
+    if (ctx.signal.aborted) {
+        throw new StepFailed("Interrompida antes de a sessão começar.");
+    }
+}
+
+const RUN_TAG_LENGTH = 6;
+
+/** Every line of a run carries its card and short run id, so stages running at once read apart. */
+export const runLog =
+    (
+        log: (line: string) => void,
+        job: Pick<RunnerJob, "runId" | "kind" | "slug">
+    ) =>
+    (line: string): void => {
+        const label = {
+            discovery: "descoberta",
+            audit: "auditoria",
+            card: job.slug,
+        }[job.kind];
+        log(`[${label} · ${job.runId.slice(0, RUN_TAG_LENGTH)}] ${line}`);
+    };
+
 function runShell(
     command: string,
     cwd: string,
-    env: NodeJS.ProcessEnv
+    env: NodeJS.ProcessEnv,
+    log: (line: string) => void
 ): Promise<number> {
     return new Promise((resolve) => {
         const child = spawn("sh", ["-c", command], {
             cwd,
             env,
-            stdio: "inherit",
+            stdio: ["ignore", "pipe", "pipe"],
         });
+        for (const stream of [child.stdout, child.stderr]) {
+            createInterface({ input: stream }).on("line", (line) => {
+                if (line.trim() !== "") {
+                    log(`  ${line}`);
+                }
+            });
+        }
         child.on("error", () => resolve(1));
         child.on("close", (code) => resolve(code ?? 1));
     });
@@ -201,6 +251,7 @@ async function addWorktree(
             worktreesDir: paths.worktrees,
             runsDir: paths.runs,
             branch: job.branch,
+            liveRuns: ctx.liveRuns,
         });
     }
     const added = await runGitSteps(
@@ -220,16 +271,53 @@ async function addWorktree(
     }
 }
 
+const repoDirOf = (job: RunnerJob, ctx: JobContext): string =>
+    path.join(
+        runnerPaths(ctx.home).repos,
+        job.repository.owner,
+        job.repository.name
+    );
+
+const WORKTREE_GONE =
+    "O worktree da sessão anterior não existe mais nesta máquina; rode a etapa de novo.";
+
+/** A continuation reuses the folder the previous run kept; it must still be there and on the card's branch. */
+async function resumeWorktree(
+    job: RunnerJob,
+    ctx: JobContext,
+    worktreeDir: string
+): Promise<string> {
+    const repoDir = repoDirOf(job, ctx);
+    if (!(existsSync(worktreeDir) && existsSync(path.join(repoDir, ".git")))) {
+        throw new StepFailed(WORKTREE_GONE);
+    }
+    const head = await runGit({
+        args: ["rev-parse", "--abbrev-ref", "HEAD"],
+        cwd: worktreeDir,
+    });
+    if (head.code !== 0 || head.stdout.trim() !== job.branch) {
+        throw new StepFailed(WORKTREE_GONE);
+    }
+    return repoDir;
+}
+
+/** Drops a worktree from its repository's registry and from disk. */
+export async function removeWorktree(
+    repoDir: string,
+    worktreeDir: string
+): Promise<void> {
+    await withRepoLock(`${repoDir}.lock`, () =>
+        runGitSteps(removeWorktreePlan(repoDir, worktreeDir))
+    ).catch(() => null);
+    await rm(worktreeDir, { recursive: true, force: true });
+}
+
 async function prepareWorktree(
     job: RunnerJob,
     ctx: JobContext,
     worktreeDir: string
 ): Promise<string> {
-    const repoDir = path.join(
-        runnerPaths(ctx.home).repos,
-        job.repository.owner,
-        job.repository.name
-    );
+    const repoDir = repoDirOf(job, ctx);
     try {
         await withRepoLock(`${repoDir}.lock`, () =>
             addWorktree(job, ctx, worktreeDir, repoDir)
@@ -301,12 +389,25 @@ export async function reportLeftovers(
     }
 }
 
-async function resolvePermissions(
-    ctx: JobContext,
+function describeRepoDeny(deny: string[]): string {
+    if (deny.length === 0) {
+        return "permissions.deny do repositório: nenhuma regra";
+    }
+    const count =
+        deny.length === 1
+            ? "1 regra aplicada"
+            : `${deny.length} regras aplicadas`;
+    return `permissions.deny do repositório: ${count} (${deny.join(", ")})`;
+}
+
+export async function resolvePermissions(
+    ctx: Pick<JobContext, "permissions" | "log">,
     worktreeDir: string
 ): Promise<AgentPermissions> {
+    const deny = await readDenyList(worktreeDir);
+    ctx.log(describeRepoDeny(deny));
     if (ctx.permissions.mode === "skip") {
-        return ctx.permissions;
+        return { mode: "skip", deny };
     }
     const allow = await readAllowList(worktreeDir);
     if (allow.length === 0) {
@@ -314,7 +415,7 @@ async function resolvePermissions(
             "aviso: o repositório não tem permissions.allow em .claude/settings.json; fora edição, git commit/push e as ferramentas do board, os comandos vão ser recusados"
         );
     }
-    return { mode: "acceptEdits", allow };
+    return { mode: "acceptEdits", allow, deny };
 }
 
 async function logStageCommand(
@@ -361,12 +462,15 @@ async function writeSessionSettings(
     job: RunnerJob,
     ctx: JobContext,
     dirs: RunDirs,
-    sandbox: object | null
+    {
+        sandbox,
+        secretScan,
+    }: { sandbox: object | null; secretScan: ScanScope | null }
 ): Promise<string> {
     const configFile = path.join(dirs.runDir, "protected-branch.json");
     await writeFile(
         configFile,
-        JSON.stringify(protectedBranchHookConfig(job, ctx.apiUrl)),
+        JSON.stringify(protectedBranchHookConfig(job, ctx.apiUrl, secretScan)),
         { mode: PRIVATE_FILE_MODE }
     );
     const settingsFile = path.join(dirs.runDir, "settings.json");
@@ -385,20 +489,55 @@ async function writeSessionSettings(
     return settingsFile;
 }
 
+type SecretScanSession = { note: SecretScanState; gitleaks: string | null };
+
+/** Only a card's session scans; a missing Gitleaks switches the scan off for the stage and the note says why. */
+async function secretScanSession(
+    job: RunnerJob,
+    ctx: JobContext
+): Promise<SecretScanSession> {
+    if (job.kind !== "card") {
+        return { note: { state: "on" }, gitleaks: null };
+    }
+    if (!secretScanOf(job).enabled) {
+        return { note: { state: "off" }, gitleaks: null };
+    }
+    const support = await (
+        ctx.checkGitleaks ??
+        (() => gitleaksSupport({ find: findOnPath, run: runQuietly }))
+    )();
+    if (support.ok) {
+        return { note: { state: "on" }, gitleaks: support.path };
+    }
+    ctx.log(
+        `aviso: varredura de segredo desligada nesta etapa: ${support.reason}`
+    );
+    return {
+        note: { state: "unavailable", reason: support.reason },
+        gitleaks: null,
+    };
+}
+
 /** Install, MCP config and the agent session, in the worktree that is already on the branch. */
 async function runSession(
     job: RunnerJob,
     ctx: JobContext,
     dirs: RunDirs,
-    repoDir: string
+    { repoDir, sessionLog }: { repoDir: string; sessionLog: SessionLog }
 ): Promise<SessionOutcome> {
     const sandbox = sandboxOf(job);
+    const secretScan = await secretScanSession(job, ctx);
     if (job.kind === "card") {
         await ctx.api
             .tool(job.runToken, "post_update", {
                 cardId: job.cardId,
                 stage: job.stageKey,
-                markdown: startNote(job, ctx.runner, sandbox.enabled),
+                markdown: startNote(
+                    job,
+                    ctx.runner,
+                    sandbox.enabled,
+                    secretScan.note
+                ),
             })
             .catch(tellBoard(ctx));
     }
@@ -408,9 +547,11 @@ async function runSession(
         job.kind === "card"
             ? withRunBin(baseEnv, await writeUploadScript(job, ctx, dirs))
             : baseEnv;
-    if (job.install !== null) {
+    if (job.install !== null && !job.resume) {
         ctx.log(`instalando dependências: ${job.install}`);
-        if ((await runShell(job.install, dirs.worktreeDir, env)) !== 0) {
+        if (
+            (await runShell(job.install, dirs.worktreeDir, env, ctx.log)) !== 0
+        ) {
             throw new StepFailed("A instalação do environment.install falhou.");
         }
     }
@@ -423,20 +564,22 @@ async function runSession(
             mode: PRIVATE_FILE_MODE,
         }
     );
-    const settingsFile = await writeSessionSettings(
-        job,
-        ctx,
-        dirs,
-        sandbox.enabled
+    const gitCommonDir = path.join(repoDir, ".git");
+    const settingsFile = await writeSessionSettings(job, ctx, dirs, {
+        sandbox: sandbox.enabled
             ? sandboxSettings({
                   home: ctx.home,
                   runDir: dirs.runDir,
-                  gitCommonDir: path.join(repoDir, ".git"),
+                  gitCommonDir,
                   apiUrl: ctx.apiUrl,
                   allowedDomains: sandbox.allowedDomains,
               })
-            : null
-    );
+            : null,
+        secretScan:
+            secretScan.gitleaks === null
+                ? null
+                : { gitleaks: secretScan.gitleaks, gitCommonDir },
+    });
     if (job.kind === "card") {
         await logStageCommand(job, ctx, dirs.worktreeDir);
     }
@@ -470,7 +613,16 @@ async function runSession(
                 );
             }
             try {
-                return await ctx.api.heartbeat(job.runId, current);
+                const batch = sessionLog.pending();
+                const answer = await ctx.api.heartbeat(
+                    job.runId,
+                    current,
+                    batch
+                );
+                if (batch) {
+                    sessionLog.ack(answer.sessionSeq, batch);
+                }
+                return answer;
             } catch (error) {
                 if (
                     error instanceof ApiError &&
@@ -488,6 +640,7 @@ async function runSession(
             for (const described of activity.describe(line)) {
                 ctx.log(described);
             }
+            sessionLog.observe(line);
         },
         onStderr: (text) => {
             for (const line of text.split(LINE_BREAK)) {
@@ -587,6 +740,58 @@ function outcomeOfFailure(
     return { ...base, exit: "error", detail: "Erro inesperado no runner." };
 }
 
+/** The folder of a card stage that hit the turn limit with a session to resume; every other end removes it. */
+function keptRepoDirOf(
+    job: RunnerJob,
+    outcome: SessionOutcome,
+    repoDir: string | null
+): string | null {
+    return outcome.exit === "turn_limit" &&
+        job.kind === "card" &&
+        outcome.sessionId !== null
+        ? repoDir
+        : null;
+}
+
+const openWorktree = (job: RunnerJob, ctx: JobContext, worktreeDir: string) =>
+    job.resume
+        ? resumeWorktree(job, ctx, worktreeDir)
+        : prepareWorktree(job, ctx, worktreeDir);
+
+/** The folder a continuation is about to use is unmarked first, so the sweep never removes it from under the run. */
+async function sweepBeforeRun(
+    job: RunnerJob,
+    ctx: JobContext,
+    paths: ReturnType<typeof runnerPaths>,
+    worktreeId: string
+): Promise<void> {
+    const liveRuns = ctx.liveRuns ?? new Set<string>();
+    if (job.resume) {
+        await unmarkKeptWorktree(paths.kept, worktreeId);
+    }
+    await reportLeftovers(await sweepLeftoverRuns(paths, liveRuns), ctx);
+    await sweepKeptWorktrees(paths, Date.now(), removeWorktree);
+}
+
+/** Marks the folder for a continuation, or removes it unless the runner was told to keep every worktree. */
+async function settleWorktree(input: {
+    keptRepoDir: string | null;
+    repoDir: string | null;
+    keepAll: boolean;
+    keptDir: string;
+    worktreeId: string;
+    worktreeDir: string;
+}): Promise<void> {
+    if (input.keptRepoDir !== null) {
+        await markKeptWorktree(input.keptDir, input.worktreeId, {
+            repoDir: input.keptRepoDir,
+            keptAt: new Date().toISOString(),
+        });
+    } else if (!input.keepAll && input.repoDir !== null) {
+        await removeWorktree(input.repoDir, input.worktreeDir);
+    }
+}
+
 /**
  * Runs one claimed stage from start to end. Whatever happens, the board hears back: the
  * runner closes the stage as failed when the agent could not, reports the time, and
@@ -594,15 +799,18 @@ function outcomeOfFailure(
  */
 export async function runJob(
     job: RunnerJob,
-    ctx: JobContext
+    parent: JobContext
 ): Promise<JobResult> {
+    const ctx: JobContext = { ...parent, log: runLog(parent.log, job) };
     const paths = runnerPaths(ctx.home);
+    const worktreeId = job.resume?.worktreeId ?? job.runId;
     const dirs: RunDirs = {
-        worktreeDir: path.join(paths.worktrees, job.runId),
+        worktreeDir: path.join(paths.worktrees, worktreeId),
         runDir: path.join(paths.runs, job.runId),
         logsDir: paths.logs,
     };
     const startedAt = Date.now();
+    const sessionLog = createSessionLog({ worktreeDir: dirs.worktreeDir });
     let repoDir: string | null = null;
     let outcome: SessionOutcome;
 
@@ -616,7 +824,8 @@ export async function runJob(
             throw new StepFailed(ctx.blockedReason);
         }
         assertSandboxReady(sandboxOf(job), ctx);
-        await reportLeftovers(await sweepLeftoverRuns(paths), ctx);
+        assertNotInterrupted(ctx);
+        await sweepBeforeRun(job, ctx, paths, worktreeId);
         await ensurePrivateDir(paths.worktrees);
         await ensurePrivateDir(dirs.runDir);
         await writeRunnerPid(dirs.runDir);
@@ -628,13 +837,12 @@ export async function runJob(
             kind: job.kind,
             runToken: job.runToken,
             runner: ctx.runner,
+            ...(job.resume ? { worktreeId } : {}),
         });
         await ensurePrivateDir(paths.logs);
-        repoDir = await prepareWorktree(job, ctx, dirs.worktreeDir);
-        if (ctx.signal.aborted) {
-            throw new StepFailed("Interrompida antes de a sessão começar.");
-        }
-        outcome = await runSession(job, ctx, dirs, repoDir);
+        repoDir = await openWorktree(job, ctx, dirs.worktreeDir);
+        assertNotInterrupted(ctx);
+        outcome = await runSession(job, ctx, dirs, { repoDir, sessionLog });
     } catch (error) {
         outcome = outcomeOfFailure(error, ctx, ctx.signal.aborted);
     }
@@ -659,6 +867,8 @@ export async function runJob(
             .catch(tellBoard(ctx));
     }
     const durationMs = Date.now() - startedAt;
+    const tail = sessionLog.tail();
+    const keptRepoDir = keptRepoDirOf(job, outcome, repoDir);
     await ctx.api
         .finish(job.runId, {
             turns: outcome.turns,
@@ -670,14 +880,20 @@ export async function runJob(
             ...(outcome.sandboxed === null
                 ? {}
                 : { sandboxed: outcome.sandboxed }),
+            ...(tail === null ? {} : { session: tail }),
+            ...(keptRepoDir === null ? {} : { worktreeKept: true }),
         })
         .catch(tellBoard(ctx));
 
     await rm(dirs.runDir, { recursive: true, force: true });
-    if (!ctx.keepWorktrees && repoDir !== null) {
-        await runGitSteps(removeWorktreePlan(repoDir, dirs.worktreeDir));
-        await rm(dirs.worktreeDir, { recursive: true, force: true });
-    }
+    await settleWorktree({
+        keptRepoDir,
+        repoDir,
+        keepAll: ctx.keepWorktrees,
+        keptDir: paths.kept,
+        worktreeId,
+        worktreeDir: dirs.worktreeDir,
+    });
     ctx.log(
         `${jobLabel(job)}: ${outcome.exit} · ${outcome.turns} turnos · ${Math.round(durationMs / MS_PER_SECOND)} s`
     );

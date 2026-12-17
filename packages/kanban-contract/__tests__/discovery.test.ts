@@ -38,6 +38,18 @@ describe("createDiscoverySchema", () => {
         expect(parsed.context).toBe("");
     });
 
+    it("defaults the requested executor to auto and refuses an unknown one", () => {
+        expect(createDiscoverySchema.parse(valid).requestedExecutor).toBe(
+            "auto"
+        );
+        expect(
+            createDiscoverySchema.safeParse({
+                ...valid,
+                requestedExecutor: "gpu",
+            }).success
+        ).toBe(false);
+    });
+
     it("rejects empty and repeated sources", () => {
         expect(
             createDiscoverySchema.safeParse({ ...valid, sources: [] }).success

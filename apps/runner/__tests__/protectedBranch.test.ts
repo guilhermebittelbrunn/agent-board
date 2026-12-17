@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
+    findGitWrites,
     findProtectedWrite,
     headOfGit,
     type ProtectedWrite,
@@ -27,6 +28,29 @@ function check(
         headOf: () => head,
     });
 }
+
+describe("findGitWrites", () => {
+    const summary = (command: string) =>
+        findGitWrites(command, CWD).map((git) => [git.subcommand, git.dir]);
+
+    it("lists add and commit in the order of the line", () => {
+        expect(summary("git add a b && git commit -m x")).toEqual([
+            ["add", CWD],
+            ["commit", CWD],
+        ]);
+    });
+
+    it("follows a cd and -C to the directory git runs in", () => {
+        expect(summary("cd sub && git -C .. commit -m x")).toEqual([
+            ["commit", CWD],
+        ]);
+    });
+
+    it("ignores git inside a string and subcommands that write nothing", () => {
+        expect(summary('echo "git commit"')).toEqual([]);
+        expect(summary("git status && git diff")).toEqual([]);
+    });
+});
 
 describe("findProtectedWrite", () => {
     it("refuses a commit with HEAD on a protected branch and lets it through on the card's", () => {

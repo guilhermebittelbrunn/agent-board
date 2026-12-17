@@ -12,13 +12,16 @@ const {
     moveMock,
     triggerMock,
     stopMock,
+    discardMock,
     runNowMock,
     openPullRequestMock,
+    markInfraPendingMock,
     pullRequestMocks,
     successAlertMock,
     errorAlertMock,
 } = vi.hoisted(() => ({
     openPullRequestMock: vi.fn(),
+    markInfraPendingMock: vi.fn(),
     pullRequestMocks: {
         syncPullRequest: vi.fn(),
         markPullRequestReady: vi.fn(),
@@ -31,6 +34,7 @@ const {
     moveMock: vi.fn(),
     triggerMock: vi.fn(),
     stopMock: vi.fn(),
+    discardMock: vi.fn(),
     runNowMock: vi.fn(),
     successAlertMock: vi.fn(),
     errorAlertMock: vi.fn(),
@@ -44,7 +48,10 @@ vi.mock("@/shared/lib/client", () => ({
             move: (...args: unknown[]) => moveMock(...args),
             trigger: (...args: unknown[]) => triggerMock(...args),
             stop: (...args: unknown[]) => stopMock(...args),
+            discard: (...args: unknown[]) => discardMock(...args),
             runNow: (...args: unknown[]) => runNowMock(...args),
+            markInfraPending: (...args: unknown[]) =>
+                markInfraPendingMock(...args),
             openPullRequest: (...args: unknown[]) =>
                 openPullRequestMock(...args),
             syncPullRequest: (...args: unknown[]) =>
@@ -82,6 +89,8 @@ const card = (slug: string, overrides: Partial<CardDTO> = {}): CardDTO => ({
         sha: "x",
         status: "approved",
         ref: null,
+        dependsOn: [],
+        contendsOn: [],
     },
     ready: true,
     orphan: false,
@@ -99,6 +108,7 @@ const card = (slug: string, overrides: Partial<CardDTO> = {}): CardDTO => ({
     pullRequestError: null,
     pullRequestSyncedAt: null,
     doneBySync: false,
+    discard: null,
     cycleId: null,
     reworkLoops: 0,
     retries: 0,
@@ -111,6 +121,8 @@ const card = (slug: string, overrides: Partial<CardDTO> = {}): CardDTO => ({
     deletedAt: null,
     ...overrides,
 });
+
+const PLURAL_SUSPECTS = 3;
 
 const INITIAL = [
     card("a", { order: 0 }),
@@ -159,8 +171,10 @@ beforeEach(() => {
         moveMock,
         triggerMock,
         stopMock,
+        discardMock,
         runNowMock,
         openPullRequestMock,
+        markInfraPendingMock,
         ...Object.values(pullRequestMocks),
         successAlertMock,
         errorAlertMock,
@@ -174,6 +188,147 @@ beforeEach(() => {
         },
     });
     queryClient.setQueryData(cardsKey, INITIAL);
+});
+
+describe("useBoardCardCrud markInfraPendingMutation", () => {
+    const eventsKey = queryKeys.boards.cardEvents(BOARD_ID, "a");
+    const cyclesKey = queryKeys.boards.cycles(BOARD_ID);
+    const input = { slug: "a", eventId: "e1", index: 0, done: true };
+
+    it("calls the SDK and reads the card's events and the cycles again", async () => {
+        markInfraPendingMock.mockResolvedValue({});
+        queryClient.setQueryData(eventsKey, []);
+        queryClient.setQueryData(cyclesKey, []);
+        const { result } = renderHook(() => useBoardCardCrud(BOARD_ID), {
+            wrapper,
+        });
+
+        await act(() =>
+            result.current.markInfraPendingMutation.mutateAsync(input)
+        );
+
+        expect(markInfraPendingMock).toHaveBeenCalledWith(BOARD_ID, "a", {
+            eventId: "e1",
+            index: 0,
+            done: true,
+        });
+        expect(successAlertMock).toHaveBeenCalledWith(
+            "Pendência marcada como feita."
+        );
+        expect(queryClient.getQueryState(eventsKey)?.isInvalidated).toBe(true);
+        expect(queryClient.getQueryState(cyclesKey)?.isInvalidated).toBe(true);
+    });
+
+    it("says the item was reopened", async () => {
+        markInfraPendingMock.mockResolvedValue({});
+        const { result } = renderHook(() => useBoardCardCrud(BOARD_ID), {
+            wrapper,
+        });
+
+        await act(() =>
+            result.current.markInfraPendingMutation.mutateAsync({
+                ...input,
+                done: false,
+            })
+        );
+
+        expect(successAlertMock).toHaveBeenCalledWith("Pendência reaberta.");
+    });
+
+    it("shows the error and reads the events again when the item is gone", async () => {
+        markInfraPendingMock.mockRejectedValue(
+            apiError("CARD_INFRA_PENDING_NOT_FOUND")
+        );
+        queryClient.setQueryData(eventsKey, []);
+        const { result } = renderHook(() => useBoardCardCrud(BOARD_ID), {
+            wrapper,
+        });
+
+        await act(async () => {
+            await result.current.markInfraPendingMutation
+                .mutateAsync(input)
+                .catch(() => null);
+        });
+
+        expect(errorAlertMock).toHaveBeenCalledWith(
+            expect.stringContaining("não está mais no relatório")
+        );
+        expect(queryClient.getQueryState(eventsKey)?.isInvalidated).toBe(true);
+    });
+});
+
+describe("useBoardCardCrud discardManyMutation", () => {
+    const discarded = (slug: string) =>
+        card(slug, { lane: "discarded", state: "idle" });
+
+    it("stores each discarded card and reports a batch without refusals", async () => {
+        discardMock.mockImplementation((_boardId: string, slug: string) =>
+            Promise.resolve(discarded(slug))
+        );
+        const { result } = renderHook(() => useBoardCardCrud(BOARD_ID), {
+            wrapper,
+        });
+
+        let outcome: unknown;
+        await act(async () => {
+            outcome = await result.current.discardManyMutation.mutateAsync({
+                cards: [INITIAL[0] as CardDTO, INITIAL[1] as CardDTO],
+                reason: "Fora do fluxo",
+            });
+        });
+
+        expect(discardMock).toHaveBeenCalledTimes(2);
+        expect(discardMock).toHaveBeenCalledWith(BOARD_ID, "a", {
+            reason: "Fora do fluxo",
+        });
+        expect(outcome).toMatchObject({ discarded: 2, total: 2, refused: [] });
+        expect(
+            cached()
+                .filter((item) => item.lane === "discarded")
+                .map((item) => item.slug)
+        ).toEqual(["a", "b"]);
+        expect(cardsInvalidated()).toBe(false);
+        expect(errorAlertMock).not.toHaveBeenCalled();
+    });
+
+    it("keeps going after a refusal, translates it and reads the board again", async () => {
+        discardMock.mockImplementation((_boardId: string, slug: string) =>
+            slug === "b"
+                ? Promise.reject(apiError("CARD_RUN_ACTIVE"))
+                : Promise.resolve(discarded(slug))
+        );
+        const { result } = renderHook(() => useBoardCardCrud(BOARD_ID), {
+            wrapper,
+        });
+
+        let outcome:
+            | {
+                  discarded: number;
+                  total: number;
+                  refused: { card: CardDTO; message: string }[];
+              }
+            | undefined;
+        await act(async () => {
+            outcome = await result.current.discardManyMutation.mutateAsync({
+                cards: INITIAL,
+                reason: "Fora do fluxo",
+            });
+        });
+
+        expect(discardMock).toHaveBeenCalledTimes(PLURAL_SUSPECTS);
+        expect(outcome?.discarded).toBe(2);
+        expect(outcome?.total).toBe(PLURAL_SUSPECTS);
+        expect(outcome?.refused).toHaveLength(1);
+        expect(outcome?.refused[0]?.card.slug).toBe("b");
+        expect(outcome?.refused[0]?.message).not.toContain("CARD_RUN_ACTIVE");
+        expect(outcome?.refused[0]?.message.length).toBeGreaterThan(0);
+        expect(
+            cached()
+                .filter((item) => item.lane === "discarded")
+                .map((item) => item.slug)
+        ).toEqual(["a", "c"]);
+        expect(cardsInvalidated()).toBe(true);
+    });
 });
 
 describe("useBoardCardCrud", () => {
@@ -311,6 +466,90 @@ describe("useBoardCardCrud", () => {
         ).toEqual(started);
     });
 
+    it.each([
+        {
+            label: "sends the request along with the stage",
+            feedback: "dividir em duas fatias",
+            body: { stageKey: "analyze", feedback: "dividir em duas fatias" },
+        },
+        {
+            label: "leaves the field out when the request is empty",
+            feedback: "",
+            body: { stageKey: "analyze" },
+        },
+        {
+            label: "leaves the field out when no request is given",
+            feedback: undefined,
+            body: { stageKey: "analyze" },
+        },
+    ])("$label", async ({ feedback, body }) => {
+        triggerMock.mockResolvedValue({
+            card: card("a", {
+                lane: "stage",
+                stageKey: "analyze",
+                state: "running",
+            }),
+            run: { id: "r1" },
+        });
+        const { result } = renderHook(() => useBoardCardCrud(BOARD_ID), {
+            wrapper,
+        });
+
+        await act(async () => {
+            await result.current.triggerMutation.mutateAsync({
+                card: INITIAL[0] as CardDTO,
+                stageKey: "analyze",
+                feedback,
+            });
+        });
+
+        expect(triggerMock).toHaveBeenCalledWith(BOARD_ID, "a", body);
+    });
+
+    it.each([
+        {
+            label: "sends the model and effort chosen for the run",
+            choice: { model: "opus", effort: "high" } as const,
+            body: { stageKey: "analyze", model: "opus", effort: "high" },
+        },
+        {
+            label: "sends only the field that was changed",
+            choice: { effort: "max" } as const,
+            body: { stageKey: "analyze", effort: "max" },
+        },
+        {
+            label: "leaves both fields out when nothing was changed",
+            choice: {},
+            body: { stageKey: "analyze" },
+        },
+    ])("$label", async ({ choice, body }) => {
+        triggerMock.mockResolvedValue({
+            card: card("a", {
+                lane: "stage",
+                stageKey: "analyze",
+                state: "running",
+            }),
+            run: { id: "r1" },
+        });
+        const { result } = renderHook(() => useBoardCardCrud(BOARD_ID), {
+            wrapper,
+        });
+
+        await act(async () => {
+            await result.current.triggerMutation.mutateAsync({
+                card: INITIAL[0] as CardDTO,
+                stageKey: "analyze",
+                ...choice,
+            });
+        });
+
+        const sent = triggerMock.mock.calls.at(-1)?.[2] as Record<
+            string,
+            unknown
+        >;
+        expect(sent).toEqual(body);
+    });
+
     it("rolls a refused trigger back and reads the board again", async () => {
         triggerMock.mockRejectedValue(apiError("CARD_RUN_ACTIVE"));
         const { result } = renderHook(() => useBoardCardCrud(BOARD_ID), {
@@ -441,6 +680,54 @@ describe("useBoardCardCrud", () => {
             "Backlog sincronizado: 2 criados, 1 atualizados, 0 órfãos."
         );
     });
+
+    it.each([
+        [
+            1,
+            "Backlog sincronizado: 2 criados, 1 atualizados, 0 órfãos. 1 spec parece entregue e não foi arquivada.",
+        ],
+        [
+            PLURAL_SUSPECTS,
+            "Backlog sincronizado: 2 criados, 1 atualizados, 0 órfãos. 3 specs parecem entregues e não foram arquivadas.",
+        ],
+    ])(
+        "reports %s suspected spec(s) in the sync toast and reads the audit again",
+        async (suspectTotal, message) => {
+            queryClient.setQueryData(queryKeys.boards.detail(BOARD_ID), {
+                id: BOARD_ID,
+                backlogSync: null,
+            });
+            syncMock.mockResolvedValue({
+                created: 2,
+                updated: 1,
+                orphaned: 0,
+                unchanged: 0,
+                skipped: [],
+                cards: [card("z")],
+                backlogSync: {
+                    indexPath: "specs/BACKLOG.md",
+                    indexSha: "abc",
+                    ref: "main",
+                    syncedAt: "2026-11-26T12:00:00.000Z",
+                    specCount: 5,
+                    suspects: [],
+                    suspectTotal,
+                },
+            });
+            const auditKey = queryKeys.boards.backlogAudit(BOARD_ID);
+            queryClient.setQueryData(auditKey, null);
+            const { result } = renderHook(() => useBoardCardCrud(BOARD_ID), {
+                wrapper,
+            });
+
+            await act(() => result.current.syncMutation.mutateAsync());
+
+            expect(successAlertMock).toHaveBeenCalledWith(message);
+            expect(queryClient.getQueryState(auditKey)?.isInvalidated).toBe(
+                true
+            );
+        }
+    );
 
     it("stores the card with its pull request and reads the card, list and events again", async () => {
         const target = card("a", { lane: "stage", stageKey: "pr" });

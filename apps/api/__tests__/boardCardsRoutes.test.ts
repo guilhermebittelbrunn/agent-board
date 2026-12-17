@@ -382,6 +382,34 @@ describe("POST /boards/[id]/cards/sync", () => {
         expect(data.unchanged).toBe(SAMPLE_SPEC_COUNT);
     });
 
+    it("records no suspect spec when nothing shipped", async () => {
+        await sync();
+
+        expect(recordBacklogSyncMock).toHaveBeenCalledWith(
+            BOARD_ID,
+            expect.objectContaining({ suspects: [], suspectTotal: 0 })
+        );
+    });
+
+    it("records a spec whose card is Done by a merged pull request but is still not delivered", async () => {
+        await sync();
+        cards.documents.set(`${BOARD_ID}__slack-alerts`, {
+            ...cards.documents.get(`${BOARD_ID}__slack-alerts`),
+            lane: "done",
+            pullRequest: { number: 12, state: "merged" },
+        } as never);
+
+        const data = await dataOf<{
+            backlogSync: { suspects: { slug: string }[]; suspectTotal: number };
+        }>(await sync());
+
+        expect(data.backlogSync.suspectTotal).toBe(1);
+        expect(data.backlogSync.suspects[0]).toMatchObject({
+            slug: "slack-alerts",
+            pullRequestNumber: 12,
+        });
+    });
+
     it("keeps a card whose spec is gone, as an orphan", async () => {
         cards.seed(BOARD_ID, "removed-spec", {
             lane: "stage",
@@ -590,6 +618,53 @@ describe("POST /boards/[id]/cards/[slug]/move", () => {
             stageKey: "analyze",
             state: "running",
         });
+    });
+
+    it("answers CARD_STAGE_OUT_OF_ORDER when a card in the middle of the flow goes to Done", async () => {
+        cards.seed(BOARD_ID, "mid-flow", {
+            lane: "stage",
+            stageKey: "develop",
+            state: "idle",
+        });
+
+        const response = await move("mid-flow", { lane: "done" });
+
+        expect(response.status).toBe(HTTP_STATUS.CONFLICT);
+        expect(await errorCode(response)).toBe("CARD_STAGE_OUT_OF_ORDER");
+        expect(recordCardActionMock).not.toHaveBeenCalled();
+        expect(storedCard("mid-flow")).toMatchObject({
+            lane: "stage",
+            stageKey: "develop",
+        });
+    });
+
+    it("lets a card in the middle of the flow go to Done when the board declares flow.order free", async () => {
+        findBoardMock.mockResolvedValue(
+            boardWith({ ...VALID_CONFIG, flow: { order: "free" } })
+        );
+        cards.seed(BOARD_ID, "mid-flow", {
+            lane: "stage",
+            stageKey: "develop",
+            state: "idle",
+        });
+
+        const response = await move("mid-flow", { lane: "done" });
+
+        expect(response.status).toBe(HTTP_STATUS.OK);
+        expect(storedCard("mid-flow").lane).toBe("done");
+    });
+
+    it("lets a card in the middle of the flow go back to Tasks under the sequential order", async () => {
+        cards.seed(BOARD_ID, "mid-flow", {
+            lane: "stage",
+            stageKey: "develop",
+            state: "idle",
+        });
+
+        const response = await move("mid-flow", { lane: "tasks" });
+
+        expect(response.status).toBe(HTTP_STATUS.OK);
+        expect(storedCard("mid-flow").lane).toBe("tasks");
     });
 
     it("puts a card coming back to Tasks at the end of the queue", async () => {

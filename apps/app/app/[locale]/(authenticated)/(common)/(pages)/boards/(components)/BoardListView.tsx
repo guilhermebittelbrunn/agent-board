@@ -6,19 +6,33 @@ import {
     CollapsibleContent,
     CollapsibleTrigger,
 } from "@repo/design-system/components/ui/collapsible";
-import { draftStatus } from "@repo/kanban-contract";
+import {
+    ToggleGroup,
+    ToggleGroupItem,
+} from "@repo/design-system/components/ui/toggle-group";
+import { cn } from "@repo/design-system/lib/utils";
+import {
+    type BoardConfig,
+    type ColumnColor,
+    draftStatus,
+    pullRequestRequiresChecks,
+} from "@repo/kanban-contract";
 import type { CardDTO } from "@repo/sdk/src/types";
 import { ChevronDownIcon } from "lucide-react";
 import Link from "next/link";
-import { memo, useCallback, useId } from "react";
+import { memo, useCallback, useId, useState } from "react";
 import { useLatest } from "@/shared/hooks/useLatest";
 import { boardColumnTitle } from "./boardColumnTitle";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
-import { CardCoverThumbnail } from "./CardCoverThumbnail";
-import { CardMoveMenu, type MoveDestination } from "./CardMoveMenu";
+import {
+    CardMoveMenu,
+    cardMenuAccess,
+    type MoveDestination,
+} from "./CardMoveMenu";
 import { CardTurnBadge } from "./CardTurnBadge";
 import { CycleBadge } from "./CycleBadge";
 import type { CardCycleLink } from "./cardCycleMark";
+import { columnColorClass, columnColorOf } from "./columnColor";
 import { draftStatusBadge } from "./draftCardStatus";
 import { emptyHintOf } from "./emptyHintOf";
 import {
@@ -29,22 +43,32 @@ import {
 } from "./groupCardsByColumn";
 import { type NotReadyActions, NotReadyCards } from "./NotReadyCards";
 import { SpecStatusBadge } from "./SpecStatusBadge";
+import { StageResultBadge } from "./StageResultBadge";
+import { latestStageResult, sortByStageResult } from "./stageResults";
 import { TurnActorIcon } from "./TurnActorIcon";
 import { draftTurnActor } from "./turnActor";
 import { useMovedCardMenuFocus } from "./useMovedCardMenuFocus";
+import { useOpenDetail } from "./useOpenDetail";
 import { useScreenColumns } from "./useScreenColumns";
 
 type BoardListViewProps = {
     columns: GroupedColumn[];
+    columnColors: Record<string, ColumnColor>;
     canPrioritize: boolean;
     canTrigger: boolean;
+    config: BoardConfig;
     boardsDictionary: BoardsDictionary;
     cardHref: (slug: string) => string;
     onMove: (card: CardDTO, destination: MoveDestination) => void;
     onReorder: (card: CardDTO, slugs: string[], index: number) => void;
     cycleLinkOf?: (card: CardDTO) => CardCycleLink | null;
     notReady: NotReadyActions;
+    onDiscard?: (card: CardDTO) => void;
+    onReopen?: (card: CardDTO) => void;
 };
+
+const LIST_ORDERS = ["board", "result"] as const;
+type ListOrder = (typeof LIST_ORDERS)[number];
 
 type MoveCard = (card: CardDTO, destination: MoveDestination) => void;
 type ReorderCard = (card: CardDTO, columnId: string, index: number) => void;
@@ -57,21 +81,28 @@ type ListCardRowProps = {
     screenColumns: BoardScreenColumn[];
     canPrioritize: boolean;
     canTrigger: boolean;
+    config: BoardConfig;
     boardsDictionary: BoardsDictionary;
     href: string;
     cycleLinkOf?: (card: CardDTO) => CardCycleLink | null;
     onMoveCard: MoveCard;
     onReorderCard: ReorderCard;
+    onDiscard?: (card: CardDTO) => void;
+    onReopen?: (card: CardDTO) => void;
+    /** Whether any card on the board has a result, so every row keeps the same slot for it. */
+    resultSlot: boolean;
 };
 
 function RowBadges({
     card,
     cycleLink,
     boardsDictionary,
+    requireChecks,
 }: {
     card: CardDTO;
     cycleLink: CardCycleLink | null;
     boardsDictionary: BoardsDictionary;
+    requireChecks: boolean;
 }) {
     const cardCopy = boardsDictionary.board.card;
     if (card.lane === "drafts") {
@@ -97,10 +128,14 @@ function RowBadges({
             {card.doneBySync ? (
                 <Badge variant="outline">{cardCopy.doneBySync}</Badge>
             ) : null}
-            {card.lane === "done" ? null : (
+            {card.discard?.pending ? (
+                <Badge variant="outline">{cardCopy.discarding}</Badge>
+            ) : null}
+            {card.lane === "done" || card.lane === "discarded" ? null : (
                 <CardTurnBadge
                     boardsDictionary={boardsDictionary}
                     card={card}
+                    requireChecks={requireChecks}
                 />
             )}
             <CycleBadge boardsDictionary={boardsDictionary} link={cycleLink} />
@@ -108,6 +143,57 @@ function RowBadges({
                 <Badge variant="outline">{cardCopy.orphan}</Badge>
             ) : null}
         </>
+    );
+}
+
+function DiscardReason({
+    card,
+    boardsDictionary,
+}: {
+    card: CardDTO;
+    boardsDictionary: BoardsDictionary;
+}) {
+    if (card.lane !== "discarded" || !card.discard) {
+        return null;
+    }
+    return (
+        <p
+            className="line-clamp-2 basis-full break-words text-muted-foreground text-xs"
+            title={card.discard.reason}
+        >
+            {fillMessage(boardsDictionary.board.card.discardedReason, {
+                reason: card.discard.reason,
+            })}
+        </p>
+    );
+}
+
+/** A fixed-width slot on `md+`, so the badges line up from row to row; an empty one takes no room on mobile. */
+function RowResult({
+    card,
+    config,
+    boardsDictionary,
+}: {
+    card: CardDTO;
+    config: BoardConfig;
+    boardsDictionary: BoardsDictionary;
+}) {
+    const latest = latestStageResult(card);
+    return (
+        <div
+            className={cn(
+                "min-w-0 md:flex md:w-44 md:shrink-0",
+                latest ? "flex" : "hidden"
+            )}
+        >
+            {latest ? (
+                <StageResultBadge
+                    boardsDictionary={boardsDictionary}
+                    config={config}
+                    result={latest}
+                />
+            ) : null}
+        </div>
     );
 }
 
@@ -119,15 +205,23 @@ function ListCardRow({
     screenColumns,
     canPrioritize,
     canTrigger,
+    config,
     boardsDictionary,
     href,
     cycleLinkOf,
     onMoveCard,
     onReorderCard,
+    onDiscard,
+    onReopen,
+    resultSlot,
 }: ListCardRowProps) {
+    const { onDetailClick } = useOpenDetail();
     const isTasks = column.lane === "tasks";
-    const canMove =
-        canPrioritize && card.activeRunId === null && card.lane !== "drafts";
+    const { canMove, hasMenu } = cardMenuAccess(
+        card,
+        canPrioritize,
+        !!onDiscard
+    );
 
     return (
         <li className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
@@ -143,41 +237,53 @@ function ListCardRow({
                         {index + 1}
                     </span>
                 ) : null}
-                {card.coverImage ? (
-                    <CardCoverThumbnail
-                        alt={fillMessage(boardsDictionary.board.card.cover, {
-                            title: card.title,
-                        })}
-                        cover={card.coverImage}
-                    />
-                ) : null}
                 <Link
                     className="min-w-0 break-words rounded-xs font-medium text-[13px] leading-5 outline-none hover:underline hover:underline-offset-2 focus-visible:ring-2 focus-visible:ring-ring"
                     data-card-link={card.id}
                     href={href}
+                    onClick={onDetailClick(
+                        { kind: "card", slug: card.slug },
+                        href
+                    )}
                 >
                     {card.title}
                 </Link>
             </div>
+            {resultSlot ? (
+                <RowResult
+                    boardsDictionary={boardsDictionary}
+                    card={card}
+                    config={config}
+                />
+            ) : null}
             <div className="flex flex-wrap items-center gap-1">
                 <RowBadges
                     boardsDictionary={boardsDictionary}
                     card={card}
                     cycleLink={cycleLinkOf?.(card) ?? null}
+                    requireChecks={pullRequestRequiresChecks(config)}
                 />
             </div>
-            {canMove ? (
+            <DiscardReason boardsDictionary={boardsDictionary} card={card} />
+            {hasMenu ? (
                 <span className="contents" data-card-menu={card.id}>
                     <CardMoveMenu
                         boardsDictionary={boardsDictionary}
                         canTrigger={canTrigger}
                         card={card}
-                        columns={screenColumns}
+                        columns={canMove ? screenColumns : []}
+                        config={config}
+                        onDiscard={onDiscard && (() => onDiscard(card))}
                         onMove={(destination) => onMoveCard(card, destination)}
+                        onReopen={onReopen && (() => onReopen(card))}
                         onReorder={(target) =>
                             onReorderCard(card, column.id, target)
                         }
-                        queue={isTasks ? { index, size: columnSize } : null}
+                        queue={
+                            isTasks && canMove
+                                ? { index, size: columnSize }
+                                : null
+                        }
                     />
                 </span>
             ) : null}
@@ -194,12 +300,16 @@ type SectionBodyProps = {
     screenColumns: BoardScreenColumn[];
     canPrioritize: boolean;
     canTrigger: boolean;
+    config: BoardConfig;
     boardsDictionary: BoardsDictionary;
     cardHref: (slug: string) => string;
     onMoveCard: MoveCard;
     onReorderCard: ReorderCard;
     cycleLinkOf?: (card: CardDTO) => CardCycleLink | null;
     notReady: NotReadyActions;
+    onDiscard?: (card: CardDTO) => void;
+    onReopen?: (card: CardDTO) => void;
+    resultSlot: boolean;
 };
 
 function SectionBody({
@@ -209,12 +319,16 @@ function SectionBody({
     screenColumns,
     canPrioritize,
     canTrigger,
+    config,
     boardsDictionary,
     cardHref,
     onMoveCard,
     onReorderCard,
     cycleLinkOf,
     notReady,
+    onDiscard,
+    onReopen,
+    resultSlot,
 }: SectionBodyProps) {
     if (isNotReadyColumn(column)) {
         return (
@@ -249,12 +363,16 @@ function SectionBody({
                     card={card}
                     column={column}
                     columnSize={cards.length}
+                    config={config}
                     cycleLinkOf={cycleLinkOf}
                     href={cardHref(card.slug)}
                     index={index}
                     key={card.id}
+                    onDiscard={onDiscard}
                     onMoveCard={onMoveCard}
+                    onReopen={onReopen}
                     onReorderCard={onReorderCard}
+                    resultSlot={resultSlot}
                     screenColumns={screenColumns}
                 />
             ))}
@@ -262,21 +380,34 @@ function SectionBody({
     );
 }
 
-function ListSection(props: SectionBodyProps) {
+function ListSection({
+    color,
+    ...props
+}: SectionBodyProps & { color: ColumnColor | null }) {
     const { column, cards, boardsDictionary } = props;
     const titleId = useId();
     const count = cards.length;
     const columnsCopy = boardsDictionary.board.columns;
 
     return (
-        <Collapsible asChild defaultOpen={column.lane !== "done"}>
+        <Collapsible
+            asChild
+            defaultOpen={column.lane !== "done" && column.lane !== "discarded"}
+        >
             <section
                 aria-labelledby={titleId}
                 className="flex flex-col gap-1.5"
             >
                 <h2 className="font-semibold text-[13px]" id={titleId}>
                     <CollapsibleTrigger className="group flex h-8 w-full items-center gap-1.5 rounded-md px-2 text-left outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring [&[data-state=open]>svg]:rotate-180">
-                        {boardColumnTitle(column, boardsDictionary)}
+                        <span
+                            className={cn(
+                                "rounded-md px-2 py-0.5",
+                                columnColorClass(color)
+                            )}
+                        >
+                            {boardColumnTitle(column, boardsDictionary)}
+                        </span>
                         <span
                             aria-hidden
                             className="font-normal text-muted-foreground text-xs tabular-nums"
@@ -307,14 +438,18 @@ function ListSection(props: SectionBodyProps) {
 /** The board as one collapsible section per column; moving and reordering go through each row's menu. */
 export function BoardListView({
     columns,
+    columnColors,
     canPrioritize,
     canTrigger,
+    config,
     boardsDictionary,
     cardHref,
     onMove,
     onReorder,
     cycleLinkOf,
     notReady,
+    onDiscard,
+    onReopen,
 }: BoardListViewProps) {
     const { containerRef, setFocusTarget } = useMovedCardMenuFocus(columns);
     const screenColumns = useScreenColumns(columns);
@@ -322,6 +457,12 @@ export function BoardListView({
         (column) => column.lane === "stage"
     )?.id;
     const latest = useLatest({ columns, onMove, onReorder });
+    const [order, setOrder] = useState<ListOrder>("board");
+    const sortCopy = boardsDictionary.board.view.sort;
+    const hasResults = columns.some(({ cards }) =>
+        cards.some((card) => latestStageResult(card) !== null)
+    );
+    const byResult = hasResults && order === "result";
 
     const onMoveCard = useCallback(
         (card: CardDTO, destination: MoveDestination) => {
@@ -353,6 +494,30 @@ export function BoardListView({
 
     return (
         <div className="flex flex-col gap-3" ref={containerRef}>
+            {hasResults ? (
+                <ToggleGroup
+                    aria-label={sortCopy.label}
+                    className="h-8 gap-0.5 self-start rounded-md bg-muted p-0.5"
+                    onValueChange={(next) => {
+                        if (next === "board" || next === "result") {
+                            setOrder(next);
+                        }
+                    }}
+                    spacing={1}
+                    type="single"
+                    value={order}
+                >
+                    {LIST_ORDERS.map((option) => (
+                        <ToggleGroupItem
+                            className="h-7 min-w-0 rounded-sm px-2.5 text-[13px] text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs dark:data-[state=on]:bg-accent"
+                            key={option}
+                            value={option}
+                        >
+                            {sortCopy[option]}
+                        </ToggleGroupItem>
+                    ))}
+                </ToggleGroup>
+            ) : null}
             {columns.map(({ cards }, columnIndex) => {
                 const column = screenColumns[columnIndex];
                 return (
@@ -361,14 +526,25 @@ export function BoardListView({
                         canPrioritize={canPrioritize}
                         canTrigger={canTrigger}
                         cardHref={cardHref}
-                        cards={cards}
+                        cards={
+                            byResult &&
+                            column.lane !== "tasks" &&
+                            !isNotReadyColumn(column)
+                                ? sortByStageResult(cards)
+                                : cards
+                        }
+                        color={columnColorOf(column.id, columnColors)}
                         column={column}
+                        config={config}
                         cycleLinkOf={cycleLinkOf}
                         isFirstStage={column.id === firstStageId}
                         key={column.id}
                         notReady={notReady}
+                        onDiscard={onDiscard}
                         onMoveCard={onMoveCard}
+                        onReopen={onReopen}
                         onReorderCard={onReorderCard}
+                        resultSlot={hasResults}
                         screenColumns={screenColumns}
                     />
                 );

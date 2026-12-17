@@ -12,6 +12,7 @@ type DiscoveryProposalsProps = {
     canDiscard: boolean;
     acceptingId: string | null;
     cardUrl: (slug: string) => string;
+    startedSlugs?: ReadonlySet<string>;
     onAccept: (proposal: DiscoveryProposalDTO, refine: boolean) => void;
     onDiscard: (proposal: DiscoveryProposalDTO) => void;
 };
@@ -24,6 +25,7 @@ export function DiscoveryProposals({
     canDiscard,
     acceptingId,
     cardUrl,
+    startedSlugs,
     onAccept,
     onDiscard,
 }: DiscoveryProposalsProps) {
@@ -53,6 +55,7 @@ export function DiscoveryProposals({
                     boardsDictionary={boardsDictionary}
                     cardUrl={cardUrl}
                     proposals={decided}
+                    startedSlugs={startedSlugs}
                 />
             ) : null}
         </>

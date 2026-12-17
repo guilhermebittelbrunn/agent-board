@@ -12,6 +12,12 @@ const { SAMPLE_BOARD_CONFIGS } = await import(
     "@/(shared)/lib/github/github-sample-repositories"
 );
 const { boardMapper } = await import("@/(shared)/mappers/board.mapper");
+const { boardRepository } = await import(
+    "@/(shared)/repositories/board.repository"
+);
+const { resumeDispatches } = await import(
+    "@/(shared)/lib/orchestrator/dispatch-pause"
+);
 const { cardRepository } = await import(
     "@/(shared)/repositories/card.repository"
 );
@@ -24,7 +30,7 @@ const { completeRun, settlePullRequest, stopRun, tick, triggerStage } =
 const { FAKE_RUN_DURATION_MS } = await import(
     "@/(shared)/lib/orchestrator/fake-executor"
 );
-const { createCycle, stopCycle } = await import(
+const { createCycle, pauseCycle, resumeCycle, stopCycle } = await import(
     "@/(shared)/lib/orchestrator/cycle"
 );
 const { cycleRepository } = await import(
@@ -43,6 +49,7 @@ if (!parsed.success) {
     throw new Error("sample config is invalid");
 }
 const config = parsed.data;
+const ONE_SECOND_MS = 1000;
 const OCTO = { userId: "p-owner", login: "octo" };
 const usedBoards: string[] = [];
 let boardCount = 0;
@@ -189,7 +196,7 @@ describe("orchestrator against the Firestore emulator", () => {
             triggerStage({
                 board,
                 slug: "twin-drag",
-                stageKey: "develop",
+                stageKey: "analyze",
                 by: OCTO,
                 now,
             }),
@@ -201,6 +208,47 @@ describe("orchestrator against the Firestore emulator", () => {
             code: "CARD_RUN_ACTIVE",
         });
         expect(await runsOf(cardId)).toHaveLength(1);
+    });
+
+    it("stores the request with the run it starts, and nothing when the trigger is refused", async () => {
+        const board = await createBoard();
+        const cardId = await createCard(board.id, "with-request");
+        const now = new Date("2026-11-26T10:00:00.000Z");
+
+        const started = await triggerStage({
+            board,
+            slug: "with-request",
+            stageKey: "analyze",
+            by: OCTO,
+            feedback: "split in two",
+            now,
+        });
+        const refused = await triggerStage({
+            board,
+            slug: "with-request",
+            stageKey: "analyze",
+            by: OCTO,
+            feedback: "again",
+            now,
+        });
+
+        expect(started.ok).toBe(true);
+        expect(refused).toMatchObject({ ok: false, code: "CARD_RUN_ACTIVE" });
+        const events = (await cardEventRepository.listByCard(cardId)).filter(
+            (event) => event.type === "comment"
+        );
+        expect(events).toHaveLength(1);
+        expect(events[0]).toMatchObject({
+            type: "comment",
+            markdown: "split in two",
+            stageKey: "analyze",
+            runId: started.ok ? started.run.id : "",
+            author: { kind: "person", login: "octo" },
+        });
+        const runs = await runRepository.listByCard(cardId);
+        expect(runs.map((run) => run.id)).toEqual(
+            started.ok ? [started.run.id] : []
+        );
     });
 
     it("applies a repeated stage result once, creating one next run", async () => {
@@ -241,6 +289,69 @@ describe("orchestrator against the Firestore emulator", () => {
             state: "running",
             lastRun: { stageKey: "analyze", outcome: "success" },
         });
+    });
+
+    it("keeps the last result of each stage on the card, and a stage without one erases nothing", async () => {
+        const board = await createBoard();
+        const cardId = await createCard(board.id, "stage-results");
+        const now = new Date("2026-11-26T10:00:00.000Z");
+        const triggered = await triggerStage({
+            board,
+            slug: "stage-results",
+            stageKey: "analyze",
+            by: OCTO,
+            now,
+        });
+        if (!triggered.ok) {
+            throw new Error(triggered.code);
+        }
+        const finishActive = async (
+            outcome: "success" | "needs_rework",
+            stageResult?: { label: string; tone: "positive" | "negative" }
+        ) => {
+            const card = await cardRepository.findById(cardId);
+            await completeRun({
+                board,
+                runId: card?.activeRunId as string,
+                outcome,
+                endReason: "agent",
+                stageResult,
+                now,
+            });
+            return (await cardRepository.findById(cardId))?.stageResults;
+        };
+
+        await finishActive("success", { label: "Aprovada", tone: "positive" });
+        const afterSilent = await finishActive("success");
+        expect(afterSilent).toMatchObject([
+            { stageKey: "analyze", label: "Aprovada", tone: "positive" },
+        ]);
+
+        await finishActive("needs_rework", {
+            label: "Reprovada · 12/35",
+            tone: "negative",
+        });
+        await finishActive("success");
+        const replaced = await finishActive("success", {
+            label: "Aprovada · 30/35",
+            tone: "positive",
+        });
+
+        expect(replaced).toHaveLength(2);
+        expect(replaced).toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({
+                    stageKey: "analyze",
+                    label: "Aprovada",
+                }),
+                expect.objectContaining({
+                    stageKey: "review",
+                    label: "Aprovada · 30/35",
+                    tone: "positive",
+                    at: now.toISOString(),
+                }),
+            ])
+        );
     });
 
     it("keeps the second card queued when the column's limit is one", async () => {
@@ -291,6 +402,57 @@ describe("orchestrator against the Firestore emulator", () => {
         expect(afterStop.map((run) => run.status)).toEqual(["running"]);
     });
 
+    it("keeps a run queued while the stored board is paused, keeps who paused first, and starts it on resume", async () => {
+        const board = await createBoard({
+            analyze: { wipLimit: 1, approvalGate: false },
+        });
+        await createCard(board.id, "pause-first");
+        await createCard(board.id, "pause-second");
+        const now = new Date("2026-11-26T10:00:00.000Z");
+        const other = { userId: "p-other", login: "ana" };
+
+        const paused = await boardRepository.pauseDispatches(
+            board.id,
+            OCTO,
+            now
+        );
+        const again = await boardRepository.pauseDispatches(
+            board.id,
+            other,
+            new Date(now.getTime() + ONE_SECOND_MS)
+        );
+
+        expect(paused?.changed).toBe(true);
+        expect(again?.changed).toBe(false);
+        expect(again?.board.dispatchPause).toEqual({
+            pausedAt: now.toISOString(),
+            pausedBy: OCTO,
+        });
+
+        for (const slug of ["pause-first", "pause-second"]) {
+            await triggerStage({
+                board,
+                slug,
+                stageKey: "analyze",
+                by: OCTO,
+                now,
+            });
+        }
+        const held = await runRepository.listActiveByBoard(board.id);
+        expect(held.map((run) => run.status)).toEqual(["queued", "queued"]);
+
+        const resumed = await resumeDispatches({ board, now });
+
+        expect(resumed).toMatchObject({ ok: true, changed: true });
+        const afterResume = await runRepository.listActiveByBoard(board.id);
+        expect(afterResume.map((run) => run.status).sort()).toEqual([
+            "queued",
+            "running",
+        ]);
+        const stored = await boardRepository.findById(board.id);
+        expect(stored?.dispatchPause).toBeNull();
+    });
+
     it("walks the card through every stage, opens its pull request and takes it to Done on merge", async () => {
         const board = await createBoard();
         const cardId = await createCard(board.id, "happy-path");
@@ -332,6 +494,7 @@ describe("orchestrator against the Firestore emulator", () => {
                           kind: "closed",
                           merged: true,
                           byLogin: "qa-pr-flow",
+                          mergeCommitSha: null,
                           at: new Date().toISOString(),
                       }),
                   }
@@ -443,6 +606,7 @@ describe("orchestrator against the Firestore emulator", () => {
             slug: "silent-retry",
             stageKey: "analyze",
             by: OCTO,
+            modelChoice: { model: "haiku", effort: "max" },
             now: start,
         });
 
@@ -472,9 +636,15 @@ describe("orchestrator against the Firestore emulator", () => {
             activeRunId: waiting?.activeRunId,
             activeRun: { phase: "running" },
         });
-        expect((await runsOf(cardId)).map((run) => run.trigger).sort()).toEqual(
-            ["drag", "retry"]
-        );
+        const runs = await runsOf(cardId);
+        expect(runs.map((run) => run.trigger).sort()).toEqual([
+            "drag",
+            "retry",
+        ]);
+        expect(runs.map((run) => run.modelOverride)).toEqual([
+            { model: "haiku", effort: "max" },
+            { model: "haiku", effort: "max" },
+        ]);
     });
 
     it("runs a cycle one spec at a time past the approval gate and closes it", async () => {
@@ -492,6 +662,7 @@ describe("orchestrator against the Firestore emulator", () => {
                     until: "pull_request",
                     concurrency: 1,
                     onFailure: "skip",
+                    requestedExecutor: "auto",
                 },
             },
             by: OCTO,
@@ -567,6 +738,7 @@ describe("orchestrator against the Firestore emulator", () => {
             until: "testing" as const,
             concurrency: 1 as const,
             onFailure: "skip" as const,
+            requestedExecutor: "auto" as const,
         };
         const results = await Promise.all(
             ["queue-a", "queue-b"].map((slug) =>
@@ -627,6 +799,7 @@ describe("orchestrator against the Firestore emulator", () => {
             until: "pull_request" as const,
             concurrency: 1 as const,
             onFailure: "skip" as const,
+            requestedExecutor: "auto" as const,
         };
         const running = await createCycle({
             board,
@@ -719,6 +892,7 @@ describe("orchestrator against the Firestore emulator", () => {
                     until: "pull_request",
                     concurrency: 2,
                     onFailure: "stop",
+                    requestedExecutor: "auto",
                 },
             },
             by: OCTO,
@@ -732,6 +906,7 @@ describe("orchestrator against the Firestore emulator", () => {
                     until: "testing",
                     concurrency: 1,
                     onFailure: "skip",
+                    requestedExecutor: "auto",
                 },
             },
             by: OCTO,
@@ -778,11 +953,11 @@ describe("orchestrator against the Firestore emulator", () => {
             state: "running",
         });
         expect(await cycleRepository.findById(queued.cycle.id)).toMatchObject({
-            status: "running",
+            status: "queued",
         });
         expect(await cardRepository.findById(nextId)).toMatchObject({
-            stageKey: "analyze",
-            cycleId: queued.cycle.id,
+            lane: "tasks",
+            cycleId: null,
         });
 
         const MS_PER_MINUTE = 60_000;
@@ -804,6 +979,77 @@ describe("orchestrator against the Firestore emulator", () => {
         expect(closed?.items[1]).toMatchObject({
             slug: "halt-other",
             status: "failed",
+        });
+        expect(await cycleRepository.findById(queued.cycle.id)).toMatchObject({
+            status: "running",
+        });
+        expect(await cardRepository.findById(nextId)).toMatchObject({
+            stageKey: "analyze",
+            cycleId: queued.cycle.id,
+        });
+    });
+
+    it("holds the next stage of a paused cycle in the queue and releases it on resume", async () => {
+        const board = await createBoard();
+        const cardId = await createCard(board.id, "pause-cycle");
+        const start = new Date("2026-11-26T10:00:00.000Z");
+        const created = await createCycle({
+            board,
+            input: {
+                slugs: ["pause-cycle"],
+                options: {
+                    until: "pull_request",
+                    concurrency: 1,
+                    onFailure: "skip",
+                    requestedExecutor: "auto",
+                },
+            },
+            by: OCTO,
+            now: start,
+        });
+        if (!created.ok) {
+            throw new Error(created.code);
+        }
+        const cycleId = created.cycle.id;
+
+        const paused = await pauseCycle({
+            board,
+            cycleId,
+            by: OCTO,
+            now: start,
+        });
+        expect(paused).toMatchObject({ ok: true });
+        const boardDoc = await db().collection("board").doc(board.id).get();
+        expect(boardDoc.data()?.pausedCycleId).toBe(cycleId);
+
+        const afterFirstStage = new Date(
+            start.getTime() + FAKE_RUN_DURATION_MS
+        );
+        await tick(board, afterFirstStage);
+        await tick(board, new Date(afterFirstStage.getTime() + ONE_SECOND_MS));
+
+        const held = await runRepository.listActiveByBoard(board.id);
+        expect(held).toMatchObject([
+            { status: "queued", cycleId, stageKey: config.stages[1]?.key },
+        ]);
+        expect(await cycleRepository.findById(cycleId)).toMatchObject({
+            status: "paused",
+        });
+
+        const resumeAt = new Date(
+            afterFirstStage.getTime() + 2 * ONE_SECOND_MS
+        );
+        const resumed = await resumeCycle({ board, cycleId, now: resumeAt });
+        expect(resumed).toMatchObject({ ok: true });
+
+        const released = await runRepository.listActiveByBoard(board.id);
+        expect(released.map((run) => run.status)).toEqual(["running"]);
+        expect(
+            (await db().collection("board").doc(board.id).get()).data()
+                ?.pausedCycleId
+        ).toBeNull();
+        expect(await cardRepository.findById(cardId)).toMatchObject({
+            cycleId,
         });
     });
 });
@@ -840,7 +1086,7 @@ describe("board counters against the Firestore emulator", () => {
         await runnerRepository.recordTurns(
             { id: "no-runner" },
             triggered.run.id,
-            HEARTBEAT_TURNS,
+            { turns: HEARTBEAT_TURNS },
             now
         );
         expect((await countersOf(board.id)).revision).toBe(

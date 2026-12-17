@@ -53,6 +53,6 @@ setup("sign in as the common user", async ({ page }) => {
         `/${LOCALE}/boards/new`,
         missingBoard,
         `${missingBoard}/cards/e2e-warm-up`,
-        `${missingBoard}/members`,
+        `${missingBoard}/settings?section=members`,
     ]);
 });

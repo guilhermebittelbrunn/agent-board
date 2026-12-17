@@ -1,5 +1,5 @@
 import { globalTranslations } from "@repo/internationalization/translations/global";
-import type { BoardActivityDTO } from "@repo/sdk/src/types";
+import type { BoardActivityDTO, BoardViewDTO } from "@repo/sdk/src/types";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { AxiosError, type AxiosResponse } from "axios";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -21,39 +21,20 @@ vi.mock("next/navigation", () => ({
     useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
     useParams: () => ({ locale: "pt-br", id: BOARD_ID }),
 }));
-vi.mock("@/shared/components/ui/Header", () => ({ Header: () => null }));
-vi.mock(
-    "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/BoardSectionNav",
-    () => ({ BoardSectionNav: () => null })
-);
-vi.mock(
-    "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(hooks)/useFindBoardById",
-    () => ({
-        useFindBoardById: () => ({
-            data: {
-                ...runBoard(),
-                id: BOARD_ID,
-                name: "sample-app",
-                access: {
-                    role: "owner",
-                    githubRole: "admin",
-                    effectiveRole: "owner",
-                    checkedAt: null,
-                },
-            },
-            isLoading: false,
-            error: null,
-        }),
-    })
-);
 vi.mock(
     "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(hooks)/useListBoardActivity",
     () => ({ useListBoardActivity: () => activityState.current })
 );
 
-const { BoardActivityClient } = await import(
-    "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(pages)/[id]/activity/BoardActivityClient"
+const { BoardActivitySection } = await import(
+    "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/BoardActivitySection"
 );
+
+const board = {
+    ...runBoard(),
+    id: BOARD_ID,
+    name: "sample-app",
+} as unknown as BoardViewDTO;
 
 const entry = (id: string, login: string): BoardActivityDTO => ({
     id,
@@ -81,9 +62,9 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
-describe("BoardActivityClient", () => {
+describe("BoardActivitySection", () => {
     it("shows the empty state when the board has no activity yet", () => {
-        render(<BoardActivityClient />);
+        render(<BoardActivitySection board={board} />);
 
         expect(screen.getByText(activityCopy.empty.title)).toBeTruthy();
         expect(screen.queryByRole("list")).toBeNull();
@@ -94,7 +75,7 @@ describe("BoardActivityClient", () => {
             data: [entry("a1", "joao-pm"), entry("a2", "maria-dev")],
         });
 
-        render(<BoardActivityClient />);
+        render(<BoardActivitySection board={board} />);
 
         const rows = screen
             .getByRole("list", { name: activityCopy.listLabel })
@@ -109,7 +90,7 @@ describe("BoardActivityClient", () => {
             hasNextPage: true,
         });
 
-        render(<BoardActivityClient />);
+        render(<BoardActivitySection board={board} />);
         fireEvent.click(screen.getByText(activityCopy.loadMore));
 
         expect(fetchNextPageMock).toHaveBeenCalledTimes(1);
@@ -122,7 +103,7 @@ describe("BoardActivityClient", () => {
             isFetchingNextPage: true,
         });
 
-        render(<BoardActivityClient />);
+        render(<BoardActivitySection board={board} />);
         const button = screen
             .getByText(activityCopy.loadMore)
             .closest("button");
@@ -144,7 +125,7 @@ describe("BoardActivityClient", () => {
             ),
         });
 
-        render(<BoardActivityClient />);
+        render(<BoardActivitySection board={board} />);
 
         expect(
             screen.getByText("Seu papel neste board não permite esta ação.")

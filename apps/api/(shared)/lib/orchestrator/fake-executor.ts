@@ -7,6 +7,7 @@ import {
     type StageDispatch,
     type StageExecutor,
     type StageOutcome,
+    type StageResult,
 } from "@repo/kanban-contract";
 
 export const FAKE_EXECUTOR_SCRIPT_TABLE = "fakeExecutorScript";
@@ -89,6 +90,7 @@ const SUMMARY: Record<StageOutcome, string> = {
     needs_input: "parou com uma pergunta",
     needs_rework: "pediu retrabalho",
     failed: "falhou",
+    discarded: "descartou o card",
 };
 
 export const FAKE_TECHNICAL_DECISION: StageDecision = {
@@ -101,6 +103,13 @@ export const FAKE_PRODUCT_DECISION: StageDecision = {
     decision: "Adotou a recomendação da spec para o escopo visível ao usuário.",
     rule: "spec",
     product: true,
+};
+
+// `failed` reports none, so a stage without a verdict keeps the earlier stage's result on the card.
+const FAKE_RESULTS: Partial<Record<StageOutcome, StageResult>> = {
+    success: { label: "Teste · 30/35", tone: "positive" },
+    needs_input: { label: "Teste · aguarda resposta", tone: "caution" },
+    needs_rework: { label: "Teste · 12/35", tone: "negative" },
 };
 
 const ANALYSIS_COMMAND = "/analyze";
@@ -126,23 +135,19 @@ export function fakeReport(
         "**O que foi feito:** nada; o resultado é simulado e nenhum agente rodou.",
     ].join("\n");
     const inCycle = run.cycleId !== null;
+    const report: ExecutorReport = {
+        runId: run.runId,
+        outcome,
+        summary,
+        result: FAKE_RESULTS[outcome],
+    };
     if (outcome === "needs_input" && !inCycle) {
-        return {
-            runId: run.runId,
-            outcome,
-            summary,
-            questions: [FAKE_QUESTION],
-        };
+        return { ...report, questions: [FAKE_QUESTION] };
     }
     if (outcome === "success" && inCycle) {
-        return {
-            runId: run.runId,
-            outcome,
-            summary,
-            decisions: fakeDecisions(run),
-        };
+        return { ...report, decisions: fakeDecisions(run) };
     }
-    return { runId: run.runId, outcome, summary };
+    return report;
 }
 
 export function dispatchNote(input: StageDispatch): string {

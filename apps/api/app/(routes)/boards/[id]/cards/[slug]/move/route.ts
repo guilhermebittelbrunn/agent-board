@@ -41,7 +41,7 @@ export const POST = requireBoardApi<CardRouteParams>(
             return errorResponse("CARD_NOT_FOUND", HTTP_STATUS.NOT_FOUND);
         }
 
-        const decision = decideCardMove(card, target);
+        const decision = decideCardMove(card, target, ctx.board.config);
         if (!decision.ok) {
             return errorResponse(decision.code, decision.status);
         }

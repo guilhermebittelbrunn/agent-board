@@ -3,29 +3,14 @@ import { NOTIFICATION_UNREAD_COUNT_CAP } from "@repo/sdk/src/types";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const {
-    browserNotificationsMock,
-    unreadCountMock,
-    listMock,
-    markReadMutateMock,
-    markAllMutateMock,
-} = vi.hoisted(() => ({
-    browserNotificationsMock: vi.fn(),
-    unreadCountMock: vi.fn(),
-    listMock: vi.fn(),
-    markReadMutateMock: vi.fn(),
-    markAllMutateMock: vi.fn(),
-}));
+const { unreadCountMock, listMock, markReadMutateMock, markAllMutateMock } =
+    vi.hoisted(() => ({
+        unreadCountMock: vi.fn(),
+        listMock: vi.fn(),
+        markReadMutateMock: vi.fn(),
+        markAllMutateMock: vi.fn(),
+    }));
 
-vi.mock("@/shared/hooks/useMyAccount", () => ({
-    useMyAccount: () => ({
-        data: { preferences: { notifications: { browser: true } } },
-    }),
-}));
-vi.mock("@/shared/hooks/useBrowserNotifications", () => ({
-    useBrowserNotifications: (options: unknown) =>
-        browserNotificationsMock(options),
-}));
 vi.mock("@/shared/hooks/useUnreadNotificationsCount", () => ({
     useUnreadNotificationsCount: () => unreadCountMock(),
 }));
@@ -184,17 +169,6 @@ describe("NotificationsBell", () => {
         expect(link.getAttribute("href")).toBe("/pt-br/boards/b1/cards/login");
         fireEvent.click(link);
         expect(markReadMutateMock).toHaveBeenCalledWith("n1");
-    });
-
-    it("liga o aviso do navegador conforme a preferência da conta", () => {
-        unreadCountMock.mockReturnValue({ count: 2, latestCount: 2 });
-
-        render(<NotificationsBell />);
-
-        expect(browserNotificationsMock).toHaveBeenCalledWith({
-            latestCount: 2,
-            enabled: true,
-        });
     });
 
     it("cai no texto genérico para um tipo desconhecido", () => {

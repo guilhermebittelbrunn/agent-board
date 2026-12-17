@@ -136,7 +136,7 @@ describe("useSpecDraftCrud", () => {
         });
 
         expect(errorAlertMock).toHaveBeenCalledWith(
-            "A spec ainda não está pronta: espere a rodada terminar e responda às perguntas abertas."
+            "A tarefa ainda não está pronta: espere a rodada terminar e responda às perguntas abertas."
         );
         expect(successAlertMock).not.toHaveBeenCalled();
     });

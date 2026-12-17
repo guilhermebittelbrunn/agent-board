@@ -101,6 +101,7 @@ export function agentEventFromTool(
                         kind: "file",
                         path,
                         commitSha: event.input.commitSha,
+                        summary: event.input.summary || null,
                     },
                 },
             };
@@ -114,6 +115,7 @@ export function agentEventFromTool(
                     markdown: event.input.summary,
                     outcome: event.input.outcome,
                     decisions: event.input.decisions ?? [],
+                    infraPending: event.input.infraPending ?? [],
                 },
             };
     }

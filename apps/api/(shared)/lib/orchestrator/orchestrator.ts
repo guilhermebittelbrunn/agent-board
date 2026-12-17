@@ -1,11 +1,18 @@
 import {
     type ActiveRunView,
+    type CardDiscard,
+    type ChecksReport,
     canRunPrComment,
     type ExecutorReport,
     effectiveConfig,
     effectiveLimits,
+    findCheckLink,
+    findDiscardStage,
     findPullRequestStage,
+    isUnfixableChecksRun,
+    type RequestedExecutor,
     type RunEndReason,
+    type RunModelChoice,
     type RunPerson,
     type RunTrigger,
     resolvePullRequestClosure,
@@ -13,15 +20,19 @@ import {
     type StageExecutorChoice,
     type StageExecutorRefusal,
     type StageOutcome,
+    type StageResult,
     stageRunnersOf,
 } from "@repo/kanban-contract";
 import type { BoardDTO } from "@repo/sdk/src/types";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import { logEvent } from "@repo/shared/utils/helpers/log";
+import { openAuditPullRequest } from "@/(shared)/lib/backlog-audit/backlog-audit-pull-request";
 import {
     notifyDiscoveryFinished,
     notifyStageResult,
 } from "@/(shared)/lib/board-notifications";
+import { recordDiscardEvent } from "@/(shared)/lib/card-discard-events";
+import { discardEventText } from "@/(shared)/lib/card-discard-rules";
 import { agentEventFromTool } from "@/(shared)/lib/card-events";
 import { nextTasksOrder } from "@/(shared)/lib/card-order";
 import { addDiscoveryProposal } from "@/(shared)/lib/discovery/discovery-proposals";
@@ -37,7 +48,10 @@ import type { RunRecord } from "@/(shared)/mappers/run.mapper";
 import { cardRepository } from "@/(shared)/repositories/card.repository";
 import { cardEventRepository } from "@/(shared)/repositories/card-event.repository";
 import { discoveryRepository } from "@/(shared)/repositories/discovery.repository";
-import { runRepository } from "@/(shared)/repositories/run.repository";
+import {
+    type BacklogAuditRunResult,
+    runRepository,
+} from "@/(shared)/repositories/run.repository";
 import { onCycleItemSettled } from "./cycle";
 import {
     deadlineFor,
@@ -49,15 +63,23 @@ import {
     toStageDispatch,
 } from "./decide";
 import { getStageExecutor } from "./executor";
-import { chooseExecutorFor, executorsForRuns } from "./executor-choice";
-import { FAKE_DISCOVERY_PROPOSALS, isFakeDiscoveryDue } from "./fake-discovery";
+import {
+    chooseExecutorFor,
+    executorsForRuns,
+    ownersWaitingForSlot,
+} from "./executor-choice";
+import {
+    FAKE_AUDIT_REPORT,
+    FAKE_DISCOVERY_PROPOSALS,
+    isFakeDiscoveryDue,
+} from "./fake-discovery";
 import { stageRetryText, usageLimitWaitText } from "./retry-events";
 
 export type Board = Pick<
     BoardDTO,
     "id" | "config" | "repository" | "stageSettings"
 > &
-    Partial<Pick<BoardDTO, "flowSettings">>;
+    Partial<Pick<BoardDTO, "flowSettings" | "dispatchPause">>;
 
 export type TriggerResult =
     | OrchestratorRefusal
@@ -65,7 +87,7 @@ export type TriggerResult =
 
 export type StopResult = OrchestratorRefusal | { ok: true; card: CardRecord };
 
-async function readBack(
+export async function readBack(
     cardId: string,
     runId: string
 ): Promise<{ card: CardRecord; run: RunRecord } | null> {
@@ -84,6 +106,11 @@ export async function triggerStage(input: {
     by: RunPerson;
     trigger?: RunTrigger;
     cycleId?: string;
+    feedback?: string | null;
+    requestedExecutor?: RequestedExecutor;
+    modelChoice?: Partial<RunModelChoice> | null;
+    /** With the `discard` trigger: what the card records while its record stage runs. */
+    discard?: CardDiscard;
     now?: Date;
 }): Promise<TriggerResult> {
     const now = input.now ?? new Date();
@@ -97,7 +124,16 @@ export async function triggerStage(input: {
                 now,
                 trigger: input.trigger,
                 cycleId: input.cycleId,
-            })
+                requestedExecutor: input.requestedExecutor,
+                modelChoice: input.modelChoice,
+                discard: input.discard,
+            }),
+        input.feedback
+            ? {
+                  markdown: input.feedback,
+                  author: { kind: "person", ...input.by },
+              }
+            : null
     );
     if (!queued.ok) {
         return queued;
@@ -122,6 +158,67 @@ export async function triggerStage(input: {
         : { ok: false, code: "CARD_NOT_FOUND", status: HTTP_STATUS.NOT_FOUND };
 }
 
+async function appendUnfixableChecks(
+    cardId: string,
+    report: ChecksReport
+): Promise<void> {
+    const card = await cardRepository.findById(cardId);
+    const pullRequest = card?.pullRequest;
+    if (card == null || pullRequest == null) {
+        return;
+    }
+    await appendBoardUpdate(
+        card,
+        pullRequestEventText.checksUnfixable(
+            pullRequest.number,
+            report.unfixable.map((item) => ({
+                ...item,
+                url: findCheckLink(
+                    pullRequest.checks,
+                    pullRequest.headSha,
+                    item.check
+                ),
+            }))
+        )
+    );
+}
+
+async function appendWaitNote(input: {
+    board: Board;
+    result: Extract<
+        Awaited<ReturnType<typeof runRepository.finishOnCard>>,
+        { ignored: false }
+    >;
+    endReason: RunEndReason;
+    usageKnown: boolean;
+    now: Date;
+}): Promise<void> {
+    const { board, result, now } = input;
+    const { next } = result;
+    if (next?.trigger !== "retry" && next?.trigger !== "usage_limit") {
+        return;
+    }
+    const waitMs = result.nextNotBefore
+        ? result.nextNotBefore.getTime() - now.getTime()
+        : 0;
+    await appendBoardUpdate(
+        {
+            id: result.cardId,
+            boardId: board.id,
+            lane: result.lane,
+            stageKey: next.stageKey,
+        },
+        next.trigger === "retry"
+            ? stageRetryText({
+                  attempt: result.retries + 1,
+                  max: effectiveLimits(board).maxStageRetries + 1,
+                  endReason: input.endReason,
+                  waitMs,
+              })
+            : usageLimitWaitText({ known: input.usageKnown, waitMs })
+    );
+}
+
 /**
  * Applies a stage result to the card. Every result goes through here, whoever reports it
  * (the agent, a timeout, a dispatch that failed), and a second call for the same run is
@@ -136,9 +233,21 @@ export async function completeRun(input: {
     summary?: string | null;
     /** The reset time the runner read from the CLI, with `endReason: "usage_limited"`. */
     usageResetAt?: string | null;
+    checksReport?: ChecksReport;
+    /** The short result the stage reported; the card keeps the last one of each stage. */
+    stageResult?: StageResult;
+    /** The trigger of the run being closed, which decides whether a checks report counts. */
+    trigger?: string;
+    /** A failure the board must not repeat on its own, whatever its reason. */
+    noRetry?: boolean;
     now?: Date;
 }): Promise<{ ignored: boolean }> {
     const now = input.now ?? new Date();
+    const checksUnfixable = isUnfixableChecksRun({
+        trigger: input.trigger,
+        outcome: input.outcome,
+        checksReport: input.checksReport,
+    });
     const { board } = input;
     const usageResetAt = input.usageResetAt ?? null;
     const result = await runRepository.finishOnCard({
@@ -153,6 +262,7 @@ export async function completeRun(input: {
                 : { usageResetAt: new Date(usageResetAt) }),
         },
         summary: input.summary ?? null,
+        stageResult: input.stageResult ?? null,
         config: board.config,
         plan: (card, run, cycle) =>
             planCompletion({
@@ -161,6 +271,9 @@ export async function completeRun(input: {
                 outcome: input.outcome,
                 endReason: input.endReason,
                 usageResetAt,
+                checksUnfixable,
+                summary: input.summary,
+                noRetry: input.noRetry,
                 config: effectiveConfig(board),
                 stageSettings: board.stageSettings,
                 now,
@@ -171,41 +284,17 @@ export async function completeRun(input: {
     if (result.ignored) {
         return { ignored: true };
     }
-    if (result.next?.trigger === "retry") {
-        await appendBoardUpdate(
-            {
-                id: result.cardId,
-                boardId: board.id,
-                lane: result.lane,
-                stageKey: result.next.stageKey,
-            },
-            stageRetryText({
-                attempt: result.retries + 1,
-                max: effectiveLimits(board).maxStageRetries + 1,
-                endReason: input.endReason,
-                waitMs: result.nextNotBefore
-                    ? result.nextNotBefore.getTime() - now.getTime()
-                    : 0,
-            })
-        );
-    }
-    if (result.next?.trigger === "usage_limit") {
-        await appendBoardUpdate(
-            {
-                id: result.cardId,
-                boardId: board.id,
-                lane: result.lane,
-                stageKey: result.next.stageKey,
-            },
-            usageLimitWaitText({
-                known: usageResetAt !== null,
-                waitMs: result.nextNotBefore
-                    ? result.nextNotBefore.getTime() - now.getTime()
-                    : 0,
-            })
-        );
-    }
-    if (result.next?.trigger === "transition") {
+    await appendWaitNote({
+        board,
+        result,
+        endReason: input.endReason,
+        usageKnown: usageResetAt !== null,
+        now,
+    });
+    if (
+        result.next?.trigger === "transition" ||
+        result.next?.trigger === "discard"
+    ) {
         await openPullRequestOnEntry({
             board,
             cardId: result.cardId,
@@ -213,6 +302,12 @@ export async function completeRun(input: {
             dispatchAs: result.next.triggeredBy,
             now,
         });
+    }
+    if (result.discard != null) {
+        await recordCompletionDiscard(board, result.cardId, result.discard);
+    }
+    if (checksUnfixable && input.checksReport !== undefined) {
+        await appendUnfixableChecks(result.cardId, input.checksReport);
     }
     await notifyStageResult({
         board,
@@ -232,6 +327,45 @@ export async function completeRun(input: {
         });
     }
     return { ignored: false };
+}
+
+/** The timeline entry of a discard an agent's result started or finished. */
+async function recordCompletionDiscard(
+    board: Pick<Board, "id" | "config">,
+    cardId: string,
+    discard: { phase: "started" | "finished"; record: CardDiscard }
+): Promise<void> {
+    const { phase, record } = discard;
+    const via = findDiscardStage(board.config)?.key ?? null;
+    const card = {
+        id: cardId,
+        boardId: board.id,
+        lane: phase === "started" ? ("stage" as const) : ("discarded" as const),
+        stageKey: phase === "started" ? via : null,
+    };
+    if (phase === "finished" && record.recorded === true) {
+        await appendBoardUpdate(card, discardEventText.recorded);
+        return;
+    }
+    const { by } = record;
+    const stage =
+        by.kind === "agent"
+            ? board.config.stages.find(
+                  (candidate) => candidate.key === by.stageKey
+              )
+            : undefined;
+    await recordDiscardEvent({
+        card,
+        author:
+            by.kind === "person"
+                ? by
+                : {
+                      kind: "agent",
+                      name: stage?.agent ?? stage?.command ?? "agent-board",
+                  },
+        reason: record.reason,
+        via: phase === "started" ? via : null,
+    });
 }
 
 /**
@@ -270,7 +404,48 @@ export async function completeDiscoveryRun(input: {
     return { ignored: false };
 }
 
-/** Closes a run that ended without the agent saying so, whether it belongs to a card or a discovery. */
+/**
+ * Closes an audit run and its audit. A successful run opens the pull request first, so the run
+ * stays live (and a repeated result adopts the same pull request) if the board stops in between.
+ * There is no card to move and no retry.
+ */
+export async function completeBacklogAuditRun(input: {
+    board: Board;
+    runId: string;
+    outcome: StageOutcome;
+    endReason: RunEndReason;
+    summary: string | null;
+    now?: Date;
+}): Promise<{ ignored: boolean }> {
+    const now = input.now ?? new Date();
+    const run = await runRepository.findById(input.runId);
+    if (run === null || !run.active || run.auditId === null) {
+        return { ignored: true };
+    }
+    const result: BacklogAuditRunResult =
+        input.outcome === "success"
+            ? await openAuditPullRequest(input.board, run, input.summary, now)
+            : { status: "failed", pullRequest: null, pullRequestError: null };
+    const finished = await runRepository.finishBacklogAudit({
+        runId: input.runId,
+        close: {
+            status: "finished",
+            outcome: input.outcome,
+            endReason: input.endReason,
+            stoppedBy: null,
+        },
+        summary: input.summary,
+        result,
+        now,
+    });
+    if (finished.ignored) {
+        return { ignored: true };
+    }
+    await pumpBoard(input.board, now);
+    return { ignored: false };
+}
+
+/** Closes a run that ended without the agent saying so, whether it belongs to a card, a discovery or an audit. */
 export function endRun(input: {
     board: Board;
     run: Pick<RunRecord, "id" | "kind">;
@@ -279,16 +454,27 @@ export function endRun(input: {
     now: Date;
 }): Promise<{ ignored: boolean }> {
     const { board, run, outcome, endReason, now } = input;
-    return run.kind === "discovery"
-        ? completeDiscoveryRun({
-              board,
-              runId: run.id,
-              outcome,
-              endReason,
-              summary: null,
-              now,
-          })
-        : completeRun({ board, runId: run.id, outcome, endReason, now });
+    if (run.kind === "discovery") {
+        return completeDiscoveryRun({
+            board,
+            runId: run.id,
+            outcome,
+            endReason,
+            summary: null,
+            now,
+        });
+    }
+    if (run.kind === "audit") {
+        return completeBacklogAuditRun({
+            board,
+            runId: run.id,
+            outcome,
+            endReason,
+            summary: null,
+            now,
+        });
+    }
+    return completeRun({ board, runId: run.id, outcome, endReason, now });
 }
 
 /**
@@ -322,8 +508,9 @@ async function openPullRequestOnEntry({
 }
 
 /**
- * Moves a card whose pull request was merged (to Done) or closed (to the end of Tasks). With
- * a live run nothing moves: `completeRun` calls this again once that run ends.
+ * Moves a card whose pull request was merged (to Done) or closed (to the end of Tasks); a card
+ * whose discard waits on that pull request goes to Discarded either way. With a live run
+ * nothing moves: `completeRun` calls this again once that run ends.
  */
 export async function settlePullRequest(
     board: Pick<Board, "id" | "config">,
@@ -340,6 +527,18 @@ export async function settlePullRequest(
     if (closure === null) {
         return;
     }
+    if (closure.lane === "discarded") {
+        await cardRepository.finishDiscard(card.id, {
+            recorded: closure.recorded,
+        });
+        await appendBoardUpdate(
+            { ...card, lane: "discarded", stageKey: null },
+            closure.recorded
+                ? discardEventText.recordMerged
+                : discardEventText.recordClosed
+        );
+        return;
+    }
     const order =
         closure.lane === "tasks"
             ? nextTasksOrder(await cardRepository.listByBoard(board.id))
@@ -349,6 +548,17 @@ export async function settlePullRequest(
         order,
         movedByUserId: null,
     });
+}
+
+/** A comment run that has not started reads every comment on the pull request when it does, so a later comment needs no follow-up. */
+async function isCommentRunStillQueued(
+    card: Pick<CardRecord, "activeRunId" | "activeRun">
+): Promise<boolean> {
+    if (card.activeRunId === null || card.activeRun?.phase !== "queued") {
+        return false;
+    }
+    const live = await runRepository.findById(card.activeRunId);
+    return live?.trigger === "pr_comment" && live.status === "queued";
 }
 
 /**
@@ -390,6 +600,9 @@ export async function onPullRequestComment(
         if (started.ok || started.code !== "CARD_RUN_ACTIVE") {
             return;
         }
+    }
+    if (await isCommentRunStillQueued(card)) {
+        return;
     }
     await cardRepository.updatePullRequest(card.id, (stored) =>
         stored.pullRequest?.state === "open"
@@ -464,11 +677,18 @@ export async function resumeAfterAnswer(input: {
     ) {
         return;
     }
+    const asked =
+        card.lastRun === null
+            ? null
+            : await runRepository.findById(card.lastRun.id);
+    const sameAsker =
+        asked !== null && asked.triggeredBy.userId === input.by.userId;
+    const requested = sameAsker ? asked.requestedExecutor : "auto";
     const choice = await chooseExecutorFor(
         input.by.userId,
         input.now,
         stageRunnersOf(input.board.config, card.stageKey),
-        { boardId: input.board.id, stageKey: card.stageKey }
+        { boardId: input.board.id, stageKey: card.stageKey, requested }
     );
     if (!choice.ok) {
         return;
@@ -480,21 +700,33 @@ export async function resumeAfterAnswer(input: {
         by: input.by,
         trigger: "answer",
         now: input.now,
+        requestedExecutor: requested,
+        modelChoice: sameAsker ? asked.modelOverride : null,
     });
 }
 
-const REFUSAL_END_REASON: Record<StageExecutorRefusal, RunEndReason> = {
+const REFUSAL_END_REASON: Record<
+    Exclude<StageExecutorRefusal, "choice_unavailable">,
+    RunEndReason
+> = {
     stage_not_served: "no_credential",
     runner_outdated: "runner_outdated",
     no_executor: "no_runner",
 };
 
 function endReasonOfRefusal(
-    choice: StageExecutorChoice | undefined
+    choice: StageExecutorChoice | undefined,
+    run: Pick<RunRecord, "requestedExecutor">
 ): RunEndReason {
-    return choice && !choice.ok
-        ? REFUSAL_END_REASON[choice.refusal]
-        : "no_runner";
+    if (!choice || choice.ok) {
+        return "no_runner";
+    }
+    if (choice.refusal === "choice_unavailable") {
+        return run.requestedExecutor === "cloud"
+            ? "no_credential"
+            : "no_runner";
+    }
+    return REFUSAL_END_REASON[choice.refusal];
 }
 
 /**
@@ -505,6 +737,9 @@ function endReasonOfRefusal(
  * know the kind of run.
  */
 export async function pumpBoard(board: Board, now: Date): Promise<void> {
+    if (board.dispatchPause) {
+        return;
+    }
     const live = await runRepository.listActiveByBoard(board.id);
     const queued = live.filter((run) => run.status === "queued");
     if (queued.length === 0) {
@@ -515,9 +750,11 @@ export async function pumpBoard(board: Board, now: Date): Promise<void> {
         boardId: board.id,
         // A run queued after `live` was read has no choice yet; the pump of the request that
         // queued it read it, so it stays queued here instead of starting with no executor.
-        pick: (runs, stored) =>
+        pick: (runs, stored, held) =>
             pickPromotions(runs, stored.stageSettings, {
                 now,
+                paused: Boolean(stored.dispatchPause),
+                heldCycleId: held.pausedCycleId,
                 startsEarly: (run) => {
                     const choice = choices.get(run.id);
                     return choice?.ok === true && choice.executor === "local";
@@ -535,7 +772,7 @@ export async function pumpBoard(board: Board, now: Date): Promise<void> {
         const executor =
             run.executor === null ? null : getStageExecutor(run.executor);
         if (executor === null) {
-            const endReason = endReasonOfRefusal(choices.get(run.id));
+            const endReason = endReasonOfRefusal(choices.get(run.id), run);
             logEvent("orchestrator", endReason, {
                 boardId: board.id,
                 runId: run.id,
@@ -665,6 +902,30 @@ async function collectFakeDiscoveries(
     }
 }
 
+/**
+ * The test executor's audit: after the usual delay it ends with a fixed report, which opens the
+ * audit's pull request through the same path as the agent's `complete_stage`.
+ */
+async function collectFakeAudits(
+    board: Board,
+    runs: RunRecord[],
+    now: Date
+): Promise<void> {
+    for (const run of runs) {
+        if (!isFakeDiscoveryDue(run.startedAt, now)) {
+            continue;
+        }
+        await completeBacklogAuditRun({
+            board,
+            runId: run.id,
+            outcome: "success",
+            endReason: "agent",
+            summary: FAKE_AUDIT_REPORT,
+            now,
+        });
+    }
+}
+
 /** A board counted with no live run costs no query; a count off from the runs is written back. */
 async function liveRunsOf(
     board: Board,
@@ -687,8 +948,14 @@ async function endRunsWithoutRunner(
     closed: Set<string>,
     now: Date
 ): Promise<void> {
+    const late = findUnclaimed(runs, now);
+    const busy = await ownersWaitingForSlot(late, now);
     const orphaned = [
-        ...findUnclaimed(runs, now).map((run) => ({
+        ...findUnclaimed(late, now, (run) =>
+            run.continuation === null
+                ? busy.has(`${run.triggeredBy.userId}:${run.kind}`)
+                : busy.has(`runner:${run.continuation.runnerId}`)
+        ).map((run) => ({
             run,
             endReason: "no_runner" as const,
         })),
@@ -753,6 +1020,17 @@ export async function tick(
         ),
         now
     );
+    await collectFakeAudits(
+        board,
+        runs.filter(
+            (run) =>
+                run.status === "running" &&
+                run.executor === "fake" &&
+                run.kind === "audit" &&
+                !expiredIds.has(run.id)
+        ),
+        now
+    );
     if (fake?.collect && running.length > 0) {
         const byId = new Map(running.map((run) => [run.id, run]));
         const reports = await fake.collect(running.map(toActiveRunView), now);
@@ -767,6 +1045,7 @@ export async function tick(
                 runId: run.id,
                 outcome: report.outcome,
                 endReason: "agent",
+                stageResult: report.result,
                 now,
             });
         }

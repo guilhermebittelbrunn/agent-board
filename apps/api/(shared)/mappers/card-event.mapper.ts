@@ -3,13 +3,21 @@ import {
     CARD_ACTIONS,
     CARD_EVENT_TYPES,
     CARD_LANES,
+    CARD_REOPEN_TARGETS,
     type CardAction,
     type CardEventAuthor,
     type CardEventType,
     type CardLane,
+    type CardReopenTarget,
+    DECISION_VERDICTS,
+    type DecisionVerdict,
     isArtifactImageType,
+    MAX_INFRA_PENDING,
+    MAX_STAGE_DECISIONS,
     type Question,
     type ResolvedAnswer,
+    type RunModelChoice,
+    type RunPerson,
     STAGE_OUTCOMES,
     type StageDecision,
     type StageOutcome,
@@ -19,10 +27,13 @@ import type {
     CardArtifactDTO,
     CardEventDTO,
     CardEventViewDTO,
+    CycleDecisionReviewDTO,
+    InfraPendingDoneDTO,
 } from "@repo/sdk/src/types";
 import type { AllOptional } from "@repo/shared/utils";
 import { normalizeFirestoreInstant } from "@repo/shared/utils";
 import Mapper from "./Mapper";
+import { modelChoiceOrNull, toRunPerson } from "./run.mapper";
 
 export const CARD_EVENT_TABLE = "cardEvent";
 
@@ -30,8 +41,21 @@ export type CardEventFirestoreRow = Record<string, unknown> & { id: string };
 
 /** Events written before images existed carry no `kind` and read back as `file`. */
 export type CardArtifactDocument =
-    | { kind: "file"; path: string; commitSha: string }
+    | { kind: "file"; path: string; commitSha: string; summary: string | null }
     | { kind: "image"; contentType: ArtifactImageType; label: string | null };
+
+/** A person's review of one decision of a report, kept on the report itself. */
+export type DecisionReviewDocument = {
+    verdict: DecisionVerdict;
+    answer: string | null;
+    by: RunPerson;
+    at: Date;
+    appliedAt: Date | null;
+    applyCode: string | null;
+};
+
+/** Who marked one infrastructure item of a report as done, kept on the report itself. */
+export type InfraPendingDoneDocument = { by: RunPerson; at: Date };
 
 /**
  * What a card event stores. Every field exists on every document, `null` where the type
@@ -52,11 +76,24 @@ export type CardEventDocument = {
     artifact: CardArtifactDocument | null;
     outcome: StageOutcome | null;
     decisions: StageDecision[] | null;
+    infraPending: string[] | null;
+    infraPendingDone: Record<string, InfraPendingDoneDocument> | null;
+    decisionReviews: Record<string, DecisionReviewDocument> | null;
     runId: string | null;
     /** Copied from the run, so a cycle reads its activity in one query. */
     cycleId: string | null;
     editedAt: Date | null;
     action: CardAction | null;
+    /** The executor a person asked for when triggering; `null` in automatic mode and on every other event. */
+    requestedExecutor: "local" | "cloud" | null;
+    /** The model and effort a person picked when triggering, when they differ from the stage; `null` otherwise. */
+    modelOverride: RunModelChoice | null;
+    /** On `discarded`: why the card was discarded; `null` on every other event. */
+    reason: string | null;
+    /** On `discarded`: the record stage the discard went through, `null` without one. */
+    via: string | null;
+    /** On `reopened`: where the card went back to. */
+    target: CardReopenTarget | null;
     /** Set only on person actions, which the store expires; the field is absent from the DTO. */
     expiresAt: Date | null;
 };
@@ -76,12 +113,26 @@ export type CardEventWrite = Pick<
             | "artifact"
             | "outcome"
             | "decisions"
+            | "infraPending"
             | "runId"
             | "cycleId"
             | "action"
+            | "requestedExecutor"
+            | "modelOverride"
+            | "reason"
+            | "via"
+            | "target"
             | "expiresAt"
         >
     >;
+
+const discardFieldsOf = (
+    write: Pick<CardEventWrite, "reason" | "via" | "target">
+) => ({
+    reason: write.reason ?? null,
+    via: write.via ?? null,
+    target: write.target ?? null,
+});
 
 export function cardEventDocument(write: CardEventWrite): CardEventDocument {
     return {
@@ -99,10 +150,16 @@ export function cardEventDocument(write: CardEventWrite): CardEventDocument {
         artifact: write.artifact ?? null,
         outcome: write.outcome ?? null,
         decisions: write.decisions ?? null,
+        infraPending: write.infraPending ?? null,
+        infraPendingDone: null,
+        decisionReviews: null,
         runId: write.runId ?? null,
         cycleId: write.cycleId ?? null,
         editedAt: null,
         action: write.action ?? null,
+        requestedExecutor: write.requestedExecutor ?? null,
+        modelOverride: write.modelOverride ?? null,
+        ...discardFieldsOf(write),
         expiresAt: write.expiresAt ?? null,
     };
 }
@@ -129,6 +186,9 @@ const asType = (value: unknown): CardEventType =>
 const asAction = (value: unknown): CardAction =>
     CARD_ACTIONS.includes(value as CardAction) ? (value as CardAction) : "move";
 
+const asRequestedExecutor = (value: unknown): "local" | "cloud" | null =>
+    value === "local" || value === "cloud" ? value : null;
+
 const asOutcome = (value: unknown): StageOutcome =>
     STAGE_OUTCOMES.includes(value as StageOutcome)
         ? (value as StageOutcome)
@@ -143,6 +203,76 @@ const asDecisions = (value: unknown): StageDecision[] =>
         const parsed = stageDecisionSchema.safeParse(item);
         return parsed.success ? [parsed.data] : [];
     });
+
+const asInfraPending = (value: unknown): string[] =>
+    asList<unknown>(value)
+        .filter(
+            (item): item is string => typeof item === "string" && item !== ""
+        )
+        .slice(0, MAX_INFRA_PENDING);
+
+const instantOrNull = (value: unknown): string | null =>
+    value == null ? null : normalizeFirestoreInstant(value);
+
+function toDecisionReview(value: unknown): CycleDecisionReviewDTO | null {
+    const review = asRecord(value);
+    if (!DECISION_VERDICTS.includes(review.verdict as DecisionVerdict)) {
+        return null;
+    }
+    return {
+        verdict: review.verdict as DecisionVerdict,
+        answer: textOrNull(review.answer),
+        byLogin: toRunPerson(review.by)?.login ?? "",
+        at: normalizeFirestoreInstant(review.at),
+        appliedAt: instantOrNull(review.appliedAt),
+        applyCode: textOrNull(review.applyCode),
+    };
+}
+
+/** Reviews are keyed by the decision's position; a key outside the report's range is dropped. */
+function asDecisionReviews(
+    value: unknown
+): Record<number, CycleDecisionReviewDTO> {
+    const reviews: Record<number, CycleDecisionReviewDTO> = {};
+    for (const [key, item] of Object.entries(asRecord(value))) {
+        const index = Number(key);
+        const review = toDecisionReview(item);
+        if (
+            review !== null &&
+            Number.isInteger(index) &&
+            index >= 0 &&
+            index < MAX_STAGE_DECISIONS
+        ) {
+            reviews[index] = review;
+        }
+    }
+    return reviews;
+}
+
+/** Marks are keyed by the item's position; a key past the contract's item limit or without a person and a time is dropped. */
+function asInfraPendingDone(
+    value: unknown
+): Record<number, InfraPendingDoneDTO> {
+    const marks: Record<number, InfraPendingDoneDTO> = {};
+    for (const [key, item] of Object.entries(asRecord(value))) {
+        const index = Number(key);
+        const mark = asRecord(item);
+        const by = toRunPerson(mark.by);
+        if (
+            by !== null &&
+            mark.at != null &&
+            Number.isInteger(index) &&
+            index >= 0 &&
+            index < MAX_INFRA_PENDING
+        ) {
+            marks[index] = {
+                byLogin: by.login,
+                at: normalizeFirestoreInstant(mark.at),
+            };
+        }
+    }
+    return marks;
+}
 
 function toArtifact(value: unknown): CardArtifactDTO {
     const artifact = asRecord(value);
@@ -160,6 +290,7 @@ function toArtifact(value: unknown): CardArtifactDTO {
         kind: "file",
         path: text(artifact.path),
         commitSha: text(artifact.commitSha),
+        summary: textOrNull(artifact.summary),
     };
 }
 
@@ -173,6 +304,40 @@ function toAuthor(value: unknown): CardEventAuthor {
         };
     }
     return { kind: "agent", name: text(author.name) };
+}
+
+type EventBase = Pick<
+    CardEventDTO,
+    | "id"
+    | "boardId"
+    | "cardId"
+    | "stageKey"
+    | "lane"
+    | "author"
+    | "runId"
+    | "createdAt"
+    | "updatedAt"
+>;
+
+function toDiscardEvent(
+    base: EventBase,
+    row: CardEventFirestoreRow
+): Extract<CardEventDTO, { type: "discarded" | "reopened" }> {
+    if (row.type === "discarded") {
+        return {
+            ...base,
+            type: "discarded",
+            reason: text(row.reason),
+            via: textOrNull(row.via),
+        };
+    }
+    return {
+        ...base,
+        type: "reopened",
+        target: CARD_REOPEN_TARGETS.includes(row.target as CardReopenTarget)
+            ? (row.target as CardReopenTarget)
+            : "tasks",
+    };
 }
 
 class CardEventMapper extends Mapper<CardEventFirestoreRow, CardEventDTO> {
@@ -217,6 +382,9 @@ class CardEventMapper extends Mapper<CardEventFirestoreRow, CardEventDTO> {
                     markdown: text(row.markdown),
                     outcome: asOutcome(row.outcome),
                     decisions: asDecisions(row.decisions),
+                    infraPending: asInfraPending(row.infraPending),
+                    infraPendingDone: asInfraPendingDone(row.infraPendingDone),
+                    decisionReviews: asDecisionReviews(row.decisionReviews),
                 };
             case "comment":
                 return {
@@ -233,7 +401,16 @@ class CardEventMapper extends Mapper<CardEventFirestoreRow, CardEventDTO> {
                     ...base,
                     type: "action",
                     action: asAction(row.action),
+                    requestedExecutor: asRequestedExecutor(
+                        row.requestedExecutor
+                    ),
+                    modelOverride: modelChoiceOrNull(row.modelOverride),
+                    infraPendingText:
+                        asInfraPending(row.infraPending)[0] ?? null,
                 };
+            case "discarded":
+            case "reopened":
+                return toDiscardEvent(base, row);
             default:
                 return {
                     ...base,
@@ -253,10 +430,14 @@ class CardEventMapper extends Mapper<CardEventFirestoreRow, CardEventDTO> {
 
 export const cardEventMapper = new CardEventMapper();
 
-/** Only the author of a comment may edit or delete it; agent events are never editable. */
+/**
+ * Only the author of a comment may edit or delete it; agent events and the request that
+ * started a run are never editable, so the run's record stays what the agent received.
+ */
 export function isOwnComment(event: CardEventDTO, userId: string): boolean {
     return (
         event.type === "comment" &&
+        event.runId === null &&
         event.author.kind === "person" &&
         event.author.userId === userId
     );

@@ -1,8 +1,13 @@
 import {
     type BoardFlowSettingsInput,
     boardFlowSettingsSchema,
+    columnColorsSchema,
+    effortSchema,
+    modelAliasSchema,
     type RunnerClaimInput,
+    requestedExecutorSchema,
     runnerClaimSchema,
+    stageFeedbackSchema,
 } from "@repo/kanban-contract";
 import type {
     TriggerStageRequest,
@@ -18,6 +23,10 @@ const MAX_STAGES = 50;
 
 const triggerStageSchema = z.object({
     stageKey: z.string().regex(STAGE_KEY),
+    feedback: stageFeedbackSchema.optional(),
+    requestedExecutor: requestedExecutorSchema.default("auto"),
+    model: modelAliasSchema.optional(),
+    effort: effortSchema.optional(),
 });
 
 const stageSettingsSchema = z.object({
@@ -35,6 +44,7 @@ const stageSettingsSchema = z.object({
             })
         )
         .refine((stages) => Object.keys(stages).length <= MAX_STAGES),
+    colors: columnColorsSchema.optional(),
 });
 
 type Parsed<T> = { ok: true; value: T } | { ok: false; response: Response };

@@ -13,9 +13,15 @@ import { COMMON_ROUTES } from "../../../../paths";
 import { BoardCard } from "../../(components)/BoardCard";
 import { BoardsFirstAccess } from "../../(components)/BoardsFirstAccess";
 import { useListBoards } from "../../(hooks)/useListBoards";
+import { useListBoardsWaiting } from "../../(hooks)/useListBoardsWaiting";
 
 export function BoardsListClient() {
     const { data: boards, isLoading, error } = useListBoards();
+    const { data: waitingList, isLoading: waitingLoading } =
+        useListBoardsWaiting();
+    const waitingByBoard = new Map(
+        waitingList.map((waiting) => [waiting.boardId, waiting])
+    );
     const { dictionary, locale } = getDictionary();
     const routes = COMMON_ROUTES(dictionary, locale);
     const boardsDictionary = dictionary.apps.app.pages.common.boards;
@@ -70,6 +76,11 @@ export function BoardsListClient() {
                                         boardsDictionary={boardsDictionary}
                                         href={
                                             routes.boards.detail(board.id).url
+                                        }
+                                        waiting={waitingByBoard.get(board.id)}
+                                        waitingLoading={
+                                            waitingLoading &&
+                                            board.access.effectiveRole !== null
                                         }
                                     />
                                 </li>

@@ -11,7 +11,7 @@ import {
 } from "@repo/design-system/components/ui/collapsible";
 import { cn } from "@repo/design-system/lib/utils";
 import type { RunnerRegistrationDTO } from "@repo/sdk/src/types";
-import { ChevronDownIcon } from "lucide-react";
+import { ChevronDownIcon, PlusIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { useFormatDisplayDateTime } from "@/shared/lib/formatDisplayDateTime";
 import {
@@ -218,6 +218,7 @@ export function RunnerRegistrationPanel({
                     <Button
                         className="self-start"
                         disabled={!canGenerate}
+                        icon={<PlusIcon aria-hidden />}
                         loading={isGenerating}
                         onClick={onGenerate}
                         size="sm"

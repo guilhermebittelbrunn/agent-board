@@ -18,6 +18,7 @@ const spec = (
     title: id,
     status: "approved",
     dependsOn: [],
+    contendsOn: [],
     frontmatterError: null,
     ...overrides,
 });
@@ -203,6 +204,39 @@ describe("planBacklogSync", () => {
         expect(result.summary).toMatchObject({ created: 1, unchanged: 2 });
     });
 
+    it("stores the dependencies of the spec on the card, even with the sha unchanged", () => {
+        const result = plan(
+            [card("a")],
+            [spec("a", { sha: "sha-a", dependsOn: ["b"] })]
+        );
+
+        expect(result.writes).toEqual([
+            expect.objectContaining({
+                kind: "update",
+                patch: expect.objectContaining({
+                    spec: expect.objectContaining({ dependsOn: ["b"] }),
+                }),
+            }),
+        ]);
+    });
+
+    it("stores contendsOn on the card and refreshes a card that lacks it, sha unchanged", () => {
+        const result = plan(
+            [card("a")],
+            [spec("a", { sha: "sha-a", contendsOn: ["x/y.ts"] })]
+        );
+
+        expect(result.summary.unchanged).toBe(0);
+        expect(result.writes).toEqual([
+            expect.objectContaining({
+                kind: "update",
+                patch: expect.objectContaining({
+                    spec: expect.objectContaining({ contendsOn: ["x/y.ts"] }),
+                }),
+            }),
+        ]);
+    });
+
     it("updates the status and readiness without touching the order", () => {
         const result = plan(
             [card("a", { order: 4 })],
@@ -220,6 +254,8 @@ describe("planBacklogSync", () => {
                         sha: "new",
                         status: "proposed",
                         ref: null,
+                        dependsOn: [],
+                        contendsOn: [],
                     },
                 }),
             },
@@ -718,6 +754,24 @@ describe("planBacklogSync with a delivered spec", () => {
         expect(result.writes.some((write) => write.kind === "relocate")).toBe(
             false
         );
+    });
+
+    it("leaves a discarded card where it is, whatever its spec says", () => {
+        for (const status of ["approved", "done"]) {
+            const result = plan(
+                [card("a", { lane: "discarded" })],
+                [spec("a", { status })]
+            );
+
+            expect(
+                result.writes.some((write) => write.kind === "relocate")
+            ).toBe(false);
+            expect(
+                result.writes.some(
+                    (write) => write.kind !== "create" && "lane" in write.patch
+                )
+            ).toBe(false);
+        }
     });
 
     it("keeps an orphan in Done", () => {

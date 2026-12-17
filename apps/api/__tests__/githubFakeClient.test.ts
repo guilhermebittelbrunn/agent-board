@@ -371,6 +371,14 @@ describe("githubFakeClient pull request state", () => {
         expect(suites.map((suite) => suite.conclusion)).toEqual(["failure"]);
     });
 
+    it("reports no check on the no-checks branch", async () => {
+        const created = await open("feat/qa-pr-no-checks");
+
+        expect(await client.listCheckSuites(sample, created.headSha)).toEqual(
+            []
+        );
+    });
+
     it("answers 409 on the merge of the head-moved branch", async () => {
         const created = await open("feat/qa-pr-head-moved");
 
@@ -471,6 +479,102 @@ describe("githubFakeClient pull request state", () => {
             client.getPullRequest(sample, UNSEEN_NUMBER)
         ).rejects.toMatchObject({
             kind: "not_found",
+        });
+    });
+
+    describe("readFileUpTo", () => {
+        const ONE_MIB = 1_048_576;
+        const base = "docs/features/search/";
+        const CSV_DATA_ROWS = 250;
+
+        it("serves synthetic artifacts at any commit", async () => {
+            const plan = await client.readFileUpTo(
+                repo("sample-app"),
+                `${base}analyze/plan.md`,
+                "3f2a9c1",
+                ONE_MIB
+            );
+            const csv = await client.readFileUpTo(
+                repo("sample-app"),
+                `${base}test/results.csv`,
+                "3f2a9c1",
+                ONE_MIB
+            );
+
+            expect(plan?.content).toContain("<script>");
+            expect(csv?.content?.split("\n").length).toBeGreaterThan(
+                CSV_DATA_ROWS
+            );
+        });
+
+        it("withholds the body of a large file under the cap", async () => {
+            const large = await client.readFileUpTo(
+                repo("sample-app"),
+                `${base}test/trace.large.log`,
+                "3f2a9c1",
+                ONE_MIB
+            );
+
+            expect(large).toMatchObject({ size: 2 * ONE_MIB, content: null });
+        });
+
+        it("answers null outside the feature folder", async () => {
+            expect(
+                await client.readFileUpTo(
+                    repo("sample-app"),
+                    "src/index.ts",
+                    "3f2a9c1",
+                    ONE_MIB
+                )
+            ).toBeNull();
+        });
+    });
+    describe("changed files", () => {
+        const sampleRepo = repo("sample-app");
+
+        it("lists one file of each status for an ordinary branch and answers 304 to its ETag", async () => {
+            const first = await client.compareChanges(
+                sampleRepo,
+                "main",
+                "feat/ordinary",
+                null
+            );
+            if (first.kind !== "ok") {
+                throw new Error("expected ok");
+            }
+            expect(first.files.map((file) => file.status).sort()).toEqual([
+                "added",
+                "modified",
+                "removed",
+                "renamed",
+            ]);
+            expect(
+                await client.compareChanges(
+                    sampleRepo,
+                    "main",
+                    "feat/ordinary",
+                    first.etag
+                )
+            ).toEqual({ kind: "not_modified" });
+        });
+
+        it("gives each reserved branch its state", async () => {
+            const read = (head: string) =>
+                client.compareChanges(sampleRepo, "main", head, null);
+
+            expect(await read("feat/qa-changes-empty")).toMatchObject({
+                kind: "ok",
+                files: [],
+            });
+            expect(await read("feat/qa-changes-missing")).toEqual({
+                kind: "missing",
+            });
+            expect(await read("feat/qa-changes-many")).toMatchObject({
+                files: { length: 300 },
+            });
+            await expect(read("feat/qa-changes-error")).rejects.toMatchObject({
+                kind: "unavailable",
+            });
         });
     });
 });

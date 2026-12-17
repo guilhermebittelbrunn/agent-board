@@ -4,6 +4,8 @@ import { describe, expect, it } from "vitest";
 import { SAMPLE_BOARD_CONFIGS } from "@/(shared)/lib/github/github-sample-repositories";
 import {
     boardMapper,
+    toColumnColors,
+    toCycleSchedule,
     toDiscoverySettings,
     toFlowOverrides,
 } from "@/(shared)/mappers/board.mapper";
@@ -53,8 +55,10 @@ describe("boardMapper.toDTO", () => {
                 sha: "abc",
                 readAt: CREATED,
             },
+            kitVersion: null,
             backlogSync: null,
             stageSettings: {},
+            columnColors: {},
             discoverySettings: { webSearch: true },
             flowSettings: {
                 maxStageRetries: { value: 2, source: "yml", yml: 2 },
@@ -64,10 +68,47 @@ describe("boardMapper.toDTO", () => {
                     yml: true,
                 },
             },
+            dispatchPause: null,
+            cycleSchedule: null,
             createdAt: CREATED,
             updatedAt: CREATED,
             deletedAt: null,
         });
+    });
+});
+
+describe("boardMapper.toDTO dispatchPause", () => {
+    const pausedBy = { userId: "u1", login: "octo" };
+
+    it.each([
+        ["missing", undefined],
+        ["null", null],
+        ["not an object", "paused"],
+        ["without pausedAt", { pausedBy }],
+        ["without pausedBy", { pausedAt: new Date(CREATED) }],
+        [
+            "with a non string login",
+            {
+                pausedAt: new Date(CREATED),
+                pausedBy: { userId: "u1", login: 3 },
+            },
+        ],
+    ])("reads %s as not paused", (_label, dispatchPause) => {
+        expect(
+            boardMapper.toDTO({ id: "b", dispatchPause }).dispatchPause
+        ).toBe(null);
+    });
+
+    it("reads a stored pause with its instant as ISO and who paused", () => {
+        const dto = boardMapper.toDTO({
+            id: "b",
+            dispatchPause: {
+                pausedAt: Timestamp.fromDate(new Date(CREATED)),
+                pausedBy: { ...pausedBy, extra: "dropped" },
+            },
+        });
+
+        expect(dto.dispatchPause).toEqual({ pausedAt: CREATED, pausedBy });
     });
 });
 
@@ -129,7 +170,42 @@ describe("boardMapper.toDTO backlogSync", () => {
             specCount: 5,
             skipped: [],
             skippedTotal: 0,
+            suspects: [],
+            suspectTotal: 0,
         });
+    });
+
+    it("reads the suspect specs and drops what has no slug", () => {
+        const dto = boardMapper.toDTO({
+            id: "b",
+            backlogSync: {
+                syncedAt: Timestamp.fromDate(new Date(CREATED)),
+                suspects: [
+                    {
+                        slug: "a",
+                        title: "A",
+                        status: "in-progress",
+                        pullRequestNumber: 7,
+                        blocking: [{ slug: "b", title: "B" }, { title: "x" }],
+                        blockingTotal: 3,
+                    },
+                    { title: "no slug" },
+                ],
+                suspectTotal: 2,
+            },
+        });
+
+        expect(dto.backlogSync?.suspects).toEqual([
+            {
+                slug: "a",
+                title: "A",
+                status: "in-progress",
+                pullRequestNumber: 7,
+                blocking: [{ slug: "b", title: "B" }],
+                blockingTotal: 3,
+            },
+        ]);
+        expect(dto.backlogSync?.suspectTotal).toBe(2);
     });
 
     it("reads the files left out of the sync and drops an unknown reason", () => {
@@ -214,6 +290,35 @@ describe("boardMapper.toPersistence", () => {
     });
 });
 
+const FRACTIONAL_VERSION = 1.5;
+const STORED_VERSION = 3;
+
+describe("boardMapper kit version", () => {
+    const row = (kitVersion: unknown) => ({
+        id: "b",
+        config,
+        ...(kitVersion === undefined ? {} : { kitVersion }),
+    });
+
+    it.each([
+        [undefined, null],
+        [0, null],
+        [FRACTIONAL_VERSION, null],
+        ["2", null],
+        [STORED_VERSION, STORED_VERSION],
+    ])("reads %j as %j", (stored, expected) => {
+        expect(boardMapper.toDTO(row(stored)).kitVersion).toBe(expected);
+    });
+
+    it("persists the version", () => {
+        expect(
+            boardMapper.toPersistence({ kitVersion: STORED_VERSION })
+        ).toEqual({
+            kitVersion: STORED_VERSION,
+        });
+    });
+});
+
 describe("boardMapper discovery settings", () => {
     it("turns web search on for a board written before the setting", () => {
         expect(toDiscoverySettings(undefined)).toEqual({ webSearch: true });
@@ -259,6 +364,87 @@ describe("boardMapper flow settings", () => {
                 source: "yml",
                 yml: false,
             },
+        });
+    });
+});
+
+describe("toColumnColors", () => {
+    it("keeps columns board.yml declares and drops stale ids and unknown colors", () => {
+        expect(
+            toColumnColors(
+                {
+                    drafts: "amber",
+                    done: "red",
+                    "stage:removed": "blue",
+                },
+                config
+            )
+        ).toEqual({ drafts: "amber" });
+    });
+
+    it("reads an absent value as no colors", () => {
+        expect(toColumnColors(undefined, config)).toEqual({});
+    });
+});
+
+describe("toCycleSchedule", () => {
+    const now = new Date("2026-12-08T22:40:00.000Z");
+    const stored = {
+        enabled: true,
+        time: "22:00",
+        // biome-ignore lint/style/noMagicNumbers: weekdays are the fixture of these cases
+        days: [1, 2, 3, 4, 5],
+        specCount: 3,
+        timeZone: "America/Sao_Paulo",
+        options: { until: "pull_request", concurrency: 1, onFailure: "skip" },
+        owner: { userId: "u1", login: "octocat", githubId: "7" },
+        armedAt: Timestamp.fromDate(now),
+        disabledReason: null,
+        lastRun: null,
+        updatedAt: Timestamp.fromDate(now),
+    };
+
+    it.each([
+        ["missing", undefined],
+        ["not an object", "on"],
+        ["with a bad time", { ...stored, time: "25:00" }],
+        ["without armedAt", { ...stored, armedAt: undefined }],
+    ])("reads %s as no schedule", (_label, value) => {
+        expect(toCycleSchedule(value, now)).toBeNull();
+    });
+
+    it("reads a stored schedule with the next run and the owner without the GitHub id", () => {
+        expect(toCycleSchedule(stored, now)).toMatchObject({
+            enabled: true,
+            ownerUserId: "u1",
+            ownerLogin: "octocat",
+            armedAt: now.toISOString(),
+            lastRun: null,
+            nextRunAt: "2026-12-09T01:00:00.000Z",
+        });
+    });
+
+    it("has no next run while off and normalizes the last run", () => {
+        const schedule = toCycleSchedule(
+            {
+                ...stored,
+                enabled: false,
+                lastRun: {
+                    slot: Timestamp.fromDate(now),
+                    outcome: "refused",
+                    code: "RUN_EXECUTOR_UNAVAILABLE",
+                    at: Timestamp.fromDate(now),
+                },
+            },
+            now
+        );
+        expect(schedule?.nextRunAt).toBeNull();
+        expect(schedule?.lastRun).toEqual({
+            slot: now.toISOString(),
+            outcome: "refused",
+            code: "RUN_EXECUTOR_UNAVAILABLE",
+            cycleId: null,
+            at: now.toISOString(),
         });
     });
 });

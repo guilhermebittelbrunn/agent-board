@@ -56,6 +56,7 @@ describe("card timeline fixture", () => {
                     attachArtifactInputSchema.safeParse({
                         ...ref,
                         ...document.artifact,
+                        summary: document.artifact.summary ?? undefined,
                     }).success
                 ).toBe(true);
             }

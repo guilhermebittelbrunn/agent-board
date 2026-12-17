@@ -11,6 +11,7 @@ import type {
     BoardViewDTO,
     UpdateBoardFlowSettingsRequest,
 } from "@repo/sdk/src/types";
+import { WorkflowIcon } from "lucide-react";
 import { useEffect, useMemo } from "react";
 import { useForm } from "react-hook-form";
 import { Footer } from "@/shared/components/ui/Footer";
@@ -207,9 +208,12 @@ export function BoardFlowSettingsForm({
                     ? flowCopy.description
                     : `${flowCopy.description} ${flowCopy.readOnly}`
             }
+            icon={<WorkflowIcon aria-hidden />}
             title={flowCopy.title}
         >
-            <SettingsHelp>{boardsDictionary.settings.help.flow}</SettingsHelp>
+            <SettingsHelp summary={boardsDictionary.settings.help.flow.short}>
+                {boardsDictionary.settings.help.flow.full}
+            </SettingsHelp>
             <Form {...form}>
                 <form
                     className="flex flex-col gap-5"

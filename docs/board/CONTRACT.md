@@ -47,7 +47,7 @@ Quando o `run` fecha (`complete_stage`, parada, tempo limite ou falha no despach
 
 | Rota | O que faz |
 |------|-----------|
-| `POST /agent/tools/<ferramenta>` | Uma ferramenta por chamada; o corpo é a entrada dela. Responde `200 { "data": … }` ou `{ "error": { "code" } }` |
+| `POST /agent/tools/<ferramenta>` | Uma ferramenta por chamada; o corpo é a entrada dela. Responde `200 { "data": … }` ou `{ "error": { "code", "detail"? } }` |
 | `POST /agent/artifacts` | Envia um print da etapa ao card do `run` em `multipart/form-data`. Detalhes em [Prints da etapa](#prints-da-etapa) |
 | `POST /mcp` | Servidor MCP `kanban` em Streamable HTTP: uma mensagem JSON-RPC por POST, resposta `application/json`, sem sessão e sem SSE |
 | `GET /mcp`, `DELETE /mcp` | `405`: não há stream avulso nem sessão para encerrar |
@@ -59,7 +59,8 @@ O MCP atende as duas gerações do protocolo no mesmo endpoint. Pedido com `_met
 segue a revisão `2026-07-28`: `server/discover`, `tools/list` e `tools/call`, com os headers `MCP-Protocol-Version`,
 `Mcp-Method` e `Mcp-Name` conferidos contra o corpo. Pedido sem `_meta` segue as revisões com `initialize`
 (`2025-11-25`, `2025-06-18` e `2025-03-26`). `tools/list` traz seis ferramentas; `create_card` fica de fora.
-Recusa de ferramenta volta como resultado com `isError: true` e `{ "error": { "code" } }` no texto. Falha de token
+Recusa de ferramenta volta como resultado com `isError: true` e `{ "error": { "code", "detail"? } }` no texto. O
+`detail` só vem quando o board sabe dizer o que corrigir, como nas recusas do rascunho de spec. Falha de token
 responde `401` HTTP antes de qualquer JSON-RPC.
 
 Configuração do lado do agente:
@@ -79,19 +80,36 @@ pessoas diferentes que saem do mesmo endereço não dividem o mesmo balde.
 | `get_card` | `cardId` | Devolve spec, slug, branch, etapa atual, respostas às perguntas anteriores e links dos artefatos das etapas já feitas |
 | `post_update` | `cardId`, `stage`, `markdown` | Adiciona um evento à linha do tempo do card |
 | `ask` | `cardId`, `stage`, `questions[]` (1–4, cada uma com 2–4 opções e recomendação opcional; pergunta até 1.000 caracteres, cabeçalho até 24, rótulo da opção até 120, descrição até 500) | Guarda as perguntas; o card mostra o selo *aguardando você* |
-| `attach_artifact` | `cardId`, `stage`, `path` (relativo à raiz do repositório, até 1.024 caracteres, sem `..`), `commitSha` | Liga um arquivo versionado (plano, handoff, revisão, critérios) ao card |
-| `complete_stage` | `cardId`, `stage`, `outcome`, `summary`, `runnerExit?` (preenchido só pelo runner, para o board distinguir o limite de turnos e o limite de uso da assinatura), `usageResetAt?` (instante ISO com fuso; só vale com `runnerExit: "usage_limited"`), `decisions?` (até 20; cada uma com `decision` até 500 caracteres, `rule` ∈ `policy` · `spec` · `repo_pattern` · `least_impact` e `product`) | Encerra a execução; o orquestrador aplica `resolveTransition` com o `outcome`. As decisões ficam no evento `report` e aparecem na tela do ciclo, as de `product: true` em "Para revisar" |
+| `attach_artifact` | `cardId`, `stage`, `path` (relativo à raiz do repositório, até 1.024 caracteres, sem `..`), `commitSha`, `summary` (opcional, texto puro de até 280 caracteres) | Liga um arquivo versionado (plano, handoff, revisão, critérios) ao card. O board mostra o `summary` como texto, sem markdown, ao lado do arquivo no grupo da etapa; acima de 280 caracteres a chamada volta `VALIDATION_FAILED` |
+| `complete_stage` | `cardId`, `stage`, `outcome`, `summary`, `runnerExit?` (preenchido só pelo runner, para o board distinguir o limite de turnos e o limite de uso da assinatura), `usageResetAt?` (instante ISO com fuso; só vale com `runnerExit: "usage_limited"`), `checksReport?` (só numa run `pr_checks`: `pushed` diz se houve commit na branch e `unfixable` lista até 20 checks que o código não corrige, cada um com `check`, `reason` e `action`, até 300 caracteres; com `outcome: needs_input`, `pushed: false` e a lista não vazia, a run devolve a tentativa ao teto da PR e a linha do tempo registra o motivo de cada check), `result?` (`label` até 40 caracteres, aparado, e `tone` ∈ `positive` · `caution` · `negative` · `neutral`), `decisions?` (até 20; cada uma com `decision` até 500 caracteres, `rule` ∈ `policy` · `spec` · `repo_pattern` · `least_impact` e `product`), `infraPending?` (até 10 textos de até 300 caracteres: trabalho fora do código, como variável de ambiente, credencial ou regra a publicar) | Encerra a execução; o orquestrador aplica `resolveTransition` com o `outcome`. As decisões ficam no evento `report` e aparecem na tela do ciclo, as de `product: true` em "Para revisar"; `infraPending` fica no mesmo evento: o card mostra no relatório, no painel da PR e na confirmação do merge, a tela do ciclo lista por spec, e quem tem `trigger` marca cada uma como feita (`POST /boards/{id}/cards/{slug}/infra-pending`). O card guarda o último `result` de cada etapa e mostra o mais recente como selo; em descoberta e auditoria o campo é ignorado |
 | `get_attachment` | `cardId`, `stage`, `attachmentId` (UUID) | Devolve um arquivo anexado ao pedido do card (`request.attachments` do `get_card`). Só acha anexos do próprio card |
 | `get_discovery` | `discoveryId` | Só numa execução de descoberta. Devolve as fontes, o foco, o contexto, a quantidade pedida, se a pesquisa na web está ligada, as propostas já enviadas por esta descoberta e as decididas (aceitas ou descartadas, com o motivo) de todo o board |
 | `propose_spec` | `discoveryId`, `slug`, `title` (até 140), `summary` (até 400), `specMarkdown` (até 10.000), `value`, `effort`, `dependsOn?` (até 10), `evidence[]` (1–6; cada uma com `kind` ∈ `code` · `backlog` · `web`, `text` até 500, `ref?` e, em `web`, de 1 a 5 URLs http/https) | Só numa execução de descoberta. Grava a proposta como `pending`. A API recusa a que passa da quantidade pedida, a que repete (pelo slug ou pelo título normalizado) outra da descoberta ou uma já aceita ou descartada no board, e a que cita evidência `web` sem `web` nas fontes |
 | `create_card` | `boardId`, `title`, `specMarkdown`, `parentCardId?` | Ainda não disponível: valida e confere o board, e responde `501 AGENT_TOOL_NOT_AVAILABLE`. Cards nascem da sincronização das specs do repositório, e um card sem arquivo de spec ficaria órfão |
 
-`outcome` ∈ `success` · `needs_input` · `needs_rework` · `failed`.
+`outcome` ∈ `success` · `needs_input` · `needs_rework` · `failed` · `discarded`.
+
+Numa rodada de escrita de spec (etapa `spec` de um card em Rascunhos), `complete_stage` com `success` lê antes o
+arquivo em `spec.path` na branch do card, com a mesma checagem do botão Aprovar: frontmatter YAML válido, com `id`
+igual ao slug do card e `status`. Se o arquivo não está lá, responde `422 AGENT_SPEC_DRAFT_MISSING`; se o cabeçalho
+não serve, `422 AGENT_SPEC_DRAFT_INVALID`. Nos dois casos a run continua aberta e nada é gravado no card, para o
+agente corrigir, fazer commit e push e chamar de novo. O `detail` traz `path`, `ref` e `reason` (`missing`,
+`no_frontmatter`, `yaml_invalid`, `not_a_mapping`, `id_missing`, `status_missing` ou `id_mismatch`), mais `line` e
+`message` do parser do YAML, ou `id` e `expected` quando o id é outro. Um valor com `: ` sem aspas, como
+`resumo: Risco principal: …`, é o caso comum de `yaml_invalid`. Se o GitHub não responde, a rodada fecha e a
+checagem fica para a aprovação.
+
+`discarded` diz que a tarefa não deve seguir (já existe, perdeu o sentido, o pedido se contradiz), com o motivo na primeira linha do `summary`. Só vale se o `board.yml` tiver `discard.byAgent: true`, numa etapa que não seja `spec`, e só numa execução de card: sem a permissão, ou numa execução de descoberta ou auditoria, a ferramenta responde `403 AGENT_DISCARD_NOT_ALLOWED` e a run termina como `failed`, sem repetir; com PR aberta fora da etapa `discard.via`, responde `409 CARD_HAS_OPEN_PULL_REQUEST`.
 
 Numa execução de descoberta (`/spec --board <id>` sem slug) o token alcança só aquela descoberta: valem
 `get_discovery`, `propose_spec` e `complete_stage`, e neste último `cardId` é o id da descoberta e `stage` é
 `spec`. As outras ferramentas respondem `501 AGENT_TOOL_NOT_AVAILABLE`, e o token de um card também recebe
 essa resposta nas duas ferramentas de descoberta.
+
+Numa auditoria do backlog (`/spec --sync --board <id>`) o token alcança só aquela auditoria e só vale
+`complete_stage`, com `cardId` igual ao id da auditoria e `stage` `spec`; as outras ferramentas respondem
+`501 AGENT_TOOL_NOT_AVAILABLE`. Com `success`, o board abre a PR da branch da auditoria antes de fechar a
+`run`; o `summary` é o relatório e vai no corpo da PR.
 
 ### Respostas
 
@@ -99,7 +117,7 @@ Os tipos estão em `packages/kanban-contract/src/agentResults.ts`.
 
 | Ferramenta | `data` |
 |------------|--------|
-| `get_card` | `AgentCardView`: `card` (id, slug, título, coluna, etapa, estado, voltas, branch), `run` (id, etapa, comando, modelo, esforço, turnos, branch, prazo), `repository` (dono, nome, branch base), `spec` (caminho, ref, sha e corpo sem frontmatter; `null` nos dois últimos se o GitHub não respondeu), `request` (o pedido escrito no board, com os anexos sem o caminho no bucket; `null` para card do repositório), `pendingAsk`, `answers` (respostas de pessoas com a pergunta que fecham, de todas as etapas), `artifacts` e `pullRequest` (`number`, `url`, `draft`, `state`, `headSha` e `failedChecks` da PR que o board abriu para o card; `null` antes da etapa de PR; `failedChecks` lista app, nome, conclusão e SHA das suítes da cabeça atual que falharam, sem log). Numa execução disparada pelo botão "Resolver conflitos" (`pr_conflict`), `run.command` é o `onConflict` da etapa de PR; numa disparada pelo CI vermelho (`pr_checks`), é o `onChecksFailed`. `card.cycleId` vem preenchido quando a etapa roda dentro de um ciclo. `card.specApproval` (`login`, `at`, `sha`; `null` sem aprovação) diz que a spec foi aprovada no board, e o `/analyze` trata `proposed` como `approved` quando ele existe. `card.origin` diz se o card nasceu no board (`board`) ou na sincronização (`repository`), e `spec.ref` é a branch onde a spec está: a do card para um rascunho ou card aprovado ainda não mergeado |
+| `get_card` | `AgentCardView`: `card` (id, slug, título, coluna, etapa, estado, voltas, branch), `run` (id, etapa, comando, modelo, esforço, turnos, branch, prazo), `repository` (dono, nome, branch base), `spec` (caminho, ref, sha e corpo sem frontmatter; `null` nos dois últimos se o GitHub não respondeu), `request` (o pedido escrito no board, com os anexos sem o caminho no bucket; `null` para card do repositório), `pendingAsk`, `answers` (respostas de pessoas com a pergunta que fecham, de todas as etapas; uma resposta cujo `questionEventId` aponta para um relatório é a revisão de uma decisão tomada num ciclo e vale no lugar da decisão original), `artifacts`, `feedback` (`request`: o pedido de quem disparou a execução, com `eventId`, `stageKey`, `author.login`, `at` e `text`, herdado por `retry` e `answer`, ou `null`; `comments`: os comentários do card depois de `since`, do mais antigo ao mais novo, só de membros ativos cujo papel efetivo dispara etapa (o de `viewer` fica fora); `since`: o fim da última execução da mesma etapa, senão de qualquer etapa, senão `null`; em `retry` e `answer`, contado a partir da execução que eles continuam, então a janela repete a que ela recebeu) e `pullRequest` (`number`, `url`, `draft`, `state`, `headSha` e `failedChecks` da PR que o board abriu para o card; `null` antes da etapa de PR; `failedChecks` lista app, nome, conclusão, SHA, `source` (`suite` para a suíte de um GitHub App, `status` para um commit status, que não tem execução no Actions) e `description` (o texto do status; `null` na suíte) dos checks da cabeça atual que falharam, sem log). Numa execução disparada pelo botão "Resolver conflitos" (`pr_conflict`), `run.command` é o `onConflict` da etapa de PR; numa disparada pelo CI vermelho (`pr_checks`), é o `onChecksFailed`. `card.cycleId` vem preenchido quando a etapa roda dentro de um ciclo. `card.discard` (`reason`, `stageKey`, `by`, `pending`; `null` fora do descarte) diz que o card está sendo descartado pela etapa `discard.via`, e `run.trigger` traz o gatilho da execução (`discard` quando ela só registra o descarte: a instrução é registrar o motivo e não fazer o trabalho da etapa). `card.specApproval` (`login`, `at`, `sha`; `null` sem aprovação) diz que a spec foi aprovada no board, e o `/analyze` trata `proposed` como `approved` quando ele existe. `card.origin` diz se o card nasceu no board (`board`) ou na sincronização (`repository`), e `spec.ref` é a branch onde a spec está: a do card para um rascunho ou card aprovado ainda não mergeado |
 | `get_attachment` | `AgentAttachmentContent`: id, nome, tipo, tamanho e `base64`. Pelo MCP, imagem volta como conteúdo `image`, texto como `text` e PDF como `resource` com `blob` |
 | `get_discovery` | `AgentDiscoveryView`: `discovery` (id, fontes, foco, contexto, quantidade, `webSearch`), `run`, `repository`, `proposed` (slug e título das propostas desta descoberta) e `decided` (slug, título, `status` e motivo das decididas no board) |
 | `propose_spec` | `{ "proposalId", "remaining" }` |
@@ -116,6 +134,9 @@ Os tipos estão em `packages/kanban-contract/src/agentResults.ts`.
 | `AGENT_CARD_MISMATCH` | 403 | `cardId` (ou `boardId` no `create_card`) de outro `run` |
 | `AGENT_STAGE_MISMATCH` | 403 | `stage` diferente da etapa do `run` |
 | `AGENT_RUN_CLOSED` | 409 | Qualquer ferramenta menos `complete_stage` depois de o `run` fechar |
+| `AGENT_DISCARD_NOT_ALLOWED` | 403 | `complete_stage` com `discarded` sem `discard.byAgent`, na etapa `spec` ou numa execução de descoberta ou auditoria |
+| `AGENT_SPEC_DRAFT_MISSING` | 422 | `complete_stage` com `success` numa rodada de escrita sem o arquivo da spec na branch do card |
+| `AGENT_SPEC_DRAFT_INVALID` | 422 | `complete_stage` com `success` numa rodada de escrita cujo frontmatter não abre, não tem `id` ou `status`, ou tem outro `id`; o `detail` diz o motivo e a linha |
 | `AGENT_ASK_IN_CYCLE` | 409 | `ask` num `run` de ciclo: ninguém responde antes de o ciclo terminar, então o agente decide e registra em `decisions` |
 | `AGENT_TOOL_NOT_AVAILABLE` | 501 | `create_card`; as ferramentas de card numa execução de descoberta; as de descoberta numa execução de card |
 | `AGENT_DISCOVERY_MISMATCH` | 403 | `discoveryId` de outra execução |
@@ -190,9 +211,9 @@ fala com a API em HTTP; os tipos das respostas estão em `packages/kanban-contra
 | Rota | Autenticação | O que faz |
 |------|--------------|-----------|
 | `POST /runner/register` | o código de registro | `{ code, name }` → `{ runnerId, name, token }`. O código é gerado em "Minhas credenciais", vale 10 minutos e serve uma vez |
-| `POST /runner/claim` | `Bearer kbl_…` | `{ version?, kinds?, health? }` → `{ job }` com o próximo `run` local de quem registrou o runner, de um tipo que está em `kinds`, ou `{ job: null }`. Atualiza o último contato |
-| `POST /runner/runs/<runId>/heartbeat` | `Bearer kbl_…` | `{ turns }` → `{ active }`. `active: false` quer dizer que o `run` foi parado no board e o runner encerra a sessão |
-| `POST /runner/runs/<runId>/finish` | `Bearer kbl_…` | `{ turns, durationMs, exit, sessionId? }`. Libera o runner e grava na linha do tempo quanto a etapa levou. Repetido, não grava nada |
+| `POST /runner/claim` | `Bearer kbl_…` | `{ version?, kinds?, health?, slots? }` → `{ job }` com o próximo `run` local de quem registrou o runner, de um tipo que está em `kinds`, ou `{ job: null }`. Atualiza o último contato |
+| `POST /runner/runs/<runId>/heartbeat` | `Bearer kbl_…` | `{ turns, session? }` → `{ active, sessionSeq? }`. `active: false` quer dizer que o `run` foi parado no board e o runner encerra a sessão. `session` é o lote do registro da sessão (ver abaixo); `sessionSeq` é o último evento que o board guardou |
+| `POST /runner/runs/<runId>/finish` | `Bearer kbl_…` | `{ turns, durationMs, exit, sessionId?, worktreeKept?, session? }`. Libera a vaga do runner e grava na linha do tempo quanto a etapa levou. Grava `sessionId` no `run`. `worktreeKept: true` diz que o runner guardou o worktree depois de um `turn_limit`; só então o `run` ganha `worktreeId` e o `lastRun` do card ganha `continuation`. Repetido, não grava nada |
 
 O token do runner tem o formato `kbl_<runnerId>_<segredo>`, igual ao de execução com outro prefixo, para que um nunca
 sirva no lugar do outro. O board guarda só o hash, e revogar o runner na tela faz a próxima chamada responder
@@ -200,8 +221,8 @@ sirva no lugar do outro. O board guarda só o hash, e revogar o runner na tela f
 
 Regras que o board aplica:
 
-- Um runner só recebe `run` disparado por quem o registrou, e um de cada vez; as duas checagens rodam dentro da
-  transação do `claim`.
+- Um runner só recebe `run` disparado por quem o registrou, e no máximo `slots` runs ativos ao mesmo tempo (de 1 a 4; o runner que não informa `slots` conta 1). O `claim` entrega
+  um job por chamada, e cada vaga do runner faz a sua; as duas checagens rodam dentro da transação do `claim`.
 - O executor de cada `run` é escolhido no momento em que ele sai da fila, entre os que a etapa aceita no `runners` do
   `board.yml`: `local` se a etapa aceita o runner local e quem disparou tem um runner com contato nos últimos 3 minutos, o
   executor de teste no emulador (que faz as vezes do local e da nuvem), ou nenhum. Sem executor, o `run` termina com
@@ -213,9 +234,20 @@ Regras que o board aplica:
   etapa vale. O runner que voltar depois disso recebe `active: false` no heartbeat, e o aviso de fim dele não entra na
   linha do tempo do card.
 - "Parar" chega à máquina pelo heartbeat, a cada 30 segundos.
+
+**Registro da sessão.** O runner resume o `stream-json` do agente e manda o resumo em lotes de até 100 eventos no
+heartbeat, mais a cauda no `finish`. Cada evento é uma chamada de ferramenta (nome, trecho do argumento de até 200
+caracteres e se veio de subagente) ou um texto do agente principal (até 500 caracteres). Resultados de ferramenta
+(`tool_result`) e o texto dos subagentes ficam de fora. O runner mascara segredos (`maskSessionSecrets`, em
+`@repo/kanban-contract`) antes do corte e troca a pasta do usuário por `~`; a API mascara de novo antes de gravar.
+`seq` cresce a cada evento e a API só aceita `seq` maior que o último gravado, então reenviar um lote não duplica.
+O registro vive em `runSession/<runId>`, com no máximo 600 eventos e 700 KB (saem os mais antigos, e a tela avisa
+quantos), e expira 30 dias depois de criado. Um `session` malformado é descartado sem recusar o heartbeat. As
+execuções na nuvem não enviam registro. O card lê pelas rotas `GET /boards/<id>/cards/<slug>/runs` (lista as
+execuções do card) e `GET /boards/<id>/cards/<slug>/runs/<runId>/session`, ambas com capacidade `view`.
 - O `claim` confere o token do runner na própria transação, sobre a mesma leitura do runner; um poll sem trabalho
   custa duas leituras. O runner consulta a cada 30 segundos e passa a 2 minutos depois de 5 minutos sem trabalho.
-- No corpo do `claim` o runner diz a versão e os tipos de `run` que sabe rodar (`card`, `discovery`). O board grava
+- No corpo do `claim` o runner diz a versão e os tipos de `run` que sabe rodar (`card`, `discovery`, `audit`). O board grava
   os dois no runner só quando mudam e só entrega `run` de um tipo da lista. Um runner anterior a esse corpo manda
   `{}` e conta como `kinds: ["card"]`: uma descoberta espera por um runner que saiba rodá-la.
 - No corpo do `claim` o runner também manda `health`: Claude Code (instalado e versão), login (`status`, `kind`,
@@ -234,13 +266,15 @@ Regras que o board aplica:
   runs locais dessa pessoa que esperavam runner: o `notBefore` vai para o fim da trava e o prazo anda junto.
   `POST /boards/<id>/cards/<slug>/run-now` solta a trava e tira o `notBefore`, só para quem disparou a run.
 
+**Continuar depois do limite de turnos.** `POST /boards/<id>/cards/<slug>/continue` (capacidade `trigger`, sem corpo) cria um `run` com `trigger: "continue"` na mesma etapa, preso ao runner que guardou a sessão. A API responde `CARD_CONTINUE_UNAVAILABLE`, `CARD_CONTINUE_LIMIT_REACHED` (uma continuação por etapa), `CARD_CONTINUE_EXPIRED` (72 h depois de `keptAt`), `CARD_CONTINUE_NOT_OWNED` (403, só o dono do runner continua), `CARD_CONTINUE_RUNNER_UNAVAILABLE`, `CARD_RUN_ACTIVE` ou `CARD_NOT_FOUND`. Só o runner dono da continuação a recebe no `claim`, e o job traz `resume: { sessionId, worktreeId }` (`null` nos demais). Com `resume`, o runner roda `claude -p "<instrução de continuação>" --resume <sessionId>` em `worktrees/<worktreeId>`, com o mesmo `--max-turns`, sem `environment.install` e sem recriar o worktree. Se a pasta sumiu ou não está na branch do job, fecha a etapa como falha com o texto "O worktree da sessão anterior não existe mais nesta máquina; rode a etapa de novo.". Uma continuação que falha não é repetida sozinha.
+
 O que o runner faz por `run`: clona ou atualiza o repositório, cria um worktree na branch do card, avisa o início com
 `post_update`, roda `environment.install`, roda `claude -p "<comando> <slug> --board <card>"` (com `--cycle <ciclo>` no fim quando o `run` é de um ciclo) com o modelo, o esforço e
 o limite de turnos da etapa, e conta os turnos da sessão principal. Quando a sessão termina sem ter fechado a etapa
 (Ctrl+C, limite de turnos, erro ou saída sem `complete_stage`), o runner chama `complete_stage` com `failed` e o
 motivo. Um trabalho que a versão do runner não sabe validar é recusado antes do git, com `runnerExit: "rejected"`, e o
 board registra `runner_outdated`, que não repete sozinho. Se o agente já tinha fechado, essa chamada volta `{ "ignored": true }`. Parada no board e prazo vencido são
-fechados pelo próprio board. Por último, `finish`, e o worktree é apagado. Um `finish` com `exit: "deadline"` de um
+fechados pelo próprio board. Por último, `finish`, e o worktree é apagado, menos quando a sessão terminou em `turn_limit` com `session_id`: aí ele fica para a continuação (veja acima). Um `finish` com `exit: "deadline"` de um
 `run` de ciclo faz o board aplicar o prazo na hora, para o ciclo seguir sem ninguém abrir a tela.
 
 Permissões da sessão: o padrão é `--permission-mode acceptEdits` com a lista `permissions.allow` do
@@ -248,14 +282,21 @@ Permissões da sessão: o padrão é `--permission-mode acceptEdits` com a lista
 as ferramentas do servidor `kanban` (`mcp__kanban`), `git add`, `git commit` e o push da branch do card (`git push`,
 `git push origin <branch>` e `git push -u origin <branch>`). Sem essas regras, o `claude -p` nega a ferramenta e a
 sessão segue sem conseguir ler o card nem fechar a etapa. Qualquer outro comando fora da lista é recusado, e a etapa
-tende a falhar. A opção `--dangerously-skip-permissions` do runner desliga todas as checagens e imprime um aviso ao
-iniciar.
+tende a falhar.
+
+Do `.claude/settings.json` do repositório, o runner copia o `permissions.allow` para o `--allowedTools` (só em
+`acceptEdits`) e o `permissions.deny` para o `--disallowedTools`, em toda etapa e nos dois modos. Uma regra nas duas
+listas fica negada, e o log da etapa diz quantas regras `deny` foram aplicadas. Arquivo ausente ou JSON inválido
+contam como lista vazia, e regra que começa com `-` é descartada, para não chegar à CLI como flag. Regras `ask` e o
+`.claude/settings.local.json` não são copiados. A opção `--dangerously-skip-permissions` do runner desliga as
+checagens, menos as regras `deny` e os hooks, e imprime um aviso ao iniciar.
 
 Leitura negada em toda sessão: o runner passa em `--disallowedTools` as regras `Read` das pastas `runners/`,
 `runs/` e `logs/` e do arquivo `config.json` dentro da home do runner (a de `--home` ou
 `AGENT_BOARD_RUNNER_HOME`, quando houver), mais `~/.ssh`. Elas valem em qualquer modo de permissão, inclusive com
 `--dangerously-skip-permissions`. O limite: sem sandbox, isso bloqueia a ferramenta Read (e Grep e Glob), não um
-`cat` pelo Bash. O que segura o Bash sem sandbox é só a lista `permissions.allow` do repositório.
+`cat` pelo Bash. O que segura o Bash sem sandbox é a lista `permissions.allow` do repositório (só em `acceptEdits`)
+e as regras `Bash(...)` do `permissions.deny` dele.
 
 Sandbox (`sandbox` no `board.yml`, desligado por padrão): com `sandbox.enabled: true`, o job leva
 `sandbox.allowedDomains` (GitHub, `registry.npmjs.org` e os domínios extras do board), e o runner escreve no
@@ -273,6 +314,18 @@ sozinho. O `finish` informa `sandboxed: true` ou `false` quando a sessão abriu,
 sandbox." ou "Sessão sem sandbox.". Um runner anterior ao sandbox ignora o bloco e roda sem ele; quando o board pede
 sandbox e o runner não informa, a nota pede para atualizar o runner. Hooks e servidores MCP do repositório rodam
 fora do sandbox.
+
+Varredura de segredo (`secretScan` no `board.yml`, ligada por padrão): o job leva `secretScan.enabled`; um job sem o
+campo, de uma API antiga, vale como ligado. Com a varredura ligada e o Gitleaks no `PATH`, o hook de
+`PreToolUse` do runner varre, antes de um `git commit`, o índice (reproduzindo numa cópia dele os `git add` e o
+`-a` da mesma linha) e, antes de um `git push`, os commits que nenhuma ref remota alcança. Achado recusa o comando
+com arquivo, linha, regra e fingerprint e avisa o card por `post_update`; o valor nunca sai da máquina. A decisão
+vem do relatório JSON do Gitleaks, não do código de saída. Sem Gitleaks, com erro ou com a varredura passando de
+40 s, o comando passa (falha aberta): a nota de início da etapa diz quando não há Gitleaks, e o hook avisa o card
+quando a varredura falha. Sessão de descoberta não varre: ela já não pode commitar nem enviar. Só o clone do card
+entra na varredura: o hook roda fora do sandbox, e o `git add` e o Gitleaks rodam o filtro `clean`, o `textconv` e o
+`core.fsmonitor` da configuração do repositório em que trabalham. Um repositório que o agente criou fora do clone,
+com configuração gravável por ele, passa sem varredura, e o `git add` feito nele não é reproduzido.
 
 Um runner encerrado no meio de uma etapa (processo morto, máquina desligada) deixa a pasta da execução para trás.
 Quando ele volta, a limpeza mata o que sobrou do agente, apaga o worktree e fecha a etapa no board com

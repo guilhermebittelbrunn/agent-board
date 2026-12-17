@@ -3,6 +3,9 @@ import type { Response } from "../../client/type";
 import type {
     AnswerQuestionsRequest,
     AnswerQuestionsResultDTO,
+    CardArtifactContentDTO,
+    CardArtifactContentQuery,
+    CardBranchChangesDTO,
     CardChangesDTO,
     CardCommentRequest,
     CardDTO,
@@ -10,11 +13,16 @@ import type {
     CardIfChangedDTO,
     CardListCursor,
     CardListMeta,
+    CardRunDTO,
     CardSpecContentDTO,
     CardSyncResultDTO,
+    DiscardCardRequest,
+    MarkInfraPendingRequest,
     MoveCardRequest,
     PullRequestActionRequest,
+    ReopenCardRequest,
     ReorderCardsRequest,
+    RunSessionDTO,
     TriggerStageRequest,
     TriggerStageResultDTO,
 } from "../../types";
@@ -100,6 +108,37 @@ export default class BoardCardActions {
         return data.data;
     }
 
+    async findBranchChanges(
+        boardId: string,
+        slug: string
+    ): Promise<CardBranchChangesDTO> {
+        const { data } = await this.client.request<
+            Response<CardBranchChangesDTO>
+        >({
+            url: `${cardPath(boardId, slug)}/branch-changes`,
+            method: "GET",
+        });
+
+        return data.data;
+    }
+
+    async findArtifact(
+        boardId: string,
+        slug: string,
+        eventId: string,
+        query: CardArtifactContentQuery = {}
+    ): Promise<CardArtifactContentDTO> {
+        const { data } = await this.client.request<
+            Response<CardArtifactContentDTO>
+        >({
+            url: `${cardPath(boardId, slug)}/artifacts/${encodeURIComponent(eventId)}`,
+            method: "GET",
+            params: query.path ? { path: query.path } : {},
+        });
+
+        return data.data;
+    }
+
     async sync(boardId: string): Promise<CardSyncResultDTO> {
         const { data } = await this.client.request<Response<CardSyncResultDTO>>(
             {
@@ -146,6 +185,28 @@ export default class BoardCardActions {
             Response<CardEventViewDTO[]>
         >({
             url: `${cardPath(boardId, slug)}/events`,
+            method: "GET",
+        });
+
+        return data.data;
+    }
+
+    async listRuns(boardId: string, slug: string): Promise<CardRunDTO[]> {
+        const { data } = await this.client.request<Response<CardRunDTO[]>>({
+            url: `${cardPath(boardId, slug)}/runs`,
+            method: "GET",
+        });
+
+        return data.data;
+    }
+
+    async findRunSession(
+        boardId: string,
+        slug: string,
+        runId: string
+    ): Promise<RunSessionDTO> {
+        const { data } = await this.client.request<Response<RunSessionDTO>>({
+            url: `${cardPath(boardId, slug)}/runs/${encodeURIComponent(runId)}/session`,
             method: "GET",
         });
 
@@ -208,6 +269,20 @@ export default class BoardCardActions {
         return data.data;
     }
 
+    async markInfraPending(
+        boardId: string,
+        slug: string,
+        body: MarkInfraPendingRequest
+    ): Promise<CardEventViewDTO> {
+        const { data } = await this.client.request<Response<CardEventViewDTO>>({
+            url: `${cardPath(boardId, slug)}/infra-pending`,
+            method: "POST",
+            data: body,
+        });
+
+        return data.data;
+    }
+
     async trigger(
         boardId: string,
         slug: string,
@@ -233,9 +308,47 @@ export default class BoardCardActions {
         return data.data;
     }
 
+    async discard(
+        boardId: string,
+        slug: string,
+        body: DiscardCardRequest
+    ): Promise<CardDTO> {
+        const { data } = await this.client.request<Response<CardDTO>>({
+            url: `${cardPath(boardId, slug)}/discard`,
+            method: "POST",
+            data: body,
+        });
+
+        return data.data;
+    }
+
+    async reopen(
+        boardId: string,
+        slug: string,
+        body: ReopenCardRequest
+    ): Promise<CardDTO> {
+        const { data } = await this.client.request<Response<CardDTO>>({
+            url: `${cardPath(boardId, slug)}/reopen`,
+            method: "POST",
+            data: body,
+        });
+
+        return data.data;
+    }
+
     async runNow(boardId: string, slug: string): Promise<CardDTO> {
         const { data } = await this.client.request<Response<CardDTO>>({
             url: `${cardPath(boardId, slug)}/run-now`,
+            method: "POST",
+        });
+
+        return data.data;
+    }
+
+    /** Continues the stage that hit the turn limit, on the runner that kept its session. */
+    async continueStage(boardId: string, slug: string): Promise<CardDTO> {
+        const { data } = await this.client.request<Response<CardDTO>>({
+            url: `${cardPath(boardId, slug)}/continue`,
             method: "POST",
         });
 

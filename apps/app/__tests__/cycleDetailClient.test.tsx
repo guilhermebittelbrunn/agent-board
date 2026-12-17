@@ -14,13 +14,18 @@ import { RUN_CONFIG, runCard } from "./runCardFixtures";
 const BOARD_ID = "b";
 const CYCLE_ID = "c1";
 
-const { state, stopMock } = vi.hoisted(() => ({
-    state: {
-        role: "operator" as BoardRole,
-        detail: null as CycleDetailDTO | null,
-    },
-    stopMock: vi.fn(),
-}));
+const { state, stopMock, pauseMock, resumeMock, reviewMock } = vi.hoisted(
+    () => ({
+        state: {
+            role: "operator" as BoardRole,
+            detail: null as CycleDetailDTO | null,
+        },
+        stopMock: vi.fn(),
+        pauseMock: vi.fn(),
+        resumeMock: vi.fn(),
+        reviewMock: vi.fn(),
+    })
+);
 
 vi.mock("next/navigation", () => ({
     useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
@@ -60,10 +65,25 @@ vi.mock(
     })
 );
 vi.mock(
+    "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(hooks)/useBoardCardCrud",
+    () => ({
+        useBoardCardCrud: () => ({
+            markInfraPendingMutation: { isPending: false, mutate: vi.fn() },
+        }),
+    })
+);
+vi.mock(
     "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(hooks)/useBoardCycleCrud",
     () => ({
         useBoardCycleCrud: () => ({
             stopCycleMutation: { isPending: false, mutate: stopMock },
+            pauseCycleMutation: { isPending: false, mutate: pauseMock },
+            resumeCycleMutation: { isPending: false, mutate: resumeMock },
+            reviewDecisionMutation: {
+                isPending: false,
+                mutate: reviewMock,
+                mutateAsync: reviewMock,
+            },
         }),
     })
 );
@@ -77,7 +97,14 @@ const cycle = (overrides: Partial<CycleDTO>): CycleDTO => ({
     boardId: BOARD_ID,
     status: "running",
     endReason: null,
-    options: { until: "pull_request", concurrency: 1, onFailure: "skip" },
+    origin: "manual",
+    options: {
+        until: "pull_request",
+        concurrency: 1,
+        onFailure: "skip",
+        requestedExecutor: "auto",
+    },
+    executorPlan: [],
     items: [
         {
             slug: "alpha",
@@ -86,10 +113,13 @@ const cycle = (overrides: Partial<CycleDTO>): CycleDTO => ({
             code: null,
             startedAt: "2026-11-27T10:00:00.000Z",
             endedAt: null,
+            contendsOn: [],
         },
     ],
     startedByLogin: "qa-owner",
     stoppedByLogin: null,
+    pausedAt: null,
+    pausedByLogin: null,
     startedAt: "2026-11-27T10:00:00.000Z",
     finishedAt: null,
     createdAt: "2026-11-27T10:00:00.000Z",
@@ -103,6 +133,8 @@ const detailOf = (overrides: Partial<CycleDTO> = {}): CycleDetailDTO => ({
     decisions: [
         {
             eventId: "e1",
+            index: 0,
+            review: null,
             slug: "alpha",
             stageKey: "analyze",
             at: "2026-11-27T10:01:00.000Z",
@@ -112,6 +144,8 @@ const detailOf = (overrides: Partial<CycleDTO> = {}): CycleDetailDTO => ({
         },
         {
             eventId: "e2",
+            index: 0,
+            review: null,
             slug: "alpha",
             stageKey: "analyze",
             at: "2026-11-27T10:02:00.000Z",
@@ -120,14 +154,20 @@ const detailOf = (overrides: Partial<CycleDTO> = {}): CycleDetailDTO => ({
             product: true,
         },
     ],
+    infraPending: [],
     activity: [],
 });
+
+const SHARED_FILES = /mexem nos mesmos arquivos/;
 
 describe("tela do ciclo", () => {
     beforeEach(() => {
         state.role = "operator";
         state.detail = detailOf();
         stopMock.mockReset();
+        pauseMock.mockReset();
+        resumeMock.mockReset();
+        reviewMock.mockReset();
     });
     afterEach(cleanup);
 
@@ -135,12 +175,53 @@ describe("tela do ciclo", () => {
         render(<CycleDetailClient />);
 
         expect(screen.getByRole("table")).toBeTruthy();
-        expect(screen.getAllByText("Nome da coleção no singular")).toHaveLength(
-            1
+        const decisionsTab = screen.getByRole("tab", { name: "Decisões (2)" });
+        expect(decisionsTab.getAttribute("aria-selected")).toBe("true");
+        expect(screen.getByText("Nome da coleção no singular")).toBeTruthy();
+        expect(screen.getByText("Rótulo do botão em português")).toBeTruthy();
+
+        fireEvent.mouseDown(
+            screen.getByRole("tab", { name: "Para revisar (1)" }),
+            { button: 0 }
         );
+
+        expect(screen.queryByText("Nome da coleção no singular")).toBeNull();
+        expect(screen.getByText("Rótulo do botão em português")).toBeTruthy();
+    });
+
+    it("mostra a escolha do ciclo, sem lista de etapas quando é Automático", () => {
+        render(<CycleDetailClient />);
+
+        expect(screen.getByText("Onde roda: Automático")).toBeTruthy();
+        expect(screen.queryByText("Onde cada etapa roda")).toBeNull();
+    });
+
+    it("mostra a escolha e o plano por etapa, com o motivo de cada queda", () => {
+        state.detail = detailOf({
+            options: {
+                until: "pull_request",
+                concurrency: 1,
+                onFailure: "skip",
+                requestedExecutor: "cloud",
+            },
+            executorPlan: [
+                { stageKey: "analyze", executor: "cloud", fallback: null },
+                {
+                    stageKey: "develop",
+                    executor: "auto",
+                    fallback: "no_cloud_task",
+                },
+            ],
+        });
+        render(<CycleDetailClient />);
+
+        expect(screen.getByText("Onde roda: Nuvem")).toBeTruthy();
+        expect(screen.getByText("Onde cada etapa roda")).toBeTruthy();
         expect(
-            screen.getAllByText("Rótulo do botão em português")
-        ).toHaveLength(2);
+            screen.getByText(
+                "você não tem tarefa agendada para esta etapa: roda em Automático"
+            )
+        ).toBeTruthy();
     });
 
     it("para o ciclo pelo diálogo de confirmação", async () => {
@@ -179,7 +260,7 @@ describe("tela do ciclo", () => {
             screen.queryByRole("button", { name: "Parar o ciclo" })
         ).toBeNull();
         expect(
-            screen.getByText("Todas as specs saíram do ciclo.")
+            screen.getByText("Todas as tarefas saíram do ciclo.")
         ).toBeTruthy();
     });
 
@@ -250,6 +331,39 @@ describe("tela do ciclo", () => {
         );
     });
 
+    it("diz com qual spec o item pendente disputa arquivos, só com duas vagas", () => {
+        const base = cycle({}).items[0] as CycleDTO["items"][number];
+        const items = [
+            { ...base, contendsOn: ["x.ts"] },
+            {
+                ...base,
+                slug: "beta",
+                title: "Título beta",
+                status: "pending" as const,
+                startedAt: null,
+                contendsOn: ["x.ts"],
+            },
+        ];
+        const options = cycle({}).options;
+        state.detail = detailOf({
+            items,
+            options: { ...options, concurrency: 2 },
+        });
+        const { unmount } = render(<CycleDetailClient />);
+
+        expect(
+            screen.getByText(
+                "Espera por Título alpha: mexem nos mesmos arquivos."
+            )
+        ).toBeTruthy();
+        expect(screen.getAllByText(SHARED_FILES)).toHaveLength(1);
+        unmount();
+
+        state.detail = detailOf({ items });
+        render(<CycleDetailClient />);
+        expect(screen.queryByText(SHARED_FILES)).toBeNull();
+    });
+
     it("mostra o estado de cada spec como selo com ponto", () => {
         render(<CycleDetailClient />);
 
@@ -258,5 +372,263 @@ describe("tela do ciclo", () => {
             selector: '[data-slot="badge"]',
         });
         expect(badge.querySelector("span[aria-hidden]")).not.toBeNull();
+    });
+
+    it("pausa um ciclo rodando e só oferece Pausar nesse estado", () => {
+        render(<CycleDetailClient />);
+
+        expect(screen.queryByRole("button", { name: "Retomar" })).toBeNull();
+        fireEvent.click(screen.getByRole("button", { name: "Pausar" }));
+
+        expect(pauseMock).toHaveBeenCalledWith(CYCLE_ID);
+    });
+
+    it("retoma um ciclo pausado e diz quantas etapas ainda terminam", () => {
+        state.detail = detailOf({ status: "paused" });
+        state.detail.cards = [
+            runCard("alpha", {
+                stageKey: "develop",
+                cycleId: CYCLE_ID,
+                state: "running",
+            }),
+        ];
+        render(<CycleDetailClient />);
+
+        expect(screen.queryByRole("button", { name: "Pausar" })).toBeNull();
+        expect(
+            screen.getByText(
+                "Pausando: a etapa em andamento termina e nenhuma outra começa."
+            )
+        ).toBeTruthy();
+        fireEvent.click(screen.getByRole("button", { name: "Retomar" }));
+
+        expect(resumeMock).toHaveBeenCalledWith(CYCLE_ID);
+    });
+
+    it("diz quem pausou quando nenhuma etapa roda mais", () => {
+        state.detail = detailOf({
+            status: "paused",
+            pausedAt: "2026-11-27T10:20:00.000Z",
+            pausedByLogin: "maria",
+        });
+        render(<CycleDetailClient />);
+
+        expect(
+            screen.getByText("Pausado por maria", { exact: false })
+        ).toBeTruthy();
+    });
+
+    it("não oferece pausar nem retomar para quem só pode ver o board", () => {
+        state.role = "viewer";
+        state.detail = detailOf({ status: "paused" });
+        render(<CycleDetailClient />);
+
+        expect(screen.queryByRole("button", { name: "Retomar" })).toBeNull();
+        expect(screen.queryByRole("button", { name: "Pausar" })).toBeNull();
+    });
+
+    it("concorda com uma decisão sem abrir diálogo", () => {
+        render(<CycleDetailClient />);
+
+        fireEvent.click(screen.getAllByRole("button", { name: "Concordo" })[0]);
+
+        expect(reviewMock).toHaveBeenCalledWith({
+            cycleId: CYCLE_ID,
+            verdict: "agree",
+            eventId: "e1",
+            index: 0,
+        });
+    });
+
+    it("não mostra Concordo nem Mudar para quem só pode ver o board", () => {
+        state.role = "viewer";
+        render(<CycleDetailClient />);
+
+        expect(screen.queryByRole("button", { name: "Concordo" })).toBeNull();
+        expect(screen.queryByRole("button", { name: "Mudar" })).toBeNull();
+    });
+
+    it("pede a nova resposta, diz para onde a spec volta e envia a mudança", async () => {
+        reviewMock.mockResolvedValue({});
+        render(<CycleDetailClient />);
+
+        fireEvent.click(screen.getAllByRole("button", { name: "Mudar" })[1]);
+        const dialog = await screen.findByRole("dialog");
+
+        expect(
+            within(dialog).getByText("Rótulo do botão em português")
+        ).toBeTruthy();
+        expect(
+            within(dialog).getByText(
+                "Quando o ciclo terminar, Título alpha volta para Análise.",
+                { exact: false }
+            )
+        ).toBeTruthy();
+        expect(
+            within(dialog).getByText(
+                "Etapas que rodam de novo: Análise, Executando.",
+                {
+                    exact: false,
+                }
+            )
+        ).toBeTruthy();
+
+        fireEvent.click(
+            within(dialog).getByRole("button", { name: "Mudar decisão" })
+        );
+        expect(
+            await within(dialog).findByText("Escreva a nova resposta.")
+        ).toBeTruthy();
+        expect(reviewMock).not.toHaveBeenCalled();
+
+        fireEvent.change(within(dialog).getByRole("textbox"), {
+            target: { value: "Use o rótulo em inglês." },
+        });
+        fireEvent.click(
+            within(dialog).getByRole("button", { name: "Mudar decisão" })
+        );
+
+        await waitFor(() =>
+            expect(reviewMock).toHaveBeenCalledWith({
+                cycleId: CYCLE_ID,
+                verdict: "change",
+                eventId: "e2",
+                index: 0,
+                answer: "Use o rótulo em inglês.",
+            })
+        );
+    });
+
+    it("mostra o estado de cada revisão e tira a decisão revisada de Para revisar", () => {
+        const base = detailOf();
+        const review = (overrides: object) => ({
+            verdict: "change" as const,
+            answer: "Use a tabela existente.",
+            byLogin: "maria",
+            at: "2026-11-27T10:10:00.000Z",
+            appliedAt: null,
+            applyCode: null,
+            ...overrides,
+        });
+        state.detail = {
+            ...base,
+            decisions: [
+                {
+                    ...base.decisions[0],
+                    review: {
+                        ...review({}),
+                        verdict: "agree" as const,
+                        answer: null,
+                    },
+                },
+                { ...base.decisions[1], review: review({}) },
+            ],
+        };
+        render(<CycleDetailClient />);
+
+        expect(screen.getByText("maria concordou.")).toBeTruthy();
+        expect(
+            screen.getByText("Use a tabela existente.", { exact: false })
+        ).toBeTruthy();
+        expect(
+            screen.getByText("Volta para Análise quando o ciclo terminar.")
+        ).toBeTruthy();
+        expect(
+            screen.getByRole("tab", { name: "Para revisar (0)" })
+        ).toBeTruthy();
+    });
+
+    it("explica a mudança que não foi aplicada e a que ficou parada", () => {
+        const base = detailOf({ status: "stopped", endReason: "stopped" });
+        const change = (overrides: object) => ({
+            verdict: "change" as const,
+            answer: "x",
+            byLogin: "maria",
+            at: "2026-11-27T10:10:00.000Z",
+            appliedAt: null,
+            applyCode: null,
+            ...overrides,
+        });
+        state.detail = {
+            ...base,
+            decisions: [
+                {
+                    ...base.decisions[0],
+                    review: change({ applyCode: "CYCLE_DECISION_CARD_DONE" }),
+                },
+                { ...base.decisions[1], review: change({}) },
+            ],
+        };
+        render(<CycleDetailClient />);
+
+        expect(
+            screen.getByText("Não aplicada: A tarefa já está em Concluídas.")
+        ).toBeTruthy();
+        expect(
+            screen.getByText(
+                "Não aplicada porque o ciclo foi parado. Use Mudar para aplicar agora."
+            )
+        ).toBeTruthy();
+        expect(screen.getAllByRole("button", { name: "Mudar" })).toHaveLength(
+            2
+        );
+    });
+
+    it("tira os botões de uma mudança já aplicada", () => {
+        const base = detailOf({ status: "finished", endReason: "completed" });
+        state.detail = {
+            ...base,
+            decisions: [
+                {
+                    ...base.decisions[1],
+                    review: {
+                        verdict: "change",
+                        answer: "x",
+                        byLogin: "maria",
+                        at: "2026-11-27T10:10:00.000Z",
+                        appliedAt: "2026-11-27T10:40:00.000Z",
+                        applyCode: null,
+                    },
+                },
+            ],
+        };
+        render(<CycleDetailClient />);
+
+        expect(
+            screen.getByText("Voltou para Análise em", { exact: false })
+        ).toBeTruthy();
+        expect(screen.queryByRole("button", { name: "Mudar" })).toBeNull();
+    });
+
+    it("lista as pendências de infraestrutura por spec, em texto puro", () => {
+        state.detail = {
+            ...detailOf(),
+            infraPending: [
+                {
+                    eventId: "e1",
+                    slug: "alpha",
+                    stageKey: "develop",
+                    text: "Definir **FIREBASE_KEY** no ambiente.",
+                    at: "2026-11-27T10:05:00.000Z",
+                    index: 0,
+                    done: null,
+                },
+            ],
+        };
+        const { container } = render(<CycleDetailClient />);
+
+        expect(screen.getByText("Pendências de infraestrutura")).toBeTruthy();
+        expect(
+            screen.getByText("Definir **FIREBASE_KEY** no ambiente.")
+        ).toBeTruthy();
+        expect(container.querySelector("strong")).toBeNull();
+    });
+
+    it("mostra o vazio quando nenhum agente anotou pendência", () => {
+        render(<CycleDetailClient />);
+
+        expect(
+            screen.getByText("Nenhuma pendência de infraestrutura anotada.")
+        ).toBeTruthy();
     });
 });

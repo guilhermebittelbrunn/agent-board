@@ -1,19 +1,30 @@
 import {
+    type BoardColumnColors,
     type BoardConfig,
     type BoardFlowOverrides,
+    boardColumns,
+    CYCLE_SCHEDULE_OUTCOMES,
+    type CycleScheduleOutcome,
+    columnColorSchema,
+    cycleScheduleInputSchema,
     MAX_STAGE_RETRIES,
+    nextScheduleSlot,
     parseBoardConfig,
     resolveFlowSettings,
 } from "@repo/kanban-contract";
 import type {
+    BacklogSuspectDTO,
     BoardBacklogSyncDTO,
     BoardConfigSourceDTO,
     BoardDiscoverySettingsDTO,
+    BoardDispatchPauseDTO,
     BoardDTO,
     BoardRepositoryDTO,
     BoardStageSettingsDTO,
     CardSyncSkipDTO,
     CardSyncSkipReason,
+    CycleScheduleDTO,
+    CycleScheduleLastRunDTO,
 } from "@repo/sdk/src/types";
 import type { AllOptional } from "@repo/shared/utils";
 import { normalizeFirestoreInstant } from "@repo/shared/utils";
@@ -31,8 +42,11 @@ export type BoardRecordInput = Omit<
     | "configSource"
     | "backlogSync"
     | "stageSettings"
+    | "columnColors"
     | "discoverySettings"
     | "flowSettings"
+    | "dispatchPause"
+    | "cycleSchedule"
 > & {
     configSource: Omit<BoardConfigSourceDTO, "readAt"> & { readAt: Date };
 };
@@ -76,7 +90,13 @@ const PERSISTED_KEYS = [
     "repository",
     "config",
     "configSource",
+    "kitVersion",
 ] as const;
+
+const toKitVersion = (value: unknown): number | null =>
+    typeof value === "number" && Number.isInteger(value) && value >= 1
+        ? value
+        : null;
 
 const asRecord = (value: unknown): Record<string, unknown> =>
     value !== null && typeof value === "object"
@@ -135,6 +155,47 @@ function toSyncSkipped(value: unknown): CardSyncSkipDTO[] {
     });
 }
 
+function toBacklogSuspects(value: unknown): BacklogSuspectDTO[] {
+    if (!Array.isArray(value)) {
+        return [];
+    }
+    return value.flatMap((item) => {
+        const suspect = asRecord(item);
+        if (typeof suspect.slug !== "string") {
+            return [];
+        }
+        const blocking = Array.isArray(suspect.blocking)
+            ? suspect.blocking.flatMap((card) => {
+                  const blocked = asRecord(card);
+                  return typeof blocked.slug === "string"
+                      ? [
+                            {
+                                slug: blocked.slug,
+                                title: String(blocked.title ?? blocked.slug),
+                            },
+                        ]
+                      : [];
+              })
+            : [];
+        return [
+            {
+                slug: suspect.slug,
+                title: String(suspect.title ?? suspect.slug),
+                status: String(suspect.status ?? ""),
+                pullRequestNumber:
+                    typeof suspect.pullRequestNumber === "number"
+                        ? suspect.pullRequestNumber
+                        : null,
+                blocking,
+                blockingTotal:
+                    typeof suspect.blockingTotal === "number"
+                        ? suspect.blockingTotal
+                        : blocking.length,
+            },
+        ];
+    });
+}
+
 function toBacklogSync(value: unknown): BoardBacklogSyncDTO | null {
     if (value === null || typeof value !== "object") {
         return null;
@@ -149,10 +210,32 @@ function toBacklogSync(value: unknown): BoardBacklogSyncDTO | null {
         skipped: toSyncSkipped(sync.skipped),
         skippedTotal:
             typeof sync.skippedTotal === "number" ? sync.skippedTotal : 0,
+        suspects: toBacklogSuspects(sync.suspects),
+        suspectTotal:
+            typeof sync.suspectTotal === "number" ? sync.suspectTotal : 0,
     };
 }
 
 const MIN_WIP_LIMIT = 1;
+
+/** Only the columns `board.yml` still declares, and only colors the palette knows. */
+export function toColumnColors(
+    value: unknown,
+    config: BoardConfig | undefined
+): BoardColumnColors {
+    const stored = asRecord(value);
+    const colors: BoardColumnColors = {};
+    if (!config) {
+        return colors;
+    }
+    for (const column of boardColumns(config)) {
+        const parsed = columnColorSchema.safeParse(stored[column.id]);
+        if (parsed.success) {
+            colors[column.id] = parsed.data;
+        }
+    }
+    return colors;
+}
 
 /**
  * Only the stages `board.yml` still declares, and the approval gate only where the stage
@@ -208,6 +291,101 @@ export function toFlowOverrides(value: unknown): BoardFlowOverrides {
     };
 }
 
+/** Missing or malformed reads as not paused, so a board written before the pause dispatches as usual. */
+export function toDispatchPause(value: unknown): BoardDispatchPauseDTO | null {
+    if (value === null || typeof value !== "object") {
+        return null;
+    }
+    const stored = value as Record<string, unknown>;
+    const by = asRecord(stored.pausedBy);
+    if (
+        stored.pausedAt == null ||
+        typeof by.userId !== "string" ||
+        typeof by.login !== "string"
+    ) {
+        return null;
+    }
+    return {
+        pausedAt: normalizeFirestoreInstant(stored.pausedAt),
+        pausedBy: { userId: by.userId, login: by.login },
+    };
+}
+
+export type CycleScheduleOwner = {
+    userId: string;
+    login: string;
+    githubId: string;
+};
+
+export function toCycleScheduleOwner(
+    value: unknown
+): CycleScheduleOwner | null {
+    const owner = asRecord(value);
+    return typeof owner.userId === "string" &&
+        typeof owner.login === "string" &&
+        typeof owner.githubId === "string"
+        ? {
+              userId: owner.userId,
+              login: owner.login,
+              githubId: owner.githubId,
+          }
+        : null;
+}
+
+function toCycleScheduleLastRun(
+    value: unknown
+): CycleScheduleLastRunDTO | null {
+    const stored = asRecord(value);
+    const outcome = CYCLE_SCHEDULE_OUTCOMES.find(
+        (candidate: CycleScheduleOutcome) => candidate === stored.outcome
+    );
+    if (outcome === undefined || stored.slot == null) {
+        return null;
+    }
+    return {
+        slot: normalizeFirestoreInstant(stored.slot),
+        outcome,
+        code: typeof stored.code === "string" ? stored.code : null,
+        cycleId: typeof stored.cycleId === "string" ? stored.cycleId : null,
+        at: normalizeFirestoreInstant(stored.at ?? stored.slot),
+    };
+}
+
+/** Missing or malformed reads as no schedule, so a board written before the feature has it off. */
+export function toCycleSchedule(
+    value: unknown,
+    now: Date
+): CycleScheduleDTO | null {
+    const stored = asRecord(value);
+    const input = cycleScheduleInputSchema.safeParse({
+        enabled: stored.enabled,
+        time: stored.time,
+        days: stored.days,
+        specCount: stored.specCount,
+        timeZone: stored.timeZone,
+        options: stored.options,
+    });
+    if (!input.success || stored.armedAt == null) {
+        return null;
+    }
+    const owner = toCycleScheduleOwner(stored.owner);
+    return {
+        ...input.data,
+        ownerUserId: owner?.userId ?? null,
+        ownerLogin: owner?.login ?? null,
+        armedAt: normalizeFirestoreInstant(stored.armedAt),
+        disabledReason:
+            stored.disabledReason === "owner_lost" ? "owner_lost" : null,
+        lastRun: toCycleScheduleLastRun(stored.lastRun),
+        nextRunAt: input.data.enabled
+            ? (nextScheduleSlot(input.data, now)?.toISOString() ?? null)
+            : null,
+        updatedAt: normalizeFirestoreInstant(
+            stored.updatedAt ?? stored.armedAt
+        ),
+    };
+}
+
 class BoardMapper extends Mapper<BoardFirestoreRow, BoardDTO> {
     toDTO(row: BoardFirestoreRow): BoardDTO {
         const { id, ...record } = row;
@@ -235,13 +413,17 @@ class BoardMapper extends Mapper<BoardFirestoreRow, BoardDTO> {
                 sha: String(source.sha ?? ""),
                 readAt: normalizeFirestoreInstant(source.readAt),
             },
+            kitVersion: toKitVersion(record.kitVersion),
             backlogSync: toBacklogSync(record.backlogSync),
             stageSettings: toStageSettings(record.stageSettings, config),
+            columnColors: toColumnColors(record.columnColors, config),
             discoverySettings: toDiscoverySettings(record.discoverySettings),
             flowSettings: resolveFlowSettings(
                 config,
                 toFlowOverrides(record.flowSettings)
             ),
+            dispatchPause: toDispatchPause(record.dispatchPause),
+            cycleSchedule: toCycleSchedule(record.cycleSchedule, new Date()),
             createdAt: normalizeFirestoreInstant(record.createdAt),
             updatedAt: normalizeFirestoreInstant(record.updatedAt),
             deletedAt:

@@ -24,7 +24,11 @@ const mocks = vi.hoisted(() => ({
     cycles: vi.fn(),
     pathname: "/pt-br/boards/b1",
     formatDateTime: (iso: string) => `em ${iso}`,
-    board: { data: { config: { stages: [] } }, isLoading: false, error: null },
+    board: {
+        data: { config: { stages: [] }, columnColors: {} },
+        isLoading: false,
+        error: null,
+    },
     cardSearchItems: vi.fn(),
 }));
 

@@ -96,15 +96,22 @@ let lookups: number;
 const client: GithubClient = {
     listInstallationRepositories: () => Promise.resolve([]),
     readFile: () => Promise.resolve(null),
+    readFileUpTo: () => Promise.resolve(null),
     createPullRequest: () => Promise.reject(new Error("unused")),
     findOpenPullRequest: () => Promise.resolve(null),
     findLatestPullRequest: () => Promise.resolve(null),
     getPullRequest: () => Promise.reject(new Error("unused")),
     compareBehindBy: () => Promise.resolve(0),
+    compareChanges: () => Promise.resolve({ kind: "missing" }),
+    listPullRequestFiles: () => Promise.resolve([]),
+    getPullRequestDiffStats: () =>
+        Promise.resolve({ additions: 0, deletions: 0, changedFiles: 0 }),
     listCheckSuites: () => Promise.resolve([]),
+    listCommitStatuses: () => Promise.resolve([]),
+    listCheckRuns: () => Promise.resolve([]),
     markReadyForReview: () => Promise.resolve(),
     updatePullRequestBranch: () => Promise.resolve(),
-    mergePullRequest: () => Promise.resolve(),
+    mergePullRequest: () => Promise.resolve({ sha: null }),
     getCollaboratorRole: (_repo, username) => {
         lookups += 1;
         return Promise.resolve(roles[username] ?? "none");
@@ -258,6 +265,20 @@ describe("resolveBoardAccess", () => {
 
         expect(result.ok && result.access.effectiveRole).toBe("viewer");
         expect(managing?.code).toBe("BOARD_ROLE_INSUFFICIENT");
+    });
+
+    it("lets a maintainer edit the cycle schedule and refuses an operator", async () => {
+        members.seedInvite(BOARD_ID, "guest", "operator");
+        roles.guest = "write";
+        expect(
+            (await refusal(await resolve(GUEST, "editCycleSchedule")))?.code
+        ).toBe("BOARD_ROLE_INSUFFICIENT");
+
+        members.documents.clear();
+        invalidateMember(`${BOARD_ID}__guest`);
+        members.seedInvite(BOARD_ID, "guest", "maintainer");
+        roles.guest = "maintain";
+        expect((await resolve(GUEST, "editCycleSchedule")).ok).toBe(true);
     });
 
     it("lets operators trigger and maintainers manage members", async () => {
