@@ -6,6 +6,7 @@ import FormattedError from "@repo/shared/utils/helpers/formattedError";
 import { handleClientError } from "@repo/shared/utils/helpers/handleClientError";
 import { CheckIcon } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect } from "react";
 import { Container } from "@/shared/components/ui/Container";
 import { Footer } from "@/shared/components/ui/Footer";
 import { Header } from "@/shared/components/ui/Header";
@@ -23,13 +24,25 @@ import {
     blockedCreateHint,
     repositoryAccessLine,
 } from "../../(components)/newBoardWizardCopy";
+import { RepositoryLinkForm } from "../../(components)/RepositoryLinkForm";
 import { RepositoryPicker } from "../../(components)/RepositoryPicker";
+import {
+    RepositoryStepTabs,
+    type RepositoryTab,
+} from "../../(components)/RepositoryStepTabs";
 import { RepositorySummary } from "../../(components)/RepositorySummary";
 import { useBoardCrud } from "../../(hooks)/useBoardCrud";
 import { useListImportableRepositories } from "../../(hooks)/useListImportableRepositories";
 import { usePreviewBoardImport } from "../../(hooks)/usePreviewBoardImport";
+import { useVerifyRepository } from "../../(hooks)/useVerifyRepository";
+import { parseRepositoryLink } from "../../(validations)/repositoryLinkSchema";
 
 const TOTAL_STEPS = 2;
+
+const linkTabUrl = (createUrl: string, fullName: string | null) =>
+    fullName
+        ? `${createUrl}?tab=link&link=${encodeURIComponent(fullName)}`
+        : `${createUrl}?tab=link`;
 
 type WizardStepsProps = {
     current: 1 | 2;
@@ -92,6 +105,13 @@ export function NewBoardClient() {
     const router = useRouter();
     const searchParams = useSearchParams();
     const selectedRepository = searchParams.get("repository");
+    const tab: RepositoryTab =
+        searchParams.get("tab") === "link" ? "link" : "app";
+    const linkedRepository = searchParams.get("link");
+    // The GitHub install page returns here with only the repository we sent as `state`.
+    const returnedRepository = parseRepositoryLink(
+        searchParams.get("state") ?? ""
+    );
     const { dictionary, locale } = getDictionary();
     const routes = COMMON_ROUTES(dictionary, locale);
     const boardsDictionary = dictionary.apps.app.pages.common.boards;
@@ -101,6 +121,9 @@ export function NewBoardClient() {
         error ? handleClientError(new FormattedError(error, locale)) : null;
 
     const repositories = useListImportableRepositories(!selectedRepository);
+    const verification = useVerifyRepository(
+        selectedRepository ? null : linkedRepository
+    );
     const preview = usePreviewBoardImport(selectedRepository);
     const { createBoardMutation } = useBoardCrud({
         onCreated: (board) => router.push(routes.boards.detail(board.id).url),
@@ -112,6 +135,16 @@ export function NewBoardClient() {
                 ? routes.boards.createFor(fullName).url
                 : routes.boards.create.url
         );
+
+    const createUrl = routes.boards.create.url;
+    const linkUrl = (fullName: string | null) =>
+        linkTabUrl(createUrl, fullName);
+
+    useEffect(() => {
+        if (!selectedRepository && returnedRepository) {
+            router.replace(linkTabUrl(createUrl, returnedRepository));
+        }
+    }, [selectedRepository, returnedRepository, createUrl, router]);
 
     const previewData = preview.data;
     const existingBoard =
@@ -226,15 +259,49 @@ export function NewBoardClient() {
                                 {readConfigBody()}
                             </>
                         ) : (
-                            <RepositoryPicker
+                            <RepositoryStepTabs
+                                appCount={repositories.data.length}
                                 boardsDictionary={boardsDictionary}
-                                boardUrl={(boardId) =>
-                                    routes.boards.detail(boardId).url
+                                link={
+                                    <RepositoryLinkForm
+                                        boardsDictionary={boardsDictionary}
+                                        boardUrl={(boardId) =>
+                                            routes.boards.detail(boardId).url
+                                        }
+                                        isVerifying={verification.isFetching}
+                                        onChoose={chooseRepository}
+                                        onVerify={(fullName) =>
+                                            router.replace(linkUrl(fullName))
+                                        }
+                                        repository={linkedRepository}
+                                        verification={verification.data}
+                                        verifyError={formatError(
+                                            verification.error
+                                        )}
+                                    />
                                 }
-                                isLoading={repositories.isLoading}
-                                loadError={formatError(repositories.error)}
-                                onChoose={chooseRepository}
-                                repositories={repositories.data}
+                                onValueChange={(next) =>
+                                    router.replace(
+                                        next === "link"
+                                            ? linkUrl(null)
+                                            : routes.boards.create.url
+                                    )
+                                }
+                                value={tab}
+                                withApp={
+                                    <RepositoryPicker
+                                        boardsDictionary={boardsDictionary}
+                                        boardUrl={(boardId) =>
+                                            routes.boards.detail(boardId).url
+                                        }
+                                        isLoading={repositories.isLoading}
+                                        loadError={formatError(
+                                            repositories.error
+                                        )}
+                                        onChoose={chooseRepository}
+                                        repositories={repositories.data}
+                                    />
+                                }
                             />
                         )}
                     </div>
