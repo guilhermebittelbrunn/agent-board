@@ -1,7 +1,7 @@
 ---
 id: board-repo-setup
 title: Preparar o repositório pelo board na criação do board
-status: approved
+status: in-progress
 value: alto
 effort: G
 audience: time
@@ -9,7 +9,7 @@ phase: 4
 area: [packages/kanban-contract, packages/sdk, apps/api, apps/app, packages/internationalization]
 depends_on: []
 contends_on: ["apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(pages)/new/NewBoardClient.tsx", "apps/api/(shared)/lib/board-import.ts", packages/internationalization/translations/apps/app/pages/common/boards.ts]
-feature: null
+feature: board-repo-setup
 updated: 2026-12-17
 ---
 
@@ -18,8 +18,8 @@ updated: 2026-12-17
 > **Resumo**
 > - **O quê:** o wizard de Novo board passa a aceitar qualquer repositório em que a pessoa é admin ou maintain (pelo link, com a instalação do GitHub App no caminho) e, quando falta o pipeline, abre uma PR que leva ao repositório o pipeline genérico do ai-tooling (`generic/`, tag `generic/v1.0.0`): `board.yml`, agents, comandos, regras, hooks, docs e todas as skills que eles citam.
 > - **Por quê:** hoje só dá para criar board em repositório que já tem o App instalado e o kit aplicado à mão com `node kit/apply.mjs`. Quem parte de um repositório comum não tem `board.yml` nem os agents, e o wizard só mostra o erro.
-> - **Status:** `approved` · valor alto · esforço G · time
-> - **Próximo passo:** `/analyze board-repo-setup`
+> - **Status:** `in-progress` · valor alto · esforço G · time
+> - **Próximo passo:** `/develop` (plano em `docs/features/board-repo-setup/analyze/plan.md`, com duas perguntas de escopo em aberto)
 
 ## Problema
 
