@@ -17,20 +17,26 @@ import {
     failedChecks,
     findCheckLink,
     headChecks,
+    headPreviews,
     isFailureConclusion,
     isPrCommentTrigger,
     MAX_AUTO_CHECK_FIX_RUNS_PER_DAY,
     MAX_AUTO_CONFLICT_RUNS,
+    MAX_PREVIEW_URL_LENGTH,
     MAX_PULL_REQUEST_CHECKS,
+    MAX_PULL_REQUEST_PREVIEWS,
     MAX_PULL_REQUEST_REVIEWS,
+    type PullRequestEvent,
     type PullRequestSnapshot,
     personPushPatch,
+    previewSummary,
     pruneCommentRuns,
     pullRequestActionRefusal,
     pullRequestSnapshotChanged,
     resolveMergeability,
     resolvePullRequestClosure,
     STALE_PENDING_STATUS_MS,
+    safePreviewUrl,
     settleUnfixableChecks,
     summarizeChecks,
     summarizeReviews,
@@ -1152,6 +1158,135 @@ describe("personPushPatch", () => {
                 previousHeadSha: "sha-1",
             }).state
         ).toBeUndefined();
+    });
+});
+
+describe("deploy previews", () => {
+    const deployment = (
+        extra: Partial<
+            Extract<PullRequestEvent, { kind: "deployment_status" }>
+        > = {}
+    ): PullRequestEvent => ({
+        kind: "deployment_status",
+        environment: "Preview – app",
+        state: "success",
+        url: "https://app-preview.example.com/",
+        deploymentId: 10,
+        statusId: 100,
+        headSha: "sha-1",
+        at: AT,
+        ...extra,
+    });
+
+    it("adds one item per environment and replaces the same one", () => {
+        const first = applyPullRequestEvent(
+            pullRequest(),
+            deployment({ state: "pending" })
+        );
+        const second = applyPullRequestEvent(
+            first,
+            deployment({ statusId: 101 })
+        );
+        const other = applyPullRequestEvent(
+            second,
+            deployment({ environment: "Preview – api" })
+        );
+        expect(second.previews).toHaveLength(1);
+        expect(second.previews?.[0]?.state).toBe("success");
+        expect(other.previews).toHaveLength(2);
+    });
+
+    it("ignores a status older than the stored one", () => {
+        const stored = applyPullRequestEvent(pullRequest(), deployment());
+        const lateStatus = applyPullRequestEvent(
+            stored,
+            deployment({ state: "in_progress", statusId: 99 })
+        );
+        const oldDeployment = applyPullRequestEvent(
+            stored,
+            deployment({ state: "failure", deploymentId: 9, statusId: 500 })
+        );
+        expect(lateStatus.previews?.[0]?.state).toBe("success");
+        expect(oldDeployment.previews?.[0]?.state).toBe("success");
+    });
+
+    it("keeps at most the newest environments", () => {
+        let next = pullRequest();
+        for (let index = 0; index < MAX_PULL_REQUEST_PREVIEWS + 2; index++) {
+            next = applyPullRequestEvent(
+                next,
+                deployment({ environment: `env-${index}` })
+            );
+        }
+        expect(next.previews).toHaveLength(MAX_PULL_REQUEST_PREVIEWS);
+        expect(next.previews?.[0]?.environment).toBe("env-2");
+    });
+
+    it("clears previews on synchronize and keeps only the new head on a snapshot", () => {
+        const stored = applyPullRequestEvent(pullRequest(), deployment());
+        const pushed = applyPullRequestEvent(stored, {
+            kind: "synchronize",
+            headSha: "sha-2",
+            commits: 4,
+            at: AT,
+        });
+        expect(pushed.previews).toEqual([]);
+        const snapshot: PullRequestSnapshot = {
+            state: "open",
+            draft: true,
+            title: "Login",
+            headSha: "sha-2",
+            commits: 3,
+            nodeId: null,
+            mergeability: "clean",
+            behindBy: 0,
+            closedAt: null,
+            closedByLogin: null,
+            mergeCommitSha: null,
+            checks: null,
+        };
+        expect(applyPullRequestSnapshot(stored, snapshot).previews).toEqual([]);
+        expect(
+            applyPullRequestSnapshot(stored, { ...snapshot, headSha: "sha-1" })
+                .previews
+        ).toHaveLength(1);
+    });
+
+    it("headPreviews filters by head and tolerates a missing field", () => {
+        const stored = applyPullRequestEvent(pullRequest(), deployment());
+        expect(headPreviews(stored.previews, "sha-1")).toHaveLength(1);
+        expect(headPreviews(stored.previews, "sha-2")).toEqual([]);
+        expect(headPreviews(stored.previews, null)).toEqual([]);
+        expect(headPreviews(undefined, "sha-1")).toEqual([]);
+    });
+
+    it("safePreviewUrl accepts only http(s) of a sane length", () => {
+        expect(safePreviewUrl("https://a.example.com")).toBe(
+            "https://a.example.com/"
+        );
+        expect(safePreviewUrl("http://a.example.com/x")).toBe(
+            "http://a.example.com/x"
+        );
+        for (const value of [
+            "",
+            null,
+            undefined,
+            "javascript:alert(1)",
+            "data:text/html,x",
+            "not a url",
+            `https://a.example.com/${"x".repeat(MAX_PREVIEW_URL_LENGTH)}`,
+        ]) {
+            expect(safePreviewUrl(value)).toBeNull();
+        }
+    });
+
+    it("previewSummary groups the six states", () => {
+        expect(previewSummary("success")).toBe("success");
+        expect(previewSummary("failure")).toBe("failure");
+        expect(previewSummary("error")).toBe("failure");
+        expect(previewSummary("pending")).toBe("pending");
+        expect(previewSummary("queued")).toBe("pending");
+        expect(previewSummary("in_progress")).toBe("pending");
     });
 });
 

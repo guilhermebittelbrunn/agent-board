@@ -102,6 +102,8 @@ function rewriteReviews<Result>(
     return { reviews, results };
 }
 
+const EXPIRE_BATCH_SIZE = 400;
+
 class CardEventRepository extends BaseRepository<CardEventDTO> {
     constructor() {
         super(db, CARD_EVENT_TABLE, cardEventMapper);
@@ -129,6 +131,23 @@ class CardEventRepository extends BaseRepository<CardEventDTO> {
                 )
             )
             .sort(byCreation);
+    }
+
+    /** Equality filters only, so no composite index is needed; a stage holds a handful of updates. */
+    async listStageUpdates(
+        cardId: string,
+        stageKey: string
+    ): Promise<CardEventDTO[]> {
+        const snapshot = await this.db
+            .collection(this.table)
+            .where("cardId", "==", cardId)
+            .where("type", "==", "update")
+            .where("stageKey", "==", stageKey)
+            .where("deletedAt", "==", null)
+            .get();
+        return snapshot.docs.map((docSnap) =>
+            this.toDTO(docSnap.id, docSnap.data() as Record<string, unknown>)
+        );
     }
 
     /** Person actions and answers since `since`, newest first, up to `limit`; needs the composite index on `boardId`, `type` and `createdAt`. */
@@ -353,6 +372,20 @@ class CardEventRepository extends BaseRepository<CardEventDTO> {
         return refusal === null
             ? { ok: true, event: this.toDTO(eventId, document) }
             : { ok: false, code: refusal };
+    }
+
+    /** Marks pictures whose objects were deleted; writing a mark twice leaves the screen as it was. */
+    async markImagesExpired(ids: string[], at: Date): Promise<void> {
+        for (let start = 0; start < ids.length; start += EXPIRE_BATCH_SIZE) {
+            const batch = this.db.batch();
+            for (const id of ids.slice(start, start + EXPIRE_BATCH_SIZE)) {
+                batch.update(this.db.collection(this.table).doc(id), {
+                    "artifact.expiredAt": at,
+                    updatedAt: at,
+                });
+            }
+            await batch.commit();
+        }
     }
 
     /**

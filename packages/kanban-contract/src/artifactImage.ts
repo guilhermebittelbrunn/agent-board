@@ -37,3 +37,10 @@ export const artifactImageFieldsSchema = z.object({
     label: z.string().trim().min(1).max(ARTIFACT_LABEL_MAX).optional(),
 });
 export type ArtifactImageFields = z.infer<typeof artifactImageFieldsSchema>;
+
+const DAY_MS = 86_400_000;
+
+/** Cards that left the flow at or before this instant lose their pictures; `null` when retention is off. */
+export function imageRetentionCutoff(days: number, now: Date): Date | null {
+    return days === 0 ? null : new Date(now.getTime() - days * DAY_MS);
+}

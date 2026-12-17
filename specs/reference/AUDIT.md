@@ -984,6 +984,20 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
 
 ## Entregues
 
+### `pr-preview-link` — 2026-12-14
+
+- **Como:** pipeline em modo board na branch `feat/pr-preview-link`; arquivada com `git mv` em
+  [`docs/features/pr-preview-link/spec.md`](../../docs/features/pr-preview-link/spec.md). PR ainda não aberta.
+- **Corte, 3 de 3, conferido no código e no `/test`:** o webhook trata `deployment_status` pela cabeça de uma PR
+  aberta e guarda um preview por ambiente, com estado e link (`environment_url`, com `target_url` como reserva); o
+  card em Aguardando PR e o detalhe mostram link e estado, e um push troca o link; sem deployment, nada aparece.
+- **Placar do `/test`:** api 2464 (7 testes novos), app 1870, kanban-contract 796, i18n 33; `test:emulator` 205 pela
+  `pnpm stack:run`; `pnpm check` e typecheck sem erro. Os 12 critérios de aceite passam.
+- **🔒 sem medição:** payload real de `deployment_status` de um provedor, `inactive` real com duas PRs no mesmo
+  ambiente, clique abrindo a nova aba, papéis `viewer`, `operator` e `maintainer` na tela, foco por teclado no link do
+  card.
+- **Deriva:** `inactive` não apaga o preview, porque o GitHub o envia quando outra PR publica no mesmo ambiente.
+  Fica de infra: assinar `Deployment status` e dar `Deployments: Read-only` ao GitHub App.
 ### `turn-limit-resume` — 2026-12-16
 
 - **Como:** pipeline em modo board na branch `feat/turn-limit-resume`; arquivada com `git mv` em
@@ -998,6 +1012,23 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
   prazo de 72 h com relógio real.
 - **Deriva:** nenhuma no corte. Achados baixos: contraste do botão desabilitado em tema claro e falta de
   `aria-describedby`.
+### `run-data-retention` — 2026-12-16
+
+- **Como:** pipeline em modo board, dentro de um ciclo, na branch `feat/run-data-retention`; arquivada com `git mv`
+  em [`docs/features/run-data-retention/spec.md`](../../docs/features/run-data-retention/spec.md). PR ainda não
+  aberta.
+- **Corte, 4 de 4, conferido no `/test`:** o cron diário `GET /cron/artifact-retention` apaga os prints de cards
+  em Concluído e Descartados além do prazo, marca `artifact.expiredAt` e tira a capa; galeria e linha do tempo
+  mostram "Print expirado"; `retention.imageDays` no `board.yml` (padrão 90, `0` desliga); card ainda no fluxo
+  não perde nada.
+- **Placar do `/test`:** app 1866, api 2466, kanban-contract 798, i18n 33; `test:emulator` 209 com
+  `artifactRetention.emulator.test.ts` 4/4; `pnpm check` e typecheck sem erro. `pnpm test` na raiz parou em
+  `api#test:emulator` por um emulador de Firestore alheio na porta 8080, sem defeito de código.
+- **🔒 sem medição:** disparo do cron pela Vercel e exclusão em bucket real; miniatura de print vivo e capa na
+  Lista (o CSP do app só libera imagem do Storage na porta 9199); prazo `0` só em teste unitário.
+- **Deriva:** nenhuma no corte. Achado médio aberto: o nome acessível da miniatura expirada é "Ampliar", sem o
+  estado.
+
 ### `melhora-na-visualizacao-dos-cards` — 2026-12-16
 
 - **Como:** pipeline em modo board na branch `feat/melhora-na-visualizacao-dos-cards`; arquivada com `git mv` em
@@ -1055,6 +1086,19 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
   TTL de `pushReplyToken.expiresAt` publicada.
 - **Deriva:** a spec previa nenhuma mudança no SDK; a entrega acrescentou `pushReply.accept`, porque o service worker chama
   um route handler na própria origem.
+
+### `delivery-notes` — 2026-12-16
+
+- **Como:** pipeline em modo board na branch `feat/delivery-notes`; arquivada com `git mv` em
+  [`docs/features/delivery-notes/spec.md`](../../docs/features/delivery-notes/spec.md). PR ainda não aberta.
+- **Corte, 4 de 4, conferido no `/test`:** `deliveries` na resposta das métricas, com título, slug, PR, data do
+  merge e observação (`packages/kanban-contract/src/flowMetrics.ts:196`); seção "Entregas do período" abaixo dos
+  números, em ordem de merge (`FlowDeliveries.tsx`); "Copiar como markdown" com o período no cabeçalho
+  (`deliveryNotes.ts`, `formatDeliveryNotesMarkdown`); card da sincronização do backlog aparece sem link de PR.
+- **Placar do `/test`:** kanban-contract 809, api 2447, app 1872, i18n 33; `pnpm test` na raiz 14/14; typecheck sem erro.
+- **🔒 sem medição:** leitura do clipboard do sistema (o browser nega `readText`; o texto passado a `writeText` foi
+  capturado); aviso de lista cortada com mais de 50 entregas só no unitário; foco por teclado nos links.
+- **Deriva:** a PR sai como link `([#n](url))` em vez de `(#n)`, decisão registrada no plano.
 
 ### `infra-pending-checklist` — 2026-12-11
 

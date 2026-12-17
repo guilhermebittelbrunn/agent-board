@@ -393,6 +393,11 @@ function EventBody({
                             className="size-3.5 shrink-0 text-muted-foreground"
                         />
                         <span className="min-w-0 truncate">{name}</span>
+                        {event.artifact.expiredAt !== null && (
+                            <span className="shrink-0 text-muted-foreground">
+                                {imagesCopy.expired}
+                            </span>
+                        )}
                     </>
                 );
                 const chipClassName =

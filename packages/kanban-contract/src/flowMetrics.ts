@@ -1,5 +1,6 @@
 import type { CardAction, CardEventType } from "./cardEvent";
 import type { StageOutcome } from "./cardState";
+import type { CardPullRequest } from "./pullRequest";
 import {
     type RunEndReason,
     type RunKind,
@@ -80,6 +81,8 @@ const SAME_STAGE_TRIGGERS: ReadonlySet<RunTrigger> = new Set([
 
 const DAY_MS = 86_400_000;
 
+export const MAX_FLOW_DELIVERIES = 50;
+
 function dateKeyFormatter(timeZone: string): Intl.DateTimeFormat {
     return new Intl.DateTimeFormat("en-CA", {
         timeZone,
@@ -134,9 +137,28 @@ export type FlowMetricsPersonEvent = {
     createdAt: string;
 };
 export type FlowMetricsDoneCard = {
+    id: string;
+    slug: string;
+    title: string;
     movedAt: string | null;
     doneBySync: boolean;
     deletedAt: string | null;
+    pullRequest: Pick<
+        CardPullRequest,
+        "number" | "url" | "state" | "closedAt"
+    > | null;
+};
+
+export type FlowMetricsDelivery = {
+    cardId: string;
+    slug: string;
+    title: string;
+    /** When the pull request was merged; when the card reached Done if there is no merged one. */
+    deliveredAt: string;
+    pullRequest: { number: number; url: string; merged: boolean } | null;
+    doneBySync: boolean;
+    /** Filled by the API from the stage that opens the pull request; `null` without one. */
+    observation: string | null;
 };
 export type FlowMetricsCycleStart = { createdAt: string };
 
@@ -174,6 +196,9 @@ export type FlowMetrics = {
     days: number;
     stages: FlowStageMetrics[];
     failures: FlowFailureMetrics[];
+    deliveries: FlowMetricsDelivery[];
+    /** The list kept only the most recent deliveries, or the read of done cards hit its ceiling. */
+    deliveriesTruncated: boolean;
 };
 
 export type ComputeFlowMetricsInput = {
@@ -187,6 +212,7 @@ export type ComputeFlowMetricsInput = {
     doneCards: readonly FlowMetricsDoneCard[];
     cycleStarts: readonly FlowMetricsCycleStart[];
     truncated: boolean;
+    doneCardsTruncated: boolean;
 };
 
 type StageTally = {
@@ -336,6 +362,49 @@ function personMetrics(
     };
 }
 
+function flowDeliveries(
+    doneCards: readonly FlowMetricsDoneCard[],
+    localDay: (at: string | null) => string | null
+) {
+    const all = doneCards.flatMap((card): FlowMetricsDelivery[] => {
+        if (card.deletedAt !== null || card.movedAt === null) {
+            return [];
+        }
+        if (localDay(card.movedAt) === null) {
+            return [];
+        }
+        const { pullRequest } = card;
+        const mergedAt =
+            pullRequest?.state === "merged" ? pullRequest.closedAt : null;
+        return [
+            {
+                cardId: card.id,
+                slug: card.slug,
+                title: card.title,
+                deliveredAt: mergedAt ?? card.movedAt,
+                pullRequest: pullRequest
+                    ? {
+                          number: pullRequest.number,
+                          url: pullRequest.url,
+                          merged: mergedAt !== null,
+                      }
+                    : null,
+                doneBySync: card.doneBySync,
+                observation: null,
+            },
+        ];
+    });
+    all.sort(
+        (a, b) =>
+            a.deliveredAt.localeCompare(b.deliveredAt) ||
+            a.slug.localeCompare(b.slug)
+    );
+    return {
+        deliveries: all.slice(-MAX_FLOW_DELIVERIES),
+        cut: all.length > MAX_FLOW_DELIVERIES,
+    };
+}
+
 export function computeFlowMetrics(
     input: ComputeFlowMetricsInput
 ): FlowMetrics {
@@ -358,6 +427,7 @@ export function computeFlowMetrics(
         input.stageKeys,
         input.pullRequestStageKey
     );
+    const delivered = flowDeliveries(input.doneCards, localDay);
     const people = personMetrics(
         input.personEvents,
         input.cycleStarts,
@@ -385,5 +455,7 @@ export function computeFlowMetrics(
         days: days.length,
         stages: runs.stages,
         failures: runs.failures,
+        deliveries: delivered.deliveries,
+        deliveriesTruncated: delivered.cut || input.doneCardsTruncated,
     };
 }

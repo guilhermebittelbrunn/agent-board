@@ -500,6 +500,16 @@ export const commonBoardsPageTranslations = {
                         success: "checks passando",
                         failure: "checks falhando",
                     },
+                    preview: {
+                        label: "Preview",
+                        more: "+{count}",
+                        open: "Abrir {environment} em nova aba",
+                        state: {
+                            pending: "preview em andamento",
+                            success: "preview pronto",
+                            failure: "preview falhou",
+                        },
+                    },
                 },
                 runActions: {
                     rerun: "Rodar de novo",
@@ -1112,6 +1122,22 @@ export const commonBoardsPageTranslations = {
                 noDuration: "Sem dado",
                 empty: "Nenhuma execução no período.",
             },
+            deliveries: {
+                title: "Entregas do período",
+                copy: "Copiar como markdown",
+                copied: "Lista copiada como markdown.",
+                copyFailed: "Não foi possível copiar a lista.",
+                empty: "Nenhum card concluído neste período.",
+                truncated:
+                    "O período tem mais entregas do que a página lista. Aparecem as {count} mais recentes.",
+                deliveredAt: "Concluído em {when}",
+                pullRequest: "PR #{number}",
+                pullRequestAria: "Abrir a PR #{number} no GitHub",
+                noPullRequest: "Sem PR",
+                doneBySync: "Concluído pela sincronização do backlog",
+                noObservation: "Sem observação de negócio.",
+                markdownHeading: "Entregas de {from} a {to}",
+            },
             failures: {
                 title: "Falhas por motivo",
                 columns: {
@@ -1245,6 +1271,15 @@ export const commonBoardsPageTranslations = {
                         startup_failure: "Falhou ao iniciar",
                         in_progress: "Em andamento",
                         other: "{conclusion}",
+                    },
+                },
+                previews: {
+                    title: "Preview",
+                    open: "Abrir {environment} em nova aba",
+                    state: {
+                        pending: "Em andamento",
+                        success: "Pronto",
+                        failure: "Falhou",
                     },
                 },
                 reviews: {
@@ -1551,6 +1586,7 @@ export const commonBoardsPageTranslations = {
                     untitled: "Print da etapa {stage}",
                     unavailable:
                         "O link do print expirou. Recarregue a página.",
+                    expired: "Print expirado",
                 },
             },
         },

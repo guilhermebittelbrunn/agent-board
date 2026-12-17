@@ -39,12 +39,14 @@ export type CardFileArtifactDTO = {
     summary: string | null;
 };
 
-/** A picture uploaded by the stage; `previewUrl` is a short-lived link, `null` when it could not be signed. */
+/** A picture uploaded by the stage; `previewUrl` is a short-lived link, `null` when it could not be signed or the picture expired. */
 export type CardImageArtifactDTO = {
     kind: "image";
     contentType: ArtifactImageType;
     label: string | null;
     previewUrl: string | null;
+    /** When the board deleted the picture from storage; `null` while it is kept. */
+    expiredAt: string | null;
 };
 
 /** A committed file read at the commit its artifact event recorded. */

@@ -126,3 +126,9 @@ environment:
 # .gitleaksignore na raiz. Sem o Gitleaks no PATH da máquina, a etapa segue e o card é avisado.
 # secretScan:
 #   enabled: true
+
+# Prazo dos prints das etapas. Um card concluído ou descartado há mais que imageDays dias perde os prints
+# que as etapas subiram para o board; o card e a linha do tempo ficam, com "Print expirado" no lugar da
+# imagem. Card ainda no fluxo não perde nada. 0 desliga.
+# retention:
+#   imageDays: 90

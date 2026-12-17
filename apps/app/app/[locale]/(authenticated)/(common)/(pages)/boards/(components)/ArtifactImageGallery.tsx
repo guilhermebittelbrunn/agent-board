@@ -39,8 +39,14 @@ export function ArtifactImageGallery({
     const nameOf = (event: CardImageArtifactEvent) =>
         event.artifact.label ??
         fillMessage(imagesCopy.untitled, { stage: stageOf(event) });
+    const isExpired = (event: CardImageArtifactEvent) =>
+        event.artifact.expiredAt !== null;
+    const unavailableText = (event: CardImageArtifactEvent) =>
+        isExpired(event) ? imagesCopy.expired : imagesCopy.unavailable;
     const urlOf = (event: CardImageArtifactEvent) =>
-        failedIds.has(event.id) ? null : event.artifact.previewUrl;
+        isExpired(event) || failedIds.has(event.id)
+            ? null
+            : event.artifact.previewUrl;
     const markFailed = (id: string) =>
         setFailedIds((current) => new Set(current).add(id));
 
@@ -67,7 +73,7 @@ export function ArtifactImageGallery({
                                 <span className="relative block aspect-video w-full overflow-hidden rounded-md border border-border bg-muted">
                                     {url === null ? (
                                         <span className="flex size-full items-center justify-center p-2 text-center text-muted-foreground text-xs">
-                                            {imagesCopy.unavailable}
+                                            {unavailableText(event)}
                                         </span>
                                     ) : (
                                         <Image
@@ -112,7 +118,7 @@ export function ArtifactImageGallery({
                             </DialogHeader>
                             {openedUrl === null ? (
                                 <p className="text-muted-foreground text-sm">
-                                    {imagesCopy.unavailable}
+                                    {unavailableText(opened)}
                                 </p>
                             ) : (
                                 <Image
