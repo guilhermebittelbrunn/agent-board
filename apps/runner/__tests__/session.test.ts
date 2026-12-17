@@ -9,6 +9,7 @@ import {
     buildAgentArgs,
     buildAgentEnv,
     buildPrompt,
+    CONTINUE_PROMPT,
     deniedTools,
     FOREGROUND_SUBAGENTS_PROMPT,
     mcpConfig,
@@ -30,6 +31,7 @@ import {
 } from "./fixtures.ts";
 
 const UPLOAD_GH_OR_WEB = /upload|gh |Web/;
+const RESUME_ARGS = 4;
 const SKIP_FLAG = "--dangerously-skip-permissions";
 const SETTINGS = "/r/settings.json";
 const HOME = "/home/me/.agent-board-runner";
@@ -68,6 +70,39 @@ describe("agent session", () => {
         expect(buildPrompt(job)).toBe(
             "/analyze search-cards --board agent-board-demo--sample-app__search-cards"
         );
+    });
+
+    it("resumes the session with the continuation prompt and the same turn limit", () => {
+        const resumed = jobFixture({
+            resume: { sessionId: "9f1c2d3e-aaaa", worktreeId: "run1" },
+        });
+        expect(buildPrompt(resumed)).toBe(CONTINUE_PROMPT);
+        const args = buildAgentArgs(
+            resumed,
+            "/r/mcp.json",
+            { mode: "acceptEdits", allow: [] },
+            FILES
+        );
+        expect(args.slice(0, RESUME_ARGS)).toEqual([
+            "-p",
+            CONTINUE_PROMPT,
+            "--resume",
+            "9f1c2d3e-aaaa",
+        ]);
+        expect(args).toEqual(expect.arrayContaining(["--max-turns", "200"]));
+    });
+
+    it("leaves the arguments alone without a resume", () => {
+        for (const resume of [undefined, null]) {
+            const args = buildAgentArgs(
+                jobFixture({ resume }),
+                "/r/mcp.json",
+                { mode: "acceptEdits", allow: [] },
+                FILES
+            );
+            expect(args).not.toContain("--resume");
+            expect(args[1]).toBe(buildPrompt(job));
+        }
     });
 
     it("adds the cycle to the prompt only for a run inside one", () => {

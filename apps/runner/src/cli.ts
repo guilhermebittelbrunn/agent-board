@@ -29,7 +29,7 @@ import {
     describeHealth,
 } from "./health.ts";
 import { createInterruptHandler } from "./interrupt.ts";
-import { sweepLeftoverRuns } from "./leftovers.ts";
+import { sweepKeptWorktrees, sweepLeftoverRuns } from "./leftovers.ts";
 import { acquireRunnerLock, runnerHolder } from "./lock.ts";
 import {
     BYTES_PER_GIB,
@@ -42,7 +42,7 @@ import {
     pollForWork,
 } from "./poll.ts";
 import type { AgentCommand } from "./run-job.ts";
-import { reportLeftovers } from "./run-job.ts";
+import { removeWorktree, reportLeftovers } from "./run-job.ts";
 import {
     type ExecResult,
     installService,
@@ -464,6 +464,11 @@ async function start(options: StartOptions): Promise<number> {
         runner,
         log,
     });
+    await sweepKeptWorktrees(
+        runnerPaths(options.home),
+        Date.now(),
+        removeWorktree
+    );
     const controller = new AbortController();
     const onInterrupt = createInterruptHandler({
         onFirst: () => {
