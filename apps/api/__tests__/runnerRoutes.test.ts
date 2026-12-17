@@ -598,7 +598,31 @@ describe("POST /runner/runs/[runId]/finish", () => {
         expect(finishRunMock.mock.calls[0][2]).toEqual({
             turns: 84,
             sandboxed: null,
+            sessionId: null,
+            worktreeKept: false,
             session,
+        });
+    });
+
+    it("passes the session id and whether the worktree was kept", async () => {
+        finishRunMock.mockResolvedValue({
+            ok: true,
+            run: runFixture({ runnerId: "runnerA" }),
+            recorded: true,
+        });
+        await FINISH(
+            request({
+                ...finish,
+                exit: "turn_limit",
+                sessionId: "sess-1",
+                worktreeKept: true,
+            }),
+            runParams()
+        );
+
+        expect(finishRunMock.mock.calls.at(-1)?.[2]).toMatchObject({
+            sessionId: "sess-1",
+            worktreeKept: true,
         });
     });
 

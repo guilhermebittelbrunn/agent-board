@@ -984,6 +984,20 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
 
 ## Entregues
 
+### `turn-limit-resume` — 2026-12-16
+
+- **Como:** pipeline em modo board na branch `feat/turn-limit-resume`; arquivada com `git mv` em
+  [`docs/features/turn-limit-resume/spec.md`](../../docs/features/turn-limit-resume/spec.md). PR ainda não aberta.
+- **Corte, 5 de 5, conferido no código e no `/test`:** a execução guarda `sessionId` e `worktreeId` e o runner
+  mantém o worktree em `turn_limit`; "Continuar" aparece ao lado de "Refazer" para quem dispara a etapa; a rota
+  `continue` cria a execução presa ao runner com `--resume`; uma continuação por etapa, janela de 72 h, aplicadas
+  no servidor; runner ou worktree ausente desabilita o botão com o motivo.
+- **Placar do `/test`:** api 2475, runner 434, app 1873, kanban-contract 800, i18n 33; `test:emulator` 208 (via
+  `stack:run`); typecheck e `pnpm check` sem erro. Quatro lacunas de teste fechadas.
+- **🔒 sem medição:** `--resume` real do Claude, `--max-turns` na retomada, sandbox ligado, dois runners reais,
+  prazo de 72 h com relógio real.
+- **Deriva:** nenhuma no corte. Achados baixos: contraste do botão desabilitado em tema claro e falta de
+  `aria-describedby`.
 ### `melhora-na-visualizacao-dos-cards` — 2026-12-16
 
 - **Como:** pipeline em modo board na branch `feat/melhora-na-visualizacao-dos-cards`; arquivada com `git mv` em

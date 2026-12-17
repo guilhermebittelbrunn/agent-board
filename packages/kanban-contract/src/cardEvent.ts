@@ -24,6 +24,7 @@ export const CARD_ACTIONS = [
     "move",
     "trigger",
     "rerun",
+    "continue_stage",
     "approve_stage",
     "stop",
     "approve_spec",
@@ -42,6 +43,8 @@ export function cardActionFromTrigger(trigger: RunTrigger): CardAction | null {
             return "rerun";
         case "approve":
             return "approve_stage";
+        case "continue":
+            return "continue_stage";
         default:
             return null;
     }

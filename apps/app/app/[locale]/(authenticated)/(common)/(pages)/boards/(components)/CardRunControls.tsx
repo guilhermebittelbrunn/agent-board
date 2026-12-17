@@ -4,6 +4,8 @@ import { Badge } from "@repo/design-system/components/ui/badge";
 import { Button } from "@repo/design-system/components/ui/button";
 import { cn } from "@repo/design-system/lib/utils";
 import {
+    type CardContinueRefusal,
+    cardContinueRefusal,
     cardRunActions,
     effectiveLimits,
     pullRequestRequiresChecks,
@@ -13,7 +15,12 @@ import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import { CardTurnBadge } from "./CardTurnBadge";
 import { cardRunReason } from "./cardRunReason";
 
-export type CardRunCommand = "rerun" | "approve" | "stop" | "run_now";
+export type CardRunCommand =
+    | "rerun"
+    | "approve"
+    | "stop"
+    | "run_now"
+    | "continue";
 
 type CardRunControlsProps = {
     card: CardDTO;
@@ -37,9 +44,19 @@ type RunActionsCopy = BoardsDictionary["board"]["card"]["runActions"];
 function runButtons(
     actions: ReturnType<typeof cardRunActions>,
     actionsCopy: RunActionsCopy,
-    waitsForUsageLimit: boolean
+    waitsForUsageLimit: boolean,
+    continueRefusal: CardContinueRefusal | null
 ) {
     return [
+        actions.rerun && continueRefusal !== "not_continuable"
+            ? {
+                  command: "continue" as const,
+                  label: actionsCopy.continue,
+                  aria: actionsCopy.continueAria,
+                  variant: "default" as const,
+                  disabled: continueRefusal !== null,
+              }
+            : null,
         actions.approve
             ? {
                   command: "approve" as const,
@@ -100,7 +117,12 @@ export function CardRunControls({
     const waitsForUsageLimit =
         card.activeRun?.waitsForUsageLimit === true &&
         card.activeRun.notBefore !== null;
-    const buttons = runButtons(actions, actionsCopy, waitsForUsageLimit);
+    const buttons = runButtons(
+        actions,
+        actionsCopy,
+        waitsForUsageLimit,
+        cardContinueRefusal(card, new Date())
+    );
 
     const badges = (
         <>
@@ -146,6 +168,7 @@ export function CardRunControls({
                         aria-label={fillMessage(button.aria, {
                             title: card.title,
                         })}
+                        disabled={"disabled" in button && button.disabled}
                         key={button.command}
                         onClick={() => onCommand(card, button.command)}
                         size="sm"

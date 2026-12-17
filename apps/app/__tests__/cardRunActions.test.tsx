@@ -16,6 +16,9 @@ const boardsDictionary =
 
 const TWO_HOURS_MS = 7_200_000;
 const ONE_MINUTE_MS = 60_000;
+const SEVENTY_TWO_HOURS_MS = 259_200_000;
+const CONTINUE_ARIA = /Continuar de onde parou/;
+const RERUN_ARIA = /Rodar de novo/;
 
 const lastRun = (overrides: Partial<CardLastRun> = {}): CardLastRun => ({
     id: "r1",
@@ -336,5 +339,90 @@ describe("cardRunReason", () => {
         expect(
             reasonOf(runCard("a", { state: "failed", lastRun: lastRun() }))
         ).toBeNull();
+    });
+});
+
+describe("Continuar", () => {
+    const KEPT_AT_MS = Date.now() - ONE_MINUTE_MS;
+    const WINDOW_MS = SEVENTY_TWO_HOURS_MS;
+    const turnLimitCard = (
+        continuation: CardLastRun["continuation"],
+        id = "turns"
+    ) =>
+        runCard(id, {
+            state: "failed",
+            lastRun: lastRun({ endReason: "turn_limit", continuation }),
+        });
+    const kept = (overrides = {}) => ({
+        runnerName: "mac-mini",
+        ownerLogin: "ana",
+        keptAt: new Date(KEPT_AT_MS).toISOString(),
+        continuations: 0,
+        ...overrides,
+    });
+
+    it("sits before Rodar de novo and sends the continue command", () => {
+        const card = turnLimitCard(kept());
+        const { onCommand } = draw(card);
+
+        expect(buttonNames()).toEqual(["Continuar", "Rodar de novo"]);
+        fireEvent.click(
+            screen.getByRole("button", {
+                name: "Continuar de onde parou: Título turns",
+            })
+        );
+        expect(onCommand).toHaveBeenCalledWith(card, "continue");
+    });
+
+    it("stays hidden without a kept session and for a reader", () => {
+        draw(turnLimitCard(null));
+        expect(buttonNames()).toEqual(["Rodar de novo"]);
+
+        cleanup();
+        draw(turnLimitCard(kept()), { canTrigger: false });
+        expect(buttonNames()).toEqual([]);
+    });
+
+    it("is disabled after one continuation and after the window, leaving Rodar de novo on", () => {
+        for (const continuation of [
+            kept({ continuations: 1 }),
+            kept({ keptAt: new Date(Date.now() - WINDOW_MS).toISOString() }),
+        ]) {
+            cleanup();
+            draw(turnLimitCard(continuation));
+            const button = screen.getByRole("button", {
+                name: CONTINUE_ARIA,
+            }) as HTMLButtonElement;
+            expect(button.disabled).toBe(true);
+            expect(
+                (
+                    screen.getByRole("button", {
+                        name: RERUN_ARIA,
+                    }) as HTMLButtonElement
+                ).disabled
+            ).toBe(false);
+        }
+    });
+
+    it("explains each case on the reason line", () => {
+        const reasonOf = (card: ReturnType<typeof runCard>) =>
+            cardRunReason(card, RUN_CONFIG, boardsDictionary) ?? "";
+
+        expect(reasonOf(turnLimitCard(kept()))).toContain(
+            "Continuar retoma a sessão no runner mac-mini, de ana."
+        );
+        expect(reasonOf(turnLimitCard(kept({ continuations: 1 })))).toContain(
+            "Esta etapa já continuou uma vez."
+        );
+        expect(
+            reasonOf(
+                turnLimitCard(
+                    kept({
+                        keptAt: new Date(Date.now() - WINDOW_MS).toISOString(),
+                    })
+                )
+            )
+        ).toContain("depois de 72 h");
+        expect(reasonOf(turnLimitCard(null))).not.toContain("Continuar");
     });
 });

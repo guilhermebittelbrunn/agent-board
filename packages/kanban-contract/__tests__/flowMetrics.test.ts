@@ -78,6 +78,7 @@ describe("personEventGroup", () => {
             move: "intervention",
             trigger: "intervention",
             rerun: "intervention",
+            continue_stage: "intervention",
             stop: "intervention",
             approve_stage: "approval",
             approve_spec: "approval",
@@ -128,6 +129,21 @@ describe("period and days", () => {
 });
 
 describe("computeFlowMetrics", () => {
+    it("counts a continuation as an intervention", () => {
+        const result = compute({
+            timeZone: SAO_PAULO,
+            personEvents: [
+                {
+                    type: "action",
+                    action: "continue_stage",
+                    createdAt: "2026-12-05T15:00:00.000Z",
+                },
+            ],
+        });
+        expect(result.interventions.byKind.continue_stage).toBe(1);
+        expect(result.interventions.total).toBe(1);
+    });
+
     it("counts an intervention at 02:30Z on the previous local day", () => {
         const result = compute({
             timeZone: SAO_PAULO,

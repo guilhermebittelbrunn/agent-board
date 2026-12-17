@@ -462,6 +462,7 @@ export const commonBoardsPageTranslations = {
                 queued: "{title} entrou na fila de {column}.",
                 stopped: "{title}: execução parada.",
                 startedNow: "{title} vai rodar agora.",
+                continued: "{title} vai continuar de onde parou.",
                 runReason: {
                     timeout: "O agente não respondeu em {minutes} min.",
                     turnLimit: "A sessão passou do limite de {turns} turnos.",
@@ -484,6 +485,12 @@ export const commonBoardsPageTranslations = {
                     sandboxUnavailable:
                         "Esta máquina não roda o sandbox que o board pede. Veja o motivo na linha do tempo e rode de novo.",
                     awaitingApproval: "Plano pronto · aguarda sua aprovação",
+                    continueOn:
+                        "Continuar retoma a sessão no runner {runner}, de {login}.",
+                    continueLimit:
+                        "Esta etapa já continuou uma vez. Rode de novo para começar do zero.",
+                    continueExpired:
+                        "O runner descarta a sessão guardada depois de {hours} h. Rode de novo para começar do zero.",
                 },
                 pullRequest: {
                     open: "PR #{number}",
@@ -503,6 +510,8 @@ export const commonBoardsPageTranslations = {
                     approveAria: "Aprovar e seguir: {title}",
                     runNow: "Rodar agora",
                     runNowAria: "Rodar agora: {title}",
+                    continue: "Continuar",
+                    continueAria: "Continuar de onde parou: {title}",
                     cancelWait: "Cancelar espera",
                     cancelWaitAria: "Cancelar espera: {title}",
                 },
@@ -1085,6 +1094,7 @@ export const commonBoardsPageTranslations = {
                     move: "Movimentos manuais",
                     trigger: "Etapas disparadas à mão",
                     rerun: "Rodar de novo",
+                    continue_stage: "Continuar",
                     stop: "Paradas",
                     cycle_start: "Ciclos iniciados à mão",
                 },
@@ -1498,6 +1508,7 @@ export const commonBoardsPageTranslations = {
                     move: "{login} moveu para {lane}",
                     trigger: "{login} disparou a etapa",
                     rerun: "{login} rodou a etapa de novo",
+                    continue_stage: "{login} continuou a etapa",
                     approve_stage: "{login} aprovou a etapa",
                     stop: "{login} parou a etapa",
                     approve_spec: "{login} aprovou a tarefa",

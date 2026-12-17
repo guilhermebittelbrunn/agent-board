@@ -35,6 +35,9 @@ const BOOTOUT_OR_DISABLE =
     /launchctl bootout gui\/\d+\/agent-board-runner\.f9e8d7|systemctl --user disable --now agent-board-runner-f9e8d7\.service/;
 const CHECKOUT_REFUSAL =
     /cópia instalada do runner, não do checkout|service só existe no macOS e no Linux/;
+const MS_PER_HOUR = 3_600_000;
+const PAST_WINDOW_HOURS = 100;
+const INSIDE_WINDOW_HOURS = 1;
 const SOURCE = path.resolve(import.meta.dirname, "../src");
 
 describe("parseArgs and --permission-mode", () => {
@@ -453,6 +456,37 @@ describe("start against a board that refuses the runner's token", () => {
         expect(await readdir(path.join(home, "runners"))).toEqual([
             "runnerB.json",
         ]);
+    });
+
+    it("removes kept worktrees past their window when it starts", async () => {
+        refusal = "RUNNER_TOKEN_INVALID";
+        const keptDir = path.join(home, "kept");
+        const stale = path.join(home, "worktrees", "stale");
+        const fresh = path.join(home, "worktrees", "fresh");
+        await mkdir(keptDir, { recursive: true });
+        await mkdir(stale, { recursive: true });
+        await mkdir(fresh, { recursive: true });
+        const mark = (hoursAgo: number) =>
+            JSON.stringify({
+                repoDir: path.join(home, "no-repo"),
+                keptAt: new Date(
+                    Date.now() - hoursAgo * MS_PER_HOUR
+                ).toISOString(),
+            });
+        await writeFile(
+            path.join(keptDir, "stale.json"),
+            mark(PAST_WINDOW_HOURS)
+        );
+        await writeFile(
+            path.join(keptDir, "fresh.json"),
+            mark(INSIDE_WINDOW_HOURS)
+        );
+
+        await start();
+
+        expect(await readdir(keptDir)).toEqual(["fresh.json"]);
+        expect(existsSync(stale)).toBe(false);
+        expect(existsSync(fresh)).toBe(true);
     });
 
     it("keeps the credential when the token is only unknown to this API", async () => {

@@ -234,6 +234,8 @@ export const runnerFinishSchema = z.object({
     sessionId: z.string().regex(SESSION_ID).optional(),
     /** Absent when the session never opened, or the runner predates the sandbox. */
     sandboxed: z.boolean().optional(),
+    /** The runner kept the worktree after a turn limit so the stage can continue. */
+    worktreeKept: z.boolean().optional(),
     session: runnerSessionBatchSchema.optional().catch(undefined),
 });
 export type RunnerFinishInput = z.infer<typeof runnerFinishSchema>;
@@ -268,6 +270,8 @@ export type RunnerJob = {
     sandbox: { enabled: boolean; allowedDomains: string[] };
     /** The board's `secretScan`: the runner scans commits and pushes for secrets with Gitleaks. */
     secretScan: { enabled: boolean };
+    /** Set on a continuation: resume this session in `worktrees/<worktreeId>`. Absent from an older API. */
+    resume?: { sessionId: string; worktreeId: string } | null;
 };
 
 export type RunnerRegisterResult = {
