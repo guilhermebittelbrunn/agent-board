@@ -1,7 +1,14 @@
 import { parse, stringify } from "yaml";
+import { type BoardConfig, parseBoardConfig } from "./boardConfig";
 import {
+    type BoardConfigIssue,
+    toBoardConfigIssues,
+} from "./boardConfigIssues";
+import {
+    applySetupOptions,
     type PresetManifest,
     presetManifestSchema,
+    type RepoSetupOptions,
     type SkillsLock,
     skillsLockSchema,
 } from "./repoSetup";
@@ -36,4 +43,35 @@ export function parseSkillsLock(
     } catch {
         return { ok: false };
     }
+}
+
+export type SetupBoardYamlResult =
+    | { ok: true; text: string; config: BoardConfig }
+    | { ok: false; issues: BoardConfigIssue[] };
+
+/** The same call runs in the form preview and on the server, so both agree on what is valid. */
+export function buildSetupBoardYaml(
+    templateText: string,
+    options: RepoSetupOptions,
+    presetRef: string
+): SetupBoardYamlResult {
+    let template: unknown;
+    try {
+        template = parse(templateText);
+    } catch {
+        return {
+            ok: false,
+            issues: [{ path: "", rule: "yaml_syntax", params: {} }],
+        };
+    }
+    const draft = applySetupOptions(template, options);
+    const parsed = parseBoardConfig(draft);
+    if (!parsed.success) {
+        return { ok: false, issues: toBoardConfigIssues(parsed.error, draft) };
+    }
+    return {
+        ok: true,
+        text: renderSetupBoardYaml(draft, presetRef),
+        config: parsed.data,
+    };
 }
