@@ -1,7 +1,9 @@
 import { Badge } from "@repo/design-system/components/ui/badge";
-import type { BoardViewDTO } from "@repo/sdk/src/types";
+import { findPullRequestStage } from "@repo/kanban-contract";
+import type { BoardViewDTO, BoardWaitingDTO } from "@repo/sdk/src/types";
 import { LockIcon } from "lucide-react";
 import Link from "next/link";
+import { BoardWaitingCounts } from "./BoardWaitingCounts";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import { shortSha } from "./shortSha";
 
@@ -9,9 +11,17 @@ type BoardCardProps = {
     board: BoardViewDTO;
     href: string;
     boardsDictionary: BoardsDictionary;
+    waiting?: BoardWaitingDTO;
+    waitingLoading?: boolean;
 };
 
-export function BoardCard({ board, href, boardsDictionary }: BoardCardProps) {
+export function BoardCard({
+    board,
+    href,
+    boardsDictionary,
+    waiting,
+    waitingLoading = false,
+}: BoardCardProps) {
     const listCopy = boardsDictionary.list;
 
     return (
@@ -40,6 +50,14 @@ export function BoardCard({ board, href, boardsDictionary }: BoardCardProps) {
                     {boardsDictionary.roles[board.access.role]}
                 </Badge>
             </div>
+            <BoardWaitingCounts
+                boardsDictionary={boardsDictionary}
+                loading={waitingLoading}
+                pullRequestColumn={
+                    findPullRequestStage(board.config)?.column ?? null
+                }
+                waiting={waiting}
+            />
             <p className="mt-auto flex flex-wrap items-center gap-x-1.5 border-t pt-3 text-muted-foreground text-xs tabular-nums">
                 <span>
                     {fillMessage(listCopy.stagesCount, {

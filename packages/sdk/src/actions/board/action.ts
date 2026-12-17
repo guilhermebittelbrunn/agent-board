@@ -4,6 +4,7 @@ import type {
     BoardImportPreviewDTO,
     BoardReloadResultDTO,
     BoardViewDTO,
+    BoardWaitingDTO,
     CreateBoardRequest,
     ImportableRepositoryDTO,
     PauseBoardDispatchesRequest,
@@ -24,6 +25,17 @@ export default class BoardActions {
             url: "/boards",
             method: "GET",
         });
+
+        return data.data;
+    }
+
+    async listWaiting(): Promise<BoardWaitingDTO[]> {
+        const { data } = await this.client.request<Response<BoardWaitingDTO[]>>(
+            {
+                url: "/boards/waiting",
+                method: "GET",
+            }
+        );
 
         return data.data;
     }
