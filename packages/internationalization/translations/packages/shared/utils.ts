@@ -236,6 +236,14 @@ export const sharedUtilsTranslations = {
             PUSH_SUBSCRIPTION_LIMIT_REACHED:
                 "Você já tem 10 dispositivos. Remova um para ativar outro.",
             PUSH_SUBSCRIPTION_NOT_FOUND: "Dispositivo não encontrado.",
+            PUSH_REPLY_TOKEN_INVALID:
+                "Este link de resposta não vale. Abra o card para responder.",
+            PUSH_REPLY_TOKEN_EXPIRED:
+                "Esta notificação venceu. Abra o card para responder.",
+            PUSH_REPLY_TOKEN_USED:
+                "Esta notificação já foi usada para responder.",
+            PUSH_REPLY_UNAVAILABLE:
+                "Não deu para falar com o board agora. Abra o card para responder.",
             RUNNER_RUN_MISMATCH: "Esta execução não pertence a este runner.",
             AGENT_TOKEN_INVALID: "Token de execução inválido.",
             AGENT_TOKEN_EXPIRED: "O token desta execução expirou.",
