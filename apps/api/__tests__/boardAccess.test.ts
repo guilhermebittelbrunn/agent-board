@@ -95,6 +95,7 @@ let lookups: number;
 
 const client: GithubClient = {
     listInstallationRepositories: () => Promise.resolve([]),
+    getTree: () => Promise.resolve(null),
     getRepositoryInstallation: () => Promise.resolve(null),
     getRepository: () => Promise.resolve(null),
     getPublicRepositoryIds: () => Promise.resolve(null),

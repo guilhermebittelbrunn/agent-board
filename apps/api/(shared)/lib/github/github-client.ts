@@ -117,7 +117,20 @@ export type GithubRepositoryDetails = {
     private: boolean;
 };
 
+export type GithubTreeEntry = {
+    path: string;
+    type: "blob" | "tree";
+    mode: string;
+};
+
+export type GithubTree = { entries: GithubTreeEntry[]; truncated: boolean };
+
 export type GithubClient = {
+    /** `null` when the branch does not exist. */
+    getTree(
+        repo: GithubRepositoryRef,
+        branch: string
+    ): Promise<GithubTree | null>;
     listInstallationRepositories(): Promise<GithubRepository[]>;
     /** Authenticated as the App itself: `null` when the App is not installed or the repository does not exist. */
     getRepositoryInstallation(

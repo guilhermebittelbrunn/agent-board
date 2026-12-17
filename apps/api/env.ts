@@ -33,6 +33,9 @@ export const env = createEnv({
             .string()
             .regex(/^[a-z0-9-]+$/)
             .optional(),
+        // Tag of the agent-board preset (ai-tooling) used to prepare a repository, e.g. generic/v1.0.0.
+        // Without it the wizard keeps asking for a ready `.kanban/board.yml`.
+        BOARD_PRESET_REF: z.string().min(1).optional(),
         CREDENTIALS_ENCRYPTION_KEY: z.string().optional(),
         // Public origin of this API as a cloud session reaches it. Without it the cloud
         // executor stays off and stages run as before.
@@ -65,6 +68,7 @@ export const env = createEnv({
         GITHUB_APP_PRIVATE_KEY: process.env.GITHUB_APP_PRIVATE_KEY || undefined,
         GITHUB_WEBHOOK_SECRET: process.env.GITHUB_WEBHOOK_SECRET || undefined,
         GITHUB_APP_SLUG: process.env.GITHUB_APP_SLUG || undefined,
+        BOARD_PRESET_REF: process.env.BOARD_PRESET_REF || undefined,
         CREDENTIALS_ENCRYPTION_KEY:
             process.env.CREDENTIALS_ENCRYPTION_KEY || undefined,
         API_PUBLIC_URL: process.env.API_PUBLIC_URL || undefined,

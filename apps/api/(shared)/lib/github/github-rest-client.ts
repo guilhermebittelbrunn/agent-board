@@ -55,6 +55,17 @@ const repositoryDetailsSchema = z.object({
     private: z.boolean(),
 });
 
+const treeSchema = z.object({
+    tree: z.array(
+        z.object({
+            path: z.string(),
+            type: z.string(),
+            mode: z.string(),
+        })
+    ),
+    truncated: z.boolean(),
+});
+
 const accessTokenSchema = z.object({
     token: z.string().min(1),
     expires_at: z.string(),
@@ -452,6 +463,37 @@ export function createGithubRestClient(
                 }
             }
             return repositories;
+        },
+
+        async getTree(repo, branch) {
+            const response = await send(
+                `${GITHUB_API_ORIGIN}${repositoryPath(repo)}/git/trees/${encodeURIComponent(branch)}?recursive=1`,
+                await installationAuth(repo.installationId)
+            );
+            if (
+                response.status === HTTP_STATUS.NOT_FOUND ||
+                response.status === HTTP_STATUS.CONFLICT
+            ) {
+                return null;
+            }
+            if (!response.ok) {
+                throw classify(response);
+            }
+            const body = await readJson(response, treeSchema);
+            return {
+                entries: body.tree.flatMap((entry) =>
+                    entry.type === "blob" || entry.type === "tree"
+                        ? [
+                              {
+                                  path: entry.path,
+                                  type: entry.type,
+                                  mode: entry.mode,
+                              },
+                          ]
+                        : []
+                ),
+                truncated: body.truncated,
+            };
         },
 
         async getRepositoryInstallation(owner, name) {

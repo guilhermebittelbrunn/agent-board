@@ -404,6 +404,23 @@ export function createGithubFakeClient(
             );
         },
 
+        getTree(repo, branch) {
+            return settle(() => {
+                const sample = findSample(repo);
+                if (branch !== sample.defaultBranch) {
+                    return null;
+                }
+                return {
+                    entries: Object.keys(sample.files).map((path) => ({
+                        path,
+                        type: "blob" as const,
+                        mode: "100644",
+                    })),
+                    truncated: false,
+                };
+            });
+        },
+
         getRepositoryInstallation(owner, name) {
             return settle(() =>
                 owner.toLowerCase() === SAMPLE_OWNER &&
