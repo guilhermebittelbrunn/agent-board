@@ -1,4 +1,9 @@
-import type { GithubRepoRole } from "@repo/kanban-contract";
+import type {
+    GithubRepoRole,
+    PresetManifest,
+    RepoDetectionFacts,
+    SkillsLock,
+} from "@repo/kanban-contract";
 import type { BoardRepositoryDTO, RepositoryBoardLink } from "./board";
 
 export type RepositoryVerificationDTO = {
@@ -13,4 +18,18 @@ export type RepositoryVerificationDTO = {
         /** Creating a board takes admin on the repository; maintain only prepares it. */
         canCreateBoard: boolean;
     };
+};
+
+export type RepoSetupDetectionDTO = {
+    repository: BoardRepositoryDTO;
+    /** `ready`: the repository already has a `.kanban/board.yml`. */
+    status: "ready" | "needs_setup";
+    presetRef: string;
+    manifest: PresetManifest;
+    lock: SkillsLock;
+    /** The preset's `.kanban/board.yml`, the model the form fills in. */
+    boardTemplate: string;
+    facts: RepoDetectionFacts;
+    suggestedInstall: string | null;
+    stackMatchesAgentBoard: boolean;
 };
