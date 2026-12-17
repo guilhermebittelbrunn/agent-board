@@ -89,13 +89,14 @@ function secretScanNote(secretScan: SecretScanState): string {
 }
 
 export function startNote(
-    job: Pick<RunnerJob, "command" | "slug" | "branch">,
+    job: Pick<RunnerJob, "command" | "slug" | "branch" | "resume">,
     runner: RunnerIdentity,
     sandboxed = false,
     secretScan: SecretScanState = { state: "on" }
 ): string {
     const where = sandboxed ? " com sandbox" : "";
-    return `Runner ${runnerLabel(runner)} começou \`${job.command} ${job.slug}\` na branch \`${job.branch}\`${where}.${secretScanNote(secretScan)}`;
+    const verb = job.resume ? "continuou a sessão de" : "começou";
+    return `Runner ${runnerLabel(runner)} ${verb} \`${job.command} ${job.slug}\` na branch \`${job.branch}\`${where}.${secretScanNote(secretScan)}`;
 }
 
 /** The card is read by every board member: paths go there without this machine's user folder. */

@@ -332,6 +332,19 @@ export const useBoardCardCrud = (boardId: string) => {
         },
     });
 
+    const continueMutation = useMutation({
+        mutationFn: (card: CardDTO) =>
+            apiClient.boardCard.continueStage(boardId, card.slug),
+        onSuccess: async (card) => {
+            storeCard(card);
+            await refreshEvents(card);
+        },
+        onError: async (error) => {
+            showError(error);
+            await queryClient.invalidateQueries({ queryKey: cardsKey });
+        },
+    });
+
     // Opening the pull request writes on the timeline, so the card and its events are read again.
     const openPullRequestMutation = useMutation({
         mutationFn: (card: CardDTO) =>
@@ -430,6 +443,7 @@ export const useBoardCardCrud = (boardId: string) => {
         discardManyMutation,
         reopenMutation,
         runNowMutation,
+        continueMutation,
         markInfraPendingMutation,
     };
 };

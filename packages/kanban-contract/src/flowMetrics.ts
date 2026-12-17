@@ -25,6 +25,7 @@ export const INTERVENTION_KINDS = [
     "move",
     "trigger",
     "rerun",
+    "continue_stage",
     "stop",
     "cycle_start",
 ] as const;
@@ -38,6 +39,7 @@ const CARD_ACTION_GROUP: Record<
     move: "intervention",
     trigger: "intervention",
     rerun: "intervention",
+    continue_stage: "intervention",
     stop: "intervention",
     approve_stage: "approval",
     approve_spec: "approval",
@@ -72,6 +74,7 @@ const SAME_STAGE_TRIGGERS: ReadonlySet<RunTrigger> = new Set([
     "retry",
     "usage_limit",
     "rerun",
+    "continue",
     "answer",
 ]);
 
@@ -295,6 +298,7 @@ function personMetrics(
         move: 0,
         trigger: 0,
         rerun: 0,
+        continue_stage: 0,
         stop: 0,
         cycle_start: 0,
     };

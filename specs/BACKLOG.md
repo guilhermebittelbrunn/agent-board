@@ -100,7 +100,7 @@ saíram nesta rodada (3, 22, 24 e 25) estão em "Tarefas diretas entregues" no `
 
 ## Entregues
 
-68 specs arquivadas em `docs/features/<slug>/spec.md`. O board lê esta tabela para saber que uma dependência
+69 specs arquivadas em `docs/features/<slug>/spec.md`. O board lê esta tabela para saber que uma dependência
 foi entregue, então toda spec arquivada precisa de uma linha com link. Detalhes da conferência no
 [`AUDIT.md`](reference/AUDIT.md).
 
@@ -114,6 +114,7 @@ foi entregue, então toda spec arquivada precisa de uma linha com link. Detalhes
 | `dispatch-model-override` | 2026-12-11 | [`docs/features/dispatch-model-override/spec.md`](../docs/features/dispatch-model-override/spec.md) (branch `feat/dispatch-model-override`) |
 | `boards-waiting-overview` | 2026-12-14 | [`docs/features/boards-waiting-overview/spec.md`](../docs/features/boards-waiting-overview/spec.md) (branch `feat/boards-waiting-overview`; PR ainda não aberta) |
 | `stage-result-badge` | 2026-12-11 | [`docs/features/stage-result-badge/spec.md`](../docs/features/stage-result-badge/spec.md) (branch `feat/stage-result-badge`) |
+| `turn-limit-resume` | 2026-12-16 | [`docs/features/turn-limit-resume/spec.md`](../docs/features/turn-limit-resume/spec.md) (branch `feat/turn-limit-resume`; PR ainda não aberta) |
 | `cycle-schedule` | 2026-12-10 | [`docs/features/cycle-schedule/spec.md`](../docs/features/cycle-schedule/spec.md) (PR #78) |
 | `board-dispatch-pause` | 2026-12-09 | [`docs/features/board-dispatch-pause/spec.md`](../docs/features/board-dispatch-pause/spec.md) (PR #45; arquivada na auditoria) |
 | `melhorar-os-elementos-visuais-no` | 2026-12-09 | [`docs/features/melhorar-os-elementos-visuais-no/spec.md`](../docs/features/melhorar-os-elementos-visuais-no/spec.md) (PR #39; arquivada na auditoria) |
@@ -178,5 +179,5 @@ foi entregue, então toda spec arquivada precisa de uma linha com link. Detalhes
 
 ## Contadores
 
-`approved` 0 · `proposed` 0 · `in-progress` 0 · `deferred` 0 · `rejected` 1 · `superseded` 2 · entregues 68 (60 da auditoria de 2026-12-09 + ask-reply-from-notification + base-ci-after-merge + cycle-schedule + stage-result-badge + card-branch-changes + dispatch-model-override + infra-pending-checklist + melhora-na-visualizacao-dos-cards), contados no
+`approved` 0 · `proposed` 0 · `in-progress` 0 · `deferred` 0 · `rejected` 1 · `superseded` 2 · entregues 69 (turn-limit-resume + 60 da auditoria de 2026-12-09 + ask-reply-from-notification + base-ci-after-merge + cycle-schedule + stage-result-badge + card-branch-changes + dispatch-model-override + infra-pending-checklist + melhora-na-visualizacao-dos-cards), contados no
 disco em 2026-12-10. Última auditoria: 2026-12-09 ([`AUDIT.md`](reference/AUDIT.md)).

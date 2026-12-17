@@ -93,6 +93,15 @@ describe("runner finish and heartbeat", () => {
         ).toBe(false);
     });
 
+    it("accepts worktreeKept and a body without it", () => {
+        const base = { turns: 3, durationMs: 10, exit: "turn_limit" } as const;
+        expect(
+            runnerFinishSchema.parse({ ...base, worktreeKept: true })
+                .worktreeKept
+        ).toBe(true);
+        expect(runnerFinishSchema.parse(base).worktreeKept).toBeUndefined();
+    });
+
     it("accepts a finished run", () => {
         expect(
             runnerFinishSchema.parse({

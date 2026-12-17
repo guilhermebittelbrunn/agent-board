@@ -60,6 +60,7 @@ const EXPECTED: Record<CardAction, string> = {
     move: "joao-pm moveu para Tarefas",
     trigger: "joao-pm disparou a etapa",
     rerun: "joao-pm rodou a etapa de novo",
+    continue_stage: "joao-pm continuou a etapa",
     approve_stage: "joao-pm aprovou a etapa",
     stop: "joao-pm parou a etapa",
     approve_spec: "joao-pm aprovou a tarefa",

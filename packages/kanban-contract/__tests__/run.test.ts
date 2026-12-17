@@ -1,13 +1,16 @@
 /** biome-ignore-all lint/style/noMagicNumbers: counts, durations and instants are the fixtures of these cases; naming each one would hide what the case proves. */
 import { describe, expect, it } from "vitest";
 import {
+    type CardContinueRefusal,
     type CardLastRun,
     type CardRunActionsInput,
     type CardTurnInput,
+    cardContinueRefusal,
     cardRunActions,
     cardTurn,
     isRetryableFailure,
     LAST_RUN_SUMMARY_MAX,
+    RUN_CONTINUE_WINDOW_MS,
     retryBackoffMs,
     runDurationMs,
     runSummaryHeadline,
@@ -512,5 +515,77 @@ describe("runDurationMs", () => {
                 finishedAt: "2026-11-26T10:00:00.000Z",
             })
         ).toBe(0);
+    });
+});
+
+describe("cardContinueRefusal", () => {
+    const keptAt = "2026-12-10T10:00:00.000Z";
+    const now = new Date("2026-12-10T12:00:00.000Z");
+    const continuable = (
+        continuations = 0,
+        overrides: Partial<CardRunActionsInput> = {}
+    ): CardRunActionsInput =>
+        card({
+            state: "failed",
+            lastRun: lastRun({
+                status: "finished",
+                outcome: "failed",
+                endReason: "turn_limit",
+                continuation: {
+                    runnerName: "mac",
+                    ownerLogin: "ana",
+                    keptAt,
+                    continuations,
+                },
+            }),
+            ...overrides,
+        });
+
+    it("allows a failed card whose stage hit the turn limit and kept its worktree", () => {
+        expect(cardContinueRefusal(continuable(), now)).toBeNull();
+    });
+
+    it.each<[string, CardRunActionsInput]>([
+        [
+            "without a continuation",
+            continuable(0, {
+                lastRun: lastRun({ endReason: "turn_limit" }),
+            }),
+        ],
+        ["on another stage", continuable(0, { stageKey: "develop" })],
+        ["with an active run", continuable(0, { activeRunId: "r2" })],
+        ["in another state", continuable(0, { state: "idle" })],
+        [
+            "after another end reason",
+            continuable(0, {
+                lastRun: lastRun({
+                    endReason: "timeout",
+                    continuation: {
+                        runnerName: "mac",
+                        ownerLogin: "ana",
+                        keptAt,
+                        continuations: 0,
+                    },
+                }),
+            }),
+        ],
+    ])("is not continuable %s", (_label, input) => {
+        const refusal: CardContinueRefusal | null = cardContinueRefusal(
+            input,
+            now
+        );
+        expect(refusal).toBe("not_continuable");
+    });
+
+    it("refuses a stage that already continued", () => {
+        expect(cardContinueRefusal(continuable(1), now)).toBe("limit_reached");
+    });
+
+    it("expires exactly at the end of the window", () => {
+        const edge = new Date(Date.parse(keptAt) + RUN_CONTINUE_WINDOW_MS);
+        expect(
+            cardContinueRefusal(continuable(), new Date(edge.getTime() - 1))
+        ).toBeNull();
+        expect(cardContinueRefusal(continuable(), edge)).toBe("expired");
     });
 });
