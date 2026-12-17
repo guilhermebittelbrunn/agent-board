@@ -8,6 +8,7 @@ import {
     cardReopenRefusal,
     type ReopenPlacement,
 } from "@repo/kanban-contract";
+import type { BoardWaitingDTO } from "@repo/sdk/src/types";
 import { normalizeFirestoreInstant } from "@repo/shared/utils";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import type { QuerySnapshot } from "firebase-admin/firestore";
@@ -136,9 +137,35 @@ function pullRequestPatchFields(
     };
 }
 
+export type BoardWaitingCounts = Omit<BoardWaitingDTO, "boardId">;
+
 class CardRepository extends BaseRepository<CardRecord> {
     constructor() {
         super(db, CARD_TABLE, cardMapper);
+    }
+
+    /** Equalities only, so the single-field indexes serve every count without a composite index. */
+    async countWaiting(
+        boardId: string,
+        pullRequestStageKey: string | null
+    ): Promise<BoardWaitingCounts> {
+        const live = this.db
+            .collection(this.table)
+            .where("boardId", "==", boardId)
+            .where("deletedAt", "==", null);
+        const [waitingInput, failed, awaitingPullRequest] = await Promise.all([
+            this.countQuery(live.where("state", "==", "waiting_input")),
+            this.countQuery(live.where("state", "==", "failed")),
+            pullRequestStageKey === null
+                ? 0
+                : this.countQuery(
+                      live
+                          .where("lane", "==", "stage")
+                          .where("stageKey", "==", pullRequestStageKey)
+                          .where("state", "==", "idle")
+                  ),
+        ]);
+        return { waitingInput, failed, awaitingPullRequest };
     }
 
     /** A board holds tens of specs, and the board screen needs all of them at once. */
