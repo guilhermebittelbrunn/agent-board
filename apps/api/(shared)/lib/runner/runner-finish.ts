@@ -73,5 +73,11 @@ export function finishMarkdown(
     if (input.sessionId !== undefined) {
         lines.push("", `Sessão local: \`${input.sessionId}\``);
     }
+    if (input.worktreeKept === true) {
+        lines.push(
+            "",
+            "O worktree ficou nesta máquina para a etapa continuar."
+        );
+    }
     return lines.join("\n");
 }

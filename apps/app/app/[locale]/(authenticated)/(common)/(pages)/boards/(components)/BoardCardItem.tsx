@@ -12,6 +12,7 @@ import type { CardDTO } from "@repo/sdk/src/types";
 import Link from "next/link";
 import type { DragEvent, ReactNode } from "react";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
+import { CardCover } from "./CardCover";
 import { CardTurnBadge } from "./CardTurnBadge";
 import { CycleBadge } from "./CycleBadge";
 import type { CardCycleLink } from "./cardCycleMark";
@@ -103,7 +104,13 @@ function CardStatusBadges({
     requireChecks: boolean;
 }) {
     const cardCopy = boardsDictionary.board.card;
-    if (card.lane === "done" && !card.orphan && !card.doneBySync) {
+    const baseChecksFailed = Boolean(card.pullRequest?.baseCheckFailure);
+    if (
+        card.lane === "done" &&
+        !card.orphan &&
+        !card.doneBySync &&
+        !baseChecksFailed
+    ) {
         return null;
     }
     return (
@@ -118,6 +125,9 @@ function CardStatusBadges({
                     requireChecks={requireChecks}
                 />
             )}
+            {baseChecksFailed ? (
+                <Badge variant="destructive">{cardCopy.baseChecksFailed}</Badge>
+            ) : null}
             {card.doneBySync ? (
                 <Badge variant="outline">{cardCopy.doneBySync}</Badge>
             ) : null}
@@ -229,6 +239,12 @@ export function BoardCardItem({
             onDragStart={onDragStart}
             onDrop={onDrop}
         >
+            {card.coverImage ? (
+                <CardCover
+                    alt={fillMessage(cardCopy.cover, { title: card.title })}
+                    cover={card.coverImage}
+                />
+            ) : null}
             <div className="flex items-start gap-2">
                 {position === null ? null : (
                     <span

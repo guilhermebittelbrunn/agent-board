@@ -1,4 +1,9 @@
-import type { StageOutcome } from "@repo/kanban-contract";
+import {
+    canAnswerQuestions,
+    canReplyFromNotification,
+    recommendedReplyOf,
+    type StageOutcome,
+} from "@repo/kanban-contract";
 import {
     type BoardDTO,
     type NotificationParamValue,
@@ -14,6 +19,7 @@ import type { RunnerRecord } from "@/(shared)/mappers/runner.mapper";
 import { boardRepository } from "@/(shared)/repositories/board.repository";
 import { boardMemberRepository } from "@/(shared)/repositories/board-member.repository";
 import { cardRepository } from "@/(shared)/repositories/card.repository";
+import { cardEventRepository } from "@/(shared)/repositories/card-event.repository";
 import { discoveryRepository } from "@/(shared)/repositories/discovery.repository";
 import {
     type FinishResult,
@@ -22,7 +28,7 @@ import {
 import { runnerRepository } from "@/(shared)/repositories/runner.repository";
 import { userRepository } from "@/(shared)/repositories/user.repository";
 import { emitNotificationQuietly } from "./notifications";
-import { pushNotifications } from "./push-notifications";
+import { type PushReplyOffer, pushNotifications } from "./push-notifications";
 import { schedulePush } from "./web-push/schedule-push";
 
 type NotifiedCard = Pick<CardRecord, "id" | "slug" | "title" | "stageKey">;
@@ -39,11 +45,15 @@ export type BoardNotificationDraft = {
     params?: Record<string, NotificationParamValue>;
     /** Only these members, when present; the board's audience and each one's preferences still apply. */
     recipientIds?: readonly string[];
+    /** Goes out with the push only; the stored notification never carries it. */
+    reply?: PushReplyOffer;
 };
 
 type Audience = {
     board: Pick<BoardDTO, "id" | "name" | "config">;
     recipients: UserDTO[];
+    /** Who may answer a question, by user id, as of the last role check. */
+    answerers: ReadonlySet<string>;
 };
 
 /**
@@ -64,11 +74,18 @@ async function resolveAudience(board: NotifiedBoard): Promise<Audience | null> {
         return null;
     }
     const members = await boardMemberRepository.listByBoard(board.id);
-    const userIds = members
-        .filter(reachesBoard)
-        .map((member) => member.userId as string);
-    const recipients = await userRepository.findManyByIds(userIds);
-    return { board: named, recipients };
+    const reached = members.filter(reachesBoard);
+    const recipients = await userRepository.findManyByIds(
+        reached.map((member) => member.userId as string)
+    );
+    const answerers = new Set(
+        reached
+            .filter((member) =>
+                canAnswerQuestions(member.effectiveRole ?? member.role)
+            )
+            .map((member) => member.userId as string)
+    );
+    return { board: named, recipients, answerers };
 }
 
 function stageTitleOf(
@@ -140,6 +157,9 @@ export async function emitBoardNotifications(
                 type: draft.type,
                 params,
                 dedupeKey: draft.dedupeKey,
+                reply: audience.answerers.has(profile.id)
+                    ? draft.reply
+                    : undefined,
             }));
     });
     const results = await Promise.all(
@@ -300,6 +320,24 @@ async function runnerOfflineDraft(input: {
     };
 }
 
+/** The recommended answer of the card's only open question, when the push may carry it. */
+async function replyOfferFor(card: CardRecord): Promise<PushReplyOffer | null> {
+    if (!(canReplyFromNotification(card) && card.pendingAsk)) {
+        return null;
+    }
+    const event = await cardEventRepository.findById(card.pendingAsk.eventId);
+    const recommended =
+        event?.type === "question" ? recommendedReplyOf(event.questions) : null;
+    return (
+        recommended && {
+            boardId: card.boardId,
+            cardId: card.id,
+            questionEventId: card.pendingAsk.eventId,
+            ...recommended,
+        }
+    );
+}
+
 /**
  * Called once per finished card run. Reads the card as the run left it (its `lastRun` says
  * which stage ran), then the board's audience once for every notice the run produced.
@@ -331,7 +369,14 @@ export function notifyStageResult(input: {
             });
             return null;
         });
-        const drafts = stageResultDrafts({
+        const reply = await replyOfferFor(card).catch((error: unknown) => {
+            logEvent("notifications", "board-emit-failed", {
+                type: "waiting_input",
+                reason: error instanceof Error ? error.name : "unknown",
+            });
+            return null;
+        });
+        const stageDrafts = stageResultDrafts({
             board: input.board,
             card,
             runId: input.runId,
@@ -341,6 +386,14 @@ export function notifyStageResult(input: {
             waitingUsageLimit: input.result.next?.trigger === "usage_limit",
             maxStageRetries: input.maxStageRetries,
         });
+        const drafts =
+            reply === null
+                ? stageDrafts
+                : stageDrafts.map((draft) =>
+                      draft.type === "waiting_input"
+                          ? { ...draft, reply }
+                          : draft
+                  );
         await emitBoardNotifications(
             input.board,
             offline === null ? drafts : [...drafts, offline],
@@ -363,6 +416,36 @@ export function notifyPullRequest(
                 : `${card.id}_${pullRequest.number}`,
         card,
         params: { prNumber: pullRequest.number },
+    });
+}
+
+/** Whoever triggered the last stage hears it; a card that never ran falls back to who opened the pull request. */
+export function notifyBaseChecksFailed(
+    board: NotifiedBoard,
+    card: NotifiedCard & Pick<CardRecord, "lastRun" | "pullRequest">
+): Promise<void> {
+    return quietly("base_checks_failed", async () => {
+        const { pullRequest } = card;
+        if (!pullRequest?.baseCheckFailure) {
+            return;
+        }
+        const run = card.lastRun
+            ? await runRepository.findById(card.lastRun.id)
+            : null;
+        const recipient =
+            run?.triggeredBy.userId ?? pullRequest.dispatchAs.userId;
+        await emitBoardNotifications(board, [
+            {
+                type: "base_checks_failed",
+                dedupeKey: `${card.id}_${pullRequest.mergeCommitSha}`,
+                card,
+                recipientIds: [recipient],
+                params: {
+                    prNumber: pullRequest.number,
+                    checkName: pullRequest.baseCheckFailure.name,
+                },
+            },
+        ]);
     });
 }
 

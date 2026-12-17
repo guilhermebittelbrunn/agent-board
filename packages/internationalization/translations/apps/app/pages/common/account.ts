@@ -124,6 +124,11 @@ export const commonAccountPageTranslations = {
                     label: "PR mergeada",
                     description: "A PR de um card foi mergeada.",
                 },
+                base_checks_failed: {
+                    label: "CI da base falhou depois do merge",
+                    description:
+                        "Quando um card que você disparou quebra a branch base.",
+                },
             },
             browserTitle: "Aviso do navegador",
             browserDescription:

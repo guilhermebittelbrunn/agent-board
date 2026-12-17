@@ -14,6 +14,7 @@ import {
     nextRequestedExecutor,
     pickPromotions,
     planCompletion,
+    planContinue,
     planTrigger,
     promotedPhase,
     startOf,
@@ -113,6 +114,9 @@ const run = (overrides: Partial<RunRecord> = {}): RunRecord => ({
     claimedAt: null,
     runnerFinishedAt: null,
     sandboxed: null,
+    sessionId: null,
+    worktreeId: null,
+    continuation: null,
     notBefore: null,
     createdAt: "2026-11-26T09:00:00.000Z",
     updatedAt: "2026-11-26T09:00:00.000Z",
@@ -2107,5 +2111,137 @@ describe("discard", () => {
                 })
             ).toMatchObject({ ok: false, code: "CARD_ALREADY_DISCARDED" });
         });
+    });
+});
+
+describe("planContinue", () => {
+    const continuable = (overrides: Partial<CardRecord> = {}): CardRecord =>
+        card({
+            lane: "stage",
+            stageKey: "develop",
+            state: "failed",
+            lastRun: {
+                id: "r1",
+                stageKey: "develop",
+                status: "finished",
+                outcome: "failed",
+                endReason: "turn_limit",
+                stoppedByLogin: null,
+                finishedAt: NOW.toISOString(),
+                continuation: {
+                    runnerName: "mac",
+                    ownerLogin: "octo",
+                    keptAt: NOW.toISOString(),
+                    continuations: 0,
+                },
+            },
+            ...overrides,
+        });
+    const previous = run({
+        id: "r1",
+        stageKey: "develop",
+        runnerId: "runnerA",
+        sessionId: "sess-1",
+        worktreeId: "r1",
+        modelOverride: { model: "sonnet", effort: "low" },
+    });
+    const plan = (current: CardRecord | null, prev: RunRecord = previous) =>
+        planContinue(current, {
+            previous: prev,
+            config,
+            by: OCTO,
+            now: NOW,
+        });
+
+    it("refuses a card that is gone, running or no longer continuable", () => {
+        expect(plan(null)).toMatchObject({ ok: false, code: "CARD_NOT_FOUND" });
+        expect(plan(continuable({ activeRunId: "r2" }))).toMatchObject({
+            ok: false,
+            code: "CARD_RUN_ACTIVE",
+        });
+        expect(plan(continuable({ state: "idle" }))).toMatchObject({
+            ok: false,
+            code: "CARD_CONTINUE_UNAVAILABLE",
+        });
+        expect(
+            plan(
+                continuable({
+                    lastRun: {
+                        ...continuable().lastRun,
+                        id: "r9",
+                    } as CardRecord["lastRun"],
+                })
+            )
+        ).toMatchObject({ ok: false, code: "CARD_CONTINUE_UNAVAILABLE" });
+    });
+
+    it("refuses a run that kept no session", () => {
+        expect(
+            plan(continuable(), { ...previous, sessionId: null })
+        ).toMatchObject({ ok: false, code: "CARD_CONTINUE_UNAVAILABLE" });
+    });
+
+    it("queues a local run tied to the runner, outside any cycle", () => {
+        const planned = plan(continuable());
+
+        expect(planned).toMatchObject({
+            ok: true,
+            run: {
+                trigger: "continue",
+                requestedExecutor: "local",
+                cycleId: null,
+                stageKey: "develop",
+                maxTurns: config.limits.maxTurnsPerStage,
+                modelOverride: { model: "sonnet", effort: "low" },
+                continuation: {
+                    fromRunId: "r1",
+                    runnerId: "runnerA",
+                    sessionId: "sess-1",
+                    worktreeId: "r1",
+                    number: 1,
+                },
+            },
+            card: { state: "queued", retries: 0, cycleId: null },
+        });
+    });
+
+    it("keeps the command of a pull request run that hit the limit, without agent", () => {
+        const planned = plan(continuable(), {
+            ...previous,
+            command: "/mediate",
+        });
+
+        expect(planned).toMatchObject({
+            ok: true,
+            run: { trigger: "continue", command: "/mediate", agent: null },
+        });
+    });
+
+    it("keeps the command of the previous run when it is the stage command", () => {
+        const planned = plan(continuable());
+
+        expect(planned).toMatchObject({
+            ok: true,
+            run: { command: previous.command },
+        });
+    });
+
+    it("never retries a failed continuation on its own", () => {
+        const completion = planCompletion({
+            card: {
+                state: "running",
+                reworkLoops: 0,
+                retries: 0,
+                pullRequest: null,
+            },
+            run: { stageKey: "develop", trigger: "continue" },
+            outcome: "failed",
+            endReason: "agent",
+            config,
+            stageSettings: {},
+            now: NOW,
+        });
+
+        expect(completion.next).toBeNull();
     });
 });

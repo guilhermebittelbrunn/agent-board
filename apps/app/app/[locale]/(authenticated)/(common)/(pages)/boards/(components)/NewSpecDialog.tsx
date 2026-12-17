@@ -52,6 +52,8 @@ type NewSpecDialogProps = {
     boardsDictionary: BoardsDictionary;
     onOpenChange: (open: boolean) => void;
     onCreated: (slug: string) => void;
+    /** Opens with this text instead of the stored draft, and leaves the stored draft alone. */
+    initialText?: string;
     onCloseAutoFocus?: (event: Event) => void;
 };
 
@@ -73,6 +75,7 @@ export function NewSpecDialog({
     boardsDictionary,
     onOpenChange,
     onCreated,
+    initialText,
     onCloseAutoFocus,
 }: NewSpecDialogProps) {
     const { dictionary, locale } = getDictionary();
@@ -96,6 +99,7 @@ export function NewSpecDialog({
         uploadAttachmentMutation.isPending ||
         createDraftMutation.isPending;
     const canSubmit = board.executor !== null && !isBusy;
+    const keepsStoredDraft = initialText === undefined;
 
     const draftText = form.watch("text");
     const [isDragging, setIsDragging] = useState(false);
@@ -104,12 +108,14 @@ export function NewSpecDialog({
 
     useEffect(() => {
         if (open) {
-            form.reset({ text: readDraftText(board.id) ?? "" });
+            form.reset({
+                text: initialText ?? readDraftText(board.id) ?? "",
+            });
         }
-    }, [open, board.id, form]);
+    }, [open, board.id, form, initialText]);
 
     useEffect(() => {
-        if (!open) {
+        if (!(open && keepsStoredDraft)) {
             return;
         }
         const timer = window.setTimeout(
@@ -117,7 +123,7 @@ export function NewSpecDialog({
             DRAFT_SAVE_DELAY_MS
         );
         return () => window.clearTimeout(timer);
-    }, [open, board.id, draftText]);
+    }, [open, board.id, draftText, keepsStoredDraft]);
 
     const reset = () => {
         form.reset({ text: "" });
@@ -126,12 +132,16 @@ export function NewSpecDialog({
     };
 
     const discardDraft = () => {
-        clearDraftText(board.id);
+        if (keepsStoredDraft) {
+            clearDraftText(board.id);
+        }
         reset();
     };
 
     const closeKeepingText = () => {
-        storeDraftText(board.id, form.getValues("text"));
+        if (keepsStoredDraft) {
+            storeDraftText(board.id, form.getValues("text"));
+        }
         if (attachments.length > 0) {
             infoAlert(newSpecCopy.attachmentsNotKept);
         }
@@ -249,7 +259,9 @@ export function NewSpecDialog({
                 text: values.text,
                 attachments: uploaded.map(({ path, name }) => ({ path, name })),
             });
-            clearDraftText(board.id);
+            if (keepsStoredDraft) {
+                clearDraftText(board.id);
+            }
             reset();
             onCreated(result.card.slug);
         } catch {

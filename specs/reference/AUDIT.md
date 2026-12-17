@@ -984,6 +984,78 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
 
 ## Entregues
 
+### `turn-limit-resume` — 2026-12-16
+
+- **Como:** pipeline em modo board na branch `feat/turn-limit-resume`; arquivada com `git mv` em
+  [`docs/features/turn-limit-resume/spec.md`](../../docs/features/turn-limit-resume/spec.md). PR ainda não aberta.
+- **Corte, 5 de 5, conferido no código e no `/test`:** a execução guarda `sessionId` e `worktreeId` e o runner
+  mantém o worktree em `turn_limit`; "Continuar" aparece ao lado de "Refazer" para quem dispara a etapa; a rota
+  `continue` cria a execução presa ao runner com `--resume`; uma continuação por etapa, janela de 72 h, aplicadas
+  no servidor; runner ou worktree ausente desabilita o botão com o motivo.
+- **Placar do `/test`:** api 2475, runner 434, app 1873, kanban-contract 800, i18n 33; `test:emulator` 208 (via
+  `stack:run`); typecheck e `pnpm check` sem erro. Quatro lacunas de teste fechadas.
+- **🔒 sem medição:** `--resume` real do Claude, `--max-turns` na retomada, sandbox ligado, dois runners reais,
+  prazo de 72 h com relógio real.
+- **Deriva:** nenhuma no corte. Achados baixos: contraste do botão desabilitado em tema claro e falta de
+  `aria-describedby`.
+### `melhora-na-visualizacao-dos-cards` — 2026-12-16
+
+- **Como:** pipeline em modo board na branch `feat/melhora-na-visualizacao-dos-cards`; arquivada com `git mv` em
+  [`docs/features/melhora-na-visualizacao-dos-cards/spec.md`](../../docs/features/melhora-na-visualizacao-dos-cards/spec.md).
+  PR ainda não aberta.
+- **Corte, 6 de 6, conferido no `/test`:** Lista sem miniatura; capa de 120 px no Kanban, sem espaço para card sem
+  imagem; `coverImage` gravada só no primeiro upload elegível; setas ↑/↓ na ordem do Kanban; celular em página sem
+  seletor; seletor que reabre o detalhe no modo escolhido.
+- **Placar:** 14 critérios aprovados, nenhum reprovado; Vitest do app (1906) e da API (2475) verdes, emulador verde.
+- **🔒:** ciclo e descoberta no navegador, Descartados, `POST /agent/artifacts` real, corrida de dois uploads.
+- **Deriva:** nenhuma. Capa dos cards antigos fica como estava, sem migração, como a spec recomendava.
+
+### `base-ci-after-merge` — 2026-12-16
+
+- **Como:** pipeline em modo board na branch `feat/base-ci-after-merge`; arquivada com `git mv` em
+  [`docs/features/base-ci-after-merge/spec.md`](../../docs/features/base-ci-after-merge/spec.md). PR ainda não
+  aberta.
+- **Corte, 5 de 5, conferido no `/test`:** o merge guarda `mergeCommitSha`; `check_suite` com falha na base, no
+  mesmo sha e em até 24 horas, grava `baseCheckFailure`; o card concluído ganha selo `negative` e evento na
+  linha do tempo; quem disparou a última etapa recebe notificação; "Abrir card de correção" abre o diálogo de
+  rascunho preenchido, sem disparar etapa. Verde, outra branch, sha desconhecido e mais de 24 horas não mudam o
+  card; entrega repetida gera um evento e uma notificação.
+- **Placar do `/test`:** app 1873, api 2461, kanban-contract 798, i18n 33, sdk 16; `pnpm check` e typecheck sem
+  erro; `test:emulator` 205 com pilha própria.
+- **🔒 sem medição:** `sha` real da resposta de `PUT .../merge` (sem GitHub App); executor nulo e `triggeredBy`
+  em tela. `pnpm test` na raiz falhou só em `api#test:emulator`, por um `java` alheio na porta 8080.
+- **Deriva:** a suite da base com PR de release aberta (`pull_requests` preenchido) é ignorada; fica como decisão
+  em aberto do review.
+
+### `boards-waiting-overview` — 2026-12-14
+
+- **Como:** pipeline em modo board na branch `feat/boards-waiting-overview`; arquivada com `git mv` em
+  [`docs/features/boards-waiting-overview/spec.md`](../../docs/features/boards-waiting-overview/spec.md). PR ainda
+  não aberta.
+- **Corte, 5 de 5, conferido no `/test`:** três contagens por board no cartão de Meus boards, zero não aparece; clique
+  no cartão ou no selo abre o board; `GET /boards/waiting` sob `requireSessionApi` com `count()` agregado; leitura ao
+  abrir e ao voltar para a aba, sem polling (0 chamadas em 125 s); texto acessível do dicionário.
+- **Placar do `/test`:** api 2453, app 1878, i18n 33, sdk 16; `stack:run pnpm test` 14/14; 14 de 15 critérios
+  aprovados no navegador (o restante é 403 e 503 do guard compartilhado sem teste de rota).
+- **🔒 sem medição:** índice das contagens em produção (R2).
+- **Deriva:** board legado sem membro gravado fica sem contagem até a primeira checagem de acesso (D2).
+
+### `ask-reply-from-notification` — 2026-12-16
+
+- **Como:** pipeline em modo board, dentro de um ciclo, na branch `feat/ask-reply-from-notification`; arquivada com `git mv` em
+  [`docs/features/ask-reply-from-notification/spec.md`](../../docs/features/ask-reply-from-notification/spec.md). PR ainda não aberta.
+- **Corte, 5 de 5, conferido no código e no `/test`:** botão "Aceitar recomendação" só com uma pergunta e `recommended`
+  (`packages/kanban-contract/src/notificationReply.ts`, `board-notifications.ts`); token `kbp_` de uso único com hash e validade
+  de 24 h, consumido em transação (`push-reply-token.repository.ts`); `POST /push-replies` com papel efetivo reconferido e
+  resposta pelo helper `answerCardQuestions`, o mesmo da rota `answers`; erros por código (`PUSH_REPLY_TOKEN_USED` e
+  `CARD_QUESTIONS_NOT_PENDING`) com o `sw.js` abrindo o card; sem suporte a botões, a notificação segue como antes.
+- **Placar do `/test`:** api 2491, app 1882, kanban-contract 801, i18n 33, `test:emulator` 207 (19 arquivos); `pnpm stack:run pnpm test`
+  na raiz 14 tarefas ok.
+- **🔒 sem medição:** clique real no Chrome, Firefox e celular, limite de taxa do relay (sem `ARCJET_KEY` local) e política de
+  TTL de `pushReplyToken.expiresAt` publicada.
+- **Deriva:** a spec previa nenhuma mudança no SDK; a entrega acrescentou `pushReply.accept`, porque o service worker chama
+  um route handler na própria origem.
+
 ### `infra-pending-checklist` — 2026-12-11
 
 - **Como:** pipeline em modo board na branch `feat/infra-pending-checklist`; arquivada com `git mv` em
