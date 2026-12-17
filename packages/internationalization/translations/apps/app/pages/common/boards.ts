@@ -1551,6 +1551,7 @@ export const commonBoardsPageTranslations = {
                     untitled: "Print da etapa {stage}",
                     unavailable:
                         "O link do print expirou. Recarregue a página.",
+                    expired: "Print expirado",
                 },
             },
         },

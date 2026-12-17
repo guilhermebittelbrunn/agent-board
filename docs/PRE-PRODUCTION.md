@@ -377,6 +377,27 @@ normal. A rota só varre agendas ligadas e responde contagens, nunca dados de bo
 **Como verificar:** `curl -H "Authorization: Bearer $CRON_SECRET" https://<api>/cron/cycle-schedules` responde
 `{"data":{"boards":N,"fired":M}}`; sem o header, `401`.
 
+### Expiração dos prints (spec `run-data-retention`, 2026-12-16)
+
+**O que fazer:**
+
+1. Conferir que o `CRON_SECRET` do item "Relógio da agenda de ciclos" existe no projeto da API na Vercel. A rota
+   usa o mesmo segredo; sem ele, `GET /cron/artifact-retention` responde `503 CRON_NOT_CONFIGURED`.
+2. Conferir que o deploy da API leu o `vercel.json`: o cron novo é diário, em `/cron/artifact-retention`, às
+   04:00 UTC.
+3. Ter o Cloud Storage configurado (item 12). Sem bucket a rota responde `503 STORAGE_NOT_CONFIGURED` e não
+   marca nada.
+
+**Por quê:** os prints das etapas ficam no bucket para sempre. A rotina apaga os de cards que saíram do fluxo há
+mais que `retention.imageDays` (padrão 90 dias).
+
+**Aviso da primeira rodada:** não há backfill. Na primeira rodada em produção, todo card que saiu do fluxo há
+mais de 90 dias perde os prints, no máximo 50 cards por dia. Quem quiser manter mais tempo põe
+`retention.imageDays` no `board.yml` antes do deploy.
+
+**Como verificar:** `curl -H "Authorization: Bearer $CRON_SECRET" https://<api>/cron/artifact-retention`
+responde `{"data":{"boards":N,"cards":M,"images":K,"failed":0}}`; sem o header, `401`.
+
 ### Token do agente no connector MCP da nuvem (spec `agent-contract`, 2026-11-26)
 
 **O que fazer:** decidir, na spec `cloud-routines-runner`, como a sessão agendada na nuvem recebe o token da execução.

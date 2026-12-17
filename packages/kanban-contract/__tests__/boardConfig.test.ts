@@ -1,9 +1,13 @@
+/** biome-ignore-all lint/style/noMagicNumbers: day counts are the fixtures of the retention cases. */
 import { describe, expect, it } from "vitest";
 import {
     DEFAULT_CHECK_FIX_RUNS_PER_PR,
+    DEFAULT_IMAGE_RETENTION_DAYS,
     DEFAULT_PR_COMMENT_RUNS_PER_HOUR,
     DEFAULT_STAGE_TIMEOUT_MINUTES,
+    imageRetentionDays,
     MAX_CHECK_FIX_RUNS_PER_PR,
+    MAX_IMAGE_RETENTION_DAYS,
     MAX_PR_COMMENT_RUNS_PER_HOUR,
     MAX_SANDBOX_DOMAINS,
     MAX_STAGE_TIMEOUT_MINUTES,
@@ -400,6 +404,43 @@ describe("secretScan", () => {
 
     it("refuses a switch that is not a boolean", () => {
         expect(withSecretScan({ enabled: "no" }).success).toBe(false);
+    });
+});
+
+describe("retention", () => {
+    const withRetention = (retention: unknown) =>
+        parseBoardConfig({ ...minimalConfig, retention });
+
+    it("keeps pictures for 90 days when the block is absent", () => {
+        expect(parseBoardConfig(minimalConfig).data?.retention).toEqual({
+            imageDays: DEFAULT_IMAGE_RETENTION_DAYS,
+        });
+        expect(DEFAULT_IMAGE_RETENTION_DAYS).toBe(90);
+    });
+
+    it("accepts 0 to turn it off and the upper limit", () => {
+        expect(withRetention({ imageDays: 0 }).data?.retention.imageDays).toBe(
+            0
+        );
+        expect(
+            withRetention({ imageDays: MAX_IMAGE_RETENTION_DAYS }).success
+        ).toBe(true);
+    });
+
+    it.each([
+        ["negative", -1],
+        ["fractional", 1.5],
+        ["above the limit", MAX_IMAGE_RETENTION_DAYS + 1],
+        ["not a number", "90"],
+    ])("refuses a %s value", (_label, imageDays) => {
+        expect(withRetention({ imageDays }).success).toBe(false);
+    });
+
+    it("falls back to the default for a stored config without the block", () => {
+        expect(imageRetentionDays({ retention: { imageDays: 30 } })).toBe(30);
+        expect(
+            imageRetentionDays({} as Parameters<typeof imageRetentionDays>[0])
+        ).toBe(DEFAULT_IMAGE_RETENTION_DAYS);
     });
 });
 
