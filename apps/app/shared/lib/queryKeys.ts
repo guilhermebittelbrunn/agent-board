@@ -16,6 +16,7 @@ export const queryKeys = {
     boards: {
         all: ["boards"] as const,
         list: () => [...queryKeys.boards.all, "list"] as const,
+        waiting: () => [...queryKeys.boards.all, "waiting"] as const,
         detail: (id: string) =>
             [...queryKeys.boards.all, "detail", id] as const,
         repositories: () => [...queryKeys.boards.all, "repositories"] as const,

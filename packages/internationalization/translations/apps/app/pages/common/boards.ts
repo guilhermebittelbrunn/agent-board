@@ -22,6 +22,17 @@ export const commonBoardsPageTranslations = {
             stagesCount: "{count} etapas",
             readFrom: "lido de {ref} em {sha}",
             loadError: "Não foi possível carregar os seus boards.",
+            waiting: {
+                waitingInput: "{count} aguardando você",
+                waitingInputLabel: "{count} cards esperando resposta",
+                waitingInputLabelOne: "1 card esperando resposta",
+                failed: "{count} com falha",
+                failedLabel: "{count} cards com falha",
+                failedLabelOne: "1 card com falha",
+                pullRequest: "{count} em {column}",
+                pullRequestLabel: "{count} cards em {column}",
+                pullRequestLabelOne: "1 card em {column}",
+            },
         },
         firstAccess: {
             title: "Comece pelo seu primeiro board",

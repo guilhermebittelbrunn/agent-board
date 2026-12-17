@@ -1013,6 +1013,19 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
 - **Deriva:** a suite da base com PR de release aberta (`pull_requests` preenchido) é ignorada; fica como decisão
   em aberto do review.
 
+### `boards-waiting-overview` — 2026-12-14
+
+- **Como:** pipeline em modo board na branch `feat/boards-waiting-overview`; arquivada com `git mv` em
+  [`docs/features/boards-waiting-overview/spec.md`](../../docs/features/boards-waiting-overview/spec.md). PR ainda
+  não aberta.
+- **Corte, 5 de 5, conferido no `/test`:** três contagens por board no cartão de Meus boards, zero não aparece; clique
+  no cartão ou no selo abre o board; `GET /boards/waiting` sob `requireSessionApi` com `count()` agregado; leitura ao
+  abrir e ao voltar para a aba, sem polling (0 chamadas em 125 s); texto acessível do dicionário.
+- **Placar do `/test`:** api 2453, app 1878, i18n 33, sdk 16; `stack:run pnpm test` 14/14; 14 de 15 critérios
+  aprovados no navegador (o restante é 403 e 503 do guard compartilhado sem teste de rota).
+- **🔒 sem medição:** índice das contagens em produção (R2).
+- **Deriva:** board legado sem membro gravado fica sem contagem até a primeira checagem de acesso (D2).
+
 ### `ask-reply-from-notification` — 2026-12-16
 
 - **Como:** pipeline em modo board, dentro de um ciclo, na branch `feat/ask-reply-from-notification`; arquivada com `git mv` em
