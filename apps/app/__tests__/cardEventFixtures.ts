@@ -83,6 +83,22 @@ export function imageAt(
             contentType: "image/png",
             label,
             previewUrl,
+            expiredAt: null,
+        },
+    } as CardEventViewDTO;
+}
+
+export function expiredImageAt(
+    id: string,
+    minute: number,
+    label: string | null
+): CardEventViewDTO {
+    const event = imageAt(id, minute, label, null);
+    return {
+        ...event,
+        artifact: {
+            ...(event as { artifact: object }).artifact,
+            expiredAt: "2026-12-17T04:00:00.000Z",
         },
     } as CardEventViewDTO;
 }

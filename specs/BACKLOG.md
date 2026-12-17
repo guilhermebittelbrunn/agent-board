@@ -106,6 +106,7 @@ foi entregue, então toda spec arquivada precisa de uma linha com link. Detalhes
 
 | spec | arquivada em | onde |
 |------|--------------|------|
+| `run-data-retention` | 2026-12-16 | [`docs/features/run-data-retention/spec.md`](../docs/features/run-data-retention/spec.md) (branch `feat/run-data-retention`; PR ainda não aberta) |
 | `melhora-na-visualizacao-dos-cards` | 2026-12-16 | [`docs/features/melhora-na-visualizacao-dos-cards/spec.md`](../docs/features/melhora-na-visualizacao-dos-cards/spec.md) (branch `feat/melhora-na-visualizacao-dos-cards`; PR ainda não aberta) |
 | `base-ci-after-merge` | 2026-12-16 | [`docs/features/base-ci-after-merge/spec.md`](../docs/features/base-ci-after-merge/spec.md) (branch `feat/base-ci-after-merge`; PR ainda não aberta) |
 | `ask-reply-from-notification` | 2026-12-16 | [`docs/features/ask-reply-from-notification/spec.md`](../docs/features/ask-reply-from-notification/spec.md) (branch `feat/ask-reply-from-notification`; PR ainda não aberta) |
@@ -180,5 +181,5 @@ foi entregue, então toda spec arquivada precisa de uma linha com link. Detalhes
 
 ## Contadores
 
-`approved` 0 · `proposed` 0 · `in-progress` 0 · `deferred` 0 · `rejected` 1 · `superseded` 2 · entregues 70 (turn-limit-resume + 60 da auditoria de 2026-12-09 + ask-reply-from-notification + base-ci-after-merge + cycle-schedule + stage-result-badge + card-branch-changes + dispatch-model-override + infra-pending-checklist + melhora-na-visualizacao-dos-cards + delivery-notes), contados no
+`approved` 0 · `proposed` 0 · `in-progress` 0 · `deferred` 0 · `rejected` 1 · `superseded` 2 · entregues 70 (turn-limit-resume + 60 da auditoria de 2026-12-09 + ask-reply-from-notification + run-data-retention + base-ci-after-merge + cycle-schedule + stage-result-badge + card-branch-changes + dispatch-model-override + infra-pending-checklist + melhora-na-visualizacao-dos-cards + delivery-notes), contados
 disco em 2026-12-10. Última auditoria: 2026-12-09 ([`AUDIT.md`](reference/AUDIT.md)).

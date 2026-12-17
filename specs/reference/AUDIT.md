@@ -998,6 +998,23 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
   prazo de 72 h com relógio real.
 - **Deriva:** nenhuma no corte. Achados baixos: contraste do botão desabilitado em tema claro e falta de
   `aria-describedby`.
+### `run-data-retention` — 2026-12-16
+
+- **Como:** pipeline em modo board, dentro de um ciclo, na branch `feat/run-data-retention`; arquivada com `git mv`
+  em [`docs/features/run-data-retention/spec.md`](../../docs/features/run-data-retention/spec.md). PR ainda não
+  aberta.
+- **Corte, 4 de 4, conferido no `/test`:** o cron diário `GET /cron/artifact-retention` apaga os prints de cards
+  em Concluído e Descartados além do prazo, marca `artifact.expiredAt` e tira a capa; galeria e linha do tempo
+  mostram "Print expirado"; `retention.imageDays` no `board.yml` (padrão 90, `0` desliga); card ainda no fluxo
+  não perde nada.
+- **Placar do `/test`:** app 1866, api 2466, kanban-contract 798, i18n 33; `test:emulator` 209 com
+  `artifactRetention.emulator.test.ts` 4/4; `pnpm check` e typecheck sem erro. `pnpm test` na raiz parou em
+  `api#test:emulator` por um emulador de Firestore alheio na porta 8080, sem defeito de código.
+- **🔒 sem medição:** disparo do cron pela Vercel e exclusão em bucket real; miniatura de print vivo e capa na
+  Lista (o CSP do app só libera imagem do Storage na porta 9199); prazo `0` só em teste unitário.
+- **Deriva:** nenhuma no corte. Achado médio aberto: o nome acessível da miniatura expirada é "Ampliar", sem o
+  estado.
+
 ### `melhora-na-visualizacao-dos-cards` — 2026-12-16
 
 - **Como:** pipeline em modo board na branch `feat/melhora-na-visualizacao-dos-cards`; arquivada com `git mv` em

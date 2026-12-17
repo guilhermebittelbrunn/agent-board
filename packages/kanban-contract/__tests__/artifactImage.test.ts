@@ -1,8 +1,10 @@
+/** biome-ignore-all lint/style/noMagicNumbers: day counts are the fixtures of the retention cases. */
 import { describe, expect, it } from "vitest";
 import {
     ARTIFACT_IMAGE_MAX_BYTES,
     ARTIFACT_LABEL_MAX,
     artifactImageFieldsSchema,
+    imageRetentionCutoff,
     isArtifactImageType,
 } from "../src/artifactImage";
 
@@ -38,5 +40,19 @@ describe("artifact image upload", () => {
                 label: "x".repeat(ARTIFACT_LABEL_MAX + 1),
             }).success
         ).toBe(false);
+    });
+});
+
+describe("image retention cutoff", () => {
+    const now = new Date("2026-12-16T04:00:00.000Z");
+
+    it("is off at zero days", () => {
+        expect(imageRetentionCutoff(0, now)).toBeNull();
+    });
+
+    it("counts back whole days from now", () => {
+        expect(imageRetentionCutoff(90, now)?.toISOString()).toBe(
+            "2026-09-17T04:00:00.000Z"
+        );
     });
 });

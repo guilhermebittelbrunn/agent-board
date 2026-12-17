@@ -71,7 +71,11 @@ export function withArtifactPreviews<T extends CardEventDTO>(
 ): Promise<T[]> {
     return Promise.all(
         events.map(async (event) => {
-            if (event.type !== "artifact" || event.artifact.kind !== "image") {
+            if (
+                event.type !== "artifact" ||
+                event.artifact.kind !== "image" ||
+                event.artifact.expiredAt !== null
+            ) {
                 return event;
             }
             const previewUrl = await signPreview(
