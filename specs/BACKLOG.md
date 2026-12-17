@@ -10,7 +10,11 @@ a fonte do conteúdo. Contrato e frontmatter: [`README.md`](README.md). Que tela
 Estado de `main` depois da PR #73, mergeada em 2026-12-09 (`498c2332`). A auditoria de 2026-12-09 arquivou nove specs
 entregues pelas PRs #39, #42, #45, #46, #47, #52, #53 e #54.
 
-Nenhuma spec viva na fila: a `stage-result-badge` foi entregue e arquivada na branch `feat/stage-result-badge`.
+| # | spec | o quê | quem colhe | fase | valor · esforço | bloqueada por |
+|---|------|-------|-----------|------|-----------------|---------------|
+| 1 | [`board-repo-setup`](features/board-repo-setup.md) | Novo board aceita repositório pelo link e prepara o repositório por PR, com o preset do ai-tooling e as skills | time | 4 | alto · G | — |
+
+A `board-repo-setup` foi aprovada em 2026-12-17.
 
 ## Em andamento
 
