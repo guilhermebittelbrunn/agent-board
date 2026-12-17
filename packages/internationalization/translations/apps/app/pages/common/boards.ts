@@ -1112,6 +1112,22 @@ export const commonBoardsPageTranslations = {
                 noDuration: "Sem dado",
                 empty: "Nenhuma execução no período.",
             },
+            deliveries: {
+                title: "Entregas do período",
+                copy: "Copiar como markdown",
+                copied: "Lista copiada como markdown.",
+                copyFailed: "Não foi possível copiar a lista.",
+                empty: "Nenhum card concluído neste período.",
+                truncated:
+                    "O período tem mais entregas do que a página lista. Aparecem as {count} mais recentes.",
+                deliveredAt: "Concluído em {when}",
+                pullRequest: "PR #{number}",
+                pullRequestAria: "Abrir a PR #{number} no GitHub",
+                noPullRequest: "Sem PR",
+                doneBySync: "Concluído pela sincronização do backlog",
+                noObservation: "Sem observação de negócio.",
+                markdownHeading: "Entregas de {from} a {to}",
+            },
             failures: {
                 title: "Falhas por motivo",
                 columns: {

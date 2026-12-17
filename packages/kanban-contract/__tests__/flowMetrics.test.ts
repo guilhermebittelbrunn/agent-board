@@ -30,6 +30,26 @@ const run = (
     ...overrides,
 });
 
+const doneCard = (
+    overrides: Partial<ComputeFlowMetricsInput["doneCards"][number]> = {}
+): ComputeFlowMetricsInput["doneCards"][number] => ({
+    id: "b1__card",
+    slug: "card",
+    title: "Card",
+    movedAt: "2026-12-05T09:00:00.000Z",
+    doneBySync: false,
+    deletedAt: null,
+    pullRequest: null,
+    ...overrides,
+});
+
+const mergedPr = (closedAt: string) => ({
+    number: 7,
+    url: "https://github.com/o/r/pull/7",
+    state: "merged" as const,
+    closedAt,
+});
+
 const compute = (overrides: Partial<ComputeFlowMetricsInput> = {}) =>
     computeFlowMetrics({
         now: NOW,
@@ -42,6 +62,7 @@ const compute = (overrides: Partial<ComputeFlowMetricsInput> = {}) =>
         doneCards: [],
         cycleStarts: [],
         truncated: false,
+        doneCardsTruncated: false,
         ...overrides,
     });
 
@@ -184,13 +205,7 @@ describe("computeFlowMetrics", () => {
                 },
             ],
             runs: [run({ finishedAt: "2026-11-28T10:00:00.000Z" })],
-            doneCards: [
-                {
-                    movedAt: "2026-11-28T10:00:00.000Z",
-                    doneBySync: false,
-                    deletedAt: null,
-                },
-            ],
+            doneCards: [doneCard({ movedAt: "2026-11-28T10:00:00.000Z" })],
         });
         expect(result.interventions.total).toBe(0);
         expect(result.done).toBe(0);
@@ -312,9 +327,9 @@ describe("computeFlowMetrics", () => {
         const movedAt = "2026-12-05T09:00:00.000Z";
         const result = compute({
             doneCards: [
-                { movedAt, doneBySync: false, deletedAt: null },
-                { movedAt, doneBySync: true, deletedAt: null },
-                { movedAt, doneBySync: false, deletedAt: movedAt },
+                doneCard({ movedAt }),
+                doneCard({ movedAt, doneBySync: true }),
+                doneCard({ movedAt, deletedAt: movedAt }),
             ],
         });
         expect(result.done).toBe(1);
@@ -335,5 +350,108 @@ describe("computeFlowMetrics", () => {
 
     it("passes truncated through", () => {
         expect(compute({ truncated: true }).truncated).toBe(true);
+    });
+
+    describe("deliveries", () => {
+        it("lists the cards done in the period, with sync ones, and leaves out deleted and out-of-period ones", () => {
+            const result = compute({
+                doneCards: [
+                    doneCard({ slug: "a" }),
+                    doneCard({ slug: "sync", doneBySync: true }),
+                    doneCard({
+                        slug: "deleted",
+                        deletedAt: "2026-12-05T10:00:00.000Z",
+                    }),
+                    doneCard({
+                        slug: "old",
+                        movedAt: "2026-11-20T10:00:00.000Z",
+                    }),
+                ],
+            });
+            expect(result.deliveries.map((item) => item.slug)).toEqual([
+                "a",
+                "sync",
+            ]);
+            expect(result.done).toBe(1);
+            expect(result.deliveries[1]?.doneBySync).toBe(true);
+        });
+
+        it("dates a merged pull request by its merge and anything else by the move to Done", () => {
+            const result = compute({
+                doneCards: [
+                    doneCard({
+                        slug: "merged",
+                        pullRequest: mergedPr("2026-12-04T08:00:00.000Z"),
+                    }),
+                    doneCard({
+                        slug: "open",
+                        pullRequest: {
+                            ...mergedPr("2026-12-04T08:00:00.000Z"),
+                            state: "open",
+                            closedAt: null,
+                        },
+                    }),
+                    doneCard({ slug: "none" }),
+                ],
+            });
+            const byslug = Object.fromEntries(
+                result.deliveries.map((item) => [item.slug, item])
+            );
+            expect(byslug.merged?.deliveredAt).toBe("2026-12-04T08:00:00.000Z");
+            expect(byslug.merged?.pullRequest).toEqual({
+                number: 7,
+                url: "https://github.com/o/r/pull/7",
+                merged: true,
+            });
+            expect(byslug.open?.deliveredAt).toBe("2026-12-05T09:00:00.000Z");
+            expect(byslug.open?.pullRequest?.merged).toBe(false);
+            expect(byslug.none?.pullRequest).toBeNull();
+            expect(byslug.none?.observation).toBeNull();
+        });
+
+        it("orders by delivery date, then slug", () => {
+            const result = compute({
+                doneCards: [
+                    doneCard({ slug: "b" }),
+                    doneCard({
+                        slug: "late",
+                        pullRequest: mergedPr("2026-12-05T12:00:00.000Z"),
+                    }),
+                    doneCard({ slug: "a" }),
+                    doneCard({
+                        slug: "early",
+                        pullRequest: mergedPr("2026-12-03T12:00:00.000Z"),
+                    }),
+                ],
+            });
+            expect(result.deliveries.map((item) => item.slug)).toEqual([
+                "early",
+                "a",
+                "b",
+                "late",
+            ]);
+        });
+
+        it("keeps the 50 most recent and flags the cut", () => {
+            const doneCards = Array.from({ length: 51 }, (_, index) =>
+                doneCard({
+                    slug: `card-${String(index).padStart(2, "0")}`,
+                    movedAt: new Date(
+                        Date.parse("2026-12-05T00:00:00.000Z") + index * 60_000
+                    ).toISOString(),
+                })
+            );
+            const result = compute({ doneCards });
+            expect(result.deliveries).toHaveLength(50);
+            expect(result.deliveries[0]?.slug).toBe("card-01");
+            expect(result.deliveriesTruncated).toBe(true);
+        });
+
+        it("flags the cut when the read of done cards hit its ceiling", () => {
+            expect(compute().deliveriesTruncated).toBe(false);
+            expect(
+                compute({ doneCardsTruncated: true }).deliveriesTruncated
+            ).toBe(true);
+        });
     });
 });

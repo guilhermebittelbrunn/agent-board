@@ -133,6 +133,23 @@ class CardEventRepository extends BaseRepository<CardEventDTO> {
             .sort(byCreation);
     }
 
+    /** Equality filters only, so no composite index is needed; a stage holds a handful of updates. */
+    async listStageUpdates(
+        cardId: string,
+        stageKey: string
+    ): Promise<CardEventDTO[]> {
+        const snapshot = await this.db
+            .collection(this.table)
+            .where("cardId", "==", cardId)
+            .where("type", "==", "update")
+            .where("stageKey", "==", stageKey)
+            .where("deletedAt", "==", null)
+            .get();
+        return snapshot.docs.map((docSnap) =>
+            this.toDTO(docSnap.id, docSnap.data() as Record<string, unknown>)
+        );
+    }
+
     /** Person actions and answers since `since`, newest first, up to `limit`; needs the composite index on `boardId`, `type` and `createdAt`. */
     async listPersonEventsSince(
         boardId: string,

@@ -81,6 +81,8 @@ describe("flowFailureRows", () => {
 describe("isFlowMetricsEmpty", () => {
     const base = {
         done: 0,
+        deliveries: [],
+        deliveriesTruncated: false,
         reachedPullRequest: 0,
         answers: 0,
         approvals: 0,
@@ -107,6 +109,21 @@ describe("isFlowMetricsEmpty", () => {
         expect(
             isFlowMetricsEmpty({ ...base, stages: [stage({ retries: 1 })] })
         ).toBe(false);
+    });
+
+    it("is false when the only delivery is a card done by the backlog sync", () => {
+        const delivery = {
+            cardId: "b1__a",
+            slug: "a",
+            title: "A",
+            deliveredAt: "2026-12-05T10:00:00.000Z",
+            pullRequest: null,
+            doneBySync: true,
+            observation: null,
+        };
+        expect(isFlowMetricsEmpty({ ...base, deliveries: [delivery] })).toBe(
+            false
+        );
     });
 
     it("treats a null arrival count as empty", () => {

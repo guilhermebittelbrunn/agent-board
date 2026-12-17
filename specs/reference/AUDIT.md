@@ -1073,6 +1073,19 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
 - **Deriva:** a spec previa nenhuma mudança no SDK; a entrega acrescentou `pushReply.accept`, porque o service worker chama
   um route handler na própria origem.
 
+### `delivery-notes` — 2026-12-16
+
+- **Como:** pipeline em modo board na branch `feat/delivery-notes`; arquivada com `git mv` em
+  [`docs/features/delivery-notes/spec.md`](../../docs/features/delivery-notes/spec.md). PR ainda não aberta.
+- **Corte, 4 de 4, conferido no `/test`:** `deliveries` na resposta das métricas, com título, slug, PR, data do
+  merge e observação (`packages/kanban-contract/src/flowMetrics.ts:196`); seção "Entregas do período" abaixo dos
+  números, em ordem de merge (`FlowDeliveries.tsx`); "Copiar como markdown" com o período no cabeçalho
+  (`deliveryNotes.ts`, `formatDeliveryNotesMarkdown`); card da sincronização do backlog aparece sem link de PR.
+- **Placar do `/test`:** kanban-contract 809, api 2447, app 1872, i18n 33; `pnpm test` na raiz 14/14; typecheck sem erro.
+- **🔒 sem medição:** leitura do clipboard do sistema (o browser nega `readText`; o texto passado a `writeText` foi
+  capturado); aviso de lista cortada com mais de 50 entregas só no unitário; foco por teclado nos links.
+- **Deriva:** a PR sai como link `([#n](url))` em vez de `(#n)`, decisão registrada no plano.
+
 ### `infra-pending-checklist` — 2026-12-11
 
 - **Como:** pipeline em modo board na branch `feat/infra-pending-checklist`; arquivada com `git mv` em
