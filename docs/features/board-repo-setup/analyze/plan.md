@@ -4,30 +4,31 @@
 > (`approved`, valor alto, esforço G). Branch: `feat/board-repo-setup`. Protótipo:
 > [`docs/design/prototypes/board-repo-setup.html`](../../../design/prototypes/board-repo-setup.html).
 
-Este plano cobre a spec inteira. A recomendação é tratá-la como épico de quatro fatias (seção 0); cada fatia
-tem aqui o seu blueprint, então o plano serve tanto para um card único quanto para gerar os planos das
-subtarefas depois.
+Este plano cobre a spec inteira num card único (resposta à Pergunta 1, seção 13). As quatro fatias da seção 0
+são a ordem de implementação e de commits dentro da branch `feat/board-repo-setup`.
 
 ## 0. Tamanho e sequenciamento
 
 A spec cruza `@repo/kanban-contract`, `@repo/sdk`, a API (GitHub, Firestore, webhook, orquestrador), o runner,
-o app e a infra do GitHub App. Num card só, o `/develop` teria de entregar perto de 60 arquivos e o `/review`
-revisaria um diff que mistura escrita no GitHub, fila do runner e um wizard novo. Cada fatia abaixo entrega
-algo que dá para usar e testar sozinho, e cada uma degrada para o comportamento anterior quando a seguinte
-ainda não existe.
+o app e a infra do GitHub App. O card é único, então o `/develop` entrega perto de 60 arquivos numa branch só.
+Para o diff continuar revisável, o `/develop` segue as fatias abaixo na ordem, fecha os gates (`typecheck`,
+`lint`, testes do workspace) ao fim de cada uma, faz os commits daquela fatia antes de começar a próxima e
+manda um `post_update` por fatia concluída. Cada fatia degrada para o comportamento anterior quando a seguinte
+ainda não existe, o que permite parar com o trabalho consistente se a etapa chegar perto do limite de 200
+turnos (`limits.maxTurnsPerStage`). Nesse caso o `/develop` encerra com `failed`, diz qual fatia ficou de fora
+e o redisparo continua dali.
 
-| # | Fatia (sub-branch sugerida) | Entrega observável | Depende de |
-|---|-----------------------------|--------------------|------------|
+| # | Fatia | Entrega observável | Depende de |
+|---|-------|--------------------|------------|
 | 1 | `link-and-install` | Passo 1 com as abas "Com o App" e "Colar link"; verificação pelo JWT do App; botão "Instalar o App" e volta pela Setup URL. O passo 2 continua o de hoje. | nada |
 | 2 | `setup-preview` | Leitura do preset (manifesto + lock + modelo do `board.yml`), detecção do que o repositório tem, formulário e preview em abas. O botão "Abrir PR de preparo" fica oculto. | nada (paralela à 1) |
 | 3 | `setup-pull-request` | Documento `repoSetup`, PR de preparo em rascunho pela Git Database API com o pipeline e as 25 skills, checagem de referências em TypeScript, andamento, "Fazer merge", webhook e polling, passo 3. Sem adaptação: a PR fica pronta logo depois da checagem. | 1 e 2 |
 | 4 | `setup-adaptation` | Run de tipo `setup` no runner local rodando `/adapt-pipeline --board` na branch da PR, nova checagem depois do commit do agente, "Seguir sem adaptar". | 3 |
 
-Ordem: 1 e 2 em paralelo, depois 3, depois 4. Estratégia de branch de épico, se aprovada: `feat/board-repo-setup`
-como branch do épico (já é a branch deste card) e uma sub-branch por fatia. No modo board, quem nomeia as branches é o
-board.
-
-Pergunta 1 (seção 13) decide entre épico e card único.
+Ordem no card: 1, 2, 3, 4. As fatias 1 e 2 não dependem uma da outra, mas entram em sequência porque mexem no
+mesmo `NewBoardClient.tsx` e no mesmo bloco `wizard` do dicionário. Os commits seguem `git-commits.md` dentro de
+cada fatia (contrato → SDK → API → runner → app → i18n, um commit por pacote ou app), e a seção 10.9 lista o
+conteúdo de cada fatia.
 
 ## 1. Contexto
 
@@ -400,7 +401,11 @@ Uizze nesta análise.
   `check_failed`, `closed`, com o motivo e a ação), cheio (linha do tempo, "Ver a PR no GitHub", "Fazer merge").
   Reusa `Badge`, `Progress`, `Spinner`, `Alert`, `Button`.
 - Tela · criar board · estados: carregando (relendo o `board.yml` da base), erro (`LoadErrorState`), cheio
-  (`BoardColumnsPreview` + `BoardRulesSummary` + "Criar board").
+  (`BoardColumnsPreview` + `BoardRulesSummary` + "Criar board"), sem permissão (a pessoa é maintain:
+  `access.canCreateBoard === false`). Nesse último estado a tela não chama `GET /boards/preview`, que recusa quem
+  não é admin com `BOARD_IMPORT_FORBIDDEN`. Ela mostra um `Alert` dizendo que o repositório está pronto e que um
+  admin precisa criar o board, com o link do wizard para esse repositório (`routes.boards.createFor(fullName)`) e
+  um botão de copiar. Sem o botão "Criar board".
 
 ### 5.2 Rotas e estado
 
@@ -411,7 +416,9 @@ local, para sobreviver a reload e à volta do GitHub:
 - `state` (Setup URL) sem `repository` → `router.replace(routes.boards.createFor(state))` depois da regex;
 - `repository` → verificação; aprovada, detecção: `ready` → passo 2 de hoje (ler o `board.yml`) com "Continuar";
   `needs_setup` → formulário; `in_progress` → andamento;
-- `repository` + `step=create` → passo 3;
+- `repository` + `step=create` → passo 3; com `canCreateBoard` falso, o estado "sem permissão" da seção 5.1;
+- `repository` de quem é maintain com detecção `ready` (o `board.yml` já está na base, mas não há board) → vai
+  direto ao estado "sem permissão" do passo 3, sem passar pelo `GET /boards/preview`;
 - andamento em `merged` → invalida `preview(repository)` e mostra "Continuar" para o passo 3.
 
 `TOTAL_STEPS` (`NewBoardClient.tsx:32`) passa a 3; `WizardSteps` ganha `prepare` e `create`.
@@ -471,7 +478,11 @@ default (`boardConfig.ts:93-105`). Desligar o switch tira o bloco `specAuthoring
 - Toda rota nova resolve o papel no servidor: instalação pelo JWT, papel pelo token de instalação, cache de 5 min
   (`github-permission-cache.ts:3`). O repositório e o `installationId` nunca vêm do corpo.
 - Maintain prepara a PR e faz o merge pelo board (o GitHub permite merge a maintain). Criar o board continua
-  exigindo admin (`canOwnBoard`, `board-import.ts:123`) até a Pergunta 2 decidir.
+  exigindo admin (`canOwnBoard`, `board-import.ts:123`), e o modelo de papéis não muda (Pergunta 2). Nada muda
+  em `resolveImportTarget` nem em `POST /boards`: a recusa com `BOARD_IMPORT_FORBIDDEN` continua sendo a proteção
+  no servidor, e o `canCreateBoard` da verificação só decide o que a tela mostra.
+- A aba "Com o App" continua listando só os repositórios em que a pessoa é admin (`listAdminRepositories`,
+  `board-import.ts:199`). Quem é maintain chega ao preparo pela aba "Colar link".
 - `installation_id` da Setup URL é ignorado; o `state` só escolhe qual repositório verificar.
 - Conteúdo do preset e das skills é dado gravado no repositório, nunca instrução para a API. Os caminhos de
   destino passam por uma checagem: relativos, sem `..`, dentro de `.claude/`, `.kanban/`, `docs/`, `specs/` ou
@@ -500,6 +511,8 @@ default (`boardConfig.ts:93-105`). Desligar o switch tira o bloco `specAuthoring
 | Runner | `job.ts` aceita `setup`; prompt `--board <setupId>` |
 | App, hook | `useFindRepoSetupById` para o polling em estado terminal |
 | App, componente | `RepoSetupForm` desliga "Escrever specs" com origem `manual`; issues do preview bloqueiam o botão |
+| API, rota | `verify` com papel `maintain` devolve `access` preenchido e `canCreateBoard: false`; com `admin`, `true` |
+| App, componente | `CreateBoardStep` com `canCreateBoard` falso mostra o aviso e o link, não chama o preview e não mostra "Criar board" |
 
 Sem teste com emulador: nenhuma consulta nova depende de índice e a coleção não muda as rules.
 
@@ -516,6 +529,9 @@ Ambiente: emulador com o client fake do GitHub (`github-fake-client.ts`) e o pre
 4. Abrir a PR: andamento até `ready` (adaptação desligada), "Fazer merge", passo 3, "Criar board".
 5. Falha de skill no fake → mensagem com o nome da skill e "Tentar de novo".
 6. Repositório já com `board.yml` → fluxo de hoje com "Continuar" para o passo 3.
+6a. Mesmo percurso com uma conta maintain: prepara a PR e faz o merge; no passo 3 vê o aviso de que um admin
+    precisa criar o board, com o link, e nenhum botão "Criar board". A mesma conta, num repositório que já tem
+    `board.yml`, cai direto nesse aviso.
 7. Temas claro e escuro, 390 px e desktop no passo 2 (formulário + preview empilham no mobile).
 
 Fatia 4 no `/test`: com runner local, run `setup` entra na fila, "Seguir sem adaptar" aparece sem runner. A
@@ -532,6 +548,8 @@ repositório real, risco da spec).
 - Skill que não baixa impede a PR e aparece pelo nome.
 - A PR só sai de rascunho com a checagem aprovada.
 - Merge pelo board ou pelo GitHub avança o wizard; o passo 3 cria o board.
+- Maintain prepara a PR e faz o merge, mas não cria o board: o passo 3 pede um admin e a API continua recusando
+  com `BOARD_IMPORT_FORBIDDEN`.
 - Sem `BOARD_PRESET_REF`, o wizard funciona como hoje e a API responde com `error.code`.
 
 ## 10. Blueprint
@@ -850,7 +868,8 @@ wizard
     noRunner, skipAdaptation, retry, viewPr, merge, merging, waitingMerge, backToPrepare, continue,
     availableAfterMerge, mergedLine, readLine
   create: title, subtitle, columns, summary { baseBranch, branchPattern, backlog, planApproval, reworkLoops,
-          install }, back, submit
+          install }, back, submit,
+          adminRequired { title, description, copyLink, copied }
 ```
 
 `apiErrors` (`translations/packages/shared/utils.ts`): os onze códigos da seção 4.8. Textos do protótipo onde
@@ -858,7 +877,8 @@ houver (ex.: `REPO_SETUP_ROLE_TOO_LOW` → "Você precisa ser admin ou maintain 
 
 ### 10.9 Ordem de implementação e commits
 
-Por fatia, sempre contrato → SDK → API → runner → app → i18n:
+Tudo na branch do card. Por fatia, sempre contrato → SDK → API → runner → app → i18n, com os gates verdes e os
+commits da fatia feitos antes de abrir a seguinte:
 
 1. Fatia 1: `kanban-contract` (nada) · `sdk` (`verify`, tipos) · `api` (client + fake, `repo-setup-access`,
    `install-url`, rota `verify`, env `GITHUB_APP_SLUG`) · `app` (abas, `RepositoryLinkForm`, Setup URL) · i18n.
@@ -944,18 +964,19 @@ Infra fora do código:
     página de instalação (o modal do protótipo simula a tela do GitHub).
 18. **Detecção da stack**: `turbo.json` + `pnpm-lock.yaml` + `apps/api` + `apps/app` contam como a stack do
     agent-board; fora disso, a adaptação começa ligada.
+19. **Aba "Com o App" para maintain**: a lista continua só com repositórios em que a pessoa é admin, como pede a
+    spec ("a lista atual continua"). Maintain usa a aba "Colar link".
+20. **Passo 3 de quem é maintain**: aviso com o link do wizard para repassar a um admin, sem chamar o preview do
+    `board.yml` (que recusa maintain). Nenhuma mudança em `resolveImportTarget` nem em `POST /boards`.
 
-## 13. Perguntas em aberto
+## 13. Perguntas respondidas
 
-1. **Épico ou card único?** A spec é G e cruza contrato, API, runner, app e infra.
-   - (a) Épico com as quatro fatias da seção 0, uma PR por fatia para a branch do épico. **Recomendado.**
-   - (b) Card único seguindo as fatias como ordem de commits.
-   - (c) Épico de três fatias, juntando 1 e 2.
-2. **Quem com maintain pode criar o board?** A spec aceita admin ou maintain, mas hoje só admin cria board
-   (`canOwnBoard`, `board-import.ts:123`), porque quem cria vira `owner` e `owner` exige admin
-   (`roles.ts:20-25`; `docs/board/ACCESS.md:46`).
-   - (a) Maintain prepara e faz o merge da PR; o passo 3 pede um admin para criar o board. **Recomendado**: não
-     mexe no modelo de papéis.
-   - (b) Maintain cria o board e fica como `owner` com papel efetivo `maintainer` (sem configurar colunas nem
-     excluir o board).
-   - (c) Tudo exige admin, inclusive o preparo.
+Respondidas no card em 2026-12-17.
+
+1. **Épico ou card único?** Resposta: **card único**, com as fatias da seção 0 como ordem de implementação e de
+   commits. A recomendação era o épico. A seção 0 e a 10.9 já refletem a escolha: gates e commits por fatia, um
+   `post_update` por fatia e saída com `failed` dizendo a fatia pendente se a etapa chegar perto do limite de
+   turnos.
+2. **Quem com maintain pode criar o board?** Resposta: **maintain prepara e faz o merge; admin cria o board**
+   (a recomendada). O modelo de papéis fica como está (`roles.ts:20-25`, `docs/board/ACCESS.md:46`). As seções 5.1,
+   5.2, 6, 7, 8, 9 e 10.8 trazem o estado "sem permissão" do passo 3 e os testes dele.
