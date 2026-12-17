@@ -18,6 +18,10 @@ tela do board.
   pixels.
 - **`canvas.json`**: índice do canvas, com título, posição e tamanho de cada tela.
 - **`reference/vanilla-tokens.css`**: paleta, raios e fontes usados no desenho.
+- **`prototypes/board-repo-setup.html`**: protótipo navegável do wizard de Novo board da spec
+  [`board-repo-setup`](../../specs/features/board-repo-setup.md) (escolha do repositório pelo link, instalação do
+  App, preparo do repositório por PR e preview do `board.yml`). É HTML puro e abre direto no navegador; os dados
+  são de mentira. Vale para fluxo, estados e textos. Cor e componentes seguem o design system, não o protótipo.
 - **Mapa tela → spec**: [`docs/board/SCREENS.md`](../board/SCREENS.md). Cada spec também cita as suas telas
   na seção Referências.
 
