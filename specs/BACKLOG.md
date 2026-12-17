@@ -100,7 +100,7 @@ saíram nesta rodada (3, 22, 24 e 25) estão em "Tarefas diretas entregues" no `
 
 ## Entregues
 
-64 specs arquivadas em `docs/features/<slug>/spec.md`. O board lê esta tabela para saber que uma dependência
+68 specs arquivadas em `docs/features/<slug>/spec.md`. O board lê esta tabela para saber que uma dependência
 foi entregue, então toda spec arquivada precisa de uma linha com link. Detalhes da conferência no
 [`AUDIT.md`](reference/AUDIT.md).
 
@@ -108,6 +108,7 @@ foi entregue, então toda spec arquivada precisa de uma linha com link. Detalhes
 |------|--------------|------|
 | `melhora-na-visualizacao-dos-cards` | 2026-12-16 | [`docs/features/melhora-na-visualizacao-dos-cards/spec.md`](../docs/features/melhora-na-visualizacao-dos-cards/spec.md) (branch `feat/melhora-na-visualizacao-dos-cards`; PR ainda não aberta) |
 | `base-ci-after-merge` | 2026-12-16 | [`docs/features/base-ci-after-merge/spec.md`](../docs/features/base-ci-after-merge/spec.md) (branch `feat/base-ci-after-merge`; PR ainda não aberta) |
+| `ask-reply-from-notification` | 2026-12-16 | [`docs/features/ask-reply-from-notification/spec.md`](../docs/features/ask-reply-from-notification/spec.md) (branch `feat/ask-reply-from-notification`; PR ainda não aberta) |
 | `infra-pending-checklist` | 2026-12-11 | [`docs/features/infra-pending-checklist/spec.md`](../docs/features/infra-pending-checklist/spec.md) (branch `feat/infra-pending-checklist`; PR ainda não aberta) |
 | `card-branch-changes` | 2026-12-11 | [`docs/features/card-branch-changes/spec.md`](../docs/features/card-branch-changes/spec.md) (branch `feat/card-branch-changes`) |
 | `dispatch-model-override` | 2026-12-11 | [`docs/features/dispatch-model-override/spec.md`](../docs/features/dispatch-model-override/spec.md) (branch `feat/dispatch-model-override`) |
@@ -176,5 +177,5 @@ foi entregue, então toda spec arquivada precisa de uma linha com link. Detalhes
 
 ## Contadores
 
-`approved` 0 · `proposed` 0 · `in-progress` 0 · `deferred` 0 · `rejected` 1 · `superseded` 2 · entregues 67 (60 da auditoria de 2026-12-09 + base-ci-after-merge + cycle-schedule + stage-result-badge + card-branch-changes + dispatch-model-override + infra-pending-checklist + melhora-na-visualizacao-dos-cards), contados no
+`approved` 0 · `proposed` 0 · `in-progress` 0 · `deferred` 0 · `rejected` 1 · `superseded` 2 · entregues 68 (60 da auditoria de 2026-12-09 + ask-reply-from-notification + base-ci-after-merge + cycle-schedule + stage-result-badge + card-branch-changes + dispatch-model-override + infra-pending-checklist + melhora-na-visualizacao-dos-cards), contados no
 disco em 2026-12-10. Última auditoria: 2026-12-09 ([`AUDIT.md`](reference/AUDIT.md)).

@@ -1013,6 +1013,22 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
 - **Deriva:** a suite da base com PR de release aberta (`pull_requests` preenchido) é ignorada; fica como decisão
   em aberto do review.
 
+### `ask-reply-from-notification` — 2026-12-16
+
+- **Como:** pipeline em modo board, dentro de um ciclo, na branch `feat/ask-reply-from-notification`; arquivada com `git mv` em
+  [`docs/features/ask-reply-from-notification/spec.md`](../../docs/features/ask-reply-from-notification/spec.md). PR ainda não aberta.
+- **Corte, 5 de 5, conferido no código e no `/test`:** botão "Aceitar recomendação" só com uma pergunta e `recommended`
+  (`packages/kanban-contract/src/notificationReply.ts`, `board-notifications.ts`); token `kbp_` de uso único com hash e validade
+  de 24 h, consumido em transação (`push-reply-token.repository.ts`); `POST /push-replies` com papel efetivo reconferido e
+  resposta pelo helper `answerCardQuestions`, o mesmo da rota `answers`; erros por código (`PUSH_REPLY_TOKEN_USED` e
+  `CARD_QUESTIONS_NOT_PENDING`) com o `sw.js` abrindo o card; sem suporte a botões, a notificação segue como antes.
+- **Placar do `/test`:** api 2491, app 1882, kanban-contract 801, i18n 33, `test:emulator` 207 (19 arquivos); `pnpm stack:run pnpm test`
+  na raiz 14 tarefas ok.
+- **🔒 sem medição:** clique real no Chrome, Firefox e celular, limite de taxa do relay (sem `ARCJET_KEY` local) e política de
+  TTL de `pushReplyToken.expiresAt` publicada.
+- **Deriva:** a spec previa nenhuma mudança no SDK; a entrega acrescentou `pushReply.accept`, porque o service worker chama
+  um route handler na própria origem.
+
 ### `infra-pending-checklist` — 2026-12-11
 
 - **Como:** pipeline em modo board na branch `feat/infra-pending-checklist`; arquivada com `git mv` em
