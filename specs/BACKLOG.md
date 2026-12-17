@@ -100,7 +100,7 @@ saíram nesta rodada (3, 22, 24 e 25) estão em "Tarefas diretas entregues" no `
 
 ## Entregues
 
-69 specs arquivadas em `docs/features/<slug>/spec.md`. O board lê esta tabela para saber que uma dependência
+70 specs arquivadas em `docs/features/<slug>/spec.md`. O board lê esta tabela para saber que uma dependência
 foi entregue, então toda spec arquivada precisa de uma linha com link. Detalhes da conferência no
 [`AUDIT.md`](reference/AUDIT.md).
 
@@ -111,6 +111,7 @@ foi entregue, então toda spec arquivada precisa de uma linha com link. Detalhes
 | `base-ci-after-merge` | 2026-12-16 | [`docs/features/base-ci-after-merge/spec.md`](../docs/features/base-ci-after-merge/spec.md) (branch `feat/base-ci-after-merge`; PR ainda não aberta) |
 | `ask-reply-from-notification` | 2026-12-16 | [`docs/features/ask-reply-from-notification/spec.md`](../docs/features/ask-reply-from-notification/spec.md) (branch `feat/ask-reply-from-notification`; PR ainda não aberta) |
 | `delivery-notes` | 2026-12-16 | [`docs/features/delivery-notes/spec.md`](../docs/features/delivery-notes/spec.md) (branch `feat/delivery-notes`; PR ainda não aberta) |
+| `pr-preview-link` | 2026-12-14 | [`docs/features/pr-preview-link/spec.md`](../docs/features/pr-preview-link/spec.md) (branch `feat/pr-preview-link`; PR ainda não aberta) |
 | `infra-pending-checklist` | 2026-12-11 | [`docs/features/infra-pending-checklist/spec.md`](../docs/features/infra-pending-checklist/spec.md) (branch `feat/infra-pending-checklist`; PR ainda não aberta) |
 | `card-branch-changes` | 2026-12-11 | [`docs/features/card-branch-changes/spec.md`](../docs/features/card-branch-changes/spec.md) (branch `feat/card-branch-changes`) |
 | `dispatch-model-override` | 2026-12-11 | [`docs/features/dispatch-model-override/spec.md`](../docs/features/dispatch-model-override/spec.md) (branch `feat/dispatch-model-override`) |

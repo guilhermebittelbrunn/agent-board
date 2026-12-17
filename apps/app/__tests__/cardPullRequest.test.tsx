@@ -142,8 +142,24 @@ const pullRequest = (
     checksSummary: "pending",
     reviewsSummary: null,
     pendingComment: false,
+    previews: [],
     ...extra,
 });
+
+const preview = (
+    extra: Partial<CardPullRequestDTO["previews"][number]> = {}
+): CardPullRequestDTO["previews"][number] => ({
+    environment: "Preview – app",
+    state: "success",
+    url: "https://app-preview.example.com/",
+    deploymentId: 42,
+    statusId: 9001,
+    headSha: "sha",
+    at: "2026-11-27T10:00:00.000Z",
+    ...extra,
+});
+
+const PREVIEW_LINK = /Preview/;
 
 const MERGE_NOTE =
     "O board nunca mergeia sozinho: o merge só acontece quando alguém clica em Fazer merge. Quando a PR for mergeada, o card vai para Concluído.";
@@ -980,5 +996,109 @@ describe("cardRunReason on the pull request stage", () => {
         });
 
         expect(cardRunReason(card, PR_CONFIG, boardsDictionary)).toBeNull();
+    });
+});
+
+describe("deploy previews", () => {
+    const drawDetail = (pr: CardPullRequestDTO) =>
+        render(
+            <CardPullRequest
+                board={board()}
+                boardsDictionary={boardsDictionary}
+                card={prCard({ lane: "stage", pullRequest: pr })}
+            />
+        );
+    const drawItem = (
+        pr: CardPullRequestDTO,
+        lane: CardDTO["lane"] = "stage"
+    ) =>
+        render(
+            <BoardCardItem
+                boardsDictionary={boardsDictionary}
+                card={prCard({
+                    lane,
+                    stageKey: lane === "stage" ? "pr" : null,
+                    pullRequest: pr,
+                })}
+                config={PR_CONFIG}
+                draggable={false}
+                href="/boards/b/cards/login"
+                isDragging={false}
+                menu={null}
+                onDragEnd={vi.fn()}
+                onDragStart={vi.fn()}
+                position={null}
+                requireChecks
+            />
+        );
+
+    it("shows no preview section without previews or on a closed pull request", () => {
+        drawDetail(pullRequest());
+        expect(screen.queryByText("Preview")).toBeNull();
+        cleanup();
+        drawDetail(pullRequest({ state: "closed", previews: [preview()] }));
+        expect(screen.queryByText("Preview")).toBeNull();
+    });
+
+    it("links a ready preview in a new tab and shows its state", () => {
+        drawDetail(pullRequest({ previews: [preview()] }));
+
+        const link = screen.getByRole("link", { name: "Preview – app" });
+        expect(link.getAttribute("href")).toBe(
+            "https://app-preview.example.com/"
+        );
+        expect(link.getAttribute("target")).toBe("_blank");
+        expect(link.getAttribute("rel")).toBe("noopener noreferrer");
+        expect(screen.getByText("Pronto")).toBeTruthy();
+    });
+
+    it("shows the environment as text when there is no link", () => {
+        drawDetail(
+            pullRequest({
+                previews: [preview({ url: null, state: "failure" })],
+            })
+        );
+
+        expect(
+            screen.queryByRole("link", { name: "Preview – app" })
+        ).toBeNull();
+        expect(screen.getByText("Preview – app")).toBeTruthy();
+        expect(screen.getByText("Falhou")).toBeTruthy();
+    });
+
+    it("shows one preview on the card as Preview, with the state for screen readers", () => {
+        drawItem(pullRequest({ previews: [preview()] }));
+
+        const link = screen.getByRole("link", { name: PREVIEW_LINK });
+        expect(link.getAttribute("draggable")).toBe("false");
+        expect(screen.getByText("preview pronto").className).toContain(
+            "sr-only"
+        );
+    });
+
+    it("shows two names and a count for three previews", () => {
+        drawItem(
+            pullRequest({
+                previews: [
+                    preview({ environment: "web" }),
+                    preview({ environment: "api" }),
+                    preview({ environment: "docs" }),
+                ],
+            })
+        );
+
+        expect(screen.getByText("web")).toBeTruthy();
+        expect(screen.getByText("api")).toBeTruthy();
+        expect(screen.queryByText("docs")).toBeNull();
+        expect(screen.getByText("+1")).toBeTruthy();
+    });
+
+    it("hides the preview on a card back in Tasks", () => {
+        drawItem(
+            pullRequest({ state: "closed", previews: [preview()] }),
+            "tasks"
+        );
+
+        expect(screen.queryByRole("link", { name: PREVIEW_LINK })).toBeNull();
     });
 });

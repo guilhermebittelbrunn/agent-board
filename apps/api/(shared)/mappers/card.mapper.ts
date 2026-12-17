@@ -19,13 +19,17 @@ import {
     type CardStageResult,
     type CardState,
     checkLinkOf,
+    headPreviews,
     isArtifactImageType,
     isAttachmentType,
     PULL_REQUEST_MERGEABILITIES,
+    PULL_REQUEST_PREVIEW_STATES,
     PULL_REQUEST_REVIEW_STATES,
     PULL_REQUEST_STATES,
     type PullRequestCheck,
     type PullRequestMergeability,
+    type PullRequestPreview,
+    type PullRequestPreviewState,
     type PullRequestReview,
     type PullRequestReviewState,
     type PullRequestState,
@@ -38,6 +42,7 @@ import {
     STAGE_RESULT_TONES,
     type StageOutcome,
     type StageResult,
+    safePreviewUrl,
     summarizeChecks,
     summarizeReviews,
 } from "@repo/kanban-contract";
@@ -474,6 +479,31 @@ function toCheck(value: unknown): PullRequestCheck | null {
     };
 }
 
+function toPreview(value: unknown): PullRequestPreview | null {
+    const preview = asRecord(value);
+    const environment = textOrNull(preview.environment);
+    const state = PULL_REQUEST_PREVIEW_STATES.find(
+        (item) => item === preview.state
+    ) as PullRequestPreviewState | undefined;
+    if (
+        environment === null ||
+        state === undefined ||
+        typeof preview.deploymentId !== "number" ||
+        typeof preview.statusId !== "number"
+    ) {
+        return null;
+    }
+    return {
+        environment,
+        state,
+        url: safePreviewUrl(textOrNull(preview.url)),
+        deploymentId: preview.deploymentId,
+        statusId: preview.statusId,
+        headSha: String(preview.headSha ?? ""),
+        at: normalizeFirestoreInstant(preview.at),
+    };
+}
+
 function toReview(value: unknown): PullRequestReview | null {
     const review = asRecord(value);
     const login = textOrNull(review.login);
@@ -565,6 +595,7 @@ function toPullRequest(value: unknown): CardPullRequest | null {
                 ? pr.behindBy
                 : null,
         checks: listOf(pr.checks, toCheck),
+        previews: listOf(pr.previews, toPreview),
         reviews: listOf(pr.reviews, toReview),
         commentRunsAt: instantList(pr.commentRunsAt),
         unhandledCommentAt: instantOrNull(pr.unhandledCommentAt),
@@ -590,6 +621,10 @@ export function pullRequestDocument(
         checks: pullRequest.checks.map((check) => ({
             ...check,
             at: toDate(check.at),
+        })),
+        previews: (pullRequest.previews ?? []).map((preview) => ({
+            ...preview,
+            at: toDate(preview.at),
         })),
         reviews: pullRequest.reviews.map((review) => ({
             ...review,
@@ -743,10 +778,12 @@ function toPullRequestDTO(
         nodeId: _nodeId,
         conflictRunsAt: _conflictRunsAt,
         checksRunsAt: _checksRunsAt,
+        previews,
         ...visible
     } = pullRequest;
     return {
         ...visible,
+        previews: headPreviews(previews, pullRequest.headSha),
         checksSummary: summarizeChecks(pullRequest.checks, pullRequest.headSha),
         reviewsSummary: summarizeReviews(pullRequest.reviews),
         pendingComment:

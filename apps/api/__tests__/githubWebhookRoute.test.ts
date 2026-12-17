@@ -48,6 +48,7 @@ vi.mock("@/(shared)/lib/pull-request/pull-request-webhook", () => ({
             "pull_request_review",
             "issue_comment",
             "check_suite",
+            "deployment_status",
         ].includes(event),
     handlePullRequestWebhook: handlePullRequestMock,
 }));
@@ -329,6 +330,41 @@ describe("POST /github/webhook delivery dedup", () => {
                 "[github] webhook-delivery-repeated event=issue_comment delivery=delivery-1",
             ],
         ]);
+    });
+
+    it("answers a repeated deployment_status with 200 without processing it again", async () => {
+        handlePullRequestMock.mockResolvedValue({ ok: true, handled: true });
+        const body = JSON.stringify({
+            action: "created",
+            deployment_status: { id: 1, state: "success" },
+            deployment: { id: 2, sha: "sha-1", environment: "Preview" },
+        });
+
+        const first = await POST(delivery("deployment_status", body));
+        const second = await POST(delivery("deployment_status", body));
+
+        expect(await first.json()).toEqual({ data: { handled: true } });
+        expect(await second.json()).toEqual({
+            data: { handled: false, repeated: true },
+        });
+        expect(handlePullRequestMock).toHaveBeenCalledOnce();
+    });
+
+    it("answers 400 when a deployment_status is refused as malformed", async () => {
+        handlePullRequestMock.mockResolvedValue({
+            ok: false,
+            code: "GITHUB_WEBHOOK_PAYLOAD_INVALID",
+            status: HTTP_STATUS.BAD_REQUEST,
+        });
+
+        const response = await POST(
+            delivery("deployment_status", JSON.stringify({ action: "created" }))
+        );
+
+        expect(response.status).toBe(HTTP_STATUS.BAD_REQUEST);
+        expect(await response.json()).toEqual({
+            error: { code: "GITHUB_WEBHOOK_PAYLOAD_INVALID" },
+        });
     });
 
     it("keeps a delivery that failed with 503 reprocessable", async () => {

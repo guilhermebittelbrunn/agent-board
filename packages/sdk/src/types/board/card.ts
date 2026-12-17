@@ -12,6 +12,7 @@ import type {
     CardStageResult,
     CardState,
     PullRequestChecksSummary,
+    PullRequestPreview,
     PullRequestReviewState,
 } from "@repo/kanban-contract";
 import type { BacklogSuspectDTO } from "./backlogAudit";
@@ -75,11 +76,14 @@ export type CardPullRequestDTO = Omit<
     | "nodeId"
     | "conflictRunsAt"
     | "checksRunsAt"
+    | "previews"
 > & {
     checksSummary: PullRequestChecksSummary;
     reviewsSummary: PullRequestReviewState | null;
     /** A comment arrived and waits for the comment command to run. */
     pendingComment: boolean;
+    /** Deploy previews of the current head, one per environment. */
+    previews: PullRequestPreview[];
 };
 
 /** The first picture a stage uploaded to the card (cards covered before that rule keep the newest); `url` is a short-lived link. */

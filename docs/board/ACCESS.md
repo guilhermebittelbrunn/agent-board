@@ -19,7 +19,8 @@ Um GitHub App próprio, separado do Claude GitHub App (que as sessões do Claude
 | Issues: read | Comentários gerais da PR |
 | Checks: read | Estado do CI da PR (suítes dos GitHub Apps) |
 | Commit statuses: read | Estado do CI que não é suíte, como o deploy da Vercel (`GET /repos/{o}/{r}/commits/{sha}/status`). Sem ela o GitHub responde 403 e o board segue só com as suítes |
-| Webhooks | `pull_request`, `pull_request_review`, `issue_comment`, `check_suite` e `status` (estado da PR do card) e `installation_repositories` (chega sem assinar). `member` e `pull_request_review_comment` ficam de fora: o primeiro exige Administration, e o segundo repetiria cada comentário que já chega dentro do `pull_request_review` |
+| Deployments: read | Link e estado do deploy de preview da PR (evento `deployment_status`). Sem ela o evento não chega e o card não mostra preview |
+| Webhooks | `pull_request`, `pull_request_review`, `issue_comment`, `check_suite`, `status` e `deployment_status` (estado da PR do card) e `installation_repositories` (chega sem assinar). `member` e `pull_request_review_comment` ficam de fora: o primeiro exige Administration, e o segundo repetiria cada comentário que já chega dentro do `pull_request_review` |
 
 Sem `Pull requests: write` no repositório, o GitHub responde 403 ao criar a PR. O board grava
 `GITHUB_APP_PERMISSION_MISSING` no card, que mostra o erro e o botão "Tentar de novo"

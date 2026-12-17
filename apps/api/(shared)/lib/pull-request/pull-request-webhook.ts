@@ -2,10 +2,13 @@ import {
     applyPullRequestEvent,
     type BaseCheckSuite,
     isPrCommentTrigger,
+    MAX_PREVIEW_ENVIRONMENT_LENGTH,
+    PULL_REQUEST_PREVIEW_STATES,
     PULL_REQUEST_REVIEW_STATES,
     type PullRequestEvent,
     type PullRequestReviewState,
     personPushPatch,
+    safePreviewUrl,
 } from "@repo/kanban-contract";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import { logEvent } from "@repo/shared/utils/helpers/log";
@@ -15,6 +18,7 @@ import { boardRepository } from "@/(shared)/repositories/board.repository";
 import { cardRepository } from "@/(shared)/repositories/card.repository";
 import {
     checkSuiteEventSchema,
+    deploymentStatusEventSchema,
     issueCommentEventSchema,
     pullRequestEventSchema,
     pullRequestReviewEventSchema,
@@ -30,6 +34,7 @@ export const PULL_REQUEST_WEBHOOK_EVENTS = [
     "issue_comment",
     "check_suite",
     "status",
+    "deployment_status",
 ] as const;
 
 export const isPullRequestWebhook = (event: string): boolean =>
@@ -250,6 +255,47 @@ function parseStatus(
     };
 }
 
+function parseDeploymentStatus(
+    payload: unknown,
+    at: string
+): ParsedPullRequestWebhook | null | "invalid" {
+    const parsed = deploymentStatusEventSchema.safeParse(payload);
+    if (!parsed.success) {
+        return "invalid";
+    }
+    const { deployment_status: status, deployment } = parsed.data;
+    // GitHub marks a deployment `inactive` whenever any other ref deploys to the same
+    // environment name, so it does not mean this preview went away; a push or a newer
+    // deployment of the environment is what replaces it.
+    const state = PULL_REQUEST_PREVIEW_STATES.find(
+        (item) => item === status.state
+    );
+    if (state === undefined) {
+        return null;
+    }
+    return {
+        repositoryFullName: parsed.data.repository.full_name,
+        installationId: parsed.data.installation?.id ?? null,
+        numbers: [],
+        headSha: deployment.sha,
+        event: {
+            kind: "deployment_status",
+            environment: deployment.environment.slice(
+                0,
+                MAX_PREVIEW_ENVIRONMENT_LENGTH
+            ),
+            state,
+            url:
+                safePreviewUrl(status.environment_url) ??
+                safePreviewUrl(status.target_url),
+            deploymentId: deployment.id,
+            statusId: status.id,
+            headSha: deployment.sha,
+            at,
+        },
+    };
+}
+
 /**
  * `null` when the event does not concern a card (an action the board ignores, a comment on
  * an issue, a suite with neither pull requests nor a branch); `"invalid"` when the payload is not the shape
@@ -272,6 +318,8 @@ export function parsePullRequestWebhook(
             return parseCheckSuite(payload, at);
         case "status":
             return parseStatus(payload, at);
+        case "deployment_status":
+            return parseDeploymentStatus(payload, at);
         default:
             return null;
     }
