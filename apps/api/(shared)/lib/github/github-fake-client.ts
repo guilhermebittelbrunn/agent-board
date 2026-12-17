@@ -404,6 +404,40 @@ export function createGithubFakeClient(
             );
         },
 
+        getRepositoryInstallation(owner, name) {
+            return settle(() =>
+                owner.toLowerCase() === SAMPLE_OWNER &&
+                SAMPLE_REPOSITORIES.some(
+                    (sample) => sample.name === name.toLowerCase()
+                )
+                    ? { installationId: SAMPLE_INSTALLATION_ID }
+                    : null
+            );
+        },
+
+        getRepository(repo) {
+            return settle(() => {
+                const sample = findSample(repo);
+                return {
+                    id: SAMPLE_REPOSITORIES.indexOf(sample) + 1,
+                    ownerId: SAMPLE_INSTALLATION_ID,
+                    defaultBranch: sample.defaultBranch,
+                    private: sample.private,
+                };
+            });
+        },
+
+        getPublicRepositoryIds(owner, name) {
+            return settle(() => {
+                const index = SAMPLE_REPOSITORIES.findIndex(
+                    (sample) => sample.name === name.toLowerCase()
+                );
+                return owner.toLowerCase() === SAMPLE_OWNER && index >= 0
+                    ? { id: index + 1, ownerId: SAMPLE_INSTALLATION_ID }
+                    : null;
+            });
+        },
+
         readFile(repo, path, ref) {
             return settle(() => {
                 const sample = findSample(repo);

@@ -46,6 +46,15 @@ const installationRepositoriesSchema = z.object({
     ),
 });
 
+const installationSchema = z.object({ id: z.number().int() });
+
+const repositoryDetailsSchema = z.object({
+    id: z.number().int(),
+    owner: z.object({ id: z.number().int() }),
+    default_branch: z.string(),
+    private: z.boolean(),
+});
+
 const accessTokenSchema = z.object({
     token: z.string().min(1),
     expires_at: z.string(),
@@ -443,6 +452,55 @@ export function createGithubRestClient(
                 }
             }
             return repositories;
+        },
+
+        async getRepositoryInstallation(owner, name) {
+            const response = await send(
+                `${GITHUB_API_ORIGIN}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}/installation`,
+                appAuth()
+            );
+            if (response.status === HTTP_STATUS.NOT_FOUND) {
+                return null;
+            }
+            if (!response.ok) {
+                throw classify(response);
+            }
+            const body = await readJson(response, installationSchema);
+            return { installationId: body.id };
+        },
+
+        async getRepository(repo) {
+            const response = await send(
+                `${GITHUB_API_ORIGIN}${repositoryPath(repo)}`,
+                await installationAuth(repo.installationId)
+            );
+            if (response.status === HTTP_STATUS.NOT_FOUND) {
+                return null;
+            }
+            if (!response.ok) {
+                throw classify(response);
+            }
+            const body = await readJson(response, repositoryDetailsSchema);
+            return {
+                id: body.id,
+                ownerId: body.owner.id,
+                defaultBranch: body.default_branch,
+                private: body.private,
+            };
+        },
+
+        async getPublicRepositoryIds(owner, name) {
+            const response = await send(
+                `${GITHUB_API_ORIGIN}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}`,
+                appAuth()
+            );
+            if (!response.ok) {
+                return null;
+            }
+            const body = await readJson(response, repositoryDetailsSchema);
+            return body.private
+                ? null
+                : { id: body.id, ownerId: body.owner.id };
         },
 
         async readFile(repo, path, ref): Promise<GithubFile | null> {

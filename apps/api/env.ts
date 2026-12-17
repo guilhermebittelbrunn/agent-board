@@ -27,6 +27,12 @@ export const env = createEnv({
         GITHUB_APP_ID: z.string().regex(/^\d+$/).optional(),
         GITHUB_APP_PRIVATE_KEY: z.string().optional(),
         GITHUB_WEBHOOK_SECRET: z.string().optional(),
+        // Public slug of the GitHub App; builds the "install the App" link. Without it the
+        // wizard shows the manual instruction instead of the button.
+        GITHUB_APP_SLUG: z
+            .string()
+            .regex(/^[a-z0-9-]+$/)
+            .optional(),
         CREDENTIALS_ENCRYPTION_KEY: z.string().optional(),
         // Public origin of this API as a cloud session reaches it. Without it the cloud
         // executor stays off and stages run as before.
@@ -58,6 +64,7 @@ export const env = createEnv({
         GITHUB_APP_ID: process.env.GITHUB_APP_ID || undefined,
         GITHUB_APP_PRIVATE_KEY: process.env.GITHUB_APP_PRIVATE_KEY || undefined,
         GITHUB_WEBHOOK_SECRET: process.env.GITHUB_WEBHOOK_SECRET || undefined,
+        GITHUB_APP_SLUG: process.env.GITHUB_APP_SLUG || undefined,
         CREDENTIALS_ENCRYPTION_KEY:
             process.env.CREDENTIALS_ENCRYPTION_KEY || undefined,
         API_PUBLIC_URL: process.env.API_PUBLIC_URL || undefined,

@@ -110,8 +110,28 @@ export type GithubDiffStats = {
     changedFiles: number;
 };
 
+export type GithubRepositoryDetails = {
+    id: number;
+    ownerId: number;
+    defaultBranch: string;
+    private: boolean;
+};
+
 export type GithubClient = {
     listInstallationRepositories(): Promise<GithubRepository[]>;
+    /** Authenticated as the App itself: `null` when the App is not installed or the repository does not exist. */
+    getRepositoryInstallation(
+        owner: string,
+        name: string
+    ): Promise<{ installationId: number } | null>;
+    getRepository(
+        repo: GithubRepositoryRef
+    ): Promise<GithubRepositoryDetails | null>;
+    /** Ids of a public repository and its owner, read as the App; `null` when it is private or missing. */
+    getPublicRepositoryIds(
+        owner: string,
+        name: string
+    ): Promise<{ id: number; ownerId: number } | null>;
     readFile(
         repo: GithubRepositoryRef,
         path: string,
