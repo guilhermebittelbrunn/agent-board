@@ -74,3 +74,6 @@ export function parseBoardConfigYaml(text: string): BoardConfigYamlResult {
     }
     return { ok: true, config: parsed.data };
 }
+
+// biome-ignore lint/performance/noBarrelFile: the subpath is the entry point that carries the yaml dependency.
+export * from "./repoSetupYaml";
