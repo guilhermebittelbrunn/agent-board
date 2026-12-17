@@ -1,4 +1,5 @@
 import {
+    mkdir,
     readdir,
     readFile,
     realpath,
@@ -8,6 +9,7 @@ import {
 } from "node:fs/promises";
 import path from "node:path";
 import type { RunnerJob } from "@repo/kanban-contract";
+import { KEPT_WORKTREE_TTL_MS } from "./config.ts";
 import { runGit } from "./git.ts";
 import type { RunnerIdentity } from "./report.ts";
 
@@ -58,6 +60,8 @@ export type LeftoverRun = {
     /** Absent in a run file written before discoveries existed, which means a card run. */
     kind?: RunnerJob["kind"];
     runToken: string;
+    /** Folder under `worktrees/` when it is not the run id, as in a continuation. */
+    worktreeId?: string;
     /** The runner that took the run; the one cleaning up may be another runner of the folder. */
     runner?: RunnerIdentity;
 };
@@ -103,11 +107,17 @@ async function readRunFile(runDir: string): Promise<LeftoverRun | null> {
 }
 
 /**
- * A run belongs to a live runner when the process that wrote its pid file still exists and is
- * not this one: this process runs one job at a time, so any older run of its own is a leftover.
- * Several runners may share one home, and their runs are left alone.
+ * A run belongs to a live runner when the process that wrote its pid file still exists. For
+ * this process that means the run is one of the `liveRuns` it is running right now; an older run
+ * of its own is a leftover. Several runners may share one home, and their runs are left alone.
  */
-async function ownedByLiveRunner(runDir: string): Promise<boolean> {
+async function ownedByLiveRunner(
+    runDir: string,
+    liveRuns: ReadonlySet<string>
+): Promise<boolean> {
+    if (liveRuns.has(path.basename(runDir))) {
+        return true;
+    }
     const pid = await readPid(path.join(runDir, RUNNER_PID_FILE));
     if (pid === null) {
         const info = await stat(runDir).catch(() => null);
@@ -123,15 +133,18 @@ async function ownedByLiveRunner(runDir: string): Promise<boolean> {
  * agent's process group, which still holds the run token, the `mcp.json` with that token and
  * the run's worktree folder. Returns what it cleaned, with what is needed to tell the board.
  */
-export async function sweepLeftoverRuns(paths: {
-    runs: string;
-    worktrees: string;
-}): Promise<Leftover[]> {
+export async function sweepLeftoverRuns(
+    paths: {
+        runs: string;
+        worktrees: string;
+    },
+    liveRuns: ReadonlySet<string> = new Set()
+): Promise<Leftover[]> {
     const runIds = await readdir(paths.runs).catch(() => [] as string[]);
     const cleaned: Leftover[] = [];
     for (const runId of runIds) {
         const runDir = path.join(paths.runs, runId);
-        if (await ownedByLiveRunner(runDir)) {
+        if (await ownedByLiveRunner(runDir, liveRuns)) {
             continue;
         }
         const agentPid = await readPid(path.join(runDir, AGENT_PID_FILE));
@@ -143,7 +156,7 @@ export async function sweepLeftoverRuns(paths: {
             }
         }
         const run = await readRunFile(runDir);
-        await rm(path.join(paths.worktrees, runId), {
+        await rm(path.join(paths.worktrees, run?.worktreeId ?? runId), {
             recursive: true,
             force: true,
         });
@@ -178,6 +191,7 @@ export async function releaseBranchWorktrees(input: {
     worktreesDir: string;
     runsDir: string;
     branch: string;
+    liveRuns?: ReadonlySet<string>;
 }): Promise<void> {
     const listed = await runGit({
         args: ["worktree", "list", "--porcelain"],
@@ -191,7 +205,10 @@ export async function releaseBranchWorktrees(input: {
         const runId = path.basename(location);
         if (
             (await canonical(path.dirname(location))) !== ownFolder ||
-            (await ownedByLiveRunner(path.join(input.runsDir, runId)))
+            (await ownedByLiveRunner(
+                path.join(input.runsDir, runId),
+                input.liveRuns ?? new Set()
+            ))
         ) {
             continue;
         }
@@ -202,4 +219,79 @@ export async function releaseBranchWorktrees(input: {
         await rm(location, { recursive: true, force: true });
     }
     await runGit({ args: ["worktree", "prune"], cwd: input.repoDir });
+}
+
+const KEPT_FILE = /^([A-Za-z0-9_-]{1,200})\.json$/;
+
+type KeptWorktree = { repoDir: string; keptAt: string };
+
+export async function markKeptWorktree(
+    keptDir: string,
+    worktreeId: string,
+    entry: KeptWorktree
+): Promise<void> {
+    await mkdir(keptDir, { recursive: true, mode: 0o700 });
+    await writeFile(
+        path.join(keptDir, `${worktreeId}.json`),
+        JSON.stringify(entry),
+        { mode: PRIVATE_FILE_MODE }
+    );
+}
+
+export function unmarkKeptWorktree(
+    keptDir: string,
+    worktreeId: string
+): Promise<void> {
+    return rm(path.join(keptDir, `${worktreeId}.json`), { force: true });
+}
+
+async function readKeptMark(file: string): Promise<KeptWorktree | null> {
+    try {
+        const parsed = JSON.parse(
+            await readFile(file, "utf8")
+        ) as Partial<KeptWorktree>;
+        return typeof parsed.repoDir === "string" &&
+            typeof parsed.keptAt === "string" &&
+            !Number.isNaN(Date.parse(parsed.keptAt))
+            ? { repoDir: parsed.repoDir, keptAt: parsed.keptAt }
+            : null;
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * A worktree kept after a turn limit waits for its continuation for a while. Past that, or when
+ * its mark cannot be read, the folder and the mark are removed; a mark whose folder is already
+ * gone (a new run on the same card released it) is just dropped.
+ */
+export async function sweepKeptWorktrees(
+    paths: { kept: string; worktrees: string },
+    now: number,
+    remove: (repoDir: string, worktreeDir: string) => Promise<void>
+): Promise<void> {
+    const files = await readdir(paths.kept).catch(() => [] as string[]);
+    for (const file of files) {
+        const worktreeId = file.match(KEPT_FILE)?.[1];
+        if (worktreeId === undefined) {
+            continue;
+        }
+        const markFile = path.join(paths.kept, file);
+        const worktreeDir = path.join(paths.worktrees, worktreeId);
+        const mark = await readKeptMark(markFile);
+        const folderExists = await stat(worktreeDir)
+            .then(() => true)
+            .catch(() => false);
+        const expired =
+            mark === null ||
+            now - Date.parse(mark.keptAt) >= KEPT_WORKTREE_TTL_MS;
+        if (folderExists && !expired) {
+            continue;
+        }
+        if (folderExists && mark !== null) {
+            await remove(mark.repoDir, worktreeDir).catch(() => null);
+        }
+        await rm(worktreeDir, { recursive: true, force: true });
+        await rm(markFile, { force: true });
+    }
 }

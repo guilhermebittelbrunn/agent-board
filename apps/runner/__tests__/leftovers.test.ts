@@ -5,11 +5,18 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { RunnerApi } from "../src/api.ts";
-import { sweepLeftoverRuns } from "../src/leftovers.ts";
+import { KEPT_WORKTREE_TTL_MS } from "../src/config.ts";
+import {
+    markKeptWorktree,
+    sweepKeptWorktrees,
+    sweepLeftoverRuns,
+    unmarkKeptWorktree,
+} from "../src/leftovers.ts";
 import { redactHome } from "../src/report.ts";
 import { reportLeftovers } from "../src/run-job.ts";
 
 const OLD_MS = 3_600_000;
+const ONE_SECOND_MS = 1000;
 let root = "";
 const children: ChildProcess[] = [];
 
@@ -105,6 +112,32 @@ describe("sweepLeftoverRuns", () => {
         expect(await sweepLeftoverRuns(paths)).toEqual([
             { runId: "run3", run: null },
         ]);
+    });
+
+    it("leaves a run of this same process that is in the live set", async () => {
+        const { paths, addRun } = await layout();
+        await addRun("run6", { "runner.pid": String(process.pid) });
+        await addRun("run7", { "runner.pid": String(process.pid) });
+
+        expect(await sweepLeftoverRuns(paths, new Set(["run6"]))).toEqual([
+            { runId: "run7", run: null },
+        ]);
+        expect(existsSync(path.join(paths.runs, "run6"))).toBe(true);
+    });
+
+    it("leaves a run in the live set even without a pid file and with an old folder", async () => {
+        const { paths, addRun } = await layout();
+        const live = await addRun("run8", {});
+        const orphan = await addRun("run9", {});
+        const past = new Date(Date.now() - OLD_MS);
+        await utimes(live, past, past);
+        await utimes(orphan, past, past);
+
+        expect(await sweepLeftoverRuns(paths, new Set(["run8"]))).toEqual([
+            { runId: "run9", run: null },
+        ]);
+        expect(existsSync(live)).toBe(true);
+        expect(existsSync(path.join(paths.worktrees, "run8"))).toBe(true);
     });
 
     it("waits before removing a fresh run folder without a pid file", async () => {
@@ -252,5 +285,105 @@ describe("redactHome", () => {
         ).toBe(
             "fatal: 'feat/x' is already used by worktree at '~/.agent-board-runner/worktrees/run1'"
         );
+    });
+});
+
+describe("sweepLeftoverRuns with a continuation", () => {
+    it("removes the worktree named in run.json instead of the run id", async () => {
+        const { paths, addRun } = await layout();
+        const runDir = await addRun("run2", {
+            "run.json": JSON.stringify({
+                cardId: "c1",
+                stageKey: "develop",
+                command: "/develop",
+                slug: "s",
+                runToken: "kbr_x",
+                worktreeId: "run1",
+            }),
+            "runner.pid": String(await exitedPid()),
+        });
+        await mkdir(path.join(paths.worktrees, "run1"), { recursive: true });
+
+        await sweepLeftoverRuns(paths);
+
+        expect(existsSync(runDir)).toBe(false);
+        expect(existsSync(path.join(paths.worktrees, "run1"))).toBe(false);
+    });
+});
+
+describe("sweepKeptWorktrees", () => {
+    const NOW = Date.parse("2026-12-16T12:00:00.000Z");
+
+    async function kept() {
+        const { paths } = await layout();
+        const withKept = { ...paths, kept: path.join(root, "kept") };
+        const keep = async (id: string, keptAt: number, folder = true) => {
+            if (folder) {
+                await mkdir(path.join(paths.worktrees, id), {
+                    recursive: true,
+                });
+            }
+            await markKeptWorktree(withKept.kept, id, {
+                repoDir: "/repo",
+                keptAt: new Date(keptAt).toISOString(),
+            });
+        };
+        return { paths: withKept, keep };
+    }
+
+    it("removes the folder and the mark past the window and leaves the ones inside it", async () => {
+        const { paths, keep } = await kept();
+        await keep("old", NOW - KEPT_WORKTREE_TTL_MS);
+        await keep("fresh", NOW - KEPT_WORKTREE_TTL_MS + ONE_SECOND_MS);
+        const removed: string[] = [];
+
+        await sweepKeptWorktrees(paths, NOW, (repoDir, worktreeDir) => {
+            removed.push(`${repoDir}:${path.basename(worktreeDir)}`);
+            return Promise.resolve();
+        });
+
+        expect(removed).toEqual(["/repo:old"]);
+        expect(existsSync(path.join(paths.worktrees, "old"))).toBe(false);
+        expect(existsSync(path.join(paths.kept, "old.json"))).toBe(false);
+        expect(existsSync(path.join(paths.worktrees, "fresh"))).toBe(true);
+        expect(existsSync(path.join(paths.kept, "fresh.json"))).toBe(true);
+    });
+
+    it("drops a mark whose folder is gone without asking git", async () => {
+        const { paths, keep } = await kept();
+        await keep("gone", NOW, false);
+        let called = false;
+
+        await sweepKeptWorktrees(paths, NOW, () => {
+            called = true;
+            return Promise.resolve();
+        });
+
+        expect(called).toBe(false);
+        expect(existsSync(path.join(paths.kept, "gone.json"))).toBe(false);
+    });
+
+    it("treats an unreadable mark as expired", async () => {
+        const { paths } = await kept();
+        await mkdir(paths.kept, { recursive: true });
+        await mkdir(path.join(paths.worktrees, "bad"), { recursive: true });
+        await writeFile(path.join(paths.kept, "bad.json"), "{");
+
+        await sweepKeptWorktrees(paths, NOW, () => Promise.resolve());
+
+        expect(existsSync(path.join(paths.worktrees, "bad"))).toBe(false);
+        expect(existsSync(path.join(paths.kept, "bad.json"))).toBe(false);
+    });
+
+    it("survives a missing kept folder, and unmark removes only its own mark", async () => {
+        const { paths, keep } = await kept();
+        await sweepKeptWorktrees(paths, NOW, () => Promise.resolve());
+        await keep("a", NOW);
+        await keep("b", NOW);
+
+        await unmarkKeptWorktree(paths.kept, "a");
+
+        expect(existsSync(path.join(paths.kept, "a.json"))).toBe(false);
+        expect(existsSync(path.join(paths.kept, "b.json"))).toBe(true);
     });
 });

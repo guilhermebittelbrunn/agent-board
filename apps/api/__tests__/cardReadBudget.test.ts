@@ -6,6 +6,7 @@ import { GithubApiError } from "@/(shared)/lib/github/github-errors";
 import { createGithubFakeClient } from "@/(shared)/lib/github/github-fake-client";
 import { createGithubPermissionCache } from "@/(shared)/lib/github/github-permission-cache";
 import { SAMPLE_BOARD_CONFIGS } from "@/(shared)/lib/github/github-sample-repositories";
+import { listHeadChecks } from "@/(shared)/lib/pull-request/pull-request-head-checks";
 import { cardMapper } from "@/(shared)/mappers/card.mapper";
 import {
     createFakeBoardMemberRepository,
@@ -56,6 +57,9 @@ vi.mock("@/(shared)/lib/board-notifications", () => ({
     notifyPullRequest: vi.fn(),
 }));
 
+vi.mock("@/(shared)/lib/backlog-audit/backlog-audit-pull-request", () => ({
+    openAuditPullRequest: vi.fn(),
+}));
 vi.mock("@/(shared)/repositories/discovery.repository", () => ({
     discoveryRepository: {
         findById: vi.fn(),
@@ -125,6 +129,9 @@ vi.mock("@/(shared)/repositories/run.repository", () => ({
 vi.mock("@/(shared)/repositories/card-event.repository", () => ({
     cardEventRepository: { appendAgentEvent: vi.fn() },
 }));
+vi.mock("@/(shared)/lib/orchestrator/cycle-schedule", () => ({
+    runDueCycleSchedule: vi.fn(),
+}));
 vi.mock("@/(shared)/lib/orchestrator/cycle", () => ({
     onCycleItemSettled: vi.fn(),
 }));
@@ -149,6 +156,8 @@ const { GET: DETAIL } = await import(
 
 const BOARD_ID = "agent-board-demo--sample-app";
 const OVERLAP_MS = 60_000;
+const KNOWN_REVISION = 41;
+const NEWER_REVISION = 42;
 const SINCE = "2026-11-29T20:10:00.000Z";
 const AT = new Date("2026-11-26T10:00:00.000Z");
 const BOARD = {
@@ -166,6 +175,7 @@ const BOARD = {
     },
     config: {},
     stageSettings: {},
+    dispatchPause: null,
 };
 const OWNER_PROFILE = {
     id: "p-owner",
@@ -228,6 +238,7 @@ type ListBody = {
         at: string;
         mode: string;
         removedSlugs: string[];
+        dispatchPause?: unknown;
     };
 };
 
@@ -303,6 +314,32 @@ describe("GET /boards/[id]/cards read budget", () => {
         expect(listActiveMock).not.toHaveBeenCalled();
         expect(cardReads()).toBe(0);
     });
+
+    it.each([
+        ["unchanged", KNOWN_REVISION, `?revision=41&since=${SINCE}`],
+        ["changes", NEWER_REVISION, `?revision=41&since=${SINCE}`],
+        ["full", NEWER_REVISION, ""],
+    ])(
+        "answers the board's pause in the %s mode",
+        async (mode, revision, query) => {
+            const dispatchPause = {
+                pausedAt: "2026-12-03T13:20:00.000Z",
+                pausedBy: { userId: "p-owner", login: "octo" },
+            };
+            boardWith(
+                { revision, activeRunCount: 0 },
+                { ...BOARD, dispatchPause }
+            );
+
+            const paused = (await (await list(query)).json()) as ListBody;
+            boardWith({ revision, activeRunCount: 0 });
+            const running = (await (await list(query)).json()) as ListBody;
+
+            expect(paused.meta.mode).toBe(mode);
+            expect(paused.meta.dispatchPause).toEqual(dispatchPause);
+            expect(running.meta.dispatchPause).toBeNull();
+        }
+    );
 
     it("adds only the live run query when the board has a live run", async () => {
         boardWith({ revision: 41, activeRunCount: 1 });
@@ -527,7 +564,7 @@ describe("GET /boards/[id]/cards pull request check budget", () => {
             body: "",
             draft: false,
         });
-        const suites = await client.listCheckSuites(repo, created.headSha);
+        const suites = await listHeadChecks(client, repo, created.headSha);
         return cardMapper.toDTO({
             id: `${BOARD_ID}__a`,
             boardId: BOARD_ID,

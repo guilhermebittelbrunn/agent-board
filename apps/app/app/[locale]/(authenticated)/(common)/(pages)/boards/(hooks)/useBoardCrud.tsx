@@ -3,6 +3,7 @@ import { getDictionary } from "@repo/internationalization/client";
 import type {
     BoardReloadResultDTO,
     BoardViewDTO,
+    UpdateBoardCycleScheduleRequest,
     UpdateBoardDiscoverySettingsRequest,
     UpdateBoardFlowSettingsRequest,
     UpdateBoardStageSettingsRequest,
@@ -61,10 +62,10 @@ export const useBoardCrud = ({ onCreated }: UseBoardCrudOptions = {}) => {
         mutationFn: (id: string): Promise<BoardReloadResultDTO> =>
             apiClient.board.reload(id),
         onSuccess: async (result, id) => {
+            queryClient.setQueryData(queryKeys.boards.detail(id), result.board);
             if (result.outcome !== "updated") {
                 return;
             }
-            queryClient.setQueryData(queryKeys.boards.detail(id), result.board);
             await queryClient.invalidateQueries({
                 queryKey: queryKeys.boards.list(),
             });
@@ -121,11 +122,66 @@ export const useBoardCrud = ({ onCreated }: UseBoardCrudOptions = {}) => {
         onError: (error) => errorAlert(formatClientError(error)),
     });
 
+    const updateCycleScheduleMutation = useMutation({
+        mutationFn: (input: {
+            id: string;
+            body: UpdateBoardCycleScheduleRequest;
+        }): Promise<BoardViewDTO> =>
+            apiClient.board.updateCycleSchedule(input.id, input.body),
+        onSuccess: (board) => {
+            queryClient.setQueryData(queryKeys.boards.detail(board.id), board);
+            successAlert(
+                dictionary.apps.app.pages.common.boards.settings.cycle.saved
+            );
+        },
+        onError: (error) => errorAlert(formatClientError(error)),
+    });
+
+    const pauseDispatchesMutation = useMutation({
+        mutationFn: (input: {
+            id: string;
+            stopRuns: boolean;
+        }): Promise<BoardViewDTO> =>
+            apiClient.board.pauseDispatches(input.id, {
+                stopRuns: input.stopRuns,
+            }),
+        onSuccess: async (board) => {
+            queryClient.setQueryData(queryKeys.boards.detail(board.id), board);
+            successAlert(
+                dictionary.apps.app.pages.common.boards.board.dispatchPause
+                    .paused
+            );
+            await queryClient.invalidateQueries({
+                queryKey: queryKeys.boards.cards(board.id),
+            });
+        },
+        onError: (error) => errorAlert(formatClientError(error)),
+    });
+
+    const resumeDispatchesMutation = useMutation({
+        mutationFn: (id: string): Promise<BoardViewDTO> =>
+            apiClient.board.resumeDispatches(id),
+        onSuccess: async (board) => {
+            queryClient.setQueryData(queryKeys.boards.detail(board.id), board);
+            successAlert(
+                dictionary.apps.app.pages.common.boards.board.dispatchPause
+                    .resumed
+            );
+            await queryClient.invalidateQueries({
+                queryKey: queryKeys.boards.cards(board.id),
+            });
+        },
+        onError: (error) => errorAlert(formatClientError(error)),
+    });
+
     return {
+        pauseDispatchesMutation,
+        resumeDispatchesMutation,
         createBoardMutation,
         reloadBoardMutation,
         updateStageSettingsMutation,
         updateDiscoverySettingsMutation,
         updateFlowSettingsMutation,
+        updateCycleScheduleMutation,
     };
 };

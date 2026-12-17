@@ -22,8 +22,9 @@ export function useStageRunDialogs({
     boardId: string;
     boardsDictionary: BoardsDictionary;
 }): { onCommand: (card: CardDTO, command: CardRunCommand) => void } {
-    const { runNowMutation } = useBoardCardCrud(boardId);
+    const { runNowMutation, continueMutation } = useBoardCardCrud(boardId);
     const runNow = useLatest(runNowMutation);
+    const continueStage = useLatest(continueMutation);
     const requestTrigger = useStageRunDialogStore(
         (state) => state.requestTrigger
     );
@@ -49,6 +50,20 @@ export function useStageRunDialogs({
                 });
                 return;
             }
+            if (command === "continue") {
+                if (continueStage.current.isPending) {
+                    return;
+                }
+                continueStage.current.mutate(card, {
+                    onSuccess: () =>
+                        announce(
+                            fillMessage(boardsDictionary.board.card.continued, {
+                                title: card.title,
+                            })
+                        ),
+                });
+                return;
+            }
             if (command === "stop") {
                 requestStop(card);
                 return;
@@ -61,7 +76,14 @@ export function useStageRunDialogs({
                 });
             }
         },
-        [announce, boardsDictionary, requestStop, requestTrigger, runNow]
+        [
+            announce,
+            boardsDictionary,
+            continueStage,
+            requestStop,
+            requestTrigger,
+            runNow,
+        ]
     );
 
     return { onCommand };

@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { MAX_MARKDOWN, type Question } from "./agentContract";
+import {
+    MAX_INFRA_PENDING,
+    MAX_MARKDOWN,
+    type Question,
+} from "./agentContract";
 import type { CardState } from "./cardState";
 import type { RunTrigger } from "./run";
 
@@ -11,6 +15,8 @@ export const CARD_EVENT_TYPES = [
     "report",
     "comment",
     "action",
+    "discarded",
+    "reopened",
 ] as const;
 export type CardEventType = (typeof CARD_EVENT_TYPES)[number];
 
@@ -18,10 +24,13 @@ export const CARD_ACTIONS = [
     "move",
     "trigger",
     "rerun",
+    "continue_stage",
     "approve_stage",
     "stop",
     "approve_spec",
     "discard_spec",
+    "infra_pending_done",
+    "infra_pending_reopened",
 ] as const;
 export type CardAction = (typeof CARD_ACTIONS)[number];
 
@@ -34,6 +43,8 @@ export function cardActionFromTrigger(trigger: RunTrigger): CardAction | null {
             return "rerun";
         case "approve":
             return "approve_stage";
+        case "continue":
+            return "continue_stage";
         default:
             return null;
     }
@@ -77,10 +88,24 @@ export const answerQuestionsInputSchema = z.object({
 });
 export type AnswerQuestionsInput = z.infer<typeof answerQuestionsInputSchema>;
 
+export const markInfraPendingInputSchema = z.object({
+    eventId: z.string().min(1).max(MAX_EVENT_ID),
+    index: z
+        .number()
+        .int()
+        .min(0)
+        .max(MAX_INFRA_PENDING - 1),
+    done: z.boolean(),
+});
+export type MarkInfraPendingInput = z.infer<typeof markInfraPendingInputSchema>;
+
 export const cardCommentInputSchema = z.object({
     markdown: z.string().trim().min(1).max(MAX_MARKDOWN),
 });
 export type CardCommentInput = z.infer<typeof cardCommentInputSchema>;
+
+/** What a person asks of the run they start; empty after trimming means no request. */
+export const stageFeedbackSchema = z.string().trim().max(MAX_MARKDOWN);
 
 export type ResolvedAnswerChoice =
     | { kind: "option"; option: number; label: string }

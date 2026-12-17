@@ -1,5 +1,10 @@
 "use client";
 
+import {
+    type BoardConfig,
+    type ColumnColor,
+    pullRequestRequiresChecks,
+} from "@repo/kanban-contract";
 import type { CardDTO } from "@repo/sdk/src/types";
 import {
     type DragEvent,
@@ -11,32 +16,43 @@ import {
 import { useShallow } from "zustand/react/shallow";
 import { useLatest } from "@/shared/hooks/useLatest";
 import {
-    type DraggedCard,
+    type BoardDragState,
     useBoardDragStore,
 } from "../(stores)/boardDragStore";
 import { BoardCardItem } from "./BoardCardItem";
 import { BoardColumn } from "./BoardColumn";
 import type { BoardsDictionary } from "./boardConfigIssueMessage";
-import { CardMoveMenu, type MoveDestination } from "./CardMoveMenu";
+import {
+    CardMoveMenu,
+    cardMenuAccess,
+    type MoveDestination,
+} from "./CardMoveMenu";
 import type { CardCycleLink } from "./cardCycleMark";
+import { columnColorOf } from "./columnColor";
+import { DiscardedColumn } from "./DiscardedColumn";
 import { emptyHintOf } from "./emptyHintOf";
 import {
     type BoardScreenColumn,
     type GroupedColumn,
     isCardInColumn,
+    isDiscardedColumn,
     isNotReadyColumn,
     moveTargetOf,
     reorderedSlugs,
 } from "./groupCardsByColumn";
+import { blockedColumnsOf, moveRefusalOf } from "./moveRefusal";
 import { type NotReadyActions, NotReadyCards } from "./NotReadyCards";
+import { useFillViewport } from "./useFillViewport";
 import { useMovedCardMenuFocus } from "./useMovedCardMenuFocus";
 import { useScreenColumns } from "./useScreenColumns";
 
 type BoardColumnsProps = {
     columns: GroupedColumn[];
+    columnColors: Record<string, ColumnColor>;
     canPrioritize: boolean;
     /** Can trigger and an executor exists: stage columns take drops. */
     canTrigger: boolean;
+    config: BoardConfig;
     boardsDictionary: BoardsDictionary;
     cardHref: (slug: string) => string;
     /** Run state, reason and buttons drawn under each card. */
@@ -48,18 +64,25 @@ type BoardColumnsProps = {
     /** The cycle link drawn on each card that a cycle runs or queues. */
     cycleLinkOf?: (card: CardDTO) => CardCycleLink | null;
     notReady: NotReadyActions;
+    /** Open the discard and reopen dialogs; absent for who cannot trigger. */
+    onDiscard?: (card: CardDTO) => void;
+    onReopen?: (card: CardDTO) => void;
 };
 
 const DRAG_TYPE = "text/plain";
 
 function canDropOn(
-    dragging: DraggedCard | null,
+    {
+        dragging,
+        blockedColumns,
+    }: Pick<BoardDragState, "dragging" | "blockedColumns">,
     column: BoardScreenColumn,
     canTrigger: boolean
 ): boolean {
     return (
         dragging !== null &&
         moveTargetOf(column) !== null &&
+        !(column.id in blockedColumns) &&
         (column.lane !== "stage" || canTrigger) &&
         (column.lane === "tasks" || !isCardInColumn(dragging, column))
     );
@@ -74,6 +97,7 @@ type ColumnCardProps = {
     screenColumns: BoardScreenColumn[];
     canPrioritize: boolean;
     canTrigger: boolean;
+    config: BoardConfig;
     boardsDictionary: BoardsDictionary;
     href: string;
     renderRunControls?: (card: CardDTO) => ReactNode;
@@ -83,6 +107,8 @@ type ColumnCardProps = {
     onDropOnCard: (column: BoardScreenColumn, index: number) => void;
     onMoveCard: (card: CardDTO, destination: MoveDestination) => void;
     onReorderCard: (card: CardDTO, columnId: string, index: number) => void;
+    onDiscard?: (card: CardDTO) => void;
+    onReopen?: (card: CardDTO) => void;
 };
 
 function ColumnCard({
@@ -93,6 +119,7 @@ function ColumnCard({
     screenColumns,
     canPrioritize,
     canTrigger,
+    config,
     boardsDictionary,
     href,
     renderRunControls,
@@ -102,6 +129,8 @@ function ColumnCard({
     onDropOnCard,
     onMoveCard,
     onReorderCard,
+    onDiscard,
+    onReopen,
 }: ColumnCardProps) {
     const isDragging = useBoardDragStore(
         (state) => state.dragging?.id === card.id
@@ -112,18 +141,24 @@ function ColumnCard({
             state.arrived.columnId === column.id
     );
     const isTasks = column.lane === "tasks";
-    const isRunning = card.activeRunId !== null;
-    const canMove = canPrioritize && !isRunning && card.lane !== "drafts";
-    const menu = canMove ? (
+    const { canMove, hasMenu } = cardMenuAccess(
+        card,
+        canPrioritize,
+        !!onDiscard
+    );
+    const menu = hasMenu ? (
         <span className="contents" data-card-menu={card.id}>
             <CardMoveMenu
                 boardsDictionary={boardsDictionary}
                 canTrigger={canTrigger}
                 card={card}
-                columns={screenColumns}
+                columns={canMove ? screenColumns : []}
+                config={config}
+                onDiscard={onDiscard && (() => onDiscard(card))}
                 onMove={(destination) => onMoveCard(card, destination)}
+                onReopen={onReopen && (() => onReopen(card))}
                 onReorder={(target) => onReorderCard(card, column.id, target)}
-                queue={isTasks ? { index, size: columnSize } : null}
+                queue={isTasks && canMove ? { index, size: columnSize } : null}
             />
         </span>
     ) : null;
@@ -133,6 +168,7 @@ function ColumnCard({
             <BoardCardItem
                 boardsDictionary={boardsDictionary}
                 card={card}
+                config={config}
                 cycleLink={cycleLinkOf?.(card) ?? null}
                 draggable={canMove}
                 hasArrived={hasArrived}
@@ -145,7 +181,7 @@ function ColumnCard({
                         ? (event: DragEvent<HTMLElement>) => {
                               if (
                                   canDropOn(
-                                      useBoardDragStore.getState().dragging,
+                                      useBoardDragStore.getState(),
                                       column,
                                       canTrigger
                                   )
@@ -170,6 +206,7 @@ function ColumnCard({
                         : undefined
                 }
                 position={isTasks ? index + 1 : null}
+                requireChecks={pullRequestRequiresChecks(config)}
                 runControls={renderRunControls?.(card)}
             />
         </li>
@@ -185,8 +222,10 @@ const MemoizedColumnCard = memo(ColumnCard);
  */
 export function BoardColumns({
     columns,
+    columnColors,
     canPrioritize,
     canTrigger,
+    config,
     boardsDictionary,
     cardHref,
     renderRunControls,
@@ -195,6 +234,8 @@ export function BoardColumns({
     onNewDraft,
     cycleLinkOf,
     notReady,
+    onDiscard,
+    onReopen,
 }: BoardColumnsProps) {
     const { start, over, leave, arrive, end, reset } = useBoardDragStore(
         useShallow((state) => ({
@@ -207,11 +248,18 @@ export function BoardColumns({
         }))
     );
     const { containerRef, setFocusTarget } = useMovedCardMenuFocus(columns);
+    useFillViewport(containerRef);
     const screenColumns = useScreenColumns(columns);
     const firstStageId = screenColumns.find(
         (column) => column.lane === "stage"
     )?.id;
-    const latest = useLatest({ columns, canTrigger, onMove, onReorder });
+    const latest = useLatest({
+        columns,
+        canTrigger,
+        config,
+        onMove,
+        onReorder,
+    });
 
     useEffect(() => reset, [reset]);
 
@@ -237,6 +285,7 @@ export function BoardColumns({
             const {
                 columns: current,
                 canTrigger: canTriggerNow,
+                config: configNow,
                 onMove: move,
             } = latest.current;
             const cards = current.flatMap((item) => item.cards);
@@ -256,6 +305,7 @@ export function BoardColumns({
             if (
                 target &&
                 !isCardInColumn(card, column) &&
+                moveRefusalOf(card, column, configNow) === null &&
                 (target.lane !== "stage" || canTriggerNow)
             ) {
                 arrive(card.id, column.id);
@@ -268,9 +318,12 @@ export function BoardColumns({
     const onCardDragStart = useCallback(
         (card: CardDTO) => {
             setFocusTarget(null);
-            start(card);
+            start(
+                card,
+                blockedColumnsOf(card, screenColumns, latest.current.config)
+            );
         },
-        [setFocusTarget, start]
+        [latest, screenColumns, setFocusTarget, start]
     );
 
     const onMoveCard = useCallback(
@@ -297,14 +350,18 @@ export function BoardColumns({
 
     return (
         <div
-            className="relative flex snap-x snap-mandatory items-start gap-3 overflow-x-auto overscroll-x-contain pb-3 md:snap-none"
+            className="md:-mb-4 relative flex snap-x snap-mandatory items-start gap-3 overflow-x-auto overscroll-x-contain pb-3 md:h-[calc(100dvh-var(--board-top,18rem)-1rem)] md:snap-none md:items-stretch"
             ref={containerRef}
         >
             {columns.map(({ cards }, columnIndex) => {
                 const column = screenColumns[columnIndex];
+                const ColumnShell = isDiscardedColumn(column)
+                    ? DiscardedColumn
+                    : BoardColumn;
                 return (
-                    <BoardColumn
+                    <ColumnShell
                         boardsDictionary={boardsDictionary}
+                        color={columnColorOf(column.id, columnColors)}
                         column={column}
                         count={cards.length}
                         emptyHint={emptyHintOf(
@@ -321,7 +378,7 @@ export function BoardColumns({
                         onDragOver={(event) => {
                             if (
                                 !canDropOn(
-                                    useBoardDragStore.getState().dragging,
+                                    useBoardDragStore.getState(),
                                     column,
                                     canTrigger
                                 )
@@ -353,21 +410,24 @@ export function BoardColumns({
                                     card={card}
                                     column={column}
                                     columnSize={cards.length}
+                                    config={config}
                                     cycleLinkOf={cycleLinkOf}
                                     href={cardHref(card.slug)}
                                     index={index}
                                     key={card.id}
                                     onCardDragStart={onCardDragStart}
+                                    onDiscard={onDiscard}
                                     onDragEnd={end}
                                     onDropOnCard={dropOn}
                                     onMoveCard={onMoveCard}
+                                    onReopen={onReopen}
                                     onReorderCard={onReorderCard}
                                     renderRunControls={renderRunControls}
                                     screenColumns={screenColumns}
                                 />
                             ))
                         )}
-                    </BoardColumn>
+                    </ColumnShell>
                 );
             })}
         </div>

@@ -9,7 +9,10 @@ import {
 } from "@/(shared)/lib/board-import";
 import { toBoardView } from "@/(shared)/lib/board-view";
 import { resolveExecutorFor } from "@/(shared)/lib/orchestrator/executor-choice";
-import { toStageSettings } from "@/(shared)/mappers/board.mapper";
+import {
+    toColumnColors,
+    toStageSettings,
+} from "@/(shared)/mappers/board.mapper";
 import { boardRepository } from "@/(shared)/repositories/board.repository";
 import { cardRepository } from "@/(shared)/repositories/card.repository";
 import { requireBoardApi } from "@/app/(guards)/board";
@@ -35,7 +38,7 @@ async function removesColumnWithCards(
 }
 
 export const POST = requireBoardApi("configure", async (_req, ctx) => {
-    const board: BoardViewDTO = toBoardView(
+    let board: BoardViewDTO = toBoardView(
         ctx.board,
         ctx.access,
         await resolveExecutorFor(ctx.profile.id, new Date(), ctx.board.id)
@@ -48,6 +51,10 @@ export const POST = requireBoardApi("configure", async (_req, ctx) => {
     );
     if (!target.ok) {
         return target.response;
+    }
+    if (target.kitVersion !== board.kitVersion) {
+        await boardRepository.recordKitVersion(id, target.kitVersion);
+        board = { ...board, kitVersion: target.kitVersion };
     }
 
     const { file, parsed, repository } = target;
@@ -111,6 +118,7 @@ export const POST = requireBoardApi("configure", async (_req, ctx) => {
             readAt: readAt.toISOString(),
         },
         stageSettings: toStageSettings(board.stageSettings, parsed.config),
+        columnColors: toColumnColors(board.columnColors, parsed.config),
         updatedAt: readAt.toISOString(),
     };
     return result({

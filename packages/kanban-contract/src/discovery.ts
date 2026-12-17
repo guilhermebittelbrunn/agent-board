@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { requestedExecutorSchema } from "./requestedExecutor";
 import { DRAFT_REQUEST_MAX } from "./specAuthoring";
 
 const HTTP_PROTOCOL = /^https?$/;
@@ -81,6 +82,7 @@ export const createDiscoverySchema = z.object({
         z.literal(COUNT_MEDIUM),
         z.literal(COUNT_LARGE),
     ]),
+    requestedExecutor: requestedExecutorSchema.default("auto"),
 });
 export type CreateDiscoveryInput = z.infer<typeof createDiscoverySchema>;
 

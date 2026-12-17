@@ -1,3 +1,4 @@
+import { MAX_INFRA_PENDING, MAX_STAGE_DECISIONS } from "@repo/kanban-contract";
 import { Timestamp } from "firebase-admin/firestore";
 import { describe, expect, it } from "vitest";
 import { cardIdFor, cardMapper } from "@/(shared)/mappers/card.mapper";
@@ -43,10 +44,114 @@ describe("cardEventMapper", () => {
             markdown: "### Develop",
             outcome: "success",
             decisions: [],
+            infraPending: [],
+            infraPendingDone: {},
+            decisionReviews: {},
             runId: null,
             createdAt: AT,
             updatedAt: AT,
         });
+    });
+
+    it("reads infra pending and keeps only valid decision reviews", () => {
+        const event = cardEventMapper.toDTO({
+            ...row({
+                ...base,
+                type: "report",
+                author: { kind: "agent", name: "planejador-tarefa" },
+                markdown: "### Analyze",
+                outcome: "success",
+                infraPending: ["Set the env."],
+            }),
+            infraPending: ["Set the env.", "", Number.NaN],
+            decisionReviews: {
+                "0": {
+                    verdict: "change",
+                    answer: "Use the table.",
+                    by: { userId: "u1", login: "octo" },
+                    at: stamp,
+                    appliedAt: null,
+                    applyCode: "CARD_RUN_ACTIVE",
+                },
+                "1": { verdict: "bogus", by: { userId: "u1", login: "octo" } },
+                [String(MAX_STAGE_DECISIONS)]: {
+                    verdict: "agree",
+                    by: { userId: "u1", login: "octo" },
+                    at: stamp,
+                },
+            },
+        });
+
+        expect(event).toMatchObject({
+            infraPending: ["Set the env."],
+            decisionReviews: {
+                0: {
+                    verdict: "change",
+                    answer: "Use the table.",
+                    byLogin: "octo",
+                    at: AT,
+                    appliedAt: null,
+                    applyCode: "CARD_RUN_ACTIVE",
+                },
+            },
+        });
+        expect(
+            Object.keys((event as { decisionReviews: object }).decisionReviews)
+        ).toEqual(["0"]);
+    });
+
+    it("reads the infra pending marks and drops the invalid ones", () => {
+        const done = { by: { userId: "u1", login: "octo" }, at: stamp };
+        const event = cardEventMapper.toDTO({
+            ...row({
+                ...base,
+                type: "report",
+                author: { kind: "agent", name: "planejador-tarefa" },
+                markdown: "### Analyze",
+                outcome: "success",
+                infraPending: ["A", "B"],
+            }),
+            infraPendingDone: {
+                "0": done,
+                "1": { by: { userId: "u1", login: "octo" } },
+                "2": { at: stamp },
+                [String(MAX_INFRA_PENDING)]: done,
+            },
+        });
+
+        expect(event).toMatchObject({
+            infraPendingDone: { 0: { byLogin: "octo", at: AT } },
+        });
+        expect(
+            Object.keys(
+                (event as { infraPendingDone: object }).infraPendingDone
+            )
+        ).toEqual(["0"]);
+    });
+
+    it("reads the item an action refers to", () => {
+        const withText = cardEventMapper.toDTO(
+            row({
+                ...base,
+                type: "action",
+                author: { kind: "person", userId: "u1", login: "octo" },
+                action: "infra_pending_done",
+                infraPending: ["Create the variable."],
+            })
+        );
+        const without = cardEventMapper.toDTO(
+            row({
+                ...base,
+                type: "action",
+                author: { kind: "person", userId: "u1", login: "octo" },
+                action: "move",
+            })
+        );
+
+        expect(withText).toMatchObject({
+            infraPendingText: "Create the variable.",
+        });
+        expect(without).toMatchObject({ infraPendingText: null });
     });
 
     it("reads a comment's edit time and its author", () => {
@@ -113,6 +218,20 @@ describe("cardEventMapper", () => {
         expect(toCardEventView(comment, "u2").isOwn).toBe(false);
         expect(toCardEventView(update, "u1").isOwn).toBe(false);
     });
+
+    it("keeps the request that started a run out of reach of its author", () => {
+        const request = cardEventMapper.toDTO(
+            row({
+                ...base,
+                type: "comment",
+                author: { kind: "person", userId: "u1", login: "octo" },
+                markdown: "split it",
+                runId: "r1",
+            })
+        );
+
+        expect(toCardEventView(request, "u1").isOwn).toBe(false);
+    });
 });
 
 describe("cardMapper pendingAsk", () => {
@@ -170,6 +289,30 @@ describe("cardEventMapper action events", () => {
         expect(event).not.toHaveProperty("expiresAt");
     });
 
+    it("keeps a model override and reads a missing or invalid one as null", () => {
+        const override = { model: "opus", effort: "high" } as const;
+        const withOverride = row({
+            ...base,
+            type: "action",
+            author: person,
+            action: "rerun",
+            modelOverride: override,
+        });
+
+        expect(cardEventMapper.toDTO(withOverride)).toMatchObject({
+            modelOverride: override,
+        });
+        expect(
+            cardEventMapper.toDTO({ ...withOverride, modelOverride: undefined })
+        ).toMatchObject({ modelOverride: null });
+        expect(
+            cardEventMapper.toDTO({
+                ...withOverride,
+                modelOverride: { model: "gpt", effort: "high" },
+            })
+        ).toMatchObject({ modelOverride: null });
+    });
+
     it("falls back to move for an action this version does not know", () => {
         const event = cardEventMapper.toDTO({
             ...row({ ...base, type: "action", author: person }),
@@ -189,5 +332,104 @@ describe("cardEventMapper action events", () => {
 
         expect(document.action).toBeNull();
         expect(document.expiresAt).toBeNull();
+    });
+});
+
+describe("cardEventMapper discard events", () => {
+    const author = { kind: "person" as const, userId: "u1", login: "octocat" };
+
+    it("round trips a discarded event with its reason and record stage", () => {
+        const event = cardEventMapper.toDTO(
+            row({
+                ...base,
+                type: "discarded",
+                author,
+                reason: "Mercado pequeno.",
+                via: "graduate",
+            })
+        );
+
+        expect(event).toMatchObject({
+            type: "discarded",
+            reason: "Mercado pequeno.",
+            via: "graduate",
+        });
+    });
+
+    it("reads the summary of a file artifact and none from an older document", () => {
+        const artifactOf = (artifact: unknown) => {
+            const event = cardEventMapper.toDTO({
+                ...row({
+                    ...base,
+                    type: "update",
+                    author: { kind: "agent", name: "desenvolvedor" },
+                    markdown: "x",
+                }),
+                type: "artifact",
+                artifact,
+            });
+            return event.type === "artifact" ? event.artifact : null;
+        };
+
+        expect(
+            artifactOf({
+                kind: "file",
+                path: "a.md",
+                commitSha: "c",
+                summary: "Done",
+            })
+        ).toMatchObject({ summary: "Done" });
+        expect(
+            artifactOf({ kind: "file", path: "a.md", commitSha: "c" })
+        ).toMatchObject({ summary: null });
+        expect(
+            artifactOf({ kind: "image", contentType: "image/png", label: null })
+        ).not.toHaveProperty("summary");
+    });
+
+    it("reads when a picture expired as an ISO instant, and a missing mark as null", () => {
+        const expiredAt = new Date("2026-12-17T04:00:12.000Z");
+        const artifactOf = (artifact: Record<string, unknown>) => {
+            const event = cardEventMapper.toDTO({
+                ...row({
+                    ...base,
+                    type: "update",
+                    author: { kind: "agent", name: "desenvolvedor" },
+                    markdown: "x",
+                }),
+                type: "artifact",
+                artifact,
+            });
+            return event.type === "artifact" ? event.artifact : null;
+        };
+
+        expect(
+            artifactOf({ kind: "image", contentType: "image/png", expiredAt })
+        ).toMatchObject({ expiredAt: expiredAt.toISOString() });
+        expect(
+            artifactOf({ kind: "image", contentType: "image/png" })
+        ).toMatchObject({ expiredAt: null });
+        expect(
+            artifactOf({
+                kind: "file",
+                path: "a.md",
+                commitSha: "c",
+                expiredAt,
+            })
+        ).not.toHaveProperty("expiredAt");
+    });
+
+    it("round trips a reopened event and defaults an unknown target to tasks", () => {
+        expect(
+            cardEventMapper.toDTO(
+                row({ ...base, type: "reopened", author, target: "stage" })
+            )
+        ).toMatchObject({ type: "reopened", target: "stage" });
+        expect(
+            cardEventMapper.toDTO({
+                ...row({ ...base, type: "reopened", author }),
+                target: "done",
+            })
+        ).toMatchObject({ type: "reopened", target: "tasks" });
     });
 });

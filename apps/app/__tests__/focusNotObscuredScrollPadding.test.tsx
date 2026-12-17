@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({
     useRouter: () => ({ back: vi.fn() }),
+    useParams: () => ({}),
 }));
 
 vi.mock("@repo/internationalization/client", () => ({
@@ -31,6 +32,12 @@ vi.mock("@/shared/components/notifications/NotificationsBell", () => ({
 }));
 vi.mock("@/shared/components/runners/RunnersStatus", () => ({
     default: () => null,
+}));
+vi.mock("@/shared/components/notifications/BrowserNotificationsBridge", () => ({
+    BrowserNotificationsBridge: () => null,
+}));
+vi.mock("@/shared/components/ui/MobileNavMenu", () => ({
+    MobileNavMenu: () => null,
 }));
 
 const { Footer } = await import("@/shared/components/ui/Footer");

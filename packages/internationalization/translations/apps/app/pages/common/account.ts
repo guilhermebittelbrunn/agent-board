@@ -96,11 +96,16 @@ export const commonAccountPageTranslations = {
                 },
                 discovery_finished: {
                     label: "Descoberta concluída",
-                    description: "Uma descoberta de specs terminou.",
+                    description: "Uma descoberta de tarefas terminou.",
                 },
                 cycle_finished: {
                     label: "Ciclo encerrado",
                     description: "Um ciclo terminou ou parou por falha.",
+                },
+                cycle_schedule_failed: {
+                    label: "Ciclo agendado que não começou",
+                    description:
+                        "A agenda de ciclos não conseguiu começar um ciclo ou foi desligada.",
                 },
                 stage_finished: {
                     label: "Etapa concluída",
@@ -118,6 +123,11 @@ export const commonAccountPageTranslations = {
                 pr_merged: {
                     label: "PR mergeada",
                     description: "A PR de um card foi mergeada.",
+                },
+                base_checks_failed: {
+                    label: "CI da base falhou depois do merge",
+                    description:
+                        "Quando um card que você disparou quebra a branch base.",
                 },
             },
             browserTitle: "Aviso do navegador",

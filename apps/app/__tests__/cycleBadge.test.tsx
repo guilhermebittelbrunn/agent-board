@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BoardCardItem } from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/BoardCardItem";
 import type { CardCycleLink } from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/cardCycleMark";
-import { runCard } from "./runCardFixtures";
+import { RUN_CONFIG, runCard } from "./runCardFixtures";
 
 const boardsDictionary =
     globalTranslations["pt-br"].apps.app.pages.common.boards;
@@ -13,6 +13,7 @@ const draw = (cycleLink?: CardCycleLink | null) => {
         <BoardCardItem
             boardsDictionary={boardsDictionary}
             card={runCard("search", { lane: "tasks", stageKey: null })}
+            config={RUN_CONFIG}
             cycleLink={cycleLink}
             draggable
             href="/boards/b/cards/search"
@@ -21,6 +22,7 @@ const draw = (cycleLink?: CardCycleLink | null) => {
             onDragEnd={vi.fn()}
             onDragStart={vi.fn()}
             position={1}
+            requireChecks
         />
     );
 };
@@ -31,7 +33,7 @@ afterEach(cleanup);
 
 describe("CycleBadge on a card", () => {
     it("links the card waiting in a cycle to that cycle", () => {
-        draw({ href: "/boards/b/cycles/c1", pending: true });
+        draw({ href: "/boards/b/cycles/c1", pending: true, paused: false });
 
         const badge = screen.getByRole("link", { name: "Ciclo · na fila" });
         expect(badge.getAttribute("href")).toBe("/boards/b/cycles/c1");
@@ -39,9 +41,22 @@ describe("CycleBadge on a card", () => {
     });
 
     it("shows Ciclo for the card the cycle already runs", () => {
-        draw({ href: "/boards/b/cycles/c1", pending: false });
+        draw({ href: "/boards/b/cycles/c1", pending: false, paused: false });
 
         expect(screen.getByRole("link", { name: "Ciclo" })).toBeTruthy();
+    });
+
+    it("says the cycle is paused, whether the card runs or waits in it", () => {
+        draw({ href: "/boards/b/cycles/c1", pending: false, paused: true });
+        expect(
+            screen.getByRole("link", { name: "Ciclo pausado" })
+        ).toBeTruthy();
+
+        cleanup();
+        draw({ href: "/boards/b/cycles/c1", pending: true, paused: true });
+        expect(
+            screen.getByRole("link", { name: "Ciclo pausado" })
+        ).toBeTruthy();
     });
 
     it("shows nothing without a cycle link", () => {
@@ -54,7 +69,7 @@ describe("CycleBadge on a card", () => {
     });
 
     it("keeps the click on the badge from starting a drag", () => {
-        draw({ href: "/boards/b/cycles/c1", pending: true });
+        draw({ href: "/boards/b/cycles/c1", pending: true, paused: false });
 
         const dragStart = fireEvent.dragStart(
             screen.getByRole("link", { name: "Ciclo · na fila" })

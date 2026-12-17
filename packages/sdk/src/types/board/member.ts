@@ -25,6 +25,14 @@ export type BoardViewDTO = BoardDTO & {
     storageAvailable: boolean;
 };
 
+/** Cards stopped on a board right now; a card counts in one of the three at most. */
+export type BoardWaitingDTO = {
+    boardId: string;
+    waitingInput: number;
+    failed: number;
+    awaitingPullRequest: number;
+};
+
 export type BoardMemberDTO = {
     id: string;
     boardId: string;

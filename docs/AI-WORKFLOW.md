@@ -104,6 +104,12 @@ auto-acioná-las (a pasta `.agents/skills/` original não é varrida pelo Claude
   o estilo dela no retorno ao orquestrador e na mensagem ao usuário. Nunca em arquivo — a fronteira está em
   [`writing-skills.md`](../.claude/rules/writing-skills.md). Par dela é a `humanizer` (global), obrigatória
   antes de salvar qualquer prosa do fluxo.
+- **`brag-slim`**: transforma o projeto num vídeo de lançamento de uns 20 segundos, com roteiro, telas
+  reais, trilha composta pelo próprio modelo e `ffmpeg`. Veio do next-boilerplate, que a copiou de
+  [latent-spaces/brag](https://github.com/latent-spaces/brag) (MIT, `LICENSE` ao lado). Fez o vídeo do
+  README (`docs/showcase/`) a partir de telas capturadas contra os emuladores (`pnpm stack:up`), com conta
+  fictícia, o repositório `agent-board-demo/sample-app` e o executor de teste. O resultado sai em
+  `brag-output/`; copie só o MP4 e o GIF para `docs/showcase/`.
 
 ### Baixadas da comunidade (pipeline)
 

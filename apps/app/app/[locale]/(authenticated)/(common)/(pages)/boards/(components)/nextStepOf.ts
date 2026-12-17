@@ -1,4 +1,4 @@
-import type { BoardConfig } from "@repo/kanban-contract";
+import { type BoardConfig, isDiscarding } from "@repo/kanban-contract";
 import type { CardDTO } from "@repo/sdk/src/types";
 import type { RunnerAvailability } from "@/shared/lib/runnerAvailability";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
@@ -23,6 +23,14 @@ export type NextStepInput = {
     /** Date and time of an instant in the display zone. */
     formatDateTime: (instant: string) => string;
 };
+
+const pullRequestOpenMessage = (
+    card: CardDTO,
+    stepCopy: BoardsDictionary["cardDetail"]["nextStep"]
+) =>
+    isDiscarding(card)
+        ? stepCopy.pullRequestOpenDiscard
+        : stepCopy.pullRequestOpen;
 
 /** One sentence for what happens next on the card. */
 export function nextStepOf(
@@ -74,6 +82,12 @@ export function nextStepOf(
                 needsRunner: false,
                 message: fillMessage(stepCopy.queued, { column }),
             };
+        case "dispatch_paused":
+            return {
+                tone: "waiting",
+                needsRunner: false,
+                message: fillMessage(stepCopy.dispatchPaused, { column }),
+            };
         case "waiting_runner": {
             let template = stepCopy.waitingRunner;
             if (offline) {
@@ -111,7 +125,7 @@ export function nextStepOf(
             return {
                 tone: "waiting",
                 needsRunner: false,
-                message: stepCopy.pullRequestOpen,
+                message: pullRequestOpenMessage(card, stepCopy),
             };
         default:
             return { tone: "none", needsRunner: false, message: stepCopy.none };

@@ -142,6 +142,15 @@ export function createFakeFirestore() {
     type DocRef = ReturnType<typeof docRef>;
 
     function query(collection: string, filters: Filter[], max?: number) {
+        const matching = () =>
+            [...documents.keys()]
+                .filter((path) => path.startsWith(`${collection}/`))
+                .filter((path) =>
+                    filters.every((filter) =>
+                        matches(documents.get(path) ?? {}, filter)
+                    )
+                )
+                .map((path) => snapshotOf(path));
         return {
             collection,
             where: (field: string, op: string, value: unknown) =>
@@ -153,21 +162,21 @@ export function createFakeFirestore() {
                 if (failQueriesWith !== null) {
                     return Promise.reject(failQueriesWith);
                 }
-                const docs = [...documents.keys()]
-                    .filter((path) => path.startsWith(`${collection}/`))
-                    .filter((path) =>
-                        filters.every((filter) =>
-                            matches(documents.get(path) ?? {}, filter)
-                        )
-                    )
-                    .slice(0, max)
-                    .map((path) => snapshotOf(path));
+                const docs = matching().slice(0, max);
                 return Promise.resolve({
                     docs,
                     size: docs.length,
                     empty: docs.length === 0,
                 });
             },
+            count: () => ({
+                get: () => {
+                    reads.push(`${collection}?count`);
+                    return Promise.resolve({
+                        data: () => ({ count: matching().length }),
+                    });
+                },
+            }),
         };
     }
 

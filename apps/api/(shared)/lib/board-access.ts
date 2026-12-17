@@ -3,7 +3,9 @@ import {
     canAnswerQuestions,
     canCommentOnCards,
     canConfigureBoard,
+    canEditCycleSchedule,
     canManageMembers,
+    canPauseDispatches,
     canPrioritizeCards,
     canTriggerStages,
     canViewBoard,
@@ -34,7 +36,9 @@ export type BoardCapability =
     | "trigger"
     | "prioritize"
     | "comment"
-    | "answer";
+    | "answer"
+    | "pauseDispatches"
+    | "editCycleSchedule";
 
 const CAPABILITY_CHECK: Record<
     BoardCapability,
@@ -47,6 +51,8 @@ const CAPABILITY_CHECK: Record<
     prioritize: canPrioritizeCards,
     comment: canCommentOnCards,
     answer: canAnswerQuestions,
+    pauseDispatches: canPauseDispatches,
+    editCycleSchedule: canEditCycleSchedule,
 };
 
 /** Same lifetime as the permission cache, so a member costs at most one write per window. */

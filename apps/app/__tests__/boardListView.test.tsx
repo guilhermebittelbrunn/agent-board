@@ -10,7 +10,13 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BoardListView } from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/BoardListView";
+import type { CardCycleLink } from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/cardCycleMark";
 import { groupCardsByColumn } from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/groupCardsByColumn";
+
+vi.mock(
+    "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(hooks)/useBoardDispatchPause",
+    () => ({ useBoardDispatchPause: () => null })
+);
 
 const boardsDictionary =
     globalTranslations["pt-br"].apps.app.pages.common.boards;
@@ -18,6 +24,7 @@ const boardsDictionary =
 const config = parseBoardConfig({
     version: 1,
     name: "sample",
+    flow: { order: "free" },
     stages: [
         { key: "analyze", column: "Análise", command: "/analyze" },
         { key: "develop", column: "Executando", command: "/develop" },
@@ -32,7 +39,14 @@ const card = (slug: string, overrides: Partial<CardDTO> = {}): CardDTO => ({
     boardId: "b",
     slug,
     title: `Título ${slug}`,
-    spec: { path: `specs/${slug}.md`, sha: "x", status: "approved", ref: null },
+    spec: {
+        path: `specs/${slug}.md`,
+        sha: "x",
+        status: "approved",
+        ref: null,
+        dependsOn: [],
+        contendsOn: [],
+    },
     ready: true,
     orphan: false,
     lane: "tasks",
@@ -49,6 +63,7 @@ const card = (slug: string, overrides: Partial<CardDTO> = {}): CardDTO => ({
     pullRequestError: null,
     pullRequestSyncedAt: null,
     doneBySync: false,
+    discard: null,
     cycleId: null,
     reworkLoops: 0,
     retries: 0,
@@ -75,7 +90,14 @@ const CARDS = [
         lane: "done",
         ready: false,
         doneBySync: true,
-        spec: { path: "specs/shipped.md", sha: "x", status: "done", ref: null },
+        spec: {
+            path: "specs/shipped.md",
+            sha: "x",
+            status: "done",
+            ref: null,
+            dependsOn: [],
+            contendsOn: [],
+        },
     }),
 ];
 
@@ -90,7 +112,7 @@ const draw = (
     canPrioritize = true,
     canTrigger = true,
     cards = CARDS,
-    cycleLinkOf?: (target: CardDTO) => { href: string; pending: boolean } | null
+    cycleLinkOf?: (target: CardDTO) => CardCycleLink | null
 ) => {
     const onMove = vi.fn();
     const onReorder = vi.fn();
@@ -100,7 +122,9 @@ const draw = (
             canPrioritize={canPrioritize}
             canTrigger={canTrigger}
             cardHref={(slug) => `/boards/b/cards/${slug}`}
+            columnColors={{}}
             columns={groupCardsByColumn(cards, config).columns}
+            config={config}
             cycleLinkOf={cycleLinkOf}
             notReady={notReady}
             onMove={onMove}
@@ -116,6 +140,7 @@ const TASKS_TITLE = /^Tarefas/;
 const NOT_READY_TITLE = /^Não prontas/;
 const WAITING_GROUP = /Aguardando/;
 const SECTIONS_BEFORE_TASKS = 3;
+const NEGATIVE_NOTE = /^Nota negative$/;
 const DONE_TITLE = /^Concluído/;
 const CARD_MENU_TRIGGER = /^Ações de/;
 
@@ -134,7 +159,7 @@ describe("BoardListView", () => {
     it("links a row to the cycle that queues or runs it", () => {
         draw(true, true, CARDS, (target) =>
             target.slug === "search"
-                ? { href: "/boards/b/cycles/c1", pending: true }
+                ? { href: "/boards/b/cycles/c1", pending: true, paused: false }
                 : null
         );
 
@@ -177,6 +202,7 @@ describe("BoardListView", () => {
             "Análise",
             "Executando",
             "Concluído",
+            "Descartados",
         ]);
     });
 
@@ -255,7 +281,7 @@ describe("BoardListView", () => {
         ).toBeNull();
     });
 
-    it("shows the cover of a card that has a picture, and nothing for the others", () => {
+    it("shows no picture on a card that has a cover", () => {
         draw(true, true, [
             card("pictured", {
                 order: 0,
@@ -265,34 +291,116 @@ describe("BoardListView", () => {
                     url: "https://storage.example/cover.png",
                 },
             }),
-            card("plain", { order: 1 }),
         ]);
-
-        const covers = screen.getAllByRole("img");
-        expect(covers).toHaveLength(1);
-        expect(covers[0]?.getAttribute("alt")).toBe(
-            "Print mais recente de Título pictured"
-        );
-        expect(covers[0]?.getAttribute("src")).toBe(
-            "https://storage.example/cover.png"
-        );
-    });
-
-    it("drops the cover whose link stopped working", () => {
-        draw(true, true, [
-            card("expired", {
-                order: 0,
-                coverImage: {
-                    eventId: "e1",
-                    label: null,
-                    url: "https://storage.example/expired.png",
-                },
-            }),
-        ]);
-
-        fireEvent.error(screen.getByRole("img"));
 
         expect(screen.queryByRole("img")).toBeNull();
+    });
+});
+
+describe("BoardListView stage result", () => {
+    const result = (tone: "positive" | "negative", at: string) => [
+        { stageKey: "analyze", label: `Nota ${tone}`, tone, at },
+    ];
+    const WITH_RESULTS = [
+        card("queued", {
+            order: 0,
+            stageResults: result("negative", "2026-11-26T10:00:00.000Z"),
+        }),
+        card("bad", {
+            lane: "done",
+            ready: false,
+            stageResults: result("negative", "2026-11-26T10:00:00.000Z"),
+        }),
+        card("plain", { lane: "done", ready: false }),
+        card("good", {
+            lane: "done",
+            ready: false,
+            stageResults: result("positive", "2026-11-26T10:00:00.000Z"),
+        }),
+    ];
+    const SORT_GROUP = "Ordem da lista";
+
+    const rowsOf = (sectionTitle: RegExp) =>
+        within(
+            screen
+                .getByRole("heading", { name: sectionTitle })
+                .closest("section") as HTMLElement
+        )
+            .getAllByRole("link")
+            .map((link) => link.textContent);
+
+    it("shows the badge on the row that has a result", () => {
+        draw(true, true, WITH_RESULTS);
+        fireEvent.click(screen.getByRole("button", { name: DONE_TITLE }));
+
+        expect(screen.getAllByText("Nota positive")).toHaveLength(1);
+        expect(screen.getAllByText(NEGATIVE_NOTE)).toHaveLength(2);
+    });
+
+    it("offers the order switch only when a card has a result", () => {
+        draw();
+        expect(
+            screen.queryByRole("radiogroup", { name: SORT_GROUP })
+        ).toBeNull();
+
+        cleanup();
+        draw(true, true, WITH_RESULTS);
+        expect(
+            screen.getByRole("radiogroup", { name: SORT_GROUP })
+        ).toBeTruthy();
+    });
+
+    it("reserves no result column on a board without results", () => {
+        const { container } = render(
+            <BoardListView
+                boardsDictionary={boardsDictionary}
+                canPrioritize
+                canTrigger
+                cardHref={(slug) => `/boards/b/cards/${slug}`}
+                columnColors={{}}
+                columns={groupCardsByColumn(CARDS, config).columns}
+                config={config}
+                notReady={notReady}
+                onMove={vi.fn()}
+                onReorder={vi.fn()}
+            />
+        );
+
+        expect(container.querySelector(".md\\:w-44")).toBeNull();
+    });
+
+    it("keeps one fixed-width result slot per row once a card has a result", () => {
+        draw(true, true, WITH_RESULTS);
+        fireEvent.click(screen.getByRole("button", { name: DONE_TITLE }));
+
+        const slots = document.querySelectorAll(".md\\:w-44");
+        const rows = document.querySelectorAll("a[href*='/cards/']").length;
+        expect(slots.length).toBe(rows);
+    });
+
+    it("sorts Done by result, and keeps the Tasks queue where it is", () => {
+        draw(true, true, [
+            card("first", { order: 0 }),
+            card("second", {
+                order: 1,
+                stageResults: result("positive", "2026-11-26T10:00:00.000Z"),
+            }),
+            ...WITH_RESULTS.slice(1),
+        ]);
+        fireEvent.click(screen.getByRole("button", { name: DONE_TITLE }));
+        const boardOrder = rowsOf(DONE_TITLE);
+
+        fireEvent.click(screen.getByRole("radio", { name: "Resultado" }));
+
+        expect(rowsOf(DONE_TITLE)).toEqual([
+            "Título good",
+            "Título bad",
+            "Título plain",
+        ]);
+        expect(rowsOf(TASKS_TITLE)).toEqual(["Título first", "Título second"]);
+
+        fireEvent.click(screen.getByRole("radio", { name: "Ordem do quadro" }));
+        expect(rowsOf(DONE_TITLE)).toEqual(boardOrder);
     });
 });
 
@@ -305,6 +413,8 @@ describe("BoardListView not-ready section", () => {
             sha: "x",
             status: "proposed",
             ref: null,
+            dependsOn: [],
+            contendsOn: [],
         },
     });
 

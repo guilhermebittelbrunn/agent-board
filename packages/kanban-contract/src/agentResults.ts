@@ -4,6 +4,7 @@ import type { CardPendingAsk, ResolvedAnswer } from "./cardEvent";
 import type { CardState } from "./cardState";
 import type { DiscoveryFocus, DiscoverySource } from "./discovery";
 import type { PullRequestCheck, PullRequestState } from "./pullRequest";
+import type { RunTrigger } from "./run";
 import type { AttachmentType } from "./specAuthoring";
 
 /** A person's answers to one `ask`, paired with the question event they close. */
@@ -50,6 +51,30 @@ export type AgentCardProposal = {
 /** What `get_attachment` answers: the file itself, base64-encoded. */
 export type AgentAttachmentContent = AgentAttachmentRef & { base64: string };
 
+/** A text a person wrote on the card, handed to the agent as data. */
+export type AgentFeedbackItem = {
+    eventId: string;
+    stageKey: string | null;
+    author: { login: string };
+    at: string;
+    text: string;
+};
+
+export type AgentCardFeedback = {
+    /** What the person who started this run (or the run it continues) asked for. */
+    request: AgentFeedbackItem | null;
+    /**
+     * Card comments written after `since`, oldest first, by active members whose effective role
+     * can trigger a stage; a viewer's comment stays out.
+     */
+    comments: AgentFeedbackItem[];
+    /**
+     * When the previous run of this stage ended (counted from the run a retry or an answer
+     * continues), else the previous run of any stage; `null` when no earlier run bounds the window.
+     */
+    since: string | null;
+};
+
 /** What `get_card` answers: named fields only, never instructions assembled by the board. */
 export type AgentCardView = {
     card: {
@@ -67,10 +92,18 @@ export type AgentCardView = {
         specApproval: { login: string; at: string; sha: string } | null;
         /** Set while the card runs inside a cycle, where `ask` is refused. */
         cycleId: string | null;
+        /** Why the card is being discarded; set on the run of the `discard.via` stage. */
+        discard: {
+            reason: string;
+            stageKey: string | null;
+            by: "agent" | "person";
+            pending: boolean;
+        } | null;
     };
     run: {
         id: string;
         stageKey: string;
+        trigger: RunTrigger;
         command: string;
         model: StageConfig["model"];
         effort: StageConfig["effort"];
@@ -91,6 +124,7 @@ export type AgentCardView = {
     pendingAsk: CardPendingAsk | null;
     answers: AgentAnsweredQuestion[];
     artifacts: AgentArtifactRef[];
+    feedback: AgentCardFeedback;
     /** The pull request the board opened for the card, `null` before the pull request stage. */
     pullRequest: {
         number: number;

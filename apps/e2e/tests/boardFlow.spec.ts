@@ -198,7 +198,7 @@ test("a question stops the stage and the answer resumes it", async () => {
 });
 
 test("a viewer sees the board without the move menu", async ({ browser }) => {
-    await ownerPage.goto(`${boardPath(boardId)}/members`);
+    await ownerPage.goto(`${boardPath(boardId)}/settings?section=members`);
     await ownerPage
         .getByRole("textbox", { name: inviteCopy.login })
         .fill(viewer.screenName);

@@ -132,7 +132,7 @@ async function createRunner(userId: string) {
         tokenHash: hashRunSecret(secret),
         tokenLast4: secret.slice(-TOKEN_LAST_CHARS),
         lastSeenAt: now,
-        currentRunId: null,
+        currentRunIds: [],
         createdAt: now,
         updatedAt: now,
         deletedAt: null,
@@ -339,7 +339,7 @@ describe("a runner that stops sending heartbeats, against the Firestore emulator
         const freed = (
             await db().collection("runner").doc(runner.runnerId).get()
         ).data();
-        expect(freed?.currentRunId).toBeNull();
+        expect(freed?.currentRunIds).toEqual([]);
     });
 
     it("queues a retry after runner_lost and says why on the timeline", async () => {

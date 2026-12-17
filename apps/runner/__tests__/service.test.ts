@@ -42,6 +42,7 @@ const spec = (overrides: Partial<ServiceSpec> = {}): ServiceSpec => ({
     nodePath: NODE,
     cliPath: `${HOME}/app/src/cli.ts`,
     pathEnv: "/Users/x/.local/bin:/usr/bin:/bin",
+    slots: 1,
     ...overrides,
 });
 
@@ -221,6 +222,13 @@ describe("systemdUserUnit", () => {
             pathEnv: "/home/x/.local/bin:/usr/bin",
             ...overrides,
         });
+
+    it("writes --slots into the unit only above one", () => {
+        expect(systemdUserUnit(linux())).not.toContain("--slots");
+        expect(systemdUserUnit(linux({ slots: 3 }))).toContain(
+            "--home /home/x/.agent-board-runner --slots 3"
+        );
+    });
 
     it("restarts always, stops the runner first and the cgroup last, and appends to the log", () => {
         const unit = systemdUserUnit(linux());

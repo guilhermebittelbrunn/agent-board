@@ -17,6 +17,9 @@ const HOUR = 3_600_000;
 const MINUTE = 60_000;
 const SECOND = 1000;
 const APP_JWT_AUTHORIZATION = /^Bearer [\w-]+\.[\w-]+\.[\w-]+$/;
+const MAX_FILE_PAGES = 3;
+const TOTAL_FILES = 412;
+const PULL_REQUEST_NUMBER = 5;
 const REPO = { installationId: 7, owner: "octo", name: "repo" };
 
 type Route = (url: URL, init: RequestInit) => Response | undefined;
@@ -295,6 +298,90 @@ describe("readFile", () => {
     });
 });
 
+describe("readFileUpTo", () => {
+    const path = `/repos/${REPO.owner}/${REPO.name}/contents/docs/a.md`;
+    const CAP = 100;
+    const HUGE_CAP = 10_000_000;
+
+    it("decodes a body under the cap and reports its size", async () => {
+        routes.push(
+            on(path, () =>
+                json({
+                    type: "file",
+                    sha: "abc",
+                    size: 3,
+                    encoding: "base64",
+                    content: Buffer.from("olá").toString("base64"),
+                })
+            )
+        );
+
+        expect(
+            await client().readFileUpTo(REPO, "docs/a.md", "c0ffee", CAP)
+        ).toEqual({
+            sha: "abc",
+            size: 3,
+            content: "olá",
+        });
+        expect(fetchMock.mock.calls[1][0]).toBe(`${API}${path}?ref=c0ffee`);
+    });
+
+    it("withholds the content over the cap", async () => {
+        routes.push(
+            on(path, () =>
+                json({
+                    type: "file",
+                    sha: "abc",
+                    size: CAP + 1,
+                    encoding: "base64",
+                    content: "eA==",
+                })
+            )
+        );
+
+        expect(
+            await client().readFileUpTo(REPO, "docs/a.md", "c0ffee", CAP)
+        ).toEqual({ sha: "abc", size: CAP + 1, content: null });
+    });
+
+    it("withholds the content when GitHub sends no body", async () => {
+        routes.push(
+            on(path, () =>
+                json({
+                    type: "file",
+                    sha: "abc",
+                    size: 5_000_000,
+                    encoding: "none",
+                    content: "",
+                })
+            )
+        );
+
+        expect(
+            await client().readFileUpTo(REPO, "docs/a.md", "c0ffee", HUGE_CAP)
+        ).toMatchObject({ content: null });
+    });
+
+    it("answers null for a missing file and for a directory", async () => {
+        routes.push(
+            on(path, () =>
+                json(
+                    { message: "Not Found" },
+                    { status: HTTP_STATUS.NOT_FOUND }
+                )
+            )
+        );
+        expect(
+            await client().readFileUpTo(REPO, "docs/a.md", "c0ffee", CAP)
+        ).toBeNull();
+
+        routes.unshift(on(path, () => json([{ type: "file", name: "x" }])));
+        expect(
+            await client().readFileUpTo(REPO, "docs/a.md", "c0ffee", CAP)
+        ).toBeNull();
+    });
+});
+
 describe("getCollaboratorRole", () => {
     const path = `/repos/${REPO.owner}/${REPO.name}/collaborators/octocat/permission`;
 
@@ -457,6 +544,7 @@ describe("pull requests", () => {
             closedByLogin: null,
             mergeable: null,
             mergeableState: null,
+            mergeCommitSha: null,
         });
     });
 
@@ -502,6 +590,8 @@ describe("pull request reads and actions", () => {
     const REPO_PATH = `/repos/${REPO.owner}/${REPO.name}`;
     const PR_NUMBER = 12;
     const SHA_LENGTH = 40;
+    const CI_SUITE_ID = 11;
+    const LINT_SUITE_ID = 13;
     const SHA = "a".repeat(SHA_LENGTH);
     const FULL = {
         number: 12,
@@ -519,6 +609,7 @@ describe("pull request reads and actions", () => {
         closed_at: "2026-11-29T10:00:00Z",
         mergeable: false,
         mergeable_state: "dirty",
+        merge_commit_sha: "merge-sha",
     };
     const lastCall = () => fetchMock.mock.calls.at(-1) as [string, RequestInit];
 
@@ -533,6 +624,7 @@ describe("pull request reads and actions", () => {
             closedByLogin: "octocat",
             mergeable: false,
             mergeableState: "dirty",
+            mergeCommitSha: "merge-sha",
         });
     });
 
@@ -557,12 +649,163 @@ describe("pull request reads and actions", () => {
         expect(await client().compareBehindBy(REPO, "main", SHA)).toBe(2);
     });
 
+    describe("changed files", () => {
+        const FILE = {
+            filename: "a.ts",
+            status: "renamed",
+            previous_filename: "b.ts",
+            additions: 3,
+            deletions: 1,
+            patch: "@@ secret diff",
+        };
+        const comparePath = `${REPO_PATH}/compare/main...feat/login`;
+        const compare = (init: ResponseInit = {}, commits = [{ sha: SHA }]) =>
+            json(
+                {
+                    merge_base_commit: { sha: "base-sha" },
+                    commits,
+                    files: [FILE],
+                },
+                init
+            );
+
+        it("compares by name without pagination, keeping the head and dropping the patch", async () => {
+            routes.push(
+                on(comparePath, () =>
+                    compare({ headers: { etag: 'W/"abc"' } }, [
+                        { sha: "older" },
+                        { sha: SHA },
+                    ])
+                )
+            );
+
+            const result = await client().compareChanges(
+                REPO,
+                "main",
+                "feat/login",
+                null
+            );
+
+            expect(new URL(lastCall()[0]).search).toBe("");
+            expect(result).toEqual({
+                kind: "ok",
+                etag: 'W/"abc"',
+                headSha: SHA,
+                files: [
+                    {
+                        filename: "a.ts",
+                        previousFilename: "b.ts",
+                        status: "renamed",
+                        additions: 3,
+                        deletions: 1,
+                    },
+                ],
+            });
+        });
+
+        it("falls back to the merge base when the branch has no commits", async () => {
+            routes.push(on(comparePath, () => compare({}, [])));
+
+            const result = await client().compareChanges(
+                REPO,
+                "main",
+                "feat/login",
+                null
+            );
+
+            expect(result).toMatchObject({ kind: "ok", headSha: "base-sha" });
+        });
+
+        it("sends the stored ETag and reads a 304 as not modified", async () => {
+            routes.push(
+                on(
+                    comparePath,
+                    () =>
+                        new Response(null, { status: HTTP_STATUS.NOT_MODIFIED })
+                )
+            );
+
+            const result = await client().compareChanges(
+                REPO,
+                "main",
+                "feat/login",
+                'W/"abc"'
+            );
+
+            expect(result).toEqual({ kind: "not_modified" });
+            expect(
+                (lastCall()[1].headers as Record<string, string>)[
+                    "If-None-Match"
+                ]
+            ).toBe('W/"abc"');
+        });
+
+        it("reads a 404 as a branch that is not there", async () => {
+            routes.push(
+                on(
+                    comparePath,
+                    () => new Response(null, { status: HTTP_STATUS.NOT_FOUND })
+                )
+            );
+
+            expect(
+                await client().compareChanges(REPO, "main", "feat/login", null)
+            ).toEqual({ kind: "missing" });
+        });
+
+        it("reads at most three pages of pull request files", async () => {
+            let pages = 0;
+            routes.push(
+                on(`${REPO_PATH}/pulls/${PULL_REQUEST_NUMBER}/files`, () => {
+                    pages++;
+                    return json([FILE], {
+                        headers: {
+                            link: `<${API}${REPO_PATH}/pulls/${PULL_REQUEST_NUMBER}/files?page=${pages + 1}>; rel="next"`,
+                        },
+                    });
+                })
+            );
+
+            const files = await client().listPullRequestFiles(
+                REPO,
+                PULL_REQUEST_NUMBER
+            );
+
+            expect(pages).toBe(MAX_FILE_PAGES);
+            expect(files).toHaveLength(MAX_FILE_PAGES);
+        });
+
+        it("reads the diff totals of a pull request", async () => {
+            routes.push(
+                on(`${REPO_PATH}/pulls/${PULL_REQUEST_NUMBER}`, () =>
+                    json({
+                        additions: 10,
+                        deletions: 4,
+                        changed_files: TOTAL_FILES,
+                    })
+                )
+            );
+
+            expect(
+                await client().getPullRequestDiffStats(
+                    REPO,
+                    PULL_REQUEST_NUMBER
+                )
+            ).toEqual({
+                additions: 10,
+                deletions: 4,
+                changedFiles: TOTAL_FILES,
+            });
+        });
+    });
+
     it("reads the check suites, skipping the ones without runs and marking the unfinished", async () => {
         routes.push(
             on(`${REPO_PATH}/commits/${SHA}/check-suites`, () =>
                 json({
                     check_suites: [
                         {
+                            id: CI_SUITE_ID,
                             head_sha: SHA,
                             status: "completed",
                             conclusion: "success",
@@ -571,6 +814,7 @@ describe("pull request reads and actions", () => {
                             app: { slug: "ci", name: "CI" },
                         },
                         {
+                            id: 12,
                             head_sha: SHA,
                             status: "queued",
                             conclusion: null,
@@ -578,6 +822,7 @@ describe("pull request reads and actions", () => {
                             app: { slug: "idle", name: "Idle" },
                         },
                         {
+                            id: LINT_SUITE_ID,
                             head_sha: SHA,
                             status: "in_progress",
                             conclusion: null,
@@ -592,10 +837,96 @@ describe("pull request reads and actions", () => {
 
         const suites = await client().listCheckSuites(REPO, SHA);
 
-        expect(suites.map((suite) => [suite.app, suite.conclusion])).toEqual([
-            ["ci", "success"],
-            ["lint", "in_progress"],
+        expect(
+            suites.map((suite) => [suite.id, suite.app, suite.conclusion])
+        ).toEqual([
+            [CI_SUITE_ID, "ci", "success"],
+            [LINT_SUITE_ID, "lint", "in_progress"],
         ]);
+    });
+
+    it("reads the check runs of a head with the suite and page link of each", async () => {
+        routes.push(
+            on(`${REPO_PATH}/commits/${SHA}/check-runs`, () =>
+                json({
+                    total_count: 2,
+                    check_runs: [
+                        {
+                            id: 456,
+                            conclusion: "failure",
+                            html_url: "https://github.com/acme/app/runs/456",
+                            check_suite: { id: 99 },
+                        },
+                        { id: 457, conclusion: null },
+                    ],
+                })
+            )
+        );
+
+        expect(await client().listCheckRuns(REPO, SHA)).toEqual([
+            {
+                id: 456,
+                suiteId: 99,
+                conclusion: "failure",
+                url: "https://github.com/acme/app/runs/456",
+            },
+            { id: 457, suiteId: null, conclusion: null, url: null },
+        ]);
+        expect(lastCall()[0]).toContain("per_page=100");
+    });
+
+    it("reads the combined commit status and returns nothing for a commit without one", async () => {
+        routes.push(
+            on(`${REPO_PATH}/commits/${SHA}/status`, () =>
+                json({
+                    state: "success",
+                    sha: SHA,
+                    total_count: 1,
+                    statuses: [
+                        {
+                            context: "Vercel – app",
+                            state: "failure",
+                            description: "Rate limited",
+                            target_url: "https://vercel.com/acme/app/9xYz",
+                            updated_at: "2026-11-29T10:00:00Z",
+                        },
+                        {
+                            context: "codecov/patch",
+                            state: "success",
+                            updated_at: "2026-11-29T10:00:00Z",
+                        },
+                    ],
+                })
+            ),
+            on(`${REPO_PATH}/commits/other/status`, () =>
+                json({
+                    state: "pending",
+                    sha: "other",
+                    total_count: 0,
+                    statuses: [],
+                })
+            )
+        );
+
+        expect(await client().listCommitStatuses(REPO, SHA)).toEqual([
+            {
+                context: "Vercel – app",
+                state: "failure",
+                description: "Rate limited",
+                url: "https://vercel.com/acme/app/9xYz",
+                headSha: SHA,
+                at: "2026-11-29T10:00:00Z",
+            },
+            {
+                context: "codecov/patch",
+                state: "success",
+                description: null,
+                url: null,
+                headSha: SHA,
+                at: "2026-11-29T10:00:00Z",
+            },
+        ]);
+        expect(await client().listCommitStatuses(REPO, "other")).toEqual([]);
     });
 
     it("marks ready for review through GraphQL", async () => {
@@ -646,13 +977,17 @@ describe("pull request reads and actions", () => {
 
     it("merges with the sha and the method", async () => {
         routes.push(
-            on(`${REPO_PATH}/pulls/12/merge`, () => json({ merged: true }))
+            on(`${REPO_PATH}/pulls/12/merge`, () =>
+                json({ merged: true, sha: "merge-sha" })
+            )
         );
 
-        await client().mergePullRequest(REPO, PR_NUMBER, {
+        const merged = await client().mergePullRequest(REPO, PR_NUMBER, {
             sha: SHA,
             method: "squash",
         });
+
+        expect(merged).toEqual({ sha: "merge-sha" });
 
         const [, init] = lastCall();
         expect(init.method).toBe("PUT");

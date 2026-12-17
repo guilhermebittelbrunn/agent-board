@@ -33,6 +33,7 @@ const {
     findByIdMock,
     createForRepositoryMock,
     applyReloadMock,
+    recordKitVersionMock,
     linksForMock,
     listCardsMock,
     memberStore,
@@ -45,6 +46,7 @@ const {
     findByIdMock: vi.fn(),
     createForRepositoryMock: vi.fn(),
     applyReloadMock: vi.fn(),
+    recordKitVersionMock: vi.fn(),
     linksForMock: vi.fn(),
     listCardsMock: vi.fn(),
     memberStore: { current: null as FakeBoardMemberRepository | null },
@@ -85,6 +87,7 @@ vi.mock("@/(shared)/repositories/board.repository", () => ({
         createForRepository: (...args: unknown[]) =>
             createForRepositoryMock(...args),
         applyReload: (...args: unknown[]) => applyReloadMock(...args),
+        recordKitVersion: (...args: unknown[]) => recordKitVersionMock(...args),
         linksFor: (...args: unknown[]) => linksForMock(...args),
     },
 }));
@@ -159,6 +162,7 @@ const storedBoard = (sha: string) => ({
         sha,
         readAt: "2026-11-25T14:02:00.000Z",
     },
+    kitVersion: null,
     stageSettings: {},
     createdAt: "2026-11-25T14:02:00.000Z",
     updatedAt: "2026-11-25T14:02:00.000Z",
@@ -215,6 +219,7 @@ beforeEach(() => {
         findByIdMock,
         createForRepositoryMock,
         applyReloadMock,
+        recordKitVersionMock,
         linksForMock,
         listCardsMock,
         recordBoardActivityMock,
@@ -650,6 +655,43 @@ describe("POST /boards", () => {
         );
     });
 
+    it.each([
+        ["1\n", 1],
+        ["abc", null],
+        ["0", null],
+        ["-1", null],
+        ["", null],
+    ])(
+        "stores the kit version read from the file (%j -> %s)",
+        async (content, expected) => {
+            const base = client;
+            client = {
+                ...base,
+                readFile: (repository, path, ref) =>
+                    path === ".kanban/kit-version"
+                        ? Promise.resolve({ content, sha: "kit" })
+                        : base.readFile(repository, path, ref),
+            };
+
+            const response = await create({
+                repository: "agent-board-demo/sample-app",
+            });
+
+            expect(response.status).toBe(HTTP_STATUS.CREATED);
+            expect(createForRepositoryMock.mock.calls[0]?.[1]).toMatchObject({
+                kitVersion: expected,
+            });
+        }
+    );
+
+    it("stores a null kit version when the repository has no kit-version file", async () => {
+        await create({ repository: "agent-board-demo/sample-app" });
+
+        expect(createForRepositoryMock.mock.calls[0]?.[1]).toMatchObject({
+            kitVersion: null,
+        });
+    });
+
     it("writes the owner's member document in the same call and answers their access", async () => {
         const response = await create({
             repository: "agent-board-demo/sample-app",
@@ -798,6 +840,60 @@ describe("POST /boards/[id]/reload", () => {
         expect(body.data.outcome).toBe("unchanged");
         expect(applyReloadMock).not.toHaveBeenCalled();
         expect(recordBoardActivityMock).not.toHaveBeenCalled();
+    });
+
+    describe("kit version", () => {
+        const withKitVersion = (content: string | null) => {
+            const base = client;
+            client = {
+                ...base,
+                readFile: (repository, path, ref) =>
+                    path === ".kanban/kit-version"
+                        ? Promise.resolve(
+                              content === null ? null : { content, sha: "kit" }
+                          )
+                        : base.readFile(repository, path, ref),
+            };
+        };
+
+        it("records the new version on an unchanged file and answers it", async () => {
+            withKitVersion("1\n");
+            findByIdMock.mockResolvedValue(storedBoard(await currentSha()));
+
+            const response = await reload();
+            const body = (await response.json()) as {
+                data: { outcome: string; board: { kitVersion: number } };
+            };
+
+            expect(body.data.outcome).toBe("unchanged");
+            expect(body.data.board.kitVersion).toBe(1);
+            expect(recordKitVersionMock).toHaveBeenCalledWith(SAMPLE_ID, 1);
+            expect(applyReloadMock).not.toHaveBeenCalled();
+        });
+
+        it("does not write when the version is the same as stored", async () => {
+            withKitVersion("2");
+            findByIdMock.mockResolvedValue({
+                ...storedBoard(await currentSha()),
+                kitVersion: 2,
+            });
+
+            await reload();
+
+            expect(recordKitVersionMock).not.toHaveBeenCalled();
+        });
+
+        it("records null when the file is gone", async () => {
+            withKitVersion(null);
+            findByIdMock.mockResolvedValue({
+                ...storedBoard(await currentSha()),
+                kitVersion: 1,
+            });
+
+            await reload();
+
+            expect(recordKitVersionMock).toHaveBeenCalledWith(SAMPLE_ID, null);
+        });
     });
 
     it("applies a new file and reports the stage changes", async () => {

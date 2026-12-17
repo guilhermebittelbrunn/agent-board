@@ -3,17 +3,27 @@
 import { Badge } from "@repo/design-system/components/ui/badge";
 import { Card } from "@repo/design-system/components/ui/card";
 import { cn } from "@repo/design-system/lib/utils";
-import { cardTurn, displayCardState } from "@repo/kanban-contract";
+import {
+    type BoardConfig,
+    cardTurn,
+    displayCardState,
+    previewSummary,
+} from "@repo/kanban-contract";
 import type { CardDTO } from "@repo/sdk/src/types";
 import Link from "next/link";
 import type { DragEvent, ReactNode } from "react";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
+import { CardCover } from "./CardCover";
 import { CardTurnBadge } from "./CardTurnBadge";
 import { CycleBadge } from "./CycleBadge";
 import type { CardCycleLink } from "./cardCycleMark";
+import { StageResultBadge } from "./StageResultBadge";
+import { latestStageResult } from "./stageResults";
+import { useOpenDetail } from "./useOpenDetail";
 
 type BoardCardItemProps = {
     card: CardDTO;
+    config: Pick<BoardConfig, "stages">;
     href: string;
     /** 1-based position, shown only for cards in Tasks. */
     position: number | null;
@@ -22,6 +32,7 @@ type BoardCardItemProps = {
     /** Just moved here from another column on this screen; plays the entrance once. */
     hasArrived?: boolean;
     boardsDictionary: BoardsDictionary;
+    requireChecks: boolean;
     menu: ReactNode;
     /** State, reason and run buttons; replaces the bare state badge when given. */
     runControls?: ReactNode;
@@ -38,6 +49,82 @@ const CHECKS_DOT = {
     success: "bg-success",
     failure: "bg-destructive",
 } as const;
+
+const MAX_CARD_PREVIEWS = 2;
+
+/** Deploy previews of the open pull request: one named "Preview", or the first environments and a count. */
+function PreviewLinks({
+    card,
+    boardsDictionary,
+}: {
+    card: CardDTO;
+    boardsDictionary: BoardsDictionary;
+}) {
+    const previewCopy = boardsDictionary.board.card.pullRequest.preview;
+    const { pullRequest } = card;
+    if (
+        pullRequest?.state !== "open" ||
+        card.lane !== "stage" ||
+        pullRequest.previews.length === 0
+    ) {
+        return null;
+    }
+    const single = pullRequest.previews.length === 1;
+    const shown = pullRequest.previews.slice(0, MAX_CARD_PREVIEWS);
+    const hidden = pullRequest.previews.length - shown.length;
+    return (
+        <>
+            {shown.map((preview) => {
+                const summary = previewSummary(preview.state);
+                const content = (
+                    <>
+                        <span
+                            aria-hidden
+                            className={cn(
+                                "size-1.5 shrink-0 rounded-full",
+                                CHECKS_DOT[summary],
+                                summary === "pending" &&
+                                    "motion-safe:animate-pulse"
+                            )}
+                        />
+                        <span className="max-w-32 truncate">
+                            {single ? previewCopy.label : preview.environment}
+                        </span>
+                        <span className="sr-only">
+                            {previewCopy.state[summary]}
+                        </span>
+                    </>
+                );
+                return preview.url === null ? (
+                    <span
+                        className="flex min-w-0 items-center gap-1.5"
+                        key={preview.environment}
+                        title={preview.environment}
+                    >
+                        {content}
+                    </span>
+                ) : (
+                    <a
+                        className="flex min-w-0 items-center gap-1.5 hover:text-foreground hover:underline"
+                        draggable={false}
+                        href={preview.url}
+                        key={preview.environment}
+                        rel="noopener noreferrer"
+                        target="_blank"
+                        title={fillMessage(previewCopy.open, {
+                            environment: preview.environment,
+                        })}
+                    >
+                        {content}
+                    </a>
+                );
+            })}
+            {hidden > 0 ? (
+                <span>{fillMessage(previewCopy.more, { count: hidden })}</span>
+            ) : null}
+        </>
+    );
+}
 
 /** The pull request in one line: open on the stage with its CI, or closed back in Tasks. */
 function PullRequestLine({
@@ -87,22 +174,37 @@ function PullRequestLine({
 function CardStatusBadges({
     card,
     boardsDictionary,
+    requireChecks,
 }: {
     card: CardDTO;
     boardsDictionary: BoardsDictionary;
+    requireChecks: boolean;
 }) {
     const cardCopy = boardsDictionary.board.card;
-    if (card.lane === "done" && !card.orphan && !card.doneBySync) {
+    const baseChecksFailed = Boolean(card.pullRequest?.baseCheckFailure);
+    if (
+        card.lane === "done" &&
+        !card.orphan &&
+        !card.doneBySync &&
+        !baseChecksFailed
+    ) {
         return null;
     }
     return (
         <div className="flex flex-wrap items-center gap-1">
-            {card.lane === "done" ? null : (
+            {card.discard?.pending ? (
+                <Badge variant="outline">{cardCopy.discarding}</Badge>
+            ) : null}
+            {card.lane === "done" || card.lane === "discarded" ? null : (
                 <CardTurnBadge
                     boardsDictionary={boardsDictionary}
                     card={card}
+                    requireChecks={requireChecks}
                 />
             )}
+            {baseChecksFailed ? (
+                <Badge variant="destructive">{cardCopy.baseChecksFailed}</Badge>
+            ) : null}
             {card.doneBySync ? (
                 <Badge variant="outline">{cardCopy.doneBySync}</Badge>
             ) : null}
@@ -135,6 +237,7 @@ function CardMeta({
     return (
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-muted-foreground text-xs">
             <PullRequestLine boardsDictionary={boardsDictionary} card={card} />
+            <PreviewLinks boardsDictionary={boardsDictionary} card={card} />
             {branch ? (
                 <span
                     className="min-w-0 max-w-full truncate font-mono text-[11px]"
@@ -148,14 +251,38 @@ function CardMeta({
     );
 }
 
+/** The newest result a stage reported on the card; nothing for a card without one. */
+function CardResult({
+    card,
+    config,
+    boardsDictionary,
+}: {
+    card: CardDTO;
+    config: Pick<BoardConfig, "stages">;
+    boardsDictionary: BoardsDictionary;
+}) {
+    const result = latestStageResult(card);
+    return result === null ? null : (
+        <div className="flex min-w-0">
+            <StageResultBadge
+                boardsDictionary={boardsDictionary}
+                config={config}
+                result={result}
+            />
+        </div>
+    );
+}
+
 export function BoardCardItem({
     card,
+    config,
     href,
     position,
     draggable,
     isDragging,
     hasArrived = false,
     boardsDictionary,
+    requireChecks,
     menu,
     runControls,
     cycleLink,
@@ -164,9 +291,11 @@ export function BoardCardItem({
     onDragOver,
     onDrop,
 }: BoardCardItemProps) {
+    const { onDetailClick } = useOpenDetail();
     const cardCopy = boardsDictionary.board.card;
     const shownState = displayCardState(card);
-    const awaitsYou = shownState !== "failed" && cardTurn(card) === "you";
+    const awaitsYou =
+        shownState !== "failed" && cardTurn(card, { requireChecks }) === "you";
 
     return (
         <Card
@@ -188,6 +317,12 @@ export function BoardCardItem({
             onDragStart={onDragStart}
             onDrop={onDrop}
         >
+            {card.coverImage ? (
+                <CardCover
+                    alt={fillMessage(cardCopy.cover, { title: card.title })}
+                    cover={card.coverImage}
+                />
+            ) : null}
             <div className="flex items-start gap-2">
                 {position === null ? null : (
                     <span
@@ -202,19 +337,39 @@ export function BoardCardItem({
                     data-card-link={card.id}
                     draggable={false}
                     href={href}
+                    onClick={onDetailClick(
+                        { kind: "card", slug: card.slug },
+                        href
+                    )}
                     title={card.title}
                 >
                     {card.title}
                 </Link>
                 {menu}
             </div>
+            <CardResult
+                boardsDictionary={boardsDictionary}
+                card={card}
+                config={config}
+            />
             {position === null && !runControls ? (
                 <CardStatusBadges
                     boardsDictionary={boardsDictionary}
                     card={card}
+                    requireChecks={requireChecks}
                 />
             ) : null}
             {position === null ? runControls : null}
+            {card.lane === "discarded" && card.discard ? (
+                <p
+                    className="line-clamp-2 break-words text-muted-foreground text-xs"
+                    title={card.discard.reason}
+                >
+                    {fillMessage(cardCopy.discardedReason, {
+                        reason: card.discard.reason,
+                    })}
+                </p>
+            ) : null}
             <CycleBadge
                 boardsDictionary={boardsDictionary}
                 link={cycleLink ?? null}

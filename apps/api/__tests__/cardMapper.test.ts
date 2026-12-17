@@ -1,3 +1,4 @@
+import { STAGE_RESULT_LABEL_MAX } from "@repo/kanban-contract";
 import { Timestamp } from "firebase-admin/firestore";
 import { describe, expect, it } from "vitest";
 import {
@@ -8,6 +9,7 @@ import {
 } from "@/(shared)/mappers/card.mapper";
 
 const AT = "2026-11-26T10:00:00.000Z";
+const LONG_LABEL = 60;
 
 describe("cardMapper", () => {
     it("turns Firestore timestamps into ISO strings", () => {
@@ -60,6 +62,21 @@ describe("cardMapper", () => {
         expect(
             cardMapper.toDTO({ id: "b__x", boardId: "b", slug: "x" }).retries
         ).toBe(0);
+    });
+
+    it("reads contendsOn and falls back to an empty list when it is absent or malformed", () => {
+        const read = (spec: Record<string, unknown> | undefined) =>
+            cardMapper.toDTO({
+                id: "b__x",
+                boardId: "b",
+                slug: "x",
+                spec,
+            }).spec.contendsOn;
+
+        expect(read({ contendsOn: ["x.ts", false, ""] })).toEqual(["x.ts"]);
+        expect(read({ contendsOn: "x.ts" })).toEqual([]);
+        expect(read({ path: "specs/features/x.md" })).toEqual([]);
+        expect(read(undefined)).toEqual([]);
     });
 
     it("fills defaults for a document missing optional fields", () => {
@@ -377,6 +394,64 @@ describe("cardMapper", () => {
     });
 });
 
+describe("cardMapper stage results", () => {
+    const stored = (label: unknown, tone: unknown, at: unknown) => ({
+        label,
+        tone,
+        at,
+    });
+    const read = (stageResults: unknown) =>
+        cardMapper.toDTO({ id: "b__x", stageResults }).stageResults;
+
+    it("turns the map into an array ordered by when each stage reported", () => {
+        expect(
+            read({
+                review: stored(
+                    "Aprovada",
+                    "positive",
+                    Timestamp.fromDate(new Date("2026-11-26T12:00:00.000Z"))
+                ),
+                "pr-check": stored("2 achados", "caution", AT),
+            })
+        ).toEqual([
+            {
+                stageKey: "pr-check",
+                label: "2 achados",
+                tone: "caution",
+                at: AT,
+            },
+            {
+                stageKey: "review",
+                label: "Aprovada",
+                tone: "positive",
+                at: "2026-11-26T12:00:00.000Z",
+            },
+        ]);
+    });
+
+    it("drops an entry with an unknown tone, an empty label or no date", () => {
+        expect(
+            read({
+                a: stored("Ok", "great", AT),
+                b: stored("   ", "neutral", AT),
+                c: stored("Ok", "neutral", null),
+                d: stored("Ok", "neutral", AT),
+            })
+        ).toMatchObject([{ stageKey: "d" }]);
+    });
+
+    it("cuts a stored label to 40 characters", () => {
+        expect(
+            read({ a: stored("x".repeat(LONG_LABEL), "neutral", AT) })?.[0]
+                ?.label
+        ).toBe("x".repeat(STAGE_RESULT_LABEL_MAX));
+    });
+
+    it("reads a document without the field as an empty list", () => {
+        expect(read(undefined)).toEqual([]);
+    });
+});
+
 describe("cardMapper pull request", () => {
     const stored = {
         number: 12,
@@ -449,6 +524,45 @@ describe("cardMapper pull request", () => {
         });
     });
 
+    it("keeps an https check link, keeps null and drops anything else", () => {
+        const at = Timestamp.fromDate(new Date(AT));
+        const check = (url: unknown) => ({
+            app: "ci",
+            name: "ci",
+            conclusion: "success",
+            headSha: "sha-1",
+            at,
+            ...(url === undefined ? {} : { url }),
+        });
+        const card = cardMapper.toDTO({
+            id: "b__x",
+            boardId: "b",
+            slug: "x",
+            pullRequest: {
+                ...stored,
+                checks: [
+                    check("https://github.com/acme/app/runs/1"),
+                    check("http://github.com/acme/app/runs/1"),
+                    check("javascript:alert(1)"),
+                    check(null),
+                    check(undefined),
+                    check(true),
+                ],
+            },
+        });
+
+        const urls = card.pullRequest?.checks.map((item) => item.url);
+        expect(urls).toEqual([
+            "https://github.com/acme/app/runs/1",
+            null,
+            null,
+            null,
+            undefined,
+            undefined,
+        ]);
+        expect(card.pullRequest?.checks[4]).not.toHaveProperty("url");
+    });
+
     it("keeps who runs the comments in the API and derives the summaries", () => {
         const dto = toCardDTO(
             cardMapper.toDTO({
@@ -514,6 +628,123 @@ describe("cardMapper pull request", () => {
             checksAttempts: 0,
             checksRunsAt: [],
             checksEscalatedSha: null,
+        });
+    });
+
+    describe("previews", () => {
+        const preview = (extra: Record<string, unknown> = {}) => ({
+            environment: "Preview – app",
+            state: "success",
+            url: "https://app-preview.example.com/",
+            deploymentId: 42,
+            statusId: 9001,
+            headSha: "sha-1",
+            at: Timestamp.fromDate(new Date(AT)),
+            ...extra,
+        });
+        const read = (previews: unknown) =>
+            cardMapper.toDTO({
+                id: "b__x",
+                boardId: "b",
+                slug: "x",
+                pullRequest: { ...stored, previews },
+            });
+
+        it("reads Timestamps, drops invalid items and nulls an unsafe link", () => {
+            const card = read([
+                preview(),
+                preview({ environment: "unsafe", url: "javascript:alert(1)" }),
+                preview({ environment: "bad-state", state: "weird" }),
+                preview({ environment: "" }),
+                preview({ environment: "no-ids", deploymentId: "x" }),
+            ]);
+
+            expect(card.pullRequest?.previews).toEqual([
+                expect.objectContaining({
+                    environment: "Preview – app",
+                    at: AT,
+                }),
+                expect.objectContaining({ environment: "unsafe", url: null }),
+            ]);
+        });
+
+        it("stores the instant back as a Date", () => {
+            const pullRequest = cardMapper.toDTO({
+                id: "b__x",
+                boardId: "b",
+                slug: "x",
+                pullRequest: { ...stored, previews: [preview()] },
+            }).pullRequest;
+            if (pullRequest === null || pullRequest === undefined) {
+                throw new Error("pull request expected");
+            }
+
+            const document = pullRequestDocument(pullRequest) as {
+                previews: { at: unknown }[];
+            };
+            expect(document.previews[0]?.at).toEqual(new Date(AT));
+        });
+
+        it("exposes only the previews of the current head, and none for an old card", () => {
+            const dto = (previews: unknown) =>
+                toCardDTO(read(previews)).pullRequest?.previews;
+
+            expect(
+                dto([
+                    preview(),
+                    preview({ environment: "old", headSha: "sha-0" }),
+                ])
+            ).toHaveLength(1);
+            expect(dto(undefined)).toEqual([]);
+        });
+    });
+
+    it("round-trips the merge commit and the base check failure", () => {
+        const failure = {
+            app: "github-actions",
+            name: "GitHub Actions",
+            conclusion: "failure",
+            url: "https://github.com/acme/app/commit/m1/checks?check_suite_id=9",
+            at: AT,
+        };
+        const card = cardMapper.toDTO({
+            id: "b__x",
+            boardId: "b",
+            slug: "x",
+            pullRequest: {
+                ...stored,
+                mergeCommitSha: "m1",
+                baseCheckFailure: {
+                    ...failure,
+                    at: Timestamp.fromDate(new Date(AT)),
+                },
+            },
+        });
+
+        expect(card.pullRequest).toMatchObject({
+            mergeCommitSha: "m1",
+            baseCheckFailure: failure,
+        });
+        if (card.pullRequest === null) {
+            throw new Error("expected a pull request");
+        }
+        expect(pullRequestDocument(card.pullRequest)).toMatchObject({
+            mergeCommitSha: "m1",
+            baseCheckFailure: { ...failure, at: new Date(AT) },
+        });
+    });
+
+    it("reads a document from before the base checks as nothing recorded", () => {
+        const card = cardMapper.toDTO({
+            id: "b__x",
+            boardId: "b",
+            slug: "x",
+            pullRequest: stored,
+        });
+
+        expect(card.pullRequest).toMatchObject({
+            mergeCommitSha: null,
+            baseCheckFailure: null,
         });
     });
 
@@ -590,5 +821,62 @@ describe("cardMapper pull request", () => {
         });
 
         expect(card.pullRequest?.mergeability).toBe("unknown");
+    });
+});
+
+describe("cardMapper discard", () => {
+    const stored = {
+        reason: "Mercado pequeno.",
+        stageKey: "triage",
+        by: { kind: "person", userId: "u1", login: "octocat" },
+        at: Timestamp.fromDate(new Date(AT)),
+        pending: false,
+        recorded: null,
+    };
+    const read = (discard: unknown) =>
+        cardMapper.toDTO({ id: "b__x", boardId: "b", slug: "x", discard })
+            .discard;
+
+    it("is null for a document written before discards existed", () => {
+        expect(read(undefined)).toBeNull();
+        expect(read(null)).toBeNull();
+    });
+
+    it("turns the Timestamp into ISO", () => {
+        expect(read(stored)).toEqual({
+            reason: "Mercado pequeno.",
+            stageKey: "triage",
+            by: { kind: "person", userId: "u1", login: "octocat" },
+            at: AT,
+            pending: false,
+            recorded: null,
+        });
+    });
+
+    it("reads an agent author and the recorded flag", () => {
+        expect(
+            read({
+                ...stored,
+                by: { kind: "agent", runId: "r1", stageKey: "triage" },
+                pending: true,
+                recorded: false,
+            })
+        ).toMatchObject({
+            by: { kind: "agent", runId: "r1", stageKey: "triage" },
+            pending: true,
+            recorded: false,
+        });
+    });
+
+    it("is null for an invalid shape", () => {
+        expect(read({ ...stored, by: { kind: "robot" } })).toBeNull();
+        expect(read({ ...stored, reason: "" })).toBeNull();
+        expect(read({ ...stored, at: null })).toBeNull();
+    });
+
+    it("persists the discard field", () => {
+        expect(
+            cardMapper.toPersistence({ discard: { reason: "x" } } as never)
+        ).toMatchObject({ discard: { reason: "x" } });
     });
 });

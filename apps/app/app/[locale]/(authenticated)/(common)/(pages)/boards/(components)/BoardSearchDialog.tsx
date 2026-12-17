@@ -14,7 +14,9 @@ import {
     DialogHeader,
     DialogTitle,
 } from "@repo/design-system/components/ui/dialog";
+import { cn } from "@repo/design-system/lib/utils";
 import { getDictionary } from "@repo/internationalization/client";
+import { resolveColumnColors } from "@repo/kanban-contract";
 import { CompassIcon, FileTextIcon, RepeatIcon } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -40,6 +42,9 @@ import {
     discoverySearchItems,
     filterSearchItems,
 } from "./boardSearchItems";
+import { columnColorClass } from "./columnColor";
+import { detailTargetOf } from "./detailOverlayContext";
+import { useOpenDetail } from "./useOpenDetail";
 
 type BoardSearchDialogProps = {
     boardId: string;
@@ -107,6 +112,7 @@ function BoardSearchResults({
     const [query, setQuery] = useState("");
     const deferredQuery = useDeferredValue(query);
     const router = useRouter();
+    const { openDetail } = useOpenDetail();
     const pathname = usePathname();
     const formatDateTime = useFormatDisplayDateTime();
     const { dictionary, locale } = getDictionary();
@@ -117,11 +123,18 @@ function BoardSearchResults({
     const discoveries = useListBoardDiscoveries(boardId);
     const cycles = useListBoardCycles(boardId);
 
+    const columnColors = useMemo(
+        () =>
+            board ? resolveColumnColors(board.config, board.columnColors) : {},
+        [board]
+    );
+
     const allGroups = useMemo(() => {
         const routes = COMMON_ROUTES(dictionary, locale);
         const context = {
             boardsDictionary,
             config: board?.config ?? null,
+            columnColors,
             formatDateTime,
             href: (kind: BoardSearchKind, key: string) => {
                 if (kind === "card") {
@@ -155,6 +168,7 @@ function BoardSearchResults({
         boardId,
         boardsDictionary,
         cards.data,
+        columnColors,
         cycles.data,
         dictionary,
         discoveries.data,
@@ -180,7 +194,11 @@ function BoardSearchResults({
 
     const select = (item: BoardSearchItem) => {
         onClose();
-        if (item.href !== pathname) {
+        if (item.href === pathname) {
+            return;
+        }
+        const key = item.value.slice(item.value.indexOf(":") + 1);
+        if (!openDetail(detailTargetOf(item.kind, key), item.href)) {
             router.push(item.href);
         }
     };
@@ -237,7 +255,16 @@ function BoardSearchResults({
                                                 {item.title}
                                             </span>
                                             {item.subtitle ? (
-                                                <span className="truncate text-muted-foreground text-xs">
+                                                <span
+                                                    className={cn(
+                                                        "truncate text-muted-foreground text-xs",
+                                                        item.subtitleColor &&
+                                                            "w-fit max-w-full rounded-sm px-1.5 py-0.5 font-medium",
+                                                        columnColorClass(
+                                                            item.subtitleColor
+                                                        )
+                                                    )}
+                                                >
                                                     {item.subtitle}
                                                 </span>
                                             ) : null}

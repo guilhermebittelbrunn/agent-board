@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { resolveIsApplePlatform } from "@/lib/server/shortcutPlatform";
+import { BoardDetailOverlayProvider } from "../../(components)/BoardDetailOverlayProvider";
 import { BoardSearchProvider } from "../../(components)/BoardSearchProvider";
 
 type BoardLayoutProps = {
@@ -14,8 +15,10 @@ export default async function BoardLayout({
     const { id } = await params;
     const isApplePlatform = await resolveIsApplePlatform();
     return (
-        <BoardSearchProvider boardId={id} isApplePlatform={isApplePlatform}>
-            {children}
-        </BoardSearchProvider>
+        <BoardDetailOverlayProvider boardId={id}>
+            <BoardSearchProvider boardId={id} isApplePlatform={isApplePlatform}>
+                {children}
+            </BoardSearchProvider>
+        </BoardDetailOverlayProvider>
     );
 }

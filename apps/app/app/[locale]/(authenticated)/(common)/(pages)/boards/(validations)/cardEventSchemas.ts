@@ -1,9 +1,12 @@
 import type { globalTranslations } from "@repo/internationalization/translations/global";
 import {
     type Answer,
+    effortSchema,
     MAX_ANSWER_TEXT,
     MAX_MARKDOWN,
+    modelAliasSchema,
     type Question,
+    type RunModelChoice,
 } from "@repo/kanban-contract";
 import { z } from "zod";
 import { fillMessage } from "../(components)/boardConfigIssueMessage";
@@ -15,6 +18,8 @@ export const OTHER_ANSWER = "other";
 export type QuestionAnswerValue = { choice: string; text: string };
 export type CardQuestionsFormValues = { answers: QuestionAnswerValue[] };
 export type CardCommentFormValues = { markdown: string };
+export type StageFeedbackFormValues = { feedback: string };
+export type TriggerStageFormValues = StageFeedbackFormValues & RunModelChoice;
 
 /** The recommended option comes checked; without one the person has to choose. */
 export function initialQuestionAnswers(
@@ -91,5 +96,26 @@ export function buildCardCommentSchema(dictionary: Dictionary) {
                 MAX_MARKDOWN,
                 fillMessage(timelineCopy.commentTooLong, { max: MAX_MARKDOWN })
             ),
+    });
+}
+
+export function buildStageFeedbackSchema(dictionary: Dictionary) {
+    const triggerCopy = dictionary.apps.app.pages.common.boards.trigger;
+
+    return z.object({
+        feedback: z
+            .string()
+            .trim()
+            .max(
+                MAX_MARKDOWN,
+                fillMessage(triggerCopy.feedbackTooLong, { max: MAX_MARKDOWN })
+            ),
+    });
+}
+
+export function buildTriggerStageSchema(dictionary: Dictionary) {
+    return buildStageFeedbackSchema(dictionary).extend({
+        model: modelAliasSchema,
+        effort: effortSchema,
     });
 }

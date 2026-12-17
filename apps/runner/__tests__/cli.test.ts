@@ -25,6 +25,7 @@ import {
     it,
 } from "vitest";
 import { parseArgs } from "../src/cli.ts";
+import { MAX_SLOTS } from "../src/poll.ts";
 
 const EXIT_USAGE = 2;
 const HTTP_UNAUTHORIZED = 401;
@@ -34,6 +35,9 @@ const BOOTOUT_OR_DISABLE =
     /launchctl bootout gui\/\d+\/agent-board-runner\.f9e8d7|systemctl --user disable --now agent-board-runner-f9e8d7\.service/;
 const CHECKOUT_REFUSAL =
     /cópia instalada do runner, não do checkout|service só existe no macOS e no Linux/;
+const MS_PER_HOUR = 3_600_000;
+const PAST_WINDOW_HOURS = 100;
+const INSIDE_WINDOW_HOURS = 1;
 const SOURCE = path.resolve(import.meta.dirname, "../src");
 
 describe("parseArgs and --permission-mode", () => {
@@ -75,6 +79,37 @@ describe("parseArgs for doctor", () => {
     });
 });
 
+describe("parseArgs with --slots", () => {
+    it("runs one slot without the option", () => {
+        expect(parseArgs(["start"], {}, "/w")).toMatchObject({ slots: 1 });
+    });
+
+    it.each([1, 2, MAX_SLOTS])("accepts --slots %s on start", (slots) => {
+        expect(
+            parseArgs(["start", "--slots", String(slots)], {}, "/w")
+        ).toMatchObject({ command: "start", slots });
+    });
+
+    it.each(["0", "5", "2.5", "x", ""])(
+        "refuses --slots %j on start with the usage message",
+        (slots) => {
+            expect(parseArgs(["start", "--slots", slots], {}, "/w")).toEqual({
+                command: "error",
+                message: "--slots precisa ser um número inteiro de 1 a 4",
+            });
+        }
+    );
+
+    it("carries --slots on service install and refuses a bad one", () => {
+        expect(
+            parseArgs(["service", "install", "--slots", "2"], {}, "/w")
+        ).toMatchObject({ command: "service", action: "install", slots: 2 });
+        expect(
+            parseArgs(["service", "install", "--slots", "9"], {}, "/w")
+        ).toMatchObject({ command: "error" });
+    });
+});
+
 describe("parseArgs for service", () => {
     it.each(["install", "uninstall", "status"] as const)(
         "reads service %s with --runner and --home",
@@ -90,6 +125,7 @@ describe("parseArgs for service", () => {
                 action,
                 runner: "abc",
                 home: path.resolve("/w", "h"),
+                slots: 1,
             });
         }
     );
@@ -420,6 +456,37 @@ describe("start against a board that refuses the runner's token", () => {
         expect(await readdir(path.join(home, "runners"))).toEqual([
             "runnerB.json",
         ]);
+    });
+
+    it("removes kept worktrees past their window when it starts", async () => {
+        refusal = "RUNNER_TOKEN_INVALID";
+        const keptDir = path.join(home, "kept");
+        const stale = path.join(home, "worktrees", "stale");
+        const fresh = path.join(home, "worktrees", "fresh");
+        await mkdir(keptDir, { recursive: true });
+        await mkdir(stale, { recursive: true });
+        await mkdir(fresh, { recursive: true });
+        const mark = (hoursAgo: number) =>
+            JSON.stringify({
+                repoDir: path.join(home, "no-repo"),
+                keptAt: new Date(
+                    Date.now() - hoursAgo * MS_PER_HOUR
+                ).toISOString(),
+            });
+        await writeFile(
+            path.join(keptDir, "stale.json"),
+            mark(PAST_WINDOW_HOURS)
+        );
+        await writeFile(
+            path.join(keptDir, "fresh.json"),
+            mark(INSIDE_WINDOW_HOURS)
+        );
+
+        await start();
+
+        expect(await readdir(keptDir)).toEqual(["fresh.json"]);
+        expect(existsSync(stale)).toBe(false);
+        expect(existsSync(fresh)).toBe(true);
     });
 
     it("keeps the credential when the token is only unknown to this API", async () => {

@@ -20,6 +20,7 @@ const discovery = (
     context: "",
     count: 5,
     counts: { proposals: 0, pending: 0, accepted: 0, discarded: 0 },
+    requestedExecutor: "auto",
     requestedByLogin: "octo",
     createdAt: "2026-11-30T12:00:00.000Z",
     startedAt: null,

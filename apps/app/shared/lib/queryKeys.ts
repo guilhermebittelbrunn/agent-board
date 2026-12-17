@@ -16,6 +16,7 @@ export const queryKeys = {
     boards: {
         all: ["boards"] as const,
         list: () => [...queryKeys.boards.all, "list"] as const,
+        waiting: () => [...queryKeys.boards.all, "waiting"] as const,
         detail: (id: string) =>
             [...queryKeys.boards.all, "detail", id] as const,
         repositories: () => [...queryKeys.boards.all, "repositories"] as const,
@@ -27,13 +28,34 @@ export const queryKeys = {
             [...queryKeys.boards.all, "activity", id] as const,
         credentials: (id: string) =>
             [...queryKeys.boards.all, "credentials", id] as const,
+        executorOptions: (id: string) =>
+            [...queryKeys.boards.all, "executor-options", id] as const,
         cards: (id: string) => [...queryKeys.boards.all, "cards", id] as const,
         card: (id: string, slug: string) =>
             [...queryKeys.boards.cards(id), "detail", slug] as const,
         cardSpec: (id: string, slug: string) =>
             [...queryKeys.boards.cards(id), "spec", slug] as const,
+        cardBranchChanges: (id: string, slug: string) =>
+            [...queryKeys.boards.all, "branchChanges", id, slug] as const,
+        cardArtifact: (
+            id: string,
+            slug: string,
+            eventId: string,
+            path: string | null
+        ) =>
+            [
+                ...queryKeys.boards.cards(id),
+                "artifact",
+                slug,
+                eventId,
+                path ?? "",
+            ] as const,
         cardEvents: (id: string, slug: string) =>
             [...queryKeys.boards.cards(id), "events", slug] as const,
+        cardRuns: (id: string, slug: string) =>
+            [...queryKeys.boards.cards(id), "runs", slug] as const,
+        cardRunSession: (id: string, slug: string, runId: string) =>
+            [...queryKeys.boards.cardRuns(id, slug), runId] as const,
         /** What the screen knows of the board's cards, sent back to read only what changed. */
         cardsCursors: () => [...queryKeys.boards.all, "cardsCursor"] as const,
         cardsCursor: (id: string) =>
@@ -44,6 +66,10 @@ export const queryKeys = {
             [...queryKeys.boards.all, "cycles", id] as const,
         cycle: (id: string, cycleId: string) =>
             [...queryKeys.boards.cycles(id), "detail", cycleId] as const,
+        backlogAudit: (id: string) =>
+            [...queryKeys.boards.all, "backlogAudit", id] as const,
+        metrics: (id: string, period: number, timeZone: string) =>
+            [...queryKeys.boards.all, "metrics", id, period, timeZone] as const,
         discoveries: (id: string) =>
             [...queryKeys.boards.all, "discoveries", id] as const,
         discovery: (id: string, discoveryId: string) =>

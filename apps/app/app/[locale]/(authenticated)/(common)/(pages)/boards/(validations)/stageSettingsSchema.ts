@@ -1,5 +1,11 @@
 import type { globalTranslations } from "@repo/internationalization/translations/global";
-import type { BoardConfig } from "@repo/kanban-contract";
+import {
+    type BoardColumnColors,
+    type BoardConfig,
+    type ColumnColor,
+    columnColorSchema,
+    resolveColumnColors,
+} from "@repo/kanban-contract";
 import type {
     BoardStageSettingsDTO,
     UpdateBoardStageSettingsRequest,
@@ -15,6 +21,8 @@ const WHOLE_NUMBER = /^\d+$/;
 
 export type StageSettingsFormValues = {
     stages: { key: string; wipLimit: string; approvalGate: boolean }[];
+    /** Effective color per column id. */
+    colors: Record<string, ColumnColor>;
 };
 
 export function buildStageSettingsSchema(dictionary: Dictionary) {
@@ -42,14 +50,17 @@ export function buildStageSettingsSchema(dictionary: Dictionary) {
         stages: z.array(
             z.object({ key: z.string(), wipLimit, approvalGate: z.boolean() })
         ),
+        colors: z.record(z.string(), columnColorSchema),
     });
 }
 
 export function stageSettingsFormValues(
     config: BoardConfig,
-    settings: BoardStageSettingsDTO
+    settings: BoardStageSettingsDTO,
+    columnColors: BoardColumnColors
 ): StageSettingsFormValues {
     return {
+        colors: resolveColumnColors(config, columnColors),
         stages: config.stages.map((stage) => ({
             key: stage.key,
             wipLimit: String(settings[stage.key]?.wipLimit ?? ""),
@@ -58,10 +69,23 @@ export function stageSettingsFormValues(
     };
 }
 
+/**
+ * A color goes in the request when the board had stored it or when it differs from the
+ * position default, so saving limits alone leaves the colors, and the activity, untouched.
+ */
 export function toStageSettingsRequest(
-    values: StageSettingsFormValues
+    values: StageSettingsFormValues,
+    config: BoardConfig,
+    storedColors: BoardColumnColors
 ): UpdateBoardStageSettingsRequest {
+    const defaults = resolveColumnColors(config, {});
     return {
+        colors: Object.fromEntries(
+            Object.entries(values.colors).filter(
+                ([id, color]) =>
+                    storedColors[id] !== undefined || color !== defaults[id]
+            )
+        ),
         stages: Object.fromEntries(
             values.stages.map((stage) => [
                 stage.key,

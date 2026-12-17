@@ -9,7 +9,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { CardArtifacts } from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/CardArtifacts";
-import { artifactAt, imageAt } from "./cardEventFixtures";
+import { artifactAt, expiredImageAt, imageAt } from "./cardEventFixtures";
 
 const boardsDictionary =
     globalTranslations["pt-br"].apps.app.pages.common.boards;
@@ -85,6 +85,29 @@ describe("CardArtifacts with pictures", () => {
         expect(thumbnail.hasAttribute("disabled")).toBe(true);
         expect(
             within(thumbnail).getByText(
+                boardsDictionary.cardDetail.artifacts.images.unavailable
+            )
+        ).toBeTruthy();
+    });
+
+    it("shows an expired picture as such, with no image and nothing to open", () => {
+        draw([
+            expiredImageAt("i1", 0, "Lista"),
+            imageAt("i2", 1, "Detalhe", null),
+        ]);
+
+        const expired = screen.getByRole("button", { name: "Ampliar Lista" });
+        expect(expired.hasAttribute("disabled")).toBe(true);
+        expect(
+            within(expired).getByText(
+                boardsDictionary.cardDetail.artifacts.images.expired
+            )
+        ).toBeTruthy();
+        expect(within(expired).queryByRole("img")).toBeNull();
+        expect(
+            within(
+                screen.getByRole("button", { name: "Ampliar Detalhe" })
+            ).getByText(
                 boardsDictionary.cardDetail.artifacts.images.unavailable
             )
         ).toBeTruthy();

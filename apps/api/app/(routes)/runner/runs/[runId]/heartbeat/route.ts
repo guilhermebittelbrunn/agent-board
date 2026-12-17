@@ -23,7 +23,7 @@ export const POST = requireRunnerApi<RunRouteParams>(async (req, ctx) => {
     const checked = await runnerRepository.recordTurns(
         ctx.runner,
         ctx.params.runId,
-        parsed.value.turns,
+        { turns: parsed.value.turns, session: parsed.value.session },
         ctx.now
     );
     if (!checked.ok) {
@@ -32,6 +32,11 @@ export const POST = requireRunnerApi<RunRouteParams>(async (req, ctx) => {
             { status: HTTP_STATUS.FORBIDDEN }
         );
     }
-    const data: RunnerHeartbeatResult = { active: checked.run.active };
+    const data: RunnerHeartbeatResult = {
+        active: checked.run.active,
+        ...(typeof checked.sessionSeq === "number"
+            ? { sessionSeq: checked.sessionSeq }
+            : {}),
+    };
     return Response.json({ data });
 });

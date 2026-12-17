@@ -22,8 +22,12 @@ const {
     executorsMock,
     listActiveMock,
     reconcileMock,
+    waitingOwnersMock,
     setSessionUrlMock,
+    storedBoard,
 } = vi.hoisted(() => ({
+    waitingOwnersMock: vi.fn(),
+    storedBoard: { dispatchPause: null as unknown },
     setSessionUrlMock: vi.fn(),
     cloud: { kind: "cloud", dispatch: vi.fn(), cancel: vi.fn() },
     listActiveMock: vi.fn(),
@@ -49,6 +53,9 @@ vi.mock("@/(shared)/lib/board-notifications", () => ({
     notifyPullRequest: vi.fn(),
 }));
 
+vi.mock("@/(shared)/lib/backlog-audit/backlog-audit-pull-request", () => ({
+    openAuditPullRequest: vi.fn(),
+}));
 vi.mock("@/(shared)/repositories/discovery.repository", () => ({
     discoveryRepository: {
         findById: vi.fn(),
@@ -91,14 +98,22 @@ vi.mock("@/(shared)/repositories/run.repository", () => ({
             });
         },
         promote: (input: {
-            pick: (runs: RunRecord[], stored: unknown) => RunRecord[];
+            pick: (
+                runs: RunRecord[],
+                stored: unknown,
+                held: { pausedCycleId: string | null }
+            ) => RunRecord[];
             executorFor: (run: RunRecord) => RunRecord["executor"];
         }) => {
             const picked = new Set(
                 input
                     .pick(
                         store.runs.filter((run) => run.active),
-                        { stageSettings: {} }
+                        {
+                            stageSettings: {},
+                            dispatchPause: storedBoard.dispatchPause,
+                        },
+                        { pausedCycleId: null }
                     )
                     .map((run) => run.id)
             );
@@ -135,9 +150,12 @@ vi.mock("@/(shared)/lib/orchestrator/executor", () => ({
 vi.mock("@/(shared)/lib/orchestrator/executor-choice", () => ({
     executorsForRuns: (...args: unknown[]) => executorsMock(...args),
     chooseExecutorFor: vi.fn(),
+    ownersWaitingForSlot: (...args: unknown[]) => waitingOwnersMock(...args),
 }));
 
-const { tick } = await import("@/(shared)/lib/orchestrator/orchestrator");
+const { pumpBoard, tick } = await import(
+    "@/(shared)/lib/orchestrator/orchestrator"
+);
 
 const config = parseBoardConfig(SAMPLE_BOARD_CONFIGS.valid).data;
 if (config === undefined) {
@@ -158,6 +176,7 @@ const board = {
 } as unknown as Parameters<typeof tick>[0];
 
 beforeEach(() => {
+    storedBoard.dispatchPause = null;
     store.runs = [];
     store.closed = [];
     for (const mock of [
@@ -169,10 +188,12 @@ beforeEach(() => {
         executorsMock,
         listActiveMock,
         reconcileMock,
+        waitingOwnersMock,
     ]) {
         mock.mockReset();
     }
     fake.collect.mockResolvedValue([]);
+    waitingOwnersMock.mockResolvedValue(new Set());
     local.dispatch.mockResolvedValue({ ok: true, sessionUrl: null });
     fake.dispatch.mockResolvedValue({ ok: true, sessionUrl: null });
 });
@@ -208,6 +229,59 @@ describe("tick with local and fake runs", () => {
         await tick(board, NOW);
 
         expect(store.closed).toEqual([{ id: "late", endReason: "no_runner" }]);
+    });
+
+    it("keeps a late run waiting while its owner's runners are online and full, and ends it once they are gone", async () => {
+        store.runs = [
+            runFixture({
+                id: "waiting",
+                startedAt: isoBefore(TEN_MINUTES_MS),
+            }),
+        ];
+        waitingOwnersMock.mockResolvedValue(new Set(["u1:card"]));
+
+        await tick(board, NOW);
+        expect(store.closed).toEqual([]);
+
+        waitingOwnersMock.mockResolvedValue(new Set());
+        await tick(board, NOW);
+        expect(store.closed).toEqual([
+            { id: "waiting", endReason: "no_runner" },
+        ]);
+    });
+
+    it("keeps a late continuation waiting while its own runner is online and full", async () => {
+        const continued = () =>
+            runFixture({
+                id: "continued",
+                startedAt: isoBefore(TEN_MINUTES_MS),
+                continuation: {
+                    fromRunId: "prev",
+                    runnerId: "runnerA",
+                    sessionId: "sess-1",
+                    worktreeId: "prev",
+                    number: 1,
+                },
+            });
+
+        store.runs = [continued()];
+        waitingOwnersMock.mockResolvedValue(new Set(["u1:card"]));
+        await tick(board, NOW);
+        expect(store.closed).toEqual([
+            { id: "continued", endReason: "no_runner" },
+        ]);
+
+        store.closed = [];
+        store.runs = [continued()];
+        waitingOwnersMock.mockResolvedValue(new Set(["runner:runnerA"]));
+        await tick(board, NOW);
+        expect(store.closed).toEqual([]);
+
+        waitingOwnersMock.mockResolvedValue(new Set());
+        await tick(board, NOW);
+        expect(store.closed).toEqual([
+            { id: "continued", endReason: "no_runner" },
+        ]);
     });
 
     it("ends with runner_lost only the claimed run whose runner went silent", async () => {
@@ -280,6 +354,31 @@ describe("promotion picks the executor of whoever triggered", () => {
         expect(store.closed).toEqual([{ id: "q", endReason: "no_runner" }]);
         expect(local.dispatch).not.toHaveBeenCalled();
     });
+
+    it.each([
+        ["local", "no_runner"],
+        ["cloud", "no_credential"],
+    ] as const)(
+        "ends a run that asked for %s and lost it with %s",
+        async (requestedExecutor, endReason) => {
+            store.runs = [
+                runFixture({
+                    id: "q",
+                    status: "queued",
+                    executor: null,
+                    startedAt: null,
+                    requestedExecutor,
+                }),
+            ];
+            executorsMock.mockResolvedValue(
+                new Map([["q", { ok: false, refusal: "choice_unavailable" }]])
+            );
+
+            await tick(board, NOW);
+
+            expect(store.closed).toEqual([{ id: "q", endReason }]);
+        }
+    );
 
     it("ends with no_credential a queued run whose stage nothing of the person serves", async () => {
         store.runs = [
@@ -528,5 +627,55 @@ describe("tick with the board counters", () => {
 
         expect(listActiveMock).toHaveBeenCalledTimes(1);
         expect(reconcileMock).not.toHaveBeenCalled();
+    });
+});
+
+describe("pumpBoard with a paused board", () => {
+    const queuedRun = () =>
+        runFixture({
+            id: "q",
+            status: "queued",
+            executor: null,
+            startedAt: null,
+        });
+    const pause = {
+        pausedAt: NOW.toISOString(),
+        pausedBy: { userId: "u1", login: "octo" },
+    };
+
+    it("reads no runs and picks no executor when the board it was given is paused", async () => {
+        store.runs = [queuedRun()];
+
+        await pumpBoard({ ...board, dispatchPause: pause }, NOW);
+
+        expect(listActiveMock).not.toHaveBeenCalled();
+        expect(executorsMock).not.toHaveBeenCalled();
+        expect(store.runs[0]?.status).toBe("queued");
+    });
+
+    it("starts nothing when the board it was given is stale but the stored one is paused", async () => {
+        store.runs = [queuedRun()];
+        storedBoard.dispatchPause = pause;
+        executorsMock.mockResolvedValue(
+            new Map([["q", { ok: true, executor: "local" }]])
+        );
+
+        await pumpBoard(board, NOW);
+
+        expect(executorsMock).toHaveBeenCalledTimes(1);
+        expect(store.runs[0]?.status).toBe("queued");
+        expect(local.dispatch).not.toHaveBeenCalled();
+    });
+
+    it("starts the queued run once the stored board is not paused", async () => {
+        store.runs = [queuedRun()];
+        executorsMock.mockResolvedValue(
+            new Map([["q", { ok: true, executor: "local" }]])
+        );
+
+        await pumpBoard(board, NOW);
+
+        expect(store.runs[0]?.status).toBe("running");
+        expect(local.dispatch).toHaveBeenCalledTimes(1);
     });
 });

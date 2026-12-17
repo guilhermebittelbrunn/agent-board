@@ -1,25 +1,43 @@
 import { describe, expect, it } from "vitest";
 import {
+    applyBaseCheckFailure,
     applyPullRequestEvent,
     applyPullRequestSnapshot,
     autoChecksDecision,
     autoConflictHead,
+    BASE_CHECKS_WATCH_MS,
+    type BaseCheckSuite,
+    baseChecksWatching,
     type CardPullRequest,
     canRunPrComment,
+    checkLinkHost,
+    checkLinkOf,
     checksSettled,
+    commitStatusCheck,
     failedChecks,
+    findCheckLink,
+    headChecks,
+    headPreviews,
+    isFailureConclusion,
     isPrCommentTrigger,
     MAX_AUTO_CHECK_FIX_RUNS_PER_DAY,
     MAX_AUTO_CONFLICT_RUNS,
+    MAX_PREVIEW_URL_LENGTH,
     MAX_PULL_REQUEST_CHECKS,
+    MAX_PULL_REQUEST_PREVIEWS,
     MAX_PULL_REQUEST_REVIEWS,
+    type PullRequestEvent,
     type PullRequestSnapshot,
     personPushPatch,
+    previewSummary,
     pruneCommentRuns,
     pullRequestActionRefusal,
     pullRequestSnapshotChanged,
     resolveMergeability,
     resolvePullRequestClosure,
+    STALE_PENDING_STATUS_MS,
+    safePreviewUrl,
+    settleUnfixableChecks,
     summarizeChecks,
     summarizeReviews,
 } from "../src/pullRequest";
@@ -27,6 +45,8 @@ import {
 const AT = "2026-11-27T10:00:00.000Z";
 
 const EXTRA = 3;
+const MINUTE_MS = 60_000;
+const STALE_AFTER_MS = STALE_PENDING_STATUS_MS + MINUTE_MS;
 
 const pullRequest = (
     extra: Partial<CardPullRequest> = {}
@@ -74,6 +94,28 @@ describe("resolvePullRequestClosure", () => {
         expect(resolvePullRequestClosure(card("closed"), "pr")).toEqual({
             lane: "tasks",
         });
+    });
+
+    it("takes a discarding card to Discarded, recorded only when merged", () => {
+        const discarding = { discard: { pending: true } };
+        expect(
+            resolvePullRequestClosure(
+                { ...card("merged"), ...discarding },
+                "pr"
+            )
+        ).toEqual({ lane: "discarded", recorded: true });
+        expect(
+            resolvePullRequestClosure(
+                { ...card("closed"), ...discarding },
+                "pr"
+            )
+        ).toEqual({ lane: "discarded", recorded: false });
+        expect(
+            resolvePullRequestClosure(
+                { ...card("merged"), discard: { pending: false } },
+                "pr"
+            )
+        ).toEqual({ lane: "done" });
     });
 
     it("waits for a live run and leaves an open pull request alone", () => {
@@ -136,6 +178,12 @@ describe("summarizeChecks", () => {
         at: AT,
     });
 
+    it("headChecks keeps the current head and everything without a head", () => {
+        const list = [check("ci", "success"), check("ci", "failure", "old")];
+        expect(headChecks(list, "sha-1")).toEqual([list[0]]);
+        expect(headChecks(list, null)).toEqual(list);
+    });
+
     it("is pending without a completed suite of the current head", () => {
         expect(summarizeChecks([], "sha-1")).toBe("pending");
         expect(summarizeChecks([check("ci", "failure", "old")], "sha-1")).toBe(
@@ -191,6 +239,7 @@ describe("applyPullRequestEvent", () => {
                 kind: "closed",
                 merged: true,
                 byLogin: "x",
+                mergeCommitSha: "merge-1",
                 at: AT,
             })
         ).toMatchObject({ state: "merged", closedAt: AT, closedByLogin: "x" });
@@ -199,6 +248,7 @@ describe("applyPullRequestEvent", () => {
                 kind: "closed",
                 merged: false,
                 byLogin: "y",
+                mergeCommitSha: null,
                 at: AT,
             })
         ).toMatchObject({ state: "closed", closedByLogin: "y" });
@@ -215,9 +265,27 @@ describe("applyPullRequestEvent", () => {
                 kind: "closed",
                 merged: true,
                 byLogin: "app[bot]",
+                mergeCommitSha: null,
                 at: "2026-11-28T10:00:00.000Z",
             })
         ).toEqual(merged);
+    });
+
+    it("fills in a missing merge commit without touching who closed it", () => {
+        const merged = pullRequest({
+            state: "merged",
+            closedAt: AT,
+            closedByLogin: "person",
+        });
+        expect(
+            applyPullRequestEvent(merged, {
+                kind: "closed",
+                merged: true,
+                byLogin: "app[bot]",
+                mergeCommitSha: "merge-1",
+                at: "2026-11-28T10:00:00.000Z",
+            })
+        ).toEqual({ ...merged, mergeCommitSha: "merge-1" });
     });
 
     it("reopens, toggles the draft and renames", () => {
@@ -436,6 +504,7 @@ describe("applyPullRequestSnapshot", () => {
         behindBy: 0,
         closedAt: null,
         closedByLogin: null,
+        mergeCommitSha: null,
         checks: null,
         ...extra,
     });
@@ -569,12 +638,17 @@ describe("pullRequestActionRefusal", () => {
     const refusal = (
         action: Parameters<typeof pullRequestActionRefusal>[0],
         pr: CardPullRequest | null,
-        extra: { activeRunId?: string | null; conflictCommand?: string } = {}
+        extra: {
+            activeRunId?: string | null;
+            conflictCommand?: string;
+            requireChecks?: boolean;
+        } = {}
     ) =>
         pullRequestActionRefusal(action, {
             pullRequest: pr,
             activeRunId: extra.activeRunId ?? null,
             conflictCommand: extra.conflictCommand,
+            requireChecks: extra.requireChecks,
         });
 
     it("refuses every action without an open pull request", () => {
@@ -634,6 +708,81 @@ describe("pullRequestActionRefusal", () => {
             "PULL_REQUEST_CHECKS_NOT_PASSING"
         );
         expect(refusal("merge", open({ mergeability: "behind" }))).toBeNull();
+    });
+
+    describe("merge with requireChecks", () => {
+        const optional = { requireChecks: false };
+        const check = (conclusion: string, headSha = "sha-1") => ({
+            app: "ci",
+            name: "CI",
+            conclusion,
+            headSha,
+            at: AT,
+        });
+
+        it("keeps refusing an empty list without the option or with true", () => {
+            expect(refusal("merge", open({ checks: [] }))).toBe(
+                "PULL_REQUEST_CHECKS_NOT_PASSING"
+            );
+            expect(
+                refusal("merge", open({ checks: [] }), { requireChecks: true })
+            ).toBe("PULL_REQUEST_CHECKS_NOT_PASSING");
+        });
+
+        it("merges an empty list or green checks when false", () => {
+            expect(refusal("merge", open({ checks: [] }), optional)).toBeNull();
+            expect(refusal("merge", open(), optional)).toBeNull();
+            expect(
+                refusal(
+                    "merge",
+                    open({
+                        checks: [check("failure", "old")],
+                        mergeability: "behind",
+                    }),
+                    optional
+                )
+            ).toBeNull();
+        });
+
+        it("still refuses a running or failing check of the head", () => {
+            for (const conclusion of ["in_progress", "failure"]) {
+                expect(
+                    refusal(
+                        "merge",
+                        open({ checks: [check(conclusion)] }),
+                        optional
+                    )
+                ).toBe("PULL_REQUEST_CHECKS_NOT_PASSING");
+            }
+        });
+
+        it("still refuses a draft or an unmergeable pull request", () => {
+            expect(
+                refusal("merge", open({ checks: [], draft: true }), optional)
+            ).toBe("PULL_REQUEST_NOT_MERGEABLE");
+            for (const mergeability of [
+                "conflict",
+                "unknown",
+                "blocked",
+            ] as const) {
+                expect(
+                    refusal(
+                        "merge",
+                        open({ checks: [], mergeability }),
+                        optional
+                    )
+                ).toBe("PULL_REQUEST_NOT_MERGEABLE");
+            }
+        });
+
+        it("does not change the other actions", () => {
+            expect(
+                refusal("update_branch", open({ checks: [] }), optional)
+            ).toBe("PULL_REQUEST_NOT_BEHIND");
+            expect(
+                refusal("resolve_conflicts", open({ checks: [] }), optional)
+            ).toBe("PULL_REQUEST_CONFLICT_COMMAND_MISSING");
+        });
     });
 
     it("resolve_conflicts needs the command and a conflict", () => {
@@ -746,6 +895,120 @@ describe("failedChecks and checksSettled", () => {
                 "sha-1"
             )
         ).toBe(true);
+    });
+});
+
+describe("commit statuses as checks", () => {
+    const status = (state: string, context = "Vercel – app") =>
+        commitStatusCheck({
+            context,
+            state,
+            description: "Rate limited",
+            headSha: "sha-1",
+            at: AT,
+        });
+
+    it("maps the four commit status states", () => {
+        expect(status("success").conclusion).toBe("success");
+        expect(status("failure").conclusion).toBe("failure");
+        expect(status("error").conclusion).toBe("failure");
+        expect(status("pending").conclusion).toBe("in_progress");
+        expect(status("success")).toMatchObject({
+            app: "Vercel – app",
+            source: "status",
+            description: "Rate limited",
+        });
+    });
+
+    it("keeps a suite and a status of the same name apart", () => {
+        const current = applyPullRequestEvent(
+            pullRequest({
+                checks: [check("success", "sha-1", "Vercel – app")],
+            }),
+            {
+                kind: "commit_status",
+                context: "Vercel – app",
+                state: "failure",
+                description: null,
+                url: null,
+                headSha: "sha-1",
+                at: AT,
+            }
+        );
+
+        expect(current.checks.map((item) => item.source ?? "suite")).toEqual([
+            "suite",
+            "status",
+        ]);
+    });
+
+    it("replaces the previous status of the same context", () => {
+        const first = applyPullRequestEvent(pullRequest(), {
+            kind: "commit_status",
+            context: "ci",
+            state: "pending",
+            description: null,
+            url: null,
+            headSha: "sha-1",
+            at: AT,
+        });
+        const second = applyPullRequestEvent(first, {
+            kind: "commit_status",
+            context: "ci",
+            state: "failure",
+            description: null,
+            url: null,
+            headSha: "sha-1",
+            at: AT,
+        });
+
+        expect(second.checks).toHaveLength(1);
+        expect(second.checks[0].conclusion).toBe("failure");
+    });
+
+    it("lists a failing status as a failed check", () => {
+        expect(failedChecks([status("failure")], "sha-1")).toHaveLength(1);
+    });
+
+    it("holds the trigger for a fresh pending status and drops it after 30 minutes", () => {
+        const checks = [check("failure"), status("pending")];
+        const fresh = new Date(Date.parse(AT) + MINUTE_MS);
+        const stale = new Date(Date.parse(AT) + STALE_AFTER_MS);
+
+        expect(checksSettled(checks, "sha-1", fresh)).toBe(false);
+        expect(checksSettled(checks, "sha-1", stale)).toBe(true);
+    });
+
+    it("never drops a pending suite", () => {
+        const stale = new Date(Date.parse(AT) + STALE_AFTER_MS);
+
+        expect(checksSettled([check("in_progress")], "sha-1", stale)).toBe(
+            false
+        );
+    });
+});
+
+describe("settleUnfixableChecks", () => {
+    it("gives the attempt back and marks the head as escalated", () => {
+        const current = settleUnfixableChecks(
+            pullRequest({
+                checksAttempts: 1,
+                checksAttemptSha: "sha-1",
+                checksRunsAt: [AT],
+            })
+        );
+
+        expect(current.checksAttempts).toBe(0);
+        expect(current.checksEscalatedSha).toBe("sha-1");
+        expect(current.checksAttemptSha).toBe("sha-1");
+        expect(current.checksRunsAt).toEqual([AT]);
+    });
+
+    it("never goes below zero", () => {
+        expect(
+            settleUnfixableChecks(pullRequest({ checksAttempts: 0 }))
+                .checksAttempts
+        ).toBe(0);
     });
 });
 
@@ -895,5 +1158,344 @@ describe("personPushPatch", () => {
                 previousHeadSha: "sha-1",
             }).state
         ).toBeUndefined();
+    });
+});
+
+describe("deploy previews", () => {
+    const deployment = (
+        extra: Partial<
+            Extract<PullRequestEvent, { kind: "deployment_status" }>
+        > = {}
+    ): PullRequestEvent => ({
+        kind: "deployment_status",
+        environment: "Preview – app",
+        state: "success",
+        url: "https://app-preview.example.com/",
+        deploymentId: 10,
+        statusId: 100,
+        headSha: "sha-1",
+        at: AT,
+        ...extra,
+    });
+
+    it("adds one item per environment and replaces the same one", () => {
+        const first = applyPullRequestEvent(
+            pullRequest(),
+            deployment({ state: "pending" })
+        );
+        const second = applyPullRequestEvent(
+            first,
+            deployment({ statusId: 101 })
+        );
+        const other = applyPullRequestEvent(
+            second,
+            deployment({ environment: "Preview – api" })
+        );
+        expect(second.previews).toHaveLength(1);
+        expect(second.previews?.[0]?.state).toBe("success");
+        expect(other.previews).toHaveLength(2);
+    });
+
+    it("ignores a status older than the stored one", () => {
+        const stored = applyPullRequestEvent(pullRequest(), deployment());
+        const lateStatus = applyPullRequestEvent(
+            stored,
+            deployment({ state: "in_progress", statusId: 99 })
+        );
+        const oldDeployment = applyPullRequestEvent(
+            stored,
+            deployment({ state: "failure", deploymentId: 9, statusId: 500 })
+        );
+        expect(lateStatus.previews?.[0]?.state).toBe("success");
+        expect(oldDeployment.previews?.[0]?.state).toBe("success");
+    });
+
+    it("keeps at most the newest environments", () => {
+        let next = pullRequest();
+        for (let index = 0; index < MAX_PULL_REQUEST_PREVIEWS + 2; index++) {
+            next = applyPullRequestEvent(
+                next,
+                deployment({ environment: `env-${index}` })
+            );
+        }
+        expect(next.previews).toHaveLength(MAX_PULL_REQUEST_PREVIEWS);
+        expect(next.previews?.[0]?.environment).toBe("env-2");
+    });
+
+    it("clears previews on synchronize and keeps only the new head on a snapshot", () => {
+        const stored = applyPullRequestEvent(pullRequest(), deployment());
+        const pushed = applyPullRequestEvent(stored, {
+            kind: "synchronize",
+            headSha: "sha-2",
+            commits: 4,
+            at: AT,
+        });
+        expect(pushed.previews).toEqual([]);
+        const snapshot: PullRequestSnapshot = {
+            state: "open",
+            draft: true,
+            title: "Login",
+            headSha: "sha-2",
+            commits: 3,
+            nodeId: null,
+            mergeability: "clean",
+            behindBy: 0,
+            closedAt: null,
+            closedByLogin: null,
+            mergeCommitSha: null,
+            checks: null,
+        };
+        expect(applyPullRequestSnapshot(stored, snapshot).previews).toEqual([]);
+        expect(
+            applyPullRequestSnapshot(stored, { ...snapshot, headSha: "sha-1" })
+                .previews
+        ).toHaveLength(1);
+    });
+
+    it("headPreviews filters by head and tolerates a missing field", () => {
+        const stored = applyPullRequestEvent(pullRequest(), deployment());
+        expect(headPreviews(stored.previews, "sha-1")).toHaveLength(1);
+        expect(headPreviews(stored.previews, "sha-2")).toEqual([]);
+        expect(headPreviews(stored.previews, null)).toEqual([]);
+        expect(headPreviews(undefined, "sha-1")).toEqual([]);
+    });
+
+    it("safePreviewUrl accepts only http(s) of a sane length", () => {
+        expect(safePreviewUrl("https://a.example.com")).toBe(
+            "https://a.example.com/"
+        );
+        expect(safePreviewUrl("http://a.example.com/x")).toBe(
+            "http://a.example.com/x"
+        );
+        for (const value of [
+            "",
+            null,
+            undefined,
+            "javascript:alert(1)",
+            "data:text/html,x",
+            "not a url",
+            `https://a.example.com/${"x".repeat(MAX_PREVIEW_URL_LENGTH)}`,
+        ]) {
+            expect(safePreviewUrl(value)).toBeNull();
+        }
+    });
+
+    it("previewSummary groups the six states", () => {
+        expect(previewSummary("success")).toBe("success");
+        expect(previewSummary("failure")).toBe("failure");
+        expect(previewSummary("error")).toBe("failure");
+        expect(previewSummary("pending")).toBe("pending");
+        expect(previewSummary("queued")).toBe("pending");
+        expect(previewSummary("in_progress")).toBe("pending");
+    });
+});
+
+describe("base checks after a merge", () => {
+    const MERGED_AT = "2026-11-27T10:00:00.000Z";
+    const merged = (extra: Partial<CardPullRequest> = {}) =>
+        pullRequest({
+            state: "merged",
+            closedAt: MERGED_AT,
+            mergeCommitSha: "merge-1",
+            ...extra,
+        });
+    const at = (offsetMs: number) => new Date(Date.parse(MERGED_AT) + offsetMs);
+    const suite = (extra: Partial<BaseCheckSuite> = {}): BaseCheckSuite => ({
+        id: 9,
+        app: "github-actions",
+        name: "GitHub Actions",
+        conclusion: "failure",
+        headSha: "merge-1",
+        headBranch: "main",
+        ...extra,
+    });
+    const url =
+        "https://github.com/acme/app/commit/merge-1/checks?check_suite_id=9";
+
+    it("watches only a merged card whose merge commit matches", () => {
+        expect(baseChecksWatching(merged(), "merge-1", at(1))).toBe(true);
+        expect(baseChecksWatching(merged(), "other", at(1))).toBe(false);
+        expect(
+            baseChecksWatching(
+                merged({ mergeCommitSha: null }),
+                "merge-1",
+                at(1)
+            )
+        ).toBe(false);
+        expect(
+            baseChecksWatching(
+                pullRequest({ mergeCommitSha: "merge-1" }),
+                "merge-1",
+                at(1)
+            )
+        ).toBe(false);
+        expect(baseChecksWatching(null, "merge-1", at(1))).toBe(false);
+    });
+
+    it("stops watching after a day or after the first failure", () => {
+        expect(
+            baseChecksWatching(merged(), "merge-1", at(BASE_CHECKS_WATCH_MS))
+        ).toBe(true);
+        expect(
+            baseChecksWatching(
+                merged(),
+                "merge-1",
+                at(BASE_CHECKS_WATCH_MS + 1)
+            )
+        ).toBe(false);
+        const failed = applyBaseCheckFailure(merged(), suite(), url, at(1));
+        expect(failed).not.toBeNull();
+        expect(baseChecksWatching(failed, "merge-1", at(2))).toBe(false);
+    });
+
+    it("records the failed suite", () => {
+        expect(
+            applyBaseCheckFailure(merged(), suite(), url, at(MINUTE_MS))
+        ).toMatchObject({
+            baseCheckFailure: {
+                app: "github-actions",
+                name: "GitHub Actions",
+                conclusion: "failure",
+                url,
+                at: at(MINUTE_MS).toISOString(),
+            },
+        });
+    });
+
+    it.each(["success", "neutral", "skipped", "cancelled"])(
+        "ignores a %s suite",
+        (conclusion) => {
+            expect(
+                applyBaseCheckFailure(
+                    merged(),
+                    suite({ conclusion }),
+                    url,
+                    at(1)
+                )
+            ).toBeNull();
+        }
+    );
+
+    it("ignores a failure outside the watch window", () => {
+        expect(
+            applyBaseCheckFailure(
+                merged(),
+                suite(),
+                url,
+                at(BASE_CHECKS_WATCH_MS + 1)
+            )
+        ).toBeNull();
+    });
+});
+
+const MAX_LINK_LENGTH = 2048;
+
+describe("check links", () => {
+    it("keeps an https link, normalized", () => {
+        expect(checkLinkOf("https://Vercel.com/acme/app?x=1")).toBe(
+            "https://vercel.com/acme/app?x=1"
+        );
+    });
+
+    it.each([
+        ["http", "http://vercel.com/a"],
+        ["javascript", "javascript:alert(1)"],
+        ["data", "data:text/html,x"],
+        ["relative", "/actions/runs/1"],
+        ["empty", ""],
+        ["not a string", true],
+        ["credentials", "https://user:pass@vercel.com/a"],
+        ["user only", "https://user@vercel.com/a"],
+        ["too long", `https://vercel.com/${"a".repeat(MAX_LINK_LENGTH)}`],
+    ])("refuses %s", (_name, value) => {
+        expect(checkLinkOf(value)).toBeNull();
+    });
+
+    it("reads the host only from an acceptable link", () => {
+        expect(checkLinkHost("https://vercel.com/acme")).toBe("vercel.com");
+        expect(checkLinkHost("http://vercel.com/acme")).toBeNull();
+        expect(checkLinkHost(null)).toBeNull();
+        expect(checkLinkHost(undefined)).toBeNull();
+    });
+
+    it("exposes the failure conclusions", () => {
+        expect(isFailureConclusion("timed_out")).toBe(true);
+        expect(isFailureConclusion("success")).toBe(false);
+    });
+
+    const linked = (
+        name: string,
+        url: string | null | undefined,
+        headSha = "sha-1"
+    ) => ({
+        app: `${name}-app`,
+        name,
+        conclusion: "failure",
+        headSha,
+        at: AT,
+        ...(url === undefined ? {} : { url }),
+    });
+
+    it("finds the head check by name or app, ignoring case and spaces", () => {
+        const checks = [linked("CI", "https://github.com/a/1")];
+
+        expect(findCheckLink(checks, "sha-1", " ci ")).toBe(
+            "https://github.com/a/1"
+        );
+        expect(findCheckLink(checks, "sha-1", "CI-APP")).toBe(
+            "https://github.com/a/1"
+        );
+    });
+
+    it("ignores an old head, a check without a link and a name that does not match", () => {
+        const checks = [
+            linked("old", "https://github.com/a/2", "sha-0"),
+            linked("none", null),
+            linked("unresolved", undefined),
+        ];
+
+        expect(findCheckLink(checks, "sha-1", "old")).toBeNull();
+        expect(findCheckLink(checks, "sha-1", "none")).toBeNull();
+        expect(findCheckLink(checks, "sha-1", "unresolved")).toBeNull();
+        expect(findCheckLink(checks, "sha-1", "other")).toBeNull();
+    });
+
+    it("reads a status link as https or null", () => {
+        const status = (url?: string | null) =>
+            commitStatusCheck({
+                context: "Vercel",
+                state: "success",
+                description: null,
+                url,
+                headSha: "sha-1",
+                at: AT,
+            });
+
+        expect(status("https://vercel.com/a").url).toBe("https://vercel.com/a");
+        expect(status("http://vercel.com/a").url).toBeNull();
+        expect(status(undefined).url).toBeNull();
+    });
+
+    it("stores the link of a commit status event and none for a suite event", () => {
+        const withStatus = applyPullRequestEvent(pullRequest(), {
+            kind: "commit_status",
+            context: "Vercel",
+            state: "success",
+            description: null,
+            url: "https://vercel.com/a",
+            headSha: "sha-1",
+            at: AT,
+        });
+        const withSuite = applyPullRequestEvent(pullRequest(), {
+            kind: "check_suite_completed",
+            app: "ci",
+            name: "CI",
+            conclusion: "success",
+            headSha: "sha-1",
+            at: AT,
+        });
+
+        expect(withStatus.checks[0]?.url).toBe("https://vercel.com/a");
+        expect(withSuite.checks[0]).not.toHaveProperty("url");
     });
 });

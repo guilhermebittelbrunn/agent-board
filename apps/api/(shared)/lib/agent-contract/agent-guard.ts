@@ -11,6 +11,7 @@ import {
 } from "@/(shared)/lib/agent-contract/run-token-format";
 import { withFirestoreQuota } from "@/(shared)/lib/firestore-quota";
 import type { RunRecord } from "@/(shared)/mappers/run.mapper";
+import { backlogAuditRepository } from "@/(shared)/repositories/backlog-audit.repository";
 import { boardRepository } from "@/(shared)/repositories/board.repository";
 import { cardRepository } from "@/(shared)/repositories/card.repository";
 import { discoveryRepository } from "@/(shared)/repositories/discovery.repository";
@@ -28,7 +29,11 @@ const refuseToken = (code: TokenRefusal): Response =>
     );
 
 const notFound = (
-    code: "BOARD_NOT_FOUND" | "CARD_NOT_FOUND" | "DISCOVERY_NOT_FOUND"
+    code:
+        | "BOARD_NOT_FOUND"
+        | "CARD_NOT_FOUND"
+        | "DISCOVERY_NOT_FOUND"
+        | "BACKLOG_AUDIT_NOT_FOUND"
 ): Response =>
     Response.json({ error: { code } }, { status: HTTP_STATUS.NOT_FOUND });
 
@@ -51,6 +56,25 @@ async function loadDiscoveryContext(
     return { kind: "discovery", run, board, discovery, now };
 }
 
+async function loadAuditContext(
+    run: RunRecord,
+    now: Date
+): Promise<AgentCallContext | Response> {
+    const [board, audit] = await Promise.all([
+        boardRepository.findById(run.boardId),
+        run.auditId === null
+            ? null
+            : backlogAuditRepository.findById(run.auditId),
+    ]);
+    if (board === null) {
+        return notFound("BOARD_NOT_FOUND");
+    }
+    if (audit === null || audit.boardId !== board.id) {
+        return notFound("BACKLOG_AUDIT_NOT_FOUND");
+    }
+    return { kind: "audit", run, board, audit, now };
+}
+
 async function loadCardContext(
     run: RunRecord,
     now: Date
@@ -68,14 +92,20 @@ async function loadCardContext(
     return { kind: "card", run, board, card, now };
 }
 
-/** The board and the card or discovery a valid token's run belongs to, or the 404 that says which is gone. */
+/** The board and the card, discovery or audit a valid token's run belongs to, or the 404 that says which is gone. */
 const loadRunContext = (
     run: RunRecord,
     now: Date
-): Promise<AgentCallContext | Response> =>
-    run.kind === "discovery"
-        ? loadDiscoveryContext(run, now)
-        : loadCardContext(run, now);
+): Promise<AgentCallContext | Response> => {
+    switch (run.kind) {
+        case "discovery":
+            return loadDiscoveryContext(run, now);
+        case "audit":
+            return loadAuditContext(run, now);
+        default:
+            return loadCardContext(run, now);
+    }
+};
 
 /**
  * Agent routes are called by a Claude Code session, not by a person: no cookie, no

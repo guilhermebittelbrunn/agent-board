@@ -37,7 +37,8 @@ function sameValue(left: unknown, right: unknown): boolean {
         return (
             left.draft === right.draft &&
             left.mergeMethod === right.mergeMethod &&
-            left.autoResolveConflicts === right.autoResolveConflicts
+            left.autoResolveConflicts === right.autoResolveConflicts &&
+            (left.requireChecks ?? true) === (right.requireChecks ?? true)
         );
     }
     return left === right;
@@ -49,6 +50,7 @@ const isPullRequestSettings = (
     draft: boolean;
     mergeMethod?: string;
     autoResolveConflicts?: boolean;
+    requireChecks?: boolean;
 } => value !== null && typeof value === "object" && "draft" in value;
 
 export function isEmptyStagesDiff(diff: BoardStagesDiff): boolean {

@@ -3,8 +3,10 @@ import {
     type ArtifactImageType,
     boardActivityExpiresAt,
     type CardEventAuthor,
+    type RunPerson,
 } from "@repo/kanban-contract";
 import type { CardEventDTO } from "@repo/sdk/src/types";
+import { normalizeFirestoreInstant } from "@repo/shared/utils";
 import { type AnswerRefusal, planAnswer } from "@/(shared)/lib/card-events";
 import { isUsableDocumentId } from "@/(shared)/lib/pagination";
 import db from "../infra/database";
@@ -12,13 +14,16 @@ import {
     CARD_TABLE,
     type CardRecord,
     cardMapper,
+    coverAfterUpload,
 } from "../mappers/card.mapper";
 import {
     CARD_EVENT_TABLE,
     type CardEventWrite,
     cardEventDocument,
     cardEventMapper,
+    type DecisionReviewDocument,
 } from "../mappers/card-event.mapper";
+import { toRunPerson } from "../mappers/run.mapper";
 import { BaseRepository } from "./base.repository";
 import { bumpBoardInTransaction } from "./board-revision";
 
@@ -44,6 +49,25 @@ export type AppendImageArtifactCommand = {
     limit: number;
 };
 
+export type ReviewDecisionResult =
+    | { ok: true; event: CardEventDTO }
+    | {
+          ok: false;
+          code: "CYCLE_DECISION_NOT_FOUND" | "CYCLE_DECISION_ALREADY_APPLIED";
+      };
+
+export type SetInfraPendingDoneResult =
+    | { ok: true; changed: boolean; event: CardEventDTO; text: string }
+    | { ok: false; code: "CARD_INFRA_PENDING_NOT_FOUND" };
+
+export type DecisionRef = { eventId: string; index: number };
+
+export type ClaimedChange = DecisionRef & {
+    answer: string;
+    by: RunPerson;
+    at: string;
+};
+
 export type AnswerQuestionsCommand = {
     cardId: string;
     questionEventId: string;
@@ -54,6 +78,31 @@ export type AnswerQuestionsCommand = {
 const byCreation = (left: CardEventDTO, right: CardEventDTO): number =>
     left.createdAt.localeCompare(right.createdAt) ||
     left.id.localeCompare(right.id);
+
+type StoredReviews = Record<string, Record<string, unknown>>;
+
+function rewriteReviews<Result>(
+    stored: StoredReviews,
+    refs: DecisionRef[],
+    change: (
+        review: Record<string, unknown>,
+        ref: DecisionRef
+    ) => { stored: Record<string, unknown>; result: Result } | null
+): { reviews: StoredReviews; results: Result[] } {
+    const reviews = { ...stored };
+    const results: Result[] = [];
+    for (const ref of refs) {
+        const current = reviews[String(ref.index)];
+        const changed = current === undefined ? null : change(current, ref);
+        if (changed !== null) {
+            reviews[String(ref.index)] = changed.stored;
+            results.push(changed.result);
+        }
+    }
+    return { reviews, results };
+}
+
+const EXPIRE_BATCH_SIZE = 400;
 
 class CardEventRepository extends BaseRepository<CardEventDTO> {
     constructor() {
@@ -82,6 +131,42 @@ class CardEventRepository extends BaseRepository<CardEventDTO> {
                 )
             )
             .sort(byCreation);
+    }
+
+    /** Equality filters only, so no composite index is needed; a stage holds a handful of updates. */
+    async listStageUpdates(
+        cardId: string,
+        stageKey: string
+    ): Promise<CardEventDTO[]> {
+        const snapshot = await this.db
+            .collection(this.table)
+            .where("cardId", "==", cardId)
+            .where("type", "==", "update")
+            .where("stageKey", "==", stageKey)
+            .where("deletedAt", "==", null)
+            .get();
+        return snapshot.docs.map((docSnap) =>
+            this.toDTO(docSnap.id, docSnap.data() as Record<string, unknown>)
+        );
+    }
+
+    /** Person actions and answers since `since`, newest first, up to `limit`; needs the composite index on `boardId`, `type` and `createdAt`. */
+    async listPersonEventsSince(
+        boardId: string,
+        since: Date,
+        limit: number
+    ): Promise<CardEventDTO[]> {
+        const snapshot = await this.db
+            .collection(this.table)
+            .where("boardId", "==", boardId)
+            .where("type", "in", ["action", "answer"])
+            .where("createdAt", ">=", since)
+            .orderBy("createdAt", "desc")
+            .limit(limit)
+            .get();
+        return snapshot.docs.map((docSnap) =>
+            this.toDTO(docSnap.id, docSnap.data() as Record<string, unknown>)
+        );
     }
 
     /** The events of every card of a cycle, newest first, up to `limit`. */
@@ -236,7 +321,7 @@ class CardEventRepository extends BaseRepository<CardEventDTO> {
     }
 
     /**
-     * Writes a picture event and makes it the card's cover. The run must still be the
+     * Writes a picture event and makes it the card's cover when the card has none yet. The run must still be the
      * card's, and the count of pictures it uploaded is checked and raised in the same
      * transaction, so two uploads at once cannot both pass the limit.
      */
@@ -270,8 +355,12 @@ class CardEventRepository extends BaseRepository<CardEventDTO> {
                 return "AGENT_ARTIFACT_LIMIT_REACHED" as const;
             }
             transaction.set(ref, document);
+            const cover = coverAfterUpload(current?.coverImage, {
+                eventId,
+                ...image,
+            });
             transaction.update(cardRef, {
-                coverImage: { eventId, ...image },
+                ...(cover ? { coverImage: cover } : {}),
                 artifactUploads: { runId: write.runId, count: count + 1 },
                 updatedAt: at,
             });
@@ -283,6 +372,20 @@ class CardEventRepository extends BaseRepository<CardEventDTO> {
         return refusal === null
             ? { ok: true, event: this.toDTO(eventId, document) }
             : { ok: false, code: refusal };
+    }
+
+    /** Marks pictures whose objects were deleted; writing a mark twice leaves the screen as it was. */
+    async markImagesExpired(ids: string[], at: Date): Promise<void> {
+        for (let start = 0; start < ids.length; start += EXPIRE_BATCH_SIZE) {
+            const batch = this.db.batch();
+            for (const id of ids.slice(start, start + EXPIRE_BATCH_SIZE)) {
+                batch.update(this.db.collection(this.table).doc(id), {
+                    "artifact.expiredAt": at,
+                    updatedAt: at,
+                });
+            }
+            await batch.commit();
+        }
     }
 
     /**
@@ -370,6 +473,223 @@ class CardEventRepository extends BaseRepository<CardEventDTO> {
                 };
             }
         );
+    }
+
+    /**
+     * Writes a person's review of one decision of a cycle's report. A review whose change
+     * already sent the card back is final. The whole map is rewritten because the field
+     * starts out `null`.
+     */
+    async reviewDecision(input: {
+        boardId: string;
+        cycleId: string;
+        eventId: string;
+        index: number;
+        review: DecisionReviewDocument;
+    }): Promise<ReviewDecisionResult> {
+        if (!isUsableDocumentId(input.eventId)) {
+            return { ok: false, code: "CYCLE_DECISION_NOT_FOUND" };
+        }
+        const ref = this.db.collection(this.table).doc(input.eventId);
+        return await this.db.runTransaction(
+            async (transaction): Promise<ReviewDecisionResult> => {
+                const snap = await transaction.get(ref);
+                const data = snap.data();
+                const event =
+                    snap.exists && data?.deletedAt == null
+                        ? this.toDTO(snap.id, data ?? {})
+                        : null;
+                if (
+                    event === null ||
+                    data === undefined ||
+                    event.type !== "report" ||
+                    event.boardId !== input.boardId ||
+                    data.cycleId !== input.cycleId ||
+                    input.index >= event.decisions.length
+                ) {
+                    return { ok: false, code: "CYCLE_DECISION_NOT_FOUND" };
+                }
+                const current = event.decisionReviews[input.index];
+                if (current?.appliedAt != null) {
+                    return {
+                        ok: false,
+                        code: "CYCLE_DECISION_ALREADY_APPLIED",
+                    };
+                }
+                const stored = (data.decisionReviews ?? {}) as Record<
+                    string,
+                    unknown
+                >;
+                const at = input.review.at;
+                transaction.update(ref, {
+                    decisionReviews: {
+                        ...stored,
+                        [String(input.index)]: input.review,
+                    },
+                    updatedAt: at,
+                });
+                bumpBoardInTransaction(transaction, this.db, input.boardId, {
+                    now: at,
+                });
+                return {
+                    ok: true,
+                    event: this.toDTO(snap.id, {
+                        ...data,
+                        decisionReviews: {
+                            ...stored,
+                            [String(input.index)]: input.review,
+                        },
+                    }),
+                };
+            }
+        );
+    }
+
+    /**
+     * Marks one infrastructure item of a card's report as done, or opens it again. The whole
+     * map is rewritten because the field starts out `null`; a mark that changes nothing
+     * writes nothing.
+     */
+    async setInfraPendingDone(input: {
+        boardId: string;
+        cardId: string;
+        eventId: string;
+        index: number;
+        done: boolean;
+        by: RunPerson;
+        at: Date;
+    }): Promise<SetInfraPendingDoneResult> {
+        if (!isUsableDocumentId(input.eventId)) {
+            return { ok: false, code: "CARD_INFRA_PENDING_NOT_FOUND" };
+        }
+        const ref = this.db.collection(this.table).doc(input.eventId);
+        return await this.db.runTransaction(
+            async (transaction): Promise<SetInfraPendingDoneResult> => {
+                const snap = await transaction.get(ref);
+                const data = snap.data();
+                const event =
+                    snap.exists && data?.deletedAt == null
+                        ? this.toDTO(snap.id, data ?? {})
+                        : null;
+                if (
+                    event === null ||
+                    data === undefined ||
+                    event.type !== "report" ||
+                    event.cardId !== input.cardId ||
+                    input.index >= event.infraPending.length
+                ) {
+                    return { ok: false, code: "CARD_INFRA_PENDING_NOT_FOUND" };
+                }
+                const text = event.infraPending[input.index] ?? "";
+                const key = String(input.index);
+                const stored = (data.infraPendingDone ?? {}) as Record<
+                    string,
+                    unknown
+                >;
+                if ((stored[key] !== undefined) === input.done) {
+                    return { ok: true, changed: false, event, text };
+                }
+                const { [key]: _removed, ...rest } = stored;
+                const next = input.done
+                    ? { ...stored, [key]: { by: input.by, at: input.at } }
+                    : rest;
+                transaction.update(ref, {
+                    infraPendingDone: next,
+                    updatedAt: input.at,
+                });
+                transaction.update(this.cardRef(input.cardId), {
+                    updatedAt: input.at,
+                });
+                bumpBoardInTransaction(transaction, this.db, input.boardId, {
+                    now: input.at,
+                });
+                return {
+                    ok: true,
+                    changed: true,
+                    event: this.toDTO(snap.id, {
+                        ...data,
+                        infraPendingDone: next,
+                        updatedAt: input.at,
+                    }),
+                    text,
+                };
+            }
+        );
+    }
+
+    /**
+     * Rewrites the stored reviews `change` picks, in one transaction. `change` returns the
+     * review to store and what to hand back, or `null` to leave that review alone.
+     */
+    private async rewriteDecisionReviews<Result>(
+        refs: DecisionRef[],
+        now: Date,
+        change: (
+            review: Record<string, unknown>,
+            ref: DecisionRef
+        ) => { stored: Record<string, unknown>; result: Result } | null
+    ): Promise<Result[]> {
+        return await this.db.runTransaction(async (transaction) => {
+            const snaps = await Promise.all(
+                [...new Set(refs.map((ref) => ref.eventId))].map((eventId) =>
+                    transaction.get(this.db.collection(this.table).doc(eventId))
+                )
+            );
+            const results: Result[] = [];
+            for (const snap of snaps) {
+                const rewritten = rewriteReviews(
+                    (snap.data()?.decisionReviews ?? {}) as StoredReviews,
+                    refs.filter((ref) => ref.eventId === snap.id),
+                    change
+                );
+                if (rewritten.results.length > 0) {
+                    results.push(...rewritten.results);
+                    transaction.update(snap.ref, {
+                        decisionReviews: rewritten.reviews,
+                        updatedAt: now,
+                    });
+                }
+            }
+            return results;
+        });
+    }
+
+    /**
+     * Marks the pending changes among `refs` as applied and returns the ones taken, so two
+     * applications of the same cycle cannot send a card back twice.
+     */
+    async claimDecisionChanges(
+        refs: DecisionRef[],
+        now: Date
+    ): Promise<ClaimedChange[]> {
+        return await this.rewriteDecisionReviews(refs, now, (review, ref) =>
+            review.verdict === "change" && review.appliedAt == null
+                ? {
+                      stored: { ...review, appliedAt: now, applyCode: null },
+                      result: {
+                          ...ref,
+                          answer: String(review.answer ?? ""),
+                          by: toRunPerson(review.by) ?? {
+                              userId: "",
+                              login: "",
+                          },
+                          at: normalizeFirestoreInstant(review.at),
+                      },
+                  }
+                : null
+        );
+    }
+
+    /** Puts claimed changes back to pending, keeping the code that kept them from applying. */
+    async releaseDecisionChanges(
+        refs: DecisionRef[],
+        code: string,
+        now: Date
+    ): Promise<void> {
+        await this.rewriteDecisionReviews(refs, now, (review) => ({
+            stored: { ...review, appliedAt: null, applyCode: code },
+            result: null,
+        }));
     }
 }
 

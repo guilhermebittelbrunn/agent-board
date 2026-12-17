@@ -12,12 +12,19 @@ import { CardPullRequest } from "@/app/[locale]/(authenticated)/(common)/(pages)
 import { cardRunReason } from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/cardRunReason";
 import { runCard } from "./runCardFixtures";
 
-const { mutateMock, pending, actions } = vi.hoisted(() => {
+vi.mock(
+    "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(hooks)/useBoardDispatchPause",
+    () => ({ useBoardDispatchPause: () => null })
+);
+
+const { mutateMock, pending, actions, cardEvents } = vi.hoisted(() => {
     const action = () => ({ mutate: vi.fn(), isPending: false });
     return {
         mutateMock: vi.fn(),
         pending: { value: false },
+        cardEvents: { value: [] as unknown[] },
         actions: {
+            markInfraPendingMutation: action(),
             syncPullRequestMutation: action(),
             markPullRequestReadyMutation: action(),
             updatePullRequestBranchMutation: action(),
@@ -40,12 +47,24 @@ vi.mock(
     })
 );
 
+vi.mock(
+    "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(hooks)/useListCardEvents",
+    () => ({
+        useListCardEvents: () => ({
+            data: cardEvents.value,
+            isLoading: false,
+            error: null,
+        }),
+    })
+);
+
 vi.mock("@/shared/lib/formatDisplayDateTime", () => ({
     useFormatDisplayDateTime: () => (value: string) => `em-${value}`,
     useFormatDisplayTime: () => (value: string) => `as-${value}`,
 }));
 
 const PULL_REQUEST_LINE = /PR #12/;
+const OPEN_CHECK_LINK = /Abrir o check/;
 
 const boardsDictionary =
     globalTranslations["pt-br"].apps.app.pages.common.boards;
@@ -76,6 +95,18 @@ const CONFIG_WITHOUT_CONFLICT_COMMAND = {
         ...stage,
         onConflict: undefined,
     })),
+};
+
+const CONFIG_WITHOUT_REQUIRED_CHECKS = {
+    ...PR_CONFIG,
+    stages: PR_CONFIG.stages.map((stage) =>
+        stage.pullRequest
+            ? {
+                  ...stage,
+                  pullRequest: { ...stage.pullRequest, requireChecks: false },
+              }
+            : stage
+    ),
 };
 
 const board = (
@@ -111,11 +142,36 @@ const pullRequest = (
     checksSummary: "pending",
     reviewsSummary: null,
     pendingComment: false,
+    previews: [],
     ...extra,
 });
 
+const preview = (
+    extra: Partial<CardPullRequestDTO["previews"][number]> = {}
+): CardPullRequestDTO["previews"][number] => ({
+    environment: "Preview – app",
+    state: "success",
+    url: "https://app-preview.example.com/",
+    deploymentId: 42,
+    statusId: 9001,
+    headSha: "sha",
+    at: "2026-11-27T10:00:00.000Z",
+    ...extra,
+});
+
+const PREVIEW_LINK = /Preview/;
+
 const MERGE_NOTE =
     "O board nunca mergeia sozinho: o merge só acontece quando alguém clica em Fazer merge. Quando a PR for mergeada, o card vai para Concluído.";
+
+const discarding = (isPending = true) => ({
+    reason: "Ideia fora do foco",
+    stageKey: "test",
+    by: { kind: "person" as const, userId: "u1", login: "qa-discard" },
+    at: "2026-12-08T10:00:00.000Z",
+    pending: isPending,
+    recorded: isPending ? null : true,
+});
 
 const prCard = (overrides: Partial<CardDTO> = {}) =>
     runCard("login", { stageKey: "pr", ...overrides });
@@ -136,6 +192,7 @@ const draw = (
 beforeEach(() => {
     mutateMock.mockReset();
     pending.value = false;
+    cardEvents.value = [];
     for (const mutation of Object.values(actions)) {
         mutation.mutate.mockReset();
         mutation.isPending = false;
@@ -167,6 +224,28 @@ describe("CardPullRequest", () => {
         ).toBeTruthy();
         expect(screen.getByText("Nenhum check concluído ainda")).toBeTruthy();
         expect(screen.getByText("Nenhuma review ainda")).toBeTruthy();
+        expect(screen.getByText(MERGE_NOTE)).toBeTruthy();
+    });
+
+    it("tells the card goes to Descartados in the note of a discarding card", () => {
+        draw(prCard({ pullRequest: pullRequest(), discard: discarding() }));
+
+        expect(
+            screen.getByText(
+                "O board nunca mergeia sozinho: o merge só acontece quando alguém clica em Fazer merge. Quando a PR for mergeada, o card vai para Descartados."
+            )
+        ).toBeTruthy();
+        expect(screen.queryByText(MERGE_NOTE)).toBeNull();
+    });
+
+    it("keeps the usual note when the discard is no longer pending", () => {
+        draw(
+            prCard({
+                pullRequest: pullRequest(),
+                discard: discarding(false),
+            })
+        );
+
         expect(screen.getByText(MERGE_NOTE)).toBeTruthy();
     });
 
@@ -203,6 +282,103 @@ describe("CardPullRequest", () => {
         expect(
             screen.getByText("Comentário novo esperando o /mediate")
         ).toBeTruthy();
+    });
+
+    describe("check links", () => {
+        const withCheck = (extra: object) =>
+            draw(
+                prCard({
+                    pullRequest: pullRequest({
+                        checks: [
+                            {
+                                app: "vercel",
+                                name: "Vercel",
+                                conclusion: "success",
+                                headSha: "sha",
+                                at: "2026-11-27T10:00:00.000Z",
+                                ...extra,
+                            },
+                        ],
+                        checksSummary: "success",
+                    }),
+                })
+            );
+
+        it("opens an https check in a new tab, naming the domain", () => {
+            withCheck({ url: "https://vercel.com/acme/app/9xYz" });
+
+            const link = screen.getByRole("link", {
+                name: "Abrir o check Vercel em vercel.com",
+            });
+            expect(link.getAttribute("href")).toBe(
+                "https://vercel.com/acme/app/9xYz"
+            );
+            expect(link.getAttribute("target")).toBe("_blank");
+            expect(link.getAttribute("rel")).toContain("noopener");
+            expect(link.getAttribute("title")).toBe("vercel.com");
+        });
+
+        it("links a commit status the same way", () => {
+            withCheck({
+                source: "status",
+                description: null,
+                url: "https://vercel.com/acme/app/9xYz",
+            });
+
+            expect(
+                screen.getByRole("link", {
+                    name: "Abrir o check Vercel em vercel.com",
+                })
+            ).toBeTruthy();
+        });
+
+        it.each([
+            ["null", { url: null }],
+            ["missing", {}],
+            ["http", { url: "http://vercel.com/a" }],
+            ["javascript", { url: "javascript:alert(1)" }],
+        ])(
+            "shows the name without a link when the link is %s",
+            (_name, extra) => {
+                withCheck(extra);
+
+                expect(screen.getByText("Vercel")).toBeTruthy();
+                expect(
+                    screen.queryByRole("link", { name: OPEN_CHECK_LINK })
+                ).toBeNull();
+            }
+        );
+    });
+
+    it("lists a status and a suite of the same name apart, with the unfinished status in progress", () => {
+        const error = vi.spyOn(console, "error");
+        const check = (extra: object) => ({
+            app: "vercel",
+            name: "Vercel",
+            conclusion: "success",
+            headSha: "sha",
+            at: "2026-11-27T10:00:00.000Z",
+            ...extra,
+        });
+        draw(
+            prCard({
+                pullRequest: pullRequest({
+                    checks: [
+                        check({}),
+                        check({
+                            conclusion: "in_progress",
+                            source: "status",
+                            description: null,
+                        }),
+                    ],
+                }),
+            })
+        );
+
+        expect(screen.getAllByText("Vercel")).toHaveLength(2);
+        expect(screen.getByText("Em andamento")).toBeTruthy();
+        expect(error).not.toHaveBeenCalled();
+        error.mockRestore();
     });
 
     it("shows who merged and who closed without merge", () => {
@@ -402,6 +578,41 @@ describe("CardPullRequest state, sync and actions", () => {
         expect(button("Sincronizando…")?.hasAttribute("disabled")).toBe(true);
     });
 
+    it("says there are no checks and lets the merge go when the stage does not require them", () => {
+        draw(
+            prCard({ pullRequest: open({ draft: false, checks: [] }) }),
+            "operator",
+            CONFIG_WITHOUT_REQUIRED_CHECKS
+        );
+
+        expect(screen.getByText("Sem checks")).toBeTruthy();
+        expect(screen.queryByText("Nenhum check concluído ainda")).toBeNull();
+        expect((button("Fazer merge") as HTMLButtonElement).disabled).toBe(
+            false
+        );
+    });
+
+    it("shows the no-checks text to a viewer without any merge action", () => {
+        draw(
+            prCard({ pullRequest: open({ draft: false, checks: [] }) }),
+            "viewer",
+            CONFIG_WITHOUT_REQUIRED_CHECKS
+        );
+
+        expect(screen.getByText("Sem checks")).toBeTruthy();
+        expect(button("Fazer merge")).toBeNull();
+        expect(button("Marcar como pronta para review")).toBeNull();
+    });
+
+    it("keeps the empty text and the merge disabled by default", () => {
+        draw(prCard({ pullRequest: open({ draft: false, checks: [] }) }));
+
+        expect(screen.getByText("Nenhum check concluído ainda")).toBeTruthy();
+        expect((button("Fazer merge") as HTMLButtonElement).disabled).toBe(
+            true
+        );
+    });
+
     it("marks a draft ready and disables the merge with the reason", () => {
         const card = prCard({ pullRequest: open({ draft: true }) });
         draw(card);
@@ -486,6 +697,35 @@ describe("CardPullRequest state, sync and actions", () => {
         );
     });
 
+    it("confirms the merge of a discarding card with Descartados as the destination", () => {
+        draw(prCard({ pullRequest: open(), discard: discarding() }));
+
+        fireEvent.click(button("Fazer merge") as HTMLElement);
+
+        expect(
+            screen.getByText(
+                "O GitHub faz o squash de feat/login em main. O card vai para Descartados."
+            )
+        ).toBeTruthy();
+        expect(
+            screen.queryByText(
+                "O GitHub faz o squash de feat/login em main. O card vai para Concluído."
+            )
+        ).toBeNull();
+    });
+
+    it("confirms the merge with Concluído when the discard is no longer pending", () => {
+        draw(prCard({ pullRequest: open(), discard: discarding(false) }));
+
+        fireEvent.click(button("Fazer merge") as HTMLElement);
+
+        expect(
+            screen.getByText(
+                "O GitHub faz o squash de feat/login em main. O card vai para Concluído."
+            )
+        ).toBeTruthy();
+    });
+
     it("cancelling the confirmation merges nothing", () => {
         draw(prCard({ pullRequest: open() }));
 
@@ -546,12 +786,149 @@ describe("CardPullRequest state, sync and actions", () => {
     });
 });
 
+const reportWithInfra = (
+    infraPendingDone: Record<number, { byLogin: string; at: string }> = {}
+) => ({
+    id: "report-1",
+    type: "report",
+    stageKey: "test",
+    infraPending: ["Criar a variável.", "Publicar a regra."],
+    infraPendingDone,
+});
+
+describe("CardPullRequest infrastructure pending", () => {
+    const open = () =>
+        pullRequest({
+            draft: false,
+            checksSummary: "success",
+            checks: [
+                {
+                    app: "ci",
+                    name: "CI",
+                    conclusion: "success",
+                    headSha: "sha",
+                    at: "2026-11-27T10:00:00.000Z",
+                },
+            ],
+        });
+    const button = (name: string) => screen.queryByRole("button", { name });
+
+    it("lists the pending items with a mark button for an operator", () => {
+        cardEvents.value = [
+            reportWithInfra({
+                0: { byLogin: "octo", at: "2026-12-10T16:00:00.000Z" },
+            }),
+        ];
+        draw(prCard({ pullRequest: open() }));
+
+        expect(screen.getByText("Pendências de infraestrutura")).toBeTruthy();
+        const texts = screen
+            .getAllByRole("listitem")
+            .map((item) => item.textContent ?? "");
+        const openAt = texts.findIndex((text) =>
+            text.includes("Publicar a regra.")
+        );
+        const doneAt = texts.findIndex((text) =>
+            text.includes("Criar a variável.")
+        );
+        expect(openAt).toBeLessThan(doneAt);
+        expect(
+            screen.getByText("Feita por octo em em-2026-12-10T16:00:00.000Z")
+        ).toBeTruthy();
+
+        fireEvent.click(button("Marcar como feita") as HTMLElement);
+
+        expect(actions.markInfraPendingMutation.mutate).toHaveBeenCalledWith({
+            slug: "login",
+            eventId: "report-1",
+            index: 1,
+            done: true,
+        });
+        fireEvent.click(button("Reabrir") as HTMLElement);
+        expect(
+            actions.markInfraPendingMutation.mutate
+        ).toHaveBeenLastCalledWith({
+            slug: "login",
+            eventId: "report-1",
+            index: 0,
+            done: false,
+        });
+    });
+
+    it("ties each mark button to the text of its own item", () => {
+        cardEvents.value = [reportWithInfra()];
+        draw(prCard({ pullRequest: open() }));
+
+        const buttons = screen.getAllByRole("button", {
+            name: "Marcar como feita",
+        });
+        const described = buttons.map((item) => {
+            const id = item.getAttribute("aria-describedby") ?? "";
+            return document.getElementById(id)?.textContent;
+        });
+
+        expect(described).toEqual(["Criar a variável.", "Publicar a regra."]);
+    });
+
+    it("shows the list without buttons to a viewer", () => {
+        cardEvents.value = [reportWithInfra()];
+        draw(prCard({ pullRequest: open() }), "viewer");
+
+        expect(screen.getByText("Criar a variável.")).toBeTruthy();
+        expect(button("Marcar como feita")).toBeNull();
+    });
+
+    it("lists only the open items in the merge confirmation and still merges", () => {
+        cardEvents.value = [
+            reportWithInfra({
+                0: { byLogin: "octo", at: "2026-12-10T16:00:00.000Z" },
+            }),
+        ];
+        const card = prCard({ pullRequest: open() });
+        draw(card);
+
+        fireEvent.click(button("Fazer merge") as HTMLElement);
+
+        const dialog = screen.getByRole("alertdialog");
+        expect(dialog.textContent).toContain("Pendências abertas (1)");
+        expect(dialog.textContent).toContain("Publicar a regra.");
+        expect(dialog.textContent).not.toContain("Criar a variável.");
+        expect(dialog.textContent).toContain("O merge segue liberado.");
+
+        fireEvent.click(
+            screen
+                .getAllByRole("button", { name: "Fazer merge" })
+                .at(-1) as HTMLElement
+        );
+        expect(actions.mergePullRequestMutation.mutate).toHaveBeenCalledWith(
+            card
+        );
+    });
+
+    it("leaves the confirmation as it was when nothing is open", () => {
+        cardEvents.value = [
+            reportWithInfra({
+                0: { byLogin: "octo", at: "2026-12-10T16:00:00.000Z" },
+                1: { byLogin: "octo", at: "2026-12-10T16:00:00.000Z" },
+            }),
+        ];
+        draw(prCard({ pullRequest: open() }));
+
+        fireEvent.click(button("Fazer merge") as HTMLElement);
+
+        expect(screen.getByRole("alertdialog").textContent).not.toContain(
+            "Pendências abertas"
+        );
+    });
+});
+
 describe("BoardCardItem pull request line", () => {
     const drawItem = (card: CardDTO) =>
         render(
             <BoardCardItem
                 boardsDictionary={boardsDictionary}
                 card={card}
+                config={PR_CONFIG}
                 draggable={false}
                 href="/boards/b/cards/login"
                 isDragging={false}
@@ -559,6 +936,7 @@ describe("BoardCardItem pull request line", () => {
                 onDragEnd={vi.fn()}
                 onDragStart={vi.fn()}
                 position={null}
+                requireChecks
             />
         );
 
@@ -618,5 +996,109 @@ describe("cardRunReason on the pull request stage", () => {
         });
 
         expect(cardRunReason(card, PR_CONFIG, boardsDictionary)).toBeNull();
+    });
+});
+
+describe("deploy previews", () => {
+    const drawDetail = (pr: CardPullRequestDTO) =>
+        render(
+            <CardPullRequest
+                board={board()}
+                boardsDictionary={boardsDictionary}
+                card={prCard({ lane: "stage", pullRequest: pr })}
+            />
+        );
+    const drawItem = (
+        pr: CardPullRequestDTO,
+        lane: CardDTO["lane"] = "stage"
+    ) =>
+        render(
+            <BoardCardItem
+                boardsDictionary={boardsDictionary}
+                card={prCard({
+                    lane,
+                    stageKey: lane === "stage" ? "pr" : null,
+                    pullRequest: pr,
+                })}
+                config={PR_CONFIG}
+                draggable={false}
+                href="/boards/b/cards/login"
+                isDragging={false}
+                menu={null}
+                onDragEnd={vi.fn()}
+                onDragStart={vi.fn()}
+                position={null}
+                requireChecks
+            />
+        );
+
+    it("shows no preview section without previews or on a closed pull request", () => {
+        drawDetail(pullRequest());
+        expect(screen.queryByText("Preview")).toBeNull();
+        cleanup();
+        drawDetail(pullRequest({ state: "closed", previews: [preview()] }));
+        expect(screen.queryByText("Preview")).toBeNull();
+    });
+
+    it("links a ready preview in a new tab and shows its state", () => {
+        drawDetail(pullRequest({ previews: [preview()] }));
+
+        const link = screen.getByRole("link", { name: "Preview – app" });
+        expect(link.getAttribute("href")).toBe(
+            "https://app-preview.example.com/"
+        );
+        expect(link.getAttribute("target")).toBe("_blank");
+        expect(link.getAttribute("rel")).toBe("noopener noreferrer");
+        expect(screen.getByText("Pronto")).toBeTruthy();
+    });
+
+    it("shows the environment as text when there is no link", () => {
+        drawDetail(
+            pullRequest({
+                previews: [preview({ url: null, state: "failure" })],
+            })
+        );
+
+        expect(
+            screen.queryByRole("link", { name: "Preview – app" })
+        ).toBeNull();
+        expect(screen.getByText("Preview – app")).toBeTruthy();
+        expect(screen.getByText("Falhou")).toBeTruthy();
+    });
+
+    it("shows one preview on the card as Preview, with the state for screen readers", () => {
+        drawItem(pullRequest({ previews: [preview()] }));
+
+        const link = screen.getByRole("link", { name: PREVIEW_LINK });
+        expect(link.getAttribute("draggable")).toBe("false");
+        expect(screen.getByText("preview pronto").className).toContain(
+            "sr-only"
+        );
+    });
+
+    it("shows two names and a count for three previews", () => {
+        drawItem(
+            pullRequest({
+                previews: [
+                    preview({ environment: "web" }),
+                    preview({ environment: "api" }),
+                    preview({ environment: "docs" }),
+                ],
+            })
+        );
+
+        expect(screen.getByText("web")).toBeTruthy();
+        expect(screen.getByText("api")).toBeTruthy();
+        expect(screen.queryByText("docs")).toBeNull();
+        expect(screen.getByText("+1")).toBeTruthy();
+    });
+
+    it("hides the preview on a card back in Tasks", () => {
+        drawItem(
+            pullRequest({ state: "closed", previews: [preview()] }),
+            "tasks"
+        );
+
+        expect(screen.queryByRole("link", { name: PREVIEW_LINK })).toBeNull();
     });
 });

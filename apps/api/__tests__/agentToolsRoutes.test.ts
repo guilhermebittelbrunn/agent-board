@@ -1,4 +1,8 @@
-import { parseBoardConfig } from "@repo/kanban-contract";
+import {
+    MAX_ARTIFACT_SUMMARY,
+    MAX_INFRA_PENDING,
+    parseBoardConfig,
+} from "@repo/kanban-contract";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import type { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -20,8 +24,11 @@ import { firestoreQuotaError } from "./firestoreFixtures";
 
 const {
     findWithTokenMock,
+    listRunsByCardMock,
+    listMembersMock,
     findBoardMock,
     completeRunMock,
+    completeDiscoveryRunMock,
     holdForUsageMock,
     getGithubClientMock,
     cardStore,
@@ -32,14 +39,23 @@ const {
     storageOnMock: vi.fn(),
     readObjectMock: vi.fn(),
     findWithTokenMock: vi.fn(),
+    listRunsByCardMock: vi.fn(),
+    listMembersMock: vi.fn(),
     findBoardMock: vi.fn(),
     completeRunMock: vi.fn(),
+    completeDiscoveryRunMock: vi.fn(),
     holdForUsageMock: vi.fn(),
     getGithubClientMock: vi.fn(),
     cardStore: { current: null as FakeCardRepository | null },
     eventStore: { current: null as FakeCardEventRepository | null },
 }));
 
+vi.mock("@/(shared)/lib/backlog-audit/backlog-audit-pull-request", () => ({
+    openAuditPullRequest: vi.fn(),
+}));
+vi.mock("@/(shared)/repositories/backlog-audit.repository", () => ({
+    backlogAuditRepository: { findById: vi.fn() },
+}));
 vi.mock("@/(shared)/repositories/discovery.repository", () => ({
     discoveryRepository: {
         findById: vi.fn(),
@@ -57,6 +73,13 @@ vi.mock("@/(shared)/lib/storage", () => ({
 vi.mock("@/(shared)/repositories/run.repository", () => ({
     runRepository: {
         findWithToken: (...args: unknown[]) => findWithTokenMock(...args),
+        listByCard: (...args: unknown[]) => listRunsByCardMock(...args),
+    },
+}));
+
+vi.mock("@/(shared)/repositories/board-member.repository", () => ({
+    boardMemberRepository: {
+        listByBoard: (...args: unknown[]) => listMembersMock(...args),
     },
 }));
 
@@ -93,6 +116,8 @@ vi.mock("@/(shared)/repositories/card-event.repository", () => ({
 
 vi.mock("@/(shared)/lib/orchestrator/orchestrator", () => ({
     completeRun: (...args: unknown[]) => completeRunMock(...args),
+    completeDiscoveryRun: (...args: unknown[]) =>
+        completeDiscoveryRunMock(...args),
 }));
 
 // Not `importActual`: the real module reads `@/env`, which validates every variable.
@@ -108,6 +133,7 @@ const CARD_ID = `${BOARD_ID}__${SLUG}`;
 const RUN_ID = "run1";
 const TWO_HOURS_MS = 7_200_000;
 const SHA_LENGTH = 40;
+const OVER_LABEL_MAX = 41;
 const TOKEN = `kbr_${RUN_ID}_${RUN_SECRET}`;
 const SHA = "a".repeat(SHA_LENGTH);
 const parsed = parseBoardConfig(SAMPLE_BOARD_CONFIGS.valid);
@@ -198,8 +224,11 @@ const agentEvents = () =>
 beforeEach(() => {
     for (const mock of [
         findWithTokenMock,
+        listRunsByCardMock,
+        listMembersMock,
         findBoardMock,
         completeRunMock,
+        completeDiscoveryRunMock,
         holdForUsageMock,
         getGithubClientMock,
         storageOnMock,
@@ -208,6 +237,8 @@ beforeEach(() => {
         mock.mockReset();
     }
     storageOnMock.mockReturnValue(false);
+    listRunsByCardMock.mockResolvedValue([]);
+    listMembersMock.mockResolvedValue([]);
     cards = createFakeCardRepository();
     cardStore.current = cards;
     events = createFakeCardEventRepository(cards);
@@ -225,6 +256,7 @@ beforeEach(() => {
     });
     findBoardMock.mockResolvedValue(board);
     completeRunMock.mockResolvedValue({ ignored: false });
+    completeDiscoveryRunMock.mockResolvedValue({ ignored: false });
     getGithubClientMock.mockReturnValue(null);
 });
 
@@ -436,6 +468,29 @@ describe("agent tools", () => {
         expect(agentEvents()).toHaveLength(1);
     });
 
+    it("stores the trimmed summary of an artifact and refuses one over 280 characters", async () => {
+        const refused = await call("attach_artifact", {
+            ...ref,
+            path: "docs/x.md",
+            commitSha: SHA,
+            summary: "s".repeat(MAX_ARTIFACT_SUMMARY + 1),
+        });
+        expect((await errorOf(refused)).code).toBe("VALIDATION_FAILED");
+        expect(agentEvents()).toHaveLength(0);
+
+        await dataOf(
+            await call("attach_artifact", {
+                ...ref,
+                path: "docs/x.md",
+                commitSha: SHA,
+                summary: "  Plan with **bold** and <b>tags</b>  ",
+            })
+        );
+        expect(agentEvents()[0]?.artifact).toMatchObject({
+            summary: "Plan with **bold** and <b>tags</b>",
+        });
+    });
+
     it("records the report, then lets completeRun decide, once", async () => {
         const data = await dataOf<{ ignored: boolean }>(
             await call("complete_stage", {
@@ -464,6 +519,72 @@ describe("agent tools", () => {
             state: "running",
         });
     });
+
+    it("passes the checks report and the run trigger to completeRun", async () => {
+        findWithTokenMock.mockResolvedValue({
+            run: runRecord({ trigger: "pr_checks" }),
+            token: storedToken(),
+        });
+        const checksReport = {
+            pushed: false,
+            unfixable: [
+                {
+                    check: "Vercel – app",
+                    reason: "Limite de builds do plano",
+                    action: "Esperar a renovação da cota",
+                },
+            ],
+        };
+
+        await call("complete_stage", {
+            ...ref,
+            outcome: "needs_input",
+            summary: "### Checks — nada corrigível",
+            checksReport,
+        });
+
+        expect(completeRunMock).toHaveBeenCalledWith(
+            expect.objectContaining({
+                outcome: "needs_input",
+                trigger: "pr_checks",
+                checksReport,
+            })
+        );
+    });
+
+    it.each([
+        [
+            "an item without reason",
+            { pushed: false, unfixable: [{ check: "ci", action: "x" }] },
+        ],
+        [
+            "more than 20 items",
+            {
+                pushed: false,
+                unfixable: Array.from({ length: 21 }, (_, index) => ({
+                    check: `c${index}`,
+                    reason: "r",
+                    action: "a",
+                })),
+            },
+        ],
+    ])(
+        "refuses a checks report with %s, without closing the run",
+        async (_name, checksReport) => {
+            const response = await call("complete_stage", {
+                ...ref,
+                outcome: "needs_input",
+                summary: "### Checks",
+                checksReport,
+            });
+
+            expect(await errorOf(response)).toMatchObject({
+                status: HTTP_STATUS.BAD_REQUEST,
+                code: "VALIDATION_FAILED",
+            });
+            expect(completeRunMock).not.toHaveBeenCalled();
+        }
+    );
 
     it("refuses ask in a cycle run, without writing a question", async () => {
         findWithTokenMock.mockResolvedValue({
@@ -551,6 +672,42 @@ describe("agent tools", () => {
         expect(holdForUsageMock).not.toHaveBeenCalled();
     });
 
+    it("hands the stage result to completeRun, trimmed, and none when absent", async () => {
+        await call("complete_stage", {
+            ...ref,
+            outcome: "success",
+            summary: "### Triagem",
+            result: { label: "  Reprovada · 23/35 ", tone: "negative" },
+        });
+        expect(completeRunMock).toHaveBeenLastCalledWith(
+            expect.objectContaining({
+                stageResult: { label: "Reprovada · 23/35", tone: "negative" },
+            })
+        );
+
+        await call("complete_stage", {
+            ...ref,
+            outcome: "success",
+            summary: "### Triagem",
+        });
+        expect(completeRunMock.mock.lastCall?.[0].stageResult).toBeUndefined();
+    });
+
+    it("refuses a result label over 40 characters without closing the stage", async () => {
+        const response = await call("complete_stage", {
+            ...ref,
+            outcome: "success",
+            summary: "### Triagem",
+            result: { label: "a".repeat(OVER_LABEL_MAX), tone: "neutral" },
+        });
+
+        expect(await errorOf(response)).toMatchObject({
+            status: HTTP_STATUS.BAD_REQUEST,
+            code: "VALIDATION_FAILED",
+        });
+        expect(completeRunMock).not.toHaveBeenCalled();
+    });
+
     it("refuses a reset time that is not an ISO instant", async () => {
         const response = await call("complete_stage", {
             ...ref,
@@ -608,6 +765,31 @@ describe("agent tools", () => {
         expect(agentEvents()).toMatchObject([
             { type: "report", decisions, cycleId: "cycle1" },
         ]);
+    });
+
+    it("stores infraPending on the report and refuses more than 10 items", async () => {
+        findWithTokenMock.mockResolvedValue({
+            run: runRecord({ cycleId: "cycle1" }),
+            token: storedToken(),
+        });
+        const infraPending = ["Publicar a regra do Firestore."];
+        const input = {
+            ...ref,
+            outcome: "success",
+            summary: "### Análise — plano pronto",
+        };
+
+        await dataOf(await call("complete_stage", { ...input, infraPending }));
+        expect(agentEvents()).toMatchObject([{ type: "report", infraPending }]);
+
+        const refused = await call("complete_stage", {
+            ...input,
+            infraPending: Array.from(
+                { length: MAX_INFRA_PENDING + 1 },
+                () => "x"
+            ),
+        });
+        expect(refused.status).toBe(HTTP_STATUS.BAD_REQUEST);
     });
 
     it("ignores complete_stage once the run is closed, without a second report", async () => {
@@ -668,6 +850,255 @@ describe("agent tools", () => {
     });
 });
 
+describe("complete_stage with the discarded outcome", () => {
+    const withDiscardConfig = (discard: Record<string, unknown>) => {
+        const result = parseBoardConfig({
+            ...SAMPLE_BOARD_CONFIGS.valid,
+            discard,
+        });
+        if (!result.success) {
+            throw new Error("sample config is invalid");
+        }
+        findBoardMock.mockResolvedValue({ ...board, config: result.data });
+        return { ...board, config: result.data };
+    };
+    const discarded = {
+        ...ref,
+        outcome: "discarded",
+        summary: "Nota 3 na Triagem.\n\nO resto.",
+    };
+
+    it("hands the outcome to completeRun when the board lets the agent discard", async () => {
+        withDiscardConfig({ byAgent: true });
+
+        const data = await dataOf<{ ignored: boolean }>(
+            await call("complete_stage", discarded)
+        );
+
+        expect(data).toEqual({ ignored: false });
+        expect(completeRunMock).toHaveBeenCalledTimes(1);
+        expect(completeRunMock).toHaveBeenCalledWith(
+            expect.objectContaining({
+                outcome: "discarded",
+                summary: discarded.summary,
+            })
+        );
+        expect(completeRunMock.mock.calls[0][0].noRetry).toBeUndefined();
+    });
+
+    it("does not pass the result of a refused discard to completeRun", async () => {
+        await call("complete_stage", {
+            ...discarded,
+            result: { label: "Nota 3", tone: "negative" },
+        });
+
+        expect(completeRunMock).toHaveBeenCalledTimes(1);
+        expect(completeRunMock.mock.calls[0][0].stageResult).toBeUndefined();
+    });
+
+    it("refuses with 403, reports a failure with the board's note and closes without a retry", async () => {
+        const response = await call("complete_stage", discarded);
+
+        expect(await errorOf(response)).toEqual({
+            status: 403,
+            code: "AGENT_DISCARD_NOT_ALLOWED",
+        });
+        expect(completeRunMock).toHaveBeenCalledTimes(1);
+        expect(completeRunMock).toHaveBeenCalledWith(
+            expect.objectContaining({
+                outcome: "failed",
+                endReason: "agent",
+                noRetry: true,
+            })
+        );
+        expect(agentEvents()).toMatchObject([
+            {
+                type: "report",
+                outcome: "failed",
+                markdown: expect.stringContaining("discard.byAgent"),
+            },
+        ]);
+    });
+
+    it("refuses a spec draft run even when the board allows it", async () => {
+        withDiscardConfig({ byAgent: true });
+        findWithTokenMock.mockResolvedValue({
+            run: runRecord({ stageKey: "spec" }),
+            token: storedToken(),
+        });
+
+        const response = await call("complete_stage", {
+            ...discarded,
+            stage: "spec",
+        });
+
+        expect((await errorOf(response)).code).toBe(
+            "AGENT_DISCARD_NOT_ALLOWED"
+        );
+    });
+
+    it("refuses a card with an open pull request outside the record stage", async () => {
+        withDiscardConfig({ byAgent: true, via: "analyze" });
+        cards.documents.set(CARD_ID, {
+            ...cards.documents.get(CARD_ID),
+            stageKey: "develop",
+            pullRequest: { state: "open", number: 3 },
+        });
+        findWithTokenMock.mockResolvedValue({
+            run: runRecord({ stageKey: "develop" }),
+            token: storedToken(),
+        });
+
+        const response = await call("complete_stage", {
+            ...discarded,
+            stage: "develop",
+        });
+
+        expect(await errorOf(response)).toEqual({
+            status: 409,
+            code: "CARD_HAS_OPEN_PULL_REQUEST",
+        });
+        expect(completeRunMock).toHaveBeenCalledWith(
+            expect.objectContaining({ outcome: "failed", noRetry: true })
+        );
+    });
+});
+
+describe("complete_stage of a spec writing round", () => {
+    const SPEC_PATH = `specs/features/${SLUG}.md`;
+    const BRANCH = `feat/${SLUG}`;
+    const finished = {
+        cardId: CARD_ID,
+        stage: "spec",
+        outcome: "success",
+        summary: "Rascunho escrito.",
+    };
+    const readFileMock = vi.fn();
+    const draftOnBranch = (content: string | null) => {
+        readFileMock.mockResolvedValue(
+            content === null ? null : { content, sha: "blob1" }
+        );
+    };
+
+    beforeEach(() => {
+        readFileMock.mockReset();
+        getGithubClientMock.mockReturnValue({ readFile: readFileMock });
+        cards.documents.set(CARD_ID, {
+            ...cards.documents.get(CARD_ID),
+            lane: "drafts",
+            stageKey: "spec",
+            spec: { path: SPEC_PATH, sha: "", status: "", ref: BRANCH },
+        });
+        findWithTokenMock.mockResolvedValue({
+            run: runRecord({ stageKey: "spec" }),
+            token: storedToken(),
+        });
+    });
+
+    it("closes the round when the draft on the card branch can be approved", async () => {
+        draftOnBranch(`---\nid: ${SLUG}\nstatus: proposed\n---\n# Busca\n`);
+
+        const data = await dataOf<{ ignored: boolean }>(
+            await call("complete_stage", finished)
+        );
+
+        expect(data).toEqual({ ignored: false });
+        expect(readFileMock).toHaveBeenCalledWith(
+            board.repository,
+            SPEC_PATH,
+            BRANCH
+        );
+        expect(completeRunMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("refuses a header that is not valid YAML, with the line, and keeps the run open", async () => {
+        draftOnBranch(
+            `---\nid: ${SLUG}\nstatus: proposed\nresumo: Busca de cards. Risco principal: o índice.\n---\n`
+        );
+
+        const response = await call("complete_stage", finished);
+
+        expect(response.status).toBe(HTTP_STATUS.UNPROCESSABLE_ENTITY);
+        expect(await response.json()).toEqual({
+            error: {
+                code: "AGENT_SPEC_DRAFT_INVALID",
+                detail: {
+                    path: SPEC_PATH,
+                    ref: BRANCH,
+                    reason: "yaml_invalid",
+                    line: 4,
+                    message: expect.any(String),
+                },
+            },
+        });
+        expect(completeRunMock).not.toHaveBeenCalled();
+        expect(agentEvents()).toEqual([]);
+    });
+
+    it("refuses another id with the one it expected", async () => {
+        draftOnBranch("---\nid: card-search\nstatus: proposed\n---\n");
+
+        const body = (await (
+            await call("complete_stage", finished)
+        ).json()) as {
+            error: { code: string; detail: Record<string, unknown> };
+        };
+
+        expect(body.error.code).toBe("AGENT_SPEC_DRAFT_INVALID");
+        expect(body.error.detail).toMatchObject({
+            reason: "id_mismatch",
+            id: "card-search",
+            expected: SLUG,
+        });
+    });
+
+    it("refuses a draft that is not on the card branch", async () => {
+        draftOnBranch(null);
+
+        expect(await errorOf(await call("complete_stage", finished))).toEqual({
+            status: HTTP_STATUS.UNPROCESSABLE_ENTITY,
+            code: "AGENT_SPEC_DRAFT_MISSING",
+        });
+        expect(completeRunMock).not.toHaveBeenCalled();
+    });
+
+    it("does not read the draft when the round does not succeed", async () => {
+        draftOnBranch("# Sem cabeçalho\n");
+
+        await dataOf(
+            await call("complete_stage", { ...finished, outcome: "failed" })
+        );
+
+        expect(readFileMock).not.toHaveBeenCalled();
+        expect(completeRunMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("closes the round when GitHub cannot be read, leaving the check to the approval", async () => {
+        readFileMock.mockRejectedValue(new Error("boom"));
+
+        await dataOf(await call("complete_stage", finished));
+
+        expect(completeRunMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("does not read the spec when another stage succeeds", async () => {
+        findWithTokenMock.mockResolvedValue({
+            run: runRecord(),
+            token: storedToken(),
+        });
+
+        await dataOf(
+            await call("complete_stage", {
+                ...ref,
+                outcome: "success",
+                summary: "ok",
+            })
+        );
+
+        expect(readFileMock).not.toHaveBeenCalled();
+    });
+});
+
 describe("get_card", () => {
     it("reads the card without GitHub, with the answers paired and the artifacts", async () => {
         const question = events.seed({
@@ -709,7 +1140,12 @@ describe("get_card", () => {
             lane: "stage",
             type: "artifact",
             author: { kind: "agent", name: "planejador-tarefa" },
-            artifact: { kind: "file", path: "docs/plan.md", commitSha: SHA },
+            artifact: {
+                kind: "file",
+                path: "docs/plan.md",
+                commitSha: SHA,
+                summary: null,
+            },
         });
         events.seed({
             boardId: BOARD_ID,
@@ -745,6 +1181,64 @@ describe("get_card", () => {
             pullRequest: null,
         });
         expect(JSON.stringify(view)).not.toContain(RUN_SECRET);
+    });
+
+    it("hands the run request and the comments of who can trigger a stage over as feedback", async () => {
+        const seedComment = (
+            markdown: string,
+            runId: string | null,
+            userId = "p-owner"
+        ) =>
+            events.seed({
+                boardId: BOARD_ID,
+                cardId: CARD_ID,
+                stageKey: "analyze",
+                lane: "stage",
+                type: "comment",
+                author: { kind: "person", userId, login: userId },
+                markdown,
+                runId,
+            });
+        const member = (userId: string, role: string) => ({
+            userId,
+            role,
+            status: "active",
+            effectiveRole: role,
+            deletedAt: null,
+        });
+        listMembersMock.mockResolvedValue([
+            member("p-owner", "owner"),
+            member("p-viewer", "viewer"),
+        ]);
+        const comment = seedComment("The plan mixes two things.", null);
+        seedComment("Rewrite it all.", null, "p-viewer");
+        const runRequest = seedComment("Split into two slices.", RUN_ID);
+        listRunsByCardMock.mockResolvedValue([
+            {
+                id: RUN_ID,
+                stageKey: "analyze",
+                trigger: "rerun",
+                queuedAt: "2999-01-01T00:00:00.000Z",
+                finishedAt: null,
+            },
+        ]);
+
+        const view = await dataOf<{
+            feedback: {
+                request: { eventId: string; text: string } | null;
+                comments: { eventId: string }[];
+                since: string | null;
+            };
+        }>(await call("get_card", { cardId: CARD_ID }));
+
+        expect(view.feedback.request).toMatchObject({
+            eventId: runRequest,
+            text: "Split into two slices.",
+        });
+        expect(view.feedback.comments.map((item) => item.eventId)).toEqual([
+            comment,
+        ]);
+        expect(view.feedback.since).toBeNull();
     });
 
     it("shows the board approval on get_card, without the person's id", async () => {
@@ -830,6 +1324,11 @@ describe("get_card", () => {
                     check("success", "sha-2", "lint"),
                     check("failure", "sha-1", "stale"),
                     check("cancelled", "sha-2", "docs"),
+                    {
+                        ...check("failure", "sha-2", "Vercel – app"),
+                        source: "status",
+                        description: "Rate limited",
+                    },
                 ],
             },
         });
@@ -840,7 +1339,22 @@ describe("get_card", () => {
 
         expect(view.pullRequest.headSha).toBe("sha-2");
         expect(view.pullRequest.failedChecks).toEqual([
-            { app: "ci", name: "ci", conclusion: "failure", headSha: "sha-2" },
+            {
+                app: "ci",
+                name: "ci",
+                conclusion: "failure",
+                headSha: "sha-2",
+                source: "suite",
+                description: null,
+            },
+            {
+                app: "Vercel – app",
+                name: "Vercel – app",
+                conclusion: "failure",
+                headSha: "sha-2",
+                source: "status",
+                description: "Rate limited",
+            },
         ]);
     });
 
@@ -996,6 +1510,86 @@ describe("get_attachment", () => {
                 size: 3,
             },
         ]);
+    });
+});
+
+describe("complete_stage with the discarded outcome outside the card flow", () => {
+    const discarded = {
+        cardId: CARD_ID,
+        stage: "analyze",
+        outcome: "discarded",
+        summary: "Nota 3 na Triagem.",
+    };
+
+    it("lets the record stage of a pending discard report discarded without discard.byAgent", async () => {
+        const result = parseBoardConfig({
+            ...SAMPLE_BOARD_CONFIGS.valid,
+            discard: { byAgent: false, via: "analyze" },
+        });
+        if (!result.success) {
+            throw new Error("sample config is invalid");
+        }
+        findBoardMock.mockResolvedValue({ ...board, config: result.data });
+        cards.documents.set(CARD_ID, {
+            ...cards.documents.get(CARD_ID),
+            discard: {
+                pending: true,
+                reason: "Nota 3",
+                stageKey: "analyze",
+                by: { kind: "person", userId: "u1", login: "octo" },
+                at: new Date("2026-01-01T00:00:00.000Z"),
+            },
+        });
+
+        const data = await dataOf<{ ignored: boolean }>(
+            await call("complete_stage", discarded)
+        );
+
+        expect(data).toEqual({ ignored: false });
+        expect(completeRunMock).toHaveBeenCalledWith(
+            expect.objectContaining({ outcome: "discarded" })
+        );
+        expect(completeRunMock.mock.calls[0][0].noRetry).toBeUndefined();
+    });
+
+    it("refuses discarded in a discovery run with 403 AGENT_DISCARD_NOT_ALLOWED", async () => {
+        const { discoveryRepository } = await import(
+            "@/(shared)/repositories/discovery.repository"
+        );
+        vi.mocked(discoveryRepository.findById).mockResolvedValue({
+            id: "d1",
+            boardId: BOARD_ID,
+            sources: ["code"],
+            focus: "balanced",
+            context: "",
+            count: 3,
+            proposals: [],
+        } as never);
+        findWithTokenMock.mockResolvedValue({
+            run: runRecord({
+                kind: "discovery",
+                discoveryId: "d1",
+                cardId: "",
+                slug: "",
+                stageKey: "spec",
+                command: "/spec",
+            }),
+            token: storedToken(),
+        });
+
+        const response = await call("complete_stage", {
+            ...discarded,
+            cardId: "d1",
+            stage: "spec",
+        });
+
+        expect(await errorOf(response)).toEqual({
+            status: 403,
+            code: "AGENT_DISCARD_NOT_ALLOWED",
+        });
+        expect(completeDiscoveryRunMock).toHaveBeenCalledWith(
+            expect.objectContaining({ outcome: "failed" })
+        );
     });
 });
 

@@ -7,16 +7,21 @@ const {
     resolveConflictsMock,
     fixChecksMock,
     logEventMock,
+    scheduleMock,
 } = vi.hoisted(() => ({
     tickMock: vi.fn(),
     reconcileMock: vi.fn(),
     resolveConflictsMock: vi.fn(),
     fixChecksMock: vi.fn(),
     logEventMock: vi.fn(),
+    scheduleMock: vi.fn(),
 }));
 
 vi.mock("@/(shared)/lib/orchestrator/orchestrator", () => ({
     tick: (...args: unknown[]) => tickMock(...args),
+}));
+vi.mock("@/(shared)/lib/orchestrator/cycle-schedule", () => ({
+    runDueCycleSchedule: (...args: unknown[]) => scheduleMock(...args),
 }));
 vi.mock("@/(shared)/lib/pull-request/pull-request-sync", () => ({
     reconcilePullRequests: (...args: unknown[]) => reconcileMock(...args),
@@ -44,6 +49,7 @@ beforeEach(() => {
         resolveConflictsMock,
         fixChecksMock,
         logEventMock,
+        scheduleMock,
     ]) {
         mock.mockReset();
     }
@@ -62,6 +68,23 @@ describe("tickSafely", () => {
         expect(tickMock.mock.invocationCallOrder[0]).toBeLessThan(
             reconcileMock.mock.invocationCallOrder[0]
         );
+    });
+
+    it("runs the schedule after the tick and survives its failure", async () => {
+        scheduleMock.mockRejectedValue(new Error("boom"));
+
+        await expect(tickSafely(board, sync)).resolves.toBeUndefined();
+
+        expect(scheduleMock).toHaveBeenCalledWith(board, expect.any(Date));
+        expect(tickMock.mock.invocationCallOrder[0]).toBeLessThan(
+            scheduleMock.mock.invocationCallOrder[0]
+        );
+        expect(logEventMock).toHaveBeenCalledWith(
+            "orchestrator",
+            "cycle_schedule_failed",
+            expect.anything()
+        );
+        expect(reconcileMock).toHaveBeenCalledTimes(1);
     });
 
     it("hands every checked card to the automatic conflict resolution", async () => {

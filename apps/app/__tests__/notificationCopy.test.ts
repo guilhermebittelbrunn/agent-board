@@ -24,6 +24,7 @@ const FULL_PARAMS = {
     attempt: 2,
     maxAttempts: 3,
     prNumber: 42,
+    checkName: "GitHub Actions",
     discoveryId: "d1",
     proposals: 5,
     cycleId: "c1",
@@ -110,6 +111,44 @@ describe("describeNotification", () => {
     });
 });
 
+describe("base_checks_failed", () => {
+    it("nomeia a PR, o card e o check sem atribuir o CI ao card", () => {
+        const { title, body } = describeNotification(notificationsCopy, {
+            type: "base_checks_failed",
+            params: FULL_PARAMS,
+        });
+
+        expect(title).toBe(notificationsCopy.types.base_checks_failed.title);
+        expect(body).toContain("PR #42");
+        expect(body).toContain("Login pelo GitHub");
+        expect(body).toContain("GitHub Actions");
+        expect(body).toContain("agent-board");
+        expect(body).not.toContain("falhou na base");
+        expect(notificationLevel("base_checks_failed")).toBe("error");
+    });
+});
+
+describe("cycle_schedule_failed", () => {
+    it("usa o texto de perda do dono quando a agenda foi desligada", () => {
+        const refused = describeNotification(notificationsCopy, {
+            type: "cycle_schedule_failed",
+            params: { ...FULL_PARAMS, reason: "refused", ownerLogin: "octo" },
+        });
+        const lost = describeNotification(notificationsCopy, {
+            type: "cycle_schedule_failed",
+            params: {
+                ...FULL_PARAMS,
+                reason: "owner_lost",
+                ownerLogin: "octo",
+            },
+        });
+
+        expect(refused.body).toContain("não começou");
+        expect(lost.body).toContain("@octo perdeu o papel");
+        expect(notificationLevel("cycle_schedule_failed")).toBe("warning");
+    });
+});
+
 describe("notificationHref", () => {
     it.each([
         ["stage_failed", "/pt-br/boards/b1/cards/login"],
@@ -117,6 +156,7 @@ describe("notificationHref", () => {
         ["pr_conflict", "/pt-br/boards/b1/cards/login"],
         ["discovery_finished", "/pt-br/boards/b1/discoveries/d1"],
         ["cycle_finished", "/pt-br/boards/b1/cycles/c1"],
+        ["cycle_schedule_failed", "/pt-br/boards/b1/settings"],
     ])("leva %s para %s", (type, href) => {
         expect(notificationHref("pt-br", { type, params: FULL_PARAMS })).toBe(
             href

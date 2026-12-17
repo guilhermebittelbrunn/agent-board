@@ -40,7 +40,32 @@ export function artifactAt(
     return {
         ...updateAt(id, minute, "analyze"),
         type: "artifact",
-        artifact: { kind: "file", path, commitSha },
+        artifact: { kind: "file", path, commitSha, summary: null },
+    } as CardEventViewDTO;
+}
+
+/** The same event, written by another stage (`null` for outside any stage). */
+export const inStage = (
+    event: CardEventViewDTO,
+    stageKey: string | null
+): CardEventViewDTO => ({ ...event, stageKey });
+
+/** The same file artifact, with the summary the stage sent. */
+export function withSummary(
+    event: CardEventViewDTO,
+    summary: string
+): CardEventViewDTO {
+    if (event.type !== "artifact" || event.artifact.kind !== "file") {
+        throw new Error("not a file artifact");
+    }
+    return { ...event, artifact: { ...event.artifact, summary } };
+}
+
+export function reopenedAt(id: string, minute: number): CardEventViewDTO {
+    return {
+        ...updateAt(id, minute, null),
+        type: "reopened",
+        target: "stage",
     } as CardEventViewDTO;
 }
 
@@ -58,6 +83,22 @@ export function imageAt(
             contentType: "image/png",
             label,
             previewUrl,
+            expiredAt: null,
+        },
+    } as CardEventViewDTO;
+}
+
+export function expiredImageAt(
+    id: string,
+    minute: number,
+    label: string | null
+): CardEventViewDTO {
+    const event = imageAt(id, minute, label, null);
+    return {
+        ...event,
+        artifact: {
+            ...(event as { artifact: object }).artifact,
+            expiredAt: "2026-12-17T04:00:00.000Z",
         },
     } as CardEventViewDTO;
 }

@@ -21,6 +21,7 @@ import type { CardRecord } from "@/(shared)/mappers/card.mapper";
 import { cardRepository } from "@/(shared)/repositories/card.repository";
 import type { ConflictBoard } from "./pull-request-conflict";
 import { appendBoardUpdate, pullRequestEventText } from "./pull-request-events";
+import { listHeadChecks } from "./pull-request-head-checks";
 
 type Failed = AutoChecksDecision["failed"];
 
@@ -30,22 +31,25 @@ const checkNames = (failed: Failed): string =>
 /** `null` when GitHub cannot be read, so nothing is decided on stale suites. */
 async function readHeadChecks(
     board: ConflictBoard,
-    headSha: string
+    headSha: string,
+    stored: PullRequestCheck[]
 ): Promise<PullRequestCheck[] | null> {
     const client = getGithubClient();
     if (client === null) {
         return null;
     }
     try {
-        const suites = await client.listCheckSuites(
+        const checks = await listHeadChecks(
+            client,
             {
                 installationId: board.repository.installationId,
                 owner: board.repository.owner,
                 name: board.repository.name,
             },
-            headSha
+            headSha,
+            stored
         );
-        return suites.slice(-MAX_PULL_REQUEST_CHECKS);
+        return checks.slice(-MAX_PULL_REQUEST_CHECKS);
     } catch (error) {
         if (!(error instanceof GithubApiError)) {
             throw error;
@@ -239,7 +243,11 @@ export async function fixChecksAutomatically(
     ) {
         return false;
     }
-    const fresh = await readHeadChecks(board, pullRequest.headSha);
+    const fresh = await readHeadChecks(
+        board,
+        pullRequest.headSha,
+        pullRequest.checks
+    );
     if (fresh === null) {
         return false;
     }

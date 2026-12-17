@@ -25,6 +25,8 @@ const { cardStore, clientRef, appendMock, triggerMock, chooseMock, github } =
             findLatestPullRequest: vi.fn(),
             compareBehindBy: vi.fn(),
             listCheckSuites: vi.fn(),
+            listCommitStatuses: vi.fn().mockResolvedValue([]),
+            listCheckRuns: vi.fn().mockResolvedValue([]),
             markReadyForReview: vi.fn(),
             updatePullRequestBranch: vi.fn(),
             mergePullRequest: vi.fn(),
@@ -82,7 +84,7 @@ vi.mock("@/(shared)/lib/orchestrator/orchestrator", () => ({
         const card = await store.repository.findById(cardId);
         const closure =
             card === null ? null : resolvePullRequestClosure(card, "pr");
-        if (closure !== null) {
+        if (closure !== null && closure.lane !== "discarded") {
             await store.repository.move(cardId, {
                 lane: closure.lane,
                 movedByUserId: null,
@@ -141,6 +143,7 @@ const remote = (extra: Partial<GithubPullRequest> = {}): GithubPullRequest => ({
     closedByLogin: null,
     mergeable: true,
     mergeableState: "clean",
+    mergeCommitSha: null,
     ...extra,
 });
 
@@ -184,13 +187,32 @@ const seed = (
         ...extra,
     });
 
+const withoutRequiredChecks = {
+    ...board,
+    config: {
+        ...config,
+        stages: config.stages.map((stage) =>
+            stage.pullRequest
+                ? {
+                      ...stage,
+                      pullRequest: {
+                          ...stage.pullRequest,
+                          requireChecks: false,
+                      },
+                  }
+                : stage
+        ),
+    },
+} as typeof board;
+
 const act = (
     action: Parameters<typeof runPullRequestAction>[0]["action"],
-    expectedHeadSha = SHA
+    expectedHeadSha = SHA,
+    actOn = board
 ) =>
     runPullRequestAction({
         action,
-        board,
+        board: actOn,
         slug: SLUG,
         expectedHeadSha,
         by: OCTO,
@@ -214,9 +236,11 @@ beforeEach(() => {
     github.getPullRequest.mockResolvedValue(remote());
     github.compareBehindBy.mockResolvedValue(0);
     github.listCheckSuites.mockResolvedValue(SUITES);
+    github.listCommitStatuses.mockResolvedValue([]);
+    github.listCheckRuns.mockResolvedValue([]);
     github.markReadyForReview.mockResolvedValue(undefined);
     github.updatePullRequestBranch.mockResolvedValue(undefined);
-    github.mergePullRequest.mockResolvedValue(undefined);
+    github.mergePullRequest.mockResolvedValue({ sha: "merge-sha" });
     chooseMock.mockResolvedValue({ ok: true });
 });
 
@@ -418,6 +442,7 @@ describe("merge", () => {
         expect(card?.pullRequest).toMatchObject({
             state: "merged",
             closedByLogin: "octo",
+            mergeCommitSha: "merge-sha",
         });
         expect(timeline()).toEqual([
             "PR #12 mergeada por @octo pelo board (merge).",
@@ -435,6 +460,7 @@ describe("merge", () => {
                     closedByLogin: "app[bot]",
                 } as CardPullRequest,
             }));
+            return { sha: null };
         });
 
         const result = await act("merge");
@@ -451,6 +477,44 @@ describe("merge", () => {
             ok: false,
             code: "PULL_REQUEST_NOT_MERGEABLE",
         });
+    });
+
+    it("refuses a pull request without checks by default", async () => {
+        seed();
+        github.listCheckSuites.mockResolvedValue([]);
+
+        expect(await act("merge")).toMatchObject({
+            ok: false,
+            code: "PULL_REQUEST_CHECKS_NOT_PASSING",
+        });
+        expect(github.mergePullRequest).not.toHaveBeenCalled();
+    });
+
+    it("merges a pull request without checks when the stage does not require them", async () => {
+        seed();
+        github.listCheckSuites.mockResolvedValue([]);
+
+        const result = await act("merge", SHA, withoutRequiredChecks);
+
+        expect(result.ok).toBe(true);
+        expect(github.mergePullRequest).toHaveBeenCalledWith(
+            expect.anything(),
+            PR_NUMBER,
+            { sha: SHA, method: "merge" }
+        );
+    });
+
+    it("still refuses a running check when the stage does not require checks", async () => {
+        seed();
+        github.listCheckSuites.mockResolvedValue([
+            { ...SUITES[0], conclusion: "in_progress" },
+        ]);
+
+        expect(await act("merge", SHA, withoutRequiredChecks)).toMatchObject({
+            ok: false,
+            code: "PULL_REQUEST_CHECKS_NOT_PASSING",
+        });
+        expect(github.mergePullRequest).not.toHaveBeenCalled();
     });
 
     it("refuses with failing checks", async () => {

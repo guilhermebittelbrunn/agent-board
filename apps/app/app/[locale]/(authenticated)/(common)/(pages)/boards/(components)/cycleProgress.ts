@@ -1,6 +1,7 @@
 import {
     type CardState,
     type CycleItemStatus,
+    cycleContentions,
     displayCardState,
     type StageConfig,
 } from "@repo/kanban-contract";
@@ -18,6 +19,8 @@ export type CycleProgressRow = {
     position: number;
     status: CycleItemStatus;
     cells: CycleProgressCell[];
+    /** Titles of the running items this pending one shares a file with. */
+    waitsFor: string[];
 };
 
 type Stage = Pick<StageConfig, "key" | "pullRequest">;
@@ -68,16 +71,24 @@ function cellsOf(
  * the pull request stage shows the pull request once it is open.
  */
 export function cycleProgress(
-    cycle: Pick<CycleDTO, "items">,
+    cycle: Pick<CycleDTO, "items" | "options">,
     cards: readonly CardDTO[],
     stages: readonly Stage[]
 ): CycleProgressRow[] {
     const bySlug = new Map(cards.map((card) => [card.slug, card]));
+    const titles = new Map(cycle.items.map((item) => [item.slug, item.title]));
+    const waits = new Map(
+        cycleContentions(cycle).map((entry) => [
+            entry.slug,
+            entry.with.map((slug) => titles.get(slug) ?? slug),
+        ])
+    );
     return cycle.items.map((item, index) => ({
         slug: item.slug,
         title: item.title,
         position: index + 1,
         status: item.status,
         cells: cellsOf(bySlug.get(item.slug), stages),
+        waitsFor: waits.get(item.slug) ?? [],
     }));
 }

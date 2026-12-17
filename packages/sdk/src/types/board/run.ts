@@ -1,7 +1,11 @@
 import type {
+    BoardColumnColors,
     CardActiveRun,
     CardLastRun,
+    RequestedExecutor,
     RunEndReason,
+    RunModelChoice,
+    RunSessionEvent,
     RunStatus,
     RunTrigger,
     StageConfig,
@@ -28,6 +32,10 @@ export type RunDTO = {
     cycleId: string | null;
     /** `null` while the run waits in the queue; set when an executor takes it. */
     executor: StageExecutorKind | null;
+    /** What the person who triggered asked for; `executor` says who ran it. */
+    requestedExecutor: RequestedExecutor;
+    /** What the person chose when it differs from the stage; `null` when the run uses the stage's model and effort. */
+    modelOverride: RunModelChoice | null;
     status: RunStatus;
     outcome: StageOutcome | null;
     endReason: RunEndReason | null;
@@ -39,7 +47,13 @@ export type RunDTO = {
     sandboxed: boolean | null;
 };
 
-export type TriggerStageRequest = { stageKey: string };
+export type TriggerStageRequest = {
+    stageKey: string;
+    feedback?: string;
+    requestedExecutor?: RequestedExecutor;
+    model?: RunModelChoice["model"];
+    effort?: RunModelChoice["effort"];
+};
 export type TriggerStageResultDTO = { card: CardDTO; run: RunDTO };
 
 /** `wipLimit: null` runs every card of the stage at once. */
@@ -48,4 +62,47 @@ export type BoardStageSettingDTO = {
     approvalGate: boolean;
 };
 export type BoardStageSettingsDTO = Record<string, BoardStageSettingDTO>;
-export type UpdateBoardStageSettingsRequest = { stages: BoardStageSettingsDTO };
+export type BoardColumnColorsDTO = BoardColumnColors;
+/** `colors` absent keeps the stored colors; present replaces the whole map. */
+export type UpdateBoardStageSettingsRequest = {
+    stages: BoardStageSettingsDTO;
+    colors?: BoardColumnColorsDTO;
+};
+
+export type RunSessionEventDTO = RunSessionEvent;
+
+export type CardRunDTO = {
+    id: string;
+    stageKey: string;
+    command: string;
+    trigger: RunTrigger;
+    /** 1 on the first run of a stage; each `retry` run adds one. */
+    attempt: number;
+    executor: StageExecutorKind | null;
+    requestedExecutor: RequestedExecutor;
+    /** What the person chose when it differs from the stage; `null` when the run uses the stage's model and effort. */
+    modelOverride: RunModelChoice | null;
+    status: RunStatus;
+    outcome: StageOutcome | null;
+    endReason: RunEndReason | null;
+    runnerName: string | null;
+    runnerShortId: string | null;
+    queuedAt: string;
+    startedAt: string | null;
+    finishedAt: string | null;
+    /** `null` until the run finishes. */
+    durationMs: number | null;
+    turns: number | null;
+};
+
+export type RunSessionDTO = {
+    runId: string;
+    /** `false` when no session document exists for the run. */
+    recorded: boolean;
+    events: RunSessionEventDTO[];
+    truncated: boolean;
+    droppedCount: number;
+    /** The runner already sent the end of the run. */
+    closed: boolean;
+    expiresAt: string | null;
+};

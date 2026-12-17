@@ -86,6 +86,18 @@ describe("isCardReady", () => {
 });
 
 describe("backlogPlacement", () => {
+    it("leaves a discarded card where it is", () => {
+        for (const delivered of [true, false]) {
+            expect(
+                backlogPlacement({
+                    lane: "discarded",
+                    doneBySync: false,
+                    delivered,
+                })
+            ).toBeNull();
+        }
+    });
+
     it("creates a delivered spec in Done and any other in Tasks", () => {
         expect(
             backlogPlacement({ lane: null, doneBySync: false, delivered: true })

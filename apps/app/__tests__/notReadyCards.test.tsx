@@ -14,6 +14,7 @@ const boardsDictionary =
     globalTranslations["pt-br"].apps.app.pages.common.boards;
 const WAITING_GROUP = /Aguardando/;
 const APPROVE_NAME = /Aprovar/;
+const STATUS_GROUP = /Status fora do fluxo/;
 const DELIVERED_TITLE = /Entregues/;
 const backlog = { approvableStatus: "proposed", doneStatus: "done" };
 
@@ -22,10 +23,18 @@ const card = (slug: string, overrides: Partial<CardDTO> = {}): CardDTO => ({
     boardId: "b",
     slug,
     title: `Título ${slug}`,
-    spec: { path: `specs/${slug}.md`, sha: "x", status: "proposed", ref: null },
+    spec: {
+        path: `specs/${slug}.md`,
+        sha: "x",
+        status: "proposed",
+        ref: null,
+        dependsOn: [],
+        contendsOn: [],
+    },
     ready: false,
     orphan: false,
     doneBySync: false,
+    discard: null,
     lane: "tasks",
     origin: "repository",
     request: null,
@@ -61,12 +70,26 @@ const waiting = card("waiting", {
 });
 const deferred = card("deferred", {
     title: "Sincronização legada",
-    spec: { path: "p", sha: "x", status: "deferred", ref: null },
+    spec: {
+        path: "p",
+        sha: "x",
+        status: "deferred",
+        ref: null,
+        dependsOn: [],
+        contendsOn: [],
+    },
     blockers: [{ reason: "status_blocked", status: "deferred" }],
 });
 const delivered = card("shipped", {
     title: "Fork enxuto",
-    spec: { path: "p", sha: "x", status: "done", ref: null },
+    spec: {
+        path: "p",
+        sha: "x",
+        status: "done",
+        ref: null,
+        dependsOn: [],
+        contendsOn: [],
+    },
 });
 
 const renderList = (
@@ -74,6 +97,8 @@ const renderList = (
     overrides: {
         canApprove?: boolean;
         onApprove?: (card: CardDTO) => void;
+        onDiscard?: (card: CardDTO, reason: string) => void;
+        onDiscardAll?: (cards: CardDTO[], reason: string) => void;
     } = {}
 ) => {
     render(
@@ -85,6 +110,8 @@ const renderList = (
             cardHref={(slug) => `/cards/${slug}`}
             cards={cards}
             onApprove={overrides.onApprove ?? vi.fn()}
+            onDiscard={overrides.onDiscard}
+            onDiscardAll={overrides.onDiscardAll}
         />
     );
 };
@@ -144,11 +171,74 @@ describe("NotReadyCards", () => {
         renderList([delivered]);
 
         const trigger = screen.getByRole("button", { name: DELIVERED_TITLE });
-        expect(within(trigger).getByText("1 spec")).toBeTruthy();
+        expect(within(trigger).getByText("1 tarefa")).toBeTruthy();
         expect(screen.queryByText("Fork enxuto")).toBeNull();
 
         fireEvent.click(trigger);
 
         expect(screen.getByText("Fork enxuto")).toBeTruthy();
+    });
+
+    describe("discarding out-of-flow tasks", () => {
+        const busy = card("busy", {
+            title: "Em execução",
+            activeRunId: "run1",
+            blockers: [{ reason: "status_blocked", status: "deferred" }],
+        });
+
+        it("discards one row with the status of the spec as the reason", () => {
+            const onDiscard = vi.fn();
+            renderList([deferred], { onDiscard });
+
+            fireEvent.click(
+                screen.getByRole("button", {
+                    name: "Descartar Sincronização legada",
+                })
+            );
+
+            expect(onDiscard).toHaveBeenCalledWith(
+                deferred,
+                "Status deferred fora do fluxo do board"
+            );
+        });
+
+        it("discards the whole group, leaving out what the API would refuse", () => {
+            const onDiscardAll = vi.fn();
+            renderList([deferred, busy], { onDiscardAll, onDiscard: vi.fn() });
+
+            expect(
+                screen.queryByRole("button", { name: "Descartar Em execução" })
+            ).toBeNull();
+            fireEvent.click(
+                screen.getByRole("button", {
+                    name: "Descartar todas as tarefas com status fora do fluxo (1)",
+                })
+            );
+
+            expect(onDiscardAll).toHaveBeenCalledWith(
+                [deferred],
+                "Status fora do fluxo do board"
+            );
+            expect(
+                screen.getByRole("heading", {
+                    level: 3,
+                    name: STATUS_GROUP,
+                })
+            ).toBeTruthy();
+        });
+
+        it("draws nothing without the callbacks, nor in other groups", () => {
+            renderList([deferred]);
+            expect(screen.queryByText("Descartar")).toBeNull();
+            expect(screen.queryByText("Descartar todas")).toBeNull();
+            cleanup();
+
+            renderList([open, waiting], {
+                onDiscard: vi.fn(),
+                onDiscardAll: vi.fn(),
+            });
+            expect(screen.queryByText("Descartar")).toBeNull();
+            expect(screen.queryByText("Descartar todas")).toBeNull();
+        });
     });
 });

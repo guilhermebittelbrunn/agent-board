@@ -14,6 +14,9 @@ export const WEBHOOK_EVENTS = [
     "checks-success",
     "checks-failure",
     "synchronize",
+    "preview-pending",
+    "preview-success",
+    "preview-failure",
 ];
 
 const SAMPLE_INSTALLATION_ID = 1;
@@ -60,10 +63,33 @@ export function buildWebhook(kind, { fullName, pullRequest, login, app }) {
         body: {
             action: "completed",
             check_suite: {
+                id: 1,
                 head_sha: pr.head.sha,
                 conclusion,
                 app: { slug: app, name: app },
                 pull_requests: [{ number: pr.number }],
+            },
+            repository,
+            installation,
+        },
+    });
+    const preview = (state) => ({
+        event: "deployment_status",
+        body: {
+            action: "created",
+            deployment_status: {
+                id: Date.now(),
+                state,
+                environment_url:
+                    state === "success"
+                        ? `https://${app}-preview.example.com`
+                        : "",
+                target_url: `https://deploys.example.com/${app}`,
+            },
+            deployment: {
+                id: Date.now(),
+                sha: pr.head.sha,
+                environment: `Preview – ${app}`,
             },
             repository,
             installation,
@@ -110,6 +136,12 @@ export function buildWebhook(kind, { fullName, pullRequest, login, app }) {
             return checks("success");
         case "checks-failure":
             return checks("failure");
+        case "preview-pending":
+            return preview("pending");
+        case "preview-success":
+            return preview("success");
+        case "preview-failure":
+            return preview("failure");
         default:
             return null;
     }

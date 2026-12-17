@@ -128,6 +128,7 @@ const record = (overrides: Partial<DiscoveryRecord> = {}): DiscoveryRecord => ({
     focus: "balanced",
     context: "",
     count: 5,
+    requestedExecutor: "auto",
     requestedBy: { userId: "u1", login: "octo" },
     runId: "r1",
     activeRunId: "r1",
@@ -208,11 +209,53 @@ describe("POST /boards/[id]/discoveries", () => {
         });
         expect(startMock).toHaveBeenCalledWith(
             expect.objectContaining({
-                params: { ...VALID, context: "" },
+                params: { ...VALID, context: "", requestedExecutor: "auto" },
                 by: { userId: "u1", login: "octo" },
             })
         );
         expect(pumpMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("asks for the spec stage executor the person chose and stores the choice", async () => {
+        const response = await listRoute.POST(
+            request({ ...VALID, requestedExecutor: "cloud" }),
+            params()
+        );
+
+        expect(response.status).toBe(HTTP_STATUS.CREATED);
+        expect(executorChoiceMock).toHaveBeenCalledWith(
+            "u1",
+            expect.any(Date),
+            expect.anything(),
+            {
+                boardId: expect.any(String),
+                stageKey: "spec",
+                requested: "cloud",
+            }
+        );
+        expect(startMock).toHaveBeenCalledWith(
+            expect.objectContaining({
+                params: expect.objectContaining({ requestedExecutor: "cloud" }),
+            })
+        );
+    });
+
+    it("answers 409 RUN_EXECUTOR_CHOICE_UNAVAILABLE and creates nothing when the choice does not serve", async () => {
+        executorChoiceMock.mockResolvedValue({
+            ok: false,
+            refusal: "choice_unavailable",
+        });
+
+        const response = await listRoute.POST(
+            request({ ...VALID, requestedExecutor: "local" }),
+            params()
+        );
+
+        expect(response.status).toBe(HTTP_STATUS.CONFLICT);
+        expect((await response.json()).error.code).toBe(
+            "RUN_EXECUTOR_CHOICE_UNAVAILABLE"
+        );
+        expect(startMock).not.toHaveBeenCalled();
     });
 
     it("refuses web in the sources when the board turned web search off", async () => {

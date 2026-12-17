@@ -14,6 +14,9 @@ export function emptyHintOf(
     if (column.lane === "tasks") {
         return emptyCopy.tasks;
     }
+    if (column.lane === "discarded") {
+        return emptyCopy.discarded;
+    }
     return isFirstStage && canPrioritize
         ? emptyCopy.firstStage
         : emptyCopy.other;

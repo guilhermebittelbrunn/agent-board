@@ -1,8 +1,15 @@
 import { globalTranslations } from "@repo/internationalization/translations/global";
 import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { CardTurnBadge } from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/CardTurnBadge";
 import { runCard } from "./runCardFixtures";
+
+vi.mock(
+    "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(hooks)/useBoardDispatchPause",
+    () => ({
+        useBoardDispatchPause: () => null,
+    })
+);
 
 const boardsDictionary =
     globalTranslations["pt-br"].apps.app.pages.common.boards;
@@ -25,6 +32,7 @@ const draw = (overrides: Parameters<typeof runCard>[1] = {}) => {
         <CardTurnBadge
             boardsDictionary={boardsDictionary}
             card={runCard("search", overrides)}
+            requireChecks
         />
     );
     return container;

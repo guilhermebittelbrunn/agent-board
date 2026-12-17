@@ -1,4 +1,5 @@
 import { toRunnerDTO } from "@/(shared)/mappers/runner.mapper";
+import { boardRepository } from "@/(shared)/repositories/board.repository";
 import { runnerRepository } from "@/(shared)/repositories/runner.repository";
 import { requireSessionApi } from "@/app/(guards)/session";
 
@@ -7,19 +8,20 @@ export const GET = requireSessionApi(async (_req, ctx) => {
     const now = new Date();
     const runners = await runnerRepository.listByUser(ctx.profile.id);
     const runs = await runnerRepository.findRunsByIds(
-        runners
-            .map((runner) => runner.currentRunId)
-            .filter((runId): runId is string => runId !== null)
+        runners.flatMap((runner) => runner.currentRunIds)
     );
+    const boards = await boardRepository.listByIds(
+        [...runs.values()].filter((run) => run.active).map((run) => run.boardId)
+    );
+    const boardNames = new Map(boards.map((board) => [board.id, board.name]));
     const data = runners
         .sort((left, right) => right.createdAt.localeCompare(left.createdAt))
         .map((runner) =>
             toRunnerDTO(
                 runner,
-                runner.currentRunId === null
-                    ? null
-                    : (runs.get(runner.currentRunId) ?? null),
-                now
+                runner.currentRunIds.flatMap((runId) => runs.get(runId) ?? []),
+                now,
+                boardNames
             )
         );
     return Response.json({ data });

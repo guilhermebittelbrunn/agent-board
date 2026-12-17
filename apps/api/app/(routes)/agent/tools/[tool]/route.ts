@@ -1,4 +1,5 @@
 import { logEvent } from "@repo/shared/utils/helpers/log";
+import { agentErrorBody } from "@/(shared)/lib/agent-contract/agent-error";
 import { requireAgentApi } from "@/(shared)/lib/agent-contract/agent-guard";
 import { callAgentTool } from "@/(shared)/lib/agent-contract/agent-tools";
 import { parseRequestJson } from "@/(shared)/lib/parse-request-json";
@@ -19,8 +20,5 @@ export const POST = requireAgentApi<ToolRouteParams>(async (req, ctx) => {
     });
     return outcome.ok
         ? Response.json({ data: outcome.data })
-        : Response.json(
-              { error: { code: outcome.code } },
-              { status: outcome.status }
-          );
+        : Response.json(agentErrorBody(outcome), { status: outcome.status });
 });

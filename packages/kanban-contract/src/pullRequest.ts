@@ -1,4 +1,5 @@
 import type { CardLane } from "./boardLanes";
+import type { CardDiscard } from "./cardDiscard";
 import type { CardState } from "./cardState";
 import type { RunPerson } from "./run";
 
@@ -29,15 +30,53 @@ export const PULL_REQUEST_SYNC_INTERVAL_MS = 60_000;
 export const PULL_REQUEST_SYNC_NOW_FLOOR_MS = 5000;
 export const MAX_PULL_REQUEST_SYNCS_PER_READ = 5;
 
-export const MAX_PULL_REQUEST_CHECKS = 10;
+export const MAX_PULL_REQUEST_CHECKS = 20;
+export const MAX_PULL_REQUEST_PREVIEWS = 5;
+export const MAX_PREVIEW_URL_LENGTH = 2048;
+export const MAX_PREVIEW_ENVIRONMENT_LENGTH = 100;
+const STALE_PENDING_STATUS_MINUTES = 30;
+const ONE_MINUTE_MS = 60_000;
+export const STALE_PENDING_STATUS_MS =
+    STALE_PENDING_STATUS_MINUTES * ONE_MINUTE_MS;
 export const MAX_PULL_REQUEST_REVIEWS = 20;
 const ONE_HOUR_MS = 3_600_000;
 
-/** The latest completed check suite of one GitHub App on the pull request. */
+export type PullRequestCheckSource = "suite" | "status";
+
+/** The latest check suite of one GitHub App, or the latest commit status of one context. */
 export type PullRequestCheck = {
     app: string;
     name: string;
     conclusion: string;
+    headSha: string;
+    at: string;
+    /** Absent reads as `suite`. */
+    source?: PullRequestCheckSource;
+    /** The commit status description; suites have none. */
+    description?: string | null;
+    /** Absent: not resolved yet. `null`: no known link. Always `https` when set. */
+    url?: string | null;
+};
+
+export const PULL_REQUEST_PREVIEW_STATES = [
+    "pending",
+    "queued",
+    "in_progress",
+    "success",
+    "failure",
+    "error",
+] as const;
+export type PullRequestPreviewState =
+    (typeof PULL_REQUEST_PREVIEW_STATES)[number];
+export type PullRequestPreviewSummary = "pending" | "success" | "failure";
+
+/** The latest deployment status of one environment for a head. */
+export type PullRequestPreview = {
+    environment: string;
+    state: PullRequestPreviewState;
+    url: string | null;
+    deploymentId: number;
+    statusId: number;
     headSha: string;
     at: string;
 };
@@ -46,6 +85,15 @@ export type PullRequestCheck = {
 export type PullRequestReview = {
     login: string;
     state: PullRequestReviewState;
+    at: string;
+};
+
+/** The first failed suite of the base branch on the commit a merge left there. */
+export type BaseCheckFailure = {
+    app: string;
+    name: string;
+    conclusion: string;
+    url: string;
     at: string;
 };
 
@@ -89,11 +137,23 @@ export type CardPullRequest = {
     checksRunsAt?: string[];
     /** The head on which the board stopped trying and handed the card to a person. */
     checksEscalatedSha?: string | null;
+    /** Deploy previews, one per environment; read through `headPreviews`. */
+    previews?: PullRequestPreview[];
+    /** The commit the merge left on the base; a squash makes it differ from the head. */
+    mergeCommitSha?: string | null;
+    /** The first failed suite of the base on the merge commit, within a day of the merge. */
+    baseCheckFailure?: BaseCheckFailure | null;
 };
 
 /** A GitHub webhook already reduced to what changes on the card. */
 export type PullRequestEvent =
-    | { kind: "closed"; merged: boolean; byLogin: string; at: string }
+    | {
+          kind: "closed";
+          merged: boolean;
+          byLogin: string;
+          mergeCommitSha: string | null;
+          at: string;
+      }
     | {
           kind: "reopened" | "ready_for_review" | "converted_to_draft";
           at: string;
@@ -121,7 +181,31 @@ export type PullRequestEvent =
           headSha: string;
           at: string;
       }
+    | {
+          kind: "commit_status";
+          context: string;
+          state: string;
+          description: string | null;
+          url: string | null;
+          headSha: string;
+          at: string;
+      }
+    | {
+          kind: "deployment_status";
+          environment: string;
+          state: PullRequestPreviewState;
+          url: string | null;
+          deploymentId: number;
+          statusId: number;
+          headSha: string;
+          at: string;
+      }
     | { kind: "comment"; login: string; at: string };
+
+type DeploymentStatusEvent = Extract<
+    PullRequestEvent,
+    { kind: "deployment_status" }
+>;
 
 const SUCCESS_CONCLUSIONS = new Set(["success", "neutral", "skipped"]);
 const FAILURE_CONCLUSIONS = new Set([
@@ -131,6 +215,52 @@ const FAILURE_CONCLUSIONS = new Set([
     "action_required",
     "startup_failure",
 ]);
+
+export function isFailureConclusion(conclusion: string): boolean {
+    return FAILURE_CONCLUSIONS.has(conclusion);
+}
+
+const MAX_CHECK_URL_LENGTH = 2048;
+
+/** Status and check links come from any integration with repository access, so only plain `https` is kept. */
+export function checkLinkOf(value: unknown): string | null {
+    if (typeof value !== "string" || value.length > MAX_CHECK_URL_LENGTH) {
+        return null;
+    }
+    let url: URL;
+    try {
+        url = new URL(value);
+    } catch {
+        return null;
+    }
+    return url.protocol === "https:" &&
+        url.username === "" &&
+        url.password === ""
+        ? url.href
+        : null;
+}
+
+export function checkLinkHost(value: string | null | undefined): string | null {
+    const link = checkLinkOf(value);
+    return link === null ? null : new URL(link).host;
+}
+
+/** The link of the head check named `label` (by name or app, ignoring case), if one is resolved. */
+export function findCheckLink(
+    checks: PullRequestCheck[],
+    headSha: string | null,
+    label: string
+): string | null {
+    const wanted = label.trim().toLowerCase();
+    const match = checks.find(
+        (check) =>
+            check.headSha === headSha &&
+            typeof check.url === "string" &&
+            (check.name.trim().toLowerCase() === wanted ||
+                check.app.trim().toLowerCase() === wanted)
+    );
+    return match?.url ?? null;
+}
 
 function withReview(
     reviews: PullRequestReview[],
@@ -148,12 +278,105 @@ function withReview(
     return [...others, { ...review, state }].slice(-MAX_PULL_REQUEST_REVIEWS);
 }
 
+const COMMIT_STATUS_CONCLUSION: Record<string, string> = {
+    success: "success",
+    failure: "failure",
+    error: "failure",
+    pending: "in_progress",
+};
+
+/** A commit status read as a check; `error` is a failure and `pending` is unfinished. */
+export function commitStatusCheck(status: {
+    context: string;
+    state: string;
+    description: string | null;
+    url?: string | null;
+    headSha: string;
+    at: string;
+}): PullRequestCheck {
+    return {
+        app: status.context,
+        name: status.context,
+        conclusion: COMMIT_STATUS_CONCLUSION[status.state] ?? "in_progress",
+        headSha: status.headSha,
+        at: status.at,
+        source: "status",
+        description: status.description,
+        url: checkLinkOf(status.url),
+    };
+}
+
+const checkKey = (check: PullRequestCheck) =>
+    `${check.source ?? "suite"}:${check.app}`;
+
 function withCheck(
     checks: PullRequestCheck[],
     check: PullRequestCheck
 ): PullRequestCheck[] {
-    const others = checks.filter((item) => item.app !== check.app);
+    const others = checks.filter((item) => checkKey(item) !== checkKey(check));
     return [...others, check].slice(-MAX_PULL_REQUEST_CHECKS);
+}
+
+/** Only http(s) links of a sane length reach the screen; the value comes from a third party. */
+export function safePreviewUrl(
+    value: string | null | undefined
+): string | null {
+    if (!value || value.length > MAX_PREVIEW_URL_LENGTH) {
+        return null;
+    }
+    try {
+        const url = new URL(value);
+        return url.protocol === "https:" || url.protocol === "http:"
+            ? url.toString()
+            : null;
+    } catch {
+        return null;
+    }
+}
+
+export function previewSummary(
+    state: PullRequestPreviewState
+): PullRequestPreviewSummary {
+    if (state === "success") {
+        return "success";
+    }
+    return state === "failure" || state === "error" ? "failure" : "pending";
+}
+
+/** Only previews of the current head count: a push makes the older links stale. */
+export function headPreviews(
+    previews: PullRequestPreview[] | undefined,
+    headSha: string | null
+): PullRequestPreview[] {
+    return headSha === null
+        ? []
+        : (previews ?? []).filter((preview) => preview.headSha === headSha);
+}
+
+const isOlderPreview = (
+    stored: PullRequestPreview,
+    event: { deploymentId: number; statusId: number }
+) =>
+    stored.deploymentId > event.deploymentId ||
+    (stored.deploymentId === event.deploymentId &&
+        stored.statusId > event.statusId);
+
+function withPreview(
+    previews: PullRequestPreview[],
+    event: DeploymentStatusEvent
+): PullRequestPreview[] {
+    const stored = previews.find(
+        (item) => item.environment === event.environment
+    );
+    // Deliveries arrive out of order; a late status must not undo a newer one.
+    if (stored !== undefined && isOlderPreview(stored, event)) {
+        return previews;
+    }
+    const others = previews.filter(
+        (item) => item.environment !== event.environment
+    );
+    const { kind: _kind, ...preview } = event;
+    return [...others, preview].slice(-MAX_PULL_REQUEST_PREVIEWS);
 }
 
 export function applyPullRequestEvent(
@@ -165,13 +388,16 @@ export function applyPullRequestEvent(
             const state = event.merged ? "merged" : "closed";
             // The webhook of a merge made by the board names the App's bot; keep the person already recorded.
             if (pullRequest.state === state) {
-                return pullRequest;
+                return event.mergeCommitSha && !pullRequest.mergeCommitSha
+                    ? { ...pullRequest, mergeCommitSha: event.mergeCommitSha }
+                    : pullRequest;
             }
             return {
                 ...pullRequest,
                 state,
                 closedAt: event.at,
                 closedByLogin: event.byLogin,
+                mergeCommitSha: event.merged ? event.mergeCommitSha : null,
             };
         }
         case "reopened":
@@ -193,6 +419,7 @@ export function applyPullRequestEvent(
                 mergeability: "unknown",
                 behindBy: null,
                 checks: [],
+                previews: [],
             };
         case "edited":
             return { ...pullRequest, title: event.title };
@@ -223,6 +450,16 @@ export function applyPullRequestEvent(
                     at: event.at,
                 }),
             };
+        case "commit_status":
+            return {
+                ...pullRequest,
+                checks: withCheck(pullRequest.checks, commitStatusCheck(event)),
+            };
+        case "deployment_status":
+            return {
+                ...pullRequest,
+                previews: withPreview(pullRequest.previews ?? [], event),
+            };
         default:
             return pullRequest;
     }
@@ -251,9 +488,13 @@ export function resolvePullRequestClosure(
         stageKey: string | null;
         activeRunId: string | null;
         pullRequest: Pick<CardPullRequest, "state"> | null;
+        discard?: Pick<CardDiscard, "pending"> | null;
     },
     pullRequestStageKey: string | undefined
-): { lane: "done" | "tasks" } | null {
+):
+    | { lane: "done" | "tasks" }
+    | { lane: "discarded"; recorded: boolean }
+    | null {
     if (
         card.lane !== "stage" ||
         pullRequestStageKey === undefined ||
@@ -263,11 +504,16 @@ export function resolvePullRequestClosure(
     ) {
         return null;
     }
+    const discarding = card.discard?.pending === true;
     if (card.pullRequest.state === "merged") {
-        return { lane: "done" };
+        return discarding
+            ? { lane: "discarded", recorded: true }
+            : { lane: "done" };
     }
     if (card.pullRequest.state === "closed") {
-        return { lane: "tasks" };
+        return discarding
+            ? { lane: "discarded", recorded: false }
+            : { lane: "tasks" };
     }
     return null;
 }
@@ -292,9 +538,71 @@ const FIXABLE_CONCLUSIONS = new Set([
     "timed_out",
     "startup_failure",
 ]);
+
+export const isFixableConclusion = (conclusion: string) =>
+    FIXABLE_CONCLUSIONS.has(conclusion);
+
+export const BASE_CHECKS_WATCH_MS = 86_400_000;
+
+/** A finished check suite of the base branch, reduced to what the card needs. */
+export type BaseCheckSuite = {
+    id: number;
+    app: string;
+    name: string;
+    conclusion: string;
+    headSha: string;
+    headBranch: string;
+};
+
+/** A merged card is watched until its first base failure or a day after the merge. */
+export function baseChecksWatching(
+    pullRequest: CardPullRequest | null,
+    sha: string,
+    now: Date
+): boolean {
+    if (
+        pullRequest?.state !== "merged" ||
+        pullRequest.mergeCommitSha !== sha ||
+        pullRequest.baseCheckFailure ||
+        !pullRequest.closedAt
+    ) {
+        return false;
+    }
+    return (
+        now.getTime() - Date.parse(pullRequest.closedAt) <= BASE_CHECKS_WATCH_MS
+    );
+}
+
+/** `null` when the card is not being watched or the suite did not fail in a way worth reporting. */
+export function applyBaseCheckFailure(
+    pullRequest: CardPullRequest,
+    suite: BaseCheckSuite,
+    url: string,
+    now: Date
+): CardPullRequest | null {
+    if (
+        !(
+            isFixableConclusion(suite.conclusion) &&
+            baseChecksWatching(pullRequest, suite.headSha, now)
+        )
+    ) {
+        return null;
+    }
+    return {
+        ...pullRequest,
+        baseCheckFailure: {
+            app: suite.app,
+            name: suite.name,
+            conclusion: suite.conclusion,
+            url,
+            at: now.toISOString(),
+        },
+    };
+}
 const UNFINISHED_CHECK = "in_progress";
 
-function headChecks(
+/** Only suites of the current head count: a push makes the older results stale. */
+export function headChecks(
     checks: PullRequestCheck[],
     headSha: string | null
 ): PullRequestCheck[] {
@@ -313,15 +621,30 @@ export function failedChecks(
     );
 }
 
-/** Every suite of the current head has ended, and there is at least one. */
+function isStalePendingStatus(check: PullRequestCheck, now: Date): boolean {
+    return (
+        check.source === "status" &&
+        now.getTime() - Date.parse(check.at) > STALE_PENDING_STATUS_MS
+    );
+}
+
+/**
+ * Every check of the current head has ended, and there is at least one. A commit status stuck
+ * in pending for over 30 minutes stops holding it back; suites always do.
+ */
 export function checksSettled(
     checks: PullRequestCheck[],
-    headSha: string | null
+    headSha: string | null,
+    now: Date = new Date()
 ): boolean {
     const current = headChecks(checks, headSha);
     return (
         current.length > 0 &&
-        current.every((check) => check.conclusion !== UNFINISHED_CHECK)
+        current.every(
+            (check) =>
+                check.conclusion !== UNFINISHED_CHECK ||
+                isStalePendingStatus(check, now)
+        )
     );
 }
 
@@ -352,7 +675,7 @@ export function autoChecksDecision(input: {
         pullRequest.mergeability === "conflict" ||
         pullRequest.headSha === (pullRequest.checksAttemptSha ?? null) ||
         pullRequest.headSha === (pullRequest.checksEscalatedSha ?? null) ||
-        !checksSettled(pullRequest.checks, pullRequest.headSha)
+        !checksSettled(pullRequest.checks, pullRequest.headSha, input.now)
     ) {
         return null;
     }
@@ -368,6 +691,20 @@ export function autoChecksDecision(input: {
         kind: exhausted ? "escalate" : "run",
         headSha: pullRequest.headSha,
         failed,
+    };
+}
+
+/**
+ * A checks run that found nothing to fix gives its attempt back and marks the head as handed to
+ * a person; the head stays as attempted and the daily fuse still counts the run.
+ */
+export function settleUnfixableChecks(
+    pullRequest: CardPullRequest
+): CardPullRequest {
+    return {
+        ...pullRequest,
+        checksAttempts: Math.max(0, (pullRequest.checksAttempts ?? 0) - 1),
+        checksEscalatedSha: pullRequest.checksAttemptSha ?? pullRequest.headSha,
     };
 }
 
@@ -399,15 +736,11 @@ export function canRunPrComment(
     return limit > 0 && pruneCommentRuns(runsAt, now).length < limit;
 }
 
-/** Only suites of the current head count: a push makes the older results stale. */
 export function summarizeChecks(
     checks: PullRequestCheck[],
     headSha: string | null
 ): PullRequestChecksSummary {
-    const current =
-        headSha === null
-            ? checks
-            : checks.filter((check) => check.headSha === headSha);
+    const current = headChecks(checks, headSha);
     if (current.some((check) => FAILURE_CONCLUSIONS.has(check.conclusion))) {
         return "failure";
     }
@@ -445,6 +778,8 @@ export type PullRequestSnapshot = {
     behindBy: number | null;
     closedAt: string | null;
     closedByLogin: string | null;
+    /** `null` when GitHub did not send it, which keeps the stored one. */
+    mergeCommitSha: string | null;
     /** `null` when the suites were not read, which keeps the stored ones. */
     checks: PullRequestCheck[] | null;
 };
@@ -508,7 +843,11 @@ export function applyPullRequestSnapshot(
         closedByLogin: open
             ? null
             : (snapshot.closedByLogin ?? pullRequest.closedByLogin),
+        mergeCommitSha: open
+            ? null
+            : (snapshot.mergeCommitSha ?? pullRequest.mergeCommitSha ?? null),
         checks,
+        previews: headPreviews(pullRequest.previews, snapshot.headSha),
     };
 }
 
@@ -530,6 +869,7 @@ export function pullRequestSnapshotChanged(
         before.behindBy !== after.behindBy ||
         before.closedAt !== after.closedAt ||
         before.closedByLogin !== after.closedByLogin ||
+        (before.mergeCommitSha ?? null) !== (after.mergeCommitSha ?? null) ||
         JSON.stringify(before.checks) !== JSON.stringify(after.checks)
     );
 }
@@ -565,9 +905,18 @@ const UNMERGEABLE: readonly PullRequestMergeability[] = [
     "blocked",
 ];
 
-function mergeRefusal(pullRequest: PullRequestActionTarget): string | null {
+function mergeRefusal(
+    pullRequest: PullRequestActionTarget,
+    requireChecks: boolean
+): string | null {
     if (pullRequest.draft || UNMERGEABLE.includes(pullRequest.mergeability)) {
         return "PULL_REQUEST_NOT_MERGEABLE";
+    }
+    if (
+        !requireChecks &&
+        headChecks(pullRequest.checks, pullRequest.headSha).length === 0
+    ) {
+        return null;
     }
     return summarizeChecks(pullRequest.checks, pullRequest.headSha) ===
         "success"
@@ -594,6 +943,8 @@ export function pullRequestActionRefusal(
         pullRequest: PullRequestActionTarget | null;
         activeRunId: string | null;
         conflictCommand: string | undefined;
+        /** `false` when the pull request stage sets `requireChecks: false`; absent means `true`. */
+        requireChecks?: boolean;
     }
 ): string | null {
     const { pullRequest, activeRunId, conflictCommand } = input;
@@ -607,7 +958,7 @@ export function pullRequestActionRefusal(
         case "update_branch":
             return updateBranchRefusal(pullRequest);
         case "merge":
-            return mergeRefusal(pullRequest);
+            return mergeRefusal(pullRequest, input.requireChecks ?? true);
         case "resolve_conflicts":
             return resolveConflictsRefusal(pullRequest, conflictCommand);
         default:

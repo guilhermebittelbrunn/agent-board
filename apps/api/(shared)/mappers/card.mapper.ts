@@ -1,26 +1,35 @@
 import {
     type ArtifactImageType,
     type AttachmentType,
+    type BaseCheckFailure,
     CARD_BLOCKER_REASONS,
     CARD_LANES,
     CARD_RUN_PHASES,
     CARD_STATES,
     type CardActiveRun,
     type CardBlocker,
+    type CardDiscard,
     type CardLane,
     type CardLastRun,
+    type CardLastRunContinuation,
     type CardOrigin,
     type CardPendingAsk,
     type CardPullRequest,
     type CardRunPhase,
+    type CardStageResult,
     type CardState,
+    checkLinkOf,
+    headPreviews,
     isArtifactImageType,
     isAttachmentType,
     PULL_REQUEST_MERGEABILITIES,
+    PULL_REQUEST_PREVIEW_STATES,
     PULL_REQUEST_REVIEW_STATES,
     PULL_REQUEST_STATES,
     type PullRequestCheck,
     type PullRequestMergeability,
+    type PullRequestPreview,
+    type PullRequestPreviewState,
     type PullRequestReview,
     type PullRequestReviewState,
     type PullRequestState,
@@ -29,7 +38,11 @@ import {
     type RunEndReason,
     type RunStatus,
     STAGE_OUTCOMES,
+    STAGE_RESULT_LABEL_MAX,
+    STAGE_RESULT_TONES,
     type StageOutcome,
+    type StageResult,
+    safePreviewUrl,
     summarizeChecks,
     summarizeReviews,
 } from "@repo/kanban-contract";
@@ -100,6 +113,7 @@ const PERSISTED_KEYS = [
     "orphan",
     "doneBySync",
     "lane",
+    "discard",
     "origin",
     "request",
     "specApproval",
@@ -148,6 +162,81 @@ function toPendingAsk(value: unknown): CardPendingAsk | null {
         return null;
     }
     return { eventId, stageKey, count: asCount(pending.count) };
+}
+
+function toDiscard(value: unknown): CardDiscard | null {
+    if (value == null) {
+        return null;
+    }
+    const discard = asRecord(value);
+    const by = asRecord(discard.by);
+    const reason = textOrNull(discard.reason);
+    if (reason === null || discard.at == null) {
+        return null;
+    }
+    const stageKey = textOrNull(discard.stageKey);
+    const runId = textOrNull(by.runId);
+    const agentStageKey = textOrNull(by.stageKey);
+    const userId = textOrNull(by.userId);
+    const login = textOrNull(by.login);
+    let author: CardDiscard["by"];
+    if (by.kind === "agent" && runId !== null && agentStageKey !== null) {
+        author = { kind: "agent", runId, stageKey: agentStageKey };
+    } else if (by.kind === "person" && userId !== null && login !== null) {
+        author = { kind: "person", userId, login };
+    } else {
+        return null;
+    }
+    return {
+        reason,
+        stageKey,
+        by: author,
+        at: normalizeFirestoreInstant(discard.at),
+        pending: discard.pending === true,
+        recorded:
+            typeof discard.recorded === "boolean" ? discard.recorded : null,
+    };
+}
+
+/** The stored shape of a discard: the instant as a `Date`, which Firestore keeps as a `Timestamp`. */
+export function discardDocument(discard: CardDiscard): Record<string, unknown> {
+    return { ...discard, at: new Date(discard.at) };
+}
+
+/** The stored shape of one stage result: the instant as a `Date`, which Firestore keeps as a `Timestamp`. */
+export function stageResultDocument(
+    result: StageResult,
+    at: Date
+): Record<string, unknown> {
+    return { label: result.label, tone: result.tone, at };
+}
+
+function toStageResults(value: unknown): CardStageResult[] {
+    return Object.entries(asRecord(value))
+        .map(([stageKey, entry]) => {
+            const stored = asRecord(entry);
+            const label = textOrNull(stored.label)
+                ?.trim()
+                .slice(0, STAGE_RESULT_LABEL_MAX);
+            const tone = STAGE_RESULT_TONES.find(
+                (candidate) => candidate === stored.tone
+            );
+            if (!(label && tone) || stored.at == null) {
+                return null;
+            }
+            return {
+                stageKey,
+                label,
+                tone,
+                at: normalizeFirestoreInstant(stored.at),
+            };
+        })
+        .filter((result): result is CardStageResult => result !== null)
+        .sort(
+            (left, right) =>
+                left.at.localeCompare(right.at) ||
+                left.stageKey.localeCompare(right.stageKey)
+        );
 }
 
 const asOrigin = (value: unknown): CardOrigin =>
@@ -282,7 +371,27 @@ function toLastRun(value: unknown): CardLastRun | null {
         stoppedByLogin: textOrNull(run.stoppedByLogin),
         finishedAt: instantOrNull(run.finishedAt),
         summary: textOrNull(run.summary),
+        continuation: toLastRunContinuation(run.continuation),
     };
+}
+
+function toLastRunContinuation(value: unknown): CardLastRunContinuation | null {
+    const continuation = asRecord(value);
+    const runnerName = textOrNull(continuation.runnerName);
+    const ownerLogin = textOrNull(continuation.ownerLogin);
+    const keptAt = instantOrNull(continuation.keptAt);
+    const { continuations } = continuation;
+    if (
+        runnerName === null ||
+        ownerLogin === null ||
+        keptAt === null ||
+        typeof continuations !== "number" ||
+        !Number.isInteger(continuations) ||
+        continuations < 0
+    ) {
+        return null;
+    }
+    return { runnerName, ownerLogin, keptAt, continuations };
 }
 
 /** Only the active run's own entry counts: one left behind by an earlier run reads as none. */
@@ -325,12 +434,26 @@ export function activeRunDocument(
     };
 }
 
+const stringList = (value: unknown): string[] =>
+    Array.isArray(value)
+        ? value.filter(
+              (item): item is string => typeof item === "string" && item !== ""
+          )
+        : [];
+
 const instantList = (value: unknown): string[] =>
     Array.isArray(value)
         ? value
               .filter((item) => item != null)
               .map((item) => normalizeFirestoreInstant(item))
         : [];
+
+function storedCheckLink(value: unknown): string | null | undefined {
+    if (value === null) {
+        return null;
+    }
+    return typeof value === "string" ? checkLinkOf(value) : undefined;
+}
 
 function toCheck(value: unknown): PullRequestCheck | null {
     const check = asRecord(value);
@@ -339,12 +462,45 @@ function toCheck(value: unknown): PullRequestCheck | null {
     if (app === null || conclusion === null) {
         return null;
     }
+    const url = storedCheckLink(check.url);
     return {
         app,
         name: String(check.name ?? app),
         conclusion,
         headSha: String(check.headSha ?? ""),
         at: normalizeFirestoreInstant(check.at),
+        ...(check.source === "status"
+            ? {
+                  source: "status" as const,
+                  description: textOrNull(check.description),
+              }
+            : {}),
+        ...(url === undefined ? {} : { url }),
+    };
+}
+
+function toPreview(value: unknown): PullRequestPreview | null {
+    const preview = asRecord(value);
+    const environment = textOrNull(preview.environment);
+    const state = PULL_REQUEST_PREVIEW_STATES.find(
+        (item) => item === preview.state
+    ) as PullRequestPreviewState | undefined;
+    if (
+        environment === null ||
+        state === undefined ||
+        typeof preview.deploymentId !== "number" ||
+        typeof preview.statusId !== "number"
+    ) {
+        return null;
+    }
+    return {
+        environment,
+        state,
+        url: safePreviewUrl(textOrNull(preview.url)),
+        deploymentId: preview.deploymentId,
+        statusId: preview.statusId,
+        headSha: String(preview.headSha ?? ""),
+        at: normalizeFirestoreInstant(preview.at),
     };
 }
 
@@ -381,6 +537,21 @@ function toChecksFields(
                 : 0,
         checksRunsAt: instantList(pr.checksRunsAt),
         checksEscalatedSha: textOrNull(pr.checksEscalatedSha),
+    };
+}
+
+function toBaseCheckFailure(value: unknown): BaseCheckFailure | null {
+    const failure = asRecord(value);
+    const url = textOrNull(failure.url);
+    if (url === null) {
+        return null;
+    }
+    return {
+        app: String(failure.app ?? ""),
+        name: String(failure.name ?? ""),
+        conclusion: String(failure.conclusion ?? ""),
+        url,
+        at: normalizeFirestoreInstant(failure.at),
     };
 }
 
@@ -424,12 +595,15 @@ function toPullRequest(value: unknown): CardPullRequest | null {
                 ? pr.behindBy
                 : null,
         checks: listOf(pr.checks, toCheck),
+        previews: listOf(pr.previews, toPreview),
         reviews: listOf(pr.reviews, toReview),
         commentRunsAt: instantList(pr.commentRunsAt),
         unhandledCommentAt: instantOrNull(pr.unhandledCommentAt),
         conflictAttemptSha: textOrNull(pr.conflictAttemptSha),
         conflictRunsAt: instantList(pr.conflictRunsAt),
         ...toChecksFields(pr),
+        mergeCommitSha: textOrNull(pr.mergeCommitSha),
+        baseCheckFailure: toBaseCheckFailure(pr.baseCheckFailure),
     };
 }
 
@@ -448,6 +622,10 @@ export function pullRequestDocument(
             ...check,
             at: toDate(check.at),
         })),
+        previews: (pullRequest.previews ?? []).map((preview) => ({
+            ...preview,
+            at: toDate(preview.at),
+        })),
         reviews: pullRequest.reviews.map((review) => ({
             ...review,
             at: toDate(review.at),
@@ -463,6 +641,13 @@ export function pullRequestDocument(
         checksAttempts: pullRequest.checksAttempts ?? 0,
         checksRunsAt: (pullRequest.checksRunsAt ?? []).map(toDate),
         checksEscalatedSha: pullRequest.checksEscalatedSha ?? null,
+        mergeCommitSha: pullRequest.mergeCommitSha ?? null,
+        baseCheckFailure: pullRequest.baseCheckFailure
+            ? {
+                  ...pullRequest.baseCheckFailure,
+                  at: toDate(pullRequest.baseCheckFailure.at),
+              }
+            : null,
     };
 }
 
@@ -477,6 +662,13 @@ function toCoverImage(value: unknown): CardCoverImageRecord | null {
         contentType: cover.contentType,
         label: textOrNull(cover.label),
     };
+}
+
+export function coverAfterUpload(
+    stored: unknown,
+    uploaded: CardCoverImageRecord
+): CardCoverImageRecord | null {
+    return toCoverImage(stored) === null ? uploaded : null;
 }
 
 function toArtifactUploads(value: unknown): CardArtifactUploads | null {
@@ -515,11 +707,14 @@ class CardMapper extends Mapper<CardFirestoreRow, CardRecord> {
                 sha: String(spec.sha ?? ""),
                 status: String(spec.status ?? ""),
                 ref: textOrNull(spec.ref),
+                dependsOn: stringList(spec.dependsOn),
+                contendsOn: stringList(spec.contendsOn),
             },
             ready: record.ready === true,
             orphan: record.orphan === true,
             doneBySync: record.doneBySync === true,
             lane,
+            discard: toDiscard(record.discard),
             origin: asOrigin(record.origin),
             request: toRequest(record.request),
             specApproval: toSpecApproval(record.specApproval),
@@ -537,6 +732,7 @@ class CardMapper extends Mapper<CardFirestoreRow, CardRecord> {
                 textOrNull(record.activeRunId)
             ),
             lastRun: toLastRun(record.lastRun),
+            stageResults: toStageResults(record.stageResults),
             pullRequest: toPullRequest(record.pullRequest),
             pullRequestError: toPullRequestError(record.pullRequestError),
             pullRequestSyncedAt: instantOrNull(record.pullRequestSyncedAt),
@@ -582,10 +778,12 @@ function toPullRequestDTO(
         nodeId: _nodeId,
         conflictRunsAt: _conflictRunsAt,
         checksRunsAt: _checksRunsAt,
+        previews,
         ...visible
     } = pullRequest;
     return {
         ...visible,
+        previews: headPreviews(previews, pullRequest.headSha),
         checksSummary: summarizeChecks(pullRequest.checks, pullRequest.headSha),
         reviewsSummary: summarizeReviews(pullRequest.reviews),
         pendingComment:

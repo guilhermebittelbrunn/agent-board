@@ -1,15 +1,25 @@
 import type {
     AttachmentType,
+    BranchChangedFile,
+    BranchChangesSummary,
     CardBlocker,
+    CardDiscard,
     CardLane,
     CardOrigin,
     CardPendingAsk,
     CardPullRequest,
+    CardReopenTarget,
+    CardStageResult,
     CardState,
     PullRequestChecksSummary,
+    PullRequestPreview,
     PullRequestReviewState,
 } from "@repo/kanban-contract";
+import type { BacklogSuspectDTO } from "./backlogAudit";
+import type { BoardDispatchPauseDTO } from "./board";
 import type { CardActiveRunDTO, CardLastRunDTO, RunDTO } from "./run";
+
+export type CardStageResultDTO = CardStageResult;
 
 export type {
     AttachmentType,
@@ -24,6 +34,8 @@ export type CardSpecDTO = {
     sha: string;
     status: string;
     ref: string | null;
+    dependsOn: string[];
+    contendsOn: string[];
 };
 
 export type CardAttachmentDTO = {
@@ -64,14 +76,17 @@ export type CardPullRequestDTO = Omit<
     | "nodeId"
     | "conflictRunsAt"
     | "checksRunsAt"
+    | "previews"
 > & {
     checksSummary: PullRequestChecksSummary;
     reviewsSummary: PullRequestReviewState | null;
     /** A comment arrived and waits for the comment command to run. */
     pendingComment: boolean;
+    /** Deploy previews of the current head, one per environment. */
+    previews: PullRequestPreview[];
 };
 
-/** The most recent picture a stage uploaded to the card; `url` is a short-lived link. */
+/** The first picture a stage uploaded to the card (cards covered before that rule keep the newest); `url` is a short-lived link. */
 export type CardCoverImageDTO = {
     eventId: string;
     label: string | null;
@@ -94,6 +109,8 @@ export type CardDTO = {
     /** The sync put the card in Done because its spec already had the delivered status. */
     doneBySync: boolean;
     lane: CardLane;
+    /** Why and by whom the card was discarded, while it is discarded or being recorded; `null` otherwise. */
+    discard: CardDiscard | null;
     /** `board` for a card born as a spec draft on the board. */
     origin: CardOrigin;
     request: CardRequestDTO | null;
@@ -116,6 +133,8 @@ export type CardDTO = {
     /** What the active run is doing; absent or `null` without one, or on a card written before it existed. */
     activeRun?: CardActiveRunDTO | null;
     lastRun: CardLastRunDTO | null;
+    /** The last result each stage reported, oldest first; absent on a card written before results existed. */
+    stageResults?: CardStageResultDTO[];
     pullRequest: CardPullRequestDTO | null;
     pullRequestError: CardPullRequestErrorDTO | null;
     /** Last time the pull request was checked on GitHub and the card showed it; `null` before the first. */
@@ -146,7 +165,21 @@ export type CardListMeta = {
     mode: "full" | "changes" | "unchanged";
     /** Cards deleted since the cursor, sent only in `changes`. */
     removedSlugs: string[];
+    /** The board's pause as of this read, so an open board learns about it while it polls. */
+    dispatchPause: BoardDispatchPauseDTO | null;
 };
+
+export type CardBranchChangedFileDTO = BranchChangedFile & { url: string };
+
+/** `missing`: the branch is not on GitHub and there is no pull request to read. */
+export type CardBranchChangesDTO =
+    | { status: "missing"; base: string; branch: string | null }
+    | (Omit<BranchChangesSummary, "files"> & {
+          status: "ready";
+          /** The pull request files tab, or the comparison while there is none. */
+          url: string;
+          files: CardBranchChangedFileDTO[];
+      });
 
 export type CardChangesDTO = { cards: CardDTO[]; meta: CardListMeta };
 
@@ -174,6 +207,9 @@ export type BoardBacklogSyncDTO = {
     /** Files of the index that did not become a card, at most 200. */
     skipped: CardSyncSkipDTO[];
     skippedTotal: number;
+    /** Specs that look delivered and not archived, at most 50; `[]` on a sync older than this list. */
+    suspects: BacklogSuspectDTO[];
+    suspectTotal: number;
 };
 
 export type CardSyncResultDTO = {
@@ -187,6 +223,11 @@ export type CardSyncResultDTO = {
 };
 
 export type ReorderCardsRequest = { slugs: string[] };
+
+export type DiscardCardRequest = { reason: string };
+
+/** `target` defaults to the stage the card left; it falls back to Tasks when that stage is gone. */
+export type ReopenCardRequest = { target?: CardReopenTarget };
 
 /** Entering a stage column triggers the stage instead (`TriggerStageRequest`). */
 export type MoveCardRequest = { lane: "tasks" } | { lane: "done" };

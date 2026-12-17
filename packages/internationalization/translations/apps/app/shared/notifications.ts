@@ -17,6 +17,7 @@ export const notificationsTranslations = {
             tasks: "Tarefas",
             stage: "Etapa",
             done: "Concluído",
+            discarded: "Descartados",
         },
         types: {
             stage_failed: {
@@ -55,6 +56,10 @@ export const notificationsTranslations = {
                 title: "PR mergeada",
                 body: "A PR #{prNumber} de {cardTitle} foi mergeada, no board {boardName}.",
             },
+            base_checks_failed: {
+                title: "CI da base falhou",
+                body: "Depois do merge da PR #{prNumber} de {cardTitle}, o CI da base falhou ({checkName}), no board {boardName}.",
+            },
             discovery_finished: {
                 title: "Descoberta concluída",
                 body: "A descoberta do board {boardName} trouxe {proposals} propostas.",
@@ -63,14 +68,28 @@ export const notificationsTranslations = {
             },
             cycle_finished: {
                 title: "Ciclo encerrado",
-                body: "O ciclo do board {boardName} terminou: {done} de {total} specs concluídas.",
+                body: "O ciclo do board {boardName} terminou: {done} de {total} tarefas concluídas.",
                 failedBody:
-                    "O ciclo do board {boardName} parou com falha: {done} de {total} specs concluídas.",
+                    "O ciclo do board {boardName} parou com falha: {done} de {total} tarefas concluídas.",
+            },
+            cycle_schedule_failed: {
+                title: "Ciclo agendado não começou",
+                body: "O ciclo agendado do board {boardName} não começou. Abra a configuração do board para ver o motivo.",
+                ownerLostBody:
+                    "A agenda de ciclos do board {boardName} foi desligada: @{ownerLogin} perdeu o papel no board.",
             },
         },
         fallback: {
             title: "Nova notificação",
             body: "Há uma atualização em um dos seus boards.",
+        },
+        reply: {
+            body: "{cardTitle} pergunta: {question} Recomendação: {optionLabel}.",
+            action: "Aceitar recomendação",
+            doneTitle: "Resposta enviada",
+            doneBody: 'Você aceitou "{optionLabel}" em {cardTitle}.',
+            failedTitle: "Não deu para responder pela notificação",
+            failedBody: "Toque para abrir o card e responder por lá.",
         },
         unknownStage: "a etapa",
         unknownRunner: "o seu runner",

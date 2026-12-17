@@ -7,6 +7,7 @@ import {
     type PullRequestActionTarget,
     pullRequestActionRefusal,
 } from "./pullRequest";
+import type { StageResult } from "./stageResult";
 
 export const RUN_STATUSES = [
     "queued",
@@ -36,7 +37,7 @@ export type RunEndReason = (typeof RUN_END_REASONS)[number];
 /** A claimed run with no heartbeat for this long lost its runner; six heartbeats fit in it. */
 export const RUN_HEARTBEAT_LOST_MS = 180_000;
 
-export const RUN_KINDS = ["card", "discovery"] as const;
+export const RUN_KINDS = ["card", "discovery", "audit"] as const;
 export type RunKind = (typeof RUN_KINDS)[number];
 
 export const RUN_TRIGGERS = [
@@ -52,6 +53,9 @@ export const RUN_TRIGGERS = [
     "retry",
     "discovery",
     "usage_limit",
+    "backlog_audit",
+    "discard",
+    "continue",
 ] as const;
 export type RunTrigger = (typeof RUN_TRIGGERS)[number];
 
@@ -74,11 +78,29 @@ export function isRetryableFailure(
     return outcome === "failed" && RETRYABLE_END_REASONS.has(endReason);
 }
 
+/** From the runner picking the run up (or its start, when no runner did) to its end. */
+export function runDurationMs(run: {
+    claimedAt: string | null;
+    startedAt: string | null;
+    finishedAt: string | null;
+}): number | null {
+    const start = run.claimedAt ?? run.startedAt;
+    if (start === null || run.finishedAt === null) {
+        return null;
+    }
+    return Math.max(0, Date.parse(run.finishedAt) - Date.parse(start));
+}
+
 const FIVE_MINUTES_MS = 300_000;
 const ONE_HOUR_MS = 3_600_000;
+const CONTINUE_WINDOW_HOURS = 72;
 const EIGHT_DAYS_MS = 691_200_000;
 const USAGE_LIMIT_MARGIN_MS = FIVE_MINUTES_MS;
 const USAGE_LIMIT_FALLBACK_WAIT_MS = ONE_HOUR_MS;
+/** How many times one stage may continue a session that hit the turn limit. */
+export const MAX_STAGE_CONTINUATIONS = 1;
+/** The runner drops a kept worktree after this long; the board stops offering to continue at the same time. */
+export const RUN_CONTINUE_WINDOW_MS = CONTINUE_WINDOW_HOURS * ONE_HOUR_MS;
 /** The weekly allowance resets within a week; anything further is not a reset time. */
 export const USAGE_LIMIT_MAX_WAIT_MS = EIGHT_DAYS_MS;
 
@@ -164,6 +186,15 @@ export type StageExecutorKind = (typeof STAGE_EXECUTOR_KINDS)[number];
 
 export type RunPerson = { userId: string; login: string };
 
+export type CardLastRunContinuation = {
+    runnerName: string;
+    /** Who triggered the run, which is the owner of the runner. */
+    ownerLogin: string;
+    keptAt: string;
+    /** Continuations this stage already made; 0 on the original run. */
+    continuations: number;
+};
+
 /** The last run of a card, kept on the card so the board explains its state without reading runs. */
 export type CardLastRun = {
     id: string;
@@ -175,6 +206,8 @@ export type CardLastRun = {
     finishedAt: string | null;
     /** The stage report, cut at `LAST_RUN_SUMMARY_MAX`; absent on runs closed before it was kept. */
     summary?: string | null;
+    /** Set when the runner kept the worktree after a turn limit; absent elsewhere. */
+    continuation?: CardLastRunContinuation | null;
 };
 
 export const CARD_RUN_PHASES = ["queued", "waiting_runner", "running"] as const;
@@ -220,6 +253,8 @@ export type StageDispatch = {
     triggeredBy: RunPerson;
     /** The cycle the run belongs to; the agent then decides on its own instead of asking. */
     cycleId: string | null;
+    /** Set on a discovery run, which has no card. */
+    discoveryId: string | null;
     baseBranch: string;
 };
 
@@ -239,6 +274,7 @@ export type ExecutorReport = {
     summary: string;
     questions?: Question[];
     decisions?: StageDecision[];
+    result?: StageResult;
 };
 
 export type StageDispatchFailure =
@@ -287,7 +323,12 @@ export type CardTurnInput = CardRunActionsInput & {
     pullRequest: PullRequestActionTarget | null;
 };
 
-function readyToMerge(card: CardTurnInput): boolean {
+export type CardTurnOptions = {
+    /** As `pullRequestRequiresChecks` of the board; absent means `true`. */
+    requireChecks?: boolean;
+};
+
+function readyToMerge(card: CardTurnInput, options: CardTurnOptions): boolean {
     return (
         card.lane === "stage" &&
         card.state === "idle" &&
@@ -295,6 +336,7 @@ function readyToMerge(card: CardTurnInput): boolean {
             pullRequest: card.pullRequest,
             activeRunId: card.activeRunId,
             conflictCommand: undefined,
+            requireChecks: options.requireChecks,
         }) === null
     );
 }
@@ -303,7 +345,10 @@ function readyToMerge(card: CardTurnInput): boolean {
  * Whose move it is on the card. `you`: a question, a failure, an approval or a merge waits for
  * a person. `waiting_runner`: the run is queued or started but no runner took it yet.
  */
-export function cardTurn(card: CardTurnInput): CardTurn {
+export function cardTurn(
+    card: CardTurnInput,
+    options: CardTurnOptions = {}
+): CardTurn {
     if (card.activeRunId !== null) {
         const phase =
             card.activeRun?.id === card.activeRunId
@@ -322,7 +367,7 @@ export function cardTurn(card: CardTurnInput): CardTurn {
         card.state === "failed" ||
         card.state === "waiting_input" ||
         isAwaitingApproval(card) ||
-        readyToMerge(card)
+        readyToMerge(card, options)
     ) {
         return "you";
     }
@@ -375,4 +420,40 @@ export function cardRunActions(
     }
     const approve = isAwaitingApproval(card);
     return { rerun: !approve && canRunAgain(card), stop: false, approve };
+}
+
+export const CARD_CONTINUE_REFUSALS = [
+    "not_continuable",
+    "limit_reached",
+    "expired",
+] as const;
+export type CardContinueRefusal = (typeof CARD_CONTINUE_REFUSALS)[number];
+
+/** Why a card cannot continue its stage; `null` when it can. Shared by the API and the screen. */
+export function cardContinueRefusal(
+    card: Pick<
+        CardRunActionsInput,
+        "lane" | "stageKey" | "state" | "activeRunId" | "lastRun"
+    >,
+    now: Date
+): CardContinueRefusal | null {
+    const { lastRun } = card;
+    const continuation = lastRun?.continuation ?? null;
+    if (
+        !(card.lane === "stage" || card.lane === "drafts") ||
+        card.activeRunId !== null ||
+        card.state !== "failed" ||
+        lastRun?.endReason !== "turn_limit" ||
+        lastRun.stageKey !== card.stageKey ||
+        continuation === null
+    ) {
+        return "not_continuable";
+    }
+    if (continuation.continuations >= MAX_STAGE_CONTINUATIONS) {
+        return "limit_reached";
+    }
+    return now.getTime() >=
+        Date.parse(continuation.keptAt) + RUN_CONTINUE_WINDOW_MS
+        ? "expired"
+        : null;
 }
