@@ -10,7 +10,9 @@ const {
     findRunMock,
     listRunnersMock,
     pushNotificationsMock,
+    findEventMock,
 } = vi.hoisted(() => ({
+    findEventMock: vi.fn(),
     findBoardMock: vi.fn(),
     listMembersMock: vi.fn(),
     findUsersMock: vi.fn(),
@@ -33,6 +35,9 @@ vi.mock("@/(shared)/repositories/user.repository", () => ({
 }));
 vi.mock("@/(shared)/repositories/card.repository", () => ({
     cardRepository: { findById: findCardMock },
+}));
+vi.mock("@/(shared)/repositories/card-event.repository", () => ({
+    cardEventRepository: { findById: findEventMock },
 }));
 vi.mock("@/(shared)/repositories/run.repository", () => ({
     runRepository: { findById: findRunMock },
@@ -282,6 +287,156 @@ describe("emitBoardNotifications", () => {
         ]);
 
         expect(pushedRecipients()).toEqual([]);
+    });
+});
+
+describe("reply offer", () => {
+    const REPLY = {
+        boardId: "b1",
+        cardId: "b1__login",
+        questionEventId: "q1",
+        option: 1,
+        label: "GitHub OAuth",
+        question: "Qual provedor?",
+    };
+    const writtenTo = (userId: string) =>
+        (
+            pushNotificationsMock.mock.calls[0]?.[0] as {
+                userId: string;
+                reply?: unknown;
+            }[]
+        ).find((written) => written.userId === userId);
+
+    it("goes only to members who can answer, and never into the stored notice", async () => {
+        listMembersMock.mockResolvedValue([
+            member("u1", { effectiveRole: "operator" }),
+            member("u2", { effectiveRole: "viewer" }),
+            member("u3", {
+                effectiveRole: null,
+                githubRole: null,
+                role: "owner",
+            }),
+        ]);
+
+        await emitBoardNotifications(BOARD, [
+            {
+                type: "waiting_input",
+                dedupeKey: "r1",
+                card: CARD,
+                reply: REPLY,
+            },
+        ]);
+
+        expect(writtenTo("u1")?.reply).toEqual(REPLY);
+        expect(writtenTo("u2")?.reply).toBeUndefined();
+        expect(writtenTo("u3")?.reply).toEqual(REPLY);
+        for (const [record] of emitOnceMock.mock.calls) {
+            expect(record).not.toHaveProperty("reply");
+            expect(JSON.stringify(record.params)).not.toContain("GitHub OAuth");
+        }
+    });
+
+    describe("notifyStageResult", () => {
+        const WAITING = {
+            ...CARD,
+            state: "waiting_input",
+            cycleId: null,
+            pendingAsk: { eventId: "q1", stageKey: "develop", count: 1 },
+        };
+        const RESULT = {
+            ignored: false,
+            cardId: "b1__login",
+            lane: "stage",
+            retries: 0,
+            nextRunId: null,
+            next: null,
+            cycle: null,
+        } as never;
+        const run = () =>
+            notifyStageResult({
+                board: BOARD,
+                maxStageRetries: 2,
+                runId: "r1",
+                outcome: "success",
+                result: RESULT,
+            });
+
+        beforeEach(() => {
+            findCardMock.mockResolvedValue(WAITING);
+            findEventMock.mockResolvedValue({
+                type: "question",
+                questions: [
+                    {
+                        question: "Qual provedor?",
+                        header: "Login",
+                        options: [
+                            { label: "Senha" },
+                            { label: "GitHub OAuth" },
+                        ],
+                        recommended: 1,
+                    },
+                ],
+            });
+        });
+
+        it("offers the recommended option of the only open question", async () => {
+            await run();
+
+            expect(findEventMock).toHaveBeenCalledWith("q1");
+            expect(writtenTo("u1")?.reply).toEqual(REPLY);
+        });
+
+        it.each([
+            ["a cycle", { cycleId: "c1" }],
+            ["two questions", { pendingAsk: { eventId: "q1", count: 2 } }],
+        ])("reads no event for %s", async (_name, extra) => {
+            findCardMock.mockResolvedValue({ ...WAITING, ...extra });
+
+            await run();
+
+            expect(findEventMock).not.toHaveBeenCalled();
+            expect(writtenTo("u1")?.reply).toBeUndefined();
+        });
+
+        it("sends the push with no button when the question has no recommendation", async () => {
+            findEventMock.mockResolvedValue({
+                type: "question",
+                questions: [
+                    {
+                        question: "Qual?",
+                        header: "H",
+                        options: [{ label: "A" }, { label: "B" }],
+                    },
+                ],
+            });
+
+            await run();
+
+            expect(writtenTo("u1")?.reply).toBeUndefined();
+        });
+
+        it("sends the push with no button when the event cannot be read", async () => {
+            findEventMock.mockRejectedValue(new Error("quota"));
+
+            await run();
+
+            expect(pushNotificationsMock).toHaveBeenCalledTimes(1);
+            expect(writtenTo("u1")?.reply).toBeUndefined();
+        });
+
+        it("never gives a reply to a notice of another type", async () => {
+            await run();
+
+            const types = (
+                pushNotificationsMock.mock.calls[0]?.[0] as {
+                    type: string;
+                    reply?: unknown;
+                }[]
+            )
+                .filter((written) => written.reply !== undefined)
+                .map((written) => written.type);
+            expect(new Set(types)).toEqual(new Set(["waiting_input"]));
+        });
     });
 });
 

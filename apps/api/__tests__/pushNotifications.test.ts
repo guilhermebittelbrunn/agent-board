@@ -1,15 +1,23 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { listByUsersMock, deleteManyMock, sendMock } = vi.hoisted(() => ({
-    listByUsersMock: vi.fn(),
-    deleteManyMock: vi.fn(),
-    sendMock: vi.fn(),
-}));
+const { listByUsersMock, deleteManyMock, sendMock, issueMock } = vi.hoisted(
+    () => ({
+        issueMock: vi.fn(),
+        listByUsersMock: vi.fn(),
+        deleteManyMock: vi.fn(),
+        sendMock: vi.fn(),
+    })
+);
 
 vi.mock("@/(shared)/repositories/push-subscription.repository", () => ({
     pushSubscriptionRepository: {
         listByUsers: (...args: unknown[]) => listByUsersMock(...args),
         deleteMany: (...args: unknown[]) => deleteManyMock(...args),
+    },
+}));
+vi.mock("@/(shared)/repositories/push-reply-token.repository", () => ({
+    pushReplyTokenRepository: {
+        issue: (...args: unknown[]) => issueMock(...args),
     },
 }));
 vi.mock("@/(shared)/repositories/notification.repository", () => ({
@@ -24,6 +32,8 @@ const { webPushKeys } = await import("@/(shared)/lib/web-push/web-push-config");
 
 const PRIVATE_KEY = "QhDGPjk6jtX0FKUg8KdGG_I9agSldQFdKcLNRUVm_sU";
 const NOW = new Date("2026-12-02T12:00:00.000Z");
+const PREVIEW_MAX = 160;
+const LONG_QUESTION = 400;
 const CURRENT_VAPID = webPushKeys({
     WEB_PUSH_VAPID_PRIVATE_KEY: PRIVATE_KEY,
 })?.publicKey;
@@ -66,6 +76,7 @@ beforeEach(() => {
     vi.stubEnv("WEB_PUSH_VAPID_PRIVATE_KEY", PRIVATE_KEY);
     listByUsersMock.mockResolvedValue([subscription("s1", "u1")]);
     sendMock.mockResolvedValue("delivered");
+    issueMock.mockResolvedValue("kbp_doc1_token");
 });
 
 afterEach(() => {
@@ -207,5 +218,123 @@ describe("pushNotifications", () => {
         await expect(
             pushNotifications([notice("waiting_input")] as never, NOW)
         ).resolves.toBeUndefined();
+    });
+
+    describe("with a reply offer", () => {
+        const REPLY = {
+            boardId: "b1",
+            cardId: "b1__login",
+            questionEventId: "q1",
+            option: 1,
+            label: "GitHub OAuth",
+            question: "Qual provedor usar no login?",
+        };
+        const withReply = (userId = "u1") => ({
+            ...notice("waiting_input", userId),
+            reply: REPLY,
+        });
+
+        it("adds the question, the label and the button, with one token for the person", async () => {
+            listByUsersMock.mockResolvedValue([
+                subscription("s1", "u1"),
+                subscription("s2", "u1"),
+            ]);
+
+            await pushNotifications([withReply()] as never, NOW);
+
+            expect(issueMock).toHaveBeenCalledTimes(1);
+            expect(issueMock).toHaveBeenCalledWith(
+                {
+                    userId: "u1",
+                    boardId: "b1",
+                    cardId: "b1__login",
+                    questionEventId: "q1",
+                    option: 1,
+                },
+                NOW
+            );
+            expect(sendMock).toHaveBeenCalledTimes(2);
+            expect(JSON.parse(sendMock.mock.calls[0]?.[1] as string)).toEqual({
+                id: "waiting_input_r1_u1",
+                title: "O agente tem perguntas",
+                body: "Login pelo GitHub pergunta: Qual provedor usar no login? Recomendação: GitHub OAuth.",
+                url: "/pt-br/boards/b1/cards/login",
+                reply: {
+                    token: "kbp_doc1_token",
+                    action: "Aceitar recomendação",
+                    doneTitle: "Resposta enviada",
+                    doneBody:
+                        'Você aceitou "GitHub OAuth" em Login pelo GitHub.',
+                    failedTitle: "Não deu para responder pela notificação",
+                    failedBody: "Toque para abrir o card e responder por lá.",
+                },
+            });
+            expect(sendMock.mock.calls[1]?.[1]).toBe(
+                sendMock.mock.calls[0]?.[1]
+            );
+        });
+
+        it("cuts a long question at 160 characters", async () => {
+            await pushNotifications(
+                [
+                    {
+                        ...withReply(),
+                        reply: {
+                            ...REPLY,
+                            question: "a".repeat(LONG_QUESTION),
+                        },
+                    },
+                ] as never,
+                NOW
+            );
+
+            const { body } = payloadOf(0);
+            expect(body).toContain(`${"a".repeat(PREVIEW_MAX - 1)}…`);
+            expect(body).not.toContain("a".repeat(PREVIEW_MAX));
+        });
+
+        it("issues no token for a person without a device", async () => {
+            listByUsersMock.mockResolvedValue([subscription("s9", "u2")]);
+
+            await pushNotifications([withReply("u1")] as never, NOW);
+
+            expect(issueMock).not.toHaveBeenCalled();
+            expect(sendMock).not.toHaveBeenCalled();
+        });
+
+        it("issues no token for a device made with another VAPID key", async () => {
+            listByUsersMock.mockResolvedValue([
+                subscription("old", "u1", { vapidPublicKey: "another-key" }),
+            ]);
+
+            await pushNotifications([withReply()] as never, NOW);
+
+            expect(issueMock).not.toHaveBeenCalled();
+        });
+
+        it("sends today's payload when the token cannot be stored", async () => {
+            issueMock.mockRejectedValue(new Error("firestore down"));
+
+            await pushNotifications([withReply()] as never, NOW);
+
+            expect(payloadOf(0)).toEqual({
+                id: "waiting_input_r1_u1",
+                title: "O agente tem perguntas",
+                body: "Login pelo GitHub espera a sua resposta em Desenvolvimento, no board agent-board.",
+                url: "/pt-br/boards/b1/cards/login",
+            });
+        });
+
+        it("sends today's payload, with no token, when there is no offer", async () => {
+            await pushNotifications([notice("waiting_input")] as never, NOW);
+
+            expect(issueMock).not.toHaveBeenCalled();
+            expect(Object.keys(payloadOf(0)).sort()).toEqual([
+                "body",
+                "id",
+                "title",
+                "url",
+            ]);
+        });
     });
 });

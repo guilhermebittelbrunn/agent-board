@@ -166,4 +166,66 @@ describe("notifyStageResult read budget", () => {
 
         expect(fake.reads).not.toContain("pushSubscription?query");
     });
+
+    describe("the question of a waiting card", () => {
+        const seedWaiting = (extra: Record<string, unknown>) => {
+            fake.seed("card/b1__login", {
+                ...fake.documents.get("card/b1__login"),
+                state: "waiting_input",
+                pendingAsk: { eventId: "q1", stageKey: "develop", count: 1 },
+                ...extra,
+            });
+            fake.seed("cardEvent/q1", {
+                cardId: "b1__login",
+                type: "question",
+                questions: [
+                    {
+                        question: "Qual?",
+                        header: "H",
+                        options: [{ label: "A" }, { label: "B" }],
+                        recommended: 0,
+                    },
+                ],
+                createdAt: AT,
+                updatedAt: AT,
+                deletedAt: null,
+            });
+        };
+        const run = async () => {
+            await notifyStageResult({
+                board: BOARD,
+                maxStageRetries: 2,
+                runId: "r1",
+                outcome: "success",
+                result: RESULT,
+            });
+            await settleBackgroundWork();
+        };
+
+        it("adds one read, of the event, for a single question outside a cycle", async () => {
+            seedWaiting({ cycleId: null });
+
+            await run();
+
+            expect(fake.reads).toEqual([
+                "card/b1__login",
+                "cardEvent/q1",
+                "boardMember?query",
+                "user/u1",
+                "user/u2",
+                "pushSubscription?query",
+            ]);
+        });
+
+        it.each([
+            ["two questions", { pendingAsk: { eventId: "q1", count: 2 } }],
+            ["a cycle", { cycleId: "c1" }],
+        ])("reads no event for %s", async (_name, extra) => {
+            seedWaiting(extra);
+
+            await run();
+
+            expect(fake.reads).not.toContain("cardEvent/q1");
+        });
+    });
 });
