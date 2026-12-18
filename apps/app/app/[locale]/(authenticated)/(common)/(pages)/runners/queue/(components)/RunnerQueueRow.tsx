@@ -107,12 +107,7 @@ export function RunnerQueueRow({ item, copy, ordering }: RunnerQueueRowProps) {
                     ) : null}
                 </div>
             </div>
-            <div
-                className={cn(
-                    "flex flex-wrap items-center gap-2 sm:shrink-0",
-                    ordering && "pl-[3.25rem] sm:pl-0"
-                )}
-            >
+            <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
                 <Badge variant={STATUS_VARIANT[item.status]}>
                     {copy.status}
                 </Badge>
@@ -123,7 +118,7 @@ export function RunnerQueueRow({ item, copy, ordering }: RunnerQueueRowProps) {
                     {copy.openLabel}
                 </Link>
                 {ordering ? (
-                    <div className="flex items-center">
+                    <div className="ml-auto flex items-center">
                         <Button
                             aria-label={ordering.moveUpLabel}
                             disabled={ordering.isFirst || ordering.disabled}
