@@ -12,6 +12,19 @@ export const notificationsTranslations = {
         emptyDescription:
             "Falhas, perguntas dos agentes e PRs dos seus boards aparecem aqui.",
         preferencesLink: "Escolher o que avisar",
+        origin: {
+            task: "Tarefa",
+            discovery: "Descoberta",
+            cycle: "Ciclo",
+            runner: "Runner",
+            other: "Aviso",
+        },
+        levelName: {
+            info: "informação",
+            warning: "alerta",
+            error: "crítico",
+        },
+        iconLabel: "{origin}, {level}",
         lanes: {
             drafts: "Rascunhos",
             tasks: "Tarefas",
