@@ -5,7 +5,7 @@ task: -
 spec: fila-de-runners-hoje-eu
 branch: feat/fila-de-runners-hoje-eu
 epic: -
-updated: 2026-12-18 09:30
+updated: 2026-12-18 09:36
 ---
 
 # Pipeline: Fila de runners e ajustes de navegação
@@ -14,7 +14,7 @@ updated: 2026-12-18 09:30
 |---------|---------|------------------|-----------------|------------------|
 | analyze | done    | 2026-12-17 23:20 | analyze/plan.md | Fila por pessoa em `/runners/queue` com `queueRank` na execução, ordem em memória no `pickClaimable`, prazo contado do claim e `PUT /runners/queue` com 409 `RUNNER_QUEUE_STALE`; Runners e Tarefas agendadas na Configuração com redirect de credenciais; engrenagem; notificação no modo escolhido via store-ponte; capa clicável; Mudanças com Atividade; tema com View Transition; ícone por origem |
 | develop | done    | 2026-12-18 09:30 | develop/handoff.md | Fila em `/runners/queue` (contrato, claim por posição, `GET/PUT /runners/queue`, tela), Runners e Tarefas agendadas na Configuração, engrenagem, notificação no modo escolhido, capa clicável, Mudanças com Atividade, tema com View Transition e ícone por origem; gates verdes, nada visto no navegador |
-| review  | pending | -                | -               | -                |
+| review  | done    | 2026-12-18 09:36 | review/review.md | Aprovado com correções: sem bloqueante; claim, `PUT /runners/queue` e `RUNNER_QUEUE_STALE` conferidos por leitura; dois ajustes no `RunnerQueueClient`; gates estáticos limpos; nove itens para o `/test` medir |
 | test    | pending | -                | -               | -                |
 | observe | pending | -                | -               | - (opcional)     |
 
