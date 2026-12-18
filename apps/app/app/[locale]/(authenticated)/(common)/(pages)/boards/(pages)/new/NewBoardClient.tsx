@@ -247,7 +247,7 @@ export function NewBoardClient() {
             />
         ) : (
             <>
-                {detection.error ? (
+                {detection.error && previewData?.status === "missing" ? (
                     <LoadErrorState message={wizardCopy.prepare.unavailable} />
                 ) : null}
                 {readConfigBody()}
