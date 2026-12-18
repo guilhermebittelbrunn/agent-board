@@ -5,7 +5,7 @@ task: -
 spec: board-repo-setup
 branch: feat/board-repo-setup
 epic: -
-updated: 2026-12-18 13:25
+updated: 2026-12-18 13:27
 ---
 
 # Pipeline: Preparar o repositório pelo board na criação do board
@@ -16,7 +16,7 @@ updated: 2026-12-18 13:25
 | develop | done    | 2026-12-18 09:00 | develop/handoff.md | Retrabalho: timer do "Seguir sem adaptar" e aviso "admin precisa criar" para maintain com passo 3; faltam só a varredura por relógio e polimentos visuais |
 | review  | done    | 2026-12-18 13:05 | review/review.md | Terceira revisão, aprovada: o timer reagenda até o relógio de parede alcançar o prazo; a revisão impediu o reagendamento sem fim com prazo inválido; segue em aberto o passo 3 para admin |
 | test    | done    | 2026-12-18 13:25 | test/report.md | Terceira rodada aprovada: o aviso e "Seguir sem adaptar" aparecem sozinhos 20 ms depois do prazo (medido no navegador); 2 testes de timer novos; app 2018, api 2695 passando |
-| observe | pending | -                | -               | - (opcional)     |
+| observe | done    | 2026-12-18 13:27 | observacao.md | Resumo final: o wizard prepara o repositório com o pipeline e as skills; quem é só manutenção recebe um link para o admin criar o board |
 
 ## Notas
 
