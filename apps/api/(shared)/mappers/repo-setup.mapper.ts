@@ -10,6 +10,7 @@ import type { BoardRepositoryDTO, RepoSetupDTO } from "@repo/sdk/src/types";
 import type { AllOptional } from "@repo/shared/utils";
 import { normalizeFirestoreInstant } from "@repo/shared/utils";
 import Mapper from "./Mapper";
+import type { RunRecord } from "./run.mapper";
 
 export const REPO_SETUP_TABLE = "repoSetup";
 const MAX_CHECK_PROBLEMS = 20;
@@ -37,6 +38,7 @@ export type RepoSetupRecord = {
     branch: string;
     baseSha: string | null;
     headSha: string | null;
+    runId: string | null;
     pullRequest: { number: number; url: string; draft: boolean } | null;
     checkProblems: string[];
     failure: { code: string; detail: string | null } | null;
@@ -126,6 +128,7 @@ class RepoSetupMapper extends Mapper<RepoSetupFirestoreRow, RepoSetupRecord> {
             branch: textOrNull(record.branch) ?? REPO_SETUP_BRANCH,
             baseSha: textOrNull(record.baseSha),
             headSha: textOrNull(record.headSha),
+            runId: textOrNull(record.runId),
             pullRequest: toPullRequest(record.pullRequest),
             checkProblems: Array.isArray(record.checkProblems)
                 ? record.checkProblems
@@ -153,7 +156,10 @@ class RepoSetupMapper extends Mapper<RepoSetupFirestoreRow, RepoSetupRecord> {
 
 export const repoSetupMapper = new RepoSetupMapper();
 
-export function toRepoSetupDTO(setup: RepoSetupRecord): RepoSetupDTO {
+export function toRepoSetupDTO(
+    setup: RepoSetupRecord,
+    run: Pick<RunRecord, "queuedAt" | "runnerId"> | null = null
+): RepoSetupDTO {
     return {
         id: setup.id,
         repository: setup.repository,
@@ -171,6 +177,10 @@ export function toRepoSetupDTO(setup: RepoSetupRecord): RepoSetupDTO {
         checkProblems: setup.checkProblems,
         failure: setup.failure,
         counts: setup.counts,
+        adaptation: {
+            queuedAt: run?.queuedAt ?? null,
+            claimed: run?.runnerId != null,
+        },
         createdAt: setup.createdAt,
         updatedAt: setup.updatedAt,
     };

@@ -21,6 +21,7 @@ import {
 } from "../github/github-client";
 import { GithubApiError } from "../github/github-errors";
 import { loadPreset, type Preset } from "./preset-source";
+import { enqueueAdaptation } from "./setup-adaptation";
 import {
     asText,
     fetchLockedSkillFiles,
@@ -493,7 +494,9 @@ export async function advanceRepoSetup(id: string): Promise<void> {
             return;
         }
         const written = await repoSetupRepository.findById(id);
-        if (written) {
+        if (written?.options.adapt && written.runId === null) {
+            await enqueueAdaptation(written, new Date());
+        } else if (written) {
             await checkRepoSetup(client, written, preset);
         }
         await repoSetupRepository.save(id, { leaseUntil: null }, new Date());

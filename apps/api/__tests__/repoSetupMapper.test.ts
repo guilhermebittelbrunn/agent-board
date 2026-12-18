@@ -30,11 +30,35 @@ describe("repoSetupMapper", () => {
         });
         expect(record.status).toBe("failed");
         expect(record.leaseUntil).toBe("2026-01-01T00:00:00.000Z");
+        expect(record.runId).toBeNull();
+        expect(toRepoSetupDTO(record).adaptation).toEqual({
+            queuedAt: null,
+            claimed: false,
+        });
         expect(toRepoSetupDTO(record).progress).toEqual({
             step: "skills",
             skillsDone: 2,
             skillsTotal: 5,
         });
+    });
+});
+
+describe("toRepoSetupDTO adaptation", () => {
+    it("says when the run was queued and whether a runner took it", () => {
+        const record = repoSetupMapper.toDTO({
+            id: "acme--loja",
+            status: "adapting",
+            runId: "r1",
+            options: { baseBranch: "main" },
+        });
+        const queuedAt = "2026-12-17T10:00:00.000Z";
+
+        expect(
+            toRepoSetupDTO(record, { queuedAt, runnerId: null }).adaptation
+        ).toEqual({ queuedAt, claimed: false });
+        expect(
+            toRepoSetupDTO(record, { queuedAt, runnerId: "runnerA" }).adaptation
+        ).toEqual({ queuedAt, claimed: true });
     });
 });
 

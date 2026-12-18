@@ -106,6 +106,7 @@ export async function prepareRepoSetup(
                 branch: REPO_SETUP_BRANCH,
                 baseSha: null,
                 headSha: null,
+                runId: null,
                 pullRequest: null,
                 checkProblems: [],
                 failure: null,

@@ -81,6 +81,7 @@ const run = (overrides: Partial<RunRecord> = {}): RunRecord => ({
     kind: "card",
     discoveryId: null,
     auditId: null,
+    setupId: null,
     boardId: "b1",
     cardId: "b1__search-cards",
     slug: "search-cards",

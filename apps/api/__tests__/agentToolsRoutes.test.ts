@@ -50,6 +50,12 @@ const {
     eventStore: { current: null as FakeCardEventRepository | null },
 }));
 
+vi.mock("@/(shared)/lib/repo-setup/setup-adaptation", () => ({
+    completeRepoSetupRun: vi.fn(),
+}));
+vi.mock("@/(shared)/repositories/repo-setup.repository", () => ({
+    repoSetupRepository: {},
+}));
 vi.mock("@/(shared)/lib/backlog-audit/backlog-audit-pull-request", () => ({
     openAuditPullRequest: vi.fn(),
 }));

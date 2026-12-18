@@ -1,7 +1,10 @@
 import { parseBoardConfig, SANDBOX_BASE_DOMAINS } from "@repo/kanban-contract";
 import { describe, expect, it } from "vitest";
 import { SAMPLE_BOARD_CONFIGS } from "@/(shared)/lib/github/github-sample-repositories";
-import { toRunnerJob } from "@/(shared)/lib/runner/runner-job";
+import {
+    toRunnerJob,
+    toSetupRunnerJob,
+} from "@/(shared)/lib/runner/runner-job";
 import { runFixture } from "./runnerFixtures";
 
 const parsed = parseBoardConfig(SAMPLE_BOARD_CONFIGS.valid);
@@ -135,5 +138,47 @@ describe("toRunnerJob", () => {
         expect(
             sendWith({ ...parsed.data, secretScan: { enabled: false } })
         ).toEqual({ enabled: false });
+    });
+});
+
+describe("toSetupRunnerJob", () => {
+    const setup = {
+        id: "acme--loja",
+        repository: { owner: "acme", name: "loja" },
+        options: { baseBranch: "develop", install: "pnpm install" },
+    } as never;
+    const run = runFixture({
+        kind: "setup",
+        setupId: "acme--loja",
+        boardId: "",
+        cardId: "",
+        stageKey: "adapt",
+        command: "/adapt-pipeline",
+        branch: "chore/agent-board-setup",
+        deadlineAt: "2026-12-17T11:00:00.000Z",
+    });
+
+    it("targets the setup, with no board, and protects the base branch", () => {
+        const job = toSetupRunnerJob(run, setup, "kbr_run1_secret");
+
+        expect(job).toMatchObject({
+            kind: "setup",
+            boardId: "",
+            cardId: "acme--loja",
+            slug: "",
+            command: "/adapt-pipeline",
+            branch: "chore/agent-board-setup",
+            repository: { owner: "acme", name: "loja", baseBranch: "develop" },
+            install: "pnpm install",
+            resume: null,
+        });
+        expect(job.protectedBranches).toEqual([
+            "main",
+            "master",
+            "production",
+            "production-backup",
+            "develop",
+        ]);
+        expect(job.secretScan).toEqual({ enabled: true });
     });
 });
