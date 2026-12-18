@@ -62,6 +62,7 @@ export const commonBoardsPageTranslations = {
                 label: "Etapas da importação",
                 repository: "Repositório",
                 readConfig: "Ler o board.yml",
+                prepare: "Preparar repositório",
                 progress: "Passo {current} de {total}",
             },
             kitHint:
@@ -159,6 +160,111 @@ export const commonBoardsPageTranslations = {
                 fixToContinue: "Corrija o erro para continuar",
                 addFileToContinue: "Aplique o kit para continuar",
                 create: "Criar board",
+            },
+            prepare: {
+                title: "Preparar o repositório",
+                subtitle:
+                    "Falta o que o board precisa para disparar as etapas. Ajuste as opções e confira o resultado ao lado.",
+                unavailable:
+                    "Não foi possível ler o preset de preparo agora. Siga com o fluxo de importação: aplique o kit no repositório e leia o board.yml.",
+                preset: "Preset agent-board {ref}",
+                detection: {
+                    title: "O que o board encontrou",
+                    readFrom: "lido de {branch}",
+                    found: "Encontrado",
+                    partial: "Parcial",
+                    missing: "Não encontrado",
+                    items: {
+                        boardYml:
+                            "Contrato com o board: colunas, modelos, branch base.",
+                        setupScript: "Preparo do ambiente de nuvem.",
+                        boardModeRule:
+                            "Como os comandos rodam sem ninguém no teclado.",
+                        commands: "Os comandos que cada coluna dispara.",
+                        commandsWithSection: "Todos com a seção “Modo board”.",
+                        commandsWithoutSection:
+                            "Existem, mas sem a seção “Modo board”.",
+                        agents: "{found} de {total} subagents do pipeline.",
+                        skills: "{found} de {total} skills do pipeline.",
+                        docs: "O que a revisão cobra e o roteiro do plano.",
+                        backlog:
+                            "Opcional: fonte dos cards. Sem ele, o backlog é manual.",
+                    },
+                },
+                form: {
+                    boardCard: "Board",
+                    name: "Nome",
+                    baseBranch: "Branch base",
+                    baseBranchHelp: "Padrão do repositório.",
+                    branchPattern: "Branch de cada card",
+                    branchPatternHelp: "Precisa conter {slug}.",
+                    backlogSource: "De onde vêm os cards",
+                    backlogManual: "Manual: você cria os cards no board",
+                    backlogSpecs:
+                        "Specs: arquivos em specs/, com specs/BACKLOG.md",
+                    specAuthoring:
+                        "Escrever specs pelo board (coluna Rascunhos, comando /spec)",
+                    adapt: "Adaptar à stack lendo o código",
+                    adaptHelp:
+                        "Um runner roda /adapt-pipeline na branch da PR antes de você revisar. Desligado, as skills de stack vão como estão no agent-board.",
+                    install: "Comando de instalação",
+                    installPlaceholder: "ex.: npm ci",
+                    installDetected: "Detectado pelo lockfile.",
+                    installMissing: "Nenhum lockfile encontrado.",
+                    stagesCard: "Etapas",
+                    stageEnabled: "Ligar a etapa {column}",
+                    model: "Modelo",
+                    effort: "Esforço",
+                    planApproval: "Aprovação do plano",
+                    approvalNone: "Nunca",
+                    approvalOptional: "Opcional (você liga no board)",
+                    approvalRequired: "Sempre",
+                    reworkLoops: "Voltas de retrabalho",
+                },
+                preview: {
+                    label: "Prévia do preparo",
+                    tabs: {
+                        yaml: "board.yml",
+                        skills: "Skills",
+                        files: "Arquivos ({count})",
+                        columns: "Colunas",
+                    },
+                    valid: "Válido",
+                    errorCountOne: "1 erro",
+                    errorCountOther: "{count} erros",
+                    skillGroups: {
+                        base: "Base",
+                        design: "Design",
+                        stack: "Stack",
+                        own: "Do pipeline",
+                    },
+                    skillsEmpty: "Nenhuma skill neste preset.",
+                    skillExisting: "{name} (já existe, fica como está)",
+                    filesNote:
+                        "Arquivo que já existe não é sobrescrito sem você escolher. Comando que já existe só ganha a seção “Modo board”.",
+                    choiceLabel: "O que fazer com {path}",
+                },
+                files: {
+                    new: "novo",
+                    section: "+ seção",
+                    adapted: "adaptado",
+                    existing: "existe",
+                    replaced: "do preset",
+                    divergent: "divergente",
+                    keepMine: "Manter o meu",
+                    usePreset: "Usar o do preset",
+                },
+                issues: {
+                    nameRequired: "Informe o nome do board.",
+                    baseBranchRequired: "Informe a branch base.",
+                    slugRequired: "Inclua {slug} no padrão da branch.",
+                    stageRequired: "Deixe pelo menos uma etapa ligada.",
+                },
+                footer: {
+                    back: "Voltar",
+                    summary:
+                        "{created} novos · {sections} com seção adicionada · {kept} mantidos",
+                },
             },
         },
         roles: {
