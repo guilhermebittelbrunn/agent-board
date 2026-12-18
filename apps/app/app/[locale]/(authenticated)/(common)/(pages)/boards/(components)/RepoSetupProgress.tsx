@@ -44,11 +44,11 @@ function useWaitsForRunner(setup: RepoSetupDTO): boolean {
         let timer: ReturnType<typeof setTimeout> | undefined;
         const schedule = () => {
             const remaining = deadline - Date.now();
-            if (remaining <= 0) {
+            if (!(remaining > 0)) {
                 setNow(Date.now());
                 return;
             }
-            // O timer corre no relógio monotônico e o prazo no de parede: pode disparar alguns ms antes.
+            // Timers run on the monotonic clock and the deadline on the wall clock, so one can fire a few ms early.
             timer = setTimeout(schedule, remaining);
         };
         schedule();
