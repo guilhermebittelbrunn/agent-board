@@ -62,6 +62,8 @@ export type RepoSetupDTO = {
     checkProblems: string[];
     failure: { code: string; detail: string | null } | null;
     counts: { created: number; sections: number; kept: number; skills: number };
+    /** The adaptation run the runner picks up; both are empty outside `adapting`. */
+    adaptation: { queuedAt: string | null; claimed: boolean };
     createdAt: string;
     updatedAt: string;
 };

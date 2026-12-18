@@ -73,4 +73,13 @@ export default class RepoSetupActions {
 
         return data.data;
     }
+
+    async skipAdaptation(id: string): Promise<RepoSetupDTO> {
+        const { data } = await this.client.request<Response<RepoSetupDTO>>({
+            url: `/boards/setup/${id}/skip-adaptation`,
+            method: "POST",
+        });
+
+        return data.data;
+    }
 }
