@@ -1,7 +1,7 @@
 ---
 id: fila-de-runners-hoje-eu
 title: "Fila de runners e ajustes de navegação"
-status: proposed
+status: in-progress
 value: alto
 effort: G
 audience: time
@@ -9,8 +9,8 @@ phase: 3
 area: [packages/kanban-contract, packages/sdk, apps/api, apps/app, packages/internationalization, packages/design-system]
 depends_on: []
 contends_on: ["apps/api/(shared)/repositories/runner.repository.ts", "apps/app/shared/components/ui/Navbar.tsx", "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(pages)/[id]/cards/[slug]/CardDetailClient.tsx"]
-feature: null
-updated: 2026-12-17
+feature: fila-de-runners-hoje-eu
+updated: 2026-12-18
 ---
 
 # Fila de runners e ajustes de navegação
@@ -18,8 +18,8 @@ updated: 2026-12-17
 > **Resumo**
 > - **O quê:** uma fila única das tarefas que esperam runner, de todos os boards da pessoa, com nome, etapa, board, status e link, que ela reordena arrastando; a ordem decide o que o próximo runner livre pega. Junto vêm sete ajustes de interface: Runners e Tarefas agendadas dentro da Configuração, Configuração como engrenagem na barra superior, notificação abrindo no modo de detalhe escolhido, capa do card clicável, fim do botão "Abrir em página inteira", "Mudanças" acima de "Atividade", animação na troca de tema e um ícone de notificação que diz origem e nível.
 > - **Por quê:** com oito tarefas em movimento e dois ou três runners, o que sobra espera numa ordem que a pessoa não vê nem controla; e a navegação espalha a configuração em dois lugares e abre o detalhe de formas diferentes conforme a porta de entrada.
-> - **Status:** `proposed` · valor alto · esforço G · time
-> - **Próximo passo:** `/analyze fila-de-runners-hoje-eu`.
+> - **Status:** `in-progress` · valor alto · esforço G · time
+> - **Próximo passo:** `/develop fila-de-runners-hoje-eu`.
 
 ## Problema
 
