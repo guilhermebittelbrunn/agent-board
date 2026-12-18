@@ -118,7 +118,7 @@ export function RunnerQueueClient() {
                 }
                 loading={isLoading}
             >
-                <div className="flex w-full flex-col gap-8">
+                <div className="flex w-full flex-col gap-6">
                     {waiting.length === 0 ? (
                         <EmptyState
                             description={queueCopy.empty.description}
@@ -130,10 +130,11 @@ export function RunnerQueueClient() {
                             className="flex flex-col gap-2"
                         >
                             {waiting.map((item, index) => {
-                                const name = rowCopy(item).name;
+                                const copy = rowCopy(item);
+                                const { name } = copy;
                                 return (
                                     <RunnerQueueRow
-                                        copy={rowCopy(item)}
+                                        copy={copy}
                                         item={item}
                                         key={item.runId}
                                         ordering={{
