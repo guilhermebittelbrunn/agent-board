@@ -163,3 +163,12 @@ Nada abaixo foi visto no navegador nem contra o emulador.
 - Sem teste de `BoardRunnersSection`, `BoardSettingsLink` e do item de Configuração no `ProfileDropdown`
   (a suíte existente do menu do celular passa, mas não assere a engrenagem).
 - `useReorderRunnerQueue` (otimismo e rollback) não tem teste de hook próprio; o componente o mocka.
+
+## Retrabalho após o /test (2026-12-18)
+
+- Defeito 1 do relatório (linha da fila quebrada em 390 px): `RunnerQueueRow.tsx` passa a empilhar em duas
+  linhas abaixo de `sm`. A primeira tem alça, posição, nome, etapa e board; a segunda, status, "Abrir" e
+  botões de mover. De `sm` para cima fica numa linha só. Gates: `pnpm check`, `pnpm --filter app typecheck` e
+  os testes da fila passam. Medida em 390 px: a verificar no `/test`.
+- Defeito 2 (a fila mostra slug e chave da etapa, não título e nome da coluna): não tratado. Exige o título do
+  card e o nome da coluna no DTO da fila e leitura extra na API.
