@@ -68,5 +68,16 @@ export const useRepoSetupCrud = () => {
         onError,
     });
 
-    return { openMutation, retryMutation, mergeMutation };
+    const skipAdaptationMutation = useMutation({
+        mutationFn: (id: string) => apiClient.repoSetup.skipAdaptation(id),
+        onSuccess: store,
+        onError,
+    });
+
+    return {
+        openMutation,
+        retryMutation,
+        mergeMutation,
+        skipAdaptationMutation,
+    };
 };

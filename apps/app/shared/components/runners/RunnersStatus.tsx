@@ -70,6 +70,10 @@ function RunLink({
             path: boardPath(run.boardId),
             label: runnersCopy.runningAudit,
         },
+        setup: {
+            path: "/boards/new",
+            label: runnersCopy.runningSetup,
+        },
         card: {
             path: `${boardPath(run.boardId)}/cards/${encodeURIComponent(run.slug)}`,
             label: fill(runnersCopy.running, {
