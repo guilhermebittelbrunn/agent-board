@@ -63,6 +63,7 @@ export const commonBoardsPageTranslations = {
                 repository: "Repositório",
                 readConfig: "Ler o board.yml",
                 prepare: "Preparar repositório",
+                create: "Criar board",
                 progress: "Passo {current} de {total}",
             },
             kitHint:
@@ -99,6 +100,18 @@ export const commonBoardsPageTranslations = {
                     installUnavailable:
                         "Instale o GitHub App do board neste repositório pelo GitHub e verifique de novo.",
                 },
+            },
+            adminRequired: {
+                title: "Criar o board",
+                subtitle:
+                    "O repositório está pronto. Quem cria o board precisa ser admin no GitHub.",
+                alertTitle: "Um admin precisa criar o board",
+                alertDescription:
+                    "Você é maintain neste repositório: preparou o pipeline, mas só um admin cria o board. Envie este link para um admin do repositório.",
+                copy: "Copiar link",
+                copied: "Link copiado",
+                copyFailed: "Não foi possível copiar",
+                copyAria: "Copiar o link do wizard para um admin",
             },
             readConfig: {
                 title: "Ler o board.yml",
