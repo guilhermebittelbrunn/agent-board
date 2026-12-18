@@ -984,6 +984,21 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
 
 ## Entregues
 
+### `fila-de-runners-hoje-eu` — 2026-12-18
+
+- **Como:** pipeline em modo board na branch `feat/fila-de-runners-hoje-eu`; arquivada com `git mv` em
+  [`docs/features/fila-de-runners-hoje-eu/spec.md`](../../docs/features/fila-de-runners-hoje-eu/spec.md). PR ainda não aberta.
+- **Corte conferido no código e no `/test`:** fila em `/runners/queue` com `GET/PUT /runners/queue`, posição
+  gravada na execução e claim ordenado por ela; Runners e Tarefas agendadas na Configuração com redirect de
+  Minhas credenciais; engrenagem e item no menu do usuário só dentro do board; notificação no modo escolhido;
+  capa clicável; sem "Abrir em página inteira"; Mudanças acima de Atividade; troca de tema com View
+  Transition; ícone de notificação por origem e nível.
+- **`/test`:** 25 de 34 critérios ✅, 0 ❌, 9 🔒 (arraste com ponteiro real, leitor de tela, claim com runner
+  de verdade, capa com imagem, notificação de outro board, Ctrl+clique, item de menu dentro do board, estado
+  de erro da fila, navegador sem a API). Suítes: app 1999, api 2629, emulador 215.
+- **Deriva:** a linha da fila mostra o slug do card e a chave da etapa, não o título e o nome da coluna. A
+  implementação desviou da spec ("nome da tarefa"); fica como continuação, sem card ainda.
+
 ### `pr-preview-link` — 2026-12-14
 
 - **Como:** pipeline em modo board na branch `feat/pr-preview-link`; arquivada com `git mv` em

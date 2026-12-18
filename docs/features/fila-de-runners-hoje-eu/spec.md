@@ -1,7 +1,7 @@
 ---
 id: fila-de-runners-hoje-eu
 title: "Fila de runners e ajustes de navegação"
-status: in-progress
+status: done
 value: alto
 effort: G
 audience: time
@@ -18,8 +18,8 @@ updated: 2026-12-18
 > **Resumo**
 > - **O quê:** uma fila única das tarefas que esperam runner, de todos os boards da pessoa, com nome, etapa, board, status e link, que ela reordena arrastando; a ordem decide o que o próximo runner livre pega. Junto vêm sete ajustes de interface: Runners e Tarefas agendadas dentro da Configuração, Configuração como engrenagem na barra superior, notificação abrindo no modo de detalhe escolhido, capa do card clicável, fim do botão "Abrir em página inteira", "Mudanças" acima de "Atividade", animação na troca de tema e um ícone de notificação que diz origem e nível.
 > - **Por quê:** com oito tarefas em movimento e dois ou três runners, o que sobra espera numa ordem que a pessoa não vê nem controla; e a navegação espalha a configuração em dois lugares e abre o detalhe de formas diferentes conforme a porta de entrada.
-> - **Status:** `in-progress` · valor alto · esforço G · time
-> - **Próximo passo:** `/develop fila-de-runners-hoje-eu`.
+> - **Status:** `done` · valor alto · esforço G · time
+> - **Próximo passo:** entregue; o título do card e o nome da coluna na fila ficam para um card próprio.
 
 ## Problema
 
@@ -67,8 +67,8 @@ Os outros sete itens são atrito de navegação que o mesmo uso diário expõe. 
 ## Referências
 
 - Pedido do card, de 2026-12-17.
-- Decisões de executor e runner local: [`docs/board/DECISIONS.md`](../../docs/board/DECISIONS.md).
-- Specs entregues que esta estende: [`runner-parallel-slots`](../../docs/features/runner-parallel-slots/spec.md) (vagas por runner), [`boards-waiting-overview`](../../docs/features/boards-waiting-overview/spec.md) (o que espera a pessoa em cada board), [`web-push-notifications`](../../docs/features/web-push-notifications/spec.md) (notificações) e [`theme-toggle`](../../docs/features/theme-toggle/spec.md) (tema claro e escuro).
+- Decisões de executor e runner local: [`docs/board/DECISIONS.md`](../../board/DECISIONS.md).
+- Specs entregues que esta estende: [`runner-parallel-slots`](../../features/runner-parallel-slots/spec.md) (vagas por runner), [`boards-waiting-overview`](../../features/boards-waiting-overview/spec.md) (o que espera a pessoa em cada board), [`web-push-notifications`](../../features/web-push-notifications/spec.md) (notificações) e [`theme-toggle`](../../features/theme-toggle/spec.md) (tema claro e escuro).
 - View Transition API, MDN: https://developer.mozilla.org/en-US/docs/Web/API/View_Transition_API (coletado em 2026-12-17). A página descreve `document.startViewTransition()` para transições no mesmo documento. A tabela de compatibilidade não carregou na coleta, então o suporte por navegador fica **não confirmado** aqui; a proposta já prevê troca instantânea onde a API não existir.
 
 ## Proposta — corte de MVP
@@ -153,7 +153,7 @@ Os outros sete itens são atrito de navegação que o mesmo uso diário expõe. 
 
 ## Riscos e trade-offs
 
-- A spec junta oito itens porque o pedido chegou junto, no padrão de [`melhoras-gerais-em-ui-ux`](../../docs/features/melhoras-gerais-em-ui-ux/spec.md). A fila sozinha já é esforço G. O `/analyze` pode fatiar em entregas (fila; configuração e navegação; ajustes do detalhe e da notificação; tema), cada uma testável sozinha.
+- A spec junta oito itens porque o pedido chegou junto, no padrão de [`melhoras-gerais-em-ui-ux`](../../features/melhoras-gerais-em-ui-ux/spec.md). A fila sozinha já é esforço G. O `/analyze` pode fatiar em entregas (fila; configuração e navegação; ajustes do detalhe e da notificação; tema), cada uma testável sozinha.
 - O prazo da etapa começa a contar quando a execução passa a esperar runner (`run.repository.ts:1149-1150`). Empurrar uma tarefa para o fim da fila aumenta a chance de ela expirar antes de algum runner pegá-la. O `/analyze` precisa decidir se o prazo passa a contar a partir do claim ou se a fila avisa quando o tempo está acabando.
 - Duas abas reordenando ao mesmo tempo: a última gravação vence. A rota precisa recusar uma ordem baseada numa fila que já mudou (execução que saiu ou entrou), em vez de gravar posições para execuções que já não esperam.
 - O claim roda a cada poll de cada runner. Ler a posição precisa caber na mesma transação e na mesma consulta de hoje, sem leitura extra por execução.
