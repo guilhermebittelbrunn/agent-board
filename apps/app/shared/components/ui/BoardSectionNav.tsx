@@ -6,36 +6,34 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { COMMON_ROUTES } from "@/app/[locale]/(authenticated)/(common)/paths";
 
-export type BoardSection =
-    | "board"
-    | "cycles"
-    | "discoveries"
-    | "metrics"
-    | "settings"
-    | "credentials";
+export type BoardSection = "board" | "cycles" | "discoveries" | "metrics";
 
-const SECTIONS: BoardSection[] = [
-    "board",
-    "cycles",
-    "discoveries",
-    "metrics",
-    "settings",
-    "credentials",
-];
+const SECTIONS: BoardSection[] = ["board", "cycles", "discoveries", "metrics"];
 
 const SECTION_SEGMENTS: Record<string, BoardSection> = {
     cycles: "cycles",
     discoveries: "discoveries",
     metrics: "metrics",
-    settings: "settings",
-    credentials: "credentials",
 };
 
-/** The section of a `/…/boards/<id>/<segment>/…` path; the kanban itself has no segment. */
-export function boardSectionOf(pathname: string): BoardSection {
+const NON_SECTION_SEGMENTS = new Set([
+    "settings",
+    "credentials",
+    "members",
+    "activity",
+]);
+
+/**
+ * The section of a `/…/boards/<id>/<segment>/…` path; the kanban itself has no segment. A page
+ * that is not one of the four sections (the settings) has none active.
+ */
+export function boardSectionOf(pathname: string): BoardSection | null {
     const segments = pathname.split("/").filter(Boolean);
-    const afterBoards = segments.indexOf("boards") + 2;
-    return SECTION_SEGMENTS[segments[afterBoards] ?? ""] ?? "board";
+    const segment = segments[segments.indexOf("boards") + 2] ?? "";
+    if (NON_SECTION_SEGMENTS.has(segment)) {
+        return null;
+    }
+    return SECTION_SEGMENTS[segment] ?? "board";
 }
 
 type BoardSectionNavProps = {
@@ -58,8 +56,6 @@ export function BoardSectionNav({
         cycles: boardRoutes.cycles(boardId).url,
         discoveries: boardRoutes.discoveries(boardId).url,
         metrics: boardRoutes.metrics(boardId).url,
-        settings: boardRoutes.settings(boardId).url,
-        credentials: boardRoutes.credentials(boardId).url,
     };
     const vertical = orientation === "vertical";
 

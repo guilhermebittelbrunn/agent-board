@@ -1,6 +1,11 @@
 import type { Client } from "../../client/index";
 import type { Response } from "../../client/type";
-import type { RunnerDTO, RunnerRegistrationDTO } from "../../types";
+import type {
+    ReorderRunnerQueueRequest,
+    RunnerDTO,
+    RunnerQueueDTO,
+    RunnerRegistrationDTO,
+} from "../../types";
 
 export default class RunnerActions {
     // biome-ignore lint/style/noParameterProperties: SDK client pattern
@@ -12,6 +17,27 @@ export default class RunnerActions {
         const { data } = await this.client.request<Response<RunnerDTO[]>>({
             url: "/runners",
             method: "GET",
+        });
+
+        return data.data;
+    }
+
+    async queue(): Promise<RunnerQueueDTO> {
+        const { data } = await this.client.request<Response<RunnerQueueDTO>>({
+            url: "/runners/queue",
+            method: "GET",
+        });
+
+        return data.data;
+    }
+
+    async reorderQueue(
+        body: ReorderRunnerQueueRequest
+    ): Promise<RunnerQueueDTO> {
+        const { data } = await this.client.request<Response<RunnerQueueDTO>>({
+            url: "/runners/queue",
+            method: "PUT",
+            data: body,
         });
 
         return data.data;

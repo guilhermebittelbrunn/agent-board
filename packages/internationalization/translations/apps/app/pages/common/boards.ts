@@ -167,7 +167,6 @@ export const commonBoardsPageTranslations = {
             page: "Página inteira",
             modal: "Janela",
             panel: "Painel lateral",
-            openFullPage: "Abrir em página inteira",
             close: "Fechar detalhes",
             history: {
                 collapse: "Recolher histórico",
@@ -1841,6 +1840,8 @@ export const commonBoardsPageTranslations = {
                 cycle: "Ciclo e agenda",
                 discovery: "Descoberta",
                 members: "Membros",
+                runners: "Runners",
+                scheduled: "Tarefas agendadas",
                 activity: "Atividade",
             },
             help: {

@@ -106,7 +106,7 @@ describe("BoardCardItem cover", () => {
     it("shows the cover as a picture that cannot be dragged away from the card", () => {
         draw(withCover());
 
-        const cover = screen.getByRole("img");
+        const cover = screen.getByRole("img", { hidden: true });
         expect(cover.getAttribute("alt")).toBe("Capa de Título x");
         expect(cover.getAttribute("src")).toBe(
             "https://storage.example/cover.png"
@@ -123,10 +123,24 @@ describe("BoardCardItem cover", () => {
     it("drops a cover whose link stopped working and keeps the title", () => {
         draw(withCover());
 
-        fireEvent.error(screen.getByRole("img"));
+        fireEvent.error(screen.getByRole("img", { hidden: true }));
 
-        expect(screen.queryByRole("img")).toBeNull();
+        expect(screen.queryByRole("img", { hidden: true })).toBeNull();
         expect(screen.getByText("Título x")).toBeTruthy();
+    });
+
+    it("links the cover to the card like the title, outside the tab order", () => {
+        draw(withCover());
+
+        const coverLink = screen
+            .getByRole("img", { hidden: true })
+            .closest("a");
+        const titleLink = screen.getByRole("link", { name: "Título x" });
+        expect(coverLink?.getAttribute("href")).toBe(
+            titleLink.getAttribute("href")
+        );
+        expect(coverLink?.getAttribute("tabindex")).toBe("-1");
+        expect(coverLink?.getAttribute("draggable")).toBe("false");
     });
 });
 

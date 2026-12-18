@@ -391,3 +391,20 @@ describe("toStageSettings", () => {
         });
     });
 });
+
+describe("runMapper queueRank", () => {
+    const row = {
+        id: "r1",
+        queuedAt: "2026-12-18T10:00:00.000Z",
+        createdAt: "2026-12-18T10:00:00.000Z",
+        updatedAt: "2026-12-18T10:00:00.000Z",
+    };
+
+    it("reads a number and falls back to null", () => {
+        const rank = Date.parse(row.queuedAt);
+        expect(runMapper.toDTO({ ...row, queueRank: rank }).queueRank).toBe(
+            rank
+        );
+        expect(runMapper.toDTO(row).queueRank).toBeNull();
+    });
+});
