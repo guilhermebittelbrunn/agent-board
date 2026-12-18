@@ -287,6 +287,10 @@ export const commonBoardsPageTranslations = {
                     continue: "Continuar para criar o board",
                     backToPrepare: "Voltar ao formulário",
                     failureDetail: "Detalhe: {detail}",
+                    noRunner:
+                        "Nenhum runner seu pegou a adaptação. Ligue o runner nesta máquina ou siga sem adaptar: o pipeline fica como veio do preset.",
+                    skipAdaptation: "Seguir sem adaptar",
+                    skipping: "Seguindo…",
                 },
             },
         },
@@ -2175,6 +2179,7 @@ export const commonBoardsPageTranslations = {
                 busy: "Ocupado com {slug} · {stage}",
                 busyDiscovery: "Ocupado com a descoberta de tarefas",
                 busyAudit: "Ocupado com a auditoria do backlog",
+                busySetup: "Ocupado com a adaptação de um repositório",
                 slotsBusy: "{busy} de {slots} vagas ocupadas",
                 idle: "Sem etapa em andamento",
                 offlineSince: "Sem contato desde {date}",
