@@ -5,7 +5,7 @@ task: -
 spec: board-repo-setup
 branch: feat/board-repo-setup
 epic: -
-updated: 2026-12-18 13:05
+updated: 2026-12-18 13:25
 ---
 
 # Pipeline: Preparar o repositório pelo board na criação do board
@@ -15,7 +15,7 @@ updated: 2026-12-18 13:05
 | analyze | done    | 2026-12-17 20:01 | analyze/plan.md | Wizard de três passos: link + instalação do App (JWT), preset do ai-tooling com formulário e preview, PR de preparo na `chore/agent-board-setup` pela Git Database API com as 25 skills, checagem de referências em TS, adaptação por run `setup` no runner; card único em quatro fatias sequenciais; maintain prepara, admin cria |
 | develop | done    | 2026-12-18 09:00 | develop/handoff.md | Retrabalho: timer do "Seguir sem adaptar" e aviso "admin precisa criar" para maintain com passo 3; faltam só a varredura por relógio e polimentos visuais |
 | review  | done    | 2026-12-18 13:05 | review/review.md | Terceira revisão, aprovada: o timer reagenda até o relógio de parede alcançar o prazo; a revisão impediu o reagendamento sem fim com prazo inválido; segue em aberto o passo 3 para admin |
-| test    | blocked | 2026-12-18 12:50 | test/report.md | Bloqueado: aviso de maintain resolvido; "Seguir sem adaptar" ainda não aparece sozinho (timer dispara 2 ms antes do prazo pelo relógio de parede; teste vermelho em repoSetupProgress.test.tsx) |
+| test    | done    | 2026-12-18 13:25 | test/report.md | Terceira rodada aprovada: o aviso e "Seguir sem adaptar" aparecem sozinhos 20 ms depois do prazo (medido no navegador); 2 testes de timer novos; app 2018, api 2695 passando |
 | observe | pending | -                | -               | - (opcional)     |
 
 ## Notas

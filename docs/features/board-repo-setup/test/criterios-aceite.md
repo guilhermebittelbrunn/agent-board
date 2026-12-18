@@ -3,8 +3,8 @@
 Legenda do status ao fim de cada parágrafo: ✅ passou, ❌ falhou, 🔒 não verificado (e por quê). O meio usado
 (unit, rota, e2e) vem entre parênteses. Caixa marcada = ✅.
 
-Segunda rodada de `/test`, depois do retrabalho do timer e do aviso de maintain. Os critérios que a rodada
-anterior já tinha medido e que o retrabalho não tocou guardam o resultado antigo, marcado "(rodada anterior)".
+Terceira rodada de `/test`, depois da correção do timer de "Seguir sem adaptar". Os critérios que as rodadas
+anteriores mediram e que a correção não tocou guardam o resultado antigo, marcado "(rodada anterior)".
 
 - [x] **Link inválido, repositório sem acesso, App ausente e papel baixo mostram respostas distintas**
   `GET /boards/setup/verify` responde `VALIDATION_FAILED` (400) para um texto que não é `owner/nome`,
@@ -106,17 +106,21 @@ anterior já tinha medido e que o retrabalho não tocou guardam o resultado anti
   Nenhum runner de pé no e2e (o cabeçalho mostrou "Nenhum runner online"). Claim, job e ferramentas têm teste de
   unidade. 🔒 (percurso com runner real)
 
-- [ ] **Sem runner, o aviso e "Seguir sem adaptar" aparecem sozinhos depois de 2 min, e o clique leva a "pronta para o merge"**
-  Com a adaptação ligada, a tela ficou em "Adaptando o pipeline ao repositório" sem o aviso nem o botão, em duas
-  pilhas diferentes: na primeira, 56 s depois do prazo (`queuedAt` 15:28:50Z, prazo 15:30:50Z, conferido às 15:31:46Z);
-  na segunda, 19 s depois de o timer disparar. Depois de F5 os dois apareceram na hora, e o
-  clique levou a "Fazer merge" em menos de 8 s. ❌ no aparecimento sem recarregar. Causa medida: o `setTimeout` de
-  `useWaitsForRunner` disparou às 1797608240419 (ms), 2 ms antes do prazo calculado pelo relógio de parede
-  (1797608240421), então `now >= deadline` deu falso, o estado mudou e nada mostrou. Teste que reproduz:
-  `repoSetupProgress.test.tsx` ("still shows the notice when the timer fires a couple of milliseconds before the
-  deadline"), hoje vermelho.
+- [x] **Sem runner, o aviso e "Seguir sem adaptar" aparecem sozinhos depois de 2 min, e o clique leva a "pronta para o merge"**
+  Com a adaptação ligada e nenhum runner de pé, a tela ficou em "Adaptando o pipeline ao repositório" sem recarregar.
+  O run tinha `queuedAt` 16:13:31.078Z (lido no emulador do Firestore), então o prazo era 16:15:31.078Z. Um
+  `MutationObserver` na página registrou o texto "Seguir sem adaptar" às 16:15:31.098Z, 20 ms depois do prazo, na
+  mesma aba, sem F5 (a variável `window.__t0` criada antes continuou viva). A tela mostrou "Nenhum runner seu pegou a
+  adaptação. Ligue o runner nesta máquina ou siga sem adaptar: o pipeline fica como veio do preset." com "Ver PR no
+  GitHub" e "Seguir sem adaptar". O clique levou a "A PR está pronta para o merge" e "Fazer merge" em menos de 12 s.
+  ✅ (e2e; `repoSetupProgress.test.tsx`, teste de deriva)
 
-- [x] **O timer do aviso não dispara se um runner pega o run antes do prazo**
+- [x] **O timer do aviso não dispara se um runner pega o run antes do prazo, e é limpo**
+  Com `claimed` virando `true` antes dos 2 min, o botão não aparece nem depois de 3 min, e `vi.getTimerCount()` cai de
+  1 para 0 depois da nova renderização. ✅ (unit, `repoSetupProgress.test.tsx`)
+
+- [x] **Data de fila inválida não reagenda o timer sem fim**
+  Com `queuedAt: "not-a-date"`, depois de 1 min de relógio falso não sobra timer pendente e o aviso não aparece.
   ✅ (unit, `repoSetupProgress.test.tsx`)
 
 - [ ] **Sem `BOARD_PRESET_REF`, o wizard funciona como hoje e a API responde com `error.code`**
@@ -126,7 +130,7 @@ anterior já tinha medido e que o retrabalho não tocou guardam o resultado anti
 - [x] **Layout, temas e acessibilidade do passo 2, do andamento e do aviso de maintain**
   Em 1440 px, formulário e prévia lado a lado, com barra fixa; em 390 px tudo empilha e `scrollWidth` = 390. Claro e
   escuro legíveis nas duas larguras. O link de repassar fica numa linha rolável e focusable (em 390 px aparece
-  cortado, com o botão de copiar ao lado). Contraste não medido por ferramenta. ✅ (e2e)
+  cortado, com o botão de copiar ao lado). Nesta rodada, a tela de andamento com o aviso sem runner foi vista em escuro e claro a 1280 px e em claro a 390 px (`scrollWidth` igual à largura da janela, botões lado a lado). Contraste não medido por ferramenta. ✅ (e2e)
 
 ## Roteiro de teste manual
 
@@ -141,8 +145,8 @@ popup do emulador, "Add new account", e-mail qualquer e "Screen name" `qa-admin`
 2. Abrir `?repository=agent-board-demo/no-kanban`. Esperado: "Preparar o repositório", oito itens "Não encontrado",
    selo "Válido", rodapé "6 novos · 0 com seção adicionada · 0 mantidos".
 3. Com "Adaptar à stack lendo o código" ligado, "Abrir PR de preparo". Esperado: "Adaptando o pipeline ao
-   repositório". **Não recarregue.** Passados 2 min, o aviso "Nenhum runner seu pegou a adaptação…" e "Seguir sem
-   adaptar" devem aparecer sozinhos (hoje só aparecem depois de F5).
+   repositório". **Não recarregue.** Passados 2 min do `queuedAt`, o aviso "Nenhum runner seu pegou a adaptação…" e
+   "Seguir sem adaptar" aparecem sozinhos (medido: 20 ms depois do prazo).
 4. Clicar "Seguir sem adaptar": em até 15 s, "A PR está pronta para o merge". "Ver PR no GitHub" abre em nova aba.
 5. "Fazer merge": o botão vira "Continuar para criar o board". No fake a tela não muda depois do clique.
 6. Sair e entrar como `qa-maintainer`. Abrir `?repository=agent-board-demo/sample-app`. Esperado: título "Criar o
