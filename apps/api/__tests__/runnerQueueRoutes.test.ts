@@ -1,4 +1,5 @@
 /** biome-ignore-all lint/style/noMagicNumbers: ids, ranks and counts de fixture, sem significado fora do caso. */
+import { RUNNER_QUEUE_MAX } from "@repo/kanban-contract";
 import type { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NOW, runFixture, runnerFixture } from "./runnerFixtures";
@@ -136,8 +137,11 @@ describe("PUT /runners/queue", () => {
         expect(reorderQueueMock).not.toHaveBeenCalled();
     });
 
-    it("answers 400 VALIDATION_FAILED above the 200 ids the schema accepts", async () => {
-        const runIds = Array.from({ length: 201 }, (_, index) => `r${index}`);
+    it("answers 400 VALIDATION_FAILED above the ids the schema accepts", async () => {
+        const runIds = Array.from(
+            { length: RUNNER_QUEUE_MAX + 1 },
+            (_, index) => `r${index}`
+        );
         const response = await PUT(request("PUT", { runIds }));
         expect(response.status).toBe(400);
         expect(await response.json()).toMatchObject({
