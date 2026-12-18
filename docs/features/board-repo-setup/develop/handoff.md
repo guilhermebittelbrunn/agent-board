@@ -336,3 +336,30 @@ Nada abaixo foi medido ponta a ponta.
 Passo 3 do wizard (resumo e botão) e a tela "Admin precisa criar". Varredura por relógio para fechar run de setup sem
 alguém abrir o wizard.
 
+
+## Retrabalho após o `/test` (2026-12-18)
+
+O `/test` bloqueou por dois defeitos. Os dois foram corrigidos:
+
+- **"Seguir sem adaptar" e o aviso de runner ausente não apareciam sozinhos.** `RepoSetupProgress.tsx` comparava
+  `Date.now()` com `queuedAt` durante o render, sem nada que o renderizasse de novo. Agora `useWaitsForRunner`
+  agenda um `setTimeout` até `queuedAt + 120 s` e atualiza o estado nesse momento. Instrumento: teste novo em
+  `repoSetupProgress.test.tsx` com timers falsos (monta com 1 min de fila, avança 3 min, o botão aparece);
+  `repoSetupProgress.test.tsx` passa com 4 testes.
+- **Maintain terminava em `BOARD_IMPORT_FORBIDDEN`.** O `NewBoardClient` agora consulta `useVerifyRepository` do
+  repositório escolhido. Com detecção `ready` e `access.canCreateBoard === false`, ele pula o `GET /boards/preview`,
+  mostra `AdminRequiredNotice` (alerta e link do wizard com botão de copiar, reaproveitando `RunnerCommandLine`) e
+  marca o passo 3 ("Criar board") no indicador, que passou a ter três passos. Título e subtítulo vêm de
+  `wizard.adminRequired`.
+
+Gates: `pnpm check` limpo, `pnpm --filter app typecheck` limpo, `pnpm --filter app test` 226 arquivos / 2008 testes,
+`@repo/internationalization` 33 testes.
+
+### A verificar no `/test`
+
+- Conta maintain num repositório com `board.yml`: a tela mostra o alerta, o link e o botão de copiar, sem o erro de
+  código, em claro, escuro e 390 px. Nenhum teste de componente cobre `NewBoardClient` nem `AdminRequiredNotice`.
+- Maintain em repositório sem `board.yml`: o fluxo de preparo segue como antes; depois do merge, a detecção `ready`
+  leva ao aviso.
+- Não entraram: varredura por relógio para run `setup` sem leitor, e os ajustes visuais médios/baixos do relatório
+  (título do andamento fixo em "Preparando o repositório", alinhamento dos switches, nome da branch repetido).

@@ -5,7 +5,7 @@ task: -
 spec: board-repo-setup
 branch: feat/board-repo-setup
 epic: -
-updated: 2026-12-17 23:18
+updated: 2026-12-18 09:00
 ---
 
 # Pipeline: Preparar o repositório pelo board na criação do board
@@ -13,7 +13,7 @@ updated: 2026-12-17 23:18
 | etapa   | status  | quando           | artefato        | resumo (1 linha) |
 |---------|---------|------------------|-----------------|------------------|
 | analyze | done    | 2026-12-17 20:01 | analyze/plan.md | Wizard de três passos: link + instalação do App (JWT), preset do ai-tooling com formulário e preview, PR de preparo na `chore/agent-board-setup` pela Git Database API com as 25 skills, checagem de referências em TS, adaptação por run `setup` no runner; card único em quatro fatias sequenciais; maintain prepara, admin cria |
-| develop | partial | 2026-12-17 22:40 | develop/handoff.md | Fatias 1 a 4 entregues (run `setup` no runner, `setup-tools`, "Seguir sem adaptar"); faltam o passo 3 do wizard e a tela de admin, sem testes das rotas do setup |
+| develop | done    | 2026-12-18 09:00 | develop/handoff.md | Retrabalho: timer do "Seguir sem adaptar" e aviso "admin precisa criar" para maintain com passo 3; faltam só a varredura por relógio e polimentos visuais |
 | review  | done    | 2026-12-17 22:51 | review/review.md | Aprovado com ressalvas: o wizard volta ao andamento do preparo depois de recarregar; falta o aviso "admin precisa criar" para quem é maintain |
 | test    | blocked | 2026-12-17 23:18 | test/report.md | Bloqueado: "Seguir sem adaptar" não aparece sozinho depois de 2 min (sem timer no render) e maintain termina em `BOARD_IMPORT_FORBIDDEN` sem aviso nem passo 3; criação do board depois do merge não verificável no fake |
 | observe | pending | -                | -               | - (opcional)     |
