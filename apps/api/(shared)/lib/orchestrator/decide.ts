@@ -1097,11 +1097,13 @@ export function pickPromotions(
     return promoted.sort(byQueueOrder);
 }
 
+/** A local run nobody claimed has no deadline to miss: its stage time counts from the claim. */
 export function findExpired(runs: RunRecord[], now: Date): RunRecord[] {
     return runs.filter(
         (run) =>
             run.active &&
             run.status === "running" &&
+            !(run.executor === "local" && run.runnerId === null) &&
             run.deadlineAt !== null &&
             Date.parse(run.deadlineAt) <= now.getTime()
     );
