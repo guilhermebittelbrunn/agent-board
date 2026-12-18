@@ -30,3 +30,16 @@ export function blockedCreateHint(
             return null;
     }
 }
+
+type WizardCopy = BoardsDictionary["wizard"];
+
+export function wizardStepCopy(
+    wizardCopy: WizardCopy,
+    hasRepository: boolean,
+    needsSetup: boolean
+) {
+    if (!hasRepository) {
+        return wizardCopy.repository;
+    }
+    return needsSetup ? wizardCopy.prepare : wizardCopy.readConfig;
+}

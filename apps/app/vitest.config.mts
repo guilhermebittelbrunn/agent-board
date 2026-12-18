@@ -15,6 +15,10 @@ export default defineConfig({
     },
     resolve: {
         alias: {
+            "@repo/kanban-contract/board-config-yaml": path.resolve(
+                __dirname,
+                "../../packages/kanban-contract/src/boardConfigYaml.ts"
+            ),
             "@": path.resolve(__dirname, "./"),
             "@repo": path.resolve(__dirname, "../../packages"),
         },

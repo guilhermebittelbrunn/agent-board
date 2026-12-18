@@ -23,7 +23,9 @@ import {
 import {
     blockedCreateHint,
     repositoryAccessLine,
+    wizardStepCopy,
 } from "../../(components)/newBoardWizardCopy";
+import { RepoSetupStep } from "../../(components)/RepoSetupStep";
 import { RepositoryLinkForm } from "../../(components)/RepositoryLinkForm";
 import { RepositoryPicker } from "../../(components)/RepositoryPicker";
 import {
@@ -34,6 +36,7 @@ import { RepositorySummary } from "../../(components)/RepositorySummary";
 import { useBoardCrud } from "../../(hooks)/useBoardCrud";
 import { useListImportableRepositories } from "../../(hooks)/useListImportableRepositories";
 import { usePreviewBoardImport } from "../../(hooks)/usePreviewBoardImport";
+import { useRepoSetupDetection } from "../../(hooks)/useRepoSetupDetection";
 import { useVerifyRepository } from "../../(hooks)/useVerifyRepository";
 import { parseRepositoryLink } from "../../(validations)/repositoryLinkSchema";
 
@@ -46,12 +49,20 @@ const linkTabUrl = (createUrl: string, fullName: string | null) =>
 
 type WizardStepsProps = {
     current: 1 | 2;
+    preparing: boolean;
     boardsDictionary: BoardsDictionary;
 };
 
-function WizardSteps({ current, boardsDictionary }: WizardStepsProps) {
+function WizardSteps({
+    current,
+    preparing,
+    boardsDictionary,
+}: WizardStepsProps) {
     const stepsCopy = boardsDictionary.wizard.steps;
-    const steps = [stepsCopy.repository, stepsCopy.readConfig];
+    const steps = [
+        stepsCopy.repository,
+        preparing ? stepsCopy.prepare : stepsCopy.readConfig,
+    ];
 
     return (
         <nav aria-label={stepsCopy.label} className="flex flex-col gap-3">
@@ -124,7 +135,15 @@ export function NewBoardClient() {
     const verification = useVerifyRepository(
         selectedRepository ? null : linkedRepository
     );
-    const preview = usePreviewBoardImport(selectedRepository);
+    const detection = useRepoSetupDetection(selectedRepository);
+    const needsSetup = detection.data?.status === "needs_setup";
+    const detectionSettled = !detection.isLoading;
+    // An unreadable preset (not configured, unreachable) falls back to reading the board.yml.
+    const preview = usePreviewBoardImport(
+        selectedRepository && detectionSettled && !needsSetup
+            ? selectedRepository
+            : null
+    );
     const { createBoardMutation } = useBoardCrud({
         onCreated: (board) => router.push(routes.boards.detail(board.id).url),
     });
@@ -151,9 +170,11 @@ export function NewBoardClient() {
         previewData && previewData.board !== null ? previewData.board : null;
     const canCreate = previewData?.status === "valid" && existingBoard === null;
     const currentStep = selectedRepository ? 2 : 1;
-    const stepCopy = selectedRepository
-        ? wizardCopy.readConfig
-        : wizardCopy.repository;
+    const stepCopy = wizardStepCopy(
+        wizardCopy,
+        Boolean(selectedRepository),
+        needsSetup
+    );
 
     const readConfigBody = () => {
         if (preview.isLoading) {
@@ -216,6 +237,22 @@ export function NewBoardClient() {
         );
     };
 
+    const preparedBody = () =>
+        needsSetup && detection.data ? (
+            <RepoSetupStep
+                boardsDictionary={boardsDictionary}
+                detection={detection.data}
+                onBack={() => chooseRepository(null)}
+            />
+        ) : (
+            <>
+                {detection.error ? (
+                    <LoadErrorState message={wizardCopy.prepare.unavailable} />
+                ) : null}
+                {readConfigBody()}
+            </>
+        );
+
     return (
         <>
             <Header
@@ -234,12 +271,16 @@ export function NewBoardClient() {
                         title={stepCopy.title}
                     />
                 }
-                loading={Boolean(selectedRepository) && preview.isLoading}
+                loading={
+                    Boolean(selectedRepository) &&
+                    (detection.isLoading || preview.isLoading)
+                }
             >
                 <div className="grid w-full grid-cols-1 gap-6 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-8">
                     <WizardSteps
                         boardsDictionary={boardsDictionary}
                         current={currentStep}
+                        preparing={needsSetup}
                     />
                     <div className="flex min-w-0 flex-col gap-6">
                         {selectedRepository ? (
@@ -256,7 +297,7 @@ export function NewBoardClient() {
                                     }
                                     onChange={() => chooseRepository(null)}
                                 />
-                                {readConfigBody()}
+                                {preparedBody()}
                             </>
                         ) : (
                             <RepositoryStepTabs
