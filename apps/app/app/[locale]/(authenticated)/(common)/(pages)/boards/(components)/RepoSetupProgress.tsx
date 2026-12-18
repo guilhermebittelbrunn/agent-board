@@ -1,6 +1,9 @@
 "use client";
 
-import { Button } from "@repo/design-system/components/ui/button";
+import {
+    Button,
+    buttonVariants,
+} from "@repo/design-system/components/ui/button";
 import { getDictionary } from "@repo/internationalization/client";
 import type { RepoSetupDTO } from "@repo/sdk/src/types";
 import { useRepoSetupCrud } from "../(hooks)/useRepoSetupCrud";
@@ -57,19 +60,14 @@ function RepoSetupActions({
     return (
         <div className="flex flex-wrap gap-2">
             {setup.pullRequest && (
-                <Button
-                    onClick={() =>
-                        window.open(
-                            setup.pullRequest?.url,
-                            "_blank",
-                            "noopener,noreferrer"
-                        )
-                    }
-                    type="button"
-                    variant="outline"
+                <a
+                    className={buttonVariants({ variant: "outline" })}
+                    href={setup.pullRequest.url}
+                    rel="noopener noreferrer"
+                    target="_blank"
                 >
                     {copy.viewPr}
-                </Button>
+                </a>
             )}
             {canSkipAdaptation && (
                 <Button
