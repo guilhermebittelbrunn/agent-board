@@ -19,7 +19,7 @@ updated: 2026-12-17
 > - **O quê:** uma fila única das tarefas que esperam runner, de todos os boards da pessoa, com nome, etapa, board, status e link, que ela reordena arrastando; a ordem decide o que o próximo runner livre pega. Junto vêm sete ajustes de interface: Runners e Tarefas agendadas dentro da Configuração, Configuração como engrenagem na barra superior, notificação abrindo no modo de detalhe escolhido, capa do card clicável, fim do botão "Abrir em página inteira", "Mudanças" acima de "Atividade", animação na troca de tema e um ícone de notificação que diz origem e nível.
 > - **Por quê:** com oito tarefas em movimento e dois ou três runners, o que sobra espera numa ordem que a pessoa não vê nem controla; e a navegação espalha a configuração em dois lugares e abre o detalhe de formas diferentes conforme a porta de entrada.
 > - **Status:** `proposed` · valor alto · esforço G · time
-> - **Próximo passo:** aguardando as respostas de P1 a P4; depois, `/analyze fila-de-runners-hoje-eu`.
+> - **Próximo passo:** `/analyze fila-de-runners-hoje-eu`.
 
 ## Problema
 
@@ -75,9 +75,9 @@ Os outros sete itens são atrito de navegação que o mesmo uso diário expõe. 
 
 **1. Fila de runners**
 
-- [ ] A pessoa abre a fila por uma página própria, "Fila", fora dos boards, a partir do contador de runners da barra superior e do menu do celular. *(depende de P1)*
+- [ ] A pessoa abre a fila por uma página própria, "Fila", fora dos boards, a partir do contador de runners da barra superior e do menu do celular. O link para a fila aparece no contador em qualquer tela, dentro ou fora de um board.
 - [ ] A fila lista as execuções locais que a pessoa disparou e que esperam runner, de todos os boards dela, incluindo descobertas e auditorias. Cada linha mostra a posição, o nome da tarefa, a etapa, o board, o status ("Esperando runner", "Nova tentativa em…", "Limite do Claude · volta às…") e um link para o card, a descoberta ou a auditoria.
-- [ ] Num grupo separado e só leitura, aparecem as tarefas retidas pelo limite de WIP da coluna ("Na fila"), sem arrastar. *(depende de P2)*
+- [ ] Num grupo separado e só leitura, aparecem as tarefas retidas pelo limite de WIP da coluna ("Na fila"), sem arrastar. Elas não têm posição na fila: entram no fim quando a coluna as libera e passam a esperar runner.
 - [ ] A pessoa arrasta uma linha para outra posição. Ao soltar, a ordem fica gravada na API, e o próximo runner livre pega a primeira tarefa da fila que ele pode rodar.
 - [ ] O arraste tem alternativa por teclado (mover para cima e para baixo) e anuncia a nova posição para leitor de tela.
 - [ ] Uma tarefa nova entra no fim da fila.
@@ -90,14 +90,14 @@ Os outros sete itens são atrito de navegação que o mesmo uso diário expõe. 
 
 - [ ] A Configuração do board ganha as seções Runners e Tarefas agendadas no menu lateral, com o conteúdo que hoje está em Minhas credenciais.
 - [ ] "Minhas credenciais" e "Configuração" saem da barra de seções do board, no desktop e no celular.
-- [ ] Uma engrenagem ao lado do sino de notificações e um item "Configuração" no menu do usuário levam à Configuração do último board aberto; fora de qualquer board já visitado, os dois somem. *(depende de P3)*
-- [ ] O popover do contador de runners ganha um link para a seção Runners da Configuração (`?section=runners`), no lugar do link para Minhas credenciais.
+- [ ] Dentro de um board, uma engrenagem ao lado do sino de notificações e um item "Configuração" no menu do usuário levam à Configuração daquele board. Fora de um board (Meus boards, Perfil, Fila), os dois não aparecem.
+- [ ] Dentro de um board, o popover do contador de runners ganha um link para a seção Runners da Configuração daquele board (`?section=runners`), no lugar do link para Minhas credenciais. Fora de um board, esse link não aparece; o link para a Fila continua.
 - [ ] Os endereços antigos de Minhas credenciais levam à seção equivalente da Configuração, para links e favoritos continuarem funcionando.
 
 **3. Notificação abre no modo escolhido**
 
 - [ ] Uma notificação de tarefa, descoberta ou ciclo do board aberto abre o detalhe sobre a tela atual, no modo que a pessoa escolheu (janela ou painel). Com o modo Página, abre a página inteira como hoje.
-- [ ] Uma notificação de outro board, ou clicada fora de qualquer board, abre o board dela com o detalhe já aberto no modo escolhido. *(depende de P4)*
+- [ ] Uma notificação de outro board, ou clicada fora de qualquer board, abre a página inteira, como hoje, qualquer que seja o modo escolhido.
 - [ ] Clique com modificador (Ctrl, Cmd, botão do meio) continua abrindo em nova aba, e no celular continua abrindo a página.
 
 **4. Capa do card clicável**
@@ -128,7 +128,10 @@ Os outros sete itens são atrito de navegação que o mesmo uso diário expõe. 
 ### Fora do corte
 
 - Execuções na nuvem na fila: não esperam runner; seguem a ordem de liberação do board.
+- Fila como painel lateral do contador de runners ou como seção da Configuração (opções b e c de P1).
 - Arrastar para mudar a ordem de liberação dentro do limite de WIP de uma coluna (opção c de P2): mexe no orquestrador de cada board e não só no claim.
+- Engrenagem e item "Configuração" fora de um board, apontando para o último board aberto (opção a de P3).
+- Abrir em sobreposição a notificação de outro board, trocando o board da tela (opção a de P4).
 - Fila em tempo real (listener no Firestore): o polling atual basta para um uso pessoal.
 - Fila compartilhada entre pessoas: o runner só roda o que a própria pessoa disparou.
 - Contar as tarefas que esperam runner em Meus boards.
@@ -156,7 +159,8 @@ Os outros sete itens são atrito de navegação que o mesmo uso diário expõe. 
 - O claim roda a cada poll de cada runner. Ler a posição precisa caber na mesma transação e na mesma consulta de hoje, sem leitura extra por execução.
 - Uma descoberta ou auditoria só aparece para um runner que declara esse tipo. A primeira da fila pode não ser a próxima pega por um runner que não sabe rodá-la; a fila precisa mostrar isso para a ordem não parecer quebrada.
 - Tirar Minhas credenciais da barra muda um caminho conhecido. O redirecionamento dos endereços antigos e o link do contador de runners cobrem quem chega por eles.
-- Abrir o detalhe de outro board a partir de uma notificação troca o board inteiro da tela. Isso é o esperado em P4 (a), mas custa uma navegação completa.
+- Fora de um board não há atalho para a Configuração nem para a seção Runners: a pessoa entra num board primeiro. Quem está na Fila ou em Meus boards e quer mexer num runner faz um clique a mais.
+- A mesma notificação abre de dois jeitos conforme a tela: em sobreposição no board dela, em página inteira em qualquer outro lugar. O app decide comparando o board da notificação com o board aberto.
 - A transição de tema captura a tela inteira. Em telas pesadas (kanban com muitos cards) a captura pode atrasar a troca; o `/test` mede.
 
 ## Sinais de pronto
@@ -166,8 +170,10 @@ Os outros sete itens são atrito de navegação que o mesmo uso diário expõe. 
 - Uma retentativa agendada para daqui a dez minutos aparece com "Nova tentativa em 10 min", fica na posição em que estava e não é pega antes da hora.
 - Reordenar com uma execução de outra pessoa na lista, ou sem sessão, volta erro traduzido e a ordem não muda.
 - Na barra de seções do board não há "Configuração" nem "Minhas credenciais". A engrenagem ao lado do sino abre a Configuração do board atual, que tem as seções Runners e Tarefas agendadas. Um link antigo para Minhas credenciais cai na seção certa da Configuração.
-- O link do popover de runners abre a Configuração na seção Runners.
+- Em Meus boards não há engrenagem nem item "Configuração" no menu do usuário, e o popover de runners mostra o link para a Fila, sem o link para a seção Runners.
+- Dentro de um board, o link do popover de runners abre a Configuração daquele board na seção Runners.
 - Com o modo Janela escolhido, clicar numa notificação de um card do board aberto abre a janela sobre o kanban, sem trocar de página.
+- Com o modo Janela escolhido, clicar numa notificação de um card de outro board abre a página inteira do card.
 - Clicar na capa de um card abre o card como o título abre.
 - A janela e o painel de detalhe não têm "Abrir em página inteira".
 - Na janela, "Mudanças" está logo acima de "Atividade", e recolher esconde as duas.
@@ -186,9 +192,15 @@ Os outros sete itens são atrito de navegação que o mesmo uso diário expõe. 
 - **"Minhas credenciais" sai da barra do board**; Runners e Tarefas agendadas viram seções da Configuração, e a Configuração sai da barra de seções para virar engrenagem na barra superior e item no menu do usuário.
 - **Leitura do pedido sobre a capa:** o card diz "hoje ele apenas abre se eu clicar na imagem". O código mostra o contrário (só o título abre), então a spec trata a frase como troca de palavras.
 
+## Decisões de produto
+
+Respondidas no card em 2026-12-17.
+
+- **P1 — Onde fica a fila:** página própria "Fila", fora dos boards, aberta pelo contador de runners e pelo menu do celular. Descartadas: (b) painel lateral do contador de runners e (c) seção dentro de Configuração > Runners.
+- **P2 — O que entra na fila:** as tarefas que esperam runner, arrastáveis, e num grupo separado e só leitura as retidas pelo limite de WIP da coluna. Descartadas: (b) só as que esperam runner e (c) todas, com o arraste mudando também a ordem de liberação dentro do board.
+- **P3 — Engrenagem e item "Configuração" fora de um board:** só aparecem dentro de um board, e o mesmo vale para o link do contador de runners para a seção Runners. Descartadas: (a) levar à Configuração do último board aberto e (c) uma Configuração da conta para os Runners.
+- **P4 — Notificação de outro board ou fora de board:** abre a página inteira, como hoje; só a notificação do board aberto abre em sobreposição. Descartada: (a) abrir o board da notificação com o detalhe já aberto no modo escolhido.
+
 ## Perguntas em aberto
 
-- **P1 — Onde fica a fila.** (a) página própria "Fila", fora dos boards, aberta pelo contador de runners e pelo menu do celular; (b) painel lateral aberto pelo contador de runners; (c) seção dentro de Configuração > Runners. — **recomendação:** (a). Afeta o primeiro item da seção 1 da proposta, a linha `apps/app` do impacto e o primeiro sinal de pronto.
-- **P2 — O que entra na fila.** (a) as tarefas que esperam runner, arrastáveis, e num grupo separado e só leitura as retidas pelo limite de WIP da coluna; (b) só as que esperam runner; (c) todas, e arrastar também muda a ordem de liberação dentro do board. — **recomendação:** (a). Afeta o terceiro item da seção 1, o "Fora do corte" e as linhas `apps/api` e `packages/kanban-contract` do impacto (a opção c mexe no orquestrador).
-- **P3 — Engrenagem e item "Configuração" fora de um board** (a Configuração é por board). (a) levam à Configuração do último board aberto; fora de qualquer board já visitado, somem; (b) só aparecem dentro de um board; (c) Runners vão para uma Configuração da conta, fora do board, e Tarefas agendadas ficam na do board. — **recomendação:** (a). Afeta o terceiro item da seção 2 e o sinal de pronto da engrenagem.
-- **P4 — Notificação de outro board ou fora de board.** (a) do board aberto, abre o detalhe sobre a tela atual no modo escolhido; de outro board ou fora, abre o board da notificação com o detalhe já aberto no modo escolhido; (b) do board aberto, abre em sobreposição; nos outros casos, página inteira como hoje. — **recomendação:** (a). Afeta o segundo item da seção 3 e o risco da navegação completa.
+Nenhuma.
