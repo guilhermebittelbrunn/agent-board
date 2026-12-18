@@ -8,7 +8,7 @@ audience: time
 phase: 2
 area: [apps/app, packages/design-system, packages/internationalization]
 depends_on: []
-contends_on: [apps/app/shared/components/ui/MobileNavMenu.tsx, apps/app/shared/components/ui/SectionMenuLayout.tsx, "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/BoardColumns.tsx"]
+contends_on: [apps/app/shared/components/ui/MobileNavMenu.tsx, apps/app/shared/components/ui/BoardSectionNav.tsx, "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/BoardColumns.tsx", "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/BoardMembersTable.tsx"]
 feature: null
 updated: 2026-12-18
 ---
@@ -16,19 +16,19 @@ updated: 2026-12-18
 # Melhorar a experiência no celular
 
 > **Resumo**
-> - **O quê:** uma passada só de celular (abaixo do breakpoint `md`, 768 px) que troca a navegação lateral por ícones empilhados, reorganiza os menus de configuração e corrige as telas que hoje só se leem rolando de lado.
+> - **O quê:** uma passada só de celular (abaixo do breakpoint `md`, 768 px): o menu vira uma folha estreita com ícones empilhados, as tabelas de etapas e membros passam a empilhar, a coluna do kanban ganha rolagem própria e as telas de ciclo, métricas e detalhe do card deixam de exigir rolagem lateral ou toque fino.
 > - **Por quê:** o gate G3 é acompanhar uma feature com o notebook fechado, e no celular o menu põe cinco ações lado a lado, as tabelas de configuração escondem a coluna de ações fora da tela e uma coluna longa do kanban estica a página inteira.
-> - **Status:** `proposed` · valor médio · esforço M · time · quatro perguntas em aberto
-> - **Próximo passo:** aguardando as respostas das perguntas em aberto
+> - **Status:** `proposed` · valor médio · esforço M · time · sem perguntas em aberto
+> - **Próximo passo:** aprovar a spec e rodar `/analyze melhorar-experiencia-no-mobile-gostaria`
 
 ## Problema
 
 Quem abre o board no celular encontra três atritos. O menu lateral é uma folha de 3/4 da tela com as seções em
-texto e, embaixo, runners, notificações, configurações, tema e perfil numa linha só de ícones sem rótulo. A
-página de configurações do board troca o menu de seções por um select, e duas das tabelas dela (etapas e
-membros) têm seis colunas, com a de ações fora da tela. No kanban, a coluna só tem rolagem própria a partir de
-`md`: no celular, uma coluna com muitos cards estica a página, e ao passar para a vizinha a pessoa cai numa área
-vazia. Nada disso quebra o fluxo, mas cada ida ao board pelo celular custa rolagem e toques a mais.
+texto e, embaixo, runners, notificações, configurações, tema e perfil numa linha só de ícones sem rótulo. Nas
+configurações do board, as tabelas de etapas e de membros têm seis colunas, e a de ações fica fora da tela. No
+kanban, a coluna só tem rolagem própria a partir de `md`: no celular, uma coluna com muitos cards estica a
+página, e ao passar para a vizinha a pessoa cai numa área vazia. Nada disso quebra o fluxo, mas cada ida ao board
+pelo celular custa rolagem e toques a mais.
 
 A mudança vale só para o celular. O desktop continua como está.
 
@@ -43,9 +43,8 @@ A mudança vale só para o celular. O desktop continua como está.
 - `apps/app/shared/components/ui/BoardSectionNav.tsx:62-92`: as quatro seções (Quadro, Ciclos, Descobertas,
   Métricas) não têm ícone.
 - `packages/design-system/components/ui/sheet.tsx:68`: a folha lateral tem `w-3/4 sm:max-w-sm`.
-- `apps/app/shared/components/ui/SectionMenuLayout.tsx:42-81`: no desktop o menu de seções das configurações é uma
-  lista com ícone e rótulo; no celular vira um `Select` (`md:hidden`, linha 69). As nove seções estão em
-  `.../boards/(pages)/[id]/settings/BoardSettingsClient.tsx:345-398`, todas já com ícone.
+- `apps/app/shared/components/ui/SectionMenuLayout.tsx:42-81`: no celular, o menu de seções das configurações
+  vira um `Select` (`md:hidden`, linha 69). Esta spec não mexe nele (ver "Fora do corte").
 - `.../boards/(components)/BoardStagesTable.tsx:39-85`: seis colunas, com `whitespace-nowrap` nas linhas 42, 50 e 61.
 - `.../boards/(components)/BoardMembersTable.tsx:150-219`: seis colunas, a última de ações.
 - `packages/design-system/components/ui/table.tsx:188`: o `Table` só faz `overflow-x-auto`; não tem modo empilhado.
@@ -73,7 +72,8 @@ depende de hover.
 - [`docs/design/README.md`](../../docs/design/README.md) (seção "Celular" e tela `MBoard`): a referência visual
   previa as colunas em lista vertical com atalhos no topo e uma barra inferior com Quadro, Ciclos, Descobertas e
   Mais. A entrega do redesenho ficou com o menu flutuante (decisão D9 e item 3 dos critérios em
-  `docs/features/melhorias-na-ui-1-melhorias/analyze/plan.md`).
+  `docs/features/melhorias-na-ui-1-melhorias/analyze/plan.md`). Esta spec mantém o menu flutuante e o snap
+  horizontal do kanban.
 - [`docs/board/SCREENS.md`](../../docs/board/SCREENS.md) §5: o celular não tem spec própria; cada spec entrega
   sua tela responsiva. Esta spec é a passada transversal que faltava.
 - [`docs/board/ROADMAP.md`](../../docs/board/ROADMAP.md): o gate G3 é concluir uma feature com o notebook fechado,
@@ -85,38 +85,41 @@ depende de hover.
 
 ## Proposta — corte de MVP
 
-A navegação segue a resposta da pergunta 1; o escopo além dela, a da pergunta 3.
-
 **Navegação**
 
-- [ ] O menu do celular mostra as seções do board como ícones empilhados, um acima do outro, cada um com nome
+- [ ] O botão flutuante atual abre uma folha estreita, só com ícones empilhados um acima do outro, no lugar da
+  folha de 3/4 da tela.
+- [ ] As quatro seções do board (Quadro, Ciclos, Descobertas, Métricas) aparecem como ícones, cada um com nome
   acessível e a seção atual destacada.
 - [ ] Runners, notificações, configurações do board, tema e perfil saem da linha única e ficam empilhados no
-  mesmo padrão, com o ponto de notificação não lida mantido.
-- [ ] Fora de um board (lista de boards), o menu mostra só os itens da conta.
+  mesmo padrão, separados das seções, com o ponto de notificação não lida mantido.
+- [ ] Fora de um board (lista de boards), a folha mostra só os itens da conta.
 
 **Configurações do board**
 
-- [ ] No celular, as seções das configurações deixam de ser um select e passam a um menu visível com ícone e
-  rótulo, sem esconder as seções atrás de um toque a mais.
 - [ ] As tabelas de etapas e de membros viram uma lista empilhada no celular (um bloco por linha, com rótulo em
   cada campo), com a ação de cada membro alcançável sem rolar de lado.
 
-**Demais telas** (se a pergunta 3 confirmar)
+**Kanban e demais telas**
 
-- [ ] Coluna do kanban com rolagem própria no celular, sem esticar a página.
-- [ ] Toggle Quadro/Lista e ordenação da lista com área de toque de pelo menos 40 px no celular.
-- [ ] Botões de execução no detalhe do card alinhados à esquerda e em largura cheia quando o cabeçalho empilha.
-- [ ] Progresso do ciclo e tabelas de métricas legíveis em 360 px, empilhados ou com a primeira coluna fixa.
+- [ ] A coluna do kanban tem rolagem própria no celular, sem esticar a página; o snap horizontal entre colunas
+  continua como está.
+- [ ] O toggle Quadro/Lista e a ordenação da lista têm área de toque de pelo menos 40 px no celular.
+- [ ] Os botões de execução no detalhe do card ficam alinhados à esquerda e em largura cheia quando o cabeçalho
+  empilha.
+- [ ] O progresso do ciclo e as tabelas de métricas se leem em 360 px, empilhados ou com a primeira coluna fixa.
 
 ### Fora do corte
 
+- O menu de seções da página de configurações do board continua como `Select` no celular.
+- Lista vertical do kanban com atalhos por coluna (a tela `MBoard` da referência de design) e barra inferior
+  fixa. Ficam o snap horizontal e o botão flutuante.
 - Arrastar cards no toque. Mover pelo menu "⋯" já resolve, e trocar o drag nativo por uma biblioteca com sensor
   de toque é outra mudança.
-- Mudanças no desktop, inclusive no menu de seções das configurações.
+- Mudanças no desktop.
 - PWA, instalação na tela inicial e notificação push no celular.
-- Os achados de severidade baixa (texto truncado sem tooltip no toque, abas do detalhe sem rolagem, cabeçalho
-  vazio no detalhe do ciclo), salvo se a pergunta 3 escolher "tudo".
+- Os achados de severidade baixa: texto truncado sem tooltip no toque, abas do detalhe sem rolagem e cabeçalho
+  vazio no detalhe do ciclo.
 
 ## Impacto por camada
 
@@ -125,39 +128,40 @@ A navegação segue a resposta da pergunta 1; o escopo além dela, a da pergunta
 | `packages/kanban-contract` | Nenhum |
 | `packages/sdk` | Nenhum |
 | `apps/api` | Nenhum |
-| `apps/app` | Menu do celular, navegação das seções do board, menu das configurações, tabelas de etapas e membros; conforme a pergunta 3, colunas do kanban, detalhe do card, ciclo e métricas |
-| `packages/design-system` | Possível modo empilhado no `Table` e área de toque no `ToggleGroupItem` |
-| `packages/internationalization` | Nomes acessíveis dos ícones novos e rótulos da lista empilhada, se as chaves atuais não servirem |
+| `apps/app` | Menu do celular e seções do board com ícone; tabelas de etapas e membros; coluna do kanban; toggle e ordenação da lista; detalhe do card; progresso do ciclo e métricas |
+| `packages/design-system` | Possível modo empilhado no `Table`, área de toque no `ToggleGroupItem` e largura da folha estreita no `Sheet` |
+| `packages/internationalization` | Nomes acessíveis dos ícones e rótulos da lista empilhada, se as chaves atuais não servirem |
 | Infra/env | Nenhuma |
 
 ## Riscos e trade-offs
 
-- Ícone sem rótulo depende de a pessoa reconhecer o desenho. Seções como Descobertas e Métricas não têm ícone
-  óbvio; um rótulo curto sob o ícone reduz o risco ao custo de largura.
-- Um trilho fixo de ícones à esquerda tira cerca de 56 px de uma tela de 360 px, justamente onde o kanban mostra
-  um pedaço da coluna vizinha.
+- Ícone sem rótulo depende de a pessoa reconhecer o desenho. Descobertas e Métricas não têm ícone óbvio; o nome
+  acessível resolve para leitor de tela, mas não para quem olha. Tooltip não aparece no toque, então a escolha do
+  ícone pesa.
 - Um modo empilhado no `Table` do design system afeta toda tabela que o usar. Fazer por tabela limita o raio, mas
-  repete código.
+  repete código. A decisão é do `/analyze`.
+- Rolagem própria na coluna cria rolagem dentro de rolagem: o gesto vertical na coluna não pode travar o snap
+  horizontal entre colunas.
 - A validação é visual: o `/test` precisa percorrer cada tela tocada a 360–390 px, em tema claro e escuro.
 
 ## Sinais de pronto
 
-- A 390 px, o menu do celular não tem nenhuma linha com dois itens lado a lado.
-- Nas configurações a 390 px, a pessoa chega a qualquer seção com um toque a partir do menu visível, e troca o
-  papel de um membro sem rolar de lado.
+- A 390 px, o menu do celular não tem nenhuma linha com dois itens lado a lado, e a folha ocupa menos da metade
+  da largura da tela.
+- Nas configurações a 390 px, a pessoa troca o papel de um membro sem rolar de lado.
+- No kanban a 390 px, uma coluna com 20 cards rola por dentro, e a página não cresce.
 - Nenhuma mudança visível no desktop a 1280 px.
+
+## Decisões
+
+Respondidas no card em 2026-12-18:
+
+1. **Formato da navegação:** folha estreita, aberta pelo botão atual, só com ícones empilhados.
+2. **"Menus de configurações":** os itens da conta no menu (runners, notificações, configurações, tema, perfil).
+   O menu de seções da página de configurações fica como está.
+3. **Escopo:** navegação mais os achados de impacto alto e médio; os de impacto baixo ficam de fora.
+4. **Kanban:** manter o snap horizontal e dar rolagem própria a cada coluna.
 
 ## Perguntas em aberto
 
-1. **Formato da navegação no celular.** Folha lateral estreita, aberta pelo botão atual, com ícones empilhados;
-   trilho fixo de ícones à esquerda; barra inferior fixa (a da referência de design); ou a folha atual com ícone
-   e rótulo em lista. **Recomendação:** folha estreita com ícones empilhados. Afeta "Navegação" e "Riscos".
-2. **Quais "menus de configurações".** Os itens da conta no menu (runners, notificações, configurações, tema,
-   perfil), as seções da página de configurações do board, ou os dois. **Recomendação:** os dois. Afeta
-   "Navegação" e "Configurações do board".
-3. **Escopo além da navegação.** Só navegação e configurações; isso mais os achados de impacto alto e médio; ou
-   todos os achados. **Recomendação:** navegação, configurações e os achados de impacto alto e médio. Afeta
-   "Demais telas" e "Fora do corte".
-4. **Kanban no celular.** Manter o snap horizontal com rolagem própria em cada coluna, ou virar lista vertical
-   com atalhos para cada coluna no topo, como na referência `MBoard`. **Recomendação:** manter o snap e dar
-   rolagem própria. Afeta "Demais telas".
+Nenhuma.
