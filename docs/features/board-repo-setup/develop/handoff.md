@@ -363,3 +363,14 @@ Gates: `pnpm check` limpo, `pnpm --filter app typecheck` limpo, `pnpm --filter a
   leva ao aviso.
 - Não entraram: varredura por relógio para run `setup` sem leitor, e os ajustes visuais médios/baixos do relatório
   (título do andamento fixo em "Preparando o repositório", alinhamento dos switches, nome da branch repetido).
+
+## Segundo retrabalho após o `/test` (2026-12-18)
+
+O timer de "Seguir sem adaptar" disparava até 2 ms antes do prazo pelo relógio de parede, e `now >= deadline` dava
+falso sem novo render. `useWaitsForRunner` agora reagenda o `setTimeout` enquanto `Date.now()` for menor que o prazo.
+Instrumento: `repoSetupProgress.test.tsx`, 6 testes passando, incluindo o de deriva (o teste avança mais 10 ms depois
+do disparo adiantado, que é o que o navegador faz sozinho). `pnpm check` limpo, `pnpm --filter app typecheck` limpo.
+
+### A verificar no `/test`
+
+- No navegador, o aviso e o botão aparecem sozinhos ao passar 120 s sem runner, sem F5.
