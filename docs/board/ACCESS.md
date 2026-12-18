@@ -37,6 +37,8 @@ As ações da PR (marcar pronta, atualizar com a base, resolver conflitos e faze
 `operator` ou acima, conferido na API em cada rota; "Sincronizar agora" vale para qualquer membro. O merge sai
 no GitHub como `<app>[bot]`; a linha do tempo do card diz quem clicou.
 
+Preparar um repositório sem pipeline pelo wizard exige `maintain` nele (conferido a cada chamada, e de novo a cada passo do preparo); criar o board continua exigindo `admin`. A escrita usa o token de instalação (Contents e Pull requests: write). A adaptação roda no runner local de quem abriu o preparo, com a assinatura do Claude dessa pessoa; o run não tem board nem card, e o token dele só aceita `complete_stage` e `post_update` do próprio preparo.
+
 A permissão de um membro vem de `GET /repos/{owner}/{repo}/collaborators/{username}/permission` com o token de instalação. O campo `role_name` (`read`, `triage`, `write`, `maintain`, `admin`) é o `GithubRepoRole` do `@repo/kanban-contract`; usuário sem acesso vira `none`.
 
 ## Papéis no board
