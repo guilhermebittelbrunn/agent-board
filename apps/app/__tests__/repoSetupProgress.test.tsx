@@ -144,3 +144,60 @@ describe("RepoSetupProgress adaptation", () => {
         expect(screen.queryByText(copy.skipAdaptation)).toBeNull();
     });
 });
+
+describe("RepoSetupProgress timer drift", () => {
+    it("still shows the notice when the timer fires a couple of milliseconds before the deadline by the wall clock", () => {
+        vi.useFakeTimers();
+        try {
+            renderProgress(
+                setupFixture({
+                    adaptation: {
+                        queuedAt: queuedAgo(MINUTE_MS),
+                        claimed: false,
+                    },
+                })
+            );
+            vi.setSystemTime(Date.now() - 2);
+
+            act(() => {
+                vi.advanceTimersByTime(MINUTE_MS);
+            });
+
+            expect(screen.getByText(copy.skipAdaptation)).toBeTruthy();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+});
+
+describe("RepoSetupProgress timer cleanup", () => {
+    it("does not offer to skip when a runner claims the run before the deadline", () => {
+        vi.useFakeTimers();
+        try {
+            const queuedAt = queuedAgo(MINUTE_MS);
+            const view = renderProgress(
+                setupFixture({ adaptation: { queuedAt, claimed: false } })
+            );
+
+            view.rerender(
+                <QueryClientProvider client={new QueryClient()}>
+                    <RepoSetupProgress
+                        boardsDictionary={boardsDictionary}
+                        onBack={vi.fn()}
+                        onContinue={vi.fn()}
+                        setup={setupFixture({
+                            adaptation: { queuedAt, claimed: true },
+                        })}
+                    />
+                </QueryClientProvider>
+            );
+            act(() => {
+                vi.advanceTimersByTime(THREE_MINUTES_MS);
+            });
+
+            expect(screen.queryByText(copy.skipAdaptation)).toBeNull();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+});
