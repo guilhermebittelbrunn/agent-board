@@ -13,7 +13,7 @@ updated: 2026-12-17 20:01
 | etapa   | status  | quando           | artefato        | resumo (1 linha) |
 |---------|---------|------------------|-----------------|------------------|
 | analyze | done    | 2026-12-17 20:01 | analyze/plan.md | Wizard de três passos: link + instalação do App (JWT), preset do ai-tooling com formulário e preview, PR de preparo na `chore/agent-board-setup` pela Git Database API com as 25 skills, checagem de referências em TS, adaptação por run `setup` no runner; card único em quatro fatias sequenciais; maintain prepara, admin cria |
-| develop | pending | -                | -               | -                |
+| develop | partial | 2026-12-17 22:25 | develop/handoff.md | Fatias 1 a 3 entregues (passo 3 do wizard e testes do writer/rotas pendentes); fatia 4 (adaptação pelo runner) não começou |
 | review  | pending | -                | -               | -                |
 | test    | pending | -                | -               | -                |
 | observe | pending | -                | -               | - (opcional)     |
