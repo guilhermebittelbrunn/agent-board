@@ -21,7 +21,9 @@ import {
     mergeClaudeSettings,
 } from "../src/repoSetupMerge";
 import {
+    buildSetupBoardYaml,
     parsePresetManifest,
+    readSetupFormDefaults,
     renderSetupBoardYaml,
 } from "../src/repoSetupYaml";
 
@@ -34,7 +36,7 @@ const fixture = (name: string) =>
     readFileSync(resolve(__dirname, "fixtures/preset", name), "utf8");
 
 const manifest = presetManifestSchema.parse(parse(fixture("manifest.yml")));
-const lock = skillsLockSchema.parse(JSON.parse(fixture("skills-lock.json")));
+const lock = skillsLockSchema.parse(JSON.parse(fixture("preset-lock.json")));
 const template = parse(fixture("board.yml"));
 
 const options: RepoSetupOptions = {
@@ -330,5 +332,44 @@ describe("repoSetupMerge", () => {
             text: "{oops",
             divergent: true,
         });
+    });
+});
+
+describe("readSetupFormDefaults", () => {
+    const base = {
+        name: "loja",
+        baseBranch: "trunk",
+        install: "npm ci",
+        adapt: true,
+    };
+
+    it("fills the form from the preset model and labels each stage", () => {
+        const defaults = readSetupFormDefaults(fixture("board.yml"), base);
+
+        expect(defaults?.options.baseBranch).toBe("trunk");
+        expect(defaults?.options.adapt).toBe(true);
+        expect(defaults?.options.stages.map((stage) => stage.key)).toEqual(
+            defaults?.stages.map((stage) => stage.key)
+        );
+        expect(defaults?.stages.every((stage) => stage.column !== "")).toBe(
+            true
+        );
+    });
+
+    it("produces options the generated board.yml accepts", () => {
+        const defaults = readSetupFormDefaults(fixture("board.yml"), base);
+        const built = buildSetupBoardYaml(
+            fixture("board.yml"),
+            // biome-ignore lint/style/noNonNullAssertion: fixture always has stages
+            defaults!.options,
+            "generic/v1.0.0"
+        );
+
+        expect(built.ok).toBe(true);
+    });
+
+    it("returns null for a model without stages or with broken YAML", () => {
+        expect(readSetupFormDefaults("name: x\n", base)).toBeNull();
+        expect(readSetupFormDefaults("a: [", base)).toBeNull();
     });
 });

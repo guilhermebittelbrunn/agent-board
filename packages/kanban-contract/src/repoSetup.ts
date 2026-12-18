@@ -24,7 +24,7 @@ export const SETUP_STAGE_KEYS = [
 export type SetupStageKey = (typeof SETUP_STAGE_KEYS)[number];
 
 const MAX_INSTALL_LENGTH = 500;
-const MAX_SETUP_REWORK_LOOPS = 5;
+export const MAX_SETUP_REWORK_LOOPS = 5;
 const OWNER_REPO = /^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/;
 const SAFE_ROOTS = [".claude/", ".kanban/", "docs/", "specs/"];
 const SKILL_NAME = /^[a-z0-9-]+$/;

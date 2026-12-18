@@ -1,0 +1,148 @@
+{
+  "version": 1,
+  "skills": {
+    "agent-browser": {
+      "group": "base",
+      "repo": "vercel-labs/agent-browser",
+      "commit": "d33bdb36f3f7793c977e8c503e5962721b275db8",
+      "path": "skills/agent-browser",
+      "requires": ["agent-browser CLI (npm i -g agent-browser)"]
+    },
+    "animation-vocabulary": {
+      "group": "design",
+      "repo": "emilkowalski/skills",
+      "commit": "0f2e23b32bb1265e84cff8d3e75785fec953fb1b",
+      "path": "skills/animation-vocabulary",
+      "license": "LICENSE"
+    },
+    "anti-ui-slop": {
+      "group": "design",
+      "repo": "uizze/uizze",
+      "commit": "4a0224f578f65a87f328e9c533b3d8bf1023c1f7",
+      "path": "skills/anti-ui-slop"
+    },
+    "brainstorming": {
+      "group": "base",
+      "repo": "obra/superpowers",
+      "commit": "3f80f1c769d8a172ee9803d049253f15fbe4895b",
+      "path": "skills/brainstorming"
+    },
+    "caveman": {
+      "group": "base",
+      "repo": "juliusbrussee/caveman",
+      "commit": "8909f6af8806897cbb8330c11028eee168ad7cc7",
+      "path": "skills/caveman"
+    },
+    "design-taste-frontend": {
+      "group": "design",
+      "repo": "Leonxlnx/taste-skill",
+      "commit": "952435f63acece7d2fcb4b4d3c1786c1c43603e0",
+      "path": "skills/taste-skill",
+      "license": "LICENSE",
+      "include": [
+        "SKILL.md",
+        "references",
+        "scripts",
+        "library",
+        "assets/components",
+        "assets/motion",
+        "assets/ui",
+        "assets/starter.html",
+        "assets/system.css",
+        "assets/system.js"
+      ]
+    },
+    "emil-design-eng": {
+      "group": "design",
+      "repo": "emilkowalski/skills",
+      "commit": "0f2e23b32bb1265e84cff8d3e75785fec953fb1b",
+      "path": "skills/emil-design-eng",
+      "license": "LICENSE"
+    },
+    "founder-brand": {
+      "group": "design",
+      "repo": "Jakeschincariol/founder-skill",
+      "commit": "fd9385b0cfe1b96bebce3898fbd506d73eff5a9d",
+      "path": "skills/founder-brand",
+      "license": "LICENSE"
+    },
+    "frontend-design": {
+      "group": "design",
+      "repo": "anthropics/skills",
+      "commit": "2235be7c60b551f5de82ade908fd3816455afcda",
+      "path": "skills/frontend-design"
+    },
+    "hallmark": {
+      "group": "design",
+      "repo": "Nutlope/hallmark",
+      "commit": "04977e15f3dfd6ee4b74c887dac3eb52665d6c92",
+      "path": "skills/hallmark"
+    },
+    "humanizer": {
+      "group": "base",
+      "repo": "blader/humanizer",
+      "commit": "38b88903a5080c72a8c0472e79dcc9ffbf07938b",
+      "path": "."
+    },
+    "impeccable": {
+      "group": "design",
+      "repo": "pbakaus/impeccable",
+      "commit": "1fa36c1d1b478d7bb3bc8ec51c9a5e94ce2e7b61",
+      "path": ".claude/skills/impeccable",
+      "license": "LICENSE"
+    },
+    "improve-animations": {
+      "group": "design",
+      "repo": "emilkowalski/skills",
+      "commit": "0f2e23b32bb1265e84cff8d3e75785fec953fb1b",
+      "path": "skills/improve-animations",
+      "license": "LICENSE"
+    },
+    "ponytail": {
+      "group": "base",
+      "repo": "dietrichgebert/ponytail",
+      "commit": "c01848810e995f356b91dfcf5d1d24fa8c5dda67",
+      "path": "skills/ponytail",
+      "license": "LICENSE"
+    },
+    "review-animations": {
+      "group": "design",
+      "repo": "emilkowalski/skills",
+      "commit": "0f2e23b32bb1265e84cff8d3e75785fec953fb1b",
+      "path": "skills/review-animations",
+      "license": "LICENSE"
+    },
+    "security-audit": {
+      "group": "base",
+      "repo": "cloudflare/security-audit-skill",
+      "commit": "c1c8a8c1471069fb0e188eeaff69b8e8db6564a8",
+      "path": "skills/security-audit",
+      "license": "LICENSE"
+    },
+    "ui-design": {
+      "group": "design",
+      "repo": "uizze/uizze",
+      "commit": "18714eed500a1aac68e007b4a9842305e8ca0733",
+      "path": "skills/ui-design"
+    },
+    "ui-ux-pro-max": {
+      "group": "design",
+      "repo": "nextlevelbuilder/ui-ux-pro-max-skill",
+      "commit": "9fd25fe07e46ae444edc356e62fe913347ab9e23",
+      "path": ".claude/skills/ui-ux-pro-max",
+      "requires": ["python3"]
+    },
+    "vercel-react-best-practices": {
+      "group": "stack",
+      "repo": "vercel-labs/agent-skills",
+      "commit": "805687f34e8c10b420e3d11335a0ca2c3c90d992",
+      "path": "skills/react-best-practices"
+    },
+    "web-design-guidelines": {
+      "group": "design",
+      "repo": "vercel-labs/agent-skills",
+      "commit": "18e8440f8e9eebe072fe1617bf19af957e942a97",
+      "path": "skills/web-design-guidelines"
+    }
+  }
+}
