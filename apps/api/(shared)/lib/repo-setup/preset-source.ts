@@ -12,7 +12,7 @@ import {
 } from "./fixtures/preset-fixture";
 
 export const PRESET_REPOSITORY = "guilhermebittelbrunn/ai-tooling";
-const PRESET_DIRECTORY = "generic";
+export const PRESET_DIRECTORY = "generic";
 const BOARD_TEMPLATE_PATH = ".kanban/board.yml";
 const REQUEST_TIMEOUT_MS = 10_000;
 
@@ -33,7 +33,10 @@ export class PresetUnavailableError extends Error {
 // A tag does not move, so a loaded preset is kept for the life of the instance.
 const cache = new Map<string, Preset>();
 
-async function fetchPresetText(ref: string, path: string): Promise<string> {
+export async function fetchPresetText(
+    ref: string,
+    path: string
+): Promise<string> {
     const url = `https://raw.githubusercontent.com/${PRESET_REPOSITORY}/refs/tags/${ref}/${PRESET_DIRECTORY}/${path}`;
     let response: Response;
     try {

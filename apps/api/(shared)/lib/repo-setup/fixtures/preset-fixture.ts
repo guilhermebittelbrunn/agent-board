@@ -74,3 +74,16 @@ environment:
   install: CHANGE-ME
   setupScript: .kanban/setup.sh
 `;
+
+export const FIXTURE_FILES: Record<string, string> = {
+    ".kanban/board.yml": FIXTURE_BOARD_TEMPLATE,
+    ".claude/rules/board-mode.md": "# Modo board\n",
+    ".claude/commands/analyze.md":
+        "# Analyze\n\n<!-- board-mode:start -->\nModo board.\n<!-- board-mode:end -->\n\n## Passos\n",
+    "CLAUDE.pipeline.md": "## Pipeline de agentes\n\nUse `caveman` no chat.\n",
+    "skills/write-tests/SKILL.md": "---\nname: write-tests\n---\nTests.\n",
+};
+
+export const FIXTURE_LOCKED_SKILL_FILES: Record<string, string> = {
+    "SKILL.md": "---\nname: caveman\n---\nCompressed.\n",
+};

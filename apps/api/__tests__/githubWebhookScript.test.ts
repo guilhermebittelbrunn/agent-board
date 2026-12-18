@@ -8,6 +8,14 @@ import {
     WEBHOOK_EVENTS,
 } from "../scripts/githubWebhookPayload.mjs";
 
+vi.mock("@/(shared)/repositories/repo-setup.repository", () => ({
+    repoSetupRepository: {
+        findById: vi.fn(() => Promise.resolve(null)),
+        deleteForRepository: vi.fn(() => Promise.resolve()),
+        save: vi.fn(() => Promise.resolve()),
+    },
+}));
+
 vi.mock("@/(shared)/lib/board-notifications", () => ({
     notifyStageResult: vi.fn(),
     notifyDiscoveryFinished: vi.fn(),

@@ -123,6 +123,14 @@ export type GithubTreeEntry = {
     mode: string;
 };
 
+export type GithubNewTreeEntry = {
+    path: string;
+    mode: string;
+    /** Text goes inline; binary goes through `createBlob` and comes back as `sha`. */
+    content?: string;
+    sha?: string;
+};
+
 export type GithubTree = { entries: GithubTreeEntry[]; truncated: boolean };
 
 export type GithubClient = {
@@ -131,6 +139,26 @@ export type GithubClient = {
         repo: GithubRepositoryRef,
         branch: string
     ): Promise<GithubTree | null>;
+    getBranchHead(
+        repo: GithubRepositoryRef,
+        branch: string
+    ): Promise<{ sha: string; treeSha: string }>;
+    createBlob(repo: GithubRepositoryRef, base64: string): Promise<string>;
+    createTree(
+        repo: GithubRepositoryRef,
+        baseTree: string,
+        entries: GithubNewTreeEntry[]
+    ): Promise<string>;
+    createCommit(
+        repo: GithubRepositoryRef,
+        input: { message: string; tree: string; parents: string[] }
+    ): Promise<string>;
+    /** `"exists"` when the branch is already there. */
+    createBranchRef(
+        repo: GithubRepositoryRef,
+        branch: string,
+        sha: string
+    ): Promise<"created" | "exists">;
     listInstallationRepositories(): Promise<GithubRepository[]>;
     /** Authenticated as the App itself: `null` when the App is not installed or the repository does not exist. */
     getRepositoryInstallation(
