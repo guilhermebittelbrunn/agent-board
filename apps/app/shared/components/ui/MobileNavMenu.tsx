@@ -18,6 +18,7 @@ import NotificationsBell from "@/shared/components/notifications/NotificationsBe
 import RunnersStatus from "@/shared/components/runners/RunnersStatus";
 import { useUnreadNotificationsCount } from "@/shared/hooks/useUnreadNotificationsCount";
 import { BoardSectionNav } from "./BoardSectionNav";
+import { BoardSettingsLink } from "./BoardSettingsLink";
 import ProfileDropdown from "./ProfileDropdown";
 
 export function MobileNavMenu({ boardId }: { boardId: string | null }) {
@@ -75,6 +76,9 @@ export function MobileNavMenu({ boardId }: { boardId: string | null }) {
                     >
                         <RunnersStatus />
                         <NotificationsBell />
+                        {boardId ? (
+                            <BoardSettingsLink boardId={boardId} />
+                        ) : null}
                         <ModeToggle triggerProps={{ size: "icon" }} />
                         <ProfileDropdown />
                     </section>

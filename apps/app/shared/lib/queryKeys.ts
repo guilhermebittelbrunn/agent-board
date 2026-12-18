@@ -97,6 +97,7 @@ export const queryKeys = {
     runners: {
         all: ["runners"] as const,
         list: () => [...queryKeys.runners.all, "list"] as const,
+        queue: () => [...queryKeys.runners.all, "queue"] as const,
     },
     health: () => ["health"] as const,
 } as const;

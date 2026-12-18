@@ -436,6 +436,16 @@ function CardPageBody({
             placement={activityPlacement}
         />
     );
+    const history = (
+        <>
+            <CardBranchChanges
+                board={board}
+                boardsDictionary={boardsDictionary}
+                card={card}
+            />
+            {activity}
+        </>
+    );
     const sideLayout =
         "md:grid md:grid-cols-[minmax(0,1fr)_auto] md:items-start";
     if (card.lane === "drafts") {
@@ -489,11 +499,6 @@ function CardPageBody({
                 boardsDictionary={boardsDictionary}
                 card={card}
             />
-            <CardBranchChanges
-                board={board}
-                boardsDictionary={boardsDictionary}
-                card={card}
-            />
             {card.doneBySync ? (
                 <p className="max-w-[70ch] text-muted-foreground text-sm">
                     {boardsDictionary.cardDetail.doneBySync}
@@ -518,7 +523,9 @@ function CardPageBody({
         return (
             <div className={cn("flex flex-col gap-6", sideLayout, "md:gap-6")}>
                 {main}
-                <DetailHistoryAside>{activity}</DetailHistoryAside>
+                <DetailHistoryAside>
+                    <div className="flex flex-col gap-6">{history}</div>
+                </DetailHistoryAside>
             </div>
         );
     }
@@ -531,7 +538,7 @@ function CardPageBody({
             )}
         >
             {main}
-            <aside className="flex min-w-0 flex-col gap-4">{activity}</aside>
+            <aside className="flex min-w-0 flex-col gap-4">{history}</aside>
         </div>
     );
 }

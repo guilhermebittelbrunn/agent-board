@@ -21,6 +21,7 @@ export const runnersTranslations = {
         updateHint: "Para atualizar, rode no clone do agent-board:",
         startHint:
             "Nenhum runner online. Para as etapas rodarem, inicie um no terminal da sua máquina:",
-        credentialsLink: "Abrir Minhas credenciais",
+        queueLink: "Ver fila",
+        settingsLink: "Runners deste board",
     },
 };

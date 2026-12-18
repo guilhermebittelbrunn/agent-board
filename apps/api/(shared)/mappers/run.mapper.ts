@@ -103,6 +103,8 @@ export type RunRecord = {
     continuation: RunContinuation | null;
     /** A retry waits until this instant before it starts or is claimed. */
     notBefore: string | null;
+    /** Position in its owner's runner queue, written when they reorder it; `null` keeps the release order. */
+    queueRank: number | null;
     createdAt: string;
     updatedAt: string;
     deletedAt: string | null;
@@ -282,6 +284,8 @@ class RunMapper extends Mapper<RunFirestoreRow, RunRecord> {
             worktreeId: textOrNull(record.worktreeId),
             continuation: toContinuation(record.continuation),
             notBefore: instantOrNull(record.notBefore),
+            queueRank:
+                typeof record.queueRank === "number" ? record.queueRank : null,
             createdAt: normalizeFirestoreInstant(record.createdAt),
             updatedAt: normalizeFirestoreInstant(record.updatedAt),
             deletedAt: instantOrNull(record.deletedAt),

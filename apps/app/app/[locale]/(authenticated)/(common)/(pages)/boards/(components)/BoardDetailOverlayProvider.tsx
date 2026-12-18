@@ -9,6 +9,7 @@ import {
     useRef,
     useState,
 } from "react";
+import { useDetailOverlayBridgeStore } from "@/shared/stores/detailOverlayBridgeStore";
 import { DetailOverlay } from "./DetailOverlay";
 import {
     DetailOverlayContext,
@@ -107,6 +108,15 @@ export function BoardDetailOverlayProvider({
             update(null);
         }
     }, [open, pathname, update]);
+
+    const registerBridge = useDetailOverlayBridgeStore(
+        (state) => state.register
+    );
+    const clearBridge = useDetailOverlayBridgeStore((state) => state.clear);
+    useEffect(() => {
+        registerBridge(boardId, open);
+        return clearBridge;
+    }, [boardId, open, registerBridge, clearBridge]);
 
     const value = useMemo(
         () => ({ overlay, open, close, openOverPage }),

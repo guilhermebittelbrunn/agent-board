@@ -1,12 +1,15 @@
 import {
     type CardActiveRun,
+    compareRunnerQueue,
     LEGACY_RUNNER_KINDS,
     RUNNER_DEFAULT_SLOTS,
     RUNNER_SEEN_WRITE_INTERVAL_MS,
     type RunnerClaimInput,
     type RunnerHealth,
     type RunnerSessionBatch,
+    rerankRunnerQueue,
     runnerHealthBlocksWork,
+    runnerQueueKey,
 } from "@repo/kanban-contract";
 import type {
     DocumentReference,
@@ -182,6 +185,16 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
         return this.db.collection(RUN_TABLE).doc(runId);
     }
 
+    /** Local runs of one person that no runner has claimed yet. */
+    private waitingRunsQuery(userId: string) {
+        return this.db
+            .collection(RUN_TABLE)
+            .where("executor", "==", "local")
+            .where("active", "==", true)
+            .where("runnerId", "==", null)
+            .where("triggeredBy.userId", "==", userId);
+    }
+
     private toRun(snapshot: DocumentSnapshot): RunRecord | null {
         const data = liveRow(snapshot);
         return data ? runMapper.toDTO({ id: snapshot.id, ...data }) : null;
@@ -344,7 +357,7 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
     }
 
     /**
-     * Gives this runner the oldest local run its owner triggered, with a fresh agent token
+     * Gives this runner the first local run in its owner's queue order, with a fresh agent token
      * that expires with the run's deadline. The token is checked on the
      * runner read inside the transaction, so a poll reads the runner once.
      */
@@ -390,12 +403,7 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
                     return null;
                 }
                 const candidates = await transaction.get(
-                    this.db
-                        .collection(RUN_TABLE)
-                        .where("executor", "==", "local")
-                        .where("active", "==", true)
-                        .where("runnerId", "==", null)
-                        .where("triggeredBy.userId", "==", stored.userId)
+                    this.waitingRunsQuery(stored.userId)
                 );
                 const claimable = candidates.docs.map((docSnap) =>
                     runMapper.toDTO({ id: docSnap.id, ...docSnap.data() })
@@ -462,6 +470,83 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
                 };
             }
         );
+    }
+
+    /**
+     * What waits for a runner, in claim order, and what a column's WIP limit still holds back (not
+     * yet released to any executor, so it has no position).
+     */
+    async listQueue(
+        userId: string
+    ): Promise<{ waiting: RunRecord[]; held: RunRecord[] }> {
+        const snapshot = await this.db
+            .collection(RUN_TABLE)
+            .where("active", "==", true)
+            .where("triggeredBy.userId", "==", userId)
+            .get();
+        const runs = snapshot.docs.map((docSnap) =>
+            runMapper.toDTO({ id: docSnap.id, ...docSnap.data() })
+        );
+        return {
+            waiting: runs
+                .filter(
+                    (run) =>
+                        run.status === "running" &&
+                        run.executor === "local" &&
+                        run.runnerId === null
+                )
+                .sort(compareRunnerQueue),
+            held: runs
+                .filter(
+                    (run) =>
+                        run.status === "queued" &&
+                        run.requestedExecutor !== "cloud"
+                )
+                .sort((left, right) =>
+                    left.queuedAt.localeCompare(right.queuedAt)
+                ),
+        };
+    }
+
+    /**
+     * Saves a new order for the runs waiting for a runner. `runIds` must be exactly the set that
+     * waits now; a run that was claimed, released or belongs to someone else makes it `"stale"`.
+     */
+    async reorderQueue(
+        userId: string,
+        runIds: string[],
+        now: Date
+    ): Promise<"stale" | "ok"> {
+        return await this.db.runTransaction(async (transaction) => {
+            const waiting = (
+                await transaction.get(this.waitingRunsQuery(userId))
+            ).docs
+                .map((docSnap) =>
+                    runMapper.toDTO({ id: docSnap.id, ...docSnap.data() })
+                )
+                .filter((run) => run.status === "running");
+            const current = new Set(waiting.map((run) => run.id));
+            if (
+                current.size !== runIds.length ||
+                !runIds.every((id) => current.has(id))
+            ) {
+                return "stale";
+            }
+            const ranks = rerankRunnerQueue(
+                waiting.map((run) => ({
+                    id: run.id,
+                    key: runnerQueueKey(run),
+                })),
+                runIds
+            );
+            for (const [id, queueRank] of ranks) {
+                transaction.update(this.runRef(id), {
+                    queueRank,
+                    updatedAt: now,
+                });
+            }
+            return "ok";
+        });
     }
 
     /** Runs waiting for a runner start only after the hold; their cards say why. */

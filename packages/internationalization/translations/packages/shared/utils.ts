@@ -247,6 +247,8 @@ export const sharedUtilsTranslations = {
             RUNNER_CODE_INVALID:
                 "Código inválido ou vencido. Gere outro no board.",
             RUNNER_NOT_FOUND: "Runner não encontrado.",
+            RUNNER_QUEUE_STALE:
+                "A fila mudou enquanto você reordenava. Ela foi recarregada; tente de novo.",
             CRON_NOT_CONFIGURED:
                 "O relógio da agenda de ciclos está desligado neste ambiente.",
             CRON_UNAUTHORIZED: "Chamada do relógio sem o segredo correto.",

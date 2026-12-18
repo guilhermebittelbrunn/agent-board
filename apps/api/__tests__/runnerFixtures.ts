@@ -62,6 +62,7 @@ export const runFixture = (overrides: Partial<RunRecord> = {}): RunRecord => ({
     worktreeId: null,
     continuation: null,
     notBefore: null,
+    queueRank: null,
     createdAt: isoBefore(MINUTE_MS),
     updatedAt: isoBefore(HALF_MINUTE_MS),
     deletedAt: null,

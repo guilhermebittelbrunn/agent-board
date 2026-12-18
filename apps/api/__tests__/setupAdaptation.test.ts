@@ -167,7 +167,11 @@ describe("settleAdaptationRun", () => {
 
     it("fails a run past its deadline", async () => {
         mocks.findRun.mockResolvedValue(
-            runFixture({ ...live, deadlineAt: "2026-12-17T11:45:00.000Z" })
+            runFixture({
+                ...live,
+                runnerId: "runner-1",
+                deadlineAt: "2026-12-17T11:45:00.000Z",
+            })
         );
 
         await settleAdaptationRun(setup, NOW);

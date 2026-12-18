@@ -37,6 +37,7 @@ export * from "./roles";
 export * from "./run";
 export * from "./runModel";
 export * from "./runner";
+export * from "./runnerQueue";
 export * from "./scheduledTask";
 export * from "./sessionLog";
 export * from "./specAuthoring";
