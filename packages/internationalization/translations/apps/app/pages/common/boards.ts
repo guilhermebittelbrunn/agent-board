@@ -107,7 +107,7 @@ export const commonBoardsPageTranslations = {
                     "O repositório está pronto. Quem cria o board precisa ser admin no GitHub.",
                 alertTitle: "Um admin precisa criar o board",
                 alertDescription:
-                    "Você é maintain neste repositório: preparou o pipeline, mas só um admin cria o board. Envie este link para um admin do repositório.",
+                    "Você é maintain neste repositório, e só um admin cria o board. Envie este link para um admin do repositório.",
                 copy: "Copiar link",
                 copied: "Link copiado",
                 copyFailed: "Não foi possível copiar",
