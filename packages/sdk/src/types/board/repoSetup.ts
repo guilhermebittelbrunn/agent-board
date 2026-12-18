@@ -2,6 +2,9 @@ import type {
     GithubRepoRole,
     PresetManifest,
     RepoDetectionFacts,
+    RepoSetupOptions,
+    RepoSetupStatus,
+    RepoSetupStep,
     SkillsLock,
 } from "@repo/kanban-contract";
 import type { BoardRepositoryDTO, RepositoryBoardLink } from "./board";
@@ -32,4 +35,33 @@ export type RepoSetupDetectionDTO = {
     facts: RepoDetectionFacts;
     suggestedInstall: string | null;
     stackMatchesAgentBoard: boolean;
+};
+
+export type RepoSetupChoices = Record<string, "keep" | "preset">;
+
+export type OpenRepoSetupRequest = {
+    repository: string;
+    options: RepoSetupOptions;
+    choices: RepoSetupChoices;
+};
+
+export type RepoSetupDTO = {
+    id: string;
+    repository: BoardRepositoryDTO;
+    presetRef: string;
+    status: RepoSetupStatus;
+    progress: {
+        step: RepoSetupStep;
+        skillsDone: number;
+        skillsTotal: number;
+    };
+    branch: string;
+    baseBranch: string;
+    commitSha: string | null;
+    pullRequest: { number: number; url: string; draft: boolean } | null;
+    checkProblems: string[];
+    failure: { code: string; detail: string | null } | null;
+    counts: { created: number; sections: number; kept: number; skills: number };
+    createdAt: string;
+    updatedAt: string;
 };
