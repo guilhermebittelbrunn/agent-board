@@ -35,6 +35,8 @@ export type RepoSetupDetectionDTO = {
     facts: RepoDetectionFacts;
     suggestedInstall: string | null;
     stackMatchesAgentBoard: boolean;
+    /** A preparation already opened for this repository and not merged: the wizard resumes it. */
+    setupId: string | null;
 };
 
 export type RepoSetupChoices = Record<string, "keep" | "preset">;
