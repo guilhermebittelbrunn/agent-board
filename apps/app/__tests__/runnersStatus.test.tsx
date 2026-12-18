@@ -286,7 +286,7 @@ describe("RunnersStatus", () => {
         expect(screen.queryByTitle("acme/app")).toBeNull();
     });
 
-    it("with none online, shows the start command and the board credentials link", () => {
+    it("with none online, shows the start command and the board runners link", () => {
         paramsMock.mockReturnValue({ locale: "pt-br", id: "b9" });
         givenRunners([runner("a", { online: false })]);
         render(<RunnersStatus />);
@@ -299,12 +299,12 @@ describe("RunnersStatus", () => {
         expect(screen.getByText("agent-board-runner start")).toBeTruthy();
         expect(
             screen
-                .getByRole("link", { name: "Abrir Minhas credenciais" })
+                .getByRole("link", { name: "Runners deste board" })
                 .getAttribute("href")
-        ).toBe("/pt-br/boards/b9/credentials");
+        ).toBe("/pt-br/boards/b9/settings?section=runners");
     });
 
-    it("leaves the credentials link out outside a board", () => {
+    it("always links the queue, and leaves the board runners link out outside a board", () => {
         givenRunners([]);
         render(<RunnersStatus />);
         fireEvent.click(trigger());
@@ -313,7 +313,10 @@ describe("RunnersStatus", () => {
             screen.getByText("Você ainda não registrou nenhum runner.")
         ).toBeTruthy();
         expect(
-            screen.queryByRole("link", { name: "Abrir Minhas credenciais" })
+            screen.queryByRole("link", { name: "Runners deste board" })
         ).toBeNull();
+        expect(
+            screen.getByRole("link", { name: "Ver fila" }).getAttribute("href")
+        ).toBe("/pt-br/runners/queue");
     });
 });

@@ -1,5 +1,6 @@
 import type { IGetDictionaryResponse } from "@repo/internationalization/utils";
 import type { NotificationDTO, NotificationType } from "@repo/sdk/src/types";
+import type { DetailTarget } from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/detailOverlayContext";
 import { withLocalePath } from "./localePath";
 
 export const NOTIFICATIONS_PAGE_SIZE = 10;
@@ -69,6 +70,64 @@ function notificationPath(
     }
     const cardSlug = textParam(params, "cardSlug");
     return cardSlug ? `${board}/cards/${encodeURIComponent(cardSlug)}` : board;
+}
+
+export type NotificationOrigin =
+    | "task"
+    | "discovery"
+    | "cycle"
+    | "runner"
+    | "other";
+
+const ORIGINS: Record<NotificationType, NotificationOrigin> = {
+    stage_failed: "task",
+    runner_offline: "runner",
+    stage_finished: "task",
+    waiting_input: "task",
+    card_moved: "task",
+    retry_scheduled: "task",
+    pr_opened: "task",
+    pr_conflict: "task",
+    pr_merged: "task",
+    base_checks_failed: "task",
+    discovery_finished: "discovery",
+    cycle_finished: "cycle",
+    cycle_schedule_failed: "cycle",
+};
+
+export function notificationOrigin(type: string): NotificationOrigin {
+    return isKnownType(type) ? ORIGINS[type] : "other";
+}
+
+export type NotificationDetailTarget = {
+    boardId: string;
+    target: DetailTarget;
+};
+
+/** The detail a notification opens over the board; `null` when its link is a page only. */
+export function notificationDetailTarget(
+    notification: Pick<NotificationDTO, "type" | "params">
+): NotificationDetailTarget | null {
+    const { params, type } = notification;
+    const boardId = textParam(params, "boardId");
+    if (boardId === null) {
+        return null;
+    }
+    const discoveryId = textParam(params, "discoveryId");
+    if (type === "discovery_finished") {
+        return discoveryId
+            ? { boardId, target: { kind: "discovery", discoveryId } }
+            : null;
+    }
+    const cycleId = textParam(params, "cycleId");
+    if (type === "cycle_finished") {
+        return cycleId ? { boardId, target: { kind: "cycle", cycleId } } : null;
+    }
+    if (type === "cycle_schedule_failed" || type === "runner_offline") {
+        return null;
+    }
+    const slug = textParam(params, "cardSlug");
+    return slug ? { boardId, target: { kind: "card", slug } } : null;
 }
 
 function isKnownType(type: string): type is NotificationType {

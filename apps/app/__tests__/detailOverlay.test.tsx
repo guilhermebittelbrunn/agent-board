@@ -91,13 +91,11 @@ describe("DetailOverlay", () => {
         expect(document.querySelector("[data-slot=sheet-content]")).toBeNull();
     });
 
-    it("offers the full page as a plain link so the navigation reloads", () => {
+    it("has no separate full page link; the mode switch is the way", () => {
         storeDetailOpenMode("modal");
         draw();
 
-        const link = screen.getByRole("link", { name: FULL_PAGE_LINK });
-        expect(link.getAttribute("href")).toBe(HREF);
-        expect(link.tagName).toBe("A");
+        expect(screen.queryByRole("link", { name: FULL_PAGE_LINK })).toBeNull();
     });
 
     it.each(["modal", "panel"] as const)(

@@ -24,10 +24,20 @@ export default async function BoardSettingsPage({
     if (id) {
         const client = await getServerApiClient();
         if (client) {
-            await queryClient.prefetchQuery({
-                queryKey: queryKeys.boards.detail(id),
-                queryFn: () => client.board.findById(id),
-            });
+            await Promise.all([
+                queryClient.prefetchQuery({
+                    queryKey: queryKeys.boards.detail(id),
+                    queryFn: () => client.board.findById(id),
+                }),
+                queryClient.prefetchQuery({
+                    queryKey: queryKeys.runners.list(),
+                    queryFn: () => client.runner.list(),
+                }),
+                queryClient.prefetchQuery({
+                    queryKey: queryKeys.boards.credentials(id),
+                    queryFn: () => client.boardCredential.list(id),
+                }),
+            ]);
         }
     }
 

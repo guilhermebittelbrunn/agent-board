@@ -318,10 +318,21 @@ export function BoardCardItem({
             onDrop={onDrop}
         >
             {card.coverImage ? (
-                <CardCover
-                    alt={fillMessage(cardCopy.cover, { title: card.title })}
-                    cover={card.coverImage}
-                />
+                <Link
+                    aria-hidden
+                    draggable={false}
+                    href={href}
+                    onClick={onDetailClick(
+                        { kind: "card", slug: card.slug },
+                        href
+                    )}
+                    tabIndex={-1}
+                >
+                    <CardCover
+                        alt={fillMessage(cardCopy.cover, { title: card.title })}
+                        cover={card.coverImage}
+                    />
+                </Link>
             ) : null}
             <div className="flex items-start gap-2">
                 {position === null ? null : (
