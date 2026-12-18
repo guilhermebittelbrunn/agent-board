@@ -11,6 +11,10 @@ Importar um repositório = aplicar o [kit](../../kit/README.md) nele, instalar o
 5. **Configurar executores:** registrar o runner local (token emitido pelo board) e, para a nuvem, uma tarefa agendada por etapa com gatilho de API (URL + token de disparo) — ver [ARCHITECTURE.md](ARCHITECTURE.md#executores).
 6. **Puxar o backlog:** toda spec que o `backlog.index` lista vira card em Tarefas, na ordem do `BACKLOG.md`. As com status `readyStatus` (padrão `approved`) e sem bloqueio ficam prontas; as demais aparecem em "Não prontas" com o motivo (frontmatter inválido, status fora do fluxo, dependência não entregue). Uma spec `approvableStatus` sem bloqueio pode ser aprovada pelo painel.
 
+## Pelo wizard: repositório sem pipeline
+
+No passo "Preparar repositório", o wizard lê o repositório e mostra o que ele já tem: `board.yml`, `setup.sh`, regra do modo board, comandos (com e sem a seção "Modo board"), agents, skills, docs e `specs/BACKLOG.md`. Repositório com `.kanban/board.yml` segue o fluxo acima. Sem ele, aparece o formulário (nome, branches, origem dos cards, comando de instalação, etapas com modelo e esforço, aprovação do plano, voltas de retrabalho) e a prévia em abas: `board.yml` gerado e validado com o contrato, skills, arquivos (novo, seção, adaptado, existente, com a escolha de manter o seu ou usar o do preset) e colunas. O preset vem de `BOARD_PRESET_REF` na API; sem ele, o wizard mostra o fluxo do kit. A abertura da PR de preparo ainda não existe nesta etapa.
+
 ## Atualizar o kit de um repositório já importado
 
 Quando a Configuração do board mostrar "Kit do repositório desatualizado", rode `node kit/apply.mjs <repo> --update` no checkout do agent-board, revise o diff, commite na branch base do repositório e clique em "Recarregar configuração". Detalhes em [`kit/README.md`](../../kit/README.md#atualizar-um-repositório).
