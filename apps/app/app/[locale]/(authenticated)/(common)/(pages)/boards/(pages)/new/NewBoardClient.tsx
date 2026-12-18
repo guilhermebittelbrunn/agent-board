@@ -13,6 +13,7 @@ import { Header } from "@/shared/components/ui/Header";
 import { LoadErrorState } from "@/shared/components/ui/LoadErrorState";
 import { PageHeader } from "@/shared/components/ui/PageHeader";
 import { COMMON_ROUTES } from "../../../../paths";
+import { AdminRequiredNotice } from "../../(components)/AdminRequiredNotice";
 import { BoardColumnsPreview } from "../../(components)/BoardColumnsPreview";
 import { BoardConfigFileCard } from "../../(components)/BoardConfigFileCard";
 import { BoardRulesSummary } from "../../(components)/BoardRulesSummary";
@@ -40,7 +41,8 @@ import { useRepoSetupDetection } from "../../(hooks)/useRepoSetupDetection";
 import { useVerifyRepository } from "../../(hooks)/useVerifyRepository";
 import { parseRepositoryLink } from "../../(validations)/repositoryLinkSchema";
 
-const TOTAL_STEPS = 2;
+const TOTAL_STEPS = 3;
+const CREATE_STEP = 3;
 
 const linkTabUrl = (createUrl: string, fullName: string | null) =>
     fullName
@@ -48,7 +50,7 @@ const linkTabUrl = (createUrl: string, fullName: string | null) =>
         : `${createUrl}?tab=link`;
 
 type WizardStepsProps = {
-    current: 1 | 2;
+    current: 1 | 2 | 3;
     preparing: boolean;
     boardsDictionary: BoardsDictionary;
 };
@@ -62,6 +64,7 @@ function WizardSteps({
     const steps = [
         stepsCopy.repository,
         preparing ? stepsCopy.prepare : stepsCopy.readConfig,
+        stepsCopy.create,
     ];
 
     return (
@@ -136,11 +139,19 @@ export function NewBoardClient() {
         selectedRepository ? null : linkedRepository
     );
     const detection = useRepoSetupDetection(selectedRepository);
+    const access = useVerifyRepository(selectedRepository);
     const needsSetup = detection.data?.status === "needs_setup";
     const detectionSettled = !detection.isLoading;
+    // The preview refuses anyone who is not admin, so a maintain skips it and waits for an admin.
+    const adminRequired =
+        !needsSetup && access.data?.access?.canCreateBoard === false;
     // An unreadable preset (not configured, unreachable) falls back to reading the board.yml.
     const preview = usePreviewBoardImport(
-        selectedRepository && detectionSettled && !needsSetup
+        selectedRepository &&
+            detectionSettled &&
+            !needsSetup &&
+            !access.isLoading &&
+            !adminRequired
             ? selectedRepository
             : null
     );
@@ -169,11 +180,15 @@ export function NewBoardClient() {
     const existingBoard =
         previewData && previewData.board !== null ? previewData.board : null;
     const canCreate = previewData?.status === "valid" && existingBoard === null;
-    const currentStep = selectedRepository ? 2 : 1;
+    let currentStep: 1 | 2 | 3 = selectedRepository ? 2 : 1;
+    if (adminRequired) {
+        currentStep = CREATE_STEP;
+    }
     const stepCopy = wizardStepCopy(
         wizardCopy,
         Boolean(selectedRepository),
-        needsSetup
+        needsSetup,
+        adminRequired
     );
 
     const readConfigBody = () => {
@@ -237,7 +252,19 @@ export function NewBoardClient() {
         );
     };
 
-    const preparedBody = () =>
+    const preparedBody = () => {
+        if (adminRequired && selectedRepository) {
+            return (
+                <AdminRequiredNotice
+                    boardsDictionary={boardsDictionary}
+                    link={`${window.location.origin}${routes.boards.createFor(selectedRepository).url}`}
+                />
+            );
+        }
+        return preparedContent();
+    };
+
+    const preparedContent = () =>
         needsSetup && detection.data ? (
             <RepoSetupStep
                 boardsDictionary={boardsDictionary}
@@ -274,7 +301,9 @@ export function NewBoardClient() {
                 }
                 loading={
                     Boolean(selectedRepository) &&
-                    (detection.isLoading || preview.isLoading)
+                    (detection.isLoading ||
+                        access.isLoading ||
+                        preview.isLoading)
                 }
             >
                 <div className="grid w-full grid-cols-1 gap-6 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-8">
