@@ -1,12 +1,16 @@
 import type { RepoSetupDetectionDTO } from "@repo/sdk/src/types";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
-import { toBoardRepository } from "@/(shared)/lib/board-import";
+import {
+    boardIdForRepository,
+    toBoardRepository,
+} from "@/(shared)/lib/board-import";
 import {
     loadPreset,
     PresetUnavailableError,
 } from "@/(shared)/lib/repo-setup/preset-source";
 import { detectRepository } from "@/(shared)/lib/repo-setup/repo-detection";
 import { resolveRepoSetupAccess } from "@/(shared)/lib/repo-setup/repo-setup-access";
+import { repoSetupRepository } from "@/(shared)/repositories/repo-setup.repository";
 import { parseBoardPreviewQuery } from "@/(shared)/validation/board.schema";
 import { requireSessionApi } from "@/app/(guards)/session";
 import { env } from "@/env";
@@ -53,11 +57,12 @@ export const GET = requireSessionApi(async (req, ctx) => {
         throw error;
     }
 
-    const detection = await detectRepository(
-        access.client,
-        access.repository,
-        preset.manifest
-    );
+    const [detection, setup] = await Promise.all([
+        detectRepository(access.client, access.repository, preset.manifest),
+        repoSetupRepository.findById(
+            boardIdForRepository(access.repository.fullName)
+        ),
+    ]);
     const data: RepoSetupDetectionDTO = {
         repository: toBoardRepository(access.repository),
         status: detection.hasBoardConfig ? "ready" : "needs_setup",
@@ -68,6 +73,7 @@ export const GET = requireSessionApi(async (req, ctx) => {
         facts: detection.facts,
         suggestedInstall: detection.suggestedInstall,
         stackMatchesAgentBoard: detection.stackMatchesAgentBoard,
+        setupId: setup && setup.status !== "merged" ? setup.id : null,
     };
     return Response.json({ data });
 });
