@@ -4,14 +4,15 @@ Branch `feat/fila-de-runners-hoje-eu` (não protegida). Escopo: `git diff origin
 `packages/kanban-contract`, `packages/sdk`, `apps/api`, `apps/app`, `packages/design-system` e
 `packages/internationalization`.
 
-**Veredito: bloqueado.** A fila quebra o layout em 390 px (defeito alto). O resto passou ou ficou
-🔒 não verificado. Critérios: 24 ✅, 1 ❌, 9 🔒, em 34 (`test/criterios-aceite.md`).
+**Veredito: aprovado, com ressalvas abertas.** Depois do retrabalho a fila cabe em 390 px (ver "Re-teste
+após o retrabalho 1"). Critérios: 25 ✅, 0 ❌, 9 🔒, em 34 (`test/criterios-aceite.md`). O defeito 2 (slug
+no lugar do título do card) segue aberto como continuação.
 
 ## Defeitos
 
 | # | severidade | onde | o que |
 |---|------------|------|-------|
-| 1 | alta | `apps/app/app/[locale]/(authenticated)/(common)/(pages)/runners/queue/(components)/RunnerQueueRow.tsx:61-112` | Em 390 px a linha da fila perde a informação principal: o nome encolhe para um caractere ("f", "s"), o selo de status cobre o nome da etapa e, na linha do retry, os botões de mover vão para uma linha própria. O bloco do nome (`min-w-0 flex-1`) é espremido pelos itens que não encolhem (selo de status, link "Abrir", botões). Nos dois temas. A correção é de layout: empilhar nome e etapa em uma linha e mandar selo, "Abrir" e botões para uma segunda linha abaixo de `sm`. É defeito de código, não de ambiente. |
+| 1 | alta (corrigido no retrabalho 1) | `apps/app/app/[locale]/(authenticated)/(common)/(pages)/runners/queue/(components)/RunnerQueueRow.tsx:61-112` | Em 390 px a linha da fila perde a informação principal: o nome encolhe para um caractere ("f", "s"), o selo de status cobre o nome da etapa e, na linha do retry, os botões de mover vão para uma linha própria. O bloco do nome (`min-w-0 flex-1`) é espremido pelos itens que não encolhem (selo de status, link "Abrir", botões). Nos dois temas. A correção é de layout: empilhar nome e etapa em uma linha e mandar selo, "Abrir" e botões para uma segunda linha abaixo de `sm`. É defeito de código, não de ambiente. |
 | 2 | média | `RunnerQueueClient.tsx:52-66` | A linha mostra o slug do card ("search-cards") e a chave da etapa ("develop"), não o título do card ("Busca por texto nos cards") nem o nome da coluna ("Executando"). O DTO da fila não carrega o título. A spec pede "nome da tarefa" e "etapa". Quem usa o board pelos títulos vai ler a fila em outro vocabulário. |
 | 3 | baixa | testes | A suíte do `pnpm test` do root falhou na primeira tentativa por carga: `helpClient.test.tsx` estourou os 20 s e o `api:test` registrou "Timeout starting forks runner", com os 191 arquivos passando. A segunda tentativa, sem mudança de código, passou inteira. Nenhum teste relacionado ao diff. |
 
@@ -192,3 +193,25 @@ o `java -version` padrão da máquina é o 17.
 Só o emulador, que o `stack:down` apagou. Nenhum dado de projeto Firebase real, nenhuma conta nova no
 projeto de dev, nada a acrescentar em `docs/PRE-PRODUCTION.md`. Nenhuma credencial foi gravada neste
 arquivo. Arquivos novos no working tree: os três testes acima.
+
+## Re-teste após o retrabalho 1
+
+Commits novos conferidos: `cdeca787` e `d9e3569e` (linha empilhada abaixo de `sm`, setas à direita) e
+`d32e0943` (teto do teste vem do contrato).
+
+- `pnpm stack:run pnpm test` (cache vazio): 14 tarefas ok. app 225 arquivos / 1999 testes; api 191 / 2629;
+  `test:emulator` 22 / 215. Sem a falha de carga da rodada anterior.
+- Navegador, pilha própria (app 57541, API 57542, Auth 57543, Firestore 57544, Storage 57546; todas
+  liberadas pelo `stack:down`). Login pelo popup do GitHub do emulador, board `sample-app` importado, quatro
+  execuções criadas direto no emulador (duas esperando runner, uma com retry daqui a 10 min, uma retida).
+  O orquestrador encerra execuções sem runner depois da carência, então a maioria das medições pegou só uma
+  linha; a primeira carga em 390 px claro pegou duas.
+- **Defeito 1: corrigido.** Em 390 px claro: linha de 108 px, nome de 268 px (slug longo truncado com
+  reticências), selo e "Abrir" na segunda faixa, setas à direita em x 297 a 361. A linha do retry
+  ("Nova tentativa às 13:21") também ficou em duas faixas. `scrollWidth` 390 em 390 px claro e escuro.
+  Em 640 px a linha tem 68 px e o `scrollWidth` é 640; em 1440 px, 54 px e 1440, tudo numa faixa.
+- Item de verificação 1 da re-revisão: confirmado para `waiting` e `retry`. `usage_hold`, o anúncio do
+  `aria-live` e o arraste por eventos em 390 px não foram refeitos (🔒): `ordering` e os handlers continuam
+  no `li`, sem mudança.
+- Prints em `test/e2e/` (30 a 33); os dois de 390 px foram enviados ao board.
+- Estado de dev alterado: só o emulador, derrubado.

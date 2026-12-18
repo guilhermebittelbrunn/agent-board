@@ -81,11 +81,11 @@ verificação está no `test/report.md`.
   A rota abortada no navegador não derrubou a tela, porque a primeira carga vem do prefetch no servidor e
   não de uma requisição do cliente. O ramo `loadError` existe no código; ninguém o viu renderizado.
 
-- [ ] **Fila legível no celular (390 px), nos dois temas** — ❌
-  Em 390 px a linha quebra: o nome encolhe para um caractere ("f", "s"), o selo "Esperando runner" cobre o
-  nome da etapa ("analyze", "develop") e a primeira linha joga os botões de mover para uma terceira linha
-  enquanto as outras os mantêm ao lado. Não há rolagem horizontal (`scrollWidth` 390), mas a informação
-  principal da linha some. Os dois temas têm o mesmo problema. Defeito alto.
+- [x] **Fila legível no celular (390 px), nos dois temas** — ✅
+  Re-medido depois do retrabalho. Em 390 px a linha tem duas faixas: alça, posição, nome (268 px para um
+  slug longo, truncado com reticências), etapa e board em cima; selo de status, "Abrir" e as setas embaixo,
+  com as setas à direita (x 297 a 361). A linha do retry também ficou em duas faixas, sem terceira. Sem
+  rolagem horizontal (`scrollWidth` 390 em claro e escuro, 640 e 1440). Em 640 px e 1440 px a linha é uma só.
 
 ## Configuração, navegação e menu
 
