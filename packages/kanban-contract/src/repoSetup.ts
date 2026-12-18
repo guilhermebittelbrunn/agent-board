@@ -8,6 +8,45 @@ import {
 import type { BoardModeSection } from "./repoSetupMerge";
 
 export const REPO_SETUP_BRANCH = "chore/agent-board-setup";
+export const REPO_SETUP_STATUSES = [
+    "writing",
+    "adapting",
+    "checking",
+    "ready",
+    "merged",
+    "check_failed",
+    "failed",
+    "closed",
+] as const;
+export type RepoSetupStatus = (typeof REPO_SETUP_STATUSES)[number];
+
+export const ACTIVE_REPO_SETUP_STATUSES: readonly RepoSetupStatus[] = [
+    "writing",
+    "adapting",
+    "checking",
+    "ready",
+];
+
+export const REPO_SETUP_STEPS = [
+    "base",
+    "pipeline",
+    "skills",
+    "commit",
+    "branch",
+    "pullRequest",
+    "check",
+] as const;
+export type RepoSetupStep = (typeof REPO_SETUP_STEPS)[number];
+
+export const REPO_SETUP_FAILURE_CODES = [
+    "REPO_SETUP_BRANCH_EXISTS",
+    "REPO_SETUP_SKILL_UNAVAILABLE",
+    "REPO_SETUP_ADAPTATION_FAILED",
+    "GITHUB_RATE_LIMITED",
+    "GITHUB_UNAVAILABLE",
+] as const;
+export type RepoSetupFailureCode = (typeof REPO_SETUP_FAILURE_CODES)[number];
+
 export const PRESET_FILE_MODES = [
     "create",
     "section",
