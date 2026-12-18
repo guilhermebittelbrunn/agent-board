@@ -233,3 +233,132 @@ o commit deste arquivo:
 - `48ca331` fix(app): show the preset warning only without a board.yml
 - `3b5788f` fix(app): open the setup pull request through a link
 - `docs(features): board-repo-setup`, com este arquivo e o `STATE.md`
+
+---
+
+# Segunda revisão (2026-12-18): retrabalho depois do `/test`
+
+Escopo: `git diff d555ec08..HEAD`, os quatro commits do retrabalho (`e156465e`, `32e4a2ae`, `cfc93d55`, `1e95ce49`).
+Olhei o diff total `origin/main...HEAD` só para confirmar que o retrabalho não mexeu na API nem no SDK: os dois
+commits de código tocam apenas `apps/app` e `packages/internationalization`.
+
+## Branch
+
+`feat/board-repo-setup`, reutilizada. O board definiu o nome e, em modo board, a revisão não renomeia nem cria
+outra. Base `origin/main` já mesclada. Regex de `.claude/rules/git-commits.md`: `branch OK`.
+
+## Veredito
+
+Aprovado com ressalvas. Os dois defeitos que bloquearam o `/test` estão resolvidos no código:
+
+1. "Seguir sem adaptar" sem timer. `useWaitsForRunner` (`RepoSetupProgress.tsx:33`) calcula o prazo
+   (`queuedAt + 120 s`), agenda um `setTimeout` com o tempo que falta e guarda `now` em estado. Quando o prazo
+   passa, o `setNow` força o render e o aviso e o botão aparecem. O efeito depende só de `deadline`: se o status sai
+   de `adapting`, se `claimed` vira `true` ou se o componente desmonta, o cleanup chama `clearTimeout`
+   (`RepoSetupProgress.tsx:50`). Prazo já vencido na montagem cai no `remaining <= 0` sem timer. Um `queuedAt`
+   inválido (`NaN`) agenda um único timer de 0 ms e não entra em laço, porque `Object.is(NaN, NaN)` segura o
+   efeito. O hook roda antes de qualquer retorno condicional do componente. O teste novo monta com 1 min de fila,
+   avança 3 min com timers falsos e encontra o botão.
+2. Maintain em `BOARD_IMPORT_FORBIDDEN`. O `NewBoardClient` lê `useVerifyRepository` do repositório escolhido e,
+   com `canCreateBoard === false`, não chama `GET /boards/preview`, mostra `AdminRequiredNotice` (alerta, link do
+   wizard e botão de copiar) e marca o passo 3 ("Criar board"). A API continua barrando quem não é admin:
+   `POST /boards` e `GET /boards/preview` passam por `resolveImportTarget`, que recusa com `BOARD_IMPORT_FORBIDDEN`
+   (`apps/api/(shared)/lib/board-import.ts:164`), e o retrabalho não tocou nesse arquivo. O aviso é só UI.
+
+A revisão corrigiu três pontos do aviso de maintain (abaixo). O que fica em aberto é o passo 3 para quem é admin,
+que o indicador agora promete e a tela não alcança.
+
+## Achados
+
+| Severidade | Onde | Problema | Ação |
+|------------|------|----------|------|
+| 🟡 | `NewBoardClient.tsx:147` | A condição era `!needsSetup && canCreateBoard === false`. Com a detecção em erro (sem `BOARD_PRESET_REF`, preset fora do ar), `needsSetup` fica falso e o maintain via "O repositório está pronto" mesmo sem `board.yml`. O handoff diz "com detecção `ready`" e o plano (§5.2) também; o código não fazia isso. | Corrigido: exige `detection.data?.status === "ready"`. Com a detecção em erro, o maintain volta à prévia, que responde `BOARD_IMPORT_FORBIDDEN` com texto verdadeiro. |
+| 🟡 | `NewBoardClient.tsx:259` | Maintain num repositório que já tem board (`access.board` é `"taken"` ou `{ boardId }`) recebia "Um admin precisa criar o board" e um link para repassar. O board já existe. | Corrigido: nesse caso mostra `LoadErrorState` com `wizard.readConfig.alreadyHasBoard`. |
+| 🟡 | `boards.ts:109` (`wizard.adminRequired.alertDescription`) | "preparou o pipeline" é falso quando o maintain chega a um repositório que já tinha `board.yml`, que foi exatamente o caso medido no `/test` (`sample-app`). | Corrigido: "Você é maintain neste repositório, e só um admin cria o board. Envie este link para um admin do repositório." |
+| 🟡 | `NewBoardClient.tsx:44-45`, `186` | `TOTAL_STEPS` passou a 3, mas só o maintain chega ao passo 3. O admin cria o board na tela do passo 2 ("Ler o board.yml") e o indicador mostra "Passo 2 de 3" no momento de criar. O plano (§5.2) previa "Continuar" para um passo 3 com `step=create`, que não foi feito. | Não alterei: muda a navegação do wizard. Fica em Decisões em aberto. |
+| 🟢 | `NewBoardClient.tsx:269` | `window.location.origin` lido no render. Hoje é seguro porque o ramo só renderiza com `access.data`, que só existe no cliente (a página não faz prefetch). Se um dia a verificação vier do servidor, quebra o SSR. | Registrado. |
+| 🟢 | `AdminRequiredNotice.tsx:23` | O `Alert` do design system tem `role="alert"`, então o aviso é anunciado de forma assertiva ao abrir a tela. É o conteúdo principal da tela, então aceito. | Registrado. |
+| 🟢 | `AdminRequiredNotice.tsx:1` | `"use client"` sem estado nem evento; só importado de componente cliente. Inofensivo. | Registrado. |
+| ✅ | `RepoSetupProgress.tsx:153-172` | O aviso de runner ausente aparece dentro da `section aria-live="polite"`, então o leitor de tela anuncia quando o timer dispara. | OK |
+| ✅ | i18n | Todo texto novo vem de `wizard.adminRequired` e `wizard.steps.create`; o `aria-label` do botão de copiar também. Nenhum `error.code` novo. | OK |
+
+Segurança: o delta não toca guard, sessão, token, webhook nem contrato dos agentes. A única superfície é o aviso de
+papel, e a API continua sendo a barreira (ver Veredito).
+
+UI (`web-design-guidelines`, por leitura): o link aparece em `<code>` focável com `translate="no"`, o botão de
+copiar tem `aria-label` e o resultado vai para um `<output aria-live="polite">` (`RunnerCommandLine.tsx`). Sem
+achado além dos 🟢 acima. `review-animations`: o delta não tem motion.
+
+## Correções aplicadas (no working tree, sem commit)
+
+- `apps/app/.../boards/(pages)/new/NewBoardClient.tsx`: `adminRequired` passa a exigir detecção `ready`
+  (`repositoryAccess` extraído de `access.data?.access`); com board já existente, o ramo do maintain mostra
+  `alreadyHasBoard` em vez do aviso.
+- `packages/internationalization/.../common/boards.ts`: `wizard.adminRequired.alertDescription` sem a afirmação
+  "preparou o pipeline".
+
+## Verificar no `/test`
+
+1. Timer sem recarregar. Conta admin, adaptação ligada, nenhum runner de pé: abrir a PR de preparo e deixar a tela
+   em "Adaptando o pipeline ao repositório" sem tocar em nada. Em até 2 min a partir do `queuedAt`, o aviso "Nenhum
+   runner seu pegou a adaptação" e "Seguir sem adaptar" aparecem sozinhos. Repetir trocando de aba no meio da espera
+   (timer em aba de fundo é atrasado pelo navegador; o aviso deve aparecer ao voltar ou logo depois).
+2. Maintain com `board.yml` (`sample-app` com `qa-maintainer`): título "Criar o board", passo 3 ativo no indicador
+   (e "Passo 3 de 3" em 390 px), alerta com o texto novo, link `<origem>/pt-br/boards/new?repository=<owner>%2F<repo>`
+   e "Copiar link" funcionando. Na aba de rede, nenhum `GET /boards/preview`. Claro, escuro e 390 px.
+3. Maintain sem `board.yml`: prepara a PR, faz o merge e, depois de "Continuar", cai no aviso (detecção volta
+   `ready`). No fake do GitHub o merge não copia a árvore, então isso continua 🔒 no fake; dá para simular abrindo o
+   wizard de um repositório que já tem `board.yml`.
+4. Maintain com a detecção em erro (API sem `BOARD_PRESET_REF`): deve ver a mensagem de `BOARD_IMPORT_FORBIDDEN`, não
+   o aviso de admin.
+5. Admin colando o link recebido do maintain: abre o wizard no passo 2 com a prévia e "Criar board".
+6. Admin num repositório com `board.yml`: o indicador mostra "Passo 2 de 3" na tela de criar. Registrar como fica e
+   se confunde (ver Decisões em aberto).
+
+## Lacunas de teste
+
+| Lacuna | Veredito |
+|--------|----------|
+| `RepoSetupProgress` sem timer | Fechada pelo teste novo em `repoSetupProgress.test.tsx` (aparece depois do prazo). Falta o caso inverso: o timer é limpo quando `claimed` vira `true` antes do prazo, e o botão não aparece. |
+| Estado "Admin precisa criar" e passo 3 | Continua aberta: nenhum teste de componente cobre `NewBoardClient` nem `AdminRequiredNotice`. Casos: maintain + `ready` mostra o aviso e não chama a prévia; maintain + detecção em erro chama a prévia; maintain + board existente mostra `alreadyHasBoard`; admin segue na prévia. |
+| `NewBoardClient` (detecção × prévia, aviso `unavailable`) | Continua aberta. |
+| `setup-writer`, `setup-sources`, `RepoSetupFileList`, `recheckRepoSetup`, `tick` do runner | Continuam abertas, fora do delta. |
+| Varredura por relógio para run `setup` sem leitor | Continua aberta, fora de escopo desta rodada. |
+
+## Decisões em aberto
+
+- Passo 3 para quem é admin. Hoje o admin cria o board na tela do passo 2 e o indicador diz "Passo 2 de 3".
+  Recomendação: marcar o passo 3 como ativo sempre que a detecção for `ready` e a tela for a de criar (prévia com
+  "Criar board"), deixando o passo 2 como "Preparar repositório" ou "Ler o board.yml" concluído. A alternativa do
+  plano (botão "Continuar" e `step=create` na URL) dá mais trabalho e acrescenta um clique sem informação nova.
+  Não bloqueia: o fluxo do admin cria o board.
+
+## Gates
+
+- `pnpm --filter app typecheck`: sem erro.
+- `pnpm --filter @repo/internationalization typecheck`: sem erro.
+- `pnpm check`: 1663 arquivos, sem achados.
+- `pnpm --filter api test apiErrorCodes`: não rodei. Nenhum `error.code` mudou no delta nem nas correções; o `/test`
+  anterior mediu 1 arquivo, 2 testes, passando.
+- Suíte do app: não rodei (é do `/test`). O handoff do retrabalho mediu 226 arquivos e 2008 testes.
+
+## Plano de commits (segunda revisão)
+
+1. `fix(app): show the admin notice only when the board.yml is on the base`:
+   `apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(pages)/new/NewBoardClient.tsx`
+2. `fix(internationalization): drop the prepared claim from the admin notice`:
+   `packages/internationalization/translations/apps/app/pages/common/boards.ts`
+3. `docs(features): board-repo-setup review`: `docs/features/board-repo-setup/review/review.md`,
+   `docs/features/board-repo-setup/STATE.md`
+
+## Commits realizados (segunda revisão)
+
+A etapa rodou pelo board e aplicou o plano sem mudanças. Os commits foram enviados ao remoto
+(`origin/feat/board-repo-setup`) junto com o commit deste arquivo:
+
+- `1e6b9f7` fix(app): show the admin notice only when the board.yml is on the base
+- `02b16d5` fix(internationalization): drop the prepared claim from the admin notice
+- `docs(features): board-repo-setup review`, com este arquivo e o `STATE.md`
+
+O passo 3 para quem é admin ficou como está. A mudança é pequena e não bloqueia, mas mexe no que a pessoa vê, e o
+`/test` vai registrar se o "Passo 2 de 3" na tela de criar confunde (item 6 da lista acima).
