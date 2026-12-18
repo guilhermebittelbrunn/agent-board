@@ -41,12 +41,17 @@ function useWaitsForRunner(setup: RepoSetupDTO): boolean {
         if (deadline === null) {
             return;
         }
-        const remaining = deadline - Date.now();
-        if (remaining <= 0) {
-            setNow(Date.now());
-            return;
-        }
-        const timer = setTimeout(() => setNow(Date.now()), remaining);
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const schedule = () => {
+            const remaining = deadline - Date.now();
+            if (remaining <= 0) {
+                setNow(Date.now());
+                return;
+            }
+            // O timer corre no relógio monotônico e o prazo no de parede: pode disparar alguns ms antes.
+            timer = setTimeout(schedule, remaining);
+        };
+        schedule();
         return () => clearTimeout(timer);
     }, [deadline]);
 

@@ -162,6 +162,9 @@ describe("RepoSetupProgress timer drift", () => {
             act(() => {
                 vi.advanceTimersByTime(MINUTE_MS);
             });
+            act(() => {
+                vi.advanceTimersByTime(10);
+            });
 
             expect(screen.getByText(copy.skipAdaptation)).toBeTruthy();
         } finally {
