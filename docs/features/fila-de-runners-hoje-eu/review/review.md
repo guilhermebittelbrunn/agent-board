@@ -159,3 +159,112 @@ Nenhuma. O teto de 200 ids fica registrado em "Atenção"; não é decisão de p
 
 Os dois foram enviados para `origin/feat/fila-de-runners-hoje-eu`. A etapa rodou no modo board, que
 aprova o commit e o push pelo próprio disparo.
+
+---
+
+# Re-revisão após o /test (retrabalho 1, 2026-12-18)
+
+Escopo: `git diff fdb57267..HEAD` (três testes novos do `/test` e o ajuste de `RunnerQueueRow.tsx`) mais as
+duas correções desta passada. A revisão anterior, acima, continua valendo para o resto da feature.
+
+## Branch
+
+`feat/fila-de-runners-hoje-eu`, reutilizada. Quem nomeou foi o board; base `main`, já mergeada. O regex de
+`git-commits.md` passou (`branch OK: feat/fila-de-runners-hoje-eu`).
+
+## Veredito
+
+Aprovado com correções, sem bloqueante. O defeito 1 do relatório (nome espremido a um caractere em 390 px)
+some por construção: abaixo de `sm` a linha vira duas, e a primeira (alça, posição, nome, etapa, board)
+não divide largura com o selo de status, o "Abrir" e as setas. A largura final só se confirma com a tela de
+pé, então a re-medição em 390 px está na lista do `/test`.
+
+## Achados
+
+| sev. | onde | problema | ação |
+|------|------|----------|------|
+| 🟡 | `RunnerQueueRow.tsx:113` (no `HEAD`) | A segunda linha levava `pl-[3.25rem]`. Isso soma alça (16 px), espaço (12 px) e posição (24 px), mas falta o segundo espaço de 12 px: o recuo não alinhava com o nome (64 px) nem com a alça. Em 390 px ele ainda tirava 52 px de uma faixa de cerca de 332 px. Pela conta de largura (selo "Nova tentativa às 12:34" com uns 160 px, "Abrir" com 50 px, duas setas de 32 px, espaços de 8 px, uns 290 px no total), a linha do retry continuava jogando as setas para uma terceira linha, o mesmo sintoma que o relatório descreveu. | Corrigido: recuo removido. |
+| 🟢 | `RunnerQueueRow.tsx:121` | Quando a segunda linha quebra, as setas caíam à esquerda, longe da posição que ocupam no desktop. | Corrigido: `ml-auto` no grupo das setas, que fica à direita na mesma linha ou na de baixo. No desktop o contêiner é `sm:shrink-0` e não sobra espaço, então nada muda lá. |
+| 🟢 | `apps/api/__tests__/runnerQueueRoutes.test.ts:140` | O teste do teto usava o número 201 solto. Se `RUNNER_QUEUE_MAX` mudar, o teste deixa de provar o teto. | Corrigido: `RUNNER_QUEUE_MAX + 1`, importado de `@repo/kanban-contract`. |
+| 🟡 | `RunnerQueueClient.tsx:52-66` | Defeito 2 do relatório: a linha mostra slug e chave da etapa, não título do card e nome da coluna. O handoff deixou de fora porque exige campo novo no DTO e leitura extra na API. | Não tratado aqui. Ver "Decisões em aberto". |
+
+O que conferi e não mudou:
+
+- Desktop: de `sm` para cima o `li` fica `sm:flex-row sm:items-center sm:gap-3`. O bloco do nome tem
+  `flex-1 min-w-0` e o grupo da direita `sm:shrink-0`. A diferença visível é o espaço entre selo, "Abrir" e
+  setas, que passou de 12 px para 8 px. O layout é só com `Navbar` no topo, sem barra lateral, então em
+  640 px sobram uns 200 px para o bloco do nome mesmo com o selo mais longo ("Limite do Claude · volta às
+  {time}").
+- Arraste: `draggable` e os quatro handlers continuam no `li`. A alça é só ícone (`aria-hidden`); o arraste
+  começa de qualquer ponto da linha, como antes. O `biome-ignore` segue na linha certa.
+- Teclado e leitor de tela: a ordem do DOM continua "Abrir", seta para cima, seta para baixo. `aria-label`,
+  `disabled` e o anúncio em `aria-live` (`RunnerQueueClient`) não foram tocados.
+- Foco: os botões e o link são os mesmos componentes do design system, com o anel de foco deles.
+- i18n: nenhuma string nova.
+- Motion: o diff não tem animação. O único efeito é o `opacity-50` durante o arraste, que já existia, então
+  os padrões da `review-animations` não se aplicam.
+- Alvo de toque: as setas são `size="icon"` (32 px), acima dos 24 px da WCAG 2.5.8. Não mudou nesta rodada.
+
+## Testes novos do /test
+
+- `apps/api/__tests__/runnerQueueRoutes.test.ts`: o caso de 400 `VALIDATION_FAILED` acima do teto confere
+  status, código e que o repositório não foi chamado. Só troquei o 201 pela constante.
+- `apps/app/__tests__/useReorderRunnerQueue.test.tsx`: cobre o otimismo (cache reordenado antes de a
+  promessa resolver, `runIds` enviados) e o rollback com alerta. O `invalidateQueries` do `onError` não
+  dispara busca porque a query do teste não tem observador. Segue o padrão do repo (`vi.hoisted`,
+  `await import` no topo, `as never` em fixture parcial).
+- `apps/app/__tests__/boardSettingsLink.test.tsx`: confere `href` e nome acessível traduzido, lido do
+  dicionário em vez de texto fixo.
+
+Nenhum problema de correção nos três.
+
+## Verificar no /test
+
+1. Fila em 390 px, temas claro e escuro, com uma linha de cada status (`waiting`, `retry`, `usage_hold`) e
+   uma retida. Esperado: nome e etapa inteiros ou truncados com reticências na primeira linha; selo e
+   "Abrir" à esquerda da segunda; setas na direita da segunda linha. Só a linha de `usage_hold` pode jogar
+   as setas para uma terceira linha, ainda à direita. Sem rolagem horizontal (`scrollWidth` igual a 390).
+2. Mesma fila em 640 px e 1440 px: uma linha só, nome truncando antes de empurrar o grupo da direita.
+3. Repetir em 390 px os três cliques em "Mover … para cima" e conferir o anúncio no `aria-live`.
+4. Arraste por eventos em 390 px e no desktop, para confirmar que a reestruturação não mexeu no `drop`.
+
+## Lacunas de teste
+
+| lacuna | veredito |
+|--------|----------|
+| Sem teste de emulador para `listQueue`/`reorderQueue` | continua aberta, prioridade baixa |
+| `BoardRunnersSection` e item "Configuração" do `ProfileDropdown` | continua aberta |
+| `BoardSettingsLink` | fechada pelo `/test` |
+| `useReorderRunnerQueue` | fechada pelo `/test` |
+| Reordenação acima de 200 ids | fechada pelo `/test` |
+| Layout da linha da fila | fora do alcance de teste de componente (jsdom não calcula largura); fica com a medição do `/test` |
+
+## Decisões em aberto
+
+- Defeito 2 (título do card e nome da coluna na fila). Muda o DTO `RunnerQueueItemDTO`, a montagem da fila
+  na API e a linha. Recomendação: não segurar esta entrega por isso. A spec pede "nome da tarefa", e o slug
+  identifica o card sem ambiguidade; registrar como continuação para um card próprio. Se o board preferir
+  resolver agora, volta ao `/develop`.
+
+## Gates
+
+| gate | resultado |
+|------|-----------|
+| `pnpm check` | 1618 arquivos, sem erro |
+| `pnpm --filter app typecheck` | sem erro |
+| `pnpm --filter api typecheck` | sem erro |
+| `pnpm --filter api test apiErrorCodes` | não rodado: nada de i18n mudou; o `/test` mediu 1 arquivo, 2 testes passam |
+
+## Plano de commits (re-revisão)
+
+1. `test(api): derive runner queue reorder limit from the contract`: `apps/api/__tests__/runnerQueueRoutes.test.ts`
+2. `fix(app): keep runner queue row actions full width on mobile`: `apps/app/app/[locale]/(authenticated)/(common)/(pages)/runners/queue/(components)/RunnerQueueRow.tsx`
+3. `docs(features): fila-de-runners-hoje-eu review rework`: `docs/features/fila-de-runners-hoje-eu/review/review.md`, `docs/features/fila-de-runners-hoje-eu/STATE.md`
+
+## Commits realizados (re-revisão)
+
+- `d32e0943` test(api): derive runner queue reorder limit from the contract
+- `d9e3569e` fix(app): keep runner queue row actions full width on mobile
+- `docs(features): fila-de-runners-hoje-eu review rework`, com este arquivo e o `STATE.md`
+
+Os três foram enviados para `origin/feat/fila-de-runners-hoje-eu`. O defeito 2 segue como continuação: a revisão não devolveu o card ao `/develop` por ele, porque o `/test` o classificou como de severidade média e não como motivo do bloqueio.

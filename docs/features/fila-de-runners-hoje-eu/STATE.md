@@ -5,7 +5,7 @@ task: -
 spec: fila-de-runners-hoje-eu
 branch: feat/fila-de-runners-hoje-eu
 epic: -
-updated: 2026-12-18 12:47
+updated: 2026-12-18 12:57
 ---
 
 # Pipeline: Fila de runners e ajustes de navegação
@@ -14,7 +14,7 @@ updated: 2026-12-18 12:47
 |---------|---------|------------------|-----------------|------------------|
 | analyze | done    | 2026-12-17 23:20 | analyze/plan.md | Fila por pessoa em `/runners/queue` com `queueRank` na execução, ordem em memória no `pickClaimable`, prazo contado do claim e `PUT /runners/queue` com 409 `RUNNER_QUEUE_STALE`; Runners e Tarefas agendadas na Configuração com redirect de credenciais; engrenagem; notificação no modo escolhido via store-ponte; capa clicável; Mudanças com Atividade; tema com View Transition; ícone por origem |
 | develop | done    | 2026-12-18 09:30 | develop/handoff.md | Fila em `/runners/queue` (contrato, claim por posição, `GET/PUT /runners/queue`, tela), Runners e Tarefas agendadas na Configuração, engrenagem, notificação no modo escolhido, capa clicável, Mudanças com Atividade, tema com View Transition e ícone por origem; gates verdes, nada visto no navegador |
-| review  | done    | 2026-12-18 09:36 | review/review.md | Aprovado com correções: sem bloqueante; claim, `PUT /runners/queue` e `RUNNER_QUEUE_STALE` conferidos por leitura; dois ajustes no `RunnerQueueClient`; gates estáticos limpos; nove itens para o `/test` medir |
+| review  | done    | 2026-12-18 12:57 | review/review.md | Re-revisão do retrabalho 1: a linha da fila empilha abaixo de `sm` e resolve o nome espremido; recuo da segunda linha removido e setas à direita; teste do teto usa `RUNNER_QUEUE_MAX`; gates limpos; defeito 2 (título do card) fica em aberto; re-medição em 390 px no `/test` |
 | test    | blocked | 2026-12-18 12:47 | test/report.md | Fila quebra o layout em 390 px (defeito alto em `RunnerQueueRow.tsx`); suítes passam (app 1999, api 2629, emulador 215); 24 de 34 critérios ✅, 1 ❌, 9 🔒; volta ao /review |
 | observe | pending | -                | -               | - (opcional)     |
 
