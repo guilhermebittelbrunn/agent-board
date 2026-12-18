@@ -136,6 +136,16 @@ describe("PUT /runners/queue", () => {
         expect(reorderQueueMock).not.toHaveBeenCalled();
     });
 
+    it("answers 400 VALIDATION_FAILED above the 200 ids the schema accepts", async () => {
+        const runIds = Array.from({ length: 201 }, (_, index) => `r${index}`);
+        const response = await PUT(request("PUT", { runIds }));
+        expect(response.status).toBe(400);
+        expect(await response.json()).toMatchObject({
+            error: { code: "VALIDATION_FAILED" },
+        });
+        expect(reorderQueueMock).not.toHaveBeenCalled();
+    });
+
     it("answers 409 RUNNER_QUEUE_STALE when the set differs", async () => {
         reorderQueueMock.mockResolvedValue("stale");
         const response = await PUT(request("PUT", { runIds: ["r1", "zz"] }));
