@@ -12,9 +12,8 @@ entregues pelas PRs #39, #42, #45, #46, #47, #52, #53 e #54.
 
 | # | spec | o quê | quem colhe | fase | valor · esforço | bloqueada por |
 |---|------|-------|-----------|------|-----------------|---------------|
-| 1 | [`board-repo-setup`](features/board-repo-setup.md) | Novo board aceita repositório pelo link e prepara o repositório por PR, com o preset do ai-tooling e as skills | time | 4 | alto · G | — |
 
-A `board-repo-setup` foi aprovada em 2026-12-17.
+A fila está vazia: a `board-repo-setup` foi entregue na branch `feat/board-repo-setup`.
 
 ## Em andamento
 
@@ -110,6 +109,7 @@ foi entregue, então toda spec arquivada precisa de uma linha com link. Detalhes
 
 | spec | arquivada em | onde |
 |------|--------------|------|
+| `board-repo-setup` | 2026-12-18 | [`docs/features/board-repo-setup/spec.md`](../docs/features/board-repo-setup/spec.md) (branch `feat/board-repo-setup`; PR ainda não aberta) |
 | `run-data-retention` | 2026-12-16 | [`docs/features/run-data-retention/spec.md`](../docs/features/run-data-retention/spec.md) (branch `feat/run-data-retention`; PR ainda não aberta) |
 | `melhora-na-visualizacao-dos-cards` | 2026-12-16 | [`docs/features/melhora-na-visualizacao-dos-cards/spec.md`](../docs/features/melhora-na-visualizacao-dos-cards/spec.md) (branch `feat/melhora-na-visualizacao-dos-cards`; PR ainda não aberta) |
 | `base-ci-after-merge` | 2026-12-16 | [`docs/features/base-ci-after-merge/spec.md`](../docs/features/base-ci-after-merge/spec.md) (branch `feat/base-ci-after-merge`; PR ainda não aberta) |
@@ -187,5 +187,5 @@ foi entregue, então toda spec arquivada precisa de uma linha com link. Detalhes
 
 ## Contadores
 
-`approved` 0 · `proposed` 0 · `in-progress` 0 · `deferred` 0 · `rejected` 1 · `superseded` 2 · entregues 71 (fila-de-runners-hoje-eu + turn-limit-resume + 60 da auditoria de 2026-12-09 + ask-reply-from-notification + run-data-retention + base-ci-after-merge + cycle-schedule + stage-result-badge + card-branch-changes + dispatch-model-override + infra-pending-checklist + melhora-na-visualizacao-dos-cards + delivery-notes), contados
+`approved` 0 · `proposed` 0 · `in-progress` 0 · `deferred` 0 · `rejected` 1 · `superseded` 2 · entregues 72 (board-repo-setup + fila-de-runners-hoje-eu + turn-limit-resume + 60 da auditoria de 2026-12-09 + ask-reply-from-notification + run-data-retention + base-ci-after-merge + cycle-schedule + stage-result-badge + card-branch-changes + dispatch-model-override + infra-pending-checklist + melhora-na-visualizacao-dos-cards + delivery-notes), contados
 disco em 2026-12-10. Última auditoria: 2026-12-09 ([`AUDIT.md`](reference/AUDIT.md)).

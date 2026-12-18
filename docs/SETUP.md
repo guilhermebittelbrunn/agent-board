@@ -102,6 +102,8 @@ Só na `apps/api`. As três são opcionais até a ida a produção, e string vaz
 | `GITHUB_APP_PRIVATE_KEY` | Chave privada `.pem` gerada no App, com as quebras de linha escapadas como `\n` (o código faz `replace(/\\n/g, "\n")`, igual à chave do Firebase). |
 | `GITHUB_WEBHOOK_SECRET` | Segredo do webhook configurado no App. Valida o `X-Hub-Signature-256` de `POST /github/webhook`. |
 
+Para o wizard preparar repositórios sem pipeline, a `apps/api` também lê `BOARD_PRESET_REF` (tag do preset no ai-tooling, ex.: `generic/v1.0.0`) e, opcionalmente, `GITHUB_APP_SLUG` (botão "Instalar o App"). A adaptação do pipeline depois da PR de preparo roda no runner local de quem abriu o preparo: sem runner ligado, o wizard oferece "Seguir sem adaptar" depois de 2 minutos. No emulador o cliente de exemplo guarda a escrita em memória e o run de adaptação espera um runner, como qualquer outro.
+
 Sem `GITHUB_APP_ID` ou `GITHUB_APP_PRIVATE_KEY`, a API escolhe o cliente do GitHub assim
 (`apps/api/(shared)/lib/github/github-app-config.ts`):
 

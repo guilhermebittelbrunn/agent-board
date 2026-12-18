@@ -41,6 +41,7 @@ export function buildPrompt(job: RunnerJob): string {
     const prompt = {
         discovery: `${job.command} --board ${job.cardId}`,
         audit: `${job.command} --sync --board ${job.cardId}`,
+        setup: `${job.command} --board ${job.cardId}`,
         card: `${job.command} ${job.slug} --board ${job.cardId}`,
     }[job.kind];
     return job.cycleId === null ? prompt : `${prompt} --cycle ${job.cycleId}`;
@@ -70,7 +71,7 @@ export function boardModeTools(
             : ["mcp__kanban"];
     }
     const base = job.repository.baseBranch;
-    if (job.kind === "audit") {
+    if (job.kind === "audit" || job.kind === "setup") {
         return [
             "mcp__kanban",
             "Bash(git add:*)",
@@ -125,7 +126,7 @@ export function deniedTools(
     if (job.kind === "card") {
         return reads;
     }
-    if (job.kind === "audit") {
+    if (job.kind === "audit" || job.kind === "setup") {
         return [...reads, ...WEB_TOOLS];
     }
     return job.discovery?.webSearch

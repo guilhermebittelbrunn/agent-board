@@ -9,7 +9,12 @@ const STAGE_KEY = /^[a-z][a-z0-9-]*$/;
 const REPO_PART = /^[A-Za-z0-9._-]{1,100}$/;
 const BRANCH = /^[A-Za-z0-9._/-]{1,200}$/;
 /** Copy of `RUN_KINDS` in `@repo/kanban-contract`, which the CLI cannot import at run time. */
-export const RUN_KINDS: readonly string[] = ["card", "discovery", "audit"];
+export const RUN_KINDS: readonly string[] = [
+    "card",
+    "discovery",
+    "audit",
+    "setup",
+];
 const MODELS = ["opus", "sonnet", "haiku"];
 const EFFORTS = ["low", "medium", "high", "xhigh", "max"];
 
@@ -73,7 +78,7 @@ export function isSafeJob(job: RunnerJob): boolean {
     return (
         RUN_KINDS.includes(job.kind) &&
         ID.test(job.runId) &&
-        ID.test(job.boardId) &&
+        (job.kind === "setup" ? job.boardId === "" : ID.test(job.boardId)) &&
         ID.test(job.cardId) &&
         (job.kind === "card" ? SLUG.test(job.slug) : job.slug === "") &&
         STAGE_KEY.test(job.stageKey) &&

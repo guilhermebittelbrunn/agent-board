@@ -52,6 +52,8 @@ export type RunRecord = {
     discoveryId: string | null;
     /** `audit` runs have no card either: `auditId` points to the backlog audit. */
     auditId: string | null;
+    /** `setup` runs have no board or card: `setupId` points to the repository setup they adapt. */
+    setupId: string | null;
     boardId: string;
     cardId: string;
     slug: string;
@@ -236,6 +238,7 @@ class RunMapper extends Mapper<RunFirestoreRow, RunRecord> {
             kind: oneOf(RUN_KINDS, record.kind, "card"),
             discoveryId: textOrNull(record.discoveryId),
             auditId: textOrNull(record.auditId),
+            setupId: textOrNull(record.setupId),
             boardId: String(record.boardId ?? ""),
             cardId: String(record.cardId ?? ""),
             slug: String(record.slug ?? ""),

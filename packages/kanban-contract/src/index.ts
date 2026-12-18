@@ -30,6 +30,8 @@ export * from "./identity";
 export * from "./kit";
 export * from "./notificationReply";
 export * from "./pullRequest";
+export * from "./repoSetup";
+export * from "./repoSetupMerge";
 export * from "./requestedExecutor";
 export * from "./roles";
 export * from "./run";

@@ -22,6 +22,11 @@ export const queryKeys = {
         repositories: () => [...queryKeys.boards.all, "repositories"] as const,
         preview: (repository: string) =>
             [...queryKeys.boards.all, "preview", repository] as const,
+        setupVerify: (repository: string) =>
+            [...queryKeys.boards.all, "setup-verify", repository] as const,
+        setupDetection: (repository: string) =>
+            [...queryKeys.boards.all, "setup-detection", repository] as const,
+        setup: (id: string) => [...queryKeys.boards.all, "setup", id] as const,
         members: (id: string) =>
             [...queryKeys.boards.all, "members", id] as const,
         activity: (id: string) =>

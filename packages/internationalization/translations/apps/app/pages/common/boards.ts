@@ -62,6 +62,8 @@ export const commonBoardsPageTranslations = {
                 label: "Etapas da importação",
                 repository: "Repositório",
                 readConfig: "Ler o board.yml",
+                prepare: "Preparar repositório",
+                create: "Criar board",
                 progress: "Passo {current} de {total}",
             },
             kitHint:
@@ -76,6 +78,40 @@ export const commonBoardsPageTranslations = {
                 private: "Privado",
                 empty: "Nenhum repositório em que você é admin tem o GitHub App instalado.",
                 loadError: "Não foi possível listar os repositórios.",
+                tabs: {
+                    withApp: "Com o App ({count})",
+                    withAppNoCount: "Com o App",
+                    link: "Colar link",
+                },
+            },
+            link: {
+                label: "Link do repositório",
+                placeholder: "github.com/dono/repositorio ou dono/repositorio",
+                verify: "Verificar",
+                invalid:
+                    "Cole o link do repositório no GitHub ou escreva dono/repositorio.",
+                ready: "GitHub App instalado · acesso confirmado",
+                choose: "Escolher",
+                appMissing: {
+                    title: "O GitHub App ainda não está neste repositório",
+                    description:
+                        "Instale o App para o board ler o repositório. Ao terminar, o GitHub traz você de volta aqui. Se o repositório não existir ou for privado e você não tiver acesso, ele também aparece como sem o App.",
+                    install: "Instalar o App",
+                    installUnavailable:
+                        "Instale o GitHub App do board neste repositório pelo GitHub e verifique de novo.",
+                },
+            },
+            adminRequired: {
+                title: "Criar o board",
+                subtitle:
+                    "O repositório está pronto. Quem cria o board precisa ser admin no GitHub.",
+                alertTitle: "Um admin precisa criar o board",
+                alertDescription:
+                    "Você é maintain neste repositório, e só um admin cria o board. Envie este link para um admin do repositório.",
+                copy: "Copiar link",
+                copied: "Link copiado",
+                copyFailed: "Não foi possível copiar",
+                copyAria: "Copiar o link do wizard para um admin",
             },
             readConfig: {
                 title: "Ler o board.yml",
@@ -137,6 +173,138 @@ export const commonBoardsPageTranslations = {
                 fixToContinue: "Corrija o erro para continuar",
                 addFileToContinue: "Aplique o kit para continuar",
                 create: "Criar board",
+            },
+            prepare: {
+                title: "Preparar o repositório",
+                subtitle:
+                    "Falta o que o board precisa para disparar as etapas. Ajuste as opções e confira o resultado ao lado.",
+                unavailable:
+                    "Não foi possível ler o preset de preparo agora. Siga com o fluxo de importação: aplique o kit no repositório e leia o board.yml.",
+                preset: "Preset agent-board {ref}",
+                detection: {
+                    title: "O que o board encontrou",
+                    readFrom: "lido de {branch}",
+                    found: "Encontrado",
+                    partial: "Parcial",
+                    missing: "Não encontrado",
+                    items: {
+                        boardYml:
+                            "Contrato com o board: colunas, modelos, branch base.",
+                        setupScript: "Preparo do ambiente de nuvem.",
+                        boardModeRule:
+                            "Como os comandos rodam sem ninguém no teclado.",
+                        commands: "Os comandos que cada coluna dispara.",
+                        commandsWithSection: "Todos com a seção “Modo board”.",
+                        commandsWithoutSection:
+                            "Existem, mas sem a seção “Modo board”.",
+                        agents: "{found} de {total} subagents do pipeline.",
+                        skills: "{found} de {total} skills do pipeline.",
+                        docs: "O que a revisão cobra e o roteiro do plano.",
+                        backlog:
+                            "Opcional: fonte dos cards. Sem ele, o backlog é manual.",
+                    },
+                },
+                form: {
+                    boardCard: "Board",
+                    name: "Nome",
+                    baseBranch: "Branch base",
+                    baseBranchHelp: "Padrão do repositório.",
+                    branchPattern: "Branch de cada card",
+                    branchPatternHelp: "Precisa conter {slug}.",
+                    backlogSource: "De onde vêm os cards",
+                    backlogManual: "Manual: você cria os cards no board",
+                    backlogSpecs:
+                        "Specs: arquivos em specs/, com specs/BACKLOG.md",
+                    specAuthoring:
+                        "Escrever specs pelo board (coluna Rascunhos, comando /spec)",
+                    adapt: "Adaptar à stack lendo o código",
+                    adaptHelp:
+                        "Um runner roda /adapt-pipeline na branch da PR antes de você revisar. Desligado, as skills de stack vão como estão no agent-board.",
+                    install: "Comando de instalação",
+                    installPlaceholder: "ex.: npm ci",
+                    installDetected: "Detectado pelo lockfile.",
+                    installMissing: "Nenhum lockfile encontrado.",
+                    stagesCard: "Etapas",
+                    stageEnabled: "Ligar a etapa {column}",
+                    model: "Modelo",
+                    effort: "Esforço",
+                    planApproval: "Aprovação do plano",
+                    approvalNone: "Nunca",
+                    approvalOptional: "Opcional (você liga no board)",
+                    approvalRequired: "Sempre",
+                    reworkLoops: "Voltas de retrabalho",
+                },
+                preview: {
+                    label: "Prévia do preparo",
+                    tabs: {
+                        yaml: "board.yml",
+                        skills: "Skills",
+                        files: "Arquivos ({count})",
+                        columns: "Colunas",
+                    },
+                    valid: "Válido",
+                    errorCountOne: "1 erro",
+                    errorCountOther: "{count} erros",
+                    skillGroups: {
+                        base: "Base",
+                        design: "Design",
+                        stack: "Stack",
+                        own: "Do pipeline",
+                    },
+                    skillsEmpty: "Nenhuma skill neste preset.",
+                    skillExisting: "{name} (já existe, fica como está)",
+                    filesNote:
+                        "Arquivo que já existe não é sobrescrito sem você escolher. Comando que já existe só ganha a seção “Modo board”.",
+                    choiceLabel: "O que fazer com {path}",
+                },
+                files: {
+                    new: "novo",
+                    section: "+ seção",
+                    adapted: "adaptado",
+                    existing: "existe",
+                    replaced: "do preset",
+                    divergent: "divergente",
+                    keepMine: "Manter o meu",
+                    usePreset: "Usar o do preset",
+                },
+                issues: {
+                    nameRequired: "Informe o nome do board.",
+                    baseBranchRequired: "Informe a branch base.",
+                    slugRequired: "Inclua {slug} no padrão da branch.",
+                    stageRequired: "Deixe pelo menos uma etapa ligada.",
+                },
+                footer: {
+                    back: "Voltar",
+                    open: "Abrir PR de preparo",
+                    opening: "Abrindo…",
+                    summary:
+                        "{created} novos · {sections} com seção adicionada · {kept} mantidos",
+                },
+                progress: {
+                    title: "Preparando o repositório",
+                    status: {
+                        writing: "Escrevendo os arquivos na branch de preparo",
+                        adapting: "Adaptando o pipeline ao repositório",
+                        checking: "Conferindo as referências de skills",
+                        ready: "A PR está pronta para o merge",
+                        merged: "PR mergeada",
+                        checkFailed: "A checagem de referências reprovou",
+                        failed: "O preparo falhou",
+                        closed: "A PR foi fechada sem merge",
+                    },
+                    skills: "{done} de {total} skills",
+                    viewPr: "Ver PR no GitHub",
+                    merge: "Fazer merge",
+                    merging: "Fazendo merge…",
+                    retry: "Tentar de novo",
+                    continue: "Continuar para criar o board",
+                    backToPrepare: "Voltar ao formulário",
+                    failureDetail: "Detalhe: {detail}",
+                    noRunner:
+                        "Nenhum runner seu pegou a adaptação. Ligue o runner nesta máquina ou siga sem adaptar: o pipeline fica como veio do preset.",
+                    skipAdaptation: "Seguir sem adaptar",
+                    skipping: "Seguindo…",
+                },
             },
         },
         roles: {
@@ -2025,6 +2193,7 @@ export const commonBoardsPageTranslations = {
                 busy: "Ocupado com {slug} · {stage}",
                 busyDiscovery: "Ocupado com a descoberta de tarefas",
                 busyAudit: "Ocupado com a auditoria do backlog",
+                busySetup: "Ocupado com a adaptação de um repositório",
                 slotsBusy: "{busy} de {slots} vagas ocupadas",
                 idle: "Sem etapa em andamento",
                 offlineSince: "Sem contato desde {date}",

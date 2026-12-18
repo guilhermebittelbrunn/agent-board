@@ -984,6 +984,23 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
 
 ## Entregues
 
+### `board-repo-setup` — 2026-12-18
+
+- **Como:** pipeline em modo board na branch `feat/board-repo-setup`, card único em quatro fatias; arquivada com `git mv`
+  em [`docs/features/board-repo-setup/spec.md`](../../docs/features/board-repo-setup/spec.md). PR ainda não aberta.
+- **Corte conferido no código e no `/test`:** o wizard aceita `owner/nome` ou link, consulta a instalação com o JWT do App
+  e mostra "Instalar o App"; o passo 2 detecta o que falta, gera o `board.yml` validado com o schema do contrato e abre a
+  PR de preparo em `chore/agent-board-setup` com o preset do ai-tooling e as skills; o andamento mostra a adaptação, a
+  checagem de referências, "Ver a PR" e "Fazer merge"; maintain prepara e admin cria o board.
+- **Placar do `/test` (terceira rodada):** app 2016 (2018 no turbo), api 2695, i18n 33; `test:emulator` 215 pela
+  `pnpm stack:run`; typecheck e `pnpm check` sem erro. O defeito do timer de "Seguir sem adaptar" saiu: o aviso apareceu
+  20 ms depois do prazo, sem recarregar.
+- **🔒 sem medição:** adaptação real contra o GitHub e o `/adapt-pipeline` num repositório real, `truncated`, cota com
+  polling de 3 s, árvores sem token, `get_card` no run de setup, criar o board depois do merge (o fake não aplica o
+  merge), aba em segundo plano.
+- **Deriva:** o indicador diz "Passo 2 de 3" para o admin que cria o board, e o título do andamento é igual em
+  `adapting` e `ready`. O corte previa "Criar board" como passo 3 rotulado. Achados médios, sem bloqueio.
+
 ### `fila-de-runners-hoje-eu` — 2026-12-18
 
 - **Como:** pipeline em modo board na branch `feat/fila-de-runners-hoje-eu`; arquivada com `git mv` em

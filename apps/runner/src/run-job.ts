@@ -164,6 +164,7 @@ export const runLog =
         const label = {
             discovery: "descoberta",
             audit: "auditoria",
+            setup: "preparo",
             card: job.slug,
         }[job.kind];
         log(`[${label} · ${job.runId.slice(0, RUN_TAG_LENGTH)}] ${line}`);

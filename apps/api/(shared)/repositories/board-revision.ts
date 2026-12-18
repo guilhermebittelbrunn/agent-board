@@ -47,6 +47,9 @@ export function bumpBoardInTransaction(
     boardId: string,
     options: BoardRevisionOptions
 ): void {
+    if (boardId === "") {
+        return;
+    }
     const patch = { ...boardRevisionPatch(options), ...options.extra };
     if (Object.keys(patch).length > 0) {
         transaction.set(boardRef(db, boardId), patch, { merge: true });

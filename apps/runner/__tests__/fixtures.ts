@@ -62,3 +62,19 @@ export const auditJobFixture = (
         discovery: null,
         ...overrides,
     });
+
+export const setupJobFixture = (
+    overrides: Partial<RunnerJob> = {}
+): RunnerJob =>
+    jobFixture({
+        kind: "setup",
+        boardId: "",
+        cardId: "agent-board-demo--sample-app",
+        slug: "",
+        stageKey: "adapt",
+        command: "/adapt-pipeline",
+        agent: null,
+        branch: "chore/agent-board-setup",
+        discovery: null,
+        ...overrides,
+    });
