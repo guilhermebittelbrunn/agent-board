@@ -1,6 +1,6 @@
 # Handoff do develop: board-repo-setup
 
-Este arquivo cresce por fatia. A fatia 3 e a 4 entram aqui quando saírem.
+Este arquivo cresce por fatia: 1 a 4.
 
 ## Fatia 1: `link-and-install`
 
@@ -204,3 +204,135 @@ Nada abaixo foi medido; não existe teste do `setup-writer` nem das rotas.
 ### O que ficou de fora da fatia 3
 
 Passo 3 do wizard e a tela de admin; docs e `.env.example`; teste do writer contra o fake; fatia 4 inteira.
+
+## Fatia 4: `setup-adaptation`
+
+Sem commit ainda: as mudanças estão no working tree.
+
+### Blueprint para arquivos
+
+| Item do plano | Arquivos |
+|---------------|----------|
+| Contrato: `RUN_KINDS` += `setup`, `RUN_TRIGGERS` += `repo_setup`, `REPO_SETUP_ADAPT_STAGE`; `DEFAULT_MAX_TURNS_PER_STAGE` passou a ser exportada | `packages/kanban-contract/src/run.ts`, `repoSetup.ts`, `boardConfig.ts` |
+| SDK: `skipAdaptation` e `adaptation` no `RepoSetupDTO` | `packages/sdk/src/actions/repoSetup/action.ts`, `types/board/repoSetup.ts` |
+| API: `setupId` no run, `runId` no `repoSetup` | `mappers/run.mapper.ts`, `mappers/repo-setup.mapper.ts`, `lib/repo-setup/repo-setup-open.ts` |
+| API: `enqueueRepoSetup` e `finishRepoSetup` | `repositories/run.repository.ts` |
+| API: runs sem board não mexem no documento do board | `repositories/board-revision.ts` (`bumpBoardInTransaction` ignora `boardId` vazio) |
+| API: claim monta o job do setup | `app/(routes)/runner/claim/route.ts`, `lib/runner/runner-job.ts` (`toSetupRunnerJob`) |
+| API: guard e ferramentas do agente | `lib/agent-contract/agent-context.ts`, `agent-guard.ts`, `agent-tools.ts`, `setup-tools.ts` (novo) |
+| API: conclusão, prazo e "seguir sem adaptar" | `lib/repo-setup/setup-adaptation.ts` (novo), rota `boards/setup/[id]/skip-adaptation/route.ts` (nova), `boards/setup/[id]/route.ts` |
+| API: o writer enfileira o run e vai a `adapting` | `lib/repo-setup/setup-writer.ts` |
+| Runner | `apps/runner/src/job.ts`, `session.ts`, `run-job.ts`, `report.ts`, `protected-branch-hook.ts` |
+| App: botão "Seguir sem adaptar", aviso sem runner, runner ocupado com setup | `boards/(components)/RepoSetupProgress.tsx`, `(hooks)/useRepoSetupCrud.tsx`, `RunnerList.tsx`, `shared/components/runners/RunnersStatus.tsx` |
+| i18n | `boards.ts` (`progress.noRunner`, `skipAdaptation`, `skipping`, `credentials.runners.busySetup`), `shared/runners.ts` (`runningSetup`) |
+| Docs | `docs/board/IMPORT.md`, `ACCESS.md`, `docs/SETUP.md`, `apps/api/.env.example`, `kit/README.md` |
+
+### Como funciona
+
+Quando a escrita termina e `options.adapt` está ligado, o writer chama `enqueueAdaptation`: numa transação cria um run
+`setup` já em `running`, com `executor: "local"`, sem board nem card, e grava `runId` e `status: "adapting"` no
+`repoSetup`. Não há `promote` para um run sem board, então ele nasce pronto para o claim. O prazo é o padrão de
+etapa (45 min). O claim do runner só entrega o run ao dono (`triggeredBy.userId` é o `repoSetup.userId`) e monta o
+job a partir do documento do setup: `boardId` vazio, `cardId` com o id do setup, branch da PR, branch base mais as
+protegidas padrão, sandbox e varredura de segredo com os defaults do contrato.
+
+O agente chama `complete_stage` com `cardId` igual ao id do setup e `stage: "adapt"`. `completeRepoSetupRun` fecha o
+run e muda o setup na mesma transação (`checking` em sucesso, `failed` com `REPO_SETUP_ADAPTATION_FAILED` nos outros
+resultados) e, em sucesso, roda a checagem de referências na hora; `checkRepoSetup` relê o `headSha` da PR. Se a
+checagem estourar, o setup vai a `failed` com `GITHUB_UNAVAILABLE`, e "Tentar de novo" refaz só a checagem (o `runId`
+já existe, então o writer não enfileira outro run).
+
+### Contrato tocado
+
+`RunKind` e `RunTrigger` ganharam um valor: runners antigos não anunciam `setup` e não pegam o job. `RunRecord.setupId`
+é novo e obrigatório (duas fixtures de teste ajustadas). `RepoSetupDTO.adaptation` é novo (`queuedAt`, `claimed`),
+preenchido só pelo `GET /boards/setup/[id]` enquanto o status é `adapting`; as outras rotas devolvem `queuedAt: null`.
+Quem consome: `RepoSetupProgress` e o `RunnersStatus`/`RunnerList` (que agora têm um ramo `setup`).
+
+### Códigos de erro novos
+
+Nenhum. `REPO_SETUP_ADAPTATION_FAILED`, `REPO_SETUP_NOT_READY` e `REPO_SETUP_NOT_FOUND` já estavam em `apiErrors`.
+`pnpm --filter api test apiErrorCodes` passa (2 testes).
+
+### Desvios do plano
+
+- **`completeRepoSetupRun` não está em `orchestrator.ts`.** Fica em `lib/repo-setup/setup-adaptation.ts`, junto do
+  `checkRepoSetup`. O orquestrador é por board, e importar o writer nele criaria uma cadeia de imports pesada para
+  todos os testes que já o mockam.
+- **`endRun` não trata `setup`.** `endRun` só roda dentro do `tick` de um board, e um run sem board nunca entra nessa
+  lista. O papel dele (runner perdido, prazo vencido) é de `settleAdaptationRun`, chamado a cada `GET` do setup
+  enquanto ele está em `adapting`. Não há varredura por relógio: se ninguém abrir o wizard, o run só fecha quando
+  alguém o ler.
+- **Run sem runner não vira `no_runner`.** Ele fica esperando até o prazo de 45 min e aí falha com `timeout`; antes
+  disso a pessoa decide pelo "Seguir sem adaptar" (2 min).
+- **O guard `bumpBoardInTransaction` ignora `boardId` vazio** em vez de cada chamada do `runner.repository` pular. É
+  uma linha no lugar de três e cobre também o `finishRepoSetup`.
+- **`post_update` do run de setup é aceito e descartado**: não existe card onde gravar. O plano pedia a ferramenta
+  liberada, não gravada.
+- **"Tentar de novo" depois de falha de adaptação vai direto à checagem**, sem nova adaptação. "Seguir sem adaptar" faz
+  o mesmo caminho e é o botão que o texto sugere.
+
+### Decisões em aberto e pendências
+
+- **Passo 3 do wizard e tela "Admin precisa criar" ficaram de fora.** Hoje, depois do merge, "Continuar para criar o
+  board" reabre a detecção, ela volta `ready` e o wizard cai no fluxo antigo de preview e criação. Quem tem só
+  `maintain` recebe `BOARD_IMPORT_FORBIDDEN` no `POST /boards`. Precisa de decisão de produto sobre o texto da tela e
+  de um passo com resumo (`TOTAL_STEPS` continua 2). Por isso o `develop` fica `partial`.
+- O risco do plano continua: `board-mode.md` do preset manda chamar `get_card`, que o run de setup recusa
+  (`AGENT_TOOL_NOT_AVAILABLE`). Só o primeiro uso real do `/adapt-pipeline` mostra se o agente trava nisso.
+
+### Validação (comandos rodados)
+
+- `pnpm check`: sem achados.
+- `pnpm --filter api|app|runner|@repo/kanban-contract|@repo/sdk|@repo/internationalization typecheck`: sem erro.
+- `pnpm --filter api test`: 196 arquivos, 2651 testes. Seis suítes que importam o guard dos agentes ganharam
+  `vi.mock` do `repo-setup.repository`, quatro delas também do `setup-adaptation`, pelo mesmo motivo da fatia 3.
+- `pnpm --filter app test`: 225 arquivos, 2005 testes. `pnpm --filter runner test`: 437. `pnpm --filter
+  @repo/kanban-contract test`: 900. `pnpm --filter @repo/sdk test`: 16.
+- `pnpm --filter api test apiErrorCodes`: 2 testes.
+
+Afirmações cobertas por teste (instrumento = o teste citado):
+
+- Writer com adaptação ligada abre a PR e enfileira o run em vez de checar; desligada, checa; com `runId` já gravado,
+  não enfileira outro (`setupWriterAdaptation.test.ts`, contra o fake client do GitHub).
+- `enqueueRepoSetup` cria run `setup` em `running`, `local`, sem board, e liga ao setup; não cria dois; `finishRepoSetup`
+  fecha run e setup juntos e ignora run já fechado (`runRepositoryRepoSetup.test.ts`, Firestore em memória).
+- Ferramentas do run de setup: só `complete_stage` e `post_update`, escopo pelo id do setup e etapa `adapt`, run fechado
+  repete sem efeito (`setupTools.test.ts`).
+- Sucesso vai a `checking` e roda a checagem; outro resultado falha com `REPO_SETUP_ADAPTATION_FAILED`; skip e prazo
+  (`timeout`, `runner_lost`) (`setupAdaptation.test.ts`, repositórios mockados).
+- Job do setup (`runnerJob.test.ts`), prompt `/adapt-pipeline --board <id>`, ferramentas e `isSafeJob` com `boardId`
+  vazio só para setup (`session.test.ts`), `kinds` anunciados pelo runner (`api.test.ts`).
+- Botão "Seguir sem adaptar" só depois de 2 min sem runner no run, sempre em falha de adaptação, nunca em outra falha
+  (`repoSetupProgress.test.tsx`).
+
+### A verificar no `/test`
+
+Nada abaixo foi medido ponta a ponta.
+
+- Com runner local ligado e `BOARD_PRESET_REF` definida: abrir o preparo com adaptação ligada leva a `adapting`, o
+  runner pega o run (`runner claim`) e o card de runners mostra "Ocupado com a adaptação de um repositório". Repro:
+  `/pt-br/boards/new?repository=agent-board-demo/no-kanban`, ligar "Adaptar", abrir a PR.
+- Sem runner: o `GET /boards/setup/<id>` traz `adaptation.queuedAt` e `claimed: false`, e o botão aparece no wizard
+  depois de 2 min; clicar devolve 202 com `status: checking` e o setup chega a `ready`.
+- Runner que some no meio: depois de 3 min sem heartbeat, o próximo `GET` falha o setup com `REPO_SETUP_ADAPTATION_FAILED`.
+- Adaptação real contra um repositório do GitHub: o agente consegue terminar sem `get_card`, commita e dá push na
+  `chore/agent-board-setup`, e a checagem posterior enxerga o commit dele.
+- A PR de preparo não passa para `ready` com o `headSha` antigo depois da adaptação (conferir `headSha` do setup contra
+  a cabeça da PR).
+- Claim concorrente de dois runners do mesmo dono não duplica o run (a transação do claim já cobre os outros kinds).
+- UI: botão e aviso em tema claro, escuro e 390 px; o aviso é `aria-live` junto do resto do andamento.
+
+### Lacunas de teste conhecidas
+
+- Nenhum teste das rotas `boards/setup/[id]` (GET com `settleAdaptationRun`) e `skip-adaptation` (papel, estados
+  recusados com `REPO_SETUP_NOT_READY`).
+- `recheckRepoSetup` só é exercitado com `checkRepoSetup` mockado.
+- Nada exercita o `tick` do runner com um run `setup` real (heartbeat e finish passam pelo mesmo caminho dos outros
+  kinds; o `finish` só escreve evento no card para `kind === "card"`).
+
+### O que ficou de fora da fatia 4
+
+Passo 3 do wizard (resumo e botão) e a tela "Admin precisa criar". Varredura por relógio para fechar run de setup sem
+alguém abrir o wizard.
+
