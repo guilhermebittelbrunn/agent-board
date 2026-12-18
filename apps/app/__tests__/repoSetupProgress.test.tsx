@@ -203,4 +203,51 @@ describe("RepoSetupProgress timer cleanup", () => {
             vi.useRealTimers();
         }
     });
+
+    it("clears the pending timer when a runner claims the run", () => {
+        vi.useFakeTimers();
+        try {
+            const queuedAt = queuedAgo(MINUTE_MS);
+            const view = renderProgress(
+                setupFixture({ adaptation: { queuedAt, claimed: false } })
+            );
+            expect(vi.getTimerCount()).toBe(1);
+
+            view.rerender(
+                <QueryClientProvider client={new QueryClient()}>
+                    <RepoSetupProgress
+                        boardsDictionary={boardsDictionary}
+                        onBack={vi.fn()}
+                        onContinue={vi.fn()}
+                        setup={setupFixture({
+                            adaptation: { queuedAt, claimed: true },
+                        })}
+                    />
+                </QueryClientProvider>
+            );
+
+            expect(vi.getTimerCount()).toBe(0);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it("does not keep rescheduling when the queue date is invalid", () => {
+        vi.useFakeTimers();
+        try {
+            renderProgress(
+                setupFixture({
+                    adaptation: { queuedAt: "not-a-date", claimed: false },
+                })
+            );
+            act(() => {
+                vi.advanceTimersByTime(MINUTE_MS);
+            });
+
+            expect(vi.getTimerCount()).toBe(0);
+            expect(screen.queryByText(copy.skipAdaptation)).toBeNull();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
 });
