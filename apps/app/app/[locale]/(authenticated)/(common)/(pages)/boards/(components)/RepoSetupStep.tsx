@@ -8,10 +8,14 @@ import { getDictionary } from "@repo/internationalization/client";
 import { planSetupFiles } from "@repo/kanban-contract";
 import { buildSetupBoardYaml } from "@repo/kanban-contract/board-config-yaml";
 import type { RepoSetupDetectionDTO } from "@repo/sdk/src/types";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { LoadErrorState } from "@/shared/components/ui/LoadErrorState";
 import { STICKY_ACTION_BAR_CLASS } from "@/shared/components/ui/pageLayout";
+import {
+    useFindRepoSetupById,
+    useRepoSetupCrud,
+} from "../(hooks)/useRepoSetupCrud";
 import {
     buildRepoSetupFormSchema,
     type RepoSetupFormValues,
@@ -22,11 +26,13 @@ import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import { RepoSetupDetectionList } from "./RepoSetupDetectionList";
 import { RepoSetupForm } from "./RepoSetupForm";
 import { RepoSetupPreview } from "./RepoSetupPreview";
+import { RepoSetupProgress } from "./RepoSetupProgress";
 import { detectionRows, initialFormValues, planCounts } from "./repoSetupModel";
 
 type RepoSetupStepProps = {
     detection: RepoSetupDetectionDTO;
     onBack: () => void;
+    onMerged: () => void;
     boardsDictionary: BoardsDictionary;
 };
 
@@ -38,6 +44,7 @@ type WorkspaceProps = RepoSetupStepProps & {
 function RepoSetupWorkspace({
     detection,
     onBack,
+    onMerged,
     boardsDictionary,
     initialValues,
     stageLabels,
@@ -77,6 +84,30 @@ function RepoSetupWorkspace({
         [detection, options, values]
     );
     const rows = useMemo(() => detectionRows(detection), [detection]);
+    const [setupId, setSetupId] = useState<string | null>(null);
+    const { openMutation } = useRepoSetupCrud();
+    const { data: setup } = useFindRepoSetupById(setupId);
+
+    const openSetup = () =>
+        openMutation.mutate(
+            {
+                repository: detection.repository.fullName,
+                options,
+                choices: toFileChoices(values),
+            },
+            { onSuccess: (opened) => setSetupId(opened.id) }
+        );
+
+    if (setup) {
+        return (
+            <RepoSetupProgress
+                boardsDictionary={boardsDictionary}
+                onBack={() => setSetupId(null)}
+                onContinue={onMerged}
+                setup={setup}
+            />
+        );
+    }
 
     return (
         <Form {...form}>
@@ -121,6 +152,15 @@ function RepoSetupWorkspace({
                     </span>
                     <Button onClick={onBack} type="button" variant="outline">
                         {prepareCopy.footer.back}
+                    </Button>
+                    <Button
+                        disabled={!result.ok || openMutation.isPending}
+                        onClick={openSetup}
+                        type="button"
+                    >
+                        {openMutation.isPending
+                            ? prepareCopy.footer.opening
+                            : prepareCopy.footer.open}
                     </Button>
                 </div>
             </form>

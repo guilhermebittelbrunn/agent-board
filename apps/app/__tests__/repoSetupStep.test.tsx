@@ -1,4 +1,5 @@
 import { globalTranslations } from "@repo/internationalization/translations/global";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { detectionFixture } from "./fixtures/repoSetupDetection";
@@ -22,11 +23,14 @@ afterEach(cleanup);
 
 const renderStep = (detection = detectionFixture()) =>
     render(
-        <RepoSetupStep
-            boardsDictionary={boardsDictionary}
-            detection={detection}
-            onBack={vi.fn()}
-        />
+        <QueryClientProvider client={new QueryClient()}>
+            <RepoSetupStep
+                boardsDictionary={boardsDictionary}
+                detection={detection}
+                onBack={vi.fn()}
+                onMerged={vi.fn()}
+            />
+        </QueryClientProvider>
     );
 
 describe("RepoSetupStep", () => {
@@ -41,10 +45,12 @@ describe("RepoSetupStep", () => {
         expect(screen.getByText(NAME_LINE)).toBeTruthy();
     });
 
-    it("does not offer to open the pull request yet", () => {
+    it("offers to open the pull request while the board.yml is valid", () => {
         renderStep();
 
-        expect(screen.queryByText(OPEN_PR_LABEL)).toBeNull();
+        expect(
+            screen.getByRole("button", { name: OPEN_PR_LABEL })
+        ).toHaveProperty("disabled", false);
     });
 
     it("flags the branch pattern that lost its slug", async () => {

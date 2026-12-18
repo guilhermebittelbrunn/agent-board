@@ -243,6 +243,7 @@ export function NewBoardClient() {
                 boardsDictionary={boardsDictionary}
                 detection={detection.data}
                 onBack={() => chooseRepository(null)}
+                onMerged={() => detection.refetch()}
             />
         ) : (
             <>

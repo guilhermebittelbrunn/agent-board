@@ -13,7 +13,7 @@ export async function fetchRepoSetupDetection(
 }
 
 export function useRepoSetupDetection(repository: string | null) {
-    const { data, isLoading, error, isFetching } = useAuthorizedQuery({
+    const { data, isLoading, error, isFetching, refetch } = useAuthorizedQuery({
         queryKey: queryKeys.boards.setupDetection(repository ?? ""),
         queryFn: () => fetchRepoSetupDetection(repository),
         enabled: Boolean(repository),
@@ -21,5 +21,5 @@ export function useRepoSetupDetection(repository: string | null) {
         retry: false,
     });
 
-    return { data, isLoading, error, isFetching };
+    return { data, isLoading, error, isFetching, refetch };
 }
