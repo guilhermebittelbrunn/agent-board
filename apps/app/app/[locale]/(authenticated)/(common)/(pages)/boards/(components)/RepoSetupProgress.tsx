@@ -6,6 +6,7 @@ import {
 } from "@repo/design-system/components/ui/button";
 import { getDictionary } from "@repo/internationalization/client";
 import type { RepoSetupDTO } from "@repo/sdk/src/types";
+import { useEffect, useState } from "react";
 import { useRepoSetupCrud } from "../(hooks)/useRepoSetupCrud";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 
@@ -29,14 +30,27 @@ const STATUS_COPY_KEY = {
 
 const NO_RUNNER_AFTER_MS = 120_000;
 
-function waitsForRunner(setup: RepoSetupDTO): boolean {
+function useWaitsForRunner(setup: RepoSetupDTO): boolean {
     const { queuedAt, claimed } = setup.adaptation;
-    return (
-        setup.status === "adapting" &&
-        !claimed &&
-        queuedAt !== null &&
-        Date.now() - Date.parse(queuedAt) >= NO_RUNNER_AFTER_MS
-    );
+    const waiting =
+        setup.status === "adapting" && !claimed && queuedAt !== null;
+    const deadline = waiting ? Date.parse(queuedAt) + NO_RUNNER_AFTER_MS : null;
+    const [now, setNow] = useState(() => Date.now());
+
+    useEffect(() => {
+        if (deadline === null) {
+            return;
+        }
+        const remaining = deadline - Date.now();
+        if (remaining <= 0) {
+            setNow(Date.now());
+            return;
+        }
+        const timer = setTimeout(() => setNow(Date.now()), remaining);
+        return () => clearTimeout(timer);
+    }, [deadline]);
+
+    return deadline !== null && now >= deadline;
 }
 
 type RepoSetupActionsProps = Pick<
@@ -125,7 +139,7 @@ export function RepoSetupProgress({
         string
     >;
     const copy = boardsDictionary.wizard.prepare.progress;
-    const noRunner = waitsForRunner(setup);
+    const noRunner = useWaitsForRunner(setup);
     const canSkipAdaptation =
         noRunner ||
         (setup.status === "failed" &&

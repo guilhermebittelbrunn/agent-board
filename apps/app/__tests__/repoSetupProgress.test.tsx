@@ -1,7 +1,7 @@
 import { globalTranslations } from "@repo/internationalization/translations/global";
 import type { RepoSetupDTO } from "@repo/sdk/src/types";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const { RepoSetupProgress } = await import(
@@ -82,6 +82,29 @@ describe("RepoSetupProgress adaptation", () => {
 
         expect(screen.getByText(copy.skipAdaptation)).toBeTruthy();
         expect(screen.getByText(copy.noRunner)).toBeTruthy();
+    });
+
+    it("shows the no-runner notice by itself once two minutes pass", () => {
+        vi.useFakeTimers();
+        try {
+            renderProgress(
+                setupFixture({
+                    adaptation: {
+                        queuedAt: queuedAgo(MINUTE_MS),
+                        claimed: false,
+                    },
+                })
+            );
+            expect(screen.queryByText(copy.skipAdaptation)).toBeNull();
+
+            act(() => {
+                vi.advanceTimersByTime(THREE_MINUTES_MS);
+            });
+
+            expect(screen.getByText(copy.skipAdaptation)).toBeTruthy();
+        } finally {
+            vi.useRealTimers();
+        }
     });
 
     it("does not offer it while a runner is on the run", () => {
