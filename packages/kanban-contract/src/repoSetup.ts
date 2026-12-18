@@ -47,6 +47,13 @@ export const REPO_SETUP_FAILURE_CODES = [
 ] as const;
 export type RepoSetupFailureCode = (typeof REPO_SETUP_FAILURE_CODES)[number];
 
+export const REPO_SETUP_ADAPT_STAGE = {
+    key: "adapt",
+    command: "/adapt-pipeline",
+    model: "opus",
+    effort: "high",
+} as const;
+
 export const PRESET_FILE_MODES = [
     "create",
     "section",
