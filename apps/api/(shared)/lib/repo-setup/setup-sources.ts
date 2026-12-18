@@ -1,6 +1,8 @@
 import type { SkillsLock } from "@repo/kanban-contract";
+import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import { env } from "@/env";
 import { resolveGithubClientMode } from "../github/github-app-config";
+import { GithubApiError } from "../github/github-errors";
 import {
     FIXTURE_FILES,
     FIXTURE_LOCKED_SKILL_FILES,
@@ -66,7 +68,29 @@ export async function readPresetFile(
     return await fetchPresetText(ref, from);
 }
 
+// A tag or a commit does not move, and the unauthenticated tree API allows 60 requests per hour
+// per IP: the preset's own skills share one tree, so it is listed once per instance.
+const treeCache = new Map<string, string[]>();
+
 async function listTree(repo: string, ref: string): Promise<string[]> {
+    const key = `${repo}@${ref}`;
+    const cached = treeCache.get(key);
+    if (cached) {
+        return cached;
+    }
+    const paths = await requestTree(repo, ref);
+    if (paths.length > 0) {
+        treeCache.set(key, paths);
+    }
+    return paths;
+}
+
+const isRateLimited = (response: Response) =>
+    response.status === HTTP_STATUS.TOO_MANY_REQUESTS ||
+    (response.status === HTTP_STATUS.FORBIDDEN &&
+        response.headers.get("x-ratelimit-remaining") === "0");
+
+async function requestTree(repo: string, ref: string): Promise<string[]> {
     let response: Response;
     try {
         response = await fetch(
@@ -81,6 +105,9 @@ async function listTree(repo: string, ref: string): Promise<string[]> {
         );
     } catch {
         return [];
+    }
+    if (isRateLimited(response)) {
+        throw new GithubApiError("rate_limited", response.status);
     }
     if (!response.ok) {
         return [];
