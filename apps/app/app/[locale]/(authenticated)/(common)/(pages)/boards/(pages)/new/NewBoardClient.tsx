@@ -142,9 +142,11 @@ export function NewBoardClient() {
     const access = useVerifyRepository(selectedRepository);
     const needsSetup = detection.data?.status === "needs_setup";
     const detectionSettled = !detection.isLoading;
+    const repositoryAccess = access.data?.access;
     // The preview refuses anyone who is not admin, so a maintain skips it and waits for an admin.
     const adminRequired =
-        !needsSetup && access.data?.access?.canCreateBoard === false;
+        detection.data?.status === "ready" &&
+        repositoryAccess?.canCreateBoard === false;
     // An unreadable preset (not configured, unreachable) falls back to reading the board.yml.
     const preview = usePreviewBoardImport(
         selectedRepository &&
@@ -254,6 +256,13 @@ export function NewBoardClient() {
 
     const preparedBody = () => {
         if (adminRequired && selectedRepository) {
+            if (repositoryAccess?.board) {
+                return (
+                    <LoadErrorState
+                        message={wizardCopy.readConfig.alreadyHasBoard}
+                    />
+                );
+            }
             return (
                 <AdminRequiredNotice
                     boardsDictionary={boardsDictionary}
