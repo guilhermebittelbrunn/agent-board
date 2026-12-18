@@ -44,6 +44,7 @@ export function detectionFixture(
         facts: { existing: [], commandSections: {}, titled: [], skills: [] },
         suggestedInstall: "npm ci",
         stackMatchesAgentBoard: false,
+        setupId: null,
         ...overrides,
     };
 }

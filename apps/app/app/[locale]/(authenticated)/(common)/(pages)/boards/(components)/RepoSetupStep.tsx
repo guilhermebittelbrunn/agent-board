@@ -84,9 +84,10 @@ function RepoSetupWorkspace({
         [detection, options, values]
     );
     const rows = useMemo(() => detectionRows(detection), [detection]);
-    const [setupId, setSetupId] = useState<string | null>(null);
+    const [setupId, setSetupId] = useState<string | null>(detection.setupId);
     const { openMutation } = useRepoSetupCrud();
-    const { data: setup } = useFindRepoSetupById(setupId);
+    const { data: setup, isLoading: setupLoading } =
+        useFindRepoSetupById(setupId);
 
     const openSetup = () =>
         openMutation.mutate(
@@ -98,6 +99,9 @@ function RepoSetupWorkspace({
             { onSuccess: (opened) => setSetupId(opened.id) }
         );
 
+    if (setupLoading) {
+        return null;
+    }
     if (setup) {
         return (
             <RepoSetupProgress
