@@ -362,3 +362,126 @@ A etapa rodou pelo board e aplicou o plano sem mudanças. Os commits foram envia
 
 O passo 3 para quem é admin ficou como está. A mudança é pequena e não bloqueia, mas mexe no que a pessoa vê, e o
 `/test` vai registrar se o "Passo 2 de 3" na tela de criar confunde (item 6 da lista acima).
+
+---
+
+# Terceira revisão (2026-12-18): timer do "Seguir sem adaptar"
+
+Escopo: `git diff 81aaf4ce..HEAD`. Código só em `apps/app`: `61e0c4e7` (correção do timer em `RepoSetupProgress.tsx`)
+e `c0ab3a32` (testes do `/test`: `newBoardClientAdminRequired.test.tsx` e dois casos novos em
+`repoSetupProgress.test.tsx`). O resto do delta é documentação do fluxo. Nada mudou na API, no SDK nem no i18n.
+
+## Branch
+
+`feat/board-repo-setup`, reutilizada. O board deu o nome e, em modo board, a revisão não renomeia nem cria outra.
+Base `origin/main` já mesclada. Regex de `.claude/rules/git-commits.md`: `branch OK: feat/board-repo-setup`.
+
+## Veredito
+
+Aprovado. O defeito que bloqueou o `/test` está resolvido no código, e a revisão fez dois ajustes pequenos no mesmo
+efeito.
+
+`useWaitsForRunner` (`RepoSetupProgress.tsx:40-56`) agora agenda uma função `schedule` que relê `Date.now()` quando o
+timer dispara. Se o relógio de parede ainda não chegou ao prazo, ela agenda outro `setTimeout` com o que falta; só
+quando chega, grava `now` e o hook devolve `true`. Li o efeito procurando os riscos que o `/test` pediu:
+
+- Laço apertado: não há. `deadline` e `Date.now()` são inteiros, então o `remaining` positivo vale pelo menos 1 ms, e
+  cada volta é um `setTimeout` novo, não recursão síncrona. Na prática, o disparo adiantado de 2 ms medido no `/test`
+  gera uma volta a mais.
+- Reagendamento infinito: só com prazo inválido. Com `queuedAt` que não parseia, `deadline` vira `NaN`, `NaN <= 0` é
+  falso e o código da `61e0c4e7` reagendava um timer de 0 ms (o navegador sobe para 4 ms) para sempre, sem render mas
+  com CPU. A segunda revisão tinha registrado que esse caso não entrava em laço; a correção do timer mudou isso.
+  Corrigido aqui (ver Achados). O `queuedAt` vem do `repo-setup.mapper.ts:181`, que repassa o ISO normalizado do run,
+  então o caso é improvável.
+- Cleanup: o cleanup fecha sobre a variável `timer`, que cada volta reescreve, então `clearTimeout` cancela sempre o
+  timer pendente. Ele roda no unmount e quando `deadline` muda, o que inclui `claimed` virar `true`, o status sair de
+  `adapting` e um `queuedAt` novo depois de "Tentar de novo".
+- O teste vermelho do `/test`: com timers falsos, o caso monta com 1 min de fila, recua o relógio de parede 2 ms
+  (`vi.setSystemTime`), avança 60 s e depois 10 ms. No primeiro avanço o `schedule` vê `remaining = 2` e reagenda;
+  no segundo, `remaining <= 0` e o `setNow` dispara o render com o aviso. O código anterior gravava `now` 2 ms antes
+  do prazo e parava, que é o vermelho do relatório. O Vitest 4 falsifica `Date` por padrão, então `setSystemTime` mexe
+  só no relógio de parede, como no navegador. Não rodei a suíte; a conta é por leitura.
+
+O handoff declara o que ficou de fora: a varredura por relógio para run `setup` sem leitor e os ajustes visuais médios
+e baixos. Não menciona o "Passo 2 de 3" do admin, que o `/test` confirmou como confuso (item 6 do relatório). Ver
+Decisões em aberto.
+
+## Achados
+
+| Severidade | Onde | Problema | Ação |
+|------------|------|----------|------|
+| 🟡 | `RepoSetupProgress.tsx:47` | Com `deadline` `NaN`, `remaining <= 0` é falso e o `schedule` reagendava um timer de 0 ms sem fim. Antes da `61e0c4e7` o mesmo caso disparava um único timer. | Corrigido: a condição passou a `!(remaining > 0)`. `NaN` cai no ramo do `setNow`, que não agenda nada, e o hook devolve `false` como antes (`now >= NaN` é falso). |
+| 🟢 | `RepoSetupProgress.tsx:51` | Comentário em português; todos os comentários de `apps/app` estão em inglês. O comentário em si é legítimo (explica a diferença entre relógio monotônico e de parede, que não se vê no código). | Corrigido: traduzido para inglês, mesmo conteúdo. |
+| 🟢 | `repoSetupProgress.test.tsx`, "does not offer to skip when a runner claims the run before the deadline" | O teste passa mesmo sem o `clearTimeout`: com `claimed: true`, `deadline` vira `null` e o hook devolve `false` qualquer que seja o `now`. Ele prova o comportamento visível, não a limpeza do timer. | Registrado em Lacunas. |
+| 🟢 | `develop/handoff.md` | A seção do segundo retrabalho não diz o que aconteceu com o "Passo 2 de 3" do admin, que o `/test` mediu. | Registrado em Decisões em aberto. |
+| ✅ | `newBoardClientAdminRequired.test.tsx` | Cobre os quatro casos que a segunda revisão pediu (maintain + `ready`, detecção em erro, board existente, admin) e mais o `needs_setup`. Usa as chaves do dicionário, sem texto solto. | OK |
+
+Segurança: o delta não toca guard, sessão, token, webhook, contrato dos agentes nem conteúdo de card. Sem superfície de
+segurança.
+
+UI: o delta não muda marcação nem estilo, só quando o aviso aparece. O aviso continua dentro da `section
+aria-live="polite"` que a segunda revisão conferiu. `web-design-guidelines` e `review-animations`: nada a revisar,
+o delta não tem motion.
+
+## Correções aplicadas (no working tree, sem commit)
+
+- `apps/app/.../boards/(components)/RepoSetupProgress.tsx`: `if (remaining <= 0)` virou `if (!(remaining > 0))`,
+  para que prazo inválido não reagende sem fim; o comentário do `setTimeout` passou para inglês.
+
+## Verificar no `/test`
+
+1. Timer sem recarregar, no navegador. Conta admin, adaptação ligada, nenhum runner de pé: abrir a PR de preparo e
+   deixar a tela em "Adaptando o pipeline ao repositório". Ao passar 120 s do `queuedAt`, o aviso "Nenhum runner seu
+   pegou a adaptação" e "Seguir sem adaptar" aparecem sozinhos, sem F5, em no máximo alguns milissegundos depois do
+   prazo. É a afirmação que segura o desbloqueio da feature. Para conferir a causa, repetir o que o `/test` fez na
+   rodada anterior (comparar o instante do disparo com o prazo) e confirmar que, quando o timer adianta, há uma
+   segunda volta e o aviso aparece.
+2. Aba em segundo plano durante a espera: o navegador atrasa timers de aba oculta; o aviso deve aparecer ao voltar
+   para a aba ou logo depois.
+3. Runner pega o run antes dos 120 s: o aviso não aparece, nem depois que os 120 s passam, e a tela segue para
+   "Conferindo referências".
+4. Suíte: `repoSetupProgress.test.tsx` deve ter 6 testes passando, incluindo o de deriva que estava vermelho.
+
+## Lacunas de teste
+
+| Lacuna | Veredito |
+|--------|----------|
+| `RepoSetupProgress` timer: relógio de parede × timer | Fechada pelo teste de deriva do `/test`, que a correção torna verde pela leitura acima. |
+| Timer limpo quando `claimed` vira `true` | Aberta em parte: o teste novo prova que o botão não aparece, mas passaria sem o `clearTimeout`. Para provar a limpeza, espiar `clearTimeout` (ou contar timers pendentes com `vi.getTimerCount()`) depois do `rerender`. |
+| `queuedAt` inválido não reagenda sem fim | Aberta: montar com `queuedAt: "x"`, avançar alguns segundos e conferir `vi.getTimerCount() === 0` e nenhum aviso. |
+| Estado "Admin precisa criar" e passo 3 para maintain | Fechada pelo `newBoardClientAdminRequired.test.tsx` (o `/test` também mediu no e2e). |
+| Passo 3 para quem é admin | Continua aberta, é decisão de UX (abaixo). |
+| `setup-writer`, `setup-sources`, `RepoSetupFileList`, `recheckRepoSetup`, `tick` do runner | Continuam abertas, fora do delta. |
+| Varredura por relógio para run `setup` sem leitor | Continua aberta, fora de escopo. |
+
+## Decisões em aberto
+
+- Passo 3 para quem é admin. O `/test` confirmou que o indicador mostra "Passo 2 de 3", com "Criar board" pendente, na
+  tela que tem o botão "Criar board", e classificou como médio, sem bloquear. A recomendação continua a da segunda
+  revisão: marcar o passo 3 como ativo quando a detecção é `ready` e a tela é a de criar. A revisão não aplicou porque
+  muda o que a pessoa vê no wizard; o handoff também não registra a escolha. Pode ir numa rodada própria ou na spec
+  dos polimentos visuais.
+
+## Gates
+
+- `pnpm --filter app typecheck`: sem erro.
+- `pnpm check`: 1664 arquivos, sem achados.
+- `pnpm --filter api test apiErrorCodes`: não rodei. Nenhum `error.code` nem chave de i18n mudou no delta ou nas
+  correções; o `/test` mediu 1 arquivo, 2 testes, passando.
+- Suíte do app: não rodei (é do `/test`). O handoff mediu `repoSetupProgress.test.tsx` com 6 testes passando, antes
+  das correções desta revisão.
+
+## Plano de commits (terceira revisão)
+
+1. `fix(app): stop rescheduling the no-runner timer on an invalid deadline`:
+   `apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/RepoSetupProgress.tsx`
+2. `docs(features): board-repo-setup review`: `docs/features/board-repo-setup/review/review.md`,
+   `docs/features/board-repo-setup/STATE.md`
+
+## Commits realizados (terceira revisão)
+
+
+- `f9cc4ae0` fix(app): stop rescheduling the no-runner timer on an invalid deadline
+- `docs(features): board-repo-setup review`, com este arquivo e o `STATE.md`.
+
+Os dois commits foram enviados para `origin/feat/board-repo-setup` no fim da etapa, pelo próprio disparo do board.
