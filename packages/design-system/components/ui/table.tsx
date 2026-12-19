@@ -41,6 +41,8 @@ export interface TableProps<T extends object = Record<string, unknown>> {
     hasMore?: boolean;
     loadMoreLoading?: boolean;
     loadMoreLabel?: string;
+    /** Below md, each row becomes a block and every cell after the first shows its column title. */
+    stackOnMobile?: boolean;
 }
 
 const ALIGN_CLASS = {
@@ -102,6 +104,7 @@ export function Table<T extends Record<string, unknown>>({
     hasMore,
     loadMoreLoading,
     loadMoreLabel,
+    stackOnMobile,
     dataSource,
     locale,
     loading,
@@ -191,9 +194,12 @@ export function Table<T extends Record<string, unknown>>({
             >
                 <table
                     aria-busy={loading || undefined}
-                    className="w-full caption-bottom border-collapse text-sm"
+                    className={cn(
+                        "w-full caption-bottom border-collapse text-sm",
+                        stackOnMobile && "max-md:block"
+                    )}
                 >
-                    <thead>
+                    <thead className={cn(stackOnMobile && "max-md:hidden")}>
                         <tr className="border-b bg-muted/50">
                             {columns.map((column, columnIndex) => (
                                 <th
@@ -214,14 +220,20 @@ export function Table<T extends Record<string, unknown>>({
                             ))}
                         </tr>
                     </thead>
-                    <tbody>
+                    <tbody className={cn(stackOnMobile && "max-md:block")}>
                         {loading && rows.length === 0
                             ? Array.from({ length: LOADING_ROWS }, (_, row) => (
                                   // biome-ignore lint/suspicious/noArrayIndexKey: placeholder rows have no identity.
-                                  <tr className="border-b last:border-b-0" key={row}>
+                                  <tr
+                                      className="border-b last:border-b-0"
+                                      key={row}
+                                  >
                                       {columns.map((column, columnIndex) => (
                                           <td
-                                              className="px-3 py-3"
+                                              className={cn(
+                                                  "px-3 py-3",
+                                                  stackOnMobile && "max-md:block"
+                                              )}
                                               key={column.dataIndex ?? columnIndex}
                                           >
                                               <Skeleton className="h-4 w-3/4" />
@@ -233,7 +245,10 @@ export function Table<T extends Record<string, unknown>>({
                         {!loading && rows.length === 0 ? (
                             <tr>
                                 <td
-                                    className="px-3 py-10 text-center text-muted-foreground"
+                                    className={cn(
+                                        "px-3 py-10 text-center text-muted-foreground",
+                                        stackOnMobile && "max-md:block"
+                                    )}
                                     colSpan={columns.length}
                                 >
                                     {emptyText}
@@ -242,7 +257,11 @@ export function Table<T extends Record<string, unknown>>({
                         ) : null}
                         {rows.map((record, rowIndex) => (
                             <tr
-                                className="border-b transition-colors last:border-b-0 hover:bg-muted/40"
+                                className={cn(
+                                    "border-b transition-colors last:border-b-0 hover:bg-muted/40",
+                                    stackOnMobile &&
+                                        "max-md:flex max-md:flex-col max-md:gap-2 max-md:px-3 max-md:py-3 max-md:hover:bg-transparent"
+                                )}
                                 key={resolveRowKey(record, rowIndex, rowKey)}
                             >
                                 {columns.map((column, columnIndex) => {
@@ -254,10 +273,19 @@ export function Table<T extends Record<string, unknown>>({
                                             className={cn(
                                                 "px-3 py-2.5 align-middle",
                                                 ALIGN_CLASS[column.align ?? "left"],
-                                                column.className
+                                                column.className,
+                                                stackOnMobile &&
+                                                    (columnIndex === 0
+                                                        ? "max-md:p-0 max-md:text-left max-md:font-medium"
+                                                        : "max-md:grid max-md:grid-cols-[7rem_minmax(0,1fr)] max-md:items-start max-md:gap-x-3 max-md:p-0 max-md:text-left")
                                             )}
                                             key={column.dataIndex ?? columnIndex}
                                         >
+                                            {stackOnMobile && columnIndex > 0 ? (
+                                                <span className="text-muted-foreground text-xs md:hidden">
+                                                    {column.title}
+                                                </span>
+                                            ) : null}
                                             {column.render
                                                 ? column.render(
                                                       value,
