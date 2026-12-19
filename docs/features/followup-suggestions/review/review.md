@@ -164,3 +164,115 @@ Nada.
 - este registro da revisão entra em `docs(features): followup-suggestions review`
 
 Os dois commits foram enviados para `origin/feat/followup-suggestions` no fim da etapa, pelo próprio disparo do board.
+
+## Segunda passada (rework)
+
+Revisão dos dois commits que corrigem os achados médios do `/test`: `9f28ddbd` (`ActivityPanel.tsx`, rolagem
+até o evento do hash) e `907e23c9` (`SuggestionList.tsx`, foco depois de criar ou dispensar). Modo board, dentro
+de um ciclo, sem perguntas. O caminho `apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/`
+vale para os dois arquivos abaixo.
+
+### Branch
+
+`feat/followup-suggestions`, reutilizada. O nome vem do board e não foi trocado. Regex de validação do nome:
+passou (`branch OK: feat/followup-suggestions`). `origin/main` já está contida na branch.
+
+### Os fixes resolvem os achados?
+
+- **Âncora do link de origem.** Resolve. O efeito agora procura o elemento do hash antes de rolar o painel até o
+  fim e só rola até ele se o elemento estiver dentro do painel (`element.contains`). `window.location.hash` é lido
+  dentro do efeito, então não há leitura no SSR. No Next 16.4.6 a URL é gravada num `useInsertionEffect` do
+  `HistoryUpdater`, que roda antes dos efeitos da página nova no mesmo commit; ao chegar pelo `Link` do rascunho,
+  o hash já está na URL quando o painel monta. Se os eventos ainda estão carregando (`scrollKey = "loading"`), o
+  hash espera a lista chegar. O `scrollIntoView` sem `behavior` segue o CSS: o `html` tem `scroll-smooth` e o
+  `globals.css` troca para `auto` com `prefers-reduced-motion: reduce`; o `li` tem `scroll-mt-24`.
+- **Foco depois da ação.** Resolve em parte no commit original e por completo com a correção abaixo. O status
+  ganhou `tabIndex={-1}` e recebe foco quando o estado da sugestão chega. Mas a decisão cria um evento novo
+  (`suggestion_drafted` ou `suggestion_dismissed`), e o mesmo refetch traz o estado e o evento. No mesmo commit
+  o efeito do filho (`SuggestionList`) roda antes do efeito do pai (`ActivityPanel`), que leva o `scrollTop` ao
+  fim. O foco caía num elemento que podia ter saído da área visível do painel (WCAG 2.4.11).
+
+### Achados
+
+| Sev. | Onde | Problema | Ação |
+|---|---|---|---|
+| 🟡 | `SuggestionList.tsx:47-60` | O foco ia para o status antes de o `ActivityPanel` rolar até o fim no mesmo commit; o status podia ficar focado fora da área visível | Corrigido: o foco vai no próximo quadro (`requestAnimationFrame`), depois da rolagem, e o `focus()` traz o status para a vista. O quadro é cancelado no cleanup |
+| 🟢 | `SuggestionList.tsx:117` | `outline-none` no status anulava o `:focus-visible` global; quem usa teclado não via onde o foco caiu | Corrigido: saiu `outline-none`, entrou `rounded-xs`. Com mouse o `:focus-visible` não casa, então nada aparece |
+| 🟢 | `ActivityPanel.tsx:33-54` | O hash era lido a cada mudança de `scrollKey` até achar um alvo. Depois de clicar no link "respondida" de uma pergunta (`CardEventItem.tsx:172`, âncora na mesma página), o próximo evento novo rolava o painel até a resposta em vez do fim | Corrigido: só conta o hash com que o painel montou (`pendingHashRef`); depois de usado, vira `""` |
+| 🟢 | `SuggestionList.tsx:91` e `:104` | Se a mutação falha sem o estado mudar, `decidedKeyRef` continua com a chave. Se outra pessoa decidir a mesma sugestão depois e o polling trouxer o estado, o foco pula para ela | Registrado, sem correção: caso raro e o foco vai para o status certo. Limpar a chave dependeria da ordem entre `pendingKey` e o refetch |
+
+Sem superfície de segurança no delta. Sem string de UI nova; i18n não foi tocado.
+
+### Correções aplicadas
+
+- `ActivityPanel.tsx`: `hashHandled` (booleano) virou `pendingHashRef`, que guarda o hash da montagem e é zerado
+  depois do uso. Um comentário curto explica por que hash posterior não conta.
+- `SuggestionList.tsx`: o efeito de foco agenda o `focus()` com `requestAnimationFrame` e cancela no cleanup;
+  `decidedKeyRef` só é zerado quando o foco acontece. Um comentário curto explica a ordem dos efeitos.
+- `SuggestionList.tsx`: `outline-none` trocado por `rounded-xs` no status focável.
+
+### Raio de impacto
+
+- `ActivityPanel` tem dois consumidores: `CardActivityPanel` (página do card e o card aberto no `DetailOverlay`)
+  e `CycleActivity`. Sem hash na URL o comportamento é o de antes (rola até o fim). Com hash, só age se o
+  elemento estiver dentro do painel. No overlay, o hash é o da página do board; ele só age se apontar para um
+  evento do card aberto.
+- `SuggestionList` só é usado por `CardEventItem`, no evento `report`.
+
+### Verificar no `/test`
+
+1. Deep link pelo rascunho. Abrir um rascunho nascido de sugestão, clicar em "Sugerida no card …". Esperado: o
+   relatório aparece no meio do painel, e não as últimas ações. Medir `getBoundingClientRect()` do
+   `#card-event-<id>` dentro do painel, em 1280 px e em 390 px (no mobile o painel fica empilhado e a janela
+   também rola). Repetir com recarga direta da URL com hash.
+2. Foco depois de "Criar rascunho" e "Dispensar", pelo teclado, num relatório com três sugestões longas e com
+   eventos depois dele. Esperado: `document.activeElement` é o status da sugestão, ele está visível no painel e
+   mostra o anel de foco. Com clique de mouse, sem anel.
+3. Link "respondida" de uma pergunta na mesma página, seguido de um evento novo (comentário). Esperado: o painel
+   rola até o fim, não volta para a resposta.
+4. Erro de rede numa decisão (API parada ou bloqueio da rota): os botões voltam e o foco não pula para lugar
+   nenhum depois.
+
+### Lacunas de teste
+
+- Nenhum dos dois commits trouxe teste. `activityPanel.test.tsx` não cobre o hash: falta um caso com
+  `window.location.hash` apontando para um filho (chama `scrollIntoView` e não mexe no `scrollTop`) e um com
+  hash definido depois da montagem (rola até o fim). Aberta.
+- Falta teste do foco no `SuggestionList`: rerender com `suggestionStates[index]` preenchido depois do clique,
+  avançar o quadro e conferir o `document.activeElement`. Aberta.
+- Lacunas herdadas: foco e âncora saem de "defeito confirmado" para "corrigido, a medir no `/test`".
+  `giveBack` no `catch` de `draftFromSuggestion` continua aberta. `get_card` de run real e `complete_stage` real
+  continuam abertas (sem agente nem token de execução).
+
+### Decisões tomadas sem pergunta
+
+- Foco adiado um quadro em vez de mudar o `ActivityPanel` para não rolar quando o foco está dentro dele. Regra:
+  `least_impact` (a mudança fica no componente do fix e não altera a rolagem automática de outras telas).
+- `decidedKeyRef` sem limpeza no caminho de erro. Regra: `least_impact`.
+
+### Gates estáticos
+
+| Comando | Resultado |
+|---|---|
+| `pnpm --filter app typecheck` | sem erro |
+| `pnpm check` | 1692 arquivos, sem achados |
+
+`apiErrorCodes` não rodou de novo: o delta não toca i18n nem a API.
+
+### Plano de commits
+
+1. `fix(app): keep the decided suggestion status in view when focusing it`
+   - `apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/SuggestionList.tsx`
+2. `fix(app): only follow the hash the activity panel opened with`
+   - `apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/ActivityPanel.tsx`
+3. `docs(features): followup-suggestions review`
+   - `docs/features/followup-suggestions/review/review.md`
+   - `docs/features/followup-suggestions/STATE.md`
+
+### Commits realizados
+
+- `657431b4` fix(app): keep the decided suggestion status in view when focusing it
+- `c23c8a8e` fix(app): only follow the hash the activity panel opened with
+- este registro entra em `docs(features): followup-suggestions review`
+
+Os commits foram enviados para `origin/feat/followup-suggestions` no fim da etapa, pelo próprio disparo do board.
