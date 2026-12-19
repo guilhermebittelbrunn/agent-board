@@ -5,7 +5,7 @@ import { cn } from "@repo/design-system/lib/utils";
 import { getDictionary } from "@repo/internationalization/client";
 import type { CardEventViewDTO } from "@repo/sdk/src/types";
 import Link from "next/link";
-import { useId } from "react";
+import { useEffect, useId, useRef } from "react";
 import { useFormatDisplayDateTime } from "@/shared/lib/formatDisplayDateTime";
 import { COMMON_ROUTES } from "../../../paths";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
@@ -41,6 +41,16 @@ export function SuggestionList({
     const { dictionary, locale } = getDictionary();
     const formatDateTime = useFormatDisplayDateTime();
     const listId = useId();
+    const decidedKeyRef = useRef<string | null>(null);
+    const statusRefs = useRef(new Map<string, HTMLDivElement>());
+
+    useEffect(() => {
+        const key = decidedKeyRef.current;
+        if (key && statusRefs.current.has(key)) {
+            statusRefs.current.get(key)?.focus();
+            decidedKeyRef.current = null;
+        }
+    });
 
     return (
         <ul className="flex flex-col gap-3">
@@ -70,7 +80,10 @@ export function SuggestionList({
                                     aria-describedby={titleId}
                                     disabled={pendingKey !== null}
                                     loading={isSending}
-                                    onClick={() => onDraft(event.id, index)}
+                                    onClick={() => {
+                                        decidedKeyRef.current = key;
+                                        onDraft(event.id, index);
+                                    }}
                                     size="sm"
                                     type="button"
                                     variant="outline"
@@ -80,7 +93,10 @@ export function SuggestionList({
                                 <Button
                                     aria-describedby={titleId}
                                     disabled={pendingKey !== null}
-                                    onClick={() => onDismiss(event.id, index)}
+                                    onClick={() => {
+                                        decidedKeyRef.current = key;
+                                        onDismiss(event.id, index);
+                                    }}
                                     size="sm"
                                     type="button"
                                     variant="ghost"
@@ -90,7 +106,17 @@ export function SuggestionList({
                             </div>
                         ) : null}
                         {state === undefined ? null : (
-                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground text-xs">
+                            <div
+                                className="flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground text-xs outline-none"
+                                ref={(node) => {
+                                    if (node) {
+                                        statusRefs.current.set(key, node);
+                                    } else {
+                                        statusRefs.current.delete(key);
+                                    }
+                                }}
+                                tabIndex={-1}
+                            >
                                 <span>
                                     {fillMessage(
                                         state.status === "drafted"
