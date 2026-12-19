@@ -199,7 +199,9 @@ export function Table<T extends Record<string, unknown>>({
                         stackOnMobile && "max-md:block"
                     )}
                 >
-                    <thead className={cn(stackOnMobile && "max-md:hidden")}>
+                    <thead
+                        className={stackOnMobile ? "max-md:hidden" : undefined}
+                    >
                         <tr className="border-b bg-muted/50">
                             {columns.map((column, columnIndex) => (
                                 <th
@@ -220,7 +222,9 @@ export function Table<T extends Record<string, unknown>>({
                             ))}
                         </tr>
                     </thead>
-                    <tbody className={cn(stackOnMobile && "max-md:block")}>
+                    <tbody
+                        className={stackOnMobile ? "max-md:block" : undefined}
+                    >
                         {loading && rows.length === 0
                             ? Array.from({ length: LOADING_ROWS }, (_, row) => (
                                   // biome-ignore lint/suspicious/noArrayIndexKey: placeholder rows have no identity.
