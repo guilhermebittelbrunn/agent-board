@@ -30,13 +30,25 @@ export function ActivityPanel({
     placement = "aside",
 }: ActivityPanelProps) {
     const scrollRef = useRef<HTMLDivElement>(null);
+    const hashHandled = useRef(false);
 
     // biome-ignore lint/correctness/useExhaustiveDependencies: scrollKey is the trigger, not a value read inside
     useEffect(() => {
         const element = scrollRef.current;
-        if (element) {
-            element.scrollTop = element.scrollHeight;
+        if (!element) {
+            return;
         }
+        const hashId = window.location.hash.slice(1);
+        const target =
+            hashHandled.current || !hashId
+                ? null
+                : document.getElementById(hashId);
+        if (target && element.contains(target)) {
+            hashHandled.current = true;
+            target.scrollIntoView({ block: "center" });
+            return;
+        }
+        element.scrollTop = element.scrollHeight;
     }, [scrollKey]);
 
     return (
