@@ -28,6 +28,7 @@ import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import { CardContentTabs } from "./CardContentTabs";
 import { type CardRunCommand, CardRunControls } from "./CardRunControls";
 import { draftStatusBadge } from "./draftCardStatus";
+import { FollowupOrigin } from "./FollowupOrigin";
 import { ApproveSpecButton, DiscardDraftButton } from "./SpecDraftActions";
 import { SpecMarkdown } from "./SpecMarkdown";
 import { TurnActorIcon } from "./TurnActorIcon";
@@ -209,6 +210,13 @@ export function SpecDraftDetail({
                                     ),
                                 })}
                             </span>
+                        ) : null}
+                        {card.request?.followup ? (
+                            <FollowupOrigin
+                                boardId={board.id}
+                                boardsDictionary={boardsDictionary}
+                                followup={card.request.followup}
+                            />
                         ) : null}
                     </div>
                     {canDecide ? (

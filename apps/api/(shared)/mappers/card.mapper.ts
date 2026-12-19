@@ -269,6 +269,20 @@ function toRequestProposal(value: unknown): CardRequestDTO["proposal"] {
     return { discoveryId, proposalId, refine: proposal.refine === true };
 }
 
+function toRequestFollowup(value: unknown): CardRequestDTO["followup"] {
+    const followup = asRecord(value);
+    const cardSlug = textOrNull(followup.cardSlug);
+    const eventId = textOrNull(followup.eventId);
+    if (cardSlug === null || eventId === null) {
+        return null;
+    }
+    return {
+        cardSlug,
+        cardTitle: String(followup.cardTitle ?? ""),
+        eventId,
+    };
+}
+
 function toRequest(value: unknown): CardRequestRecord | null {
     if (value == null) {
         return null;
@@ -292,6 +306,7 @@ function toRequest(value: unknown): CardRequestRecord | null {
         },
         requestedAt: normalizeFirestoreInstant(request.requestedAt),
         proposal: toRequestProposal(request.proposal),
+        followup: toRequestFollowup(request.followup),
     };
 }
 
