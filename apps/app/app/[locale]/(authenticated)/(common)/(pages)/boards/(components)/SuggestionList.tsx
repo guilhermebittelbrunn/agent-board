@@ -46,10 +46,17 @@ export function SuggestionList({
 
     useEffect(() => {
         const key = decidedKeyRef.current;
-        if (key && statusRefs.current.has(key)) {
-            statusRefs.current.get(key)?.focus();
-            decidedKeyRef.current = null;
+        const status = key ? statusRefs.current.get(key) : undefined;
+        if (!status) {
+            return;
         }
+        // The decision adds an event, so the activity panel scrolls to its end in this same
+        // commit, after this effect; focusing on the next frame keeps the status in view.
+        const frame = requestAnimationFrame(() => {
+            decidedKeyRef.current = null;
+            status.focus();
+        });
+        return () => cancelAnimationFrame(frame);
     });
 
     return (
@@ -107,7 +114,7 @@ export function SuggestionList({
                         ) : null}
                         {state === undefined ? null : (
                             <div
-                                className="flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground text-xs outline-none"
+                                className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xs text-muted-foreground text-xs"
                                 ref={(node) => {
                                     if (node) {
                                         statusRefs.current.set(key, node);
