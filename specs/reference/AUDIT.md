@@ -984,6 +984,19 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
 
 ## Entregues
 
+### `card-live-activity` — 2026-12-19
+
+- **Como:** pipeline em modo board na branch `feat/card-live-activity`; arquivada com `git mv` em
+  [`docs/features/card-live-activity/spec.md`](../../docs/features/card-live-activity/spec.md). PR ainda não aberta.
+- **Corte conferido no código e no `/test`:** o heartbeat grava `lastAction` mascarado na execução, sem leitura extra por
+  card (`run-session.repository.ts`, `card-live-activity.ts`); a lista de cards devolve `meta.liveActivity`; o Quadro e a
+  Lista mostram a linha truncada com o tempo (`CardLiveActivity.tsx`); ação de subagente aparece marcada; a linha some ao
+  fim ou ao parar a execução; nome acessível e layout íntegro a 390 px, em tema claro e escuro.
+- **Placar do `/test`:** 13 critérios aprovados, nenhum defeito alto; api 2727, app 2072, i18n 33, kanban-contract 911;
+  `test:emulator` 218.
+- **🔒 Não verificado:** latência real com runner de duas vagas e mascaramento pela UI (precisam de runner real).
+- **Deriva:** nenhuma.
+
 ### `board-repo-setup` — 2026-12-18
 
 - **Como:** pipeline em modo board na branch `feat/board-repo-setup`, card único em quatro fatias; arquivada com `git mv`

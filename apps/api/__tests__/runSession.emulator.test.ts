@@ -140,6 +140,47 @@ describe("run session in the runner's transactions", () => {
         expect(JSON.stringify(stored?.events)).toContain("***");
     });
 
+    it("keeps the masked last tool on the run and ignores a heartbeat with only text", async () => {
+        const runId = await seedRun();
+        const secret = `gh${"p"}_${"A1".repeat(20)}`;
+        const lastActionOf = async () =>
+            (await db().collection("run").doc(runId).get()).data()?.lastAction;
+
+        await runnerRepository.recordTurns(
+            RUNNER,
+            runId,
+            {
+                turns: 1,
+                session: { events: [tool(1), tool(2, `curl com ${secret}`)] },
+            },
+            AT
+        );
+        const first = await lastActionOf();
+        expect(first).toMatchObject({ name: "Bash", subagent: false });
+        expect(first.detail).toContain("***");
+        expect(first.detail).not.toContain(secret);
+
+        await runnerRepository.recordTurns(
+            RUNNER,
+            runId,
+            {
+                turns: 2,
+                session: {
+                    events: [
+                        {
+                            seq: 3,
+                            at: AT.toISOString(),
+                            kind: "text",
+                            text: "ok",
+                        },
+                    ],
+                },
+            },
+            AT
+        );
+        expect(await lastActionOf()).toEqual(first);
+    });
+
     it("keeps two concurrent heartbeats with overlapping events free of duplicates", async () => {
         const runId = await seedRun();
 

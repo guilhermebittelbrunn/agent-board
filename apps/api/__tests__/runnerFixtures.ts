@@ -53,6 +53,7 @@ export const runFixture = (overrides: Partial<RunRecord> = {}): RunRecord => ({
     sessionUrl: null,
     turns: null,
     lastHeartbeatAt: null,
+    lastAction: null,
     runnerId: null,
     runnerName: null,
     claimedAt: null,

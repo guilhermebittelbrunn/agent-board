@@ -1,6 +1,13 @@
-import type { CardChangesDTO, CardDTO } from "@repo/sdk/src/types";
+import type {
+    CardChangesDTO,
+    CardDTO,
+    CardLiveActivityDTO,
+} from "@repo/sdk/src/types";
 import { describe, expect, it } from "vitest";
-import { mergeCardChanges } from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/mergeCardChanges";
+import {
+    applyLiveActivity,
+    mergeCardChanges,
+} from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/mergeCardChanges";
 
 const card = (slug: string, title = slug) => ({ slug, title }) as CardDTO;
 
@@ -53,5 +60,71 @@ describe("mergeCardChanges", () => {
 
         expect(mergeCardChanges(current, answer("full", full))).toBe(full);
         expect(mergeCardChanges(undefined, answer("changes", full))).toBe(full);
+    });
+});
+
+describe("applyLiveActivity", () => {
+    const action = (overrides: Partial<CardLiveActivityDTO> = {}) => ({
+        cardId: "a",
+        runId: "r1",
+        name: "Bash",
+        detail: "pnpm test",
+        subagent: false,
+        at: "2026-12-19T14:00:00.000Z",
+        ...overrides,
+    });
+    const running = (slug: string, extra: Partial<CardDTO> = {}) =>
+        ({
+            ...card(slug),
+            id: slug,
+            activeRunId: `r-${slug}`,
+            ...extra,
+        }) as CardDTO;
+
+    it("keeps the very same array when the runs were not read", () => {
+        const cards = [running("a")];
+
+        expect(applyLiveActivity(cards, null)).toBe(cards);
+        expect(applyLiveActivity(cards, undefined)).toBe(cards);
+    });
+
+    it("keeps the same array and objects when the action did not change", () => {
+        const cards = [running("a", { activeRunId: "r1" })];
+        const first = applyLiveActivity(cards, [action()]);
+
+        expect(applyLiveActivity(first, [action()])).toBe(first);
+    });
+
+    it("replaces only the card whose action changed", () => {
+        const cards = [
+            running("a", { activeRunId: "r1" }),
+            running("b", { activeRunId: "r2" }),
+        ];
+        const first = applyLiveActivity(cards, [
+            action(),
+            action({ cardId: "b", runId: "r2" }),
+        ]);
+        const next = applyLiveActivity(first, [
+            action({ detail: "pnpm lint", at: "2026-12-19T14:01:00.000Z" }),
+            action({ cardId: "b", runId: "r2" }),
+        ]);
+
+        expect(next[0].liveActivity?.detail).toBe("pnpm lint");
+        expect(next[1]).toBe(first[1]);
+    });
+
+    it("drops the action of another run and of a card without a live run", () => {
+        const cards = [
+            running("a", { activeRunId: "r1" }),
+            running("b", { activeRunId: "r2" }),
+        ];
+        const first = applyLiveActivity(cards, [
+            action(),
+            action({ cardId: "b", runId: "r2" }),
+        ]);
+        const next = applyLiveActivity(first, [action({ runId: "old-run" })]);
+
+        expect(next[0].liveActivity).toBeNull();
+        expect(next[1].liveActivity).toBeNull();
     });
 });
