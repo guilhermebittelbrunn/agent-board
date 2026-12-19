@@ -30,7 +30,7 @@ export function ActivityPanel({
     placement = "aside",
 }: ActivityPanelProps) {
     const scrollRef = useRef<HTMLDivElement>(null);
-    const hashHandled = useRef(false);
+    const pendingHashRef = useRef<string | null>(null);
 
     // biome-ignore lint/correctness/useExhaustiveDependencies: scrollKey is the trigger, not a value read inside
     useEffect(() => {
@@ -38,13 +38,16 @@ export function ActivityPanel({
         if (!element) {
             return;
         }
-        const hashId = window.location.hash.slice(1);
-        const target =
-            hashHandled.current || !hashId
-                ? null
-                : document.getElementById(hashId);
+        // Only the hash the page opened with is a deep link; one set later by an in-page
+        // anchor was already scrolled to by the browser and must not hijack the next update.
+        if (pendingHashRef.current === null) {
+            pendingHashRef.current = window.location.hash.slice(1);
+        }
+        const target = pendingHashRef.current
+            ? document.getElementById(pendingHashRef.current)
+            : null;
         if (target && element.contains(target)) {
-            hashHandled.current = true;
+            pendingHashRef.current = "";
             target.scrollIntoView({ block: "center" });
             return;
         }
