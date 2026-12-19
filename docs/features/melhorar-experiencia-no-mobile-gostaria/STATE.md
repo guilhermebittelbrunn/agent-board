@@ -5,7 +5,7 @@ task: -
 spec: melhorar-experiencia-no-mobile-gostaria
 branch: feat/melhorar-experiencia-no-mobile-gostaria
 epic: -
-updated: 2026-12-19 11:06
+updated: 2026-12-19 11:16
 ---
 
 # Pipeline: Melhorar a experiência no celular
@@ -13,12 +13,12 @@ updated: 2026-12-19 11:06
 | etapa   | status  | quando           | artefato        | resumo (1 linha) |
 |---------|---------|------------------|-----------------|------------------|
 | analyze | done    | 2026-12-19 11:06 | analyze/plan.md | Só front, abaixo de `md`: folha do menu de 72 px com seções em ícone e itens da conta empilhados; prop `stackOnMobile` no `Table` para etapas, membros e métricas; coluna do kanban com rolagem própria mantendo o snap; toggle e ordenação com 40 px; botões de execução à esquerda; coluna fixa no progresso do ciclo |
-| develop | pending | -                | -               | -                |
+| develop | done    | 2026-12-19 11:16 | develop/handoff.md | Prop `stackOnMobile` no `Table`, folha do menu de 72 px com ícones, coluna do kanban com rolagem própria, 40 px de toque, ciclo com coluna fixa; sem i18n/SDK/API; gates verdes |
 | review  | pending | -                | -               | -                |
 | test    | pending | -                | -               | -                |
 | observe | pending | -                | -               | - (opcional)     |
 
-Próximo passo: `/develop melhorar-experiencia-no-mobile-gostaria`.
+Próximo passo: `/review melhorar-experiencia-no-mobile-gostaria`.
 
 ## Notas
 
