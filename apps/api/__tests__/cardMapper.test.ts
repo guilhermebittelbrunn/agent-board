@@ -275,7 +275,31 @@ describe("cardMapper", () => {
             requestedBy: { userId: "u1", login: "octo" },
             requestedAt: AT,
             proposal: null,
+            followup: null,
         });
+    });
+
+    it("reads where a draft was suggested from and drops an incomplete origin", () => {
+        const request = (followup: unknown) =>
+            cardMapper.toDTO({
+                id: "b__x",
+                lane: "drafts",
+                request: {
+                    text: "x",
+                    requestedBy: { userId: "u1", login: "octo" },
+                    requestedAt: Timestamp.fromDate(new Date(AT)),
+                    followup,
+                },
+            }).request;
+
+        expect(
+            request({ cardSlug: "a", cardTitle: "Card A", eventId: "ev1" })
+                ?.followup
+        ).toEqual({ cardSlug: "a", cardTitle: "Card A", eventId: "ev1" });
+        expect(
+            request({ cardSlug: "a", cardTitle: "Card A" })?.followup
+        ).toBeNull();
+        expect(request(undefined)?.followup).toBeNull();
     });
 
     it("reads the live run and the last run, dropping an incomplete one", () => {
