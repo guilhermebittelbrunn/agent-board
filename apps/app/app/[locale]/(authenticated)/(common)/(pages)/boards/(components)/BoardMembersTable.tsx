@@ -230,6 +230,7 @@ export function BoardMembersTable({
             pagination={false}
             refreshLoading={isRefreshing}
             rowKey={(row) => row.id}
+            stackOnMobile
         />
     );
 }
