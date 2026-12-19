@@ -1,7 +1,7 @@
 ---
 id: card-live-activity
 title: Card no quadro mostra a última ação do agente
-status: proposed
+status: in-progress
 value: médio
 effort: M
 audience: time
@@ -9,8 +9,8 @@ phase: 3
 area: [apps/api, apps/app, packages/kanban-contract, packages/sdk]
 depends_on: []
 contends_on: ["apps/api/(shared)/repositories/run-session.repository.ts", "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/BoardCardItem.tsx"]
-feature: null
-updated: 2026-12-18
+feature: card-live-activity
+updated: 2026-12-19
 ---
 
 # Card no quadro mostra a última ação do agente
@@ -18,8 +18,8 @@ updated: 2026-12-18
 > **Resumo**
 > - **O quê:** o card de uma etapa em execução mostra no quadro uma linha com a última ação da sessão (por exemplo, "Bash · pnpm --filter api test") e há quanto tempo aconteceu.
 > - **Por quê:** com várias etapas rodando ao mesmo tempo (vagas paralelas, ciclos com concorrência 2), saber o que cada uma está fazendo exige abrir os cards um por um.
-> - **Status:** `proposed` · valor médio · esforço M · time
-> - **Próximo passo:** aguardando triagem
+> - **Status:** `in-progress` · valor médio · esforço M · time
+> - **Próximo passo:** `/develop` (plano em `docs/features/card-live-activity/analyze/plan.md`)
 
 ## Problema
 
