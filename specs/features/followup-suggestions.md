@@ -1,7 +1,7 @@
 ---
 id: followup-suggestions
 title: Agente sugere tarefas de acompanhamento ao fim da etapa
-status: proposed
+status: in-progress
 value: médio
 effort: M
 audience: time
@@ -9,8 +9,8 @@ phase: 3
 area: [packages/kanban-contract, apps/api, apps/app, packages/sdk, kit]
 depends_on: []
 contends_on: ["apps/api/(shared)/lib/agent-contract/agent-tools.ts", packages/kanban-contract/src/agentContract.ts, docs/board/CONTRACT.md]
-feature: null
-updated: 2026-12-18
+feature: followup-suggestions
+updated: 2026-12-19
 ---
 
 # Agente sugere tarefas de acompanhamento ao fim da etapa
@@ -18,8 +18,8 @@ updated: 2026-12-18
 > **Resumo**
 > - **O quê:** ao encerrar a etapa, o agente lista até cinco sugestões de tarefas fora do escopo. O card as mostra no relatório, e uma pessoa transforma cada uma em rascunho com um clique ou a dispensa.
 > - **Por quê:** a revisão e o teste encontram bugs vizinhos, testes faltando e refatorações que não cabem na tarefa. Hoje isso vai para "Pendências", em texto livre, e ninguém transforma em card.
-> - **Status:** `proposed` · valor médio · esforço M · time
-> - **Próximo passo:** aguardando triagem
+> - **Status:** `in-progress` · valor médio · esforço M · time
+> - **Próximo passo:** `/develop` (plano em `docs/features/followup-suggestions/analyze/plan.md`)
 
 ## Problema
 
