@@ -5,7 +5,7 @@ task: -
 spec: card-live-activity
 branch: feat/card-live-activity
 epic: -
-updated: 2026-12-19 11:08
+updated: 2026-12-19 11:25
 ---
 
 # Pipeline: Card no quadro mostra a última ação do agente
@@ -13,7 +13,7 @@ updated: 2026-12-19 11:08
 | etapa   | status  | quando           | artefato        | resumo (1 linha) |
 |---------|---------|------------------|-----------------|------------------|
 | analyze | done    | 2026-12-19 11:08 | analyze/plan.md | Heartbeat grava `lastAction` mascarado na execução (sem escrita nem leitura a mais); a lista de cards devolve `meta.liveActivity` a partir das execuções que o `tick` já lê; o app copia para o card e mostra uma linha truncada com tempo no Quadro e na Lista |
-| develop | pending | -                | -               | - |
+| develop | done    | 2026-12-19 11:25 | develop/handoff.md | `lastAction` gravado no heartbeat e devolvido em `meta.liveActivity`; linha no Quadro e na Lista; gates estáticos e testes passam, emulador e UI ficam para o /test |
 | review  | pending | -                | -               | - |
 | test    | pending | -                | -               | - |
 | observe | pending | -                | -               | - (opcional) |
