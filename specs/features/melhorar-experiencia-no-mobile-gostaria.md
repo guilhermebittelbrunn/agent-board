@@ -1,7 +1,7 @@
 ---
 id: melhorar-experiencia-no-mobile-gostaria
 title: Melhorar a experiência no celular
-status: proposed
+status: in-progress
 value: médio
 effort: M
 audience: time
@@ -9,8 +9,8 @@ phase: 2
 area: [apps/app, packages/design-system, packages/internationalization]
 depends_on: []
 contends_on: [apps/app/shared/components/ui/MobileNavMenu.tsx, apps/app/shared/components/ui/BoardSectionNav.tsx, "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/BoardColumns.tsx", "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/BoardMembersTable.tsx"]
-feature: null
-updated: 2026-12-18
+feature: melhorar-experiencia-no-mobile-gostaria
+updated: 2026-12-19
 ---
 
 # Melhorar a experiência no celular
@@ -18,8 +18,8 @@ updated: 2026-12-18
 > **Resumo**
 > - **O quê:** uma passada só de celular (abaixo do breakpoint `md`, 768 px): o menu vira uma folha estreita com ícones empilhados, as tabelas de etapas e membros passam a empilhar, a coluna do kanban ganha rolagem própria e as telas de ciclo, métricas e detalhe do card deixam de exigir rolagem lateral ou toque fino.
 > - **Por quê:** o gate G3 é acompanhar uma feature com o notebook fechado, e no celular o menu põe cinco ações lado a lado, as tabelas de configuração escondem a coluna de ações fora da tela e uma coluna longa do kanban estica a página inteira.
-> - **Status:** `proposed` · valor médio · esforço M · time · sem perguntas em aberto
-> - **Próximo passo:** aprovar a spec e rodar `/analyze melhorar-experiencia-no-mobile-gostaria`
+> - **Status:** `in-progress` · valor médio · esforço M · time · sem perguntas em aberto
+> - **Próximo passo:** `/develop melhorar-experiencia-no-mobile-gostaria` (plano em `docs/features/melhorar-experiencia-no-mobile-gostaria/analyze/plan.md`)
 
 ## Problema
 
