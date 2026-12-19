@@ -144,3 +144,106 @@ Tudo no emulador, que morreu com `stack:down`; nada em projeto Firebase real, en
   não havia token de execução para chamar `complete_stage`. Isso prova a leitura, a tela e as rotas de decisão,
   mas não o caminho de gravação pelo `complete_stage` (esse está em `agentToolsRoutes.test.ts`).
 - Cinco rascunhos criados no board de teste; um arquivo novo no working tree: `apps/app/__tests__/requestPanel.test.tsx`.
+
+## Rodada 2 (rework)
+
+Reteste dos dois achados médios da primeira rodada, depois dos commits `9f28ddbd`, `907e23c9`, `657431b4` e
+`c23c8a8e`. Mesma branch, sem commit nem branch nova. Resultado: o foco depois da ação está corrigido; a
+âncora do link de origem só está corrigida na recarga direta da URL. Pelo clique no link, no servidor de
+desenvolvimento, o painel ainda termina no fim da lista.
+
+### Veredito dos achados
+
+| Achado | Veredito | Medição |
+|---|---|---|
+| Foco perdido depois de criar ou dispensar | **Corrigido** | Enter em "Dispensar" e em "Criar rascunho": `document.activeElement` é o status da sugestão (`tabindex="-1"`), dentro do painel e da janela. `:focus-visible` verdadeiro, contorno sólido de 2 px. Claro e escuro, 1280 e 390 px. Com mouse o foco também vai ao status e o anel não aparece (`:focus-visible` falso, `outline: none`). Na criação o foco chegou depois de cerca de 4 s, quando o estado voltou do servidor |
+| Âncora `#card-event-<id>` não rola | **Corrigido na recarga, derrubado no clique (desenvolvimento)** | Recarga direta com hash: rolagem do painel 0, relatório a 48 px do topo do painel, visível; igual em claro, escuro, 1280 e 390 px (no celular a janela rolou 1.040 px até o painel). Clique em "Sugerida no card" no rascunho: `pushState` com o hash, `scrollIntoView` chamado e, 3 ms depois, `scrollTop = 5209` no mesmo painel, com os mesmos 18 eventos. Rolagem final 4.779 de 4.779, relatório a 4.492 px acima da área visível |
+
+**Causa do clique que falha.** O `Link` leva a uma página de card cujo painel monta já com os eventos em
+cache. No servidor de desenvolvimento o React StrictMode roda o efeito duas vezes seguidas. A primeira usa o
+hash e zera `pendingHashRef` (`ActivityPanel.tsx:49`); a segunda vê `""` e cai em `element.scrollTop =
+element.scrollHeight` (`ActivityPanel.tsx:54`). Reproduzi isso fora do navegador com um teste descartável:
+sem `StrictMode`, `scrollIntoView` 1 vez e `scrollTop` 0; com `StrictMode`, `scrollIntoView` 1 vez e
+`scrollTop` 900 (o fim). Na recarga o painel monta em `loading`, o hash fica guardado e só é usado quando a
+lista chega, por isso funciona.
+
+Em build de produção o efeito roda uma vez e o caminho deveria funcionar, mas **não medi**: um `next build`
+sobrescreveria o `.next` do servidor de desenvolvimento da pilha. Fica 🔒 para produção. Correção sugerida,
+pequena: tornar o efeito idempotente, por exemplo guardar a chave (`scrollKey`) em que o hash foi aplicado e
+repetir o `scrollIntoView` enquanto a chave for a mesma, voltando ao fim só quando a chave mudar.
+
+### Testes
+
+| Comando | Resultado |
+|---|---|
+| `pnpm --filter app test` | 233 arquivos, 2.081 testes passando (eram 2.071) |
+| `pnpm --filter app typecheck` | sem erro |
+| `pnpm exec biome check` nos dois arquivos de teste | sem achados |
+| `pnpm stack:run pnpm test` (root, sem `--force`, JDK 21 via `JAVA_HOME`) | 14 de 14 tarefas, 0 em cache; emulador 23 arquivos, 218 testes |
+
+Testes novos, faixa barata (Vitest + testing-library, sem processo externo):
+
+- `apps/app/__tests__/activityPanel.test.tsx` (+5, o arquivo já existia): rola até o evento do hash em vez do
+  fim; ignora hash que aponta para fora do painel; espera o `loading` terminar antes de rolar até o hash; não
+  sequestra a atualização seguinte depois de usar o hash; ignora hash definido depois da montagem.
+- `apps/app/__tests__/suggestionListFocus.test.tsx` (novo, 5 testes): foco no status de "Rascunho criado" no
+  quadro seguinte ao estado chegar; foco no status da sugestão dispensada certa (índice 1); sem foco quando a
+  decisão não saiu desta lista; foco uma vez só por decisão; `cancelAnimationFrame` no desmonte.
+
+Os testes novos usam montagem sem `StrictMode`, então não pegam o defeito do clique em desenvolvimento. Um
+teste com `StrictMode` falharia hoje; não o deixei no repositório para não quebrar a suíte. Entra junto com a
+correção.
+
+Faixa cara: nenhuma. Nada do que mudou depende de Firestore, regra de segurança ou sessão; o que a pessoa vê
+(rolagem e foco) é medido no navegador acima.
+
+### Verificar no `/test` da segunda passada do review
+
+| Item | Veredito |
+|---|---|
+| 1. Deep link pelo rascunho, em 1280 e 390 px, e recarga | **Recarga confirmada; clique derrubado em desenvolvimento** (ver tabela) |
+| 2. Foco depois de "Criar rascunho" e "Dispensar" pelo teclado, anel visível, mouse sem anel | **Confirmado** |
+| 3. Link "respondida" na mesma página seguido de evento novo | **Coberto só por teste** (`não sequestra a atualização seguinte…`); o card de teste não tinha pergunta respondida |
+| 4. Erro de rede numa decisão, botões voltam e foco não pula | **🔒 Não medido**: não derrubei a API durante a rodada |
+
+### Evidências do navegador
+
+Pilha própria: `STACK_APP_URL` `http://localhost:65266`, API `65267`, Auth `65268`, Firestore `65269`, Storage
+`65271`. Conta só do emulador (`qa-followup-owner@example.com`, login GitHub falso). Board `sample-app`
+importado pela tela e sincronizado; um relatório com três sugestões e 14 relatórios posteriores gravados
+direto no Firestore (o relatório ficava 4.178 px acima do fim, o que faz a rolagem ao fim ser inconfundível),
+mais três relatórios com sugestões novas para repetir o foco em claro, escuro e 390 px. Prints em `test/e2e/`
+(`21` a `33`), descartados pelo `.gitignore`; sete foram enviados ao board com `agent-board-upload`, em claro e
+escuro, nas telas de foco e de âncora, incluindo o print do clique que falha.
+
+Observação de ambiente: o popup do GitHub falso não fecha com o clique do `agent-browser` em "Sign in with
+Github.com"; disparar `#sign-in.click()` por `eval` na aba do popup funcionou.
+
+### Qualidade visual (Impeccable)
+
+Só o delta: status focável. Anel de foco de 2 px visível nos dois temas e em 390 px, sem estouro horizontal
+(`scrollWidth` 390 igual a `clientWidth`). Acessibilidade sobe de 3 para 4 (o foco perdido era o desconto da
+primeira rodada). Nenhum achado novo, médio ou baixo.
+
+### Ambiente do e2e
+
+`pnpm stack:down` saiu com 0 e imprimiu "pilha derrubada; portas 65266, 65267, 65268, 65269, 65270, 65271,
+65272, 65273 liberadas"; conferi com `lsof` que 65266, 65267, 65268, 65269 e 65271 estavam livres. O
+`pnpm stack:run pnpm test` usou portas próprias e as liberou no fim. Sem `pkill`.
+
+### Lacunas herdadas da segunda passada do review
+
+| Lacuna | Veredito |
+|---|---|
+| Teste do hash em `ActivityPanel` | **Fechada** (+5 testes), com a ressalva do `StrictMode` acima |
+| Teste do foco em `SuggestionList` | **Fechada** (5 testes) |
+| `decidedKeyRef` preso quando a mutação falha sem mudar o estado | **Continua aberta** (🟢 registrado no review; sem teste, não medi erro de rede) |
+| `giveBack` no `catch` de `draftFromSuggestion` | **Continua aberta**; exige regra de expiração da reserva, fora desta rodada |
+| `get_card` de run real com `request.followup` | **Continua aberta** (🔒, sem agente real) |
+| `complete_stage` real com sugestões e `create_card` com token de execução | **Continua aberta** (🔒, sem token de execução; coberto por teste de rota) |
+
+### Estado de dev alterado
+
+Tudo no emulador, que morreu com o `stack:down`. Nada em projeto Firebase real, então nada vai para
+`docs/PRE-PRODUCTION.md`. Arquivos no working tree: `apps/app/__tests__/suggestionListFocus.test.tsx` (novo) e
+`apps/app/__tests__/activityPanel.test.tsx` (alterado).
