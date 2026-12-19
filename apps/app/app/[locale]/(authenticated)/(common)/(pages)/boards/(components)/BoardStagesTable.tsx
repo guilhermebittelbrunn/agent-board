@@ -97,6 +97,7 @@ export function BoardStagesTable({
             locale={{ emptyText: tableCopy.empty }}
             pagination={false}
             rowKey={(stage) => stage.key}
+            stackOnMobile
         />
     );
 }
