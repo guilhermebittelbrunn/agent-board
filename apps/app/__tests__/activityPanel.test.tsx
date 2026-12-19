@@ -1,12 +1,15 @@
 import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ActivityPanel } from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/ActivityPanel";
 
 const FIRST_HEIGHT = 480;
 const SMALL_HEIGHT = 100;
 const GROWN_HEIGHT = 900;
 
-afterEach(cleanup);
+afterEach(() => {
+    cleanup();
+    window.history.replaceState(null, "", "/");
+});
 
 const scrollList = () =>
     screen.getByText("evento").parentElement as HTMLDivElement;
@@ -74,5 +77,79 @@ describe("ActivityPanel", () => {
         expect(container.querySelector("section")?.className).not.toContain(
             "sticky"
         );
+    });
+});
+
+describe("ActivityPanel deep link", () => {
+    const scrollIntoView = vi.fn();
+
+    beforeEach(() => {
+        scrollIntoView.mockClear();
+        Element.prototype.scrollIntoView = scrollIntoView;
+        stubScrollHeight(FIRST_HEIGHT);
+    });
+
+    const panel = (scrollKey: string | number) => (
+        <ActivityPanel scrollKey={scrollKey} title="Atividade">
+            <p>evento</p>
+            <p id="card-event-e1">relatório</p>
+        </ActivityPanel>
+    );
+
+    it("scrolls to the event of the hash instead of the end of the list", () => {
+        window.history.replaceState(null, "", "/#card-event-e1");
+        render(panel(1));
+
+        expect(scrollIntoView).toHaveBeenCalledTimes(1);
+        expect(scrollIntoView).toHaveBeenCalledWith({ block: "center" });
+        expect(scrollList().scrollTop).toBe(0);
+    });
+
+    it("ignores a hash that points outside the panel", () => {
+        window.history.replaceState(null, "", "/#fora");
+        const outside = document.createElement("div");
+        outside.id = "fora";
+        document.body.appendChild(outside);
+        render(panel(1));
+        outside.remove();
+
+        expect(scrollIntoView).not.toHaveBeenCalled();
+        expect(scrollList().scrollTop).toBe(FIRST_HEIGHT);
+    });
+
+    it("waits for the list to load before scrolling to the hash", () => {
+        window.history.replaceState(null, "", "/#card-event-e1");
+        const view = render(
+            <ActivityPanel scrollKey="loading" title="Atividade">
+                <p>evento</p>
+            </ActivityPanel>
+        );
+        expect(scrollIntoView).not.toHaveBeenCalled();
+
+        view.rerender(panel("loaded"));
+
+        expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    });
+
+    it("does not hijack later updates once the hash was used", () => {
+        window.history.replaceState(null, "", "/#card-event-e1");
+        const view = render(panel(1));
+        stubScrollHeight(GROWN_HEIGHT);
+
+        view.rerender(panel(2));
+
+        expect(scrollIntoView).toHaveBeenCalledTimes(1);
+        expect(scrollList().scrollTop).toBe(GROWN_HEIGHT);
+    });
+
+    it("ignores a hash set after the panel mounted", () => {
+        const view = render(panel(1));
+        window.history.replaceState(null, "", "/#card-event-e1");
+        stubScrollHeight(GROWN_HEIGHT);
+
+        view.rerender(panel(2));
+
+        expect(scrollIntoView).not.toHaveBeenCalled();
+        expect(scrollList().scrollTop).toBe(GROWN_HEIGHT);
     });
 });
