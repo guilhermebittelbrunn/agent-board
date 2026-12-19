@@ -57,6 +57,8 @@ export type CardRequestDTO = {
         proposalId: string;
         refine: boolean;
     } | null;
+    /** Set when the draft came from a suggestion in another card's stage report. */
+    followup: { cardSlug: string; cardTitle: string; eventId: string } | null;
 };
 
 /** `sha` is the spec version the person approved; empty for approvals saved before it was recorded. */
