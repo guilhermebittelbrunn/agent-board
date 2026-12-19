@@ -7,6 +7,7 @@ import {
     type RunnerClaimInput,
     type RunnerHealth,
     type RunnerSessionBatch,
+    type RunSessionEvent,
     rerankRunnerQueue,
     runnerHealthBlocksWork,
     runnerQueueKey,
@@ -37,6 +38,7 @@ import { BaseRepository } from "./base.repository";
 import { bumpBoardInTransaction } from "./board-revision";
 import {
     runSessionRef,
+    type SessionWriteResult,
     writeSessionInTransaction,
 } from "./run-session.repository";
 
@@ -176,6 +178,28 @@ function claimingRunner(
  * transactions: two runners of the same person polling at once, or a finish sent twice,
  * cannot both win.
  */
+const writeHeartbeatSession = (
+    transaction: Transaction,
+    input: {
+        sessionRef: DocumentReference | null;
+        stored: DocumentSnapshot | null;
+        events: RunSessionEvent[] | undefined;
+        run: RunRecord;
+        now: Date;
+    }
+): SessionWriteResult | null =>
+    input.sessionRef && input.stored && input.events
+        ? writeSessionInTransaction(transaction, input.sessionRef, {
+              run: input.run,
+              stored: input.stored,
+              events: input.events,
+              now: input.now,
+          })
+        : null;
+
+const lastActionUpdate = (written: SessionWriteResult | null) =>
+    written?.lastAction ? { lastAction: written.lastAction } : {};
+
 class RunnerRepository extends BaseRepository<RunnerRecord> {
     constructor() {
         super(db, RUNNER_TABLE, runnerMapper);
@@ -738,28 +762,27 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
                 const stored = sessionRef
                     ? await transaction.get(sessionRef)
                     : null;
+                const written = writeHeartbeatSession(transaction, {
+                    sessionRef,
+                    stored,
+                    events: session?.events,
+                    run,
+                    now,
+                });
                 if (run.active) {
                     transaction.update(ref, {
                         turns,
                         lastHeartbeatAt: now,
                         updatedAt: now,
+                        ...lastActionUpdate(written),
                     });
                 }
-                const sessionSeq =
-                    sessionRef && stored && session
-                        ? writeSessionInTransaction(transaction, sessionRef, {
-                              run,
-                              stored,
-                              events: session.events,
-                              now,
-                          })
-                        : null;
                 return {
                     ok: true,
                     run: run.active
                         ? { ...run, turns, lastHeartbeatAt: now.toISOString() }
                         : { ...run, turns },
-                    sessionSeq,
+                    sessionSeq: written?.lastSeq ?? null,
                 };
             }
         );
