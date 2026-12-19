@@ -4,6 +4,7 @@ import { Button } from "@repo/design-system/components/ui/button";
 import { ModeToggle } from "@repo/design-system/components/ui/mode-toggle";
 import {
     Sheet,
+    SheetClose,
     SheetContent,
     SheetDescription,
     SheetHeader,
@@ -11,7 +12,7 @@ import {
     SheetTrigger,
 } from "@repo/design-system/components/ui/sheet";
 import { getDictionary } from "@repo/internationalization/client";
-import { MenuIcon } from "lucide-react";
+import { MenuIcon, XIcon } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import NotificationsBell from "@/shared/components/notifications/NotificationsBell";
@@ -53,16 +54,30 @@ export function MobileNavMenu({ boardId }: { boardId: string | null }) {
                     )}
                 </Button>
             </SheetTrigger>
-            <SheetContent className="gap-2 p-0" side="right">
-                <SheetHeader>
+            <SheetContent
+                className="w-18 gap-0 p-0"
+                showCloseButton={false}
+                side="right"
+            >
+                <SheetHeader className="sr-only">
                     <SheetTitle>{menuCopy.title}</SheetTitle>
-                    <SheetDescription className="sr-only">
-                        {menuCopy.description}
-                    </SheetDescription>
+                    <SheetDescription>{menuCopy.description}</SheetDescription>
                 </SheetHeader>
-                <div className="flex flex-col gap-4 px-4 pb-4">
+                <div className="flex flex-col items-center gap-2 px-2 py-3">
+                    <SheetClose asChild>
+                        <Button
+                            aria-label={dictionary.components.dialog.close}
+                            size="icon-lg"
+                            variant="ghost"
+                        >
+                            <XIcon aria-hidden />
+                        </Button>
+                    </SheetClose>
                     {boardId ? (
-                        <section aria-label={menuCopy.sections}>
+                        <section
+                            aria-label={menuCopy.sections}
+                            className="border-t pt-2"
+                        >
                             <BoardSectionNav
                                 boardId={boardId}
                                 onNavigate={() => setOpen(false)}
@@ -72,9 +87,9 @@ export function MobileNavMenu({ boardId }: { boardId: string | null }) {
                     ) : null}
                     <section
                         aria-label={menuCopy.you}
-                        className="flex items-center gap-1 border-t pt-4"
+                        className="flex flex-col items-center gap-2 border-t pt-3 *:min-h-10 *:min-w-10"
                     >
-                        <RunnersStatus />
+                        <RunnersStatus compact />
                         <NotificationsBell />
                         {boardId ? (
                             <BoardSettingsLink boardId={boardId} />

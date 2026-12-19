@@ -2,6 +2,13 @@
 
 import { cn } from "@repo/design-system/lib/utils";
 import { getDictionary } from "@repo/internationalization/client";
+import {
+    ChartColumnIcon,
+    type LucideIcon,
+    RepeatIcon,
+    SquareKanbanIcon,
+    TelescopeIcon,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { COMMON_ROUTES } from "@/app/[locale]/(authenticated)/(common)/paths";
@@ -9,6 +16,13 @@ import { COMMON_ROUTES } from "@/app/[locale]/(authenticated)/(common)/paths";
 export type BoardSection = "board" | "cycles" | "discoveries" | "metrics";
 
 const SECTIONS: BoardSection[] = ["board", "cycles", "discoveries", "metrics"];
+
+const SECTION_ICON: Record<BoardSection, LucideIcon> = {
+    board: SquareKanbanIcon,
+    cycles: RepeatIcon,
+    discoveries: TelescopeIcon,
+    metrics: ChartColumnIcon,
+};
 
 const SECTION_SEGMENTS: Record<string, BoardSection> = {
     cycles: "cycles",
@@ -69,6 +83,7 @@ export function BoardSectionNav({
             >
                 {SECTIONS.map((section) => {
                     const isActive = section === active;
+                    const Icon = SECTION_ICON[section];
                     return (
                         <li key={section}>
                             <Link
@@ -76,14 +91,23 @@ export function BoardSectionNav({
                                 className={cn(
                                     "flex items-center whitespace-nowrap rounded-md font-medium text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
                                     vertical
-                                        ? "h-10 px-3 text-sm"
+                                        ? "size-10 justify-center"
                                         : "h-8 px-2.5 text-[13px]",
                                     isActive && "bg-accent text-foreground"
                                 )}
                                 href={links[section]}
                                 onClick={onNavigate}
                             >
-                                {navCopy[section]}
+                                {vertical ? (
+                                    <>
+                                        <Icon aria-hidden className="size-5" />
+                                        <span className="sr-only">
+                                            {navCopy[section]}
+                                        </span>
+                                    </>
+                                ) : (
+                                    navCopy[section]
+                                )}
                             </Link>
                         </li>
                     );
