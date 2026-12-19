@@ -1,7 +1,7 @@
 ---
 id: followup-suggestions
 title: Agente sugere tarefas de acompanhamento ao fim da etapa
-status: in-progress
+status: done
 value: médio
 effort: M
 audience: time
@@ -18,8 +18,8 @@ updated: 2026-12-19
 > **Resumo**
 > - **O quê:** ao encerrar a etapa, o agente lista até cinco sugestões de tarefas fora do escopo. O card as mostra no relatório, e uma pessoa transforma cada uma em rascunho com um clique ou a dispensa.
 > - **Por quê:** a revisão e o teste encontram bugs vizinhos, testes faltando e refatorações que não cabem na tarefa. Hoje isso vai para "Pendências", em texto livre, e ninguém transforma em card.
-> - **Status:** `in-progress` · valor médio · esforço M · time
-> - **Próximo passo:** `/develop` (plano em `docs/features/followup-suggestions/analyze/plan.md`)
+> - **Status:** `done` · valor médio · esforço M · time
+> - **Próximo passo:** entregue na branch `feat/followup-suggestions`; falta a PR
 
 ## Problema
 

@@ -13,7 +13,7 @@ entregues pelas PRs #39, #42, #45, #46, #47, #52, #53 e #54.
 | # | spec | o quê | quem colhe | fase | valor · esforço | bloqueada por |
 |---|------|-------|-----------|------|-----------------|---------------|
 
-A fila está vazia: a `board-repo-setup` foi entregue na branch `feat/board-repo-setup`.
+A fila está vazia: a `followup-suggestions` foi entregue na branch `feat/followup-suggestions`.
 
 ## Em andamento
 
@@ -103,12 +103,13 @@ saíram nesta rodada (3, 22, 24 e 25) estão em "Tarefas diretas entregues" no `
 
 ## Entregues
 
-71 specs arquivadas em `docs/features/<slug>/spec.md`. O board lê esta tabela para saber que uma dependência
+72 specs arquivadas em `docs/features/<slug>/spec.md`. O board lê esta tabela para saber que uma dependência
 foi entregue, então toda spec arquivada precisa de uma linha com link. Detalhes da conferência no
 [`AUDIT.md`](reference/AUDIT.md).
 
 | spec | arquivada em | onde |
 |------|--------------|------|
+| `followup-suggestions` | 2026-12-19 | [`docs/features/followup-suggestions/spec.md`](../docs/features/followup-suggestions/spec.md) (branch `feat/followup-suggestions`; PR ainda não aberta) |
 | `board-repo-setup` | 2026-12-18 | [`docs/features/board-repo-setup/spec.md`](../docs/features/board-repo-setup/spec.md) (branch `feat/board-repo-setup`; PR ainda não aberta) |
 | `run-data-retention` | 2026-12-16 | [`docs/features/run-data-retention/spec.md`](../docs/features/run-data-retention/spec.md) (branch `feat/run-data-retention`; PR ainda não aberta) |
 | `melhora-na-visualizacao-dos-cards` | 2026-12-16 | [`docs/features/melhora-na-visualizacao-dos-cards/spec.md`](../docs/features/melhora-na-visualizacao-dos-cards/spec.md) (branch `feat/melhora-na-visualizacao-dos-cards`; PR ainda não aberta) |
