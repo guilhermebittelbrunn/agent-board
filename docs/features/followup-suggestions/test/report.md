@@ -247,3 +247,95 @@ primeira rodada). Nenhum achado novo, médio ou baixo.
 Tudo no emulador, que morreu com o `stack:down`. Nada em projeto Firebase real, então nada vai para
 `docs/PRE-PRODUCTION.md`. Arquivos no working tree: `apps/app/__tests__/suggestionListFocus.test.tsx` (novo) e
 `apps/app/__tests__/activityPanel.test.tsx` (alterado).
+
+## Rodada 3 (rework da âncora)
+
+Reteste depois dos commits `58d568cd` (o alvo do hash sobrevive à repetição do efeito) e `c01c19ff` (o vínculo com o
+alvo some quando a lista de atividade muda). Mesma branch, sem commit nem branch nova. Resultado: a âncora do link
+de origem agora leva ao relatório no clique, em desenvolvimento, nos dois temas e nas duas larguras. Testes todos
+verdes. Resta uma medição que não coube: o build de produção.
+
+### Verificar no `/test` da terceira passada do review
+
+| Item | Veredito | Medição |
+|---|---|---|
+| 1. Clique em "Sugerida no card" no rascunho, em desenvolvimento, com o relatório 14 eventos acima do fim; repetir em 390 px | **Confirmado** | 1280 px: `scrollTop` 41 de 4.731, relatório a 7 px do topo do painel, claro e escuro. 390 px: `scrollTop` 128 de 4.906, relatório dentro da janela (`scrollY` 975), claro e escuro; `scrollWidth` 390 igual a `clientWidth` 390. Na rodada 2 o mesmo clique terminava no fim (4.779 de 4.779) |
+| 2. O mesmo clique em build de produção | **🔒 Não verificável aqui** | `apps/app` não tem `distDir` próprio; `next build` sobrescreveria o `.next` do servidor de desenvolvimento da pilha e não há segunda pilha que o isole. Em produção o efeito roda uma vez; o teste `scrolls to the event of the hash instead of the end of the list` (sem StrictMode) cobre esse caminho |
+| 3. Hash, comentar e apagar o comentário | **Confirmado** | Com o hash na URL: painel em 128 de 4.731; depois de comentar, 4.827 de 4.827; depois de apagar, 4.731 de 4.731. O painel não volta ao relatório. O teste novo `goes back to the end when the event count returns to a value already seen` falha se a linha `appliedHashRef.current = null` for removida (testei trocando-a por comentário) |
+| 4. Recarga direta com hash | **Confirmado** | Depois do `reload`, `scrollTop` 41 de 4.731, relatório a 7 px do topo do painel |
+
+### Os outros itens abertos da rodada 2
+
+| Item | Veredito | Medição |
+|---|---|---|
+| Foco depois de criar e dispensar pelo teclado (regressão) | **Confirmado** | Enter em "Criar rascunho" (escuro, 1280 px) e em "Dispensar" (escuro, 1280 px): `activeElement` é o status "Rascunho criado por …" / "Dispensada por …", dentro do painel, `:focus-visible` verdadeiro. Criar em 390 px claro: foco no status, visível na janela, contorno de 2 px |
+| Link "Respondida" seguido de evento novo | **Confirmado, com ressalva** | Respondi as duas perguntas do card `keyboard-shortcuts`; o link "Respondida" (`#card-event-<id>`) apareceu e, ao clicá-lo e comentar, o painel foi a 2.257 de 2.257 (fim). O evento respondido era o último da lista, então a medição não distingue "sem hijack" de "o alvo estava no fim"; quem prova o caso é o teste `does not hijack later updates once the hash was used` |
+| Erro de rede numa decisão (botões voltam, foco não pula) | **🔒 Continua não verificado** | Não derrubei a API durante a passada |
+
+### Testes
+
+| Comando | Resultado |
+|---|---|
+| `pnpm --filter app test` | 233 arquivos, 2.085 testes passando (eram 2.081) |
+| `pnpm --filter api test` | 203 arquivos, 2.738 testes passando |
+| `pnpm --filter @repo/kanban-contract test` | 43 arquivos, 918 testes passando |
+| `pnpm --filter @repo/internationalization test` | 4 arquivos, 33 testes passando |
+| `pnpm --filter api test apiErrorCodes` | 1 arquivo, 2 testes passando |
+| `pnpm --filter app typecheck` | sem erro |
+| `pnpm check` | 1.693 arquivos, sem achados |
+| `pnpm stack:run pnpm test` (root, sem `--force`, JDK 21 por `JAVA_HOME`) | 14 de 14 tarefas, 0 em cache; app 2.085, api 2.738, emulador 23 arquivos e 218 testes, kanban-contract 918 |
+
+Testes novos, faixa barata, em `apps/app/__tests__/activityPanel.test.tsx` (+4, de 9 para 13):
+
+- `scrolls to a hash target nested deeper inside the panel`: hash apontando para um elemento dentro de `div > ul > li`,
+  não filho direto; rola até ele e deixa o `scrollTop` em 0.
+- `goes back to the end when the event count returns to a value already seen`: chave 1 → 2 → 1 com hash; uma só
+  chamada de `scrollIntoView` e `scrollTop` no fim.
+- `goes to the end on the next change after StrictMode repeated the hash scroll`: com `StrictMode`, duas chamadas de
+  `scrollIntoView` na montagem e, na mudança de chave seguinte, o fim da lista.
+- O caso do hash definido depois da montagem e os dois de `StrictMode`/mudança de chave já existiam da rodada 2.
+
+Faixa cara: nenhuma. Nada do delta depende de Firestore, regra de segurança ou sessão.
+
+### Evidências do navegador
+
+Pilha própria: `STACK_APP_URL` `http://localhost:51174`, API `51175`, Auth `51176`, Firestore `51177`, Storage
+`51179` (a saída do `stack:down` lista 51174 a 51181). Conta só do emulador (`qa-followup-owner@example.com`, login
+GitHub falso; sem senha). Board `sample-app` importado pela tela. Dados gravados direto no Firestore com
+`firebase-admin`: um relatório com três sugestões (`qa3_report_1`) e 14 relatórios depois dele, no card `search-cards`; no
+`keyboard-shortcuts`, a linha do tempo de fixture do repositório (`seed:timeline`). Prints em `test/e2e/` (`41` a `48`,
+descartados pelo `.gitignore`); seis foram enviados ao board com `agent-board-upload`: âncora em claro e escuro, 1280
+e 390 px (`42` a `45`), foco ao dispensar (`46`), foco ao criar em 390 px (`47`) e o link "Respondida" (`48`).
+
+Observação: em 390 px a janela rola 975 px até o painel e o painel rola 128 px; o relatório fica visível, mas não
+centralizado (é mais alto que a área útil do painel em 1280 px, por isso o topo dele fica a 7 px).
+
+### Qualidade visual (Impeccable)
+
+Só o delta (rolagem do painel e foco). Sem achado novo, médio ou baixo. Anel de foco de 2 px nos dois temas e em
+390 px, sem estouro horizontal. Notas herdadas da rodada 2 mantidas: acessibilidade 4, tema 4, responsivo 4, estados
+3 (erro real de servidor ainda não medido), anti-padrões 4.
+
+### Ambiente do e2e
+
+`pnpm stack:down` saiu com 0 e imprimiu "pilha derrubada; portas 51174, 51175, 51176, 51177, 51178, 51179, 51180,
+51181 liberadas"; conferi com `lsof` que 51174, 51175, 51176, 51177 e 51179 estavam livres. `pnpm stack:run pnpm
+test` usou portas próprias e as liberou. Sem `pkill`.
+
+### Lacunas herdadas da terceira passada do review
+
+| Lacuna | Veredito |
+|---|---|
+| Contagem que volta a um valor já visto depois do hash (comentar e apagar) | **Fechada**: teste novo, mutação confirmada, e medido no navegador |
+| Teste do StrictMode no `ActivityPanel` | **Fechada** (já fechada no review; reconfirmada: 2 chamadas de `scrollIntoView`, `scrollTop` 0) |
+| Hash apontando para elemento mais fundo | **Fechada**: teste novo |
+| Foco do `SuggestionList` | **Fechada** (`suggestionListFocus.test.tsx`, 5 testes, e medido pelo teclado) |
+| `decidedKeyRef` preso quando a mutação falha | **Continua aberta** (🟢; não medi erro de rede) |
+| `giveBack` no `catch` de `draftFromSuggestion` | **Continua aberta**; depende de regra de expiração da reserva |
+| `get_card` de run real com `request.followup`; `complete_stage` real com sugestões | **Continuam abertas** (🔒 sem agente nem token de execução) |
+| Âncora em build de produção | **Continua aberta** (🔒, ver item 2) |
+
+### Estado de dev alterado
+
+Tudo no emulador, que morreu com o `stack:down`. Nada em projeto Firebase real, então nada vai para
+`docs/PRE-PRODUCTION.md`. Arquivo alterado no working tree: `apps/app/__tests__/activityPanel.test.tsx`.

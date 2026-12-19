@@ -17,8 +17,8 @@ Legenda: `[x]` passou, `[ ]` falhou ou não verificado. O meio de cada verifica�
 - [x] **O rascunho mostra o card de origem e linka para o relatório**
   O cabeçalho do rascunho e a aba "Pedido" mostram "Sugerida no card {título}" como link para `/cards/{slug}#card-event-{eventId}`. Na aba "Pedido" o link fica logo abaixo do título "Seu pedido", antes do texto. Rascunho que não nasceu de sugestão não mostra a linha.
 
-- [ ] **O link de origem leva o olhar ao relatório certo**
-  Ao abrir o link, a página do card de origem deve rolar até o relatório que sugeriu. Rodada 2: com recarga direta da URL com hash o relatório aparece no painel (topo do relatório a 48 px do topo do painel, claro, escuro, 1280 e 390 px). Ao clicar no link vindo do rascunho, no servidor de desenvolvimento, o painel ainda termina no fim da lista (relatório 4.492 px acima da área visível): o efeito roda duas vezes seguidas (React StrictMode) e a segunda execução, já sem o hash, leva a rolagem ao fim. Em build de produção o efeito roda uma vez, mas esse caminho não foi medido. **Falhou no desenvolvimento (médio); produção 🔒.**
+- [x] **O link de origem leva o olhar ao relatório certo**
+  Ao abrir o link, a página do card de origem rola até o relatório que sugeriu. Rodada 3, no servidor de desenvolvimento (StrictMode ligado), com 14 relatórios depois do alvo: clicar em "Sugerida no card" a partir do rascunho deixa o painel com `scrollTop` 41 de 4.731 em 1280 px (relatório a 7 px do topo do painel) e 128 de 4.906 em 390 px (relatório na janela, `scrollY` 975), em claro e escuro. A recarga direta da URL com hash dá o mesmo resultado. Comentar e apagar o comentário depois do hash leva o painel ao fim nas duas vezes (4.827 e 4.731, o máximo). Build de produção não medido (um `next build` sobrescreveria o `.next` do servidor da pilha); coberto por teste sem StrictMode. **Passou em desenvolvimento; produção 🔒.**
 
 - [x] **Estado da sugestão depois do clique**
   A sugestão criada mostra "Rascunho criado por {login} em {data}" e o link "Abrir rascunho"; a linha do tempo do card de origem ganha "{login} criou um rascunho a partir de uma sugestão" com o título e o link. A sugestão dispensada mostra "Dispensada por {login} em {data}" e a ação "dispensou uma sugestão". O estado fica gravado no `report`, então sobrevive ao recarregar a página.
@@ -54,7 +54,7 @@ Legenda: `[x]` passou, `[ ]` falhou ou não verificado. O meio de cada verifica�
   O bloco de sugestões, os dois botões e o link de origem cabem em 1280 px e 390 px nos dois temas, sem rolagem horizontal (`scrollWidth` igual a `clientWidth` em 390). Contraste medido: link de origem 5,62:1 no claro e 7,59:1 no escuro; corpo da sugestão 6,0:1 e 7,08:1.
 
 - [x] **Foco do teclado depois da ação**
-  Depois de criar ou dispensar pelo teclado, o foco vai para o status da sugestão ("Dispensada por …" / "Rascunho criado por …"), que fica visível no painel, com anel de foco de 2 px (`:focus-visible`). Rodada 2: medido em claro e escuro, 1280 e 390 px; o foco chega quando o estado volta do servidor (cerca de 4 s no primeiro rascunho, por causa da criação). Com clique de mouse o foco também vai ao status, sem anel. **Passou.**
+  Depois de criar ou dispensar pelo teclado, o foco vai para o status da sugestão ("Dispensada por …" / "Rascunho criado por …"), que fica visível no painel, com anel de foco de 2 px (`:focus-visible`). Rodada 2: medido em claro e escuro, 1280 e 390 px; o foco chega quando o estado volta do servidor (cerca de 4 s no primeiro rascunho, por causa da criação). Com clique de mouse o foco também vai ao status, sem anel. Rodada 3: repetido pelo teclado em 1280 px escuro (dispensar) e 390 px claro (criar), `:focus-visible` verdadeiro, contorno de 2 px. **Passou.**
 
 ## Roteiro de teste manual
 
@@ -64,7 +64,7 @@ Pré-requisito: `pnpm emulators`, `pnpm seed`, `pnpm dev` (ou `pnpm stack:up`), 
 2. Repita com seis sugestões. Esperado: `400 VALIDATION_FAILED`, nenhum relatório novo.
 3. Em uma sugestão, clique em "Criar rascunho". Esperado: toast "Rascunho criado em Rascunhos."; a sugestão passa a "Rascunho criado por {login} em {data}" com "Abrir rascunho"; a linha do tempo ganha a ação com o título.
 4. Clique em "Abrir rascunho". Esperado: card em Rascunhos com cabeçalho "Sugerida no card {título}"; a aba "Pedido" traz o mesmo link abaixo de "Seu pedido", e o texto começa pelo título da sugestão.
-5. Clique no link "Sugerida no card". Esperado: volta ao card de origem com `#card-event-{id}` na URL e o relatório visível no painel. Em desenvolvimento, hoje o painel termina no fim da lista (ver critério); recarregar a URL com hash mostra o relatório.
+5. Clique no link "Sugerida no card". Esperado: volta ao card de origem com `#card-event-{id}` na URL e o relatório visível no painel. O painel fica no relatório, no clique e na recarga, em desenvolvimento.
 6. Na outra sugestão, dê dois cliques rápidos em "Criar rascunho". Esperado: um card só em Rascunhos; no máximo uma chamada `POST .../suggestions/draft` na aba de rede.
 7. Numa sugestão nova, clique em "Dispensar". Esperado: "Dispensada por {login} em {data}"; ação "dispensou uma sugestão" na linha do tempo; chamar `dismiss` de novo devolve 200 sem ação repetida.
 8. Com o foco do teclado em "Dispensar", aperte Enter. Esperado: o foco vai para "Dispensada por …", visível, com anel de foco.
