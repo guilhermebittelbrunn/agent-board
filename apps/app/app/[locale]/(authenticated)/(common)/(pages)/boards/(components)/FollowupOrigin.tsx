@@ -7,7 +7,7 @@ import { COMMON_ROUTES } from "../../../paths";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import { eventAnchorId } from "./CardEventItem";
 
-type FollowupOrigin = NonNullable<CardRequestDTO["followup"]>;
+type Followup = NonNullable<CardRequestDTO["followup"]>;
 
 /** Where a draft born from a suggestion came from, linking to the report that suggested it. */
 export function FollowupOrigin({
@@ -16,7 +16,7 @@ export function FollowupOrigin({
     boardsDictionary,
 }: {
     boardId: string;
-    followup: FollowupOrigin;
+    followup: Followup;
     boardsDictionary: BoardsDictionary;
 }) {
     const { dictionary, locale } = getDictionary();

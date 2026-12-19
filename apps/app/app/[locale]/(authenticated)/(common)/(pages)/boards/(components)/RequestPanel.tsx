@@ -25,6 +25,9 @@ export function RequestPanel({
     }
     return (
         <Card className="gap-3 p-4 sm:p-5">
+            <h2 className="font-medium text-muted-foreground text-xs">
+                {detailCopy.request}
+            </h2>
             {request.followup ? (
                 <FollowupOrigin
                     boardId={card.boardId}
@@ -32,9 +35,6 @@ export function RequestPanel({
                     followup={request.followup}
                 />
             ) : null}
-            <h2 className="font-medium text-muted-foreground text-xs">
-                {detailCopy.request}
-            </h2>
             <SpecMarkdown content={request.text} links={links} />
             {request.attachments.length > 0 ? (
                 <div className="flex flex-col gap-1.5">
