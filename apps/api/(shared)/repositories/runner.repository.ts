@@ -173,11 +173,6 @@ function claimingRunner(
     return { data };
 }
 
-/**
- * Local runners and their claims. Claiming a run, finishing it and registering a runner are
- * transactions: two runners of the same person polling at once, or a finish sent twice,
- * cannot both win.
- */
 const writeHeartbeatSession = (
     transaction: Transaction,
     input: {
@@ -200,6 +195,11 @@ const writeHeartbeatSession = (
 const lastActionUpdate = (written: SessionWriteResult | null) =>
     written?.lastAction ? { lastAction: written.lastAction } : {};
 
+/**
+ * Local runners and their claims. Claiming a run, finishing it and registering a runner are
+ * transactions: two runners of the same person polling at once, or a finish sent twice,
+ * cannot both win.
+ */
 class RunnerRepository extends BaseRepository<RunnerRecord> {
     constructor() {
         super(db, RUNNER_TABLE, runnerMapper);
