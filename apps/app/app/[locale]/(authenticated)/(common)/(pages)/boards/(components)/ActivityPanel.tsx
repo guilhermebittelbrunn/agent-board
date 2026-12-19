@@ -48,6 +48,7 @@ export function ActivityPanel({
                 ?.scrollIntoView({ block: "center" });
             return;
         }
+        appliedHashRef.current = null;
         // Only the hash the page opened with is a deep link; one set later by an in-page
         // anchor was already scrolled to by the browser and must not hijack the next update.
         if (pendingHashRef.current === null) {
