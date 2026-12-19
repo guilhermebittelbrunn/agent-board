@@ -5,7 +5,7 @@ task: -
 spec: followup-suggestions
 branch: feat/followup-suggestions
 epic: -
-updated: 2026-12-19 12:25
+updated: 2026-12-19 12:57
 ---
 
 # Pipeline: Agente sugere tarefas de acompanhamento ao fim da etapa
@@ -13,7 +13,7 @@ updated: 2026-12-19 12:25
 | etapa   | status  | quando           | artefato        | resumo (1 linha) |
 |---------|---------|------------------|-----------------|------------------|
 | analyze | done    | 2026-12-19 12:25 | analyze/plan.md | `suggestions` (até 5) no `complete_stage`, estado por posição no `report` (molde de `infraPendingDone`); rotas `suggestions/draft` e `suggestions/dismiss` sob `trigger`, com reserva antes do rascunho (molde de `acceptProposal`); `request.followup` no rascunho; `create_card` sai do contrato; kit 9 |
-| develop | pending | -                | -               | -                |
+| develop | done    | 2026-12-19 12:57 | develop/handoff.md | `suggestions` no contrato, rotas `suggestions/draft` e `dismiss`, UI no relatório e origem no rascunho, `create_card` fora, kit 9; emulador não rodou (JDK 17) |
 | review  | pending | -                | -               | -                |
 | test    | pending | -                | -               | -                |
 | observe | pending | -                | -               | - (opcional)     |
