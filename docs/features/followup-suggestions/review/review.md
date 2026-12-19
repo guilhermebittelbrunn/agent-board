@@ -276,3 +276,109 @@ Sem superfície de segurança no delta. Sem string de UI nova; i18n não foi toc
 - este registro entra em `docs(features): followup-suggestions review`
 
 Os commits foram enviados para `origin/feat/followup-suggestions` no fim da etapa, pelo próprio disparo do board.
+
+## Terceira passada (rework da rodada 2 do `/test`)
+
+Escopo: `git diff a110a9ab..HEAD -- apps/`, que traz o commit `58d568cd` (`ActivityPanel.tsx`) e os testes de
+`a5dc0a96` (`activityPanel.test.tsx`, `suggestionListFocus.test.tsx`). O resto da feature não mudou desde a
+segunda passada. Modo board, dentro de um ciclo, sem perguntas.
+
+### Branch
+
+- `feat/followup-suggestions`, nomeada pelo board e reutilizada. Regex do padrão: passou.
+- `origin/main` não tem commit novo em relação à branch (`git rev-list --count HEAD..origin/main` = 0).
+
+### O fix resolve a causa raiz?
+
+Sim. No servidor de desenvolvimento o StrictMode roda o efeito duas vezes no mesmo commit, e o React preserva
+os refs entre as duas execuções. Na primeira, o painel usa o hash, grava `appliedHashRef = { key, id }` e zera
+`pendingHashRef`. Na segunda, a chave é a mesma, então o efeito chama de novo `scrollIntoView` no mesmo alvo e
+sai sem mexer no `scrollTop` (`ActivityPanel.tsx:44-50`). Antes do fix, essa segunda execução caía em
+`element.scrollTop = element.scrollHeight`, que é o defeito medido no `/test`.
+
+- Navegação pelo `Link` do rascunho: o Next 16.4.6 grava a URL num `useInsertionEffect`, antes dos efeitos da
+  página nova, então o hash já está em `window.location` quando o efeito roda. A rodada 2 do `/test` mediu essa
+  ordem (`pushState` e depois `scrollIntoView`).
+- Hash que não foi o da abertura: continua ignorado. `pendingHashRef` só é lido na primeira execução e vira
+  `""` depois de usado. Um hash gravado depois por uma âncora da própria página não entra.
+- Cleanup: o efeito não agenda timer nem `requestAnimationFrame` e não assina nada, então não precisa de
+  cleanup. Os dois refs são escritos só dentro do efeito, nunca no render.
+- O `biome-ignore` de `useExhaustiveDependencies` saiu porque `scrollKey` agora é lido dentro do efeito. O
+  `pnpm check` confirma que não faz falta.
+- Motion: `scrollIntoView({ block: "center" })` sem `behavior`. O painel não tem `scroll-smooth`, então a
+  rolagem dentro dele é instantânea; a da janela segue o `scroll-smooth` do `html`, que vira `auto` com
+  `prefers-reduced-motion`. Sem animação nova para revisar.
+
+### Achados
+
+| Sev. | Onde | Problema | Ação |
+|---|---|---|---|
+| 🟢 | `ActivityPanel.tsx:44-50` | `appliedHashRef` não era limpo quando a chave mudava. A chave do card é `events.length`, que diminui quando alguém apaga um comentário. Com a página aberta por hash numa lista de N eventos, comentar (N+1) e apagar o comentário (N) fazia o painel voltar para o relatório do hash em vez de ir ao fim. O mesmo acontecia apagando e depois comentando | Corrigido: `appliedHashRef.current = null` logo depois do desvio da repetição. A segunda execução do StrictMode continua no alvo; qualquer chave diferente desfaz o vínculo |
+
+Nenhum achado no `suggestionListFocus.test.tsx` nem no `activityPanel.test.tsx`. Os testes seguem o molde do
+arquivo vizinho. O `scrollIntoView` atribuído a `Element.prototype` não é restaurado, mas o jsdom não tem esse
+método e o Vitest isola cada arquivo. Sem superfície de segurança no delta. Sem i18n nem `error.code`.
+
+### Correções aplicadas
+
+- `ActivityPanel.tsx:51`: uma linha, `appliedHashRef.current = null;`, depois do `return` da repetição. Os
+  seis casos de hash do `activityPanel.test.tsx` continuam válidos pela leitura: a repetição do StrictMode cai
+  no desvio antes da limpeza, e os casos de mudança de chave já esperavam o fim da lista.
+
+### Raio de impacto
+
+- `ActivityPanel` tem dois consumidores. Em `CardActivityPanel` (página do card e card aberto no
+  `DetailOverlay`, que remonta por `key={overlay.href}`), a correção só muda o caso da contagem de eventos que
+  volta a um valor já visto. `CycleActivity` usa `chronological.length` e não tem âncora de evento; sem hash,
+  o comportamento é o de antes.
+
+### Verificar no `/test`
+
+1. Clique em "Sugerida no card" num rascunho nascido de sugestão, no servidor de desenvolvimento, com o
+   relatório bem acima do fim da lista (como na rodada 2: 14 relatórios depois dele). Esperado: o painel fica no
+   relatório; `scrollTop` do painel longe do fim e `getBoundingClientRect()` do `#card-event-<id>` dentro do
+   painel. Repetir em 390 px.
+2. O mesmo clique num build de produção (`next build` + `next start`, numa pilha que não divida o `.next` com
+   o servidor de desenvolvimento). Ainda não medido em nenhuma rodada.
+3. Abrir a página do card com hash, comentar e apagar o comentário. Esperado: o painel vai ao fim nas duas
+   vezes e não volta ao relatório.
+4. Recarga direta da URL com hash: regressão do que a rodada 2 já confirmou.
+
+### Lacunas de teste
+
+| Lacuna | Veredito |
+|---|---|
+| Teste do StrictMode no `ActivityPanel` | Fechada por `a5dc0a96` e `58d568cd` |
+| Contagem que volta a um valor já visto depois do hash (comentar e apagar) | Aberta, nova: falta o caso `rerender(panel(1))` → `panel(2)` → `panel(1)` esperando `scrollTop` no fim e uma chamada só de `scrollIntoView` |
+| `decidedKeyRef` preso quando a mutação falha | Continua aberta (🟢 da segunda passada) |
+| `giveBack` no `catch` de `draftFromSuggestion` | Continua aberta; depende de regra de expiração da reserva |
+| `get_card` de run real com `request.followup` e `complete_stage` real com sugestões | Continuam abertas (sem agente nem token de execução) |
+
+### Decisões tomadas sem pergunta
+
+- Limpar `appliedHashRef` na mudança de chave em vez de comparar também o `id` contra a lista atual. Regra:
+  `least_impact` (uma linha, sem mudar a assinatura do componente).
+
+### Gates estáticos
+
+| Comando | Resultado |
+|---|---|
+| `pnpm --filter app typecheck` | sem erro |
+| `pnpm check` | 1693 arquivos, sem achados |
+
+`apiErrorCodes` não rodou: o delta não toca i18n nem a API.
+
+### Plano de commits
+
+1. `fix(app): forget the applied hash target once the activity list changes`
+   - `apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/ActivityPanel.tsx`
+2. `docs(features): followup-suggestions review`
+   - `docs/features/followup-suggestions/review/review.md`
+   - `docs/features/followup-suggestions/STATE.md`
+
+### Commits realizados
+
+- `c01c19ff` fix(app): forget the applied hash target once the activity list changes
+- este registro entra em `docs(features): followup-suggestions review`
+
+Os commits foram enviados para `origin/feat/followup-suggestions` no fim da etapa, pelo próprio disparo do board.
