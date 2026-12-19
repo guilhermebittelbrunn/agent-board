@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "@repo/design-system/lib/utils";
-import type { CardDTO } from "@repo/sdk/src/types";
+import type { CardDTO, CardLiveActivityDTO } from "@repo/sdk/src/types";
 import { useNow } from "@/shared/hooks/useNow";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 
@@ -39,11 +39,29 @@ export function CardLiveActivity({
     boardsDictionary,
     className,
 }: CardLiveActivityProps) {
-    const nowMs = useNow(AGO_TICK_MS);
     const activity = card.liveActivity;
     if (!activity || activity.runId !== card.activeRunId) {
         return null;
     }
+    return (
+        <LiveActivityLine
+            activity={activity}
+            boardsDictionary={boardsDictionary}
+            className={className}
+        />
+    );
+}
+
+function LiveActivityLine({
+    activity,
+    boardsDictionary,
+    className,
+}: {
+    activity: CardLiveActivityDTO;
+    boardsDictionary: BoardsDictionary;
+    className?: string;
+}) {
+    const nowMs = useNow(AGO_TICK_MS);
     const liveCopy = boardsDictionary.board.card.liveActivity;
     const subagentLabel = boardsDictionary.cardDetail.runs.session.subagent;
     const fullText = `${activity.subagent ? `${subagentLabel} · ` : ""}${activity.name}${activity.detail === "" ? "" : ` ${activity.detail}`}`;
@@ -67,7 +85,11 @@ export function CardLiveActivity({
                 </span>
                 {activity.detail === "" ? null : ` ${activity.detail}`}
             </span>
-            <time className="shrink-0 tabular-nums" dateTime={activity.at}>
+            <time
+                className="shrink-0 tabular-nums"
+                dateTime={activity.at}
+                suppressHydrationWarning
+            >
                 {liveActivityAgo(Date.parse(activity.at), nowMs, liveCopy)}
             </time>
         </p>
