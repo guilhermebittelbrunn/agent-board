@@ -189,6 +189,32 @@ describe("BoardListView", () => {
         ).not.toBeNull();
     });
 
+    it("draws the last action of a running card under its row", () => {
+        draw(true, true, [
+            card("busy", {
+                lane: "stage",
+                stageKey: "analyze",
+                state: "running",
+                activeRunId: "r1",
+                liveActivity: {
+                    cardId: "b__busy",
+                    runId: "r1",
+                    name: "Read",
+                    detail: "apps/api/route.ts",
+                    subagent: false,
+                    at: new Date().toISOString(),
+                },
+            }),
+        ]);
+
+        const row = screen
+            .getByRole("link", { name: "Título busy" })
+            .closest("li");
+        expect(row?.textContent).toContain("Última ação:");
+        expect(row?.textContent).toContain("Read apps/api/route.ts");
+        expect(row?.querySelector("time")?.textContent).toBe("agora");
+    });
+
     it("draws one section per column, in the order of the board", () => {
         draw();
 
