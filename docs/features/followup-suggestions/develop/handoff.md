@@ -81,3 +81,13 @@ Nenhuma nova. Nada bloqueou.
 
 - Sem teste de componente para `FollowupOrigin` isolado (coberto via `SpecDraftDetail`; o `RequestPanel` não tem teste novo).
 - Sem teste do `kit/apply.mjs` em repositório importado com kit 8 (o aviso de kit desatualizado não foi tocado).
+
+## Rework: âncora no clique (rodada 2 do `/test`)
+
+O `ActivityPanel` guardava só o hash pendente. O StrictMode do servidor de desenvolvimento roda o efeito duas
+vezes com a mesma `scrollKey`: a primeira usava o hash e a segunda caía no fim da lista. Agora o painel guarda
+a chave e o alvo em que aplicou o hash e, se o efeito repetir com a mesma chave, rola de novo até o mesmo alvo.
+
+- Teste novo em `activityPanel.test.tsx` com `StrictMode`: `scrollIntoView` chamado duas vezes e `scrollTop` 0.
+- `pnpm check` sem achados, `pnpm --filter app typecheck` sem erro, `activityPanel.test.tsx` com 10 testes passando.
+- A verificar no `/test`: clique em "Sugerida no card" no servidor de desenvolvimento deve terminar com o relatório visível. Build de produção segue sem medição.
