@@ -209,7 +209,7 @@ export function BoardMembersTable({
             title: tableCopy.checkedAt,
             dataIndex: "githubRoleCheckedAt",
             render: (_: unknown, member: BoardMemberDTO) => (
-                <span className="whitespace-nowrap text-muted-foreground tabular-nums">
+                <span className="text-muted-foreground tabular-nums max-md:whitespace-normal md:whitespace-nowrap">
                     {checkedAtCell(member)}
                 </span>
             ),
