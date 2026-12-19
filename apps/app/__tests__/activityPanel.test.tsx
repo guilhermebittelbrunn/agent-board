@@ -1,4 +1,5 @@
 import { cleanup, render, screen } from "@testing-library/react";
+import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ActivityPanel } from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/ActivityPanel";
 
@@ -102,6 +103,14 @@ describe("ActivityPanel deep link", () => {
 
         expect(scrollIntoView).toHaveBeenCalledTimes(1);
         expect(scrollIntoView).toHaveBeenCalledWith({ block: "center" });
+        expect(scrollList().scrollTop).toBe(0);
+    });
+
+    it("keeps the hash target when StrictMode repeats the effect", () => {
+        window.history.replaceState(null, "", "/#card-event-e1");
+        render(<StrictMode>{panel(1)}</StrictMode>);
+
+        expect(scrollIntoView).toHaveBeenCalledTimes(2);
         expect(scrollList().scrollTop).toBe(0);
     });
 
