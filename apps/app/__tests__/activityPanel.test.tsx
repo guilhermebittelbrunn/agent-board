@@ -161,4 +161,44 @@ describe("ActivityPanel deep link", () => {
         expect(scrollIntoView).not.toHaveBeenCalled();
         expect(scrollList().scrollTop).toBe(GROWN_HEIGHT);
     });
+
+    it("scrolls to a hash target nested deeper inside the panel", () => {
+        window.history.replaceState(null, "", "/#card-event-filho");
+        render(
+            <ActivityPanel scrollKey={1} title="Atividade">
+                <p>evento</p>
+                <div>
+                    <ul>
+                        <li id="card-event-filho">sugestão</li>
+                    </ul>
+                </div>
+            </ActivityPanel>
+        );
+
+        expect(scrollIntoView).toHaveBeenCalledTimes(1);
+        expect(scrollList().scrollTop).toBe(0);
+    });
+
+    it("goes back to the end when the event count returns to a value already seen", () => {
+        window.history.replaceState(null, "", "/#card-event-e1");
+        const view = render(panel(1));
+        stubScrollHeight(GROWN_HEIGHT);
+
+        view.rerender(panel(2));
+        view.rerender(panel(1));
+
+        expect(scrollIntoView).toHaveBeenCalledTimes(1);
+        expect(scrollList().scrollTop).toBe(GROWN_HEIGHT);
+    });
+
+    it("goes to the end on the next change after StrictMode repeated the hash scroll", () => {
+        window.history.replaceState(null, "", "/#card-event-e1");
+        const view = render(<StrictMode>{panel(1)}</StrictMode>);
+        stubScrollHeight(GROWN_HEIGHT);
+
+        view.rerender(<StrictMode>{panel(2)}</StrictMode>);
+
+        expect(scrollIntoView).toHaveBeenCalledTimes(2);
+        expect(scrollList().scrollTop).toBe(GROWN_HEIGHT);
+    });
 });
