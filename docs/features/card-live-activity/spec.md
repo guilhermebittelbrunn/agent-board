@@ -1,7 +1,7 @@
 ---
 id: card-live-activity
 title: Card no quadro mostra a última ação do agente
-status: in-progress
+status: done
 value: médio
 effort: M
 audience: time
@@ -18,8 +18,8 @@ updated: 2026-12-19
 > **Resumo**
 > - **O quê:** o card de uma etapa em execução mostra no quadro uma linha com a última ação da sessão (por exemplo, "Bash · pnpm --filter api test") e há quanto tempo aconteceu.
 > - **Por quê:** com várias etapas rodando ao mesmo tempo (vagas paralelas, ciclos com concorrência 2), saber o que cada uma está fazendo exige abrir os cards um por um.
-> - **Status:** `in-progress` · valor médio · esforço M · time
-> - **Próximo passo:** `/develop` (plano em `docs/features/card-live-activity/analyze/plan.md`)
+> - **Status:** `done` · valor médio · esforço M · time
+> - **Próximo passo:** entregue; arquivada em `docs/features/card-live-activity/spec.md`.
 
 ## Problema
 
@@ -50,12 +50,12 @@ isso custa ainda mais.
 
 ## Proposta — corte de MVP
 
-- [ ] Quando um lote da sessão chega, a API guarda um resumo curto da última ação (ferramenta, trecho e horário)
+- [x] Quando um lote da sessão chega, a API guarda um resumo curto da última ação (ferramenta, trecho e horário)
       onde o quadro já lê, sem leitura extra por card.
-- [ ] O card em execução mostra essa linha, truncada, e o tempo desde a ação. Ao fim da execução, a linha some.
-- [ ] A linha aparece no Quadro e na Lista; no Quadro, truncada em uma linha.
-- [ ] Ação de subagente aparece marcada como de subagente, como no registro da sessão.
-- [ ] A linha tem nome acessível e não quebra o layout do card no celular.
+- [x] O card em execução mostra essa linha, truncada, e o tempo desde a ação. Ao fim da execução, a linha some.
+- [x] A linha aparece no Quadro e na Lista; no Quadro, truncada em uma linha.
+- [x] Ação de subagente aparece marcada como de subagente, como no registro da sessão.
+- [x] A linha tem nome acessível e não quebra o layout do card no celular.
 
 ### Fora do corte
 
