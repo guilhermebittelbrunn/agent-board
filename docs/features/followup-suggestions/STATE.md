@@ -1,0 +1,25 @@
+---
+slug: followup-suggestions
+title: Agente sugere tarefas de acompanhamento ao fim da etapa
+task: -
+spec: followup-suggestions
+branch: feat/followup-suggestions
+epic: -
+updated: 2026-12-19 12:25
+---
+
+# Pipeline: Agente sugere tarefas de acompanhamento ao fim da etapa
+
+| etapa   | status  | quando           | artefato        | resumo (1 linha) |
+|---------|---------|------------------|-----------------|------------------|
+| analyze | done    | 2026-12-19 12:25 | analyze/plan.md | `suggestions` (até 5) no `complete_stage`, estado por posição no `report` (molde de `infraPendingDone`); rotas `suggestions/draft` e `suggestions/dismiss` sob `trigger`, com reserva antes do rascunho (molde de `acceptProposal`); `request.followup` no rascunho; `create_card` sai do contrato; kit 9 |
+| develop | pending | -                | -               | -                |
+| review  | pending | -                | -               | -                |
+| test    | pending | -                | -               | -                |
+| observe | pending | -                | -               | - (opcional)     |
+
+## Notas
+
+- Análise feita em modo board, dentro de um ciclo, sem perguntas. As duas perguntas técnicas da spec seguiram a
+  recomendação dela. As decisões estão na seção 13 do plano.
+- Sem índice, regra do Firestore, variável de ambiente ou credencial nova.
