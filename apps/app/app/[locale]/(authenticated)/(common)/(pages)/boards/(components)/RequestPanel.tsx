@@ -5,6 +5,7 @@ import { getDictionary } from "@repo/internationalization/client";
 import type { CardDTO } from "@repo/sdk/src/types";
 import type { BoardsDictionary } from "./boardConfigIssueMessage";
 import { DraftAttachmentList } from "./DraftAttachmentList";
+import { FollowupOrigin } from "./FollowupOrigin";
 import { type SpecLinkBase, SpecMarkdown } from "./SpecMarkdown";
 
 export function RequestPanel({
@@ -24,6 +25,13 @@ export function RequestPanel({
     }
     return (
         <Card className="gap-3 p-4 sm:p-5">
+            {request.followup ? (
+                <FollowupOrigin
+                    boardId={card.boardId}
+                    boardsDictionary={boardsDictionary}
+                    followup={request.followup}
+                />
+            ) : null}
             <h2 className="font-medium text-muted-foreground text-xs">
                 {detailCopy.request}
             </h2>
