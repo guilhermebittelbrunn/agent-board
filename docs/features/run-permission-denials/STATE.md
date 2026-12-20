@@ -1,0 +1,27 @@
+---
+slug: run-permission-denials
+title: Permissões negadas da execução aparecem no card
+task: -
+spec: run-permission-denials
+branch: feat/run-permission-denials
+epic: -
+updated: 2026-12-20 12:35
+---
+
+# Pipeline: permissões negadas da execução aparecem no card
+
+| etapa   | status  | quando           | artefato        | resumo (1 linha) |
+|---------|---------|------------------|-----------------|------------------|
+| analyze | done    | 2026-12-20 12:35 | analyze/plan.md | Evento `kind: "denial"` no registro da sessão (ferramenta, trecho mascarado, `blockedBy` runner/repositório, regras de allow exatas), deduplicado por `tool_use_id`; contagem `permissionDenials` no `run` pelo heartbeat e `finish`; nota de `finish` e `failureSummary` citam a contagem; bloco "Permissões negadas" no registro com `RunnerCommandLine` para copiar |
+| develop | pending | -                | -               | -                |
+| review  | pending | -                | -               | -                |
+| test    | pending | -                | -               | -                |
+| observe | pending | -                | -               | - (opcional)     |
+
+## Notas
+
+- Plano feito em modo board, dentro de um ciclo, sem perguntas: as 14 decisões estão na seção 11 do plano, com a regra
+  usada.
+- O formato completo do evento `system/permission_denied` não está documentado. O plano depende só do `tool_use_id`, e
+  o `/test` confere com um `claude -p` real (fluxo F5 da seção 8).
+- A API precisa ir ao ar antes do runner atualizado (seção 4 do plano).
