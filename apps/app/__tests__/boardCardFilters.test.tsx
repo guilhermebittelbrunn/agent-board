@@ -115,4 +115,33 @@ describe("BoardCardFilters", () => {
         });
         expect(item.getAttribute("aria-checked")).toBe("true");
     });
+
+    it("moves focus to the first menu before the clear button leaves the bar", () => {
+        draw({ filter: { ...EMPTY_CARD_FILTER, turns: ["you"] } });
+        const clear = screen.getByRole("button", { name: "Limpar filtros" });
+        clear.focus();
+
+        fireEvent.click(clear);
+
+        expect(document.activeElement).toBe(
+            screen.getByRole("button", { name: "Vez, 1 selecionado" })
+        );
+    });
+
+    it("labels a known cycle by its start date", async () => {
+        draw({
+            cycles: [
+                {
+                    id: "c1",
+                    startedAt: "2026-12-20T14:00:00.000Z",
+                    createdAt: null,
+                    known: true,
+                },
+            ],
+        });
+        const menu = await openMenu("Ciclo");
+
+        const [item] = within(menu).getAllByRole("menuitemcheckbox");
+        expect(item?.textContent?.startsWith("Ciclo de ")).toBe(true);
+    });
 });

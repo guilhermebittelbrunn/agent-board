@@ -85,4 +85,18 @@ describe("filterGroupedBoard", () => {
         });
         expect(result.grouped.columns).toHaveLength(grouped.columns.length);
     });
+
+    it("keeps the queue position each task had before the cut", () => {
+        const result = filterGroupedBoard(
+            grouped,
+            { ...EMPTY_CARD_FILTER, cycleIds: ["c1"] },
+            {}
+        );
+        const tasks = result.grouped.columns.find(
+            ({ column }) => column.lane === "tasks"
+        );
+
+        expect(tasks?.sourceIndexes?.get("b__b")).toBe(1);
+        expect(tasks?.sourceIndexes?.get("b__c")).toBe(2);
+    });
 });
