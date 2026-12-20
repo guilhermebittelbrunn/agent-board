@@ -19,6 +19,7 @@ import {
     normalizeCardFilter,
 } from "@repo/kanban-contract";
 import { ChevronDownIcon } from "lucide-react";
+import { useRef } from "react";
 import { useFormatDisplayDateTime } from "@/shared/lib/formatDisplayDateTime";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import type { CycleFilterOption } from "./cardFilterCycles";
@@ -62,7 +63,7 @@ function FilterMenu({
             <DropdownMenuTrigger asChild>
                 <Button
                     aria-label={ariaLabel}
-                    className="gap-1.5"
+                    className="gap-1.5 max-md:h-11"
                     type="button"
                     variant="outline"
                 >
@@ -106,6 +107,7 @@ export function BoardCardFilters({
 }: BoardCardFiltersProps) {
     const filtersCopy = boardsDictionary.board.filters;
     const formatDateTime = useFormatDisplayDateTime();
+    const barRef = useRef<HTMLFieldSetElement>(null);
     const active = isCardFilterActive(filter);
 
     const turnOptions = CARD_FILTER_TURNS.map((value) => ({
@@ -136,6 +138,7 @@ export function BoardCardFilters({
         <fieldset
             aria-label={filtersCopy.label}
             className="m-0 flex min-w-0 flex-wrap items-center gap-2 border-0 p-0"
+            ref={barRef}
         >
             <FilterMenu
                 boardsDictionary={boardsDictionary}
@@ -198,7 +201,11 @@ export function BoardCardFilters({
                               })}
                     </output>
                     <Button
-                        onClick={() => onChange(EMPTY_CARD_FILTER)}
+                        className="max-md:h-11"
+                        onClick={() => {
+                            barRef.current?.querySelector("button")?.focus();
+                            onChange(EMPTY_CARD_FILTER);
+                        }}
                         size="sm"
                         type="button"
                         variant="ghost"
