@@ -993,6 +993,21 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
 
 ## Entregues
 
+### `stage-duration-forecast` — 2026-12-20
+
+- **Como:** pipeline em modo board, dentro de um ciclo, na branch `feat/stage-duration-forecast`; arquivada com `git mv` em
+  [`docs/features/stage-duration-forecast/spec.md`](../../docs/features/stage-duration-forecast/spec.md). PR ainda não aberta.
+- **Corte conferido no código e no `/test`:** mediana e p80 (nearest-rank) das últimas 20 runs com sucesso por etapa, com
+  mínimo de 5 amostras (`packages/kanban-contract/src/stageEstimate.ts`: `STAGE_ESTIMATE_MIN_SAMPLES`,
+  `computeStageEstimates`, `cycleForecast`); rota `GET /boards/:id/stage-estimates`; faixa "costuma levar X–Y min" no diálogo
+  de disparo; previsão de término no Andamento do ciclo, que some quando uma etapa pendente não tem amostras.
+- **Placar do `/test`:** app 2136, api 2751, kanban-contract 944, i18n 33; `pnpm stack:run pnpm test` com `test:emulator`
+  saiu 0; typecheck e `pnpm check` sem erro. Faixa e previsão conferidas na tela em claro, escuro e 390 px.
+- **🔒 sem medição:** 503 `STAGE_ESTIMATES_INDEX_MISSING` na tela e papel `view` com segunda conta (só teste de rota).
+  O índice `run (boardId, finishedAt desc)` segue por publicar em produção (`docs/PRE-PRODUCTION.md`).
+- **Deriva:** a estimativa saiu numa rota própria, e não num campo da resposta do ciclo ou do board como a spec sugeria,
+  para não somar até 200 leituras a cada poll.
+
 ### `followup-suggestions` — 2026-12-19
 
 - **Como:** pipeline em modo board na branch `feat/followup-suggestions`; arquivada com `git mv` em

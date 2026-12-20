@@ -5,6 +5,8 @@ import Link from "next/link";
 import type { ComponentProps } from "react";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import { CardStateBadge } from "./CardStateBadge";
+import { CycleForecast } from "./CycleForecast";
+import type { CycleForecastRange } from "./cycleForecastOf";
 import type { CycleProgressCell, CycleProgressRow } from "./cycleProgress";
 import { useOpenDetail } from "./useOpenDetail";
 
@@ -13,6 +15,7 @@ type CycleProgressTableProps = {
     stages: readonly Pick<StageConfig, "key" | "column">[];
     boardsDictionary: BoardsDictionary;
     cardUrl?: (slug: string) => string;
+    forecast?: CycleForecastRange | null;
 };
 
 const ITEM_STATUS_VARIANT: Record<
@@ -90,6 +93,7 @@ export function CycleProgressTable({
     stages,
     boardsDictionary,
     cardUrl,
+    forecast,
 }: CycleProgressTableProps) {
     const { onDetailClick } = useOpenDetail();
     const progressCopy = boardsDictionary.cycles.detail.progress;
@@ -97,9 +101,17 @@ export function CycleProgressTable({
 
     return (
         <section className="flex flex-col gap-3">
-            <h2 className="font-semibold text-base tracking-tight">
-                {progressCopy.title}
-            </h2>
+            <div className="flex flex-col gap-1">
+                <h2 className="font-semibold text-base tracking-tight">
+                    {progressCopy.title}
+                </h2>
+                {forecast ? (
+                    <CycleForecast
+                        boardsDictionary={boardsDictionary}
+                        forecast={forecast}
+                    />
+                ) : null}
+            </div>
             <div className="w-full overflow-x-auto rounded-lg border bg-card">
                 <table className="w-full min-w-[36rem] border-collapse text-sm">
                     <thead>

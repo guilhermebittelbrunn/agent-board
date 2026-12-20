@@ -44,4 +44,5 @@ export * from "./sessionLog";
 export * from "./specAuthoring";
 export * from "./specBacklog";
 export * from "./specStatus";
+export * from "./stageEstimate";
 export * from "./stageResult";
