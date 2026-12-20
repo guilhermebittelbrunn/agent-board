@@ -49,6 +49,12 @@ const drawChip = (path: string, withProvider = true) =>
                         onEditComment: vi.fn(),
                         onDeleteComment: vi.fn(),
                         canEditComments: false,
+                        suggestions: {
+                            canDecide: false,
+                            pendingKey: null,
+                            onDraft: vi.fn(),
+                            onDismiss: vi.fn(),
+                        },
                     }}
                     boardsDictionary={boardsDictionary}
                     event={artifactAt("p1", 0, path, SHA)}

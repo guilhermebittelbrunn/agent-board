@@ -32,6 +32,8 @@ const boardsDictionary =
     globalTranslations["pt-br"].apps.app.pages.common.boards;
 const APPROVE = "Aprovar tarefa e mandar para Tarefas";
 const DISCARD = "Descartar rascunho";
+const ORIGIN_HREF = /\/boards\/b\/cards\/busca#card-event-ev1$/;
+const ORIGIN_TEXT = /Sugerida no card/;
 
 const board = (role: BoardRole) =>
     ({
@@ -82,6 +84,7 @@ const draft = (overrides: Partial<CardDTO> = {}): CardDTO =>
             requestedBy: { userId: "u1", login: "octo" },
             requestedAt: "2026-11-27T08:00:00.000Z",
             proposal: null,
+            followup: null,
         },
         lastRun: {
             id: "run-1",
@@ -128,6 +131,34 @@ beforeEach(() => {
     eventsMock.mockReturnValue({ data: [] });
 });
 afterEach(cleanup);
+
+describe("SpecDraftDetail origin", () => {
+    it("links the card a draft was suggested in to the report that suggested it", () => {
+        const base = draft();
+        draw("operator", {
+            ...base,
+            request: {
+                ...(base.request as NonNullable<CardDTO["request"]>),
+                followup: {
+                    cardSlug: "busca",
+                    cardTitle: "Busca de cards",
+                    eventId: "ev1",
+                },
+            },
+        });
+
+        const link = screen.getByRole("link", {
+            name: "Sugerida no card Busca de cards",
+        });
+        expect(link.getAttribute("href")).toMatch(ORIGIN_HREF);
+    });
+
+    it("shows no origin on a draft that was not suggested", () => {
+        draw("operator");
+
+        expect(screen.queryByText(ORIGIN_TEXT)).toBeNull();
+    });
+});
 
 describe("SpecDraftDetail", () => {
     it("shows the branch and the draft from the card branch, with the request in its own tab", () => {
