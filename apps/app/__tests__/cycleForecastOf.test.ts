@@ -48,8 +48,11 @@ describe("cycleForecastOf", () => {
 
     it("matches each item to its card by slug", () => {
         const card = runCard("alpha", { stageKey: "develop", state: "idle" });
+        const running = cycle({
+            items: [{ slug: "alpha", status: "running" }] as CycleDTO["items"],
+        });
 
-        expect(forecast({ cards: [card] })).toEqual({
+        expect(forecast({ cycle: running, cards: [card] })).toEqual({
             fromIso: new Date(NOW.getTime() + 5 * MIN).toISOString(),
             toIso: new Date(NOW.getTime() + 10 * MIN).toISOString(),
         });
