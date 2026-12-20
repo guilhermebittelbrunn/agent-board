@@ -15,7 +15,7 @@ import {
     isRemovedStage,
 } from "./groupCardsByColumn";
 
-const COLUMN_HEIGHT = "md:h-full md:max-h-full";
+const COLUMN_HEIGHT = "h-full max-h-full";
 
 function columnBodyTag(column: BoardScreenColumn): "div" | "ol" | "ul" {
     if (isNotReadyColumn(column)) {
@@ -204,7 +204,7 @@ export function BoardColumn({
             ) : (
                 <BodyTag
                     className={cn(
-                        "flex flex-col gap-1.5 transition-opacity duration-150 ease-(--ease-out) md:min-h-0 md:flex-1 md:overflow-y-auto md:p-0.5",
+                        "flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto p-0.5 transition-opacity duration-150 ease-(--ease-out)",
                         blockedBy !== null && "opacity-40"
                     )}
                 >
