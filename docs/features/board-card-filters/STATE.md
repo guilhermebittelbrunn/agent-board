@@ -5,7 +5,7 @@ task: -
 spec: board-card-filters
 branch: feat/board-card-filters
 epic: -
-updated: 2026-12-20 12:40
+updated: 2026-12-20 12:30
 ---
 
 # Pipeline: Filtros do quadro por estado, ciclo e PR
@@ -15,7 +15,7 @@ updated: 2026-12-20 12:40
 | analyze | done    | 2026-12-20 11:43 | analyze/plan.md | `filterCards` puro no kanban-contract (vez pelo `cardTurn`, estado pelo estado exibido, PR `open`, ciclo pelo selo); barra de `DropdownMenu` acima das colunas; filtro em `?vez=&estado=&ciclo=` com `replaceState`; contagem "N de M" por coluna; reordenar Tarefas bloqueado com filtro; SDK e API sem mudança |
 | develop | done    | 2026-12-20 12:05 | develop/handoff.md | `filterCards` no contrato, barra de filtros com URL `?vez=&estado=&ciclo=`, contagem "N de M" por coluna, reordenar Tarefas bloqueado com filtro; typecheck, `pnpm check` e testes verdes, sem smoke |
 | review  | done    | 2026-12-20 12:05 | review/review.md | Sem bloqueante; corrigidas a posição real de Tarefas com filtro, a altura de toque da barra no celular e o foco ao limpar; typecheck e `pnpm check` limpos |
-| test    | pending | -                | -               | -                |
+| test    | done    | 2026-12-20 12:30 | test/report.md  | 12 de 12 itens do review medidos no navegador (11 confirmados, 1 🔒 multi-membro); 17 critérios PASS; 3 testes novos; app 2138, contrato 936, `turbo run test` verde; `pnpm test` raiz barrado só pelo emulador (porta 8080 de outro processo) |
 | observe | pending | -                | -               | - (opcional)     |
 
 ## Notas
