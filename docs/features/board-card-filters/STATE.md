@@ -5,7 +5,7 @@ task: -
 spec: board-card-filters
 branch: feat/board-card-filters
 epic: -
-updated: 2026-12-20 11:43
+updated: 2026-12-20 12:05
 ---
 
 # Pipeline: Filtros do quadro por estado, ciclo e PR
@@ -13,7 +13,7 @@ updated: 2026-12-20 11:43
 | etapa   | status  | quando           | artefato        | resumo (1 linha) |
 |---------|---------|------------------|-----------------|------------------|
 | analyze | done    | 2026-12-20 11:43 | analyze/plan.md | `filterCards` puro no kanban-contract (vez pelo `cardTurn`, estado pelo estado exibido, PR `open`, ciclo pelo selo); barra de `DropdownMenu` acima das colunas; filtro em `?vez=&estado=&ciclo=` com `replaceState`; contagem "N de M" por coluna; reordenar Tarefas bloqueado com filtro; SDK e API sem mudança |
-| develop | pending | -                | -               | -                |
+| develop | done    | 2026-12-20 12:05 | develop/handoff.md | `filterCards` no contrato, barra de filtros com URL `?vez=&estado=&ciclo=`, contagem "N de M" por coluna, reordenar Tarefas bloqueado com filtro; typecheck, `pnpm check` e testes verdes, sem smoke |
 | review  | pending | -                | -               | -                |
 | test    | pending | -                | -               | -                |
 | observe | pending | -                | -               | - (opcional)     |
