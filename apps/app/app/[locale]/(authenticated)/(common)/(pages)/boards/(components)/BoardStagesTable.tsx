@@ -39,7 +39,9 @@ export function BoardStagesTable({
             title: tableCopy.column,
             dataIndex: "column",
             render: (value: string) => (
-                <span className="whitespace-nowrap font-medium">{value}</span>
+                <span className="break-words font-medium md:whitespace-nowrap">
+                    {value}
+                </span>
             ),
         },
         {
@@ -47,7 +49,7 @@ export function BoardStagesTable({
             dataIndex: "command",
             render: (value: string, stage: StageConfig) => (
                 <span
-                    className="whitespace-nowrap font-mono text-[13px]"
+                    className="break-words font-mono text-[13px] md:whitespace-nowrap"
                     translate="no"
                 >
                     {stage.agent ? `${value} · ${stage.agent}` : value}
@@ -58,7 +60,7 @@ export function BoardStagesTable({
             title: tableCopy.model,
             dataIndex: "model",
             render: (value: string, stage: StageConfig) => (
-                <span className="whitespace-nowrap">
+                <span className="break-words md:whitespace-nowrap">
                     <span className="font-mono text-[13px]" translate="no">
                         {value}
                     </span>
@@ -95,6 +97,7 @@ export function BoardStagesTable({
             locale={{ emptyText: tableCopy.empty }}
             pagination={false}
             rowKey={(stage) => stage.key}
+            stackOnMobile
         />
     );
 }
