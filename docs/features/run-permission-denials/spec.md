@@ -1,7 +1,7 @@
 ---
 id: run-permission-denials
 title: Permissões negadas da execução aparecem no card
-status: in-progress
+status: done
 value: médio
 effort: M
 audience: confianca
@@ -18,8 +18,8 @@ updated: 2026-12-20
 > **Resumo**
 > - **O quê:** cada execução no runner local mostra no card quais ferramentas e comandos foram negados pela política de permissões, com a regra de `allow` pronta para copiar.
 > - **Por quê:** no modo `-p`, a negação é silenciosa. O agente contorna o passo ou desiste, e quem acompanha pelo board só descobre abrindo o terminal do runner na máquina.
-> - **Status:** `in-progress` · valor médio · esforço M · confianca
-> - **Próximo passo:** `/develop run-permission-denials` (plano em `docs/features/run-permission-denials/analyze/plan.md`)
+> - **Status:** `done` · valor médio · esforço M · confianca
+> - **Próximo passo:** entregue na branch `feat/run-permission-denials`; falta a PR
 
 ## Problema
 

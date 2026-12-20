@@ -984,6 +984,23 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
 
 ## Entregues
 
+### `run-permission-denials` — 2026-12-20
+
+- **Como:** pipeline em modo board na branch `feat/run-permission-denials`; arquivada com `git mv` em
+  [`docs/features/run-permission-denials/spec.md`](../../docs/features/run-permission-denials/spec.md). PR ainda não aberta.
+- **Corte conferido no código e no `/test`:** o runner envia cada negação da sessão principal e dos subagentes como
+  evento `denial` (ferramenta, trecho mascarado, `blockedBy`, regra de `allow` exata), deduplicado por `tool_use_id`
+  (`apps/runner/src/session-log.ts`, `apps/runner/src/permission-denial.ts`); a execução ganhou a contagem
+  `permissionDenials` pelo heartbeat e pelo `finish`; a nota de fim e o `failureSummary` citam a contagem; o card mostra
+  "Permissões negadas" com botão de copiar a regra, e o bloqueio do runner e do repositório aparece sem sugestão.
+- **Placar do `/test`:** runner 466, app 2117, api 2754, kanban-contract 928, i18n 33, `test:emulator` 221 pela
+  `pnpm stack:run`; typecheck sem erro. Formato real do `permission_denied` medido com `claude` 2.1.353; regra copiada
+  liberou o comando; claro, escuro e 390 px conferidos.
+- **🔒 sem medição:** execução viva com a frase "saíram do registro", nota de `finish` fora dos testes de rota, papel
+  `viewer` na tela, sessão com mais de 600 eventos, subagente real.
+- **Deriva:** nenhuma no corte. Aberto fora do corte: recusa por hook vira sugestão de regra que já estava no allow
+  (`apps/runner/src/session-log.ts`).
+
 ### `followup-suggestions` — 2026-12-19
 
 - **Como:** pipeline em modo board na branch `feat/followup-suggestions`; arquivada com `git mv` em

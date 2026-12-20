@@ -1,6 +1,6 @@
 # Plano: permissões negadas da execução aparecem no card
 
-Spec de origem: [`specs/features/run-permission-denials.md`](../../../../specs/features/run-permission-denials.md).
+Spec de origem: [`specs/features/run-permission-denials.md`](../spec.md).
 Branch: `feat/run-permission-denials`. Plano feito em modo board, dentro de um ciclo, sem perguntas: as decisões
 estão na seção 11, com a regra usada.
 
