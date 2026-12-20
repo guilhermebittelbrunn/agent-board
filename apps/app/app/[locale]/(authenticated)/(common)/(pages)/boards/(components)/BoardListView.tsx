@@ -24,6 +24,7 @@ import { memo, useCallback, useId, useState } from "react";
 import { useLatest } from "@/shared/hooks/useLatest";
 import { boardColumnTitle } from "./boardColumnTitle";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
+import { CardLiveActivity } from "./CardLiveActivity";
 import {
     CardMoveMenu,
     cardMenuAccess,
@@ -264,6 +265,11 @@ function ListCardRow({
                     requireChecks={pullRequestRequiresChecks(config)}
                 />
             </div>
+            <CardLiveActivity
+                boardsDictionary={boardsDictionary}
+                card={card}
+                className="basis-full"
+            />
             <DiscardReason boardsDictionary={boardsDictionary} card={card} />
             {hasMenu ? (
                 <span className="contents" data-card-menu={card.id}>

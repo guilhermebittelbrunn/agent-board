@@ -2,6 +2,7 @@ import type {
     BoardColumnColors,
     CardActiveRun,
     CardLastRun,
+    CardLiveActivity,
     RequestedExecutor,
     RunEndReason,
     RunModelChoice,
@@ -16,6 +17,7 @@ import type { CardDTO } from "./card";
 
 export type CardLastRunDTO = CardLastRun;
 export type CardActiveRunDTO = CardActiveRun;
+export type CardLiveActivityDTO = CardLiveActivity;
 
 export type RunDTO = {
     id: string;
