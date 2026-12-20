@@ -262,6 +262,19 @@ describe("cycleForecast", () => {
         ).toEqual({ remainingMedianMs: 5 * MIN, remainingP80Ms: 8 * MIN });
     });
 
+    it("sums a pending item from the first stage even when its card sits on a stage", () => {
+        const card = (state: "idle" | "queued"): CycleForecastItem => ({
+            status: "pending",
+            card: { lane: "stage", stageKey: "test", state },
+        });
+        const fromStart = {
+            remainingMedianMs: 15 * MIN,
+            remainingP80Ms: 28 * MIN,
+        };
+        expect(forecast([card("idle")])).toEqual(fromStart);
+        expect(forecast([card("queued")])).toEqual(fromStart);
+    });
+
     it("counts a queued stage without a start in full", () => {
         expect(forecast([onStage("analyze", "queued")])).toEqual({
             remainingMedianMs: 15 * MIN,
