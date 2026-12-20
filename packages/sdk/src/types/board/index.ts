@@ -13,3 +13,4 @@ export * from "./metrics";
 export * from "./repoSetup";
 export * from "./run";
 export * from "./runner";
+export * from "./stageEstimates";

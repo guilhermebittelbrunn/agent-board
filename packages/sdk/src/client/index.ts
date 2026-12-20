@@ -14,6 +14,7 @@ import BoardDraftActions from "../actions/boardDraft/action";
 import BoardExecutorOptionsActions from "../actions/boardExecutorOptions/action";
 import BoardMemberActions from "../actions/boardMember/action";
 import BoardMetricsActions from "../actions/boardMetrics/action";
+import BoardStageEstimatesActions from "../actions/boardStageEstimates/action";
 import FileActions from "../actions/file/action";
 import NotificationActions from "../actions/notification/action";
 import PushReplyActions from "../actions/pushReply/action";
@@ -36,6 +37,7 @@ export class Client extends BaseClient {
     boardExecutorOptions!: BoardExecutorOptionsActions;
     boardMember!: BoardMemberActions;
     boardMetrics!: BoardMetricsActions;
+    boardStageEstimates!: BoardStageEstimatesActions;
     file!: FileActions;
     notification!: NotificationActions;
     account!: AccountActions;
@@ -60,6 +62,7 @@ export class Client extends BaseClient {
         this.boardExecutorOptions = new BoardExecutorOptionsActions(this);
         this.boardMember = new BoardMemberActions(this);
         this.boardMetrics = new BoardMetricsActions(this);
+        this.boardStageEstimates = new BoardStageEstimatesActions(this);
         this.file = new FileActions(this);
         this.notification = new NotificationActions(this);
         this.repoSetup = new RepoSetupActions(this);
