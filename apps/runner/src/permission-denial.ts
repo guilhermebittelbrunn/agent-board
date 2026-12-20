@@ -18,6 +18,9 @@ const SHELL_OPERATORS = ["&&", "||", ";", "|"];
 const UNSUPPORTED_SHELL = /\$\(|`|<<|\n|\r/;
 const RULE_FORM = /^([^(]+)\((.*)\)$/s;
 const DOMAIN_PREFIX = "domain:";
+// `*` is a wildcard inside a rule, and a backslash escape is something `splitShell` does not
+// follow, so the part it yields may not be the subcommand Claude Code compares with the rule.
+const INEXACT_RULE_PART = /[*\\]/;
 
 const text = (value: unknown): string =>
     typeof value === "string" ? value : "";
@@ -118,7 +121,7 @@ function bashRules(command: string): string[] {
     const blocked =
         parts === null ||
         parts.length > RUN_SESSION_DENIAL_RULES_MAX ||
-        parts.some((part) => part.includes("*"));
+        parts.some((part) => INEXACT_RULE_PART.test(part));
     return blocked ? [] : parts.map((part) => `Bash(${part})`);
 }
 
@@ -151,7 +154,7 @@ export function suggestAllowRules(
     input: Json,
     ctx: DenialContext
 ): string[] {
-    const rules = rawRules(name, input, ctx);
+    const rules = [...new Set(rawRules(name, input, ctx))];
     const safe = rules.every(
         (rule) =>
             maskSecrets(redactHome(rule, ctx.home)) === rule &&
