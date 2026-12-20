@@ -825,6 +825,18 @@ export const commonBoardsPageTranslations = {
             branch: "Branch do card",
             limit: "Limite",
             turns: "{count} turnos",
+            estimate: {
+                label: "Duração típica",
+                rangeMinutes: "costuma levar {from}–{to} min",
+                range: "costuma levar {from} a {to}",
+                about: "costuma levar cerca de {value}",
+                note: "Mediana e p80 das últimas {count} execuções com sucesso.",
+                units: {
+                    minutes: "{m} min",
+                    hours: "{h} h",
+                    hoursMinutes: "{h} h {m} min",
+                },
+            },
             cyclePending:
                 "Esta tarefa está na fila de um ciclo. Rodar agora tira ela do fluxo do ciclo: quando chegar a vez dela, o ciclo dispara a primeira etapa de novo ou conta a tarefa como falha.",
             wipFull:
@@ -1010,6 +1022,11 @@ export const commonBoardsPageTranslations = {
                     pullRequestDraft: "#{number} rascunho",
                     reworkLoop: "volta {loop}",
                     queuedHint: "O andamento aparece quando o ciclo começar.",
+                    forecast: {
+                        range: "Previsão de término: entre {from} e {to}",
+                        about: "Previsão de término: por volta de {time}",
+                        hint: "Soma o tempo típico das etapas que faltam, uma tarefa depois da outra. Com dois runners termina antes, e uma volta de retrabalho atrasa.",
+                    },
                     contention: "Espera por {list}: mexem nos mesmos arquivos.",
                 },
                 decisions: {
