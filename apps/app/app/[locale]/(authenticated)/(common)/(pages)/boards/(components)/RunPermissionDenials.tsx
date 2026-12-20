@@ -30,9 +30,9 @@ export function RunPermissionDenials({
             aria-labelledby={headingId}
             className="flex min-w-0 flex-col gap-2"
         >
-            <h3 className="font-medium text-sm" id={headingId}>
+            <h4 className="font-medium text-sm" id={headingId}>
                 {denialsCopy.title}
-            </h3>
+            </h4>
             <p className="text-muted-foreground text-xs">{denialsCopy.intro}</p>
             {events.length > 0 ? (
                 <ul className="flex flex-col gap-3">
