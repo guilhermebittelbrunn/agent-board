@@ -9,6 +9,8 @@ export const RUN_SESSION_MAX_EVENTS = 600;
 export const RUN_SESSION_TEXT_MAX = 500;
 export const RUN_SESSION_TOOL_DETAIL_MAX = 200;
 export const RUN_SESSION_TOOL_NAME_MAX = 100;
+export const RUN_SESSION_DENIAL_RULE_MAX = 500;
+export const RUN_SESSION_DENIAL_RULES_MAX = 5;
 
 const SECRET_PATTERNS: readonly RegExp[] = [
     /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*/g,

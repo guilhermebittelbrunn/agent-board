@@ -1,3 +1,4 @@
+/** biome-ignore-all lint/style/noMagicNumbers: counts and sizes are the fixtures of these cases; naming each one would hide what the case proves. */
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import {
@@ -94,6 +95,7 @@ afterEach(async () => {
     Reflect.deleteProperty(process.env, "STUB_OUTCOME");
     Reflect.deleteProperty(process.env, "STUB_USAGE_LIMIT");
     Reflect.deleteProperty(process.env, "STUB_SESSION");
+    Reflect.deleteProperty(process.env, "STUB_DENIALS");
     Reflect.deleteProperty(process.env, "STUB_TURNS");
     Reflect.deleteProperty(process.env, "STUB_HANG");
     Reflect.deleteProperty(process.env, "STUB_SETTINGS_COPY");
@@ -208,6 +210,48 @@ describe("runJob with the stub agent and a local bare repository", () => {
         expect(String(closing?.body.summary)).toContain(
             "O agente terminou sem chamar complete_stage."
         );
+    });
+});
+
+describe("runJob and permission denials", () => {
+    it("sends the count and the classified events with the finish, and cites the count in the failure report", async () => {
+        process.env.STUB_DENIALS = "1";
+        process.env.STUB_OUTCOME = "none";
+
+        await run();
+
+        const finish = calls.find((call) => call.path.endsWith("/finish"))
+            ?.body as {
+            permissionDenials?: number;
+            session?: { events: Record<string, unknown>[] };
+        };
+        const denials = (finish.session?.events ?? []).filter(
+            (event) => event.kind === "denial"
+        );
+        expect(finish.permissionDenials).toBe(5);
+        expect(denials).toHaveLength(5);
+        expect(denials[1]).toMatchObject({ subagent: true });
+        expect(denials[2]).toMatchObject({
+            blockedBy: "runner",
+            rules: [],
+        });
+        expect(denials[3]).toMatchObject({ rules: [] });
+        expect(JSON.stringify(denials[3])).toContain("***");
+        expect(denials[4]).toMatchObject({
+            rules: ["Bash(cd apps/app)", "Bash(pnpm e2e)"],
+        });
+        const [closing] = toolCalls("complete_stage");
+        expect(String(closing?.body.summary)).toContain(
+            "5 permissões negadas nesta execução"
+        );
+    });
+
+    it("sends no count when nothing was refused", async () => {
+        await run();
+
+        const finish = calls.find((call) => call.path.endsWith("/finish"))
+            ?.body as Record<string, unknown>;
+        expect(finish).not.toHaveProperty("permissionDenials");
     });
 });
 

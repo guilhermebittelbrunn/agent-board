@@ -66,7 +66,8 @@ export type RunnerApi = {
     heartbeat(
         runId: string,
         turns: number,
-        session?: RunnerSessionBatch | null
+        session?: RunnerSessionBatch | null,
+        permissionDenials?: number
     ): Promise<RunnerHeartbeatResult>;
     finish(
         runId: string,
@@ -141,12 +142,16 @@ export function createRunnerApi(
                 token,
                 claimRequest(report.version, report.health(), report.slots ?? 1)
             ),
-        heartbeat: (runId, turns, session) =>
+        heartbeat: (runId, turns, session, permissionDenials = 0) =>
             call(
                 fetchImpl,
                 `${base}/runner/runs/${encodeURIComponent(runId)}/heartbeat`,
                 token,
-                session ? { turns, session } : { turns }
+                {
+                    turns,
+                    ...(permissionDenials > 0 ? { permissionDenials } : {}),
+                    ...(session ? { session } : {}),
+                }
             ),
         finish: (runId, input) =>
             call(
