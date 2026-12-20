@@ -4,6 +4,7 @@ import type {
     AnswerQuestionsRequest,
     BoardViewDTO,
     CardCommentRequest,
+    SuggestionTargetRequest,
 } from "@repo/sdk/src/types";
 import FormattedError from "@repo/shared/utils/helpers/formattedError";
 import { handleClientError } from "@repo/shared/utils/helpers/handleClientError";
@@ -108,10 +109,52 @@ export const useCardEventCrud = (boardId: string, slug: string) => {
         },
     });
 
+    const draftSuggestionMutation = useMutation({
+        mutationFn: (body: SuggestionTargetRequest) =>
+            apiClient.boardCard.draftSuggestion(boardId, slug, body),
+        onSuccess: async (result) => {
+            queryClient.setQueryData(
+                queryKeys.boards.card(boardId, result.card.slug),
+                result.card
+            );
+            successAlert(
+                result.run === null
+                    ? detailCopy.suggestions.draftedNotQueuedToast
+                    : detailCopy.suggestions.draftedToast
+            );
+            await Promise.all([
+                refreshEvents(),
+                queryClient.invalidateQueries({
+                    queryKey: queryKeys.boards.cards(boardId),
+                    exact: true,
+                }),
+            ]);
+        },
+        onError: async (error) => {
+            showError(error);
+            await refreshEvents();
+        },
+    });
+
+    const dismissSuggestionMutation = useMutation({
+        mutationFn: (body: SuggestionTargetRequest) =>
+            apiClient.boardCard.dismissSuggestion(boardId, slug, body),
+        onSuccess: async () => {
+            successAlert(detailCopy.suggestions.dismissedToast);
+            await refreshEvents();
+        },
+        onError: async (error) => {
+            showError(error);
+            await refreshEvents();
+        },
+    });
+
     return {
         commentMutation,
         editCommentMutation,
         deleteCommentMutation,
         answerMutation,
+        draftSuggestionMutation,
+        dismissSuggestionMutation,
     };
 };

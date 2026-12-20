@@ -96,7 +96,7 @@ export function agentRequestOf(card: CardRecord): AgentCardRequest | null {
     if (card.request === null) {
         return null;
     }
-    const { text, attachments, requestedBy, requestedAt, proposal } =
+    const { text, attachments, requestedBy, requestedAt, proposal, followup } =
         card.request;
     return {
         text,
@@ -109,6 +109,13 @@ export function agentRequestOf(card: CardRecord): AgentCardRequest | null {
         requestedBy: { login: requestedBy.login },
         requestedAt,
         proposal,
+        followup:
+            followup === null
+                ? null
+                : {
+                      cardSlug: followup.cardSlug,
+                      cardTitle: followup.cardTitle,
+                  },
     };
 }
 

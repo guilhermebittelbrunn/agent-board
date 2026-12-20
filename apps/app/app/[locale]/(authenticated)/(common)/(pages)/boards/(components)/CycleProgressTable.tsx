@@ -104,7 +104,10 @@ export function CycleProgressTable({
                 <table className="w-full min-w-[36rem] border-collapse text-sm">
                     <thead>
                         <tr className="border-b bg-muted/50 text-left text-muted-foreground text-xs">
-                            <th className="px-3 py-2 font-medium" scope="col">
+                            <th
+                                className="px-3 py-2 font-medium max-md:sticky max-md:left-0 max-md:z-10 max-md:bg-muted"
+                                scope="col"
+                            >
                                 {progressCopy.spec}
                             </th>
                             {stages.map((stage) => (
@@ -125,7 +128,7 @@ export function CycleProgressTable({
                                 key={row.slug}
                             >
                                 <th
-                                    className="min-w-48 px-3 py-2.5 text-left font-normal"
+                                    className="min-w-48 px-3 py-2.5 text-left font-normal max-md:sticky max-md:left-0 max-md:z-10 max-md:w-40 max-md:min-w-40 max-md:border-r max-md:bg-card"
                                     scope="row"
                                 >
                                     <span className="block text-pretty font-medium">

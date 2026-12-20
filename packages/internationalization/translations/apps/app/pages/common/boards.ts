@@ -593,6 +593,12 @@ export const commonBoardsPageTranslations = {
                 },
             },
             card: {
+                liveActivity: {
+                    label: "Última ação:",
+                    now: "agora",
+                    minutes: "há {minutes} min",
+                    hours: "há {hours} h",
+                },
                 result: {
                     stagePrefix: "Resultado de {stage}:",
                     title: "{stage}: {label}",
@@ -770,6 +776,7 @@ export const commonBoardsPageTranslations = {
                 inDrafts: "em Rascunhos",
                 round: "{round}ª rodada de perguntas",
                 requestedBy: "pedida por {login} em {date}",
+                followupFrom: "Sugerida no card {title}",
                 draftTitle: "Rascunho da tarefa",
                 draftMissing:
                     "O agente ainda não gravou o rascunho na branch {branch}.",
@@ -1328,6 +1335,18 @@ export const commonBoardsPageTranslations = {
                 markedToast: "Pendência marcada como feita.",
                 reopenedToast: "Pendência reaberta.",
             },
+            suggestions: {
+                title: "Tarefas sugeridas",
+                draft: "Criar rascunho",
+                dismiss: "Dispensar",
+                draftedBy: "Rascunho criado por {login} em {when}",
+                dismissedBy: "Dispensada por {login} em {when}",
+                openDraft: "Abrir rascunho",
+                draftedToast: "Rascunho criado em Rascunhos.",
+                draftedNotQueuedToast:
+                    "Rascunho criado, mas a escrita não começou. Abra o rascunho e rode de novo.",
+                dismissedToast: "Sugestão dispensada.",
+            },
             stageResults: {
                 title: "Resultados",
             },
@@ -1703,6 +1722,9 @@ export const commonBoardsPageTranslations = {
                         "{login} marcou uma pendência de infraestrutura como feita",
                     infra_pending_reopened:
                         "{login} reabriu uma pendência de infraestrutura",
+                    suggestion_drafted:
+                        "{login} criou um rascunho a partir de uma sugestão",
+                    suggestion_dismissed: "{login} dispensou uma sugestão",
                 },
                 outcomes: {
                     success: "Concluída",

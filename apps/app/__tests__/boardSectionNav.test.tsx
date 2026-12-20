@@ -51,6 +51,25 @@ describe("BoardSectionNav", () => {
         ]);
     });
 
+    it("names every icon-only link in the vertical layout and keeps the current one marked", () => {
+        pathnameMock.mockReturnValue("/pt-br/boards/board-1/metrics");
+        render(<BoardSectionNav boardId="board-1" orientation="vertical" />);
+
+        for (const label of [
+            navCopy.board,
+            navCopy.cycles,
+            navCopy.discoveries,
+            navCopy.metrics,
+        ]) {
+            expect(screen.getByRole("link", { name: label })).toBeTruthy();
+        }
+        expect(
+            screen
+                .getByRole("link", { name: navCopy.metrics })
+                .getAttribute("aria-current")
+        ).toBe("page");
+    });
+
     it("lists neither Settings nor My credentials, and marks no section inside the settings", () => {
         pathnameMock.mockReturnValue("/pt-br/boards/board-1/settings");
         render(<BoardSectionNav boardId="board-1" />);

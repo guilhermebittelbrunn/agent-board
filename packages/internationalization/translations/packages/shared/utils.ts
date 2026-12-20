@@ -129,6 +129,10 @@ export const sharedUtilsTranslations = {
             CARD_NOT_FOUND: "Card não encontrado neste board.",
             CARD_INFRA_PENDING_NOT_FOUND:
                 "Essa pendência não está mais no relatório da etapa.",
+            CARD_SUGGESTION_NOT_FOUND:
+                "Essa sugestão não está mais no relatório da etapa.",
+            CARD_SUGGESTION_ALREADY_DECIDED:
+                "Alguém já decidiu essa sugestão. A lista foi atualizada.",
             CARD_NOT_READY:
                 "Este card ainda não está pronto para sair de Tarefas.",
             AGENT_DISCARD_NOT_ALLOWED:
