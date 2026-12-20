@@ -1576,6 +1576,8 @@ export const commonBoardsPageTranslations = {
                 notStarted: "Não começou",
                 turns: "{count} turnos",
                 turnsOne: "1 turno",
+                permissionDenials: "{count} permissões negadas",
+                permissionDenialsOne: "1 permissão negada",
                 durationUnits: {
                     seconds: "{s} s",
                     minutes: "{m} min {s} s",
@@ -1610,6 +1612,28 @@ export const commonBoardsPageTranslations = {
                 session: {
                     title: "Registro da sessão",
                     subagent: "subagente",
+                    deniedEvent: "Permissão negada",
+                    denials: {
+                        title: "Permissões negadas",
+                        intro: "Chamadas que a política de permissões recusou nesta execução. Para liberar uma delas, copie a regra para permissions.allow no .claude/settings.json do repositório.",
+                        blockedBy: {
+                            runner: "Bloqueio do runner.",
+                            repository: "Bloqueio do repositório.",
+                        },
+                        blockedByHint: {
+                            runner: "O runner nunca libera este acesso: credenciais, chaves SSH e os tokens das execuções ficam fora do alcance da sessão.",
+                            repository:
+                                "O permissions.deny do repositório recusa esta chamada, e uma regra de allow não passa por cima dele.",
+                        },
+                        noRule: "Sem regra sugerida: o comando é complexo demais para uma regra exata ou continha um segredo.",
+                        copy: "Copiar regra",
+                        copied: "Copiada",
+                        copyFailed:
+                            "Não foi possível copiar. Selecione a regra e copie à mão.",
+                        copyAria: "Copiar a regra {rule}",
+                        missing:
+                            "{count} negações mais antigas saíram do registro para caber no limite.",
+                    },
                     truncated:
                         "Os {count} eventos mais antigos saíram do registro para caber no limite.",
                     live: "Atualiza a cada 15 s enquanto a etapa roda.",
