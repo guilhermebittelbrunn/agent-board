@@ -1,7 +1,7 @@
 ---
 id: run-permission-denials
 title: Permissões negadas da execução aparecem no card
-status: proposed
+status: in-progress
 value: médio
 effort: M
 audience: confianca
@@ -9,8 +9,8 @@ phase: 3
 area: [apps/runner, apps/api, apps/app, packages/kanban-contract, packages/sdk]
 depends_on: []
 contends_on: [apps/runner/src/session-log.ts, packages/kanban-contract/src/sessionLog.ts, "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/RunSessionLog.tsx"]
-feature: null
-updated: 2026-12-18
+feature: run-permission-denials
+updated: 2026-12-20
 ---
 
 # Permissões negadas da execução aparecem no card
@@ -18,8 +18,8 @@ updated: 2026-12-18
 > **Resumo**
 > - **O quê:** cada execução no runner local mostra no card quais ferramentas e comandos foram negados pela política de permissões, com a regra de `allow` pronta para copiar.
 > - **Por quê:** no modo `-p`, a negação é silenciosa. O agente contorna o passo ou desiste, e quem acompanha pelo board só descobre abrindo o terminal do runner na máquina.
-> - **Status:** `proposed` · valor médio · esforço M · confianca
-> - **Próximo passo:** aguardando triagem
+> - **Status:** `in-progress` · valor médio · esforço M · confianca
+> - **Próximo passo:** `/develop run-permission-denials` (plano em `docs/features/run-permission-denials/analyze/plan.md`)
 
 ## Problema
 
