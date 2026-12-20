@@ -22,10 +22,13 @@ import {
     CircleHelpIcon,
     CookieIcon,
     LogOutIcon,
+    Settings2Icon,
     SlidersHorizontalIcon,
     UserIcon,
 } from "lucide-react";
 import Link from "next/link";
+import { useParams } from "next/navigation";
+import { COMMON_ROUTES } from "@/app/[locale]/(authenticated)/(common)/paths";
 import { useMyAccount } from "@/shared/hooks/useMyAccount";
 import { withLocalePath } from "@/shared/lib/localePath";
 import { unsubscribeThisDevice } from "@/shared/lib/webPush";
@@ -34,6 +37,8 @@ export default function ProfileDropdown() {
     const { user, signOut } = useAuth();
     const { dictionary, locale } = getDictionary();
     const { data: account } = useMyAccount();
+    const params = useParams<{ id?: string }>();
+    const boardId = typeof params?.id === "string" ? params.id : null;
     const cookieConsent = useCookieConsent();
     const profileDropdown = dictionary.apps.app.shared.profileDropdown;
     const accountTabs = dictionary.apps.app.pages.common.account.tabs;
@@ -100,6 +105,21 @@ export default function ProfileDropdown() {
                             <span>{accountTabs.preferences}</span>
                         </Link>
                     </DropdownMenuItem>
+                    {boardId ? (
+                        <DropdownMenuItem asChild>
+                            <Link
+                                href={
+                                    COMMON_ROUTES(
+                                        dictionary,
+                                        locale
+                                    ).boards.settings(boardId).url
+                                }
+                            >
+                                <Settings2Icon className="text-muted-foreground" />
+                                <span>{profileDropdown.settings}</span>
+                            </Link>
+                        </DropdownMenuItem>
+                    ) : null}
                     <DropdownMenuItem asChild>
                         <Link href={withLocalePath(locale, "/help")}>
                             <CircleHelpIcon className="text-muted-foreground" />

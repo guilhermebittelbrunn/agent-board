@@ -14,6 +14,11 @@ O script tem três modos:
   grava e sai com 1;
 - `--check`: compara, não grava e sai com 1 se algo diverge ou falta.
 
+Sem terminal, o wizard "Criar board" faz o equivalente por uma PR de preparo (`chore/agent-board-setup`) a partir
+do preset do ai-tooling e, se a pessoa quiser, adapta o pipeline à stack com `/adapt-pipeline` no runner local
+(detalhes em [`docs/board/IMPORT.md`](../docs/board/IMPORT.md#pelo-wizard-repositório-sem-pipeline)). O kit deste
+diretório segue sendo o caminho de quem tem o checkout.
+
 Revise o diff no repositório alvo antes de commitar (numa branch de feature, nunca em `main`).
 
 | Arquivo no repositório alvo | Origem | O que faz |

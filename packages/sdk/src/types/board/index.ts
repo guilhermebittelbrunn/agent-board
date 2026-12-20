@@ -10,5 +10,6 @@ export * from "./discovery";
 export * from "./executorOptions";
 export * from "./member";
 export * from "./metrics";
+export * from "./repoSetup";
 export * from "./run";
 export * from "./runner";

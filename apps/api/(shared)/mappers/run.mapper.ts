@@ -7,6 +7,7 @@ import {
     RUN_TRIGGERS,
     type RunEndReason,
     type RunKind,
+    type RunLastAction,
     type RunModelChoice,
     type RunPerson,
     type RunStatus,
@@ -52,6 +53,8 @@ export type RunRecord = {
     discoveryId: string | null;
     /** `audit` runs have no card either: `auditId` points to the backlog audit. */
     auditId: string | null;
+    /** `setup` runs have no board or card: `setupId` points to the repository setup they adapt. */
+    setupId: string | null;
     boardId: string;
     cardId: string;
     slug: string;
@@ -84,6 +87,8 @@ export type RunRecord = {
     turns: number | null;
     /** The last heartbeat of the runner on this run; `null` before the first one. */
     lastHeartbeatAt: string | null;
+    /** The last tool the agent called, already masked; cleared when a card run closes. */
+    lastAction: RunLastAction | null;
     /** The local runner that claimed the run; heartbeat and finish check it. */
     runnerId: string | null;
     /** The runner's name when it claimed the run; `null` on runs claimed before it was kept. */
@@ -101,6 +106,8 @@ export type RunRecord = {
     continuation: RunContinuation | null;
     /** A retry waits until this instant before it starts or is claimed. */
     notBefore: string | null;
+    /** Position in its owner's runner queue, written when they reorder it; `null` keeps the release order. */
+    queueRank: number | null;
     createdAt: string;
     updatedAt: string;
     deletedAt: string | null;
@@ -149,6 +156,7 @@ export function newRunDocument(
         sessionUrl: null,
         turns: null,
         lastHeartbeatAt: null,
+        lastAction: null,
         runnerId: null,
         runnerName: null,
         claimedAt: null,
@@ -225,6 +233,24 @@ export function toRunPerson(value: unknown): RunPerson | null {
     return { userId, login: String(person.login ?? "") };
 }
 
+function toLastAction(value: unknown): RunLastAction | null {
+    if (typeof value !== "object" || value === null) {
+        return null;
+    }
+    const action = value as Record<string, unknown>;
+    const name = textOrNull(action.name);
+    const at = instantOrNull(action.at);
+    if (
+        name === null ||
+        at === null ||
+        typeof action.detail !== "string" ||
+        typeof action.subagent !== "boolean"
+    ) {
+        return null;
+    }
+    return { name, detail: action.detail, subagent: action.subagent, at };
+}
+
 class RunMapper extends Mapper<RunFirestoreRow, RunRecord> {
     toDTO(row: RunFirestoreRow): RunRecord {
         const { id, ...record } = row;
@@ -234,6 +260,7 @@ class RunMapper extends Mapper<RunFirestoreRow, RunRecord> {
             kind: oneOf(RUN_KINDS, record.kind, "card"),
             discoveryId: textOrNull(record.discoveryId),
             auditId: textOrNull(record.auditId),
+            setupId: textOrNull(record.setupId),
             boardId: String(record.boardId ?? ""),
             cardId: String(record.cardId ?? ""),
             slug: String(record.slug ?? ""),
@@ -269,6 +296,7 @@ class RunMapper extends Mapper<RunFirestoreRow, RunRecord> {
             sessionUrl: textOrNull(record.sessionUrl),
             turns: typeof record.turns === "number" ? record.turns : null,
             lastHeartbeatAt: instantOrNull(record.lastHeartbeatAt),
+            lastAction: toLastAction(record.lastAction),
             runnerId: textOrNull(record.runnerId),
             runnerName: textOrNull(record.runnerName),
             claimedAt: instantOrNull(record.claimedAt),
@@ -279,6 +307,8 @@ class RunMapper extends Mapper<RunFirestoreRow, RunRecord> {
             worktreeId: textOrNull(record.worktreeId),
             continuation: toContinuation(record.continuation),
             notBefore: instantOrNull(record.notBefore),
+            queueRank:
+                typeof record.queueRank === "number" ? record.queueRank : null,
             createdAt: normalizeFirestoreInstant(record.createdAt),
             updatedAt: normalizeFirestoreInstant(record.updatedAt),
             deletedAt: instantOrNull(record.deletedAt),

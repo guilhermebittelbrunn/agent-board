@@ -12,6 +12,8 @@ import type {
     AnswerQuestionsResult,
     AppendAgentEventResult,
     SetInfraPendingDoneResult,
+    SuggestionPlan,
+    UpdateSuggestionStateResult,
 } from "@/(shared)/repositories/card-event.repository";
 import type { FakeCardRepository } from "./fakeCardRepository";
 
@@ -169,6 +171,65 @@ export function createFakeCardEventRepository(cards: FakeCardRepository) {
                     changed: true,
                     event: updated,
                     text,
+                });
+            },
+            updateSuggestionState(input: {
+                cardId: string;
+                eventId: string;
+                index: number;
+                at: Date;
+                plan: SuggestionPlan;
+            }): Promise<UpdateSuggestionStateResult> {
+                const event = read(input.eventId);
+                const suggestion =
+                    event?.type === "report"
+                        ? event.suggestions[input.index]
+                        : undefined;
+                if (
+                    event === null ||
+                    event.cardId !== input.cardId ||
+                    suggestion === undefined
+                ) {
+                    return Promise.resolve({
+                        ok: false,
+                        code: "CARD_SUGGESTION_NOT_FOUND",
+                    });
+                }
+                const key = String(input.index);
+                const stored = (documents.get(input.eventId)
+                    ?.suggestionStates ?? {}) as Record<string, never>;
+                const current = stored[key] ?? null;
+                const planned = input.plan(current, suggestion);
+                if (!planned.ok) {
+                    return Promise.resolve(planned);
+                }
+                if ("unchanged" in planned) {
+                    return Promise.resolve({
+                        ok: true,
+                        changed: false,
+                        event,
+                        suggestion,
+                        state: current,
+                    });
+                }
+                const { [key]: _removed, ...rest } = stored;
+                documents.set(input.eventId, {
+                    ...documents.get(input.eventId),
+                    suggestionStates:
+                        planned.next === null
+                            ? rest
+                            : { ...stored, [key]: planned.next },
+                });
+                const updated = read(input.eventId);
+                if (updated === null) {
+                    throw new Error("stored event was not readable");
+                }
+                return Promise.resolve({
+                    ok: true,
+                    changed: true,
+                    event: updated,
+                    suggestion,
+                    state: planned.next,
                 });
             },
             appendComment(

@@ -3,8 +3,10 @@ import { NOTIFICATION_TYPES } from "@repo/sdk/src/types";
 import { describe, expect, it } from "vitest";
 import {
     describeNotification,
+    notificationDetailTarget,
     notificationHref,
     notificationLevel,
+    notificationOrigin,
 } from "@/shared/lib/notifications";
 
 const { dictionary } = getDictionary();
@@ -185,5 +187,76 @@ describe("notificationLevel", () => {
         expect(notificationLevel("pr_conflict")).toBe("warning");
         expect(notificationLevel("runner_offline")).toBe("warning");
         expect(notificationLevel("welcome")).toBe("info");
+    });
+});
+
+describe("notificationOrigin", () => {
+    it.each([
+        ["stage_failed", "task"],
+        ["waiting_input", "task"],
+        ["pr_merged", "task"],
+        ["base_checks_failed", "task"],
+        ["discovery_finished", "discovery"],
+        ["cycle_finished", "cycle"],
+        ["cycle_schedule_failed", "cycle"],
+        ["runner_offline", "runner"],
+        ["something_new", "other"],
+    ])("maps %s to %s", (type, origin) => {
+        expect(notificationOrigin(type)).toBe(origin);
+    });
+
+    it("gives every known type an origin", () => {
+        for (const type of NOTIFICATION_TYPES) {
+            expect(notificationOrigin(type)).not.toBe("other");
+        }
+    });
+});
+
+describe("notificationDetailTarget", () => {
+    const base = { boardId: "b1" };
+
+    it("points a card notification at its card", () => {
+        expect(
+            notificationDetailTarget({
+                type: "stage_failed",
+                params: { ...base, cardSlug: "login" },
+            })
+        ).toEqual({ boardId: "b1", target: { kind: "card", slug: "login" } });
+    });
+
+    it("points discovery and cycle notifications at their own detail", () => {
+        expect(
+            notificationDetailTarget({
+                type: "discovery_finished",
+                params: { ...base, discoveryId: "d1" },
+            })?.target
+        ).toEqual({ kind: "discovery", discoveryId: "d1" });
+        expect(
+            notificationDetailTarget({
+                type: "cycle_finished",
+                params: { ...base, cycleId: "c1" },
+            })?.target
+        ).toEqual({ kind: "cycle", cycleId: "c1" });
+    });
+
+    it("opens no detail for a schedule failure, an offline runner or a missing board", () => {
+        expect(
+            notificationDetailTarget({
+                type: "cycle_schedule_failed",
+                params: base,
+            })
+        ).toBeNull();
+        expect(
+            notificationDetailTarget({
+                type: "runner_offline",
+                params: { ...base, cardSlug: "login" },
+            })
+        ).toBeNull();
+        expect(
+            notificationDetailTarget({
+                type: "stage_failed",
+                params: { cardSlug: "login" },
+            })
+        ).toBeNull();
     });
 });

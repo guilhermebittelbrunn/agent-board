@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>agent-board · Novo board (protótipo)</title>
+<style>
+:root{
+  --background:oklch(0.985 0.002 85);--foreground:oklch(0.205 0.006 85);--card:oklch(1 0 0);
+  --primary:oklch(0.225 0.006 85);--primary-foreground:oklch(0.985 0.002 85);
+  --muted:oklch(0.96 0.003 85);--muted-foreground:oklch(0.5 0.008 85);--accent:oklch(0.95 0.004 85);
+  --signal:oklch(0.52 0.2 272);--destructive:oklch(0.51 0.21 27);--success:oklch(0.49 0.12 160);
+  --warning:oklch(0.51 0.15 60);--border:oklch(0.915 0.004 85);--radius:.5rem;
+  --sans:ui-sans-serif,-apple-system,"Geist","Inter",system-ui,sans-serif;
+  --mono:ui-monospace,"Geist Mono","SF Mono",Menlo,monospace;
+}
+.dark{
+  --background:oklch(0.165 0.004 85);--foreground:oklch(0.955 0.003 85);--card:oklch(0.195 0.004 85);
+  --primary:oklch(0.955 0.003 85);--primary-foreground:oklch(0.2 0.005 85);--muted:oklch(0.235 0.004 85);
+  --muted-foreground:oklch(0.71 0.007 85);--accent:oklch(0.26 0.005 85);--signal:oklch(0.72 0.14 275);
+  --destructive:oklch(0.7 0.18 25);--success:oklch(0.74 0.14 160);--warning:oklch(0.8 0.15 75);
+  --border:oklch(0.28 0.005 85);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--background);color:var(--foreground);font:14px/1.5 var(--sans);-webkit-font-smoothing:antialiased}
+code,.mono{font-family:var(--mono);font-size:.92em}
+button{font:inherit;color:inherit;cursor:pointer}
+a{color:inherit}
+header.top{display:flex;align-items:center;gap:14px;height:56px;padding:0 24px;border-bottom:1px solid var(--border);background:var(--card)}
+.logo{width:26px;height:26px;border-radius:7px;background:var(--signal);display:grid;place-items:center;color:#fff;font-weight:700;font-size:13px}
+.crumb{color:var(--muted-foreground)} .crumb b{color:var(--foreground);font-weight:500}
+.spacer{flex:1}
+.iconbtn{border:1px solid var(--border);background:var(--card);border-radius:999px;height:32px;padding:0 12px;font-size:12px}
+.proto-bar{display:flex;gap:8px;align-items:center;font-size:12px;color:var(--muted-foreground)}
+.proto-bar select{font:inherit;background:var(--card);color:var(--foreground);border:1px solid var(--border);border-radius:6px;padding:3px 6px}
+main{max-width:1140px;margin:0 auto;padding:40px 24px 80px;display:grid;grid-template-columns:13rem minmax(0,1fr);gap:32px}
+@media (max-width:900px){main{grid-template-columns:1fr}.steps ol{display:none}.steps .mobile{display:block!important}}
+.steps ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+.steps li{display:flex;gap:10px;align-items:center;padding:6px 10px;border-radius:6px;color:var(--muted-foreground)}
+.steps li.active{background:var(--accent);color:var(--foreground);font-weight:500}
+.steps li.done{color:var(--foreground)}
+.dot{width:20px;height:20px;border-radius:50%;border:1px solid var(--border);display:grid;place-items:center;font:11px var(--mono)}
+li.active .dot{background:var(--primary);color:var(--primary-foreground);border-color:var(--primary)}
+li.done .dot{background:color-mix(in oklch,var(--success) 12%,transparent);color:var(--success);border-color:color-mix(in oklch,var(--success) 30%,transparent)}
+.steps .hint{font-size:12px;color:var(--muted-foreground);padding:12px 10px}
+.steps .mobile{display:none;font-size:12px;color:var(--muted-foreground)}
+h1{font-size:22px;margin:0 0 4px;letter-spacing:-.01em}
+h2{font-size:15px;margin:0 0 10px}
+.sub{color:var(--muted-foreground);margin:0 0 20px}
+.col{display:flex;flex-direction:column;gap:20px;min-width:0}
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:18px}
+.card.tight{padding:0;overflow:hidden}
+.row{display:flex;gap:12px;align-items:center}
+.muted{color:var(--muted-foreground)} .small{font-size:12px}
+.btn{border:1px solid var(--border);background:var(--card);border-radius:8px;height:34px;padding:0 14px;font-weight:500;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn:hover{background:var(--accent)}
+.btn.primary{background:var(--primary);color:var(--primary-foreground);border-color:var(--primary)}
+.btn.signal{background:var(--signal);color:#fff;border-color:var(--signal)}
+.btn.ghost{border-color:transparent;background:transparent}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.sm{height:28px;padding:0 10px;font-size:12px}
+.badge{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:500;padding:1px 8px;border-radius:999px;border:1px solid var(--border);color:var(--muted-foreground);white-space:nowrap}
+.badge.ok{color:var(--success);border-color:color-mix(in oklch,var(--success) 35%,transparent);background:color-mix(in oklch,var(--success) 8%,transparent)}
+.badge.warn{color:var(--warning);border-color:color-mix(in oklch,var(--warning) 35%,transparent);background:color-mix(in oklch,var(--warning) 8%,transparent)}
+.badge.err{color:var(--destructive);border-color:color-mix(in oklch,var(--destructive) 35%,transparent);background:color-mix(in oklch,var(--destructive) 8%,transparent)}
+.badge.info{color:var(--signal);border-color:color-mix(in oklch,var(--signal) 35%,transparent);background:color-mix(in oklch,var(--signal) 8%,transparent)}
+.tabs{display:inline-flex;background:var(--muted);border-radius:9px;padding:3px;gap:2px}
+.tabs button{white-space:nowrap;border:0;background:transparent;border-radius:7px;padding:5px 12px;font-size:13px;color:var(--muted-foreground)}
+.tabs button.on{background:var(--card);color:var(--foreground);box-shadow:0 1px 2px rgb(0 0 0/.06);font-weight:500}
+.list .item{display:flex;align-items:center;gap:12px;padding:12px 16px;border-top:1px solid var(--border)}
+.list .item:first-child{border-top:0}
+.list .item .name{font-weight:500}
+.list .item .meta{font-size:12px;color:var(--muted-foreground)}
+.input{width:100%;height:36px;border:1px solid var(--border);background:var(--card);color:var(--foreground);border-radius:8px;padding:0 10px;font:inherit}
+.input:focus,select.input:focus{outline:2px solid color-mix(in oklch,var(--signal) 40%,transparent);outline-offset:1px}
+select.input{padding:0 6px}
+label.f{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:500}
+label.f .help{font-weight:400;color:var(--muted-foreground)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+@media (max-width:700px){.grid2,.grid3,.grid4{grid-template-columns:1fr}}
+.notice{border-radius:10px;padding:12px 14px;background:var(--muted);font-size:13px;display:flex;gap:10px;align-items:flex-start}
+.notice.warn{background:color-mix(in srgb,var(--warning) 9%,var(--card))}
+.notice.err{background:color-mix(in srgb,var(--destructive) 8%,var(--card))}
+.notice.ok{background:color-mix(in srgb,var(--success) 8%,var(--card))}
+.notice.info{background:color-mix(in srgb,var(--signal) 7%,var(--card))}
+.check{display:flex;gap:10px;align-items:center;padding:9px 16px;border-top:1px solid var(--border);font-size:13px}
+.check:first-child{border-top:0}
+.check .ic{width:18px;text-align:center}
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:16px;align-items:start}
+@media (max-width:1000px){.split{grid-template-columns:1fr}}
+pre.yaml{margin:0;padding:14px 16px;font:12px/1.6 var(--mono);overflow:auto;max-height:560px;background:var(--muted);border-radius:0 0 12px 12px;white-space:pre}
+.y-k{color:var(--signal)} .y-c{color:var(--muted-foreground);font-style:italic} .y-s{color:var(--success)}
+.panelhead{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--border)}
+.stage select.input{min-width:0}
+.stage{display:grid;grid-template-columns:auto minmax(0,1fr) 84px 84px;gap:8px;align-items:center;padding:8px 0;border-top:1px dashed var(--border)}
+.stage:first-of-type{border-top:0}
+.switch{position:relative;width:32px;height:18px;border-radius:999px;background:var(--border);border:0;padding:0}
+.switch::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:transform .15s}
+.switch.on{background:var(--signal)} .switch.on::after{transform:translateX(14px)}
+.cols{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.colcard{border:1px solid var(--border);border-radius:10px;padding:10px 12px;background:var(--card)}
+.colcard b{display:block;font-size:13px}
+.colcard span{font:11px var(--mono);color:var(--muted-foreground)}
+.tree .item{padding:7px 14px;gap:10px}
+.tree .item{flex-wrap:wrap;row-gap:4px}
+.tree .path{font:12px var(--mono);flex:1 1 240px;min-width:0;word-break:break-all}
+footer.bar{display:flex;align-items:center;gap:10px;border-top:1px solid var(--border);padding-top:16px}
+.modal-bg{position:fixed;inset:0;background:rgb(0 0 0/.45);display:grid;place-items:center;z-index:30;padding:20px}
+.modal{background:#fff;color:#1f2328;border-radius:12px;width:min(560px,100%);box-shadow:0 20px 50px rgb(0 0 0/.3);overflow:hidden;font-family:-apple-system,"Segoe UI",sans-serif}
+.modal .gh-head{background:#f6f8fa;border-bottom:1px solid #d1d9e0;padding:10px 16px;font-size:12px;color:#59636e;display:flex;gap:8px}
+.modal .body{padding:20px}
+.modal .gh-btn{background:#1f883d;color:#fff;border:0;border-radius:6px;padding:6px 14px;font-weight:600}
+.modal label{display:flex;gap:8px;align-items:center;margin:6px 0;font-size:14px}
+.spinner{width:14px;height:14px;border-radius:50%;border:2px solid color-mix(in oklch,currentColor 25%,transparent);border-top-color:currentColor;animation:spin .8s linear infinite;display:inline-block}
+@keyframes spin{to{transform:rotate(360deg)}}
+.timeline{display:flex;flex-direction:column;gap:0}
+.tl{display:flex;gap:12px;padding:8px 0;font-size:13px}
+.tl .ic{width:20px;flex:none;text-align:center}
+.notes{position:fixed;right:16px;bottom:16px;z-index:20}
+.notes-panel{position:fixed;right:16px;bottom:62px;width:min(440px,calc(100vw - 32px));max-height:70vh;overflow:auto;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px 18px;box-shadow:0 12px 40px rgb(0 0 0/.18);font-size:13px;z-index:20}
+.notes-panel h3{font-size:13px;margin:14px 0 4px}
+.notes-panel h3:first-child{margin-top:0}
+.notes-panel ul{margin:0;padding-left:18px}
+.fade{animation:fade .18s ease-out}
+@keyframes fade{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="logo">ab</div><b>agent-board</b>
+  <span class="crumb">/ <span>Boards</span> / <b>Novo board</b></span>
+  <div class="spacer"></div>
+  <div class="proto-bar">Protótipo ·
+    <button class="iconbtn" onclick="reset()">Recomeçar</button>
+    <button class="iconbtn" onclick="document.documentElement.classList.toggle('dark')">Tema</button>
+  </div>
+</header>
+<main>
+  <aside class="steps" id="steps"></aside>
+  <section class="col" id="view"></section>
+</main>
+<div class="notes"><button class="btn primary" onclick="S.notes=!S.notes;render()">Notas técnicas</button></div>
+<div id="overlay"></div>
+
+<script>
+const PRESET_VERSION = "generic/v1.0.0";
+const REPOS = {
+  "guilhermebittelbrunn/next-boilerplate": {app:true, role:"admin", private:false, defaultBranch:"main", pm:"pnpm",
+    has:{boardYml:true, setup:true, boardMode:true, agents:true, commands:true, rules:true, backlog:true, claudeMd:true}},
+  "guilhermebittelbrunn/agent-board": {app:true, role:"admin", private:false, defaultBranch:"main", pm:"pnpm", board:"Agent Board",
+    has:{boardYml:true, setup:true, boardMode:true, agents:true, commands:true, rules:true, backlog:true, claudeMd:true}},
+  "guilhermebittelbrunn/comanda10": {app:false, role:"admin", private:true, defaultBranch:"main", pm:"pnpm",
+    has:{boardYml:false, setup:false, boardMode:false, agents:true, commands:true, rules:true, backlog:false, claudeMd:true}},
+  "guilhermebittelbrunn/meu-saas": {app:false, role:"admin", private:true, defaultBranch:"main", pm:"npm",
+    has:{boardYml:false, setup:false, boardMode:false, agents:false, commands:false, rules:false, backlog:false, claudeMd:false}},
+  "guilhermebittelbrunn/ai-tooling": {app:false, role:"admin", private:false, defaultBranch:"main", pm:null,
+    has:{boardYml:false, setup:false, boardMode:false, agents:false, commands:false, rules:false, backlog:false, claudeMd:false}},
+  "dev10/site-institucional": {app:false, role:"write", private:true, defaultBranch:"develop", pm:"yarn",
+    has:{boardYml:false, setup:false, boardMode:false, agents:false, commands:false, rules:false, backlog:false, claudeMd:true}},
+};
+const SKILL_GROUPS = [
+  {key:"base", title:"Base do pipeline", mode:"copy", note:"Copiadas como estão. Sem elas os agents não seguem o fluxo.",
+   items:[["ponytail","menor mudança que resolve a tarefa"],["caveman","conversa comprimida entre agents"],["humanizer","prosa dos artefatos (hoje global, passa a ir no repo)"],
+          ["brainstorming","explora a intenção antes do plano"],["spec-audit","fecha o loop do backlog de specs"],["security-audit","revisão de segurança com validação dos achados"],["agent-browser","QA dirigindo o app (o setup.sh instala a CLI)"]]},
+  {key:"design", title:"Design e motion", mode:"copy", note:"Copiadas como estão. Os agents só as acionam quando a tarefa toca UI.",
+   items:[["frontend-design",""],["ui-ux-pro-max","precisa de python3"],["design-taste-frontend",""],["hallmark",""],["impeccable",""],["anti-ui-slop",""],["ui-design",""],
+          ["emil-design-eng",""],["review-animations",""],["improve-animations",""],["animation-vocabulary",""],["web-design-guidelines",""],["founder-brand",""]]},
+  {key:"stack", title:"Adaptadas à stack", mode:"adapt", note:"Mesmo nome, mesmo papel no fluxo. O conteúdo é reescrito lendo o código do repositório.",
+   items:[["write-tests",""],["new-crud",""],["new-api-route",""],["i18n-sync",""],["vercel-react-best-practices",""]]},
+];
+const AGENT_SKILLS = {
+  "planejador-tarefa":["brainstorming","hallmark","impeccable","improve-animations","ui-design","agent-browser","caveman","humanizer"],
+  "desenvolvedor":["ponytail","frontend-design","ui-ux-pro-max","design-taste-frontend","hallmark","anti-ui-slop","emil-design-eng","animation-vocabulary","vercel-react-best-practices","new-crud","new-api-route","i18n-sync","write-tests","agent-browser","caveman","humanizer"],
+  "revisor-codigo":["security-audit","web-design-guidelines","review-animations","code-review","agent-browser","caveman","humanizer"],
+  "analista-qa":["agent-browser","hallmark","impeccable","write-tests","caveman","humanizer"],
+  "observador-tarefa":["caveman","humanizer"],
+  "mediador-pr":["ponytail","security-audit","web-design-guidelines","review-animations","i18n-sync","agent-browser","caveman","humanizer"],
+  "estrategista-produto":["spec-audit","founder-brand","caveman","humanizer"],
+};
+const STACKS = {
+  "guilhermebittelbrunn/next-boilerplate":{chips:["Turborepo","pnpm","Next.js","Firebase","Vitest","Biome","i18n próprio"], same:true},
+  "guilhermebittelbrunn/agent-board":{chips:["Turborepo","pnpm","Next.js","Firebase","Vitest","Biome"], same:true},
+  "guilhermebittelbrunn/comanda10":{chips:["Turborepo","pnpm","React (6 apps)","API Node","oxlint","testes por app"],
+    adapt:{"write-tests":"runner e padrões de teste de cada app","new-crud":"entidade + módulo da API + tela da gestão","new-api-route":"módulo da apps/api","i18n-sync":"sem dicionário: vira regra de texto fixo em pt-br","vercel-react-best-practices":"mantida (React)"},
+    own:["api-add-entity","api-add-column","api-module-analyzer","frontend-component-analyzer","project-onboarding"]},
+  "guilhermebittelbrunn/meu-saas":{chips:["npm","Express","Jest","sem front"],
+    adapt:{"write-tests":"Jest + supertest","new-crud":"rota + service + repositório Express","new-api-route":"router Express com validação","i18n-sync":"sem i18n: vira regra de mensagens de erro","vercel-react-best-practices":"mantida; só aciona se surgir front React"}},
+  "guilhermebittelbrunn/ai-tooling":{chips:["sem código de app","markdown + shell"],
+    adapt:{"write-tests":"sem suíte: aponta para shellcheck","new-crud":"não se aplica: vira guia de novo preset","new-api-route":"não se aplica","i18n-sync":"não se aplica","vercel-react-best-practices":"mantida"}},
+  "dev10/site-institucional":{chips:["yarn","Next.js"], adapt:{}},
+};
+const STAGES = [
+  {key:"analyze", column:"Análise", command:"/analyze", agent:"planejador-tarefa", model:"opus", effort:"high", approval:"optional"},
+  {key:"develop", column:"Executando", command:"/develop", agent:"desenvolvedor", model:"sonnet", effort:"medium"},
+  {key:"review", column:"Revisando", command:"/review", agent:"revisor-codigo", model:"opus", effort:"high", onRework:"develop"},
+  {key:"test", column:"Testando", command:"/test", agent:"analista-qa", model:"sonnet", effort:"medium", onRework:"develop"},
+  {key:"pr", column:"Aguardando PR", command:"/observe", agent:"observador-tarefa", model:"haiku", effort:"low", pr:true},
+];
+
+let S;
+function reset(){
+  S = {step:1, tab:"app", url:"", urlResult:null, repo:null, notes:false, prTab:"yaml",
+       cfg:null, prState:null, conflicts:{}, created:false, installFor:null, previewTab:"yaml"};
+  render();
+}
+const repo = () => REPOS[S.repo];
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+function defaultCfg(name){
+  const r = REPOS[name];
+  return {
+    name: name.split("/")[1].replace(/(^|-)(\w)/g,(m,a,b)=>(a?" ":"")+b.toUpperCase()),
+    baseBranch: r.defaultBranch, branchPattern:"feat/{slug}", backlog: "specs",
+    install: r.pm==="pnpm" ? "pnpm install --frozen-lockfile" : r.pm==="yarn" ? "yarn install --immutable" : r.pm==="npm" ? "npm ci" : "",
+    stages: Object.fromEntries(STAGES.map(s=>[s.key,{on:true, model:s.model, effort:s.effort}])),
+    approval:"optional", maxRework:2, specAuthoring:true, adapt:!STACKS[name]?.same,
+  };
+}
+
+/* ---------- steps rail ---------- */
+function renderSteps(){
+  const labels = ["Repositório","Preparar repositório","Criar board"];
+  const cur = S.created ? 4 : S.step;
+  document.getElementById("steps").innerHTML = `
+    <p class="mobile">Passo ${Math.min(cur,3)} de 3</p>
+    <ol>${labels.map((l,i)=>{const n=i+1, done=n<cur, act=n===cur;
+      return `<li class="${act?"active":""} ${done?"done":""}"><span class="dot">${done?"✓":n}</span>${l}</li>`}).join("")}</ol>
+    <p class="hint">${S.step===1
+      ? "Qualquer repositório em que você é admin ou maintain. Se o GitHub App ainda não estiver nele, o board pede a instalação."
+      : "Sem <code>.kanban/board.yml</code> e sem os comandos do pipeline, o board prepara o repositório por uma PR."}</p>`;
+}
+
+/* ---------- step 1 ---------- */
+function repoRow(name, ctx){
+  const r = REPOS[name]; const canOwn = ["admin","maintain"].includes(r.role);
+  let right, meta = [r.private?"Privado":"Público", r.role==="admin"?"você é admin":r.role==="maintain"?"você é maintain":"você tem write"];
+  if (r.board) right = `<span class="badge">Já tem board</span><button class="btn sm">Abrir board</button>`;
+  else if (!canOwn) right = `<span class="badge err">Precisa ser admin ou maintain</span>`;
+  else if (!r.app) right = `<span class="badge warn">App não instalado</span><button class="btn sm signal" onclick="openInstall('${name}')">Instalar o App</button>`;
+  else right = `${setupBadge(r)}<button class="btn sm primary" onclick="choose('${name}')">Escolher</button>`;
+  return `<div class="item"><svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor" style="flex:none;opacity:.8"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.72 1.22 1.87.87 2.33.67.07-.52.28-.87.5-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8"/></svg>
+    <div style="flex:1;min-width:0"><div class="name">${name}</div><div class="meta">${meta.join(" · ")}</div></div>
+    <div class="row">${right}</div></div>`;
+}
+function setupBadge(r){
+  if (r.has.boardYml && r.has.boardMode) return `<span class="badge ok">Pronto para o board</span>`;
+  if (r.has.agents) return `<span class="badge info">Tem agents · falta o board.yml</span>`;
+  return `<span class="badge">Sem pipeline · o board prepara</span>`;
+}
+function viewStep1(){
+  const all = Object.keys(REPOS);
+  const withApp = all.filter(n=>REPOS[n].app);
+  const mine = all.filter(n=>!REPOS[n].app);
+  let body = "";
+  if (S.tab==="app") body = `<div class="card tight list">${withApp.map(n=>repoRow(n)).join("")}</div>
+     <p class="small muted">Lista atual do board: repositórios onde o GitHub App já está instalado e você pode ser dono.</p>`;
+  if (S.tab==="mine") body = `
+     <div class="notice info"><span>ⓘ</span><div>Lido com o seu acesso no GitHub (token do login, guardado cifrado na API). Mostra também os repositórios onde o App ainda não está.</div></div>
+     <input class="input" placeholder="Filtrar repositórios" oninput="S.filter=this.value;render();this.focus();this.setSelectionRange(99,99)" value="${esc(S.filter||"")}">
+     <div class="card tight list">${all.filter(n=>!S.filter||n.includes(S.filter)).map(n=>repoRow(n)).join("")}</div>`;
+  if (S.tab==="url") {
+    let res = "";
+    const u = S.urlResult;
+    if (u==="invalid") res = `<div class="notice err">✕ <div>Não reconheci o repositório. Use <code>owner/nome</code> ou o link <code>https://github.com/owner/nome</code>.</div></div>`;
+    else if (u==="notfound") res = `<div class="notice err">✕ <div>Repositório não encontrado, ou você não tem acesso a ele no GitHub.</div></div>`;
+    else if (u) res = `<div class="card tight list fade">${repoRow(u)}</div>`;
+    body = `<div class="card"><div class="row" style="align-items:flex-end">
+        <label class="f" style="flex:1">Link ou nome do repositório
+          <input class="input mono" id="url" placeholder="https://github.com/owner/repositorio" value="${esc(S.url)}" onkeydown="if(event.key==='Enter')checkUrl()"></label>
+        <button class="btn primary" onclick="checkUrl()">Verificar</button></div>
+        <p class="small muted" style="margin:10px 0 0">Experimente: <a href="#" onclick="fillUrl('github.com/guilhermebittelbrunn/meu-saas')">meu-saas</a>,
+        <a href="#" onclick="fillUrl('guilhermebittelbrunn/comanda10')">comanda10</a>,
+        <a href="#" onclick="fillUrl('https://github.com/guilhermebittelbrunn/next-boilerplate')">next-boilerplate</a>,
+        <a href="#" onclick="fillUrl('dev10/site-institucional')">site-institucional</a>,
+        <a href="#" onclick="fillUrl('vercel/next.js')">vercel/next.js</a></p></div>${res}`;
+  }
+  return `<div><h1>Escolha o repositório</h1><p class="sub">O board vai apontar para ele. Você precisa ser admin ou maintain no GitHub.</p></div>
+    <div class="tabs" role="tablist">
+      ${[["app",`Com o App (${withApp.length})`],["mine","Seus repositórios"],["url","Colar link"]].map(([k,l])=>
+        `<button class="${S.tab===k?"on":""}" onclick="S.tab='${k}';render()">${l}</button>`).join("")}
+    </div>${body}
+    <footer class="bar"><button class="btn ghost">Cancelar</button></footer>`;
+}
+function fillUrl(v){S.url=v;checkUrl(true);return false}
+function checkUrl(fromLink){
+  const el=document.getElementById("url"); if(el && !fromLink) S.url=el.value.trim();
+  const m = S.url.replace(/\.git$/,"").match(/^(?:https?:\/\/)?(?:www\.)?(?:github\.com\/)?([\w.-]+)\/([\w.-]+)\/?$/i);
+  if(!m){S.urlResult="invalid";return render()}
+  const full=`${m[1]}/${m[2]}`; S.urlResult = REPOS[full] ? full : "notfound"; render();
+}
+function openInstall(name){S.installFor=name; render()}
+function finishInstall(){ REPOS[S.installFor].app=true; const n=S.installFor; S.installFor=null; S.justInstalled=n; choose(n); }
+function choose(name){ S.repo=name; S.step=2; S.cfg=defaultCfg(name); S.prState=null; S.conflicts={}; render(); window.scrollTo(0,0) }
+
+/* ---------- step 2 ---------- */
+function detection(r){
+  const h=r.has;
+  return [
+    [".kanban/board.yml", h.boardYml, "Contrato com o board: colunas, modelos, branch base."],
+    [".kanban/setup.sh", h.setup, "Preparo do ambiente de nuvem."],
+    [".claude/rules/board-mode.md", h.boardMode, "Como os comandos rodam sem ninguém no teclado."],
+    [".claude/commands (analyze, develop, review, test…)", h.commands, h.commands && !h.boardMode ? "Existem, mas sem a seção “Modo board”." : "Os comandos que cada coluna dispara."],
+    [".claude/agents", h.agents, "Subagents que os comandos acionam."],
+    [".claude/skills (pipeline, design e stack)", h.agents && !STACKS[S.repo]?.own ? true : h.agents ? "partial" : false, STACKS[S.repo]?.own ? `Tem ${STACKS[S.repo].own.length} skills próprias, nenhuma do pipeline.` : "As skills que os agents citam."],
+    ["docs/review-checklist.md e feature-analysis-guide.md", h.boardYml, "O que a revisão cobra e o roteiro do plano."],
+    ["specs/BACKLOG.md", h.backlog, "Opcional: fonte dos cards. Sem ele, o backlog é manual."],
+  ];
+}
+function presetFiles(){
+  const r=repo(), c=S.cfg, h=r.has, f=[];
+  const add=(path,state,note)=>f.push({path,state,note});
+  add(".kanban/board.yml", h.boardYml?"exists":"new","gerado do formulário");
+  add(".kanban/setup.sh", h.setup?"exists":"new", c.install?`instala com ${c.install.split(" ")[0]}`:"");
+  add(".claude/rules/board-mode.md", h.boardMode?"exists":"new");
+  add(".claude/rules/git-commits.md", h.rules?"exists":"new");
+  add(".claude/rules/code-comments.md", h.rules?"exists":"new");
+  STAGES.filter(s=>c.stages[s.key].on).forEach(s=>{
+    add(`.claude/agents/${s.agent}.md`, h.agents?"exists":"new");
+    add(`.claude/commands/${s.command.slice(1)}.md`, h.commands?"section":"new", h.commands?"ganha a seção “Modo board”":"");
+  });
+  if(c.stages.pr.on){ add(".claude/agents/mediador-pr.md", h.agents?"exists":"new"); add(".claude/commands/mediate.md", h.commands?"section":"new"); add(".claude/commands/resolve-conflicts.md","new"); }
+  if(c.backlog==="specs"){ if(c.specAuthoring){add(".claude/agents/estrategista-produto.md","new");add(".claude/commands/spec.md","new");} if(!h.backlog) add("specs/BACKLOG.md","new","índice vazio"); }
+  SKILL_GROUPS.forEach(g=>g.items.forEach(([n])=>add(`.claude/skills/${n}/`, g.key==="stack"&&c.adapt&&!STACKS[S.repo]?.same?"adapt":"new", g.key==="stack"&&c.adapt&&!STACKS[S.repo]?.same?"reescrita lendo o código":"")));
+  (STACKS[S.repo]?.own||[]).forEach(n=>add(`.claude/skills/${n}/`,"exists","skill sua, intocada"));
+  add(".claude/skills-lock.json","new","origem, versão e sha de cada skill");
+  add(".claude/rules/writing-skills.md","new");
+  add(".claude/hooks/block-protected-branch-write.sh","new");
+  add(".claude/settings.json", h.claudeMd?"section":"new","hooks + allow list do agent-browser");
+  add(".claude/cycle-policy.md","new");
+  add("docs/review-checklist.md","adapt","invariantes trocadas pelas da stack");
+  add("docs/feature-analysis-guide.md","adapt");
+  add("CLAUDE.md", h.claudeMd?"section":"new", h.claudeMd?"cita board-mode.md nas regras":"mínimo, para você completar");
+  return f;
+}
+function yaml(){
+  const c=S.cfg, on=STAGES.filter(s=>c.stages[s.key].on);
+  const L=[];
+  L.push(`# Gerado pelo agent-board · preset ${PRESET_VERSION} (ai-tooling)`);
+  L.push(`version: 1`,`name: ${c.name}`,``,`baseBranch: ${c.baseBranch}`,`protectedBranches: [${[...new Set([c.baseBranch,"main","master","production"])].join(", ")}]`,`branchPattern: ${c.branchPattern}`,``);
+  L.push(`backlog:`,`  source: ${c.backlog}`); if(c.backlog==="specs"){L.push(`  index: specs/BACKLOG.md`,`  readyStatus: approved`)}
+  L.push(``,`featuresDir: docs/features`,``,`stages:`);
+  on.forEach(s=>{
+    const st=c.stages[s.key];
+    L.push(`  - key: ${s.key}`,`    column: ${s.column}`,`    command: ${s.command}`,`    agent: ${s.agent}`,`    model: ${st.model}`,`    effort: ${st.effort}`);
+    if(s.key==="analyze") L.push(`    approval: ${c.approval}`);
+    if(s.onRework && c.stages[s.onRework]?.on) L.push(`    onRework: ${s.onRework}`);
+    if(s.pr) L.push(`    onPrComment: /mediate`,`    onConflict: /resolve-conflicts`,`    pullRequest:`,`      draft: true`,`      mergeMethod: merge`,`      autoResolveConflicts: true`);
+  });
+  if(c.backlog==="specs" && c.specAuthoring) L.push(``,`specAuthoring:`,`  command: /spec`,`  agent: estrategista-produto`);
+  L.push(``,`limits:`,`  maxReworkLoops: ${c.maxRework}`,`  maxStageRetries: 2`,`  maxTurnsPerStage: 200`);
+  L.push(``,`environment:`); if(c.install) L.push(`  install: ${c.install}`); L.push(`  setupScript: .kanban/setup.sh`);
+  return L.join("\n");
+}
+function hl(src){
+  return esc(src).split("\n").map(l=>{
+    if(/^\s*#/.test(l)) return `<span class="y-c">${l}</span>`;
+    return l.replace(/^(\s*-?\s*)([\w.]+)(:)/,'$1<span class="y-k">$2</span>$3').replace(/(: )(\/[\w-]+)/,'$1<span class="y-s">$2</span>');
+  }).join("\n");
+}
+function issues(){
+  const c=S.cfg, out=[];
+  if(!c.name.trim()) out.push(["name","Dê um nome ao board."]);
+  if(!c.branchPattern.includes("{slug}")) out.push(["branchPattern","Precisa conter {slug}."]);
+  if(["main","master","production",c.baseBranch].includes(c.branchPattern.replace("{slug}","x").split("/")[0]) && !c.branchPattern.includes("/")) out.push(["branchPattern","Gera uma branch protegida."]);
+  if(!STAGES.some(s=>c.stages[s.key].on && s.key!=="pr")) out.push(["stages","Ligue pelo menos uma etapa além da PR."]);
+  return out;
+}
+function columnsPreview(){
+  const c=S.cfg;
+  const cols=[{t:"Tarefas",d:c.backlog==="specs"?"specs approved de specs/BACKLOG.md":"cards criados no board"}];
+  STAGES.filter(s=>c.stages[s.key].on).forEach(s=>cols.push({t:s.column,d:`${s.command} · ${c.stages[s.key].model}`}));
+  cols.push({t:"Concluído",d:c.stages.pr.on?"quando a PR é mergeada":"quando a última etapa termina"});
+  return `<div class="cols">${cols.map(x=>`<div class="colcard"><b>${x.t}</b><span>${esc(x.d)}</span></div>`).join("")}</div>`;
+}
+function repoSummary(){
+  const r=repo();
+  return `<div class="card row"><div style="flex:1"><b>${S.repo}</b><div class="small muted">GitHub App instalado · você é ${r.role} · vira dono do board${S.justInstalled===S.repo?' · <span style="color:var(--success)">App instalado agora</span>':""}</div></div>
+    <button class="btn ghost" onclick="S.step=1;S.repo=null;render()">Trocar repositório</button></div>`;
+}
+function viewStep2(){
+  const r=repo(), ready=r.has.boardYml&&r.has.boardMode;
+  if(S.prState) return viewPr();
+  if(ready) return `<div><h1>Ler o board.yml</h1><p class="sub">O repositório já tem o pipeline. As colunas saem deste arquivo.</p></div>
+    ${repoSummary()}
+    <div class="card"><div class="row"><b class="mono">.kanban/board.yml</b><span class="small muted mono">em ${r.defaultBranch} · commit 3f2a9c1</span><span class="spacer"></span><span class="badge ok">Válido</span></div></div>
+    <h2>Colunas que o board vai montar</h2>${columnsPreview()}
+    <footer class="bar"><button class="btn ghost" onclick="S.step=1;render()">Voltar</button><span class="spacer"></span><button class="btn signal" onclick="S.step=3;render()">Continuar</button></footer>`;
+
+  if(S.prState) return viewPr();
+
+  const det=detection(r), iss=issues(), files=presetFiles();
+  const counts={new:files.filter(f=>f.state==="new").length, section:files.filter(f=>f.state==="section").length, exists:files.filter(f=>f.state==="exists").length};
+  const c=S.cfg;
+  return `<div><h1>Preparar o repositório</h1><p class="sub">Falta o que o board precisa para disparar as etapas. O board monta tudo a partir do preset e abre uma PR no repositório: nada vai direto para <code>${r.defaultBranch}</code>.</p></div>
+  ${repoSummary()}
+  <div class="card tight"><div class="panelhead"><b>O que o board encontrou</b><span class="spacer"></span><span class="small muted">lido de ${r.defaultBranch}</span></div>
+    ${det.map(([p,ok,d])=>{const part=ok==="partial"||(ok&&p.startsWith(".claude/commands")&&!r.has.boardMode);return `<div class="check"><span class="ic" style="color:${part?"var(--warning)":ok?"var(--success)":"var(--muted-foreground)"}">${part?"◐":ok?"✓":"○"}</span><span class="mono" style="flex:0 0 auto">${p}</span><span class="small muted" style="margin-left:auto;text-align:right">${d}</span></div>`}).join("")}
+  </div>
+
+  ${stackCard()}
+  <div class="card row" style="gap:14px">
+    <div style="width:36px;height:36px;border-radius:9px;background:color-mix(in oklch,var(--signal) 12%,transparent);color:var(--signal);display:grid;place-items:center;font-weight:700">⚙</div>
+    <div style="flex:1"><b>Preset agent-board</b> <span class="badge">${PRESET_VERSION}</span>
+      <div class="small muted">O pipeline do agent-board inteiro: 8 agents, 12 comandos, 4 regras, ${SKILL_GROUPS.reduce((n,g)=>n+g.items.length,0)} skills, hooks e os docs que eles citam. Fonte: <code>ai-tooling/generic</code>.</div></div>
+    <a class="btn sm" href="#" onclick="return false">Ver no GitHub ↗</a>
+  </div>
+
+  <div class="split">
+    <div class="col" style="gap:16px">
+      <div class="card col" style="gap:14px">
+        <h2 style="margin:0">Board</h2>
+        <label class="f">Nome<input class="input" value="${esc(c.name)}" oninput="S.cfg.name=this.value;softRender()"></label>
+        <div class="grid2">
+          <label class="f">Branch base<input class="input mono" value="${esc(c.baseBranch)}" oninput="S.cfg.baseBranch=this.value;softRender()"><span class="help">Padrão do repositório.</span></label>
+          <label class="f">Branch de cada card<input class="input mono" value="${esc(c.branchPattern)}" oninput="S.cfg.branchPattern=this.value;softRender()"><span class="help">Precisa conter <code>{slug}</code>.</span></label>
+        </div>
+        <label class="f">De onde vêm os cards
+          <select class="input" onchange="S.cfg.backlog=this.value;render()">
+            <option value="manual" ${c.backlog==="manual"?"selected":""}>Manual: você cria os cards no board</option>
+            <option value="specs" ${c.backlog==="specs"?"selected":""}>Specs: arquivos em specs/, com specs/BACKLOG.md</option>
+          </select></label>
+        ${c.backlog==="specs"?`<label class="row small"><button class="switch ${c.specAuthoring?"on":""}" onclick="S.cfg.specAuthoring=!S.cfg.specAuthoring;render()"></button> Escrever specs pelo board (coluna Rascunhos, comando <code>/spec</code>)</label>`:""}
+        <div class="row small" style="align-items:flex-start"><button class="switch ${c.adapt?"on":""}" style="flex:none;margin-top:2px" onclick="S.cfg.adapt=!S.cfg.adapt;render()"></button>
+          <div><b>Adaptar à stack lendo o código</b><div class="muted">Um runner roda <code>/adapt-pipeline</code> na branch da PR antes de você revisar. ${STACKS[S.repo]?.same?"Este repositório tem a mesma stack do agent-board: não precisa.":"Desligado, as skills de stack vão como estão no agent-board."}</div></div></div>
+        <label class="f">Comando de instalação<input class="input mono" value="${esc(c.install)}" placeholder="ex.: npm ci" oninput="S.cfg.install=this.value;softRender()"><span class="help">${r.pm?`Detectado pelo lockfile (${r.pm}).`:"Nenhum lockfile encontrado."}</span></label>
+      </div>
+
+      <div class="card">
+        <h2>Etapas</h2>
+        ${STAGES.map(s=>{const st=c.stages[s.key];return `<div class="stage">
+          <button class="switch ${st.on?"on":""}" onclick="S.cfg.stages.${s.key}.on=!S.cfg.stages.${s.key}.on;render()" aria-label="Ligar ${s.column}"></button>
+          <div><b style="font-size:13px">${s.column}</b> <span class="small muted mono">${s.command}</span></div>
+          <select class="input" ${st.on?"":"disabled"} onchange="S.cfg.stages.${s.key}.model=this.value;softRender()">${["opus","sonnet","haiku"].map(m=>`<option ${m===st.model?"selected":""}>${m}</option>`).join("")}</select>
+          <select class="input" ${st.on?"":"disabled"} onchange="S.cfg.stages.${s.key}.effort=this.value;softRender()">${["low","medium","high","xhigh","max"].map(m=>`<option ${m===st.effort?"selected":""}>${m}</option>`).join("")}</select>
+        </div>`}).join("")}
+        <div class="grid2" style="margin-top:12px">
+          <label class="f">Aprovação do plano<select class="input" onchange="S.cfg.approval=this.value;softRender()">${[["none","Nunca"],["optional","Opcional (você liga no board)"],["required","Sempre"]].map(([v,l])=>`<option value="${v}" ${v===c.approval?"selected":""}>${l}</option>`).join("")}</select></label>
+          <label class="f">Voltas de retrabalho<input class="input" type="number" min="0" max="5" value="${c.maxRework}" oninput="S.cfg.maxRework=+this.value;softRender()"></label>
+        </div>
+      </div>
+    </div>
+
+    <div class="card tight" style="position:sticky;top:16px">
+      <div class="panelhead">
+        <div class="tabs">${[["yaml","board.yml"],["skills","Skills"],["files",`Arquivos (${files.length})`],["cols","Colunas"]].map(([k,l])=>`<button class="${S.previewTab===k?"on":""}" onclick="S.previewTab='${k}';render()">${l}</button>`).join("")}</div>
+        <span class="spacer"></span><span id="validity">${iss.length?`<span class="badge err">${iss.length} erro${iss.length>1?"s":""}</span>`:`<span class="badge ok">Válido</span>`}</span>
+      </div>
+      <div id="preview">${previewBody(files)}</div>
+    </div>
+  </div>
+
+  <footer class="bar"><button class="btn ghost" onclick="S.step=1;render()">Voltar</button><span class="spacer"></span>
+    <span class="small muted" id="hint">${iss.length?"Corrija os erros para abrir a PR":`${counts.new} novos · ${counts.section} com seção adicionada · ${counts.exists} mantidos`}</span>
+    <button class="btn signal" id="openpr" ${iss.length?"disabled":""} onclick="openPr()">Abrir PR de preparo</button></footer>`;
+}
+function previewBody(files){
+  const iss=issues();
+  if(S.previewTab==="yaml") return `${iss.length?`<div class="notice err" style="margin:12px 14px 0">${iss.map(([k,m])=>`<div><code>${k}</code> · ${m}</div>`).join("")}</div>`:""}<pre class="yaml">${hl(yaml())}</pre>`;
+  if(S.previewTab==="skills") return skillsPanel();
+  if(S.previewTab==="cols") return `<div style="padding:14px">${columnsPreview()}</div>`;
+  const lbl={adapt:`<span class="badge warn">adaptado</span>`,new:`<span class="badge ok">novo</span>`,section:`<span class="badge info">+ seção</span>`,exists:`<span class="badge">existe</span>`};
+  return `<div class="list tree">${files.map(f=>{
+    const k=f.path; const choice=S.conflicts[k]||"keep";
+    const ctrl = f.state==="exists" ? `<select class="input" style="height:26px;width:auto;font-size:12px" onchange="S.conflicts['${k}']=this.value"><option value="keep" ${choice==="keep"?"selected":""}>manter o meu</option><option value="replace" ${choice==="replace"?"selected":""}>usar o do preset</option></select>` : "";
+    return `<div class="item"><span class="path" title="${k}">${k}</span>${f.note?`<span class="small muted">${esc(f.note)}</span>`:""}${lbl[f.state]}${ctrl}</div>`}).join("")}</div>
+    <p class="small muted" style="padding:0 14px 12px">Arquivo que já existe não é sobrescrito sem você escolher. Comando que já existe só ganha a seção “Modo board”, como o <code>kit/apply.mjs</code> faz hoje.</p>`;
+}
+function softRender(){
+  const files=presetFiles(), iss=issues();
+  document.getElementById("preview").innerHTML=previewBody(files);
+  document.getElementById("validity").innerHTML=iss.length?`<span class="badge err">${iss.length} erro${iss.length>1?"s":""}</span>`:`<span class="badge ok">Válido</span>`;
+  document.getElementById("openpr").disabled=!!iss.length;
+  const counts={new:files.filter(f=>f.state==="new").length, section:files.filter(f=>f.state==="section").length, exists:files.filter(f=>f.state==="exists").length};
+  document.getElementById("hint").textContent=iss.length?"Corrija os erros para abrir a PR":`${counts.new} novos · ${counts.section} com seção adicionada · ${counts.exists} mantidos`;
+}
+
+function stackCard(){
+  const st=STACKS[S.repo]||{chips:[]};
+  return `<div class="card"><div class="row" style="margin-bottom:8px"><b>Leitura do código</b><span class="spacer"></span><span class="small muted">package.json, lockfile, configs</span></div>
+    <div class="row" style="flex-wrap:wrap;gap:6px">${st.chips.map(c=>`<span class="badge">${esc(c)}</span>`).join("")}</div>
+    <p class="small muted" style="margin:10px 0 0">${st.same?"Mesma base do agent-board: o preset vai sem adaptação.":"O pipeline e as skills de base e design vão iguais ao agent-board. O que depende da stack é reescrito para este código, com o mesmo nome e o mesmo papel."}</p></div>`;
+}
+function skillsPanel(){
+  const st=STACKS[S.repo]||{}, c=S.cfg, all=new Set(SKILL_GROUPS.flatMap(g=>g.items.map(i=>i[0])).concat(["code-review"]));
+  const refs=Object.values(AGENT_SKILLS).flat(), missing=refs.filter(r=>!all.has(r));
+  const groups=SKILL_GROUPS.map(g=>`<div style="padding:12px 14px;border-top:1px solid var(--border)">
+    <div class="row"><b style="font-size:13px">${g.title}</b><span class="badge ${g.mode==="adapt"?"warn":"ok"}">${g.mode==="adapt"?(c.adapt&&!st.same?"adaptadas":"copiadas"):"copiadas"}</span><span class="spacer"></span><span class="small muted">${g.items.length}</span></div>
+    <p class="small muted" style="margin:4px 0 8px">${g.note}</p>
+    ${g.mode==="adapt"
+      ? g.items.map(([n])=>`<div class="row small" style="padding:3px 0"><code style="flex:0 0 190px">${n}</code><span class="muted">${c.adapt&&!st.same?esc(st.adapt?.[n]||"mesma stack"):"igual ao agent-board"}</span></div>`).join("")
+      : `<div class="row" style="flex-wrap:wrap;gap:5px">${g.items.map(([n,d])=>`<span class="badge" title="${esc(d)}"><code>${n}</code></span>`).join("")}</div>`}
+  </div>`).join("");
+  const own=st.own?`<div style="padding:12px 14px;border-top:1px solid var(--border)"><div class="row"><b style="font-size:13px">Já no repositório</b><span class="badge">mantidas</span></div>
+    <div class="row" style="flex-wrap:wrap;gap:5px;margin-top:8px">${st.own.map(n=>`<span class="badge"><code>${n}</code></span>`).join("")}</div>
+    <p class="small muted" style="margin:8px 0 0">A adaptação lê essas skills e cita as que servem nos agents (ex.: <code>api-add-entity</code> no <code>desenvolvedor</code>), sem trocar nenhuma do pipeline.</p></div>`:"";
+  const matrix=`<div style="padding:12px 14px;border-top:1px solid var(--border)"><b style="font-size:13px">Quem usa o quê</b>
+    ${Object.entries(AGENT_SKILLS).map(([a,sk])=>`<div style="padding:6px 0;border-top:1px dashed var(--border)"><div class="small mono" style="margin-bottom:4px">${a}</div><div class="row" style="flex-wrap:wrap;gap:4px">${sk.map(x=>`<span class="badge ${x==="code-review"?"":"info"}" style="font-size:10px">${x}</span>`).join("")}</div></div>`).join("")}
+    <p class="small muted" style="margin:8px 0 0"><code>code-review</code> é nativa do Claude Code: não é copiada.</p></div>`;
+  return `<div class="notice ${missing.length?"err":"ok"}" style="margin:12px 14px">${missing.length?"✕":"✓"}<div><b>${refs.length} referências a skills nos agents, ${missing.length?missing.length+" sem skill":"todas presentes no preset"}.</b> O setup recusa abrir a PR se um agent citar uma skill que não vai junto.</div></div>${groups}${own}${matrix}`;
+}
+
+/* ---------- PR flow ---------- */
+function openPr(){
+  S.prState={phase:"opening", log:[]}; render();
+  const steps=[
+    ["Branch chore/agent-board-setup criada a partir de "+repo().defaultBranch,500],
+    [`${presetFiles().length} itens (arquivos e pastas de skill) gravados em 1 commit (preset ${PRESET_VERSION})`,900],
+    ["PR #14 aberta como rascunho: “chore: set up agent-board pipeline”",700],
+  ];
+  if(S.cfg.adapt && !STACKS[S.repo]?.same) steps.push(
+    ["Runner local pegou a adaptação (/adapt-pipeline na branch da PR)",900],
+    ["Código lido: "+(STACKS[S.repo]?.chips||[]).join(", "),900],
+    ["Commit: skills de stack e docs/review-checklist.md reescritos; base e design intocados",1000],
+    ["Checagem: todas as skills citadas pelos agents existem · PR pronta para review",700]);
+  let t=0; steps.forEach(([m,d],i)=>{t+=d; setTimeout(()=>{S.prState.log.push(m); if(i===steps.length-1) S.prState.phase="open"; render()},t)});
+}
+function viewPr(){
+  const p=S.prState, r=repo();
+  const merged=p.phase==="merged"||p.phase==="read";
+  return `<div><h1>Preparar o repositório</h1><p class="sub">A PR leva o pipeline para o repositório. O board lê o <code>board.yml</code> de <code>${r.defaultBranch}</code> depois do merge.</p></div>
+  ${repoSummary()}
+  <div class="card">
+    <div class="row" style="margin-bottom:8px"><b>PR #14</b><span class="muted">chore: set up agent-board pipeline</span><span class="spacer"></span>
+      ${p.phase==="opening"?`<span class="badge"><span class="spinner"></span> ${p.log.length>=3?"adaptando":"abrindo"}</span>`:merged?`<span class="badge info">Mergeada</span>`:`<span class="badge ok">Aberta</span>`}</div>
+    <div class="timeline">
+      ${p.log.map(m=>`<div class="tl fade"><span class="ic" style="color:var(--success)">✓</span>${esc(m)}</div>`).join("")}
+      ${p.phase==="merging"?`<div class="tl"><span class="ic"><span class="spinner"></span></span>Fazendo merge…</div>`:""}
+      ${merged?`<div class="tl fade"><span class="ic" style="color:var(--success)">✓</span>Merge em ${r.defaultBranch} · commit 8c41e2d</div>`:""}
+      ${p.phase==="read"?`<div class="tl fade"><span class="ic" style="color:var(--success)">✓</span><span><code>.kanban/board.yml</code> lido de ${r.defaultBranch} · válido · ${STAGES.filter(s=>S.cfg.stages[s.key].on).length+2} colunas</span></div>`:""}
+    </div>
+    ${p.phase==="open"?`
+      <div class="notice" style="margin-top:12px"><span>ⓘ</span><div>Revise o diff no GitHub, ajuste o que quiser na própria branch e faça o merge lá ou por aqui. A tela atualiza sozinha quando o GitHub avisa do merge.</div></div>
+      <div class="row" style="margin-top:12px;flex-wrap:wrap"><a class="btn" href="#" onclick="return false">Ver a PR no GitHub ↗</a><button class="btn primary" onclick="mergePr()">Fazer merge</button><span class="spacer"></span><span class="small muted row"><span class="spinner"></span> aguardando merge</span></div>`:""}
+  </div>
+  ${p.phase==="read"?`<h2>Colunas que o board vai montar</h2>${columnsPreview()}`:""}
+  <footer class="bar"><button class="btn ghost" onclick="S.prState=null;render()" ${p.phase==="read"?"disabled":""}>Voltar ao preparo</button><span class="spacer"></span>
+    ${p.phase!=="read"?`<span class="small muted">Disponível depois do merge</span>`:""}
+    <button class="btn signal" ${p.phase==="read"?"":"disabled"} onclick="S.step=3;render()">Continuar</button></footer>`;
+}
+function mergePr(){
+  S.prState.phase="merging"; render();
+  setTimeout(()=>{S.prState.phase="merged";render()},900);
+  setTimeout(()=>{S.prState.phase="read";Object.assign(repo().has,{boardYml:true,boardMode:true,setup:true,commands:true,agents:true,rules:true});render()},1700);
+}
+
+/* ---------- step 3 ---------- */
+function viewStep3(){
+  const r=repo(), c=S.cfg;
+  if(S.created) return `<div class="card fade" style="text-align:center;padding:40px">
+    <div style="font-size:28px;color:var(--success)">✓</div><h1>${esc(c.name)} criado</h1>
+    <p class="sub">Próximo passo: registrar um runner local ou configurar a execução na nuvem.</p>
+    <div class="row" style="justify-content:center"><button class="btn">Configurar executores</button><button class="btn primary">Abrir o board</button></div></div>`;
+  return `<div><h1>Criar o board</h1><p class="sub">Confira antes de criar. Colunas e regras mudam depois editando o <code>board.yml</code> e relendo na Configuração.</p></div>
+  ${repoSummary()}
+  <h2>Colunas</h2>${columnsPreview()}
+  <div class="card tight"><div class="grid3" style="gap:0">
+    ${[["Branch base",c.baseBranch],["Branch de cada card",c.branchPattern],["Backlog",c.backlog==="specs"?"specs/BACKLOG.md":"manual"],["Aprovação do plano",{none:"nunca",optional:"opcional",required:"sempre"}[c.approval]],["Voltas de retrabalho",`até ${c.maxRework}`],["Instalação",c.install||"—"]]
+      .map(([k,v])=>`<div style="padding:12px 16px;border-top:1px solid var(--border)"><div class="small muted">${k}</div><div class="mono">${esc(v)}</div></div>`).join("")}
+  </div></div>
+  <footer class="bar"><button class="btn ghost" onclick="S.step=2;render()">Voltar</button><span class="spacer"></span><button class="btn signal" onclick="S.created=true;render()">Criar board</button></footer>`;
+}
+
+/* ---------- overlays ---------- */
+function overlay(){
+  let html="";
+  if(S.installFor){
+    const [owner,name]=S.installFor.split("/");
+    html+=`<div class="modal-bg" onclick="if(event.target===this){S.installFor=null;render()}"><div class="modal fade">
+      <div class="gh-head">github.com/apps/agent-board/installations/new · <b>simulação do GitHub</b></div>
+      <div class="body">
+        <h3 style="margin:0 0 4px">Instalar o agent-board em <b>${owner}</b></h3>
+        <p style="color:#59636e;font-size:13px;margin:0 0 14px">O board abre esta página já com o repositório marcado. Depois da instalação, o GitHub volta para o wizard (Setup URL) com o repositório escolhido.</p>
+        <label><input type="radio" name="sc"> All repositories</label>
+        <label><input type="radio" name="sc" checked> Only select repositories: <b>${name}</b></label>
+        <p style="font-size:12px;color:#59636e;margin:14px 0">Permissões: Contents (read & write), Pull requests (read & write), Metadata (read)</p>
+        <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" style="background:#fff;color:#1f2328" onclick="S.installFor=null;render()">Cancelar</button><button class="gh-btn" onclick="finishInstall()">Install</button></div>
+      </div></div></div>`;
+  }
+  if(S.notes){
+    html+=`<div class="notes-panel fade">
+      <h3>1. Repositório: por que hoje só aparecem alguns</h3>
+      <ul><li>A lista vem de <code>listInstallationRepositories()</code>: só repositórios com o GitHub App instalado, filtrados por papel admin/maintain.</li>
+      <li><b>Colar link</b>: <code>GET /repos/{owner}/{repo}/installation</code> com o JWT do App diz se está instalado. Não precisa de token do usuário.</li>
+      <li><b>Instalar o App</b>: link para <code>github.com/apps/&lt;slug&gt;/installations/new/permissions?target_id=…&amp;repository_ids[]=…</code>; a <i>Setup URL</i> do App devolve para <code>/boards/new?repository=…</code>. O webhook <code>installation_repositories</code> já chega.</li>
+      <li><b>Seus repositórios</b>: precisa do token GitHub do usuário. Hoje o login (Firebase) não guarda esse token. Duas saídas: guardar o OAuth token do <code>GithubAuthProvider</code> cifrado na API, ou usar o fluxo user-to-server do próprio GitHub App. Fica para uma segunda fase.</li></ul>
+      <h3>2. Preparar: como o board grava no repositório</h3>
+      <ul><li>O App já tem <code>Contents: write</code> e <code>Pull requests: write</code>: cria a branch, grava blobs/tree/commit pela Git Data API e abre a PR com o <code>createPullRequest</code> que já existe. Não mexe em <code>.github/workflows</code>, então não pede permissão nova.</li>
+      <li>Fonte dos arquivos: <code>ai-tooling/generic/</code>, tag <code>generic/v1.0.0</code>, com um <code>manifest.yml</code> (arquivo → destino → modo: <code>create</code>, <code>section</code>, <code>adapt</code>, <code>lock</code>; <code>when</code> liga o arquivo às opções do formulário). O board lê pelo endereço público, sem instalar o App no ai-tooling.</li>
+      <li>O <code>board.yml</code> é gerado no cliente e validado com <code>parseBoardConfig</code> de <code>@repo/kanban-contract</code>, o mesmo schema da API.</li>
+      <li>Merge pelo board reaproveita <code>mergePullRequest</code>; o webhook <code>pull_request</code> (closed + merged) avança o wizard.</li></ul>
+      <h3>3. Skills</h3>
+      <ul><li>O preset leva as ${SKILL_GROUPS.reduce((n,g)=>n+g.items.length,0)} skills do agent-board. As próprias vêm de <code>generic/skills/</code>; as de terceiros são baixadas da origem no commit fixado em <code>generic/skills-lock.json</code>, com a licença de cada uma, e o lock vai junto para o repositório.</li>
+      <li><code>humanizer</code> hoje está em <code>~/.claude/skills</code>, fora do repo: na nuvem ela não existe. Passa a ir no preset.</li>
+      <li>As de stack (<code>write-tests</code>, <code>new-crud</code>, <code>new-api-route</code>, <code>i18n-sync</code>) mantêm nome e papel; o <code>/adapt-pipeline</code> reescreve o conteúdo lendo o código. Os agents não mudam de skill, só o que ela ensina.</li>
+      <li>Gate do setup: toda skill citada num agent ou comando precisa estar no repo depois da PR.</li>
+      <li>Tamanho: hallmark, design-taste-frontend, impeccable e ui-ux-pro-max somam ~14 MB.</li></ul>
+      <h3>Riscos</h3>
+      <ul><li>Os agents citam regras de ouro do agent-board (SDK, Firestore, i18n). O <code>/adapt-pipeline</code> troca só esses trechos, marcados no preset; o resto do agent fica igual.</li>
+      <li><code>kit/</code> e o preset não podem divergir: o preset vira a fonte e o <code>kit/apply.mjs</code> passa a baixá-lo.</li>
+      <li><code>backlog.source: manual</code> precisa estar 100% suportado para quem não usa specs.</li></ul>
+    </div>`;
+  }
+  document.getElementById("overlay").innerHTML=html;
+}
+
+function render(){
+  renderSteps();
+  const v=document.getElementById("view");
+  v.innerHTML = S.step===1?viewStep1():S.step===2?viewStep2():viewStep3();
+  v.classList.remove("fade"); void v.offsetWidth; v.classList.add("fade");
+  overlay();
+}
+reset();
+</script>
+</body>
+</html>

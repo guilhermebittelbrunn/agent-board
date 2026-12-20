@@ -109,12 +109,12 @@ describe("createRunnerApi", () => {
         expect(bodies).toEqual([
             {
                 version: "abc1234",
-                kinds: ["card", "discovery", "audit"],
+                kinds: ["card", "discovery", "audit", "setup"],
                 slots: 1,
             },
             {
                 version: "abc1234",
-                kinds: ["card", "discovery", "audit"],
+                kinds: ["card", "discovery", "audit", "setup"],
                 slots: 1,
             },
         ]);

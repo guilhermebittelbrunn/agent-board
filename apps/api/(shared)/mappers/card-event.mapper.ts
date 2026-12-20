@@ -14,6 +14,7 @@ import {
     isArtifactImageType,
     MAX_INFRA_PENDING,
     MAX_STAGE_DECISIONS,
+    MAX_STAGE_SUGGESTIONS,
     type Question,
     type ResolvedAnswer,
     type RunModelChoice,
@@ -21,7 +22,11 @@ import {
     STAGE_OUTCOMES,
     type StageDecision,
     type StageOutcome,
+    type StageSuggestion,
+    SUGGESTION_STATUSES,
+    type SuggestionStatus,
     stageDecisionSchema,
+    stageSuggestionSchema,
 } from "@repo/kanban-contract";
 import type {
     CardArtifactDTO,
@@ -29,6 +34,7 @@ import type {
     CardEventViewDTO,
     CycleDecisionReviewDTO,
     InfraPendingDoneDTO,
+    SuggestionStateDTO,
 } from "@repo/sdk/src/types";
 import type { AllOptional } from "@repo/shared/utils";
 import { normalizeFirestoreInstant } from "@repo/shared/utils";
@@ -57,6 +63,14 @@ export type DecisionReviewDocument = {
 /** Who marked one infrastructure item of a report as done, kept on the report itself. */
 export type InfraPendingDoneDocument = { by: RunPerson; at: Date };
 
+/** What a person chose for one suggestion of a report, kept on the report itself. */
+export type SuggestionStateDocument = {
+    status: SuggestionStatus;
+    by: RunPerson;
+    at: Date;
+    draftSlug: string | null;
+};
+
 /**
  * What a card event stores. Every field exists on every document, `null` where the type
  * does not use it, so a query never has to tell a missing field from an empty one.
@@ -79,6 +93,10 @@ export type CardEventDocument = {
     infraPending: string[] | null;
     infraPendingDone: Record<string, InfraPendingDoneDocument> | null;
     decisionReviews: Record<string, DecisionReviewDocument> | null;
+    suggestions: StageSuggestion[] | null;
+    suggestionStates: Record<string, SuggestionStateDocument> | null;
+    /** On a suggestion action: which suggestion it was and the draft it became. */
+    suggestion: { title: string; draftSlug: string | null } | null;
     runId: string | null;
     /** Copied from the run, so a cycle reads its activity in one query. */
     cycleId: string | null;
@@ -114,6 +132,8 @@ export type CardEventWrite = Pick<
             | "outcome"
             | "decisions"
             | "infraPending"
+            | "suggestions"
+            | "suggestion"
             | "runId"
             | "cycleId"
             | "action"
@@ -132,6 +152,14 @@ const discardFieldsOf = (
     reason: write.reason ?? null,
     via: write.via ?? null,
     target: write.target ?? null,
+});
+
+const suggestionFieldsOf = (
+    write: Pick<CardEventWrite, "suggestions" | "suggestion">
+) => ({
+    suggestions: write.suggestions ?? null,
+    suggestionStates: null,
+    suggestion: write.suggestion ?? null,
 });
 
 export function cardEventDocument(write: CardEventWrite): CardEventDocument {
@@ -153,6 +181,7 @@ export function cardEventDocument(write: CardEventWrite): CardEventDocument {
         infraPending: write.infraPending ?? null,
         infraPendingDone: null,
         decisionReviews: null,
+        ...suggestionFieldsOf(write),
         runId: write.runId ?? null,
         cycleId: write.cycleId ?? null,
         editedAt: null,
@@ -210,6 +239,25 @@ const asInfraPending = (value: unknown): string[] =>
             (item): item is string => typeof item === "string" && item !== ""
         )
         .slice(0, MAX_INFRA_PENDING);
+
+/** Stored suggestions are read back through the contract schema, so a bad one is dropped. */
+const asSuggestions = (value: unknown): StageSuggestion[] =>
+    asList<unknown>(value)
+        .flatMap((item) => {
+            const parsed = stageSuggestionSchema.safeParse(item);
+            return parsed.success ? [parsed.data] : [];
+        })
+        .slice(0, MAX_STAGE_SUGGESTIONS);
+
+function asActionSuggestion(
+    value: unknown
+): { title: string; draftSlug: string | null } | null {
+    const suggestion = asRecord(value);
+    const title = textOrNull(suggestion.title);
+    return title === null
+        ? null
+        : { title, draftSlug: textOrNull(suggestion.draftSlug) };
+}
 
 const instantOrNull = (value: unknown): string | null =>
     value == null ? null : normalizeFirestoreInstant(value);
@@ -272,6 +320,34 @@ function asInfraPendingDone(
         }
     }
     return marks;
+}
+
+/** Choices are keyed by the suggestion's position; a key past the contract's limit, an unknown status or a missing person or time is dropped. */
+function asSuggestionStates(
+    value: unknown
+): Record<number, SuggestionStateDTO> {
+    const states: Record<number, SuggestionStateDTO> = {};
+    for (const [key, item] of Object.entries(asRecord(value))) {
+        const index = Number(key);
+        const state = asRecord(item);
+        const by = toRunPerson(state.by);
+        if (
+            by !== null &&
+            state.at != null &&
+            SUGGESTION_STATUSES.includes(state.status as SuggestionStatus) &&
+            Number.isInteger(index) &&
+            index >= 0 &&
+            index < MAX_STAGE_SUGGESTIONS
+        ) {
+            states[index] = {
+                status: state.status as SuggestionStatus,
+                byLogin: by.login,
+                at: normalizeFirestoreInstant(state.at),
+                draftSlug: textOrNull(state.draftSlug),
+            };
+        }
+    }
+    return states;
 }
 
 function toArtifact(value: unknown): CardArtifactDTO {
@@ -386,6 +462,8 @@ class CardEventMapper extends Mapper<CardEventFirestoreRow, CardEventDTO> {
                     infraPending: asInfraPending(row.infraPending),
                     infraPendingDone: asInfraPendingDone(row.infraPendingDone),
                     decisionReviews: asDecisionReviews(row.decisionReviews),
+                    suggestions: asSuggestions(row.suggestions),
+                    suggestionStates: asSuggestionStates(row.suggestionStates),
                 };
             case "comment":
                 return {
@@ -408,6 +486,7 @@ class CardEventMapper extends Mapper<CardEventFirestoreRow, CardEventDTO> {
                     modelOverride: modelChoiceOrNull(row.modelOverride),
                     infraPendingText:
                         asInfraPending(row.infraPending)[0] ?? null,
+                    suggestion: asActionSuggestion(row.suggestion),
                 };
             case "discarded":
             case "reopened":

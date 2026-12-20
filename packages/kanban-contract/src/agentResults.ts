@@ -38,6 +38,8 @@ export type AgentCardRequest = {
     requestedBy: { login: string };
     requestedAt: string;
     proposal: AgentCardProposal | null;
+    /** Set when the draft was born from a suggestion in another card's stage report. */
+    followup: { cardSlug: string; cardTitle: string } | null;
 };
 
 /** Set when the draft was born from an accepted discovery proposal. */

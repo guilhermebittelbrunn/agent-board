@@ -58,10 +58,30 @@ describe("runMapper", () => {
             sessionUrl: null,
             turns: null,
             lastHeartbeatAt: null,
+            lastAction: null,
             runnerId: null,
             claimedAt: null,
             runnerFinishedAt: null,
         });
+    });
+
+    it("reads the last action, or null when it is missing or incomplete", () => {
+        const base = { id: "r1", ...NEW_RUN, queuedAt: at(), createdAt: at() };
+        const action = { name: "Bash", detail: "", subagent: true };
+
+        expect(runMapper.toDTO({ ...base }).lastAction).toBeNull();
+        expect(
+            runMapper.toDTO({ ...base, lastAction: { name: "Bash" } })
+                .lastAction
+        ).toBeNull();
+        expect(
+            runMapper.toDTO({ ...base, lastAction: { ...action, at: at() } })
+                .lastAction
+        ).toEqual({ ...action, at: AT });
+        expect(
+            runMapper.toDTO({ ...base, lastAction: { ...action, at: AT } })
+                .lastAction?.at
+        ).toBe(AT);
     });
 
     it("reads a run stored before the runner name was kept as having no name", () => {
@@ -389,5 +409,22 @@ describe("toStageSettings", () => {
             analyze: { wipLimit: 2, approvalGate: true },
             develop: { wipLimit: null, approvalGate: false },
         });
+    });
+});
+
+describe("runMapper queueRank", () => {
+    const row = {
+        id: "r1",
+        queuedAt: "2026-12-18T10:00:00.000Z",
+        createdAt: "2026-12-18T10:00:00.000Z",
+        updatedAt: "2026-12-18T10:00:00.000Z",
+    };
+
+    it("reads a number and falls back to null", () => {
+        const rank = Date.parse(row.queuedAt);
+        expect(runMapper.toDTO({ ...row, queueRank: rank }).queueRank).toBe(
+            rank
+        );
+        expect(runMapper.toDTO(row).queueRank).toBeNull();
     });
 });

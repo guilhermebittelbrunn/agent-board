@@ -1,0 +1,133 @@
+# Contrato entre este repositório e o agent-board.
+# Schema: packages/kanban-contract/src/boardConfig.ts no agent-board. O board gera este arquivo na criação.
+version: 1
+name: CHANGE-ME
+
+# Branch de onde as features saem e para onde as PRs vão. Precisa estar em protectedBranches.
+baseBranch: main
+protectedBranches: [main, master, production, production-backup]
+# O board nomeia a branch de cada card a partir do slug.
+branchPattern: feat/{slug}
+
+backlog:
+  source: specs # specs | manual
+  index: specs/BACKLOG.md
+  readyStatus: approved
+  # approvableStatus: proposed # status que o painel aprova (a aprovação fica no card)
+  # doneStatus: done # status de spec entregue; dependência só conta como entregue com ele
+  # Spec com este status entra direto em Concluído na sincronização.
+  # deliveredStatus: done
+
+featuresDir: docs/features
+
+stages:
+  - key: analyze
+    column: Análise
+    command: /analyze
+    agent: planejador-tarefa
+    model: opus
+    effort: high
+    approval: optional # o dono do board liga ou desliga a aprovação do plano
+  - key: develop
+    column: Executando
+    command: /develop
+    agent: desenvolvedor
+    model: sonnet
+    effort: medium
+  - key: review
+    column: Revisando
+    command: /review
+    agent: revisor-codigo
+    model: opus
+    effort: high
+    onRework: develop
+  - key: test
+    column: Testando
+    command: /test
+    agent: analista-qa
+    model: sonnet
+    effort: medium
+    onRework: develop
+  - key: pr
+    column: Aguardando PR
+    command: /observe
+    agent: observador-tarefa
+    model: haiku
+    effort: low
+    onPrComment: /mediate
+    # Conflito com a base: o botão "Resolver conflitos" roda este comando na branch do card.
+    onConflict: /resolve-conflicts
+    # CI vermelho na PR: o board roda este comando sozinho quando todos os checks da cabeça terminam e algum
+    # falhou, uma vez por commit e até limits.maxCheckFixRunsPerPr vezes por PR (um push seu zera a conta).
+    # O comando vem em .claude/commands/fix-checks.md. Para desligar, apague ou comente esta linha.
+    onChecksFailed: /fix-checks
+    # Esta etapa abre a PR da branch do card (só uma etapa pode ter, e ela é a última).
+    # draft: true abre como rascunho; false abre pronta para review.
+    pullRequest:
+      draft: true
+      # Método do botão "Fazer merge": merge, squash ou rebase.
+      mergeMethod: merge
+      # true: quando a PR entra em conflito com a base, o board roda o onConflict sozinho, uma vez
+      # por commit da PR. Dá para mudar na tela de Configuração sem editar este arquivo.
+      autoResolveConflicts: true
+      # true: "Fazer merge" só libera com todos os checks da cabeça da PR passando.
+      # false: libera também uma PR sem nenhum check (repositório sem CI); check falhando
+      # ou ainda rodando continua bloqueando. Mantenha true se o repositório tem CI.
+      requireChecks: true
+
+# Escrita de specs no board (coluna Rascunhos). A chave de etapa "spec" é reservada para ela.
+specAuthoring:
+  command: /spec
+  agent: estrategista-produto
+  model: opus
+  effort: high
+  runners: [local, cloud]
+  path: specs/features/{slug}.md
+
+limits:
+  maxReworkLoops: 2
+  maxStageRetries: 2 # novas tentativas automáticas por etapa que falha, com espera de 30 s, 2 min e 5 min; 0 desliga
+  maxTurnsPerStage: 200
+  maxPrCommentRunsPerHour: 3 # /mediate por PR e por hora; 0 desliga o disparo por comentário
+  # maxCheckFixRunsPerPr: 2 # correções automáticas de CI por PR; 0 desliga
+
+environment:
+  install: CHANGE-ME # comando de instalação do repositório, ex.: npm ci
+  setupScript: .kanban/setup.sh
+
+# Sandbox do Claude Code nas sessões do runner local. Desligado por padrão: Chromium (agent-browser)
+# e docker costumam quebrar dentro dele. Ligado, os comandos do agente só escrevem no worktree e só
+# acessam GitHub, o registro do npm, o board e os domínios abaixo. No Linux a máquina precisa de
+# bubblewrap e socat. Desligado, só as ferramentas de leitura do agente ficam proibidas de abrir a
+# pasta de credenciais do runner e ~/.ssh; ligado, o sistema bloqueia qualquer leitura delas.
+# sandbox:
+#   enabled: false
+#   allowedDomains: [pypi.org]
+
+# Descarte de card. `byAgent: true` deixa o agente encerrar uma etapa com `outcome: discarded` (o motivo
+# vai na primeira linha do `summary`); desligado, o board recusa. `via` é a key de uma etapa que registra o
+# descarte antes de o card ir para Descartados (ex.: uma etapa com PR que anota a ideia reprovada); sem
+# ela, o card vai direto. A pessoa pode descartar pelo menu do card em qualquer um dos casos.
+# discard:
+#   byAgent: false
+#   via: graduate
+
+# Ordem das etapas. sequential (padrão): o card só entra na primeira etapa a partir de Tarefas e só segue
+# para a próxima quando a atual terminou com sucesso; voltar para uma etapa anterior é livre, e Concluído
+# só vem de Tarefas ou da última etapa. O descarte com discard.via não passa por essa regra.
+# free deixa arrastar o card para qualquer coluna.
+# flow:
+#   order: sequential
+
+# Varredura de segredo nas sessões do runner local. Ligada por padrão: antes de cada git commit e git push
+# do agente, o runner roda o Gitleaks e recusa quando acha senha, token ou chave, avisando o card com
+# arquivo e linha (nunca o valor). Falso positivo: comentário gitleaks:allow na linha ou a fingerprint num
+# .gitleaksignore na raiz. Sem o Gitleaks no PATH da máquina, a etapa segue e o card é avisado.
+# secretScan:
+#   enabled: true
+
+# Prazo dos prints das etapas. Um card concluído ou descartado há mais que imageDays dias perde os prints
+# que as etapas subiram para o board; o card e a linha do tempo ficam, com "Print expirado" no lugar da
+# imagem. Card ainda no fluxo não perde nada. 0 desliga.
+# retention:
+#   imageDays: 90

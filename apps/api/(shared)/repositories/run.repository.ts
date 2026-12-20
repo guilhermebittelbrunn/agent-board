@@ -8,6 +8,7 @@ import {
     type CycleItemResult,
     inheritedModelOverride,
     isBacklogAuditLive,
+    REPO_SETUP_ADAPT_STAGE,
     RUN_TRIGGERS,
     type RunPerson,
     type RunTrigger,
@@ -70,6 +71,10 @@ import {
     type NewDiscovery,
     newDiscoveryDocument,
 } from "../mappers/discovery.mapper";
+import {
+    REPO_SETUP_TABLE,
+    type RepoSetupRecord,
+} from "../mappers/repo-setup.mapper";
 import {
     type NewRun,
     newRunDocument,
@@ -139,6 +144,10 @@ export type BacklogAuditRunResult = {
 export type FinishBacklogAuditResult =
     | { ignored: true }
     | { ignored: false; auditId: string | null };
+
+export type FinishRepoSetupResult =
+    | { ignored: true }
+    | { ignored: false; setupId: string | null };
 
 export type SetTokenResult = { ok: true; expiresAt: string } | { ok: false };
 
@@ -792,6 +801,105 @@ class RunRepository extends BaseRepository<RunRecord> {
     }
 
     /**
+     * Queues the run that adapts a repository's pipeline to its stack and records it on the
+     * setup, in one transaction. It starts already running, for the owner's local runner to
+     * claim: with no board there is nothing to promote it. Answers `null` when the setup
+     * already has a run.
+     */
+    async enqueueRepoSetup(input: {
+        setup: Pick<RepoSetupRecord, "id" | "userId" | "branch">;
+        deadlineMs: number;
+        maxTurns: number;
+        now: Date;
+    }): Promise<string | null> {
+        const { setup, now } = input;
+        const runRef = this.db.collection(this.table).doc();
+        const setupRef = this.db.collection(REPO_SETUP_TABLE).doc(setup.id);
+        return await this.db.runTransaction(async (transaction) => {
+            if ((await transaction.get(setupRef)).data()?.runId) {
+                return null;
+            }
+            const stage = REPO_SETUP_ADAPT_STAGE;
+            transaction.set(runRef, {
+                ...newRunDocument(
+                    {
+                        kind: "setup",
+                        discoveryId: null,
+                        auditId: null,
+                        boardId: "",
+                        cardId: "",
+                        slug: "",
+                        stageKey: stage.key,
+                        command: stage.command,
+                        agent: null,
+                        model: stage.model,
+                        effort: stage.effort,
+                        maxTurns: input.maxTurns,
+                        branch: setup.branch,
+                        trigger: "repo_setup",
+                        triggeredBy: { userId: setup.userId, login: "" },
+                        cycleId: null,
+                        requestedExecutor: "local",
+                        modelOverride: null,
+                    },
+                    now
+                ),
+                setupId: setup.id,
+                executor: "local",
+                status: "running",
+                startedAt: now,
+                deadlineAt: new Date(now.getTime() + input.deadlineMs),
+            });
+            transaction.update(setupRef, {
+                runId: runRef.id,
+                status: "adapting",
+                updatedAt: now,
+            });
+            return runRef.id;
+        });
+    }
+
+    /**
+     * Closes a live setup run and moves its setup in the same transaction. A run that is no
+     * longer live is left alone, which is what makes a repeated result harmless.
+     */
+    async finishRepoSetup(input: {
+        runId: string;
+        close: RunClose;
+        setup: Record<string, unknown>;
+        now: Date;
+    }): Promise<FinishRepoSetupResult> {
+        if (!isUsableDocumentId(input.runId)) {
+            return { ignored: true };
+        }
+        const { now, close } = input;
+        const runRef = this.db.collection(this.table).doc(input.runId);
+        return await this.db.runTransaction(
+            async (transaction): Promise<FinishRepoSetupResult> => {
+                const runSnap = await transaction.get(runRef);
+                const runData = runSnap.data();
+                if (!(runSnap.exists && runData && runData.active === true)) {
+                    return { ignored: true };
+                }
+                const run = this.toDTO(runSnap.id, runData);
+                transaction.update(runRef, {
+                    ...close,
+                    active: false,
+                    finishedAt: now,
+                    updatedAt: now,
+                });
+                if (run.setupId !== null) {
+                    transaction.update(
+                        this.db.collection(REPO_SETUP_TABLE).doc(run.setupId),
+                        { ...input.setup, updatedAt: now }
+                    );
+                }
+                return { ignored: false, setupId: run.setupId };
+            }
+        );
+    }
+
+    /**
      * Closes a live run and moves its card as `plan` decides, creating the next run when the
      * card goes on to another stage. A run that is no longer live is left alone, which is
      * what makes a repeated result harmless.
@@ -835,6 +943,7 @@ class RunRepository extends BaseRepository<RunRecord> {
                     ...close,
                     active: false,
                     finishedAt: now,
+                    lastAction: null,
                     updatedAt: now,
                 });
                 if (card === null || card.activeRunId !== run.id) {
@@ -1014,6 +1123,7 @@ class RunRepository extends BaseRepository<RunRecord> {
                         ...close,
                         active: false,
                         finishedAt: now,
+                        lastAction: null,
                         updatedAt: now,
                     });
                 }

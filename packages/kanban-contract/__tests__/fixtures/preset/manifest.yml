@@ -1,0 +1,82 @@
+# Preset do pipeline de agentes, lido pelo agent-board ao preparar um repositório e pelo install.sh.
+#
+# Cada entrada diz de onde o arquivo sai (from, relativo a generic/), para onde vai no repositório alvo (to)
+# e como entra (mode):
+#   create   cria se não existir; se existir, a pessoa escolhe entre manter o dela e usar o do preset
+#   section  arquivo que costuma existir: insere o conteúdo de from no fim, uma vez (procura o title)
+#   adapt    cria como create; depois o /adapt-pipeline reescreve os blocos stack:begin/stack:end
+#   lock     skills de terceiros: baixadas da origem no commit fixado em skills-lock.json
+#
+# when limita a entrada a uma opção do formulário do board:
+#   backlog: specs    só quando a origem dos cards é specs
+#   specAuthoring     só com a escrita de specs pelo board ligada
+#   stage: <key>      só com a etapa ligada no board.yml
+version: 1
+name: agent-board
+pipeline: [spec, analyze, develop, review, test, pr]
+
+files:
+  # Contrato com o board (o board gera o board.yml a partir do formulário; este é o modelo do install.sh)
+  - { from: .kanban/board.yml, to: .kanban/board.yml, mode: create }
+  - { from: .kanban/setup.sh, to: .kanban/setup.sh, mode: create }
+
+  # Regras
+  - { from: .claude/rules/board-mode.md, to: .claude/rules/board-mode.md, mode: create }
+  - { from: .claude/rules/git-commits.md, to: .claude/rules/git-commits.md, mode: adapt }
+  - { from: .claude/rules/code-comments.md, to: .claude/rules/code-comments.md, mode: create }
+  - { from: .claude/rules/writing-skills.md, to: .claude/rules/writing-skills.md, mode: create }
+  - { from: .claude/cycle-policy.md, to: .claude/cycle-policy.md, mode: adapt }
+
+  # Agents
+  - { from: .claude/agents/planejador-tarefa.md, to: .claude/agents/planejador-tarefa.md, mode: adapt, when: { stage: analyze } }
+  - { from: .claude/agents/desenvolvedor.md, to: .claude/agents/desenvolvedor.md, mode: adapt, when: { stage: develop } }
+  - { from: .claude/agents/revisor-codigo.md, to: .claude/agents/revisor-codigo.md, mode: adapt, when: { stage: review } }
+  - { from: .claude/agents/code-reviewer.md, to: .claude/agents/code-reviewer.md, mode: adapt }
+  - { from: .claude/agents/analista-qa.md, to: .claude/agents/analista-qa.md, mode: adapt, when: { stage: test } }
+  - { from: .claude/agents/observador-tarefa.md, to: .claude/agents/observador-tarefa.md, mode: adapt, when: { stage: pr } }
+  - { from: .claude/agents/mediador-pr.md, to: .claude/agents/mediador-pr.md, mode: adapt, when: { stage: pr } }
+  - { from: .claude/agents/estrategista-produto.md, to: .claude/agents/estrategista-produto.md, mode: adapt, when: { backlog: specs } }
+
+  # Comandos (os que já existem no repositório ganham só a seção "Modo board"; ver kit/commands no agent-board)
+  - { from: .claude/commands/analyze.md, to: .claude/commands/analyze.md, mode: adapt, when: { stage: analyze } }
+  - { from: .claude/commands/develop.md, to: .claude/commands/develop.md, mode: adapt, when: { stage: develop } }
+  - { from: .claude/commands/review.md, to: .claude/commands/review.md, mode: adapt, when: { stage: review } }
+  - { from: .claude/commands/test.md, to: .claude/commands/test.md, mode: adapt, when: { stage: test } }
+  - { from: .claude/commands/observe.md, to: .claude/commands/observe.md, mode: adapt, when: { stage: pr } }
+  - { from: .claude/commands/mediate.md, to: .claude/commands/mediate.md, mode: adapt, when: { stage: pr } }
+  - { from: .claude/commands/resolve-conflicts.md, to: .claude/commands/resolve-conflicts.md, mode: adapt, when: { stage: pr } }
+  - { from: .claude/commands/fix-checks.md, to: .claude/commands/fix-checks.md, mode: adapt, when: { stage: pr } }
+  - { from: .claude/commands/spec.md, to: .claude/commands/spec.md, mode: adapt, when: { backlog: specs } }
+  - { from: .claude/commands/cycle.md, to: .claude/commands/cycle.md, mode: adapt, when: { backlog: specs } }
+  - { from: .claude/commands/commands.md, to: .claude/commands/commands.md, mode: adapt }
+  - { from: .claude/commands/adapt-pipeline.md, to: .claude/commands/adapt-pipeline.md, mode: create }
+
+  # Hooks, permissões e checagem
+  - { from: .claude/hooks/block-protected-branch-write.sh, to: .claude/hooks/block-protected-branch-write.sh, mode: create }
+  - { from: .claude/settings.json, to: .claude/settings.json, mode: section }
+  - { from: .claude/scripts/check-skill-refs.py, to: .claude/scripts/check-skill-refs.py, mode: create }
+
+  # Docs que os agents citam
+  - { from: docs/review-checklist.md, to: docs/review-checklist.md, mode: adapt }
+  - { from: docs/feature-analysis-guide.md, to: docs/feature-analysis-guide.md, mode: adapt }
+  - { from: docs/TASK-PIPELINE.md, to: docs/TASK-PIPELINE.md, mode: create }
+
+  # Backlog de specs
+  - { from: specs/README.md, to: specs/README.md, mode: create, when: { backlog: specs } }
+  - { from: specs/BACKLOG.md, to: specs/BACKLOG.md, mode: create, when: { backlog: specs } }
+  - { from: specs/reference/TEMPLATE.md, to: specs/reference/TEMPLATE.md, mode: create, when: { backlog: specs } }
+  - { from: specs/reference/AUDIT.md, to: specs/reference/AUDIT.md, mode: create, when: { backlog: specs } }
+
+  # Trecho do CLAUDE.md (title: cabeçalho que marca que a seção já foi inserida)
+  - { from: CLAUDE.pipeline.md, to: CLAUDE.md, mode: section, title: "## Pipeline de agentes" }
+
+skills:
+  # Próprias, versionadas em generic/skills/
+  own:
+    - { name: spec-audit, mode: create, when: { backlog: specs } }
+    - { name: write-tests, mode: adapt }
+    - { name: new-crud, mode: adapt }
+    - { name: new-api-route, mode: adapt }
+    - { name: i18n-sync, mode: adapt }
+  # De terceiros: todas as entradas de skills-lock.json, copiado para .claude/skills-lock.json
+  lock: skills-lock.json

@@ -28,6 +28,7 @@ import {
     discoveryJobFixture,
     jobFixture,
     SECRET,
+    setupJobFixture,
 } from "./fixtures.ts";
 
 const UPLOAD_GH_OR_WEB = /upload|gh |Web/;
@@ -740,6 +741,40 @@ describe("audit session", () => {
         expect(protectedBranchHookConfig(job, "http://x", null).kind).toBe(
             "audit"
         );
+    });
+});
+
+describe("setup session", () => {
+    const job = setupJobFixture();
+
+    it("prompts the adaptation command with the setup as the board target", () => {
+        expect(buildPrompt(job)).toBe(
+            "/adapt-pipeline --board agent-board-demo--sample-app"
+        );
+    });
+
+    it("lets it push only the setup branch and denies the web", () => {
+        const tools = boardModeTools(job);
+
+        expect(tools).toEqual(
+            expect.arrayContaining([
+                "mcp__kanban",
+                "Bash(git commit:*)",
+                "Bash(git push origin chore/agent-board-setup)",
+            ])
+        );
+        expect(tools).not.toContain("Bash(git push:*)");
+        expect(deniedTools(job, HOME)).toEqual([
+            ...READ_DENIALS,
+            "WebSearch",
+            "WebFetch",
+        ]);
+    });
+
+    it("accepts the empty board id of a setup, and only on a setup", () => {
+        expect(isSafeJob(job)).toBe(true);
+        expect(isSafeJob(setupJobFixture({ boardId: "b1" }))).toBe(false);
+        expect(isSafeJob(jobFixture({ boardId: "" }))).toBe(false);
     });
 });
 

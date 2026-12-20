@@ -25,6 +25,7 @@ import {
 const GITHUB_API_ORIGIN = "https://api.github.com";
 const GITHUB_API_VERSION = "2022-11-28";
 const REQUEST_TIMEOUT_MS = 10_000;
+const GIT_WRITE_TIMEOUT_MS = 30_000;
 const MS_PER_SECOND = 1000;
 // GitHub serves at most 100 items per page.
 const PAGE_SIZE = 100;
@@ -44,6 +45,36 @@ const installationRepositoriesSchema = z.object({
             private: z.boolean(),
         })
     ),
+});
+
+const installationSchema = z.object({ id: z.number().int() });
+
+const repositoryDetailsSchema = z.object({
+    id: z.number().int(),
+    owner: z.object({ id: z.number().int() }),
+    default_branch: z.string(),
+    private: z.boolean(),
+});
+
+const treeSchema = z.object({
+    tree: z.array(
+        z.object({
+            path: z.string(),
+            type: z.string(),
+            mode: z.string(),
+        })
+    ),
+    truncated: z.boolean(),
+});
+
+const shaSchema = z.object({ sha: z.string().min(1) });
+
+const branchHeadSchema = z.object({
+    object: z.object({ sha: z.string().min(1) }),
+});
+
+const commitTreeSchema = z.object({
+    tree: z.object({ sha: z.string().min(1) }),
 });
 
 const accessTokenSchema = z.object({
@@ -308,7 +339,8 @@ export function createGithubRestClient(
         auth: Auth,
         method: "GET" | "POST" | "PUT" = "GET",
         body?: unknown,
-        extraHeaders: Record<string, string> = {}
+        extraHeaders: Record<string, string> = {},
+        timeoutMs = REQUEST_TIMEOUT_MS
     ): Promise<Response> {
         let response: Response;
         try {
@@ -325,7 +357,7 @@ export function createGithubRestClient(
                     ...extraHeaders,
                 },
                 ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-                signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+                signal: AbortSignal.timeout(timeoutMs),
             });
         } catch {
             throw new GithubApiError("unavailable");
@@ -443,6 +475,176 @@ export function createGithubRestClient(
                 }
             }
             return repositories;
+        },
+
+        async getTree(repo, branch) {
+            const response = await send(
+                `${GITHUB_API_ORIGIN}${repositoryPath(repo)}/git/trees/${encodeURIComponent(branch)}?recursive=1`,
+                await installationAuth(repo.installationId)
+            );
+            if (
+                response.status === HTTP_STATUS.NOT_FOUND ||
+                response.status === HTTP_STATUS.CONFLICT
+            ) {
+                return null;
+            }
+            if (!response.ok) {
+                throw classify(response);
+            }
+            const body = await readJson(response, treeSchema);
+            return {
+                entries: body.tree.flatMap((entry) =>
+                    entry.type === "blob" || entry.type === "tree"
+                        ? [
+                              {
+                                  path: entry.path,
+                                  type: entry.type,
+                                  mode: entry.mode,
+                              },
+                          ]
+                        : []
+                ),
+                truncated: body.truncated,
+            };
+        },
+
+        async getBranchHead(repo, branch) {
+            const auth = await installationAuth(repo.installationId);
+            const refResponse = await send(
+                `${GITHUB_API_ORIGIN}${repositoryPath(repo)}/git/ref/heads/${encodeFilePath(branch)}`,
+                auth
+            );
+            if (!refResponse.ok) {
+                throw classify(refResponse);
+            }
+            const head = await readJson(refResponse, branchHeadSchema);
+            const commitResponse = await send(
+                `${GITHUB_API_ORIGIN}${repositoryPath(repo)}/git/commits/${head.object.sha}`,
+                auth
+            );
+            if (!commitResponse.ok) {
+                throw classify(commitResponse);
+            }
+            const commit = await readJson(commitResponse, commitTreeSchema);
+            return { sha: head.object.sha, treeSha: commit.tree.sha };
+        },
+
+        async createBlob(repo, base64) {
+            const response = await send(
+                `${GITHUB_API_ORIGIN}${repositoryPath(repo)}/git/blobs`,
+                await installationAuth(repo.installationId),
+                "POST",
+                { content: base64, encoding: "base64" },
+                {},
+                GIT_WRITE_TIMEOUT_MS
+            );
+            if (!response.ok) {
+                throw classifyWrite(response);
+            }
+            return (await readJson(response, shaSchema)).sha;
+        },
+
+        async createTree(repo, baseTree, entries) {
+            const response = await send(
+                `${GITHUB_API_ORIGIN}${repositoryPath(repo)}/git/trees`,
+                await installationAuth(repo.installationId),
+                "POST",
+                {
+                    base_tree: baseTree,
+                    tree: entries.map((entry) => ({
+                        path: entry.path,
+                        mode: entry.mode,
+                        type: "blob",
+                        ...(entry.sha === undefined
+                            ? { content: entry.content ?? "" }
+                            : { sha: entry.sha }),
+                    })),
+                },
+                {},
+                GIT_WRITE_TIMEOUT_MS
+            );
+            if (!response.ok) {
+                throw classifyWrite(response);
+            }
+            return (await readJson(response, shaSchema)).sha;
+        },
+
+        async createCommit(repo, input) {
+            const response = await send(
+                `${GITHUB_API_ORIGIN}${repositoryPath(repo)}/git/commits`,
+                await installationAuth(repo.installationId),
+                "POST",
+                input
+            );
+            if (!response.ok) {
+                throw classifyWrite(response);
+            }
+            return (await readJson(response, shaSchema)).sha;
+        },
+
+        async createBranchRef(repo, branch, sha) {
+            const response = await send(
+                `${GITHUB_API_ORIGIN}${repositoryPath(repo)}/git/refs`,
+                await installationAuth(repo.installationId),
+                "POST",
+                { ref: `refs/heads/${branch}`, sha }
+            );
+            if (response.status === HTTP_STATUS.UNPROCESSABLE_ENTITY) {
+                return "exists";
+            }
+            if (!response.ok) {
+                throw classifyWrite(response);
+            }
+            return "created";
+        },
+
+        async getRepositoryInstallation(owner, name) {
+            const response = await send(
+                `${GITHUB_API_ORIGIN}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}/installation`,
+                appAuth()
+            );
+            if (response.status === HTTP_STATUS.NOT_FOUND) {
+                return null;
+            }
+            if (!response.ok) {
+                throw classify(response);
+            }
+            const body = await readJson(response, installationSchema);
+            return { installationId: body.id };
+        },
+
+        async getRepository(repo) {
+            const response = await send(
+                `${GITHUB_API_ORIGIN}${repositoryPath(repo)}`,
+                await installationAuth(repo.installationId)
+            );
+            if (response.status === HTTP_STATUS.NOT_FOUND) {
+                return null;
+            }
+            if (!response.ok) {
+                throw classify(response);
+            }
+            const body = await readJson(response, repositoryDetailsSchema);
+            return {
+                id: body.id,
+                ownerId: body.owner.id,
+                defaultBranch: body.default_branch,
+                private: body.private,
+            };
+        },
+
+        async getPublicRepositoryIds(owner, name) {
+            const response = await send(
+                `${GITHUB_API_ORIGIN}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}`,
+                appAuth()
+            );
+            if (!response.ok) {
+                return null;
+            }
+            const body = await readJson(response, repositoryDetailsSchema);
+            return body.private
+                ? null
+                : { id: body.id, ownerId: body.owner.id };
         },
 
         async readFile(repo, path, ref): Promise<GithubFile | null> {

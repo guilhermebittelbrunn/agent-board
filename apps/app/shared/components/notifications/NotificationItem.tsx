@@ -9,32 +9,46 @@ import {
     ItemMedia,
     ItemTitle,
 } from "@repo/design-system/components/ui/item";
+import { useIsMobile } from "@repo/design-system/hooks/useMediaQuery";
 import { cn } from "@repo/design-system/lib/utils";
 import type { NotificationDTO } from "@repo/sdk/src/types";
 import {
+    BellIcon,
     CheckIcon,
-    CircleAlertIcon,
-    InfoIcon,
-    TriangleAlertIcon,
+    CpuIcon,
+    type LucideIcon,
+    RefreshCwIcon,
+    SquareKanbanIcon,
+    TelescopeIcon,
 } from "lucide-react";
 import Link from "next/link";
+import type { MouseEvent } from "react";
+import { useShallow } from "zustand/react/shallow";
+import { isModifiedClick } from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/useOpenDetail";
+import { useDetailOpenMode } from "@/shared/lib/detailOpenPreference";
 import { useFormatDisplayDateTime } from "@/shared/lib/formatDisplayDateTime";
 import {
     describeNotification,
     type NotificationLevel,
+    type NotificationOrigin,
     type NotificationsCopy,
+    notificationDetailTarget,
     notificationHref,
     notificationLevel,
+    notificationOrigin,
 } from "@/shared/lib/notifications";
+import { useDetailOverlayBridgeStore } from "@/shared/stores/detailOverlayBridgeStore";
 
-const LEVEL_ICONS: Record<NotificationLevel, typeof InfoIcon> = {
-    info: InfoIcon,
-    warning: TriangleAlertIcon,
-    error: CircleAlertIcon,
+const ORIGIN_ICONS: Record<NotificationOrigin, LucideIcon> = {
+    task: SquareKanbanIcon,
+    discovery: TelescopeIcon,
+    cycle: RefreshCwIcon,
+    runner: CpuIcon,
+    other: BellIcon,
 };
 
 const LEVEL_ICON_CLASSES: Record<NotificationLevel, string> = {
-    info: "text-muted-foreground",
+    info: "text-signal",
     warning: "text-warning",
     error: "text-destructive",
 };
@@ -59,13 +73,35 @@ export function NotificationItem({
     const formatDateTime = useFormatDisplayDateTime();
     const { title, body } = describeNotification(copy, notification);
     const level = notificationLevel(notification.type);
-    const LevelIcon = LEVEL_ICONS[level];
+    const origin = notificationOrigin(notification.type);
+    const OriginIcon = ORIGIN_ICONS[origin];
+    const iconLabel = copy.iconLabel
+        .replace("{origin}", copy.origin[origin])
+        .replace("{level}", copy.levelName[level]);
     const href = notificationHref(locale, notification);
     const unread = notification.readAt === null;
+    const bridge = useDetailOverlayBridgeStore(
+        useShallow((state) => ({ boardId: state.boardId, open: state.open }))
+    );
+    const mode = useDetailOpenMode();
+    const isMobile = useIsMobile();
+    const detail = notificationDetailTarget(notification);
 
-    const followLink = () => {
+    const followLink = (event: MouseEvent) => {
         if (unread) {
             onMarkRead(notification.id);
+        }
+        if (
+            detail &&
+            href &&
+            bridge.open &&
+            bridge.boardId === detail.boardId &&
+            mode !== "page" &&
+            !isMobile &&
+            !isModifiedClick(event)
+        ) {
+            event.preventDefault();
+            bridge.open(detail.target, href);
         }
         onNavigate();
     };
@@ -77,9 +113,10 @@ export function NotificationItem({
             size="sm"
         >
             <ItemMedia>
-                <LevelIcon
-                    aria-hidden="true"
+                <OriginIcon
+                    aria-label={iconLabel}
                     className={cn("size-4", LEVEL_ICON_CLASSES[level])}
+                    role="img"
                 />
             </ItemMedia>
             <ItemContent className="min-w-0">

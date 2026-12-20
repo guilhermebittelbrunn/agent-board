@@ -37,12 +37,18 @@ export function jobLabel(job: Labeled): string {
     if (job.kind === "audit") {
         return `${job.command} (auditoria)`;
     }
+    if (job.kind === "setup") {
+        return `${job.command} (preparo)`;
+    }
     return job.kind === "discovery"
         ? `${job.command} (descoberta)`
         : `${job.command} ${job.slug}`;
 }
 
 function pendency(job: Labeled): string {
+    if (job.kind === "setup") {
+        return '**Pendências:** usar "Seguir sem adaptar" no board ou abrir o preparo de novo depois de ver o log local do runner.';
+    }
     if (job.kind === "audit") {
         return "**Pendências:** disparar a auditoria de novo depois de ver o log local do runner.";
     }

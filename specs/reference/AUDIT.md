@@ -984,6 +984,68 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
 
 ## Entregues
 
+### `followup-suggestions` — 2026-12-19
+
+- **Como:** pipeline em modo board na branch `feat/followup-suggestions`; arquivada com `git mv` em
+  [`docs/features/followup-suggestions/spec.md`](../../docs/features/followup-suggestions/spec.md). PR ainda não aberta.
+- **Corte conferido no código e no `/test`:** `complete_stage` aceita até cinco `suggestions` com título e texto
+  (`packages/kanban-contract/src/agentContract.ts`); o relatório mostra "Tarefas sugeridas" com "Criar rascunho" e
+  "Dispensar", e a escolha entra na linha do tempo; as rotas `suggestions/draft` e `suggestions/dismiss` exigem
+  `trigger` (leitor recebe `403 BOARD_ROLE_INSUFFICIENT`) e reservam a sugestão antes de criar o rascunho; o rascunho mostra
+  o card de origem; `create_card` saiu do contrato; o kit passou para a versão 9.
+- **Placar do `/test` (terceira rodada):** app 2085, api 2738, kanban-contract 918, i18n 33, `test:emulator` 218 pela
+  `pnpm stack:run`; typecheck e `pnpm check` sem erro. A âncora do link de origem, que caía no fim da lista na rodada 2,
+  chega ao relatório em dev, em 1280 e 390 px, nos dois temas.
+- **🔒 sem medição:** âncora em build de produção, `get_card` e `complete_stage` com token de execução real, erro de
+  rede numa decisão, um `/review` real terminando com sugestão no card.
+- **Deriva:** nenhuma no corte. Abertas fora do corte: falha do `giveBack` dentro do `catch` de `draftFromSuggestion` e
+  `decidedKeyRef` preso quando a mutação falha.
+
+### `card-live-activity` — 2026-12-19
+
+- **Como:** pipeline em modo board na branch `feat/card-live-activity`; arquivada com `git mv` em
+  [`docs/features/card-live-activity/spec.md`](../../docs/features/card-live-activity/spec.md). PR ainda não aberta.
+- **Corte conferido no código e no `/test`:** o heartbeat grava `lastAction` mascarado na execução, sem leitura extra por
+  card (`run-session.repository.ts`, `card-live-activity.ts`); a lista de cards devolve `meta.liveActivity`; o Quadro e a
+  Lista mostram a linha truncada com o tempo (`CardLiveActivity.tsx`); ação de subagente aparece marcada; a linha some ao
+  fim ou ao parar a execução; nome acessível e layout íntegro a 390 px, em tema claro e escuro.
+- **Placar do `/test`:** 13 critérios aprovados, nenhum defeito alto; api 2727, app 2072, i18n 33, kanban-contract 911;
+  `test:emulator` 218.
+- **🔒 Não verificado:** latência real com runner de duas vagas e mascaramento pela UI (precisam de runner real).
+- **Deriva:** nenhuma.
+
+### `board-repo-setup` — 2026-12-18
+
+- **Como:** pipeline em modo board na branch `feat/board-repo-setup`, card único em quatro fatias; arquivada com `git mv`
+  em [`docs/features/board-repo-setup/spec.md`](../../docs/features/board-repo-setup/spec.md). PR ainda não aberta.
+- **Corte conferido no código e no `/test`:** o wizard aceita `owner/nome` ou link, consulta a instalação com o JWT do App
+  e mostra "Instalar o App"; o passo 2 detecta o que falta, gera o `board.yml` validado com o schema do contrato e abre a
+  PR de preparo em `chore/agent-board-setup` com o preset do ai-tooling e as skills; o andamento mostra a adaptação, a
+  checagem de referências, "Ver a PR" e "Fazer merge"; maintain prepara e admin cria o board.
+- **Placar do `/test` (terceira rodada):** app 2016 (2018 no turbo), api 2695, i18n 33; `test:emulator` 215 pela
+  `pnpm stack:run`; typecheck e `pnpm check` sem erro. O defeito do timer de "Seguir sem adaptar" saiu: o aviso apareceu
+  20 ms depois do prazo, sem recarregar.
+- **🔒 sem medição:** adaptação real contra o GitHub e o `/adapt-pipeline` num repositório real, `truncated`, cota com
+  polling de 3 s, árvores sem token, `get_card` no run de setup, criar o board depois do merge (o fake não aplica o
+  merge), aba em segundo plano.
+- **Deriva:** o indicador diz "Passo 2 de 3" para o admin que cria o board, e o título do andamento é igual em
+  `adapting` e `ready`. O corte previa "Criar board" como passo 3 rotulado. Achados médios, sem bloqueio.
+
+### `fila-de-runners-hoje-eu` — 2026-12-18
+
+- **Como:** pipeline em modo board na branch `feat/fila-de-runners-hoje-eu`; arquivada com `git mv` em
+  [`docs/features/fila-de-runners-hoje-eu/spec.md`](../../docs/features/fila-de-runners-hoje-eu/spec.md). PR ainda não aberta.
+- **Corte conferido no código e no `/test`:** fila em `/runners/queue` com `GET/PUT /runners/queue`, posição
+  gravada na execução e claim ordenado por ela; Runners e Tarefas agendadas na Configuração com redirect de
+  Minhas credenciais; engrenagem e item no menu do usuário só dentro do board; notificação no modo escolhido;
+  capa clicável; sem "Abrir em página inteira"; Mudanças acima de Atividade; troca de tema com View
+  Transition; ícone de notificação por origem e nível.
+- **`/test`:** 25 de 34 critérios ✅, 0 ❌, 9 🔒 (arraste com ponteiro real, leitor de tela, claim com runner
+  de verdade, capa com imagem, notificação de outro board, Ctrl+clique, item de menu dentro do board, estado
+  de erro da fila, navegador sem a API). Suítes: app 1999, api 2629, emulador 215.
+- **Deriva:** a linha da fila mostra o slug do card e a chave da etapa, não o título e o nome da coluna. A
+  implementação desviou da spec ("nome da tarefa"); fica como continuação, sem card ainda.
+
 ### `pr-preview-link` — 2026-12-14
 
 - **Como:** pipeline em modo board na branch `feat/pr-preview-link`; arquivada com `git mv` em

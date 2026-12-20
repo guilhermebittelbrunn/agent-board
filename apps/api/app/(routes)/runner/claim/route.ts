@@ -10,9 +10,13 @@ import {
     refuseToken,
     requireRunnerToken,
 } from "@/(shared)/lib/runner/runner-guard";
-import { toRunnerJob } from "@/(shared)/lib/runner/runner-job";
+import {
+    toRunnerJob,
+    toSetupRunnerJob,
+} from "@/(shared)/lib/runner/runner-job";
 import { boardRepository } from "@/(shared)/repositories/board.repository";
 import { discoveryRepository } from "@/(shared)/repositories/discovery.repository";
+import { repoSetupRepository } from "@/(shared)/repositories/repo-setup.repository";
 import { runnerRepository } from "@/(shared)/repositories/runner.repository";
 import { parseRunnerClaim } from "@/(shared)/validation/run.schema";
 
@@ -45,6 +49,22 @@ export const POST = requireRunnerToken(async (req, ctx) => {
     }
     if ("refused" in claimed) {
         return refuseToken(claimed.refused);
+    }
+    if (claimed.run.kind === "setup") {
+        const setup =
+            claimed.run.setupId === null
+                ? null
+                : await repoSetupRepository.findById(claimed.run.setupId);
+        if (setup === null) {
+            return Response.json(
+                { error: { code: "REPO_SETUP_NOT_FOUND" } },
+                { status: HTTP_STATUS.NOT_FOUND }
+            );
+        }
+        const data: RunnerClaimResult = {
+            job: toSetupRunnerJob(claimed.run, setup, claimed.token),
+        };
+        return Response.json({ data });
     }
     const board = await boardRepository.findById(claimed.run.boardId);
     if (board === null) {

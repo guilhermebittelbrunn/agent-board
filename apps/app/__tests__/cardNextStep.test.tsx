@@ -707,7 +707,7 @@ describe("CardNextStep", () => {
         expect(screen.getByText("agent-board-runner start")).toBeTruthy();
         expect(
             screen
-                .getByRole("link", { name: "Abrir Minhas credenciais" })
+                .getByRole("link", { name: "Runners deste board" })
                 .getAttribute("href")
         ).toBe("/pt-br/boards/b/credentials");
     });

@@ -13,6 +13,18 @@ export const SECRET_MASK = "***";
 
 const DAY_MS = 86_400_000;
 
+export type RunLastAction = {
+    name: string;
+    detail: string;
+    subagent: boolean;
+    at: string;
+};
+
+export type CardLiveActivity = RunLastAction & {
+    cardId: string;
+    runId: string;
+};
+
 const eventBase = { seq: z.number().int().min(1), at: z.iso.datetime() };
 
 export const runSessionEventSchema = z.discriminatedUnion("kind", [
@@ -30,6 +42,23 @@ export const runSessionEventSchema = z.discriminatedUnion("kind", [
     }),
 ]);
 export type RunSessionEvent = z.infer<typeof runSessionEventSchema>;
+
+export function lastToolAction(
+    events: RunSessionEvent[]
+): RunLastAction | null {
+    for (let index = events.length - 1; index >= 0; index--) {
+        const event = events[index];
+        if (event.kind === "tool") {
+            return {
+                name: event.name,
+                detail: event.detail,
+                subagent: event.subagent,
+                at: event.at,
+            };
+        }
+    }
+    return null;
+}
 
 export const runnerSessionBatchSchema = z
     .object({
