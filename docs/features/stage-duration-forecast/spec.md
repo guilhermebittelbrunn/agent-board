@@ -1,7 +1,7 @@
 ---
 id: stage-duration-forecast
 title: Previsão de duração da etapa e do ciclo
-status: in-progress
+status: done
 value: médio
 effort: M
 audience: time
@@ -18,8 +18,8 @@ updated: 2026-12-20
 > **Resumo**
 > - **O quê:** O diálogo de disparo e a tela do ciclo mostram quanto cada etapa costuma levar e um prazo estimado de término.
 > - **Por quê:** Quem dispara um ciclo de oito specs não sabe se volta em uma hora ou em um dia, e quem espera uma etapa não sabe se ela travou.
-> - **Status:** `in-progress` · valor médio · esforço M · time
-> - **Próximo passo:** `/develop`
+> - **Status:** `done` · valor médio · esforço M · time
+> - **Próximo passo:** entregue; aguarda o merge de `feat/stage-duration-forecast`
 
 ## Problema
 
@@ -39,7 +39,7 @@ parece travada para quem não sabe que o normal é 35, e o fim de um ciclo longo
 
 ## Referências
 
-- [`docs/board/ROADMAP.md`](../../docs/board/ROADMAP.md): as métricas servem de prova dos gates.
+- [`docs/board/ROADMAP.md`](../../board/ROADMAP.md): as métricas servem de prova dos gates.
 
 ## Proposta — corte de MVP
 
