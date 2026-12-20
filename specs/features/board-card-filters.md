@@ -1,7 +1,7 @@
 ---
 id: board-card-filters
 title: Filtros do quadro por estado, ciclo e PR
-status: proposed
+status: in-progress
 value: alto
 effort: M
 audience: time
@@ -9,7 +9,7 @@ phase: 3
 area: [apps/app, packages/kanban-contract]
 depends_on: []
 contends_on: []
-feature: null
+feature: board-card-filters
 updated: 2026-12-20
 ---
 
@@ -18,8 +18,8 @@ updated: 2026-12-20
 > **Resumo**
 > - **O quê:** O quadro e a lista aceitam filtrar cards por estado, de quem é a vez, ciclo e situação da PR, e guardam o filtro na URL.
 > - **Por quê:** Com dezenas de cards, achar "o que espera por mim" ou "o que falhou" exige olhar coluna por coluna; a busca só acha por texto.
-> - **Status:** `proposed` · valor alto · esforço M · time
-> - **Próximo passo:** aguardando triagem
+> - **Status:** `in-progress` · valor alto · esforço M · time
+> - **Próximo passo:** `/develop` (plano em `docs/features/board-card-filters/analyze/plan.md`)
 
 ## Problema
 
