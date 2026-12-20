@@ -74,6 +74,7 @@ export type RunnerHeartbeatCheck =
 
 export type RunnerHeartbeatWrite = {
     turns: number;
+    permissionDenials?: number;
     session?: RunnerSessionBatch;
 };
 
@@ -82,6 +83,7 @@ export type RunnerFinishWrite = {
     sandboxed: boolean | null;
     sessionId: string | null;
     worktreeKept: boolean;
+    permissionDenials?: number;
     session?: RunnerSessionBatch;
 };
 
@@ -742,7 +744,9 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
         write: RunnerHeartbeatWrite,
         now: Date
     ): Promise<RunnerHeartbeatCheck> {
-        const { turns, session } = write;
+        const { turns, session, permissionDenials } = write;
+        const denials =
+            permissionDenials === undefined ? {} : { permissionDenials };
         if (!isUsableDocumentId(runId)) {
             return { ok: false, code: "RUNNER_RUN_MISMATCH" };
         }
@@ -772,6 +776,7 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
                 if (run.active) {
                     transaction.update(ref, {
                         turns,
+                        ...denials,
                         lastHeartbeatAt: now,
                         updatedAt: now,
                         ...lastActionUpdate(written),
@@ -780,8 +785,13 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
                 return {
                     ok: true,
                     run: run.active
-                        ? { ...run, turns, lastHeartbeatAt: now.toISOString() }
-                        : { ...run, turns },
+                        ? {
+                              ...run,
+                              turns,
+                              ...denials,
+                              lastHeartbeatAt: now.toISOString(),
+                          }
+                        : { ...run, turns, ...denials },
                     sessionSeq: written?.lastSeq ?? null,
                 };
             }
@@ -819,8 +829,13 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
                     transaction,
                     { run, runnerName: runner.name, write, now }
                 );
+                const denials =
+                    write.permissionDenials === undefined
+                        ? {}
+                        : { permissionDenials: write.permissionDenials };
                 transaction.update(ref, {
                     turns: write.turns,
+                    ...denials,
                     sandboxed: write.sandboxed,
                     sessionId: write.sessionId,
                     worktreeId,
@@ -848,6 +863,7 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
                     run: {
                         ...run,
                         turns: write.turns,
+                        ...denials,
                         sandboxed: write.sandboxed,
                         sessionId: write.sessionId,
                         runnerFinishedAt: now.toISOString(),

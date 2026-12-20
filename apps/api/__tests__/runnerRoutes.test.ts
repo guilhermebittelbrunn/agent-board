@@ -1,3 +1,4 @@
+/** biome-ignore-all lint/style/noMagicNumbers: counts and sizes are the fixtures of these cases; naming each one would hide what the case proves. */
 import { parseBoardConfig } from "@repo/kanban-contract";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import type { NextRequest } from "next/server";
@@ -568,6 +569,28 @@ describe("POST /runner/runs/[runId]/heartbeat", () => {
         expect(recordTurnsMock.mock.calls[0][2].session).toBeUndefined();
     });
 
+    it("passes the denial count and ignores an invalid one", async () => {
+        recordTurnsMock.mockResolvedValue({
+            ok: true,
+            run: runFixture(),
+            sessionSeq: null,
+        });
+
+        await HEARTBEAT(
+            request({ turns: HEARTBEAT_TURNS, permissionDenials: 3 }),
+            runParams()
+        );
+        await HEARTBEAT(
+            request({ turns: HEARTBEAT_TURNS, permissionDenials: -2 }),
+            runParams()
+        );
+
+        expect(recordTurnsMock.mock.calls[0][2].permissionDenials).toBe(3);
+        expect(
+            recordTurnsMock.mock.calls[1][2].permissionDenials
+        ).toBeUndefined();
+    });
+
     it("refuses negative turns", async () => {
         const response = await HEARTBEAT(request({ turns: -1 }), runParams());
 
@@ -654,6 +677,35 @@ describe("POST /runner/runs/[runId]/finish", () => {
         expect(write.type).toBe("update");
         expect(write.runId).toBe("run1");
         expect(write.markdown).toContain("terminou em 12 min · 84 turnos");
+    });
+
+    it("passes the denial count and cites it on the timeline note only above zero", async () => {
+        finishRunMock.mockResolvedValue({
+            ok: true,
+            run: runFixture({ runnerId: "runnerA" }),
+            recorded: true,
+        });
+        const noteOf = (call: number) =>
+            (
+                appendAgentEventMock.mock.calls[call] as [
+                    unknown,
+                    { markdown: string },
+                ]
+            )[1].markdown;
+        const before = appendAgentEventMock.mock.calls.length;
+
+        await FINISH(request({ ...finish, permissionDenials: 5 }), runParams());
+        await FINISH(request({ ...finish, permissionDenials: 1 }), runParams());
+        await FINISH(request(finish), runParams());
+
+        const calls = finishRunMock.mock.calls.slice(-3);
+        expect(calls[0][2].permissionDenials).toBe(5);
+        expect(calls[2][2].permissionDenials).toBeUndefined();
+        expect(noteOf(before)).toContain("5 permissões negadas nesta execução");
+        expect(noteOf(before + 1)).toContain(
+            "1 permissão negada nesta execução"
+        );
+        expect(noteOf(before + 2)).not.toContain("negada");
     });
 
     it("accepts the usage limit exit and notes it on the timeline", async () => {
