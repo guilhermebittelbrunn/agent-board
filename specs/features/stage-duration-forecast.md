@@ -1,7 +1,7 @@
 ---
 id: stage-duration-forecast
 title: Previsão de duração da etapa e do ciclo
-status: proposed
+status: in-progress
 value: médio
 effort: M
 audience: time
@@ -9,7 +9,7 @@ phase: 3
 area: [apps/app, apps/api, packages/kanban-contract]
 depends_on: []
 contends_on: []
-feature: null
+feature: stage-duration-forecast
 updated: 2026-12-20
 ---
 
@@ -18,8 +18,8 @@ updated: 2026-12-20
 > **Resumo**
 > - **O quê:** O diálogo de disparo e a tela do ciclo mostram quanto cada etapa costuma levar e um prazo estimado de término.
 > - **Por quê:** Quem dispara um ciclo de oito specs não sabe se volta em uma hora ou em um dia, e quem espera uma etapa não sabe se ela travou.
-> - **Status:** `proposed` · valor médio · esforço M · time
-> - **Próximo passo:** aguardando triagem
+> - **Status:** `in-progress` · valor médio · esforço M · time
+> - **Próximo passo:** `/develop`
 
 ## Problema
 
