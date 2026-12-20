@@ -5,7 +5,7 @@ task: -
 spec: run-permission-denials
 branch: feat/run-permission-denials
 epic: -
-updated: 2026-12-20 18:07
+updated: 2026-12-20 18:10
 ---
 
 # Pipeline: permissões negadas da execução aparecem no card
@@ -16,7 +16,7 @@ updated: 2026-12-20 18:07
 | develop | done    | 2026-12-20 12:52 | develop/handoff.md | Evento `denial` no contrato, contagem `permissionDenials` no run, classificação e regras de allow no runner, bloco "Permissões negadas" no card; gates verdes, `claude -p` real e visual ficam para o /test |
 | review  | done    | 2026-12-20 13:01 | review/review.md | Sem bloqueante; duas correções no runner (regra repetida, parte com barra invertida) e o título do bloco em `h4`; sete itens para o /test medir, a começar pelo formato real do `permission_denied` |
 | test    | done    | 2026-12-20 18:07 | test/report.md  | `claude -p` real confirma o evento e o `result`; tela em claro, escuro e 390 px ok; 3 testes novos, suíte verde; achados médios: recusa de hook sugere regra inútil e frase "saíram do registro" em execução viva |
-| observe | pending | -                | -               | - (opcional)     |
+| observe | done    | 2026-12-20 18:10 | observacao.md   | Negações da execução aparecem no card com a regra pronta para copiar; aviso de publicar a API antes do runner e recusa de hook ainda sugerindo regra |
 
 ## Notas
 
