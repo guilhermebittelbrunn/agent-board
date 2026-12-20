@@ -23,6 +23,11 @@ describe("splitShell", () => {
         expect(splitShell('echo "a && b"')).toEqual(['echo "a && b"']);
     });
 
+    it("refuses a redirect to a file descriptor, which keeps the rule out", () => {
+        expect(splitShell("pnpm test 2>&1")).toBeNull();
+        expect(suggest("Bash", { command: "pnpm test 2>&1" })).toEqual([]);
+    });
+
     it.each([
         "echo $(id)",
         "echo `id`",
@@ -57,6 +62,16 @@ describe("suggestAllowRules", () => {
         const token = `gh${"p"}_${"A1".repeat(18)}`;
         expect(suggest("Bash", { command: `curl ${token}` })).toEqual([]);
         expect(suggest("Bash", { command: "echo /home/me/x" })).toEqual([]);
+    });
+
+    it("lists a repeated subcommand once", () => {
+        expect(suggest("Bash", { command: "pnpm a && pnpm a" })).toEqual([
+            "Bash(pnpm a)",
+        ]);
+    });
+
+    it("suggests nothing for a part with a backslash escape", () => {
+        expect(suggest("Bash", { command: 'echo \\"a && b\\"' })).toEqual([]);
     });
 
     it("writes paths relative to the worktree, the home or the root", () => {
