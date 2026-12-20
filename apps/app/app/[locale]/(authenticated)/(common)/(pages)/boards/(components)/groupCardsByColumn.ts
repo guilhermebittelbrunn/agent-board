@@ -25,7 +25,12 @@ export type BoardScreenColumn =
     | NotReadyColumn
     | DiscardedColumn;
 
-export type GroupedColumn = { column: BoardScreenColumn; cards: CardDTO[] };
+export type GroupedColumn = {
+    column: BoardScreenColumn;
+    cards: CardDTO[];
+    /** Cards of the column before a filter cut them; absent without a filter. */
+    total?: number;
+};
 
 export type GroupedBoard = {
     columns: GroupedColumn[];

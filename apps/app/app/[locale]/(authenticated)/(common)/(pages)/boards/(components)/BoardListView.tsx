@@ -22,7 +22,7 @@ import { ChevronDownIcon } from "lucide-react";
 import Link from "next/link";
 import { memo, useCallback, useId, useState } from "react";
 import { useLatest } from "@/shared/hooks/useLatest";
-import { boardColumnTitle } from "./boardColumnTitle";
+import { boardColumnTitle, columnCountText } from "./boardColumnTitle";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import {
     CardMoveMenu,
@@ -63,6 +63,8 @@ type BoardListViewProps = {
     onReorder: (card: CardDTO, slugs: string[], index: number) => void;
     cycleLinkOf?: (card: CardDTO) => CardCycleLink | null;
     notReady: NotReadyActions;
+    /** A filter is on: the empty hint names the filter, and reordering Tasks is off. */
+    filterActive?: boolean;
     onDiscard?: (card: CardDTO) => void;
     onReopen?: (card: CardDTO) => void;
 };
@@ -78,6 +80,7 @@ type ListCardRowProps = {
     index: number;
     column: BoardScreenColumn;
     columnSize: number;
+    reorderLocked: boolean;
     screenColumns: BoardScreenColumn[];
     canPrioritize: boolean;
     canTrigger: boolean;
@@ -202,6 +205,7 @@ function ListCardRow({
     index,
     column,
     columnSize,
+    reorderLocked,
     screenColumns,
     canPrioritize,
     canTrigger,
@@ -280,7 +284,7 @@ function ListCardRow({
                             onReorderCard(card, column.id, target)
                         }
                         queue={
-                            isTasks && canMove
+                            isTasks && canMove && !reorderLocked
                                 ? { index, size: columnSize }
                                 : null
                         }
@@ -296,6 +300,8 @@ const MemoizedListCardRow = memo(ListCardRow);
 type SectionBodyProps = {
     column: BoardScreenColumn;
     cards: CardDTO[];
+    total?: number;
+    filterActive: boolean;
     isFirstStage: boolean;
     screenColumns: BoardScreenColumn[];
     canPrioritize: boolean;
@@ -315,6 +321,7 @@ type SectionBodyProps = {
 function SectionBody({
     column,
     cards,
+    filterActive,
     isFirstStage,
     screenColumns,
     canPrioritize,
@@ -330,6 +337,20 @@ function SectionBody({
     onReopen,
     resultSlot,
 }: SectionBodyProps) {
+    if (cards.length === 0) {
+        return (
+            <div className="flex items-center justify-center text-balance rounded-md border border-border border-dashed px-3 py-4 text-center text-muted-foreground text-xs">
+                {filterActive
+                    ? boardsDictionary.board.columns.empty.filtered
+                    : emptyHintOf(
+                          column,
+                          isFirstStage,
+                          canPrioritize,
+                          boardsDictionary
+                      )}
+            </div>
+        );
+    }
     if (isNotReadyColumn(column)) {
         return (
             <NotReadyCards
@@ -338,18 +359,6 @@ function SectionBody({
                 cards={cards}
                 {...notReady}
             />
-        );
-    }
-    if (cards.length === 0) {
-        return (
-            <div className="flex items-center justify-center text-balance rounded-md border border-border border-dashed px-3 py-4 text-center text-muted-foreground text-xs">
-                {emptyHintOf(
-                    column,
-                    isFirstStage,
-                    canPrioritize,
-                    boardsDictionary
-                )}
-            </div>
         );
     }
     const ListTag = column.lane === "tasks" ? "ol" : "ul";
@@ -372,6 +381,7 @@ function SectionBody({
                     onMoveCard={onMoveCard}
                     onReopen={onReopen}
                     onReorderCard={onReorderCard}
+                    reorderLocked={filterActive}
                     resultSlot={resultSlot}
                     screenColumns={screenColumns}
                 />
@@ -384,10 +394,9 @@ function ListSection({
     color,
     ...props
 }: SectionBodyProps & { color: ColumnColor | null }) {
-    const { column, cards, boardsDictionary } = props;
+    const { column, cards, total, boardsDictionary } = props;
     const titleId = useId();
-    const count = cards.length;
-    const columnsCopy = boardsDictionary.board.columns;
+    const countText = columnCountText(cards.length, total, boardsDictionary);
 
     return (
         <Collapsible
@@ -412,15 +421,9 @@ function ListSection({
                             aria-hidden
                             className="font-normal text-muted-foreground text-xs tabular-nums"
                         >
-                            {count}
+                            {countText.visible}
                         </span>
-                        <span className="sr-only">
-                            {count === 1
-                                ? columnsCopy.countOne
-                                : fillMessage(columnsCopy.countOther, {
-                                      count,
-                                  })}
-                        </span>
+                        <span className="sr-only">{countText.label}</span>
                         <ChevronDownIcon
                             aria-hidden
                             className="ml-auto size-4 text-muted-foreground transition-transform duration-150 ease-(--ease-out)"
@@ -448,6 +451,7 @@ export function BoardListView({
     onReorder,
     cycleLinkOf,
     notReady,
+    filterActive = false,
     onDiscard,
     onReopen,
 }: BoardListViewProps) {
@@ -456,7 +460,7 @@ export function BoardListView({
     const firstStageId = screenColumns.find(
         (column) => column.lane === "stage"
     )?.id;
-    const latest = useLatest({ columns, onMove, onReorder });
+    const latest = useLatest({ columns, onMove, onReorder, filterActive });
     const [order, setOrder] = useState<ListOrder>("board");
     const sortCopy = boardsDictionary.board.view.sort;
     const hasResults = columns.some(({ cards }) =>
@@ -478,7 +482,14 @@ export function BoardListView({
 
     const onReorderCard = useCallback(
         (card: CardDTO, columnId: string, index: number) => {
-            const { columns: current, onReorder: reorder } = latest.current;
+            const {
+                columns: current,
+                onReorder: reorder,
+                filterActive: locked,
+            } = latest.current;
+            if (locked) {
+                return;
+            }
             const tasksQueue =
                 current.find(({ column }) => column.lane === "tasks")?.cards ??
                 [];
@@ -518,7 +529,7 @@ export function BoardListView({
                     ))}
                 </ToggleGroup>
             ) : null}
-            {columns.map(({ cards }, columnIndex) => {
+            {columns.map(({ cards, total }, columnIndex) => {
                 const column = screenColumns[columnIndex];
                 return (
                     <ListSection
@@ -537,6 +548,7 @@ export function BoardListView({
                         column={column}
                         config={config}
                         cycleLinkOf={cycleLinkOf}
+                        filterActive={filterActive}
                         isFirstStage={column.id === firstStageId}
                         key={column.id}
                         notReady={notReady}
@@ -546,6 +558,7 @@ export function BoardListView({
                         onReorderCard={onReorderCard}
                         resultSlot={hasResults}
                         screenColumns={screenColumns}
+                        total={total}
                     />
                 );
             })}

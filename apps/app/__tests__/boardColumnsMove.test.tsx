@@ -150,6 +150,7 @@ const draggableOf = (title: string) => {
 const ANALYSIS_COLUMN = /^Análise/;
 const DEVELOP_COLUMN = /^Executando/;
 const NOT_READY_COLUMN = /^Não prontas/;
+const TASKS_COLUMN = /^Tarefas/;
 const TRAILING_COUNT = /\d.*$/;
 const COLUMNS_BEFORE_TASKS = 3;
 const CARD_MENU_TRIGGER = /^Ações de/;
@@ -638,5 +639,86 @@ describe("BoardColumns not-ready column", () => {
         );
 
         expect(notReady.onApprove).toHaveBeenCalledWith(PENDING);
+    });
+});
+
+const drawFiltered = () => {
+    const onReorder = vi.fn();
+    render(
+        <BoardColumns
+            boardsDictionary={boardsDictionary}
+            canPrioritize
+            canTrigger
+            cardHref={(slug) => `/boards/b/cards/${slug}`}
+            columnColors={{}}
+            columns={groupCardsByColumn(CARDS, config).columns}
+            config={config}
+            filterActive
+            notReady={notReady}
+            onMove={vi.fn()}
+            onReorder={onReorder}
+        />
+    );
+    return { onReorder };
+};
+
+describe("BoardColumns with a filter on", () => {
+    it("drops the queue entries from the Tasks card menu and keeps the moves", async () => {
+        drawFiltered();
+        const menu = await openMenuOf("Título dark");
+
+        expect(
+            within(menu)
+                .getAllByRole("menuitem")
+                .map((item) => item.textContent)
+        ).toEqual([
+            "Mover para Análise",
+            "Mover para Executando",
+            "Mover para Concluído",
+        ]);
+    });
+
+    it("does not reorder when a Tasks card is dropped on another one", () => {
+        const { onReorder } = drawFiltered();
+        const transfer = dataTransfer();
+
+        fireEvent.dragStart(draggableOf("Título dark"), {
+            dataTransfer: transfer,
+        });
+        fireEvent.drop(draggableOf("Título search"), {
+            dataTransfer: transfer,
+        });
+
+        expect(onReorder).not.toHaveBeenCalled();
+    });
+
+    it("shows the filtered count and the filter empty hint", () => {
+        const grouped = groupCardsByColumn(CARDS, config).columns.map((item) =>
+            item.column.lane === "tasks"
+                ? { ...item, cards: [], total: item.cards.length }
+                : item
+        );
+        render(
+            <BoardColumns
+                boardsDictionary={boardsDictionary}
+                canPrioritize
+                canTrigger
+                cardHref={(slug) => `/boards/b/cards/${slug}`}
+                columnColors={{}}
+                columns={grouped}
+                config={config}
+                filterActive
+                notReady={notReady}
+                onMove={vi.fn()}
+                onReorder={vi.fn()}
+            />
+        );
+
+        const tasks = columnNamed(TASKS_COLUMN);
+        expect(tasks.textContent).toContain("0 de 3");
+        expect(within(tasks).getByText("0 de 3 cards")).toBeTruthy();
+        expect(
+            within(tasks).getByText("Nenhum card neste filtro.")
+        ).toBeTruthy();
     });
 });
