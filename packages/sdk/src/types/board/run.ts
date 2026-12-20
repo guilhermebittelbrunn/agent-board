@@ -95,6 +95,8 @@ export type CardRunDTO = {
     /** `null` until the run finishes. */
     durationMs: number | null;
     turns: number | null;
+    /** Calls the permission policy refused in this run; 0 for cloud runs and runs older than the count. */
+    permissionDenials: number;
 };
 
 export type RunSessionDTO = {
