@@ -5,7 +5,7 @@ task: -
 spec: stage-duration-forecast
 branch: feat/stage-duration-forecast
 epic: -
-updated: 2026-12-20 11:06
+updated: 2026-12-20 11:13
 ---
 
 # Pipeline: previsão de duração da etapa e do ciclo
@@ -14,7 +14,7 @@ updated: 2026-12-20 11:06
 |---------|---------|------------------|-----------------|------------------|
 | analyze | done    | 2026-12-20 10:46 | analyze/plan.md | Mediana e p80 (nearest-rank) das últimas 20 runs com sucesso por etapa, mínimo de 5, em `@repo/kanban-contract`; `GET /boards/:id/stage-estimates` (papel `view`) com uma consulta de até 200 runs no índice que já existe; faixa "costuma levar X–Y min" no diálogo de disparo e previsão de término no Andamento do ciclo em `running`, com cache de 5 min e sem índice novo |
 | develop | done    | 2026-12-20 11:06 | develop/handoff.md | Contrato, SDK, rota `stage-estimates`, linha "Duração típica" no diálogo e previsão de término no ciclo, com testes e i18n; gates verdes, validação visual fica para o `/test` |
-| review  | pending | -                | -               | -                |
+| review  | done    | 2026-12-20 11:15 | review/review.md | Nada bloqueante; corrigido o item `pending` da previsão do ciclo, que agora soma desde a primeira etapa como o orquestrador faz; gates estáticos verdes |
 | test    | pending | -                | -               | -                |
 | observe | pending | -                | -               | - (opcional)     |
 
