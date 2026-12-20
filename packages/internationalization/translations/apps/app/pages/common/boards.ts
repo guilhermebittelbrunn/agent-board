@@ -593,6 +593,12 @@ export const commonBoardsPageTranslations = {
                 },
             },
             card: {
+                liveActivity: {
+                    label: "Última ação:",
+                    now: "agora",
+                    minutes: "há {minutes} min",
+                    hours: "há {hours} h",
+                },
                 result: {
                     stagePrefix: "Resultado de {stage}:",
                     title: "{stage}: {label}",

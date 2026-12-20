@@ -107,7 +107,7 @@ vi.mock("@/(shared)/repositories/card.repository", () => ({
 
 // The board reads apply timeouts first; that is the orchestrator's, covered on its own.
 vi.mock("@/(shared)/lib/orchestrator/tick-safely", () => ({
-    tickSafely: () => Promise.resolve(),
+    tickSafely: () => Promise.resolve([]),
 }));
 
 const { GET: LIST } = await import("@/app/(routes)/boards/[id]/cards/route");
