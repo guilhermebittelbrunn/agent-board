@@ -370,7 +370,7 @@ export function BoardColumns({
             className="md:-mb-4 relative flex h-[calc(100dvh-var(--board-top,18rem)-1rem)] snap-x snap-mandatory items-stretch gap-3 overflow-x-auto overscroll-x-contain pb-3 max-md:min-h-96 md:snap-none"
             ref={containerRef}
         >
-            {columns.map(({ cards, total }, columnIndex) => {
+            {columns.map(({ cards, total, sourceIndexes }, columnIndex) => {
                 const column = screenColumns[columnIndex];
                 const ColumnShell = isDiscardedColumn(column)
                     ? DiscardedColumn
@@ -435,7 +435,7 @@ export function BoardColumns({
                                     config={config}
                                     cycleLinkOf={cycleLinkOf}
                                     href={cardHref(card.slug)}
-                                    index={index}
+                                    index={sourceIndexes?.get(card.id) ?? index}
                                     key={card.id}
                                     onCardDragStart={onCardDragStart}
                                     onDiscard={onDiscard}

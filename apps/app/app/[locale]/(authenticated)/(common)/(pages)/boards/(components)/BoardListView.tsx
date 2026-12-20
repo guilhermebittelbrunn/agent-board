@@ -307,6 +307,7 @@ type SectionBodyProps = {
     column: BoardScreenColumn;
     cards: CardDTO[];
     total?: number;
+    sourceIndexes?: ReadonlyMap<string, number>;
     filterActive: boolean;
     isFirstStage: boolean;
     screenColumns: BoardScreenColumn[];
@@ -327,6 +328,7 @@ type SectionBodyProps = {
 function SectionBody({
     column,
     cards,
+    sourceIndexes,
     filterActive,
     isFirstStage,
     screenColumns,
@@ -381,7 +383,7 @@ function SectionBody({
                     config={config}
                     cycleLinkOf={cycleLinkOf}
                     href={cardHref(card.slug)}
-                    index={index}
+                    index={sourceIndexes?.get(card.id) ?? index}
                     key={card.id}
                     onDiscard={onDiscard}
                     onMoveCard={onMoveCard}
@@ -535,7 +537,7 @@ export function BoardListView({
                     ))}
                 </ToggleGroup>
             ) : null}
-            {columns.map(({ cards, total }, columnIndex) => {
+            {columns.map(({ cards, total, sourceIndexes }, columnIndex) => {
                 const column = screenColumns[columnIndex];
                 return (
                     <ListSection
@@ -564,6 +566,7 @@ export function BoardListView({
                         onReorderCard={onReorderCard}
                         resultSlot={hasResults}
                         screenColumns={screenColumns}
+                        sourceIndexes={sourceIndexes}
                         total={total}
                     />
                 );

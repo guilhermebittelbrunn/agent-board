@@ -24,6 +24,7 @@ export function filterGroupedBoard(
         column,
         cards: filterCards(cards, filter, options),
         total: cards.length,
+        sourceIndexes: new Map(cards.map((card, index) => [card.id, index])),
     }));
     return {
         grouped: { ...grouped, columns },
