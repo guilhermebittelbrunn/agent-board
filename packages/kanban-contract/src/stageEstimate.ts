@@ -159,8 +159,17 @@ function remainingStages(
         return null;
     }
     const card = item.card;
-    if (card === null || card.lane !== "stage" || card.stageKey === null) {
-        return card?.lane === "done" ? null : { first: 0, runningIndex: -1 };
+    if (card?.lane === "done") {
+        return null;
+    }
+    // The cycle starts a pending item from the first stage, wherever its card sits now.
+    if (
+        item.status === "pending" ||
+        card === null ||
+        card.lane !== "stage" ||
+        card.stageKey === null
+    ) {
+        return { first: 0, runningIndex: -1 };
     }
     const cardIndex = keys.indexOf(card.stageKey);
     if (cardIndex === -1) {
