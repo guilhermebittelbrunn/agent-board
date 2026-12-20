@@ -116,6 +116,7 @@ export function FlowMetricsTables({
                     locale={{ emptyText: copy.stages.empty }}
                     pagination={false}
                     rowKey={(row) => row.stageKey}
+                    stackOnMobile
                 />
             </TableSection>
             <TableSection title={copy.failures.title}>

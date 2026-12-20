@@ -144,6 +144,7 @@ vi.mock("@/(shared)/lib/orchestrator/executor", () => ({
 vi.mock("@/(shared)/lib/orchestrator/executor-choice", () => ({
     executorsForRuns: vi.fn(),
     chooseExecutorFor: vi.fn(),
+    ownersWaitingForSlot: () => Promise.resolve(new Set()),
 }));
 vi.mock("@repo/shared/utils/helpers/log", () => ({
     logEvent: (...args: unknown[]) => logEventMock(...args),
@@ -156,6 +157,7 @@ const { GET: DETAIL } = await import(
 
 const BOARD_ID = "agent-board-demo--sample-app";
 const OVERLAP_MS = 60_000;
+const HOUR_MS = 3_600_000;
 const KNOWN_REVISION = 41;
 const NEWER_REVISION = 42;
 const SINCE = "2026-11-29T20:10:00.000Z";
@@ -239,6 +241,7 @@ type ListBody = {
         mode: string;
         removedSlugs: string[];
         dispatchPause?: unknown;
+        liveActivity?: unknown;
     };
 };
 
@@ -340,6 +343,57 @@ describe("GET /boards/[id]/cards read budget", () => {
             expect(running.meta.dispatchPause).toBeNull();
         }
     );
+
+    it.each([
+        ["unchanged", KNOWN_REVISION, `?revision=41&since=${SINCE}`],
+        ["changes", NEWER_REVISION, `?revision=41&since=${SINCE}`],
+        ["full", NEWER_REVISION, ""],
+    ])(
+        "answers the last action of each running card run in the %s mode",
+        async (mode, revision, query) => {
+            const lastAction = {
+                name: "Bash",
+                detail: "pnpm test",
+                subagent: false,
+                at: "2026-11-29T20:09:00.000Z",
+            };
+            const now = new Date();
+            const claimed = {
+                runnerId: "runnerA",
+                deadlineAt: new Date(now.getTime() + HOUR_MS).toISOString(),
+            };
+            boardWith({ revision, activeRunCount: 2 });
+            listActiveMock.mockResolvedValue([
+                runFixture({
+                    id: "live",
+                    cardId: "c1",
+                    lastAction,
+                    ...claimed,
+                }),
+                runFixture({ id: "quiet", cardId: "c2", ...claimed }),
+            ]);
+
+            const body = (await (await list(query)).json()) as ListBody;
+            expect(body.meta.mode).toBe(mode);
+            expect(body.meta.liveActivity).toEqual([
+                { ...lastAction, cardId: "c1", runId: "live" },
+            ]);
+            if (mode === "unchanged") {
+                expect(cardReads()).toBe(0);
+            }
+        }
+    );
+
+    it("answers liveActivity null when the tick failed, and still 200", async () => {
+        boardWith({ revision: 41, activeRunCount: 1 });
+        listActiveMock.mockRejectedValue(firestoreIndexMissingError());
+
+        const response = await list(`?revision=41&since=${SINCE}`);
+        const body = (await response.json()) as ListBody;
+
+        expect(response.status).toBe(HTTP_STATUS.OK);
+        expect(body.meta.liveActivity).toBeNull();
+    });
 
     it("adds only the live run query when the board has a live run", async () => {
         boardWith({ revision: 41, activeRunCount: 1 });

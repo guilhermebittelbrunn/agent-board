@@ -8,19 +8,31 @@ import { useCardEventCrud } from "@/app/[locale]/(authenticated)/(common)/(pages
 import { queryKeys } from "@/shared/lib/queryKeys";
 import { updateAt } from "./cardEventFixtures";
 
-const { answerMock, commentMock, successAlertMock, errorAlertMock } =
-    vi.hoisted(() => ({
-        answerMock: vi.fn(),
-        commentMock: vi.fn(),
-        successAlertMock: vi.fn(),
-        errorAlertMock: vi.fn(),
-    }));
+const {
+    answerMock,
+    commentMock,
+    draftSuggestionMock,
+    dismissSuggestionMock,
+    successAlertMock,
+    errorAlertMock,
+} = vi.hoisted(() => ({
+    answerMock: vi.fn(),
+    commentMock: vi.fn(),
+    draftSuggestionMock: vi.fn(),
+    dismissSuggestionMock: vi.fn(),
+    successAlertMock: vi.fn(),
+    errorAlertMock: vi.fn(),
+}));
 
 vi.mock("@/shared/lib/client", () => ({
     apiClient: {
         boardCard: {
             answer: (...args: unknown[]) => answerMock(...args),
             comment: (...args: unknown[]) => commentMock(...args),
+            draftSuggestion: (...args: unknown[]) =>
+                draftSuggestionMock(...args),
+            dismissSuggestion: (...args: unknown[]) =>
+                dismissSuggestionMock(...args),
         },
     },
 }));
@@ -111,6 +123,8 @@ beforeEach(() => {
     for (const mock of [
         answerMock,
         commentMock,
+        draftSuggestionMock,
+        dismissSuggestionMock,
         successAlertMock,
         errorAlertMock,
     ]) {
@@ -187,5 +201,106 @@ describe("useCardEventCrud", () => {
         });
         expect(isInvalidated(eventsKey)).toBe(true);
         expect(isInvalidated(cardKey)).toBe(false);
+    });
+
+    it("stores the new draft, re-reads the timeline and the board and says the writing started", async () => {
+        const drafted = card({ slug: "fix-toast", lane: "drafts" });
+        draftSuggestionMock.mockResolvedValue({
+            event: updateAt("r1", 2, "analyze"),
+            card: drafted,
+            run: { id: "run-1" },
+        });
+        const { result } = renderHook(() => useCardEventCrud(BOARD_ID, SLUG), {
+            wrapper,
+        });
+
+        await act(async () => {
+            await result.current.draftSuggestionMutation.mutateAsync({
+                eventId: "r1",
+                index: 0,
+            });
+        });
+
+        expect(draftSuggestionMock).toHaveBeenCalledWith(BOARD_ID, SLUG, {
+            eventId: "r1",
+            index: 0,
+        });
+        expect(
+            queryClient.getQueryData<CardDTO>(
+                queryKeys.boards.card(BOARD_ID, "fix-toast")
+            )?.slug
+        ).toBe("fix-toast");
+        expect(isInvalidated(eventsKey)).toBe(true);
+        expect(isInvalidated(cardsKey)).toBe(true);
+        expect(successAlertMock).toHaveBeenCalledWith(
+            "Rascunho criado em Rascunhos."
+        );
+    });
+
+    it("says the writing did not start when the queue refused the draft", async () => {
+        draftSuggestionMock.mockResolvedValue({
+            event: updateAt("r1", 2, "analyze"),
+            card: card({ slug: "fix-toast" }),
+            run: null,
+        });
+        const { result } = renderHook(() => useCardEventCrud(BOARD_ID, SLUG), {
+            wrapper,
+        });
+
+        await act(async () => {
+            await result.current.draftSuggestionMutation.mutateAsync({
+                eventId: "r1",
+                index: 0,
+            });
+        });
+
+        expect(successAlertMock).toHaveBeenCalledWith(
+            expect.stringContaining("a escrita não começou")
+        );
+    });
+
+    it("re-reads the timeline and shows the copy when somebody decided first", async () => {
+        draftSuggestionMock.mockRejectedValue(
+            apiError("CARD_SUGGESTION_ALREADY_DECIDED")
+        );
+        const { result } = renderHook(() => useCardEventCrud(BOARD_ID, SLUG), {
+            wrapper,
+        });
+
+        await act(async () => {
+            await expect(
+                result.current.draftSuggestionMutation.mutateAsync({
+                    eventId: "r1",
+                    index: 0,
+                })
+            ).rejects.toThrow("CARD_SUGGESTION_ALREADY_DECIDED");
+        });
+
+        expect(errorAlertMock).toHaveBeenCalledWith(
+            expect.stringContaining("Alguém já decidiu")
+        );
+        expect(isInvalidated(eventsKey)).toBe(true);
+    });
+
+    it("dismisses a suggestion and re-reads the timeline only", async () => {
+        dismissSuggestionMock.mockResolvedValue(updateAt("r1", 2, "analyze"));
+        const { result } = renderHook(() => useCardEventCrud(BOARD_ID, SLUG), {
+            wrapper,
+        });
+
+        await act(async () => {
+            await result.current.dismissSuggestionMutation.mutateAsync({
+                eventId: "r1",
+                index: 1,
+            });
+        });
+
+        expect(dismissSuggestionMock).toHaveBeenCalledWith(BOARD_ID, SLUG, {
+            eventId: "r1",
+            index: 1,
+        });
+        expect(isInvalidated(eventsKey)).toBe(true);
+        expect(isInvalidated(cardsKey)).toBe(false);
+        expect(successAlertMock).toHaveBeenCalledWith("Sugestão dispensada.");
     });
 });

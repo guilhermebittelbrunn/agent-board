@@ -943,6 +943,7 @@ class RunRepository extends BaseRepository<RunRecord> {
                     ...close,
                     active: false,
                     finishedAt: now,
+                    lastAction: null,
                     updatedAt: now,
                 });
                 if (card === null || card.activeRunId !== run.id) {
@@ -1122,6 +1123,7 @@ class RunRepository extends BaseRepository<RunRecord> {
                         ...close,
                         active: false,
                         finishedAt: now,
+                        lastAction: null,
                         updatedAt: now,
                     });
                 }

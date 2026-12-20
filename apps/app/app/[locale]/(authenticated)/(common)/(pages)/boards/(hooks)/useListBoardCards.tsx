@@ -11,7 +11,10 @@ import {
     activeRunRefetchInterval,
     activeRunRefetchOnFocus,
 } from "../(components)/hasActiveRun";
-import { mergeCardChanges } from "../(components)/mergeCardChanges";
+import {
+    applyLiveActivity,
+    mergeCardChanges,
+} from "../(components)/mergeCardChanges";
 
 /** The list answers the board's pause on every read, so an open board learns of it without reading the board again. */
 function syncDispatchPause(
@@ -61,7 +64,10 @@ export async function fetchBoardCards(
         { revision: changes.meta.revision, since: changes.meta.at }
     );
     syncDispatchPause(boardId, changes.meta.dispatchPause, queryClient);
-    return mergeCardChanges(cached, changes);
+    return applyLiveActivity(
+        mergeCardChanges(cached, changes),
+        changes.meta.liveActivity
+    );
 }
 
 export function useListBoardCards(boardId: string | undefined) {

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { RUN_END_REASONS } from "../src/run";
 import {
     appendSessionEvents,
+    lastToolAction,
     maskSessionSecrets,
     RUN_SESSION_BATCH_MAX,
     RUN_SESSION_MAX_BYTES,
@@ -237,5 +238,40 @@ describe("runSessionExpiresAt", () => {
 describe("run end reasons", () => {
     it("is a non-empty list the app labels", () => {
         expect(RUN_END_REASONS.length).toBeGreaterThan(0);
+    });
+});
+
+describe("lastToolAction", () => {
+    const toolEvent = (
+        seq: number,
+        name: string,
+        subagent = false
+    ): RunSessionEvent => ({
+        seq,
+        at: AT,
+        kind: "tool",
+        name,
+        detail: `${name} detail`,
+        subagent,
+    });
+
+    it("returns the last tool event of a mixed list", () => {
+        const events = [
+            toolEvent(1, "Read"),
+            textEvent(2),
+            toolEvent(3, "Bash", true),
+            textEvent(4),
+        ];
+        expect(lastToolAction(events)).toEqual({
+            name: "Bash",
+            detail: "Bash detail",
+            subagent: true,
+            at: AT,
+        });
+    });
+
+    it("returns null without tool events", () => {
+        expect(lastToolAction([textEvent(1)])).toBeNull();
+        expect(lastToolAction([])).toBeNull();
     });
 });

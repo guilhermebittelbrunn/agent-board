@@ -17,7 +17,12 @@ import type {
 } from "@repo/kanban-contract";
 import type { BacklogSuspectDTO } from "./backlogAudit";
 import type { BoardDispatchPauseDTO } from "./board";
-import type { CardActiveRunDTO, CardLastRunDTO, RunDTO } from "./run";
+import type {
+    CardActiveRunDTO,
+    CardLastRunDTO,
+    CardLiveActivityDTO,
+    RunDTO,
+} from "./run";
 
 export type CardStageResultDTO = CardStageResult;
 
@@ -57,6 +62,8 @@ export type CardRequestDTO = {
         proposalId: string;
         refine: boolean;
     } | null;
+    /** Set when the draft came from a suggestion in another card's stage report. */
+    followup: { cardSlug: string; cardTitle: string; eventId: string } | null;
 };
 
 /** `sha` is the spec version the person approved; empty for approvals saved before it was recorded. */
@@ -132,6 +139,8 @@ export type CardDTO = {
     activeRunId: string | null;
     /** What the active run is doing; absent or `null` without one, or on a card written before it existed. */
     activeRun?: CardActiveRunDTO | null;
+    /** The last action of the running stage. The API sends it in `CardListMeta.liveActivity`; the app copies it here. */
+    liveActivity?: CardLiveActivityDTO | null;
     lastRun: CardLastRunDTO | null;
     /** The last result each stage reported, oldest first; absent on a card written before results existed. */
     stageResults?: CardStageResultDTO[];
@@ -167,6 +176,8 @@ export type CardListMeta = {
     removedSlugs: string[];
     /** The board's pause as of this read, so an open board learns about it while it polls. */
     dispatchPause: BoardDispatchPauseDTO | null;
+    /** One per running card run with an action; `null` or absent when the runs were not read. */
+    liveActivity?: CardLiveActivityDTO[] | null;
 };
 
 export type CardBranchChangedFileDTO = BranchChangedFile & { url: string };

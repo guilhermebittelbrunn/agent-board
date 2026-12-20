@@ -53,6 +53,7 @@ beforeEach(() => {
     ]) {
         mock.mockReset();
     }
+    tickMock.mockResolvedValue([]);
     reconcileMock.mockResolvedValue([]);
 });
 
@@ -73,7 +74,7 @@ describe("tickSafely", () => {
     it("runs the schedule after the tick and survives its failure", async () => {
         scheduleMock.mockRejectedValue(new Error("boom"));
 
-        await expect(tickSafely(board, sync)).resolves.toBeUndefined();
+        await expect(tickSafely(board, sync)).resolves.toEqual([]);
 
         expect(scheduleMock).toHaveBeenCalledWith(board, expect.any(Date));
         expect(tickMock.mock.invocationCallOrder[0]).toBeLessThan(
@@ -115,6 +116,15 @@ describe("tickSafely", () => {
         );
     });
 
+    it("answers the live runs the tick read, or null when it failed", async () => {
+        const runs = [{ id: "r1" }];
+        tickMock.mockResolvedValue(runs);
+        await expect(tickSafely(board, sync)).resolves.toBe(runs);
+
+        tickMock.mockRejectedValue(new Error("boom"));
+        await expect(tickSafely(board, sync)).resolves.toBeNull();
+    });
+
     it("checks the pull requests even when the tick failed", async () => {
         tickMock.mockRejectedValue(new Error("boom"));
 
@@ -131,7 +141,7 @@ describe("tickSafely", () => {
     it("logs a failed check and carries on", async () => {
         reconcileMock.mockRejectedValue(new Error("boom"));
 
-        await expect(tickSafely(board, sync)).resolves.toBeUndefined();
+        await expect(tickSafely(board, sync)).resolves.toEqual([]);
 
         expect(logEventMock).toHaveBeenCalledWith(
             "github",
