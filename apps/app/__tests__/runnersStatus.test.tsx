@@ -151,6 +151,14 @@ describe("RunnersStatus", () => {
         expect(screen.getByText("2 online · 1 em uso")).toBeTruthy();
     });
 
+    it("with compact, drops the text summary and keeps the count", () => {
+        givenRunners([runner("a"), runner("b")]);
+        render(<RunnersStatus compact />);
+
+        expect(screen.queryByText("2 online · 0 em uso")).toBeNull();
+        expect(trigger().textContent).toBe("2");
+    });
+
     it("turns amber when every online runner is busy", () => {
         givenRunners([runner("a", { currentRuns: [BUSY_RUN] })]);
         render(<RunnersStatus />);

@@ -1,7 +1,7 @@
 "use client";
 
 import { getDictionary } from "@repo/internationalization/client";
-import { canCommentOnCards } from "@repo/kanban-contract";
+import { canCommentOnCards, canTriggerStages } from "@repo/kanban-contract";
 import type { BoardViewDTO, CardDTO } from "@repo/sdk/src/types";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
@@ -58,8 +58,20 @@ export function CardActivityPanel({
         error,
     } = useListCardEvents(board.id, card.slug);
     useRefetchEventsWhenCardChanges(board.id, card);
-    const { commentMutation, editCommentMutation, deleteCommentMutation } =
-        useCardEventCrud(board.id, card.slug);
+    const {
+        commentMutation,
+        editCommentMutation,
+        deleteCommentMutation,
+        draftSuggestionMutation,
+        dismissSuggestionMutation,
+    } = useCardEventCrud(board.id, card.slug);
+    const suggestionVariables = draftSuggestionMutation.isPending
+        ? draftSuggestionMutation.variables
+        : dismissSuggestionMutation.variables;
+    const pendingKey =
+        draftSuggestionMutation.isPending || dismissSuggestionMutation.isPending
+            ? `${suggestionVariables?.eventId}-${suggestionVariables?.index}`
+            : null;
     const canComment = canCommentOnCards(board.access.effectiveRole);
     const links = {
         owner: board.repository.owner,
@@ -91,6 +103,17 @@ export function CardActivityPanel({
                         editCommentMutation.mutateAsync({ eventId, markdown }),
                     onDeleteComment: (eventId) =>
                         deleteCommentMutation.mutate(eventId),
+                    suggestions: {
+                        canDecide: canTriggerStages(board.access.effectiveRole),
+                        pendingKey,
+                        onDraft: (eventId, index) =>
+                            draftSuggestionMutation.mutate({ eventId, index }),
+                        onDismiss: (eventId, index) =>
+                            dismissSuggestionMutation.mutate({
+                                eventId,
+                                index,
+                            }),
+                    },
                 }}
                 boardsDictionary={boardsDictionary}
                 config={board.config}

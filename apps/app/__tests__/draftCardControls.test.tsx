@@ -24,6 +24,7 @@ const REQUEST: NonNullable<CardDTO["request"]> = {
     requestedBy: { userId: "u1", login: "octo" },
     requestedAt: "2026-11-27T08:00:00.000Z",
     proposal: null,
+    followup: null,
 };
 
 const draft = (overrides: Partial<CardDTO> = {}): CardDTO =>

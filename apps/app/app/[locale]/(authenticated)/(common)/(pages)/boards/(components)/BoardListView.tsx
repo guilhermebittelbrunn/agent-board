@@ -24,6 +24,7 @@ import { memo, useCallback, useId, useState } from "react";
 import { useLatest } from "@/shared/hooks/useLatest";
 import { boardColumnTitle, columnCountText } from "./boardColumnTitle";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
+import { CardLiveActivity } from "./CardLiveActivity";
 import {
     CardMoveMenu,
     cardMenuAccess,
@@ -268,6 +269,11 @@ function ListCardRow({
                     requireChecks={pullRequestRequiresChecks(config)}
                 />
             </div>
+            <CardLiveActivity
+                boardsDictionary={boardsDictionary}
+                card={card}
+                className="basis-full"
+            />
             <DiscardReason boardsDictionary={boardsDictionary} card={card} />
             {hasMenu ? (
                 <span className="contents" data-card-menu={card.id}>
@@ -508,7 +514,7 @@ export function BoardListView({
             {hasResults ? (
                 <ToggleGroup
                     aria-label={sortCopy.label}
-                    className="h-8 gap-0.5 self-start rounded-md bg-muted p-0.5"
+                    className="h-8 gap-0.5 self-start rounded-md bg-muted p-0.5 max-md:h-11"
                     onValueChange={(next) => {
                         if (next === "board" || next === "result") {
                             setOrder(next);
@@ -520,7 +526,7 @@ export function BoardListView({
                 >
                     {LIST_ORDERS.map((option) => (
                         <ToggleGroupItem
-                            className="h-7 min-w-0 rounded-sm px-2.5 text-[13px] text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs dark:data-[state=on]:bg-accent"
+                            className="h-7 min-w-0 rounded-sm px-2.5 text-[13px] text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs max-md:h-10 max-md:px-3 dark:data-[state=on]:bg-accent"
                             key={option}
                             value={option}
                         >

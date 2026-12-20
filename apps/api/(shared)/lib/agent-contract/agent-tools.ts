@@ -317,7 +317,7 @@ export async function callAgentTool(
     }
     const scope = checkToolScope(
         tool,
-        parsed.data as { cardId?: string; stage?: string; boardId?: string },
+        parsed.data as { cardId?: string; stage?: string },
         ctx.run
     );
     if (scope !== null) {

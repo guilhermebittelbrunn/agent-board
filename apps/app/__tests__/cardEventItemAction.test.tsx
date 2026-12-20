@@ -30,6 +30,7 @@ const actionEvent = (
     requestedExecutor,
     modelOverride,
     infraPendingText: null,
+    suggestion: null,
     createdAt: "2026-12-02T15:40:00.000Z",
     updatedAt: "2026-12-02T15:40:00.000Z",
     isOwn: false,
@@ -43,6 +44,12 @@ const renderEvent = (event: CardEventViewDTO) =>
                     onEditComment: () => Promise.resolve(),
                     onDeleteComment: vi.fn(),
                     canEditComments: false,
+                    suggestions: {
+                        canDecide: false,
+                        pendingKey: null,
+                        onDraft: vi.fn(),
+                        onDismiss: vi.fn(),
+                    },
                 }}
                 boardsDictionary={boardsDictionary}
                 event={event}
@@ -68,6 +75,8 @@ const EXPECTED: Record<CardAction, string> = {
     infra_pending_done:
         "joao-pm marcou uma pendência de infraestrutura como feita",
     infra_pending_reopened: "joao-pm reabriu uma pendência de infraestrutura",
+    suggestion_drafted: "joao-pm criou um rascunho a partir de uma sugestão",
+    suggestion_dismissed: "joao-pm dispensou uma sugestão",
 };
 
 describe("CardEventItem action events", () => {
@@ -78,6 +87,33 @@ describe("CardEventItem action events", () => {
         } as CardEventViewDTO);
 
         expect(screen.getByText("Criar a variável.")).toBeTruthy();
+    });
+
+    it("shows the suggestion an action refers to and links to its draft", () => {
+        renderEvent({
+            ...actionEvent("suggestion_drafted", "tasks"),
+            suggestion: {
+                title: "Corrigir o toast",
+                draftSlug: "corrigir-o-toast",
+            },
+        } as CardEventViewDTO);
+
+        expect(screen.getByText("Corrigir o toast")).toBeTruthy();
+        expect(
+            screen
+                .getByRole("link", { name: "Abrir rascunho" })
+                .getAttribute("href")
+        ).toContain("/boards/b/cards/corrigir-o-toast");
+    });
+
+    it("shows a dismissed suggestion's title without a link", () => {
+        renderEvent({
+            ...actionEvent("suggestion_dismissed", "tasks"),
+            suggestion: { title: "Corrigir o toast", draftSlug: null },
+        } as CardEventViewDTO);
+
+        expect(screen.getByText("Corrigir o toast")).toBeTruthy();
+        expect(screen.queryByRole("link")).toBeNull();
     });
 
     it.each(CARD_ACTIONS)("reads %s with the author's login", (action) => {
