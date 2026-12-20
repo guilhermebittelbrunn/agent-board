@@ -5,7 +5,7 @@ task: -
 spec: stage-duration-forecast
 branch: feat/stage-duration-forecast
 epic: -
-updated: 2026-12-20 11:50
+updated: 2026-12-20 11:38
 ---
 
 # Pipeline: previsão de duração da etapa e do ciclo
@@ -16,7 +16,7 @@ updated: 2026-12-20 11:50
 | develop | done    | 2026-12-20 11:06 | develop/handoff.md | Contrato, SDK, rota `stage-estimates`, linha "Duração típica" no diálogo e previsão de término no ciclo, com testes e i18n; gates verdes, validação visual fica para o `/test` |
 | review  | done    | 2026-12-20 11:15 | review/review.md | Nada bloqueante; corrigido o item `pending` da previsão do ciclo, que agora soma desde a primeira etapa como o orquestrador faz; gates estáticos verdes |
 | test    | done    | 2026-12-20 11:50 | test/report.md  | Suítes verdes (app 2136, api 2751, contrato 944, i18n 33; `pnpm test` na pilha própria com JDK 21); faixa do diálogo e previsão do ciclo medidas no app em claro, escuro e 390 px; 503 real e papel `view` ficam sem verificação na tela |
-| observe | pending | -                | -               | - (opcional)     |
+| observe | done    | 2026-12-20 11:38 | observacao.md   | Faixa "costuma levar X–Y min" no diálogo de disparo e previsão de término no Andamento do ciclo; aviso ao CTO para publicar a consulta de execuções em produção |
 
 ## Notas
 
