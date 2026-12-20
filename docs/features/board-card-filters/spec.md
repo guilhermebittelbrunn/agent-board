@@ -1,7 +1,7 @@
 ---
 id: board-card-filters
 title: Filtros do quadro por estado, ciclo e PR
-status: in-progress
+status: done
 value: alto
 effort: M
 audience: time
@@ -18,8 +18,8 @@ updated: 2026-12-20
 > **Resumo**
 > - **O quê:** O quadro e a lista aceitam filtrar cards por estado, de quem é a vez, ciclo e situação da PR, e guardam o filtro na URL.
 > - **Por quê:** Com dezenas de cards, achar "o que espera por mim" ou "o que falhou" exige olhar coluna por coluna; a busca só acha por texto.
-> - **Status:** `in-progress` · valor alto · esforço M · time
-> - **Próximo passo:** `/develop` (plano em `docs/features/board-card-filters/analyze/plan.md`)
+> - **Status:** `done` · valor alto · esforço M · time
+> - **Próximo passo:** entregue na branch `feat/board-card-filters`; aguarda o merge da PR
 
 ## Problema
 
@@ -74,3 +74,14 @@ O board já calcula de quem é a vez de cada card e mostra, na lista de boards, 
 ## Perguntas em aberto
 
 - Visão salva entra já? **Recomendação:** não; só a URL. Nenhuma seção depende dessa resposta, porque o corte acima já assume só a URL.
+
+## Entrega
+
+Fechada em 2026-12-20 na branch `feat/board-card-filters`, depois do `/test` (17 de 17 critérios aprovados, sem defeito da tarefa). Os quatro itens do corte estão no código; caminhos de `apps/app` abaixo relativos a `apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/`:
+
+- Barra de filtros com vez, estado e ciclo, nas duas visões: `(components)/BoardCardFilters.tsx`, montada em `(pages)/[id]/BoardClient.tsx`, usada por `BoardColumns.tsx` e `BoardListView.tsx`.
+- Filtro na query string (`?vez=&estado=&ciclo=`, com `replaceState`): `(components)/boardCardFilterParams.ts`. Recarregar mantém o recorte; medido no `/test`.
+- Contagem "N de M" por coluna e botão "Limpar filtros": `(components)/filterGroupedBoard.ts`, `boardColumnTitle.ts` e o bloco `board.filters` de `packages/internationalization/translations/apps/app/pages/common/boards.ts`.
+- Função pura `filterCards` em `packages/kanban-contract/src/cardFilter.ts`, com testes de E entre campos e OU dentro do campo.
+
+Ficaram 🔒: "Sua vez" por membro (o board de teste tinha um só membro). Ficam abertos, como follow-up: Descartados recolhido sem o "de M", singular em "N de M card", seções vazias repetidas na lista filtrada e o fundo do detalhe em janela sem o filtro.
