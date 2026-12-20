@@ -5,7 +5,7 @@ task: -
 spec: run-permission-denials
 branch: feat/run-permission-denials
 epic: -
-updated: 2026-12-20 12:35
+updated: 2026-12-20 12:52
 ---
 
 # Pipeline: permissões negadas da execução aparecem no card
@@ -13,7 +13,7 @@ updated: 2026-12-20 12:35
 | etapa   | status  | quando           | artefato        | resumo (1 linha) |
 |---------|---------|------------------|-----------------|------------------|
 | analyze | done    | 2026-12-20 12:35 | analyze/plan.md | Evento `kind: "denial"` no registro da sessão (ferramenta, trecho mascarado, `blockedBy` runner/repositório, regras de allow exatas), deduplicado por `tool_use_id`; contagem `permissionDenials` no `run` pelo heartbeat e `finish`; nota de `finish` e `failureSummary` citam a contagem; bloco "Permissões negadas" no registro com `RunnerCommandLine` para copiar |
-| develop | pending | -                | -               | -                |
+| develop | done    | 2026-12-20 12:52 | develop/handoff.md | Evento `denial` no contrato, contagem `permissionDenials` no run, classificação e regras de allow no runner, bloco "Permissões negadas" no card; gates verdes, `claude -p` real e visual ficam para o /test |
 | review  | pending | -                | -               | -                |
 | test    | pending | -                | -               | -                |
 | observe | pending | -                | -               | - (opcional)     |
