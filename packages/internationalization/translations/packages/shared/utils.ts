@@ -318,6 +318,8 @@ export const sharedUtilsTranslations = {
                 "A listagem está indisponível no momento. Tente de novo em instantes.",
             FLOW_METRICS_INDEX_MISSING:
                 "Os números estão indisponíveis no momento. Tente de novo em instantes.",
+            STAGE_ESTIMATES_INDEX_MISSING:
+                "A duração típica das etapas está indisponível no momento. Tente de novo em instantes.",
             NOTIFICATION_NOT_FOUND: "Notificação não encontrada.",
             NOTIFICATIONS_INDEX_MISSING:
                 "As notificações estão indisponíveis no momento. Tente de novo em instantes.",
