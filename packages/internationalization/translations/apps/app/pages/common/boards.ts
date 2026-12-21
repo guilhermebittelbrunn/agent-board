@@ -479,7 +479,10 @@ export const commonBoardsPageTranslations = {
                 discardedCollapse: "Recolher descartados",
                 countOne: "1 card",
                 countOther: "{count} cards",
+                countFiltered: "{count} de {total}",
+                countFilteredLabel: "{count} de {total} cards",
                 empty: {
+                    filtered: "Nenhum card neste filtro.",
                     drafts: "Nenhum rascunho. Use Nova tarefa para descrever o que você quer construir.",
                     tasks: "As tarefas aprovadas aparecem aqui, na ordem do backlog.",
                     firstStage: "Arraste um card de Tarefas para cá.",
@@ -581,6 +584,32 @@ export const commonBoardsPageTranslations = {
                 deferred: "Adiada",
                 rejected: "Rejeitada",
                 superseded: "Substituída",
+            },
+            filters: {
+                label: "Filtros do quadro",
+                selected: "{field}, {count} selecionados",
+                selectedOne: "{field}, 1 selecionado",
+                showing: "{count} de {total} cards",
+                none: "Nenhum card corresponde aos filtros.",
+                clear: "Limpar filtros",
+                turn: {
+                    label: "Vez",
+                    you: "Sua vez",
+                    runner: "Vez do runner",
+                },
+                status: {
+                    label: "Estado",
+                    running: "Rodando",
+                    waiting: "Aguardando você",
+                    failed: "Falhou",
+                    pullRequestOpen: "PR aberta",
+                },
+                cycle: {
+                    label: "Ciclo",
+                    startedAt: "Ciclo de {date}",
+                    queuedAt: "Ciclo na fila desde {date}",
+                    ended: "Ciclo encerrado",
+                },
             },
             view: {
                 label: "Modo de exibição do quadro",

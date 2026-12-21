@@ -187,8 +187,9 @@ foi entregue, então toda spec arquivada precisa de uma linha com link. Detalhes
 | `stage-rerun-feedback` | 2026-12-05 | [`docs/features/stage-rerun-feedback/spec.md`](../docs/features/stage-rerun-feedback/spec.md) (PR #58) |
 | `fila-de-runners-hoje-eu` | 2026-12-18 | [`docs/features/fila-de-runners-hoje-eu/spec.md`](../docs/features/fila-de-runners-hoje-eu/spec.md) (branch `feat/fila-de-runners-hoje-eu`) |
 | `card-live-activity` | 2026-12-19 | [`docs/features/card-live-activity/spec.md`](../docs/features/card-live-activity/spec.md) (branch `feat/card-live-activity`) |
+| `board-card-filters` | 2026-12-20 | [`docs/features/board-card-filters/spec.md`](../docs/features/board-card-filters/spec.md) (branch `feat/board-card-filters`) |
 
 ## Contadores
 
-`approved` 0 · `proposed` 0 · `in-progress` 0 · `deferred` 0 · `rejected` 1 · `superseded` 2 · entregues 74 (stage-duration-forecast + card-live-activity + board-repo-setup + fila-de-runners-hoje-eu + turn-limit-resume + 60 da auditoria de 2026-12-09 + ask-reply-from-notification + run-data-retention + base-ci-after-merge + cycle-schedule + stage-result-badge + card-branch-changes + dispatch-model-override + infra-pending-checklist + melhora-na-visualizacao-dos-cards + delivery-notes), contados
+`approved` 0 · `proposed` 0 · `in-progress` 0 · `deferred` 0 · `rejected` 1 · `superseded` 2 · entregues 75 (stage-duration-forecast + board-card-filters + card-live-activity + board-repo-setup + fila-de-runners-hoje-eu + turn-limit-resume + 60 da auditoria de 2026-12-09 + ask-reply-from-notification + run-data-retention + base-ci-after-merge + cycle-schedule + stage-result-badge + card-branch-changes + dispatch-model-override + infra-pending-checklist + melhora-na-visualizacao-dos-cards + delivery-notes), contados
 disco em 2026-12-10. Última auditoria: 2026-12-09 ([`AUDIT.md`](reference/AUDIT.md)).

@@ -6,7 +6,7 @@ import type { ColumnColor } from "@repo/kanban-contract";
 import { LockIcon, PlusIcon } from "lucide-react";
 import { type DragEvent, type ReactNode, useId } from "react";
 import { useBoardDragStore } from "../(stores)/boardDragStore";
-import { boardColumnTitle } from "./boardColumnTitle";
+import { boardColumnTitle, columnCountText } from "./boardColumnTitle";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import { columnColorClass } from "./columnColor";
 import {
@@ -27,6 +27,8 @@ function columnBodyTag(column: BoardScreenColumn): "div" | "ol" | "ul" {
 export type BoardColumnProps = {
     column: BoardScreenColumn;
     count: number;
+    /** Cards of the column before a filter; set only while a filter is on. */
+    total?: number;
     color: ColumnColor | null;
     emptyHint: string;
     boardsDictionary: BoardsDictionary;
@@ -107,6 +109,7 @@ function ColumnSubtitle({
 export function BoardColumn({
     column,
     count,
+    total,
     color,
     emptyHint,
     boardsDictionary,
@@ -126,6 +129,7 @@ export function BoardColumn({
     );
     const title = boardColumnTitle(column, boardsDictionary);
     const BodyTag = columnBodyTag(column);
+    const countText = columnCountText(count, total, boardsDictionary);
 
     return (
         // biome-ignore lint/a11y/noNoninteractiveElementInteractions: the column is only a drop zone for mouse dragging; the card menu moves cards by keyboard
@@ -161,16 +165,9 @@ export function BoardColumn({
                             aria-hidden
                             className="font-normal text-xs tabular-nums opacity-85"
                         >
-                            {count}
+                            {countText.visible}
                         </span>
-                        <span className="sr-only">
-                            {count === 1
-                                ? boardsDictionary.board.columns.countOne
-                                : fillMessage(
-                                      boardsDictionary.board.columns.countOther,
-                                      { count }
-                                  )}
-                        </span>
+                        <span className="sr-only">{countText.label}</span>
                     </h2>
                     <ColumnSubtitle
                         blockedBy={blockedBy}
