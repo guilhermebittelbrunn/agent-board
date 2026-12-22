@@ -34,6 +34,15 @@ Verificadas as 13 specs que estavam em `specs/features/`. Resultado:
 - A seção "Entregues" do `BACKLOG.md` passou de 51 para 60 linhas, e as 15 que diziam "sem PR ainda" ou só a branch
   ganharam o número da PR.
 
+## Fechamento de `board-card-filters` (2026-12-20)
+
+Fechada na branch `feat/board-card-filters` pelo `/test`. Spec arquivada em `docs/features/board-card-filters/spec.md`.
+
+- Corte de MVP: barra de filtros nas duas visões, filtro na query string, contagem por coluna com botão de limpar e `filterCards` em `@repo/kanban-contract`. Os quatro itens estão no código.
+- `/test`: 17 de 17 critérios aprovados; 2138 testes no app, 936 no contrato, 33 em i18n. O `pnpm test` da raiz parou no `test:emulator` porque outro Java ocupava a porta 8080; o `pnpm turbo run test` passou com 13 de 13 tarefas.
+- 🔒: "Sua vez" por membro, sem board com mais de um membro para medir.
+- Deriva: nenhuma.
+
 ## Rodada de 2026-12-09: PRs #39 a #74
 
 PRs que mudaram o backlog desde 2026-12-03:

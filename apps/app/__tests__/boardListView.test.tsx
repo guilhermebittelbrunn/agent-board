@@ -143,6 +143,7 @@ const SECTIONS_BEFORE_TASKS = 3;
 const NEGATIVE_NOTE = /^Nota negative$/;
 const DONE_TITLE = /^Concluído/;
 const CARD_MENU_TRIGGER = /^Ações de/;
+const TOTAL_BEFORE_FILTER = 10;
 
 afterEach(cleanup);
 
@@ -479,5 +480,52 @@ describe("BoardListView not-ready section", () => {
         );
 
         expect(notReady.onApprove).toHaveBeenCalledWith(pending);
+    });
+});
+
+const drawFiltered = (cards: CardDTO[], total: number) => {
+    render(
+        <BoardListView
+            boardsDictionary={boardsDictionary}
+            canPrioritize
+            canTrigger
+            cardHref={(slug) => `/boards/b/cards/${slug}`}
+            columnColors={{}}
+            columns={groupCardsByColumn(cards, config).columns.map((item) => ({
+                ...item,
+                total,
+            }))}
+            config={config}
+            filterActive
+            notReady={notReady}
+            onMove={vi.fn()}
+            onReorder={vi.fn()}
+        />
+    );
+};
+
+describe("BoardListView with a filter on", () => {
+    it("counts each section against its total", () => {
+        drawFiltered(CARDS, TOTAL_BEFORE_FILTER);
+
+        const tasks = screen.getByRole("heading", { name: TASKS_TITLE });
+        expect(tasks.textContent).toContain("3 de 10");
+        expect(within(tasks).getByText("3 de 10 cards")).toBeTruthy();
+    });
+
+    it("says no card matches in an empty section", () => {
+        drawFiltered([], TOTAL_BEFORE_FILTER);
+
+        expect(
+            screen.getAllByText("Nenhum card neste filtro.").length
+        ).toBeGreaterThan(0);
+    });
+
+    it("hides the queue entries of a Tasks row", async () => {
+        drawFiltered(CARDS, TOTAL_BEFORE_FILTER);
+        const menu = await openMenuOf("Título dark");
+
+        expect(within(menu).queryByText("Subir")).toBeNull();
+        expect(within(menu).queryByText("Mover para o topo")).toBeNull();
     });
 });

@@ -13,6 +13,7 @@ export * from "./boardLanes";
 export * from "./branchChanges";
 export * from "./cardDiscard";
 export * from "./cardEvent";
+export * from "./cardFilter";
 export * from "./cardFlow";
 export * from "./cardState";
 export * from "./columnColors";
