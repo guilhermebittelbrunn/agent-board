@@ -107,6 +107,23 @@ describe("chatMessage", () => {
         expect(message.split("\n")).toHaveLength(LINES_WITH_LINK);
     });
 
+    it("breaks a mention written by the copy around a login named after one", () => {
+        const message = chatMessage(
+            {
+                type: "cycle_schedule_failed",
+                params: {
+                    ...PARAMS,
+                    reason: "owner_lost",
+                    ownerLogin: "here",
+                },
+            },
+            APP_URL
+        );
+
+        expect(message).toContain("@\u200bhere");
+        expect(message).not.toContain("@here");
+    });
+
     it("stays under the Discord limit with the longest values, all escaped", () => {
         const huge = "*".repeat(HUGE_LENGTH);
         const params = {

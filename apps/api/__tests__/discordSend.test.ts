@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { sendDiscordMessage } from "@/(shared)/lib/chat-webhook/discord-send";
 
+const SEND_TIMEOUT_MS = 5000;
 const URL_WITH_TOKEN = "https://discord.com/api/webhooks/1/fake-token";
 
 const fetchMock = vi.fn();
@@ -41,6 +42,15 @@ describe("sendDiscordMessage", () => {
             allowed_mentions: { parse: [] },
         });
         expect(init.signal).toBeInstanceOf(AbortSignal);
+    });
+
+    it("gives Discord five seconds to answer", async () => {
+        const timeout = vi.spyOn(AbortSignal, "timeout");
+        answer(ACCEPTED);
+
+        await send();
+
+        expect(timeout).toHaveBeenCalledWith(SEND_TIMEOUT_MS);
     });
 
     it("takes any 2xx as accepted", async () => {
