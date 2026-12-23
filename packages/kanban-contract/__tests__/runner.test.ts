@@ -200,6 +200,7 @@ describe("runnerClaimSchema", () => {
             kinds: ["card"],
             health: null,
             slots: 1,
+            liveMessages: false,
         });
     });
 
@@ -214,6 +215,7 @@ describe("runnerClaimSchema", () => {
             kinds: ["card", "discovery"],
             health: null,
             slots: 1,
+            liveMessages: false,
         });
     });
 
