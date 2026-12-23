@@ -13,12 +13,22 @@ import { NewSpecDialog } from "@/app/[locale]/(authenticated)/(common)/(pages)/b
 import { queryKeys } from "@/shared/lib/queryKeys";
 import { runBoard, runCard } from "./runCardFixtures";
 
-const { createMock } = vi.hoisted(() => ({ createMock: vi.fn() }));
+const { createMock, listChangesMock, sdk } = vi.hoisted(() => ({
+    createMock: vi.fn(),
+    listChangesMock: vi.fn(),
+    sdk: { authorized: false },
+}));
 
 vi.mock("@/shared/lib/client", () => ({
     apiClient: {
         boardDraft: { create: (...args: unknown[]) => createMock(...args) },
+        boardCard: {
+            listChanges: (...args: unknown[]) => listChangesMock(...args),
+        },
     },
+}));
+vi.mock("@/shared/providers/ApiAuthProvider", () => ({
+    useSdkAuthorized: () => sdk.authorized,
 }));
 vi.mock("@repo/design-system/hooks/useAlert", () => ({
     default: () => ({
@@ -81,6 +91,8 @@ beforeEach(() => {
     vi.useFakeTimers();
     window.localStorage.clear();
     createMock.mockReset();
+    listChangesMock.mockReset();
+    sdk.authorized = false;
 });
 afterEach(() => {
     cleanup();
@@ -135,6 +147,37 @@ describe("NewSpecDialog similar cards", () => {
 
         expect(screen.queryByText(copy.title)).toBeNull();
         expect(screen.queryByRole("alert")).toBeNull();
+    });
+
+    it("shows nothing when reading the board cards fails", async () => {
+        sdk.authorized = true;
+        listChangesMock.mockRejectedValue(new Error("boom"));
+        draw();
+
+        await typeAndWait(TITLE);
+
+        expect(listChangesMock).toHaveBeenCalled();
+        expect(screen.queryByText(copy.title)).toBeNull();
+        expect(screen.queryByRole("alert")).toBeNull();
+        const submit = screen.getByRole("button", { name: "Criar" });
+        expect((submit as HTMLButtonElement).disabled).toBe(false);
+    });
+
+    it("brings the list back with the stored draft and drops it when discarded", async () => {
+        window.localStorage.setItem("agent-board:new-task-draft:b", TITLE);
+        draw([shortcuts]);
+        await wait(TYPING_PAUSE_MS);
+        expect(screen.getByRole("link", { name: LINK })).toBeTruthy();
+
+        fireEvent.click(
+            screen.getByRole("button", {
+                name: boardsDictionary.drafts.newSpec.discardDraft,
+            })
+        );
+        await wait(0);
+
+        expect(screen.queryByText(copy.title)).toBeNull();
+        expect(announcement()).toBe("");
     });
 
     it("still creates, and never lists the draft being created", async () => {
