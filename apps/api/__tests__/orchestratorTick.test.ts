@@ -311,6 +311,36 @@ describe("tick with local and fake runs", () => {
         ]);
     });
 
+    it("answers the live runs it read minus the ones it closed", async () => {
+        const claimed = {
+            runnerId: "runnerA",
+            claimedAt: isoBefore(TEN_MINUTES_MS),
+            updatedAt: isoBefore(TEN_MINUTES_MS),
+        };
+        store.runs = [
+            runFixture({
+                ...claimed,
+                id: "silent",
+                lastHeartbeatAt: isoBefore(RUN_HEARTBEAT_LOST_MS + 1),
+            }),
+            runFixture({
+                ...claimed,
+                id: "late",
+                deadlineAt: isoBefore(1),
+                lastHeartbeatAt: isoBefore(RECENT_MS),
+            }),
+            runFixture({
+                ...claimed,
+                id: "alive",
+                lastHeartbeatAt: isoBefore(RECENT_MS),
+            }),
+        ];
+
+        const live = await tick(board, NOW);
+
+        expect(live.map((run) => run.id)).toEqual(["alive"]);
+    });
+
     it("closes a silent run past its deadline once, as a timeout", async () => {
         store.runs = [
             runFixture({

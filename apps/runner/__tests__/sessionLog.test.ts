@@ -220,3 +220,116 @@ describe("createSessionLog", () => {
         expect(tail?.events[0].seq).toBeGreaterThan(1);
     });
 });
+
+describe("createSessionLog denials", () => {
+    const denied = (id: string, name = "Bash", parent: string | null = null) =>
+        JSON.stringify({
+            type: "system",
+            subtype: "permission_denied",
+            tool_name: name,
+            tool_use_id: id,
+            parent_tool_use_id: parent,
+        });
+    const useOf = (id: string, name: string, input: unknown) => ({
+        type: "tool_use",
+        id,
+        name,
+        input,
+    });
+    const result = (...ids: string[]) =>
+        JSON.stringify({
+            type: "result",
+            permission_denials: ids.map((id) => ({ tool_use_id: id })),
+        });
+    const denials = (sessionLog: ReturnType<typeof log>) =>
+        (sessionLog.pending()?.events ?? []).filter(
+            (event) => event.kind === "denial"
+        );
+
+    it("records the denial with the command, not the description", () => {
+        const sessionLog = log("/home/me");
+        sessionLog.observe(
+            assistant([
+                useOf("t1", "Bash", {
+                    command: "pnpm e2e",
+                    description: "Run the suite",
+                }),
+            ]),
+            NOW
+        );
+        sessionLog.observe(denied("t1"), NOW);
+
+        expect(denials(sessionLog)).toEqual([
+            {
+                seq: 2,
+                at: NOW.toISOString(),
+                kind: "denial",
+                name: "Bash",
+                detail: "pnpm e2e",
+                subagent: false,
+                blockedBy: null,
+                rules: ["Bash(pnpm e2e)"],
+            },
+        ]);
+        expect(sessionLog.denialCount()).toBe(1);
+    });
+
+    it("marks a subagent denial and does not count the result's copy twice", () => {
+        const sessionLog = log("/home/me");
+        sessionLog.observe(
+            assistant([useOf("t1", "Bash", { command: "ls" })], "parent"),
+            NOW
+        );
+        sessionLog.observe(denied("t1", "Bash", "parent"), NOW);
+        sessionLog.observe(result("t1"), NOW);
+
+        expect(denials(sessionLog)).toHaveLength(1);
+        expect(denials(sessionLog)[0]).toMatchObject({ subagent: true });
+        expect(sessionLog.denialCount()).toBe(1);
+    });
+
+    it("takes a denial only the result lists when the tool use was seen, and ignores unseen ids", () => {
+        const sessionLog = log("/home/me");
+        sessionLog.observe(
+            assistant([useOf("t1", "Bash", { command: "ls" })]),
+            NOW
+        );
+        sessionLog.observe(result("t1", "from-an-older-session"), NOW);
+
+        expect(denials(sessionLog)).toHaveLength(1);
+        expect(sessionLog.denialCount()).toBe(1);
+    });
+
+    it("masks a token and gives no rule for it", () => {
+        const sessionLog = log("/home/me");
+        const token = `gh${"p"}_${"A1".repeat(18)}`;
+        sessionLog.observe(
+            assistant([useOf("t1", "Bash", { command: `gh auth ${token}` })]),
+            NOW
+        );
+        sessionLog.observe(denied("t1"), NOW);
+
+        const [event] = denials(sessionLog);
+        expect(JSON.stringify(event)).not.toContain(token);
+        expect(event).toMatchObject({ rules: [] });
+    });
+
+    it("classifies with the deny rules once they are set", () => {
+        const sessionLog = log("/home/me");
+        sessionLog.setDenyRules({
+            runner: ["Read(~/.ssh/**)"],
+            repository: [],
+        });
+        sessionLog.observe(
+            assistant([useOf("t1", "Read", { file_path: "/home/me/.ssh/id" })]),
+            NOW
+        );
+        sessionLog.observe(denied("t1", "Read"), NOW);
+
+        expect(denials(sessionLog)[0]).toMatchObject({
+            detail: "~/.ssh/id",
+            blockedBy: "runner",
+            rules: [],
+        });
+    });
+});

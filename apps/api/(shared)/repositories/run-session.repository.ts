@@ -1,6 +1,8 @@
 import {
     appendSessionEvents,
+    lastToolAction,
     maskSessionSecrets,
+    type RunLastAction,
     type RunSessionEvent,
     runSessionExpiresAt,
 } from "@repo/kanban-contract";
@@ -32,42 +34,58 @@ export type SessionWriteInput = {
     now: Date;
 };
 
-const maskEvent = (event: RunSessionEvent): RunSessionEvent =>
-    event.kind === "tool"
-        ? { ...event, detail: maskSessionSecrets(event.detail) }
-        : { ...event, text: maskSessionSecrets(event.text) };
+export type SessionWriteResult = {
+    lastSeq: number | null;
+    lastAction: RunLastAction | null;
+};
+
+export const maskEvent = (event: RunSessionEvent): RunSessionEvent => {
+    if (event.kind === "text") {
+        return { ...event, text: maskSessionSecrets(event.text) };
+    }
+    if (event.kind === "tool") {
+        return { ...event, detail: maskSessionSecrets(event.detail) };
+    }
+    return {
+        ...event,
+        detail: maskSessionSecrets(event.detail),
+        rules: event.rules.map(maskSessionSecrets),
+    };
+};
 
 /**
  * Merges a batch into the run's session inside the transaction that already checked the run's
  * owner. The snapshot must be read before any write of the transaction. Answers the last
- * sequence number the board holds, or `null` when no session exists and nothing was written.
+ * sequence number the board holds (`null` when no session exists and nothing was written) and
+ * the last masked tool action among the events this write added.
  */
 export function writeSessionInTransaction(
     transaction: Transaction,
     ref: DocumentReference,
     input: SessionWriteInput
-): number | null {
+): SessionWriteResult {
     const { run, stored, events, now } = input;
     const current = stored.exists
         ? runSessionMapper.toDTO({ id: stored.id, ...stored.data() })
         : null;
     if (current?.closedAt) {
-        return current.lastSeq;
+        return { lastSeq: current.lastSeq, lastAction: null };
     }
     if (current === null && events.length === 0) {
-        return null;
+        return { lastSeq: null, lastAction: null };
     }
 
+    const masked = events.map(maskEvent);
     const merged = appendSessionEvents(
         {
             events: current?.events ?? [],
             lastSeq: current?.lastSeq ?? 0,
             droppedCount: current?.droppedCount ?? 0,
         },
-        events.map(maskEvent)
+        masked
     );
     if (current !== null && merged.appended === 0 && !input.close) {
-        return current.lastSeq;
+        return { lastSeq: current.lastSeq, lastAction: null };
     }
 
     transaction.set(
@@ -95,7 +113,13 @@ export function writeSessionInTransaction(
         },
         { merge: true }
     );
-    return merged.lastSeq;
+    const lastSeq = current?.lastSeq ?? 0;
+    return {
+        lastSeq: merged.lastSeq,
+        lastAction: lastToolAction(
+            masked.filter((event) => event.seq > lastSeq)
+        ),
+    };
 }
 
 /** Sessions are written only by the runner's transactions; the board reads them by run id. */

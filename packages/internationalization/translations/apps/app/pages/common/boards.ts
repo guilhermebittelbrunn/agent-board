@@ -479,7 +479,10 @@ export const commonBoardsPageTranslations = {
                 discardedCollapse: "Recolher descartados",
                 countOne: "1 card",
                 countOther: "{count} cards",
+                countFiltered: "{count} de {total}",
+                countFilteredLabel: "{count} de {total} cards",
                 empty: {
+                    filtered: "Nenhum card neste filtro.",
                     drafts: "Nenhum rascunho. Use Nova tarefa para descrever o que você quer construir.",
                     tasks: "As tarefas aprovadas aparecem aqui, na ordem do backlog.",
                     firstStage: "Arraste um card de Tarefas para cá.",
@@ -582,6 +585,32 @@ export const commonBoardsPageTranslations = {
                 rejected: "Rejeitada",
                 superseded: "Substituída",
             },
+            filters: {
+                label: "Filtros do quadro",
+                selected: "{field}, {count} selecionados",
+                selectedOne: "{field}, 1 selecionado",
+                showing: "{count} de {total} cards",
+                none: "Nenhum card corresponde aos filtros.",
+                clear: "Limpar filtros",
+                turn: {
+                    label: "Vez",
+                    you: "Sua vez",
+                    runner: "Vez do runner",
+                },
+                status: {
+                    label: "Estado",
+                    running: "Rodando",
+                    waiting: "Aguardando você",
+                    failed: "Falhou",
+                    pullRequestOpen: "PR aberta",
+                },
+                cycle: {
+                    label: "Ciclo",
+                    startedAt: "Ciclo de {date}",
+                    queuedAt: "Ciclo na fila desde {date}",
+                    ended: "Ciclo encerrado",
+                },
+            },
             view: {
                 label: "Modo de exibição do quadro",
                 kanban: "Kanban",
@@ -593,6 +622,12 @@ export const commonBoardsPageTranslations = {
                 },
             },
             card: {
+                liveActivity: {
+                    label: "Última ação:",
+                    now: "agora",
+                    minutes: "há {minutes} min",
+                    hours: "há {hours} h",
+                },
                 result: {
                     stagePrefix: "Resultado de {stage}:",
                     title: "{stage}: {label}",
@@ -770,6 +805,7 @@ export const commonBoardsPageTranslations = {
                 inDrafts: "em Rascunhos",
                 round: "{round}ª rodada de perguntas",
                 requestedBy: "pedida por {login} em {date}",
+                followupFrom: "Sugerida no card {title}",
                 draftTitle: "Rascunho da tarefa",
                 draftMissing:
                     "O agente ainda não gravou o rascunho na branch {branch}.",
@@ -818,6 +854,18 @@ export const commonBoardsPageTranslations = {
             branch: "Branch do card",
             limit: "Limite",
             turns: "{count} turnos",
+            estimate: {
+                label: "Duração típica",
+                rangeMinutes: "costuma levar {from}–{to} min",
+                range: "costuma levar {from} a {to}",
+                about: "costuma levar cerca de {value}",
+                note: "Mediana e p80 das últimas {count} execuções com sucesso.",
+                units: {
+                    minutes: "{m} min",
+                    hours: "{h} h",
+                    hoursMinutes: "{h} h {m} min",
+                },
+            },
             cyclePending:
                 "Esta tarefa está na fila de um ciclo. Rodar agora tira ela do fluxo do ciclo: quando chegar a vez dela, o ciclo dispara a primeira etapa de novo ou conta a tarefa como falha.",
             wipFull:
@@ -1003,6 +1051,11 @@ export const commonBoardsPageTranslations = {
                     pullRequestDraft: "#{number} rascunho",
                     reworkLoop: "volta {loop}",
                     queuedHint: "O andamento aparece quando o ciclo começar.",
+                    forecast: {
+                        range: "Previsão de término: entre {from} e {to}",
+                        about: "Previsão de término: por volta de {time}",
+                        hint: "Soma o tempo típico das etapas que faltam, uma tarefa depois da outra. Com dois runners termina antes, e uma volta de retrabalho atrasa.",
+                    },
                     contention: "Espera por {list}: mexem nos mesmos arquivos.",
                 },
                 decisions: {
@@ -1328,6 +1381,18 @@ export const commonBoardsPageTranslations = {
                 markedToast: "Pendência marcada como feita.",
                 reopenedToast: "Pendência reaberta.",
             },
+            suggestions: {
+                title: "Tarefas sugeridas",
+                draft: "Criar rascunho",
+                dismiss: "Dispensar",
+                draftedBy: "Rascunho criado por {login} em {when}",
+                dismissedBy: "Dispensada por {login} em {when}",
+                openDraft: "Abrir rascunho",
+                draftedToast: "Rascunho criado em Rascunhos.",
+                draftedNotQueuedToast:
+                    "Rascunho criado, mas a escrita não começou. Abra o rascunho e rode de novo.",
+                dismissedToast: "Sugestão dispensada.",
+            },
             stageResults: {
                 title: "Resultados",
             },
@@ -1557,6 +1622,8 @@ export const commonBoardsPageTranslations = {
                 notStarted: "Não começou",
                 turns: "{count} turnos",
                 turnsOne: "1 turno",
+                permissionDenials: "{count} permissões negadas",
+                permissionDenialsOne: "1 permissão negada",
                 durationUnits: {
                     seconds: "{s} s",
                     minutes: "{m} min {s} s",
@@ -1591,6 +1658,28 @@ export const commonBoardsPageTranslations = {
                 session: {
                     title: "Registro da sessão",
                     subagent: "subagente",
+                    deniedEvent: "Permissão negada",
+                    denials: {
+                        title: "Permissões negadas",
+                        intro: "Chamadas que a política de permissões recusou nesta execução. Para liberar uma delas, copie a regra para permissions.allow no .claude/settings.json do repositório.",
+                        blockedBy: {
+                            runner: "Bloqueio do runner.",
+                            repository: "Bloqueio do repositório.",
+                        },
+                        blockedByHint: {
+                            runner: "O runner nunca libera este acesso: credenciais, chaves SSH e os tokens das execuções ficam fora do alcance da sessão.",
+                            repository:
+                                "O permissions.deny do repositório recusa esta chamada, e uma regra de allow não passa por cima dele.",
+                        },
+                        noRule: "Sem regra sugerida: o comando é complexo demais para uma regra exata ou continha um segredo.",
+                        copy: "Copiar regra",
+                        copied: "Copiada",
+                        copyFailed:
+                            "Não foi possível copiar. Selecione a regra e copie à mão.",
+                        copyAria: "Copiar a regra {rule}",
+                        missing:
+                            "{count} negações mais antigas saíram do registro para caber no limite.",
+                    },
                     truncated:
                         "Os {count} eventos mais antigos saíram do registro para caber no limite.",
                     live: "Atualiza a cada 15 s enquanto a etapa roda.",
@@ -1703,6 +1792,9 @@ export const commonBoardsPageTranslations = {
                         "{login} marcou uma pendência de infraestrutura como feita",
                     infra_pending_reopened:
                         "{login} reabriu uma pendência de infraestrutura",
+                    suggestion_drafted:
+                        "{login} criou um rascunho a partir de uma sugestão",
+                    suggestion_dismissed: "{login} dispensou uma sugestão",
                 },
                 outcomes: {
                     success: "Concluída",

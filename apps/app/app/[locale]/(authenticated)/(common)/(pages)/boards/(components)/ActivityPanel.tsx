@@ -30,13 +30,40 @@ export function ActivityPanel({
     placement = "aside",
 }: ActivityPanelProps) {
     const scrollRef = useRef<HTMLDivElement>(null);
+    const pendingHashRef = useRef<string | null>(null);
+    const appliedHashRef = useRef<{ key: string | number; id: string } | null>(
+        null
+    );
 
-    // biome-ignore lint/correctness/useExhaustiveDependencies: scrollKey is the trigger, not a value read inside
     useEffect(() => {
         const element = scrollRef.current;
-        if (element) {
-            element.scrollTop = element.scrollHeight;
+        if (!element) {
+            return;
         }
+        // StrictMode runs the effect twice for the same key; the repeat must land on the same target.
+        const applied = appliedHashRef.current;
+        if (applied && applied.key === scrollKey) {
+            document
+                .getElementById(applied.id)
+                ?.scrollIntoView({ block: "center" });
+            return;
+        }
+        appliedHashRef.current = null;
+        // Only the hash the page opened with is a deep link; one set later by an in-page
+        // anchor was already scrolled to by the browser and must not hijack the next update.
+        if (pendingHashRef.current === null) {
+            pendingHashRef.current = window.location.hash.slice(1);
+        }
+        const target = pendingHashRef.current
+            ? document.getElementById(pendingHashRef.current)
+            : null;
+        if (target && element.contains(target)) {
+            appliedHashRef.current = { key: scrollKey, id: target.id };
+            pendingHashRef.current = "";
+            target.scrollIntoView({ block: "center" });
+            return;
+        }
+        element.scrollTop = element.scrollHeight;
     }, [scrollKey]);
 
     return (

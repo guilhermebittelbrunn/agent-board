@@ -17,12 +17,14 @@ import type {
     CardSpecContentDTO,
     CardSyncResultDTO,
     DiscardCardRequest,
+    DraftSuggestionResultDTO,
     MarkInfraPendingRequest,
     MoveCardRequest,
     PullRequestActionRequest,
     ReopenCardRequest,
     ReorderCardsRequest,
     RunSessionDTO,
+    SuggestionTargetRequest,
     TriggerStageRequest,
     TriggerStageResultDTO,
 } from "../../types";
@@ -276,6 +278,36 @@ export default class BoardCardActions {
     ): Promise<CardEventViewDTO> {
         const { data } = await this.client.request<Response<CardEventViewDTO>>({
             url: `${cardPath(boardId, slug)}/infra-pending`,
+            method: "POST",
+            data: body,
+        });
+
+        return data.data;
+    }
+
+    async draftSuggestion(
+        boardId: string,
+        slug: string,
+        body: SuggestionTargetRequest
+    ): Promise<DraftSuggestionResultDTO> {
+        const { data } = await this.client.request<
+            Response<DraftSuggestionResultDTO>
+        >({
+            url: `${cardPath(boardId, slug)}/suggestions/draft`,
+            method: "POST",
+            data: body,
+        });
+
+        return data.data;
+    }
+
+    async dismissSuggestion(
+        boardId: string,
+        slug: string,
+        body: SuggestionTargetRequest
+    ): Promise<CardEventViewDTO> {
+        const { data } = await this.client.request<Response<CardEventViewDTO>>({
+            url: `${cardPath(boardId, slug)}/suggestions/dismiss`,
             method: "POST",
             data: body,
         });

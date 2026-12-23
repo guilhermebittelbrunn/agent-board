@@ -34,6 +34,15 @@ Verificadas as 13 specs que estavam em `specs/features/`. Resultado:
 - A seção "Entregues" do `BACKLOG.md` passou de 51 para 60 linhas, e as 15 que diziam "sem PR ainda" ou só a branch
   ganharam o número da PR.
 
+## Fechamento de `board-card-filters` (2026-12-20)
+
+Fechada na branch `feat/board-card-filters` pelo `/test`. Spec arquivada em `docs/features/board-card-filters/spec.md`.
+
+- Corte de MVP: barra de filtros nas duas visões, filtro na query string, contagem por coluna com botão de limpar e `filterCards` em `@repo/kanban-contract`. Os quatro itens estão no código.
+- `/test`: 17 de 17 critérios aprovados; 2138 testes no app, 936 no contrato, 33 em i18n. O `pnpm test` da raiz parou no `test:emulator` porque outro Java ocupava a porta 8080; o `pnpm turbo run test` passou com 13 de 13 tarefas.
+- 🔒: "Sua vez" por membro, sem board com mais de um membro para medir.
+- Deriva: nenhuma.
+
 ## Rodada de 2026-12-09: PRs #39 a #74
 
 PRs que mudaram o backlog desde 2026-12-03:
@@ -983,6 +992,67 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
   escrever (`kit/.claude/commands/fix-checks.md:76-86`). Decisão estacionada: esperar o primeiro uso real.
 
 ## Entregues
+
+### `run-permission-denials` — 2026-12-20
+
+- **Como:** pipeline em modo board na branch `feat/run-permission-denials`; arquivada com `git mv` em
+  [`docs/features/run-permission-denials/spec.md`](../../docs/features/run-permission-denials/spec.md). PR ainda não aberta.
+- **Corte conferido no código e no `/test`:** o runner envia cada negação da sessão principal e dos subagentes como
+  evento `denial` (ferramenta, trecho mascarado, `blockedBy`, regra de `allow` exata), deduplicado por `tool_use_id`
+  (`apps/runner/src/session-log.ts`, `apps/runner/src/permission-denial.ts`); a execução ganhou a contagem
+  `permissionDenials` pelo heartbeat e pelo `finish`; a nota de fim e o `failureSummary` citam a contagem; o card mostra
+  "Permissões negadas" com botão de copiar a regra, e o bloqueio do runner e do repositório aparece sem sugestão.
+- **Placar do `/test`:** runner 466, app 2117, api 2754, kanban-contract 928, i18n 33, `test:emulator` 221 pela
+  `pnpm stack:run`; typecheck sem erro. Formato real do `permission_denied` medido com `claude` 2.1.353; regra copiada
+  liberou o comando; claro, escuro e 390 px conferidos.
+- **🔒 sem medição:** execução viva com a frase "saíram do registro", nota de `finish` fora dos testes de rota, papel
+  `viewer` na tela, sessão com mais de 600 eventos, subagente real.
+- **Deriva:** nenhuma no corte. Aberto fora do corte: recusa por hook vira sugestão de regra que já estava no allow
+  (`apps/runner/src/session-log.ts`).
+### `stage-duration-forecast` — 2026-12-20
+
+- **Como:** pipeline em modo board, dentro de um ciclo, na branch `feat/stage-duration-forecast`; arquivada com `git mv` em
+  [`docs/features/stage-duration-forecast/spec.md`](../../docs/features/stage-duration-forecast/spec.md). PR ainda não aberta.
+- **Corte conferido no código e no `/test`:** mediana e p80 (nearest-rank) das últimas 20 runs com sucesso por etapa, com
+  mínimo de 5 amostras (`packages/kanban-contract/src/stageEstimate.ts`: `STAGE_ESTIMATE_MIN_SAMPLES`,
+  `computeStageEstimates`, `cycleForecast`); rota `GET /boards/:id/stage-estimates`; faixa "costuma levar X–Y min" no diálogo
+  de disparo; previsão de término no Andamento do ciclo, que some quando uma etapa pendente não tem amostras.
+- **Placar do `/test`:** app 2136, api 2751, kanban-contract 944, i18n 33; `pnpm stack:run pnpm test` com `test:emulator`
+  saiu 0; typecheck e `pnpm check` sem erro. Faixa e previsão conferidas na tela em claro, escuro e 390 px.
+- **🔒 sem medição:** 503 `STAGE_ESTIMATES_INDEX_MISSING` na tela e papel `view` com segunda conta (só teste de rota).
+  O índice `run (boardId, finishedAt desc)` segue por publicar em produção (`docs/PRE-PRODUCTION.md`).
+- **Deriva:** a estimativa saiu numa rota própria, e não num campo da resposta do ciclo ou do board como a spec sugeria,
+  para não somar até 200 leituras a cada poll.
+
+### `followup-suggestions` — 2026-12-19
+
+- **Como:** pipeline em modo board na branch `feat/followup-suggestions`; arquivada com `git mv` em
+  [`docs/features/followup-suggestions/spec.md`](../../docs/features/followup-suggestions/spec.md). PR ainda não aberta.
+- **Corte conferido no código e no `/test`:** `complete_stage` aceita até cinco `suggestions` com título e texto
+  (`packages/kanban-contract/src/agentContract.ts`); o relatório mostra "Tarefas sugeridas" com "Criar rascunho" e
+  "Dispensar", e a escolha entra na linha do tempo; as rotas `suggestions/draft` e `suggestions/dismiss` exigem
+  `trigger` (leitor recebe `403 BOARD_ROLE_INSUFFICIENT`) e reservam a sugestão antes de criar o rascunho; o rascunho mostra
+  o card de origem; `create_card` saiu do contrato; o kit passou para a versão 9.
+- **Placar do `/test` (terceira rodada):** app 2085, api 2738, kanban-contract 918, i18n 33, `test:emulator` 218 pela
+  `pnpm stack:run`; typecheck e `pnpm check` sem erro. A âncora do link de origem, que caía no fim da lista na rodada 2,
+  chega ao relatório em dev, em 1280 e 390 px, nos dois temas.
+- **🔒 sem medição:** âncora em build de produção, `get_card` e `complete_stage` com token de execução real, erro de
+  rede numa decisão, um `/review` real terminando com sugestão no card.
+- **Deriva:** nenhuma no corte. Abertas fora do corte: falha do `giveBack` dentro do `catch` de `draftFromSuggestion` e
+  `decidedKeyRef` preso quando a mutação falha.
+
+### `card-live-activity` — 2026-12-19
+
+- **Como:** pipeline em modo board na branch `feat/card-live-activity`; arquivada com `git mv` em
+  [`docs/features/card-live-activity/spec.md`](../../docs/features/card-live-activity/spec.md). PR ainda não aberta.
+- **Corte conferido no código e no `/test`:** o heartbeat grava `lastAction` mascarado na execução, sem leitura extra por
+  card (`run-session.repository.ts`, `card-live-activity.ts`); a lista de cards devolve `meta.liveActivity`; o Quadro e a
+  Lista mostram a linha truncada com o tempo (`CardLiveActivity.tsx`); ação de subagente aparece marcada; a linha some ao
+  fim ou ao parar a execução; nome acessível e layout íntegro a 390 px, em tema claro e escuro.
+- **Placar do `/test`:** 13 critérios aprovados, nenhum defeito alto; api 2727, app 2072, i18n 33, kanban-contract 911;
+  `test:emulator` 218.
+- **🔒 Não verificado:** latência real com runner de duas vagas e mascaramento pela UI (precisam de runner real).
+- **Deriva:** nenhuma.
 
 ### `board-repo-setup` — 2026-12-18
 

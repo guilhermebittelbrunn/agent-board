@@ -35,6 +35,8 @@ export const queryKeys = {
             [...queryKeys.boards.all, "credentials", id] as const,
         executorOptions: (id: string) =>
             [...queryKeys.boards.all, "executor-options", id] as const,
+        stageEstimates: (id: string) =>
+            [...queryKeys.boards.all, "stage-estimates", id] as const,
         cards: (id: string) => [...queryKeys.boards.all, "cards", id] as const,
         card: (id: string, slug: string) =>
             [...queryKeys.boards.cards(id), "detail", slug] as const,

@@ -1,8 +1,15 @@
+import os from "node:os";
 import type {
     RunnerSessionBatch,
     RunSessionEvent,
 } from "@repo/kanban-contract";
 import { clip, toolDetail } from "./activity.ts";
+import {
+    blockedBy,
+    type DenyRules,
+    deniedTarget,
+    suggestAllowRules,
+} from "./permission-denial.ts";
 import { redactHome } from "./report.ts";
 import {
     maskSecrets,
@@ -64,7 +71,13 @@ export type SessionLog = {
     tail(): RunnerSessionBatch | null;
     /** `undefined` is a board that predates the session: it takes the batch as delivered. */
     ack(seq: number | undefined, sent: RunnerSessionBatch): void;
+    /** Set once the session's permissions are known; denials seen before it are not classified. */
+    setDenyRules(rules: DenyRules): void;
+    /** Distinct calls refused in this run. */
+    denialCount(): number;
 };
+
+type ToolUse = { name: string; input: Json; subagent: boolean };
 
 /**
  * Keeps the readable trail of the session for the board: which tools ran and on what, and what
@@ -77,6 +90,10 @@ export function createSessionLog(input: {
 }): SessionLog {
     let nextSeq = 1;
     let events: RunSessionEvent[] = [];
+    const toolUses = new Map<string, ToolUse>();
+    const denied = new Set<string>();
+    let denyRules: DenyRules = { runner: [], repository: [] };
+    const userHome = input.home ?? os.homedir();
 
     const clean = (value: string): string =>
         maskSecrets(redactHome(value, input.home));
@@ -125,23 +142,98 @@ export function createSessionLog(input: {
         return null;
     };
 
+    const pushDenial = (id: string, fallback: ToolUse | null, at: string) => {
+        const use = toolUses.get(id) ?? fallback;
+        if (id === "" || denied.has(id) || use === null || use.name === "") {
+            return;
+        }
+        denied.add(id);
+        const ctx = { worktreeDir: input.worktreeDir, home: userHome };
+        const block = blockedBy(use.name, use.input, denyRules, ctx);
+        const target =
+            use.name === "Bash"
+                ? deniedTarget(use.name, use.input)
+                : toolDetail(use.name, use.input, input.worktreeDir);
+        push({
+            seq: nextSeq++,
+            at,
+            kind: "denial",
+            name: use.name.slice(0, RUN_SESSION_TOOL_NAME_MAX),
+            detail: clip(clean(target), RUN_SESSION_TOOL_DETAIL_MAX),
+            subagent: use.subagent,
+            blockedBy: block,
+            rules:
+                block === null
+                    ? suggestAllowRules(use.name, use.input, ctx)
+                    : [],
+        });
+    };
+
+    const observeAssistant = (record: Json, at: string) => {
+        const content = asRecord(record.message)?.content;
+        if (!Array.isArray(content)) {
+            return;
+        }
+        const meta = { at, subagent: record.parent_tool_use_id != null };
+        for (const block of content) {
+            const item = asRecord(block);
+            if (item?.type === "tool_use" && text(item.id) !== "") {
+                toolUses.set(text(item.id), {
+                    name: text(item.name),
+                    input: asRecord(item.input) ?? {},
+                    subagent: meta.subagent,
+                });
+            }
+            const event = eventOf(item, meta);
+            if (event !== null) {
+                push(event);
+            }
+        }
+    };
+
+    const observeResult = (record: Json, at: string) => {
+        if (!Array.isArray(record.permission_denials)) {
+            return;
+        }
+        for (const item of record.permission_denials) {
+            const id = text(asRecord(item)?.tool_use_id);
+            if (toolUses.has(id)) {
+                pushDenial(id, null, at);
+            }
+        }
+    };
+
     return {
         observe(line, now = new Date()) {
             const record = parse(line);
-            const content = asRecord(record?.message)?.content;
-            if (record?.type !== "assistant" || !Array.isArray(content)) {
+            if (record === null) {
                 return;
             }
-            const meta = {
-                at: now.toISOString(),
-                subagent: record.parent_tool_use_id != null,
-            };
-            for (const block of content) {
-                const event = eventOf(asRecord(block), meta);
-                if (event !== null) {
-                    push(event);
-                }
+            const at = now.toISOString();
+            if (record.type === "assistant") {
+                observeAssistant(record, at);
+            } else if (
+                record.type === "system" &&
+                record.subtype === "permission_denied"
+            ) {
+                pushDenial(
+                    text(record.tool_use_id),
+                    {
+                        name: text(record.tool_name),
+                        input: asRecord(record.tool_input) ?? {},
+                        subagent: record.parent_tool_use_id != null,
+                    },
+                    at
+                );
+            } else if (record.type === "result") {
+                observeResult(record, at);
             }
+        },
+        setDenyRules(rules) {
+            denyRules = rules;
+        },
+        denialCount() {
+            return denied.size;
         },
         pending() {
             return events.length === 0
