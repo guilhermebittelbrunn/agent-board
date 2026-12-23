@@ -1,5 +1,6 @@
 import { logEvent } from "@repo/shared/utils/helpers/log";
 import { presentCards } from "@/(shared)/lib/card-artifact-image";
+import { cardLiveActivityOf } from "@/(shared)/lib/card-live-activity";
 import { sortCards } from "@/(shared)/lib/card-order";
 import { tickSafely } from "@/(shared)/lib/orchestrator/tick-safely";
 import { cardRepository } from "@/(shared)/repositories/card.repository";
@@ -22,7 +23,9 @@ export const GET = requireBoardApi("view", async (req, ctx) => {
         return query.response;
     }
     const at = new Date().toISOString();
-    await tickSafely(ctx.board, ctx.boardSync);
+    const liveActivity = cardLiveActivityOf(
+        await tickSafely(ctx.board, ctx.boardSync)
+    );
     const { revision } = ctx.boardSync;
     const meta = (mode: ListMode, removedSlugs: string[] = []) => ({
         revision,
@@ -30,6 +33,7 @@ export const GET = requireBoardApi("view", async (req, ctx) => {
         mode,
         removedSlugs,
         dispatchPause: ctx.board.dispatchPause,
+        liveActivity,
     });
 
     const known = query.value.revision;

@@ -3,10 +3,13 @@
 import { Button } from "@repo/design-system/components/ui/button";
 import { getDictionary } from "@repo/internationalization/client";
 import {
+    type CardFilter,
     type ColumnColor,
     canPauseDispatches,
     canPrioritizeCards,
     canTriggerStages,
+    isCardFilterActive,
+    pullRequestRequiresChecks,
     resolveColumnColors,
 } from "@repo/kanban-contract";
 import type { BoardViewDTO, CardDTO } from "@repo/sdk/src/types";
@@ -14,7 +17,7 @@ import FormattedError from "@repo/shared/utils/helpers/formattedError";
 import { handleClientError } from "@repo/shared/utils/helpers/handleClientError";
 import { PauseIcon, PlusIcon, TriangleAlertIcon } from "lucide-react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, usePathname, useSearchParams } from "next/navigation";
 import { type ReactNode, useCallback, useMemo, useState } from "react";
 import { Container } from "@/shared/components/ui/Container";
 import type { BoardViewMode } from "@/shared/lib/boardViewMode";
@@ -24,6 +27,7 @@ import { BacklogAuditNotice } from "../../(components)/BacklogAuditNotice";
 import { BoardAnnouncer } from "../../(components)/BoardAnnouncer";
 import { BoardBacklogEmpty } from "../../(components)/BoardBacklogEmpty";
 import { BoardBreadcrumb } from "../../(components)/BoardBreadcrumb";
+import { BoardCardFilters } from "../../(components)/BoardCardFilters";
 import { BoardColumns } from "../../(components)/BoardColumns";
 import { BoardDispatchPauseBanner } from "../../(components)/BoardDispatchPauseBanner";
 import { BoardListView } from "../../(components)/BoardListView";
@@ -31,6 +35,10 @@ import { BoardSearchTrigger } from "../../(components)/BoardSearchTrigger";
 import { BoardSyncButton } from "../../(components)/BoardSyncButton";
 import { BoardSyncSkipped } from "../../(components)/BoardSyncSkipped";
 import { BoardViewToggle } from "../../(components)/BoardViewToggle";
+import {
+    boardCardFilterHref,
+    parseBoardCardFilter,
+} from "../../(components)/boardCardFilterParams";
 import { boardColumnTitle } from "../../(components)/boardColumnTitle";
 import {
     type BoardsDictionary,
@@ -47,7 +55,9 @@ import {
     pausedCycleIds,
     pendingCycleBySlug,
 } from "../../(components)/cardCycleMark";
+import { cycleFilterOptions } from "../../(components)/cardFilterCycles";
 import { DraftCardControls } from "../../(components)/DraftCardControls";
+import { filterGroupedBoard } from "../../(components)/filterGroupedBoard";
 import {
     hasCardOnBoard as boardHasCard,
     type GroupedBoard,
@@ -73,6 +83,10 @@ type BoardScreenProps = {
     view: BoardViewMode;
     board: BoardViewDTO;
     grouped: GroupedBoard;
+    /** `grouped` after the filter; the same object while no filter is on. */
+    visible: GroupedBoard;
+    filterActive: boolean;
+    filterBar: ReactNode;
     columnColors: Record<string, ColumnColor>;
     canPrioritize: boolean;
     canTrigger: boolean;
@@ -101,6 +115,9 @@ function BoardScreen({
     view,
     board,
     grouped,
+    visible,
+    filterActive,
+    filterBar,
     columnColors,
     canPrioritize,
     canTrigger,
@@ -223,6 +240,7 @@ function BoardScreen({
                     syncAction={syncButton}
                 />
             )}
+            {hasCardOnBoard ? filterBar : null}
             <section aria-label={boardsDictionary.board.columnsLabel}>
                 {view === "list" ? (
                     <BoardListView
@@ -231,9 +249,10 @@ function BoardScreen({
                         canTrigger={canTrigger && board.executor !== null}
                         cardHref={cardHref}
                         columnColors={columnColors}
-                        columns={grouped.columns}
+                        columns={visible.columns}
                         config={board.config}
                         cycleLinkOf={cycleLinkOf}
+                        filterActive={filterActive}
                         notReady={notReady}
                         onDiscard={onDiscard}
                         onMove={onMove}
@@ -247,9 +266,10 @@ function BoardScreen({
                         canTrigger={canTrigger && board.executor !== null}
                         cardHref={cardHref}
                         columnColors={columnColors}
-                        columns={grouped.columns}
+                        columns={visible.columns}
                         config={board.config}
                         cycleLinkOf={cycleLinkOf}
+                        filterActive={filterActive}
                         notReady={notReady}
                         onDiscard={onDiscard}
                         onMove={onMove}
@@ -438,6 +458,8 @@ export function BoardClient({ initialView }: { initialView: BoardViewMode }) {
         error: cardsError,
     } = useListBoardCards(id);
     const { data: cycles } = useListBoardCycles(id);
+    const searchParams = useSearchParams();
+    const pathname = usePathname();
     const { syncMutation, reorderMutation, moveMutation } =
         useBoardCardCrud(id);
     const [view, setView] = useState(initialView);
@@ -469,6 +491,16 @@ export function BoardClient({ initialView }: { initialView: BoardViewMode }) {
         [board, cards]
     );
     const hasCardOnBoard = grouped ? boardHasCard(grouped) : false;
+    const filter = useMemo(
+        () => parseBoardCardFilter(searchParams),
+        [searchParams]
+    );
+    const changeFilter = (next: CardFilter) =>
+        window.history.replaceState(
+            null,
+            "",
+            boardCardFilterHref(pathname, searchParams, next)
+        );
     const columnColors = useMemo(
         () =>
             board ? resolveColumnColors(board.config, board.columnColors) : {},
@@ -496,6 +528,31 @@ export function BoardClient({ initialView }: { initialView: BoardViewMode }) {
                 : null;
         },
         [dictionary, locale, id, pendingCycles, pausedCycles]
+    );
+    const cycleIdOf = useCallback(
+        (card: CardDTO) =>
+            cardCycleMark(card, pendingCycles, pausedCycles)?.cycleId ?? null,
+        [pendingCycles, pausedCycles]
+    );
+    const filtered = useMemo(
+        () =>
+            grouped && board
+                ? filterGroupedBoard(grouped, filter, {
+                      requireChecks: pullRequestRequiresChecks(board.config),
+                      cycleIdOf,
+                  })
+                : null,
+        [grouped, board, filter, cycleIdOf]
+    );
+    const cycleOptions = useMemo(
+        () =>
+            cycleFilterOptions(
+                cards ?? [],
+                cycles ?? [],
+                cycleIdOf,
+                filter.cycleIds
+            ),
+        [cards, cycles, cycleIdOf, filter.cycleIds]
     );
     const discardDialogs = useCardDiscardDialogs({
         board,
@@ -581,7 +638,7 @@ export function BoardClient({ initialView }: { initialView: BoardViewMode }) {
                 }
                 loading={isLoading}
             >
-                {board && grouped ? (
+                {board && grouped && filtered ? (
                     <BoardScreen
                         approvingSlug={specDrafts.approvingSlug}
                         board={board}
@@ -593,6 +650,17 @@ export function BoardClient({ initialView }: { initialView: BoardViewMode }) {
                         columnColors={columnColors}
                         credentialsHref={routes.boards.credentials(id).url}
                         cycleLinkOf={cycleLinkOf}
+                        filterActive={isCardFilterActive(filter)}
+                        filterBar={
+                            <BoardCardFilters
+                                boardsDictionary={boardsDictionary}
+                                cycles={cycleOptions}
+                                filter={filter}
+                                matched={filtered.matched}
+                                onChange={changeFilter}
+                                total={filtered.total}
+                            />
+                        }
                         grouped={grouped}
                         isResuming={pauseControls.isResuming}
                         onApproveSpec={specDrafts.approve}
@@ -606,6 +674,7 @@ export function BoardClient({ initialView }: { initialView: BoardViewMode }) {
                         onRunCommand={onCommand}
                         syncButton={syncButton}
                         view={view}
+                        visible={filtered.grouped}
                     />
                 ) : null}
             </Container>

@@ -1,3 +1,4 @@
+/** biome-ignore-all lint/style/noMagicNumbers: counts and sizes are the fixtures of these cases; naming each one would hide what the case proves. */
 import { describe, expect, it } from "vitest";
 import { RUN_END_REASONS, STAGE_EXECUTOR_KINDS } from "../src/run";
 import {
@@ -123,6 +124,41 @@ describe("runner finish and heartbeat", () => {
             runnerFinishSchema.safeParse({ ...finished, sandboxed: "yes" })
                 .success
         ).toBe(false);
+    });
+});
+
+describe("permissionDenials", () => {
+    const finished = { turns: 1, durationMs: 1, exit: "exited" };
+
+    it("is optional and keeps a valid count", () => {
+        expect(
+            runnerHeartbeatSchema.parse({ turns: 1 }).permissionDenials
+        ).toBeUndefined();
+        expect(
+            runnerHeartbeatSchema.parse({ turns: 1, permissionDenials: 3 })
+                .permissionDenials
+        ).toBe(3);
+        expect(
+            runnerFinishSchema.parse({ ...finished, permissionDenials: 2 })
+                .permissionDenials
+        ).toBe(2);
+    });
+
+    it("turns a bad value into undefined without refusing the body", () => {
+        for (const bad of [-1, "3", 1.5]) {
+            const heartbeat = runnerHeartbeatSchema.safeParse({
+                turns: 1,
+                permissionDenials: bad,
+            });
+            expect(heartbeat.success).toBe(true);
+            expect(heartbeat.data?.permissionDenials).toBeUndefined();
+            const finish = runnerFinishSchema.safeParse({
+                ...finished,
+                permissionDenials: bad,
+            });
+            expect(finish.success).toBe(true);
+            expect(finish.data?.permissionDenials).toBeUndefined();
+        }
     });
 });
 

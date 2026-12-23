@@ -26,6 +26,8 @@ os passos abaixo, ela vence. Nesta etapa, em resumo:
 - Sem perguntas: gere sempre o roteiro de teste manual; rode e2e só se o ambiente tiver browser.
 - Nunca reutilize uma porta ocupada: suba a sua própria pilha em portas livres e derrube só o que você subiu.
 - Teste relacionado falhando por defeito do código → `needs_rework`; por ambiente → `failed` com o motivo.
+- Defeito ou teste faltando fora do escopo da tarefa → `complete_stage.suggestions` (§4 da regra), não
+  Pendências; defeito da tarefa continua sendo `needs_rework`.
 - Mudança visual: envie ao board um print por tela tocada, claro e escuro, com `agent-board-upload`
   (§4 da regra).
 - Termine com commit dos testes criados e de `docs/features/<slug>/test/`, e push.

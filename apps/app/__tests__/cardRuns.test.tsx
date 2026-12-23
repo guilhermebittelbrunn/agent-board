@@ -57,6 +57,10 @@ const SLUG = "search-cards";
 const POLL_MS = 15_000;
 const FINISHED_AT = "2026-12-03T10:11:00.000Z";
 const DROPPED = 7;
+const DENIALS_TOTAL = 3;
+const DENIAL_ROWS_WITH_COUNT = 2;
+const DENIAL_SUFFIX = /negadas?$/;
+const DENIAL_EVENT_SEQ = 5;
 const parsed = parseBoardConfig({
     version: 1,
     name: "sample",
@@ -87,6 +91,7 @@ const run = (overrides: Partial<CardRunDTO> = {}): CardRunDTO => ({
     finishedAt: FINISHED_AT,
     durationMs: 600_000,
     turns: 12,
+    permissionDenials: 0,
     ...overrides,
 });
 
@@ -288,6 +293,109 @@ describe("RunSessionLog", () => {
     });
 });
 
+describe("RunSessionLog permission denials", () => {
+    const denial = (
+        seq: number,
+        overrides: Record<string, unknown> = {}
+    ): RunSessionDTO["events"][number] =>
+        ({
+            seq,
+            at: FINISHED_AT,
+            kind: "denial",
+            name: "Bash",
+            detail: "pnpm e2e",
+            subagent: false,
+            blockedBy: null,
+            rules: ["Bash(pnpm e2e)"],
+            ...overrides,
+        }) as RunSessionDTO["events"][number];
+    const renderLog = (denials: number) =>
+        renderWithClient(
+            <RunSessionLog
+                boardId={BOARD_ID}
+                boardsDictionary={boardsDictionary}
+                run={run({ permissionDenials: denials })}
+                slug={SLUG}
+            />
+        );
+
+    it("lists the rule with a copy button and the event in the timeline", async () => {
+        findSessionMock.mockResolvedValue(session({ events: [denial(1)] }));
+
+        renderLog(1);
+
+        expect(
+            await screen.findByText(runsCopy.session.denials.title)
+        ).toBeTruthy();
+        expect(screen.getByText("Bash(pnpm e2e)")).toBeTruthy();
+        expect(
+            screen.getByRole("button", {
+                name: runsCopy.session.denials.copyAria.replace(
+                    "{rule}",
+                    "Bash(pnpm e2e)"
+                ),
+            })
+        ).toBeTruthy();
+        expect(screen.getByText(runsCopy.session.deniedEvent)).toBeTruthy();
+    });
+
+    it("explains a runner block without a copy button", async () => {
+        findSessionMock.mockResolvedValue(
+            session({
+                events: [denial(1, { blockedBy: "runner", rules: [] })],
+            })
+        );
+
+        renderLog(1);
+
+        expect(
+            await screen.findByText(runsCopy.session.denials.blockedBy.runner)
+        ).toBeTruthy();
+        expect(screen.queryByRole("button")).toBeNull();
+        expect(screen.queryByText(runsCopy.session.denials.noRule)).toBeNull();
+    });
+
+    it("says when no rule is safe to suggest", async () => {
+        findSessionMock.mockResolvedValue(
+            session({ events: [denial(1, { rules: [] })] })
+        );
+
+        renderLog(1);
+
+        expect(
+            await screen.findByText(runsCopy.session.denials.noRule)
+        ).toBeTruthy();
+        expect(screen.queryByRole("button")).toBeNull();
+    });
+
+    it("says how many denials left the record", async () => {
+        findSessionMock.mockResolvedValue(
+            session({ events: [denial(DENIAL_EVENT_SEQ)] })
+        );
+
+        renderLog(DENIALS_TOTAL);
+
+        expect(
+            await screen.findByText(
+                runsCopy.session.denials.missing.replace("{count}", "2")
+            )
+        ).toBeTruthy();
+    });
+
+    it("shows no block for a run without denials", async () => {
+        findSessionMock.mockResolvedValue(
+            session({
+                events: [{ seq: 1, at: FINISHED_AT, kind: "text", text: "oi" }],
+            })
+        );
+
+        renderLog(0);
+
+        await screen.findByText("oi");
+        expect(screen.queryByText(runsCopy.session.denials.title)).toBeNull();
+    });
+});
+
 describe("CardRuns", () => {
     const renderRuns = () =>
         renderWithClient(
@@ -312,6 +420,26 @@ describe("CardRuns", () => {
         renderRuns();
 
         expect(await screen.findByText("boom")).toBeTruthy();
+    });
+
+    it("shows the denial count on the run row only above zero", async () => {
+        listRunsMock.mockResolvedValue([
+            run({ id: "run3", permissionDenials: 3 }),
+            run({ id: "run2", permissionDenials: 1 }),
+            run({ id: "run1" }),
+        ]);
+
+        renderRuns();
+
+        expect(
+            await screen.findByText(
+                runsCopy.permissionDenials.replace("{count}", "3")
+            )
+        ).toBeTruthy();
+        expect(screen.getByText(runsCopy.permissionDenialsOne)).toBeTruthy();
+        expect(screen.getAllByText(DENIAL_SUFFIX)).toHaveLength(
+            DENIAL_ROWS_WITH_COUNT
+        );
     });
 
     it("shows the model override only on the run that has one", async () => {

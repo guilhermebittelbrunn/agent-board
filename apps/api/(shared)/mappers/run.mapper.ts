@@ -7,6 +7,7 @@ import {
     RUN_TRIGGERS,
     type RunEndReason,
     type RunKind,
+    type RunLastAction,
     type RunModelChoice,
     type RunPerson,
     type RunStatus,
@@ -84,8 +85,12 @@ export type RunRecord = {
     finishedAt: string | null;
     sessionUrl: string | null;
     turns: number | null;
+    /** Calls the permission policy refused; documents older than the count read as 0. */
+    permissionDenials: number;
     /** The last heartbeat of the runner on this run; `null` before the first one. */
     lastHeartbeatAt: string | null;
+    /** The last tool the agent called, already masked; cleared when a card run closes. */
+    lastAction: RunLastAction | null;
     /** The local runner that claimed the run; heartbeat and finish check it. */
     runnerId: string | null;
     /** The runner's name when it claimed the run; `null` on runs claimed before it was kept. */
@@ -152,7 +157,9 @@ export function newRunDocument(
         finishedAt: null,
         sessionUrl: null,
         turns: null,
+        permissionDenials: 0,
         lastHeartbeatAt: null,
+        lastAction: null,
         runnerId: null,
         runnerName: null,
         claimedAt: null,
@@ -229,6 +236,24 @@ export function toRunPerson(value: unknown): RunPerson | null {
     return { userId, login: String(person.login ?? "") };
 }
 
+function toLastAction(value: unknown): RunLastAction | null {
+    if (typeof value !== "object" || value === null) {
+        return null;
+    }
+    const action = value as Record<string, unknown>;
+    const name = textOrNull(action.name);
+    const at = instantOrNull(action.at);
+    if (
+        name === null ||
+        at === null ||
+        typeof action.detail !== "string" ||
+        typeof action.subagent !== "boolean"
+    ) {
+        return null;
+    }
+    return { name, detail: action.detail, subagent: action.subagent, at };
+}
+
 class RunMapper extends Mapper<RunFirestoreRow, RunRecord> {
     toDTO(row: RunFirestoreRow): RunRecord {
         const { id, ...record } = row;
@@ -273,7 +298,12 @@ class RunMapper extends Mapper<RunFirestoreRow, RunRecord> {
             finishedAt: instantOrNull(record.finishedAt),
             sessionUrl: textOrNull(record.sessionUrl),
             turns: typeof record.turns === "number" ? record.turns : null,
+            permissionDenials:
+                typeof record.permissionDenials === "number"
+                    ? record.permissionDenials
+                    : 0,
             lastHeartbeatAt: instantOrNull(record.lastHeartbeatAt),
+            lastAction: toLastAction(record.lastAction),
             runnerId: textOrNull(record.runnerId),
             runnerName: textOrNull(record.runnerName),
             claimedAt: instantOrNull(record.claimedAt),
@@ -368,5 +398,6 @@ export function toCardRunDTO(run: RunRecord, attempt: number): CardRunDTO {
         finishedAt: run.finishedAt,
         durationMs: runDurationMs(run),
         turns: run.turns,
+        permissionDenials: run.permissionDenials,
     };
 }

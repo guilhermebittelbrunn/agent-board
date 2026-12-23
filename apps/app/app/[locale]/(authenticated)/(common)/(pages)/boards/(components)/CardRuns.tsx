@@ -23,6 +23,7 @@ import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import {
     formatRunDuration,
     runOutcomeLabel,
+    runPermissionDenialsLabel,
     runRunnerLabel,
     runTurnsLabel,
 } from "./cardRunLabels";
@@ -81,6 +82,14 @@ function RunSummary({
                 <span className="font-normal text-xs">
                     {runOutcomeLabel(run, runsCopy)}
                 </span>
+                {run.permissionDenials > 0 ? (
+                    <span className="font-normal text-warning text-xs">
+                        {runPermissionDenialsLabel(
+                            run.permissionDenials,
+                            runsCopy
+                        )}
+                    </span>
+                ) : null}
             </span>
             <span className="font-normal text-muted-foreground text-xs [overflow-wrap:anywhere]">
                 {facts.join(" · ")}

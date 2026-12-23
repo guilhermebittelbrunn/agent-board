@@ -1,5 +1,10 @@
+/** biome-ignore-all lint/style/noMagicNumbers: minutes of the estimate fixtures; naming each one would hide what the case proves. */
 import { globalTranslations } from "@repo/internationalization/translations/global";
-import { MAX_MARKDOWN, type StageExecutorOptions } from "@repo/kanban-contract";
+import {
+    MAX_MARKDOWN,
+    type StageDurationEstimate,
+    type StageExecutorOptions,
+} from "@repo/kanban-contract";
 import type { CycleDTO } from "@repo/sdk/src/types";
 import {
     cleanup,
@@ -35,6 +40,7 @@ const draw = ({
     board = runBoard(),
     cards = [] as ReturnType<typeof runCard>[],
     cycles = [] as CycleDTO[],
+    estimate = undefined as StageDurationEstimate | null | undefined,
     executorOptions = undefined as StageExecutorOptions | undefined,
     isLoadingExecutorOptions = false,
     requestedExecutor = "auto" as "auto" | "local" | "cloud",
@@ -48,6 +54,7 @@ const draw = ({
             boardsDictionary={boardsDictionary}
             cards={cards}
             cycles={cycles}
+            estimate={estimate}
             executorOptions={executorOptions}
             isLoadingExecutorOptions={isLoadingExecutorOptions}
             isPending={false}
@@ -79,6 +86,34 @@ const cycleOf = (
 afterEach(cleanup);
 
 describe("TriggerStageDialog", () => {
+    it("shows the stage's usual duration with the sample count when there is an estimate", () => {
+        draw({
+            estimate: {
+                stageKey: "analyze",
+                samples: 12,
+                medianMs: 30 * 60_000,
+                p80Ms: 42 * 60_000,
+            },
+        });
+
+        expect(screen.getByText("Duração típica")).toBeTruthy();
+        expect(screen.getByText("costuma levar 30–42 min")).toBeTruthy();
+        expect(
+            screen.getByText(
+                "Mediana e p80 das últimas 12 execuções com sucesso."
+            )
+        ).toBeTruthy();
+    });
+
+    it.each([undefined, null])(
+        "hides the usual duration when the estimate is %s",
+        (estimate) => {
+            draw({ estimate });
+
+            expect(screen.queryByText("Duração típica")).toBeNull();
+        }
+    );
+
     it("shows the command with the slug, the model, the card's branch and the turn limit", () => {
         draw();
 

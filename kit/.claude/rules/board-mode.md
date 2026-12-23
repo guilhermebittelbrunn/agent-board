@@ -123,7 +123,12 @@ ninguém vai responder antes de o ciclo terminar:
   publicar, permissão do GitHub App) vai em `complete_stage.infraPending`, em qualquer etapa, dentro ou fora
   de um ciclo: uma por item, até 10 de até 300 caracteres. O board mostra no relatório, no painel da PR e na
   confirmação do merge, e a pessoa marca cada uma como feita. Repita na seção **Pendências** do `summary` só
-  o que não for de infraestrutura.
+  o que não for de infraestrutura nem sugestão.
+- Trabalho fora do escopo da tarefa que você recomendaria virar outra tarefa (bug em outra tela, teste que
+  falta, refatoração que não cabe aqui) vai em `complete_stage.suggestions`: até 5, cada uma com `title` (até
+  140 caracteres) e `body` (até 1.000) dizendo o problema, onde está (`arquivo:linha`) e por que importa. Só o
+  que você recomendaria virar tarefa; o resto fica fora. O board mostra cada uma no relatório, e uma pessoa
+  cria o rascunho ou dispensa. Não repita as sugestões em **Pendências**.
 - Termine **sempre** com `mcp__kanban__complete_stage`:
   - `success` — a etapa cumpriu o critério de saída;
   - `needs_input` — há perguntas (seção 2);
@@ -149,7 +154,7 @@ ninguém vai responder antes de o ciclo terminar:
 **Pedido e comentários:** o que foi feito com cada item de `feedback` (ou "nenhum").
 **Commits:** `abc1234` type(project): ... (um por linha).
 **Verificação:** typecheck, lint, testes (números), validação visual (feita / não feita e por quê).
-**Pendências:** o que ficou para depois.
+**Pendências:** o que ficou para depois e não virou sugestão nem pendência de infraestrutura.
 ```
 
 ## 5. Limites e ambiente

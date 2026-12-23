@@ -11,6 +11,7 @@ import { useFormatDisplayTime } from "@/shared/lib/formatDisplayDateTime";
 import { useFindCardRunSessionById } from "../(hooks)/useFindCardRunSessionById";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import { runSessionEmptyReason } from "./cardRunLabels";
+import { type DenialEvent, RunPermissionDenials } from "./RunPermissionDenials";
 import { runSessionRefetchInterval } from "./runSessionRefetch";
 
 type RunSessionLogProps = {
@@ -23,13 +24,15 @@ type RunSessionLogProps = {
 function SessionEvent({
     event,
     subagentLabel,
+    deniedLabel,
     time,
 }: {
     event: RunSessionEventDTO;
     subagentLabel: string;
+    deniedLabel: string;
     time: string;
 }) {
-    const nested = event.kind === "tool" && event.subagent;
+    const nested = event.kind !== "text" && event.subagent;
     return (
         <li
             className={cn(
@@ -41,8 +44,18 @@ function SessionEvent({
                 {time}
                 {nested ? ` · ${subagentLabel}` : null}
             </span>
-            {event.kind === "tool" ? (
+            {event.kind === "text" ? (
+                <span className="whitespace-pre-wrap [overflow-wrap:anywhere]">
+                    {event.text}
+                </span>
+            ) : (
                 <span className="min-w-0 font-mono text-xs [overflow-wrap:anywhere]">
+                    {event.kind === "denial" ? (
+                        <span className="font-sans text-warning">
+                            {deniedLabel}
+                            {"  "}
+                        </span>
+                    ) : null}
                     <span className="font-medium">{event.name}</span>
                     {event.detail === "" ? null : (
                         <span className="text-muted-foreground">
@@ -50,10 +63,6 @@ function SessionEvent({
                             {event.detail}
                         </span>
                     )}
-                </span>
-            ) : (
-                <span className="whitespace-pre-wrap [overflow-wrap:anywhere]">
-                    {event.text}
                 </span>
             )}
         </li>
@@ -94,12 +103,27 @@ export function RunSessionLog({
             />
         );
     }
+    const denialEvents = (data?.events ?? []).filter(
+        (event): event is DenialEvent => event.kind === "denial"
+    );
+    const denialsBlock =
+        denialEvents.length > 0 || run.permissionDenials > 0 ? (
+            <RunPermissionDenials
+                boardsDictionary={boardsDictionary}
+                events={denialEvents}
+                formatTime={formatTime}
+                total={run.permissionDenials}
+            />
+        ) : null;
     if (!data?.recorded || data.events.length === 0) {
         const reason = runSessionEmptyReason(run, data, Date.now());
         return (
-            <p className="text-muted-foreground text-sm">
-                {sessionCopy.empty[reason]}
-            </p>
+            <div className="flex min-w-0 flex-col gap-3">
+                <p className="text-muted-foreground text-sm">
+                    {sessionCopy.empty[reason]}
+                </p>
+                {denialsBlock}
+            </div>
         );
     }
     const live = runSessionRefetchInterval(run, data, Date.now()) !== false;
@@ -108,6 +132,7 @@ export function RunSessionLog({
             aria-label={sessionCopy.title}
             className="flex min-w-0 flex-col gap-3"
         >
+            {denialsBlock}
             {data.truncated ? (
                 <p className="text-muted-foreground text-xs">
                     {fillMessage(sessionCopy.truncated, {
@@ -118,6 +143,7 @@ export function RunSessionLog({
             <ol className="flex flex-col gap-2">
                 {data.events.map((event) => (
                     <SessionEvent
+                        deniedLabel={sessionCopy.deniedEvent}
                         event={event}
                         key={event.seq}
                         subagentLabel={sessionCopy.subagent}

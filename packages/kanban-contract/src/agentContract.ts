@@ -20,7 +20,6 @@ const MAX_HEADER = 24;
 const MIN_OPTIONS = 2;
 const MAX_OPTIONS = 4;
 const MAX_QUESTIONS = 4;
-const MAX_TITLE = 140;
 const MAX_QUESTION = 1000;
 const MAX_OPTION_LABEL = 120;
 const MAX_OPTION_DESCRIPTION = 500;
@@ -30,6 +29,9 @@ export const MAX_STAGE_DECISIONS = 20;
 export const MAX_INFRA_PENDING = 10;
 export const MAX_INFRA_PENDING_TEXT = 300;
 export const MAX_DECISION_TEXT = 500;
+export const MAX_STAGE_SUGGESTIONS = 5;
+export const MAX_SUGGESTION_TITLE = 140;
+export const MAX_SUGGESTION_BODY = 1000;
 
 /** Where the agent took a decision from, in the order it is expected to look. */
 export const DECISION_RULES = [
@@ -70,6 +72,12 @@ export const stageDecisionSchema = z.object({
     decision: z.string().trim().min(1).max(MAX_DECISION_TEXT),
     rule: z.enum(DECISION_RULES),
     product: z.boolean(),
+});
+
+/** A task outside the stage's scope the agent would turn into a card; a person decides. */
+export const stageSuggestionSchema = z.object({
+    title: z.string().trim().min(1).max(MAX_SUGGESTION_TITLE),
+    body: z.string().trim().min(1).max(MAX_SUGGESTION_BODY),
 });
 
 export const getCardInputSchema = z.object(cardRef);
@@ -118,6 +126,10 @@ export const completeStageInputSchema = z.object({
         .array(z.string().trim().min(1).max(MAX_INFRA_PENDING_TEXT))
         .max(MAX_INFRA_PENDING)
         .optional(),
+    suggestions: z
+        .array(stageSuggestionSchema)
+        .max(MAX_STAGE_SUGGESTIONS)
+        .optional(),
     checksReport: checksReportSchema.optional(),
     /** Sent by the runner when it closes the stage for the agent; tells a turn limit from other failures. */
     runnerExit: z.enum(RUNNER_EXITS).optional(),
@@ -128,13 +140,6 @@ export const completeStageInputSchema = z.object({
 export const getAttachmentInputSchema = z.object({
     ...stageRef,
     attachmentId: z.string().regex(ATTACHMENT_ID),
-});
-
-export const createCardInputSchema = z.object({
-    boardId: z.string().min(1),
-    title: z.string().min(1).max(MAX_TITLE),
-    specMarkdown: z.string().min(1).max(MAX_MARKDOWN),
-    parentCardId: z.string().min(1).optional(),
 });
 
 export const getDiscoveryInputSchema = z.object({
@@ -166,7 +171,6 @@ export const AGENT_CONTRACT_TOOLS = {
     attach_artifact: attachArtifactInputSchema,
     complete_stage: completeStageInputSchema,
     get_attachment: getAttachmentInputSchema,
-    create_card: createCardInputSchema,
     get_discovery: getDiscoveryInputSchema,
     propose_spec: proposeSpecInputSchema,
 } as const;
@@ -176,6 +180,7 @@ export type Question = z.infer<typeof questionSchema>;
 export type PostUpdateInput = z.infer<typeof postUpdateInputSchema>;
 export type AskInput = z.infer<typeof askInputSchema>;
 export type AttachArtifactInput = z.infer<typeof attachArtifactInputSchema>;
+export type StageSuggestion = z.infer<typeof stageSuggestionSchema>;
 export type StageDecision = z.infer<typeof stageDecisionSchema>;
 export type CompleteStageInput = z.infer<typeof completeStageInputSchema>;
 export type ChecksReport = z.infer<typeof checksReportSchema>;
@@ -199,7 +204,6 @@ export type GetAttachmentInput = z.infer<typeof getAttachmentInputSchema>;
 export type GetDiscoveryInput = z.infer<typeof getDiscoveryInputSchema>;
 export type ProposeSpecInput = z.infer<typeof proposeSpecInputSchema>;
 
-/** `create_card` stays out until a card can be born outside the sync of the repository's specs. */
 export const AGENT_MCP_TOOLS = [
     "get_card",
     "post_update",
