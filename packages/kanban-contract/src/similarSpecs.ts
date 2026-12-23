@@ -8,7 +8,9 @@ const TERM_PREFIX = 5;
 const TERMS_MIN = 2;
 const SHARED_MIN = 3;
 const SHARED_RATIO = 0.5;
-const SAME_TITLE_SCORE = 2;
+/** Above any overlap, which goes up to 1, so an identical card is never pushed out by partial ones. */
+const SAME_REQUEST_SCORE = 2;
+const SAME_TITLE_SCORE = 3;
 
 const FILLER_WORDS = new Set(
     (
@@ -69,11 +71,15 @@ export function findSimilarSpecs<Card extends SimilarSpecCandidate>(
             return SAME_TITLE_SCORE;
         }
         // The request of an accepted proposal is the whole spec, whose start is the same frontmatter in all of them.
-        const requestScore =
-            request && !request.proposal
-                ? overlapScore(terms, termsOf(headOf(request.text)))
-                : 0;
-        return Math.max(overlapScore(terms, termsOf(titleHead)), requestScore);
+        const requestHead =
+            request && !request.proposal ? headOf(request.text) : "";
+        if (requestHead === head) {
+            return SAME_REQUEST_SCORE;
+        }
+        return Math.max(
+            overlapScore(terms, termsOf(titleHead)),
+            overlapScore(terms, termsOf(requestHead))
+        );
     };
     return cards
         .map((card) => ({ card, score: scoreOf(card) }))
