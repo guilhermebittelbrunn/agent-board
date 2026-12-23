@@ -1,7 +1,7 @@
 ---
 id: run-steering
 title: Comentário no card chega à sessão que está rodando
-status: proposed
+status: in-progress
 value: alto
 effort: M
 audience: time
@@ -9,8 +9,8 @@ phase: 3
 area: [apps/runner, apps/api, apps/app, packages/kanban-contract, packages/sdk]
 depends_on: []
 contends_on: [apps/runner/src/session.ts, apps/runner/src/supervisor.ts, "apps/api/app/(routes)/runner/runs/[runId]/heartbeat/route.ts"]
-feature: null
-updated: 2026-12-18
+feature: run-steering
+updated: 2026-12-23
 ---
 
 # Comentário no card chega à sessão que está rodando
@@ -18,8 +18,8 @@ updated: 2026-12-18
 > **Resumo**
 > - **O quê:** no runner local, um comentário escrito no card enquanto a etapa roda entra na sessão do `claude -p` como nova mensagem, sem parar a execução.
 > - **Por quê:** hoje o comentário só chega na próxima execução. Para corrigir um rumo errado, a pessoa para a etapa e dispara de novo, e perde o trabalho e os turnos já gastos.
-> - **Status:** `proposed` · valor alto · esforço M · time
-> - **Próximo passo:** aguardando triagem
+> - **Status:** `in-progress` · valor alto · esforço M · time
+> - **Próximo passo:** `/develop`
 
 ## Problema
 
