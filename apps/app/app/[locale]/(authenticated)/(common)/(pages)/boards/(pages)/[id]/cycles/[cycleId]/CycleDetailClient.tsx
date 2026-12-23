@@ -23,6 +23,7 @@ import { CycleInfraPending } from "../../../../(components)/CycleInfraPending";
 import { CycleProgressTable } from "../../../../(components)/CycleProgressTable";
 import { CycleSummary } from "../../../../(components)/CycleSummary";
 import { cycleCounters } from "../../../../(components)/cycleCounters";
+import { cycleForecastOf } from "../../../../(components)/cycleForecastOf";
 import { cyclePauseState } from "../../../../(components)/cyclePauseState";
 import { cycleProgress } from "../../../../(components)/cycleProgress";
 import { DetailModeSwitch } from "../../../../(components)/DetailModeSwitch";
@@ -39,6 +40,7 @@ import {
 import { useBoardCycleCrud } from "../../../../(hooks)/useBoardCycleCrud";
 import { useFindBoardById } from "../../../../(hooks)/useFindBoardById";
 import { useFindBoardCycleById } from "../../../../(hooks)/useFindBoardCycleById";
+import { useFindBoardStageEstimates } from "../../../../(hooks)/useFindBoardStageEstimates";
 
 function CycleConversation({
     board,
@@ -159,6 +161,9 @@ export function CycleDetailClient({ embedded }: CycleDetailClientProps = {}) {
         isLoading: isCycleLoading,
         error: cycleError,
     } = useFindBoardCycleById(id, cycleId);
+    const { data: stageEstimates } = useFindBoardStageEstimates(id, {
+        enabled: detail?.cycle.status === "running",
+    });
     const { stopCycleMutation, pauseCycleMutation, resumeCycleMutation } =
         useBoardCycleCrud(id);
     const { markInfraPendingMutation } = useBoardCardCrud(id);
@@ -202,6 +207,13 @@ export function CycleDetailClient({ embedded }: CycleDetailClientProps = {}) {
                     <CycleProgressTable
                         boardsDictionary={boardsDictionary}
                         cardUrl={(slug) => routes.boards.card(id, slug).url}
+                        forecast={cycleForecastOf({
+                            cycle: detail.cycle,
+                            cards: detail.cards,
+                            config: board.config,
+                            estimates: stageEstimates,
+                            now: new Date(),
+                        })}
                         rows={cycleProgress(detail.cycle, detail.cards, stages)}
                         stages={stages}
                     />

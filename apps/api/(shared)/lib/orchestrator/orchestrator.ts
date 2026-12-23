@@ -977,15 +977,16 @@ async function endRunsWithoutRunner(
  * What depends on the clock rather than on a request: runs past their deadline, runs whose
  * runner went silent, and the results an executor collects by itself. It runs at the start
  * of every board read, which stands in for a scheduler the free plans do not offer.
+ * Answers the runs it read and did not close.
  */
 export async function tick(
     board: Board,
     now = new Date(),
     sync: BoardSyncState | null = null
-): Promise<void> {
+): Promise<RunRecord[]> {
     const runs = await liveRunsOf(board, sync);
     if (runs.length === 0) {
-        return;
+        return [];
     }
     const expired = findExpired(runs, now);
     for (const run of expired) {
@@ -1054,4 +1055,5 @@ export async function tick(
     if (runs.some((run) => run.status === "queued")) {
         await pumpBoard(board, now);
     }
+    return runs.filter((run) => !expiredIds.has(run.id));
 }

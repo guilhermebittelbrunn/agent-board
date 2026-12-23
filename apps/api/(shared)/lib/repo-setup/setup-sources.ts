@@ -214,9 +214,13 @@ export async function fetchLockedSkillFiles(
     }
     const tree = await listTree(entry.repo, entry.commit);
     const include = entry.include ?? [];
+    const isRepositoryRoot = entry.path === ".";
     const pairs = tree
-        .filter((path) => under(path, entry.path))
-        .map((path) => ({ from: path, rel: path.slice(entry.path.length + 1) }))
+        .filter((path) => isRepositoryRoot || under(path, entry.path))
+        .map((path) => ({
+            from: path,
+            rel: isRepositoryRoot ? path : path.slice(entry.path.length + 1),
+        }))
         .filter(
             ({ rel }) =>
                 include.length === 0 ||

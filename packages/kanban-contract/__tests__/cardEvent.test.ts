@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
     MAX_INFRA_PENDING,
     MAX_MARKDOWN,
+    MAX_STAGE_SUGGESTIONS,
     type Question,
 } from "../src/agentContract";
 import {
@@ -13,6 +14,7 @@ import {
     markInfraPendingInputSchema,
     resolveAnswers,
     stageFeedbackSchema,
+    suggestionTargetSchema,
 } from "../src/cardEvent";
 
 const QUESTIONS: Question[] = [
@@ -224,5 +226,22 @@ describe("markInfraPendingInputSchema", () => {
         expect(markInfraPendingInputSchema.safeParse(input).success).toBe(
             false
         );
+    });
+});
+
+describe("suggestionTargetSchema", () => {
+    it.each([0, MAX_STAGE_SUGGESTIONS - 1])("accepts index %i", (index) => {
+        expect(
+            suggestionTargetSchema.safeParse({ eventId: "ev1", index }).success
+        ).toBe(true);
+    });
+
+    it.each([
+        { eventId: "ev1", index: MAX_STAGE_SUGGESTIONS },
+        { eventId: "ev1", index: -1 },
+        { eventId: "", index: 0 },
+        { index: 0 },
+    ])("rejects %j", (input) => {
+        expect(suggestionTargetSchema.safeParse(input).success).toBe(false);
     });
 });

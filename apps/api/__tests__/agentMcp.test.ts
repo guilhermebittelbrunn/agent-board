@@ -137,6 +137,9 @@ describe("MCP, handshake era (2025-11-25 and earlier)", () => {
                 },
             },
         });
+        expect(complete?.inputSchema).toMatchObject({
+            properties: { suggestions: { type: "array", maxItems: 5 } },
+        });
         expect(complete?.description).toContain("result");
         const ask = tools.find((tool) => tool.name === "ask");
         expect(ask?.inputSchema).toMatchObject({
