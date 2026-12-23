@@ -1,7 +1,7 @@
 ---
 id: board-health-view
 title: Cards parados e saúde do board numa lista só
-status: in-progress
+status: done
 value: baixo
 effort: P
 audience: time
@@ -18,8 +18,8 @@ updated: 2026-12-23
 > **Resumo**
 > - **O quê:** A tela de métricas ganha a lista de cards sem movimento há mais de N dias, agrupada por estado.
 > - **Por quê:** Card esquecido em Aguardando PR ou com falha antiga some no meio do quadro e só aparece quando alguém procura.
-> - **Status:** `in-progress` · valor baixo · esforço P · time
-> - **Próximo passo:** `/develop`
+> - **Status:** `done` · valor baixo · esforço P · time
+> - **Próximo passo:** nenhum; entregue na branch `feat/board-health-view`
 
 ## Problema
 
@@ -33,13 +33,13 @@ As métricas de fluxo contam entregas e tempos por período, mas não olham o qu
 
 ## Referências
 
-- [`docs/features/flow-metrics`](../../docs/features/flow-metrics/spec.md) — escopo das métricas de fluxo.
+- [`docs/features/flow-metrics`](../flow-metrics/spec.md) — escopo das métricas de fluxo.
 
 ## Proposta — corte de MVP
 
-- [ ] Lista dos cards parados há 3 dias ou mais (valor configurável na tela).
-- [ ] Agrupar por estado com atalho para abrir o card.
-- [ ] Sem notificação: só leitura.
+- [x] Lista dos cards parados há 3 dias ou mais (valor configurável na tela).
+- [x] Agrupar por estado com atalho para abrir o card.
+- [x] Sem notificação: só leitura.
 
 ### Fora do corte
 

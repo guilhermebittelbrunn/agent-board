@@ -1,6 +1,6 @@
 # Plano: Cards sem movimento na página Números
 
-- Spec: [`specs/features/board-health-view.md`](../../../../specs/features/board-health-view.md) (aprovada no board; o `status: proposed` do arquivo vale como `approved`).
+- Spec: [`docs/features/board-health-view/spec.md`](../spec.md) (aprovada no board; o `status: proposed` do arquivo vale como `approved`).
 - Branch: `feat/board-health-view` (já em uso, atrás de `origin/main`; o `/develop` faz o merge da base antes de começar).
 - Base da análise: `origin/main` em `e793f5d9`. As citações `arquivo:linha` valem para esse commit, não para o working tree de hoje.
 - Execução: modo board dentro de um ciclo, sem perguntas. As decisões estão na seção 11.

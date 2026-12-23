@@ -993,6 +993,21 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
 
 ## Entregues
 
+### `board-health-view` — 2026-12-23
+
+- **Como:** pipeline em modo board, dentro de um ciclo, na branch `feat/board-health-view`; arquivada com `git mv` em
+  [`docs/features/board-health-view/spec.md`](../../docs/features/board-health-view/spec.md). PR ainda não aberta.
+- **Corte conferido no código e no `/test`:** `stalledCards` no contrato calcula o último movimento, com limite de 1, 3,
+  7 ou 14 dias e padrão 3 (`packages/kanban-contract/src/stalledCards.ts`); a página Números mostra "Cards sem
+  movimento", agrupados por estado e com link para o card (`apps/app/.../boards/(components)/StalledCards.tsx`,
+  `stalledCardGroups.ts`); só leitura, sem notificação, sem mudança em API ou SDK.
+- **Placar do `/test`:** 12 critérios ✅ e 2 🔒; app 2195, api 2761, kanban-contract 974, runner 466, i18n 33,
+  `test:emulator` 221; typecheck e `pnpm check` sem erro; claro, escuro e celular conferidos. `pnpm e2e` não rodado.
+- **🔒 sem medição:** card saindo da lista com etapa disparada ao vivo e visão do papel de leitura.
+- **Deriva:** nenhuma no corte. Abertos: título espremido com nome de coluna muito longo (`StalledCards.tsx:162`);
+  troca de período perdida quando o limite é clicado durante a navegação (`BoardMetricsClient.tsx:144`); resposta sem
+  disparo e escalada por checks não contam como movimento.
+
 ### `run-permission-denials` — 2026-12-20
 
 - **Como:** pipeline em modo board na branch `feat/run-permission-denials`; arquivada com `git mv` em
