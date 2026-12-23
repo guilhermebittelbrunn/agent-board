@@ -103,6 +103,18 @@ describe("groupStalledCards", () => {
         ]);
     });
 
+    it("counts a promoted run that no runner has claimed as queued", () => {
+        expect(
+            grouped(
+                stalledCard("unclaimed", {
+                    state: "running",
+                    activeRunId: "r1",
+                    activeRun: activeRun("waiting_runner"),
+                })
+            )
+        ).toEqual([["queued", ["unclaimed"]]]);
+    });
+
     it("answers no group when nothing is stalled", () => {
         expect(grouped()).toEqual([]);
     });

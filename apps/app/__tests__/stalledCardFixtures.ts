@@ -20,7 +20,7 @@ export const stalledCard = (
     });
 
 export const activeRun = (
-    phase: "queued" | "running"
+    phase: "queued" | "running" | "waiting_runner"
 ): NonNullable<CardDTO["activeRun"]> => ({
     id: "r1",
     phase,
