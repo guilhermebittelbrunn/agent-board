@@ -7,14 +7,19 @@ export type StreamEvent =
           messageId: string | null;
           tools: string[];
           usageLimit: UsageLimit | null;
+          error: string | null;
       }
     | {
           kind: "result";
           costUsd: number | null;
           maxTurnsReached: boolean;
           usageLimit: UsageLimit | null;
+          failure: string | null;
       }
     | { kind: "other" };
+
+/** A result flagged as an error that names no error of its own. */
+export const UNKNOWN_CLI_ERROR = "unknown";
 
 const asRecord = (value: unknown): Record<string, unknown> | null =>
     value !== null && typeof value === "object"
@@ -49,6 +54,18 @@ function syntheticUsageLimit(
     return synthetic ? readUsageLimit(textOf(message), now) : null;
 }
 
+/** The turn limit has its own exit; an API error comes back as `subtype: "success"`. */
+function resultFailure(record: Record<string, unknown>): string | null {
+    const { subtype } = record;
+    if (subtype === "error_max_turns") {
+        return null;
+    }
+    if (typeof subtype === "string" && subtype.startsWith("error_")) {
+        return subtype;
+    }
+    return record.is_error === true ? UNKNOWN_CLI_ERROR : null;
+}
+
 function resultEvent(record: Record<string, unknown>, now: Date): StreamEvent {
     return {
         kind: "result",
@@ -61,6 +78,7 @@ function resultEvent(record: Record<string, unknown>, now: Date): StreamEvent {
             record.is_error === true && typeof record.result === "string"
                 ? readUsageLimit(record.result, now)
                 : null,
+        failure: resultFailure(record),
     };
 }
 
@@ -95,6 +113,7 @@ export function readStreamLine(
             messageId: typeof message?.id === "string" ? message.id : null,
             tools: toolNames(message),
             usageLimit: syntheticUsageLimit(record, message, now),
+            error: typeof record.error === "string" ? record.error : null,
         };
     }
     if (record.type === "result") {

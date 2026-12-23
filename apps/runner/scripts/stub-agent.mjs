@@ -12,7 +12,8 @@
  *
  * Env: STUB_TURNS (default 3), STUB_OUTCOME or STUB_OUTCOME_<STAGE> (success, needs_input,
  * needs_rework, failed, none), STUB_HANG=1 to wait for a signal, STUB_USAGE_LIMIT=<message> to end
- * the session the way the CLI does when the subscription's allowance runs out, STUB_SESSION=1
+ * the session the way the CLI does when the subscription's allowance runs out, STUB_CLI_ERROR=<code>
+ * to end it on an API error, STUB_SESSION=1
  * to give every turn a text, a Bash call with a description and a subagent call, with a runner
  * token, a GitHub token and an API_KEY assignment (built here, so no secret sits in the repo) in
  * the first text and markup in the second. STUB_DENIALS=1 emits five refused calls (one inside a
@@ -269,6 +270,27 @@ if (process.env.STUB_USAGE_LIMIT) {
         subtype: "success",
         is_error: true,
         result: process.env.STUB_USAGE_LIMIT,
+        session_id: sessionId,
+    });
+    process.exit(1);
+}
+
+if (process.env.STUB_CLI_ERROR) {
+    emit({
+        type: "assistant",
+        parent_tool_use_id: null,
+        error: process.env.STUB_CLI_ERROR,
+        message: {
+            id: "msg_cli_error",
+            model: "<synthetic>",
+            content: [{ type: "text", text: "API Error" }],
+        },
+    });
+    emit({
+        type: "result",
+        subtype: "success",
+        is_error: true,
+        result: "API Error",
         session_id: sessionId,
     });
     process.exit(1);

@@ -105,6 +105,64 @@ describe("superviseAgent on a usage limit", () => {
     });
 });
 
+const assistantLine = (id: string, error?: string) =>
+    `emit({ type: "assistant", parent_tool_use_id: null, ${error ? `error: "${error}", ` : ""}message: { id: "${id}", content: [] } });`;
+
+async function superviseLines(lines: string[], exitCode = 1) {
+    const emit = `const emit = (r) => process.stdout.write(JSON.stringify(r) + "\\n");`;
+    const { result } = await supervise(0, false, {
+        args: ["-e", [emit, ...lines, `process.exit(${exitCode});`].join("\n")],
+    });
+    return result;
+}
+
+const failedResult = (subtype: string) =>
+    `emit({ type: "result", subtype: "${subtype}", is_error: true });`;
+
+describe("superviseAgent on an error of the CLI", () => {
+    it("names the error of the last message when the result only says it failed", async () => {
+        const result = await superviseLines([
+            assistantLine("m1", "server_error"),
+            failedResult("success"),
+        ]);
+
+        expect(result.exit).toBe("exited");
+        expect(result.cliError).toBe("server_error");
+    });
+
+    it("forgets an error the session recovered from", async () => {
+        const result = await superviseLines([
+            assistantLine("m1", "server_error"),
+            assistantLine("m2"),
+            failedResult("success"),
+        ]);
+
+        expect(result.cliError).toBe("unknown");
+    });
+
+    it("keeps the error of a session that died without a result", async () => {
+        const died = await superviseLines([
+            assistantLine("m1", "authentication_failed"),
+        ]);
+        const clean = await superviseLines(
+            [assistantLine("m1", "authentication_failed")],
+            0
+        );
+
+        expect(died.cliError).toBe("authentication_failed");
+        expect(clean.cliError).toBeNull();
+    });
+
+    it("reports no error when the session ends on a limit", async () => {
+        const turns = await superviseLines([failedResult("error_max_turns")]);
+        const usage = await superviseLimit(true);
+
+        expect(turns.exit).toBe("turn_limit");
+        expect(turns.cliError).toBeNull();
+        expect(usage.cliError).toBeNull();
+    });
+});
+
 describe("superviseAgent", () => {
     it("reports a session that exits on its own, with turns, session and cost", async () => {
         const { result, log } = await supervise(TURNS, false);

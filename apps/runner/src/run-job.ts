@@ -339,6 +339,7 @@ type SessionOutcome = {
     detail: string | null;
     revoked: boolean;
     usageResetAt: string | null;
+    cliError: string | null;
     /** `null` when the session never opened. */
     sandboxed: boolean | null;
 };
@@ -686,6 +687,7 @@ async function runSession(
         detail: stageDetail(result, failedExit, usageResetAt),
         revoked,
         usageResetAt,
+        cliError: result.cliError,
         sandboxed: sandbox.enabled,
     };
 }
@@ -720,6 +722,14 @@ function usageLimitDetail(
         : `O limite volta em ${new Date(usageResetAt).toLocaleString("pt-BR")}.`;
 }
 
+/** What the CLI said about its own end, sent only when it said it. */
+function reportedByCli({ usageResetAt, cliError }: SessionOutcome) {
+    return {
+        ...(usageResetAt === null ? {} : { usageResetAt }),
+        ...(cliError === null ? {} : { cliError }),
+    };
+}
+
 function outcomeOfFailure(
     error: unknown,
     ctx: JobContext,
@@ -730,6 +740,7 @@ function outcomeOfFailure(
         sessionId: null,
         revoked: false,
         usageResetAt: null,
+        cliError: null,
         sandboxed: null,
     };
     if (error instanceof SandboxUnavailable) {
@@ -863,9 +874,7 @@ export async function runJob(
                 stage: job.stageKey,
                 outcome: "failed",
                 runnerExit: outcome.exit,
-                ...(outcome.usageResetAt === null
-                    ? {}
-                    : { usageResetAt: outcome.usageResetAt }),
+                ...reportedByCli(outcome),
                 summary: failureSummary(job, ctx.runner, outcome.exit, {
                     detail:
                         outcome.detail === null
