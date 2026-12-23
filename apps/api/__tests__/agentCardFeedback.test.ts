@@ -36,6 +36,8 @@ const run = (id: string, over: Partial<Run> & { queued: string }): Run => ({
     stageKey: "analyze",
     trigger: "drag",
     queuedAt: over.queued,
+    claimedAt: over.claimedAt ?? null,
+    startedAt: over.startedAt ?? null,
     finishedAt: over.finishedAt ?? null,
     ...(over.stageKey ? { stageKey: over.stageKey } : {}),
     ...(over.trigger ? { trigger: over.trigger } : {}),
@@ -59,6 +61,7 @@ const comment = (
     type: "comment",
     markdown: `text ${id}`,
     editedAt: null,
+    delivery: null,
 });
 
 const commentBy = (
@@ -238,6 +241,68 @@ describe("feedbackOf", () => {
         });
 
         expect(feedback.request?.eventId).toBe("ask");
+    });
+});
+
+describe("feedbackOf and comments sent while a run was going", () => {
+    const previous = run("r1", {
+        queued: T.h7,
+        claimedAt: T.h8,
+        finishedAt: T.h10,
+    });
+    const sent = (status: "delivered" | "undelivered"): CardEventDTO =>
+        ({
+            ...comment(status, T.h9, null),
+            delivery: { runId: "r1", status, deliveredAt: null },
+        }) as CardEventDTO;
+    const idsFor = (trigger: Run["trigger"], events: CardEventDTO[]) => {
+        const current = run("r2", { queued: T.h12, trigger });
+        return feedbackOf({
+            run: current,
+            runs: [previous, current],
+            events,
+            steerers: STEERERS,
+        }).comments.map((item) => item.eventId);
+    };
+
+    it("takes what the previous session did not receive", () => {
+        expect(
+            idsFor("transition", [
+                sent("undelivered"),
+                comment("published", T.h9, null),
+                sent("delivered"),
+            ])
+        ).toEqual(["undelivered", "published"]);
+    });
+
+    it.each(["retry", "answer"] as const)(
+        "repeats a delivered comment on %s, a session that did not see it",
+        (trigger) => {
+            const origin = run("r1", {
+                queued: T.h8,
+                claimedAt: T.h8,
+                finishedAt: T.h10,
+            });
+            const before = run("r0", { queued: T.h7, finishedAt: T.h7 });
+            const current = run("r2", { queued: T.h12, trigger });
+
+            const feedback = feedbackOf({
+                run: current,
+                runs: [before, origin, current],
+                events: [sent("delivered")],
+                steerers: STEERERS,
+            });
+
+            expect(feedback.comments.map((item) => item.eventId)).toEqual([
+                "delivered",
+            ]);
+        }
+    );
+
+    it("leaves out what is older than the previous run", () => {
+        expect(idsFor("transition", [comment("older", T.h7, null)])).toEqual(
+            []
+        );
     });
 });
 

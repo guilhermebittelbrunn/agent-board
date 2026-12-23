@@ -121,7 +121,13 @@ export function agentRequestOf(card: CardRecord): AgentCardRequest | null {
 
 type FeedbackRun = Pick<
     RunRecord,
-    "id" | "stageKey" | "trigger" | "queuedAt" | "finishedAt"
+    | "id"
+    | "stageKey"
+    | "trigger"
+    | "queuedAt"
+    | "claimedAt"
+    | "startedAt"
+    | "finishedAt"
 >;
 
 const CONTINUES_PREVIOUS: ReadonlySet<RunTrigger> = new Set([
@@ -226,13 +232,26 @@ export function feedbackOf(input: {
             )
         ) ?? lastFinishedAt(earlierOfOrigin);
 
+    const previous = earlierOfOrigin.at(-1);
+    const previousStart = previous?.claimedAt ?? previous?.startedAt ?? null;
+    // Written while the previous run was going and never taken by its session: that run did
+    // not read it, although it is older than the window.
+    const missedByPrevious = (
+        event: Extract<CardEventDTO, { type: "comment" }>
+    ) =>
+        previousStart !== null &&
+        event.createdAt > previousStart &&
+        event.delivery?.status !== "delivered";
+
     return {
         request: request ? feedbackItemOf(request) : null,
         comments: comments
             .filter(
                 (event) =>
                     event.runId === null &&
-                    (since === null || event.createdAt > since) &&
+                    (since === null ||
+                        event.createdAt > since ||
+                        missedByPrevious(event)) &&
                     writtenBySteerer(event, input.steerers)
             )
             .map(feedbackItemOf),
