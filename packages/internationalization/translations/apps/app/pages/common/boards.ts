@@ -694,6 +694,8 @@ export const commonBoardsPageTranslations = {
                         "O Claude Code do runner está sem login válido. A etapa falha de novo até você entrar com claude auth login.",
                     claudeError:
                         "O Claude Code encerrou a sessão com o erro {code}. Veja o registro antes de rodar de novo.",
+                    claudeErrorUnnamed:
+                        "O Claude Code encerrou a sessão com um erro que ele não identificou. Veja o registro antes de rodar de novo.",
                     unknown:
                         "O board não registrou por que esta execução falhou.",
                     ownedByOther:
