@@ -37,6 +37,7 @@ import {
     RUN_STATUSES,
     type RunEndReason,
     type RunStatus,
+    STAGE_EXECUTOR_KINDS,
     STAGE_OUTCOMES,
     STAGE_RESULT_LABEL_MAX,
     STAGE_RESULT_TONES,
@@ -61,6 +62,7 @@ import type {
 import type { AllOptional } from "@repo/shared/utils";
 import { normalizeFirestoreInstant } from "@repo/shared/utils";
 import Mapper from "./Mapper";
+import { toRunPerson } from "./run.mapper";
 
 export const CARD_TABLE = "card";
 
@@ -387,6 +389,17 @@ function toLastRun(value: unknown): CardLastRun | null {
         finishedAt: instantOrNull(run.finishedAt),
         summary: textOrNull(run.summary),
         continuation: toLastRunContinuation(run.continuation),
+        cliError: textOrNull(run.cliError),
+        // Absent stays absent: a run that never started has no session log, an old document may have one.
+        executor:
+            run.executor === undefined
+                ? undefined
+                : (STAGE_EXECUTOR_KINDS.find((kind) => kind === run.executor) ??
+                  null),
+        triggeredBy:
+            run.triggeredBy === undefined
+                ? undefined
+                : toRunPerson(run.triggeredBy),
     };
 }
 
