@@ -7,6 +7,9 @@
  * It refuses to push anywhere but a `file://` remote, so it can never touch a real
  * repository.
  *
+ * Like `claude -p --input-format stream-json`, it takes the prompt from the first input line,
+ * echoes every line it takes as a replay and exits only once its input closes.
+ *
  * A prompt without a slug (`/spec --board <id>`) is a discovery: it reads `get_discovery`, sends
  * one proposal naming the state of its checkout, commits nothing and closes the stage.
  *
@@ -17,13 +20,15 @@
  * token, a GitHub token and an API_KEY assignment (built here, so no secret sits in the repo) in
  * the first text and markup in the second. STUB_DENIALS=1 emits five refused calls (one inside a
  * subagent, one the runner blocks, one with a made-up token, one compound command) and a final
- * `result` that repeats them.
+ * `result` that repeats them. STUB_LIVE=1 waits for one more input line, a card comment, before
+ * closing the stage.
  */
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { createInterface } from "node:readline";
 
 const argv = process.argv.slice(2);
 const flagValue = (flag) => {
@@ -67,8 +72,33 @@ if (process.env.STUB_SETTINGS_COPY) {
     );
 }
 
-const prompt = flagValue("-p") ?? "";
-const [command, slug] = prompt.split(" ");
+let takePrompt;
+let takeMessage;
+let prompted = false;
+const promptLine = new Promise((resolve) => {
+    takePrompt = resolve;
+});
+const liveMessage = new Promise((resolve) => {
+    takeMessage = resolve;
+});
+const stdin = createInterface({ input: process.stdin });
+const inputClosed = new Promise((resolve) => stdin.once("close", resolve));
+stdin.on("line", (line) => {
+    const record = JSON.parse(line);
+    emit({ ...record, isReplay: true });
+    const text = record.message.content[0].text;
+    if (prompted) {
+        takeMessage(text);
+        return;
+    }
+    prompted = true;
+    takePrompt(text);
+});
+
+if (flagValue("--input-format") !== "stream-json") {
+    fail("esperava --input-format stream-json");
+}
+const [command, slug] = (await promptLine).split(" ");
 
 async function tool(name, input) {
     const response = await fetch(`${apiUrl}/agent/tools/${name}`, {
@@ -206,6 +236,7 @@ if (slug === "--board") {
         num_turns: turns,
         session_id: sessionId,
     });
+    await inputClosed;
     process.exit(0);
 }
 
@@ -276,6 +307,10 @@ if (process.env.STUB_USAGE_LIMIT) {
 
 if (process.env.STUB_HANG === "1") {
     await new Promise(() => setInterval(() => null, HANG_TICK_MS));
+}
+
+if (process.env.STUB_LIVE === "1") {
+    await liveMessage;
 }
 
 await tool("post_update", {
@@ -358,3 +393,5 @@ emit({
     num_turns: turns,
     session_id: sessionId,
 });
+await inputClosed;
+process.exit(0);

@@ -1,11 +1,19 @@
 import { spawn } from "node:child_process";
 import { createWriteStream } from "node:fs";
 import { createInterface } from "node:readline";
-import type { RunnerExit } from "@repo/kanban-contract";
+import type { RunnerExit, RunnerLiveMessage } from "@repo/kanban-contract";
+import { type LiveInbox, userInputLine } from "./live-messages.ts";
 import { createTurnCounter, readStreamLine } from "./turns.ts";
 import type { UsageLimit } from "./usage-limit.ts";
 
-export type HeartbeatAnswer = { active: boolean } | { revoked: true };
+type ResultEvent = Extract<
+    ReturnType<typeof readStreamLine>,
+    { kind: "result" }
+>;
+
+export type HeartbeatAnswer =
+    | { active: boolean; messages?: RunnerLiveMessage[] }
+    | { revoked: true };
 
 export type SupervisorResult = {
     exit: RunnerExit;
@@ -23,6 +31,12 @@ export type SupervisorResult = {
 export type SupervisorInput = {
     command: string;
     args: string[];
+    /** The first line of the session's input. */
+    prompt: string;
+    /** Board comments written into the session while it runs. */
+    inbox: LiveInbox;
+    /** The session took one of them; an extra heartbeat follows at once. */
+    onDelivered?: (message: RunnerLiveMessage) => void;
     cwd: string;
     env: NodeJS.ProcessEnv;
     maxTurns: number;
@@ -99,7 +113,7 @@ export function superviseAgent(
     const child = spawn(input.command, input.args, {
         cwd: input.cwd,
         env: input.env,
-        stdio: ["ignore", "pipe", "pipe"],
+        stdio: ["pipe", "pipe", "pipe"],
         detached: true,
     });
     const pid = child.pid;
@@ -107,6 +121,16 @@ export function superviseAgent(
         liveGroups.add(pid);
         input.onSpawn?.(pid);
     }
+
+    // A session that dies with input still being written answers EPIPE; unheard, it would end the
+    // runner and every other stage it is running.
+    child.stdin.on("error", () => null);
+    const write = (line: string) => {
+        if (child.stdin.writable) {
+            child.stdin.write(`${line}\n`);
+        }
+    };
+    write(userInputLine(input.prompt));
 
     let reason: RunnerExit | null = null;
     let costUsd: number | null = null;
@@ -145,6 +169,54 @@ export function superviseAgent(
         stop("error");
     });
 
+    const beat = () => {
+        input
+            .heartbeat(counter.turns)
+            .then((answer) => {
+                if ("revoked" in answer) {
+                    stop("error");
+                } else if (!answer.active) {
+                    stop("stopped");
+                } else if (reason === null) {
+                    for (const line of input.inbox.accept(
+                        answer.messages ?? []
+                    )) {
+                        write(line);
+                    }
+                }
+            })
+            .catch(() => null);
+    };
+
+    /**
+     * The first result ends the input, and the CLI exits once it answered what it has. After a
+     * limit, a message still queued would open another segment with a limit of its own, so the
+     * session is killed instead.
+     */
+    const endInput = (limit: RunnerExit | null) => {
+        if (limit !== null) {
+            if (input.inbox.hasQueued()) {
+                stop(limit);
+            } else {
+                reason ??= limit;
+            }
+        }
+        input.inbox.close();
+        child.stdin.end();
+    };
+
+    const onResult = (event: ResultEvent) => {
+        costUsd = event.costUsd;
+        let limit: RunnerExit | null = event.maxTurnsReached
+            ? "turn_limit"
+            : null;
+        if (event.usageLimit !== null) {
+            sessionLimit = event.usageLimit;
+            limit ??= "usage_limited";
+        }
+        endInput(limit);
+    };
+
     const lines = createInterface({ input: child.stdout });
     lines.on("line", (line) => {
         log.write(`${line}\n`);
@@ -156,15 +228,13 @@ export function superviseAgent(
         if (event?.kind === "assistant" && event.usageLimit !== null) {
             sessionLimit = event.usageLimit;
         }
+        const taken = reason === null ? input.inbox.observe(line) : null;
+        if (taken !== null) {
+            input.onDelivered?.(taken);
+            beat();
+        }
         if (event?.kind === "result") {
-            costUsd = event.costUsd;
-            if (event.maxTurnsReached) {
-                reason ??= "turn_limit";
-            }
-            if (event.usageLimit !== null) {
-                sessionLimit = event.usageLimit;
-                reason ??= "usage_limited";
-            }
+            onResult(event);
         }
         if (counter.turns > input.maxTurns) {
             stop("turn_limit");
@@ -175,18 +245,10 @@ export function superviseAgent(
         input.onStderr?.(chunk.toString("utf8"));
     });
 
-    const heartbeatTimer = setInterval(() => {
-        input
-            .heartbeat(counter.turns)
-            .then((answer) => {
-                if ("revoked" in answer) {
-                    stop("error");
-                } else if (!answer.active) {
-                    stop("stopped");
-                }
-            })
-            .catch(() => null);
-    }, input.heartbeatIntervalMs ?? DEFAULT_HEARTBEAT_MS);
+    const heartbeatTimer = setInterval(
+        beat,
+        input.heartbeatIntervalMs ?? DEFAULT_HEARTBEAT_MS
+    );
 
     const untilDeadline = Math.max(0, input.deadlineAt.getTime() - Date.now());
     const deadlineTimer = setTimeout(() => stop("deadline"), untilDeadline);

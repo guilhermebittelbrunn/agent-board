@@ -123,3 +123,20 @@ describe("usage limit in the stream", () => {
         ).toMatchObject({ usageLimit: null });
     });
 });
+
+describe("createTurnCounter and replayed input", () => {
+    it("counts no turn for a replay", () => {
+        const counter = createTurnCounter();
+
+        counter.observe(
+            JSON.stringify({
+                type: "user",
+                isReplay: true,
+                uuid: "u1",
+                message: { role: "user", content: [] },
+            })
+        );
+
+        expect(counter.turns).toBe(0);
+    });
+});
