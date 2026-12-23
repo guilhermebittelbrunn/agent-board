@@ -80,6 +80,9 @@ const REFUSED = {
     status: 404,
 } as const;
 
+/** A request still in flight when the assertions read the screen. */
+const pending = Promise.race<never>([]);
+
 const renderSection = () =>
     render(
         <QueryClientProvider
@@ -219,6 +222,90 @@ describe("BoardChatWebhookSection", () => {
             screen.queryByRole("button", { name: chatCopy.test })
         ).toBeNull();
         expect(button(chatCopy.remove)).toBeTruthy();
+    });
+
+    it("shows a spinner while the webhook is being read", () => {
+        findMock.mockReturnValue(pending);
+        renderSection();
+
+        expect(screen.getByRole("status")).toBeTruthy();
+        expect(
+            screen.queryByRole("button", { name: chatCopy.save })
+        ).toBeNull();
+    });
+
+    it.each([
+        ["timeout", "não respondeu em 5 segundos"],
+        ["network", "não conseguiu falar com o Discord"],
+        ["secret_unreadable", "não abre mais com a chave"],
+    ] as const)(
+        "explains a %s failure without a code",
+        async (reason, text) => {
+            findMock.mockResolvedValue({
+                ...CONFIGURED,
+                lastError: { ...REFUSED, reason, status: null },
+            });
+            renderSection();
+
+            const alert = await screen.findByRole("alert");
+            expect(alert.textContent).toContain(text);
+            expect(alert.textContent).not.toContain("HTTP");
+        }
+    );
+
+    it("locks save and remove while a test is running", async () => {
+        findMock.mockResolvedValue(CONFIGURED);
+        sendTestMock.mockReturnValue(pending);
+        renderSection();
+        await screen.findByText(chatCopy.configured);
+        fireEvent.change(urlField(), { target: { value: URL_WITH_TOKEN } });
+        expect(button(chatCopy.save)).toHaveProperty("disabled", false);
+
+        fireEvent.click(button(chatCopy.test));
+
+        await waitFor(() =>
+            expect(button(chatCopy.save)).toHaveProperty("disabled", true)
+        );
+        expect(button(chatCopy.remove)).toHaveProperty("disabled", true);
+        expect(urlField().value).toBe(URL_WITH_TOKEN);
+    });
+
+    it("gives the focus back to the remove button when the dialog is cancelled", async () => {
+        findMock.mockResolvedValue(CONFIGURED);
+        renderSection();
+        await screen.findByText(chatCopy.configured);
+
+        button(chatCopy.remove).focus();
+        fireEvent.click(button(chatCopy.remove));
+        fireEvent.click(
+            within(screen.getByRole("dialog")).getByRole("button", {
+                name: chatCopy.removeDialog.cancel,
+            })
+        );
+
+        await waitFor(() =>
+            expect(document.activeElement).toBe(button(chatCopy.remove))
+        );
+    });
+
+    it("moves the focus to the status line after removing", async () => {
+        findMock.mockResolvedValueOnce(CONFIGURED).mockResolvedValue(EMPTY);
+        removeMock.mockResolvedValue(undefined);
+        renderSection();
+        await screen.findByText(chatCopy.configured);
+
+        fireEvent.click(button(chatCopy.remove));
+        fireEvent.click(
+            within(screen.getByRole("dialog")).getByRole("button", {
+                name: chatCopy.removeDialog.confirm,
+            })
+        );
+
+        await waitFor(() =>
+            expect(document.activeElement).toBe(
+                screen.getByText(chatCopy.notConfigured)
+            )
+        );
     });
 
     it("shows the load error", async () => {
