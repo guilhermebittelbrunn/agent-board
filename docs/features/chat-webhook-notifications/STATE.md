@@ -1,0 +1,25 @@
+---
+slug: chat-webhook-notifications
+title: Avisos do board num webhook do Discord
+task: -
+spec: chat-webhook-notifications
+branch: feat/chat-webhook-notifications
+epic: -
+updated: 2026-12-23 02:15
+---
+
+# Pipeline: avisos do board num webhook do Discord
+
+| etapa   | status  | quando           | artefato        | resumo (1 linha) |
+|---------|---------|------------------|-----------------|------------------|
+| analyze | done    | 2026-12-23 02:15 | analyze/plan.md | Coleção `chatWebhook` com a URL cifrada, registro de envio em `chatWebhookDelivery` gravado antes do `POST`, segundo canal em `emitBoardNotifications`, quatro rotas com `configure` e seção "Discord" na Configuração |
+| develop | pending | -                | -               | - |
+| review  | pending | -                | -               | - |
+| test    | pending | -                | -               | - |
+| observe | pending | -                | -               | - (opcional) |
+
+## Notas
+
+- Análise feita dentro de um ciclo do board, sem perguntas. As 19 decisões estão no fim do plano, cada uma com a regra usada.
+- A documentação do Discord não foi lida, porque a sessão não tinha acesso à web. O plano lista cada hipótese e o que acontece se ela estiver errada; a conferência com um webhook real fica como pendência externa.
+- Pendências de infra: TTL de `chatWebhookDelivery.expiresAt`, `CREDENTIALS_ENCRYPTION_KEY` e `NEXT_PUBLIC_APP_URL` na API de produção.
