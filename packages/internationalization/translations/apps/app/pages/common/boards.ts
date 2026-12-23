@@ -1659,6 +1659,7 @@ export const commonBoardsPageTranslations = {
                     title: "Registro da sessão",
                     subagent: "subagente",
                     deniedEvent: "Permissão negada",
+                    message: "Mensagem de {login}",
                     denials: {
                         title: "Permissões negadas",
                         intro: "Chamadas que a política de permissões recusou nesta execução. Para liberar uma delas, copie a regra para permissions.allow no .claude/settings.json do repositório.",
@@ -1726,6 +1727,20 @@ export const commonBoardsPageTranslations = {
                 commentSent: "Comentário publicado.",
                 commentEdited: "Comentário atualizado.",
                 commentDeleted: "Comentário apagado.",
+                liveComment: {
+                    submit: "Enviar ao agente agora",
+                    hint: "O agente recebe quando terminar a ferramenta em curso.",
+                    runnerOutdated:
+                        "Atualize o runner para enviar mensagens à sessão.",
+                    sent: "Mensagem enviada. Ela entra na sessão em instantes.",
+                    sentUndelivered:
+                        "A sessão já terminou. O agente recebe na próxima execução.",
+                    status: {
+                        pending: "Aguardando o agente",
+                        delivered: "Entregue ao agente às {time}",
+                        undelivered: "Não entregue: vai na próxima execução",
+                    },
+                },
                 commented: "{login} comentou",
                 requested: "{login} pediu nesta execução",
                 answered: "{login} respondeu",
