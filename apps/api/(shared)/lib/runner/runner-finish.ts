@@ -70,6 +70,15 @@ export function finishMarkdown(
     if (sandbox !== null) {
         lines.push("", sandbox);
     }
+    const denials = input.permissionDenials ?? 0;
+    if (denials > 0) {
+        lines.push(
+            "",
+            denials === 1
+                ? "1 permissão negada nesta execução. A lista e a regra de allow sugerida estão em Execuções."
+                : `${denials} permissões negadas nesta execução. A lista e as regras de allow sugeridas estão em Execuções.`
+        );
+    }
     if (input.sessionId !== undefined) {
         lines.push("", `Sessão local: \`${input.sessionId}\``);
     }

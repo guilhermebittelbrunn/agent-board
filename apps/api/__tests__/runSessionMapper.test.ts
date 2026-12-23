@@ -55,6 +55,23 @@ describe("runSessionMapper", () => {
         expect(record.events).toEqual([GOOD_EVENT]);
     });
 
+    it("keeps a denial event", () => {
+        const denial = {
+            seq: 2,
+            at: AT,
+            kind: "denial",
+            name: "Bash",
+            detail: "pnpm e2e",
+            subagent: false,
+            blockedBy: null,
+            rules: ["Bash(pnpm e2e)"],
+        };
+
+        expect(
+            runSessionMapper.toDTO(row({ events: [GOOD_EVENT, denial] })).events
+        ).toEqual([GOOD_EVENT, denial]);
+    });
+
     it("reads a document with no events as an empty session", () => {
         const record = runSessionMapper.toDTO(row({ events: undefined }));
 

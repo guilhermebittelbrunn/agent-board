@@ -85,6 +85,8 @@ export type RunRecord = {
     finishedAt: string | null;
     sessionUrl: string | null;
     turns: number | null;
+    /** Calls the permission policy refused; documents older than the count read as 0. */
+    permissionDenials: number;
     /** The last heartbeat of the runner on this run; `null` before the first one. */
     lastHeartbeatAt: string | null;
     /** The last tool the agent called, already masked; cleared when a card run closes. */
@@ -155,6 +157,7 @@ export function newRunDocument(
         finishedAt: null,
         sessionUrl: null,
         turns: null,
+        permissionDenials: 0,
         lastHeartbeatAt: null,
         lastAction: null,
         runnerId: null,
@@ -295,6 +298,10 @@ class RunMapper extends Mapper<RunFirestoreRow, RunRecord> {
             finishedAt: instantOrNull(record.finishedAt),
             sessionUrl: textOrNull(record.sessionUrl),
             turns: typeof record.turns === "number" ? record.turns : null,
+            permissionDenials:
+                typeof record.permissionDenials === "number"
+                    ? record.permissionDenials
+                    : 0,
             lastHeartbeatAt: instantOrNull(record.lastHeartbeatAt),
             lastAction: toLastAction(record.lastAction),
             runnerId: textOrNull(record.runnerId),
@@ -391,5 +398,6 @@ export function toCardRunDTO(run: RunRecord, attempt: number): CardRunDTO {
         finishedAt: run.finishedAt,
         durationMs: runDurationMs(run),
         turns: run.turns,
+        permissionDenials: run.permissionDenials,
     };
 }
