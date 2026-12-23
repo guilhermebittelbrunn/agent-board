@@ -407,3 +407,12 @@ describe("session batch in heartbeat and finish", () => {
         ).toEqual(session);
     });
 });
+
+describe("live messages of a runner", () => {
+    it("takes the announcement of the claim and leaves an old runner without it", () => {
+        expect(
+            runnerClaimSchema.parse({ liveMessages: true }).liveMessages
+        ).toBe(true);
+        expect(runnerClaimSchema.parse({}).liveMessages).toBeFalsy();
+    });
+});
