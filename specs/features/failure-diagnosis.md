@@ -1,7 +1,7 @@
 ---
 id: failure-diagnosis
 title: Falha da etapa explicada, com a próxima ação sugerida
-status: proposed
+status: in-progress
 value: alto
 effort: M
 audience: time
@@ -9,8 +9,8 @@ phase: 3
 area: [apps/app, apps/api, apps/runner, packages/kanban-contract]
 depends_on: []
 contends_on: []
-feature: null
-updated: 2026-12-20
+feature: failure-diagnosis
+updated: 2026-12-23
 ---
 
 # Falha da etapa explicada, com a próxima ação sugerida
@@ -18,8 +18,8 @@ updated: 2026-12-20
 > **Resumo**
 > - **O quê:** Toda etapa que falha mostra a causa em linguagem simples e, em destaque, a ação indicada para ela (refazer, continuar, trocar credencial, atualizar o runner, abrir a configuração).
 > - **Por quê:** O card falho já mostra uma frase com o motivo, mas os botões são sempre os mesmos e com o mesmo peso. Quem não acompanhou o runner não sabe se refazer adianta ou repete o erro.
-> - **Status:** `proposed` · valor alto · esforço M · time
-> - **Próximo passo:** aguardando triagem
+> - **Status:** `in-progress` · valor alto · esforço M · time
+> - **Próximo passo:** `/develop`
 
 ## Problema
 
