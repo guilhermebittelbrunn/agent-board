@@ -1,7 +1,7 @@
 ---
 id: board-health-view
 title: Cards parados e saúde do board numa lista só
-status: proposed
+status: in-progress
 value: baixo
 effort: P
 audience: time
@@ -9,8 +9,8 @@ phase: 3
 area: [apps/app, packages/kanban-contract]
 depends_on: []
 contends_on: []
-feature: null
-updated: 2026-12-20
+feature: board-health-view
+updated: 2026-12-23
 ---
 
 # Cards parados e saúde do board numa lista só
@@ -18,8 +18,8 @@ updated: 2026-12-20
 > **Resumo**
 > - **O quê:** A tela de métricas ganha a lista de cards sem movimento há mais de N dias, agrupada por estado.
 > - **Por quê:** Card esquecido em Aguardando PR ou com falha antiga some no meio do quadro e só aparece quando alguém procura.
-> - **Status:** `proposed` · valor baixo · esforço P · time
-> - **Próximo passo:** aguardando triagem
+> - **Status:** `in-progress` · valor baixo · esforço P · time
+> - **Próximo passo:** `/develop`
 
 ## Problema
 
