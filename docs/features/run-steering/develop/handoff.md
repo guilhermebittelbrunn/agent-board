@@ -1,7 +1,7 @@
 # Handoff: comentário no card chega à sessão que está rodando
 
-Branch `feat/run-steering`, sobre o merge da base (`d544ca2f`). Nada commitado. Falta um passo manual antes da
-revisão: aplicar o kit neste repositório (ver "Pendências").
+Branch `feat/run-steering`, sobre o merge da base (`d544ca2f`). A implementação está commitada por app e
+funcionalidade, e o kit 10 foi aplicado neste repositório.
 
 ## Blueprint → arquivos
 
@@ -47,8 +47,8 @@ Caminhos do app a partir de `apps/app/app/[locale]/(authenticated)/(common)/(pag
 - `comment-delivery.ts` entrou nas duas listas de `boardRevisionWriters.test.ts`.
 - O runner imprime "comentário de {login} entrou na sessão".
 - Por lint de complexidade, saíram `writeHeartbeatRun`, `finishReport` e `onResult`.
-- `.claude/rules/board-mode.md` e `.kanban/kit-version` deste repositório não foram alterados. O pedido veio de
-  outro agente, e mudar as regras que os agentes carregam fica para uma pessoa.
+- O kit foi aplicado depois dos gates da tabela abaixo, com `node kit/apply.mjs . --update --yes`: três linhas em
+  `.claude/rules/board-mode.md` e a versão em `.kanban/kit-version`.
 
 ## Tela
 
@@ -64,7 +64,7 @@ mensagem no registro da sessão com o que já existe. Sem animação nova. Não 
 | `pnpm check` | 1736 arquivos, sem erro |
 | `pnpm --filter <w> typecheck` (api, runner, app, sdk, kanban-contract, internationalization) | sem erro |
 | `pnpm turbo run test --continue` | 12 de 13 tarefas; api 2794, app 2185, runner 487 |
-| `@repo/kanban-contract` | 964 passam, 1 falha: `kitSync` "keeps this repository's .claude and .kanban in sync", pela pendência abaixo |
+| `pnpm --filter @repo/kanban-contract test`, com o kit aplicado | 965 passam, incluindo `kitSync` |
 | `pnpm --filter api test:emulator` | 223 passam, em portas próprias (8787 e 9299) porque o 8080 estava com o emulador de outra sessão |
 
 Probe com a CLI real (2.1.356, haiku), usando `createLiveInbox` e `superviseAgent`: o prompt entrou pela
@@ -74,8 +74,6 @@ testes do runner passaram depois dela.
 
 ## Pendências
 
-- Rodar `node kit/apply.mjs . --update --yes` na raiz e conferir o diff (três linhas na regra e a versão). Sem
-  isso o CI falha em `kitSync`.
 - Atualizar e reiniciar os runners. O Claude Code da máquina precisa aceitar `--input-format stream-json` e
   `--replay-user-messages`; conferi só na 2.1.356.
 
