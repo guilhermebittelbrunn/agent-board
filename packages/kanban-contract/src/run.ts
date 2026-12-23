@@ -209,6 +209,11 @@ export type CardLastRun = {
     summary?: string | null;
     /** Set when the runner kept the worktree after a turn limit; absent elsewhere. */
     continuation?: CardLastRunContinuation | null;
+    /** The error Claude Code reported; absent on runs closed before it was kept. */
+    cliError?: string | null;
+    /** `null` when the run never started; absent on runs closed before it was kept. */
+    executor?: StageExecutorKind | null;
+    triggeredBy?: RunPerson | null;
 };
 
 export const CARD_RUN_PHASES = ["queued", "waiting_runner", "running"] as const;
