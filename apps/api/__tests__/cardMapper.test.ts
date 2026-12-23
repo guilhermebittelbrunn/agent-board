@@ -364,6 +364,7 @@ describe("cardMapper", () => {
             startedAt: AT,
             notBefore: null,
             waitsForUsageLimit: false,
+            acceptsMessages: false,
         });
         expect(
             cardMapper.toDTO({

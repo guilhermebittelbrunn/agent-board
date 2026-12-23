@@ -116,6 +116,8 @@ const run = (overrides: Partial<RunRecord> = {}): RunRecord => ({
     runnerName: null,
     claimedAt: null,
     runnerFinishedAt: null,
+    acceptsMessages: false,
+    pendingMessages: [],
     sandboxed: null,
     sessionId: null,
     worktreeId: null,

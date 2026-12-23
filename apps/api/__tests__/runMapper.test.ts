@@ -446,3 +446,14 @@ describe("runMapper queueRank", () => {
         expect(runMapper.toDTO(row).queueRank).toBeNull();
     });
 });
+
+describe("runMapper and live messages", () => {
+    it("reads a run stored before them as taking none", () => {
+        const stored = runMapper.toDTO({ id: "r1", queuedAt: new Date(0) });
+
+        expect(stored).toMatchObject({
+            acceptsMessages: false,
+            pendingMessages: [],
+        });
+    });
+});
