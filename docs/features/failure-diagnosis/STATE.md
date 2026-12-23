@@ -5,7 +5,7 @@ task: -
 spec: failure-diagnosis
 branch: feat/failure-diagnosis
 epic: -
-updated: 2026-12-23 04:43
+updated: 2026-12-23 04:52
 ---
 
 # Pipeline: falha da etapa explicada, com a próxima ação sugerida
@@ -14,7 +14,7 @@ updated: 2026-12-23 04:43
 |---------|---------|------------------|-----------------|------------------|
 | analyze | done    | 2026-12-23 04:28 | analyze/plan.md | `describeFailure` no contrato (causa e ação para os 13 motivos de fim), `cliError` do runner ao `run` e ao `lastRun` pelo `complete_stage`, faixa no card falho com a ação em destaque e a mesma causa na lista de execuções |
 | develop | done    | 2026-12-23 04:43 | develop/handoff.md | Contrato, runner, API, faixa no card falho, `?run=` e textos prontos; `pnpm turbo run test` 13/13, sem passada de browser |
-| review  | pending | -                | -               | - |
+| review  | done    | 2026-12-23 04:52 | review/review.md | Sem bloqueante; três correções commitadas (painel remontava e perdia o comentário, `cliError` com o runner interrompendo, frase do erro sem nome) |
 | test    | pending | -                | -               | - |
 | observe | pending | -                | -               | - (opcional) |
 
