@@ -1,7 +1,7 @@
 ---
 id: spec-overlap-warning
 title: Aviso de sobreposição ao criar uma spec
-status: proposed
+status: in-progress
 value: médio
 effort: M
 audience: time
@@ -9,8 +9,8 @@ phase: 3
 area: [apps/app, apps/api, packages/kanban-contract]
 depends_on: []
 contends_on: []
-feature: null
-updated: 2026-12-20
+feature: spec-overlap-warning
+updated: 2026-12-23
 ---
 
 # Aviso de sobreposição ao criar uma spec
@@ -18,8 +18,8 @@ updated: 2026-12-20
 > **Resumo**
 > - **O quê:** O diálogo de nova spec lista cards e specs com título ou pedido parecido antes de enviar.
 > - **Por quê:** Spec duplicada gasta uma etapa de agente e gera PRs que se atropelam nos mesmos arquivos.
-> - **Status:** `proposed` · valor médio · esforço M · time
-> - **Próximo passo:** aguardando triagem
+> - **Status:** `in-progress` · valor médio · esforço M · time
+> - **Próximo passo:** `/develop`
 
 ## Problema
 
