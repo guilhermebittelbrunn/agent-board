@@ -16,7 +16,7 @@ import type {
 import FormattedError from "@repo/shared/utils/helpers/formattedError";
 import { handleClientError } from "@repo/shared/utils/helpers/handleClientError";
 import { MessageSquareIcon, TriangleAlertIcon } from "lucide-react";
-import { useState } from "react";
+import { type RefObject, useRef, useState } from "react";
 import { LoadErrorState } from "@/shared/components/ui/LoadErrorState";
 import { SettingsSection } from "@/shared/components/ui/SettingsSection";
 import { useFormatDisplayDateTime } from "@/shared/lib/formatDisplayDateTime";
@@ -49,14 +49,18 @@ function LastDeliveryError({ error }: { error: ChatWebhookErrorDTO }) {
 
 type SavedWebhookActionsProps = {
     canTest: boolean;
+    isSaving: boolean;
     isTesting: boolean;
+    removeButtonRef: RefObject<HTMLButtonElement | null>;
     onTest: () => void;
     onRemove: () => void;
 };
 
 function SavedWebhookActions({
     canTest,
+    isSaving,
     isTesting,
+    removeButtonRef,
     onTest,
     onRemove,
 }: SavedWebhookActionsProps) {
@@ -69,6 +73,7 @@ function SavedWebhookActions({
             <div className="flex flex-wrap items-center gap-2">
                 {canTest ? (
                     <Button
+                        disabled={isSaving}
                         loading={isTesting}
                         onClick={onTest}
                         size="sm"
@@ -79,7 +84,9 @@ function SavedWebhookActions({
                     </Button>
                 ) : null}
                 <Button
+                    disabled={isTesting}
                     onClick={onRemove}
+                    ref={removeButtonRef}
                     size="sm"
                     type="button"
                     variant="ghost"
@@ -109,11 +116,22 @@ function WebhookSettings({
     const { saveMutation, removeMutation, testMutation } =
         useBoardChatWebhookCrud(boardId);
     const [isRemoving, setIsRemoving] = useState(false);
+    const statusRef = useRef<HTMLParagraphElement>(null);
+    const removeButtonRef = useRef<HTMLButtonElement>(null);
+
+    // The dialog has no Radix trigger, so Radix would leave the focus on the body. The
+    // button is gone once the webhook is removed, and the status line takes its place.
+    const onCloseAutoFocus = (event: Event) => {
+        event.preventDefault();
+        requestAnimationFrame(() =>
+            (removeButtonRef.current ?? statusRef.current)?.focus()
+        );
+    };
 
     return (
         <>
             <div className="flex flex-col gap-2 text-sm">
-                <p>
+                <p className="outline-none" ref={statusRef} tabIndex={-1}>
                     {webhook.configured
                         ? chatCopy.configured
                         : chatCopy.notConfigured}
@@ -121,9 +139,11 @@ function WebhookSettings({
                 {webhook.configured ? (
                     <SavedWebhookActions
                         canTest={webhook.encryptionEnabled}
+                        isSaving={saveMutation.isPending}
                         isTesting={testMutation.isPending}
                         onRemove={() => setIsRemoving(true)}
                         onTest={() => testMutation.mutate()}
+                        removeButtonRef={removeButtonRef}
                     />
                 ) : null}
             </div>
@@ -133,6 +153,7 @@ function WebhookSettings({
             {webhook.encryptionEnabled ? (
                 <BoardChatWebhookForm
                     isSaving={saveMutation.isPending}
+                    isTesting={testMutation.isPending}
                     onSave={saveMutation.mutateAsync}
                     webhook={webhook}
                 />
@@ -144,6 +165,7 @@ function WebhookSettings({
             <RemoveChatWebhookDialog
                 isPending={removeMutation.isPending}
                 onCancel={() => setIsRemoving(false)}
+                onCloseAutoFocus={onCloseAutoFocus}
                 onConfirm={() =>
                     removeMutation.mutate(undefined, {
                         onSettled: () => setIsRemoving(false),

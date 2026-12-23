@@ -16,6 +16,7 @@ type RemoveChatWebhookDialogProps = {
     isPending: boolean;
     onConfirm: () => void;
     onCancel: () => void;
+    onCloseAutoFocus: (event: Event) => void;
 };
 
 export function RemoveChatWebhookDialog({
@@ -23,6 +24,7 @@ export function RemoveChatWebhookDialog({
     isPending,
     onConfirm,
     onCancel,
+    onCloseAutoFocus,
 }: RemoveChatWebhookDialogProps) {
     const { dictionary } = getDictionary();
     const removeCopy =
@@ -38,7 +40,7 @@ export function RemoveChatWebhookDialog({
             }}
             open={open}
         >
-            <DialogContent>
+            <DialogContent onCloseAutoFocus={onCloseAutoFocus}>
                 <DialogHeader>
                     <DialogTitle>{removeCopy.title}</DialogTitle>
                     <DialogDescription>

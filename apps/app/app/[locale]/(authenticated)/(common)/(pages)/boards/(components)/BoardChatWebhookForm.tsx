@@ -23,12 +23,14 @@ import {
 type BoardChatWebhookFormProps = {
     webhook: BoardChatWebhookDTO;
     isSaving: boolean;
+    isTesting: boolean;
     onSave: (body: SaveBoardChatWebhookRequest) => Promise<BoardChatWebhookDTO>;
 };
 
 export function BoardChatWebhookForm({
     webhook,
     isSaving,
+    isTesting,
     onSave,
 }: BoardChatWebhookFormProps) {
     const { dictionary } = getDictionary();
@@ -113,7 +115,7 @@ export function BoardChatWebhookForm({
                 <Footer
                     className="mt-0"
                     confirmLabel={chatCopy.save}
-                    disabled={configured && !isDirty}
+                    disabled={isTesting || (configured && !isDirty)}
                     isLoading={isSaving}
                     showBack={false}
                     sticky={false}
