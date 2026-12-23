@@ -275,3 +275,40 @@ describe("lastToolAction", () => {
         expect(lastToolAction([])).toBeNull();
     });
 });
+
+describe("denial event", () => {
+    const denial = (overrides: Record<string, unknown> = {}) => ({
+        seq: 1,
+        at: AT,
+        kind: "denial",
+        name: "Bash",
+        detail: "pnpm e2e",
+        subagent: false,
+        blockedBy: null,
+        rules: ["Bash(pnpm e2e)"],
+        ...overrides,
+    });
+    const parse = (event: unknown) =>
+        runnerSessionBatchSchema.safeParse({ events: [event] }).success;
+
+    it("accepts a valid denial", () => {
+        expect(parse(denial())).toBe(true);
+        expect(parse(denial({ blockedBy: "runner", rules: [] }))).toBe(true);
+    });
+
+    it("refuses an unknown blocker, a long rule, too many rules and a rule on a blocked call", () => {
+        expect(parse(denial({ blockedBy: "someone" }))).toBe(false);
+        expect(parse(denial({ rules: ["x".repeat(501)] }))).toBe(false);
+        expect(parse(denial({ rules: new Array(6).fill("Bash(a)") }))).toBe(
+            false
+        );
+        expect(parse(denial({ blockedBy: "repository" }))).toBe(false);
+    });
+
+    it("counts the bytes of a denial like any other event", () => {
+        const event = denial({ rules: [`Bash(${"a".repeat(400)})`] });
+        const stored = appendSessionEvents(empty, [event as RunSessionEvent]);
+        expect(stored.events).toHaveLength(1);
+        expect(stored.appended).toBe(1);
+    });
+});

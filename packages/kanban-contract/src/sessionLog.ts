@@ -9,6 +9,10 @@ export const RUN_SESSION_BATCH_MAX = 100;
 export const RUN_SESSION_TEXT_MAX = 500;
 export const RUN_SESSION_TOOL_DETAIL_MAX = 200;
 export const RUN_SESSION_TOOL_NAME_MAX = 100;
+export const RUN_SESSION_DENIAL_RULE_MAX = 500;
+export const RUN_SESSION_DENIAL_RULES_MAX = 5;
+export const RUN_SESSION_DENIAL_BLOCKS = ["runner", "repository"] as const;
+export type RunSessionDenialBlock = (typeof RUN_SESSION_DENIAL_BLOCKS)[number];
 export const SECRET_MASK = "***";
 
 const DAY_MS = 86_400_000;
@@ -40,6 +44,24 @@ export const runSessionEventSchema = z.discriminatedUnion("kind", [
         kind: z.literal("text"),
         text: z.string().min(1).max(RUN_SESSION_TEXT_MAX),
     }),
+    z
+        .object({
+            ...eventBase,
+            kind: z.literal("denial"),
+            name: z.string().min(1).max(RUN_SESSION_TOOL_NAME_MAX),
+            detail: z.string().max(RUN_SESSION_TOOL_DETAIL_MAX),
+            subagent: z.boolean(),
+            /** Who refused the call when a deny rule did; `null` is a call no `allow` rule covered. */
+            blockedBy: z.enum(RUN_SESSION_DENIAL_BLOCKS).nullable(),
+            /** The `allow` rules that let the same call through; empty when blocked or when none is safe to suggest. */
+            rules: z
+                .array(z.string().min(1).max(RUN_SESSION_DENIAL_RULE_MAX))
+                .max(RUN_SESSION_DENIAL_RULES_MAX),
+        })
+        .refine(
+            (event) => event.blockedBy === null || event.rules.length === 0,
+            { path: ["rules"], message: "a blocked call has no allow rule" }
+        ),
 ]);
 export type RunSessionEvent = z.infer<typeof runSessionEventSchema>;
 

@@ -39,10 +39,19 @@ export type SessionWriteResult = {
     lastAction: RunLastAction | null;
 };
 
-const maskEvent = (event: RunSessionEvent): RunSessionEvent =>
-    event.kind === "tool"
-        ? { ...event, detail: maskSessionSecrets(event.detail) }
-        : { ...event, text: maskSessionSecrets(event.text) };
+export const maskEvent = (event: RunSessionEvent): RunSessionEvent => {
+    if (event.kind === "text") {
+        return { ...event, text: maskSessionSecrets(event.text) };
+    }
+    if (event.kind === "tool") {
+        return { ...event, detail: maskSessionSecrets(event.detail) };
+    }
+    return {
+        ...event,
+        detail: maskSessionSecrets(event.detail),
+        rules: event.rules.map(maskSessionSecrets),
+    };
+};
 
 /**
  * Merges a batch into the run's session inside the transaction that already checked the run's

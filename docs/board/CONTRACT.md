@@ -241,7 +241,11 @@ Regras que o board aplica:
 
 **Registro da sessão.** O runner resume o `stream-json` do agente e manda o resumo em lotes de até 100 eventos no
 heartbeat, mais a cauda no `finish`. Cada evento é uma chamada de ferramenta (nome, trecho do argumento de até 200
-caracteres e se veio de subagente) ou um texto do agente principal (até 500 caracteres). Resultados de ferramenta
+caracteres e se veio de subagente), um texto do agente principal (até 500 caracteres) ou uma negação de permissão
+(`kind: "denial"`: ferramenta, comando ou caminho mascarado, se veio de subagente, `blockedBy` quando uma regra de
+`deny` do runner ou do repositório recusou a chamada, e até 5 regras de `allow` exatas que a liberariam, vazias quando
+a chamada é bloqueada ou a regra seria errada). O runner conta cada negação uma vez por `tool_use_id` e manda o total
+em `permissionDenials` no heartbeat e no `finish`; a API o grava no `run` e cita na nota do `finish`. Resultados de ferramenta
 (`tool_result`) e o texto dos subagentes ficam de fora. O runner mascara segredos (`maskSessionSecrets`, em
 `@repo/kanban-contract`) antes do corte e troca a pasta do usuário por `~`; a API mascara de novo antes de gravar.
 `seq` cresce a cada evento e a API só aceita `seq` maior que o último gravado, então reenviar um lote não duplica.

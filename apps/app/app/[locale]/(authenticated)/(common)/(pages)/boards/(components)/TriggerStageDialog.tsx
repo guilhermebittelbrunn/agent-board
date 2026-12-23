@@ -34,6 +34,7 @@ import {
     type RequestedExecutor,
     type RunModelChoice,
     resolveBranchName,
+    type StageDurationEstimate,
     type StageExecutorOptions,
     showsExecutorPicker,
 } from "@repo/kanban-contract";
@@ -49,6 +50,7 @@ import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import { cardCycleMark, pendingCycleBySlug } from "./cardCycleMark";
 import { executorChoiceOptions } from "./executorChoiceOptions";
 import { stageColumnName } from "./stageColumnName";
+import { formatEstimate } from "./stageEstimateText";
 import { acceptsStageFeedback } from "./stageFeedback";
 
 export type TriggerKind = "drag" | "rerun" | "approve";
@@ -70,6 +72,8 @@ type TriggerStageDialogProps = {
     /** The board's cycles, to warn when the card waits in the queue of one. */
     cycles?: readonly CycleDTO[];
     isPending: boolean;
+    /** The stage's usual duration; `null` while it loads, on error or with too few runs. */
+    estimate?: StageDurationEstimate | null;
     boardsDictionary: BoardsDictionary;
     /** What the stage offers the person; `undefined` while it loads or when it could not be read. */
     executorOptions: StageExecutorOptions | undefined;
@@ -121,12 +125,14 @@ function runDetails({
     config,
     boardsDictionary,
     chosen,
+    estimate,
 }: {
     request: TriggerRequest;
     stage: StageConfigEntry;
     config: BoardConfig;
     boardsDictionary: BoardsDictionary;
     chosen: RunModelChoice;
+    estimate: StageDurationEstimate | null | undefined;
 }): { label: string; value: string; note?: string; mono: boolean }[] {
     const triggerCopy = boardsDictionary.trigger;
     const differs =
@@ -158,6 +164,26 @@ function runDetails({
             value: fillMessage(triggerCopy.turns, {
                 count: config.limits.maxTurnsPerStage,
             }),
+            mono: false,
+        },
+        ...estimateDetail(estimate, boardsDictionary),
+    ];
+}
+
+function estimateDetail(
+    estimate: StageDurationEstimate | null | undefined,
+    boardsDictionary: BoardsDictionary
+): { label: string; value: string; note: string; mono: false }[] {
+    const value = estimate ? formatEstimate(estimate, boardsDictionary) : null;
+    if (!(estimate && value)) {
+        return [];
+    }
+    const copy = boardsDictionary.trigger.estimate;
+    return [
+        {
+            label: copy.label,
+            value,
+            note: fillMessage(copy.note, { count: estimate.samples }),
             mono: false,
         },
     ];
@@ -348,6 +374,7 @@ export function TriggerStageDialog({
     board,
     cards,
     cycles,
+    estimate,
     isPending,
     boardsDictionary,
     executorOptions,
@@ -427,6 +454,7 @@ export function TriggerStageDialog({
                   config: board.config,
                   boardsDictionary,
                   chosen,
+                  estimate,
               })
             : [];
 
