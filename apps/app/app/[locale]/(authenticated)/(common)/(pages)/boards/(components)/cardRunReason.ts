@@ -110,7 +110,11 @@ const PHRASE_OF_CAUSE = {
     output_limit: ({ reasonCopy }) => reasonCopy.outputLimit,
     claude_login: ({ reasonCopy }) => reasonCopy.claudeLogin,
     claude_error: ({ reasonCopy, lastRun }) =>
-        fillMessage(reasonCopy.claudeError, { code: lastRun.cliError ?? "" }),
+        lastRun.cliError === "unknown"
+            ? reasonCopy.claudeErrorUnnamed
+            : fillMessage(reasonCopy.claudeError, {
+                  code: lastRun.cliError ?? "",
+              }),
     timeout: ({ reasonCopy, config }) =>
         fillMessage(reasonCopy.timeout, {
             minutes: config.limits.stageTimeoutMinutes,
