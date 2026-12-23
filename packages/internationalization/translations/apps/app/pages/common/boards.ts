@@ -675,17 +675,29 @@ export const commonBoardsPageTranslations = {
                     runnerLost:
                         "O runner parou de responder no meio da etapa. Confira se a máquina está ligada e rode de novo.",
                     noCredential:
-                        "Você não tem credencial que sirva a {column}. Veja Minhas credenciais.",
+                        "Você não tem credencial que sirva a {column}.",
                     runnerOutdated:
                         "O runner desta máquina está desatualizado. Rode `pnpm --filter runner install-bin`.",
                     cloudUnauthorized:
-                        "A tarefa agendada de {column} recusou o disparo. Troque o token em Minhas credenciais.",
+                        "A tarefa agendada de {column} recusou o disparo. Troque o token dela.",
                     cloudRateLimited:
                         "A tarefa agendada de {column} passou do limite de disparos por hora. Rode de novo mais tarde.",
                     usageLimited:
                         "O limite de uso do Claude não voltou depois da espera. Rode de novo quando ele voltar.",
                     sandboxUnavailable:
-                        "Esta máquina não roda o sandbox que o board pede. Veja o motivo na linha do tempo e rode de novo.",
+                        "Esta máquina não roda o sandbox que o board pede. O motivo está na linha do tempo do card.",
+                    claudeUnavailable:
+                        "O serviço do Claude falhou durante a etapa. Costuma ser passageiro: rode de novo.",
+                    outputLimit:
+                        "A resposta do Claude passou do tamanho máximo. Veja no registro onde a sessão parou antes de rodar de novo.",
+                    claudeLogin:
+                        "O Claude Code do runner está sem login válido. A etapa falha de novo até você entrar com claude auth login.",
+                    claudeError:
+                        "O Claude Code encerrou a sessão com o erro {code}. Veja o registro antes de rodar de novo.",
+                    unknown:
+                        "O board não registrou por que esta execução falhou.",
+                    ownedByOther:
+                        "Quem disparou foi {login}. O ajuste é no runner ou na credencial dessa pessoa.",
                     awaitingApproval: "Plano pronto · aguarda sua aprovação",
                     continueOn:
                         "Continuar retoma a sessão no runner {runner}, de {login}.",
@@ -712,6 +724,16 @@ export const commonBoardsPageTranslations = {
                             failure: "preview falhou",
                         },
                     },
+                },
+                failureActions: {
+                    openLog: "Ver registro da sessão",
+                    openLogAria: "Ver registro da sessão: {title}",
+                    openRunners: "Ver meus runners",
+                    openRunnersAria: "Ver meus runners: {title}",
+                    openScheduledTasks: "Ver tarefas agendadas",
+                    openScheduledTasksAria: "Ver tarefas agendadas: {title}",
+                    openSettings: "Ver configuração do board",
+                    openSettingsAria: "Ver configuração do board: {title}",
                 },
                 runActions: {
                     rerun: "Rodar de novo",
@@ -1417,7 +1439,7 @@ export const commonBoardsPageTranslations = {
                 usageLimitOffline:
                     "O limite de uso do Claude acabou. {column} roda de novo em {when}, mas nenhum runner seu está online. Inicie um no terminal:",
                 answer: "Sua vez: o agente fez perguntas. Responda abaixo para a etapa continuar.",
-                failed: "Sua vez: {column} falhou. Veja o motivo e rode de novo quando estiver pronto.",
+                failed: "Sua vez: {column} falhou. A causa e o próximo passo estão no topo do card.",
                 rerun: "Sua vez: a etapa parou esperando você. Rode de novo para continuar.",
                 checks: "Sua vez: os checks da PR continuam falhando depois das correções automáticas. Veja na linha do tempo quais falharam, corrija e dê push; o push zera a contagem.",
                 approve:
@@ -1654,6 +1676,12 @@ export const commonBoardsPageTranslations = {
                     runner_lost: "Runner parou de responder",
                     usage_limited: "Limite de uso do Claude",
                     sandbox_unavailable: "Sandbox indisponível",
+                    stage_failed: "Etapa terminou em falha",
+                    claude_unavailable: "Serviço do Claude indisponível",
+                    output_limit: "Resposta passou do limite",
+                    claude_login: "Login do Claude recusado",
+                    claude_error: "Erro do Claude Code",
+                    unknown: "Motivo não registrado",
                 },
                 session: {
                     title: "Registro da sessão",
