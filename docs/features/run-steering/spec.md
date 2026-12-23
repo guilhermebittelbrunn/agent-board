@@ -1,7 +1,7 @@
 ---
 id: run-steering
 title: Comentário no card chega à sessão que está rodando
-status: in-progress
+status: done
 value: alto
 effort: M
 audience: time
@@ -18,8 +18,8 @@ updated: 2026-12-23
 > **Resumo**
 > - **O quê:** no runner local, um comentário escrito no card enquanto a etapa roda entra na sessão do `claude -p` como nova mensagem, sem parar a execução.
 > - **Por quê:** hoje o comentário só chega na próxima execução. Para corrigir um rumo errado, a pessoa para a etapa e dispara de novo, e perde o trabalho e os turnos já gastos.
-> - **Status:** `in-progress` · valor alto · esforço M · time
-> - **Próximo passo:** `/develop`
+> - **Status:** `done` · valor alto · esforço M · time
+> - **Próximo passo:** nenhum; entregue na branch `feat/run-steering`
 
 ## Problema
 

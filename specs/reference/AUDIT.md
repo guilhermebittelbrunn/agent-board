@@ -993,6 +993,23 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
 
 ## Entregues
 
+### `run-steering` — 2026-12-23
+
+- **Como:** pipeline em modo board na branch `feat/run-steering`; arquivada com `git mv` em
+  [`docs/features/run-steering/spec.md`](../../docs/features/run-steering/spec.md). PR ainda não aberta.
+- **Corte conferido no código:** os cinco itens estão implementados. Ação "Enviar ao agente agora" e selo de entrega
+  (`CardActivityPanel.tsx:78-99`, `CommentDeliveryBadge.tsx`); heartbeat devolve as mensagens pendentes
+  (`runner/runs/[runId]/heartbeat/route.ts:15-66`) e o runner as escreve na entrada da sessão
+  (`apps/runner/src/live-messages.ts`, `session.ts:157-159`); o registro da sessão ganhou o evento `message`
+  (`session-log.ts:235-242`); o envio ao vivo exige papel que dispara etapa
+  (`boards/[id]/cards/[slug]/comments/route.ts:48-54`); o não entregue volta no `feedback.comments`
+  (`agent-card-view.ts`, `feedbackOf`).
+- **Placar do `/test`:** 17 de 17 critérios; api 2794, emulador 223, app 2185, runner 487, kanban-contract 965;
+  e2e 25 de 25; envio real medido com `claude` 2.1.356.
+- **🔒:** botão "Continuar" depois do limite de turnos com CLI real; envio por `viewer` e execução na nuvem ao vivo;
+  anúncio por leitor de tela; contraste dos selos em número.
+- **Deriva:** nenhuma no corte.
+
 ### `run-permission-denials` — 2026-12-20
 
 - **Como:** pipeline em modo board na branch `feat/run-permission-denials`; arquivada com `git mv` em
