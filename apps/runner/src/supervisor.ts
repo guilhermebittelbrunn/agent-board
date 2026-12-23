@@ -112,7 +112,8 @@ function createCliErrorReader() {
             }
         },
         closing(exit: RunnerExit, exitCode: number | null): string | null {
-            if (exit !== "exited" && exit !== "error") {
+            // `error` means the runner stopped the session itself, so the CLI is not the cause.
+            if (exit !== "exited") {
                 return null;
             }
             if (resultFailure !== undefined) {
