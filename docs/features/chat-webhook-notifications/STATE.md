@@ -5,7 +5,7 @@ task: -
 spec: chat-webhook-notifications
 branch: feat/chat-webhook-notifications
 epic: -
-updated: 2026-12-23 02:15
+updated: 2026-12-23 02:45
 ---
 
 # Pipeline: avisos do board num webhook do Discord
@@ -13,7 +13,7 @@ updated: 2026-12-23 02:15
 | etapa   | status  | quando           | artefato        | resumo (1 linha) |
 |---------|---------|------------------|-----------------|------------------|
 | analyze | done    | 2026-12-23 02:15 | analyze/plan.md | Coleção `chatWebhook` com a URL cifrada, registro de envio em `chatWebhookDelivery` gravado antes do `POST`, segundo canal em `emitBoardNotifications`, quatro rotas com `configure` e seção "Discord" na Configuração |
-| develop | pending | -                | -               | - |
+| develop | done    | 2026-12-23 02:45 | develop/handoff.md | Coleções `chatWebhook` e `chatWebhookDelivery`, envio em `emitBoardNotifications`, quatro rotas, seção Discord e docs; lint, typecheck e testes verdes, sem smoke com a app no ar |
 | review  | pending | -                | -               | - |
 | test    | pending | -                | -               | - |
 | observe | pending | -                | -               | - (opcional) |
