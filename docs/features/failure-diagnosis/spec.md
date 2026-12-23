@@ -1,7 +1,7 @@
 ---
 id: failure-diagnosis
 title: Falha da etapa explicada, com a próxima ação sugerida
-status: in-progress
+status: done
 value: alto
 effort: M
 audience: time
@@ -18,8 +18,8 @@ updated: 2026-12-23
 > **Resumo**
 > - **O quê:** Toda etapa que falha mostra a causa em linguagem simples e, em destaque, a ação indicada para ela (refazer, continuar, trocar credencial, atualizar o runner, abrir a configuração).
 > - **Por quê:** O card falho já mostra uma frase com o motivo, mas os botões são sempre os mesmos e com o mesmo peso. Quem não acompanhou o runner não sabe se refazer adianta ou repete o erro.
-> - **Status:** `in-progress` · valor alto · esforço M · time
-> - **Próximo passo:** `/develop`
+> - **Status:** `done` · valor alto · esforço M · time
+> - **Próximo passo:** entregue na branch `feat/failure-diagnosis`
 
 ## Problema
 
@@ -39,15 +39,17 @@ Quando uma etapa falha, o card mostra uma frase sobre o motivo e os botões Refa
 ## Referências
 
 - [Headless — Claude Code](https://code.claude.com/docs/en/headless) (consultado em 2026-12-19): o resultado em `stream-json` traz `subtype` e erros como `max_output_tokens`, `rate_limit` e `server_error`.
-- Repetição automática e motivos de fim: [`docs/board/`](../../docs/board/README.md).
+- Repetição automática e motivos de fim: [`docs/board/`](../../board/README.md).
 
 ## Proposta — corte de MVP
 
-- [ ] Um mapa único no contrato, `describeFailure`, que recebe o motivo de fim (e o `subtype` da CLI, quando houver) e devolve um código de causa e a ação sugerida. Ele cobre todos os `RunEndReason` e tem um caso padrão para `subtype` desconhecido.
-- [ ] No card falho, uma faixa com a causa e o botão da ação sugerida em destaque. Quando a ação é fora do card (credencial, runner, configuração do board), o botão leva até a tela certa. Refazer continua disponível, com peso menor, quando não é a ação sugerida.
-- [ ] A mesma causa na linha do tempo das execuções, na execução que falhou.
-- [ ] A API guarda o `subtype` do resultado da CLI quando a etapa falha, para separar erro da CLI (`server_error`, `max_output_tokens`) de etapa que o agente concluiu como `failed`.
-- [ ] Textos no dicionário (`runReason` e um bloco novo para as ações), sem string solta.
+Na entrega, o campo se chama `cliError`: `server_error` e `max_output_tokens` vêm no `error` da mensagem do assistente, e não no `subtype` do resultado.
+
+- [x] Um mapa único no contrato, `describeFailure`, que recebe o motivo de fim (e o `subtype` da CLI, quando houver) e devolve um código de causa e a ação sugerida. Ele cobre todos os `RunEndReason` e tem um caso padrão para `subtype` desconhecido.
+- [x] No card falho, uma faixa com a causa e o botão da ação sugerida em destaque. Quando a ação é fora do card (credencial, runner, configuração do board), o botão leva até a tela certa. Refazer continua disponível, com peso menor, quando não é a ação sugerida.
+- [x] A mesma causa na linha do tempo das execuções, na execução que falhou.
+- [x] A API guarda o `subtype` do resultado da CLI quando a etapa falha, para separar erro da CLI (`server_error`, `max_output_tokens`) de etapa que o agente concluiu como `failed`.
+- [x] Textos no dicionário (`runReason` e um bloco novo para as ações), sem string solta.
 
 ### Fora do corte
 
