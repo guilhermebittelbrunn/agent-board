@@ -35,10 +35,13 @@ const run = (id: string, over: Partial<Run> & { queued: string }): Run => ({
     id,
     stageKey: "analyze",
     trigger: "drag",
+    executor: over.executor ?? "local",
     queuedAt: over.queued,
     claimedAt: over.claimedAt ?? null,
     startedAt: over.startedAt ?? null,
     finishedAt: over.finishedAt ?? null,
+    runnerFinishedAt: over.runnerFinishedAt ?? null,
+    sessionId: over.sessionId ?? null,
     ...(over.stageKey ? { stageKey: over.stageKey } : {}),
     ...(over.trigger ? { trigger: over.trigger } : {}),
 });
