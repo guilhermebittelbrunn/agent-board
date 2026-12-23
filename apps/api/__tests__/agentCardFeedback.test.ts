@@ -309,6 +309,67 @@ describe("feedbackOf and comments sent while a run was going", () => {
     });
 });
 
+describe("feedbackOf and runs that continue or never opened", () => {
+    const worked = run("r1", {
+        queued: T.h7,
+        claimedAt: T.h8,
+        finishedAt: T.h10,
+        runnerFinishedAt: T.h10,
+        sessionId: "sess-1",
+    });
+    const missed: CardEventDTO = {
+        ...comment("missed", T.h9, null),
+        delivery: { runId: "r1", status: "undelivered", deliveredAt: null },
+    } as CardEventDTO;
+
+    it("keeps the request and the delivered comment through the wait for the usage limit", () => {
+        const current = run("r2", { queued: T.h12, trigger: "usage_limit" });
+        const delivered = {
+            ...missed,
+            id: "taken",
+            delivery: { runId: "r1", status: "delivered", deliveredAt: T.h9 },
+        } as CardEventDTO;
+
+        const feedback = feedbackOf({
+            run: current,
+            runs: [worked, current],
+            events: [comment("ask", T.h7, "r1"), delivered],
+            steerers: STEERERS,
+        });
+
+        expect(feedback.request?.eventId).toBe("ask");
+        expect(feedback.comments.map((item) => item.eventId)).toEqual([
+            "taken",
+        ]);
+    });
+
+    it.each([
+        ["was stopped in the queue", { finishedAt: T.h12 }],
+        [
+            "failed before its session opened",
+            {
+                claimedAt: T.h12,
+                runnerFinishedAt: T.h12,
+                finishedAt: T.h12,
+            },
+        ],
+    ])("still brings a missed comment after a run that %s", (_, over) => {
+        const idle = run("r2", { queued: "2026-12-04T11:00:00.000Z", ...over });
+        const current = run("r3", { queued: "2026-12-04T13:00:00.000Z" });
+
+        const feedback = feedbackOf({
+            run: current,
+            runs: [worked, idle, current],
+            events: [missed],
+            steerers: STEERERS,
+        });
+
+        expect(feedback.comments.map((item) => item.eventId)).toEqual([
+            "missed",
+        ]);
+    });
+});
+
 describe("steerersOf", () => {
     it("keeps the active members whose effective role can trigger a stage", () => {
         const steerers = steerersOf([
