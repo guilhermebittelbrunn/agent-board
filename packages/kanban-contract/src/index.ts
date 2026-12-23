@@ -41,6 +41,7 @@ export * from "./runner";
 export * from "./runnerQueue";
 export * from "./scheduledTask";
 export * from "./sessionLog";
+export * from "./similarSpecs";
 export * from "./specAuthoring";
 export * from "./specBacklog";
 export * from "./specStatus";
