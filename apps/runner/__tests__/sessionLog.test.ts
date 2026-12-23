@@ -333,3 +333,49 @@ describe("createSessionLog denials", () => {
         });
     });
 });
+
+describe("createSessionLog and board comments", () => {
+    it("records the comment the session took, masked and cut", () => {
+        const session = log();
+        const secret = `gh${"p"}_${"E5".repeat(25)}`;
+
+        session.addMessage(
+            {
+                eventId: "ev1",
+                author: { login: "octo" },
+                at: NOW.toISOString(),
+                text: `${secret} ${"a".repeat(600)}`,
+            },
+            NOW
+        );
+
+        const [event] = session.pending()?.events ?? [];
+        expect(event).toMatchObject({
+            kind: "message",
+            eventId: "ev1",
+            author: { login: "octo" },
+        });
+        const recorded = event?.kind === "message" ? event.text : "";
+        expect(recorded.startsWith("*** a")).toBe(true);
+        expect(recorded).toHaveLength(500);
+    });
+
+    it("leaves the replay of the prompt out", () => {
+        const session = log();
+
+        session.observe(
+            JSON.stringify({
+                type: "user",
+                isReplay: true,
+                uuid: "u1",
+                message: {
+                    role: "user",
+                    content: [{ type: "text", text: "/analyze" }],
+                },
+            }),
+            NOW
+        );
+
+        expect(session.pending()).toBeNull();
+    });
+});
