@@ -1,7 +1,7 @@
 ---
 id: chat-webhook-notifications
 title: Avisos do board num webhook do Discord
-status: in-progress
+status: done
 value: médio
 effort: M
 audience: time
@@ -18,8 +18,8 @@ updated: 2026-12-23
 > **Resumo**
 > - **O quê:** quem configura o board cola a URL de um webhook de canal do Discord e marca quais avisos do board viram mensagem nesse canal.
 > - **Por quê:** hoje cada aviso chega a uma pessoa (sino e push no aparelho dela); o time não tem um lugar comum onde ver que um card espera resposta ou que uma PR abriu.
-> - **Status:** `in-progress` · valor médio · esforço M · time
-> - **Próximo passo:** `/develop chat-webhook-notifications` (plano em `docs/features/chat-webhook-notifications/analyze/plan.md`)
+> - **Status:** `done` · valor médio · esforço M · time
+> - **Próximo passo:** entregue na branch `feat/chat-webhook-notifications`
 
 ## Problema
 

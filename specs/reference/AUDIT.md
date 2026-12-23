@@ -993,6 +993,21 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
 
 ## Entregues
 
+### `chat-webhook-notifications` — 2026-12-23
+
+- **Como:** pipeline em modo board na branch `feat/chat-webhook-notifications`; arquivada com `git mv` em
+  [`docs/features/chat-webhook-notifications/spec.md`](../../docs/features/chat-webhook-notifications/spec.md). PR ainda não aberta.
+- **Corte conferido no código e no `/test`:** quatro rotas com `configure` e registro na atividade
+  (`apps/api/app/(routes)/boards/[id]/chat-webhook/route.ts`); só hosts do Discord
+  (`packages/kanban-contract/src/chatWebhook.ts`); envio sem seguir redirecionamento, com limite de 5 s e menções
+  desligadas (`apps/api/(shared)/lib/chat-webhook/discord-send.ts`); envio depois da resposta em
+  `apps/api/(shared)/lib/board-notifications.ts`; seção na Configuração com eventos, teste e último erro.
+- **Placar do `/test`:** 17 critérios aprovados, 1 não verificado; api 2828, app 2203, `test:emulator` 222,
+  kanban-contract 986; typecheck e `pnpm check` sem erro.
+- **🔒 sem medição:** efeito num webhook real do Discord.
+- **Deriva:** a spec previa nenhum impacto em `packages/kanban-contract`; o schema da configuração foi para lá, hipótese
+  que ela própria admitia.
+
 ### `run-permission-denials` — 2026-12-20
 
 - **Como:** pipeline em modo board na branch `feat/run-permission-denials`; arquivada com `git mv` em
