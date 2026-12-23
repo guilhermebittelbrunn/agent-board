@@ -28,6 +28,12 @@ afterAll(async () => {
     );
 });
 
+async function tempDir() {
+    const dir = await mkdtemp(path.join(os.tmpdir(), "runner-supervisor-"));
+    dirs.push(dir);
+    return dir;
+}
+
 async function supervise(
     turns: number,
     hang: boolean,
@@ -160,6 +166,29 @@ describe("superviseAgent on an error of the CLI", () => {
         expect(turns.exit).toBe("turn_limit");
         expect(turns.cliError).toBeNull();
         expect(usage.cliError).toBeNull();
+    });
+
+    it("blames no one when the runner stops a session that had already written an error", async () => {
+        const beatAfterTheResultMs = 1500;
+        const result = await superviseAgent({
+            command: process.execPath,
+            args: [
+                "-e",
+                `process.stdout.write(JSON.stringify({ type: "result", subtype: "error_during_execution", is_error: true }) + "\\n"); setInterval(() => {}, 1000);`,
+            ],
+            cwd: os.tmpdir(),
+            env: { PATH: process.env.PATH },
+            maxTurns: MAX_TURNS,
+            deadlineAt: new Date(Date.now() + MINUTE_MS),
+            heartbeat: () => Promise.resolve({ revoked: true }),
+            logFile: path.join(await tempDir(), "run.jsonl"),
+            signal: new AbortController().signal,
+            heartbeatIntervalMs: beatAfterTheResultMs,
+            killGraceMs: 500,
+        });
+
+        expect(result.exit).toBe("error");
+        expect(result.cliError).toBeNull();
     });
 });
 
