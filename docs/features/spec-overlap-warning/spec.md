@@ -1,7 +1,7 @@
 ---
 id: spec-overlap-warning
 title: Aviso de sobreposição ao criar uma spec
-status: in-progress
+status: done
 value: médio
 effort: M
 audience: time
@@ -18,8 +18,8 @@ updated: 2026-12-23
 > **Resumo**
 > - **O quê:** O diálogo de nova spec lista cards e specs com título ou pedido parecido antes de enviar.
 > - **Por quê:** Spec duplicada gasta uma etapa de agente e gera PRs que se atropelam nos mesmos arquivos.
-> - **Status:** `in-progress` · valor médio · esforço M · time
-> - **Próximo passo:** `/develop`
+> - **Status:** `done` · valor médio · esforço M · time
+> - **Próximo passo:** entregue na branch `feat/spec-overlap-warning`
 
 ## Problema
 
@@ -35,13 +35,13 @@ A descoberta já recusa proposta repetida (`AGENT_PROPOSAL_REPEATED`), mas o ras
 
 ## Referências
 
-- [`specs/features/cycle-contention-aware.md`](cycle-contention-aware.md) — o ciclo já evita rodar specs que mexem nos mesmos arquivos.
+- [`specs/features/cycle-contention-aware.md`](../../../specs/features/cycle-contention-aware.md) — o ciclo já evita rodar specs que mexem nos mesmos arquivos.
 
 ## Proposta — corte de MVP
 
-- [ ] Comparação por tokens do título e do pedido contra cards e specs do board.
-- [ ] Até 3 parecidos listados no diálogo, com link; criar mesmo assim continua possível.
-- [ ] Função pura no contrato, testada.
+- [x] Comparação por tokens do título e do pedido contra cards e specs do board.
+- [x] Até 3 parecidos listados no diálogo, com link; criar mesmo assim continua possível.
+- [x] Função pura no contrato, testada.
 
 ### Fora do corte
 
