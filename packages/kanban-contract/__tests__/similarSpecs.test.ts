@@ -123,4 +123,30 @@ describe("findSimilarSpecs", () => {
 
         expect(titles(SHORTCUTS, cards)[0]).toBe(SHORTCUTS);
     });
+
+    it("puts an identical request above partial matches, below the same title", () => {
+        const text = "Corrigir o CI de main que quebrou";
+        const cards = [
+            card("Corrigir main"),
+            card("Main quebrou"),
+            card("Corrigir o que quebrou"),
+            card("Pipeline vermelho", text),
+        ];
+
+        expect(titles(text, cards)).toEqual([
+            "Pipeline vermelho",
+            "Corrigir main",
+            "Main quebrou",
+        ]);
+        expect(titles(text, [...cards, card(text)]).slice(0, 2)).toEqual([
+            text,
+            "Pipeline vermelho",
+        ]);
+    });
+
+    it("finds an identical request of a single term", () => {
+        const cards = [card("Avisos no navegador", "Notificações")];
+
+        expect(titles("notificacoes", cards)).toEqual(["Avisos no navegador"]);
+    });
 });
