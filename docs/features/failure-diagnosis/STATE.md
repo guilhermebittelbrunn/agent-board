@@ -1,0 +1,27 @@
+---
+slug: failure-diagnosis
+title: Falha da etapa explicada, com a próxima ação sugerida
+task: -
+spec: failure-diagnosis
+branch: feat/failure-diagnosis
+epic: -
+updated: 2026-12-23 04:28
+---
+
+# Pipeline: falha da etapa explicada, com a próxima ação sugerida
+
+| etapa   | status  | quando           | artefato        | resumo (1 linha) |
+|---------|---------|------------------|-----------------|------------------|
+| analyze | done    | 2026-12-23 04:28 | analyze/plan.md | `describeFailure` no contrato (causa e ação para os 13 motivos de fim), `cliError` do runner ao `run` e ao `lastRun` pelo `complete_stage`, faixa no card falho com a ação em destaque e a mesma causa na lista de execuções |
+| develop | pending | -                | -               | - |
+| review  | pending | -                | -               | - |
+| test    | pending | -                | -               | - |
+| observe | pending | -                | -               | - (opcional) |
+
+## Notas
+
+- Plano feito em modo board, dentro de um ciclo, sem perguntas: as 14 decisões estão na seção 11 do plano, com a regra
+  usada.
+- As linhas citadas no plano são de `origin/main` em `e793f5d9`. O `/develop` começa pelo merge da base.
+- `server_error` e `max_output_tokens` não são `subtype` do resultado da CLI, como a spec supõe: vêm no campo `error`
+  da mensagem do assistente (seção 1.1). O `/test` confere com um `claude -p` real.
