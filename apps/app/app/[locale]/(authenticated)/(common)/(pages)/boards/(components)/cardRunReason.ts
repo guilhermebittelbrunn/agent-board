@@ -2,6 +2,8 @@ import {
     type BoardConfig,
     type CardLastRun,
     cardContinueRefusal,
+    describeFailure,
+    type FailureCause,
     isAwaitingApproval,
     RUN_CONTINUE_WINDOW_MS,
     runSummaryHeadline,
@@ -39,7 +41,13 @@ export function cardRunReason(
     if (card.state !== "failed") {
         return null;
     }
-    return failureReason(card, lastRun, config, boardsDictionary);
+    return PHRASE_OF_CAUSE[describeFailure(lastRun).cause]({
+        card,
+        lastRun,
+        config,
+        boardsDictionary,
+        reasonCopy,
+    });
 }
 
 function columnOf(
@@ -80,60 +88,55 @@ function continueReason(
     });
 }
 
-function failureReason(
-    card: CardDTO,
-    lastRun: CardLastRun,
-    config: Pick<BoardConfig, "limits" | "stages">,
-    boardsDictionary: BoardsDictionary
-): string | null {
-    const reasonCopy = boardsDictionary.board.card.runReason;
-    if (lastRun.endReason === "timeout") {
-        return fillMessage(reasonCopy.timeout, {
+type PhraseContext = {
+    card: CardDTO;
+    lastRun: CardLastRun;
+    config: Pick<BoardConfig, "limits" | "stages">;
+    boardsDictionary: BoardsDictionary;
+    reasonCopy: BoardsDictionary["board"]["card"]["runReason"];
+};
+
+const withColumn = (
+    message: string,
+    { config, lastRun, boardsDictionary }: PhraseContext
+) =>
+    fillMessage(message, {
+        column: columnOf(config, lastRun, boardsDictionary),
+    });
+
+const PHRASE_OF_CAUSE = {
+    stage_failed: ({ lastRun }) => runSummaryHeadline(lastRun.summary),
+    claude_unavailable: ({ reasonCopy }) => reasonCopy.claudeUnavailable,
+    output_limit: ({ reasonCopy }) => reasonCopy.outputLimit,
+    claude_login: ({ reasonCopy }) => reasonCopy.claudeLogin,
+    claude_error: ({ reasonCopy, lastRun }) =>
+        fillMessage(reasonCopy.claudeError, { code: lastRun.cliError ?? "" }),
+    timeout: ({ reasonCopy, config }) =>
+        fillMessage(reasonCopy.timeout, {
             minutes: config.limits.stageTimeoutMinutes,
-        });
-    }
-    if (lastRun.endReason === "turn_limit") {
+        }),
+    dispatch_failed: ({ reasonCopy }) => reasonCopy.dispatchFailed,
+    stopped: ({ reasonCopy, lastRun }) =>
+        fillMessage(reasonCopy.stopped, {
+            login: lastRun.stoppedByLogin ?? "",
+        }),
+    no_runner: ({ reasonCopy }) => reasonCopy.noRunner,
+    no_credential: (context) =>
+        withColumn(context.reasonCopy.noCredential, context),
+    turn_limit: ({ card, lastRun, config, boardsDictionary, reasonCopy }) => {
         const base = fillMessage(reasonCopy.turnLimit, {
             turns: config.limits.maxTurnsPerStage,
         });
         const extra = continueReason(card, lastRun, boardsDictionary);
         return extra === null ? base : `${base} ${extra}`;
-    }
-    if (lastRun.endReason === "dispatch_failed") {
-        return reasonCopy.dispatchFailed;
-    }
-    if (lastRun.endReason === "no_runner") {
-        return reasonCopy.noRunner;
-    }
-    if (lastRun.endReason === "runner_lost") {
-        return reasonCopy.runnerLost;
-    }
-    if (lastRun.endReason === "runner_outdated") {
-        return reasonCopy.runnerOutdated;
-    }
-    if (lastRun.endReason === "cloud_unauthorized") {
-        return fillMessage(reasonCopy.cloudUnauthorized, {
-            column: columnOf(config, lastRun, boardsDictionary),
-        });
-    }
-    if (lastRun.endReason === "cloud_rate_limited") {
-        return fillMessage(reasonCopy.cloudRateLimited, {
-            column: columnOf(config, lastRun, boardsDictionary),
-        });
-    }
-    if (lastRun.endReason === "agent") {
-        return runSummaryHeadline(lastRun.summary);
-    }
-    if (lastRun.endReason === "usage_limited") {
-        return reasonCopy.usageLimited;
-    }
-    if (lastRun.endReason === "sandbox_unavailable") {
-        return reasonCopy.sandboxUnavailable;
-    }
-    if (lastRun.endReason === "no_credential") {
-        return fillMessage(reasonCopy.noCredential, {
-            column: columnOf(config, lastRun, boardsDictionary),
-        });
-    }
-    return null;
-}
+    },
+    runner_outdated: ({ reasonCopy }) => reasonCopy.runnerOutdated,
+    cloud_unauthorized: (context) =>
+        withColumn(context.reasonCopy.cloudUnauthorized, context),
+    cloud_rate_limited: (context) =>
+        withColumn(context.reasonCopy.cloudRateLimited, context),
+    runner_lost: ({ reasonCopy }) => reasonCopy.runnerLost,
+    usage_limited: ({ reasonCopy }) => reasonCopy.usageLimited,
+    sandbox_unavailable: ({ reasonCopy }) => reasonCopy.sandboxUnavailable,
+    unknown: ({ reasonCopy }) => reasonCopy.unknown,
+} satisfies Record<FailureCause, (context: PhraseContext) => string | null>;
