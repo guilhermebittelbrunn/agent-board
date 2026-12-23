@@ -20,6 +20,7 @@ const LINES_WITH_INIT_AND_RESULT = 5;
 const MAX_TURNS = 5;
 const TURNS_PAST_LIMIT = 9;
 const SHORT_MS = 150;
+const ANSWER_DELAY_MS = 150;
 
 const dirs: string[] = [];
 
@@ -295,6 +296,44 @@ describe("superviseAgent with an open input", () => {
         );
 
         expect(result.exit).toBe("turn_limit");
+    });
+
+    it("writes nothing when a beat answers with a message after the result", async () => {
+        const inbox = createLiveInbox();
+
+        const result = await superviseInput(
+            `if (seen > 1) process.exit(7); ${RESULT} setTimeout(() => process.exit(0), 400);`,
+            {
+                inbox,
+                heartbeat: () =>
+                    new Promise((resolve) =>
+                        setTimeout(
+                            () =>
+                                resolve({
+                                    active: true,
+                                    messages: [MESSAGE],
+                                }),
+                            ANSWER_DELAY_MS
+                        )
+                    ),
+            }
+        );
+
+        expect(result).toMatchObject({ exit: "exited", exitCode: 0 });
+        expect(inbox.hasQueued()).toBe(false);
+        expect(inbox.delivered()).toEqual([]);
+    });
+
+    it("kills a session that hits the usage limit with a message still queued", async () => {
+        const usageResult =
+            'emit({ type: "result", subtype: "success", is_error: true, result: "Claude AI usage limit reached|" + (Math.floor(Date.now() / 1000) + 7200) });';
+
+        const result = await superviseInput(
+            `if (seen === 2) { ${usageResult} setInterval(() => {}, 1000); }`
+        );
+
+        expect(result.exit).toBe("usage_limited");
+        expect(result.exitCode).not.toBe(0);
     });
 
     it("survives a session that closes its input while the runner writes", async () => {
