@@ -47,6 +47,8 @@ const CARD_ACTION_GROUP: Record<
     discard_spec: "approval",
     infra_pending_done: null,
     infra_pending_reopened: null,
+    suggestion_drafted: null,
+    suggestion_dismissed: null,
 };
 
 export type PersonEventGroup = "intervention" | "answer" | "approval";

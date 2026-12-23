@@ -1,3 +1,4 @@
+/** biome-ignore-all lint/style/noMagicNumbers: counts and sizes are the fixtures of these cases; naming each one would hide what the case proves. */
 import { parseBoardConfig } from "@repo/kanban-contract";
 import { Timestamp } from "firebase-admin/firestore";
 import { describe, expect, it } from "vitest";
@@ -58,10 +59,30 @@ describe("runMapper", () => {
             sessionUrl: null,
             turns: null,
             lastHeartbeatAt: null,
+            lastAction: null,
             runnerId: null,
             claimedAt: null,
             runnerFinishedAt: null,
         });
+    });
+
+    it("reads the last action, or null when it is missing or incomplete", () => {
+        const base = { id: "r1", ...NEW_RUN, queuedAt: at(), createdAt: at() };
+        const action = { name: "Bash", detail: "", subagent: true };
+
+        expect(runMapper.toDTO({ ...base }).lastAction).toBeNull();
+        expect(
+            runMapper.toDTO({ ...base, lastAction: { name: "Bash" } })
+                .lastAction
+        ).toBeNull();
+        expect(
+            runMapper.toDTO({ ...base, lastAction: { ...action, at: at() } })
+                .lastAction
+        ).toEqual({ ...action, at: AT });
+        expect(
+            runMapper.toDTO({ ...base, lastAction: { ...action, at: AT } })
+                .lastAction?.at
+        ).toBe(AT);
     });
 
     it("reads a run stored before the runner name was kept as having no name", () => {
@@ -331,6 +352,23 @@ describe("run sandboxed", () => {
         expect(stored(false)).toBe(false);
         expect(stored("yes")).toBeNull();
         expect(stored(undefined)).toBeNull();
+    });
+});
+
+describe("permissionDenials", () => {
+    const read = (permissionDenials?: unknown) =>
+        runMapper.toDTO({
+            id: "r1",
+            ...newRunDocument(NEW_RUN, new Date(AT)),
+            permissionDenials,
+        });
+
+    it("starts at 0, reads a missing field as 0 and keeps a number", () => {
+        expect(newRunDocument(NEW_RUN, new Date(AT)).permissionDenials).toBe(0);
+        expect(read(undefined).permissionDenials).toBe(0);
+        expect(read("2").permissionDenials).toBe(0);
+        expect(read(4).permissionDenials).toBe(4);
+        expect(toCardRunDTO(read(4), 1).permissionDenials).toBe(4);
     });
 });
 

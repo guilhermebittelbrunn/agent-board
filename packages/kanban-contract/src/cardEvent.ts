@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
     MAX_INFRA_PENDING,
     MAX_MARKDOWN,
+    MAX_STAGE_SUGGESTIONS,
     type Question,
 } from "./agentContract";
 import type { CardState } from "./cardState";
@@ -31,6 +32,8 @@ export const CARD_ACTIONS = [
     "discard_spec",
     "infra_pending_done",
     "infra_pending_reopened",
+    "suggestion_drafted",
+    "suggestion_dismissed",
 ] as const;
 export type CardAction = (typeof CARD_ACTIONS)[number];
 
@@ -98,6 +101,19 @@ export const markInfraPendingInputSchema = z.object({
     done: z.boolean(),
 });
 export type MarkInfraPendingInput = z.infer<typeof markInfraPendingInputSchema>;
+
+export const SUGGESTION_STATUSES = ["drafted", "dismissed"] as const;
+export type SuggestionStatus = (typeof SUGGESTION_STATUSES)[number];
+
+export const suggestionTargetSchema = z.object({
+    eventId: z.string().min(1).max(MAX_EVENT_ID),
+    index: z
+        .number()
+        .int()
+        .min(0)
+        .max(MAX_STAGE_SUGGESTIONS - 1),
+});
+export type SuggestionTargetInput = z.infer<typeof suggestionTargetSchema>;
 
 export const cardCommentInputSchema = z.object({
     markdown: z.string().trim().min(1).max(MAX_MARKDOWN),

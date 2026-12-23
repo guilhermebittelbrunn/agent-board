@@ -15,11 +15,14 @@
  * the session the way the CLI does when the subscription's allowance runs out, STUB_SESSION=1
  * to give every turn a text, a Bash call with a description and a subagent call, with a runner
  * token, a GitHub token and an API_KEY assignment (built here, so no secret sits in the repo) in
- * the first text and markup in the second.
+ * the first text and markup in the second. STUB_DENIALS=1 emits five refused calls (one inside a
+ * subagent, one the runner blocks, one with a made-up token, one compound command) and a final
+ * `result` that repeats them.
  */
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 
 const argv = process.argv.slice(2);
@@ -211,6 +214,54 @@ const stage = view.run.stageKey;
 const ref = { cardId, stage };
 
 emitTurns("mcp__kanban__get_card");
+
+function emitDenials() {
+    const fakeToken = `gh${"p"}_${"D4".repeat(SECRET_PAIRS - 2)}`;
+    const calls = [
+        ["Bash", { command: "pnpm --filter app e2e" }, null],
+        ["Bash", { command: "pnpm --filter app e2e" }, "sub_parent"],
+        [
+            "Read",
+            { file_path: path.join(os.homedir(), ".ssh", "id_ed25519") },
+            null,
+        ],
+        ["Bash", { command: `GITHUB_TOKEN=${fakeToken} gh pr list` }, null],
+        ["Bash", { command: "cd apps/app && pnpm e2e" }, null],
+    ];
+    const ids = calls.map(([, , parent], index) => {
+        const id = `deny_${index + 1}`;
+        return { id, parent };
+    });
+    calls.forEach(([name, input], index) => {
+        const { id, parent } = ids[index];
+        emit({
+            type: "assistant",
+            parent_tool_use_id: parent,
+            session_id: sessionId,
+            message: {
+                id: `msg_${id}`,
+                content: [{ type: "tool_use", id, name, input }],
+            },
+        });
+        emit({
+            type: "system",
+            subtype: "permission_denied",
+            tool_name: name,
+            tool_use_id: id,
+            session_id: sessionId,
+        });
+    });
+    emit({
+        type: "result",
+        subtype: "success",
+        session_id: sessionId,
+        permission_denials: ids.map(({ id }) => ({ tool_use_id: id })),
+    });
+}
+
+if (process.env.STUB_DENIALS === "1") {
+    emitDenials();
+}
 
 if (process.env.STUB_USAGE_LIMIT) {
     emit({

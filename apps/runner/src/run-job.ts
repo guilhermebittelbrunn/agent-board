@@ -56,6 +56,7 @@ import {
     type AgentPermissions,
     buildAgentArgs,
     buildAgentEnv,
+    deniedTools,
     mcpConfig,
     protectedBranchHookCommand,
     protectedBranchHookConfig,
@@ -378,7 +379,9 @@ export async function reportLeftovers(
                     run,
                     run.runner ?? ctx.runner,
                     "interrupted",
-                    "O runner foi encerrado antes de avisar o board, e a limpeza feita depois nesta máquina fechou a etapa."
+                    {
+                        detail: "O runner foi encerrado antes de avisar o board, e a limpeza feita depois nesta máquina fechou a etapa.",
+                    }
                 ),
             })
             .then(() =>
@@ -585,6 +588,10 @@ async function runSession(
         await logStageCommand(job, ctx, dirs.worktreeDir);
     }
     const permissions = await resolvePermissions(ctx, dirs.worktreeDir);
+    sessionLog.setDenyRules({
+        runner: deniedTools(job, ctx.home),
+        repository: permissions.deny ?? [],
+    });
     const activity = createActivityLog(dirs.worktreeDir);
     const sessionStartedAt = Date.now();
     let lastProgressAt = sessionStartedAt;
@@ -618,7 +625,8 @@ async function runSession(
                 const answer = await ctx.api.heartbeat(
                     job.runId,
                     current,
-                    batch
+                    batch,
+                    sessionLog.denialCount()
                 );
                 if (batch) {
                     sessionLog.ack(answer.sessionSeq, batch);
@@ -858,12 +866,13 @@ export async function runJob(
                 ...(outcome.usageResetAt === null
                     ? {}
                     : { usageResetAt: outcome.usageResetAt }),
-                summary: failureSummary(
-                    job,
-                    ctx.runner,
-                    outcome.exit,
-                    outcome.detail === null ? null : redactHome(outcome.detail)
-                ),
+                summary: failureSummary(job, ctx.runner, outcome.exit, {
+                    detail:
+                        outcome.detail === null
+                            ? null
+                            : redactHome(outcome.detail),
+                    denials: sessionLog.denialCount(),
+                }),
             })
             .catch(tellBoard(ctx));
     }
@@ -881,6 +890,9 @@ export async function runJob(
             ...(outcome.sandboxed === null
                 ? {}
                 : { sandboxed: outcome.sandboxed }),
+            ...(sessionLog.denialCount() === 0
+                ? {}
+                : { permissionDenials: sessionLog.denialCount() }),
             ...(tail === null ? {} : { session: tail }),
             ...(keptRepoDir === null ? {} : { worktreeKept: true }),
         })

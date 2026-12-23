@@ -64,6 +64,8 @@ type BoardColumnsProps = {
     /** The cycle link drawn on each card that a cycle runs or queues. */
     cycleLinkOf?: (card: CardDTO) => CardCycleLink | null;
     notReady: NotReadyActions;
+    /** A filter is on: the empty hint names the filter, and reordering Tasks is off. */
+    filterActive?: boolean;
     /** Open the discard and reopen dialogs; absent for who cannot trigger. */
     onDiscard?: (card: CardDTO) => void;
     onReopen?: (card: CardDTO) => void;
@@ -94,6 +96,7 @@ type ColumnCardProps = {
     column: BoardScreenColumn;
     /** How many cards the column holds; the Tasks menu uses it for the queue position. */
     columnSize: number;
+    reorderLocked: boolean;
     screenColumns: BoardScreenColumn[];
     canPrioritize: boolean;
     canTrigger: boolean;
@@ -116,6 +119,7 @@ function ColumnCard({
     index,
     column,
     columnSize,
+    reorderLocked,
     screenColumns,
     canPrioritize,
     canTrigger,
@@ -158,7 +162,11 @@ function ColumnCard({
                 onMove={(destination) => onMoveCard(card, destination)}
                 onReopen={onReopen && (() => onReopen(card))}
                 onReorder={(target) => onReorderCard(card, column.id, target)}
-                queue={isTasks && canMove ? { index, size: columnSize } : null}
+                queue={
+                    isTasks && canMove && !reorderLocked
+                        ? { index, size: columnSize }
+                        : null
+                }
             />
         </span>
     ) : null;
@@ -234,6 +242,7 @@ export function BoardColumns({
     onNewDraft,
     cycleLinkOf,
     notReady,
+    filterActive = false,
     onDiscard,
     onReopen,
 }: BoardColumnsProps) {
@@ -259,13 +268,21 @@ export function BoardColumns({
         config,
         onMove,
         onReorder,
+        filterActive,
     });
 
     useEffect(() => reset, [reset]);
 
     const reorderTo = useCallback(
         (card: CardDTO, index: number): boolean => {
-            const { columns: current, onReorder: reorder } = latest.current;
+            const {
+                columns: current,
+                onReorder: reorder,
+                filterActive: locked,
+            } = latest.current;
+            if (locked) {
+                return false;
+            }
             const tasksQueue =
                 current.find(({ column }) => column.lane === "tasks")?.cards ??
                 [];
@@ -350,10 +367,10 @@ export function BoardColumns({
 
     return (
         <div
-            className="md:-mb-4 relative flex snap-x snap-mandatory items-start gap-3 overflow-x-auto overscroll-x-contain pb-3 md:h-[calc(100dvh-var(--board-top,18rem)-1rem)] md:snap-none md:items-stretch"
+            className="md:-mb-4 relative flex h-[calc(100dvh-var(--board-top,18rem)-1rem)] snap-x snap-mandatory items-stretch gap-3 overflow-x-auto overscroll-x-contain pb-3 max-md:min-h-96 md:snap-none"
             ref={containerRef}
         >
-            {columns.map(({ cards }, columnIndex) => {
+            {columns.map(({ cards, total, sourceIndexes }, columnIndex) => {
                 const column = screenColumns[columnIndex];
                 const ColumnShell = isDiscardedColumn(column)
                     ? DiscardedColumn
@@ -364,12 +381,16 @@ export function BoardColumns({
                         color={columnColorOf(column.id, columnColors)}
                         column={column}
                         count={cards.length}
-                        emptyHint={emptyHintOf(
-                            column,
-                            column.id === firstStageId,
-                            canPrioritize,
-                            boardsDictionary
-                        )}
+                        emptyHint={
+                            filterActive
+                                ? boardsDictionary.board.columns.empty.filtered
+                                : emptyHintOf(
+                                      column,
+                                      column.id === firstStageId,
+                                      canPrioritize,
+                                      boardsDictionary
+                                  )
+                        }
                         key={column.id}
                         onAdd={
                             column.lane === "drafts" ? onNewDraft : undefined
@@ -393,6 +414,7 @@ export function BoardColumns({
                             event.preventDefault();
                             dropOn(column, null);
                         }}
+                        total={total}
                     >
                         {isNotReadyColumn(column) ? (
                             <NotReadyCards
@@ -413,7 +435,7 @@ export function BoardColumns({
                                     config={config}
                                     cycleLinkOf={cycleLinkOf}
                                     href={cardHref(card.slug)}
-                                    index={index}
+                                    index={sourceIndexes?.get(card.id) ?? index}
                                     key={card.id}
                                     onCardDragStart={onCardDragStart}
                                     onDiscard={onDiscard}
@@ -423,6 +445,7 @@ export function BoardColumns({
                                     onReopen={onReopen}
                                     onReorderCard={onReorderCard}
                                     renderRunControls={renderRunControls}
+                                    reorderLocked={filterActive}
                                     screenColumns={screenColumns}
                                 />
                             ))

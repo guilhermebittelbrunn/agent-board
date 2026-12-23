@@ -87,4 +87,17 @@ describe("MobileNavMenu", () => {
 
         expect(screen.getByRole("dialog")).toBeTruthy();
     });
+
+    it("closes the panel from the close button at the top", () => {
+        render(<MobileNavMenu boardId="b1" />);
+        fireEvent.click(screen.getByRole("button", { name: menuCopy.open }));
+
+        fireEvent.click(
+            screen.getByRole("button", {
+                name: globalTranslations["pt-br"].components.dialog.close,
+            })
+        );
+
+        expect(screen.queryByRole("dialog")).toBeNull();
+    });
 });

@@ -72,6 +72,15 @@ export function runTurnsLabel(turns: number, copy: RunsCopy): string {
         : fillMessage(copy.turns, { count: turns });
 }
 
+export function runPermissionDenialsLabel(
+    count: number,
+    copy: RunsCopy
+): string {
+    return count === 1
+        ? copy.permissionDenialsOne
+        : fillMessage(copy.permissionDenials, { count });
+}
+
 export type RunSessionEmptyReason = keyof RunsCopy["session"]["empty"];
 
 /** Why a run has no session to show, so the empty state says it instead of looking broken. */

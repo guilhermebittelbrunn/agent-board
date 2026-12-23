@@ -45,7 +45,20 @@ export function jobLabel(job: Labeled): string {
         : `${job.command} ${job.slug}`;
 }
 
-function pendency(job: Labeled): string {
+function denialNote(denials: number): string {
+    if (denials === 0) {
+        return "";
+    }
+    const count =
+        denials === 1 ? "1 permissão negada" : `${denials} permissões negadas`;
+    return ` ${count} nesta execução: a lista, com a regra de allow sugerida, está em Execuções no card.`;
+}
+
+function pendency(job: Labeled, denials = 0): string {
+    return `${basePendency(job)}${denialNote(denials)}`;
+}
+
+function basePendency(job: Labeled): string {
     if (job.kind === "setup") {
         return '**Pendências:** usar "Seguir sem adaptar" no board ou abrir o preparo de novo depois de ver o log local do runner.';
     }
@@ -62,8 +75,9 @@ export function failureSummary(
     job: Labeled,
     runner: RunnerIdentity,
     exit: RunnerExit,
-    detail: string | null = null
+    extra: { detail?: string | null; denials?: number } = {}
 ): string {
+    const { detail = null, denials = 0 } = extra;
     const heading =
         exit === "usage_limited"
             ? `### ${job.command} — parou no limite de uso do Claude`
@@ -75,7 +89,7 @@ export function failureSummary(
         "**Decisões tomadas sem você:** nenhuma.",
         "**Commits:** nenhum registrado pelo runner.",
         "**Verificação:** não executada.",
-        pendency(job),
+        pendency(job, denials),
     ].join("\n");
 }
 

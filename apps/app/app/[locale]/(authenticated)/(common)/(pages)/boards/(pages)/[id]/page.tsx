@@ -8,6 +8,7 @@ import { resolvePreferredBoardView } from "@/lib/server/boardViewMode";
 import { notFoundIfMissing } from "@/lib/server/notFoundIfMissing";
 import { panelPageMetadata } from "@/lib/server/panelMetadata";
 import { queryKeys } from "@/shared/lib/queryKeys";
+import { applyLiveActivity } from "../../(components)/mergeCardChanges";
 import { BoardClient } from "./BoardClient";
 
 export const generateMetadata = panelPageMetadata("/boards/[id]");
@@ -43,7 +44,10 @@ export default async function BoardPage({ params }: BoardPageProps) {
                                 since: changes.meta.at,
                             }
                         );
-                        return changes.cards;
+                        return applyLiveActivity(
+                            changes.cards,
+                            changes.meta.liveActivity
+                        );
                     },
                 }),
             ]);
