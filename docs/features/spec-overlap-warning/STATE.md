@@ -5,7 +5,7 @@ task: -
 spec: spec-overlap-warning
 branch: feat/spec-overlap-warning
 epic: -
-updated: 2026-12-23 05:45
+updated: 2026-12-23 05:52
 ---
 
 # Pipeline: Aviso de sobreposição ao criar uma spec
@@ -14,7 +14,7 @@ updated: 2026-12-23 05:45
 |---------|---------|------------------|-----------------|------------------|
 | analyze | done    | 2026-12-23 05:31 | analyze/plan.md | `findSimilarSpecs` no contrato e bloco "Tarefas parecidas" no diálogo de nova tarefa, com até três cards em nova aba; sem mudança em SDK e API |
 | develop | done    | 2026-12-23 05:45 | develop/handoff.md | Comparação no contrato e bloco "Tarefas parecidas" no diálogo; lint, typecheck e test verdes; falta medir a tela no `/test` |
-| review  | pending | -                | -               | -                |
+| review  | done    | 2026-12-23 05:52 | review/review.md | Nada bloqueante; pedido idêntico passa à frente de semelhança parcial; typecheck, lint e `apiErrors` verdes; suíte do contrato a rodar no `/test` |
 | test    | pending | -                | -               | -                |
 | observe | pending | -                | -               | - (opcional)     |
 
