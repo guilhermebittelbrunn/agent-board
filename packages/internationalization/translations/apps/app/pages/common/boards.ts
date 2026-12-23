@@ -774,6 +774,13 @@ export const commonBoardsPageTranslations = {
                     "Ex.: quero ser avisado quando um card parar esperando resposta.",
                 textRequired: "Descreva o que você quer construir.",
                 textTooLong: "O pedido passa de {max} caracteres.",
+                similar: {
+                    title: "Tarefas parecidas",
+                    hint: "Veja se alguma já cobre o que você quer. Se não, crie assim mesmo.",
+                    open: "Abrir {title} em nova aba",
+                    countOne: "1 tarefa parecida neste board.",
+                    count: "{count} tarefas parecidas neste board.",
+                },
                 attachments: "Anexos",
                 attach: "Anexar print, PDF ou texto",
                 attachHint: "Até {count} arquivos de {size} MB cada.",
