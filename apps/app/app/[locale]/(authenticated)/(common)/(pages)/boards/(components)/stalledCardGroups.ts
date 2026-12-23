@@ -1,5 +1,6 @@
 import {
     canApproveSpec,
+    cardTurn,
     displayCardState,
     draftStatus,
     isAwaitingApproval,
@@ -30,6 +31,9 @@ function groupOf(card: CardDTO): StalledGroupKey {
         return "failed";
     }
     const state = displayCardState(card);
+    if (state === "running" && cardTurn(card) === "waiting_runner") {
+        return "queued";
+    }
     if (state === "idle" && card.pullRequest?.state === "open") {
         return "pull_request";
     }
