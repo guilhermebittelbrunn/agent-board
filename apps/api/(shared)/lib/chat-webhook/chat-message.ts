@@ -28,8 +28,6 @@ const MARKDOWN_CHARACTERS = /[\\*_~`|<>#[\]]/g;
 const MASS_MENTION = /@(everyone|here)/gi;
 const TRAILING_SLASHES = /\/+$/;
 
-// `allowed_mentions` already silences the mention; the zero width space keeps the text
-// from matching one at all.
 function plainText(value: string): string {
     const oneLine = value.replace(WHITESPACE_RUN, " ").trim();
     const characters = Array.from(oneLine);
@@ -37,9 +35,7 @@ function plainText(value: string): string {
         characters.length > MAX_VALUE_LENGTH
             ? `${characters.slice(0, MAX_VALUE_LENGTH - 1).join("")}…`
             : oneLine;
-    return short
-        .replace(MARKDOWN_CHARACTERS, "\\$&")
-        .replace(MASS_MENTION, "@\u200b$1");
+    return short.replace(MARKDOWN_CHARACTERS, "\\$&");
 }
 
 function escapedParams(params: ChatNotice["params"]): ChatNotice["params"] {
@@ -53,13 +49,18 @@ function escapedParams(params: ChatNotice["params"]): ChatNotice["params"] {
     return escaped;
 }
 
+// `allowed_mentions` already silences the mention; the zero width space keeps the text
+// from matching one at all. It runs on the filled copy, which writes `@{ownerLogin}`.
+const withoutMassMention = (text: string): string =>
+    text.replace(MASS_MENTION, "@\u200b$1");
+
 function message(
     title: string,
     body: string,
     path: string | null,
     appUrl: string | undefined
 ): string {
-    const lines = [`**${title}**`, body];
+    const lines = [`**${title}**`, body].map(withoutMassMention);
     if (appUrl && path) {
         const base = appUrl.replace(TRAILING_SLASHES, "");
         lines.push(`${base}/${resolveLocale(null)}${path}`);
