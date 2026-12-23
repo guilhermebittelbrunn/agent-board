@@ -118,4 +118,17 @@ describe("cardFailureOf", () => {
             ).toBeNull();
         }
     });
+
+    it("explains an error the CLI did not name without printing its placeholder", () => {
+        const failure = cardFailureOf(
+            failed({ cliError: "unknown" }),
+            RUN_CONFIG,
+            boardsDictionary,
+            { canRerun: true, currentUserId: "u1" }
+        );
+
+        expect(failure?.body).toBe(
+            boardsDictionary.board.card.runReason.claudeErrorUnnamed
+        );
+    });
 });
