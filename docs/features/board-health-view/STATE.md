@@ -1,0 +1,25 @@
+---
+slug: board-health-view
+title: Cards parados e saúde do board numa lista só
+task: -
+spec: board-health-view
+branch: feat/board-health-view
+epic: -
+updated: 2026-12-23 01:12
+---
+
+# Pipeline: Cards parados e saúde do board numa lista só
+
+| etapa   | status  | quando           | artefato        | resumo (1 linha) |
+|---------|---------|------------------|-----------------|------------------|
+| analyze | done    | 2026-12-23 01:12 | analyze/plan.md | Seção "Cards sem movimento" na página Números: `stalledCards` no contrato calcula o último movimento sem usar `updatedAt`; só Rascunhos e etapas, agrupados por estado; limite de 1, 3, 7 ou 14 dias em `?stalled=`; sem API, SDK nem índice |
+| develop | pending | -                | -               | -                |
+| review  | pending | -                | -               | -                |
+| test    | pending | -                | -               | -                |
+| observe | pending | -                | -               | - (opcional)     |
+
+## Notas
+
+- Análise em modo board, dentro de um ciclo, sem perguntas. As 12 decisões estão na seção 11 do plano; D1, D2, D3, D4, D8, D9, D10 e D11 mudam o que a pessoa vê e valem conferência.
+- O plano cita `arquivo:linha` de `origin/main` em `e793f5d9`. A branch está atrás dela: faça o merge da base antes de implementar.
+- Sem pendência de infraestrutura.
