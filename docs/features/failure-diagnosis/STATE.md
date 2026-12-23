@@ -5,7 +5,7 @@ task: -
 spec: failure-diagnosis
 branch: feat/failure-diagnosis
 epic: -
-updated: 2026-12-23 05:20
+updated: 2026-12-23 05:22
 ---
 
 # Pipeline: falha da etapa explicada, com a próxima ação sugerida
@@ -16,7 +16,7 @@ updated: 2026-12-23 05:20
 | develop | done    | 2026-12-23 04:43 | develop/handoff.md | Contrato, runner, API, faixa no card falho, `?run=` e textos prontos; `pnpm turbo run test` 13/13, sem passada de browser |
 | review  | done    | 2026-12-23 04:52 | review/review.md | Sem bloqueante; três correções commitadas (painel remontava e perdia o comentário, `cliError` com o runner interrompendo, frase do erro sem nome) |
 | test    | done    | 2026-12-23 05:20 | test/report.md  | 16/17 critérios; CLI real confirmou `error`; aberto: registro oferecido quando a sessão não abriu (risco já aceito no plano) |
-| observe | pending | -                | -               | - (opcional) |
+| observe | done    | 2026-12-23 05:22 | observacao.md   | Causa e ação sugerida na falha do card, registro da sessão por endereço e aviso de atualizar o runner nas máquinas; falha antes da sessão ainda oferece o registro |
 
 ## Notas
 
