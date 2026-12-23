@@ -221,8 +221,11 @@ export function endReasonOfRunnerExit(
     return runnerExit === "rejected" ? "runner_outdated" : "agent";
 }
 
+const deniedCount = z.number().int().min(0).optional().catch(undefined);
+
 export const runnerHeartbeatSchema = z.object({
     turns: z.number().int().min(0),
+    permissionDenials: deniedCount,
     session: runnerSessionBatchSchema.optional().catch(undefined),
 });
 export type RunnerHeartbeatInput = z.infer<typeof runnerHeartbeatSchema>;
@@ -236,6 +239,7 @@ export const runnerFinishSchema = z.object({
     sandboxed: z.boolean().optional(),
     /** The runner kept the worktree after a turn limit so the stage can continue. */
     worktreeKept: z.boolean().optional(),
+    permissionDenials: deniedCount,
     session: runnerSessionBatchSchema.optional().catch(undefined),
 });
 export type RunnerFinishInput = z.infer<typeof runnerFinishSchema>;

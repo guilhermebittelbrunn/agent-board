@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+    AGENT_CONTRACT_TOOLS,
     askInputSchema,
     attachArtifactInputSchema,
     checksReportSchema,
@@ -8,6 +9,8 @@ import {
     isUnfixableChecksRun,
     MAX_ARTIFACT_SUMMARY,
     MAX_INFRA_PENDING_TEXT,
+    MAX_SUGGESTION_BODY,
+    MAX_SUGGESTION_TITLE,
     type Question,
     questionSchema,
 } from "../src/agentContract";
@@ -295,6 +298,56 @@ describe("completeStageInputSchema infraPending", () => {
                 infraPending: ["x".repeat(MAX_INFRA_PENDING_TEXT + 1)],
             }).success
         ).toBe(false);
+    });
+});
+
+describe("completeStageInputSchema suggestions", () => {
+    const base = {
+        cardId: "b1__a",
+        stage: "review",
+        outcome: "success",
+        summary: "ok",
+    };
+    const suggestion = { title: "Fix the toast", body: "Called twice." };
+
+    it("accepts five suggestions and no field", () => {
+        expect(completeStageInputSchema.safeParse(base).success).toBe(true);
+        expect(
+            completeStageInputSchema.safeParse({
+                ...base,
+                suggestions: Array.from({ length: 5 }, () => suggestion),
+            }).success
+        ).toBe(true);
+    });
+
+    it("refuses six suggestions, an over-long title or body and empty text", () => {
+        const parse = (suggestions: unknown) =>
+            completeStageInputSchema.safeParse({ ...base, suggestions })
+                .success;
+        expect(parse(Array.from({ length: 6 }, () => suggestion))).toBe(false);
+        expect(
+            parse([{ ...suggestion, title: "x".repeat(MAX_SUGGESTION_TITLE) }])
+        ).toBe(true);
+        expect(
+            parse([
+                { ...suggestion, title: "x".repeat(MAX_SUGGESTION_TITLE + 1) },
+            ])
+        ).toBe(false);
+        expect(
+            parse([{ ...suggestion, body: "x".repeat(MAX_SUGGESTION_BODY) }])
+        ).toBe(true);
+        expect(
+            parse([
+                { ...suggestion, body: "x".repeat(MAX_SUGGESTION_BODY + 1) },
+            ])
+        ).toBe(false);
+        expect(parse([{ ...suggestion, body: "  " }])).toBe(false);
+    });
+});
+
+describe("AGENT_CONTRACT_TOOLS", () => {
+    it("has no create_card", () => {
+        expect(Object.keys(AGENT_CONTRACT_TOOLS)).not.toContain("create_card");
     });
 });
 

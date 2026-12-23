@@ -202,6 +202,7 @@ export function newDraftDocument(input: {
     text: string;
     title?: string;
     proposal?: CardRequestDTO["proposal"];
+    followup?: CardRequestDTO["followup"];
     attachments: CardAttachmentRecord[];
     by: RunPerson;
     now: Date;
@@ -236,6 +237,7 @@ export function newDraftDocument(input: {
             requestedBy: { userId: input.by.userId, login: input.by.login },
             requestedAt: now,
             proposal: input.proposal ?? null,
+            followup: input.followup ?? null,
         },
         specApproval: null,
         movedAt: null,
@@ -261,6 +263,7 @@ export async function createSpecDraft(input: {
     slugBase?: string;
     title?: string;
     proposal?: CardRequestDTO["proposal"];
+    followup?: CardRequestDTO["followup"];
     now?: Date;
 }): Promise<{ ok: true; card: CardRecord } | DraftRefusal> {
     const { board } = input;
@@ -282,6 +285,7 @@ export async function createSpecDraft(input: {
                 text: input.text,
                 title: input.title,
                 proposal: input.proposal,
+                followup: input.followup,
                 attachments: input.attachments,
                 by: input.by,
                 now,

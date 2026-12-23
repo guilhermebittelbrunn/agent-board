@@ -707,6 +707,7 @@ falha dos checks da PR #N se corrige com código" com o motivo e o que fazer de 
 
 - [ ] Os três índices compostos novos estão publicados: `run (boardId, finishedAt desc)`, `cardEvent (boardId, type, createdAt desc)` e `card (boardId, lane, movedAt desc)`
 - [ ] A página Números de um board abre sem erro e o log da API não tem `index-missing`
+- [ ] A rota `GET /boards/:id/stage-estimates` (duração típica no diálogo de disparo e previsão do ciclo) usa o mesmo índice `run (boardId, finishedAt desc)`; sem ele responde 503 `STAGE_ESTIMATES_INDEX_MISSING` e a tela só esconde a faixa e a previsão. Sem índice novo e sem env
 
 **O que fazer:** `npx -y firebase-tools@latest deploy --only firestore:indexes`. Esperar os índices saírem de
 "Criando" em Firestore, Índices.
