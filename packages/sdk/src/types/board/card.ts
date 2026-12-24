@@ -180,7 +180,11 @@ export type CardListMeta = {
     liveActivity?: CardLiveActivityDTO[] | null;
 };
 
-export type CardBranchChangedFileDTO = BranchChangedFile & { url: string };
+export type CardBranchChangedFileDTO = BranchChangedFile & {
+    url: string;
+    /** The file governs what the agent or the CI runs. */
+    sensitive: boolean;
+};
 
 /** `missing`: the branch is not on GitHub and there is no pull request to read. */
 export type CardBranchChangesDTO =
