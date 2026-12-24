@@ -276,12 +276,15 @@ class CardEventRepository extends BaseRepository<CardEventDTO> {
      * unanswered. A question from a run the card no longer runs is refused, so a late ask
      * cannot leave its pending ask on the card's next run. Every event moves the card's
      * `updatedAt` and the board revision, which is how an open screen learns of it.
+     * With `eventId`, a second write of the same event changes nothing.
      */
     async appendAgentEvent(
         card: Pick<CardRecord, "id">,
-        write: CardEventWrite
+        write: CardEventWrite,
+        { eventId }: { eventId?: string } = {}
     ): Promise<AppendAgentEventResult> {
-        const ref = this.db.collection(this.table).doc();
+        const events = this.db.collection(this.table);
+        const ref = eventId === undefined ? events.doc() : events.doc(eventId);
         const cardRef = this.cardRef(card.id);
         const at = new Date();
         const document = {
@@ -297,6 +300,9 @@ class CardEventRepository extends BaseRepository<CardEventDTO> {
                 if (current.data()?.activeRunId !== write.runId) {
                     return false;
                 }
+            }
+            if (eventId !== undefined && (await transaction.get(ref)).exists) {
+                return true;
             }
             transaction.set(ref, document);
             transaction.update(cardRef, {
