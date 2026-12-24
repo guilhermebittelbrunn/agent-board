@@ -1,7 +1,7 @@
 ---
 id: request-split-into-specs
 title: Dividir um pedido grande em várias tarefas ligadas
-status: proposed
+status: in-progress
 value: alto
 effort: G
 audience: time
@@ -9,8 +9,8 @@ phase: 3
 area: [packages/kanban-contract, packages/sdk, apps/api, apps/app, packages/internationalization, kit]
 depends_on: []
 contends_on: [packages/kanban-contract/src/agentContract.ts, "apps/api/(shared)/lib/spec-draft.ts", "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/SpecDraftDetail.tsx"]
-feature: null
-updated: 2026-12-23
+feature: request-split-into-specs
+updated: 2026-12-24
 ---
 
 # Dividir um pedido grande em várias tarefas ligadas
@@ -18,8 +18,8 @@ updated: 2026-12-23
 > **Resumo**
 > - **O quê:** a escrita da spec pode terminar com uma proposta de divisão, de duas a seis partes com a ordem entre elas, e a pessoa escolhe quais viram rascunho.
 > - **Por quê:** um pedido grande vira hoje uma spec só, que estoura turnos, gera uma PR difícil de revisar ou é cortada até perder metade do pedido.
-> - **Status:** `proposed` · valor alto · esforço G · time
-> - **Próximo passo:** aguardando triagem
+> - **Status:** `in-progress` · valor alto · esforço G · time · plano em [`docs/features/request-split-into-specs/analyze/plan.md`](../../docs/features/request-split-into-specs/analyze/plan.md)
+> - **Próximo passo:** `/develop request-split-into-specs`
 
 ## Problema
 
