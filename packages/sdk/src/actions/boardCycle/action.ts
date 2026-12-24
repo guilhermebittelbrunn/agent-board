@@ -5,6 +5,7 @@ import type {
     CycleDecisionDTO,
     CycleDetailDTO,
     CycleDTO,
+    EditCycleQueueRequest,
     ReviewCycleDecisionRequest,
 } from "../../types";
 
@@ -70,6 +71,20 @@ export default class BoardCycleActions {
         const { data } = await this.client.request<Response<CycleDTO>>({
             url: `${cyclePath(boardId, cycleId)}/resume`,
             method: "POST",
+        });
+
+        return data.data;
+    }
+
+    async editQueue(
+        boardId: string,
+        cycleId: string,
+        body: EditCycleQueueRequest
+    ): Promise<CycleDTO> {
+        const { data } = await this.client.request<Response<CycleDTO>>({
+            url: `${cyclePath(boardId, cycleId)}/queue`,
+            method: "POST",
+            data: body,
         });
 
         return data.data;
