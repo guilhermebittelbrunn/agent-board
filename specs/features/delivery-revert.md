@@ -1,7 +1,7 @@
 ---
 id: delivery-revert
 title: Reverter uma entrega direto do card concluído
-status: proposed
+status: in-progress
 value: médio
 effort: M
 audience: time
@@ -9,7 +9,7 @@ phase: 3
 area: [packages/kanban-contract, packages/sdk, apps/api, apps/app, packages/internationalization]
 depends_on: []
 contends_on: ["apps/api/(shared)/lib/github/github-client.ts", "apps/api/(shared)/lib/github/github-rest-client.ts", "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/CardPullRequest.tsx"]
-feature: null
+feature: delivery-revert
 updated: 2026-12-24
 ---
 
@@ -18,8 +18,8 @@ updated: 2026-12-24
 > **Resumo**
 > - **O quê:** no card concluído, "Reverter entrega" abre a PR de revert no GitHub, mostra o estado dela no card e marca a entrega como revertida depois do merge.
 > - **Por quê:** quando a base quebra, desfazer é mais rápido que corrigir, e hoje isso só se faz fora do board, sem registro no card.
-> - **Status:** `proposed` · valor médio · esforço M · time
-> - **Próximo passo:** aguardando triagem
+> - **Status:** `in-progress` · valor médio · esforço M · time
+> - **Próximo passo:** `/develop`
 
 ## Problema
 
