@@ -1,7 +1,7 @@
 ---
 id: pr-review-turn
 title: Revisão da PR aparece no card e muda de quem é a vez
-status: proposed
+status: in-progress
 value: médio
 effort: P
 audience: time
@@ -9,8 +9,8 @@ phase: 2
 area: [packages/kanban-contract, packages/sdk, apps/api, apps/app, packages/internationalization]
 depends_on: []
 contends_on: [packages/kanban-contract/src/run.ts, "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/cardTurnStatus.ts", packages/sdk/src/types/notification/notification.ts]
-feature: null
-updated: 2026-12-23
+feature: pr-review-turn
+updated: 2026-12-24
 ---
 
 # Revisão da PR aparece no card e muda de quem é a vez
@@ -18,8 +18,8 @@ updated: 2026-12-23
 > **Resumo**
 > - **O quê:** o card em Aguardando PR mostra "Mudanças pedidas" ou "Aprovada" no quadro, ajusta o próximo passo e avisa quando a revisão chega.
 > - **Por quê:** o board recebe a revisão, mas o selo do card a ignora e pode convidar para o merge com mudanças pedidas.
-> - **Status:** `proposed` · valor médio (alto em board com mais de uma pessoa) · esforço P · time
-> - **Próximo passo:** aguardando triagem
+> - **Status:** `in-progress` · valor médio (alto em board com mais de uma pessoa) · esforço P · time
+> - **Próximo passo:** `/develop`
 
 ## Problema
 
