@@ -5,7 +5,7 @@ task: -
 spec: comment-attachments
 branch: feat/comment-attachments
 epic: -
-updated: 2026-12-24 09:27
+updated: 2026-12-24 10:03
 ---
 
 # Pipeline: anexar imagem no comentário e no pedido de refazer a etapa
@@ -13,7 +13,7 @@ updated: 2026-12-24 09:27
 | etapa   | status  | quando           | artefato        | resumo (1 linha) |
 |---------|---------|------------------|-----------------|------------------|
 | analyze | done    | 2026-12-24 09:27 | analyze/plan.md | Até 3 imagens no comentário e em "O que mudar"; coleção `pendingUpload` registra o upload e é consumida ao ligar, o que dá posse, uso único e limpeza segura dos arquivos soltos; `get_attachment` lê também os anexos dos comentários; marcador no card leva a retenção a quem não tem capa; hook e grade de imagem extraídos das telas atuais |
-| develop | pending | -                | -               | -                |
+| develop | done    | 2026-12-24 10:03 | develop/handoff.md | Imagens no comentário e em "O que mudar", leitura pelo agente, retenção e limpeza de upload solto; gates e emulador verdes; regra do kit ficou pendente |
 | review  | pending | -                | -               | -                |
 | test    | pending | -                | -               | -                |
 | observe | pending | -                | -               | - (opcional)     |
