@@ -13,14 +13,19 @@ import { Form } from "@repo/design-system/components/ui/form";
 import { Skeleton } from "@repo/design-system/components/ui/skeleton";
 import { getDictionary } from "@repo/internationalization/client";
 import { type BoardConfig, SPEC_STAGE_KEY } from "@repo/kanban-contract";
-import type { CardEventViewDTO } from "@repo/sdk/src/types";
+import type {
+    CardEventViewDTO,
+    CreateCardCommentRequest,
+} from "@repo/sdk/src/types";
 import { useMemo } from "react";
 import { useForm } from "react-hook-form";
 import { LoadErrorState } from "@/shared/components/ui/LoadErrorState";
+import { useImagePicker } from "../(hooks)/useImagePicker";
 import {
     buildCardCommentSchema,
     type CardCommentFormValues,
 } from "../(validations)/cardEventSchemas";
+import { AttachmentPicker, DropOverlay } from "./AttachmentPicker";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import { type CardEventActions, CardEventItem } from "./CardEventItem";
 import { type CardEventGroupLabel, groupCardEvents } from "./groupCardEvents";
@@ -76,46 +81,83 @@ function groupTitle(
 }
 
 export function CardCommentForm({
+    boardId,
+    canAttach,
     onComment,
-    timelineCopy,
+    boardsDictionary,
 }: {
-    onComment: (markdown: string) => Promise<unknown>;
-    timelineCopy: TimelineCopy;
+    boardId: string;
+    canAttach: boolean;
+    onComment: (body: CreateCardCommentRequest) => Promise<unknown>;
+    boardsDictionary: BoardsDictionary;
 }) {
-    const { dictionary } = getDictionary();
+    const { dictionary, locale } = getDictionary();
+    const timelineCopy = boardsDictionary.cardDetail.timeline;
+    const { picker, fieldProps, dropHint } = useImagePicker(boardId, canAttach);
+    const hasPictures = picker.count > 0;
     const schema = useMemo(
-        () => buildCardCommentSchema(dictionary),
-        [dictionary]
+        () =>
+            buildCardCommentSchema(dictionary, {
+                allowEmpty: hasPictures,
+                canAttach,
+            }),
+        [dictionary, hasPictures, canAttach]
     );
     const form = useForm<CardCommentFormValues>({
         resolver: zodResolver(schema),
         defaultValues: { markdown: "" },
     });
+    const isBusy = form.formState.isSubmitting;
 
     const onSubmit = async (values: CardCommentFormValues) => {
+        const attachments = hasPictures ? await picker.uploadAll() : [];
+        if (attachments === null) {
+            return;
+        }
         try {
-            await onComment(values.markdown);
+            await onComment({
+                markdown: values.markdown,
+                ...(attachments.length > 0 ? { attachments } : {}),
+            });
             form.reset({ markdown: "" });
+            picker.reset();
         } catch {
-            // The mutation already showed the error; the text stays for a retry.
+            // The mutation already showed the error; the text and the files stay for a retry.
         }
     };
 
     return (
         <Form {...form}>
             <form
-                className="flex flex-col gap-2"
+                className="relative flex flex-col gap-2"
                 noValidate
                 onSubmit={form.handleSubmit(onSubmit)}
+                {...picker.dropHandlers}
             >
+                {picker.isDragging ? (
+                    <DropOverlay
+                        label={dropHint}
+                        testId="comment-drop-overlay"
+                    />
+                ) : null}
                 <HookFormTextarea<CardCommentFormValues>
                     label={timelineCopy.commentLabel}
                     name="markdown"
+                    onPaste={picker.onPaste}
                     placeholder={timelineCopy.commentPlaceholder}
                 />
+                {canAttach ? (
+                    <AttachmentPicker
+                        {...fieldProps}
+                        boardsDictionary={boardsDictionary}
+                        disabled={isBusy}
+                        locale={locale}
+                        picker={picker}
+                    />
+                ) : null}
                 <Button
                     className="w-fit self-end"
-                    loading={form.formState.isSubmitting}
+                    loading={isBusy}
                     type="submit"
                     variant="outline"
                 >

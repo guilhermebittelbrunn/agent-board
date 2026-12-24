@@ -85,10 +85,14 @@ export function CardActivityPanel({
             footer={
                 canComment ? (
                     <CardCommentForm
-                        onComment={(markdown) =>
-                            commentMutation.mutateAsync({ markdown })
+                        boardId={board.id}
+                        boardsDictionary={boardsDictionary}
+                        canAttach={
+                            board.storageAvailable &&
+                            canTriggerStages(board.access.effectiveRole)
                         }
-                        timelineCopy={timelineCopy}
+                        key={card.id}
+                        onComment={(body) => commentMutation.mutateAsync(body)}
                     />
                 ) : null
             }
