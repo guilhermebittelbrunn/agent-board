@@ -103,6 +103,9 @@ type BoardScreenProps = {
     onRunCommand: (card: CardDTO, command: CardRunCommand) => void;
     approvingSlug: string | null;
     onApproveSpec: (card: CardDTO) => void;
+    startingSlug: string | null;
+    /** Absent for who cannot trigger a stage. */
+    onToggleStart?: (card: CardDTO, enabled: boolean) => void;
     /** Absent for who cannot start a spec draft. */
     onNewDraft?: () => void;
     /** Absent for who cannot trigger a stage. */
@@ -134,6 +137,8 @@ function BoardScreen({
     onRunCommand,
     approvingSlug,
     onApproveSpec,
+    startingSlug,
+    onToggleStart,
     onNewDraft,
     onDiscard,
     onDiscardAll,
@@ -185,6 +190,8 @@ function BoardScreen({
         onApprove: onApproveSpec,
         onDiscard,
         onDiscardAll,
+        startingSlug,
+        onToggleStart,
     };
 
     return (
@@ -361,6 +368,21 @@ function useSpecDrafts({
             ? (approveSpecMutation.variables?.slug ?? null)
             : null,
         approve,
+    };
+}
+
+/** Marking and undoing "start when released" from the rows of the cards that are not ready. */
+function useStartOnRelease(boardId: string, canTrigger: boolean) {
+    const { startOnReleaseMutation } = useBoardCardCrud(boardId);
+    const { mutate, isPending, variables } = startOnReleaseMutation;
+    const toggle = useCallback(
+        (card: CardDTO, enabled: boolean) => mutate({ card, enabled }),
+        [mutate]
+    );
+
+    return {
+        toggle: canTrigger ? toggle : undefined,
+        savingSlug: isPending ? (variables?.card.slug ?? null) : null,
     };
 }
 
@@ -559,6 +581,7 @@ export function BoardClient({ initialView }: { initialView: BoardViewMode }) {
         boardsDictionary,
         canTrigger,
     });
+    const startOnRelease = useStartOnRelease(id, canTrigger);
     const specDrafts = useSpecDrafts({
         boardId: id,
         canTrigger,
@@ -672,6 +695,8 @@ export function BoardClient({ initialView }: { initialView: BoardViewMode }) {
                         onReorder={reorderCard}
                         onResume={pauseControls.resume}
                         onRunCommand={onCommand}
+                        onToggleStart={startOnRelease.toggle}
+                        startingSlug={startOnRelease.savingSlug}
                         syncButton={syncButton}
                         view={view}
                         visible={filtered.grouped}
