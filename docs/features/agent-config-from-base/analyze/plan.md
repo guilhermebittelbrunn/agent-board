@@ -1,6 +1,6 @@
 # Plano: permissões do agente vêm da base, e mudança nelas aparece antes do merge
 
-Spec de origem: [`specs/features/agent-config-from-base.md`](../../../../specs/features/agent-config-from-base.md).
+Spec de origem: [`spec.md`](../spec.md).
 Branch: `feat/agent-config-from-base`. Plano feito em modo board, dentro de um ciclo, sem perguntas: as decisões estão
 na seção 11, com a regra usada.
 

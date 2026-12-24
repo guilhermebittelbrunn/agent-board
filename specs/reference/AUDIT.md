@@ -993,6 +993,25 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
 
 ## Entregues
 
+### `agent-config-from-base` — 2026-12-24
+
+- **Como:** pipeline em modo board, dentro de um ciclo, na branch `feat/agent-config-from-base`; arquivada com `git mv`
+  em [`docs/features/agent-config-from-base/spec.md`](../../docs/features/agent-config-from-base/spec.md). PR ainda não
+  aberta.
+- **Corte conferido no código, 6 de 6:** `allow` da base e `deny` somado dos dois lados (`resolvePermissions`,
+  `apps/runner/src/run-job.ts`); `settings.json`, hooks e `.mcp.json` repostos da base e citados no log
+  (`restoreAgentConfig`, `apps/runner/src/agent-config.ts`); lista de caminhos em
+  `packages/kanban-contract/src/sensitivePaths.ts`; marca `sensitive` em
+  `apps/api/(shared)/lib/branch-changes/branch-changes-present.ts`; aviso no card (`CardSensitiveChanges.tsx`) e na
+  confirmação do merge (`CardPullRequest.tsx`).
+- **Placar do `/test`, rodada 2:** 20 critérios aprovados, 0 reprovados; app 2197, api 2762, emulador 221, runner 493,
+  kanban-contract 982, i18n 33, e2e 25. A rodada 1 reprovou a confirmação do merge em 390x667, corrigida antes desta.
+- **🔒 sem medição:** rolagem por toque na confirmação do merge.
+- **Deriva:** os arquivos são repostos a partir do merge-base, enquanto `allow` e `deny` são lidos da ponta da base.
+- **Aberto:** com a confirmação rolada até o fim, a volta do Tab deixa o link focado fora da vista
+  (`CardPullRequest.tsx`); o contorno de foco dos links sensíveis aparece cortado (`SensitiveChangesNotice.tsx`). Fora
+  do corte: um comando do projeto com `allowed-tools: Bash` libera o Bash na sessão.
+
 ### `run-permission-denials` — 2026-12-20
 
 - **Como:** pipeline em modo board na branch `feat/run-permission-denials`; arquivada com `git mv` em

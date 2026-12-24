@@ -1,7 +1,7 @@
 ---
 id: agent-config-from-base
 title: Permissões do agente vêm da base, e mudança nelas aparece antes do merge
-status: in-progress
+status: done
 value: médio
 effort: M
 audience: confianca
@@ -18,8 +18,8 @@ updated: 2026-12-24
 > **Resumo**
 > - **O quê:** a sessão usa permissões, hooks e servidores MCP da branch base, e o card avisa quando a branch os altera.
 > - **Por quê:** hoje uma etapa pode ampliar as permissões da etapa seguinte com um commit, sem ninguém aprovar.
-> - **Status:** `in-progress` · valor médio · esforço M · confianca
-> - **Próximo passo:** `/develop`
+> - **Status:** `done` · valor médio · esforço M · confianca
+> - **Próximo passo:** entregue na branch `feat/agent-config-from-base`
 
 ## Problema
 
@@ -41,7 +41,7 @@ skills, workflows, `.kanban/`, `CLAUDE.md` ou `kit/`.
 - `apps/runner/src/session.ts:387`: leitura de `<worktree>/.claude/settings.json`.
 - `apps/runner/src/session.ts:154`: argumentos da sessão, com o MCP do board e as configurações do runner, sem
   restringir as do projeto.
-- [`runner-repo-deny-rules`](../../docs/features/runner-repo-deny-rules/spec.md), já entregue: o repositório pode proibir
+- [`runner-repo-deny-rules`](../runner-repo-deny-rules/spec.md), já entregue: o repositório pode proibir
   comandos. A proibição também vem da branch, então um commit pode retirá-la.
 - `apps/api/(shared)/lib/branch-changes/branch-changes-read.ts:148`: o board já lê e guarda a lista de arquivos mudados
   na branch, e marca quando ela veio cortada (`truncated`).
@@ -59,13 +59,13 @@ skills, workflows, `.kanban/`, `CLAUDE.md` ou `kit/`.
 
 ## Proposta — corte de MVP
 
-- [ ] A lista de comandos permitidos vem do `.claude/settings.json` da branch base.
-- [ ] A lista de proibidos soma a da base e a da branch: a branch pode restringir mais, nunca menos.
-- [ ] Hooks e servidores MCP do projeto usados na sessão são os da base.
-- [ ] Quando a branch difere da base nesses arquivos, o log da execução diz que a versão da base foi usada.
-- [ ] O card mostra um aviso quando a branch muda arquivos que governam o agente ou o CI: configurações e hooks do
+- [x] A lista de comandos permitidos vem do `.claude/settings.json` da branch base.
+- [x] A lista de proibidos soma a da base e a da branch: a branch pode restringir mais, nunca menos.
+- [x] Hooks e servidores MCP do projeto usados na sessão são os da base.
+- [x] Quando a branch difere da base nesses arquivos, o log da execução diz que a versão da base foi usada.
+- [x] O card mostra um aviso quando a branch muda arquivos que governam o agente ou o CI: configurações e hooks do
       Claude, `.mcp.json`, `.kanban/` e workflows. O aviso lista os arquivos.
-- [ ] A confirmação do merge repete o aviso. O merge continua permitido.
+- [x] A confirmação do merge repete o aviso. O merge continua permitido.
 
 ### Fora do corte
 
@@ -74,7 +74,7 @@ skills, workflows, `.kanban/`, `CLAUDE.md` ou `kit/`.
 - Incluir `CLAUDE.md` e regras no aviso do merge: apareceriam em muitas PRs, e o aviso perderia o efeito.
 - Exigir uma segunda pessoa para aprovar: CODEOWNERS e regras de branch do GitHub já fazem isso.
 - Isolar a máquina: esta spec não mexe em sandbox. As brechas da `runner-sandbox` estão em
-  [A59](../reference/AUDIT.md#achados-e-pendências).
+  [A59](../../../specs/reference/AUDIT.md#achados-e-pendências).
 - Etapas na nuvem: ali o runner não monta a sessão.
 
 ## Impacto por camada
