@@ -993,6 +993,22 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
 
 ## Entregues
 
+### `push-preferences` — 2026-12-24
+
+- **Como:** pipeline em modo board, dentro de um ciclo, na branch `feat/push-preferences`; arquivada com `git mv` em
+  [`docs/features/push-preferences/spec.md`](../../docs/features/push-preferences/spec.md). PR ainda não aberta.
+- **Corte conferido no código e no `/test`:** preferência `push` por tipo e `quietHours` com fuso pelo nome
+  (`packages/sdk/src/types/notification/notification.ts`); filtro por tipo e horário antes do envio
+  (`apps/api/(shared)/lib/push-preferences.ts`, `board-notifications.ts`); título, corpo e link do push pelo mesmo
+  `describeNotification` e `notificationPath` do sino (`push-notifications.ts`); início igual ao fim recusado
+  (`apps/api/(shared)/validation/account.schema.ts`); duas chaves por tipo e os três estados da coluna na conta
+  (`NotificationTypeSwitches.tsx`). Os sete itens estão implementados.
+- **Placar do `/test`:** api 2815 e 221 de emulador, app 2189, kanban-contract 965, sdk 22, i18n 33, e2e 25, typecheck
+  e `pnpm check` limpos. 26 critérios passaram.
+- **🔒 sem medição:** push chegando num aparelho real e o toque abrindo o endereço.
+- **Deriva:** nenhuma no corte. Aberto fora do corte: sem dispositivo, a descrição da seção de push cita uma coluna que
+  ainda não está na tela.
+
 ### `run-permission-denials` — 2026-12-20
 
 - **Como:** pipeline em modo board na branch `feat/run-permission-denials`; arquivada com `git mv` em

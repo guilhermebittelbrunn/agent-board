@@ -1,7 +1,7 @@
 ---
 id: push-preferences
 title: Escolher o que chega no celular e em que horário
-status: in-progress
+status: done
 value: médio
 effort: M
 audience: time
@@ -18,8 +18,8 @@ updated: 2026-12-24
 > **Resumo**
 > - **O quê:** nas preferências da conta, cada tipo de aviso tem uma chave para o app e outra para o push, e a pessoa define um horário de silêncio para o push.
 > - **Por quê:** o push é fixo em três tipos, a qualquer hora. O fim do ciclo noturno não chega ao celular, e a falha da madrugada acorda.
-> - **Status:** `in-progress` · valor médio · esforço M · time
-> - **Próximo passo:** `/develop`
+> - **Status:** `done` · valor médio · esforço M · time
+> - **Próximo passo:** nenhum; entregue na branch `feat/push-preferences`
 
 ## Problema
 
@@ -46,7 +46,7 @@ preferência de hoje é uma chave por tipo, que vale para o sino e para o push a
   tem uma versão menor (`push-notifications.ts:82`), que usa sempre o corpo normal e só conhece link de card e de board.
 - `packages/kanban-contract/src/cycleSchedule.ts:41`: a agenda de ciclos já valida horário e fuso pelo nome, e
   `BoardCycleScheduleForm.tsx:175` preenche o fuso com o do navegador.
-- [`web-push-notifications`](../../docs/features/web-push-notifications/spec.md): deixou os outros tipos para uma
+- [`web-push-notifications`](../web-push-notifications/spec.md): deixou os outros tipos para uma
   preferência futura.
 - **Lacuna:** não dá para ter um aviso no app sem o push, nem o push de um tipo fora da lista, nem silêncio por
   horário.
@@ -59,18 +59,18 @@ preferência de hoje é uma chave por tipo, que vale para o sino e para o push a
 
 ## Proposta — corte de MVP
 
-- [ ] A tela de avisos da conta mostra duas chaves por tipo: "No app" e "No celular ou navegador" (push). A
+- [x] A tela de avisos da conta mostra duas chaves por tipo: "No app" e "No celular ou navegador" (push). A
   segunda só fica ativa com a primeira ligada. Desligar e religar a primeira não apaga a escolha da segunda.
-- [ ] Sem mexer em nada, os três tipos de hoje continuam com push, e o fim de ciclo passa a vir ligado. Isso vale
+- [x] Sem mexer em nada, os três tipos de hoje continuam com push, e o fim de ciclo passa a vir ligado. Isso vale
   também para quem já usa o board, menos para quem desligou esse aviso no app.
-- [ ] Todos os 13 tipos podem ter push. O push diz o mesmo que o sino diria, inclusive quando o ciclo ou a
+- [x] Todos os 13 tipos podem ter push. O push diz o mesmo que o sino diria, inclusive quando o ciclo ou a
   descoberta falha, e o toque abre o mesmo lugar: card, ciclo, descoberta ou configuração.
-- [ ] A pessoa liga um horário de silêncio e define início, fim e fuso, este preenchido com o do navegador. O
+- [x] A pessoa liga um horário de silêncio e define início, fim e fuso, este preenchido com o do navegador. O
   silêncio vem desligado, e o intervalo pode virar a noite. Início igual ao fim é recusado.
-- [ ] Durante o silêncio, do minuto de início até o minuto antes do fim, o push não sai. O aviso continua no sino
+- [x] Durante o silêncio, do minuto de início até o minuto antes do fim, o push não sai. O aviso continua no sino
   do app, como hoje, e o push não é enviado depois.
-- [ ] A preferência vale para todos os aparelhos inscritos da pessoa e todos os boards.
-- [ ] Sem aparelho inscrito, a coluna de push explica como ativar, em vez de mostrar chaves sem efeito. Quando o
+- [x] A preferência vale para todos os aparelhos inscritos da pessoa e todos os boards.
+- [x] Sem aparelho inscrito, a coluna de push explica como ativar, em vez de mostrar chaves sem efeito. Quando o
   servidor não tem push configurado, a coluna e o horário de silêncio não aparecem.
 
 ### Fora do corte
