@@ -30,9 +30,8 @@ const { completeRun, settlePullRequest, stopRun, tick, triggerStage } =
 const { FAKE_RUN_DURATION_MS } = await import(
     "@/(shared)/lib/orchestrator/fake-executor"
 );
-const { createCycle, pauseCycle, resumeCycle, stopCycle } = await import(
-    "@/(shared)/lib/orchestrator/cycle"
-);
+const { createCycle, editQueue, pauseCycle, resumeCycle, stopCycle } =
+    await import("@/(shared)/lib/orchestrator/cycle");
 const { cycleRepository } = await import(
     "@/(shared)/repositories/cycle.repository"
 );
@@ -851,6 +850,112 @@ describe("orchestrator against the Firestore emulator", () => {
             ).toMatchObject({ stageKey: "test", state: "idle", cycleId: null });
         }
     });
+    it("edits the queue of a running cycle and ends it when the last pending spec leaves", async () => {
+        const board = await createBoard();
+        for (const slug of ["edit-a", "edit-b", "edit-c", "edit-next"]) {
+            await createCard(board.id, slug);
+        }
+        const start = new Date("2026-11-26T10:00:00.000Z");
+        const options = {
+            until: "testing" as const,
+            concurrency: 1 as const,
+            onFailure: "skip" as const,
+            requestedExecutor: "auto" as const,
+        };
+        const running = await createCycle({
+            board,
+            input: { slugs: ["edit-a", "edit-b", "edit-c"], options },
+            by: OCTO,
+            now: start,
+        });
+        const queued = await createCycle({
+            board,
+            input: { slugs: ["edit-next"], options },
+            by: OCTO,
+            now: start,
+        });
+        if (!(running.ok && queued.ok)) {
+            throw new Error("cycle refused");
+        }
+        const cycleId = running.cycle.id;
+        // A paused card holds its next stage, so the first spec has to leave on this one.
+        await scriptCard(`${board.id}__edit-a`, ["needs_input"]);
+        const pause = await pauseCycle({
+            board,
+            cycleId,
+            by: OCTO,
+            now: start,
+        });
+        expect(pause.ok).toBe(true);
+
+        const moved = await editQueue({
+            board,
+            cycleId,
+            edit: {
+                action: "move",
+                slug: "edit-c",
+                direction: "up",
+                over: "edit-b",
+            },
+            by: OCTO,
+            now: start,
+        });
+        expect(moved).toMatchObject({ ok: true });
+
+        const MAX_READS = 40;
+        let now = start;
+        for (let read = 0; read < MAX_READS; read += 1) {
+            const cycle = await cycleRepository.findById(cycleId);
+            if (cycle?.items[0]?.status !== "running") {
+                break;
+            }
+            now = new Date(now.getTime() + FAKE_RUN_DURATION_MS);
+            await tick(board, now);
+        }
+        for (const slug of ["edit-c", "edit-b"]) {
+            const removed = await editQueue({
+                board,
+                cycleId,
+                edit: { action: "remove", slug },
+                by: OCTO,
+                now,
+            });
+            expect(removed).toMatchObject({ ok: true });
+        }
+
+        const at = now.toISOString();
+        expect(await cycleRepository.findById(cycleId)).toMatchObject({
+            status: "finished",
+            endReason: "completed",
+            finishedAt: at,
+            items: [
+                {
+                    slug: "edit-a",
+                    status: "waiting_input",
+                    removedBy: null,
+                },
+                {
+                    slug: "edit-c",
+                    status: "removed",
+                    removedBy: OCTO,
+                    endedAt: at,
+                },
+                { slug: "edit-b", status: "removed", removedBy: OCTO },
+            ],
+            queueChanges: [
+                { kind: "move", slug: "edit-c", from: 3, to: 2, by: OCTO },
+                { kind: "remove", slug: "edit-c", at },
+                { kind: "remove", slug: "edit-b", at },
+            ],
+        });
+        expect(await cycleRepository.findById(queued.cycle.id)).toMatchObject({
+            status: "running",
+        });
+        const boardDoc = await db().collection("board").doc(board.id).get();
+        expect(boardDoc.data()?.runningCycleId).toBe(queued.cycle.id);
+        expect(boardDoc.data()?.pausedCycleId).toBeNull();
+    });
+
     it("stops a cycle mid-stage, detaches its cards and starts the queued cycle", async () => {
         const board = await createBoard();
         const firstId = await createCard(board.id, "stop-first");

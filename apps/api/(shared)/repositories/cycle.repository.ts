@@ -1,9 +1,12 @@
 import {
     type CycleAdvance,
+    type CycleQueueChange,
     type CycleState,
+    cycleBusySlugs,
     holdsCycleLock,
     isCycleActive,
     isCycleDriving,
+    MAX_CYCLE_QUEUE_CHANGES,
     type RunPerson,
     stopCycleItems,
 } from "@repo/kanban-contract";
@@ -18,6 +21,7 @@ import {
     type CycleRecord,
     cycleItemsDocument,
     cycleMapper,
+    cycleQueueChangesDocument,
 } from "../mappers/cycle.mapper";
 import { BaseRepository } from "./base.repository";
 import { bumpBoardInTransaction } from "./board-revision";
@@ -39,6 +43,18 @@ export type CycleAdvanceResult = {
     ended: boolean;
 };
 
+export type QueueEditDecision =
+    | OrchestratorRefusal
+    | {
+          ok: true;
+          advanced: CycleAdvance<CycleItemRecord>;
+          change: CycleQueueChange;
+      };
+
+export type EditCycleQueueResult =
+    | OrchestratorRefusal
+    | ({ ok: true } & CycleAdvanceResult);
+
 export type StopCycleResult =
     | OrchestratorRefusal
     | { ok: true; cycle: CycleRecord; wasRunning: boolean };
@@ -57,7 +73,8 @@ const notFound = (): OrchestratorRefusal => ({
     status: HTTP_STATUS.NOT_FOUND,
 });
 
-function pauseRefusal(
+/** Pausing, resuming and editing the queue only apply to a running or paused cycle. */
+function notDrivingRefusal(
     stored: Pick<CycleRecord, "status">
 ): OrchestratorRefusal | null {
     if (stored.status === "queued") {
@@ -155,11 +172,7 @@ class CycleRepository extends BaseRepository<CycleRecord> {
                 const active = (
                     await this.readBoardCycles(transaction, cycle.boardId)
                 ).filter((stored) => isCycleActive(stored.status));
-                const busy = new Set(
-                    active.flatMap((stored) =>
-                        stored.items.map((item) => item.slug)
-                    )
-                );
+                const busy = cycleBusySlugs(active);
                 if (cycle.items.some((item) => busy.has(item.slug))) {
                     return {
                         ok: false,
@@ -178,6 +191,7 @@ class CycleRepository extends BaseRepository<CycleRecord> {
                     status,
                     endReason: null,
                     stoppedBy: null,
+                    queueChanges: [],
                     startedAt: lockHeld ? null : now,
                     finishedAt: null,
                     createdAt: now,
@@ -219,41 +233,114 @@ class CycleRepository extends BaseRepository<CycleRecord> {
             }
             const boardRef = this.boardRef(stored.boardId);
             const boardSnap = await transaction.get(boardRef);
-            const decided = decide(stored);
-            const patch = {
-                status: decided.cycle.status,
-                endReason: decided.cycle.endReason,
-                items: cycleItemsDocument(decided.cycle.items),
-                ...(decided.ended ? { finishedAt: now } : {}),
-                updatedAt: now,
-            };
-            transaction.update(cycleRef, patch);
-            const releasesLock =
-                !holdsCycleLock(decided.cycle) &&
-                boardSnap.data()?.runningCycleId === stored.id;
-            const clearsPause =
-                decided.cycle.status !== "paused" &&
-                boardSnap.data()?.pausedCycleId === stored.id;
-            bumpBoardInTransaction(transaction, this.db, stored.boardId, {
+            return this.writeAdvance(transaction, {
+                stored,
+                boardSnap,
+                advanced: decide(stored),
                 now,
-                extra: {
-                    ...(releasesLock ? { runningCycleId: null } : {}),
-                    ...(clearsPause ? { pausedCycleId: null } : {}),
-                },
             });
-            return {
-                cycle: {
-                    ...stored,
-                    ...decided.cycle,
-                    finishedAt: decided.ended
-                        ? now.toISOString()
-                        : stored.finishedAt,
-                    updatedAt: now.toISOString(),
-                },
-                start: decided.start,
-                ended: decided.ended,
-            };
         });
+    }
+
+    private writeAdvance(
+        transaction: Transaction,
+        input: {
+            stored: CycleRecord;
+            boardSnap: DocumentSnapshot;
+            advanced: CycleAdvance<CycleItemRecord>;
+            now: Date;
+            queueChanges?: CycleRecord["queueChanges"];
+        }
+    ): CycleAdvanceResult {
+        const { stored, boardSnap, advanced, now, queueChanges } = input;
+        transaction.update(this.db.collection(this.table).doc(stored.id), {
+            status: advanced.cycle.status,
+            endReason: advanced.cycle.endReason,
+            items: cycleItemsDocument(advanced.cycle.items),
+            ...(queueChanges
+                ? { queueChanges: cycleQueueChangesDocument(queueChanges) }
+                : {}),
+            ...(advanced.ended ? { finishedAt: now } : {}),
+            updatedAt: now,
+        });
+        const releasesLock =
+            !holdsCycleLock(advanced.cycle) &&
+            boardSnap.data()?.runningCycleId === stored.id;
+        const clearsPause =
+            advanced.cycle.status !== "paused" &&
+            boardSnap.data()?.pausedCycleId === stored.id;
+        bumpBoardInTransaction(transaction, this.db, stored.boardId, {
+            now,
+            extra: {
+                ...(releasesLock ? { runningCycleId: null } : {}),
+                ...(clearsPause ? { pausedCycleId: null } : {}),
+            },
+        });
+        return {
+            cycle: {
+                ...stored,
+                ...advanced.cycle,
+                ...(queueChanges ? { queueChanges } : {}),
+                finishedAt: advanced.ended
+                    ? now.toISOString()
+                    : stored.finishedAt,
+                updatedAt: now.toISOString(),
+            },
+            start: advanced.start,
+            ended: advanced.ended,
+        };
+    }
+
+    /**
+     * Writes an edit of the queue and the advance it implies in one transaction. Advances write
+     * the same document, so an item either started before the edit, which refuses it, or left
+     * the queue before the advance saw it.
+     */
+    async editQueue(input: {
+        boardId: string;
+        cycleId: string;
+        by: RunPerson;
+        now: Date;
+        decide: (cycle: CycleRecord) => QueueEditDecision;
+    }): Promise<EditCycleQueueResult> {
+        if (!isUsableDocumentId(input.cycleId)) {
+            return notFound();
+        }
+        const { now } = input;
+        const cycleRef = this.db.collection(this.table).doc(input.cycleId);
+        return await this.db.runTransaction(
+            async (transaction): Promise<EditCycleQueueResult> => {
+                const stored = this.live(await transaction.get(cycleRef));
+                const boardSnap = await transaction.get(
+                    this.boardRef(input.boardId)
+                );
+                if (stored === null || stored.boardId !== input.boardId) {
+                    return notFound();
+                }
+                const decided =
+                    notDrivingRefusal(stored) ?? input.decide(stored);
+                if (!decided.ok) {
+                    return decided;
+                }
+                return {
+                    ok: true,
+                    ...this.writeAdvance(transaction, {
+                        stored,
+                        boardSnap,
+                        advanced: decided.advanced,
+                        now,
+                        queueChanges: [
+                            ...stored.queueChanges,
+                            {
+                                ...decided.change,
+                                by: input.by,
+                                at: now.toISOString(),
+                            },
+                        ].slice(-MAX_CYCLE_QUEUE_CHANGES),
+                    }),
+                };
+            }
+        );
     }
 
     /** Takes the oldest queued cycle when the board holds no running one; `null` otherwise. */
@@ -338,7 +425,7 @@ class CycleRepository extends BaseRepository<CycleRecord> {
                 if (stored === null || stored.boardId !== input.boardId) {
                     return notFound();
                 }
-                const refusal = pauseRefusal(stored);
+                const refusal = notDrivingRefusal(stored);
                 if (refusal !== null) {
                     return refusal;
                 }

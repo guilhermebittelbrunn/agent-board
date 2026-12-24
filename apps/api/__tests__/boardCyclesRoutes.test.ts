@@ -14,7 +14,10 @@ import type {
     CycleItemRecord,
     CycleRecord,
 } from "@/(shared)/mappers/cycle.mapper";
-import type { NewCycle } from "@/(shared)/repositories/cycle.repository";
+import type {
+    NewCycle,
+    QueueEditDecision,
+} from "@/(shared)/repositories/cycle.repository";
 import {
     createFakeCardRepository,
     type FakeCardRepository,
@@ -34,6 +37,7 @@ const {
     stopRunMock,
     contextMock,
     notifyCycleFinishedMock,
+    startNextQueuedMock,
 } = vi.hoisted(() => ({
     access: { role: "operator" as string },
     cardStore: { current: null as unknown },
@@ -43,6 +47,7 @@ const {
     stopRunMock: vi.fn(),
     contextMock: vi.fn(),
     notifyCycleFinishedMock: vi.fn(),
+    startNextQueuedMock: vi.fn(),
 }));
 
 const parsed = parseBoardConfig(SAMPLE_BOARD_CONFIGS.valid);
@@ -163,6 +168,7 @@ vi.mock("@/(shared)/repositories/card-event.repository", () => ({
 
 /** In-memory cycles read through the real mapper, with the board lock of the real repository. */
 vi.mock("@/(shared)/repositories/cycle.repository", async () => {
+    const { cycleBusySlugs } = await import("@repo/kanban-contract");
     const { cycleMapper } = await import("@/(shared)/mappers/cycle.mapper");
     const lock = { runningCycleId: null as string | null };
     const read = (id: string): CycleRecord | null => {
@@ -204,17 +210,10 @@ vi.mock("@/(shared)/repositories/cycle.repository", async () => {
                         .filter((cycle) => cycle?.boardId === boardId)
                 ),
             createOnBoard: ({ cycle }: { cycle: NewCycle; now: Date }) => {
-                const busy = [...cycles.keys()]
-                    .map(read)
-                    .filter(
-                        (stored) =>
-                            stored?.status === "queued" ||
-                            stored?.status === "running"
-                    )
-                    .flatMap((stored) =>
-                        (stored?.items ?? []).map((item) => item.slug)
-                    );
-                if (cycle.items.some((item) => busy.includes(item.slug))) {
+                const busy = cycleBusySlugs(
+                    [...cycles.keys()].flatMap((key) => read(key) ?? [])
+                );
+                if (cycle.items.some((item) => busy.has(item.slug))) {
                     return Promise.resolve({
                         ok: false,
                         code: "CYCLE_SPEC_BUSY",
@@ -256,7 +255,57 @@ vi.mock("@/(shared)/repositories/cycle.repository", async () => {
                 }
                 return Promise.resolve({ ...decided, cycle: read(id) });
             },
-            startNextQueued: () => Promise.resolve(null),
+            startNextQueued: (...args: unknown[]) => {
+                startNextQueuedMock(...args);
+                return Promise.resolve(null);
+            },
+            editQueue: ({
+                boardId,
+                cycleId,
+                by,
+                now,
+                decide,
+            }: {
+                boardId: string;
+                cycleId: string;
+                by: { userId: string; login: string };
+                now: Date;
+                decide: (cycle: CycleRecord) => QueueEditDecision;
+            }) => {
+                const stored = read(cycleId);
+                const refuse = (code: string, status: number) =>
+                    Promise.resolve({ ok: false, code, status });
+                if (stored === null || stored.boardId !== boardId) {
+                    return refuse("CYCLE_NOT_FOUND", HTTP_STATUS.NOT_FOUND);
+                }
+                if (stored.status === "queued") {
+                    return refuse("CYCLE_NOT_STARTED", HTTP_STATUS.CONFLICT);
+                }
+                if (stored.status !== "running" && stored.status !== "paused") {
+                    return refuse("CYCLE_NOT_ACTIVE", HTTP_STATUS.CONFLICT);
+                }
+                const decided = decide(stored);
+                if (!decided.ok) {
+                    return Promise.resolve(decided);
+                }
+                const { advanced, change } = decided;
+                cycles.set(cycleId, {
+                    ...cycles.get(cycleId),
+                    ...advanced.cycle,
+                    queueChanges: [
+                        ...stored.queueChanges,
+                        { ...change, by, at: now.toISOString() },
+                    ],
+                });
+                if (advanced.ended && lock.runningCycleId === cycleId) {
+                    lock.runningCycleId = null;
+                }
+                return Promise.resolve({
+                    ok: true,
+                    ...advanced,
+                    cycle: read(cycleId),
+                });
+            },
             pause: ({ cycleId }: { cycleId: string }) =>
                 Promise.resolve(setPaused(cycleId, true)),
             resume: ({ cycleId }: { cycleId: string }) =>
@@ -310,6 +359,9 @@ const { POST: RESUME } = await import(
 );
 const { POST: REVIEW } = await import(
     "@/app/(routes)/boards/[id]/cycles/[cycleId]/decisions/route"
+);
+const { POST: QUEUE } = await import(
+    "@/app/(routes)/boards/[id]/cycles/[cycleId]/queue/route"
 );
 const { cycleRepository } = await import(
     "@/(shared)/repositories/cycle.repository"
@@ -373,6 +425,7 @@ beforeEach(() => {
         vi.stubEnv(variable, "");
     }
     notifyCycleFinishedMock.mockReset();
+    startNextQueuedMock.mockReset();
 });
 
 describe("POST /boards/:id/cycles", () => {
@@ -1011,5 +1064,163 @@ describe("an item whose card someone started by hand", () => {
             "running",
         ]);
         expect(data.items[0]?.code).toBe("CARD_RUN_ACTIVE");
+    });
+});
+
+describe("POST /boards/:id/cycles/:cycleId/queue", () => {
+    type Item = {
+        slug: string;
+        status: string;
+        removedByLogin: string | null;
+    };
+    const edit = (body: unknown, cycleId = "c1") =>
+        QUEUE(request(body), cycleParams(cycleId));
+    const itemsOf = async (response: Response) =>
+        ((await response.json()) as { data: { items: Item[] } }).data.items;
+    const moveUp = {
+        action: "move",
+        slug: "gamma",
+        direction: "up",
+        over: "beta",
+    };
+    const remove = (slug: string) => ({ action: "remove", slug });
+    const settleFirst = () => {
+        const stored = cycles.get("c1") as { items: CycleItemRecord[] };
+        cycles.set("c1", {
+            ...stored,
+            items: stored.items.map((item, index) =>
+                index === 0 ? { ...item, status: "done" } : item
+            ),
+        });
+    };
+
+    it("moves a pending item, for someone who did not start the cycle", async () => {
+        await create(["alpha", "beta", "gamma"]);
+        cycles.set("c1", {
+            ...cycles.get("c1"),
+            startedBy: { userId: "u9", login: "hubot" },
+        });
+        triggerMock.mockClear();
+
+        const response = await edit(moveUp);
+
+        expect(response.status).toBe(HTTP_STATUS.OK);
+        expect((await itemsOf(response)).map((item) => item.slug)).toEqual([
+            "alpha",
+            "gamma",
+            "beta",
+        ]);
+        expect(triggerMock).not.toHaveBeenCalled();
+    });
+
+    it("takes an item out, naming who did it, and frees it for a new cycle", async () => {
+        await create(["alpha", "beta", "gamma"]);
+
+        const response = await edit(remove("beta"));
+        const items = await itemsOf(response);
+
+        expect(response.status).toBe(HTTP_STATUS.OK);
+        expect(items.at(-1)).toMatchObject({
+            slug: "beta",
+            status: "removed",
+            removedByLogin: "octo",
+        });
+        expect((await create(["beta"])).status).toBe(HTTP_STATUS.CREATED);
+    });
+
+    it.each(["running", "paused"] as const)(
+        "finishes a %s cycle when the last pending item leaves and nothing runs",
+        async (status) => {
+            await create(["alpha", "beta"]);
+            settleFirst();
+            cycles.set("c1", { ...cycles.get("c1"), status });
+
+            const response = await edit(remove("beta"));
+            const { data } = (await response.json()) as {
+                data: { status: string; endReason: string };
+            };
+
+            expect(data).toMatchObject({
+                status: "finished",
+                endReason: "completed",
+            });
+            expect(notifyCycleFinishedMock).toHaveBeenCalledTimes(1);
+            expect(startNextQueuedMock).toHaveBeenCalledTimes(1);
+        }
+    );
+
+    it("keeps the cycle going while an item still runs", async () => {
+        await create(["alpha", "beta"]);
+
+        const response = await edit(remove("beta"));
+        const { data } = (await response.json()) as {
+            data: { status: string };
+        };
+
+        expect(data.status).toBe("running");
+        expect(notifyCycleFinishedMock).not.toHaveBeenCalled();
+    });
+
+    it("refuses each edit that no longer applies, writing nothing", async () => {
+        await create(["alpha", "beta", "gamma"]);
+        const before = cycles.get("c1");
+
+        for (const [body, status, code] of [
+            [remove("alpha"), HTTP_STATUS.CONFLICT, "CYCLE_ITEM_STARTED"],
+            [remove("delta"), HTTP_STATUS.NOT_FOUND, "CYCLE_ITEM_NOT_FOUND"],
+            [
+                { ...moveUp, over: "alpha" },
+                HTTP_STATUS.CONFLICT,
+                "CYCLE_ORDER_CHANGED",
+            ],
+        ] as const) {
+            expect(await errorOf(await edit(body))).toEqual({ status, code });
+        }
+        expect(cycles.get("c1")).toEqual(before);
+
+        settleFirst();
+        expect(await errorOf(await edit(remove("alpha")))).toEqual({
+            status: HTTP_STATUS.CONFLICT,
+            code: "CYCLE_ITEM_LEFT",
+        });
+    });
+
+    it("refuses a queued, ended or unknown cycle", async () => {
+        await create(["alpha"]);
+        await create(["beta"]);
+
+        expect(await errorOf(await edit(remove("beta"), "c2"))).toEqual({
+            status: HTTP_STATUS.CONFLICT,
+            code: "CYCLE_NOT_STARTED",
+        });
+        expect(await errorOf(await edit(remove("beta"), "nope"))).toEqual({
+            status: HTTP_STATUS.NOT_FOUND,
+            code: "CYCLE_NOT_FOUND",
+        });
+        await STOP(request({}), cycleParams("c1"));
+        expect(await errorOf(await edit(remove("alpha")))).toEqual({
+            status: HTTP_STATUS.CONFLICT,
+            code: "CYCLE_NOT_ACTIVE",
+        });
+    });
+
+    it("answers 400 for a body it cannot read and 403 for a viewer", async () => {
+        await create(["alpha", "beta"]);
+
+        for (const body of [
+            { action: "shuffle", slug: "beta" },
+            { action: "remove", slug: "" },
+            { action: "move", slug: "beta", direction: "up" },
+        ]) {
+            expect(await errorOf(await edit(body))).toEqual({
+                status: HTTP_STATUS.BAD_REQUEST,
+                code: "VALIDATION_FAILED",
+            });
+        }
+        access.role = "viewer";
+        expect(await errorOf(await edit(remove("beta")))).toEqual({
+            status: HTTP_STATUS.FORBIDDEN,
+            code: "BOARD_FORBIDDEN",
+        });
     });
 });
