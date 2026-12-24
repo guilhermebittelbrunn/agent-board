@@ -46,13 +46,13 @@ const ready = (files: unknown[], truncated = false) => ({
     files,
 });
 
-const show = (data: unknown) => {
+const show = (data: unknown, extra: Record<string, unknown> = {}) => {
     hookMock.mockReturnValue({ data });
     return render(
         <CardSensitiveChanges
             boardId="b1"
             boardsDictionary={boardsDictionary}
-            card={card()}
+            card={card(extra)}
         />
     );
 };
@@ -84,6 +84,14 @@ describe("CardSensitiveChanges", () => {
         expect(screen.getByText(copy.incompleteTitle)).toBeTruthy();
         expect(screen.getByText(copy.incomplete)).toBeTruthy();
         expect(screen.queryByRole("list")).toBeNull();
+    });
+
+    it("ignores a cached answer once the pull request is merged", () => {
+        const view = show(ready([file(".mcp.json", true)]), {
+            pullRequest: { state: "merged", headSha: "abc" },
+        });
+
+        expect(view.container.textContent).toBe("");
     });
 
     it.each([

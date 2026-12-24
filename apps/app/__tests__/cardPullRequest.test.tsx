@@ -210,6 +210,8 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+const DIALOG_CAP = /max-h-\[calc\(100dvh-2rem\)\].*overflow-y-auto/;
+
 describe("CardPullRequest", () => {
     it("renders nothing without a pull request nor an error", () => {
         const { container } = draw(prCard());
@@ -977,6 +979,7 @@ describe("CardPullRequest sensitive changes before the merge", () => {
         fireEvent.click(screen.getByRole("button", { name: "Fazer merge" }));
 
         const dialog = screen.getByRole("alertdialog");
+        expect(dialog.className).toMatch(DIALOG_CAP);
         for (const text of texts) {
             expect(dialog.textContent).toContain(text);
         }
