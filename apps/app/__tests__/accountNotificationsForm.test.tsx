@@ -11,9 +11,15 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { updateNotificationsMutateMock } = vi.hoisted(() => ({
+const { updateNotificationsMutateMock, pushListMock } = vi.hoisted(() => ({
     updateNotificationsMutateMock: vi.fn(),
+    pushListMock: vi.fn(),
 }));
+
+vi.mock(
+    "@/app/[locale]/(authenticated)/(common)/(pages)/account/(hooks)/useListPushSubscriptions",
+    () => ({ useListPushSubscriptions: () => pushListMock() })
+);
 
 vi.mock(
     "@/app/[locale]/(authenticated)/(common)/(pages)/account/(hooks)/useAccountMutations",
@@ -59,6 +65,33 @@ const FakeNotice = {
     requestPermission: vi.fn(() => Promise.resolve("granted")),
 };
 
+const switchName = (type: { label: string }, channel: "app" | "push") =>
+    `${type.label}: ${notificationsCopy.channels[channel]}`;
+const DEVICE = { id: "d1" };
+const listOf = (devices: unknown[], publicKey: string | null = "key") => ({
+    data: { publicKey, devices },
+    error: null,
+});
+const pushSwitch = () =>
+    screen.queryByRole("switch", {
+        name: switchName(notificationsCopy.types.stage_failed, "push"),
+    });
+const quietSwitch = () =>
+    screen.queryByRole("switch", {
+        name: notificationsCopy.quietHours.enabled,
+    });
+const save = () =>
+    fireEvent.click(
+        screen.getByRole("button", { name: notificationsCopy.save })
+    );
+const sentNotifications = async () => {
+    await waitFor(() =>
+        expect(updateNotificationsMutateMock).toHaveBeenCalledTimes(1)
+    );
+    return updateNotificationsMutateMock.mock.calls[0]?.[0].preferences
+        .notifications;
+};
+
 describe("AccountNotificationsForm", () => {
     beforeEach(() => {
         // The switch primitive measures itself; jsdom has no ResizeObserver.
@@ -75,6 +108,7 @@ describe("AccountNotificationsForm", () => {
         };
         vi.clearAllMocks();
         FakeNotice.permission = "default";
+        pushListMock.mockReturnValue(listOf([DEVICE]));
         vi.stubGlobal("Notification", FakeNotice);
     });
 
@@ -86,16 +120,16 @@ describe("AccountNotificationsForm", () => {
     it("põe o aviso de runner fora do ar logo depois da etapa que falhou, ligado por padrão", () => {
         render(<AccountNotificationsForm account={account} />);
 
-        const switches = screen.getAllByRole("switch");
-        const failedAt = switches.indexOf(
-            screen.getByRole("switch", {
-                name: notificationsCopy.types.stage_failed.label,
-            })
-        );
-        const runnerOffline = screen.getByRole("switch", {
-            name: notificationsCopy.types.runner_offline.label,
+        const rows = screen.getAllByRole("listitem");
+        const failed = screen.getByRole("switch", {
+            name: switchName(notificationsCopy.types.stage_failed, "app"),
         });
-        expect(switches.indexOf(runnerOffline)).toBe(failedAt + 1);
+        const runnerOffline = screen.getByRole("switch", {
+            name: switchName(notificationsCopy.types.runner_offline, "app"),
+        });
+        expect(rows.findIndex((row) => row.contains(runnerOffline))).toBe(
+            rows.findIndex((row) => row.contains(failed)) + 1
+        );
         expect(runnerOffline.getAttribute("aria-checked")).toBe("true");
     });
 
@@ -104,7 +138,7 @@ describe("AccountNotificationsForm", () => {
 
         fireEvent.click(
             screen.getByRole("switch", {
-                name: notificationsCopy.types.pr_merged.label,
+                name: switchName(notificationsCopy.types.pr_merged, "app"),
             })
         );
         fireEvent.click(
@@ -114,10 +148,15 @@ describe("AccountNotificationsForm", () => {
         await waitFor(() =>
             expect(updateNotificationsMutateMock).toHaveBeenCalledTimes(1)
         );
+        const switches = Object.fromEntries(
+            Object.entries(DEFAULT_NOTIFICATION_PREFERENCES).filter(
+                ([key]) => key !== "push" && key !== "quietHours"
+            )
+        );
         expect(updateNotificationsMutateMock.mock.calls[0]?.[0]).toEqual({
             preferences: {
                 notifications: {
-                    ...DEFAULT_NOTIFICATION_PREFERENCES,
+                    ...switches,
                     stage_failed: false,
                     pr_merged: true,
                 },
@@ -162,5 +201,93 @@ describe("AccountNotificationsForm", () => {
                 }) as HTMLButtonElement
             ).disabled
         ).toBe(true);
+    });
+
+    describe("push column", () => {
+        it.each([
+            ["loading", { data: undefined, error: null }, false, false],
+            ["a server without push", listOf([], null), false, false],
+            ["a failed read", { data: undefined, error: {} }, false, false],
+            ["an account without devices", listOf([]), false, true],
+            ["an account with a device", listOf([DEVICE]), true, true],
+        ])("handles %s", (_name, result, hasPush, hasQuiet) => {
+            pushListMock.mockReturnValue(result);
+
+            render(<AccountNotificationsForm account={account} />);
+
+            expect(pushSwitch() !== null).toBe(hasPush);
+            expect(quietSwitch() !== null).toBe(hasQuiet);
+        });
+
+        it("explains how to activate, with a link to the devices section", () => {
+            pushListMock.mockReturnValue(listOf([]));
+
+            render(<AccountNotificationsForm account={account} />);
+
+            expect(
+                screen
+                    .getByRole("link", {
+                        name: notificationsCopy.noDevice.link,
+                    })
+                    .getAttribute("href")
+            ).toBe("#push-devices");
+        });
+
+        it("disables push with the bell off and keeps the choice", async () => {
+            render(<AccountNotificationsForm account={account} />);
+            const bell = screen.getByRole("switch", {
+                name: switchName(notificationsCopy.types.pr_conflict, "app"),
+            });
+            const push = () =>
+                screen.getByRole("switch", {
+                    name: switchName(
+                        notificationsCopy.types.pr_conflict,
+                        "push"
+                    ),
+                }) as HTMLButtonElement;
+
+            fireEvent.click(bell);
+            expect(push().disabled).toBe(true);
+            expect(push().getAttribute("aria-checked")).toBe("true");
+            fireEvent.click(bell);
+            expect(push().disabled).toBe(false);
+
+            save();
+
+            const sent = await sentNotifications();
+            expect(sent).not.toHaveProperty("push");
+            expect(sent).not.toHaveProperty("quietHours");
+        });
+
+        it("shows the error of an equal start and end without sending", async () => {
+            render(<AccountNotificationsForm account={account} />);
+
+            fireEvent.click(quietSwitch() as HTMLElement);
+            fireEvent.change(
+                screen.getByLabelText(notificationsCopy.quietHours.end),
+                { target: { value: "22:00" } }
+            );
+            save();
+
+            await screen.findByText(
+                notificationsCopy.quietHours.validation.sameTime
+            );
+            expect(updateNotificationsMutateMock).not.toHaveBeenCalled();
+        });
+
+        it("drops an unsaved time when quiet hours are turned off", () => {
+            render(<AccountNotificationsForm account={account} />);
+            const end = () =>
+                screen.getByLabelText(
+                    notificationsCopy.quietHours.end
+                ) as HTMLInputElement;
+
+            fireEvent.click(quietSwitch() as HTMLElement);
+            fireEvent.change(end(), { target: { value: "09:00" } });
+            fireEvent.click(quietSwitch() as HTMLElement);
+            fireEvent.click(quietSwitch() as HTMLElement);
+
+            expect(end().value).toBe("07:00");
+        });
     });
 });
