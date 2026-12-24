@@ -1,6 +1,6 @@
 # Plano: fechar uma spec sem gerar conflito no BACKLOG.md
 
-Spec de origem: [`specs/features/conflict-free-spec-closing.md`](../../../../specs/features/conflict-free-spec-closing.md).
+Spec de origem: [`spec.md`](../spec.md).
 Branch: `feat/conflict-free-spec-closing`. Plano feito em modo board, dentro de um ciclo, sem perguntas: as decisões
 estão na seção 11, com a regra usada.
 

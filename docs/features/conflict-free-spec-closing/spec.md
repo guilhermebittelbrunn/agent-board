@@ -1,7 +1,7 @@
 ---
 id: conflict-free-spec-closing
 title: Fechar uma spec sem gerar conflito no BACKLOG.md
-status: in-progress
+status: done
 value: alto
 effort: M
 audience: dx
@@ -18,8 +18,8 @@ updated: 2026-12-24
 > **Resumo**
 > - **O quê:** o fechamento de uma spec mexe só nos arquivos dela, e o board descobre o que foi entregue lendo as pastas.
 > - **Por quê:** duas branches que fecham spec ao mesmo tempo conflitam quase sempre no mesmo arquivo de índice.
-> - **Status:** `in-progress` · valor alto · esforço M · dx
-> - **Próximo passo:** `/develop`
+> - **Status:** `done` · valor alto · esforço M · dx
+> - **Próximo passo:** nenhum; entregue
 
 ## Problema
 
@@ -53,20 +53,20 @@ O índice também sai errado dessas resoluções. Hoje ele diz "73 specs arquiva
 
 ## Referências
 
-- [Ciclo de vida das specs](../README.md).
-- [Importação e `board.yml`](../../docs/board/IMPORT.md).
-- [`backlog-sync-audit`](../../docs/features/backlog-sync-audit/spec.md): a auditoria completa disparada pelo board, em branch própria.
+- [Ciclo de vida das specs](../../../specs/README.md).
+- [Importação e `board.yml`](../../board/IMPORT.md).
+- [`backlog-sync-audit`](../backlog-sync-audit/spec.md): a auditoria completa disparada pelo board, em branch própria.
 - Sem referência externa: a evidência é a medição no histórico do próprio repositório.
 
 ## Proposta — corte de MVP
 
-- [ ] A sincronização descobre as specs pelas pastas da branch base: as abertas na pasta de specs e as entregues na pasta de features. O índice continua valendo para a ordem da fila; spec fora dele entra depois das que ele lista.
-- [ ] Uma spec que saiu do índice, mas existe numa das pastas, não vira card órfão.
-- [ ] Um link do índice para uma spec que já foi arquivada não aparece como arquivo não encontrado no aviso da sincronização.
-- [ ] `/spec --sync <slug>` passa a mexer só na spec: status, mudança de pasta e links que apontavam para ela em outros documentos. A evidência da entrega fica na pasta da feature, não no `AUDIT.md`.
-- [ ] `BACKLOG.md` e `AUDIT.md` passam a ser escritos só pela auditoria completa, que já roda numa branch própria. O cabeçalho do `BACKLOG.md` diz a data da última auditoria e avisa que o board mostra o estado atual.
-- [ ] Dependência entregue é reconhecida pelo status do arquivo, sem precisar da tabela de entregues.
-- [ ] O kit leva a mesma regra numa versão nova, e um repositório com kit antigo continua funcionando com o índice.
+- [x] A sincronização descobre as specs pelas pastas da branch base: as abertas na pasta de specs e as entregues na pasta de features. O índice continua valendo para a ordem da fila; spec fora dele entra depois das que ele lista.
+- [x] Uma spec que saiu do índice, mas existe numa das pastas, não vira card órfão.
+- [x] Um link do índice para uma spec que já foi arquivada não aparece como arquivo não encontrado no aviso da sincronização.
+- [x] `/spec --sync <slug>` passa a mexer só na spec: status, mudança de pasta e links que apontavam para ela em outros documentos. A evidência da entrega fica na pasta da feature, não no `AUDIT.md`.
+- [x] `BACKLOG.md` e `AUDIT.md` passam a ser escritos só pela auditoria completa, que já roda numa branch própria. O cabeçalho do `BACKLOG.md` diz a data da última auditoria e avisa que o board mostra o estado atual.
+- [x] Dependência entregue é reconhecida pelo status do arquivo, sem precisar da tabela de entregues.
+- [x] O kit leva a mesma regra numa versão nova, e um repositório com kit antigo continua funcionando com o índice.
 
 ### Fora do corte
 
@@ -110,3 +110,25 @@ Nenhuma. As duas dúvidas da proposta ficaram resolvidas pela recomendação que
 
 - Quem atualiza o `BACKLOG.md` depois dos merges é a auditoria completa que já existe, disparada quando a pessoa quiser a fila do arquivo em dia.
 - O histórico atual do `AUDIT.md` não muda de lugar.
+
+## Entrega
+
+Conferida em 2026-12-24 na branch `feat/conflict-free-spec-closing`, item a item do corte.
+
+| Item do corte | Evidência |
+|---------------|-----------|
+| Descoberta pelas pastas, índice dando a ordem | `apps/api/(shared)/lib/backlog-read.ts:186` e `:225`; `packages/kanban-contract/src/specBacklog.ts:98` |
+| Spec fora do índice não vira órfã | `apps/api/(shared)/lib/backlog-read.ts:230-234`; `apps/api/(shared)/lib/card-sync.ts:168` |
+| Link de spec arquivada fora do aviso | `apps/api/(shared)/lib/backlog-read.ts:267-274` |
+| Fechamento mexe só na spec | `.claude/skills/spec-audit/SKILL.md:287` (§9); `kit/commands/test.md:18-20` |
+| `BACKLOG.md` e `AUDIT.md` só na auditoria completa, com data no cabeçalho | `.claude/skills/spec-audit/SKILL.md:287`; `specs/BACKLOG.md:8` |
+| Dependência entregue pelo status do arquivo | `packages/kanban-contract/src/backlogApproval.ts:56-59`, alimentado pela leitura das pastas |
+| Kit novo, com kit antigo funcionando pelo índice | `packages/kanban-contract/src/kit.ts:1` (versão 10); `apps/api/(shared)/lib/backlog-read.ts:359-381` |
+
+`/test`: 22 critérios aprovados, nenhum reprovado ([`test/criterios-aceite.md`](test/criterios-aceite.md)).
+
+🔒 A queda nos conflitos só em `specs/` só se mede depois de semanas de uso. A árvore cortada pelo GitHub real exige um
+repositório grande o bastante.
+
+Ficou aberto: `.claude/cycle-policy.md:126-127` ainda oferece o `AUDIT.md` como destino de pendência durante um ciclo.
+A correção foi recusada nesta execução porque o arquivo é protegido contra edição.
