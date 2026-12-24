@@ -342,6 +342,7 @@ function writeOrphans({
             patch: {
                 orphan: true,
                 ready: false,
+                startOnRelease: null,
                 syncedAt: now,
                 updatedAt: now,
             },
@@ -557,6 +558,7 @@ function planSpecCard({
                         doneBySync: placement.doneBySync,
                         stageKey: null,
                         state: "idle",
+                        startOnRelease: null,
                         movedAt: now,
                         movedByUserId: null,
                         ...(backToTasks ? { order: nextOrder } : {}),

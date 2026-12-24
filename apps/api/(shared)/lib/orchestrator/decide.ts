@@ -208,6 +208,18 @@ function discardTriggerRefusal(
         : null;
 }
 
+/** A card someone already dragged into the stage would otherwise run it a second time. */
+function dependencyTriggerRefusal(
+    card: CardRecord,
+    input: { trigger?: RunTrigger; by: RunPerson }
+): OrchestratorRefusal | null {
+    const stale =
+        input.trigger === "dependency" &&
+        (card.lane !== "tasks" ||
+            card.startOnRelease?.userId !== input.by.userId);
+    return stale ? refuse("CARD_NOT_READY", HTTP_STATUS.CONFLICT) : null;
+}
+
 const CONTINUE_REFUSAL_CODE: Record<CardContinueRefusal, string> = {
     not_continuable: "CARD_CONTINUE_UNAVAILABLE",
     limit_reached: "CARD_CONTINUE_LIMIT_REACHED",
@@ -321,9 +333,11 @@ export function planTrigger(
         return refuse("CARD_NOT_FOUND", HTTP_STATUS.NOT_FOUND);
     }
     const discarding = input.trigger === "discard";
-    const discardRefusal = discardTriggerRefusal(card, input);
-    if (discardRefusal !== null) {
-        return discardRefusal;
+    const refusedUpFront =
+        discardTriggerRefusal(card, input) ??
+        dependencyTriggerRefusal(card, input);
+    if (refusedUpFront !== null) {
+        return refusedUpFront;
     }
     if (card.activeRunId !== null) {
         return refuse("CARD_RUN_ACTIVE", HTTP_STATUS.CONFLICT);
@@ -373,6 +387,7 @@ export function planTrigger(
             movedByUserId: input.by.userId,
             updatedAt: input.now,
             retries: 0,
+            startOnRelease: null,
             ...(decision.resetReworkLoops ? { reworkLoops: 0 } : {}),
             ...(prRun?.pullRequest === undefined
                 ? {}

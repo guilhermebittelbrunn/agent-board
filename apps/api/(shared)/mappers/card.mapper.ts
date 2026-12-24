@@ -57,6 +57,7 @@ import type {
     CardPullRequestErrorDTO,
     CardRequestDTO,
     CardSpecApprovalDTO,
+    CardStartOnReleaseDTO,
 } from "@repo/sdk/src/types";
 import type { AllOptional } from "@repo/shared/utils";
 import { normalizeFirestoreInstant } from "@repo/shared/utils";
@@ -83,11 +84,17 @@ export type CardCoverImageRecord = {
 /** Pictures the run uploaded so far, kept on the card so the per-stage limit costs no extra read. */
 export type CardArtifactUploads = { runId: string; count: number };
 
+/** `githubId` re-checks the role when nobody is signed in; it stays in the API. */
+export type CardStartOnReleaseRecord = CardStartOnReleaseDTO & {
+    githubId: string;
+};
+
 /** The stored card as the API sees it; `CardDTO` is what leaves the API. */
 export type CardRecord = Omit<
     CardDTO,
-    "request" | "pullRequest" | "coverImage"
+    "request" | "pullRequest" | "coverImage" | "startOnRelease"
 > & {
+    startOnRelease?: CardStartOnReleaseRecord | null;
     request: CardRequestRecord | null;
     pullRequest: CardPullRequest | null;
     movedByUserId: string | null;
@@ -129,6 +136,7 @@ const PERSISTED_KEYS = [
     "pullRequest",
     "pullRequestError",
     "cycleId",
+    "startOnRelease",
     "movedAt",
     "movedByUserId",
     "syncedAt",
@@ -320,6 +328,21 @@ function toSpecApproval(value: unknown): CardSpecApprovalDTO | null {
         login: String(approval.login ?? ""),
         at: normalizeFirestoreInstant(approval.at),
         sha: String(approval.sha ?? ""),
+    };
+}
+
+function toStartOnRelease(value: unknown): CardStartOnReleaseRecord | null {
+    const mark = asRecord(value);
+    const userId = textOrNull(mark.userId);
+    const login = textOrNull(mark.login);
+    if (userId === null || login === null || mark.at == null) {
+        return null;
+    }
+    return {
+        userId,
+        login,
+        githubId: String(mark.githubId ?? ""),
+        at: normalizeFirestoreInstant(mark.at),
     };
 }
 
@@ -754,6 +777,7 @@ class CardMapper extends Mapper<CardFirestoreRow, CardRecord> {
             pullRequestCheckedAt: instantOrNull(record.pullRequestCheckedAt),
             cycleId: textOrNull(record.cycleId),
             coverImage: toCoverImage(record.coverImage),
+            startOnRelease: toStartOnRelease(record.startOnRelease),
             artifactUploads: toArtifactUploads(record.artifactUploads),
             movedAt: instantOrNull(record.movedAt),
             movedByUserId: textOrNull(record.movedByUserId),
@@ -818,10 +842,18 @@ export function toCardDTO(
         coverImage,
         request,
         pullRequest,
+        startOnRelease,
         ...dto
     } = card;
     return {
         ...dto,
+        startOnRelease: startOnRelease
+            ? {
+                  userId: startOnRelease.userId,
+                  login: startOnRelease.login,
+                  at: startOnRelease.at,
+              }
+            : null,
         coverImage:
             coverImage && coverUrl
                 ? {

@@ -24,7 +24,11 @@ import {
     pullRequestDocument,
 } from "../mappers/card.mapper";
 import { BaseRepository } from "./base.repository";
-import { bumpBoardInBatch, bumpBoardInTransaction } from "./board-revision";
+import {
+    bumpBoardInBatch,
+    bumpBoardInTransaction,
+    releaseQueueEntry,
+} from "./board-revision";
 
 /** One write of a backlog sync: a new card, or the fields that changed on an existing one. */
 export type CardSyncWrite =
@@ -85,6 +89,15 @@ export type BacklogApprovalDecision =
     | { ok: false; code: string; status: number };
 
 export type BacklogApprovalResult =
+    | { ok: true; card: CardRecord }
+    | { ok: false; code: string; status: number };
+
+/** `patch: null` accepts the request without writing. */
+export type StartOnReleaseDecision =
+    | { ok: true; patch: Record<string, unknown> | null }
+    | { ok: false; code: string; status: number };
+
+export type StartOnReleaseResult =
     | { ok: true; card: CardRecord }
     | { ok: false; code: string; status: number };
 
@@ -369,7 +382,8 @@ class CardRepository extends BaseRepository<CardRecord> {
             if (!(snapshot.exists && data) || data.deletedAt != null) {
                 return false;
             }
-            const patch = update(this.toDTO(snapshot.id, data));
+            const current = this.toDTO(snapshot.id, data);
+            const patch = update(current);
             if (patch === null) {
                 return true;
             }
@@ -377,8 +391,14 @@ class CardRepository extends BaseRepository<CardRecord> {
                 ...pullRequestPatchFields(patch),
                 updatedAt: new Date(),
             });
+            const delivered =
+                current.pullRequest?.state !== "merged" &&
+                patch.pullRequest?.state === "merged";
             bumpBoardInTransaction(transaction, this.db, boardIdOf(data), {
                 now: new Date(),
+                ...(delivered
+                    ? { extra: releaseQueueEntry(current.slug) }
+                    : {}),
             });
             return true;
         });
@@ -465,6 +485,7 @@ class CardRepository extends BaseRepository<CardRecord> {
                 stageKey: null,
                 state: "idle",
                 doneBySync: false,
+                startOnRelease: null,
                 ...(patch.order === undefined ? {} : { order: patch.order }),
                 movedAt: at,
                 movedByUserId: patch.movedByUserId,
@@ -512,6 +533,7 @@ class CardRepository extends BaseRepository<CardRecord> {
                 cycleId: null,
                 pendingAsk: null,
                 doneBySync: false,
+                startOnRelease: null,
                 discard: discardDocument({
                     ...input.discard,
                     pending: false,
@@ -568,6 +590,7 @@ class CardRepository extends BaseRepository<CardRecord> {
                 discard: null,
                 lastRun: null,
                 pendingAsk: null,
+                startOnRelease: null,
                 ...(placement.lane === "tasks" ? { order: input.order } : {}),
                 movedAt: at,
                 movedByUserId: input.movedByUserId,
@@ -729,6 +752,9 @@ class CardRepository extends BaseRepository<CardRecord> {
                 transaction.update(ref, result.patch);
                 bumpBoardInTransaction(transaction, this.db, boardIdOf(data), {
                     now: new Date(),
+                    ...(data.startOnRelease == null
+                        ? {}
+                        : { extra: releaseQueueEntry(String(data.slug)) }),
                 });
             }
             return result;
@@ -744,6 +770,57 @@ class CardRepository extends BaseRepository<CardRecord> {
                   code: "CARD_NOT_FOUND",
                   status: HTTP_STATUS.NOT_FOUND,
               };
+    }
+
+    /** `decide` runs on the card read inside the transaction. */
+    async setStartOnRelease(
+        id: string,
+        decide: (card: CardRecord) => StartOnReleaseDecision
+    ): Promise<StartOnReleaseResult> {
+        const ref = this.db.collection(this.table).doc(id);
+        const notFound = {
+            ok: false,
+            code: "CARD_NOT_FOUND",
+            status: HTTP_STATUS.NOT_FOUND,
+        } as const;
+        const decision = await this.db.runTransaction(async (transaction) => {
+            const snapshot = await transaction.get(ref);
+            const data = snapshot.data();
+            if (!(snapshot.exists && data) || data.deletedAt != null) {
+                return notFound;
+            }
+            const result = decide(this.toDTO(snapshot.id, data));
+            if (result.ok && result.patch !== null) {
+                const now = new Date();
+                transaction.update(ref, { ...result.patch, updatedAt: now });
+                bumpBoardInTransaction(transaction, this.db, boardIdOf(data), {
+                    now,
+                });
+            }
+            return result;
+        });
+        if (!decision.ok) {
+            return decision;
+        }
+        const card = await this.findById(id);
+        return card ? { ok: true, card } : notFound;
+    }
+
+    /** Clears the mark only while it is still the one set at `at`. */
+    async clearStartOnRelease(id: string, at: string): Promise<void> {
+        const ref = this.db.collection(this.table).doc(id);
+        await this.db.runTransaction(async (transaction) => {
+            const data = (await transaction.get(ref)).data();
+            const stored = data?.startOnRelease;
+            if (!(data && stored) || toMillis(stored.at) !== Date.parse(at)) {
+                return;
+            }
+            const now = new Date();
+            transaction.update(ref, { startOnRelease: null, updatedAt: now });
+            bumpBoardInTransaction(transaction, this.db, boardIdOf(data), {
+                now,
+            });
+        });
     }
 
     async discardDraft(
