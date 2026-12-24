@@ -1,7 +1,7 @@
 ---
 id: agent-config-from-base
 title: Permissões do agente vêm da base, e mudança nelas aparece antes do merge
-status: proposed
+status: in-progress
 value: médio
 effort: M
 audience: confianca
@@ -9,7 +9,7 @@ phase: 3
 area: [apps/runner, apps/api, apps/app, packages/kanban-contract, packages/sdk]
 depends_on: []
 contends_on: ["apps/runner/src/run-job.ts", "apps/runner/src/session.ts", "apps/api/(shared)/lib/branch-changes/branch-changes-read.ts"]
-feature: null
+feature: agent-config-from-base
 updated: 2026-12-24
 ---
 
@@ -18,8 +18,8 @@ updated: 2026-12-24
 > **Resumo**
 > - **O quê:** a sessão usa permissões, hooks e servidores MCP da branch base, e o card avisa quando a branch os altera.
 > - **Por quê:** hoje uma etapa pode ampliar as permissões da etapa seguinte com um commit, sem ninguém aprovar.
-> - **Status:** `proposed` · valor médio · esforço M · confianca
-> - **Próximo passo:** aguardando triagem
+> - **Status:** `in-progress` · valor médio · esforço M · confianca
+> - **Próximo passo:** `/develop`
 
 ## Problema
 
