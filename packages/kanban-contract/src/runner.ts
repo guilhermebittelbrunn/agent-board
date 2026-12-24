@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { StageConfig } from "./boardConfig";
 import { RUN_KINDS, type RunEndReason, type RunKind } from "./run";
+import { RUNNER_RESUME_FAILURES, type RunResumeReason } from "./runResume";
 import { runnerSessionBatchSchema } from "./sessionLog";
 
 export const RUNNER_TOKEN_PREFIX = "kbl_";
@@ -239,6 +240,8 @@ export const runnerFinishSchema = z.object({
     sandboxed: z.boolean().optional(),
     /** The runner kept the worktree after a turn limit so the stage can continue. */
     worktreeKept: z.boolean().optional(),
+    /** The session could not be resumed, so the run started over. */
+    resumeFailed: z.enum(RUNNER_RESUME_FAILURES).optional(),
     permissionDenials: deniedCount,
     session: runnerSessionBatchSchema.optional().catch(undefined),
 });
@@ -275,7 +278,11 @@ export type RunnerJob = {
     /** The board's `secretScan`: the runner scans commits and pushes for secrets with Gitleaks. */
     secretScan: { enabled: boolean };
     /** Set on a continuation: resume this session in `worktrees/<worktreeId>`. Absent from an older API. */
-    resume?: { sessionId: string; worktreeId: string } | null;
+    resume?: {
+        sessionId: string;
+        worktreeId: string;
+        reason?: RunResumeReason;
+    } | null;
 };
 
 export type RunnerRegisterResult = {
@@ -285,5 +292,9 @@ export type RunnerRegisterResult = {
 };
 export type RunnerClaimResult = { job: RunnerJob | null };
 /** `sessionSeq`: the last session event the board kept; an API without it ignored the batch. */
-export type RunnerHeartbeatResult = { active: boolean; sessionSeq?: number };
+export type RunnerHeartbeatResult = {
+    active: boolean;
+    sessionSeq?: number;
+    endReason?: RunEndReason;
+};
 export type RunnerFinishResult = { recorded: boolean };
