@@ -59,6 +59,9 @@ export function QuietHoursFields() {
                     <>
                         <div className="grid grid-cols-2 items-start gap-3">
                             <HookFormInput<AccountNotificationsFormValues>
+                                controllerProps={{
+                                    rules: { deps: ["quietHours.end"] },
+                                }}
                                 label={quietCopy.start}
                                 name="quietHours.start"
                                 type="time"
