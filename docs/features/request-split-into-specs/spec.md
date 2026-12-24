@@ -1,7 +1,7 @@
 ---
 id: request-split-into-specs
 title: Dividir um pedido grande em várias tarefas ligadas
-status: in-progress
+status: done
 value: alto
 effort: G
 audience: time
@@ -18,8 +18,8 @@ updated: 2026-12-24
 > **Resumo**
 > - **O quê:** a escrita da spec pode terminar com uma proposta de divisão, de duas a seis partes com a ordem entre elas, e a pessoa escolhe quais viram rascunho.
 > - **Por quê:** um pedido grande vira hoje uma spec só, que estoura turnos, gera uma PR difícil de revisar ou é cortada até perder metade do pedido.
-> - **Status:** `in-progress` · valor alto · esforço G · time · plano em [`docs/features/request-split-into-specs/analyze/plan.md`](../../docs/features/request-split-into-specs/analyze/plan.md)
-> - **Próximo passo:** `/develop request-split-into-specs`
+> - **Status:** `done` · valor alto · esforço G · time · plano em [`docs/features/request-split-into-specs/analyze/plan.md`](analyze/plan.md)
+> - **Próximo passo:** nenhum; entregue na branch `feat/request-split-into-specs`
 
 ## Problema
 
@@ -30,8 +30,8 @@ dependências acabam sem registro, e o ciclo não sabe o que precisa vir antes.
 
 ## O que já existe no repo
 
-- [`spec-authoring`](../../docs/features/spec-authoring/spec.md) e
-  [`followup-suggestions`](../../docs/features/followup-suggestions/spec.md): as duas deixaram a quebra de um pedido
+- [`spec-authoring`](../spec-authoring/spec.md) e
+  [`followup-suggestions`](../followup-suggestions/spec.md): as duas deixaram a quebra de um pedido
   grande fora do corte.
 - `packages/kanban-contract/src/agentContract.ts:78`: a sugestão de fim de etapa leva título e texto de até 1.000
   caracteres, sem ordem entre as partes.
@@ -53,7 +53,7 @@ dependências acabam sem registro, e o ciclo não sabe o que precisa vir antes.
 - [Copilot: criar e atualizar issues](https://docs.github.com/en/copilot/how-tos/copilot-on-github/copilot-for-github-tasks/use-copilot-to-create-or-update-issues)
   (consultado em 2026-12-23, na descoberta): a partir de um pedido, o Copilot rascunha uma issue pai com sub-issues,
   revisadas antes da criação.
-- [`docs/board/DECISIONS.md`](../../docs/board/DECISIONS.md): a quebra de um épico em cards ligados, copiada do Cline
+- [`docs/board/DECISIONS.md`](../../board/DECISIONS.md): a quebra de um épico em cards ligados, copiada do Cline
   Kanban. No board, o agente sugere e uma pessoa cria.
 
 ## Proposta — corte de MVP
