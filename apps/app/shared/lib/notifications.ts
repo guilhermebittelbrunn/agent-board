@@ -31,6 +31,7 @@ const LEVELS: Record<NotificationType, NotificationLevel> = {
     retry_scheduled: "warning",
     pr_opened: "info",
     pr_conflict: "warning",
+    pr_reviewed: "info",
     pr_merged: "info",
     base_checks_failed: "error",
     discovery_finished: "info",
@@ -88,6 +89,7 @@ const ORIGINS: Record<NotificationType, NotificationOrigin> = {
     retry_scheduled: "task",
     pr_opened: "task",
     pr_conflict: "task",
+    pr_reviewed: "task",
     pr_merged: "task",
     base_checks_failed: "task",
     discovery_finished: "discovery",
@@ -174,11 +176,14 @@ export function describeNotification(
         body: string;
         failedBody?: string;
         ownerLostBody?: string;
+        changesRequestedBody?: string;
     } = copy.types[notification.type];
     const params = displayParams(copy, notification);
     const body =
         (params.failed === true && typeCopy.failedBody) ||
         (params.reason === "owner_lost" && typeCopy.ownerLostBody) ||
+        (params.reviewState === "changes_requested" &&
+            typeCopy.changesRequestedBody) ||
         typeCopy.body;
     return {
         title: interpolate(typeCopy.title, params),

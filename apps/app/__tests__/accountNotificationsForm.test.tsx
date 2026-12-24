@@ -99,6 +99,15 @@ describe("AccountNotificationsForm", () => {
         expect(runnerOffline.getAttribute("aria-checked")).toBe("true");
     });
 
+    it("oferece o aviso de review na PR, ligado por padrão", () => {
+        render(<AccountNotificationsForm account={account} />);
+
+        const review = screen.getByRole("switch", {
+            name: notificationsCopy.types.pr_reviewed.label,
+        });
+        expect(review.getAttribute("aria-checked")).toBe("true");
+    });
+
     it("salva os interruptores da conta com o que a pessoa mudou", async () => {
         render(<AccountNotificationsForm account={account} />);
 
