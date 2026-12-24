@@ -266,39 +266,43 @@ export function SpecDraftDetail({
                             <DraftSpecPanel
                                 actions={
                                     canDecide || canRevise ? (
-                                        <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
-                                            {canDecide ? (
-                                                <div className="min-w-0 sm:flex-1">
-                                                    <ApproveSpecButton
-                                                        boardsDictionary={
-                                                            boardsDictionary
-                                                        }
-                                                        card={card}
-                                                        isPending={
-                                                            approveSpecMutation.isPending
-                                                        }
-                                                        onApprove={(target) =>
-                                                            approveSpecMutation.mutate(
+                                        <div className="@container">
+                                            <div className="flex @md:flex-row flex-col @md:items-start gap-2">
+                                                {canDecide ? (
+                                                    <div className="min-w-0 @md:flex-1">
+                                                        <ApproveSpecButton
+                                                            boardsDictionary={
+                                                                boardsDictionary
+                                                            }
+                                                            card={card}
+                                                            isPending={
+                                                                approveSpecMutation.isPending
+                                                            }
+                                                            onApprove={(
                                                                 target
+                                                            ) =>
+                                                                approveSpecMutation.mutate(
+                                                                    target
+                                                                )
+                                                            }
+                                                        />
+                                                    </div>
+                                                ) : null}
+                                                {canRevise ? (
+                                                    <Button
+                                                        onClick={() =>
+                                                            onRunCommand(
+                                                                card,
+                                                                "revise"
                                                             )
                                                         }
-                                                    />
-                                                </div>
-                                            ) : null}
-                                            {canRevise ? (
-                                                <Button
-                                                    onClick={() =>
-                                                        onRunCommand(
-                                                            card,
-                                                            "revise"
-                                                        )
-                                                    }
-                                                    type="button"
-                                                    variant="outline"
-                                                >
-                                                    {detailCopy.revise}
-                                                </Button>
-                                            ) : null}
+                                                        type="button"
+                                                        variant="outline"
+                                                    >
+                                                        {detailCopy.revise}
+                                                    </Button>
+                                                ) : null}
+                                            </div>
                                         </div>
                                     ) : null
                                 }

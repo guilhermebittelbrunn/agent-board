@@ -50,6 +50,7 @@ export function ApproveSpecButton({
     return (
         <div className="flex flex-col gap-1.5">
             <Button
+                className="h-auto min-h-8 whitespace-normal py-1.5"
                 disabled={hint !== null}
                 loading={isPending}
                 onClick={() => onApprove(card)}
