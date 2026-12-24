@@ -451,8 +451,9 @@ function planSpecCard({
 /**
  * What a sync writes, decided without Firestore or GitHub. New specs go to the end of
  * Tasks in backlog order; the order of existing cards is the board's and is never touched;
- * a card whose spec left the backlog (its folders and its index) turns orphan and stays. The branch only follows the
- * pattern while the card is in Tasks, so a card already started keeps its branch.
+ * a card whose spec left the backlog (its folders and its index) turns orphan and stays. The
+ * branch only follows the pattern while the card is in Tasks, so a card already started keeps
+ * its branch.
  *
  * A card born on the board lives on its own branch until merged: missing from the backlog is
  * its normal state, not an orphan, and a spec draft is never overwritten by it. Once its

@@ -18,12 +18,15 @@ export const POST = requireBoardApi("prioritize", async (_req, ctx) => {
     if (!client) {
         return githubAppNotConfiguredResponse();
     }
-    const existing = await cardRepository.listByBoard(ctx.board.id);
-    const read = await readBacklog(client, ctx.board, existing);
+    const known = await cardRepository.listByBoard(ctx.board.id);
+    const read = await readBacklog(client, ctx.board, known);
     if (!read.ok) {
         return read.response;
     }
 
+    // Reading GitHub takes seconds, and a card created meanwhile would be overwritten by the
+    // plan of a list that does not have it.
+    const existing = await cardRepository.listByBoard(ctx.board.id);
     const now = new Date();
     const plan = planBacklogSync({
         boardId: ctx.board.id,
