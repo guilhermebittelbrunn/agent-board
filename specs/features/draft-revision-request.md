@@ -1,7 +1,7 @@
 ---
 id: draft-revision-request
 title: Pedir mudança num rascunho de spec já pronto
-status: proposed
+status: in-progress
 value: alto
 effort: P
 audience: time
@@ -9,8 +9,8 @@ phase: 2
 area: [packages/kanban-contract, apps/api, apps/app, packages/internationalization, kit]
 depends_on: []
 contends_on: [packages/kanban-contract/src/run.ts, "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/SpecDraftDetail.tsx"]
-feature: null
-updated: 2026-12-23
+feature: draft-revision-request
+updated: 2026-12-24
 ---
 
 # Pedir mudança num rascunho de spec já pronto
@@ -18,8 +18,8 @@ updated: 2026-12-23
 > **Resumo**
 > - **O quê:** no rascunho pronto, um botão "Pedir mudança" abre o campo "O que mudar" e dispara mais uma rodada do agente na mesma spec.
 > - **Por quê:** quando a spec sai quase certa, a pessoa só pode aprovar com o defeito ou descartar e recomeçar.
-> - **Status:** `proposed` · valor alto · esforço P · time
-> - **Próximo passo:** aguardando triagem
+> - **Status:** `in-progress` · valor alto · esforço P · time
+> - **Próximo passo:** `/develop`
 
 ## Problema
 
