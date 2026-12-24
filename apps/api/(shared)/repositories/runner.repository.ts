@@ -222,11 +222,6 @@ const writeHeartbeatSession = (
 const lastActionUpdate = (written: SessionWriteResult | null) =>
     written?.lastAction ? { lastAction: written.lastAction } : {};
 
-/**
- * Local runners and their claims. Claiming a run, finishing it and registering a runner are
- * transactions: two runners of the same person polling at once, or a finish sent twice,
- * cannot both win.
- */
 /** A queued retry or usage wait of `runId` that no runner took and nothing tied yet. */
 const awaitsSessionOf = (next: RunRecord, runId: string): boolean =>
     next.active &&
@@ -256,6 +251,11 @@ function releasedSession(run: RunRecord, runnerId: string) {
     };
 }
 
+/**
+ * Local runners and their claims. Claiming a run, finishing it and registering a runner are
+ * transactions: two runners of the same person polling at once, or a finish sent twice,
+ * cannot both win.
+ */
 class RunnerRepository extends BaseRepository<RunnerRecord> {
     constructor() {
         super(db, RUNNER_TABLE, runnerMapper);
@@ -738,7 +738,10 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
             run.kind !== "card" ||
             !isUsableDocumentId(run.cardId)
         ) {
-            return { worktreeId: null, resume: null };
+            return {
+                worktreeId: null,
+                resume: write.worktreeKept ? "kept" : null,
+            };
         }
         // A run that started over works in a folder of its own.
         const worktreeId =
