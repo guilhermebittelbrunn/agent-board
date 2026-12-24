@@ -22,12 +22,10 @@ export function CardSensitiveChanges({
     card,
     boardsDictionary,
 }: CardSensitiveChangesProps) {
-    const { data } = useFindCardBranchChanges(
-        boardId,
-        card,
-        readsBranchChangesOnLoad(card)
-    );
-    if (!hasSensitiveNotice(data)) {
+    const reads = readsBranchChangesOnLoad(card);
+    const { data } = useFindCardBranchChanges(boardId, card, reads);
+    // A disabled query still returns what the merge dialog or the changes section left in the cache.
+    if (!(reads && hasSensitiveNotice(data))) {
         return null;
     }
     const copy = boardsDictionary.cardDetail.sensitiveChanges;
