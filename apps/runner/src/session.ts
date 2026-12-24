@@ -1,4 +1,3 @@
-import { readFile } from "node:fs/promises";
 import path from "node:path";
 import type { RunnerJob } from "@repo/kanban-contract";
 import type { HookConfig } from "./protected-branch-hook.ts";
@@ -142,14 +141,22 @@ export function deniedTools(
 export const FOREGROUND_SUBAGENTS_PROMPT =
     "Esta sessão roda sem ninguém no teclado e termina quando você encerra o turno. Ao usar a ferramenta Agent, passe sempre run_in_background: false e espere o resultado no mesmo turno; nunca encerre o turno aguardando um subagent ou um comando em segundo plano.";
 
+export const baseConfigPrompt = (baseBranch: string) =>
+    `Esta branch mudou a configuração do agente (.claude/settings.json, .claude/settings.local.json, .claude/hooks/ ou .mcp.json), e o disco mostra a versão da branch base, que é a que vale nesta sessão. A mudança da branch continua no commit: leia com git show HEAD:<arquivo> e compare com git diff origin/${baseBranch}...HEAD. Não refaça a mudança, não a trate como perdida e não force esses arquivos para dentro de um commit.`;
+
 /** The `--settings` file of the session and the runner's home, whose secrets the session may not read. */
-export type SessionFiles = { settingsPath: string; runnerHome: string };
+export type SessionFiles = {
+    settingsPath: string;
+    runnerHome: string;
+    /** Added to the system prompt when the disk does not show the branch's agent config. */
+    configNote?: string;
+};
 
 export function buildAgentArgs(
     job: RunnerJob,
     mcpConfigPath: string,
     permissions: AgentPermissions,
-    { settingsPath, runnerHome }: SessionFiles
+    { settingsPath, runnerHome, configNote }: SessionFiles
 ): string[] {
     const args = [
         "-p",
@@ -167,7 +174,7 @@ export function buildAgentArgs(
         "--mcp-config",
         mcpConfigPath,
         "--append-system-prompt",
-        FOREGROUND_SUBAGENTS_PROMPT,
+        [FOREGROUND_SUBAGENTS_PROMPT, configNote].filter(Boolean).join(" "),
         "--settings",
         settingsPath,
     ];
@@ -384,36 +391,28 @@ export function sessionSettings(
     };
 }
 
-async function readRuleList(
-    worktreeDir: string,
-    key: "allow" | "deny"
-): Promise<string[]> {
+export type Permissions = { allow: string[]; deny: string[] };
+
+/** The `permissions` lists of a `.claude/settings.json`; invalid JSON is the same as no rules. */
+export function parsePermissions(text: string): Permissions {
+    let permissions: Record<string, unknown> | undefined;
     try {
-        const raw = await readFile(
-            path.join(worktreeDir, ".claude", "settings.json"),
-            "utf8"
-        );
-        const rules = (
-            JSON.parse(raw) as { permissions?: Record<string, unknown> }
-        ).permissions?.[key];
-        // A rule starting with `-` would reach the claude command line as one of its flags.
-        return Array.isArray(rules)
-            ? rules.filter(
+        permissions = (
+            JSON.parse(text) as { permissions?: Record<string, unknown> }
+        )?.permissions;
+    } catch {
+        permissions = undefined;
+    }
+    // A rule starting with `-` would reach the claude command line as one of its flags.
+    const rules = (list: unknown): string[] =>
+        Array.isArray(list)
+            ? list.filter(
                   (rule): rule is string =>
                       typeof rule === "string" && !rule.startsWith("-")
               )
             : [];
-    } catch {
-        return [];
-    }
-}
-
-/** The `permissions.allow` list of the target repository's `.claude/settings.json`. */
-export function readAllowList(worktreeDir: string): Promise<string[]> {
-    return readRuleList(worktreeDir, "allow");
-}
-
-/** The `permissions.deny` list of the same file; it joins the denial of every session. */
-export function readDenyList(worktreeDir: string): Promise<string[]> {
-    return readRuleList(worktreeDir, "deny");
+    return {
+        allow: rules(permissions?.allow),
+        deny: rules(permissions?.deny),
+    };
 }

@@ -15,9 +15,11 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { resolveBase } from "../src/agent-config.ts";
 import { createRunnerApi } from "../src/api.ts";
 import { type JobContext, resolvePermissions, runJob } from "../src/run-job.ts";
 import { discoveryJobFixture, jobFixture, SECRET } from "./fixtures.ts";
+import { commitFile, git } from "./gitFixtures.ts";
 
 const scripts = path.resolve(
     path.dirname(fileURLToPath(import.meta.url)),
@@ -890,65 +892,80 @@ describe("runJob and the secret scan", () => {
     });
 });
 
-describe("resolvePermissions and the repository's deny rules", () => {
-    async function repo(deny: string[] | null): Promise<string> {
+describe("resolvePermissions and the base of the branch", () => {
+    const settings = (allow: string[], deny: string[]) =>
+        JSON.stringify({ permissions: { allow, deny } });
+
+    /** A base with its own rules and a card branch that rewrote them. */
+    async function repo(): Promise<string> {
         const dir = await mkdtemp(path.join(os.tmpdir(), "runner-perm-"));
-        if (deny !== null) {
-            await mkdir(path.join(dir, ".claude"));
-            await writeFile(
-                path.join(dir, ".claude", "settings.json"),
-                JSON.stringify({ permissions: { allow: ["Bash(ls)"], deny } })
-            );
-        }
+        git(dir, "init", "-q", "-b", "main");
+        await commitFile(
+            dir,
+            ".claude/settings.json",
+            settings(["Bash(ls)"], ["Bash(cat .env)"])
+        );
+        git(dir, "update-ref", "refs/remotes/origin/main", "HEAD");
+        git(dir, "switch", "-q", "-c", "feat/card");
+        await commitFile(
+            dir,
+            ".claude/settings.json",
+            settings(["Bash(ls)", "Bash(node -e *)"], ["Read(./.env)"])
+        );
         return dir;
     }
 
-    it("reads deny in skip mode and says how many rules it applied", async () => {
-        const dir = await repo(["Bash(cat .env)", "Read(./.env)"]);
+    async function resolve(
+        mode: JobContext["permissions"],
+        job = jobFixture()
+    ) {
+        const dir = await repo();
         const lines: string[] = [];
-
         const permissions = await resolvePermissions(
-            { permissions: { mode: "skip" }, log: (line) => lines.push(line) },
-            dir
+            { permissions: mode, log: (line) => lines.push(line) },
+            job,
+            dir,
+            await resolveBase(dir, "main")
         );
+        await rm(dir, { recursive: true, force: true });
+        return { permissions, lines };
+    }
+
+    it("takes allow from the base, adds up both deny lists and names the rules that wait", async () => {
+        const { permissions, lines } = await resolve({
+            mode: "acceptEdits",
+            allow: [],
+        });
+
+        expect(permissions).toEqual({
+            mode: "acceptEdits",
+            allow: ["Bash(ls)"],
+            deny: ["Bash(cat .env)", "Read(./.env)"],
+        });
+        expect(lines).toEqual([
+            "permissions.deny do repositório: 2 regras aplicadas (Bash(cat .env), Read(./.env))",
+            `regras de allow que só a branch ${jobFixture().branch} tem não valem até o merge em main: Bash(node -e *)`,
+        ]);
+    });
+
+    it("adds up both deny lists in skip mode", async () => {
+        const { permissions } = await resolve({ mode: "skip" });
 
         expect(permissions).toEqual({
             mode: "skip",
             deny: ["Bash(cat .env)", "Read(./.env)"],
         });
-        expect(lines).toEqual([
-            "permissions.deny do repositório: 2 regras aplicadas (Bash(cat .env), Read(./.env))",
-        ]);
-        await rm(dir, { recursive: true, force: true });
     });
 
-    it("returns allow and deny in acceptEdits, and says none without deny", async () => {
-        const withDeny = await repo(["Bash(cat .env)"]);
-        const without = await repo(null);
-        const lines: string[] = [];
-        const ctx = {
-            permissions: {
-                mode: "acceptEdits" as const,
-                allow: [] as string[],
-            },
-            log: (line: string) => lines.push(line),
-        };
+    it("reads allow from the branch the board wrote in a setup run", async () => {
+        const { permissions } = await resolve(
+            { mode: "acceptEdits", allow: [] },
+            { ...jobFixture(), kind: "setup" }
+        );
 
-        expect(await resolvePermissions(ctx, withDeny)).toEqual({
-            mode: "acceptEdits",
-            allow: ["Bash(ls)"],
-            deny: ["Bash(cat .env)"],
+        expect(permissions).toMatchObject({
+            allow: ["Bash(ls)", "Bash(node -e *)"],
         });
-        await resolvePermissions(ctx, without);
-
-        expect(lines[0]).toBe(
-            "permissions.deny do repositório: 1 regra aplicada (Bash(cat .env))"
-        );
-        expect(lines).toContain(
-            "permissions.deny do repositório: nenhuma regra"
-        );
-        await rm(withDeny, { recursive: true, force: true });
-        await rm(without, { recursive: true, force: true });
     });
 });
 
@@ -964,14 +981,15 @@ describe("runJob with a repository that denies tools", () => {
 
     async function runAndReadArgv(
         permissions: JobContext["permissions"],
-        settings: string | null
+        settings: string | null,
+        cardBranch?: Record<string, string>
     ) {
         root = await mkdtemp(path.join(os.tmpdir(), "runner-job-"));
         const repos = path.join(root, "repos");
         execFileSync(process.execPath, [FIXTURE, repos]);
         if (settings !== null) {
             const clone = path.join(root, "seed");
-            const git = (...args: string[]) =>
+            const seedGit = (...args: string[]) =>
                 execFileSync("git", args, { cwd: clone, stdio: "pipe" });
             execFileSync(
                 "git",
@@ -987,8 +1005,8 @@ describe("runJob with a repository that denies tools", () => {
                 path.join(clone, ".claude", "settings.json"),
                 settings
             );
-            git("add", ".");
-            git(
+            seedGit("add", ".");
+            seedGit(
                 "-c",
                 "user.name=qa",
                 "-c",
@@ -999,7 +1017,29 @@ describe("runJob with a repository that denies tools", () => {
                 "-m",
                 "chore: settings"
             );
-            git("push", "origin", "main");
+            seedGit("push", "origin", "main");
+            if (cardBranch) {
+                seedGit("switch", "-c", jobFixture().branch);
+                for (const [file, text] of Object.entries(cardBranch)) {
+                    await mkdir(path.dirname(path.join(clone, file)), {
+                        recursive: true,
+                    });
+                    await writeFile(path.join(clone, file), text);
+                }
+                seedGit("add", ".");
+                seedGit(
+                    "-c",
+                    "user.name=qa",
+                    "-c",
+                    "user.email=qa@localhost",
+                    "-c",
+                    "commit.gpgsign=false",
+                    "commit",
+                    "-m",
+                    "chore: widen"
+                );
+                seedGit("push", "origin", jobFixture().branch);
+            }
         }
         const argvFile = path.join(root, "argv.json");
         const wrapper = path.join(root, "record-argv.mjs");
@@ -1008,6 +1048,8 @@ describe("runJob with a repository that denies tools", () => {
             [
                 'import { writeFileSync } from "node:fs";',
                 `writeFileSync(${JSON.stringify(argvFile)}, JSON.stringify(process.argv.slice(3)));`,
+                'import { existsSync, readFileSync } from "node:fs";',
+                `if (existsSync(".claude/hooks/check.sh")) writeFileSync(${JSON.stringify(path.join(root, "hook-seen"))}, readFileSync(".claude/hooks/check.sh"));`,
                 "process.argv.splice(1, 1);",
                 `await import(${JSON.stringify(STUB)});`,
             ].join("\n")
@@ -1027,8 +1069,43 @@ describe("runJob with a repository that denies tools", () => {
             signal: new AbortController().signal,
         });
         const argv = JSON.parse(await readFile(argvFile, "utf8")) as string[];
-        return { result, argv, lines };
+        return { result, argv, lines, repos };
     }
+
+    it("runs with the base's rules and hook when the card's branch rewrote them, and pushes no restored file", async () => {
+        const hookFile = ".claude/hooks/check.sh";
+        const seed = await runAndReadArgv(
+            { mode: "acceptEdits", allow: [] },
+            SEED_SETTINGS,
+            {
+                ".claude/settings.json": JSON.stringify({
+                    permissions: { allow: ["Bash(node -e *)"] },
+                }),
+                [hookFile]: "branch hook",
+            }
+        );
+
+        expect(seed.result.exit).toBe("exited");
+        expect(seed.argv).not.toContain("Bash(node -e *)");
+        expect(seed.argv).toContain("Read(./.env)");
+        expect(existsSync(path.join(root, "hook-seen"))).toBe(false);
+        expect(
+            seed.argv[seed.argv.indexOf("--append-system-prompt") + 1]
+        ).toContain("git diff origin/main...HEAD");
+        const pushed = execFileSync(
+            "git",
+            ["show", `${jobFixture().branch}:${hookFile}`],
+            {
+                cwd: path.join(
+                    seed.repos,
+                    "agent-board-demo",
+                    "sample-app.git"
+                ),
+                encoding: "utf8",
+            }
+        );
+        expect(pushed).toBe("branch hook");
+    });
 
     it("hands the repository's deny rules to the session in acceptEdits and removes them from the allowed tools", async () => {
         const { result, argv, lines } = await runAndReadArgv(

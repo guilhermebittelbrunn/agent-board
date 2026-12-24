@@ -34,7 +34,7 @@ export async function provideStageCommand(input: {
     return "base";
 }
 
-async function excludeFromGit(worktreeDir: string, pattern: string) {
+export async function excludeFromGit(worktreeDir: string, pattern: string) {
     const located = await runGit({
         args: ["rev-parse", "--git-path", "info/exclude"],
         cwd: worktreeDir,
