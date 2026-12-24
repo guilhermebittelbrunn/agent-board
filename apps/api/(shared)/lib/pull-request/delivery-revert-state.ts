@@ -154,7 +154,11 @@ export async function syncDeliveryRevert(input: {
             remote,
             pullRequest.checks
         );
+        // A merge or a close stored while GitHub was being read is newer than this snapshot.
         const changes = (current: CardPullRequest) => {
+            if (current.state !== "open") {
+                return null;
+            }
             const next = applyPullRequestSnapshot(current, snapshot);
             return force || pullRequestSnapshotChanged(current, next)
                 ? next
