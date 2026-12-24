@@ -581,9 +581,11 @@ pnpm --filter api github-webhook agent-board-demo--sample-app search-cards revie
 pnpm --filter api github-webhook agent-board-demo--sample-app search-cards merged
 ```
 
-Eventos: `merged`, `closed`, `reopened`, `comment`, `review-approved`, `review-changes`, `checks-success`,
-`checks-failure` e `synchronize`. O script lê o número da PR no card, imprime só o status e o corpo da
-resposta, e tem a mesma trava do `pnpm seed`.
+Eventos: `merged`, `closed`, `reopened`, `comment`, `review-approved`, `review-changes`, `review-dismissed`,
+`checks-success`, `checks-failure`, `synchronize`, `preview-pending`, `preview-success` e `preview-failure`. O
+script lê o número da PR no card, imprime só o status e o corpo da resposta, e tem a mesma trava do
+`pnpm seed`. `review-dismissed` dispensa a review guardada no card para o `--login`, `--review-id <n>` repete
+uma review numa entrega nova e `--bot` assina a review com uma conta de bot.
 
 #### Runner local com o agente de teste
 

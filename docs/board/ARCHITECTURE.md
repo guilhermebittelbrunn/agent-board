@@ -71,6 +71,13 @@ Tarefas, sempre depois de a execução viva terminar (`settlePullRequest`); come
 dispara o `onPrComment` com `trigger: pr_comment`, ou fica esperando a execução viva acabar ou o limite por
 hora liberar (`unhandledCommentAt`).
 
+A review também muda de quem é a vez. Com pelo menos uma pessoa pedindo mudanças e nenhuma execução ativa, o
+card é da pessoa, com os checks em qualquer estado (`hasRequestedChanges`); a aprovação só muda o selo. Cada
+aprovação ou pedido de mudanças em PR aberta vira uma linha na linha do tempo e o aviso `pr_reviewed`, para os
+membros menos quem fez a review, e nenhum aviso quando o autor é bot. O id da review no GitHub fixa o id do
+evento e do aviso, então a entrega repetida não duplica, e fica guardado na review do card para que uma entrega
+atrasada ou a dispensa de uma review já superada não mude o resultado.
+
 No merge o card guarda o sha do commit de merge (`pullRequest.mergeCommitSha`). Durante 24 horas, uma
 `check_suite` concluída na branch base com esse sha e sem PR associada que falhe (`failure`, `timed_out` ou
 `startup_failure`) grava `pullRequest.baseCheckFailure`, escreve um evento na linha do tempo e notifica quem
