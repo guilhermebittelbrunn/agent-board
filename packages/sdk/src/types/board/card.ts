@@ -11,6 +11,7 @@ import type {
     CardReopenTarget,
     CardStageResult,
     CardState,
+    DeliveryRevert,
     PullRequestChecksSummary,
     PullRequestPreview,
     PullRequestReviewState,
@@ -93,6 +94,18 @@ export type CardPullRequestDTO = Omit<
     previews: PullRequestPreview[];
 };
 
+/** The revert of the card's delivery; who runs what stays in the API. */
+export type CardDeliveryRevertDTO = Omit<
+    DeliveryRevert,
+    "requestedBy" | "pullRequest"
+> & {
+    requestedBy: { login: string };
+    pullRequest: CardPullRequestDTO | null;
+};
+
+/** `reason` goes to the body of the revert pull request. */
+export type RevertDeliveryRequest = { reason?: string };
+
 /** The first picture a stage uploaded to the card (cards covered before that rule keep the newest); `url` is a short-lived link. */
 export type CardCoverImageDTO = {
     eventId: string;
@@ -146,6 +159,8 @@ export type CardDTO = {
     stageResults?: CardStageResultDTO[];
     pullRequest: CardPullRequestDTO | null;
     pullRequestError: CardPullRequestErrorDTO | null;
+    /** Absent or `null` while nobody asked to revert the delivery. */
+    deliveryRevert?: CardDeliveryRevertDTO | null;
     /** Last time the pull request was checked on GitHub and the card showed it; `null` before the first. */
     pullRequestSyncedAt: string | null;
     /** The cycle the card runs in; `null` outside a cycle. */
