@@ -17,6 +17,12 @@ const {
     scheduleMock: vi.fn(),
 }));
 
+const { releaseMock } = vi.hoisted(() => ({
+    releaseMock: vi.fn(() => Promise.resolve()),
+}));
+vi.mock("@/(shared)/lib/orchestrator/release", () => ({
+    processReleaseQueue: releaseMock,
+}));
 vi.mock("@/(shared)/lib/orchestrator/orchestrator", () => ({
     tick: (...args: unknown[]) => tickMock(...args),
 }));
@@ -40,7 +46,12 @@ vi.mock("@repo/shared/utils/helpers/log", () => ({
 const { tickSafely } = await import("@/(shared)/lib/orchestrator/tick-safely");
 
 const board = { id: "b1" } as Parameters<typeof tickSafely>[0];
-const sync = { revision: 1, activeRunCount: 0, pullRequestCheckedAt: null };
+const sync = {
+    revision: 1,
+    activeRunCount: 0,
+    pullRequestCheckedAt: null,
+    releaseQueue: null,
+};
 
 beforeEach(() => {
     for (const mock of [
@@ -50,6 +61,7 @@ beforeEach(() => {
         fixChecksMock,
         logEventMock,
         scheduleMock,
+        releaseMock,
     ]) {
         mock.mockReset();
     }
@@ -58,6 +70,22 @@ beforeEach(() => {
 });
 
 describe("tickSafely", () => {
+    it("processes a release queue that is due, and nothing without one", async () => {
+        await tickSafely(board, sync);
+        expect(releaseMock).not.toHaveBeenCalled();
+
+        await tickSafely(board, {
+            ...sync,
+            releaseQueue: {
+                slugs: ["a"],
+                attempts: 1,
+                leaseUntil: null,
+                nextAttemptAt: null,
+            },
+        });
+        expect(releaseMock).toHaveBeenCalledWith("b1");
+    });
+
     it("checks the pull requests with the counters of the guard after the tick", async () => {
         await tickSafely(board, sync);
 

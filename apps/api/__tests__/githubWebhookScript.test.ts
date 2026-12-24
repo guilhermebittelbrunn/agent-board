@@ -8,6 +8,9 @@ import {
     WEBHOOK_EVENTS,
 } from "../scripts/githubWebhookPayload.mjs";
 
+vi.mock("@/(shared)/lib/orchestrator/release", () => ({
+    processReleaseQueue: vi.fn(() => Promise.resolve()),
+}));
 vi.mock("@/(shared)/repositories/repo-setup.repository", () => ({
     repoSetupRepository: {
         findById: vi.fn(() => Promise.resolve(null)),

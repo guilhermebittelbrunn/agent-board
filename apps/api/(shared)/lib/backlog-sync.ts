@@ -1,0 +1,77 @@
+import { backlogSuspects } from "@repo/kanban-contract";
+import type {
+    BoardBacklogSyncDTO,
+    BoardDTO,
+    CardSyncSkipDTO,
+} from "@repo/sdk/src/types";
+import type { CardRecord } from "@/(shared)/mappers/card.mapper";
+import { boardRepository } from "@/(shared)/repositories/board.repository";
+import { cardRepository } from "@/(shared)/repositories/card.repository";
+import {
+    BACKLOG_SYNC_MAX_FILES,
+    type BacklogSyncSummary,
+    planBacklogSync,
+    readBacklog,
+} from "./card-sync";
+import type { GithubClient } from "./github/github-client";
+
+export type BacklogSyncRun =
+    | { ok: false; response: Response }
+    | {
+          ok: true;
+          before: CardRecord[];
+          cards: CardRecord[];
+          summary: BacklogSyncSummary;
+          skipped: CardSyncSkipDTO[];
+          backlogSync: BoardBacklogSyncDTO;
+          indexSha: string;
+      };
+
+/** Reads the backlog on the base branch and writes the cards and the sync record. */
+export async function syncBacklog(
+    client: GithubClient,
+    board: BoardDTO,
+    now: Date
+): Promise<BacklogSyncRun> {
+    const read = await readBacklog(client, board);
+    if (!read.ok) {
+        return read;
+    }
+
+    const before = await cardRepository.listByBoard(board.id);
+    const plan = planBacklogSync({
+        boardId: board.id,
+        existing: before,
+        specs: read.specs,
+        config: board.config,
+        now,
+    });
+    await cardRepository.applySync(board.id, plan.writes);
+    const skipped = [...read.skipped, ...plan.skipped];
+    const cards = await cardRepository.listByBoard(board.id);
+    const { suspects, total: suspectTotal } = backlogSuspects({
+        cards,
+        specs: read.specs,
+        backlog: board.config.backlog,
+    });
+    const backlogSync = await boardRepository.recordBacklogSync(board.id, {
+        indexPath: read.index.path,
+        indexSha: read.index.sha,
+        ref: read.index.ref,
+        syncedAt: now,
+        specCount: plan.specCount,
+        skipped: skipped.slice(0, BACKLOG_SYNC_MAX_FILES),
+        skippedTotal: skipped.length,
+        suspects,
+        suspectTotal,
+    });
+    return {
+        ok: true,
+        before,
+        cards,
+        summary: plan.summary,
+        skipped,
+        backlogSync,
+        indexSha: read.index.sha,
+    };
+}
