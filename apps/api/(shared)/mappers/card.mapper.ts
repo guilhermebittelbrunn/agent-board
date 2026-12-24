@@ -355,6 +355,7 @@ export const splitDocument = (runId: string, parts: SplitPart[]) => ({
     runId,
     parts: parts.map((part) => ({
         ...part,
+        dependsOn: [...new Set(part.dependsOn)],
         status: "pending",
         draftSlug: null,
     })),
