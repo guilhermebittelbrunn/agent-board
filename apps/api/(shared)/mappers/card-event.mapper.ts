@@ -72,10 +72,6 @@ export type SuggestionStateDocument = {
     draftSlug: string | null;
 };
 
-/**
- * What a card event stores. Every field exists on every document, `null` where the type
- * does not use it, so a query never has to tell a missing field from an empty one.
- */
 export type CardEventAttachment = {
     id: string;
     name: string;
@@ -83,6 +79,10 @@ export type CardEventAttachment = {
     size: number;
 };
 
+/**
+ * What a card event stores. Every field exists on every document, `null` where the type
+ * does not use it, so a query never has to tell a missing field from an empty one.
+ */
 export type CardEventDocument = {
     /** Pictures of a comment; `attachmentIds` mirrors their ids so one can be looked up. */
     attachments?: CardEventAttachment[] | null;
@@ -259,7 +259,6 @@ const asOutcome = (value: unknown): StageOutcome =>
 const asList = <T>(value: unknown): T[] =>
     Array.isArray(value) ? (value as T[]) : [];
 
-/** Stored decisions are read back through the contract schema, so a bad one is dropped. */
 const asAttachments = (
     value: unknown,
     expiredAt: string | null
@@ -282,6 +281,7 @@ const asAttachments = (
             : [];
     });
 
+/** Stored decisions are read back through the contract schema, so a bad one is dropped. */
 const asDecisions = (value: unknown): StageDecision[] =>
     asList<unknown>(value).flatMap((item) => {
         const parsed = stageDecisionSchema.safeParse(item);
