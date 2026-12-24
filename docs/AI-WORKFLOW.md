@@ -33,7 +33,7 @@ Documentação de produto/infra: [`ARCHITECTURE.md`](ARCHITECTURE.md) · [`SETUP
 
 | Agent | Papel | Skills que aciona |
 |-------|-------|-------------------|
-| `estrategista-produto` | Descobre e especifica o que vale construir → `specs/features/<id>.md` + `specs/BACKLOG.md`. | `spec-audit`, `founder-brand` |
+| `estrategista-produto` | Descobre e especifica o que vale construir → `specs/features/<id>.md`; `specs/BACKLOG.md` só na auditoria completa. | `spec-audit`, `founder-brand` |
 | `planejador-tarefa` | Analisa e planeja (PO + Tech Lead) → `analyze/plan.md`. | `brainstorming`, `impeccable` (`shape`), `hallmark`, `ui-design`, `improve-animations` |
 | `desenvolvedor` | Implementa o slice vertical → `develop/handoff.md`. | `ponytail`, `new-crud`, `new-api-route`, `i18n-sync`, `write-tests`, `vercel-react-best-practices`, `hallmark`, `frontend-design`, `ui-ux-pro-max`, `anti-ui-slop`, `emil-design-eng`, `design-taste-frontend`, `animation-vocabulary` |
 | `revisor-codigo` | Revisa e corrige o diff por **leitura** + gates estáticos, **dono da branch**, propõe os commits → `review/review.md`. Não executa o produto. | `/code-review`, `security-audit`, `web-design-guidelines`, `review-animations` |
@@ -56,7 +56,7 @@ Digite `/` no Claude Code para invocar. Cada skill encapsula o passo a passo já
 
 - **`/spec-audit`** — reconcilia `specs/` com a realidade do **código** (não com o `status` gravado):
   confere o corte de MVP de cada spec, cruza com `docs/features/*/STATE.md`, aplica transições, detecta
-  **deriva** e regressão, e regrava o `BACKLOG.md` (a fila) e o `reference/AUDIT.md` (a evidência). É o motor do `/spec --sync`. Tem
+  **deriva** e regressão. A auditoria completa regrava o `BACKLOG.md` (a fila) e o `reference/AUDIT.md` (a evidência). É o motor do `/spec --sync`. Tem
   dois modos: **fechamento** (`--sync <slug>`), que arquiva a spec da feature na própria branch depois do
   `/test`, e **auditoria completa** (`--sync`), que confere o backlog inteiro.
 
@@ -240,13 +240,13 @@ Formal, com rastreio em disco → use o [pipeline](TASK-PIPELINE.md):
 
 O último passo de toda feature que nasceu de uma spec é **`/spec --sync <slug>` na branch da feature**,
 depois do `/test` e antes da PR. Ele confere no código da branch que o corte de MVP foi entregue, move a
-spec para `docs/features/<slug>/spec.md`, tira a spec da fila do `BACKLOG.md` e marca o que a entrega libera.
+spec para `docs/features/<slug>/spec.md` e registra a evidência numa seção `## Entrega` do próprio arquivo.
 O movimento vira o commit `docs(specs): archive <id>` na mesma branch.
 
 Por que aqui e não no começo do ciclo seguinte: antes, o arquivamento esperava a PR ser mergeada e só
 acontecia na auditoria da rodada seguinte, então cada feature nova começava refazendo a leitura do que a
-anterior tinha entregado. Fechando na própria branch, o merge leva para `main`, de uma vez, o código, a spec
-arquivada e a fila atualizada. A branch seguinte só olha o `BACKLOG.md` e pega a próxima tarefa.
+anterior tinha entregado. Fechando na própria branch, o merge leva para `main`, de uma vez, o código e a spec
+arquivada. O board lê a entrega pelo arquivo, então a próxima tarefa aparece liberada depois de sincronizar.
 
 Algumas regras que vêm junto:
 
@@ -254,9 +254,9 @@ Algumas regras que vêm junto:
 - Feature que entregou só uma fatia do corte não arquiva. A spec fica `in-progress` com a nota do que falta.
 - `depends_on` só conta como satisfeito quando a spec está arquivada **em `main`**. Arquivada numa branch
   ainda aberta, ela não libera ninguém, porque o código dela ainda não está na base.
-- Se a PR for fechada sem merge, nada chega a `main` e o backlog de lá continua coerente.
-- Duas branches fechando em paralelo editam linhas diferentes do `BACKLOG.md`. No merge, mantenha as duas
-  mudanças; a próxima auditoria completa reordena a fila.
+- Se a PR for fechada sem merge, nada chega a `main` e a spec de lá continua aberta.
+- O fechamento não edita `BACKLOG.md` nem `AUDIT.md`. Os dois são da auditoria completa, que tira da fila o
+  que foi entregue e a reordena.
 
 Autônomo, quando você não vai acompanhar → **`/cycle`** (abaixo).
 

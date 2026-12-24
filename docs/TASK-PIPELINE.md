@@ -22,10 +22,10 @@ apoiado por um **subagent** (o motor autônomo que faz o trabalho pesado).
 
 O ciclo é fechado de propósito. O `/spec` alimenta o pipeline a partir do backlog em
 [`specs/`](../specs/README.md); no fim, **na mesma branch da feature**, o `/spec --sync <slug>` confere no
-código que o corte foi entregue, arquiva a spec em `docs/features/<slug>/spec.md` e atualiza o `BACKLOG.md`. O
-merge leva código, spec arquivada e fila atualizada para `main` de uma vez, e a branch seguinte começa da
-próxima tarefa. O `/spec --sync` sem slug continua existindo como auditoria completa do backlog (deriva,
-regressão, o que escapou do fechamento). Sem esse retorno, o backlog vira lista de desejos — e uma lista de desejos que ninguém confere é
+código que o corte foi entregue e arquiva a spec em `docs/features/<slug>/spec.md`. O merge leva código e
+spec arquivada para `main` de uma vez, e o board passa a mostrar a próxima tarefa liberada. O `/spec --sync`
+sem slug é a auditoria completa do backlog (deriva, regressão, o que escapou do fechamento) e o único que
+escreve o `BACKLOG.md`. Sem esse retorno, o backlog vira lista de desejos — e uma lista de desejos que ninguém confere é
 pior que nenhuma, porque parece confiável.
 
 > Por que comandos e não só agents? Subagents rodam de forma autônoma e **não pausam para perguntar**. Os
@@ -269,9 +269,9 @@ Depois, **cada subtarefa roda o pipeline completo**: `/develop <subtask> → /re
 6. /spec --sync card-timeline                     ← na mesma branch, antes da PR
    → confere no código da branch que o corte de MVP foi entregue; card-timeline vira done e é MOVIDA
      (git mv specs/features/card-timeline.md docs/features/card-timeline/spec.md);
-     o BACKLOG.md a registra em "Entregues" e marca o que ela libera; commit docs(specs): archive card-timeline.
+     a evidência fica em "## Entrega" no próprio arquivo; commit docs(specs): archive card-timeline.
 7. PR + merge
-   → main recebe código, spec arquivada e backlog atualizado juntos; a próxima /analyze já parte da fila certa.
+   → main recebe código e spec arquivada juntos; o BACKLOG.md espera a próxima auditoria completa.
 ```
 
 ## Skills usadas pelo pipeline
