@@ -90,6 +90,7 @@ describe("pushNotifications", () => {
                 notice("stage_finished"),
                 notice("card_moved"),
                 notice("pr_opened"),
+                notice("pr_reviewed"),
                 notice("retry_scheduled"),
             ] as never,
             NOW

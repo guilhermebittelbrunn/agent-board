@@ -61,6 +61,7 @@ const {
     notifyBoardQuietly,
     notifyCycleFinished,
     notifyDiscoveryFinished,
+    notifyPullRequestReviewed,
     notifyStageResult,
     RUNNER_OFFLINE_NOTICE_WINDOW_MS,
     stageResultType,
@@ -130,6 +131,68 @@ const pushedRecipients = () =>
     (pushNotificationsMock.mock.calls[0]?.[0] as { userId: string }[]).map(
         (written) => written.userId
     );
+
+describe("notifyPullRequestReviewed", () => {
+    const review = (githubId: string | null, login = "Ana") =>
+        notifyPullRequestReviewed(BOARD, CARD, {
+            dedupeKey: "b1__login_12_9",
+            number: 12,
+            state: "approved",
+            reviewer: { login, githubId },
+        });
+    const members = (...list: [string, string | null, string][]) =>
+        listMembersMock.mockResolvedValue(
+            list.map(([userId, githubId, loginLower]) =>
+                member(userId, { githubId, loginLower })
+            )
+        );
+
+    it("leaves the reviewer out by account id, even after a login change", async () => {
+        members(["u1", "1", "old-login"], ["u2", "2", "bia"]);
+
+        await review("1");
+
+        expect(recipientsOf()).toEqual(["u2"]);
+        expect(emitOnceMock).toHaveBeenCalledWith(
+            expect.objectContaining({
+                type: "pr_reviewed",
+                params: expect.objectContaining({
+                    prNumber: 12,
+                    reviewerLogin: "Ana",
+                    reviewState: "approved",
+                }),
+            }),
+            "pr_reviewed_b1__login_12_9_u2"
+        );
+    });
+
+    it("falls back to the login when one side has no account id", async () => {
+        members(["u1", null, "ana"], ["u2", "2", "bia"]);
+
+        await review("1");
+
+        expect(recipientsOf()).toEqual(["u2"]);
+    });
+
+    it("leaves nobody out when the reviewer is not a member", async () => {
+        members(["u1", "1", "bia"], ["u2", "2", "caio"]);
+
+        await review("99");
+
+        expect(recipientsOf()).toEqual(["u1", "u2"]);
+    });
+
+    it("respects the preference, which is on by default", async () => {
+        members(["u1", "1", "bia"], ["u2", "2", "caio"]);
+        givenProfiles((id) =>
+            id === "u2" ? { pr_reviewed: false } : undefined
+        );
+
+        await review("99");
+
+        expect(recipientsOf()).toEqual(["u1"]);
+    });
+});
 
 describe("emitBoardNotifications", () => {
     it("notifica os membros que alcançam o board e aceitam o tipo, com o nome do board e a coluna", async () => {
