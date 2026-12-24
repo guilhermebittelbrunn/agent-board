@@ -564,6 +564,53 @@ describe("runJob keeping the worktree of a turn limit", () => {
         expect(finish?.body.worktreeKept).toBeUndefined();
     });
 
+    it("fetches the base again and keeps in the index the config the stopped session edited", async () => {
+        const { home, context, hitTurnLimit } = await setup();
+        await hitTurnLimit();
+        const sessionId = String(
+            calls.find((call) => call.path.endsWith("/finish"))?.body.sessionId
+        );
+        const worktree = path.join(home, "worktrees", "run1");
+        const hook = ".claude/hooks/check.sh";
+        await mkdir(path.join(worktree, ".claude", "hooks"), {
+            recursive: true,
+        });
+        await writeFile(path.join(worktree, hook), "session hook\n");
+        const repos = path.join(path.dirname(home), "repos");
+        const seed = path.join(path.dirname(home), "seed");
+        git(
+            path.dirname(home),
+            "clone",
+            "-q",
+            path.join(repos, "agent-board-demo", "sample-app.git"),
+            seed
+        );
+        await commitFile(
+            seed,
+            ".claude/settings.json",
+            JSON.stringify({ permissions: { deny: ["Read(./later)"] } })
+        );
+        git(seed, "push", "-q", "origin", "main");
+        const lines: string[] = [];
+
+        const result = await runJob(
+            jobFixture({
+                runId: "run2",
+                runToken: `kbr_run2_${SECRET}`,
+                resume: { sessionId, worktreeId: "run1" },
+            }),
+            {
+                ...context(true),
+                permissions: { mode: "acceptEdits", allow: [] },
+                log: (line) => lines.push(line),
+            }
+        );
+
+        expect(result.exit).toBe("exited");
+        expect(lines.join("\n")).toContain("Read(./later)");
+        expect(git(worktree, "show", `HEAD:${hook}`)).toBe("session hook\n");
+    });
+
     it("keeps the folder after a continuation that ends well when the runner keeps all worktrees, and drops the mark", async () => {
         const { home, context, hitTurnLimit } = await setup();
         await hitTurnLimit(true);

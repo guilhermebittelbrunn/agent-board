@@ -14,8 +14,10 @@ import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
     AgentConfigError,
+    forgetStaleExcludes,
     resolveBase,
     restoreAgentConfig,
+    stageUncommittedConfig,
 } from "../src/agent-config.ts";
 import { commitFile, git } from "./gitFixtures.ts";
 
@@ -197,5 +199,126 @@ describe("restoreAgentConfig", () => {
         await expect(resolveBase(dir, "main")).rejects.toThrow(
             AgentConfigError
         );
+    });
+});
+
+describe("a continuation over restored files", () => {
+    it("restores again with the disk untouched, and the next commit still carries the branch", async () => {
+        await repo();
+        await commitFile(dir, SETTINGS, "branch settings\n");
+        await commitFile(dir, ".claude/hooks/new.sh", "new\n");
+        await restore();
+
+        expect((await restore())?.sort()).toEqual([
+            ".claude/hooks/new.sh",
+            SETTINGS,
+        ]);
+        expect(git(dir, "status", "--porcelain")).toBe("");
+        await write("src/a.ts", "a\n");
+        git(dir, "add", "-A");
+        git(dir, "commit", "-q", "-m", "stage");
+        expect(git(dir, "show", `HEAD:${SETTINGS}`)).toBe("branch settings\n");
+        expect(git(dir, "show", "HEAD:.claude/hooks/new.sh")).toBe("new\n");
+    });
+
+    it("stages what the previous session left without a commit, so the commit carries it", async () => {
+        await repo();
+        await write(HOOK, "session hook\n");
+        await write(".claude/hooks/extra.sh", "extra\n");
+        git(dir, "rm", "-q", "--cached", SETTINGS);
+        await rm(path.join(dir, SETTINGS));
+
+        await stageUncommittedConfig(dir);
+        await restore();
+
+        expect(await read(HOOK)).toBe("base hook\n");
+        expect(git(dir, "diff", "--cached", "--name-status")).toBe(
+            `M\t${HOOK}\nA\t.claude/hooks/extra.sh\nD\t${SETTINGS}\n`
+        );
+        git(dir, "commit", "-q", "-m", "stage");
+        expect(git(dir, "show", `HEAD:${HOOK}`)).toBe("session hook\n");
+    });
+
+    it("leaves an ignored file out of the index", async () => {
+        await repo();
+        await commitFile(dir, ".gitignore", ".claude/settings.local.json\n");
+        await write(".claude/settings.local.json", "{}");
+
+        await stageUncommittedConfig(dir);
+
+        expect(git(dir, "diff", "--cached", "--name-only")).toBe("");
+    });
+
+    it("fails when the previous session left a merge conflict in the config", async () => {
+        await repo();
+        await commitFile(dir, SETTINGS, "branch settings\n");
+        await advanceBase(SETTINGS, "new base settings\n");
+        expect(() => git(dir, "merge", "--no-edit", "origin/main")).toThrow();
+
+        await expect(stageUncommittedConfig(dir)).rejects.toThrow(
+            AgentConfigError
+        );
+    });
+});
+
+describe("attributes that rewrite the checkout", () => {
+    it.each([
+        ["eol=crlf", `${HOOK} text eol=crlf\n`],
+        [
+            "working-tree-encoding",
+            `${SETTINGS} text working-tree-encoding=UTF-16\n`,
+        ],
+    ])("puts the base's bytes back after %s", async (_name, attributes) => {
+        await repo();
+        await commitFile(dir, ".gitattributes", attributes);
+        await rm(path.join(dir, HOOK));
+        await rm(path.join(dir, SETTINGS));
+        git(dir, "checkout", "--", HOOK, SETTINGS);
+
+        await restore();
+
+        expect(await read(HOOK)).toBe("base hook\n");
+        expect(await read(SETTINGS)).toBe("base settings\n");
+    });
+
+    it("changes nothing when the attributes do not reach the config", async () => {
+        await repo();
+        await commitFile(dir, ".gitattributes", "*.md text\n");
+
+        expect(await restore()).toBeNull();
+    });
+});
+
+describe("links and excludes", () => {
+    it("refuses to delete through a link deeper than the hooks folder", async () => {
+        await repo();
+        const outside = await mkdtemp(
+            path.join(os.tmpdir(), "runner-outside-")
+        );
+        await writeFile(path.join(outside, "x.sh"), "outside\n");
+        await commitFile(dir, ".claude/hooks/lib/x.sh", "inside\n");
+        await rm(path.join(dir, ".claude/hooks/lib"), { recursive: true });
+        await symlink(outside, path.join(dir, ".claude/hooks/lib"));
+
+        await expect(restore()).rejects.toThrow(AgentConfigError);
+        expect(await readFile(path.join(outside, "x.sh"), "utf8")).toBe(
+            "outside\n"
+        );
+        await rm(outside, { recursive: true, force: true });
+    });
+
+    it("drops an exclude entry only after the base loses the file", async () => {
+        await repo();
+        git(dir, "rm", "-q", HOOK);
+        git(dir, "commit", "-q", "-m", "drop hook");
+        await restore();
+        const excluded = () => read(".git/info/exclude");
+
+        await forgetStaleExcludes(dir, "origin/main");
+        expect(await excluded()).toContain(`/${HOOK}`);
+
+        git(dir, "update-ref", "refs/remotes/origin/main", "HEAD");
+        await forgetStaleExcludes(dir, "origin/main");
+        expect(await excluded()).not.toContain(`/${HOOK}`);
     });
 });
