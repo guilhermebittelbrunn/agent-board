@@ -106,7 +106,8 @@ rascunho, com outro `outcome`, dentro de ciclo ou em proposta aceita sem refinam
 pergunta da etapa `spec` respondida, `409 AGENT_SPLIT_NOT_CONFIRMED`; slug repetido ou dependência que não é anterior,
 `422 AGENT_SPLIT_INVALID`. Em todas a run continua aberta. Na escrita de uma parte, o `depends_on` do frontmatter
 precisa ter os slugs de `request.split.dependsOn`; faltando algum, `422 AGENT_SPEC_DRAFT_INVALID` com
-`reason: "depends_on_missing"` e os `slugs`.
+`reason: "depends_on_missing"` e os `slugs`. Essa conferência só existe aqui: a aprovação copia o `depends_on` do
+arquivo como estiver, então quem edita a spec na branch pode tirar uma dependência.
 
 `discarded` diz que a tarefa não deve seguir (já existe, perdeu o sentido, o pedido se contradiz), com o motivo na primeira linha do `summary`. Só vale se o `board.yml` tiver `discard.byAgent: true`, numa etapa que não seja `spec`, e só numa execução de card: sem a permissão, ou numa execução de descoberta ou auditoria, a ferramenta responde `403 AGENT_DISCARD_NOT_ALLOWED` e a run termina como `failed`, sem repetir; com PR aberta fora da etapa `discard.via`, responde `409 CARD_HAS_OPEN_PULL_REQUEST`.
 
