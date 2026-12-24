@@ -42,7 +42,7 @@ export function SensitiveChangesNotice({
                     {files.map((file) => (
                         <li key={file.path}>
                             <a
-                                className="break-all rounded-sm font-mono text-xs underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-ring"
+                                className="inline-block break-all rounded-sm py-1 font-mono text-xs underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-ring"
                                 href={file.url}
                                 rel="noreferrer noopener"
                                 target="_blank"
