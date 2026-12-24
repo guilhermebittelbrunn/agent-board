@@ -6,8 +6,8 @@ import { StartOnReleaseControl } from "@/app/[locale]/(authenticated)/(common)/(
 
 const boardsDictionary =
     globalTranslations["pt-br"].apps.app.pages.common.boards;
-const UNDO = "Não começar Busca sozinha";
-const MARK = "Começar Busca quando liberar";
+const UNDO = "Desfazer o início automático: Busca";
+const MARK = "Começar quando liberar: Busca";
 const startOnRelease = {
     userId: "u1",
     login: "octo",

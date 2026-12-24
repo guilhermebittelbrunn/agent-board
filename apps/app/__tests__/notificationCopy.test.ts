@@ -64,7 +64,7 @@ describe("describeNotification", () => {
         ["ready", null, "não depende de mais nada, no board"],
         ["approval", null, "espera a aprovação"],
         ["approval", "octo", "começa quando for aprovada"],
-        ["started", "octo", "já começou"],
+        ["started", "octo", "entrou na primeira etapa"],
         ["role_lost", "octo", "@octo não pode mais disparar"],
         ["no_executor", "octo", "@octo não tem executor"],
         ["refused", "octo", "não conseguiu começar a primeira etapa"],

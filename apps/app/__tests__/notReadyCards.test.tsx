@@ -186,7 +186,7 @@ describe("NotReadyCards", () => {
         renderList([open, waiting, deferred], { onToggleStart });
 
         const button = screen.getByRole("button", {
-            name: "Começar Avisos de ciclo quando liberar",
+            name: "Começar quando liberar: Avisos de ciclo",
         });
         expect(screen.getAllByText("Começar quando liberar")).toHaveLength(1);
         fireEvent.click(button);
