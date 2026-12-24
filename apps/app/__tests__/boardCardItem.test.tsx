@@ -235,3 +235,50 @@ describe("BoardCardItem live activity", () => {
         expect(screen.queryByText("Última ação:")).toBeNull();
     });
 });
+
+describe("BoardCardItem pull request review", () => {
+    const reviewed = (
+        reviewsSummary: "approved" | "changes_requested" | "commented" | null,
+        state: "open" | "closed" = "open",
+        lane: "stage" | "done" = "stage"
+    ) =>
+        runCard("x", {
+            lane,
+            stageKey: lane === "stage" ? "develop" : null,
+            pullRequest: {
+                number: 12,
+                state,
+                reviewsSummary,
+                checksSummary: "failure",
+                mergeability: "clean",
+                checks: [],
+                previews: [],
+            } as unknown as CardDTO["pullRequest"],
+        });
+    const { review } = boardsDictionary.board.card.pullRequest;
+
+    it.each(["approved", "changes_requested"] as const)(
+        "names the %s result for a screen reader too",
+        (summary) => {
+            draw(reviewed(summary));
+
+            const badge = screen.getByTitle(
+                `${review.prefix} ${review[summary]}`
+            );
+            expect(badge.textContent).toBe(
+                `${review.prefix} ${review[summary]}`
+            );
+        }
+    );
+
+    it.each([
+        ["only comments", reviewed("commented")],
+        ["no review", reviewed(null)],
+        ["a closed pull request", reviewed("approved", "closed")],
+        ["a card out of the stages", reviewed("approved", "open", "done")],
+    ])("shows nothing with %s", (_name, card) => {
+        const { container } = draw(card);
+
+        expect(container.querySelector("[data-review]")).toBeNull();
+    });
+});

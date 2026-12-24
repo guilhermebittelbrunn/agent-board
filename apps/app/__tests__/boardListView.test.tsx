@@ -529,3 +529,27 @@ describe("BoardListView with a filter on", () => {
         expect(within(menu).queryByText("Mover para o topo")).toBeNull();
     });
 });
+
+describe("BoardListView pull request review", () => {
+    it("shows what the reviews add up to on the row", () => {
+        draw(true, true, [
+            card("reviewed", {
+                lane: "stage",
+                stageKey: "analyze",
+                pullRequest: {
+                    number: 12,
+                    state: "open",
+                    reviewsSummary: "changes_requested",
+                    mergeability: "clean",
+                    checks: [],
+                    previews: [],
+                } as unknown as CardDTO["pullRequest"],
+            }),
+        ]);
+
+        const { review } = boardsDictionary.board.card.pullRequest;
+        expect(
+            screen.getByTitle(`${review.prefix} ${review.changes_requested}`)
+        ).toBeTruthy();
+    });
+});
