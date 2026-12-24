@@ -5,7 +5,7 @@ task: -
 spec: interrupted-stage-resume
 branch: feat/interrupted-stage-resume
 epic: -
-updated: 2026-12-24 18:45
+updated: 2026-12-24 18:56
 ---
 
 # Pipeline: etapa interrompida continua da mesma sessão
@@ -14,7 +14,7 @@ updated: 2026-12-24 18:45
 |---------|---------|------------------|-----------------|------------------|
 | analyze | done    | 2026-12-24 18:21 | analyze/plan.md | `retry` e `usage_limit` passam a levar `continuation`; a API liga a próxima execução à pasta no fechamento ou no `finish`; soltura 15 min depois da hora marcada; recomeço na mesma execução se a pasta sumiu ou a sessão não abre; uma retomada por prazo |
 | develop | done    | 2026-12-24 18:45 | develop/handoff.md | slice completo: contrato, SDK, API, app, i18n e runner; gates e emulador passaram; tela não verificada em browser |
-| review  | pending | -                | -               | -                |
+| review  | done    | 2026-12-24 18:56 | review/review.md | segue para o `/test`; seis achados corrigidos (entrega do trabalho no claim, pasta cortada no meio de um merge, "Rodar agora" fora de hora, texto da pasta guardada, docs); gates estáticos passaram; 11 itens para medir |
 | test    | pending | -                | -               | -                |
 | observe | pending | -                | -               | - (opcional)     |
 
