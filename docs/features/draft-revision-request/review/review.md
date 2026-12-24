@@ -1,5 +1,114 @@
 # Revisão: pedir mudança num rascunho de spec já pronto
 
+## Segunda passada (2026-12-24)
+
+Escopo: `git diff origin/main...HEAD` até `b72e07ab`, com foco em `f018441d` (layout dos botões) e `730e79a4` (teste do
+repasse do pedido). O resto do diff foi lido de novo. Só leitura e gates estáticos; nenhum processo do produto foi
+executado.
+
+**Veredito:** segue para o `/test`. Nenhum achado bloqueante e nenhuma mudança de código nesta passada. O layout
+corrigido ainda não foi medido num navegador.
+
+Branch: `feat/draft-revision-request`, reutilizada, com o nome dado pelo board e válido no padrão.
+
+### Achados
+
+| Sev. | Arquivo:linha | Problema | Ação |
+|------|---------------|----------|------|
+| 🟡 | `apps/api/(shared)/lib/agent-contract/agent-card-view.ts:127` | Continua aberto da primeira passada: "Rodar de novo" sem texto, depois de uma rodada de pedido que falhou de vez ou foi parada, não leva o pedido. O agente pode terminar com `success` sem aplicar nada. | Mantido: a spec pede "refazer como hoje". Vira sugestão de tarefa |
+| 🟢 | `boards/(components)/SpecDraftDetail.tsx:292` | "Pedir mudança" continua clicável enquanto a aprovação está em andamento. Se a aprovação chegar primeiro, a API recusa a rodada (`decideTrigger`, `CARD_STAGE_NOT_FOUND`). | Sem ação: nada é gravado |
+
+O achado sobre o repasse de `feedback` em `triggerStage` está fechado por `730e79a4`.
+
+### O que a leitura confirmou
+
+`f018441d`:
+
+- **Container query:** o repo usa Tailwind 4.1.16, que traz `@container` no núcleo, e `field.tsx` já a usa. O contêiner é filho
+  de um `Card` em coluna, então recebe a largura do painel em vez de encolher até zero.
+- **Limiar:** `@md` vale 448 px. Pelas medidas do `test/report.md`, "Pedir mudança" ocupa 124 px (239 − 107 − 8) e o rótulo do
+  Aprovar pede 258 px, então a linha precisa de 390 px. Em 448 px sobram 316 px para o Aprovar. Entre 390 e 447 px os
+  botões ficam empilhados mesmo cabendo lado a lado, sem corte.
+- **Larguras reprovadas:** os painéis medidos tinham de 239 a 374 px, e todos passam a empilhar. Só o de 239 px (modo "Janela"
+  em 768 px) fica abaixo dos 258 px, e nele o rótulo deve ocupar duas linhas.
+- **Classes do `Button`:** o `cn` usa `tailwind-merge`, então `h-auto` substitui `h-8` e `whitespace-normal` substitui
+  `whitespace-nowrap`. Os `div` internos, inclusive o do estado `loading`, não fixam largura nem altura e deixam o texto
+  quebrar.
+- **Altura:** com uma linha, o Aprovar soma 20 px de texto e 12 px de `py-1.5`, os mesmos 32 px do `h-8` ao lado.
+- **Alcance:** `ApproveSpecButton` só é usado em `SpecDraftDetail`. O `Button` do design system não mudou.
+
+API:
+
+- **Recusa:** `planTrigger` roda dentro de `runTransaction` em `enqueueOnCard`, sobre o card lido ali, e a recusa retorna antes
+  de qualquer escrita.
+- **Refazer:** `canApproveSpec` exige card `idle`, sem pergunta e com a última rodada concluída com sucesso. Falha e
+  interrupção ficam de fora e continuam aceitando texto vazio.
+- **Só espaços:** `stageFeedbackSchema` apara o texto, e a rota troca vazio por `null`. `cardRunsRoutes.test.ts` cobre esse
+  caso.
+- **Herança do pedido:** `originOf` volta, na mesma etapa, até a rodada que não é `retry`, `answer`, `usage_limit` nem
+  `continue`. O evento do pedido fica ligado a essa rodada, então `get_card.feedback.request` o encontra.
+- **Teste de `730e79a4`:** ele executa o `plan` real que `triggerStage` entrega ao repositório, e por isso acusa a remoção do
+  repasse.
+
+### Segurança e interface
+
+Diff lido em modo guidance da `security-audit`, sem achado: o disparo continua atrás de `requireBoardApi("trigger")`, e o
+pedido herdado sai só dos eventos do próprio card. Na leitura contra a `web-design-guidelines`, a correção mantém `button`
+nativo, nome acessível e anel de foco. O diff não cria nem altera animação, e a `review-animations` não se aplica.
+
+### Raio de impacto
+
+O registrado na primeira passada continua valendo. `f018441d` e `730e79a4` não tocam `packages/*`. As seções do modo board em
+`kit/commands/spec.md` e `.claude/commands/spec.md` são iguais, e as duas cópias de `kit-version` dizem 10.
+
+### Verificar no `/test`
+
+1. **Rótulo do Aprovar inteiro.** Num rascunho pronto, abra o card no painel lateral com a janela em 640, 700, 768, 800 e
+   860 px, e no modo "Janela" em 768, 800, 860 e 900 px. Em cada uma, compare `scrollWidth` e `clientWidth` do botão.
+2. **Duas linhas.** Modo "Janela" em 768 px: rótulo em duas linhas, centralizado, dentro do botão.
+3. **Virada da linha.** Com o contêiner logo abaixo e logo acima de 448 px: empilhados com a largura toda, depois na mesma
+   linha, os dois com 32 px de altura.
+4. **O que já passava.** 390 px, página inteira e página do card em 1280 px, nos temas claro e escuro.
+5. **Estados no painel estreito.** Aprovar desabilitado, com o motivo embaixo. Aprovar carregando, com a resposta de
+   `POST .../spec/approve` atrasada: o botão não muda de altura e o indicador fica no centro.
+
+### Lacunas de teste
+
+- `triggerStage` com `feedback` num rascunho pronto: **fechada** por `730e79a4`.
+- Recusa na transação real de `enqueueOnCard`: **aberta, baixa prioridade**. O `/test` mediu à mão que nada é gravado.
+- Largura dos botões: **sem teste automatizado**. O jsdom não calcula layout; a prova é a medição no navegador.
+- Rascunhos na suíte `pnpm e2e`: **fora de escopo**.
+
+### Decisões
+
+| Decisão | Regra |
+|---------|-------|
+| Manter o limiar em `@md`, sem criar um valor próprio de 390 px | `least_impact` |
+| Manter o pedido fora do "Rodar de novo" feito por pessoa | `spec` ("refazer como hoje") |
+
+Nenhuma decisão em aberto.
+
+### Gates
+
+| Comando | Resultado |
+|---------|-----------|
+| `pnpm check` | 1729 arquivos, sem erro |
+| `typecheck` de `app`, `api`, `@repo/kanban-contract`, `@repo/design-system` e `@repo/internationalization` | sem erro |
+| `pnpm --filter api test apiErrorCodes` | 1 arquivo, 2 testes passam |
+
+### Plano de commits
+
+1. `docs(features): draft-revision-request`
+   - `docs/features/draft-revision-request/review/review.md`
+   - `docs/features/draft-revision-request/STATE.md`
+
+Commits realizados: `docs(features): draft-revision-request`, com este arquivo e o `STATE.md`, enviado a
+`origin/feat/draft-revision-request` ao fim da etapa.
+
+## Primeira passada
+
+As seções abaixo são o registro da revisão feita até `89233de3`.
+
 Escopo: `git diff origin/main...HEAD` (33 arquivos). Revisão por leitura e gates estáticos; nenhum processo do produto
 foi executado.
 
