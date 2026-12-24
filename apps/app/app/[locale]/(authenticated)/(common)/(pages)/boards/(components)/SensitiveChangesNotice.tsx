@@ -38,7 +38,7 @@ export function SensitiveChangesNotice({
                 {files.length > 0 ? copy.title : copy.incompleteTitle}
             </p>
             {files.length > 0 ? (
-                <ul className="flex max-h-60 flex-col gap-1 overflow-y-auto">
+                <ul className="-mx-0.5 flex max-h-60 flex-col gap-1 overflow-y-auto p-0.5">
                     {files.map((file) => (
                         <li key={file.path}>
                             <a
