@@ -626,6 +626,7 @@ describe("POST /runner/runs/[runId]/finish", () => {
             sandboxed: null,
             sessionId: null,
             worktreeKept: false,
+            exit: "exited",
             session,
         });
     });

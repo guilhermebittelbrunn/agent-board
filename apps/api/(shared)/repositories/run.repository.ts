@@ -10,6 +10,7 @@ import {
     isBacklogAuditLive,
     REPO_SETUP_ADAPT_STAGE,
     RUN_TRIGGERS,
+    type RunEndReason,
     type RunPerson,
     type RunTrigger,
     retryBackoffMs,
@@ -24,6 +25,11 @@ import type {
     DocumentSnapshot,
     Transaction,
 } from "firebase-admin/firestore";
+import {
+    type AutomaticResume,
+    automaticResume,
+    continuesOnOf,
+} from "@/(shared)/lib/orchestrator/automatic-resume";
 import {
     type CompletionPlan,
     lastRunOf,
@@ -79,6 +85,7 @@ import {
     type NewRun,
     newRunDocument,
     RUN_TABLE,
+    type RunContinuation,
     type RunRecord,
     type RunTokenState,
     runMapper,
@@ -119,6 +126,8 @@ export type FinishResult =
           next: FinishedNextRun | null;
           /** When a retry may start; `null` or absent when the next run is not a retry. */
           nextNotBefore?: Date | null;
+          /** Whether the next run continues the session; `null` when the runner had not reported yet. */
+          resume?: AutomaticResume | null;
           cycle: FinishedCycleItem | null;
           discard?: FinishedDiscard | null;
       };
@@ -174,6 +183,7 @@ const queuedRun = (
 });
 
 const promotedRun = (run: RunRecord): CardActiveRun => ({
+    ...continuesOnOf(run.continuation),
     id: run.id,
     phase: promotedPhase(run.executor),
     runnerName: null,
@@ -223,11 +233,46 @@ function nextRunStart(
 const queuedRunDocument = (
     runId: string | null,
     notBefore: Date | null,
-    waitsForUsageLimit: boolean
+    waitsForUsageLimit: boolean,
+    continuation: RunContinuation | null = null
 ): Record<string, unknown> | null =>
     runId === null
         ? null
-        : activeRunDocument(queuedRun(runId, notBefore, waitsForUsageLimit));
+        : activeRunDocument({
+              ...queuedRun(runId, notBefore, waitsForUsageLimit),
+              ...continuesOnOf(continuation),
+          });
+
+/**
+ * What the run queued by a result takes from the one it closes. Only what the runner already
+ * reported counts; otherwise its finish links the next run.
+ */
+function resumeForNext(
+    run: RunRecord,
+    input: {
+        next: CompletionPlan["next"];
+        endReason: RunEndReason;
+        nextNotBefore: Date | null;
+        now: Date;
+    }
+) {
+    const trigger = input.next?.trigger;
+    const inherits = trigger === "retry" || trigger === "usage_limit";
+    const resume =
+        inherits && run.runnerFinishedAt !== null
+            ? automaticResume(run, {
+                  endReason: input.endReason,
+                  startsAt: input.nextNotBefore ?? input.now,
+                  keptAt: new Date(run.runnerFinishedAt),
+              })
+            : null;
+    const carried = inherits ? run.timeoutResumes : 0;
+    return {
+        resume,
+        continuation: resume?.ok ? resume.continuation : null,
+        timeoutResumes: resume?.ok ? resume.timeoutResumes : carried,
+    };
+}
 
 const refuse = (code: string, status: number): OrchestratorRefusal => ({
     ok: false,
@@ -1004,6 +1049,12 @@ class RunRepository extends BaseRepository<RunRecord> {
             (cycle === null || planned.cycleItem !== null);
         const next = planned.next;
         const nextNotBefore = nextRunStart(planned, position.retries, now);
+        const { resume, continuation, timeoutResumes } = resumeForNext(run, {
+            next,
+            endReason: input.close.endReason,
+            nextNotBefore,
+            now,
+        });
         if (next !== null) {
             transaction.set(
                 input.nextRef,
@@ -1027,6 +1078,9 @@ class RunRepository extends BaseRepository<RunRecord> {
                             run.modelOverride
                         ),
                         command: next.command,
+                        continuation,
+                        timeoutResumes,
+                        previousRunId: run.id,
                     }),
                     now,
                     nextNotBefore
@@ -1042,7 +1096,8 @@ class RunRepository extends BaseRepository<RunRecord> {
             activeRun: queuedRunDocument(
                 nextRunId,
                 nextNotBefore,
-                next?.trigger === "usage_limit"
+                next?.trigger === "usage_limit",
+                continuation
             ),
             ...(nextRunId === null ? {} : { pendingAsk: null }),
             lastRun: lastRunOf(run, input.close, now, input.summary),
@@ -1065,6 +1120,7 @@ class RunRepository extends BaseRepository<RunRecord> {
             nextRunId,
             next: finishedNextRun(next, nextRunId, run),
             nextNotBefore,
+            resume,
             cycle:
                 cycle !== null && planned.cycleItem !== null
                     ? { id: cycle.id, result: planned.cycleItem }
@@ -1190,8 +1246,9 @@ class RunRepository extends BaseRepository<RunRecord> {
             const deadlineAt = new Date(
                 now.getTime() + input.stageTimeoutMinutes * MS_PER_MINUTE
             );
+            // A resumed run is released to other runners counting from when it may start.
             transaction.update(runRef, {
-                notBefore: null,
+                notBefore: now,
                 ...(run.status === "running" ? { deadlineAt } : {}),
                 updatedAt: now,
             });
