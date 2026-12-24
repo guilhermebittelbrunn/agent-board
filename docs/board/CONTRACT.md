@@ -306,10 +306,11 @@ a branch mudou `.claude/settings.json`, `.claude/settings.local.json`, `.claude/
 no worktree a versão do ancestral comum com a base antes de abrir a sessão, depois do `environment.install`. A versão da
 branch continua no commit (`skip-worktree`), o log lista os arquivos e a sessão recebe um aviso no prompt. Uma mudança
 da branch em `.gitattributes` que reescreva esses arquivos no checkout (`eol=crlf`, `working-tree-encoding`) conta como
-mudança neles, e aí a reposição exige git 2.41 ou mais novo. Uma branch que não mudou esses arquivos fica como está,
-mesmo atrasada. A etapa fecha como falha quando a base não resolve, quando não há ancestral comum, quando o git recusa a
-reposição ou quando `.claude` ou `.claude/hooks` virou link, submódulo ou arquivo. Uma continuação dá fetch antes e, se
-a sessão anterior deixou mudança sem commit nesses arquivos, o runner a põe no índice, para o próximo commit levar. O
+mudança neles, e aí a reposição exige git 2.41 ou mais novo. O mesmo vale para um `.gitattributes` que a sessão anterior
+deixou sem commit na raiz ou em `.claude/`. Uma branch que não mudou esses arquivos fica como está, mesmo atrasada. A
+etapa fecha como falha quando a base não resolve, quando não há ancestral comum, quando o git recusa a reposição ou
+quando `.claude` ou `.claude/hooks` virou link, submódulo, repositório ou arquivo. Uma continuação dá fetch antes e, se a
+sessão anterior deixou mudança sem commit nesses arquivos, o runner a põe no índice, para o próximo commit levar. O
 preparo do repositório é a exceção: lê o `allow` da branch que o board escreveu e não repõe nada.
 
 Quando a base e a branch mudaram o mesmo arquivo, o merge da base dentro da etapa (ou no `/resolve-conflicts`) falha com
@@ -319,7 +320,8 @@ commit, e a sessão é instruída a registrar isso nas pendências.
 
 O que isso não cobre: `allowed-tools` de comandos e skills da branch, e os campos `hooks` (agents e skills) e
 `mcpServers` (agents) do frontmatter, que a documentação do Claude Code descreve; um comando que regrave o arquivo
-durante a própria sessão; scripts fora de `.claude/hooks/` chamados por um hook; e uma base em que `.claude`,
+durante a própria sessão; bytes que o git iguala por configuração da máquina ou do clone (`core.autocrlf`,
+`.git/info/attributes`); scripts fora de `.claude/hooks/` chamados por um hook; e uma base em que `.claude`,
 `.claude/hooks` ou o `settings.json` já são links.
 
 Leitura negada em toda sessão: o runner passa em `--disallowedTools` as regras `Read` das pastas `runners/`,
