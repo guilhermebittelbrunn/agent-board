@@ -503,6 +503,20 @@ describe("POST /boards/[id]/cards/[slug]/runs", () => {
         ).toEqual(["split it", null, null]);
     });
 
+    it("answers CARD_DRAFT_FEEDBACK_REQUIRED with 422 when the orchestrator asks for a request", async () => {
+        triggerStageMock.mockResolvedValue({
+            ok: false,
+            code: "CARD_DRAFT_FEEDBACK_REQUIRED",
+            status: HTTP_STATUS.UNPROCESSABLE_ENTITY,
+        });
+
+        const response = await trigger({ stageKey: "spec" });
+
+        expect(response.status).toBe(HTTP_STATUS.UNPROCESSABLE_ENTITY);
+        expect(await errorCode(response)).toBe("CARD_DRAFT_FEEDBACK_REQUIRED");
+        expect(recordCardActionMock).not.toHaveBeenCalled();
+    });
+
     it("answers CARD_STAGE_OUT_OF_ORDER with 409 and records no action when the orchestrator refuses the order", async () => {
         triggerStageMock.mockResolvedValue({
             ok: false,
