@@ -286,18 +286,36 @@ fechados pelo próprio board. Por último, `finish`, e o worktree é apagado, me
 `run` de ciclo faz o board aplicar o prazo na hora, para o ciclo seguir sem ninguém abrir a tela.
 
 Permissões da sessão: o padrão é `--permission-mode acceptEdits` com a lista `permissions.allow` do
-`.claude/settings.json` do repositório. O runner soma a essa lista o que o modo board exige em qualquer repositório:
-as ferramentas do servidor `kanban` (`mcp__kanban`), `git add`, `git commit` e o push da branch do card (`git push`,
-`git push origin <branch>` e `git push -u origin <branch>`). Sem essas regras, o `claude -p` nega a ferramenta e a
-sessão segue sem conseguir ler o card nem fechar a etapa. Qualquer outro comando fora da lista é recusado, e a etapa
-tende a falhar.
+`.claude/settings.json` da ponta de `origin/<base>`. O runner soma a essa lista o que o modo board exige em qualquer
+repositório: as ferramentas do servidor `kanban` (`mcp__kanban`), `git add`, `git commit` e o push da branch do card
+(`git push`, `git push origin <branch>` e `git push -u origin <branch>`). Sem essas regras, o `claude -p` nega a
+ferramenta e a sessão segue sem conseguir ler o card nem fechar a etapa. Outro comando fora da lista é recusado, com
+uma exceção: um comando ou skill do projeto com `allowed-tools: Bash` no frontmatter libera o Bash inteiro na sessão,
+e aí o que segura são as regras `deny` e os hooks.
 
-Do `.claude/settings.json` do repositório, o runner copia o `permissions.allow` para o `--allowedTools` (só em
-`acceptEdits`) e o `permissions.deny` para o `--disallowedTools`, em toda etapa e nos dois modos. Uma regra nas duas
-listas fica negada, e o log da etapa diz quantas regras `deny` foram aplicadas. Arquivo ausente ou JSON inválido
-contam como lista vazia, e regra que começa com `-` é descartada, para não chegar à CLI como flag. Regras `ask` e o
+O `permissions.allow` vai para o `--allowedTools` (só em `acceptEdits`). O `--disallowedTools` leva a soma do
+`permissions.deny` da base e do HEAD da branch, em toda etapa e nos dois modos: a branch pode acrescentar proibição e
+não consegue tirar. Uma regra nas duas listas fica negada. O log diz quantas regras `deny` foram aplicadas e quais
+regras de `allow` só a branch tem, que valem depois do merge. Arquivo ausente ou JSON inválido contam como lista
+vazia, e regra que começa com `-` é descartada, para não chegar à CLI como flag. Regras `ask` e o
 `.claude/settings.local.json` não são copiados. A opção `--dangerously-skip-permissions` do runner desliga as
 checagens, menos as regras `deny` e os hooks, e imprime um aviso ao iniciar.
+
+**Configuração do agente vem da base.** A CLI carrega sozinha os hooks e os servidores MCP do projeto, do disco.
+Quando a branch mudou `.claude/settings.json`, `.claude/settings.local.json`, `.claude/hooks/` ou `.mcp.json`, o runner
+repõe no worktree a versão do ancestral comum com a base antes de abrir a sessão, depois do `environment.install`. A
+versão da branch continua no commit (`skip-worktree`), o log lista os arquivos e a sessão recebe um aviso no prompt.
+Uma branch que não mudou esses arquivos fica como está, mesmo atrasada. A etapa fecha como falha quando a base não
+resolve, quando não há ancestral comum, quando o git recusa a reposição ou quando `.claude` ou `.claude/hooks` virou
+link, submódulo ou arquivo. O preparo do repositório é a exceção: lê o `allow` da branch que o board escreveu e não
+repõe nada.
+
+Quando a base e a branch mudaram o mesmo arquivo, o merge da base dentro da etapa (ou no `/resolve-conflicts`) falha
+com `would be overwritten by merge`. Sem conflito de texto, o botão de atualizar a branch na PR resolve.
+
+O que isso não cobre: `allowed-tools` de comandos e skills da branch; um comando que regrave o arquivo durante a
+própria sessão; scripts fora de `.claude/hooks/` chamados por um hook; e uma base em que `.claude`, `.claude/hooks` ou
+o `settings.json` já são links.
 
 Leitura negada em toda sessão: o runner passa em `--disallowedTools` as regras `Read` das pastas `runners/`,
 `runs/` e `logs/` e do arquivo `config.json` dentro da home do runner (a de `--home` ou
