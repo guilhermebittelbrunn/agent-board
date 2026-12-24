@@ -127,6 +127,7 @@ type FeedbackRun = Pick<
 const CONTINUES_PREVIOUS: ReadonlySet<RunTrigger> = new Set([
     "retry",
     "answer",
+    "usage_limit",
 ]);
 
 const feedbackItemOf = (
