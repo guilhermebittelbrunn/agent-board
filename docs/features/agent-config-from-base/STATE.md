@@ -5,7 +5,7 @@ task: -
 spec: agent-config-from-base
 branch: feat/agent-config-from-base
 epic: -
-updated: 2026-12-24 16:50
+updated: 2026-12-24 17:15
 ---
 
 # Pipeline: permissões do agente vêm da base, e mudança nelas aparece antes do merge
@@ -15,7 +15,7 @@ updated: 2026-12-24 16:50
 | analyze | done    | 2026-12-24 16:27 | analyze/plan.md | Runner repõe no worktree a versão da base dos arquivos de configuração do agente que a branch mudou, lê `allow` da base e soma os `deny`; API marca `sensitive` nos arquivos da branch; aviso no card e na confirmação do merge |
 | develop | done    | 2026-12-24 16:38 | develop/handoff.md | Runner repõe a configuração do agente da base, lê `allow` da base e soma os `deny`; aviso no card e na confirmação do merge; testes, typecheck e `pnpm check` passam; `claude` real e tela ficam para o `/test` |
 | review  | done    | 2026-12-24 16:50 | review/review.md | Três falhas de continuação e de `.gitattributes` corrigidas no runner, provadas com git; texto da faixa e diálogo de merge ajustados; gates estáticos e suíte do runner passam |
-| test    | pending | -                | -               | -                |
+| test    | blocked | 2026-12-24 17:15 | test/report.md  | Runner aprovado com o `claude` real e suítes passam; em 390x667 a confirmação do merge estoura e esconde os botões (`CardPullRequest.tsx:568`) |
 | observe | pending | -                | -               | - (opcional)     |
 
 ## Notas
@@ -26,3 +26,4 @@ updated: 2026-12-24 16:50
   qualquer `--allowedTools`. Fica fora do corte, e o `/test` precisa medir o `allow` com um comando sem esse campo
   (seções 1.3 e 8.1 do plano).
 - O percurso com o `claude` real pelo runner não foi medido na análise; está encomendado ao `/test`.
+- O `/test` reprovou um critério de tela: o diálogo de merge precisa de altura máxima e rolagem antes de seguir.
