@@ -1174,6 +1174,109 @@ describe("complete_stage of a spec writing round", () => {
             expect(completeRunMock).not.toHaveBeenCalled();
         });
 
+        it.each([
+            ["stage", { stageKey: "analyze" }, {}],
+            [
+                "unrefined_proposal",
+                { stageKey: "spec" },
+                {
+                    request: {
+                        text: "Pedido",
+                        proposal: {
+                            discoveryId: "d1",
+                            proposalId: "p1",
+                            refine: false,
+                        },
+                    },
+                },
+            ],
+        ])("is not allowed, with reason %s", async (reason, run, card) => {
+            answered();
+            cards.documents.set(CARD_ID, {
+                ...cards.documents.get(CARD_ID),
+                ...card,
+            });
+            findWithTokenMock.mockResolvedValue({
+                run: runRecord(run),
+                token: storedToken(),
+            });
+
+            const response = await call("complete_stage", {
+                ...finished,
+                stage: run.stageKey,
+                split,
+            });
+
+            expect(await response.json()).toEqual({
+                error: {
+                    code: "AGENT_SPLIT_NOT_ALLOWED",
+                    detail: { reason },
+                },
+            });
+            expect(completeRunMock).not.toHaveBeenCalled();
+        });
+
+        it("refuses one part or seven parts and keeps the run open", async () => {
+            answered();
+            const seven = Array.from({ length: 7 }, (_, index) =>
+                part(`part-${index}`)
+            );
+
+            for (const parts of [[part("a")], seven]) {
+                expect(
+                    await errorOf(
+                        await call("complete_stage", {
+                            ...finished,
+                            split: parts,
+                        })
+                    )
+                ).toEqual({
+                    status: HTTP_STATUS.BAD_REQUEST,
+                    code: "VALIDATION_FAILED",
+                });
+            }
+            expect(completeRunMock).not.toHaveBeenCalled();
+        });
+
+        it("tells the agent of a part only the dependencies still on the board", async () => {
+            cards.seed(BOARD_ID, "invite-link", { lane: "drafts" });
+            cards.seed(BOARD_ID, "dropped", { lane: "discarded" });
+            cards.seed(BOARD_ID, "removed", { deletedAt: new Date() });
+            cards.seed("another-board", "foreign", { lane: "drafts" });
+            cards.documents.set(CARD_ID, {
+                ...cards.documents.get(CARD_ID),
+                request: {
+                    text: "Papéis",
+                    split: {
+                        cardSlug: "big",
+                        cardTitle: "Big",
+                        part: 2,
+                        total: 2,
+                        dependsOn: [
+                            { slug: "invite-link", title: "Link" },
+                            { slug: "dropped", title: "Dropped" },
+                            { slug: "removed", title: "Removed" },
+                            { slug: "foreign", title: "Foreign" },
+                        ],
+                        missing: ["Auditoria"],
+                    },
+                },
+            });
+
+            const data = await dataOf<{
+                request: { split: unknown } | null;
+            }>(await call("get_card", { cardId: CARD_ID }));
+
+            expect(data.request?.split).toEqual({
+                cardSlug: "big",
+                cardTitle: "Big",
+                part: 2,
+                total: 2,
+                dependsOn: [{ slug: "invite-link", title: "Link" }],
+                missing: ["Auditoria"],
+            });
+        });
+
         it("refuses a dependency on a later part", async () => {
             const response = await call("complete_stage", {
                 ...finished,

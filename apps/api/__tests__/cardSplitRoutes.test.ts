@@ -3,6 +3,7 @@ import type { SplitDraftsResultDTO } from "@repo/sdk/src/types";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import type { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { GithubApiError } from "@/(shared)/lib/github/github-errors";
 import {
     createFakeCardEventRepository,
     type FakeCardEventRepository,
@@ -235,6 +236,37 @@ describe("POST /boards/[id]/cards/[slug]/split", () => {
         [{ runId: "r1", slugs: ["audit", "audit"] }, "VALIDATION_FAILED"],
     ])("refuses %o", async (body, code) => {
         expect(await errorCode(await split(body))).toBe(code);
+        expect(triggerMock).not.toHaveBeenCalled();
+    });
+
+    it("does not reach a card of another board through its slug", async () => {
+        cards.seed("another-board", "foreign-request", {
+            lane: "drafts",
+            split: { runId: "r1", parts: [part("audit")] },
+        });
+
+        const response = await split(
+            { runId: "r1", slugs: ["audit"] },
+            "foreign-request"
+        );
+
+        expect(response.status).toBe(HTTP_STATUS.NOT_FOUND);
+        expect(await errorCode(response)).toBe("CARD_NOT_FOUND");
+        expect(cards.documents.has("b1__audit")).toBe(false);
+    });
+
+    it("keeps the split available when GitHub fails or the App is missing", async () => {
+        githubMock.mockReturnValue({
+            readFile: () => Promise.reject(new GithubApiError("rate_limited")),
+        });
+        const failed = await split({ runId: "r1", slugs: ["audit"] });
+        expect(await errorCode(failed)).toBe("GITHUB_RATE_LIMITED");
+
+        githubMock.mockReturnValue(null);
+        expect((await split({ runId: "r1", slugs: ["audit"] })).ok).toBe(false);
+
+        expect(cards.documents.has("b1__audit")).toBe(false);
+        expect(cards.documents.get(`b1__${SLUG}`)?.lane).toBe("drafts");
         expect(triggerMock).not.toHaveBeenCalled();
     });
 

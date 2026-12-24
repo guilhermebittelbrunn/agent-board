@@ -5,6 +5,7 @@ import {
     cardIdFor,
     cardMapper,
     pullRequestDocument,
+    splitDocument,
     toCardDTO,
 } from "@/(shared)/mappers/card.mapper";
 
@@ -931,6 +932,27 @@ describe("cardMapper split", () => {
             }),
         ]);
         expect(dto.split?.decidedBy).toEqual({ login: "octo" });
+    });
+
+    it("keeps one copy of a dependency the agent repeated", () => {
+        const [, second] = splitDocument("r1", [
+            {
+                slug: "a",
+                title: "A",
+                summary: "s",
+                request: "r",
+                dependsOn: [],
+            },
+            {
+                slug: "b",
+                title: "B",
+                summary: "s",
+                request: "r",
+                dependsOn: ["a", "a"],
+            },
+        ]).parts;
+
+        expect(second.dependsOn).toEqual(["a"]);
     });
 
     it("reads a card without a split as null", () => {

@@ -384,6 +384,37 @@ describe("POST /boards/[id]/cards/[slug]/spec/approve for a backlog card", () =>
         ).not.toHaveProperty("specApproval.userId");
     });
 
+    it("refuses a draft whose split was not decided, even with a finished round", async () => {
+        cards.seed(BOARD_ID, "slack-alerts", {
+            ...PROPOSED,
+            lane: "drafts",
+            stageKey: "spec",
+            lastRun: {
+                id: "r1",
+                stageKey: "spec",
+                status: "finished",
+                outcome: "success",
+            },
+            split: {
+                runId: "r1",
+                parts: [
+                    { slug: "a", title: "A", summary: "s", request: "r" },
+                    { slug: "b", title: "B", summary: "s", request: "r" },
+                ],
+                decidedAt: null,
+                decidedBy: null,
+            },
+        });
+
+        const response = await approve();
+
+        expect(response.status).toBe(HTTP_STATUS.CONFLICT);
+        expect(await errorCode(response)).toBe("CARD_SPEC_NOT_READY");
+        expect(
+            cards.documents.get(cardIdFor(BOARD_ID, "slack-alerts"))?.lane
+        ).toBe("drafts");
+    });
+
     it("lets the owner approve", async () => {
         cards.seed(BOARD_ID, "slack-alerts", PROPOSED);
 
