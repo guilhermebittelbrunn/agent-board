@@ -12,7 +12,7 @@ Tudo em português; código e mensagens de commit em inglês.
 Descobrir → Planejar  → Desenvolver → Revisar → QA    → Fechar               (+ opcional)
 /spec     → /analyze  → /develop    → /review → /test → /spec --sync <slug>   /observe · /mediate
    ↑                                                           │
-   └──── a próxima branch parte do backlog já atualizado ──────┘
+   └──── a próxima branch parte da spec já arquivada ──────────┘
 
            /cycle = a linha inteira de uma vez, sem parar para perguntar
 ```
@@ -39,7 +39,7 @@ deixou, sem depender da conversa.
 
 | Comando | Papel | O que faz |
 |---------|-------|-----------|
-| `/spec [ideia \| --sync \| --next]` | Estrategista de Produto | Varre o repo, confronta com padrões de mercado (**com fontes**) e escreve/atualiza as specs em `specs/`. `--sync <slug>` **fecha a spec na branch da feature** (arquiva e atualiza a fila); `--sync` audita o backlog inteiro; `--next` recomenda a próxima. |
+| `/spec [ideia \| --sync \| --next]` | Estrategista de Produto | Varre o repo, confronta com padrões de mercado (**com fontes**) e escreve/atualiza as specs em `specs/`. `--sync <slug>` **fecha a spec na branch da feature** (só arquiva); `--sync` audita o backlog inteiro e regrava a fila; `--next` recomenda a próxima. |
 | `/analyze <nome-da-spec>` | PO + Tech Lead | **O argumento padrão é o nome de uma spec** (`/analyze card-timeline`). Também aceita descrição livre ou ID/link do ClickUp; vazio, oferece as specs aprovadas do backlog. Salva **o plano** em `analyze/plan.md` + inicializa o `STATE.md`. |
 | `/develop [slug? / --force]` | Desenvolvedor | Lê o plano e **implementa** o slice vertical (SDK → API → app → i18n); smoke local; escreve `develop/handoff.md` declarando o instrumento de cada afirmação. Não cria branch nem commita. |
 | `/review [foco? / --force]` | Revisor | Revisa o diff contra [`review-checklist.md`](review-checklist.md) **por leitura** + gates estáticos, aplica correções, deixa a lista "Verificar no `/test`", **resolve a branch**, escreve `review/review.md`, **pede aprovação antes de commitar** e, ao final, pergunta se deve dar **push**. |
@@ -249,7 +249,7 @@ Depois, **cada subtarefa roda o pipeline completo**: `/develop <subtask> → /re
 ```text
 0. /spec                                                                    (opcional, mas é a entrada)
    → varre o repo, pesquisa o mercado, propõe specs em specs/; você aprova "card-timeline";
-     spec fica approved no specs/BACKLOG.md.
+     o status approved fica no arquivo dela, e a auditoria completa a põe na fila do BACKLOG.md.
 1. /analyze card-timeline                          ← o nome da spec é o argumento padrão
    → lê specs/features/card-timeline.md (problema, evidência, corte de MVP já decidido) e produz o blueprint em
      docs/features/card-timeline/analyze/plan.md + STATE.md (analyze=done, spec: card-timeline);
