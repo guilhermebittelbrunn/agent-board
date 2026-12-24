@@ -16,7 +16,7 @@ updated: 2026-12-24 09:15
 | develop | done    | 2026-12-24 07:06 | develop/handoff.md | selo, vez da pessoa, evento e aviso `pr_reviewed` e confirmação do merge implementados; um desvio na guarda de review atrasada; gates verdes, sem smoke no navegador |
 | review  | done    | 2026-12-24 07:23 | review/review.md | sem bloqueante; corrigidos o aviso de review já substituída e a dispensa por id; dois riscos de entrega fora de ordem ou com falha aceitos |
 | test    | done    | 2026-12-24 09:15 | test/report.md  | 15 critérios verificados, 2 dependem do GitHub real ou de duas versões publicadas; nenhum defeito alto, 2 achados médios de interface; 3 testes novos |
-| observe | pending | -                | -               | - (opcional) |
+| observe | done    | 2026-12-24 09:15 | observacao.md | resumo para QA, PO e CTO; aviso de infra do GitHub App (evento `Pull request review`) e ordem de publicação |
 
 ## Notas
 
