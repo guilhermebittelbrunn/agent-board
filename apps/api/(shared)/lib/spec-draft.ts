@@ -4,6 +4,7 @@ import {
     canApproveSpec,
     isAttachmentType,
     isValidSlug,
+    type RequestSplitOrigin,
     type RunPerson,
     resolveBranchName,
     SPEC_STAGE_KEY,
@@ -203,6 +204,9 @@ export function newDraftDocument(input: {
     title?: string;
     proposal?: CardRequestDTO["proposal"];
     followup?: CardRequestDTO["followup"];
+    split?: RequestSplitOrigin;
+    /** Keeps the drafts of one split in part order. */
+    order?: number;
     attachments: CardAttachmentRecord[];
     by: RunPerson;
     now: Date;
@@ -227,7 +231,7 @@ export function newDraftDocument(input: {
         pendingAsk: null,
         reworkLoops: 0,
         retries: 0,
-        order: 0,
+        order: input.order ?? 0,
         branch: input.branch,
         activeRunId: null,
         lastRun: null,
@@ -238,6 +242,7 @@ export function newDraftDocument(input: {
             requestedAt: now,
             proposal: input.proposal ?? null,
             followup: input.followup ?? null,
+            split: input.split ?? null,
         },
         specApproval: null,
         movedAt: null,

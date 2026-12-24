@@ -170,3 +170,65 @@ describe("card repository spec drafts (emulator)", () => {
         });
     });
 });
+
+describe("splitDraft against the emulator", () => {
+    const split = {
+        runId: "run-1",
+        parts: [
+            { slug: "a", title: "A", status: "pending", draftSlug: null },
+            { slug: "b", title: "B", status: "pending", draftSlug: null },
+        ],
+        decidedAt: null,
+        decidedBy: null,
+    };
+    const writeFor = (slug: string) => ({
+        id: `${BOARD_ID}__${slug}`,
+        partSlug: "a",
+        slug,
+        document: draftDocument(slug),
+    });
+    const run = (id: string, slugs: string[]) =>
+        cardRepository.splitDraft(id, {
+            runId: "run-1",
+            drafts: slugs.map(writeFor),
+            by: { userId: "p-owner", login: "octo" },
+            now: AT,
+        });
+    const exists = async (slug: string) =>
+        (await db().collection("card").doc(`${BOARD_ID}__${slug}`).get())
+            .exists;
+
+    it("lets only one of two concurrent calls create its cards", async () => {
+        const id = await seedDraft({ split });
+
+        const results = await Promise.all([
+            run(id, ["race-one"]),
+            run(id, ["race-two"]),
+        ]);
+
+        expect(results.filter((result) => result.ok)).toHaveLength(1);
+        expect(results.find((result) => !result.ok)).toEqual({
+            ok: false,
+            code: "CARD_SPLIT_ALREADY_DECIDED",
+        });
+        expect([await exists("race-one"), await exists("race-two")]).toEqual(
+            results.map((result) => result.ok)
+        );
+        const original = await cardRepository.findById(id);
+        expect(original?.lane).toBe("discarded");
+        expect(original?.split?.parts.map((part) => part.status)).toEqual([
+            "created",
+            "dismissed",
+        ]);
+    });
+
+    it("creates nothing when one of the ids is taken", async () => {
+        const id = await seedDraft({ split });
+        const taken = await seedDraft();
+
+        const result = await run(id, ["fresh", taken.split("__")[1]]);
+
+        expect(result).toEqual({ ok: false, code: null });
+        expect(await exists("fresh")).toBe(false);
+    });
+});

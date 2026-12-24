@@ -2,7 +2,10 @@ import {
     type CardDiscard,
     cardDiscardRefusal,
     cardReopenRefusal,
+    hasPendingSplit,
     type ReopenPlacement,
+    splitDiscardReason,
+    splitDraftsRefusal,
 } from "@repo/kanban-contract";
 import {
     type CardRecord,
@@ -24,6 +27,9 @@ import type {
 } from "@/(shared)/repositories/card.repository";
 
 type StoredCard = Record<string, unknown>;
+
+type CardRepository =
+    typeof import("@/(shared)/repositories/card.repository").cardRepository;
 
 /**
  * In-memory stand-in for `cardRepository`, mapped through the real mapper so the routes
@@ -377,7 +383,8 @@ export function createFakeCardRepository() {
                 if (
                     current.activeRunId !== null ||
                     current.pendingAsk !== null ||
-                    current.state !== "idle"
+                    current.state !== "idle" ||
+                    hasPendingSplit(current)
                 ) {
                     return Promise.resolve({
                         ok: false,
@@ -415,6 +422,57 @@ export function createFakeCardRepository() {
                         ? { ok: true, card: approved }
                         : { ok: false, code: "CARD_NOT_FOUND", status: 404 }
                 );
+            },
+            splitDraft(
+                id: string,
+                input: Parameters<CardRepository["splitDraft"]>[1]
+            ): ReturnType<CardRepository["splitDraft"]> {
+                const current = read(id);
+                if (current === null) {
+                    return Promise.resolve({
+                        ok: false,
+                        code: "CARD_NOT_FOUND",
+                    });
+                }
+                const refused = splitDraftsRefusal(current, input.runId);
+                if (refused !== null) {
+                    return Promise.resolve({ ok: false, code: refused });
+                }
+                if (input.drafts.some((draft) => documents.has(draft.id))) {
+                    return Promise.resolve({ ok: false, code: null });
+                }
+                for (const draft of input.drafts) {
+                    documents.set(draft.id, draft.document);
+                }
+                const slugs = new Map(
+                    input.drafts.map((draft) => [draft.partSlug, draft.slug])
+                );
+                documents.set(id, {
+                    ...documents.get(id),
+                    lane: "discarded",
+                    stageKey: null,
+                    discard: {
+                        reason: splitDiscardReason(input.drafts.length),
+                        stageKey: null,
+                        by: { kind: "person", ...input.by },
+                        at: input.now,
+                        pending: false,
+                        recorded: null,
+                    },
+                    split: {
+                        ...current.split,
+                        parts: current.split?.parts.map((part) => ({
+                            ...part,
+                            status: slugs.has(part.slug)
+                                ? "created"
+                                : "dismissed",
+                            draftSlug: slugs.get(part.slug) ?? null,
+                        })),
+                        decidedAt: input.now,
+                        decidedBy: input.by,
+                    },
+                });
+                return Promise.resolve({ ok: true });
             },
             discardDraft(
                 id: string,

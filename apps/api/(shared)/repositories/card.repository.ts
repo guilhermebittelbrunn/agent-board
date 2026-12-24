@@ -6,7 +6,12 @@ import {
     type CardState,
     cardDiscardRefusal,
     cardReopenRefusal,
+    hasPendingSplit,
     type ReopenPlacement,
+    type RunPerson,
+    type SplitDraftsRefusal,
+    splitDiscardReason,
+    splitDraftsRefusal,
 } from "@repo/kanban-contract";
 import type { BoardWaitingDTO } from "@repo/sdk/src/types";
 import { normalizeFirestoreInstant } from "@repo/shared/utils";
@@ -79,6 +84,19 @@ export type DraftWriteRefusal =
     | "CARD_NOT_DRAFT"
     | "CARD_RUN_ACTIVE"
     | "CARD_SPEC_NOT_READY";
+
+export type SplitDraftWrite = {
+    id: string;
+    /** The slug the agent suggested, which the other parts point to. */
+    partSlug: string;
+    slug: string;
+    document: Record<string, unknown>;
+};
+
+/** `code: null`: one of the new ids is already taken, so the caller has to pick other slugs. */
+export type SplitDraftResult =
+    | { ok: true }
+    | { ok: false; code: "CARD_NOT_FOUND" | SplitDraftsRefusal | null };
 
 export type BacklogApprovalDecision =
     | { ok: true; patch: Record<string, unknown> }
@@ -689,7 +707,8 @@ class CardRepository extends BaseRepository<CardRecord> {
             if (
                 isLiveRun(data.activeRunId) ||
                 data.pendingAsk != null ||
-                data.state !== "idle"
+                data.state !== "idle" ||
+                hasPendingSplit(this.toDTO(snapshot.id, data))
             ) {
                 return "CARD_SPEC_NOT_READY" as const;
             }
@@ -744,6 +763,83 @@ class CardRepository extends BaseRepository<CardRecord> {
                   code: "CARD_NOT_FOUND",
                   status: HTTP_STATUS.NOT_FOUND,
               };
+    }
+
+    /**
+     * Creates every chosen part and takes the split draft to Discarded in one transaction, so
+     * either all the cards exist or none does.
+     */
+    async splitDraft(
+        id: string,
+        input: {
+            runId: string;
+            drafts: SplitDraftWrite[];
+            by: RunPerson;
+            now: Date;
+        }
+    ): Promise<SplitDraftResult> {
+        const ref = this.db.collection(this.table).doc(id);
+        const { now, by } = input;
+        const refs = input.drafts.map((draft) =>
+            this.db.collection(this.table).doc(draft.id)
+        );
+        return await this.db.runTransaction(
+            async (transaction): Promise<SplitDraftResult> => {
+                const snapshot = await transaction.get(ref);
+                const taken = await transaction.getAll(...refs);
+                const data = snapshot.data();
+                if (!(snapshot.exists && data) || data.deletedAt != null) {
+                    return { ok: false, code: "CARD_NOT_FOUND" };
+                }
+                const current = this.toDTO(snapshot.id, data);
+                const refused = splitDraftsRefusal(current, input.runId);
+                if (refused !== null) {
+                    return { ok: false, code: refused };
+                }
+                if (taken.some((draft) => draft.exists)) {
+                    return { ok: false, code: null };
+                }
+                for (const [index, draft] of input.drafts.entries()) {
+                    transaction.create(refs[index], draft.document);
+                }
+                const slugs = new Map(
+                    input.drafts.map((draft) => [draft.partSlug, draft.slug])
+                );
+                transaction.update(ref, {
+                    lane: "discarded",
+                    stageKey: null,
+                    state: "idle",
+                    cycleId: null,
+                    pendingAsk: null,
+                    doneBySync: false,
+                    discard: discardDocument({
+                        reason: splitDiscardReason(input.drafts.length),
+                        stageKey: null,
+                        by: { kind: "person", ...by },
+                        at: now.toISOString(),
+                        pending: false,
+                        recorded: null,
+                    }),
+                    "split.parts": current.split?.parts.map((part) => ({
+                        ...part,
+                        status: slugs.has(part.slug) ? "created" : "dismissed",
+                        draftSlug: slugs.get(part.slug) ?? null,
+                    })),
+                    "split.decidedAt": now,
+                    "split.decidedBy": {
+                        userId: by.userId,
+                        login: by.login,
+                    },
+                    movedAt: now,
+                    movedByUserId: by.userId,
+                    updatedAt: now,
+                });
+                bumpBoardInTransaction(transaction, this.db, boardIdOf(data), {
+                    now,
+                });
+                return { ok: true };
+            }
+        );
     }
 
     async discardDraft(
