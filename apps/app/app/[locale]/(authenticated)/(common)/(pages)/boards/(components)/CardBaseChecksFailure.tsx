@@ -86,7 +86,7 @@ function BaseChecksFailureContent({
             >
                 {fillMessage(copy.checkLink, { name: failure.name })}
             </a>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 empty:hidden">
                 {canOpenFix ? (
                     <Button
                         onClick={() => setDialogOpen(true)}
