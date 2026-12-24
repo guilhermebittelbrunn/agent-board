@@ -959,6 +959,60 @@ describe("pull request reads and actions", () => {
         ).rejects.toMatchObject({ kind: "unprocessable" });
     });
 
+    it("opens the revert pull request through GraphQL", async () => {
+        routes.push(
+            on("/graphql", () =>
+                json({
+                    data: {
+                        revertPullRequest: {
+                            revertPullRequest: {
+                                id: "PR_revert",
+                                number: 15,
+                                url: "https://github.com/acme/app/pull/15",
+                                title: 'Revert "Busca"',
+                                isDraft: false,
+                                headRefName: "revert-12-feat/search",
+                                headRefOid: SHA,
+                                baseRefName: "main",
+                                commits: { totalCount: 1 },
+                            },
+                        },
+                    },
+                })
+            )
+        );
+
+        const opened = await client().revertPullRequest(REPO, {
+            nodeId: "PR_node",
+            body: "Reverte.",
+        });
+
+        const sent = JSON.parse(String(lastCall()[1].body));
+        expect(sent.variables).toEqual({ id: "PR_node", body: "Reverte." });
+        expect(sent.query).toContain("revertPullRequest(input:");
+        expect(opened).toMatchObject({
+            number: 15,
+            nodeId: "PR_revert",
+            headRef: "revert-12-feat/search",
+            headSha: SHA,
+            baseRef: "main",
+            draft: false,
+            state: "open",
+        });
+    });
+
+    it.each([
+        [{ type: "FORBIDDEN" }, "permission_denied"],
+        [{ type: "RATE_LIMITED" }, "rate_limited"],
+        [{}, "unprocessable"],
+    ])("maps the GraphQL error %j of a revert", async (error, kind) => {
+        routes.push(on("/graphql", () => json({ errors: [error] })));
+
+        await expect(
+            client().revertPullRequest(REPO, { nodeId: "PR_node", body: "" })
+        ).rejects.toMatchObject({ kind });
+    });
+
     it("updates the branch with the expected head", async () => {
         routes.push(
             on(`${REPO_PATH}/pulls/12/update-branch`, () =>

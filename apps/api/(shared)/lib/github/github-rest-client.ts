@@ -12,7 +12,7 @@ import type {
     GithubRepository,
     GithubRepositoryRef,
 } from "./github-client";
-import { GithubApiError } from "./github-errors";
+import { GithubApiError, type GithubApiErrorKind } from "./github-errors";
 import {
     createInstallationTokenCache,
     type InstallationTokenCache,
@@ -197,6 +197,53 @@ const graphqlSchema = z.object({
 
 const MARK_READY_MUTATION =
     "mutation($id: ID!) { markPullRequestReadyForReview(input: { pullRequestId: $id }) { pullRequest { id } } }";
+
+const REVERT_MUTATION =
+    "mutation($id: ID!, $body: String!) { revertPullRequest(input: { pullRequestId: $id, body: $body, draft: false }) { revertPullRequest { id number url title isDraft headRefName headRefOid baseRefName commits { totalCount } } } }";
+
+const revertSchema = graphqlSchema.extend({
+    data: z
+        .object({
+            revertPullRequest: z
+                .object({
+                    revertPullRequest: z
+                        .object({
+                            id: z.string(),
+                            number: z.number().int(),
+                            url: z.string(),
+                            title: z.string(),
+                            isDraft: z.boolean(),
+                            headRefName: z.string(),
+                            headRefOid: z.string(),
+                            baseRefName: z.string(),
+                            commits: z.object({ totalCount: z.number().int() }),
+                        })
+                        .nullish(),
+                })
+                .nullish(),
+        })
+        .nullish(),
+});
+
+const GRAPHQL_ERROR_KINDS = new Map<string, GithubApiErrorKind>(
+    Object.entries({
+        FORBIDDEN: "permission_denied",
+        RATE_LIMITED: "rate_limited",
+    } as const)
+);
+
+/** GraphQL answers 200 and lists what failed; `type` is not always there. */
+function graphqlFailure(
+    errors: z.infer<typeof graphqlSchema>["errors"],
+    status: number
+): GithubApiError | null {
+    const [first] = errors ?? [];
+    if (first === undefined) {
+        return null;
+    }
+    const kind = GRAPHQL_ERROR_KINDS.get(first.type ?? "") ?? "unprocessable";
+    return new GithubApiError(kind, status);
+}
 
 function stateOf(
     body: z.infer<typeof pullRequestSchema>
@@ -920,15 +967,51 @@ export function createGithubRestClient(
                 throw classifyWrite(response);
             }
             const body = await readJson(response, graphqlSchema);
-            const [first] = body.errors ?? [];
-            if (first !== undefined) {
-                throw new GithubApiError(
-                    first.type === "FORBIDDEN"
-                        ? "permission_denied"
-                        : "unprocessable",
-                    response.status
-                );
+            const failure = graphqlFailure(body.errors, response.status);
+            if (failure !== null) {
+                throw failure;
             }
+        },
+
+        async revertPullRequest(repo, input) {
+            const response = await send(
+                `${GITHUB_API_ORIGIN}/graphql`,
+                await installationAuth(repo.installationId),
+                "POST",
+                {
+                    query: REVERT_MUTATION,
+                    variables: { id: input.nodeId, body: input.body },
+                }
+            );
+            if (!response.ok) {
+                throw classifyWrite(response);
+            }
+            const body = await readJson(response, revertSchema);
+            const failure = graphqlFailure(body.errors, response.status);
+            if (failure !== null) {
+                throw failure;
+            }
+            const opened = body.data?.revertPullRequest?.revertPullRequest;
+            if (!opened) {
+                throw new GithubApiError("unavailable", response.status);
+            }
+            return {
+                number: opened.number,
+                url: opened.url,
+                title: opened.title,
+                draft: opened.isDraft,
+                headRef: opened.headRefName,
+                baseRef: opened.baseRefName,
+                headSha: opened.headRefOid,
+                commits: opened.commits.totalCount,
+                nodeId: opened.id,
+                state: "open",
+                closedAt: null,
+                closedByLogin: null,
+                mergeable: null,
+                mergeableState: null,
+                mergeCommitSha: null,
+            };
         },
 
         async updatePullRequestBranch(repo, number, expectedHeadSha) {
