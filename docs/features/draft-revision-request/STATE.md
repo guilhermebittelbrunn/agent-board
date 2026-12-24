@@ -5,7 +5,7 @@ task: -
 spec: draft-revision-request
 branch: feat/draft-revision-request
 epic: -
-updated: 2026-12-24 14:28
+updated: 2026-12-24 14:57
 ---
 
 # Pipeline: pedir mudança num rascunho de spec já pronto
@@ -15,7 +15,7 @@ updated: 2026-12-24 14:28
 | analyze | done    | 2026-12-24 14:12 | analyze/plan.md | Botão "Pedir mudança" no detalhe do rascunho pronto, com texto obrigatório no diálogo existente; a API recusa vazio com `CARD_DRAFT_FEEDBACK_REQUIRED` dentro da transação; o pedido passa a acompanhar a run que volta do limite de uso ou continua a sessão; trecho do `/spec` para ajustar spec existente e kit 10 |
 | develop | done    | 2026-12-24 14:22 | develop/handoff.md | "Pedir mudança" no rascunho pronto, recusa `CARD_DRAFT_FEEDBACK_REQUIRED`, pedido herdado por `usage_limit`/`continue`, kit 10; lint, typecheck e testes passam; sem smoke local |
 | review  | done    | 2026-12-24 14:28 | review/review.md | Sem bloqueante; corrigidos `aria-required` no `TextareaInput` e um comentário desatualizado; falta teste do repasse de `feedback` em `triggerStage`; gates passam |
-| test    | pending | -                | -               | -                |
+| test    | blocked | 2026-12-24 14:57 | test/report.md  | Fluxo, API e suítes passam (e2e 25, 1 teste novo); reprovado: rótulo do Aprovar cortado no detalhe sobre o quadro (painel lateral 640–800 px, janela 768–900 px), volta ao `/develop` |
 | observe | pending | -                | -               | - (opcional)     |
 
 ## Notas
