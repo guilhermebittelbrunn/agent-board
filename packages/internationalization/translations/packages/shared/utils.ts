@@ -308,7 +308,7 @@ export const sharedUtilsTranslations = {
             AGENT_SPEC_DRAFT_MISSING:
                 "O rascunho não está na branch do card. Faça commit e push do arquivo antes de encerrar a escrita.",
             AGENT_SPEC_DRAFT_INVALID:
-                "O cabeçalho do rascunho não abre ou não traz o id deste card. Corrija o arquivo, faça commit e push e encerre de novo.",
+                "O cabeçalho do rascunho não abre, não traz o id deste card ou não lista em depends_on as partes de que ele depende. Corrija o arquivo, faça commit e push e encerre de novo.",
             AGENT_SPLIT_NOT_ALLOWED:
                 "A divisão só vale no fim com sucesso da escrita de um rascunho, fora de ciclo e de proposta aceita sem refinamento.",
             AGENT_SPLIT_NOT_CONFIRMED:
