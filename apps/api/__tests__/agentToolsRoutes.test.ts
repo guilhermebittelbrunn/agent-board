@@ -1521,6 +1521,28 @@ describe("get_attachment", () => {
         });
     });
 
+    it("looks a comment picture up on the card of the run, never on one the agent names", async () => {
+        const find = vi.spyOn(events.repository, "findAttachment");
+        find.mockResolvedValueOnce({
+            id: OTHER_ID,
+            name: "comment.png",
+            contentType: "image/png",
+            size: 3,
+            path: `uploads/u1/${OTHER_ID}.png`,
+        } as never);
+
+        const data = await dataOf<Record<string, unknown>>(
+            await call("get_attachment", {
+                ...specRef,
+                attachmentId: OTHER_ID,
+            })
+        );
+
+        expect(find).toHaveBeenCalledWith(CARD_ID, OTHER_ID);
+        expect(data).toMatchObject({ name: "comment.png", base64: "AQID" });
+        expect(data).not.toHaveProperty("path");
+    });
+
     it("shows the request on get_card without the bucket path", async () => {
         const data = await dataOf<{
             card: { origin: string };
