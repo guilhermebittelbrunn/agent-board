@@ -810,6 +810,7 @@ export const commonBoardsPageTranslations = {
                 draftMissing:
                     "O agente ainda não gravou o rascunho na branch {branch}.",
                 approve: "Aprovar tarefa e mandar para Tarefas",
+                revise: "Pedir mudança",
                 approveHint: "Libera quando não houver perguntas abertas",
                 approveWritingHint: "Libera quando a rodada atual terminar",
                 approveFailedHint:
@@ -879,6 +880,16 @@ export const commonBoardsPageTranslations = {
             feedbackDescription:
                 "O agente recebe este texto como contexto da execução, junto dos comentários feitos desde a última vez que esta etapa rodou.",
             feedbackTooLong: "O pedido passa de {max} caracteres.",
+            revise: {
+                title: "Pedir mudança nesta tarefa",
+                description:
+                    "O agente faz mais uma rodada em “{title}” e escreve no card o que mudou. A tarefa volta a ser aprovável quando a rodada terminar sem perguntas.",
+                confirm: "Pedir mudança",
+                feedbackLabel: "O que mudar",
+                feedbackDescription:
+                    "O agente parte da tarefa que já está na branch. Os comentários feitos desde a última rodada vão junto.",
+                feedbackRequired: "Escreva o que mudar.",
+            },
             confirm: "Disparar {column}",
             confirmRerun: "Rodar de novo",
             confirmApprove: "Aprovar e seguir",
