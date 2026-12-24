@@ -61,7 +61,7 @@ Descartados é a faixa `discarded`, depois de Concluído, só na tela: não vem 
 Rascunhos é uma faixa própria (`drafts`), fixa antes de Tarefas, e a escrita roda como a etapa reservada
 `spec`. Ela não passa por `resolveTransition`: `success` deixa o rascunho `idle` com a spec pronta,
 `needs_input` deixa `waiting_input`, `needs_rework` deixa `failed`, e `failed` repete como nas outras etapas
-e, esgotadas as tentativas, deixa `failed`. Dali o rascunho sai com "Rodar de novo". O rascunho não se arrasta nem se move pelo menu; só sai de Rascunhos pela aprovação (`POST .../spec/approve`, que exige rodada
+e, esgotadas as tentativas, deixa `failed`. Dali o rascunho sai com "Rodar de novo". Do rascunho pronto também se pede mudança: é outra rodada da mesma etapa, com texto obrigatório (`POST .../runs` sem ele responde `CARD_DRAFT_FEEDBACK_REQUIRED`). O rascunho não se arrasta nem se move pelo menu; só sai de Rascunhos pela aprovação (`POST .../spec/approve`, que exige rodada
 concluída sem pergunta aberta) ou pelo descarte, que apaga o card do quadro e deixa a branch no GitHub.
 
 A etapa de PR tem transições próprias, vindas do webhook (`apps/api/(shared)/lib/pull-request/`):
