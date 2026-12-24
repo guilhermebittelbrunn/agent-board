@@ -211,6 +211,45 @@ describe("requestDeliveryRevert", () => {
         expect(github.revertPullRequest).toHaveBeenCalledTimes(1);
     });
 
+    const revertPullRequest = (
+        state: CardPullRequest["state"]
+    ): CardPullRequest => ({ ...delivery, number: 14, state });
+
+    it("opens a new pull request after the previous revert was closed", async () => {
+        seed(delivery, {
+            ...failed,
+            error: null,
+            pullRequest: revertPullRequest("closed"),
+        });
+
+        await ask();
+
+        expect(github.findOpenPullRequest).not.toHaveBeenCalled();
+        expect(github.revertPullRequest).toHaveBeenCalledTimes(1);
+        expect((await stored())?.pullRequest).toMatchObject({
+            number: revertRemote.number,
+            state: "open",
+        });
+    });
+
+    it("looks for the pull request first once a reservation expired", async () => {
+        seed(delivery, { ...failed, error: null });
+        github.findOpenPullRequest.mockResolvedValue(revertRemote);
+
+        await ask();
+
+        expect(github.findOpenPullRequest).toHaveBeenCalledTimes(1);
+        expect(github.revertPullRequest).not.toHaveBeenCalled();
+        expect((await stored())?.pullRequest?.number).toBe(revertRemote.number);
+    });
+
+    it("answers not found for a slug the board does not have", async () => {
+        const result = await ask();
+
+        expect(result).toMatchObject({ ok: false, code: "CARD_NOT_FOUND" });
+        expect(github.revertPullRequest).not.toHaveBeenCalled();
+    });
+
     it("keeps the failure on the card and on the timeline", async () => {
         seed();
         github.revertPullRequest.mockRejectedValue(

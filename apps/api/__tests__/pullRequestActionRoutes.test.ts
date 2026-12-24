@@ -8,6 +8,7 @@ import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import type { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { GithubClient } from "@/(shared)/lib/github/github-client";
+import { GithubApiError } from "@/(shared)/lib/github/github-errors";
 import { createGithubFakeClient } from "@/(shared)/lib/github/github-fake-client";
 import { createGithubPermissionCache } from "@/(shared)/lib/github/github-permission-cache";
 import { SAMPLE_BOARD_CONFIGS } from "@/(shared)/lib/github/github-sample-repositories";
@@ -611,6 +612,94 @@ describe("delivery revert through the routes", () => {
         }
         const sync = await REVERT_SYNC(post("reader"), cardContext(SLUG));
         expect(sync.status).toBe(HTTP_STATUS.OK);
+    });
+
+    async function seedReverting() {
+        await seedDelivered();
+        const opened = await REVERT(post("operator", {}), cardContext(SLUG));
+        const revert = (await dataOf<CardDTO>(opened)).deliveryRevert;
+        return revert?.pullRequest?.headSha as string;
+    }
+
+    const mergeRevert = (expectedHeadSha: string) =>
+        REVERT_MERGE(post("operator", { expectedHeadSha }), cardContext(SLUG));
+
+    const revertState = async () =>
+        (await cards.repository.findBySlug(BOARD_ID, SLUG))?.deliveryRevert
+            ?.pullRequest?.state;
+
+    it("refuses to merge a head other than the one the person saw", async () => {
+        await seedReverting();
+
+        const response = await mergeRevert("b".repeat(SHA_LENGTH));
+
+        expect(response.status).toBe(HTTP_STATUS.CONFLICT);
+        expect(await errorCode(response)).toBe("PULL_REQUEST_HEAD_CHANGED");
+        expect(await revertState()).toBe("open");
+    });
+
+    it("refuses to merge a revert with a failing check", async () => {
+        const headSha = await seedReverting();
+        vi.spyOn(client, "listCheckSuites").mockResolvedValue([
+            {
+                id: 1,
+                app: "fake-ci",
+                name: "Fake CI",
+                conclusion: "failure",
+                headSha,
+                at: new Date().toISOString(),
+            },
+        ]);
+
+        const response = await mergeRevert(headSha);
+
+        expect(await errorCode(response)).toBe(
+            "PULL_REQUEST_CHECKS_NOT_PASSING"
+        );
+        expect(await revertState()).toBe("open");
+    });
+
+    it("answers not mergeable when GitHub refuses the merge", async () => {
+        const headSha = await seedReverting();
+        vi.spyOn(client, "mergePullRequest").mockRejectedValue(
+            new GithubApiError("unprocessable")
+        );
+
+        const response = await mergeRevert(headSha);
+
+        expect(response.status).toBe(HTTP_STATUS.CONFLICT);
+        expect(await errorCode(response)).toBe("PULL_REQUEST_NOT_MERGEABLE");
+        expect(await revertState()).toBe("open");
+    });
+
+    it("refuses to merge when there is no open revert", async () => {
+        await seedDelivered();
+
+        const response = await mergeRevert("b".repeat(SHA_LENGTH));
+
+        expect(response.status).toBe(HTTP_STATUS.CONFLICT);
+        expect(await errorCode(response)).toBe("PULL_REQUEST_NOT_OPEN");
+    });
+
+    it("answers not found for a slug of another board and for a stranger", async () => {
+        await seedDelivered();
+        cards.seed("another--board", "only-there", { lane: "done" });
+
+        for (const route of [REVERT, REVERT_MERGE, REVERT_SYNC]) {
+            const other = await route(
+                post("operator", { expectedHeadSha: "b".repeat(SHA_LENGTH) }),
+                cardContext("only-there")
+            );
+            expect(other.status).toBe(HTTP_STATUS.NOT_FOUND);
+            expect(await errorCode(other)).toBe("CARD_NOT_FOUND");
+
+            const stranger = await route(
+                post("stranger", {}),
+                cardContext(SLUG)
+            );
+            expect(stranger.status).toBe(HTTP_STATUS.NOT_FOUND);
+            expect(await errorCode(stranger)).toBe("BOARD_NOT_FOUND");
+        }
     });
 
     it("refuses a reason above the limit", async () => {
