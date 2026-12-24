@@ -3,7 +3,7 @@
 import { buttonVariants } from "@repo/design-system/components/ui/button";
 import { Table } from "@repo/design-system/components/ui/table";
 import { getDictionary } from "@repo/internationalization/client";
-import { canTriggerStages } from "@repo/kanban-contract";
+import { canTriggerStages, keptCycleItems } from "@repo/kanban-contract";
 import type { CycleDTO } from "@repo/sdk/src/types";
 import FormattedError from "@repo/shared/utils/helpers/formattedError";
 import { handleClientError } from "@repo/shared/utils/helpers/handleClientError";
@@ -76,15 +76,16 @@ export function BoardCyclesClient() {
         {
             title: listCopy.columns.specs,
             dataIndex: "items",
-            render: (_: unknown, cycle: CycleDTO) => (
-                <span className="whitespace-nowrap tabular-nums">
-                    {cycle.items.length === 1
-                        ? listCopy.specsCountOne
-                        : fillMessage(listCopy.specsCount, {
-                              count: cycle.items.length,
-                          })}
-                </span>
-            ),
+            render: (_: unknown, cycle: CycleDTO) => {
+                const count = keptCycleItems(cycle.items).length;
+                return (
+                    <span className="whitespace-nowrap tabular-nums">
+                        {count === 1
+                            ? listCopy.specsCountOne
+                            : fillMessage(listCopy.specsCount, { count })}
+                    </span>
+                );
+            },
         },
         {
             title: listCopy.columns.status,
