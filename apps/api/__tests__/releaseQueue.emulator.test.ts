@@ -74,4 +74,47 @@ describe("release queue against the Firestore emulator", () => {
         ).resolves.toBe(false);
         expect(await queue()).toBeUndefined();
     });
+
+    it("clears only the mark it was asked about", async () => {
+        const ref = db().collection("card").doc(CARD_ID);
+        await ref.set({
+            boardId: BOARD_ID,
+            slug: "alpha",
+            deletedAt: null,
+            startOnRelease: {
+                userId: "u1",
+                login: "octo",
+                githubId: "7",
+                at: NOW,
+            },
+        });
+        const mark = async () => (await ref.get()).data()?.startOnRelease;
+
+        await cardRepository.clearStartOnRelease(
+            CARD_ID,
+            "2026-12-24T11:00:00.000Z"
+        );
+        expect(await mark()).toMatchObject({ userId: "u1" });
+
+        await cardRepository.clearStartOnRelease(CARD_ID, NOW.toISOString());
+        expect(await mark()).toBeNull();
+    });
+
+    it("does not make a delivery that arrived during a try wait for the backoff", async () => {
+        await board().set({ name: "Board", deletedAt: null });
+        await boardRepository.requestRelease(BOARD_ID, "alpha");
+        await boardRepository.claimReleaseQueue(BOARD_ID, NOW);
+        const later = new Date(NOW.getTime() + 30_000);
+
+        await expect(
+            boardRepository.postponeReleaseQueue(BOARD_ID, ["alpha"], later)
+        ).resolves.toBe(false);
+        expect((await queue()).nextAttemptAt).not.toBeNull();
+
+        await boardRepository.requestRelease(BOARD_ID, "beta");
+        await expect(
+            boardRepository.postponeReleaseQueue(BOARD_ID, ["alpha"], later)
+        ).resolves.toBe(true);
+        expect((await queue()).nextAttemptAt).toBeNull();
+    });
 });

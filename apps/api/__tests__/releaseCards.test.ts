@@ -230,6 +230,20 @@ describe("releaseCards", () => {
         expect(clearMock).not.toHaveBeenCalled();
     });
 
+    it("keeps the round going when one card fails, and leaves that one to be tried again", async () => {
+        triggerMock.mockRejectedValueOnce(new Error("firestore down"));
+
+        const result = await release([
+            card("first"),
+            card("second", { order: 2 }),
+        ]);
+
+        expect(result.started).toBe(1);
+        expect(result.postponed.map((left) => left.slug)).toEqual(["first"]);
+        expect(drafts()).toContainEqual(["started", "b1__second_idx"]);
+        expect(clearMock).not.toHaveBeenCalled();
+    });
+
     it("leaves the items of an active cycle alone", async () => {
         cyclesMock.mockResolvedValue([
             { status: "running", items: [{ slug: "b" }] },
