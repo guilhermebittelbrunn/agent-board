@@ -234,6 +234,65 @@ describe("/account", () => {
         });
     });
 
+    describe("push switches and quiet hours", () => {
+        const QUIET = {
+            enabled: true,
+            start: "22:00",
+            end: "07:00",
+            timeZone: "America/Sao_Paulo",
+        };
+        const STORED = {
+            stage_failed: false,
+            push: { pr_opened: false, stage_failed: true },
+            quietHours: QUIET,
+        };
+
+        beforeEach(() => {
+            findByReferenceIdMock.mockResolvedValue({
+                ...OWNER_PROFILE,
+                preferences: {
+                    theme: "dark",
+                    locale: "pt-br",
+                    notifications: STORED,
+                },
+            });
+        });
+
+        const written = async (preferences: unknown) => {
+            await PUT(request("PUT", { preferences }));
+            return updateMock.mock.calls[0]?.[0].preferences;
+        };
+
+        it("merges one push switch and keeps everything else", async () => {
+            expect(
+                await written({
+                    notifications: { push: { pr_opened: true } },
+                })
+            ).toEqual({
+                theme: "dark",
+                locale: "pt-br",
+                notifications: {
+                    ...STORED,
+                    push: { pr_opened: true, stage_failed: true },
+                },
+            });
+        });
+
+        it("replaces the quiet hours and keeps the push switches", async () => {
+            const quietHours = { ...QUIET, start: "23:00" };
+
+            expect(
+                (await written({ notifications: { quietHours } })).notifications
+            ).toEqual({ ...STORED, quietHours });
+        });
+
+        it("keeps both groups when only the theme changes", async () => {
+            expect((await written({ theme: "light" })).notifications).toEqual(
+                STORED
+            );
+        });
+    });
+
     it("answers with a translatable code when the write fails", async () => {
         updateMock.mockRejectedValue(new Error("firestore is down"));
 

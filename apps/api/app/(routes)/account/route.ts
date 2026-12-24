@@ -66,7 +66,7 @@ function resolveAvatar(
 
 /**
  * Firestore merges maps shallowly on update, so the whole object is rebuilt here to keep
- * the half the request did not send, and the notification switches it did not send.
+ * the half the request did not send, and the notification and push switches it did not send.
  */
 function mergePreferences(
     patch: UpdateAccountInput["preferences"],
@@ -79,7 +79,13 @@ function mergePreferences(
     const storedNotifications = (stored as UserPreferences | null | undefined)
         ?.notifications;
     const mergedNotifications = notifications
-        ? { ...storedNotifications, ...notifications }
+        ? {
+              ...storedNotifications,
+              ...notifications,
+              ...(notifications.push && {
+                  push: { ...storedNotifications?.push, ...notifications.push },
+              }),
+          }
         : storedNotifications;
     return {
         ...resolvePreferences(stored),
