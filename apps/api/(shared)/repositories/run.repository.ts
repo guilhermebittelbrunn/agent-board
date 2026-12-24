@@ -14,6 +14,7 @@ import {
     type RunTrigger,
     retryBackoffMs,
     SPEC_STAGE_KEY,
+    type SplitPart,
     type StageExecutorKind,
     type StageResult,
 } from "@repo/kanban-contract";
@@ -53,6 +54,7 @@ import {
     cardMapper,
     discardDocument,
     pullRequestDocument,
+    splitDocument,
     stageResultDocument,
 } from "../mappers/card.mapper";
 import {
@@ -274,6 +276,14 @@ const cyclePlanOf = (
     card.cycleId !== null && !leavesCycle && cycle !== null
         ? cycle.executorPlan
         : null;
+
+/** Absent leaves the card's split as it is; `null` clears the previous proposal. */
+const splitPatch = (runId: string, parts: SplitPart[] | null | undefined) => {
+    if (parts === undefined) {
+        return {};
+    }
+    return { split: parts === null ? null : splitDocument(runId, parts) };
+};
 
 /** Replaces the stage's own entry of the result map; the other stages' entries stay as they are. */
 const stageResultPatch = (
@@ -910,6 +920,7 @@ class RunRepository extends BaseRepository<RunRecord> {
         /** The stage report; the card keeps it, cut short, to say why the run ended. */
         summary?: string | null;
         stageResult?: StageResult | null;
+        split?: SplitPart[] | null;
         plan: (
             card: CardRecord,
             run: RunRecord,
@@ -972,6 +983,7 @@ class RunRepository extends BaseRepository<RunRecord> {
                     close,
                     summary: input.summary ?? null,
                     stageResult: input.stageResult ?? null,
+                    split: input.split,
                     config: input.config,
                     nextRef,
                     now,
@@ -991,6 +1003,7 @@ class RunRepository extends BaseRepository<RunRecord> {
             close: RunClose;
             summary: string | null;
             stageResult: StageResult | null;
+            split?: SplitPart[] | null;
             config: BoardDTO["config"];
             nextRef: DocumentReference;
             now: Date;
@@ -1047,6 +1060,7 @@ class RunRepository extends BaseRepository<RunRecord> {
             ...(nextRunId === null ? {} : { pendingAsk: null }),
             lastRun: lastRunOf(run, input.close, now, input.summary),
             ...stageResultPatch(run.stageKey, input.stageResult, now),
+            ...splitPatch(run.id, input.split),
             ...(moved ? { movedAt: now } : {}),
             ...pullRequestPatch(pullRequest),
             ...discardPatch(discard, position.lane),

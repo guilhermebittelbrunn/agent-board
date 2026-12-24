@@ -14,6 +14,7 @@ import { specBody } from "@repo/kanban-contract/spec-frontmatter";
 import type { BoardDTO, CardEventDTO } from "@repo/sdk/src/types";
 import { logEvent } from "@repo/shared/utils/helpers/log";
 import { getGithubClient } from "@/(shared)/lib/github/github-client";
+import { liveSplitDependencies } from "@/(shared)/lib/split-dependencies";
 import type { BoardMemberRecord } from "@/(shared)/mappers/board-member.mapper";
 import type { CardRecord } from "@/(shared)/mappers/card.mapper";
 import type { RunRecord } from "@/(shared)/mappers/run.mapper";
@@ -92,12 +93,16 @@ export function artifactsOf(events: CardEventDTO[]): AgentArtifactRef[] {
 }
 
 /** The request as the agent sees it: who asked, never where the files sit in the bucket. */
-export function agentRequestOf(card: CardRecord): AgentCardRequest | null {
+export function agentRequestOf(
+    card: CardRecord,
+    splitDependencies: { slug: string; title: string }[] = []
+): AgentCardRequest | null {
     if (card.request === null) {
         return null;
     }
     const { text, attachments, requestedBy, requestedAt, proposal, followup } =
         card.request;
+    const split = card.request.split ?? null;
     return {
         text,
         attachments: attachments.map(({ id, name, contentType, size }) => ({
@@ -116,6 +121,8 @@ export function agentRequestOf(card: CardRecord): AgentCardRequest | null {
                       cardSlug: followup.cardSlug,
                       cardTitle: followup.cardTitle,
                   },
+        split:
+            split === null ? null : { ...split, dependsOn: splitDependencies },
     };
 }
 
@@ -247,11 +254,12 @@ export async function buildAgentCardView(input: {
 }): Promise<AgentCardView> {
     const { run, board, card } = input;
     const specRef = card.spec.ref ?? board.config.baseBranch;
-    const [spec, events, runs, members] = await Promise.all([
+    const [spec, events, runs, members, splitDependencies] = await Promise.all([
         readSpec(board, card, specRef, run.id),
         cardEventRepository.listByCard(card.id),
         runRepository.listByCard(card.id),
         boardMemberRepository.listByBoard(board.id),
+        liveSplitDependencies(card),
     ]);
     return {
         card: {
@@ -305,7 +313,7 @@ export async function buildAgentCardView(input: {
             ref: specRef,
             ...spec,
         },
-        request: agentRequestOf(card),
+        request: agentRequestOf(card, splitDependencies),
         pendingAsk: card.pendingAsk,
         answers: answeredQuestionsOf(events),
         artifacts: artifactsOf(events),

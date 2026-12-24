@@ -1096,6 +1096,134 @@ describe("complete_stage of a spec writing round", () => {
         expect(completeRunMock).toHaveBeenCalledTimes(1);
     });
 
+    describe("with a split", () => {
+        const part = (slug: string, dependsOn: string[] = []) => ({
+            slug,
+            title: slug,
+            summary: "summary",
+            request: "request",
+            dependsOn,
+        });
+        const split = [part("invite-link"), part("roles", ["invite-link"])];
+        const answered = () =>
+            events.seed({
+                boardId: BOARD_ID,
+                cardId: CARD_ID,
+                stageKey: "spec",
+                lane: "drafts",
+                type: "answer",
+                author: { kind: "person", userId: "u1", login: "octo" },
+            });
+
+        it("closes without reading a spec file and hands the parts over", async () => {
+            answered();
+
+            await dataOf(await call("complete_stage", { ...finished, split }));
+
+            expect(readFileMock).not.toHaveBeenCalled();
+            expect(completeRunMock).toHaveBeenCalledWith(
+                expect.objectContaining({ split })
+            );
+        });
+
+        it("clears an earlier proposal when the round writes a spec", async () => {
+            draftOnBranch(`---\nid: ${SLUG}\nstatus: proposed\n---\n`);
+
+            await dataOf(await call("complete_stage", finished));
+
+            expect(completeRunMock).toHaveBeenCalledWith(
+                expect.objectContaining({ split: null })
+            );
+        });
+
+        it("needs a question somebody answered", async () => {
+            expect(
+                await errorOf(
+                    await call("complete_stage", { ...finished, split })
+                )
+            ).toEqual({
+                status: HTTP_STATUS.CONFLICT,
+                code: "AGENT_SPLIT_NOT_CONFIRMED",
+            });
+            expect(completeRunMock).not.toHaveBeenCalled();
+            expect(agentEvents()).toEqual([]);
+        });
+
+        it.each([
+            [{ outcome: "failed" }, {}, "outcome"],
+            [{}, { cycleId: "c1" }, "cycle"],
+        ])("is not allowed with %o %o", async (body, run, reason) => {
+            answered();
+            findWithTokenMock.mockResolvedValue({
+                run: runRecord({ stageKey: "spec", ...run }),
+                token: storedToken(),
+            });
+
+            const response = await call("complete_stage", {
+                ...finished,
+                ...body,
+                split,
+            });
+
+            expect(await response.json()).toEqual({
+                error: {
+                    code: "AGENT_SPLIT_NOT_ALLOWED",
+                    detail: { reason },
+                },
+            });
+            expect(completeRunMock).not.toHaveBeenCalled();
+        });
+
+        it("refuses a dependency on a later part", async () => {
+            const response = await call("complete_stage", {
+                ...finished,
+                split: [part("a", ["b"]), part("b")],
+            });
+
+            expect(await errorOf(response)).toEqual({
+                status: HTTP_STATUS.UNPROCESSABLE_ENTITY,
+                code: "AGENT_SPLIT_INVALID",
+            });
+        });
+
+        it("asks the spec of a part for its live dependencies", async () => {
+            cards.seed(BOARD_ID, "invite-link", { lane: "drafts" });
+            cards.seed(BOARD_ID, "dropped", { lane: "discarded" });
+            cards.documents.set(CARD_ID, {
+                ...cards.documents.get(CARD_ID),
+                request: {
+                    text: "Papéis",
+                    split: {
+                        cardSlug: "big",
+                        cardTitle: "Big",
+                        part: 3,
+                        total: 3,
+                        dependsOn: [
+                            { slug: "invite-link", title: "Link" },
+                            { slug: "dropped", title: "Dropped" },
+                        ],
+                        missing: [],
+                    },
+                },
+            });
+            draftOnBranch(`---\nid: ${SLUG}\nstatus: proposed\n---\n`);
+
+            const response = await call("complete_stage", finished);
+
+            expect(await response.json()).toEqual({
+                error: {
+                    code: "AGENT_SPEC_DRAFT_INVALID",
+                    detail: {
+                        path: SPEC_PATH,
+                        ref: BRANCH,
+                        reason: "depends_on_missing",
+                        slugs: ["invite-link"],
+                    },
+                },
+            });
+        });
+    });
+
     it("closes the round when GitHub cannot be read, leaving the check to the approval", async () => {
         readFileMock.mockRejectedValue(new Error("boom"));
 
