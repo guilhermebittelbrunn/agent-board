@@ -1,6 +1,6 @@
 # Plano: revisão da PR aparece no card e muda de quem é a vez
 
-Spec de origem: [`specs/features/pr-review-turn.md`](../../../../specs/features/pr-review-turn.md).
+Spec de origem: [`docs/features/pr-review-turn/spec.md`](../spec.md).
 Branch: `feat/pr-review-turn`. Plano feito em modo board, dentro de um ciclo, sem perguntas: as decisões estão na
 seção 11, com a regra usada.
 

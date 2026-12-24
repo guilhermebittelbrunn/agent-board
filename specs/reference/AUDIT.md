@@ -993,6 +993,23 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
 
 ## Entregues
 
+### `pr-review-turn` — 2026-12-24
+
+- **Como:** pipeline em modo board, dentro de um ciclo, na branch `feat/pr-review-turn`; arquivada com `git mv` em
+  [`docs/features/pr-review-turn/spec.md`](../../docs/features/pr-review-turn/spec.md). PR ainda não aberta.
+- **Corte conferido no código e no `/test`:** selo de review no quadro e na Lista (`PullRequestReviewBadge.tsx`, usado em
+  `BoardCardItem.tsx:242` e `BoardListView.tsx:146`); vez da pessoa com mudanças pedidas
+  (`packages/kanban-contract/src/run.ts`, `hasRequestedChanges`; `cardTurnStatus.ts`, motivo `review`); confirmação do
+  merge nomeia quem pediu (`CardPullRequest.tsx`); aviso `pr_reviewed` sem o autor e sem bot, com preferência
+  (`board-notifications.ts`, `notifyPullRequestReviewed`); linha do tempo uma vez por review
+  (`pull-request-reviews.ts`, `recordPullRequestReview`).
+- **Placar do `/test`:** 15 critérios verificados, nenhum falho; contrato 978, api 2776, app 2193, `test:emulator` 222,
+  i18n 33, e2e 25. Claro, escuro e 390 px conferidos.
+- **🔒 sem medição:** entrega real do GitHub (formato do payload) e app antigo com API nova. O evento
+  `Pull request review` segue por assinar no GitHub App (`docs/PRE-PRODUCTION.md`, T4).
+- **Deriva:** nenhuma no corte. Abertos, médios: na Lista o selo da spec "Aprovada" fica ao lado do selo da review
+  "Aprovada"; os nomes da confirmação do merge ficam fora da descrição do diálogo.
+
 ### `run-permission-denials` — 2026-12-20
 
 - **Como:** pipeline em modo board na branch `feat/run-permission-denials`; arquivada com `git mv` em

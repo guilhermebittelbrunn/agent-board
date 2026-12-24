@@ -1,7 +1,7 @@
 ---
 id: pr-review-turn
 title: Revisão da PR aparece no card e muda de quem é a vez
-status: in-progress
+status: done
 value: médio
 effort: P
 audience: time
@@ -18,8 +18,8 @@ updated: 2026-12-24
 > **Resumo**
 > - **O quê:** o card em Aguardando PR mostra "Mudanças pedidas" ou "Aprovada" no quadro, ajusta o próximo passo e avisa quando a revisão chega.
 > - **Por quê:** o board recebe a revisão, mas o selo do card a ignora e pode convidar para o merge com mudanças pedidas.
-> - **Status:** `in-progress` · valor médio (alto em board com mais de uma pessoa) · esforço P · time
-> - **Próximo passo:** `/develop`
+> - **Status:** `done` · valor médio (alto em board com mais de uma pessoa) · esforço P · time
+> - **Próximo passo:** entregue na branch `feat/pr-review-turn`
 
 ## Problema
 
@@ -50,23 +50,23 @@ acontece o mesmo: o quadro não diz nada. Quem trabalha sozinho num board sente 
 
 - [Reviews de pull request no GitHub](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/reviewing-changes-in-pull-requests/about-pull-request-reviews)
   (consultado em 2026-12-23): quem revisa comenta, aprova ou pede mudanças.
-- [`pr-flow`](../../docs/features/pr-flow/spec.md): o `/mediate` já roda quando chega comentário na PR.
+- [`pr-flow`](../pr-flow/spec.md): o `/mediate` já roda quando chega comentário na PR.
 
 ## Proposta — corte de MVP
 
-- [ ] No quadro e na Lista, o card com PR aberta mostra "Mudanças pedidas" ou "Aprovada", conforme o resumo que
+- [x] No quadro e na Lista, o card com PR aberta mostra "Mudanças pedidas" ou "Aprovada", conforme o resumo que
   a API já calcula. Review só com comentário não ganha selo.
-- [ ] "Aprovada" aparece mesmo com checks rodando ou vermelhos, ao lado do ponto de checks.
-- [ ] Com mudanças pedidas e nenhuma execução ativa, é a vez da pessoa, com qualquer estado dos checks, e o
+- [x] "Aprovada" aparece mesmo com checks rodando ou vermelhos, ao lado do ponto de checks.
+- [x] Com mudanças pedidas e nenhuma execução ativa, é a vez da pessoa, com qualquer estado dos checks, e o
   próximo passo aponta para a revisão em vez do merge. Pergunta aberta, falha e aprovação de etapa continuam com
   prioridade sobre esse texto. Enquanto o `/mediate` roda, a vez é do agente.
-- [ ] O filtro "Sua vez" do quadro segue a mesma regra.
-- [ ] A confirmação do merge avisa quando há mudanças pedidas e nomeia quem pediu. O merge continua possível,
+- [x] O filtro "Sua vez" do quadro segue a mesma regra.
+- [x] A confirmação do merge avisa quando há mudanças pedidas e nomeia quem pediu. O merge continua possível,
   salvo recusa do GitHub.
-- [ ] Chega um aviso quando alguém aprova ou pede mudanças, com link para o card, e ele pode ser desligado nas
+- [x] Chega um aviso quando alguém aprova ou pede mudanças, com link para o card, e ele pode ser desligado nas
   preferências.
-- [ ] Quem fez a review não recebe o aviso dela, e review de bot não avisa ninguém.
-- [ ] A linha do tempo registra a aprovação e o pedido de mudanças, com autor e resultado.
+- [x] Quem fez a review não recebe o aviso dela, e review de bot não avisa ninguém.
+- [x] A linha do tempo registra a aprovação e o pedido de mudanças, com autor e resultado.
 
 ### Fora do corte
 
