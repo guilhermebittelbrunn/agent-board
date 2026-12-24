@@ -1,7 +1,7 @@
 ---
 id: unblock-on-delivery
 title: Tarefa bloqueada é liberada e pode começar sozinha quando a dependência é entregue
-status: in-progress
+status: done
 value: alto
 effort: M
 audience: time
@@ -18,8 +18,8 @@ updated: 2026-12-24
 > **Resumo**
 > - **O quê:** o merge da PR de uma tarefa recalcula o backlog, avisa quais tarefas ficaram livres e dispara a primeira etapa das que a pessoa marcou com "Começar quando liberar".
 > - **Por quê:** hoje a tarefa seguinte fica em "Não prontas" até alguém sincronizar o backlog e arrastar o card.
-> - **Status:** `in-progress` · valor alto · esforço M · time · plano em [`docs/features/unblock-on-delivery/analyze/plan.md`](../../docs/features/unblock-on-delivery/analyze/plan.md)
-> - **Próximo passo:** `/develop unblock-on-delivery`
+> - **Status:** `done` · valor alto · esforço M · time · plano em [`analyze/plan.md`](analyze/plan.md)
+> - **Próximo passo:** entregue na branch `feat/unblock-on-delivery`
 
 ## Problema
 
@@ -38,19 +38,19 @@ A tarefa B depende da A. A pessoa mergeia a PR da A, e o card da A vai para Conc
 ## Referências
 
 - [Cline Kanban, README](https://raw.githubusercontent.com/cline/kanban/main/README.md) (consultado em 2026-12-23): ao concluir um card, os cards ligados a ele começam sozinhos.
-- [`cycle-controls`](../../docs/features/cycle-controls/spec.md): dentro do ciclo, o board avisa sobre a spec dependente. Esta spec trata os cards fora de ciclo.
+- [`cycle-controls`](../cycle-controls/spec.md): dentro do ciclo, o board avisa sobre a spec dependente. Esta spec trata os cards fora de ciclo.
 
 ## Proposta — corte de MVP
 
-- [ ] Quando a PR de um card é mergeada na base, o board relê o backlog e regrava os bloqueios, pela mesma regra do botão Sincronizar.
-- [ ] Cada tarefa que ficou sem bloqueio por causa desse merge gera um aviso com link para o card.
-- [ ] Um card bloqueado só por dependência oferece "Começar quando liberar". A opção mostra quem marcou, e pode ser desfeita.
-- [ ] Ao ser liberado, o card marcado entra na primeira etapa com a credencial de quem marcou e respeita fila, limite da coluna e pausa do board.
-- [ ] Se a dependência foi entregue mas a spec do card ainda está `proposed`, o card sai do bloqueio e espera a aprovação. A marca continua valendo, e o disparo vem depois do "Aprovar".
-- [ ] Se o disparo for recusado (sem executor, papel perdido), o card fica em Tarefas, e o aviso diz o motivo.
-- [ ] A linha do tempo registra que o card começou por causa da entrega da dependência.
-- [ ] A liberação roda uma vez por entrega, mesmo que o GitHub repita o webhook.
-- [ ] Marcar e desmarcar exigem a permissão de disparo, conferida na API.
+- [x] Quando a PR de um card é mergeada na base, o board relê o backlog e regrava os bloqueios, pela mesma regra do botão Sincronizar.
+- [x] Cada tarefa que ficou sem bloqueio por causa desse merge gera um aviso com link para o card.
+- [x] Um card bloqueado só por dependência oferece "Começar quando liberar". A opção mostra quem marcou, e pode ser desfeita.
+- [x] Ao ser liberado, o card marcado entra na primeira etapa com a credencial de quem marcou e respeita fila, limite da coluna e pausa do board.
+- [x] Se a dependência foi entregue mas a spec do card ainda está `proposed`, o card sai do bloqueio e espera a aprovação. A marca continua valendo, e o disparo vem depois do "Aprovar".
+- [x] Se o disparo for recusado (sem executor, papel perdido), o card fica em Tarefas, e o aviso diz o motivo.
+- [x] A linha do tempo registra que o card começou por causa da entrega da dependência.
+- [x] A liberação roda uma vez por entrega, mesmo que o GitHub repita o webhook.
+- [x] Marcar e desmarcar exigem a permissão de disparo, conferida na API.
 
 ### Fora do corte
 

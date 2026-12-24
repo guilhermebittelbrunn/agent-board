@@ -103,12 +103,13 @@ saíram nesta rodada (3, 22, 24 e 25) estão em "Tarefas diretas entregues" no `
 
 ## Entregues
 
-73 specs arquivadas em `docs/features/<slug>/spec.md`. O board lê esta tabela para saber que uma dependência
+74 specs arquivadas em `docs/features/<slug>/spec.md`. O board lê esta tabela para saber que uma dependência
 foi entregue, então toda spec arquivada precisa de uma linha com link. Detalhes da conferência no
 [`AUDIT.md`](reference/AUDIT.md).
 
 | spec | arquivada em | onde |
 |------|--------------|------|
+| `unblock-on-delivery` | 2026-12-24 | [`docs/features/unblock-on-delivery/spec.md`](../docs/features/unblock-on-delivery/spec.md) (branch `feat/unblock-on-delivery`; PR ainda não aberta) |
 | `run-permission-denials` | 2026-12-20 | [`docs/features/run-permission-denials/spec.md`](../docs/features/run-permission-denials/spec.md) (branch `feat/run-permission-denials`; PR ainda não aberta) |
 | `stage-duration-forecast` | 2026-12-20 | [`docs/features/stage-duration-forecast/spec.md`](../docs/features/stage-duration-forecast/spec.md) (branch `feat/stage-duration-forecast`; PR ainda não aberta) |
 | `followup-suggestions` | 2026-12-19 | [`docs/features/followup-suggestions/spec.md`](../docs/features/followup-suggestions/spec.md) (branch `feat/followup-suggestions`; PR ainda não aberta) |
@@ -192,5 +193,5 @@ foi entregue, então toda spec arquivada precisa de uma linha com link. Detalhes
 
 ## Contadores
 
-`approved` 0 · `proposed` 0 · `in-progress` 0 · `deferred` 0 · `rejected` 1 · `superseded` 2 · entregues 76 (run-permission-denials + stage-duration-forecast + board-card-filters + card-live-activity + board-repo-setup + fila-de-runners-hoje-eu + turn-limit-resume + 60 da auditoria de 2026-12-09 + ask-reply-from-notification + run-data-retention + base-ci-after-merge + cycle-schedule + stage-result-badge + card-branch-changes + dispatch-model-override + infra-pending-checklist + melhora-na-visualizacao-dos-cards + delivery-notes), contados
+`approved` 0 · `proposed` 0 · `in-progress` 0 · `deferred` 0 · `rejected` 1 · `superseded` 2 · entregues 77 (unblock-on-delivery + run-permission-denials + stage-duration-forecast + board-card-filters + card-live-activity + board-repo-setup + fila-de-runners-hoje-eu + turn-limit-resume + 60 da auditoria de 2026-12-09 + ask-reply-from-notification + run-data-retention + base-ci-after-merge + cycle-schedule + stage-result-badge + card-branch-changes + dispatch-model-override + infra-pending-checklist + melhora-na-visualizacao-dos-cards + delivery-notes), contados
 disco em 2026-12-10. Última auditoria: 2026-12-09 ([`AUDIT.md`](reference/AUDIT.md)).

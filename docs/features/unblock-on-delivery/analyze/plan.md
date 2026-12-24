@@ -1,6 +1,6 @@
 # Plano: tarefa bloqueada é liberada e pode começar sozinha quando a dependência é entregue
 
-Spec de origem: [`specs/features/unblock-on-delivery.md`](../../../../specs/features/unblock-on-delivery.md).
+Spec de origem: [`spec.md`](../spec.md).
 Branch: `feat/unblock-on-delivery`. Plano feito em modo board, dentro de um ciclo, sem perguntas: as decisões estão na
 seção 11, com a regra usada.
 

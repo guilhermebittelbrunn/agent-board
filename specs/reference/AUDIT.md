@@ -993,6 +993,24 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
 
 ## Entregues
 
+### `unblock-on-delivery` — 2026-12-24
+
+- **Como:** pipeline em modo board, dentro de um ciclo, na branch `feat/unblock-on-delivery`; arquivada com `git mv` em
+  [`docs/features/unblock-on-delivery/spec.md`](../../docs/features/unblock-on-delivery/spec.md). PR ainda não aberta.
+- **Corte conferido no código e no `/test`:** o merge enfileira a entrega na mesma transação
+  (`apps/api/(shared)/repositories/card.repository.ts`, `updatePullRequest`) e a fila relê o backlog, avisa
+  `card_released` e dispara os cards marcados com o gatilho `dependency`
+  (`apps/api/(shared)/lib/orchestrator/release.ts`); a aprovação também processa a fila
+  (`apps/api/app/(routes)/boards/[id]/cards/[slug]/spec/approve/route.ts`); a marca exige a permissão de disparo
+  (`apps/api/app/(routes)/boards/[id]/cards/[slug]/start-on-release/route.ts`) e a tela mostra quem marcou
+  (`StartOnReleaseControl.tsx`, em `apps/app`).
+- **Placar do `/test`:** api 2806, app 2190, kanban-contract 980, i18n 33, `test:emulator` 224, e2e 25; typecheck e
+  `pnpm check` sem erro. Fluxo percorrido no produto em claro, escuro e 390 px.
+- **🔒 sem medição:** evento `Pull request` do GitHub App em produção (`docs/PRE-PRODUCTION.md`), tempo da função na
+  Vercel e a limpeza da marca ao mover, descartar ou reabrir.
+- **Deriva:** nenhuma no corte. Aberto fora do corte: o quadro sem execução ativa não mostra mudança externa sem
+  recarregar (`useListBoardCards.tsx`).
+
 ### `run-permission-denials` — 2026-12-20
 
 - **Como:** pipeline em modo board na branch `feat/run-permission-denials`; arquivada com `git mv` em
