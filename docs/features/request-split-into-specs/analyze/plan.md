@@ -1,6 +1,6 @@
 # Plano: dividir um pedido grande em várias tarefas ligadas
 
-- **Spec:** [`specs/features/request-split-into-specs.md`](../../../../specs/features/request-split-into-specs.md)
+- **Spec:** [`docs/features/request-split-into-specs/spec.md`](../spec.md)
 - **Branch:** `feat/request-split-into-specs`
 - **Modo:** board, sem perguntas. As decisões estão na seção 13, cada uma com a regra usada.
 
