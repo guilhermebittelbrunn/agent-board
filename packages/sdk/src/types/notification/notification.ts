@@ -14,6 +14,7 @@ export const NOTIFICATION_TYPES = [
     "discovery_finished",
     "cycle_finished",
     "cycle_schedule_failed",
+    "card_released",
 ] as const;
 
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
@@ -66,6 +67,17 @@ export type NotificationParamsByType = {
         code: string | null;
         ownerLogin: string;
     };
+    card_released: CardParams & {
+        outcome:
+            | "ready"
+            | "approval"
+            | "started"
+            | "role_lost"
+            | "no_executor"
+            | "refused";
+        /** Who asked the card to start on release; `null` when nobody did. */
+        ownerLogin: string | null;
+    };
 };
 
 /** The API counts unread notifications up to this number; the badge reads `99+` from here on. */
@@ -109,6 +121,7 @@ export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
     discovery_finished: true,
     cycle_finished: true,
     cycle_schedule_failed: true,
+    card_released: true,
     browser: false,
 };
 
