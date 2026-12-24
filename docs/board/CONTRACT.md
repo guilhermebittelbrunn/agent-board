@@ -301,21 +301,26 @@ vazia, e regra que começa com `-` é descartada, para não chegar à CLI como f
 `.claude/settings.local.json` não são copiados. A opção `--dangerously-skip-permissions` do runner desliga as
 checagens, menos as regras `deny` e os hooks, e imprime um aviso ao iniciar.
 
-**Configuração do agente vem da base.** A CLI carrega sozinha os hooks e os servidores MCP do projeto, do disco.
-Quando a branch mudou `.claude/settings.json`, `.claude/settings.local.json`, `.claude/hooks/` ou `.mcp.json`, o runner
-repõe no worktree a versão do ancestral comum com a base antes de abrir a sessão, depois do `environment.install`. A
-versão da branch continua no commit (`skip-worktree`), o log lista os arquivos e a sessão recebe um aviso no prompt.
-Uma branch que não mudou esses arquivos fica como está, mesmo atrasada. A etapa fecha como falha quando a base não
-resolve, quando não há ancestral comum, quando o git recusa a reposição ou quando `.claude` ou `.claude/hooks` virou
-link, submódulo ou arquivo. O preparo do repositório é a exceção: lê o `allow` da branch que o board escreveu e não
-repõe nada.
+**Configuração do agente vem da base.** A CLI carrega sozinha os hooks e os servidores MCP do projeto, do disco. Quando
+a branch mudou `.claude/settings.json`, `.claude/settings.local.json`, `.claude/hooks/` ou `.mcp.json`, o runner repõe
+no worktree a versão do ancestral comum com a base antes de abrir a sessão, depois do `environment.install`. A versão da
+branch continua no commit (`skip-worktree`), o log lista os arquivos e a sessão recebe um aviso no prompt. Uma mudança
+da branch em `.gitattributes` que reescreva esses arquivos no checkout (`eol=crlf`, `working-tree-encoding`) conta como
+mudança neles, e aí a reposição exige git 2.41 ou mais novo. Uma branch que não mudou esses arquivos fica como está,
+mesmo atrasada. A etapa fecha como falha quando a base não resolve, quando não há ancestral comum, quando o git recusa a
+reposição ou quando `.claude` ou `.claude/hooks` virou link, submódulo ou arquivo. Uma continuação dá fetch antes e, se
+a sessão anterior deixou mudança sem commit nesses arquivos, o runner a põe no índice, para o próximo commit levar. O
+preparo do repositório é a exceção: lê o `allow` da branch que o board escreveu e não repõe nada.
 
-Quando a base e a branch mudaram o mesmo arquivo, o merge da base dentro da etapa (ou no `/resolve-conflicts`) falha
-com `would be overwritten by merge`. Sem conflito de texto, o botão de atualizar a branch na PR resolve.
+Quando a base e a branch mudaram o mesmo arquivo, o merge da base dentro da etapa (ou no `/resolve-conflicts`) falha com
+`would be overwritten by merge`. Sem conflito de texto, o botão de atualizar a branch na PR resolve. Depois que a branch
+muda um desses arquivos, as etapas seguintes também não conseguem mudá-lo de novo: a edição no disco fica fora do
+commit, e a sessão é instruída a registrar isso nas pendências.
 
-O que isso não cobre: `allowed-tools` de comandos e skills da branch; um comando que regrave o arquivo durante a
-própria sessão; scripts fora de `.claude/hooks/` chamados por um hook; e uma base em que `.claude`, `.claude/hooks` ou
-o `settings.json` já são links.
+O que isso não cobre: `allowed-tools` de comandos e skills da branch, e os campos `hooks` (agents e skills) e
+`mcpServers` (agents) do frontmatter, que a documentação do Claude Code descreve; um comando que regrave o arquivo
+durante a própria sessão; scripts fora de `.claude/hooks/` chamados por um hook; e uma base em que `.claude`,
+`.claude/hooks` ou o `settings.json` já são links.
 
 Leitura negada em toda sessão: o runner passa em `--disallowedTools` as regras `Read` das pastas `runners/`,
 `runs/` e `logs/` e do arquivo `config.json` dentro da home do runner (a de `--home` ou
