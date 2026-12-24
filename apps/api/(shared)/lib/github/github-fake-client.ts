@@ -330,6 +330,13 @@ const alreadyExists = (head: string): boolean =>
     head === FAKE_PULL_REQUEST_MERGED_BRANCH ||
     head === FAKE_PULL_REQUEST_CLOSED_BRANCH;
 
+const FEATURE_BRANCH_PREFIX = "feat/";
+const STATUS_LINE = /^status: .*$/m;
+
+/** Merging a feature branch delivers its spec, as a branch that archives it would. */
+const deliveredSpec = (content: string): string =>
+    content.replace(STATUS_LINE, "status: done");
+
 /**
  * Stands in for the GitHub App while the API runs against the emulator. The logins in
  * `SAMPLE_COLLABORATOR_ROLES` get their listed permission; everyone else is an admin, so
@@ -345,6 +352,7 @@ export function createGithubFakeClient(
     const trees = new Map<string, Record<string, string>>();
     const commitTrees = new Map<string, string>();
     const branchCommits = new Map<string, string>();
+    const deliveredSpecs = new Set<string>();
     const branchKey = (repo: GithubRepositoryRef, branch: string) =>
         `${repo.owner}/${repo.name}#${branch}`.toLowerCase();
 
@@ -564,7 +572,12 @@ export function createGithubFakeClient(
                 if (content === undefined || content === null) {
                     return null;
                 }
-                return { content, sha: blobSha(content) };
+                const read =
+                    ref === sample.defaultBranch &&
+                    deliveredSpecs.has(branchKey(repo, path))
+                        ? deliveredSpec(content)
+                        : content;
+                return { content: read, sha: blobSha(read) };
             });
         },
 
@@ -825,6 +838,15 @@ export function createGithubFakeClient(
                 entry.closedAt = new Date().toISOString();
                 entry.closedByLogin = FAKE_BOT_LOGIN;
                 entry.mergeCommitSha = sha1(`merge:${entry.head}`);
+                if (
+                    entry.base === findSample(repo).defaultBranch &&
+                    entry.head.startsWith(FEATURE_BRANCH_PREFIX)
+                ) {
+                    const slug = entry.head.slice(FEATURE_BRANCH_PREFIX.length);
+                    deliveredSpecs.add(
+                        branchKey(repo, `specs/features/${slug}.md`)
+                    );
+                }
                 return { sha: entry.mergeCommitSha };
             });
         },

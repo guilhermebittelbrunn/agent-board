@@ -406,6 +406,23 @@ describe("githubFakeClient pull request state", () => {
         });
     });
 
+    it("delivers the spec of the branch it merged into the base", async () => {
+        const path = "specs/features/search-cards.md";
+        const created = await open("feat/search-cards");
+        await client.markReadyForReview(sample, created.nodeId ?? "");
+        const before = await client.readFile(sample, path, "main");
+
+        await client.mergePullRequest(sample, created.number, {
+            sha: created.headSha,
+            method: "merge",
+        });
+
+        const after = await client.readFile(sample, path, "main");
+        expect(before?.content).toContain("status: approved");
+        expect(after?.content).toContain("status: done");
+        expect(after?.sha).not.toBe(before?.sha);
+    });
+
     it("refuses to merge a draft", async () => {
         const created = await open("feat/draft-merge");
 
