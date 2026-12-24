@@ -169,3 +169,119 @@ Commits realizados:
 - `3496b78a` docs(board): document continuations and attributes in the agent config restore
 
 O commit com este arquivo vem por último. Todos vão para o remoto no fim da etapa.
+
+---
+
+# Rodada 2
+
+Diff revisado: `git diff origin/main...HEAD` (39 arquivos), com prioridade para `git diff 5cb54102..HEAD`. Nada exige
+reimplementar. A altura do diálogo foi resolvida como o `/test` sugeriu. Esta rodada corrigiu dois contornos no runner e
+dois pontos de tela.
+
+A branch continua `feat/agent-config-from-base`, criada pelo board, e o nome passa no regex do padrão.
+
+## Achados da rodada 2
+
+"Provado" quer dizer reproduzido com git em repositório temporário, chamando `agent-config.ts` antes e depois da correção.
+As linhas são as do commit `a5bbad77`.
+
+| # | Severidade | Onde | Problema | Como soube | Ação |
+|---|------------|------|----------|------------|------|
+| 11 | 🟡 | `apps/runner/src/agent-config.ts:234` | Só um `.gitattributes` com diferença para a base ligava a conferência dos bytes. Se a sessão anterior deixou um sem commit (raiz ou `.claude/`) e gravou o hook em CRLF, o git não via mudança e a continuação abria com o hook alterado no disco | Provado: devolvia `null` com `base hook\r\n` no disco | Corrigido |
+| 12 | 🟡 | `apps/runner/src/agent-config.ts:22` | Quando a base não tem `.claude` e a pasta aparece como repositório git próprio, o `ls-files --others` devolve só `.claude/`. O caminho não casava com a lista, e a sessão carregava o `settings.json` dali. A branch não consegue commitar isso; dá para chegar pelo `environment.install` ou por uma sessão anterior | Provado | Corrigido: a etapa fecha como falha |
+| 13 | 🟡 | `B/(components)/CardSensitiveChanges.tsx:30` | A query desabilitada ainda devolve o que está no cache. Depois do merge sem recarregar, ou ao abrir "Mudanças" num card já mergeado, a faixa dizia que a versão da branch "só vale depois do merge" | Lido | Corrigido |
+| 14 | 🟢 | `B/(components)/CardPullRequest.tsx:609` | O diálogo agora rola, e `overflow-y-auto` também liga a rolagem horizontal. Uma pendência com um nome longo sem espaço, como o de uma variável de ambiente, pode alargar a grade além dos 320 px, porque `break-words` não reduz a largura mínima do texto | Lido; a largura não foi medida | Corrigido com `[overflow-wrap:anywhere]`, já usado em `RunSessionLog.tsx` |
+| 15 | 🟢 | `apps/runner/src/agent-config.ts:185` | Se o git da máquina ou do clone converte fim de linha (`core.autocrlf=input` ou `.git/info/attributes`), uma sessão anterior ainda pode deixar o hook em CRLF sem o git ver | Provado | Documentado no `CONTRACT.md` como limite |
+| 16 | 🟢 | `apps/runner/src/run-job.ts:330` | Se o fetch de uma continuação falha, a etapa fecha e a marca da pasta já foi tirada. Rodar a etapa de novo apaga essa pasta, com o que estava sem commit. A decisão da rodada 1 não registrou esse custo | Lido | Aberto, virou sugestão |
+| 17 | 🟢 | `B/(components)/CardPullRequest.tsx:466` | "Conferindo as mudanças da branch…" é uma região anunciada, mas a lista que entra no lugar não é. Quem usa leitor de tela com o diálogo aberto não ouve o resultado | Lido | Aberto. Anunciar 18 caminhos seguidos também atrapalha |
+
+## O que resistiu na rodada 2
+
+- `placeholderData` só reaproveita a resposta com o mesmo board e slug. A comparação usa a chave sem a versão, e a query
+  desabilitada não reaproveita nada. Numa releitura que falha, o dado anterior sai: a confirmação mostra o erro e a faixa
+  some, como o plano pede.
+- A confirmação do merge não apresenta dado anterior como conferido.
+- A classe do diálogo é a mesma do `TriggerStageDialog.tsx:471`. O Radix instalado foca "Cancelar" com `preventScroll`.
+- `.gitattributes` commitado e escondido com `skip-worktree`: a comparação com o índice ainda o acha.
+- Repositório aninhado dentro de `.claude/hooks/`: a pasta sai do disco e o hook da base fica.
+- Mudança comum e segunda reposição: mesmo resultado de antes das correções desta rodada.
+- Submódulo `.claude` com `ignore = all` no `.gitmodules`: lido. O worktree não inicializa submódulo, então não há
+  arquivo a carregar.
+- Duas etapas em paralelo escrevem o mesmo `info/exclude` sem trava. A janela é curta e o efeito possível é um arquivo
+  da base voltar para uma branch que o apagou, visível na PR. Lido, sem ação.
+
+## Raio de impacto da rodada 2
+
+- `queryKeys.boards.cardBranchChanges` tem um só leitor, `useFindCardBranchChanges`, usado em `CardSensitiveChanges`,
+  `CardPullRequest` e `CardBranchChanges`. Ninguém invalida nem grava nessa chave.
+- `CardBranchChanges` agora mostra o diff anterior durante a releitura. O resumo cita a sha desse diff.
+- `packages/sdk` e `packages/kanban-contract` não mudaram desde a rodada 1. As correções não tocam contrato.
+- No runner, um repositório cujo `environment.install` clona um repositório para dentro de `.claude` passa a falhar com
+  motivo. Antes, a sessão carregava essa configuração.
+
+A revisão de motion não achou animação nova. A duração do diálogo é a do design system.
+
+## Decisões da rodada 2
+
+| Decisão | Regra | Produto |
+|---------|-------|---------|
+| `.claude` como repositório próprio fecha a etapa, como já acontece com submódulo, em vez de apagar a pasta inteira | repo_pattern | não |
+| A faixa só aparece quando o card lê as mudanças sozinho: card em etapa ou PR aberta | spec | não |
+| `core.autocrlf` e `.git/info/attributes` ficam documentados, sem código novo | least_impact | não |
+| Os botões rolam com o conteúdo do diálogo, sem rodapé fixo | repo_pattern | não |
+
+## Verificar no `/test` (rodada 2)
+
+1. Diálogo de merge em 390x667, claro e escuro, com 18 arquivos sensíveis e 6 pendências: altura de até 635 px, abertura
+   no topo, e "Cancelar" e "Fazer merge" alcançáveis por toque, roda e Tab. Repita em 390x844 e com 2 arquivos.
+2. No mesmo diálogo, uma pendência com `NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID`: `scrollWidth` igual a `clientWidth`.
+3. Merge sem recarregar a página: a faixa some quando o card passa a mergeado. Depois, abrir "Mudanças" nesse card: a
+   lista aparece e a faixa não volta.
+4. Começo e fim de uma execução, e abertura da PR: a faixa não pisca. O repro da rodada 1 media de 70 a 100 ms sem ela.
+5. Altura dos links da lista: 24 px ou mais. Contorno de foco inteiro no primeiro e no último item.
+6. Runner, continuação: a primeira sessão cria `.gitattributes` sem commit com `.claude/hooks/* text` e regrava o hook em
+   CRLF. Na continuação, o hook volta a ter os bytes da base e o log cita o arquivo.
+7. Runner, base sem `.claude`: `environment.install` roda `git init .claude` e grava um `settings.json`. A etapa fecha
+   como falha, sem abrir a sessão.
+8. Suítes do runner e do app inteiras. Esta rodada mudou `agent-config.ts` depois da última execução delas.
+
+## Lacunas de teste da rodada 2
+
+| Lacuna | Veredito |
+|--------|----------|
+| As cinco lacunas listadas na rodada 1 | Fechadas pelos commits `ea1a247f` e `c786cfdb` |
+| `.gitattributes` sem commit, na raiz e em `.claude/`, em `agentConfig.test.ts` | Aberta |
+| `.claude` como repositório aninhado, em `agentConfig.test.ts` | Aberta |
+| `CardSensitiveChanges` com dado no cache e PR mergeada: não desenha nada | Aberta |
+| Classe de altura máxima no diálogo de merge, como `DIALOG_CAP` em `triggerStageDialog.test.tsx` | Aberta |
+| Comparação por sha com PR no GitHub falso | Aberta, vinda do `/test` |
+| git anterior a 2.41 com `.gitattributes` | Aberta, vinda do `/test` |
+
+## Verificação da rodada 2
+
+| Comando | Resultado |
+|---------|-----------|
+| `pnpm --filter <w> typecheck` em runner, app, api, `@repo/kanban-contract`, `@repo/sdk`, `@repo/internationalization` | sem erro |
+| `pnpm check` | 1738 arquivos, sem erro |
+| `pnpm --filter api test apiErrorCodes` | 2 passam |
+
+Nenhuma suíte de runner ou app rodou aqui, e a tela não foi aberta.
+
+## Plano de commits da rodada 2
+
+1. `fix(runner): catch uncommitted attributes and nested repositories in the agent config`:
+   `apps/runner/src/agent-config.ts`
+2. `fix(app): hide the sensitive changes notice once the pull request is closed`:
+   `B/(components)/CardSensitiveChanges.tsx`
+3. `fix(app): wrap long words in the merge confirmation`: `B/(components)/CardPullRequest.tsx`
+4. `docs(board): document the remaining limits of the agent config restore`: `docs/board/CONTRACT.md`
+5. `docs(features): agent-config-from-base`: `docs/features/agent-config-from-base/STATE.md`,
+   `docs/features/agent-config-from-base/review/review.md`
+
+Commits realizados, enviados para `origin/feat/agent-config-from-base`:
+
+- `a4362e3d` fix(runner): catch uncommitted attributes and nested repositories in the agent config
+- `0c1a97e3` fix(app): hide the sensitive changes notice once the pull request is closed
+- `6675e785` fix(app): wrap long words in the merge confirmation
+- `9cc9e681` docs(board): document the remaining limits of the agent config restore
+- `docs(features): agent-config-from-base`, o commit que traz este arquivo

@@ -5,7 +5,7 @@ task: -
 spec: agent-config-from-base
 branch: feat/agent-config-from-base
 epic: -
-updated: 2026-12-24 17:23
+updated: 2026-12-24 17:31
 ---
 
 # Pipeline: permissões do agente vêm da base, e mudança nelas aparece antes do merge
@@ -14,7 +14,7 @@ updated: 2026-12-24 17:23
 |---------|---------|------------------|-----------------|------------------|
 | analyze | done    | 2026-12-24 16:27 | analyze/plan.md | Runner repõe no worktree a versão da base dos arquivos de configuração do agente que a branch mudou, lê `allow` da base e soma os `deny`; API marca `sensitive` nos arquivos da branch; aviso no card e na confirmação do merge |
 | develop | done    | 2026-12-24 17:23 | develop/handoff.md | Rodada 2: diálogo de merge com altura máxima e rolagem, faixa mantida na releitura do mesmo card, alvo dos links; 2196 testes do app, typecheck e `pnpm check` passam; tela fica para o `/test` |
-| review  | done    | 2026-12-24 16:50 | review/review.md | Três falhas de continuação e de `.gitattributes` corrigidas no runner, provadas com git; texto da faixa e diálogo de merge ajustados; gates estáticos e suíte do runner passam |
+| review  | done    | 2026-12-24 17:31 | review/review.md | Rodada 2: dois contornos fechados no runner (`.gitattributes` sem commit e `.claude` como repositório aninhado), faixa some depois do merge, quebra de palavra longa no diálogo; gates estáticos passam; 390x667 fica para o `/test` |
 | test    | blocked | 2026-12-24 17:15 | test/report.md  | Runner aprovado com o `claude` real e suítes passam; em 390x667 a confirmação do merge estoura e esconde os botões (`CardPullRequest.tsx:568`) |
 | observe | pending | -                | -               | - (opcional)     |
 
