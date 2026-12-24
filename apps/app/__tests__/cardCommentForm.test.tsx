@@ -135,4 +135,49 @@ describe("CardCommentForm pictures", () => {
         await waitFor(() => expect(onComment).toHaveBeenCalled());
         expect(uploadMock).toHaveBeenCalledTimes(3);
     });
+
+    const drag = (types: string[]) => ({
+        dataTransfer: { types, files: [png("solta.png")] },
+    });
+
+    it("shows the drop notice over the form and attaches what is dropped", () => {
+        draw();
+        const field = screen.getByRole("textbox");
+
+        fireEvent.dragEnter(field, drag(["Files"]));
+        expect(screen.getByTestId("comment-drop-overlay")).toBeDefined();
+        fireEvent.drop(field, drag(["Files"]));
+
+        expect(screen.queryByTestId("comment-drop-overlay")).toBeNull();
+        expect(screen.getByText("solta.png")).toBeDefined();
+    });
+
+    it.each([
+        ["dragged text", true, ["text/plain"]],
+        ["a file without the permission", false, ["Files"]],
+    ])("ignores %s", (_label, canAttach, types) => {
+        draw(canAttach);
+        const field = screen.getByRole("textbox");
+
+        fireEvent.dragEnter(field, drag(types));
+        expect(screen.queryByTestId("comment-drop-overlay")).toBeNull();
+        fireEvent.drop(field, drag(types));
+
+        expect(screen.queryByText("solta.png")).toBeNull();
+    });
+
+    it.each([
+        [3 * 1024 * 1024, null],
+        [3 * 1024 * 1024 + 1, "grande.png"],
+    ])("takes a picture of %i bytes only up to the limit", (size, refused) => {
+        const { container } = draw();
+        const file = png("grande.png");
+        Object.defineProperty(file, "size", { value: size });
+
+        choose(container, [file]);
+
+        expect(screen.queryByRole("alert")?.textContent ?? null).toEqual(
+            refused && expect.stringContaining(refused)
+        );
+    });
 });
