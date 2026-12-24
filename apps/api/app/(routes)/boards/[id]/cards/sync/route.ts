@@ -15,8 +15,7 @@ import { requireBoardApi } from "@/app/(guards)/board";
 /** The sync already happened, so a failed release is logged and the answer goes out. */
 async function releaseAfterSync(
     board: BoardDTO,
-    synced: { before: CardRecord[]; cards: CardRecord[]; indexSha: string },
-    now: Date
+    synced: { before: CardRecord[]; cards: CardRecord[]; indexSha: string }
 ): Promise<CardRecord[]> {
     try {
         const { started, postponed } = await releaseCards({
@@ -25,7 +24,7 @@ async function releaseAfterSync(
             released: releasedCards(synced.before, synced.cards),
             indexSha: synced.indexSha,
             lastAttempt: false,
-            now,
+            now: new Date(),
         });
         for (const card of postponed) {
             await boardRepository.requestRelease(board.id, card.slug);
@@ -47,12 +46,11 @@ export const POST = requireBoardApi("prioritize", async (_req, ctx) => {
     if (!client) {
         return githubAppNotConfiguredResponse();
     }
-    const now = new Date();
-    const synced = await syncBacklog(client, ctx.board, now);
+    const synced = await syncBacklog(client, ctx.board);
     if (!synced.ok) {
         return synced.response;
     }
-    const cards = await releaseAfterSync(ctx.board, synced, now);
+    const cards = await releaseAfterSync(ctx.board, synced);
 
     const data: CardSyncResultDTO = {
         ...synced.summary,

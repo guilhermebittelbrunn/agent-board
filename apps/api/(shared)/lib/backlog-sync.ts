@@ -30,14 +30,16 @@ export type BacklogSyncRun =
 /** Reads the backlog on the base branch and writes the cards and the sync record. */
 export async function syncBacklog(
     client: GithubClient,
-    board: BoardDTO,
-    now: Date
+    board: BoardDTO
 ): Promise<BacklogSyncRun> {
     const read = await readBacklog(client, board);
     if (!read.ok) {
         return read;
     }
 
+    // Taken after GitHub answers: a card stamped before a slow read falls outside the window
+    // the board asks its changes for.
+    const now = new Date();
     const before = await cardRepository.listByBoard(board.id);
     const plan = planBacklogSync({
         boardId: board.id,

@@ -82,9 +82,15 @@ async function startMarked(input: {
     if (result.ok) {
         return { kind: "started", card: result.card };
     }
-    return RACE_CODES.has(result.code)
-        ? { kind: "ignored" }
-        : { kind: "refused", outcome: "refused" };
+    if (RACE_CODES.has(result.code)) {
+        return { kind: "ignored" };
+    }
+    logEvent("orchestrator", "release_start_refused", {
+        boardId: board.id,
+        cardId: card.id,
+        code: result.code,
+    });
+    return { kind: "refused", outcome: "refused" };
 }
 
 function refusalText(
@@ -149,6 +155,33 @@ type Attempt = {
     postponed: CardRecord[];
 };
 
+async function startInto(
+    attempt: Attempt,
+    input: {
+        board: ReleaseBoard;
+        card: CardRecord;
+        lastAttempt: boolean;
+        now: Date;
+    }
+): Promise<void> {
+    const { board, card } = input;
+    const mark = card.startOnRelease as Mark;
+    const result = await startMarked({ ...input, mark });
+    if (result.kind === "started") {
+        attempt.started.add(card.id);
+        await appendBoardUpdate(
+            result.card,
+            releaseEventText.started(card.spec.dependsOn, mark.login)
+        );
+    } else if (result.kind === "refused") {
+        const { outcome } = result;
+        attempt.refused.push({ card, mark, outcome });
+        await appendBoardUpdate(card, refusalText(board, outcome, mark.login));
+    } else if (result.kind === "postponed") {
+        attempt.postponed.push(card);
+    }
+}
+
 /** One card at a time, in the order of Tasks, so the queue follows it. */
 async function startAll(input: {
     board: ReleaseBoard;
@@ -163,28 +196,16 @@ async function startAll(input: {
         postponed: [],
     };
     for (const card of sortCards(input.cards)) {
-        const mark = card.startOnRelease as Mark;
-        const result = await startMarked({
-            board,
-            card,
-            mark,
-            lastAttempt,
-            now,
-        });
-        if (result.kind === "started") {
-            attempt.started.add(card.id);
-            await appendBoardUpdate(
-                result.card,
-                releaseEventText.started(card.spec.dependsOn, mark.login)
-            );
-        } else if (result.kind === "refused") {
-            const { outcome } = result;
-            attempt.refused.push({ card, mark, outcome });
-            await appendBoardUpdate(
-                card,
-                refusalText(board, outcome, mark.login)
-            );
-        } else if (result.kind === "postponed") {
+        try {
+            await startInto(attempt, { board, card, lastAttempt, now });
+        } catch (error) {
+            // The next attempt no longer knows which cards were released now, so a card
+            // that throws must not take the notices of the others with it.
+            logEvent("orchestrator", "release_card_failed", {
+                boardId: board.id,
+                cardId: card.id,
+                name: error instanceof Error ? error.name : "unknown",
+            });
             attempt.postponed.push(card);
         }
     }
@@ -295,14 +316,13 @@ const hasBlockedBy = (cards: CardRecord[], delivered: Set<string>) =>
         )
     );
 
-/** A manual backlog, a missing index or no GitHub App answer the same on every try. */
+/** A manual backlog or a missing index answers the same on every try. */
 const isPermanent = (status: number): boolean =>
     status === HTTP_STATUS.CONFLICT ||
     status === HTTP_STATUS.UNPROCESSABLE_ENTITY;
 
 async function runReleaseQueue(boardId: string): Promise<void> {
-    const now = new Date();
-    const claim = await boardRepository.claimReleaseQueue(boardId, now);
+    const claim = await boardRepository.claimReleaseQueue(boardId, new Date());
     if (claim === null) {
         return;
     }
@@ -318,7 +338,7 @@ async function runReleaseQueue(boardId: string): Promise<void> {
     let retry = false;
     const client = getGithubClient();
     if (client && hasDependents(cards, delivered)) {
-        const synced = await syncBacklog(client, board, now);
+        const synced = await syncBacklog(client, board);
         if (synced.ok) {
             released = releasedCards(synced.before, synced.cards);
             cards = synced.cards;
@@ -328,6 +348,7 @@ async function runReleaseQueue(boardId: string): Promise<void> {
             retry = !isPermanent(synced.response.status);
         }
     }
+    const now = new Date();
     const result = await releaseCards({
         board,
         cards,
