@@ -5,7 +5,7 @@ task: -
 spec: delivery-revert
 branch: feat/delivery-revert
 epic: -
-updated: 2026-12-24 01:00
+updated: 2026-12-24 01:15
 ---
 
 # Pipeline: reverter uma entrega direto do card concluído
@@ -14,7 +14,7 @@ updated: 2026-12-24 01:00
 |---------|---------|------------------|-----------------|------------------|
 | analyze | done    | 2026-12-24 00:24 | analyze/plan.md | Mapa `deliveryRevert` no card com a PR de revert em formato `CardPullRequest`; mutation `revertPullRequest`; rotas `pull-request/revert`, `/merge` e `/sync`; webhook desviado antes dos efeitos da etapa de PR; sync e suspeitas ignoram card revertido; painel "PR de revert", selo "Revertida" e marca em Números do fluxo |
 | develop | done    | 2026-12-24 01:00 | develop/handoff.md | Blueprint implementado; `turbo lint typecheck test` e `pnpm check` verdes; contrato GraphQL, GitHub real e telas a verificar no `/test` |
-| review  | pending | -                | -               | -                |
+| review  | done    | 2026-12-24 01:15 | review/review.md | Nenhum bloqueante; 3 correções (leitura atrasada reabria revert mergeado, limite de tempo da mutation, linha vazia no aviso da base); 11 itens a medir no `/test` |
 | test    | pending | -                | -               | -                |
 | observe | pending | -                | -               | - (opcional)     |
 
