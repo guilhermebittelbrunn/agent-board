@@ -15,6 +15,7 @@ import {
     type BoardConfig,
     type ColumnColor,
     draftStatus,
+    isDeliveryReverted,
     pullRequestRequiresChecks,
 } from "@repo/kanban-contract";
 import type { CardDTO } from "@repo/sdk/src/types";
@@ -129,6 +130,9 @@ function RowBadges({
                 boardsDictionary={boardsDictionary}
                 status={card.spec.status}
             />
+            {isDeliveryReverted(card) ? (
+                <Badge variant="warning">{cardCopy.reverted}</Badge>
+            ) : null}
             {card.doneBySync ? (
                 <Badge variant="outline">{cardCopy.doneBySync}</Badge>
             ) : null}

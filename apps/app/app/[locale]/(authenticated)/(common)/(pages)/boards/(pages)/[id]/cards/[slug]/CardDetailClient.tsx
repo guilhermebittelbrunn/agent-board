@@ -42,6 +42,7 @@ import { CardActivityPanel } from "../../../../(components)/CardActivityPanel";
 import { CardBranchChanges } from "../../../../(components)/CardBranchChanges";
 import { CardColumnNav } from "../../../../(components)/CardColumnNav";
 import { CardContentTabs } from "../../../../(components)/CardContentTabs";
+import { CardDeliveryRevert } from "../../../../(components)/CardDeliveryRevert";
 import { CardDiscardBanner } from "../../../../(components)/CardDiscardBanner";
 import { CardNextStep } from "../../../../(components)/CardNextStep";
 import { CardPendingQuestions } from "../../../../(components)/CardPendingQuestions";
@@ -495,6 +496,11 @@ function CardPageBody({
                 }
             />
             <CardPullRequest
+                board={board}
+                boardsDictionary={boardsDictionary}
+                card={card}
+            />
+            <CardDeliveryRevert
                 board={board}
                 boardsDictionary={boardsDictionary}
                 card={card}

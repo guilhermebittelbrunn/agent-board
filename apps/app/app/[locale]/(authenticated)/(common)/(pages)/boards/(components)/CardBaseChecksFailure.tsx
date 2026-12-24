@@ -3,7 +3,11 @@
 import { Badge } from "@repo/design-system/components/ui/badge";
 import { Button } from "@repo/design-system/components/ui/button";
 import { getDictionary } from "@repo/internationalization/client";
-import { type BaseCheckFailure, canTriggerStages } from "@repo/kanban-contract";
+import {
+    type BaseCheckFailure,
+    canTriggerStages,
+    isDeliveryReverted,
+} from "@repo/kanban-contract";
 import type {
     BoardViewDTO,
     CardDTO,
@@ -14,6 +18,7 @@ import { useState } from "react";
 import { COMMON_ROUTES } from "../../../paths";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import { NewSpecDialog } from "./NewSpecDialog";
+import { RevertDeliveryButton } from "./RevertDeliveryButton";
 
 type CardBaseChecksFailureProps = {
     board: BoardViewDTO;
@@ -43,8 +48,11 @@ function BaseChecksFailureContent({
     const router = useRouter();
     const [dialogOpen, setDialogOpen] = useState(false);
     const copy = boardsDictionary.cardDetail.pullRequest.baseChecks;
+    const reverted = isDeliveryReverted(card);
     const canOpenFix =
-        canTriggerStages(board.access.effectiveRole) && board.executor !== null;
+        !reverted &&
+        canTriggerStages(board.access.effectiveRole) &&
+        board.executor !== null;
     const fixDraftText = fillMessage(copy.fixDraftText, {
         base: pullRequest.baseRef,
         cardTitle: card.title,
@@ -61,8 +69,10 @@ function BaseChecksFailureContent({
         >
             <div className="flex items-center gap-2">
                 <h3 className="font-medium text-sm">{copy.title}</h3>
-                <Badge variant="destructive">
-                    {boardsDictionary.board.card.baseChecksFailed}
+                <Badge variant={reverted ? "warning" : "destructive"}>
+                    {reverted
+                        ? boardsDictionary.board.card.reverted
+                        : boardsDictionary.board.card.baseChecksFailed}
                 </Badge>
             </div>
             <p className="text-pretty text-sm">
@@ -76,10 +86,9 @@ function BaseChecksFailureContent({
             >
                 {fillMessage(copy.checkLink, { name: failure.name })}
             </a>
-            {canOpenFix ? (
-                <>
+            <div className="flex flex-wrap items-center gap-2">
+                {canOpenFix ? (
                     <Button
-                        className="w-fit"
                         onClick={() => setDialogOpen(true)}
                         size="sm"
                         type="button"
@@ -87,23 +96,30 @@ function BaseChecksFailureContent({
                     >
                         {copy.openFix}
                     </Button>
-                    <NewSpecDialog
-                        board={board}
-                        boardsDictionary={boardsDictionary}
-                        initialText={fixDraftText}
-                        onCreated={(slug) => {
-                            setDialogOpen(false);
-                            router.push(
-                                COMMON_ROUTES(dictionary, locale).boards.card(
-                                    board.id,
-                                    slug
-                                ).url
-                            );
-                        }}
-                        onOpenChange={setDialogOpen}
-                        open={dialogOpen}
-                    />
-                </>
+                ) : null}
+                <RevertDeliveryButton
+                    board={board}
+                    boardsDictionary={boardsDictionary}
+                    card={card}
+                />
+            </div>
+            {canOpenFix ? (
+                <NewSpecDialog
+                    board={board}
+                    boardsDictionary={boardsDictionary}
+                    initialText={fixDraftText}
+                    onCreated={(slug) => {
+                        setDialogOpen(false);
+                        router.push(
+                            COMMON_ROUTES(dictionary, locale).boards.card(
+                                board.id,
+                                slug
+                            ).url
+                        );
+                    }}
+                    onOpenChange={setDialogOpen}
+                    open={dialogOpen}
+                />
             ) : null}
         </section>
     );
