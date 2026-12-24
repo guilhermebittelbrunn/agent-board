@@ -133,6 +133,14 @@ describe("superviseAgent", () => {
         expect(result.exit).toBe("stopped");
     });
 
+    it("treats a run the board ended by timeout as a deadline, so the folder is kept", async () => {
+        const { result } = await supervise(1, true, {
+            heartbeat: () =>
+                Promise.resolve({ active: false, endReason: "timeout" }),
+        });
+        expect(result.exit).toBe("deadline");
+    });
+
     it("stops with an error when the runner was revoked", async () => {
         const { result } = await supervise(1, true, {
             heartbeat: () => Promise.resolve({ revoked: true }),

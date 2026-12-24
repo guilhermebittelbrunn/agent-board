@@ -1,11 +1,13 @@
 import { spawn } from "node:child_process";
 import { createWriteStream } from "node:fs";
 import { createInterface } from "node:readline";
-import type { RunnerExit } from "@repo/kanban-contract";
+import type { RunEndReason, RunnerExit } from "@repo/kanban-contract";
 import { createTurnCounter, readStreamLine } from "./turns.ts";
 import type { UsageLimit } from "./usage-limit.ts";
 
-export type HeartbeatAnswer = { active: boolean } | { revoked: true };
+export type HeartbeatAnswer =
+    | { active: boolean; endReason?: RunEndReason }
+    | { revoked: true };
 
 export type SupervisorResult = {
     exit: RunnerExit;
@@ -182,7 +184,10 @@ export function superviseAgent(
                 if ("revoked" in answer) {
                     stop("error");
                 } else if (!answer.active) {
-                    stop("stopped");
+                    // The board may see the deadline before this clock does; the folder stays.
+                    stop(
+                        answer.endReason === "timeout" ? "deadline" : "stopped"
+                    );
                 }
             })
             .catch(() => null);

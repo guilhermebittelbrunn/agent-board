@@ -632,6 +632,77 @@ describe("runJob keeping the worktree of a turn limit", () => {
         expect(toolCalls("get_card")).toHaveLength(0);
     });
 
+    const usageLimit = async (context: () => JobContext) => {
+        process.env.STUB_USAGE_LIMIT = "Claude AI usage limit reached";
+        process.env.STUB_DIRTY_FILE = "wip.txt";
+        await runJob(jobFixture(), context());
+        Reflect.deleteProperty(process.env, "STUB_USAGE_LIMIT");
+        Reflect.deleteProperty(process.env, "STUB_DIRTY_FILE");
+        const sessionId = String(
+            calls.find((call) => call.path.endsWith("/finish"))?.body.sessionId
+        );
+        completed = false;
+        calls.length = 0;
+        return sessionId;
+    };
+
+    const resumedJob = (sessionId: string, install: string | null) =>
+        jobFixture({
+            runId: "run2",
+            runToken: `kbr_run2_${SECRET}`,
+            install,
+            resume: {
+                sessionId,
+                worktreeId: "run1",
+                reason: "usage_limited",
+            },
+        });
+
+    it("keeps the folder on the usage limit and resumes the same session in it", async () => {
+        const { home, context } = await setup();
+        const sessionId = await usageLimit(() => context(true));
+        const folder = path.join(home, "worktrees", "run1");
+        expect(existsSync(path.join(folder, "wip.txt"))).toBe(true);
+
+        const result = await runJob(
+            resumedJob(sessionId, "exit 1"),
+            context(true)
+        );
+
+        expect(result.exit).toBe("exited");
+        expect(existsSync(path.join(folder, "wip.txt"))).toBe(true);
+        const finish = calls.find((call) => call.path.endsWith("/finish"));
+        expect(finish?.body).toMatchObject({ sessionId });
+        expect(finish?.body.resumeFailed).toBeUndefined();
+    });
+
+    it("starts over in the same run when the session does not open, keeping the old folder", async () => {
+        const { home, context } = await setup();
+        const sessionId = await usageLimit(context);
+        process.env.STUB_RESUME_MISSING = "1";
+
+        const result = await runJob(resumedJob(sessionId, null), context());
+        Reflect.deleteProperty(process.env, "STUB_RESUME_MISSING");
+
+        expect(result.exit).toBe("exited");
+        expect(
+            existsSync(path.join(home, "worktrees", "run1", "wip.txt"))
+        ).toBe(true);
+        expect(await readdir(path.join(home, "kept"))).toEqual(["run1.json"]);
+        const finish = calls.find((call) => call.path.endsWith("/finish"));
+        expect(finish?.body.resumeFailed).toBe("session_unavailable");
+    });
+
+    it("starts over in the same run when the folder of an automatic resume is gone", async () => {
+        const { context } = await setup();
+
+        const result = await runJob(resumedJob("abc-123", null), context());
+
+        expect(result.exit).toBe("exited");
+        const finish = calls.find((call) => call.path.endsWith("/finish"));
+        expect(finish?.body.resumeFailed).toBe("worktree_gone");
+    });
+
     it("does not keep the worktree for other ends", async () => {
         const { home, context } = await setup();
 
