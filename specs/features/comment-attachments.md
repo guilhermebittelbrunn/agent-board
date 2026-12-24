@@ -1,7 +1,7 @@
 ---
 id: comment-attachments
 title: Anexar imagem no comentário e no pedido de refazer a etapa
-status: proposed
+status: in-progress
 value: alto
 effort: M
 audience: time
@@ -9,8 +9,8 @@ phase: 2
 area: [packages/kanban-contract, packages/sdk, apps/api, apps/app, packages/internationalization, kit]
 depends_on: []
 contends_on: [packages/kanban-contract/src/cardEvent.ts, "apps/api/(shared)/lib/agent-contract/agent-tools.ts", "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/TriggerStageDialog.tsx"]
-feature: null
-updated: 2026-12-23
+feature: comment-attachments
+updated: 2026-12-24
 ---
 
 # Anexar imagem no comentário e no pedido de refazer a etapa
@@ -18,8 +18,8 @@ updated: 2026-12-23
 > **Resumo**
 > - **O quê:** o comentário do card e o campo "O que mudar" aceitam até três imagens, e o agente da próxima execução consegue abri-las.
 > - **Por quê:** defeito visual se explica com um print, e hoje a pessoa precisa descrevê-lo em texto.
-> - **Status:** `proposed` · valor alto · esforço M · time
-> - **Próximo passo:** aguardando triagem
+> - **Status:** `in-progress` · valor alto · esforço M · time
+> - **Próximo passo:** `/develop`
 
 ## Problema
 
