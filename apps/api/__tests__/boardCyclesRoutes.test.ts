@@ -1204,6 +1204,18 @@ describe("POST /boards/:id/cycles/:cycleId/queue", () => {
         });
     });
 
+    it("answers 404 for a cycle of another board and writes nothing", async () => {
+        await create(["alpha", "beta"]);
+        cycles.set("c1", { ...cycles.get("c1"), boardId: "other-board" });
+        const before = cycles.get("c1");
+
+        expect(await errorOf(await edit(remove("beta")))).toEqual({
+            status: HTTP_STATUS.NOT_FOUND,
+            code: "CYCLE_NOT_FOUND",
+        });
+        expect(cycles.get("c1")).toEqual(before);
+    });
+
     it("answers 400 for a body it cannot read and 403 for a viewer", async () => {
         await create(["alpha", "beta"]);
 
