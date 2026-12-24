@@ -13,7 +13,6 @@ import { getDictionary } from "@repo/internationalization/client";
 import {
     canPrioritizeCards,
     canTriggerStages,
-    hasPendingSplit,
     isSplitDecided,
     pullRequestRequiresChecks,
     resolveColumnColors,
@@ -423,7 +422,7 @@ function CardPageBody({
 }) {
     const { dictionary, locale } = getDictionary();
     const mode = useDetailOpenMode();
-    const [openedPendingSplit] = useState(() => hasPendingSplit(card));
+    const [splitRequested, setSplitRequested] = useState(false);
     const sideBySide = embedded && mode === "modal";
     let activityPlacement: "aside" | "stacked" | "side" = "aside";
     if (sideBySide) {
@@ -468,6 +467,7 @@ function CardPageBody({
                 embedded={embedded}
                 onDiscarded={onDiscarded}
                 onRunCommand={onRunCommand}
+                onSplit={() => setSplitRequested(true)}
                 questions={questions}
             />
         );
@@ -524,7 +524,7 @@ function CardPageBody({
                         <SplitResultList
                             boardId={board.id}
                             boardsDictionary={boardsDictionary}
-                            focusTitle={openedPendingSplit}
+                            focusTitle={splitRequested}
                             split={card.split}
                         />
                     ) : (

@@ -48,6 +48,8 @@ type SpecDraftDetailProps = {
     embedded?: boolean;
     onRunCommand: (card: CardDTO, command: CardRunCommand) => void;
     onDiscarded: () => void;
+    /** The person asked for the drafts of a split; this layout is gone once they exist. */
+    onSplit?: () => void;
 };
 
 /** The agent pushes a new draft at the end of each round, which is when the card changes. */
@@ -155,6 +157,7 @@ export function SpecDraftDetail({
     embedded = false,
     onRunCommand,
     onDiscarded,
+    onSplit,
 }: SpecDraftDetailProps) {
     const formatDateTime = useFormatDisplayDateTime();
     const detailCopy = boardsDictionary.drafts.detail;
@@ -276,12 +279,13 @@ export function SpecDraftDetail({
                                         createSplitDraftsMutation.isPending
                                     }
                                     key={card.split.runId}
-                                    onCreate={(slugs) =>
+                                    onCreate={(slugs) => {
+                                        onSplit?.();
                                         createSplitDraftsMutation.mutate({
                                             card,
                                             slugs,
-                                        })
-                                    }
+                                        });
+                                    }}
                                     split={card.split}
                                 />
                             ) : (
