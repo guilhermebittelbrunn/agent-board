@@ -36,6 +36,7 @@ const LEVELS: Record<NotificationType, NotificationLevel> = {
     discovery_finished: "info",
     cycle_finished: "info",
     cycle_schedule_failed: "warning",
+    card_released: "info",
 };
 
 const textParam = (params: NotificationParams, key: string): string | null => {
@@ -93,6 +94,7 @@ const ORIGINS: Record<NotificationType, NotificationOrigin> = {
     discovery_finished: "discovery",
     cycle_finished: "cycle",
     cycle_schedule_failed: "cycle",
+    card_released: "task",
 };
 
 export function notificationOrigin(type: string): NotificationOrigin {
@@ -161,6 +163,19 @@ function interpolate(template: string, params: NotificationParams): string {
     );
 }
 
+const outcomeBody = (
+    outcomes: Record<string, string> | undefined,
+    params: NotificationParams
+): string | undefined => {
+    const outcome = textParam(params, "outcome");
+    const marked =
+        outcome === "approval" && textParam(params, "ownerLogin") !== null;
+    const key = marked ? "approvalMarked" : outcome;
+    return key && outcomes && Object.hasOwn(outcomes, key)
+        ? outcomes[key]
+        : undefined;
+};
+
 /** A type this build does not know falls back to generic copy instead of breaking the list. */
 export function describeNotification(
     copy: NotificationsCopy,
@@ -174,11 +189,13 @@ export function describeNotification(
         body: string;
         failedBody?: string;
         ownerLostBody?: string;
+        outcomes?: Record<string, string>;
     } = copy.types[notification.type];
     const params = displayParams(copy, notification);
     const body =
         (params.failed === true && typeCopy.failedBody) ||
         (params.reason === "owner_lost" && typeCopy.ownerLostBody) ||
+        outcomeBody(typeCopy.outcomes, params) ||
         typeCopy.body;
     return {
         title: interpolate(typeCopy.title, params),

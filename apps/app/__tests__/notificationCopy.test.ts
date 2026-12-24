@@ -60,6 +60,24 @@ describe("describeNotification", () => {
         }
     );
 
+    it.each([
+        ["ready", null, "não depende de mais nada, no board"],
+        ["approval", null, "espera a aprovação"],
+        ["approval", "octo", "começa quando for aprovada"],
+        ["started", "octo", "já começou"],
+        ["role_lost", "octo", "@octo não pode mais disparar"],
+        ["no_executor", "octo", "@octo não tem executor"],
+        ["refused", "octo", "não conseguiu começar a primeira etapa"],
+    ])("escolhe o corpo da liberação %s (%s)", (outcome, ownerLogin, text) => {
+        const { body } = describeNotification(notificationsCopy, {
+            type: "card_released",
+            params: { ...FULL_PARAMS, outcome, ownerLogin },
+        });
+
+        expect(body).toContain(text);
+        expect(body).not.toMatch(PLACEHOLDER);
+    });
+
     it("usa o texto de falha quando a descoberta não concluiu", () => {
         const { body } = describeNotification(notificationsCopy, {
             type: "discovery_finished",
