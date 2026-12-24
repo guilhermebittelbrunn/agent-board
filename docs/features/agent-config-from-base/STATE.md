@@ -1,0 +1,28 @@
+---
+slug: agent-config-from-base
+title: Permissões do agente vêm da base, e mudança nelas aparece antes do merge
+task: -
+spec: agent-config-from-base
+branch: feat/agent-config-from-base
+epic: -
+updated: 2026-12-24 16:27
+---
+
+# Pipeline: permissões do agente vêm da base, e mudança nelas aparece antes do merge
+
+| etapa   | status  | quando           | artefato        | resumo (1 linha) |
+|---------|---------|------------------|-----------------|------------------|
+| analyze | done    | 2026-12-24 16:27 | analyze/plan.md | Runner repõe no worktree a versão da base dos arquivos de configuração do agente que a branch mudou, lê `allow` da base e soma os `deny`; API marca `sensitive` nos arquivos da branch; aviso no card e na confirmação do merge |
+| develop | pending | -                | -               | -                |
+| review  | pending | -                | -               | -                |
+| test    | pending | -                | -               | -                |
+| observe | pending | -                | -               | - (opcional)     |
+
+## Notas
+
+- Plano feito em modo board, dentro de um ciclo, sem perguntas: as 16 decisões estão na seção 11 do plano, com a regra
+  usada.
+- Limite medido na análise: um comando do projeto com `allowed-tools: Bash` libera o Bash inteiro numa sessão `-p`, com
+  qualquer `--allowedTools`. Fica fora do corte, e o `/test` precisa medir o `allow` com um comando sem esse campo
+  (seções 1.3 e 8.1 do plano).
+- O percurso com o `claude` real pelo runner não foi medido na análise; está encomendado ao `/test`.
