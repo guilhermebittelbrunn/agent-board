@@ -5,7 +5,7 @@ task: -
 spec: request-split-into-specs
 branch: feat/request-split-into-specs
 epic: -
-updated: 2026-12-24 11:34
+updated: 2026-12-24 11:50
 ---
 
 # Pipeline: dividir um pedido grande em várias tarefas ligadas
@@ -13,7 +13,7 @@ updated: 2026-12-24 11:34
 | etapa   | status  | quando           | artefato        | resumo (1 linha) |
 |---------|---------|------------------|-----------------|------------------|
 | analyze | done    | 2026-12-24 11:34 | analyze/plan.md | Campo `split` no `complete_stage` (2 a 6 partes) guardado no card; estado `split` no rascunho; `POST .../split` cria os rascunhos e leva o original a Descartados numa transação só; `depends_on` com slugs finais conferido pela API; painel de partes no app; kit 10 |
-| develop | pending | -                | -               | -                |
+| develop | done    | 2026-12-24 11:50 | develop/handoff.md | Blueprint implementado (contrato, SDK, API, app, i18n, kit 10, docs); lint, typecheck, testes e emulador passam; sem smoke com o app de pé |
 | review  | pending | -                | -               | -                |
 | test    | pending | -                | -               | -                |
 | observe | pending | -                | -               | - (opcional)     |
