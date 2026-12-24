@@ -1,7 +1,7 @@
 ---
 id: comment-attachments
 title: Anexar imagem no comentário e no pedido de refazer a etapa
-status: in-progress
+status: done
 value: alto
 effort: M
 audience: time
@@ -18,8 +18,8 @@ updated: 2026-12-24
 > **Resumo**
 > - **O quê:** o comentário do card e o campo "O que mudar" aceitam até três imagens, e o agente da próxima execução consegue abri-las.
 > - **Por quê:** defeito visual se explica com um print, e hoje a pessoa precisa descrevê-lo em texto.
-> - **Status:** `in-progress` · valor alto · esforço M · time
-> - **Próximo passo:** `/develop`
+> - **Status:** `done` · valor alto · esforço M · time
+> - **Próximo passo:** entregue na branch `feat/comment-attachments`
 
 ## Problema
 
@@ -55,9 +55,9 @@ qualquer tela para mostrar.
 
 - [Copilot: criar e atualizar issues](https://docs.github.com/en/copilot/how-tos/copilot-on-github/copilot-for-github-tasks/use-copilot-to-create-or-update-issues)
   (consultado em 2026-12-23): o prompt aceita colar, arrastar ou anexar imagem.
-- [`stage-rerun-feedback`](../../docs/features/stage-rerun-feedback/spec.md): como o pedido e os comentários chegam
+- [`stage-rerun-feedback`](../../features/stage-rerun-feedback/spec.md): como o pedido e os comentários chegam
   ao agente.
-- [`run-data-retention`](../../docs/features/run-data-retention/spec.md): prazo e rotina que expiram os prints.
+- [`run-data-retention`](../../features/run-data-retention/spec.md): prazo e rotina que expiram os prints.
 
 ## Proposta — corte de MVP
 
