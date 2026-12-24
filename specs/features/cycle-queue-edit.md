@@ -1,7 +1,7 @@
 ---
 id: cycle-queue-edit
 title: Tirar e reordenar tarefas de um ciclo em andamento
-status: proposed
+status: in-progress
 value: médio
 effort: M
 audience: time
@@ -9,8 +9,8 @@ phase: 3
 area: [packages/kanban-contract, packages/sdk, apps/api, apps/app, packages/internationalization]
 depends_on: []
 contends_on: [packages/kanban-contract/src/cycle.ts, "apps/api/(shared)/repositories/cycle.repository.ts", "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/CycleProgressTable.tsx"]
-feature: null
-updated: 2026-12-23
+feature: cycle-queue-edit
+updated: 2026-12-24
 ---
 
 # Tirar e reordenar tarefas de um ciclo em andamento
@@ -18,8 +18,8 @@ updated: 2026-12-23
 > **Resumo**
 > - **O quê:** na tela do ciclo, a pessoa muda a ordem das tarefas pendentes e tira as que não quer mais, com o ciclo rodando ou pausado.
 > - **Por quê:** a fila é decidida na criação, e mudar de ideia depois exige parar o ciclo e montar outro.
-> - **Status:** `proposed` · valor médio · esforço M · time
-> - **Próximo passo:** aguardando triagem
+> - **Status:** `in-progress` · valor médio · esforço M · time
+> - **Próximo passo:** `/develop`
 
 ## Problema
 
