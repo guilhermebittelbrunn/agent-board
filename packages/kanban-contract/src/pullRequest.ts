@@ -81,11 +81,13 @@ export type PullRequestPreview = {
     at: string;
 };
 
-/** The latest review of one person. */
+/** The review that counts for one person: the latest approval or change request, or a comment before any. */
 export type PullRequestReview = {
     login: string;
     state: PullRequestReviewState;
     at: string;
+    /** GitHub's review id; absent on reviews stored before it was kept. */
+    reviewId?: number;
 };
 
 /** The first failed suite of the base branch on the commit a merge left there. */
@@ -170,9 +172,13 @@ export type PullRequestEvent =
           login: string;
           state: PullRequestReviewState;
           hasBody: boolean;
+          reviewId: number;
+          /** GitHub account id, which survives a login change. */
+          authorId: string | null;
+          byBot: boolean;
           at: string;
       }
-    | { kind: "review_dismissed"; login: string; at: string }
+    | { kind: "review_dismissed"; login: string; reviewId: number; at: string }
     | {
           kind: "check_suite_completed";
           app: string;
@@ -262,20 +268,34 @@ export function findCheckLink(
     return match?.url ?? null;
 }
 
+/**
+ * GitHub deliveries arrive out of order and repeat. A comment never outranks a decision that
+ * arrives after it, however old that decision is.
+ */
+const isStaleReview = (
+    stored: PullRequestReview,
+    incoming: PullRequestReview
+) =>
+    stored.reviewId !== undefined &&
+    (stored.reviewId === incoming.reviewId ||
+        ((stored.state !== "commented" || incoming.state === "commented") &&
+            Date.parse(incoming.at) < Date.parse(stored.at)));
+
 function withReview(
     reviews: PullRequestReview[],
     review: PullRequestReview
 ): PullRequestReview[] {
     const previous = reviews.find((item) => item.login === review.login);
     // A plain comment does not take back an approval or a change request, as on GitHub.
-    const state =
+    const keepsDecision =
         review.state === "commented" &&
         previous !== undefined &&
-        previous.state !== "commented"
-            ? previous.state
-            : review.state;
+        previous.state !== "commented";
+    if (previous && (keepsDecision || isStaleReview(previous, review))) {
+        return reviews;
+    }
     const others = reviews.filter((item) => item.login !== review.login);
-    return [...others, { ...review, state }].slice(-MAX_PULL_REQUEST_REVIEWS);
+    return [...others, review].slice(-MAX_PULL_REQUEST_REVIEWS);
 }
 
 const COMMIT_STATUS_CONCLUSION: Record<string, string> = {
@@ -430,13 +450,17 @@ export function applyPullRequestEvent(
                     login: event.login,
                     state: event.state,
                     at: event.at,
+                    reviewId: event.reviewId,
                 }),
             };
         case "review_dismissed":
             return {
                 ...pullRequest,
                 reviews: pullRequest.reviews.filter(
-                    (review) => review.login !== event.login
+                    (review) =>
+                        review.login !== event.login ||
+                        (review.reviewId !== undefined &&
+                            review.reviewId !== event.reviewId)
                 ),
             };
         case "check_suite_completed":

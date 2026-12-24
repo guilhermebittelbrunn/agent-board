@@ -27,6 +27,7 @@ import {
     MAX_PULL_REQUEST_PREVIEWS,
     MAX_PULL_REQUEST_REVIEWS,
     type PullRequestEvent,
+    type PullRequestReviewState,
     type PullRequestSnapshot,
     personPushPatch,
     previewSummary,
@@ -344,39 +345,112 @@ describe("applyPullRequestEvent", () => {
         });
     });
 
-    it("keeps one review per person and removes a dismissed one", () => {
-        let current = applyPullRequestEvent(pullRequest(), {
+    const FIRST = 1;
+    const SECOND = 2;
+    const THIRD = 1 + SECOND;
+    const submitted = (
+        current: CardPullRequest,
+        {
+            state,
+            reviewId,
+            at = AT,
+        }: { state: PullRequestReviewState; reviewId: number; at?: string }
+    ) =>
+        applyPullRequestEvent(current, {
             kind: "review_submitted",
             login: "a",
-            state: "approved",
+            state,
             hasBody: false,
+            reviewId,
+            authorId: null,
+            byBot: false,
+            at,
+        });
+    const dismissed = (current: CardPullRequest, reviewId: number) =>
+        applyPullRequestEvent(current, {
+            kind: "review_dismissed",
+            login: "a",
+            reviewId,
             at: AT,
         });
-        current = applyPullRequestEvent(current, {
-            kind: "review_submitted",
-            login: "a",
+    const LATER = "2026-12-30T00:00:00.000Z";
+    const EARLIER = "2026-01-01T00:00:00.000Z";
+
+    it("keeps one review per person and removes a dismissed one", () => {
+        let current = submitted(pullRequest(), {
+            state: "approved",
+            reviewId: FIRST,
+        });
+        current = submitted(current, {
             state: "commented",
-            hasBody: true,
-            at: AT,
+            reviewId: SECOND,
+            at: LATER,
         });
         expect(current.reviews).toEqual([
-            { login: "a", state: "approved", at: AT },
+            { login: "a", state: "approved", at: AT, reviewId: FIRST },
         ]);
-        current = applyPullRequestEvent(current, {
-            kind: "review_submitted",
-            login: "a",
+        current = submitted(current, {
             state: "changes_requested",
-            hasBody: true,
-            at: AT,
+            reviewId: THIRD,
+            at: LATER,
         });
         expect(current.reviews[0]?.state).toBe("changes_requested");
+        expect(dismissed(current, THIRD).reviews).toEqual([]);
+    });
+
+    it("ignores the same review again and an older one delivered late", () => {
+        const current = submitted(pullRequest(), {
+            state: "approved",
+            reviewId: SECOND,
+        });
+
         expect(
-            applyPullRequestEvent(current, {
-                kind: "review_dismissed",
-                login: "a",
-                at: AT,
-            }).reviews
-        ).toEqual([]);
+            submitted(current, {
+                state: "approved",
+                reviewId: SECOND,
+                at: LATER,
+            })
+        ).toEqual(current);
+        expect(
+            submitted(current, {
+                state: "changes_requested",
+                reviewId: FIRST,
+                at: EARLIER,
+            })
+        ).toEqual(current);
+    });
+
+    it("takes a decision that arrives after a newer comment", () => {
+        const current = submitted(pullRequest(), {
+            state: "commented",
+            reviewId: SECOND,
+            at: LATER,
+        });
+
+        expect(
+            submitted(current, { state: "approved", reviewId: FIRST }).reviews
+        ).toEqual([{ login: "a", state: "approved", at: AT, reviewId: FIRST }]);
+    });
+
+    it("keeps the review that counts when a superseded one is dismissed", () => {
+        const current = submitted(pullRequest(), {
+            state: "approved",
+            reviewId: SECOND,
+        });
+
+        expect(dismissed(current, FIRST).reviews).toEqual(current.reviews);
+    });
+
+    it("lets a review stored without an id be replaced or dismissed", () => {
+        const current = pullRequest({
+            reviews: [{ login: "a", state: "changes_requested", at: LATER }],
+        });
+
+        expect(
+            submitted(current, { state: "approved", reviewId: FIRST })
+                .reviews[0]?.state
+        ).toBe("approved");
+        expect(dismissed(current, THIRD).reviews).toEqual([]);
     });
 
     it("keeps one check per app and caps checks and reviews", () => {
@@ -416,6 +490,9 @@ describe("applyPullRequestEvent", () => {
         ) {
             current = applyPullRequestEvent(current, {
                 kind: "review_submitted",
+                reviewId: index,
+                authorId: null,
+                byBot: false,
                 login: `p-${index}`,
                 state: "commented",
                 hasBody: true,
@@ -451,6 +528,9 @@ describe("isPrCommentTrigger", () => {
                 login: "a",
                 state,
                 hasBody,
+                reviewId: 1,
+                authorId: null,
+                byBot: false,
                 at: AT,
             });
         expect(review("approved", false)).toBe(false);
