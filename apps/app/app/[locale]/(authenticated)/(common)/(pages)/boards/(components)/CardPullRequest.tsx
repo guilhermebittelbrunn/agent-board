@@ -606,7 +606,7 @@ function PullRequestActions({
                                 <ul className="flex max-h-60 flex-col gap-1 overflow-y-auto">
                                     {openInfra.map((item) => (
                                         <li
-                                            className="whitespace-pre-wrap break-words"
+                                            className="whitespace-pre-wrap [overflow-wrap:anywhere]"
                                             key={`${item.eventId}-${item.index}`}
                                         >
                                             {item.text}
