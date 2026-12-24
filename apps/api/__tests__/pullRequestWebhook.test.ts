@@ -666,6 +666,51 @@ describe("handlePullRequestWebhook", () => {
         expect(notifyReviewMock).not.toHaveBeenCalled();
     });
 
+    it("records a review the person already replaced without announcing it", async () => {
+        const id = seedWithPullRequest();
+        await handle("pull_request_review", reviewPayload("approved"));
+        appendMock.mockClear();
+        notifyReviewMock.mockClear();
+
+        await handle(
+            "pull_request_review",
+            reviewPayload("changes_requested", null, {
+                id: REVIEW_ID - 1,
+                submitted_at: new Date(NOW.getTime() - HOUR_MS).toISOString(),
+            })
+        );
+
+        expect(appendMock.mock.calls[0]?.[1].markdown).toBe(
+            "@qa-pr-flow pediu mudanças na PR #12."
+        );
+        expect(notifyReviewMock).not.toHaveBeenCalled();
+        expect(
+            (await cards.repository.findById(id))?.pullRequest?.reviews[0]
+                ?.state
+        ).toBe("approved");
+    });
+
+    it("completes on the redelivery when the timeline write failed", async () => {
+        seedWithPullRequest();
+        const payload = reviewPayload("changes_requested");
+        appendMock.mockRejectedValueOnce(new Error("firestore down"));
+
+        const failed = await handle("pull_request_review", payload);
+
+        expect(failed).toMatchObject({ ok: false, status: 503 });
+        expect(notifyReviewMock).not.toHaveBeenCalled();
+        expect(commentMock).not.toHaveBeenCalled();
+
+        const retried = await handle("pull_request_review", payload);
+
+        expect(retried).toEqual({ ok: true, handled: true });
+        expect(appendMock.mock.calls[1]?.[2]).toEqual({
+            eventId: `pr-review_${REVIEW_KEY}`,
+        });
+        expect(notifyReviewMock).toHaveBeenCalledTimes(1);
+        expect(commentMock).toHaveBeenCalledTimes(1);
+    });
+
     it("only records an approval without text", async () => {
         const id = seedWithPullRequest();
 
