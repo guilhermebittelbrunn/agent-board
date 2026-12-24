@@ -76,7 +76,8 @@ card é da pessoa, com os checks em qualquer estado (`hasRequestedChanges`); a a
 aprovação ou pedido de mudanças em PR aberta vira uma linha na linha do tempo e o aviso `pr_reviewed`, para os
 membros menos quem fez a review, e nenhum aviso quando o autor é bot. O id da review no GitHub fixa o id do
 evento e do aviso, então a entrega repetida não duplica, e fica guardado na review do card para que uma entrega
-atrasada ou a dispensa de uma review já superada não mude o resultado.
+atrasada ou a dispensa de uma review já superada não mude o resultado. A review atrasada que a mesma pessoa já
+substituiu entra na linha do tempo, mas não gera aviso.
 
 No merge o card guarda o sha do commit de merge (`pullRequest.mergeCommitSha`). Durante 24 horas, uma
 `check_suite` concluída na branch base com esse sha e sem PR associada que falhe (`failure`, `timed_out` ou
