@@ -81,8 +81,8 @@ primeira etapa (gatilho `dependency`) com a credencial de quem marcou, na ordem 
 perdido, sem executor ou outra) tira a marca, vai para a linha do tempo e vira aviso. Card em ciclo fica de
 fora.
 
-Se o sync falhar, se um dependente continuar bloqueado pelo slug entregue ou se o papel de quem marcou não puder
-ser conferido, a fila espera `retryBackoffMs` e tenta de novo, até 4 tentativas. O `tickSafely` retoma a fila
+Se o sync falhar, se um dependente continuar bloqueado pelo slug entregue, se o papel de quem marcou não puder
+ser conferido ou se o disparo de um card der erro, a fila espera `retryBackoffMs` e tenta de novo, até 4 tentativas. O `tickSafely` retoma a fila
 vencida a cada leitura do board. "Sincronizar backlog" e "Aprovar" passam pelo mesmo `releaseCards`.
 
 No merge o card guarda o sha do commit de merge (`pullRequest.mergeCommitSha`). Durante 24 horas, uma
