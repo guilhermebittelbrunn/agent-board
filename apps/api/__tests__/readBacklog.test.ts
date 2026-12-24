@@ -34,7 +34,8 @@ const shaOf = (content: string) => `sha:${content}`;
 
 function repository(
     files: Record<string, string>,
-    tree: "complete" | "truncated" | "absent" = "complete"
+    tree: "complete" | "truncated" | "absent" = "complete",
+    modes: Record<string, string> = {}
 ) {
     const reads: string[] = [];
     const client = {
@@ -56,7 +57,7 @@ function repository(
                               ([path, content]) => ({
                                   path,
                                   type: "blob",
-                                  mode: "100644",
+                                  mode: modes[path] ?? "100644",
                                   sha: shaOf(content),
                               })
                           ),
@@ -94,9 +95,10 @@ const card = (
 
 async function read(
     repo: ReturnType<typeof repository>,
-    existing: CardRecord[] = []
+    existing: CardRecord[] = [],
+    target: BoardDTO = board
 ) {
-    const result = await readBacklog(repo.client, board, existing);
+    const result = await readBacklog(repo.client, target, existing);
     if (!result.ok) {
         throw new Error("refused");
     }
@@ -261,6 +263,74 @@ describe("readBacklog with the whole tree", () => {
         });
     });
 
+    it("discovers a symlink only when the index links it", async () => {
+        const files = { [INDEX]: index(), [open("link")]: file("link") };
+        const modes = { [open("link")]: "120000" };
+
+        const unlisted = await read(repository(files, "complete", modes));
+        const listed = await read(
+            repository(
+                { ...files, [INDEX]: index(open("link")) },
+                "complete",
+                modes
+            )
+        );
+
+        expect(unlisted.ids).toEqual([]);
+        expect(unlisted.reads).toEqual([]);
+        expect(listed.ids).toEqual(["link"]);
+    });
+
+    it("lets the index order decide a duplicated id it lists", async () => {
+        const result = await read(
+            repository({
+                [INDEX]: index(open("a")),
+                [open("a")]: file("a"),
+                [archived("a")]: file("a", "done"),
+            })
+        );
+
+        expect(result.specs[0]?.path).toBe(open("a"));
+        expect(result.skipped).toEqual([
+            { path: archived("a"), reason: "slug_duplicated" },
+        ]);
+    });
+
+    it("names a broken spec after its folder when the template has one", async () => {
+        const custom = {
+            ...board,
+            config: {
+                ...config,
+                specAuthoring: {
+                    ...config.specAuthoring,
+                    path: "specs/{slug}/spec.md",
+                },
+            },
+        } as BoardDTO;
+
+        const result = await read(
+            repository({
+                [INDEX]: index(),
+                "specs/one/spec.md": "---\nid: [\n---\n",
+                "specs/two/spec.md": "---\nid: [\n---\n",
+            }),
+            [],
+            custom
+        );
+
+        expect(result.ids).toEqual(["one", "two"]);
+        expect(result.skipped).toEqual([]);
+    });
+
+    it("does not swallow an error that is not from GitHub", async () => {
+        const client = {
+            readFile: () => Promise.reject(new TypeError("boom")),
+            getTree: () => Promise.resolve(null),
+        } as unknown as GithubClient;
+
+        await expect(readBacklog(client, board, [])).rejects.toThrow("boom");
+    });
+
     it("refuses a repository without the index, even with specs in the folders", async () => {
         const result = await readBacklog(
             repository({ [open("a")]: file("a") }).client,
@@ -299,6 +369,39 @@ describe.each(["truncated", "absent"] as const)(
             expect(result.ids).toEqual(["a", "b", "folder-only", "deleted"]);
             expect(result.skipped).toEqual([]);
             expect(result.reads).not.toContain(open("unlisted"));
+        });
+
+        it("reports the links past the limit and keeps their cards", async () => {
+            const paths = Array.from(
+                { length: BACKLOG_SYNC_MAX_FILES + OVER_LIMIT },
+                (_, position) => open(`s-${position}`)
+            );
+            const last = paths.at(-1) as string;
+            const slug = `s-${paths.length - 1}`;
+
+            const result = await read(
+                repository(
+                    {
+                        [INDEX]: index(...paths),
+                        ...Object.fromEntries(
+                            paths.map((path, position) => [
+                                path,
+                                file(`s-${position}`),
+                            ])
+                        ),
+                    },
+                    tree
+                ),
+                [card(slug, last, "before the edit")]
+            );
+
+            expect(result.reads).toHaveLength(BACKLOG_SYNC_MAX_FILES);
+            expect(result.skipped.map((skip) => skip.reason)).toEqual([
+                "limit",
+                "limit",
+            ]);
+            expect(result.ids).toContain(slug);
+            expect(result.plan.summary.orphaned).toBe(0);
         });
 
         it("orphans a card whose file was looked for and is gone", async () => {
