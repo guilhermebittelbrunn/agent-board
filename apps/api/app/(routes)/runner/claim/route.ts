@@ -89,6 +89,12 @@ export const POST = requireRunnerToken(async (req, ctx) => {
                 stageKey: run.stageKey,
             },
             abandonedResumeText(run.runnerName, claimed.abandonedRunner)
+        ).catch((error: unknown) =>
+            // The run is already this runner's: without the job in the answer nobody would run it.
+            logEvent("runner", "abandoned_note_failed", {
+                runId: run.id,
+                name: error instanceof Error ? error.name : "unknown",
+            })
         );
     }
     logEvent("runner", "claimed", { runnerId, runId: claimed.run.id });
