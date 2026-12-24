@@ -2,8 +2,9 @@
  * Sends a signed GitHub webhook about a card's pull request to the local API, so the pull
  * request flow can be walked on the emulator without a GitHub App:
  *
- *   node scripts/github-webhook.mjs <boardId> <slug> <event> [--login <login>] [--app <slug>] [--delivery <id>]
+ *   node scripts/github-webhook.mjs <boardId> <slug> <event> [--login <login>] [--app <slug>] [--delivery <id>] [--target revert]
  *
+ * `--target revert` sends the event about the card's revert pull request instead of its own.
  * `--delivery` resends a fixed delivery id, which is how a redelivery from GitHub looks;
  * without it every call is a new delivery.
  *
@@ -21,7 +22,7 @@ import {
 } from "./githubWebhookPayload.mjs";
 
 const USAGE = [
-    "Usage: node scripts/github-webhook.mjs <boardId> <slug> <event> [--login <login>] [--app <slug>] [--delivery <id>]",
+    "Usage: node scripts/github-webhook.mjs <boardId> <slug> <event> [--login <login>] [--app <slug>] [--delivery <id>] [--target revert]",
     `Events: ${WEBHOOK_EVENTS.join(", ")}`,
 ].join("\n");
 
@@ -55,6 +56,7 @@ const option = (name, fallback) => {
 const login = option("--login", "qa-pr-flow");
 const app = option("--app", "github-actions");
 const delivery = option("--delivery", crypto.randomUUID());
+const about = option("--target", "delivery");
 const [boardId, slug, kind] = args;
 if (!(boardId && slug && WEBHOOK_EVENTS.includes(kind))) {
     process.stderr.write(`${USAGE}\n`);
@@ -68,7 +70,9 @@ const [boardSnap, cardSnap] = await Promise.all([
     db.collection("card").doc(`${boardId}__${slug}`).get(),
 ]);
 const fullName = boardSnap.data()?.repository?.fullName;
-const pullRequest = cardSnap.data()?.pullRequest;
+const card = cardSnap.data();
+const pullRequest =
+    about === "revert" ? card?.deliveryRevert?.pullRequest : card?.pullRequest;
 if (!(fullName && pullRequest?.number)) {
     process.stderr.write(
         `${boardId}/${slug} has no pull request yet; take the card to the pull request stage first.\n`
