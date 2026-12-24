@@ -76,3 +76,20 @@ Não houve smoke local: nenhum processo foi subido.
 ## Pendências
 
 Os repositórios importados precisam atualizar o kit (`node kit/apply.mjs <repo> --update`) e recarregar a configuração do board.
+
+## Correção do rótulo do Aprovar cortado
+
+O `/test` reprovou o layout no detalhe sobre o quadro. A linha dos botões virava pela largura da janela (`sm:`), e o painel é bem mais estreito que ela.
+
+- `SpecDraftDetail.tsx:269`: os botões agora seguem a largura do painel, por container query (`@container` com `@md:`). Abaixo de 448 px ficam empilhados e ocupam a largura toda; a partir daí dividem a linha, como antes. O repo já usa container query em `field.tsx` e `card.tsx`.
+- `SpecDraftActions.tsx:53`: o botão Aprovar ganhou `h-auto min-h-8 whitespace-normal py-1.5`, para o rótulo quebrar linha quando nem a largura toda basta. O único uso de `ApproveSpecButton` fora do teste é o `SpecDraftDetail` (`grep -rn ApproveSpecButton apps/app`).
+
+Gates: `pnpm check` (1729 arquivos, sem erro), `pnpm --filter app typecheck` (sem erro), `pnpm --filter app test specDraft` (4 arquivos, 29 testes). Nenhum deles mede layout.
+
+A verificar no `/test`, porque não houve smoke:
+
+- as larguras da tabela do `test/report.md`: painel lateral em 640, 700, 768, 800 e 860 px; janela em 768, 800, 860 e 900 px, com o rótulo inteiro;
+- 768 px no modo "Janela" (painel de 239 px): rótulo em duas linhas, sem sobra;
+- 390 px: empilhados, largura total;
+- página inteira e página do card em 1280 px: mesma linha quando o painel tem 448 px ou mais;
+- Aprovar desabilitado (motivo embaixo) e carregando, nos painéis estreitos.
