@@ -1416,6 +1416,12 @@ export const commonBoardsPageTranslations = {
                     "O limite de uso do Claude acabou. {column} roda de novo sozinha em {when}, e isso não conta como tentativa. Se o limite já voltou, use Rodar agora.",
                 usageLimitOffline:
                     "O limite de uso do Claude acabou. {column} roda de novo em {when}, mas nenhum runner seu está online. Inicie um no terminal:",
+                usageLimitContinues:
+                    "O limite de uso do Claude acabou. {column} continua de onde parou em {when}, no runner {runner}, e isso não conta como tentativa. Se ele não estiver disponível 15 minutos depois, a etapa recomeça em outro runner seu.",
+                retryContinues:
+                    "{column} passou do prazo e continua de onde parou {when}, no runner {runner}. Se ele não estiver disponível 15 minutos depois, a etapa recomeça em outro runner seu.",
+                waitingRunnerContinues:
+                    "Agora é com o runner {runner}, que guardou a sessão: {column} continua de onde parou. Se ele não estiver disponível em 15 minutos, a etapa recomeça em outro runner seu.",
                 answer: "Sua vez: o agente fez perguntas. Responda abaixo para a etapa continuar.",
                 failed: "Sua vez: {column} falhou. Veja o motivo e rode de novo quando estiver pronto.",
                 rerun: "Sua vez: a etapa parou esperando você. Rode de novo para continuar.",
@@ -1609,6 +1615,15 @@ export const commonBoardsPageTranslations = {
                 runs: "Execuções",
             },
             runs: {
+                resume: {
+                    continued: "Continuou a sessão anterior",
+                    worktree_gone:
+                        "Recomeçou do zero: a pasta não existia mais",
+                    session_unavailable:
+                        "Recomeçou do zero: a sessão não abriu",
+                    runner_unavailable:
+                        "Recomeçou do zero: o runner original não estava disponível",
+                },
                 modelOverride:
                     "{model} · esforço {effort} (trocado no disparo)",
                 empty: "Nenhuma execução neste card ainda.",
