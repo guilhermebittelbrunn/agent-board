@@ -85,6 +85,10 @@ contrato: ler o pedido no `get_card`, os anexos com `get_attachment`, perguntar 
 em `specAuthoring.path` na branch do card. Sem `.claude/commands/spec.md`, o `apply.mjs` pula a seção e
 avisa.
 
+Com o kit 10, a escrita pode propor a divisão de um pedido grande: o agente pergunta no card e, com o "sim",
+encerra a etapa com as partes em `complete_stage.split`, sem arquivo de spec. Repositórios num kit anterior
+continuam gravando uma spec por pedido.
+
 ### Descoberta de specs
 
 Na página Descobertas, o board roda o mesmo comando (`/spec`) sem slug: `/spec --board <id-da-descoberta>`. O

@@ -85,7 +85,8 @@ ninguém vai responder antes de o ciclo terminar:
   confirma). Não recrie a branch nem troque de branch; quando a branch ainda não existe no remoto, o primeiro push é
   `git push -u origin <branch>`.
 - **Toda etapa termina com commit e push na branch do card.** Na nuvem cada etapa começa num clone novo;
-  o que ficar sem commit se perde.
+  o que ficar sem commit se perde. Exceção: a rodada
+  do `/spec` que pergunta sobre a divisão do pedido e a que devolve as partes não commitam nada.
   - Análise: `docs/features/<slug>/` (plano e `STATE.md`).
   - Develop: a implementação, seguindo "um commit por aplicação" e "pulverize por funcionalidade".
   - Review: as correções, em **commits novos**.
@@ -129,6 +130,8 @@ ninguém vai responder antes de o ciclo terminar:
   140 caracteres) e `body` (até 1.000) dizendo o problema, onde está (`arquivo:linha`) e por que importa. Só o
   que você recomendaria virar tarefa; o resto fica fora. O board mostra cada uma no relatório, e uma pessoa
   cria o rascunho ou dispensa. Não repita as sugestões em **Pendências**.
+- `complete_stage.split` só vale na etapa `spec`, quando a pessoa aceitou no card dividir o pedido; o critério e o
+  formato estão em "Dividir um pedido grande", no trecho de modo board do `/spec`.
 - Termine **sempre** com `mcp__kanban__complete_stage`:
   - `success` — a etapa cumpriu o critério de saída;
   - `needs_input` — há perguntas (seção 2);
