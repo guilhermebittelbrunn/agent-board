@@ -389,14 +389,15 @@ normal. A rota só varre agendas ligadas e responde contagens, nunca dados de bo
    marca nada.
 
 **Por quê:** os prints das etapas ficam no bucket para sempre. A rotina apaga os de cards que saíram do fluxo há
-mais que `retention.imageDays` (padrão 90 dias).
+mais que `retention.imageDays` (padrão 90 dias), prints e imagens de comentário. A mesma rotina apaga o arquivo
+enviado e não ligado a nada em 24 horas; como ela é diária, isso acontece entre 24 e 48 horas depois do upload.
 
 **Aviso da primeira rodada:** não há backfill. Na primeira rodada em produção, todo card que saiu do fluxo há
 mais de 90 dias perde os prints, no máximo 50 cards por dia. Quem quiser manter mais tempo põe
 `retention.imageDays` no `board.yml` antes do deploy.
 
 **Como verificar:** `curl -H "Authorization: Bearer $CRON_SECRET" https://<api>/cron/artifact-retention`
-responde `{"data":{"boards":N,"cards":M,"images":K,"failed":0}}`; sem o header, `401`.
+responde `{"data":{"boards":N,"cards":M,"images":K,"failed":0,"uploads":{"removed":R,"failed":0}}}`; sem o header, `401`.
 
 ### Token do agente no connector MCP da nuvem (spec `agent-contract`, 2026-11-26)
 
