@@ -34,6 +34,7 @@ export * from "./pullRequest";
 export * from "./repoSetup";
 export * from "./repoSetupMerge";
 export * from "./requestedExecutor";
+export * from "./requestSplit";
 export * from "./roles";
 export * from "./run";
 export * from "./runModel";

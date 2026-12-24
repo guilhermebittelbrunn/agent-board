@@ -12,6 +12,7 @@ import {
     PROPOSAL_VALUES,
     proposalSlugSchema,
 } from "./discovery";
+import { splitPartsSchema } from "./requestSplit";
 import { RUNNER_EXITS } from "./runner";
 import { stageResultSchema } from "./stageResult";
 
@@ -130,6 +131,8 @@ export const completeStageInputSchema = z.object({
         .array(stageSuggestionSchema)
         .max(MAX_STAGE_SUGGESTIONS)
         .optional(),
+    /** Only when a writing round ends in success: the parts a person agreed to split the request into. */
+    split: splitPartsSchema.optional(),
     checksReport: checksReportSchema.optional(),
     /** Sent by the runner when it closes the stage for the agent; tells a turn limit from other failures. */
     runnerExit: z.enum(RUNNER_EXITS).optional(),

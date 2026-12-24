@@ -30,6 +30,7 @@ export const CARD_ACTIONS = [
     "stop",
     "approve_spec",
     "discard_spec",
+    "spec_split",
     "infra_pending_done",
     "infra_pending_reopened",
     "suggestion_drafted",
