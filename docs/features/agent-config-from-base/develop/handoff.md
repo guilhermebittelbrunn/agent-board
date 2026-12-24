@@ -82,5 +82,37 @@ Não houve smoke: as portas 3000 e 3002 estavam livres e nada foi subido.
 
 ## Lacunas de teste
 
-- `useFindCardBranchChanges` com o React Query real (chave e `enabled`) não tem teste; os de tela simulam o hook.
 - A recusa do link mais fundo que `.claude/hooks` não tem caso próprio.
+
+## Rodada 2: correções do `/test`
+
+| Ponto do relatório | Mudança |
+|--------------------|---------|
+| Confirmação do merge estoura em 390x667 | `CardPullRequest.tsx`: o `AlertDialogContent` desse diálogo ganhou `max-h-[calc(100dvh-2rem)] overflow-y-auto`. O design-system não mudou |
+| Faixa some e volta a cada troca de chave | `useFindCardBranchChanges.tsx`: `placeholderData` mantém a resposta anterior só quando board e slug são os mesmos e a query está habilitada. A confirmação do merge trata `isPlaceholderData` como "conferindo" |
+| Links da lista com alvo de 16 px | `SensitiveChangesNotice.tsx`: `inline-block py-1` |
+
+A seção de arquivos alterados do card usa o mesmo hook, então agora mostra o diff anterior durante a releitura, no lugar
+do esqueleto. Se a releitura falhar, o erro aparece como antes.
+
+Validação:
+
+| Comando | Resultado |
+|---------|-----------|
+| `pnpm --filter app test` | 2196 passam (244 arquivos) |
+| `vitest run useFindCardBranchChanges`, depois do último ajuste de lint no teste | 5 passam |
+| `pnpm --filter app typecheck` | sem erro |
+| `pnpm check` | 1738 arquivos, sem erro |
+
+Os testes novos cobrem a resposta mantida no mesmo card, a ausência dela em outro card e a frase de "conferindo" na
+confirmação com dado anterior.
+
+A verificar no `/test` (nada foi medido no navegador):
+
+- Em 390x667, com 18 arquivos sensíveis e 6 pendências, o diálogo mede até 635 px, rola, e "Cancelar" e "Fazer merge"
+  são alcançáveis. Eles rolam junto com o conteúdo, sem rodapé fixo. O `AlertDialog` do Radix foca "Cancelar" com
+  `preventScroll: true` (lido em `react-alert-dialog/dist/index.mjs`), então ele deve abrir no topo; conferir na tela.
+- Nos outros estados do mesmo diálogo (conferindo, erro, lista cortada, sem aviso), a altura fica abaixo do limite e nada
+  muda.
+- A faixa não pisca no começo e no fim de uma execução nem quando a PR é aberta.
+- Os links da lista sensível medem 24 px ou mais de altura.
