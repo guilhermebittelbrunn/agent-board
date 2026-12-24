@@ -28,6 +28,7 @@ const {
         role: "operator" as BoardRole,
         detail: null as CycleDetailDTO | null,
         estimates: undefined as { stages: StageDurationEstimate[] } | undefined,
+        queuePending: false,
     },
     stopMock: vi.fn(),
     pauseMock: vi.fn(),
@@ -99,7 +100,10 @@ vi.mock(
     "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(hooks)/useBoardCycleCrud",
     () => ({
         useBoardCycleCrud: () => ({
-            editCycleQueueMutation: { isPending: false, mutate: queueMock },
+            editCycleQueueMutation: {
+                isPending: state.queuePending,
+                mutate: queueMock,
+            },
             stopCycleMutation: { isPending: false, mutate: stopMock },
             pauseCycleMutation: { isPending: false, mutate: pauseMock },
             resumeCycleMutation: { isPending: false, mutate: resumeMock },
@@ -194,6 +198,7 @@ const BETA_ROW = /Título beta/;
 describe("tela do ciclo", () => {
     beforeEach(() => {
         state.role = "operator";
+        state.queuePending = false;
         state.detail = detailOf();
         state.estimates = undefined;
         stopMock.mockReset();
@@ -727,6 +732,16 @@ describe("tela do ciclo", () => {
             expect(
                 screen.queryByRole("columnheader", { name: "Fila" })
             ).toBeNull();
+        });
+
+        it("ignora o clique em mover enquanto a edição anterior não respondeu", () => {
+            state.queuePending = true;
+            state.detail = queueDetail();
+            render(<CycleDetailClient />);
+
+            fireEvent.click(button("Descer Título beta"));
+
+            expect(queueMock).not.toHaveBeenCalled();
         });
 
         it("envia a vizinha vista e anuncia a posição nova", () => {
