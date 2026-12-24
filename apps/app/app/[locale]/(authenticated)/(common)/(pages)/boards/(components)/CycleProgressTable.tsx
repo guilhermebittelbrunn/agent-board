@@ -195,7 +195,7 @@ export function CycleProgressTable({
                                         )}
                                     </span>
                                     <Badge
-                                        className="mt-1"
+                                        className="mt-1 max-md:whitespace-normal max-md:[overflow-wrap:anywhere]"
                                         dot
                                         pulse={row.status === "running"}
                                         variant={
