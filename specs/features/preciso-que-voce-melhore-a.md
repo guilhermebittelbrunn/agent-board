@@ -19,7 +19,7 @@ updated: 2026-12-24
 > - **O quê:** toda página do app mostra em que board e em que nível a pessoa está, com links para subir, também no celular e no detalhe aberto em modal ou painel. O kanban cabe na tela: a página não rola, as colunas têm a mesma altura e só se movem na horizontal. O menu lateral do celular ganha um item que leva à lista de boards.
 > - **Por quê:** no celular, o breadcrumb some em seis páginas do board, e subir um nível depende do voltar do navegador. O kanban fica um pouco mais alto que a tela, e o arraste do dedo mistura rolagem vertical e horizontal.
 > - **Status:** `proposed` · valor alto · esforço M · time
-> - **Próximo passo:** responder às quatro perguntas em aberto no card.
+> - **Próximo passo:** `/analyze preciso-que-voce-melhore-a`. As quatro perguntas foram respondidas em 2026-12-24.
 
 ## Problema
 
@@ -70,7 +70,7 @@ Para trocar de board no celular, o único caminho fora do conteúdo é a marca n
 
 - [ ] Cada nível acima do atual é um link para a página que o nome diz. O nome do board leva ao board.
 - [ ] No celular, a trilha cabe numa linha a 360 px, sem rolagem lateral da página. Nomes longos são cortados, o nível de cima continua alcançável com um toque e a área de toque tem ao menos 40 px de altura.
-- [ ] No modal e no painel, a barra do detalhe mostra a trilha. Tocar no nome do board, ou em Ciclos e Descobertas quando a origem for essa, fecha o detalhe e mostra essa página.
+- [ ] No modal e no painel, de tarefa, ciclo ou descoberta, a barra do detalhe mostra a trilha. Tocar no nome do board, ou em Ciclos e Descobertas quando a origem for essa, fecha o detalhe e mostra essa página.
 - [ ] A trilha aparece também quando a página falha ao carregar.
 
 **2. Kanban como esteira horizontal (item 3)**
@@ -124,9 +124,15 @@ Para trocar de board no celular, o único caminho fora do conteúdo é a marca n
 - Num celular real, deslizar na diagonal sobre o kanban move um eixo só.
 - O menu lateral leva à lista de boards a partir de qualquer página, e o toque no nome do app também.
 
+## Decisões
+
+Respondidas no card em 2026-12-24; todas seguiram a recomendação.
+
+1. **Formato da trilha no celular.** Trilha inteira numa linha, cortada para caber, com o nome do board sempre visível.
+2. **Detalhe em modal e painel.** Breadcrumb nos três modos de abertura: página, modal e painel. Vale para tarefa, ciclo e descoberta.
+3. **Altura do kanban.** Mesma altura para todas as colunas, página sem rolagem e avisos acima do quadro reduzidos a uma linha no celular.
+4. **Menu lateral do celular.** Só um ícone de início no topo, mantendo o menu estreito. O logo e o nome do app na barra superior levam à lista de boards.
+
 ## Perguntas em aberto
 
-1. **Formato da trilha no celular.** Trilha inteira cortada para caber ou só o link para o nível de cima. **Recomendação:** trilha inteira numa linha, com o nome do board sempre visível. Dependem dela o quarto item da frente 1 e o primeiro risco.
-2. **Detalhe em modal e painel.** O pedido fala em "diferentes modos de visualização". **Recomendação:** breadcrumb nas páginas e também na barra do modal e do painel. Depende dela o quinto item da frente 1.
-3. **Altura do kanban.** O texto "tenha uma alguma fica para todos os status" foi lido como "altura fixa". Falta confirmar a leitura e o que fazer com os avisos acima do quadro. **Recomendação:** mesma altura para todas as colunas, página sem rolagem e avisos reduzidos a uma linha no celular. Depende dela a frente 2 inteira.
-4. **Menu lateral do celular.** Só um ícone de início ou também o nome do app. **Recomendação:** só o ícone, no topo, mantendo o menu estreito. Depende dela o primeiro item da frente 3.
+Nenhuma.
