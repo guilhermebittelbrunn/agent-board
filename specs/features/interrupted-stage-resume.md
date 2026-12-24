@@ -1,7 +1,7 @@
 ---
 id: interrupted-stage-resume
 title: Etapa interrompida pelo limite de uso ou pelo prazo continua da mesma sessão
-status: proposed
+status: in-progress
 value: alto
 effort: M
 audience: time
@@ -9,7 +9,7 @@ phase: 3
 area: [apps/runner, apps/api, packages/kanban-contract, packages/sdk, apps/app]
 depends_on: []
 contends_on: ["apps/runner/src/run-job.ts", "apps/api/(shared)/lib/orchestrator/decide.ts", "packages/kanban-contract/src/run.ts"]
-feature: null
+feature: interrupted-stage-resume
 updated: 2026-12-24
 ---
 
@@ -18,8 +18,8 @@ updated: 2026-12-24
 > **Resumo**
 > - **O quê:** o board retoma sozinho a sessão interrompida, na mesma pasta e na mesma máquina, em vez de recomeçar a etapa.
 > - **Por quê:** hoje uma etapa cortada perto do fim joga fora tudo o que não subiu e gasta o limite de novo para refazer.
-> - **Status:** `proposed` · valor alto · esforço M · time
-> - **Próximo passo:** aguardando triagem
+> - **Status:** `in-progress` · valor alto · esforço M · time
+> - **Próximo passo:** `/develop`
 
 ## Problema
 
