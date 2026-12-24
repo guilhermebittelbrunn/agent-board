@@ -57,6 +57,7 @@ export const RUN_TRIGGERS = [
     "discard",
     "continue",
     "repo_setup",
+    "dependency",
 ] as const;
 export type RunTrigger = (typeof RUN_TRIGGERS)[number];
 

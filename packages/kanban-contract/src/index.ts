@@ -46,3 +46,4 @@ export * from "./specBacklog";
 export * from "./specStatus";
 export * from "./stageEstimate";
 export * from "./stageResult";
+export * from "./startOnRelease";
