@@ -1,7 +1,7 @@
 ---
 id: delivery-revert
 title: Reverter uma entrega direto do card concluído
-status: in-progress
+status: done
 value: médio
 effort: M
 audience: time
@@ -18,8 +18,8 @@ updated: 2026-12-24
 > **Resumo**
 > - **O quê:** no card concluído, "Reverter entrega" abre a PR de revert no GitHub, mostra o estado dela no card e marca a entrega como revertida depois do merge.
 > - **Por quê:** quando a base quebra, desfazer é mais rápido que corrigir, e hoje isso só se faz fora do board, sem registro no card.
-> - **Status:** `in-progress` · valor médio · esforço M · time
-> - **Próximo passo:** `/develop`
+> - **Status:** `done` · valor médio · esforço M · time
+> - **Próximo passo:** nenhum; entregue na branch `feat/delivery-revert`
 
 ## Problema
 
@@ -35,15 +35,15 @@ A PR foi mergeada, e o CI da base quebrou ou um defeito apareceu em produção. 
 - `apps/api/(shared)/repositories/card.repository.ts:344`: o webhook acha o card pelo número da única PR que ele guarda, então os eventos de uma PR de revert não chegariam a card nenhum.
 - `packages/kanban-contract/src/boardLanes.ts:80`: o sync só tira um card de Concluído quando foi ele que o pôs lá. O card concluído pelo merge da PR fica onde está.
 - `packages/kanban-contract/src/flowMetrics.ts:201`: a lista de entregas do período, sem marca de revertida.
-- [`base-ci-after-merge`](../../docs/features/base-ci-after-merge/spec.md): o aviso de base quebrada, de onde a ação seria mais usada.
+- [`base-ci-after-merge`](../base-ci-after-merge/spec.md): o aviso de base quebrada, de onde a ação seria mais usada.
 - **Lacuna:** o board não desfaz uma entrega nem sabe que ela foi desfeita.
 
 ## Referências
 
 - [Reverter uma pull request](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/incorporating-changes-from-a-pull-request/reverting-a-pull-request) (consultado em 2026-12-23): o revert cria uma PR nova; com conflito, pode ser preciso reverter commits um a um.
 - [GraphQL, pull requests](https://docs.github.com/en/graphql/reference/pulls) (consultado em 2026-12-23): mutation `revertPullRequest`. O `/analyze` confirma se a permissão atual do GitHub App basta.
-- [`ACCESS.md`](../../docs/board/ACCESS.md): o App já pede escrita em Contents e em Pull requests, e o merge exige o papel `operator` ou acima.
-- [`DECISIONS.md`](../../docs/board/DECISIONS.md): o board nunca faz merge sozinho.
+- [`ACCESS.md`](../../board/ACCESS.md): o App já pede escrita em Contents e em Pull requests, e o merge exige o papel `operator` ou acima.
+- [`DECISIONS.md`](../../board/DECISIONS.md): o board nunca faz merge sozinho.
 
 ## Proposta — corte de MVP
 
