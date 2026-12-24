@@ -31,6 +31,8 @@ import { draftStatusBadge } from "./draftCardStatus";
 import { FollowupOrigin } from "./FollowupOrigin";
 import { ApproveSpecButton, DiscardDraftButton } from "./SpecDraftActions";
 import { SpecMarkdown } from "./SpecMarkdown";
+import { SplitOrigin } from "./SplitOrigin";
+import { SplitPartsPanel } from "./SplitPartsPanel";
 import { TurnActorIcon } from "./TurnActorIcon";
 import { draftTurnActor } from "./turnActor";
 
@@ -159,9 +161,11 @@ export function SpecDraftDetail({
     const role = board.access.effectiveRole;
     const canTrigger = canTriggerStages(role);
     const canDecide = canPrioritizeCards(role);
-    const { approveSpecMutation, discardDraftMutation } = useSpecDraftCrud(
-        board.id
-    );
+    const {
+        approveSpecMutation,
+        discardDraftMutation,
+        createSplitDraftsMutation,
+    } = useSpecDraftCrud(board.id);
     const { data: events } = useListCardEvents(board.id, card.slug);
     const rounds = events.filter(
         (event) =>
@@ -218,6 +222,13 @@ export function SpecDraftDetail({
                                 followup={card.request.followup}
                             />
                         ) : null}
+                        {card.request?.split ? (
+                            <SplitOrigin
+                                boardId={board.id}
+                                boardsDictionary={boardsDictionary}
+                                split={card.request.split}
+                            />
+                        ) : null}
                     </div>
                     {canDecide ? (
                         <DiscardDraftButton
@@ -257,27 +268,47 @@ export function SpecDraftDetail({
                         boardsDictionary={boardsDictionary}
                         card={card}
                         task={
-                            <DraftSpecPanel
-                                actions={
-                                    canDecide ? (
-                                        <ApproveSpecButton
-                                            boardsDictionary={boardsDictionary}
-                                            card={card}
-                                            isPending={
-                                                approveSpecMutation.isPending
-                                            }
-                                            onApprove={(target) =>
-                                                approveSpecMutation.mutate(
-                                                    target
-                                                )
-                                            }
-                                        />
-                                    ) : null
-                                }
-                                board={board}
-                                boardsDictionary={boardsDictionary}
-                                card={card}
-                            />
+                            status === "split" && card.split ? (
+                                <SplitPartsPanel
+                                    boardsDictionary={boardsDictionary}
+                                    canCreate={canTrigger}
+                                    isCreating={
+                                        createSplitDraftsMutation.isPending
+                                    }
+                                    key={card.split.runId}
+                                    onCreate={(slugs) =>
+                                        createSplitDraftsMutation.mutate({
+                                            card,
+                                            slugs,
+                                        })
+                                    }
+                                    split={card.split}
+                                />
+                            ) : (
+                                <DraftSpecPanel
+                                    actions={
+                                        canDecide ? (
+                                            <ApproveSpecButton
+                                                boardsDictionary={
+                                                    boardsDictionary
+                                                }
+                                                card={card}
+                                                isPending={
+                                                    approveSpecMutation.isPending
+                                                }
+                                                onApprove={(target) =>
+                                                    approveSpecMutation.mutate(
+                                                        target
+                                                    )
+                                                }
+                                            />
+                                        ) : null
+                                    }
+                                    board={board}
+                                    boardsDictionary={boardsDictionary}
+                                    card={card}
+                                />
+                            )
                         }
                     />
                 </div>

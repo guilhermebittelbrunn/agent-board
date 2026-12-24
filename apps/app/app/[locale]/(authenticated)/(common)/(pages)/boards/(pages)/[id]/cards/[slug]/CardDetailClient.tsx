@@ -13,6 +13,8 @@ import { getDictionary } from "@repo/internationalization/client";
 import {
     canPrioritizeCards,
     canTriggerStages,
+    hasPendingSplit,
+    isSplitDecided,
     pullRequestRequiresChecks,
     resolveColumnColors,
 } from "@repo/kanban-contract";
@@ -22,7 +24,7 @@ import { handleClientError } from "@repo/shared/utils/helpers/handleClientError"
 import { useQueryClient } from "@tanstack/react-query";
 import { GitBranch } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
-import { type ReactNode, useContext } from "react";
+import { type ReactNode, useContext, useState } from "react";
 import { Container } from "@/shared/components/ui/Container";
 import { Header } from "@/shared/components/ui/Header";
 import { LoadErrorState } from "@/shared/components/ui/LoadErrorState";
@@ -69,6 +71,7 @@ import { groupCardsByColumn } from "../../../../(components)/groupCardsByColumn"
 import { SpecDraftDetail } from "../../../../(components)/SpecDraftDetail";
 import { SpecMarkdown } from "../../../../(components)/SpecMarkdown";
 import { SpecStatusBadge } from "../../../../(components)/SpecStatusBadge";
+import { SplitResultList } from "../../../../(components)/SplitResultList";
 import { StageRunDialogs } from "../../../../(components)/StageRunDialogs";
 import { shortSha } from "../../../../(components)/shortSha";
 import { useStageRunDialogs } from "../../../../(components)/useStageRunDialogs";
@@ -250,24 +253,30 @@ function CardDetails({
                 >
                     {card.branch ?? boardsDictionary.wizard.rules.none}
                 </dd>
-                <dt className="text-muted-foreground">{detailCopy.spec}</dt>
-                <dd className="flex min-w-0 flex-col items-start gap-1">
-                    <a
-                        className={`break-all font-mono text-xs leading-5 ${LINK_CLASS}`}
-                        href={specUrl}
-                        rel="noreferrer noopener"
-                        target="_blank"
-                        translate="no"
-                    >
-                        {card.spec.path}
-                    </a>
-                    {card.orphan ? null : (
-                        <SpecStatusBadge
-                            boardsDictionary={boardsDictionary}
-                            status={card.spec.status}
-                        />
-                    )}
-                </dd>
+                {isSplitDecided(card) ? null : (
+                    <>
+                        <dt className="text-muted-foreground">
+                            {detailCopy.spec}
+                        </dt>
+                        <dd className="flex min-w-0 flex-col items-start gap-1">
+                            <a
+                                className={`break-all font-mono text-xs leading-5 ${LINK_CLASS}`}
+                                href={specUrl}
+                                rel="noreferrer noopener"
+                                target="_blank"
+                                translate="no"
+                            >
+                                {card.spec.path}
+                            </a>
+                            {card.orphan ? null : (
+                                <SpecStatusBadge
+                                    boardsDictionary={boardsDictionary}
+                                    status={card.spec.status}
+                                />
+                            )}
+                        </dd>
+                    </>
+                )}
                 {blockers.length > 0 ? (
                     <>
                         <dt className="text-muted-foreground">
@@ -414,6 +423,7 @@ function CardPageBody({
 }) {
     const { dictionary, locale } = getDictionary();
     const mode = useDetailOpenMode();
+    const [openedPendingSplit] = useState(() => hasPendingSplit(card));
     const sideBySide = embedded && mode === "modal";
     let activityPlacement: "aside" | "stacked" | "side" = "aside";
     if (sideBySide) {
@@ -510,11 +520,20 @@ function CardPageBody({
                 boardsDictionary={boardsDictionary}
                 card={card}
                 task={
-                    <SpecSection
-                        board={board}
-                        boardsDictionary={boardsDictionary}
-                        card={card}
-                    />
+                    card.split && isSplitDecided(card) ? (
+                        <SplitResultList
+                            boardId={board.id}
+                            boardsDictionary={boardsDictionary}
+                            focusTitle={openedPendingSplit}
+                            split={card.split}
+                        />
+                    ) : (
+                        <SpecSection
+                            board={board}
+                            boardsDictionary={boardsDictionary}
+                            card={card}
+                        />
+                    )
                 }
             />
         </div>
