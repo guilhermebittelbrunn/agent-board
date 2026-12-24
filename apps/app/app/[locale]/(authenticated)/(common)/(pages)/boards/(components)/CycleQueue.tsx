@@ -141,7 +141,9 @@ export function CycleQueue({
                 onCancel={() => setIsRemoveOpen(false)}
                 onCloseAutoFocus={(event) => {
                     event.preventDefault();
-                    returnFocusRef.current?.focus();
+                    // The item may have started while the dialog was open, taking its button away.
+                    const opener = returnFocusRef.current;
+                    (opener?.isConnected ? opener : titleRef.current)?.focus();
                 }}
                 onConfirm={() => removing && remove(removing)}
                 open={isRemoveOpen}

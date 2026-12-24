@@ -50,20 +50,22 @@ export function RemoveCycleItemDialog({
                     <AlertDialogTitle>
                         {fillMessage(removeCopy.title, { title })}
                     </AlertDialogTitle>
-                    <AlertDialogDescription>
-                        {removeCopy.description}
+                    <AlertDialogDescription asChild>
+                        <div className="flex flex-col gap-2 text-pretty">
+                            <p>{removeCopy.description}</p>
+                            {dependents.length > 0 ? (
+                                <p className="text-foreground">
+                                    {fillMessage(
+                                        dependents.length === 1
+                                            ? removeCopy.dependentOne
+                                            : removeCopy.dependentMany,
+                                        { list: dependents.join(", ") }
+                                    )}
+                                </p>
+                            ) : null}
+                        </div>
                     </AlertDialogDescription>
                 </AlertDialogHeader>
-                {dependents.length > 0 ? (
-                    <p className="text-pretty text-sm">
-                        {fillMessage(
-                            dependents.length === 1
-                                ? removeCopy.dependentOne
-                                : removeCopy.dependentMany,
-                            { list: dependents.join(", ") }
-                        )}
-                    </p>
-                ) : null}
                 <AlertDialogFooter>
                     <AlertDialogCancel disabled={isPending}>
                         {removeCopy.cancel}

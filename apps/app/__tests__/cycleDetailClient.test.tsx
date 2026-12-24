@@ -775,6 +775,11 @@ describe("tela do ciclo", () => {
                     "Título gamma depende dela e continua no ciclo."
                 )
             ).toBeTruthy();
+            expect(
+                document.getElementById(
+                    dialog.getAttribute("aria-describedby") ?? ""
+                )?.textContent
+            ).toContain("Título gamma depende dela");
             fireEvent.click(
                 within(dialog).getByRole("button", { name: "Tirar do ciclo" })
             );
@@ -806,6 +811,31 @@ describe("tela do ciclo", () => {
 
             await waitFor(() => expect(document.activeElement).toBe(opener));
             expect(queueMock).not.toHaveBeenCalled();
+        });
+
+        it("leva o foco ao título ao cancelar se a tarefa começou com o diálogo aberto", async () => {
+            state.detail = queueDetail();
+            const { rerender } = render(<CycleDetailClient />);
+
+            fireEvent.click(button("Tirar Título beta do ciclo"));
+            const dialog = await screen.findByRole("alertdialog");
+            state.detail = queueDetail({
+                items: [
+                    { ...base(), status: "done" },
+                    { ...pendingItem("beta"), status: "running" },
+                    pendingItem("gamma"),
+                ],
+            });
+            rerender(<CycleDetailClient />);
+            fireEvent.click(
+                within(dialog).getByRole("button", { name: "Manter no ciclo" })
+            );
+
+            await waitFor(() =>
+                expect(document.activeElement).toBe(
+                    screen.getByRole("heading", { name: "Andamento" })
+                )
+            );
         });
 
         it("lista a tirada sem número, fora do total, e a mudança na atividade", () => {
