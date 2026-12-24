@@ -225,6 +225,11 @@ export const sharedUtilsTranslations = {
                 "Duas tarefas ao mesmo tempo precisam de duas vagas de runner online: dois runners, ou um iniciado com --slots 2.",
             CYCLE_NOT_ACTIVE: "Este ciclo já terminou.",
             CYCLE_NOT_STARTED: "Este ciclo ainda está na fila.",
+            CYCLE_ITEM_NOT_FOUND: "Esta tarefa não está neste ciclo.",
+            CYCLE_ITEM_STARTED: "Esta tarefa já começou a rodar.",
+            CYCLE_ITEM_LEFT: "Esta tarefa já saiu da fila deste ciclo.",
+            CYCLE_ORDER_CHANGED:
+                "A ordem da fila mudou. Confira a ordem atual e tente de novo.",
             CYCLE_DECISION_NOT_FOUND: "Decisão não encontrada neste ciclo.",
             CYCLE_DECISION_ALREADY_APPLIED:
                 "A mudança desta decisão já foi aplicada.",
