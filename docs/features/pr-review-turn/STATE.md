@@ -5,7 +5,7 @@ task: -
 spec: pr-review-turn
 branch: feat/pr-review-turn
 epic: -
-updated: 2026-12-24 06:39
+updated: 2026-12-24 07:06
 ---
 
 # Pipeline: revisão da PR aparece no card e muda de quem é a vez
@@ -13,7 +13,7 @@ updated: 2026-12-24 06:39
 | etapa   | status  | quando           | artefato        | resumo (1 linha) |
 |---------|---------|------------------|-----------------|------------------|
 | analyze | done    | 2026-12-24 06:39 | analyze/plan.md | `cardTurn` passa a olhar `reviewsSummary` e o próximo passo ganha o motivo `review`; selo na linha da PR e na Lista; `reviewId` guardado para barrar entrega repetida ou atrasada; evento e aviso `pr_reviewed` com id da review, sem o autor, sem bot e sem push; confirmação do merge nomeia quem pediu mudanças |
-| develop | pending | -                | -               | - |
+| develop | done    | 2026-12-24 07:06 | develop/handoff.md | selo, vez da pessoa, evento e aviso `pr_reviewed` e confirmação do merge implementados; um desvio na guarda de review atrasada; gates verdes, sem smoke no navegador |
 | review  | pending | -                | -               | - |
 | test    | pending | -                | -               | - |
 | observe | pending | -                | -               | - (opcional) |
