@@ -102,7 +102,7 @@ então o board é construído. As opções abaixo servem de referência de produ
 | GitHub Projects + Actions | Board nativo e workflows no mesmo lugar | Mover coluna não dispara workflow direto (exige um GitHub App no meio); pouco espaço para o relatório de cada etapa |
 
 Duas ideias copiadas: os estados do Projects (*aguardando você* como sinal no card, não como coluna) e o MCP
-do Cline Kanban, que deixa o agente quebrar um épico em cards ligados (`kanban.create_card`). No board, o agente sugere no `complete_stage` e uma pessoa transforma em rascunho.
+do Cline Kanban, que deixa o agente quebrar um épico em cards ligados (`kanban.create_card`). No board, o agente sugere no `complete_stage` e uma pessoa transforma em rascunho, e a escrita de um rascunho pode propor a divisão do pedido em partes ligadas.
 
 ## Riscos e mitigações
 
