@@ -100,7 +100,7 @@ export const notificationsTranslations = {
                     approvalMarked:
                         "{cardTitle} não depende de mais nada e começa quando for aprovada, no board {boardName}.",
                     started:
-                        "{cardTitle} foi liberada e já começou, no board {boardName}.",
+                        "{cardTitle} foi liberada e entrou na primeira etapa, no board {boardName}.",
                     role_lost:
                         "{cardTitle} foi liberada, mas não começou: @{ownerLogin} não pode mais disparar etapas no board {boardName}.",
                     no_executor:

@@ -562,9 +562,9 @@ export const commonBoardsPageTranslations = {
             },
             startOnRelease: {
                 mark: "Começar quando liberar",
-                markAria: "Começar {title} quando liberar",
+                markAria: "Começar quando liberar: {title}",
                 undo: "Desfazer",
-                undoAria: "Não começar {title} sozinha",
+                undoAria: "Desfazer o início automático: {title}",
                 waiting: "Começa quando liberar · @{login}",
                 waitingApproval: "Começa ao ser aprovada · @{login}",
                 hint: "Usa a sua credencial.",
@@ -826,7 +826,8 @@ export const commonBoardsPageTranslations = {
                 approveIdleHint:
                     "A escrita ainda não terminou uma rodada. Rode de novo para começar.",
                 approved: "Tarefa aprovada. O card está em Tarefas.",
-                approvedStarted: "Tarefa aprovada. O card já começou.",
+                approvedStarted:
+                    "Tarefa aprovada. O card entrou na primeira etapa.",
                 approvedBy: "Aprovada por {login} em {date}",
                 discard: "Descartar rascunho",
                 discardTitle: "Descartar este rascunho?",
