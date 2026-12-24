@@ -5,7 +5,7 @@ task: -
 spec: delivery-revert
 branch: feat/delivery-revert
 epic: -
-updated: 2026-12-24 00:24
+updated: 2026-12-24 01:00
 ---
 
 # Pipeline: reverter uma entrega direto do card concluído
@@ -13,7 +13,7 @@ updated: 2026-12-24 00:24
 | etapa   | status  | quando           | artefato        | resumo (1 linha) |
 |---------|---------|------------------|-----------------|------------------|
 | analyze | done    | 2026-12-24 00:24 | analyze/plan.md | Mapa `deliveryRevert` no card com a PR de revert em formato `CardPullRequest`; mutation `revertPullRequest`; rotas `pull-request/revert`, `/merge` e `/sync`; webhook desviado antes dos efeitos da etapa de PR; sync e suspeitas ignoram card revertido; painel "PR de revert", selo "Revertida" e marca em Números do fluxo |
-| develop | pending | -                | -               | -                |
+| develop | done    | 2026-12-24 01:00 | develop/handoff.md | Blueprint implementado; `turbo lint typecheck test` e `pnpm check` verdes; contrato GraphQL, GitHub real e telas a verificar no `/test` |
 | review  | pending | -                | -               | -                |
 | test    | pending | -                | -               | -                |
 | observe | pending | -                | -               | - (opcional)     |
@@ -26,3 +26,5 @@ updated: 2026-12-24 00:24
   conferindo o input e o payload de `revertPullRequest` (seção 1.1).
 - Permissões do App, erro de conflito, nome da branch e PR com `.github/workflows/` só se provam com GitHub real
   (seção 8).
+- O `/develop` também não conseguiu conferir: o repo não tem o schema GraphQL do GitHub instalado. O item está no
+  handoff, em "A verificar no `/test`".
