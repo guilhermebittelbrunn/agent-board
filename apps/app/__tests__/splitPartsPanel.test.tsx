@@ -18,6 +18,7 @@ const part = (slug: string, dependsOn: string[] = []) => ({
 });
 
 const CREATE_LABEL = /^Criar/;
+const DEPENDENCY_WARNING = "Parte b depende de Parte a, que não está marcada.";
 
 const SPLIT: CardSplitDTO = {
     runId: "r1",
@@ -62,13 +63,13 @@ describe("SplitPartsPanel", () => {
         draw();
 
         fireEvent.click(boxOf("a"));
-        expect(screen.getByRole("status").textContent).toContain(
-            "Parte b depende de Parte a, que não está marcada."
-        );
+        expect(
+            screen.getByText(DEPENDENCY_WARNING).closest("[aria-live]")
+        ).toBeTruthy();
         expect(createButton().textContent).toContain("Criar 1 rascunho");
 
         fireEvent.click(boxOf("b"));
-        expect(screen.queryByRole("status")).toBeNull();
+        expect(screen.queryByText(DEPENDENCY_WARNING)).toBeNull();
         expect(createButton().disabled).toBe(true);
     });
 

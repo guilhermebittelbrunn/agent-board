@@ -106,10 +106,10 @@ export function SplitPartsPanel({
                                     }
                                 />
                             ) : null}
-                            <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
+                            <div className="flex min-w-0 flex-1 flex-col gap-1">
                                 {canCreate ? (
                                     <Label
-                                        className="break-words leading-5"
+                                        className="mb-0 break-words leading-5"
                                         htmlFor={id}
                                     >
                                         {part.title}
@@ -133,7 +133,10 @@ export function SplitPartsPanel({
                                 ) : null}
                                 {part.request === null ? null : (
                                     <Collapsible className="w-full min-w-0">
-                                        <CollapsibleTrigger className="rounded-xs text-signal text-xs underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+                                        <CollapsibleTrigger
+                                            aria-label={`${splitCopy.showRequest}: ${part.title}`}
+                                            className="rounded-xs text-signal text-xs underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                                        >
                                             {splitCopy.showRequest}
                                         </CollapsibleTrigger>
                                         <CollapsibleContent className="motion-reduce:animate-none">
@@ -148,27 +151,38 @@ export function SplitPartsPanel({
                     );
                 })}
             </ol>
-            {canCreate && warnings.length > 0 ? (
-                <Alert role="status">
-                    <AlertTitle>{splitCopy.warningTitle}</AlertTitle>
-                    <AlertDescription>
-                        <ul className="flex flex-col gap-1">
-                            {warnings.map((warning) => (
-                                <li
-                                    key={`${warning.slug}-${warning.dependency}`}
-                                >
-                                    {fillMessage(splitCopy.warning, {
-                                        part: titleOf(warning.slug),
-                                        dependency: titleOf(warning.dependency),
-                                    })}
-                                </li>
-                            ))}
-                        </ul>
-                    </AlertDescription>
-                </Alert>
-            ) : null}
             {canCreate ? (
-                <div className="flex flex-col items-start gap-2">
+                <div className="flex flex-col items-start">
+                    <div aria-live="polite" className="w-full">
+                        {warnings.length > 0 ? (
+                            <Alert className="mb-5" role="note">
+                                <AlertTitle>
+                                    {splitCopy.warningTitle}
+                                </AlertTitle>
+                                <AlertDescription>
+                                    <ul className="flex flex-col gap-1">
+                                        {warnings.map((warning) => (
+                                            <li
+                                                key={`${warning.slug}-${warning.dependency}`}
+                                            >
+                                                {fillMessage(
+                                                    splitCopy.warning,
+                                                    {
+                                                        part: titleOf(
+                                                            warning.slug
+                                                        ),
+                                                        dependency: titleOf(
+                                                            warning.dependency
+                                                        ),
+                                                    }
+                                                )}
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </AlertDescription>
+                            </Alert>
+                        ) : null}
+                    </div>
                     <Button
                         disabled={count === 0}
                         loading={isCreating}
@@ -179,7 +193,7 @@ export function SplitPartsPanel({
                             ? splitCopy.createOne
                             : fillMessage(splitCopy.create, { count })}
                     </Button>
-                    <p className="text-muted-foreground text-xs">{cost}</p>
+                    <p className="mt-2 text-muted-foreground text-xs">{cost}</p>
                 </div>
             ) : null}
         </Card>
