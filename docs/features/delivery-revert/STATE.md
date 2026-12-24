@@ -5,7 +5,7 @@ task: -
 spec: delivery-revert
 branch: feat/delivery-revert
 epic: -
-updated: 2026-12-24 03:01
+updated: 2026-12-24 03:25
 ---
 
 # Pipeline: reverter uma entrega direto do card concluído
@@ -16,7 +16,7 @@ updated: 2026-12-24 03:01
 | develop | done    | 2026-12-24 01:00 | develop/handoff.md | Blueprint implementado; `turbo lint typecheck test` e `pnpm check` verdes; contrato GraphQL, GitHub real e telas a verificar no `/test` |
 | review  | done    | 2026-12-24 01:15 | review/review.md | Nenhum bloqueante; 3 correções (leitura atrasada reabria revert mergeado, limite de tempo da mutation, linha vazia no aviso da base); 11 itens a medir no `/test` |
 | test    | done    | 2026-12-24 03:01 | test/report.md  | Aprovado sem bloqueante; `pnpm test` e e2e verdes; fluxo percorrido no emulador; GitHub real não verificado; 1 achado médio de foco no diálogo |
-| observe | pending | -                | -               | - (opcional)     |
+| observe | done    | 2026-12-24 03:25 | observacao.md   | Resumo de entrega para o card: revert pelo board, selo Revertida, pendência do GitHub App em aberto |
 
 ## Notas
 
