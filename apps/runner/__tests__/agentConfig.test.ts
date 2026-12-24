@@ -189,6 +189,17 @@ describe("restoreAgentConfig", () => {
         }
     );
 
+    it("refuses .claude as a repository of its own when the base has no such folder", async () => {
+        await repo();
+        git(dir, "rm", "-q", "-r", ".claude");
+        git(dir, "commit", "-q", "-m", "no config in the base");
+        await publishBase();
+        git(dir, "init", "-q", ".claude");
+        await write(SETTINGS, "nested settings\n");
+
+        await expect(restore()).rejects.toThrow(AgentConfigError);
+    });
+
     it("fails when the base does not resolve or shares no history", async () => {
         await repo();
         await expect(resolveBase(dir, "nope")).rejects.toThrow(
@@ -280,6 +291,21 @@ describe("attributes that rewrite the checkout", () => {
         expect(await read(HOOK)).toBe("base hook\n");
         expect(await read(SETTINGS)).toBe("base settings\n");
     });
+
+    it.each([".gitattributes", ".claude/.gitattributes"])(
+        "checks the bytes when the previous session left %s without a commit",
+        async (attributes) => {
+            await repo();
+            const pattern = attributes.startsWith(".claude/")
+                ? "hooks/*"
+                : ".claude/hooks/*";
+            await write(attributes, `${pattern} text\n`);
+            await write(HOOK, "base hook\r\n");
+
+            expect(await restore()).toContain(HOOK);
+            expect(await read(HOOK)).toBe("base hook\n");
+        }
+    );
 
     it("changes nothing when the attributes do not reach the config", async () => {
         await repo();
