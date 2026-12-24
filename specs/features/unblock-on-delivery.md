@@ -1,7 +1,7 @@
 ---
 id: unblock-on-delivery
 title: Tarefa bloqueada é liberada e pode começar sozinha quando a dependência é entregue
-status: proposed
+status: in-progress
 value: alto
 effort: M
 audience: time
@@ -9,8 +9,8 @@ phase: 3
 area: [packages/kanban-contract, packages/sdk, apps/api, apps/app, packages/internationalization]
 depends_on: []
 contends_on: ["apps/api/(shared)/lib/orchestrator/orchestrator.ts", "apps/api/(shared)/lib/card-sync.ts", "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/NotReadyCards.tsx"]
-feature: null
-updated: 2026-12-23
+feature: unblock-on-delivery
+updated: 2026-12-24
 ---
 
 # Tarefa bloqueada é liberada e pode começar sozinha quando a dependência é entregue
@@ -18,8 +18,8 @@ updated: 2026-12-23
 > **Resumo**
 > - **O quê:** o merge da PR de uma tarefa recalcula o backlog, avisa quais tarefas ficaram livres e dispara a primeira etapa das que a pessoa marcou com "Começar quando liberar".
 > - **Por quê:** hoje a tarefa seguinte fica em "Não prontas" até alguém sincronizar o backlog e arrastar o card.
-> - **Status:** `proposed` · valor alto · esforço M · time
-> - **Próximo passo:** aguardando triagem
+> - **Status:** `in-progress` · valor alto · esforço M · time · plano em [`docs/features/unblock-on-delivery/analyze/plan.md`](../../docs/features/unblock-on-delivery/analyze/plan.md)
+> - **Próximo passo:** `/develop unblock-on-delivery`
 
 ## Problema
 
