@@ -5,7 +5,7 @@ task: -
 spec: draft-revision-request
 branch: feat/draft-revision-request
 epic: -
-updated: 2026-12-24 15:05
+updated: 2026-12-24 15:29
 ---
 
 # Pipeline: pedir mudança num rascunho de spec já pronto
@@ -15,7 +15,7 @@ updated: 2026-12-24 15:05
 | analyze | done    | 2026-12-24 14:12 | analyze/plan.md | Botão "Pedir mudança" no detalhe do rascunho pronto, com texto obrigatório no diálogo existente; a API recusa vazio com `CARD_DRAFT_FEEDBACK_REQUIRED` dentro da transação; o pedido passa a acompanhar a run que volta do limite de uso ou continua a sessão; trecho do `/spec` para ajustar spec existente e kit 10 |
 | develop | done    | 2026-12-24 15:00 | develop/handoff.md | "Pedir mudança" no rascunho pronto; corrigido o rótulo do Aprovar cortado (botões seguem a largura do painel e o rótulo quebra linha); `pnpm check`, typecheck e testes do rascunho passam; layout a medir no `/test` |
 | review  | done    | 2026-12-24 15:05 | review/review.md | Segunda passada: a correção do rótulo do Aprovar resolve a causa por leitura e o teste do repasse de `feedback` fecha a lacuna; sem bloqueante e sem mudança de código; gates passam; larguras a medir no `/test` |
-| test    | blocked | 2026-12-24 14:57 | test/report.md  | Fluxo, API e suítes passam (e2e 25, 1 teste novo); reprovado: rótulo do Aprovar cortado no detalhe sobre o quadro (painel lateral 640–800 px, janela 768–900 px), volta ao `/develop` |
+| test    | done    | 2026-12-24 15:29 | test/report.md  | Segunda passada aprovada: rótulo do Aprovar inteiro nos três modos, claro, escuro e 390 px; suítes e e2e (25) passam; agente real, limite de uso e "Continuar" sem verificação no produto |
 | observe | pending | -                | -               | - (opcional)     |
 
 ## Notas
