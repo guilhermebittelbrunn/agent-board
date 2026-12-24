@@ -48,6 +48,7 @@ const {
     chooseExecutorForMock,
     isStorageConfiguredMock,
     putObjectMock,
+    registerUploadMock,
     readObjectMetadataMock,
     parseUploadedAttachmentMock,
 } = vi.hoisted(() => ({
@@ -61,6 +62,7 @@ const {
     chooseExecutorForMock: vi.fn(),
     isStorageConfiguredMock: vi.fn(),
     putObjectMock: vi.fn(),
+    registerUploadMock: vi.fn(),
     readObjectMetadataMock: vi.fn(),
     parseUploadedAttachmentMock: vi.fn(),
 }));
@@ -77,6 +79,12 @@ vi.mock("@/(shared)/lib/storage", () => ({
         path.startsWith(`uploads/${ownerId}/`),
     objectIdOf: (path: string) =>
         path.slice(path.lastIndexOf("/") + 1).replace(EXTENSION_RE, ""),
+}));
+
+vi.mock("@/(shared)/repositories/pending-upload.repository", () => ({
+    pendingUploadRepository: {
+        register: (...args: unknown[]) => registerUploadMock(...args),
+    },
 }));
 
 vi.mock("@/(shared)/validation/attachment.schema", () => ({
@@ -536,6 +544,15 @@ describe("POST /boards/[id]/attachments", () => {
             data.path,
             expect.any(Buffer),
             "text/markdown"
+        );
+        expect(registerUploadMock).toHaveBeenCalledWith(
+            expect.objectContaining({
+                path: data.path,
+                ownerId: PEOPLE.operator.id,
+            })
+        );
+        expect(registerUploadMock.mock.invocationCallOrder.at(-1)).toBeLessThan(
+            putObjectMock.mock.invocationCallOrder.at(-1) ?? 0
         );
     });
 

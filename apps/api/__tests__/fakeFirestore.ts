@@ -31,6 +31,14 @@ function matches(data: Data, filter: Filter): boolean {
     if (filter.op === "==") {
         return (left ?? null) === (right ?? null);
     }
+    if (filter.op === "<=") {
+        return typeof left === "number" && typeof right === "number"
+            ? left <= right
+            : false;
+    }
+    if (filter.op === "array-contains") {
+        return Array.isArray(left) && left.includes(right);
+    }
     if (filter.op === ">") {
         return typeof left === "number" && typeof right === "number"
             ? left > right
@@ -47,7 +55,7 @@ function matches(data: Data, filter: Filter): boolean {
 
 /**
  * Just enough of the Admin Firestore surface for a repository under test: documents by path,
- * equality, `in` and `>` filters, transactions and batches applied on commit. Every read and every
+ * equality, `in`, `>`, `<=` and `array-contains` filters, transactions and batches applied on commit. Every read and every
  * write is recorded, so a test can count what a call costs.
  */
 export function createFakeFirestore() {
@@ -156,6 +164,8 @@ export function createFakeFirestore() {
             where: (field: string, op: string, value: unknown) =>
                 query(collection, [...filters, { field, op, value }], max),
             limit: (count: number) => query(collection, filters, count),
+            /** Documents come back in insertion order: seed them already sorted. */
+            orderBy: () => query(collection, filters, max),
             select: () => query(collection, filters, max),
             get: () => {
                 reads.push(`${collection}?query`);

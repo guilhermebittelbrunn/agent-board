@@ -25,6 +25,7 @@ import {
 } from "../mappers/card.mapper";
 import { BaseRepository } from "./base.repository";
 import { bumpBoardInBatch, bumpBoardInTransaction } from "./board-revision";
+import { readClaim, type UploadClaim } from "./pending-upload.repository";
 
 /** One write of a backlog sync: a new card, or the fields that changed on an existing one. */
 export type CardSyncWrite =
@@ -138,6 +139,10 @@ function pullRequestPatchFields(
 }
 
 export type BoardWaitingCounts = Omit<BoardWaitingDTO, "boardId">;
+
+export type CreateDraftResult =
+    | { ok: true; card: CardRecord }
+    | { ok: false; reason: "taken" | "attachments" };
 
 class CardRepository extends BaseRepository<CardRecord> {
     constructor() {
@@ -646,24 +651,69 @@ class CardRepository extends BaseRepository<CardRecord> {
         return snapshot.exists;
     }
 
-    /** `null` when another request created the same id first. */
+    /**
+     * `taken` when another request created the same id first. The card and the end of its
+     * files' pending state are written together, so the cleanup never takes a linked file.
+     */
     async createDraft(
         id: string,
-        document: Record<string, unknown>
-    ): Promise<CardRecord | null> {
+        document: Record<string, unknown>,
+        claim: UploadClaim
+    ): Promise<CreateDraftResult> {
         const ref = this.db.collection(this.table).doc(id);
-        const created = await this.db.runTransaction(async (transaction) => {
+        const refusal = await this.db.runTransaction(async (transaction) => {
             const snapshot = await transaction.get(ref);
             if (snapshot.exists) {
-                return false;
+                return "taken" as const;
+            }
+            const claimed = await readClaim(transaction, this.db, claim);
+            if (claimed === null) {
+                return "attachments" as const;
             }
             transaction.create(ref, document);
+            for (const upload of claimed) {
+                transaction.delete(upload);
+            }
             bumpBoardInTransaction(transaction, this.db, boardIdOf(document), {
                 now: new Date(),
             });
-            return true;
+            return null;
         });
-        return created ? this.findById(id) : null;
+        if (refusal !== null) {
+            return { ok: false, reason: refusal };
+        }
+        const card = await this.findById(id);
+        return card ? { ok: true, card } : { ok: false, reason: "taken" };
+    }
+
+    /** Drops the marker only while it still points at `eventId`; a newer comment keeps it. */
+    async clearAttachmentMarker(id: string, eventId: string): Promise<void> {
+        const ref = this.db.collection(this.table).doc(id);
+        await this.db.runTransaction(async (transaction) => {
+            const data = (await transaction.get(ref)).data();
+            if (data?.attachmentEventId === eventId) {
+                transaction.update(ref, { attachmentEventId: null });
+            }
+        });
+    }
+
+    /** Whether a card of the board, deleted ones included, asked by this person cites the file. */
+    async citesRequestAttachment(
+        boardId: string,
+        requesterId: string,
+        attachmentId: string
+    ): Promise<boolean> {
+        const snapshot = await this.db
+            .collection(this.table)
+            .where("boardId", "==", boardId)
+            .where("request.requestedBy.userId", "==", requesterId)
+            .get();
+        return snapshot.docs.some((docSnap) =>
+            this.toDTO(
+                docSnap.id,
+                docSnap.data() as Record<string, unknown>
+            ).request?.attachments.some((item) => item.id === attachmentId)
+        );
     }
 
     /**
