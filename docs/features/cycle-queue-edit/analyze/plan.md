@@ -1,6 +1,6 @@
 # Plano: tirar e reordenar tarefas de um ciclo em andamento
 
-Spec: [`cycle-queue-edit`](../../../../specs/features/cycle-queue-edit.md) · branch `feat/cycle-queue-edit` · fase 3 ·
+Spec: [`cycle-queue-edit`](../spec.md) · branch `feat/cycle-queue-edit` · fase 3 ·
 esforço M
 
 Caminhos abreviados neste plano:
