@@ -106,6 +106,13 @@ describe("specLocator", () => {
         expect(locate("specs/a/b.md")).toBeNull();
     });
 
+    it("keeps a repeated {slug} apart from a digit that follows it", () => {
+        const locate = locator("specs/{slug}/{slug}2.md");
+
+        expect(locate("specs/a/a2.md")).toEqual(open("a"));
+        expect(locate("specs/a/b2.md")).toBeNull();
+    });
+
     it("follows the folder or suffix of the template", () => {
         expect(locator("specs/{slug}/spec.md")("specs/a/spec.md")).toEqual(
             open("a")
