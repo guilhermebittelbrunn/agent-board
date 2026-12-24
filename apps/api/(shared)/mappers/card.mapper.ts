@@ -19,6 +19,7 @@ import {
     type CardStageResult,
     type CardState,
     checkLinkOf,
+    type DeliveryRevert,
     headPreviews,
     isArtifactImageType,
     isAttachmentType,
@@ -86,8 +87,9 @@ export type CardArtifactUploads = { runId: string; count: number };
 /** The stored card as the API sees it; `CardDTO` is what leaves the API. */
 export type CardRecord = Omit<
     CardDTO,
-    "request" | "pullRequest" | "coverImage"
+    "request" | "pullRequest" | "coverImage" | "deliveryRevert"
 > & {
+    deliveryRevert?: DeliveryRevert | null;
     request: CardRequestRecord | null;
     pullRequest: CardPullRequest | null;
     movedByUserId: string | null;
@@ -128,6 +130,7 @@ const PERSISTED_KEYS = [
     "lastRun",
     "pullRequest",
     "pullRequestError",
+    "deliveryRevert",
     "cycleId",
     "movedAt",
     "movedByUserId",
@@ -700,6 +703,51 @@ function toPullRequestError(value: unknown): CardPullRequestErrorDTO | null {
         : { code, at: normalizeFirestoreInstant(error.at) };
 }
 
+function toDeliveryRevert(value: unknown): DeliveryRevert | null {
+    const revert = asRecord(value);
+    if (
+        typeof revert.deliveryNumber !== "number" ||
+        !Number.isInteger(revert.deliveryNumber)
+    ) {
+        return null;
+    }
+    const requestedBy = asRecord(revert.requestedBy);
+    const error = asRecord(revert.error);
+    const code = textOrNull(error.code);
+    return {
+        deliveryNumber: revert.deliveryNumber,
+        requestedBy: {
+            userId: String(requestedBy.userId ?? ""),
+            login: String(requestedBy.login ?? ""),
+        },
+        requestedAt: normalizeFirestoreInstant(revert.requestedAt),
+        reason: textOrNull(revert.reason),
+        pullRequest: toPullRequest(revert.pullRequest),
+        error:
+            code === null
+                ? null
+                : { code, at: normalizeFirestoreInstant(error.at) },
+    };
+}
+
+/** The stored shape of `deliveryRevert`, with every instant as a `Date`. */
+export function deliveryRevertDocument(
+    revert: DeliveryRevert
+): Record<string, unknown> {
+    return {
+        ...revert,
+        requestedAt: toDate(revert.requestedAt),
+        pullRequest:
+            revert.pullRequest === null
+                ? null
+                : pullRequestDocument(revert.pullRequest),
+        error:
+            revert.error === null
+                ? null
+                : { code: revert.error.code, at: toDate(revert.error.at) },
+    };
+}
+
 class CardMapper extends Mapper<CardFirestoreRow, CardRecord> {
     toDTO(row: CardFirestoreRow): CardRecord {
         const { id, ...record } = row;
@@ -750,6 +798,7 @@ class CardMapper extends Mapper<CardFirestoreRow, CardRecord> {
             stageResults: toStageResults(record.stageResults),
             pullRequest: toPullRequest(record.pullRequest),
             pullRequestError: toPullRequestError(record.pullRequestError),
+            deliveryRevert: toDeliveryRevert(record.deliveryRevert),
             pullRequestSyncedAt: instantOrNull(record.pullRequestSyncedAt),
             pullRequestCheckedAt: instantOrNull(record.pullRequestCheckedAt),
             cycleId: textOrNull(record.cycleId),
@@ -806,6 +855,20 @@ function toPullRequestDTO(
     };
 }
 
+function toDeliveryRevertDTO(
+    revert: DeliveryRevert | null
+): CardDTO["deliveryRevert"] {
+    if (revert === null) {
+        return null;
+    }
+    const { requestedBy, pullRequest, ...visible } = revert;
+    return {
+        ...visible,
+        requestedBy: { login: requestedBy.login },
+        pullRequest: toPullRequestDTO(pullRequest),
+    };
+}
+
 /** `coverUrl` is the signed link to the card's cover; without one the card leaves with no cover. */
 export function toCardDTO(
     card: CardRecord,
@@ -818,6 +881,7 @@ export function toCardDTO(
         coverImage,
         request,
         pullRequest,
+        deliveryRevert,
         ...dto
     } = card;
     return {
@@ -831,6 +895,7 @@ export function toCardDTO(
                   }
                 : null,
         pullRequest: toPullRequestDTO(pullRequest),
+        deliveryRevert: toDeliveryRevertDTO(deliveryRevert ?? null),
         request:
             request === null
                 ? null
