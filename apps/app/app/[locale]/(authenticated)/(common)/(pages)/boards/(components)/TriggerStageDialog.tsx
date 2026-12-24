@@ -53,7 +53,7 @@ import { stageColumnName } from "./stageColumnName";
 import { formatEstimate } from "./stageEstimateText";
 import { acceptsStageFeedback } from "./stageFeedback";
 
-export type TriggerKind = "drag" | "rerun" | "approve";
+export type TriggerKind = "drag" | "rerun" | "approve" | "revise";
 
 export type TriggerRequest = {
     card: CardDTO;
@@ -213,14 +213,51 @@ function ColumnFullNotice({
     );
 }
 
+function kindCopy(kind: TriggerKind, triggerCopy: BoardsDictionary["trigger"]) {
+    const shared = {
+        feedbackLabel: triggerCopy.feedbackLabel,
+        feedbackHint: triggerCopy.feedbackDescription,
+    };
+    const { revise } = triggerCopy;
+    return {
+        drag: {
+            ...shared,
+            title: triggerCopy.title,
+            confirm: triggerCopy.confirm,
+            description: triggerCopy.description,
+        },
+        rerun: {
+            ...shared,
+            title: triggerCopy.rerunTitle,
+            confirm: triggerCopy.confirmRerun,
+            description: triggerCopy.rerunDescription,
+        },
+        approve: {
+            ...shared,
+            title: triggerCopy.approveTitle,
+            confirm: triggerCopy.confirmApprove,
+            description: triggerCopy.approveDescription,
+        },
+        revise: {
+            title: revise.title,
+            confirm: revise.confirm,
+            description: revise.description,
+            feedbackLabel: revise.feedbackLabel,
+            feedbackHint: revise.feedbackDescription,
+        },
+    }[kind];
+}
+
 function useTriggerStageForm(
     stage: StageConfigEntry | undefined,
-    open: boolean
+    open: boolean,
+    feedbackRequired: boolean
 ) {
     const { dictionary } = getDictionary();
     const schema = useMemo(
-        () => buildTriggerStageSchema(dictionary),
-        [dictionary]
+        () =>
+            buildTriggerStageSchema(dictionary, { required: feedbackRequired }),
+        [dictionary, feedbackRequired]
     );
     const stageModel = stage?.model ?? "sonnet";
     const stageEffort = stage?.effort ?? "medium";
@@ -392,7 +429,8 @@ export function TriggerStageDialog({
             : findStageConfig(board.config, request.stageKey);
     const { form, stageModel, stageEffort, chosen } = useTriggerStageForm(
         stage,
-        request !== null
+        request !== null,
+        request?.kind === "revise"
     );
     const withFeedback =
         request !== null && acceptsStageFeedback(request, board.config);
@@ -427,24 +465,13 @@ export function TriggerStageDialog({
         ? (board.stageSettings[stage.key]?.wipLimit ?? null)
         : null;
     const kind = request?.kind ?? "drag";
-    const title = {
-        drag: triggerCopy.title,
-        rerun: triggerCopy.rerunTitle,
-        approve: triggerCopy.approveTitle,
-    }[kind];
-    const confirm = {
-        drag: fillMessage(triggerCopy.confirm, { column }),
-        rerun: triggerCopy.confirmRerun,
-        approve: triggerCopy.confirmApprove,
-    }[kind];
-    const description = fillMessage(
-        {
-            drag: triggerCopy.description,
-            rerun: triggerCopy.rerunDescription,
-            approve: triggerCopy.approveDescription,
-        }[kind],
-        { title: request?.card.title, column }
-    );
+    const copy = kindCopy(kind, triggerCopy);
+    const title = fillMessage(copy.title, { column });
+    const confirm = fillMessage(copy.confirm, { column });
+    const description = fillMessage(copy.description, {
+        title: request?.card.title,
+        column,
+    });
 
     const details =
         request && stage
@@ -472,7 +499,7 @@ export function TriggerStageDialog({
                 onCloseAutoFocus={onCloseAutoFocus}
             >
                 <DialogHeader>
-                    <DialogTitle>{fillMessage(title, { column })}</DialogTitle>
+                    <DialogTitle>{title}</DialogTitle>
                     <DialogDescription>{description}</DialogDescription>
                 </DialogHeader>
                 {details.length > 0 ? (
@@ -527,10 +554,11 @@ export function TriggerStageDialog({
                         {withFeedback ? (
                             <HookFormTextarea<TriggerStageFormValues>
                                 className="max-h-40 overflow-y-auto"
-                                hint={triggerCopy.feedbackDescription}
+                                hint={copy.feedbackHint}
                                 id="trigger-stage-feedback"
-                                label={triggerCopy.feedbackLabel}
+                                label={copy.feedbackLabel}
                                 name="feedback"
+                                required={kind === "revise"}
                             />
                         ) : null}
                         <ModelChoiceSection

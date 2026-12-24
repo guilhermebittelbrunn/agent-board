@@ -26,6 +26,7 @@ const CLOUD_OPTION = /^Nuvem/;
 
 const STAGE_DEFAULT_NOTE = /padrão da etapa:/;
 const AGAIN = /de novo/;
+const WHAT_TO_CHANGE = /^O que mudar/;
 const DROPPED = /soltou/;
 
 const boardsDictionary =
@@ -480,6 +481,40 @@ describe("TriggerStageDialog", () => {
             await waitFor(() =>
                 expect(onConfirm).toHaveBeenCalledWith(request, "cloud")
             );
+        });
+    });
+
+    const revise = () =>
+        draw({
+            request: {
+                card: runCard("search", { lane: "drafts", stageKey: "spec" }),
+                stageKey: "spec",
+                kind: "revise",
+            },
+        });
+
+    it("requires the request when a change is asked", async () => {
+        const { onConfirm } = revise();
+        const field = screen.getByRole("textbox", { name: WHAT_TO_CHANGE });
+        const confirm = screen.getByRole("button", { name: "Pedir mudança" });
+
+        expect(screen.getByText("Pedir mudança nesta tarefa")).toBeTruthy();
+        expect(screen.queryByText("O que mudar (opcional)")).toBeNull();
+        for (const value of ["", "   "]) {
+            fireEvent.change(field, { target: { value } });
+            fireEvent.click(confirm);
+            expect(
+                await screen.findByText("Escreva o que mudar.")
+            ).toBeTruthy();
+        }
+        expect(onConfirm).not.toHaveBeenCalled();
+
+        fireEvent.change(field, { target: { value: "  Tire o item 3  " } });
+        fireEvent.click(confirm);
+        await waitFor(() => expect(onConfirm).toHaveBeenCalledTimes(1));
+        expect(onConfirm.mock.calls[0]?.[0]).toMatchObject({
+            kind: "revise",
+            feedback: "Tire o item 3",
         });
     });
 });

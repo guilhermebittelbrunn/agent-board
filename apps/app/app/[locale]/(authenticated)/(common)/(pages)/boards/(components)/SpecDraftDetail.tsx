@@ -1,6 +1,7 @@
 "use client";
 
 import { Badge } from "@repo/design-system/components/ui/badge";
+import { Button } from "@repo/design-system/components/ui/button";
 import { Card } from "@repo/design-system/components/ui/card";
 import { Skeleton } from "@repo/design-system/components/ui/skeleton";
 import { cn } from "@repo/design-system/lib/utils";
@@ -8,6 +9,7 @@ import { getDictionary } from "@repo/internationalization/client";
 import {
     canPrioritizeCards,
     canTriggerStages,
+    cardRunActions,
     draftStatus,
     SPEC_STAGE_KEY,
 } from "@repo/kanban-contract";
@@ -169,6 +171,10 @@ export function SpecDraftDetail({
     ).length;
     const status = draftStatus(card);
     const badge = draftStatusBadge(status, boardsDictionary);
+    const { revise: canRevise } = cardRunActions(card, {
+        canTrigger,
+        executorAvailable: board.executor !== null,
+    });
 
     return (
         <div className="flex w-full min-w-0 flex-col gap-6">
@@ -259,19 +265,41 @@ export function SpecDraftDetail({
                         task={
                             <DraftSpecPanel
                                 actions={
-                                    canDecide ? (
-                                        <ApproveSpecButton
-                                            boardsDictionary={boardsDictionary}
-                                            card={card}
-                                            isPending={
-                                                approveSpecMutation.isPending
-                                            }
-                                            onApprove={(target) =>
-                                                approveSpecMutation.mutate(
-                                                    target
-                                                )
-                                            }
-                                        />
+                                    canDecide || canRevise ? (
+                                        <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
+                                            {canDecide ? (
+                                                <div className="min-w-0 sm:flex-1">
+                                                    <ApproveSpecButton
+                                                        boardsDictionary={
+                                                            boardsDictionary
+                                                        }
+                                                        card={card}
+                                                        isPending={
+                                                            approveSpecMutation.isPending
+                                                        }
+                                                        onApprove={(target) =>
+                                                            approveSpecMutation.mutate(
+                                                                target
+                                                            )
+                                                        }
+                                                    />
+                                                </div>
+                                            ) : null}
+                                            {canRevise ? (
+                                                <Button
+                                                    onClick={() =>
+                                                        onRunCommand(
+                                                            card,
+                                                            "revise"
+                                                        )
+                                                    }
+                                                    type="button"
+                                                    variant="outline"
+                                                >
+                                                    {detailCopy.revise}
+                                                </Button>
+                                            ) : null}
+                                        </div>
                                     ) : null
                                 }
                                 board={board}
