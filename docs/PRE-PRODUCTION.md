@@ -554,8 +554,8 @@ que ele aceita o que a API manda.
 
 **O que acontece sem ela:** a API sobe e o build passa. O boot imprime
 `[push] WEB_PUSH_VAPID_PRIVATE_KEY is not set: push to devices is switched off.` (ou a versão de erro, quando o valor
-não é uma chave P-256 de 32 bytes em base64url). A aba Notificações da conta fica como antes, sem a seção de
-dispositivos, e `POST /push-subscriptions` responde `503 WEB_PUSH_NOT_CONFIGURED`. O sino e o aviso do navegador com a
+não é uma chave P-256 de 32 bytes em base64url). A aba Notificações da conta fica sem a coluna de push, sem o
+horário de silêncio e sem a seção de dispositivos, e `POST /push-subscriptions` responde `503 WEB_PUSH_NOT_CONFIGURED`. O sino e o aviso do navegador com a
 aba aberta seguem iguais. No emulador do Firestore vale uma chave de desenvolvimento pública.
 
 **Trocar a chave:** toda inscrição feita com a chave antiga deixa de valer e é apagada no envio seguinte. Cada pessoa
