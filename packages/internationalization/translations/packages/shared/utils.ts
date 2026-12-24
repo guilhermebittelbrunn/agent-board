@@ -209,6 +209,8 @@ export const sharedUtilsTranslations = {
                 "Uma dependência desta tarefa não está no índice do backlog.",
             CARD_SPEC_STATUS_NOT_APPROVABLE:
                 "Só tarefas com o status aprovável do board podem ser aprovadas pelo painel.",
+            CARD_COMMENT_ATTACHMENT_INVALID:
+                "Uma das imagens não pôde ser anexada. Remova e envie de novo, em PNG, JPEG ou WebP.",
             SPEC_DRAFT_ATTACHMENT_INVALID:
                 "Um dos anexos não foi encontrado ou não é seu. Remova e envie de novo.",
             SPEC_DRAFT_ATTACHMENT_TYPE_NOT_ALLOWED:
