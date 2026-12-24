@@ -17,9 +17,14 @@ const FOLDERS = [".claude", ".claude/hooks"];
 /** Keeps git from walking the whole worktree; `isAgentConfigPath` has the last word. */
 const CONFIG_PATHSPECS = [":(top,icase).claude", ":(top,icase,glob).mcp.*"];
 const ATTRIBUTES_FILE = /(^|\/)\.gitattributes$/;
+const TRAILING_SLASH = /\/$/;
 
-/** macOS opens `.Claude` and `.claude/ſettings.json` as the plain names, so both sides are folded first. */
-const fold = (file: string) => file.normalize("NFKC").toLowerCase();
+/**
+ * macOS opens `.Claude` and `.claude/ſettings.json` as the plain names, so both sides are folded
+ * first. Git prints a folder that is a repository of its own as `.claude/`, without its files.
+ */
+const fold = (file: string) =>
+    file.normalize("NFKC").toLowerCase().replace(TRAILING_SLASH, "");
 
 export function isAgentConfigPath(file: string): boolean {
     const folded = fold(file);
@@ -221,17 +226,17 @@ async function configChanges(worktreeDir: string, mergeBase: string) {
         ...(await list(worktreeDir, diffArgs)),
         ...(await list(worktreeDir, [...diffArgs, "--cached"])),
     ];
-    const changed = new Set([
-        ...diff.filter(isAgentConfigPath),
-        ...(await listConfig(worktreeDir, [
-            "ls-files",
-            "--others",
-            "-z",
-            "--",
-            ...CONFIG_PATHSPECS,
-        ])),
+    const untracked = await list(worktreeDir, [
+        "ls-files",
+        "--others",
+        "-z",
+        "--",
+        ...CONFIG_PATHSPECS,
+        ":(top,icase).gitattributes",
     ]);
-    const attributesChanged = diff.some((file) =>
+    const candidates = [...diff, ...untracked];
+    const changed = new Set(candidates.filter(isAgentConfigPath));
+    const attributesChanged = candidates.some((file) =>
         ATTRIBUTES_FILE.test(fold(file))
     );
     const reencoded = attributesChanged
@@ -270,7 +275,7 @@ export async function restoreAgentConfig(
     const replaced = [...changed].find((file) => FOLDERS.includes(fold(file)));
     if (replaced) {
         throw new AgentConfigError(
-            `A branch trocou a pasta ${fold(replaced)} por um link, submódulo ou arquivo; desfaça a troca e rode a etapa de novo.`
+            `A branch trocou a pasta ${fold(replaced)} por um link, submódulo, repositório ou arquivo; desfaça a troca e rode a etapa de novo.`
         );
     }
 
