@@ -8,6 +8,7 @@ import {
     isCardReady,
     isSpecDelivered,
     isValidSlug,
+    keepsRevertedInDone,
     resolveBranchName,
     specSlugFromPath,
 } from "@repo/kanban-contract";
@@ -528,6 +529,7 @@ function planSpecCard({
                   lane: card?.lane ?? null,
                   doneBySync: card?.doneBySync ?? false,
                   delivered,
+                  keepDone: card ? keepsRevertedInDone(card) : false,
               })
             : null;
 
