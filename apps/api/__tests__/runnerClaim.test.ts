@@ -15,6 +15,7 @@ import {
     pickClaimable,
     runnersAllBusy,
 } from "@/(shared)/lib/runner/runner-claim";
+import type { RunContinuation } from "@/(shared)/mappers/run.mapper";
 import {
     isoAfter,
     isoBefore,
@@ -106,12 +107,14 @@ describe("pickClaimable", () => {
     const runner = runnerFixture();
 
     it("hands a continuation only to the runner that kept its worktree", () => {
-        const continuation = {
+        const continuation: RunContinuation = {
             fromRunId: "r0",
             runnerId: "runnerB",
             sessionId: "sess-1",
             worktreeId: "r0",
             number: 1,
+            runnerName: "laptop",
+            reason: "turn_limit",
         };
         const runs = [runFixture({ id: "resume", continuation })];
 

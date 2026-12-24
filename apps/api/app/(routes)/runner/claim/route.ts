@@ -5,7 +5,9 @@ import {
     matchesRunToken,
     mintRunToken,
 } from "@/(shared)/lib/agent-contract/run-token";
+import { abandonedResumeText } from "@/(shared)/lib/orchestrator/retry-events";
 import { parseRequestJson } from "@/(shared)/lib/parse-request-json";
+import { appendBoardUpdate } from "@/(shared)/lib/pull-request/pull-request-events";
 import {
     refuseToken,
     requireRunnerToken,
@@ -77,6 +79,18 @@ export const POST = requireRunnerToken(async (req, ctx) => {
         claimed.run.kind === "discovery" && claimed.run.discoveryId !== null
             ? await discoveryRepository.findById(claimed.run.discoveryId)
             : null;
+    if (claimed.abandonedRunner !== undefined) {
+        const { run } = claimed;
+        await appendBoardUpdate(
+            {
+                id: run.cardId,
+                boardId: run.boardId,
+                lane: "stage",
+                stageKey: run.stageKey,
+            },
+            abandonedResumeText(run.runnerName, claimed.abandonedRunner)
+        );
+    }
     logEvent("runner", "claimed", { runnerId, runId: claimed.run.id });
     const data: RunnerClaimResult = {
         job: toRunnerJob(claimed.run, board, claimed.token, discovery),

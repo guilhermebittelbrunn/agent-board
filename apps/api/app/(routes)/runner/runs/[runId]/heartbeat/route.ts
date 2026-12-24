@@ -38,6 +38,9 @@ export const POST = requireRunnerApi<RunRouteParams>(async (req, ctx) => {
     }
     const data: RunnerHeartbeatResult = {
         active: checked.run.active,
+        ...(checked.run.active || checked.run.endReason === null
+            ? {}
+            : { endReason: checked.run.endReason }),
         ...(typeof checked.sessionSeq === "number"
             ? { sessionSeq: checked.sessionSeq }
             : {}),
