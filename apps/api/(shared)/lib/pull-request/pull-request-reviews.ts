@@ -6,7 +6,10 @@ import {
 import type { CardRecord } from "@/(shared)/mappers/card.mapper";
 import { appendBoardUpdate, pullRequestEventText } from "./pull-request-events";
 
-/** The timeline line and the notice of an approval or a change request, once per GitHub review. */
+/**
+ * The timeline line and the notice of an approval or a change request, once per GitHub review. A
+ * delivery that arrives after the person reviewed again is only history, so it notifies nobody.
+ */
 export async function recordPullRequestReview(
     board: NotifiedBoard,
     card: CardRecord,
@@ -25,7 +28,10 @@ export async function recordPullRequestReview(
             : pullRequestEventText.changesRequested(number, review.login),
         `pr-review_${key}`
     );
-    if (!review.byBot) {
+    const stillCounts = pullRequest.reviews.some(
+        (stored) => stored.reviewId === review.reviewId
+    );
+    if (stillCounts && !review.byBot) {
         await notifyPullRequestReviewed(board, card, {
             dedupeKey: key,
             number,
