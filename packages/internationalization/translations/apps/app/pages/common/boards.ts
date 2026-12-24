@@ -1460,7 +1460,7 @@ export const commonBoardsPageTranslations = {
             sensitiveChanges: {
                 label: "Aviso de mudança na configuração do agente ou do CI",
                 title: "Esta branch muda o que governa o agente ou o CI",
-                note: "As etapas deste card usam a configuração do agente que está em {base}. O que mudou aqui só vale depois do merge.",
+                note: "No runner local, as etapas deste card usam a configuração do agente que está em {base}; a versão da branch só vale depois do merge.",
                 incompleteTitle:
                     "Não deu para conferir todos os arquivos da branch",
                 incomplete:
