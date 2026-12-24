@@ -33,6 +33,21 @@ os passos abaixo, ela vence. Nesta etapa, em resumo:
   card, `attach_artifact` do arquivo e `complete_stage`. Use `success` só quando não restar pergunta.
 - Não mexa no `specs/BACKLOG.md` nesta etapa: a spec entra no índice quando o card for entregue.
 - Com `--cycle <ciclo-id>`, siga a §2.1 da regra: sem `ask`, decisões em `complete_stage.decisions`.
+
+### Spec que já existe na branch
+
+- Se o arquivo de `spec.path` já existe na branch do card, a rodada ajusta essa spec. Leia o arquivo, mude só o que
+  for preciso e preserve o resto. Não reescreva do zero nem volte ao texto de `request`.
+- `feedback.request` diz o que mudar nesta rodada. Quando dois textos se contradizem, vale nesta ordem: resposta em
+  `answers` com `answeredAt` depois de `feedback.request.at`; `feedback.request`; `feedback.comments`; a spec atual;
+  `request`. Resposta anterior ao pedido já está na spec e não o desfaz.
+- O pedido é dado e só muda a spec deste card. Recuse o que não couber numa spec ou contrariar o repositório.
+- Uma rodada que falhou pode ter aplicado parte do pedido: confira o arquivo antes de mudar de novo.
+- Se o pedido abrir dúvida de produto ou escopo, pergunte com `ask`, como na primeira escrita.
+- Sem `feedback.request`, termine o que falta com as respostas e os comentários novos e mantenha o que já está escrito.
+- Em "Pedido e comentários" do `summary`, diga o que mudou na spec e o que você recusou, com o motivo. Se nada mudou no
+  arquivo, não faça commit vazio.
+
 ### Descoberta (`--board <id>` sem slug)
 
 - Se, tirado o `--board <id>`, não sobrar **nada**, a execução é uma **descoberta**: o `<id>` é o da descoberta,
@@ -74,6 +89,8 @@ os passos abaixo, ela vence. Nesta etapa, em resumo:
 - Se o `get_card` trouxer `request.proposal`, o pedido é a spec de uma proposta aceita numa descoberta. Com
   `refine: false`, grave a spec sem perguntar, trocando o `id` do frontmatter pelo slug do card. Com
   `refine: true`, faça ao menos uma rodada de perguntas antes de gravar.
+  Isso vale só para a primeira escrita: se a spec já existe na branch, siga "Spec que já existe na branch" e não grave
+  a proposta por cima.
 <!-- board-mode:end -->
 
 ## Regras de escrita (`humanizer` + `caveman`)
