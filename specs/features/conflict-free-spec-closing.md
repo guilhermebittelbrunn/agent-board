@@ -1,7 +1,7 @@
 ---
 id: conflict-free-spec-closing
 title: Fechar uma spec sem gerar conflito no BACKLOG.md
-status: proposed
+status: in-progress
 value: alto
 effort: M
 audience: dx
@@ -9,7 +9,7 @@ phase: 3
 area: [apps/api, packages/kanban-contract, .claude, kit]
 depends_on: []
 contends_on: ["apps/api/(shared)/lib/card-sync.ts", ".claude/skills/spec-audit/SKILL.md", "packages/kanban-contract/src/specBacklog.ts"]
-feature: null
+feature: conflict-free-spec-closing
 updated: 2026-12-24
 ---
 
@@ -18,8 +18,8 @@ updated: 2026-12-24
 > **Resumo**
 > - **O quê:** o fechamento de uma spec mexe só nos arquivos dela, e o board descobre o que foi entregue lendo as pastas.
 > - **Por quê:** duas branches que fecham spec ao mesmo tempo conflitam quase sempre no mesmo arquivo de índice.
-> - **Status:** `proposed` · valor alto · esforço M · dx
-> - **Próximo passo:** aguardando triagem
+> - **Status:** `in-progress` · valor alto · esforço M · dx
+> - **Próximo passo:** `/develop`
 
 ## Problema
 
