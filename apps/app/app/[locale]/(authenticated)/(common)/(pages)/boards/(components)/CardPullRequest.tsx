@@ -452,9 +452,12 @@ function MergeSensitiveChanges({
     card: CardDTO;
     boardsDictionary: BoardsDictionary;
 }) {
-    const { data, error } = useFindCardBranchChanges(boardId, card);
+    const { data, error, isPlaceholderData } = useFindCardBranchChanges(
+        boardId,
+        card
+    );
     const copy = boardsDictionary.cardDetail.sensitiveChanges;
-    if (data) {
+    if (data && !isPlaceholderData) {
         return (
             <SensitiveChangesNotice
                 boardsDictionary={boardsDictionary}

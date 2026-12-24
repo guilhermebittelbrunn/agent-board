@@ -70,6 +70,27 @@ describe("useFindCardBranchChanges", () => {
         expect(findMock).toHaveBeenCalledTimes(3);
     });
 
+    it("keeps the previous answer while the same card is read again", async () => {
+        const { result, rerender } = renderChanges(card("run1"));
+        await waitFor(() => expect(result.current.data).toBeDefined());
+        findMock.mockReturnValue(new Promise(vi.fn()));
+
+        rerender(card(null));
+
+        expect(result.current.data).toEqual({ status: "ready" });
+        expect(result.current.isPlaceholderData).toBe(true);
+    });
+
+    it("never shows the answer of another card", async () => {
+        const { result, rerender } = renderChanges(card("run1"));
+        await waitFor(() => expect(result.current.data).toBeDefined());
+        findMock.mockReturnValue(new Promise(vi.fn()));
+
+        rerender({ ...card("run1"), slug: "y" });
+
+        expect(result.current.data).toBeUndefined();
+    });
+
     it("does not read while disabled", () => {
         renderChanges(card(null), false);
 

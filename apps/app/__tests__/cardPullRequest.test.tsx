@@ -949,6 +949,11 @@ describe("CardPullRequest sensitive changes before the merge", () => {
         ["with files", ready([workflow]), [workflow.path, copy.mergeNote]],
         ["with a cut list", ready([], true), [copy.incomplete]],
         ["while reading", {}, [copy.mergeLoading]],
+        [
+            "while reading again over the previous answer",
+            { ...ready([workflow]), isPlaceholderData: true },
+            [copy.mergeLoading],
+        ],
         ["after an error", { error: new Error("x") }, [copy.mergeError]],
     ])("informs %s and still merges", (_name, state, texts) => {
         changes.value = state;
