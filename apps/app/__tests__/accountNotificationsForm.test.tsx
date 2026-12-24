@@ -289,5 +289,66 @@ describe("AccountNotificationsForm", () => {
 
             expect(end().value).toBe("07:00");
         });
+
+        it("clears the equal-times error when the start is what gets fixed", async () => {
+            render(<AccountNotificationsForm account={account} />);
+            const sameTime = () =>
+                screen.queryByText(
+                    notificationsCopy.quietHours.validation.sameTime
+                );
+
+            fireEvent.click(quietSwitch() as HTMLElement);
+            fireEvent.change(
+                screen.getByLabelText(notificationsCopy.quietHours.end),
+                { target: { value: "22:00" } }
+            );
+            save();
+            await waitFor(() => expect(sameTime()).not.toBeNull());
+
+            fireEvent.change(
+                screen.getByLabelText(notificationsCopy.quietHours.start),
+                { target: { value: "21:00" } }
+            );
+
+            await waitFor(() => expect(sameTime()).toBeNull());
+        });
+
+        it("keeps an unsaved edit when the account is read again", () => {
+            const { rerender } = render(
+                <AccountNotificationsForm account={account} />
+            );
+            const merged = () =>
+                screen.getByRole("switch", {
+                    name: switchName(notificationsCopy.types.pr_merged, "app"),
+                });
+
+            fireEvent.click(merged());
+            // A new avatar URL, the same preferences object, as the query cache shares it.
+            rerender(
+                <AccountNotificationsForm
+                    account={{ ...account, avatarUrl: "signed-again" }}
+                />
+            );
+
+            expect(merged().getAttribute("aria-checked")).toBe("true");
+        });
+
+        it("shows the push column on the first device without dropping an unsaved edit", () => {
+            pushListMock.mockReturnValue(listOf([]));
+            const { rerender } = render(
+                <AccountNotificationsForm account={account} />
+            );
+            const merged = () =>
+                screen.getByRole("switch", {
+                    name: switchName(notificationsCopy.types.pr_merged, "app"),
+                });
+            fireEvent.click(merged());
+
+            pushListMock.mockReturnValue(listOf([DEVICE]));
+            rerender(<AccountNotificationsForm account={account} />);
+
+            expect(pushSwitch()).not.toBeNull();
+            expect(merged().getAttribute("aria-checked")).toBe("true");
+        });
     });
 });
