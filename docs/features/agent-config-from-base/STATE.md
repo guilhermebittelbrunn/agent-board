@@ -5,7 +5,7 @@ task: -
 spec: agent-config-from-base
 branch: feat/agent-config-from-base
 epic: -
-updated: 2026-12-24 16:27
+updated: 2026-12-24 16:38
 ---
 
 # Pipeline: permissões do agente vêm da base, e mudança nelas aparece antes do merge
@@ -13,7 +13,7 @@ updated: 2026-12-24 16:27
 | etapa   | status  | quando           | artefato        | resumo (1 linha) |
 |---------|---------|------------------|-----------------|------------------|
 | analyze | done    | 2026-12-24 16:27 | analyze/plan.md | Runner repõe no worktree a versão da base dos arquivos de configuração do agente que a branch mudou, lê `allow` da base e soma os `deny`; API marca `sensitive` nos arquivos da branch; aviso no card e na confirmação do merge |
-| develop | pending | -                | -               | -                |
+| develop | done    | 2026-12-24 16:38 | develop/handoff.md | Runner repõe a configuração do agente da base, lê `allow` da base e soma os `deny`; aviso no card e na confirmação do merge; testes, typecheck e `pnpm check` passam; `claude` real e tela ficam para o `/test` |
 | review  | pending | -                | -               | -                |
 | test    | pending | -                | -               | -                |
 | observe | pending | -                | -               | - (opcional)     |
