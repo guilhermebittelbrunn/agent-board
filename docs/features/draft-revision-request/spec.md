@@ -1,7 +1,7 @@
 ---
 id: draft-revision-request
 title: Pedir mudança num rascunho de spec já pronto
-status: in-progress
+status: done
 value: alto
 effort: P
 audience: time
@@ -18,8 +18,8 @@ updated: 2026-12-24
 > **Resumo**
 > - **O quê:** no rascunho pronto, um botão "Pedir mudança" abre o campo "O que mudar" e dispara mais uma rodada do agente na mesma spec.
 > - **Por quê:** quando a spec sai quase certa, a pessoa só pode aprovar com o defeito ou descartar e recomeçar.
-> - **Status:** `in-progress` · valor alto · esforço P · time
-> - **Próximo passo:** `/develop`
+> - **Status:** `done` · valor alto · esforço P · time
+> - **Próximo passo:** nenhum; entregue na branch `feat/draft-revision-request`
 
 ## Problema
 
@@ -52,8 +52,8 @@ mudança já custa uma etapa refeita.
 - [Copilot: criar e atualizar issues](https://docs.github.com/en/copilot/how-tos/copilot-on-github/copilot-for-github-tasks/use-copilot-to-create-or-update-issues)
   (consultado em 2026-12-23, na descoberta): antes de criar a issue, a pessoa pede mudanças no rascunho com um
   novo prompt.
-- [`spec-authoring`](../../docs/features/spec-authoring/spec.md) e
-  [`stage-rerun-feedback`](../../docs/features/stage-rerun-feedback/spec.md): a escrita em rodadas e o pedido ao
+- [`spec-authoring`](../spec-authoring/spec.md) e
+  [`stage-rerun-feedback`](../stage-rerun-feedback/spec.md): a escrita em rodadas e o pedido ao
   refazer.
 
 ## Proposta — corte de MVP

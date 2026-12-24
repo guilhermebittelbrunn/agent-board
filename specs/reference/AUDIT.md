@@ -993,6 +993,22 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
 
 ## Entregues
 
+### `draft-revision-request` — 2026-12-24
+
+- **Como:** pipeline em modo board, dentro de um ciclo, na branch `feat/draft-revision-request`; arquivada com `git mv` em
+  [`docs/features/draft-revision-request/spec.md`](../../docs/features/draft-revision-request/spec.md). PR ainda não aberta.
+- **Corte conferido no código e no `/test`:** "Pedir mudança" no rascunho pronto, só para quem dispara etapas
+  (`cardRunActions.revise` em `packages/kanban-contract/src/run.ts`, `SpecDraftDetail.tsx`); texto obrigatório no diálogo
+  de disparo (`TriggerStageDialog.tsx`); recusa `CARD_DRAFT_FEEDBACK_REQUIRED` (`draftFeedbackRefusal` em
+  `apps/api/(shared)/lib/orchestrator/decide.ts`); trecho "Spec que já existe na branch" em `kit/commands/spec.md`.
+- **Placar do `/test`:** api 2772, app 2179, kanban-contract 973, emulador 221, runner 466, e2e 25; typecheck e
+  `pnpm check` sem erro. 16 critérios: 13 aprovados e 3 parciais, sem reprovado. A primeira passada reprovou o rótulo do
+  Aprovar cortado no detalhe sobre o quadro; corrigido e medido de novo.
+- **🔒 sem medição:** agente real editando a spec e seguindo a precedência do pedido; pedido herdado em rodada de limite
+  de uso e "Continuar", aceite de proposta e rascunho de sugestão (só teste unitário).
+- **Deriva:** além do corte, o pedido acompanha a rodada que volta do limite de uso ou continua a sessão. O "Rodar de
+  novo" sem texto depois de uma rodada de pedido não leva o pedido anterior, por decisão do plano.
+
 ### `run-permission-denials` — 2026-12-20
 
 - **Como:** pipeline em modo board na branch `feat/run-permission-denials`; arquivada com `git mv` em
