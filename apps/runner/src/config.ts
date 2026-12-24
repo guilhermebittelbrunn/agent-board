@@ -28,7 +28,7 @@ export const runnerPaths = (home: string) => ({
     repos: path.join(home, "repos"),
     worktrees: path.join(home, "worktrees"),
     runs: path.join(home, "runs"),
-    /** One mark per worktree kept after a turn limit, until its stage continues or it expires. */
+    /** One mark per worktree kept for a session to resume, until its stage continues or it expires. */
     kept: path.join(home, "kept"),
     logs: path.join(home, "logs"),
 });

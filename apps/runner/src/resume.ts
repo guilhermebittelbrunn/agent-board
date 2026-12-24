@@ -53,8 +53,9 @@ export async function setAsideWorktree(input: {
     if (!existsSync(input.worktreeDir)) {
         return;
     }
+    // `git switch --detach` refuses a folder cut in the middle of a merge.
     const detached = await runGit({
-        args: ["switch", "--detach"],
+        args: ["update-ref", "--no-deref", "HEAD", "HEAD"],
         cwd: input.worktreeDir,
     });
     if (detached.code !== 0) {
