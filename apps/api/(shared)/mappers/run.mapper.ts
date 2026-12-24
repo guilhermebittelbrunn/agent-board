@@ -1,8 +1,11 @@
 import {
+    isAutomaticResume,
     REQUESTED_EXECUTORS,
     type RequestedExecutor,
     RUN_END_REASONS,
     RUN_KINDS,
+    RUN_RESTART_REASONS,
+    RUN_RESUME_REASONS,
     RUN_STATUSES,
     RUN_TRIGGERS,
     type RunEndReason,
@@ -10,6 +13,8 @@ import {
     type RunLastAction,
     type RunModelChoice,
     type RunPerson,
+    type RunRestartReason,
+    type RunResumeReason,
     type RunStatus,
     type RunTrigger,
     runDurationMs,
@@ -41,8 +46,10 @@ export type RunContinuation = {
     runnerId: string;
     sessionId: string;
     worktreeId: string;
-    /** 1 for the first continuation of a stage. */
+    runnerName: string | null;
+    /** Counts the manual continuations of a stage; an automatic resume inherits it. */
     number: number;
+    reason: RunResumeReason;
 };
 
 /** The stored run as the API sees it; `RunDTO` is what leaves the API. */
@@ -106,6 +113,12 @@ export type RunRecord = {
     worktreeId: string | null;
     /** Set on a continuation run; it only goes to the runner that kept the worktree. */
     continuation: RunContinuation | null;
+    /** How many times the stage already resumed after its deadline. */
+    timeoutResumes: number;
+    /** The run whose result queued this one; only its runner finish may link a session. */
+    previousRunId: string | null;
+    /** Why a run that should have continued a session started over. */
+    resumeFailure: RunRestartReason | null;
     /** A retry waits until this instant before it starts or is claimed. */
     notBefore: string | null;
     /** Position in its owner's runner queue, written when they reorder it; `null` keeps the release order. */
@@ -136,7 +149,11 @@ export type NewRun = Pick<
     | "cycleId"
     | "requestedExecutor"
     | "modelOverride"
-> & { continuation?: RunContinuation | null };
+> & {
+    continuation?: RunContinuation | null;
+    timeoutResumes?: number;
+    previousRunId?: string | null;
+};
 
 export function newRunDocument(
     run: NewRun,
@@ -168,6 +185,9 @@ export function newRunDocument(
         sessionId: null,
         worktreeId: null,
         continuation: run.continuation ?? null,
+        timeoutResumes: run.timeoutResumes ?? 0,
+        previousRunId: run.previousRunId ?? null,
+        resumeFailure: null,
         notBefore,
         tokenHash: null,
         tokenExpiresAt: null,
@@ -220,11 +240,19 @@ function toContinuation(value: unknown): RunContinuation | null {
         worktreeId === null ||
         typeof number !== "number" ||
         !Number.isInteger(number) ||
-        number < 1
+        number < 0
     ) {
         return null;
     }
-    return { fromRunId, runnerId, sessionId, worktreeId, number };
+    return {
+        fromRunId,
+        runnerId,
+        runnerName: textOrNull(continuation.runnerName),
+        sessionId,
+        worktreeId,
+        number,
+        reason: oneOf(RUN_RESUME_REASONS, continuation.reason, "turn_limit"),
+    };
 }
 
 export function toRunPerson(value: unknown): RunPerson | null {
@@ -313,6 +341,16 @@ class RunMapper extends Mapper<RunFirestoreRow, RunRecord> {
             sessionId: textOrNull(record.sessionId),
             worktreeId: textOrNull(record.worktreeId),
             continuation: toContinuation(record.continuation),
+            timeoutResumes:
+                typeof record.timeoutResumes === "number"
+                    ? record.timeoutResumes
+                    : 0,
+            previousRunId: textOrNull(record.previousRunId),
+            resumeFailure: oneOf(
+                RUN_RESTART_REASONS,
+                record.resumeFailure,
+                null
+            ),
             notBefore: instantOrNull(record.notBefore),
             queueRank:
                 typeof record.queueRank === "number" ? record.queueRank : null,
@@ -377,6 +415,18 @@ export function toRunDTO(run: RunRecord): RunDTO {
     };
 }
 
+/** What happened to the session on a run the board resumed by itself. */
+function resumeOf(run: RunRecord): CardRunDTO["resume"] {
+    if (run.resumeFailure !== null) {
+        return run.resumeFailure;
+    }
+    return run.claimedAt !== null &&
+        run.continuation !== null &&
+        isAutomaticResume(run.continuation.reason)
+        ? "continued"
+        : null;
+}
+
 export function toCardRunDTO(run: RunRecord, attempt: number): CardRunDTO {
     return {
         id: run.id,
@@ -399,5 +449,6 @@ export function toCardRunDTO(run: RunRecord, attempt: number): CardRunDTO {
         durationMs: runDurationMs(run),
         turns: run.turns,
         permissionDenials: run.permissionDenials,
+        resume: resumeOf(run),
     };
 }

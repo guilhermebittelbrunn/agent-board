@@ -53,7 +53,11 @@ import {
     pullRequestDocument,
 } from "@/(shared)/mappers/card.mapper";
 import type { CycleRecord } from "@/(shared)/mappers/cycle.mapper";
-import type { NewRun, RunRecord } from "@/(shared)/mappers/run.mapper";
+import type {
+    NewRun,
+    RunContinuation,
+    RunRecord,
+} from "@/(shared)/mappers/run.mapper";
 
 export type OrchestratorRefusal = { ok: false; code: string; status: number };
 
@@ -151,6 +155,9 @@ export function newRunFor(input: {
     requestedExecutor: RequestedExecutor;
     modelChoice?: Partial<RunModelChoice> | null;
     command?: string;
+    continuation?: RunContinuation | null;
+    timeoutResumes?: number;
+    previousRunId?: string | null;
 }): NewRun {
     const { card, stage } = input;
     const chosen = resolveRunModel(stage, input.modelChoice);
@@ -173,6 +180,9 @@ export function newRunFor(input: {
         triggeredBy: input.by,
         cycleId: input.cycleId,
         requestedExecutor: input.requestedExecutor,
+        continuation: input.continuation ?? null,
+        timeoutResumes: input.timeoutResumes ?? 0,
+        previousRunId: input.previousRunId ?? null,
     };
 }
 
@@ -275,9 +285,11 @@ export function planContinue(
             continuation: {
                 fromRunId: previous.id,
                 runnerId: previous.runnerId,
+                runnerName: previous.runnerName,
                 sessionId: previous.sessionId,
                 worktreeId: previous.worktreeId,
                 number: (card.lastRun.continuation?.continuations ?? 0) + 1,
+                reason: "turn_limit",
             },
         },
         card: {
