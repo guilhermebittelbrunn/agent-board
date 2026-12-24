@@ -27,6 +27,12 @@ import {
     type FakeCardRepository,
 } from "./fakeCardRepository";
 
+const storageState = vi.hoisted(() => ({
+    on: false,
+    failDeletes: false,
+    object: { contentType: "image/png", size: 10 },
+}));
+
 const {
     resolveApiActorMock,
     findByReferenceIdMock,
@@ -51,8 +57,20 @@ const {
 
 // Not `importActual`: the real module reaches Firebase Admin through `server-only`.
 vi.mock("@/(shared)/lib/storage", () => ({
-    isStorageConfigured: () => false,
-    signReadUrl: vi.fn(),
+    isStorageConfigured: () => storageState.on,
+    signReadUrl: () => Promise.resolve({ url: "https://signed" }),
+    readObjectMetadata: () => Promise.resolve(storageState.object),
+    isAttachmentObjectPath: () => true,
+    isOwnedBy: () => true,
+    objectIdOf: (path: string) => path.split("/")[2]?.split(".")[0],
+    deleteObjects: () =>
+        storageState.failDeletes
+            ? Promise.reject(new Error("bucket down"))
+            : Promise.resolve(),
+}));
+
+vi.mock("@/(shared)/repositories/pending-upload.repository", () => ({
+    pendingUploadRepository: { remove: () => Promise.resolve() },
 }));
 
 vi.mock("@/(shared)/lib/resolve-api-actor", () => ({
@@ -278,6 +296,11 @@ beforeEach(() => {
         mock.mockReset();
     }
     resumeAfterAnswerMock.mockResolvedValue(undefined);
+    Object.assign(storageState, {
+        on: false,
+        failDeletes: false,
+        object: { contentType: "image/png", size: 10 },
+    });
     client = createGithubFakeClient(createGithubPermissionCache());
     getGithubClientMock.mockImplementation(() => client);
     findBoardMock.mockResolvedValue(boardWith());
@@ -768,5 +791,79 @@ describe("POST /boards/[id]/cards/[slug]/infra-pending", () => {
 
         expect(response.status).toBe(HTTP_STATUS.FORBIDDEN);
         expect(await errorCode(response)).toBe("BOARD_ROLE_INSUFFICIENT");
+    });
+});
+
+const PICTURE_ID = "3f0c9e1a-1b2c-4d5e-8f90-123456789abc";
+const pictureBy = (person: Person) => ({
+    path: `uploads/${PEOPLE[person].id}/${PICTURE_ID}.png`,
+    name: "print.png",
+});
+const post = (body: unknown, as: Person = "owner") =>
+    COMMENT(request(as, { method: "POST", body }), ctxOf());
+
+describe("comments with pictures", () => {
+    beforeEach(() => {
+        storageState.on = true;
+    });
+
+    it("publishes a comment that is only a picture, with a signed link", async () => {
+        const response = await post({ attachments: [pictureBy("owner")] });
+        const data = await dataOf<CardEventViewDTO>(response);
+
+        expect(response.status).toBe(HTTP_STATUS.CREATED);
+        expect(data).toMatchObject({
+            markdown: "",
+            attachments: [{ id: PICTURE_ID, previewUrl: "https://signed" }],
+        });
+    });
+
+    it("refuses a picture from a viewer and keeps the text-only comment open", async () => {
+        const refused = await post(
+            { markdown: "olha", attachments: [pictureBy("reader")] },
+            "reader"
+        );
+        expect(refused.status).toBe(HTTP_STATUS.FORBIDDEN);
+        expect(await errorCode(refused)).toBe("BOARD_ROLE_INSUFFICIENT");
+
+        const plain = await post({ markdown: "olha" }, "reader");
+        expect(plain.status).toBe(HTTP_STATUS.CREATED);
+    });
+
+    it("refuses a file that is not a picture", async () => {
+        storageState.object = { contentType: "application/pdf", size: 10 };
+
+        const response = await post({ attachments: [pictureBy("owner")] });
+
+        expect(response.status).toBe(HTTP_STATUS.UNPROCESSABLE_ENTITY);
+        expect(await errorCode(response)).toBe(
+            "CARD_COMMENT_ATTACHMENT_INVALID"
+        );
+    });
+
+    it("lets the text be emptied only when the comment has a picture", async () => {
+        const withPicture = await dataOf<CardEventViewDTO>(
+            await post({
+                markdown: "antes",
+                attachments: [pictureBy("owner")],
+            })
+        );
+        const plain = await dataOf<CardEventViewDTO>(
+            await post({ markdown: "antes" })
+        );
+
+        expect((await edit(withPicture.id, "")).status).toBe(HTTP_STATUS.OK);
+        expect((await edit(plain.id, "  ")).status).toBe(
+            HTTP_STATUS.BAD_REQUEST
+        );
+    });
+
+    it("answers 204 when the bucket fails to delete the pictures", async () => {
+        const created = await dataOf<CardEventViewDTO>(
+            await post({ attachments: [pictureBy("owner")] })
+        );
+        storageState.failDeletes = true;
+
+        expect((await remove(created.id)).status).toBe(NO_CONTENT);
     });
 });

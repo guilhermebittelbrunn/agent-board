@@ -248,6 +248,31 @@ export function createFakeCardEventRepository(cards: FakeCardRepository) {
                 });
                 return Promise.resolve(read(id));
             },
+            appendCommentWithAttachments(
+                card: CardRecord,
+                author: CardEventAuthor,
+                input: { markdown: string; attachments: never[] }
+            ) {
+                const id = insert({
+                    boardId: card.boardId,
+                    cardId: card.id,
+                    stageKey: card.stageKey,
+                    lane: card.lane,
+                    type: "comment",
+                    author,
+                    markdown: input.markdown,
+                    attachments: input.attachments,
+                });
+                return Promise.resolve(read(id));
+            },
+            findAttachment: () => Promise.resolve(null),
+            removeCommentWithAttachments(event: { id: string }) {
+                documents.set(event.id, {
+                    ...documents.get(event.id),
+                    deletedAt: nextInstant(),
+                });
+                return Promise.resolve();
+            },
             editComment(id: string, markdown: string) {
                 const at = nextInstant();
                 documents.set(id, {

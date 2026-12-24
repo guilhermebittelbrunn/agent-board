@@ -59,6 +59,7 @@ const comment = (
     type: "comment",
     markdown: `text ${id}`,
     editedAt: null,
+    attachments: [],
 });
 
 const commentBy = (

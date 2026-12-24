@@ -9,6 +9,7 @@ import {
 import type { CardEventDTO } from "@repo/sdk/src/types";
 import { normalizeFirestoreInstant } from "@repo/shared/utils";
 import { type AnswerRefusal, planAnswer } from "@/(shared)/lib/card-events";
+import { commentAttachmentPath, objectIdOf } from "@/(shared)/lib/object-path";
 import { isUsableDocumentId } from "@/(shared)/lib/pagination";
 import db from "../infra/database";
 import {
@@ -19,15 +20,18 @@ import {
 } from "../mappers/card.mapper";
 import {
     CARD_EVENT_TABLE,
+    type CardEventAttachment,
     type CardEventWrite,
     cardEventDocument,
     cardEventMapper,
     type DecisionReviewDocument,
     type SuggestionStateDocument,
 } from "../mappers/card-event.mapper";
+import { PENDING_UPLOAD_TABLE } from "../mappers/pending-upload.mapper";
 import { toRunPerson } from "../mappers/run.mapper";
 import { BaseRepository } from "./base.repository";
 import { bumpBoardInTransaction } from "./board-revision";
+import { readClaim } from "./pending-upload.repository";
 
 export type AnswerQuestionsResult =
     | { ok: true; event: CardEventDTO; card: CardRecord }
@@ -254,6 +258,135 @@ class CardEventRepository extends BaseRepository<CardEventDTO> {
         return this.toDTO(ref.id, document);
     }
 
+    /**
+     * The comment, the card's retention marker and the end of the files' pending state are
+     * written together. `null` when any file can no longer be linked.
+     */
+    async appendCommentWithAttachments(
+        card: CardRecord,
+        author: Extract<CardEventAuthor, { kind: "person" }>,
+        input: { markdown: string; attachments: CardEventAttachment[] }
+    ): Promise<CardEventDTO | null> {
+        const at = new Date();
+        const document = {
+            ...cardEventDocument({
+                boardId: card.boardId,
+                cardId: card.id,
+                stageKey: card.stageKey,
+                lane: card.lane,
+                type: "comment",
+                author,
+                markdown: input.markdown,
+                attachments: input.attachments,
+            }),
+            createdAt: at,
+            updatedAt: at,
+            deletedAt: null,
+        };
+        const ref = this.db.collection(this.table).doc();
+        const linked = await this.db.runTransaction(async (transaction) => {
+            const claimed = await readClaim(transaction, this.db, {
+                ownerId: author.userId,
+                boardId: card.boardId,
+                ids: input.attachments.map((attachment) => attachment.id),
+            });
+            if (claimed === null) {
+                return false;
+            }
+            transaction.create(ref, document);
+            transaction.update(this.cardRef(card.id), {
+                attachmentEventId: ref.id,
+            });
+            for (const upload of claimed) {
+                transaction.delete(upload);
+            }
+            return true;
+        });
+        return linked ? this.toDTO(ref.id, document) : null;
+    }
+
+    /** A picture of a live comment of this card, with the object it is stored as. */
+    async findAttachment(
+        cardId: string,
+        attachmentId: string
+    ): Promise<(CardEventAttachment & { path: string }) | null> {
+        const event = await this.findByAttachment(attachmentId);
+        if (event?.cardId !== cardId || event.author.kind !== "person") {
+            return null;
+        }
+        const found = event.attachments.find(
+            (attachment) =>
+                attachment.id === attachmentId && attachment.expiredAt === null
+        );
+        if (!found) {
+            return null;
+        }
+        const { id, name, contentType, size } = found;
+        const path = commentAttachmentPath({
+            authorId: event.author.userId,
+            id,
+            contentType,
+        });
+        return { id, name, contentType, size, path };
+    }
+
+    /** The live comment that cites the file, if any. */
+    async findByAttachment(
+        attachmentId: string
+    ): Promise<Extract<CardEventDTO, { type: "comment" }> | null> {
+        const snapshot = await this.db
+            .collection(this.table)
+            .where("attachmentIds", "array-contains", attachmentId)
+            .limit(1)
+            .get();
+        const [docSnap] = snapshot.docs;
+        const data = docSnap?.data();
+        if (!(docSnap && data) || data.deletedAt != null) {
+            return null;
+        }
+        const event = this.toDTO(docSnap.id, data as Record<string, unknown>);
+        return event.type === "comment" ? event : null;
+    }
+
+    /**
+     * Deletes the comment and registers its files for removal in one transaction, so a
+     * bucket that fails right after still leaves them for the daily cleanup.
+     */
+    async removeCommentWithAttachments(
+        event: CardEventDTO,
+        paths: string[]
+    ): Promise<void> {
+        const at = new Date();
+        const author =
+            event.author.kind === "person" ? event.author.userId : "";
+        await this.db.runTransaction((transaction) => {
+            transaction.update(this.db.collection(this.table).doc(event.id), {
+                deletedAt: at,
+                updatedAt: at,
+            });
+            for (const path of paths) {
+                transaction.set(
+                    this.db
+                        .collection(PENDING_UPLOAD_TABLE)
+                        .doc(objectIdOf(path)),
+                    {
+                        path,
+                        ownerId: author,
+                        boardId: event.boardId,
+                        removeAfter: at,
+                        removing: true,
+                        createdAt: at,
+                    }
+                );
+            }
+            return Promise.resolve();
+        });
+    }
+
+    async markAttachmentsExpired(ids: string[], at: Date): Promise<void> {
+        await this.markInBatches(ids, "attachmentsExpiredAt", at);
+    }
+
     async editComment(
         id: string,
         markdown: string
@@ -411,11 +544,19 @@ class CardEventRepository extends BaseRepository<CardEventDTO> {
 
     /** Marks pictures whose objects were deleted; writing a mark twice leaves the screen as it was. */
     async markImagesExpired(ids: string[], at: Date): Promise<void> {
+        await this.markInBatches(ids, "artifact.expiredAt", at);
+    }
+
+    private async markInBatches(
+        ids: string[],
+        field: string,
+        at: Date
+    ): Promise<void> {
         for (let start = 0; start < ids.length; start += EXPIRE_BATCH_SIZE) {
             const batch = this.db.batch();
             for (const id of ids.slice(start, start + EXPIRE_BATCH_SIZE)) {
                 batch.update(this.db.collection(this.table).doc(id), {
-                    "artifact.expiredAt": at,
+                    [field]: at,
                     updatedAt: at,
                 });
             }
