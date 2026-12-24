@@ -142,7 +142,7 @@ export const FOREGROUND_SUBAGENTS_PROMPT =
     "Esta sessão roda sem ninguém no teclado e termina quando você encerra o turno. Ao usar a ferramenta Agent, passe sempre run_in_background: false e espere o resultado no mesmo turno; nunca encerre o turno aguardando um subagent ou um comando em segundo plano.";
 
 export const baseConfigPrompt = (baseBranch: string) =>
-    `Esta branch mudou a configuração do agente (.claude/settings.json, .claude/settings.local.json, .claude/hooks/ ou .mcp.json), e o disco mostra a versão da branch base, que é a que vale nesta sessão. A mudança da branch continua no commit: leia com git show HEAD:<arquivo> e compare com git diff origin/${baseBranch}...HEAD. Não refaça a mudança, não a trate como perdida e não force esses arquivos para dentro de um commit.`;
+    `Esta branch mudou a configuração do agente (.claude/settings.json, .claude/settings.local.json, .claude/hooks/ ou .mcp.json), e o disco mostra a versão da branch base, que é a que vale nesta sessão. A mudança da branch continua no commit: leia com git show HEAD:<arquivo> e compare com git diff origin/${baseBranch}...HEAD. O que uma sessão anterior deixou sem commit está no índice (git diff --cached) e entra no próximo commit. Não refaça a mudança, não a trate como perdida e não force esses arquivos para dentro de um commit: o git ignora o que você editar neles no disco. Um teste que lê esses arquivos mede a versão da base. Se a etapa precisar mudar um deles de novo, não mude e diga isso nas pendências do relatório.`;
 
 /** The `--settings` file of the session and the runner's home, whose secrets the session may not read. */
 export type SessionFiles = {

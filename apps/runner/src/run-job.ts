@@ -8,9 +8,11 @@ import { createActivityLog } from "./activity.ts";
 import {
     AgentConfigError,
     type BaseRefs,
+    forgetStaleExcludes,
     permissionsAt,
     resolveBase,
     restoreAgentConfig,
+    stageUncommittedConfig,
 } from "./agent-config.ts";
 import { ApiError, type RunnerApi } from "./api.ts";
 import { ensurePrivateDir, runnerPaths } from "./config.ts";
@@ -210,6 +212,26 @@ async function git(args: string[], cwd: string): Promise<void> {
     }
 }
 
+async function fetchBase(repoDir: string): Promise<void> {
+    const fetched = await fetchOrigin(repoDir);
+    if (fetched.code !== 0) {
+        throw new StepFailed(
+            `git fetch: ${fetched.stderr.trim().split("\n").at(-1) ?? ""}`
+        );
+    }
+}
+
+/** One runner at a time in the shared clone; whatever goes wrong fails the stage with its reason. */
+async function inClone<T>(repoDir: string, work: () => Promise<T>): Promise<T> {
+    try {
+        return await withRepoLock(`${repoDir}.lock`, work);
+    } catch (error) {
+        throw error instanceof StepFailed
+            ? error
+            : new StepFailed((error as Error).message);
+    }
+}
+
 async function addWorktree(
     job: RunnerJob,
     ctx: JobContext,
@@ -218,12 +240,7 @@ async function addWorktree(
 ): Promise<void> {
     const paths = runnerPaths(ctx.home);
     if (existsSync(path.join(repoDir, ".git"))) {
-        const fetched = await fetchOrigin(repoDir);
-        if (fetched.code !== 0) {
-            throw new StepFailed(
-                `git fetch: ${fetched.stderr.trim().split("\n").at(-1) ?? ""}`
-            );
-        }
+        await fetchBase(repoDir);
     } else {
         await mkdir(path.dirname(repoDir), { recursive: true, mode: 0o700 });
         await git(
@@ -289,7 +306,11 @@ const repoDirOf = (job: RunnerJob, ctx: JobContext): string =>
 const WORKTREE_GONE =
     "O worktree da sessão anterior não existe mais nesta máquina; rode a etapa de novo.";
 
-/** A continuation reuses the folder the previous run kept; it must still be there and on the card's branch. */
+/**
+ * A continuation reuses the folder the previous run kept; it must still be there and on the card's
+ * branch. It fetches too: the permissions come from `origin/<base>`, a ref the previous session
+ * could write in the clone.
+ */
 async function resumeWorktree(
     job: RunnerJob,
     ctx: JobContext,
@@ -306,6 +327,7 @@ async function resumeWorktree(
     if (head.code !== 0 || head.stdout.trim() !== job.branch) {
         throw new StepFailed(WORKTREE_GONE);
     }
+    await inClone(repoDir, () => fetchBase(repoDir));
     return repoDir;
 }
 
@@ -326,15 +348,7 @@ async function prepareWorktree(
     worktreeDir: string
 ): Promise<string> {
     const repoDir = repoDirOf(job, ctx);
-    try {
-        await withRepoLock(`${repoDir}.lock`, () =>
-            addWorktree(job, ctx, worktreeDir, repoDir)
-        );
-    } catch (error) {
-        throw error instanceof StepFailed
-            ? error
-            : new StepFailed((error as Error).message);
-    }
+    await inClone(repoDir, () => addWorktree(job, ctx, worktreeDir, repoDir));
     return repoDir;
 }
 
@@ -425,6 +439,10 @@ async function agentConfigOf(
     const base = job.repository.baseBranch;
     try {
         const refs = await resolveBase(worktreeDir, base);
+        await forgetStaleExcludes(worktreeDir, refs.tip);
+        if (job.resume) {
+            await stageUncommittedConfig(worktreeDir);
+        }
         // A setup branch is written by the board and may be the only place with a `.claude/`.
         const files =
             job.kind === "setup"

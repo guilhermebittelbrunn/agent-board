@@ -2,7 +2,7 @@ import { lstat, rm } from "node:fs/promises";
 import path from "node:path";
 import { runGit } from "./git.ts";
 import { type Permissions, parsePermissions } from "./session.ts";
-import { excludeFromGit } from "./stage-command.ts";
+import { dropFromExclude, excludeFromGit } from "./stage-command.ts";
 
 /** Copy of `AGENT_CONFIG_PATHS` in `@repo/kanban-contract`, which the CLI cannot import at run time. */
 export const AGENT_CONFIG_PATHS: readonly string[] = [
@@ -14,6 +14,9 @@ export const AGENT_CONFIG_PATHS: readonly string[] = [
 
 const SETTINGS_FILE = ".claude/settings.json";
 const FOLDERS = [".claude", ".claude/hooks"];
+/** Keeps git from walking the whole worktree; `isAgentConfigPath` has the last word. */
+const CONFIG_PATHSPECS = [":(top,icase).claude", ":(top,icase,glob).mcp.*"];
+const ATTRIBUTES_FILE = /(^|\/)\.gitattributes$/;
 
 /** macOS opens `.Claude` and `.claude/ſettings.json` as the plain names, so both sides are folded first. */
 const fold = (file: string) => file.normalize("NFKC").toLowerCase();
@@ -41,14 +44,14 @@ async function must(worktreeDir: string, args: string[]): Promise<string> {
     return result.stdout;
 }
 
-/** The agent config files among the NUL separated names a git command printed. */
-async function listConfig(
-    worktreeDir: string,
-    args: string[]
-): Promise<string[]> {
+/** The NUL separated entries a git command printed. */
+async function list(worktreeDir: string, args: string[]): Promise<string[]> {
     const output = await must(worktreeDir, args);
-    return output.split("\0").filter((file) => file && isAgentConfigPath(file));
+    return output.split("\0").filter((entry) => entry !== "");
 }
+
+const listConfig = async (worktreeDir: string, args: string[]) =>
+    (await list(worktreeDir, args)).filter(isAgentConfigPath);
 
 /** One base commit for the whole run: another slot can fetch the same clone in between. */
 export type BaseRefs = { tip: string; mergeBase: string };
@@ -109,6 +112,139 @@ async function assertNoLinkedParent(worktreeDir: string, file: string) {
 }
 
 /**
+ * `info/exclude` belongs to the clone, so every card shares it. Once the base itself no longer has
+ * a file some card deleted, a leftover entry would keep a card that brings it back from committing it.
+ */
+export async function forgetStaleExcludes(
+    worktreeDir: string,
+    tip: string
+): Promise<void> {
+    const inBase = await listConfig(worktreeDir, [
+        "ls-tree",
+        "-r",
+        "--name-only",
+        "-z",
+        tip,
+    ]);
+    await dropFromExclude(
+        worktreeDir,
+        (pattern) =>
+            pattern.startsWith("/") &&
+            isAgentConfigPath(pattern.slice(1)) &&
+            !inBase.includes(pattern.slice(1))
+    );
+}
+
+/**
+ * Moves to the index the agent config a session left without a commit when it stopped at the turn
+ * limit. The restore rewrites the disk, and the next commit of the stage still carries this work.
+ * Files a previous restore hid are skipped by git here, so the base's version is never staged.
+ */
+export async function stageUncommittedConfig(
+    worktreeDir: string
+): Promise<void> {
+    const unmerged = await list(worktreeDir, [
+        "diff",
+        "--name-only",
+        "--diff-filter=U",
+        "-z",
+    ]);
+    if (unmerged.some(isAgentConfigPath)) {
+        throw new AgentConfigError(
+            "A sessão anterior parou num conflito de merge em arquivo de configuração do agente; rode a etapa de novo."
+        );
+    }
+    const pending = new Set(
+        await listConfig(worktreeDir, [
+            "ls-files",
+            "--modified",
+            "--deleted",
+            "--others",
+            "--exclude-standard",
+            "-z",
+            "--",
+            ...CONFIG_PATHSPECS,
+        ])
+    );
+    if (pending.size > 0) {
+        await must(worktreeDir, [
+            "--literal-pathspecs",
+            "add",
+            "--all",
+            "--",
+            ...pending,
+        ]);
+    }
+}
+
+/**
+ * A change in `.gitattributes` makes the checkout write other bytes (`eol=crlf`,
+ * `working-tree-encoding`) for a file whose blob did not change: the CLI cannot read the settings
+ * or run the hook, and `git diff` shows nothing.
+ */
+async function reencodedConfig(
+    worktreeDir: string,
+    mergeBase: string,
+    changed: ReadonlySet<string>
+): Promise<string[]> {
+    const blobs = (
+        await list(worktreeDir, ["ls-tree", "-r", "-z", mergeBase])
+    ).flatMap((entry) => {
+        const [meta = "", file = ""] = entry.split("\t");
+        const [mode = "", , oid = ""] = meta.split(" ");
+        return mode.startsWith("100") &&
+            isAgentConfigPath(file) &&
+            !changed.has(file)
+            ? [{ file, oid }]
+            : [];
+    });
+    if (blobs.length === 0) {
+        return [];
+    }
+    const onDisk = await must(worktreeDir, [
+        "hash-object",
+        "--no-filters",
+        "--",
+        ...blobs.map(({ file }) => file),
+    ]);
+    const hashes = onDisk.trim().split("\n");
+    return blobs
+        .filter(({ oid }, index) => oid !== hashes[index])
+        .map(({ file }) => file);
+}
+
+/** What differs from the base on disk or in the index, plus what only the attributes rewrote. */
+async function configChanges(worktreeDir: string, mergeBase: string) {
+    const diffArgs = ["diff", "--name-only", "--no-renames", "-z", mergeBase];
+    // In a continuation the disk already has the base's version; only the index still shows the change.
+    const diff = [
+        ...(await list(worktreeDir, diffArgs)),
+        ...(await list(worktreeDir, [...diffArgs, "--cached"])),
+    ];
+    const changed = new Set([
+        ...diff.filter(isAgentConfigPath),
+        ...(await listConfig(worktreeDir, [
+            "ls-files",
+            "--others",
+            "-z",
+            "--",
+            ...CONFIG_PATHSPECS,
+        ])),
+    ]);
+    const attributesChanged = diff.some((file) =>
+        ATTRIBUTES_FILE.test(fold(file))
+    );
+    const reencoded = attributesChanged
+        ? await reencodedConfig(worktreeDir, mergeBase, changed)
+        : [];
+    return {
+        changed: new Set([...changed, ...reencoded]),
+        reencoded,
+        attributesChanged,
+    };
+}
+
+/**
  * Puts the base's version of the agent config on disk, leaving the branch's commits as they are.
  * Returns the files it replaced, or `null` when the branch changed none. A branch that is only
  * behind the base is left alone: a file rewritten there would make merging the base fail.
@@ -120,30 +256,14 @@ export async function restoreAgentConfig(
     const tracked = await listConfig(worktreeDir, ["ls-files", "-z"]);
     if (tracked.length > 0) {
         // A restored file is hidden from `git diff`; a continuation has to look at the disk again.
-        await must(worktreeDir, [
-            "update-index",
-            "--no-skip-worktree",
-            "--",
-            ...tracked,
-        ]);
+        for (const flag of ["--no-skip-worktree", "--no-assume-unchanged"]) {
+            await must(worktreeDir, ["update-index", flag, "--", ...tracked]);
+        }
     }
-    const changed = new Set([
-        ...(await listConfig(worktreeDir, [
-            "diff",
-            "--name-only",
-            "--no-renames",
-            "-z",
-            mergeBase,
-        ])),
-        ...(await listConfig(worktreeDir, [
-            "ls-files",
-            "--others",
-            "-z",
-            "--",
-            ":(top,icase).claude",
-            ":(top,icase,glob).mcp.*",
-        ])),
-    ]);
+    const { changed, reencoded, attributesChanged } = await configChanges(
+        worktreeDir,
+        mergeBase
+    );
     if (changed.size === 0) {
         return null;
     }
@@ -163,7 +283,8 @@ export async function restoreAgentConfig(
     ]);
     // Removing comes before restoring: on a disk that ignores case, deleting `.Claude/x` deletes `.claude/x`.
     for (const file of changed) {
-        if (!inBase.includes(file)) {
+        // Git skips a file whose blob is already checked out, so a reencoded one has to go first.
+        if (!inBase.includes(file) || reencoded.includes(file)) {
             await assertNoLinkedParent(worktreeDir, file);
             await rm(path.join(worktreeDir, file), {
                 recursive: true,
@@ -173,6 +294,7 @@ export async function restoreAgentConfig(
     }
     if (inBase.length > 0) {
         await must(worktreeDir, [
+            ...(attributesChanged ? [`--attr-source=${mergeBase}`] : []),
             "--literal-pathspecs",
             "restore",
             `--source=${mergeBase}`,

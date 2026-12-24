@@ -34,15 +34,21 @@ export async function provideStageCommand(input: {
     return "base";
 }
 
-export async function excludeFromGit(worktreeDir: string, pattern: string) {
+async function excludeFileOf(worktreeDir: string): Promise<string | null> {
     const located = await runGit({
         args: ["rev-parse", "--git-path", "info/exclude"],
         cwd: worktreeDir,
     });
-    if (located.code !== 0) {
+    return located.code === 0
+        ? path.resolve(worktreeDir, located.stdout.trim())
+        : null;
+}
+
+export async function excludeFromGit(worktreeDir: string, pattern: string) {
+    const excludeFile = await excludeFileOf(worktreeDir);
+    if (excludeFile === null) {
         return;
     }
-    const excludeFile = path.resolve(worktreeDir, located.stdout.trim());
     const current = await readFile(excludeFile, "utf8").catch(() => "");
     if (current.split("\n").includes(pattern)) {
         return;
@@ -50,4 +56,21 @@ export async function excludeFromGit(worktreeDir: string, pattern: string) {
     await mkdir(path.dirname(excludeFile), { recursive: true });
     const separator = current === "" || current.endsWith("\n") ? "" : "\n";
     await appendFile(excludeFile, `${separator}${pattern}\n`);
+}
+
+export async function dropFromExclude(
+    worktreeDir: string,
+    stale: (pattern: string) => boolean
+) {
+    const excludeFile = await excludeFileOf(worktreeDir);
+    if (excludeFile === null) {
+        return;
+    }
+    const lines = (await readFile(excludeFile, "utf8").catch(() => "")).split(
+        "\n"
+    );
+    const kept = lines.filter((line) => !stale(line));
+    if (kept.length < lines.length) {
+        await writeFile(excludeFile, kept.join("\n"));
+    }
 }
