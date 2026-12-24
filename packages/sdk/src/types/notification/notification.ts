@@ -9,6 +9,7 @@ export const NOTIFICATION_TYPES = [
     "retry_scheduled",
     "pr_opened",
     "pr_conflict",
+    "pr_reviewed",
     "pr_merged",
     "base_checks_failed",
     "discovery_finished",
@@ -47,6 +48,11 @@ export type NotificationParamsByType = {
     retry_scheduled: CardParams & { attempt: number; maxAttempts: number };
     pr_opened: CardParams & { prNumber: number };
     pr_conflict: CardParams & { prNumber: number };
+    pr_reviewed: CardParams & {
+        prNumber: number;
+        reviewerLogin: string;
+        reviewState: "approved" | "changes_requested";
+    };
     pr_merged: CardParams & { prNumber: number };
     base_checks_failed: CardParams & { prNumber: number; checkName: string };
     discovery_finished: BoardParams & {
@@ -104,6 +110,7 @@ export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
     retry_scheduled: false,
     pr_opened: true,
     pr_conflict: true,
+    pr_reviewed: true,
     pr_merged: false,
     base_checks_failed: true,
     discovery_finished: true,
