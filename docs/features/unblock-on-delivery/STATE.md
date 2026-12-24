@@ -5,7 +5,7 @@ task: -
 spec: unblock-on-delivery
 branch: feat/unblock-on-delivery
 epic: -
-updated: 2026-12-24 13:10
+updated: 2026-12-24 13:30
 ---
 
 # Pipeline: tarefa bloqueada é liberada e pode começar sozinha quando a dependência é entregue
@@ -13,7 +13,7 @@ updated: 2026-12-24 13:10
 | etapa   | status  | quando           | artefato        | resumo (1 linha) |
 |---------|---------|------------------|-----------------|------------------|
 | analyze | done    | 2026-12-24 13:10 | analyze/plan.md | Fila `releaseQueue` no board, escrita na transação do merge; relê o backlog só se houver dependente, avisa (`card_released`) e dispara os cards com `startOnRelease` pela credencial de quem marcou (gatilho `dependency`); Sincronizar e Aprovar usam a mesma função |
-| develop | pending | -                | -               | -                |
+| develop | done    | 2026-12-24 13:30 | develop/handoff.md | Marca "Começar quando liberar", fila de liberação no merge, aviso `card_released` e GitHub falso que entrega a spec; lint, typecheck, testes e emulador passaram; nada percorrido no produto |
 | review  | pending | -                | -               | -                |
 | test    | pending | -                | -               | -                |
 | observe | pending | -                | -               | - (opcional)     |
