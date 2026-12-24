@@ -127,6 +127,8 @@ type FeedbackRun = Pick<
 const CONTINUES_PREVIOUS: ReadonlySet<RunTrigger> = new Set([
     "retry",
     "answer",
+    "usage_limit",
+    "continue",
 ]);
 
 const feedbackItemOf = (
@@ -150,8 +152,8 @@ const isComment = (
     event.type === "comment";
 
 /**
- * A retry or an answer continues the earlier run of the same stage, so the request that
- * started that run is the one this run still carries.
+ * A run the board creates to carry an earlier one on (retry, answer, usage limit, continue)
+ * still carries the request that started that run.
  */
 function originOf(current: FeedbackRun, earlier: FeedbackRun[]): FeedbackRun {
     let origin = current;
