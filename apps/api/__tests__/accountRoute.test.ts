@@ -291,6 +291,57 @@ describe("/account", () => {
                 STORED
             );
         });
+
+        it("merges into the profile read after the guard, not into a stale one", async () => {
+            const profileWith = (notifications: unknown) => ({
+                ...OWNER_PROFILE,
+                preferences: {
+                    theme: "dark",
+                    locale: "pt-br",
+                    notifications,
+                },
+            });
+            findByReferenceIdMock.mockReset();
+            findByReferenceIdMock
+                .mockResolvedValueOnce(profileWith({}))
+                .mockResolvedValue(profileWith(STORED));
+
+            expect(
+                (await written({ notifications: { card_moved: true } }))
+                    .notifications
+            ).toEqual({ ...STORED, card_moved: true });
+        });
+
+        it("answers 404 without writing when the profile is gone by the time it is read again", async () => {
+            findByReferenceIdMock.mockReset();
+            findByReferenceIdMock
+                .mockResolvedValueOnce({ ...OWNER_PROFILE })
+                .mockResolvedValue(null);
+
+            const response = await PUT(
+                request("PUT", { preferences: { theme: "light" } })
+            );
+
+            expect(response.status).toBe(HTTP_STATUS.NOT_FOUND);
+            expect(await codeOf(response)).toBe("USERS_NOT_FOUND");
+            expect(updateMock).not.toHaveBeenCalled();
+        });
+
+        it("refuses an equal start and end without writing", async () => {
+            const response = await PUT(
+                request("PUT", {
+                    preferences: {
+                        notifications: {
+                            quietHours: { ...QUIET, end: QUIET.start },
+                        },
+                    },
+                })
+            );
+
+            expect(response.status).toBe(HTTP_STATUS.BAD_REQUEST);
+            expect(await codeOf(response)).toBe("VALIDATION_FAILED");
+            expect(updateMock).not.toHaveBeenCalled();
+        });
     });
 
     it("answers with a translatable code when the write fails", async () => {
