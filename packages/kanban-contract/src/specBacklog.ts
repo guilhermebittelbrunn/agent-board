@@ -86,7 +86,10 @@ function templatePattern(template: string): RegExp {
         .split(SLUG_PLACEHOLDER)
         .map(escapeRegex);
     const tail = rest
-        .map((part, index) => `${index === 0 ? "([a-z0-9-]+)" : "\\1"}${part}`)
+        .map(
+            (part, index) =>
+                `${index === 0 ? "([a-z0-9-]+)" : "(?:\\1)"}${part}`
+        )
         .join("");
     return new RegExp(`^${head}${tail}$`);
 }
