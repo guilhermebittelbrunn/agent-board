@@ -520,6 +520,10 @@ O `sample-app` também tem um backlog em `specs/BACKLOG.md` (`SAMPLE_BACKLOG_FIL
 | `specs/features/dark-theme.md` | `approved` | Tarefas, posição 3 |
 | `README.md` | sem frontmatter | Ignorado: não é spec |
 | `../docs/features/fork-cleanup/spec.md` | `done` | Fica em "Não prontas"; é como uma spec entregue continua achada depois de mudar de pasta |
+| `specs/features/search-history.md` | `approved` | Fica em "Não prontas" até `search-cards` ser entregue; serve para marcar "Começar quando liberar" |
+
+No cliente falso, mergear a PR de `feat/<slug>` na branch padrão faz `specs/features/<slug>.md` ser lido na base
+com `status: done`, o que libera quem depende dele.
 
 Enquanto nenhum agente escreve nos cards, a linha do tempo de um card é populada por um script à parte:
 

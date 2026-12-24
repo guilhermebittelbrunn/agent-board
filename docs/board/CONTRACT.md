@@ -152,6 +152,14 @@ Os tipos estão em `packages/kanban-contract/src/agentResults.ts`.
 | `UPLOAD_FILE_MISSING`, `UPLOAD_FAILED` | 400, 503 | `POST /agent/artifacts` sem o campo `file`, ou o bucket recusou a gravação |
 | `BOARD_NOT_FOUND`, `CARD_NOT_FOUND`, `DISCOVERY_NOT_FOUND` | 404 | O board, o card ou a descoberta do `run` sumiu |
 
+## Começar quando liberar
+
+`POST /boards/:id/cards/:slug/start-on-release` é uma rota de pessoa, com sessão e permissão `trigger`, e não
+uma ferramenta de agente. O corpo é `{ "enabled": boolean }` e a resposta é o card. Marcar só vale para um card
+de Tarefas cujos bloqueios são todos de dependência; fora disso a rota responde `409
+CARD_START_ON_RELEASE_UNAVAILABLE`. Desmarcar vale em qualquer estado, e marcar de novo mantém quem marcou
+primeiro. A execução que nasce da marca tem o gatilho `dependency`.
+
 ## Prints da etapa
 
 `POST /agent/artifacts` guarda uma imagem do que a etapa construiu e a mostra no card. Usa o mesmo token de
