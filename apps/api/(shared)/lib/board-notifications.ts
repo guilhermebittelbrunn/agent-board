@@ -29,6 +29,7 @@ import { runnerRepository } from "@/(shared)/repositories/runner.repository";
 import { userRepository } from "@/(shared)/repositories/user.repository";
 import { emitNotificationQuietly } from "./notifications";
 import { type PushReplyOffer, pushNotifications } from "./push-notifications";
+import { acceptsPush } from "./push-preferences";
 import { schedulePush } from "./web-push/schedule-push";
 
 type NotifiedCard = Pick<CardRecord, "id" | "slug" | "title" | "stageKey">;
@@ -167,7 +168,14 @@ export async function emitBoardNotifications(
     );
     schedulePush(() =>
         pushNotifications(
-            writes.filter((_, index) => results[index] === "created"),
+            writes.filter((write, index) => {
+                const accepted = preferences.get(write.userId);
+                return (
+                    results[index] === "created" &&
+                    accepted !== undefined &&
+                    acceptsPush(accepted, write.type, now)
+                );
+            }),
             now
         )
     );
