@@ -1,7 +1,7 @@
 ---
 id: cycle-queue-edit
 title: Tirar e reordenar tarefas de um ciclo em andamento
-status: in-progress
+status: done
 value: médio
 effort: M
 audience: time
@@ -18,8 +18,8 @@ updated: 2026-12-24
 > **Resumo**
 > - **O quê:** na tela do ciclo, a pessoa muda a ordem das tarefas pendentes e tira as que não quer mais, com o ciclo rodando ou pausado.
 > - **Por quê:** a fila é decidida na criação, e mudar de ideia depois exige parar o ciclo e montar outro.
-> - **Status:** `in-progress` · valor médio · esforço M · time
-> - **Próximo passo:** `/develop`
+> - **Status:** `done` · valor médio · esforço M · time
+> - **Próximo passo:** entregue na branch `feat/cycle-queue-edit`; falta a PR
 
 ## Problema
 
@@ -30,7 +30,7 @@ tarefa que ninguém quer mais.
 
 ## O que já existe no repo
 
-- [`cycle-controls`](../../docs/features/cycle-controls/spec.md): deixou fora do corte reordenar a fila e tirar uma
+- [`cycle-controls`](../cycle-controls/spec.md): deixou fora do corte reordenar a fila e tirar uma
   spec, e registra que nenhuma outra spec cobre o pedido.
 - `apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/CycleSummary.tsx:251`: os controles são
   Pausar, Retomar e Parar. As rotas exigem a permissão `trigger`.
@@ -48,7 +48,7 @@ tarefa que ninguém quer mais.
 
 ## Referências
 
-- [`cycle-runs`](../../docs/features/cycle-runs/spec.md) e [`cycle-contention-aware`](cycle-contention-aware.md):
+- [`cycle-runs`](../cycle-runs/spec.md) e [`cycle-contention-aware`](../../../specs/features/cycle-contention-aware.md):
   regras de ordem e de disputa por arquivos que a edição precisa respeitar.
 
 ## Proposta — corte de MVP
