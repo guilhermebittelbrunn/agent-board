@@ -29,6 +29,10 @@ export const pullRequestEventText = {
         `@${login} atualizou a PR #${number} com ${base}.`,
     mergedByBoard: (number: number, login: string, method: string) =>
         `PR #${number} mergeada por @${login} pelo board (${method}).`,
+    approved: (number: number, login: string) =>
+        `@${login} aprovou a PR #${number}.`,
+    changesRequested: (number: number, login: string) =>
+        `@${login} pediu mudanças na PR #${number}.`,
     conflictRun: (number: number, login: string, command: string) =>
         `Resolução de conflitos da PR #${number} disparada por @${login} (${command}).`,
     conflictAuto: (number: number, command: string, base: string) =>
@@ -70,15 +74,20 @@ export const pullRequestEventText = {
 
 export async function appendBoardUpdate(
     card: Pick<CardRecord, "id" | "boardId" | "lane" | "stageKey">,
-    markdown: string
+    markdown: string,
+    eventId?: string
 ): Promise<void> {
-    await cardEventRepository.appendAgentEvent(card, {
-        boardId: card.boardId,
-        cardId: card.id,
-        stageKey: card.stageKey,
-        lane: card.lane,
-        author: BOARD_AUTHOR,
-        type: "update",
-        markdown,
-    });
+    await cardEventRepository.appendAgentEvent(
+        card,
+        {
+            boardId: card.boardId,
+            cardId: card.id,
+            stageKey: card.stageKey,
+            lane: card.lane,
+            author: BOARD_AUTHOR,
+            type: "update",
+            markdown,
+        },
+        ...(eventId === undefined ? [] : [{ eventId }])
+    );
 }

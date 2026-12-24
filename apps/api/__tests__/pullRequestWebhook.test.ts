@@ -13,6 +13,7 @@ const {
     commentMock,
     checksMock,
     notifyBaseMock,
+    notifyReviewMock,
 } = vi.hoisted(() => ({
     cardStore: { current: null as FakeCardRepository | null },
     findBoardMock: vi.fn(),
@@ -21,6 +22,7 @@ const {
     commentMock: vi.fn(),
     checksMock: vi.fn(),
     notifyBaseMock: vi.fn(),
+    notifyReviewMock: vi.fn(),
 }));
 
 // Not `importActual`: the real module reads `@/env`, which validates every variable.
@@ -37,6 +39,8 @@ vi.mock("@/(shared)/lib/board-notifications", () => ({
     notifyDiscoveryFinished: vi.fn(),
     notifyCycleFinished: vi.fn(),
     notifyPullRequest: vi.fn(),
+    notifyPullRequestReviewed: (...args: unknown[]) =>
+        notifyReviewMock(...args),
     notifyBaseChecksFailed: (...args: unknown[]) => notifyBaseMock(...args),
 }));
 
@@ -113,9 +117,20 @@ const pullRequestPayload = (action: string, extra = {}) => ({
     sender: { login: "closer" },
 });
 
-const reviewPayload = (state: string, body: string | null = null) => ({
+const REVIEW_ID = 501;
+const reviewPayload = (
+    state: string,
+    body: string | null = null,
+    review: Record<string, unknown> = {}
+) => ({
     action: "submitted",
-    review: { user: { login: "qa-pr-flow" }, state, body },
+    review: {
+        id: REVIEW_ID,
+        user: { login: "qa-pr-flow", id: 77, type: "User" },
+        state,
+        body,
+        ...review,
+    },
     pull_request: { number: 12 },
     repository,
     installation,
@@ -255,6 +270,41 @@ describe("parsePullRequestWebhook", () => {
         ).toMatchObject({
             event: { kind: "review_dismissed", login: "qa-pr-flow" },
         });
+    });
+
+    it("reads the review id, the author and when GitHub got the review", () => {
+        expect(
+            parse(
+                "pull_request_review",
+                reviewPayload("approved", null, {
+                    submitted_at: "2026-11-27T09:00:00Z",
+                })
+            )
+        ).toMatchObject({
+            event: {
+                reviewId: REVIEW_ID,
+                authorId: "77",
+                byBot: false,
+                at: "2026-11-27T09:00:00.000Z",
+            },
+        });
+        expect(
+            parse(
+                "pull_request_review",
+                reviewPayload("approved", null, {
+                    user: { login: "ci[bot]" },
+                    submitted_at: "yesterday",
+                })
+            )
+        ).toMatchObject({ event: { authorId: null, byBot: true, at: AT } });
+        expect(
+            parse(
+                "pull_request_review",
+                reviewPayload("approved", null, {
+                    user: { login: "robot", type: "Bot" },
+                })
+            )
+        ).toMatchObject({ event: { byBot: true } });
     });
 
     it("reads a pull request comment and ignores an issue comment", () => {
@@ -472,6 +522,7 @@ describe("handlePullRequestWebhook", () => {
             commentMock,
             checksMock,
             notifyBaseMock,
+            notifyReviewMock,
         ]) {
             mock.mockReset();
         }
@@ -539,8 +590,80 @@ describe("handlePullRequestWebhook", () => {
         expect(commentMock).toHaveBeenCalledWith(board, id, NOW);
         const card = await cards.repository.findById(id);
         expect(card?.pullRequest?.reviews).toEqual([
-            { login: "qa-pr-flow", state: "changes_requested", at: AT },
+            {
+                login: "qa-pr-flow",
+                state: "changes_requested",
+                at: AT,
+                reviewId: REVIEW_ID,
+            },
         ]);
+    });
+
+    const REVIEW_KEY = `${BOARD_ID}__search-cards_12_${REVIEW_ID}`;
+
+    it.each([
+        ["approved", "@qa-pr-flow aprovou a PR #12."],
+        ["changes_requested", "@qa-pr-flow pediu mudanças na PR #12."],
+    ])("writes and announces a %s review", async (state, markdown) => {
+        seedWithPullRequest();
+
+        await handle("pull_request_review", reviewPayload(state));
+
+        expect(appendMock).toHaveBeenCalledWith(
+            expect.anything(),
+            expect.objectContaining({ type: "update", markdown }),
+            { eventId: `pr-review_${REVIEW_KEY}` }
+        );
+        expect(notifyReviewMock).toHaveBeenCalledWith(
+            board,
+            expect.objectContaining({ slug: "search-cards" }),
+            {
+                dedupeKey: REVIEW_KEY,
+                number: 12,
+                state,
+                reviewer: { login: "qa-pr-flow", githubId: "77" },
+            }
+        );
+    });
+
+    it("writes the review before the comment command it starts", async () => {
+        seedWithPullRequest();
+
+        await handle("pull_request_review", reviewPayload("changes_requested"));
+
+        expect(appendMock.mock.invocationCallOrder[0]).toBeLessThan(
+            commentMock.mock.invocationCallOrder[0]
+        );
+    });
+
+    it("writes the review of a bot without announcing it", async () => {
+        seedWithPullRequest();
+
+        await handle(
+            "pull_request_review",
+            reviewPayload("approved", null, {
+                user: { login: "ci[bot]", type: "Bot" },
+            })
+        );
+
+        expect(appendMock).toHaveBeenCalledTimes(1);
+        expect(notifyReviewMock).not.toHaveBeenCalled();
+    });
+
+    it("says nothing about a comment, a dismissal or a review of a closed pull request", async () => {
+        seedWithPullRequest();
+
+        await handle("pull_request_review", reviewPayload("commented", "Hm"));
+        await handle("pull_request_review", {
+            ...reviewPayload("dismissed"),
+            action: "dismissed",
+        });
+        await handle("pull_request", pullRequestPayload("closed"));
+        appendMock.mockClear();
+        await handle("pull_request_review", reviewPayload("approved"));
+
+        expect(appendMock).not.toHaveBeenCalled();
+        expect(notifyReviewMock).not.toHaveBeenCalled();
     });
 
     it("only records an approval without text", async () => {
