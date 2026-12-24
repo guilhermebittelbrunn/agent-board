@@ -456,11 +456,10 @@ export function applyPullRequestEvent(
         case "review_dismissed":
             return {
                 ...pullRequest,
-                reviews: pullRequest.reviews.filter(
-                    (review) =>
-                        review.login !== event.login ||
-                        (review.reviewId !== undefined &&
-                            review.reviewId !== event.reviewId)
+                reviews: pullRequest.reviews.filter((review) =>
+                    review.reviewId === undefined
+                        ? review.login !== event.login
+                        : review.reviewId !== event.reviewId
                 ),
             };
         case "check_suite_completed":

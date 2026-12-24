@@ -358,8 +358,9 @@ export function hasRequestedChanges(card: CardTurnInput): boolean {
 }
 
 /**
- * Whose move it is on the card. `you`: a question, a failure, an approval, a change request or a merge waits for
- * a person. `waiting_runner`: the run is queued or started but no runner took it yet.
+ * Whose move it is on the card. `you`: a question, a failure, an approval, a change request or a
+ * merge waits for a person. `waiting_runner`: the run is queued or started but no runner took it
+ * yet.
  */
 export function cardTurn(
     card: CardTurnInput,
