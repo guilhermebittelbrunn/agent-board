@@ -1,7 +1,7 @@
 ---
 id: push-preferences
 title: Escolher o que chega no celular e em que horário
-status: proposed
+status: in-progress
 value: médio
 effort: M
 audience: time
@@ -9,8 +9,8 @@ phase: 3
 area: [packages/sdk, packages/kanban-contract, apps/api, apps/app, packages/internationalization]
 depends_on: []
 contends_on: [packages/sdk/src/types/notification/notification.ts, "apps/api/(shared)/lib/push-notifications.ts", "apps/api/(shared)/lib/board-notifications.ts"]
-feature: null
-updated: 2026-12-23
+feature: push-preferences
+updated: 2026-12-24
 ---
 
 # Escolher o que chega no celular e em que horário
@@ -18,8 +18,8 @@ updated: 2026-12-23
 > **Resumo**
 > - **O quê:** nas preferências da conta, cada tipo de aviso tem uma chave para o app e outra para o push, e a pessoa define um horário de silêncio para o push.
 > - **Por quê:** o push é fixo em três tipos, a qualquer hora. O fim do ciclo noturno não chega ao celular, e a falha da madrugada acorda.
-> - **Status:** `proposed` · valor médio · esforço M · time
-> - **Próximo passo:** aguardando triagem
+> - **Status:** `in-progress` · valor médio · esforço M · time
+> - **Próximo passo:** `/develop`
 
 ## Problema
 
