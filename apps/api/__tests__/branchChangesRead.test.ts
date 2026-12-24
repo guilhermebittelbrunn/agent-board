@@ -210,6 +210,32 @@ describe("readCardBranchChanges", () => {
         expect(compareChanges).toHaveBeenCalledTimes(2);
     });
 
+    it("flags sensitive files on a fresh read and on a stored entry, without storing the flag", async () => {
+        const workflow = ".github/workflows/ci.yml";
+        compareChanges.mockResolvedValue({
+            kind: "ok",
+            etag: 'W/"1"',
+            headSha: SHA,
+            files: [file(workflow), file("a.ts")],
+        });
+        const card = cardOf({ pullRequest: pullRequest() });
+
+        const fresh = await read(card);
+        findByCardIdMock.mockResolvedValue(
+            stored({
+                head: SHA,
+                files: [{ ...stored().files[0], path: workflow }],
+            })
+        );
+        const cached = await read(card);
+
+        expect(fresh).toMatchObject({
+            files: [{ sensitive: true }, { sensitive: false }],
+        });
+        expect(cached).toMatchObject({ files: [{ sensitive: true }] });
+        expect(JSON.stringify(saveMock.mock.calls)).not.toContain("sensitive");
+    });
+
     it("ignores the entry of another board", async () => {
         findByCardIdMock.mockResolvedValue(stored({ boardId: "other" }));
 

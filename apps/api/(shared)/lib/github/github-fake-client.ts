@@ -164,6 +164,7 @@ export const FAKE_CHANGES_EMPTY_BRANCH = "feat/qa-changes-empty";
 export const FAKE_CHANGES_MISSING_BRANCH = "feat/qa-changes-missing";
 export const FAKE_CHANGES_MANY_BRANCH = "feat/qa-changes-many";
 export const FAKE_CHANGES_ERROR_BRANCH = "feat/qa-changes-error";
+export const FAKE_CHANGES_SENSITIVE_BRANCH = "feat/qa-changes-sensitive";
 const FAKE_MANY_FILES = 300;
 const FAKE_MANY_FILES_TOTAL = 412;
 const FAKE_MANY_FILES_ADDITIONS = 5120;
@@ -221,6 +222,30 @@ const FAKE_CHANGED_FILES: GithubChangedFile[] = [
     },
 ];
 
+const FAKE_SENSITIVE_FILES: GithubChangedFile[] = [
+    {
+        filename: ".github/workflows/ci.yml",
+        previousFilename: null,
+        status: "modified",
+        additions: 4,
+        deletions: 1,
+    },
+    {
+        filename: "scripts/check.sh",
+        previousFilename: ".claude/hooks/check.sh",
+        status: "renamed",
+        additions: 1,
+        deletions: 1,
+    },
+    {
+        filename: "apps/app/page.tsx",
+        previousFilename: null,
+        status: "modified",
+        additions: 12,
+        deletions: 6,
+    },
+];
+
 const fakeManyFiles = (): GithubChangedFile[] =>
     Array.from({ length: FAKE_MANY_FILES }, (_, index) => ({
         filename: `packages/generated/file-${index + 1}.ts`,
@@ -233,6 +258,9 @@ const fakeManyFiles = (): GithubChangedFile[] =>
 function fakeChangedFiles(head: string): GithubChangedFile[] {
     if (head === FAKE_CHANGES_EMPTY_BRANCH) {
         return [];
+    }
+    if (head === FAKE_CHANGES_SENSITIVE_BRANCH) {
+        return FAKE_SENSITIVE_FILES;
     }
     return head === FAKE_CHANGES_MANY_BRANCH
         ? fakeManyFiles()
@@ -675,9 +703,14 @@ export function createGithubFakeClient(
             });
         },
 
-        compareChanges(repo, _base, head, etag) {
+        compareChanges(repo, _base, ref, etag) {
             return settle(() => {
                 findSample(repo);
+                // With a pull request the comparison is by its head sha, not by the branch name.
+                const head =
+                    [...pullRequests.values()].find(
+                        (candidate) => candidate.headSha === ref
+                    )?.head ?? ref;
                 if (head === FAKE_CHANGES_MISSING_BRANCH) {
                     return { kind: "missing" as const };
                 }
