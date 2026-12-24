@@ -2,6 +2,7 @@ import type {
     Answer,
     ArtifactImageType,
     ArtifactPreviewKind,
+    AttachmentLink,
     CardAction,
     CardEventAuthor,
     CardLane,
@@ -20,6 +21,16 @@ import type {
 import type { CardDTO } from "./card";
 import type { CycleDecisionReviewDTO } from "./cycle";
 import type { RunDTO } from "./run";
+
+export type CommentAttachmentDTO = {
+    id: string;
+    name: string;
+    contentType: ArtifactImageType;
+    size: number;
+    /** Signed on the way out; `null` when expired or when the bucket could not sign. */
+    previewUrl: string | null;
+    expiredAt: string | null;
+};
 
 type CardEventBase = {
     id: string;
@@ -118,6 +129,7 @@ export type CardEventDTO =
           type: "comment";
           markdown: string;
           editedAt: string | null;
+          attachments: CommentAttachmentDTO[];
       })
     | (CardEventBase & {
           type: "action";
@@ -147,6 +159,9 @@ export type MarkInfraPendingRequest = MarkInfraPendingInput;
 export type SuggestionTargetRequest = SuggestionTargetInput;
 
 export type CardCommentRequest = { markdown: string };
+export type CreateCardCommentRequest = CardCommentRequest & {
+    attachments?: AttachmentLink[];
+};
 
 export type AnswerQuestionsRequest = {
     questionEventId: string;
