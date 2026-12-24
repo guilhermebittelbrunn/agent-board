@@ -15,21 +15,34 @@ import { RUN_CONFIG, runCard } from "./runCardFixtures";
 const BOARD_ID = "b";
 const CYCLE_ID = "c1";
 
-const { state, stopMock, pauseMock, resumeMock, reviewMock } = vi.hoisted(
-    () => ({
-        state: {
-            role: "operator" as BoardRole,
-            detail: null as CycleDetailDTO | null,
-            estimates: undefined as
-                | { stages: StageDurationEstimate[] }
-                | undefined,
-        },
-        stopMock: vi.fn(),
-        pauseMock: vi.fn(),
-        resumeMock: vi.fn(),
-        reviewMock: vi.fn(),
-    })
-);
+const {
+    state,
+    stopMock,
+    pauseMock,
+    resumeMock,
+    reviewMock,
+    queueMock,
+    successAlertMock,
+} = vi.hoisted(() => ({
+    state: {
+        role: "operator" as BoardRole,
+        detail: null as CycleDetailDTO | null,
+        estimates: undefined as { stages: StageDurationEstimate[] } | undefined,
+    },
+    stopMock: vi.fn(),
+    pauseMock: vi.fn(),
+    resumeMock: vi.fn(),
+    reviewMock: vi.fn(),
+    queueMock: vi.fn(),
+    successAlertMock: vi.fn(),
+}));
+
+vi.mock("@repo/design-system/hooks/useAlert", () => ({
+    default: () => ({
+        successAlert: successAlertMock,
+        errorAlert: vi.fn(),
+    }),
+}));
 
 vi.mock("next/navigation", () => ({
     useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
@@ -86,6 +99,7 @@ vi.mock(
     "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(hooks)/useBoardCycleCrud",
     () => ({
         useBoardCycleCrud: () => ({
+            editCycleQueueMutation: { isPending: false, mutate: queueMock },
             stopCycleMutation: { isPending: false, mutate: stopMock },
             pauseCycleMutation: { isPending: false, mutate: pauseMock },
             resumeCycleMutation: { isPending: false, mutate: resumeMock },
@@ -124,6 +138,7 @@ const cycle = (overrides: Partial<CycleDTO>): CycleDTO => ({
             startedAt: "2026-11-27T10:00:00.000Z",
             endedAt: null,
             contendsOn: [],
+            removedByLogin: null,
         },
     ],
     startedByLogin: "qa-owner",
@@ -166,6 +181,7 @@ const detailOf = (overrides: Partial<CycleDTO> = {}): CycleDetailDTO => ({
     ],
     infraPending: [],
     activity: [],
+    queueChanges: [],
 });
 
 const FORECAST = /Previsão de término: (entre .+ e .+|por volta de .+)/;
@@ -173,6 +189,7 @@ const FORECAST_HINT = /uma tarefa depois da outra/;
 const MIN = 60_000;
 
 const SHARED_FILES = /mexem nos mesmos arquivos/;
+const BETA_ROW = /Título beta/;
 
 describe("tela do ciclo", () => {
     beforeEach(() => {
@@ -183,6 +200,8 @@ describe("tela do ciclo", () => {
         pauseMock.mockReset();
         resumeMock.mockReset();
         reviewMock.mockReset();
+        queueMock.mockReset();
+        successAlertMock.mockReset();
     });
     afterEach(cleanup);
 
@@ -645,6 +664,192 @@ describe("tela do ciclo", () => {
         expect(
             screen.getByText("Nenhuma pendência de infraestrutura anotada.")
         ).toBeTruthy();
+    });
+
+    describe("fila do ciclo", () => {
+        const base = () => cycle({}).items[0] as CycleDTO["items"][number];
+        const pendingItem = (slug: string) => ({
+            ...base(),
+            slug,
+            title: `Título ${slug}`,
+            status: "pending" as const,
+            startedAt: null,
+        });
+        const queueDetail = (overrides: Partial<CycleDTO> = {}) => {
+            const detail = detailOf({
+                items: [base(), pendingItem("beta"), pendingItem("gamma")],
+                ...overrides,
+            });
+            detail.cards = [
+                runCard("alpha", { stageKey: "develop", cycleId: CYCLE_ID }),
+                runCard("beta", { lane: "tasks", stageKey: null }),
+                runCard("gamma", {
+                    lane: "tasks",
+                    stageKey: null,
+                    spec: {
+                        ...runCard("gamma").spec,
+                        dependsOn: ["beta"],
+                    },
+                }),
+            ];
+            return detail;
+        };
+        const button = (name: string) => screen.getByRole("button", { name });
+
+        it("oferece as ações só nas pendentes, sem subir a primeira nem descer a última", () => {
+            state.detail = queueDetail();
+            render(<CycleDetailClient />);
+
+            expect(
+                screen.getByRole("columnheader", { name: "Fila" })
+            ).toBeTruthy();
+            expect(
+                screen.queryByRole("button", { name: "Subir Título alpha" })
+            ).toBeNull();
+            expect(
+                button("Subir Título beta").getAttribute("aria-disabled")
+            ).toBe("true");
+            expect(
+                button("Descer Título gamma").getAttribute("aria-disabled")
+            ).toBe("true");
+            fireEvent.click(button("Subir Título beta"));
+            expect(queueMock).not.toHaveBeenCalled();
+        });
+
+        it.each([
+            ["viewer", { status: "running" as const }],
+            ["operator", { status: "finished" as const }],
+        ])("não mostra a coluna para %s com ciclo %o", (role, overrides) => {
+            state.role = role as BoardRole;
+            state.detail = queueDetail(overrides);
+            render(<CycleDetailClient />);
+
+            expect(
+                screen.queryByRole("columnheader", { name: "Fila" })
+            ).toBeNull();
+        });
+
+        it("envia a vizinha vista e anuncia a posição nova", () => {
+            state.detail = queueDetail();
+            queueMock.mockImplementation((_variables, options) =>
+                options.onSuccess(
+                    cycle({
+                        items: [
+                            base(),
+                            pendingItem("gamma"),
+                            pendingItem("beta"),
+                        ],
+                    })
+                )
+            );
+            render(<CycleDetailClient />);
+
+            fireEvent.click(button("Descer Título beta"));
+
+            expect(queueMock.mock.calls[0]?.[0]).toEqual({
+                cycleId: CYCLE_ID,
+                edit: {
+                    action: "move",
+                    slug: "beta",
+                    direction: "down",
+                    over: "gamma",
+                },
+            });
+            expect(
+                screen.getByText("Título beta agora está na posição 3.")
+            ).toBeTruthy();
+        });
+
+        it("confirma a retirada citando quem depende, e leva o foco ao título", async () => {
+            state.detail = queueDetail();
+            queueMock.mockImplementation((_variables, options) => {
+                options.onSuccess();
+                options.onSettled();
+            });
+            render(<CycleDetailClient />);
+
+            fireEvent.click(button("Tirar Título beta do ciclo"));
+            const dialog = await screen.findByRole("alertdialog");
+            expect(
+                within(dialog).getByText(
+                    "Título gamma depende dela e continua no ciclo."
+                )
+            ).toBeTruthy();
+            fireEvent.click(
+                within(dialog).getByRole("button", { name: "Tirar do ciclo" })
+            );
+
+            expect(queueMock.mock.calls[0]?.[0]).toEqual({
+                cycleId: CYCLE_ID,
+                edit: { action: "remove", slug: "beta" },
+            });
+            expect(successAlertMock).toHaveBeenCalledWith(
+                "Título beta saiu do ciclo."
+            );
+            await waitFor(() =>
+                expect(document.activeElement).toBe(
+                    screen.getByRole("heading", { name: "Andamento" })
+                )
+            );
+        });
+
+        it("devolve o foco ao botão ao cancelar, sem chamar a API", async () => {
+            state.detail = queueDetail();
+            render(<CycleDetailClient />);
+            const opener = button("Tirar Título beta do ciclo");
+
+            fireEvent.click(opener);
+            const dialog = await screen.findByRole("alertdialog");
+            fireEvent.click(
+                within(dialog).getByRole("button", { name: "Manter no ciclo" })
+            );
+
+            await waitFor(() => expect(document.activeElement).toBe(opener));
+            expect(queueMock).not.toHaveBeenCalled();
+        });
+
+        it("lista a tirada sem número, fora do total, e a mudança na atividade", () => {
+            const detail = queueDetail({
+                items: [
+                    base(),
+                    {
+                        ...pendingItem("beta"),
+                        status: "removed",
+                        removedByLogin: "maria",
+                    },
+                ],
+            });
+            detail.queueChanges = [
+                {
+                    kind: "remove",
+                    slug: "beta",
+                    byLogin: "maria",
+                    at: "2026-11-27T10:05:00.000Z",
+                },
+                {
+                    kind: "move",
+                    slug: "alpha",
+                    from: 3,
+                    to: 1,
+                    byLogin: "joao",
+                    at: "2026-11-27T10:04:00.000Z",
+                },
+            ];
+            state.detail = detail;
+            render(<CycleDetailClient />);
+
+            expect(screen.getByText("Tirada por maria")).toBeTruthy();
+            expect(
+                screen.getByRole("rowheader", { name: BETA_ROW }).textContent
+            ).not.toContain("2.");
+            expect(
+                screen.getByText("1 tarefa ·", { exact: false })
+            ).toBeTruthy();
+            expect(screen.getByText("maria tirou do ciclo.")).toBeTruthy();
+            expect(
+                screen.getByText("joao mudou da 3ª para a 1ª posição.")
+            ).toBeTruthy();
+        });
     });
 
     describe("previsão de término", () => {
