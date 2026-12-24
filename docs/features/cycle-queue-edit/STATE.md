@@ -5,7 +5,7 @@ task: -
 spec: cycle-queue-edit
 branch: feat/cycle-queue-edit
 epic: -
-updated: 2026-12-24 05:31
+updated: 2026-12-24 05:45
 ---
 
 # Pipeline: tirar e reordenar tarefas de um ciclo em andamento
@@ -14,7 +14,7 @@ updated: 2026-12-24 05:31
 |---------|---------|------------------|-----------------|------------------|
 | analyze | done    | 2026-12-24 05:06 | analyze/plan.md | Estado `removed` com `removedBy` no item; `POST …/cycles/:cycleId/queue` (`move` com a vizinha vista em `over`, ou `remove`) na mesma transação do avanço; `queueChanges` no documento do ciclo para a atividade; coluna "Fila" com três botões; `cycleBusySlugs` e `keptCycleItems` nos contadores e nos três lugares de ocupado |
 | develop | done    | 2026-12-24 05:31 | develop/handoff.md | Slice completo (contrato, SDK, rota `queue`, coluna "Fila", i18n); `turbo run lint typecheck test test:emulator` 28/28 com JDK 21; tela ainda não vista em browser |
-| review  | pending | -                | -               | -                |
+| review  | done    | 2026-12-24 05:45 | review/review.md | Sem bloqueante; três correções no app (aviso de dependentes na descrição do diálogo, foco ao cancelar, selo longo no celular); 13 itens para o `/test` |
 | test    | pending | -                | -               | -                |
 | observe | pending | -                | -               | - (opcional)     |
 
