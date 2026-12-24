@@ -1,0 +1,22 @@
+---
+slug: draft-revision-request
+title: Pedir mudança num rascunho de spec já pronto
+task: -
+spec: draft-revision-request
+branch: feat/draft-revision-request
+epic: -
+updated: 2026-12-24 14:12
+---
+
+# Pipeline: pedir mudança num rascunho de spec já pronto
+
+| etapa   | status  | quando           | artefato        | resumo (1 linha) |
+|---------|---------|------------------|-----------------|------------------|
+| analyze | done    | 2026-12-24 14:12 | analyze/plan.md | Botão "Pedir mudança" no detalhe do rascunho pronto, com texto obrigatório no diálogo existente; a API recusa vazio com `CARD_DRAFT_FEEDBACK_REQUIRED` dentro da transação; o pedido passa a acompanhar a run que volta do limite de uso ou continua a sessão; trecho do `/spec` para ajustar spec existente e kit 10 |
+| develop | pending | -                | -               | -                |
+| review  | pending | -                | -               | -                |
+| test    | pending | -                | -               | -                |
+| observe | pending | -                | -               | - (opcional)     |
+
+## Notas
+- Planejado em modo board dentro de um ciclo: as decisões estão em "Decisões tomadas sem você" no plano, sem perguntas pendentes.
