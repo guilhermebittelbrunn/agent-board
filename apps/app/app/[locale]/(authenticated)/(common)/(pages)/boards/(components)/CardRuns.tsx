@@ -24,6 +24,7 @@ import {
     formatRunDuration,
     runOutcomeLabel,
     runPermissionDenialsLabel,
+    runResumeLabel,
     runRunnerLabel,
     runTurnsLabel,
 } from "./cardRunLabels";
@@ -64,6 +65,7 @@ function RunSummary({
             ? null
             : formatRunDuration(run.durationMs, runsCopy),
         run.turns === null ? null : runTurnsLabel(run.turns, runsCopy),
+        runResumeLabel(run.resume, runsCopy),
     ].filter((fact): fact is string => fact !== null);
 
     return (

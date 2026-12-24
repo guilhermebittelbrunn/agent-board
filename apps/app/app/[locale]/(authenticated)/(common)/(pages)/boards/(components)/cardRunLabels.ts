@@ -66,6 +66,13 @@ export function runRunnerLabel(
     return copy.noRunner;
 }
 
+export function runResumeLabel(
+    resume: CardRunDTO["resume"],
+    copy: RunsCopy
+): string | null {
+    return resume ? copy.resume[resume] : null;
+}
+
 export function runTurnsLabel(turns: number, copy: RunsCopy): string {
     return turns === 1
         ? copy.turnsOne
