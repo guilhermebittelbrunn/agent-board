@@ -26,6 +26,7 @@ import {
 import { ArtifactPreviewContext } from "./artifactPreviewContext";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import { ReadOnlyQuestion } from "./CardQuestions";
+import { CommentAttachments } from "./CommentAttachments";
 import { githubFileUrl } from "./githubFileUrl";
 import { InfraPendingList } from "./InfraPendingList";
 import { infraPendingOf } from "./infraPendingOf";
@@ -203,9 +204,10 @@ function CommentEditor({
     timelineCopy: TimelineCopy;
 }) {
     const { dictionary } = getDictionary();
+    const hasPictures = event.attachments.length > 0;
     const schema = useMemo(
-        () => buildCardCommentSchema(dictionary),
-        [dictionary]
+        () => buildCardCommentSchema(dictionary, { allowEmpty: hasPictures }),
+        [dictionary, hasPictures]
     );
     const form = useForm<CardCommentFormValues>({
         resolver: zodResolver(schema),
@@ -232,7 +234,7 @@ function CommentEditor({
                     id={`card-comment-edit-${event.id}`}
                     label={timelineCopy.editLabel}
                     name="markdown"
-                    required
+                    required={!hasPictures}
                 />
                 <div className="flex justify-end gap-2">
                     <Button
@@ -385,7 +387,7 @@ function EventBody({
         case "update":
             return <SpecMarkdown content={event.markdown} links={links} />;
         case "comment":
-            return (
+            return event.markdown === "" ? null : (
                 <div className="max-w-[calc(70ch+1.5rem)] rounded-md border border-border bg-card px-3 py-2">
                     <SpecMarkdown content={event.markdown} links={links} />
                 </div>
@@ -593,7 +595,11 @@ export function CardEventItem({
                             deleteLabels={{
                                 action: timelineCopy.delete,
                                 confirmTitle: timelineCopy.deleteTitle,
-                                confirmDescription: timelineCopy.deleteBody,
+                                confirmDescription:
+                                    event.type === "comment" &&
+                                    event.attachments.length > 0
+                                        ? timelineCopy.deleteBodyWithImages
+                                        : timelineCopy.deleteBody,
                             }}
                             onDelete={() => actions.onDeleteComment(event.id)}
                             onEdit={() => setIsEditing(true)}
@@ -619,6 +625,12 @@ export function CardEventItem({
                         pendingEventId={pendingEventId}
                     />
                 )}
+                {event.type === "comment" && event.attachments.length > 0 ? (
+                    <CommentAttachments
+                        boardsDictionary={boardsDictionary}
+                        event={event}
+                    />
+                ) : null}
             </div>
         </li>
     );
