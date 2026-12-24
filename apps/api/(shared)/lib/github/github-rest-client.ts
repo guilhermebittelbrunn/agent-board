@@ -981,7 +981,9 @@ export function createGithubRestClient(
                 {
                     query: REVERT_MUTATION,
                     variables: { id: input.nodeId, body: input.body },
-                }
+                },
+                {},
+                GIT_WRITE_TIMEOUT_MS
             );
             if (!response.ok) {
                 throw classifyWrite(response);
