@@ -16,6 +16,7 @@ import type {
     CardRunDTO,
     CardSpecContentDTO,
     CardSyncResultDTO,
+    CreateSplitDraftsRequest,
     DiscardCardRequest,
     DraftSuggestionResultDTO,
     MarkInfraPendingRequest,
@@ -24,6 +25,7 @@ import type {
     ReopenCardRequest,
     ReorderCardsRequest,
     RunSessionDTO,
+    SplitDraftsResultDTO,
     SuggestionTargetRequest,
     TriggerStageRequest,
     TriggerStageResultDTO,
@@ -454,6 +456,22 @@ export default class BoardCardActions {
         const { data } = await this.client.request<Response<CardDTO>>({
             url: `${cardPath(boardId, slug)}/spec/approve`,
             method: "POST",
+        });
+
+        return data.data;
+    }
+
+    async createSplitDrafts(
+        boardId: string,
+        slug: string,
+        body: CreateSplitDraftsRequest
+    ): Promise<SplitDraftsResultDTO> {
+        const { data } = await this.client.request<
+            Response<SplitDraftsResultDTO>
+        >({
+            url: `${cardPath(boardId, slug)}/split`,
+            method: "POST",
+            data: body,
         });
 
         return data.data;
