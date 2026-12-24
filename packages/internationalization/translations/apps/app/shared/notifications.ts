@@ -91,6 +91,24 @@ export const notificationsTranslations = {
                 ownerLostBody:
                     "A agenda de ciclos do board {boardName} foi desligada: @{ownerLogin} perdeu o papel no board.",
             },
+            card_released: {
+                title: "Tarefa liberada",
+                body: "{cardTitle} não depende de mais nada, no board {boardName}.",
+                outcomes: {
+                    approval:
+                        "{cardTitle} não depende de mais nada e espera a aprovação, no board {boardName}.",
+                    approvalMarked:
+                        "{cardTitle} não depende de mais nada e começa quando for aprovada, no board {boardName}.",
+                    started:
+                        "{cardTitle} foi liberada e já começou, no board {boardName}.",
+                    role_lost:
+                        "{cardTitle} foi liberada, mas não começou: @{ownerLogin} não pode mais disparar etapas no board {boardName}.",
+                    no_executor:
+                        "{cardTitle} foi liberada, mas não começou: @{ownerLogin} não tem executor disponível, no board {boardName}.",
+                    refused:
+                        "{cardTitle} foi liberada, mas o board não conseguiu começar a primeira etapa, no board {boardName}.",
+                },
+            },
         },
         fallback: {
             title: "Nova notificação",

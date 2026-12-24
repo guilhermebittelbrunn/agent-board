@@ -560,6 +560,15 @@ export const commonBoardsPageTranslations = {
                 discardReason: "Status {status} fora do fluxo do board",
                 discardAllReason: "Status fora do fluxo do board",
             },
+            startOnRelease: {
+                mark: "Começar quando liberar",
+                markAria: "Começar {title} quando liberar",
+                undo: "Desfazer",
+                undoAria: "Não começar {title} sozinha",
+                waiting: "Começa quando liberar · @{login}",
+                waitingApproval: "Começa ao ser aprovada · @{login}",
+                hint: "Usa a sua credencial.",
+            },
             blockers: {
                 frontmatterInvalid: "Frontmatter inválido na linha {line}",
                 frontmatterInvalidNoLine: "Frontmatter inválido",
@@ -817,6 +826,7 @@ export const commonBoardsPageTranslations = {
                 approveIdleHint:
                     "A escrita ainda não terminou uma rodada. Rode de novo para começar.",
                 approved: "Tarefa aprovada. O card está em Tarefas.",
+                approvedStarted: "Tarefa aprovada. O card já começou.",
                 approvedBy: "Aprovada por {login} em {date}",
                 discard: "Descartar rascunho",
                 discardTitle: "Descartar este rascunho?",

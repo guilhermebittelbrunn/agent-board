@@ -133,6 +133,8 @@ export const sharedUtilsTranslations = {
                 "Essa sugestão não está mais no relatório da etapa.",
             CARD_SUGGESTION_ALREADY_DECIDED:
                 "Alguém já decidiu essa sugestão. A lista foi atualizada.",
+            CARD_START_ON_RELEASE_UNAVAILABLE:
+                "Só dá para marcar uma tarefa bloqueada apenas por dependência. Atualize a página e confira o card.",
             CARD_NOT_READY:
                 "Este card ainda não está pronto para sair de Tarefas.",
             AGENT_DISCARD_NOT_ALLOWED:
