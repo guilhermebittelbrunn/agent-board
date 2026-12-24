@@ -2,10 +2,11 @@
  * Sends a signed GitHub webhook about a card's pull request to the local API, so the pull
  * request flow can be walked on the emulator without a GitHub App:
  *
- *   node scripts/github-webhook.mjs <boardId> <slug> <event> [--login <login>] [--app <slug>] [--delivery <id>]
+ *   node scripts/github-webhook.mjs <boardId> <slug> <event> [--login <login>] [--app <slug>] [--delivery <id>] [--review-id <n>] [--bot]
  *
  * `--delivery` resends a fixed delivery id, which is how a redelivery from GitHub looks;
- * without it every call is a new delivery.
+ * without it every call is a new delivery. `--review-id` repeats a review under a new delivery
+ * and `--bot` signs the review with a bot account.
  *
  * The API and this script must share GITHUB_WEBHOOK_SECRET; generate one for the session
  * (`export GITHUB_WEBHOOK_SECRET=$(openssl rand -hex 32)`) before starting the API. Only
@@ -21,7 +22,7 @@ import {
 } from "./githubWebhookPayload.mjs";
 
 const USAGE = [
-    "Usage: node scripts/github-webhook.mjs <boardId> <slug> <event> [--login <login>] [--app <slug>] [--delivery <id>]",
+    "Usage: node scripts/github-webhook.mjs <boardId> <slug> <event> [--login <login>] [--app <slug>] [--delivery <id>] [--review-id <n>] [--bot]",
     `Events: ${WEBHOOK_EVENTS.join(", ")}`,
 ].join("\n");
 
@@ -55,6 +56,12 @@ const option = (name, fallback) => {
 const login = option("--login", "qa-pr-flow");
 const app = option("--app", "github-actions");
 const delivery = option("--delivery", crypto.randomUUID());
+const reviewId = Number(option("--review-id", "")) || undefined;
+const botIndex = args.indexOf("--bot");
+const bot = botIndex !== -1;
+if (bot) {
+    args.splice(botIndex, 1);
+}
 const [boardId, slug, kind] = args;
 if (!(boardId && slug && WEBHOOK_EVENTS.includes(kind))) {
     process.stderr.write(`${USAGE}\n`);
@@ -81,6 +88,8 @@ const { event, body } = buildWebhook(kind, {
     pullRequest,
     login,
     app,
+    reviewId,
+    bot,
 });
 const payload = JSON.stringify(body);
 const apiUrl = (process.env.API_URL || "http://localhost:3002").replace(
