@@ -441,6 +441,22 @@ describe("applyPullRequestEvent", () => {
         expect(dismissed(current, FIRST).reviews).toEqual(current.reviews);
     });
 
+    it("dismisses by review id when the person changed their login", () => {
+        const current = submitted(pullRequest(), {
+            state: "changes_requested",
+            reviewId: FIRST,
+        });
+
+        expect(
+            applyPullRequestEvent(current, {
+                kind: "review_dismissed",
+                login: "a-renamed",
+                reviewId: FIRST,
+                at: AT,
+            }).reviews
+        ).toEqual([]);
+    });
+
     it("lets a review stored without an id be replaced or dismissed", () => {
         const current = pullRequest({
             reviews: [{ login: "a", state: "changes_requested", at: LATER }],
