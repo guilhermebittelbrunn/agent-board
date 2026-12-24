@@ -238,7 +238,7 @@ export const runnerFinishSchema = z.object({
     sessionId: z.string().regex(SESSION_ID).optional(),
     /** Absent when the session never opened, or the runner predates the sandbox. */
     sandboxed: z.boolean().optional(),
-    /** The runner kept the worktree after a turn limit so the stage can continue. */
+    /** The runner kept the worktree of a session cut before its end, so the stage can continue. */
     worktreeKept: z.boolean().optional(),
     /** The session could not be resumed, so the run started over. */
     resumeFailed: z.enum(RUNNER_RESUME_FAILURES).optional(),
