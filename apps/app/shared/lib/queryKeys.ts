@@ -42,8 +42,14 @@ export const queryKeys = {
             [...queryKeys.boards.cards(id), "detail", slug] as const,
         cardSpec: (id: string, slug: string) =>
             [...queryKeys.boards.cards(id), "spec", slug] as const,
-        cardBranchChanges: (id: string, slug: string) =>
-            [...queryKeys.boards.all, "branchChanges", id, slug] as const,
+        cardBranchChanges: (id: string, slug: string, version: string | null) =>
+            [
+                ...queryKeys.boards.all,
+                "branchChanges",
+                id,
+                slug,
+                version,
+            ] as const,
         cardArtifact: (
             id: string,
             slug: string,

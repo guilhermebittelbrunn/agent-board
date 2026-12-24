@@ -1,7 +1,8 @@
-import type { CardBranchChangesDTO } from "@repo/sdk/src/types";
+import type { CardBranchChangesDTO, CardDTO } from "@repo/sdk/src/types";
 import { useAuthorizedQuery } from "@/shared/hooks/useAuthorizedQuery";
 import { apiClient } from "@/shared/lib/client";
 import { queryKeys } from "@/shared/lib/queryKeys";
+import { branchChangesVersion } from "../(components)/branchChangesOf";
 
 /** Reads GitHub on a stale entry, so it is never prefetched on the server. */
 export async function findCardBranchChanges(
@@ -16,12 +17,18 @@ export async function findCardBranchChanges(
 
 export function useFindCardBranchChanges(
     boardId: string | undefined,
-    slug: string | undefined
+    card: Pick<CardDTO, "slug" | "pullRequest" | "activeRunId">,
+    enabled = true
 ) {
+    const { slug } = card;
     const { data, isLoading, isFetching, error, refetch } = useAuthorizedQuery({
-        queryKey: queryKeys.boards.cardBranchChanges(boardId ?? "", slug ?? ""),
+        queryKey: queryKeys.boards.cardBranchChanges(
+            boardId ?? "",
+            slug,
+            branchChangesVersion(card)
+        ),
         queryFn: () => findCardBranchChanges(boardId, slug),
-        enabled: Boolean(boardId && slug),
+        enabled: enabled && Boolean(boardId && slug),
         retry: false,
     });
 
