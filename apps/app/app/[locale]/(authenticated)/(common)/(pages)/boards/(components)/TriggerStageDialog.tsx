@@ -106,6 +106,12 @@ function branchOf(card: CardDTO, config: BoardConfig): string {
     }
 }
 
+const wipLimitOf = (
+    board: Pick<BoardViewDTO, "stageSettings">,
+    stage: { key: string } | undefined
+): number | null =>
+    stage ? (board.stageSettings[stage.key]?.wipLimit ?? null) : null;
+
 function isColumnFull(
     request: TriggerRequest,
     wipLimit: number | null,
@@ -594,9 +600,7 @@ export function TriggerStageDialog({
             request?.stageKey ?? null,
             boardsDictionary
         ) ?? "";
-    const wipLimit = stage
-        ? (board.stageSettings[stage.key]?.wipLimit ?? null)
-        : null;
+    const wipLimit = wipLimitOf(board, stage);
     const kind = request?.kind ?? "drag";
     const { title, confirm, description } = dialogTexts(
         kind,
