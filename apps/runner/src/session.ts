@@ -3,6 +3,10 @@ import path from "node:path";
 import type { RunnerJob } from "@repo/kanban-contract";
 import type { HookConfig } from "./protected-branch-hook.ts";
 import { readDenyRules } from "./sandbox.ts";
+import {
+    COMPLETE_STAGE_TOOL,
+    type UnpushedWorkScope,
+} from "./unpushed-work.ts";
 
 const TRAILING_SLASH = /\/$/;
 const HOOK_TIMEOUT_SECONDS = 60;
@@ -318,7 +322,8 @@ export function protectedBranchesOf(
 export function protectedBranchHookConfig(
     job: RunnerJob,
     apiUrl: string,
-    secretScan: HookConfig["secretScan"]
+    secretScan: HookConfig["secretScan"],
+    unpushedWork: UnpushedWorkScope | null
 ): HookConfig {
     return {
         protectedBranches: protectedBranchesOf(job),
@@ -329,6 +334,7 @@ export function protectedBranchHookConfig(
         cardId: job.cardId,
         stageKey: job.stageKey,
         secretScan,
+        unpushedWork,
     };
 }
 
@@ -362,23 +368,26 @@ export function protectedBranchHookCommand(
  */
 export function sessionSettings(
     hookCommand: string,
-    sandbox: object | null
+    sandbox: object | null,
+    checksUnpushedWork: boolean
 ): object {
+    const runsHook = (matcher: string) => ({
+        matcher,
+        hooks: [
+            {
+                type: "command",
+                command: hookCommand,
+                timeout: HOOK_TIMEOUT_SECONDS,
+            },
+        ],
+    });
     return {
         ...(sandbox === null ? {} : { sandbox }),
         disableAllHooks: false,
         hooks: {
             PreToolUse: [
-                {
-                    matcher: "Bash",
-                    hooks: [
-                        {
-                            type: "command",
-                            command: hookCommand,
-                            timeout: HOOK_TIMEOUT_SECONDS,
-                        },
-                    ],
-                },
+                runsHook("Bash"),
+                ...(checksUnpushedWork ? [runsHook(COMPLETE_STAGE_TOOL)] : []),
             ],
         },
     };
