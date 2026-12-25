@@ -45,6 +45,9 @@ const {
     tickMock: vi.fn(),
 }));
 
+vi.mock("@/(shared)/repositories/board-member.repository", () => ({
+    boardMemberRepository: {},
+}));
 vi.mock("@/(shared)/repositories/repo-setup.repository", () => ({
     repoSetupRepository: {},
 }));
