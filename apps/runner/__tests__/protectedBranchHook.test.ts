@@ -4,6 +4,7 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import os from "node:os";
 import path from "node:path";
+import { MAX_MARKDOWN } from "@repo/kanban-contract";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
     type HookConfig,
@@ -496,7 +497,10 @@ describe("handleHookInput on complete_stage", () => {
 
     function session(
         work: UnpushedWork | null,
-        { inCycle = false, head = "feat/search-cards" } = {}
+        {
+            inCycle = false,
+            head = "feat/search-cards",
+        }: { inCycle?: boolean; head?: string | null } = {}
     ) {
         let refusals = 0;
         const hookDeps = {
@@ -566,6 +570,36 @@ describe("handleHookInput on complete_stage", () => {
             "O runner fechou esta etapa como falha: depois de três avisos, 2 commits e 1 arquivo ainda não estavam na branch do remoto.\n\n### Develop"
         );
         expect(updatedInput.unpushedWork).toEqual(pending);
+    });
+
+    it("says that HEAD is detached when it is on no branch", async () => {
+        const call = session(pending, { head: null });
+
+        expect((await call()).permissionDecisionReason).toContain(
+            "O HEAD está solto, fora da branch do card."
+        );
+    });
+
+    it("does not claim three warnings in a cycle that never refused, and keeps the summary within the board's limit", async () => {
+        const output = await handleHookInput(
+            JSON.stringify({
+                tool_name: "mcp__kanban__complete_stage",
+                tool_input: { ...asked, summary: "a".repeat(MAX_MARKDOWN) },
+            }),
+            { ...config, unpushedWork: { ...scope, inCycle: true } },
+            {
+                findUnpushedWork: async () => pending,
+                readRefusals: () => null,
+            } as unknown as HookDeps
+        );
+
+        const { summary } = JSON.parse(output).hookSpecificOutput.updatedInput;
+        expect(
+            summary.startsWith(
+                "O runner fechou esta etapa como falha: 2 commits e 1 arquivo ainda não estavam na branch do remoto.\n\naaa"
+            )
+        ).toBe(true);
+        expect(summary).toHaveLength(MAX_MARKDOWN);
     });
 
     it("lets any other outcome through at once, with the warning", async () => {

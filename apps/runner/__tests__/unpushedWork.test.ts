@@ -127,6 +127,37 @@ describe("findUnpushedWork against a real repository", () => {
         });
     });
 
+    it("leaves out changes inside a submodule, and counts a moved submodule pointer", async () => {
+        const { dir } = clone("submodule");
+        const inner = clone("submodule-inner").dir;
+        git(
+            dir,
+            "-c",
+            "protocol.file.allow=always",
+            "submodule",
+            "add",
+            "-q",
+            inner,
+            "lib"
+        );
+        git(dir, "commit", "-qm", "add lib");
+        git(dir, "push", "-q", "-u", "origin", BRANCH);
+
+        write(path.join(dir, "lib"), "kept.txt", "changed\n");
+        write(path.join(dir, "lib"), "new.txt");
+        expect(await check(dir)).toBeNull();
+
+        const sub = path.join(dir, "lib");
+        git(sub, "config", "user.name", "t");
+        git(sub, "config", "user.email", "t@localhost");
+        git(sub, "config", "commit.gpgsign", "false");
+        commit(sub, "moved.txt");
+        expect(await check(dir)).toMatchObject({
+            fileCount: 1,
+            files: ["lib"],
+        });
+    });
+
     it("answers unchecked outside the card's clone and when git cannot answer", async () => {
         const { dir } = clone("other");
         const elsewhere = clone("elsewhere").dir;
