@@ -52,6 +52,7 @@ export const POST = requireRunnerApi<RunRouteParams>(async (req, ctx) => {
             worktreeKept: parsed.value.worktreeKept === true,
             permissionDenials: parsed.value.permissionDenials,
             session: parsed.value.session,
+            delivered: parsed.value.delivered,
         },
         ctx.now
     );

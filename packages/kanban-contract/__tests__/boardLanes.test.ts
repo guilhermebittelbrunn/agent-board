@@ -86,6 +86,19 @@ describe("isCardReady", () => {
 });
 
 describe("backlogPlacement", () => {
+    it("keeps in Done a card the sync put there while its delivery is reverted", () => {
+        const input = {
+            lane: "done" as const,
+            doneBySync: true,
+            delivered: false,
+        };
+        expect(backlogPlacement({ ...input, keepDone: true })).toBeNull();
+        expect(backlogPlacement(input)).toEqual({
+            lane: "tasks",
+            doneBySync: false,
+        });
+    });
+
     it("leaves a discarded card where it is", () => {
         for (const delivered of [true, false]) {
             expect(

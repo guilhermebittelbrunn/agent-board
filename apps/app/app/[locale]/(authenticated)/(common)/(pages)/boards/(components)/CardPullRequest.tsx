@@ -46,6 +46,7 @@ import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import { CardBaseChecksFailure } from "./CardBaseChecksFailure";
 import { InfraPendingList } from "./InfraPendingList";
 import { type InfraPendingItem, infraPendingOf } from "./infraPendingOf";
+import { RevertDeliveryButton } from "./RevertDeliveryButton";
 import { stageColumnName } from "./stageColumnName";
 
 type CardPullRequestProps = {
@@ -84,7 +85,7 @@ const REVIEW_TONE = {
     commented: "text-muted-foreground",
 } as const;
 
-const MERGEABILITY_TONE: Record<PullRequestMergeability, string> = {
+export const MERGEABILITY_TONE: Record<PullRequestMergeability, string> = {
     clean: "text-success",
     behind: "text-warning",
     conflict: "text-destructive",
@@ -211,7 +212,7 @@ function PullRequestPreviews({
     );
 }
 
-function PullRequestDetails({
+export function PullRequestDetails({
     pullRequest,
     copy,
     pendingCommand,
@@ -380,7 +381,7 @@ function PullRequestDetails({
     );
 }
 
-function mergeabilityText(
+export function mergeabilityText(
     pullRequest: CardPullRequestDTO,
     copy: PullRequestCopy
 ): string {
@@ -402,7 +403,7 @@ type PullRequestMutation = {
     mutate: (card: CardDTO) => void;
 };
 
-function ActionButton({
+export function ActionButton({
     label,
     pendingLabel,
     mutation,
@@ -619,7 +620,7 @@ function PullRequestActions({
     );
 }
 
-function PullRequestSync({
+export function PullRequestSync({
     card,
     copy,
     mutation,
@@ -727,6 +728,14 @@ function OpenPullRequestState({
                 {isDiscarding(card) ? copy.mergeNoteDiscard : copy.mergeNote}
             </p>
         </>
+    );
+}
+
+/** With the base broken, the action sits beside the fix instead. */
+function RevertAtPanelEnd(props: CardPullRequestProps) {
+    const { pullRequest } = props.card;
+    return pullRequest === null || pullRequest.baseCheckFailure ? null : (
+        <RevertDeliveryButton {...props} />
     );
 }
 
@@ -844,6 +853,11 @@ export function CardPullRequest({
                     mutation={syncPullRequestMutation}
                 />
             ) : null}
+            <RevertAtPanelEnd
+                board={board}
+                boardsDictionary={boardsDictionary}
+                card={card}
+            />
         </Card>
     );
 }

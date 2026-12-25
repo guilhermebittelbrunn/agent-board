@@ -32,10 +32,11 @@ os passos abaixo, ela vence. Nesta etapa, em resumo:
   (§4 da regra).
 - Termine com commit dos testes criados e de `docs/features/<slug>/test/`, e push.
 - Com `success` e `spec: <id>` no `STATE.md`, feche a spec na mesma branch antes do push, se o repositório
-  tiver a skill `spec-audit`: siga o §9 dela (arquivar em `docs/features/<slug>/spec.md`, `BACKLOG.md` e
-  `reference/AUDIT.md`) e faça um commit próprio, `docs(specs): archive <id>`. Entrega parcial planejada não
-  arquiva. É isso que tira a spec da fila quando a PR é mergeada; sem esse passo, as specs que dependem dela
-  continuam bloqueadas.
+  tiver a skill `spec-audit`: siga o §9 dela para conferir o corte e arquivar em `docs/features/<slug>/spec.md`,
+  com a evidência numa seção `## Entrega` do próprio arquivo, e faça um commit próprio,
+  `docs(specs): archive <id>`. Não edite `specs/BACKLOG.md` nem `specs/reference/AUDIT.md`, mesmo que a skill
+  mande: quem escreve os dois é a auditoria completa, e o board lê a entrega pelo arquivo da spec. Entrega
+  parcial planejada não arquiva. Sem esse passo, as specs que dependem dela continuam bloqueadas.
 - Com `--cycle <ciclo-id>`, siga a §2.1 da regra: sem `ask`, decisões em `complete_stage.decisions`.
 <!-- board-mode:end -->
 
@@ -184,7 +185,7 @@ concluir, ou seguir para `/observe` (opcional) para gerar a observação final n
 
 Se o `STATE.md` tiver `spec: <id>` e `test = done`, o próximo passo é **`/spec --sync <slug>`, nesta mesma
 branch e antes da PR**: ele confere no código o que foi entregue, arquiva a spec em
-`docs/features/<slug>/spec.md` e atualiza o `BACKLOG.md`. Assim o merge leva o backlog já correto para
-`main`, e a branch seguinte começa da próxima tarefa sem reconstruir o que esta entregou.
+`docs/features/<slug>/spec.md`, com a evidência em `## Entrega`. Assim o merge leva para `main` o código e a
+spec arquivada. O `BACKLOG.md` fica para a auditoria completa.
 
 Mantenha tudo em português e em Markdown estruturado.

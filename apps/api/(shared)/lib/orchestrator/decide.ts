@@ -1019,10 +1019,13 @@ export type RunClose = {
     stoppedBy: RunPerson | null;
     /** The reset time the CLI reported with a usage limit; kept on the run document. */
     usageResetAt?: Date | null;
+    /** The error Claude Code reported; kept on the run document. */
+    cliError?: string | null;
 };
 
 export function lastRunOf(
-    run: Pick<RunRecord, "id" | "stageKey">,
+    run: Pick<RunRecord, "id" | "stageKey"> &
+        Partial<Pick<RunRecord, "executor" | "triggeredBy">>,
     close: RunClose,
     finishedAt: Date,
     summary: string | null = null
@@ -1036,6 +1039,9 @@ export function lastRunOf(
         stoppedByLogin: close.stoppedBy?.login ?? null,
         finishedAt,
         summary: summary === null ? null : truncateRunSummary(summary),
+        cliError: close.cliError ?? null,
+        executor: run.executor ?? null,
+        triggeredBy: run.triggeredBy ?? null,
     };
 }
 

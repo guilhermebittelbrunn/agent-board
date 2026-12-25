@@ -282,3 +282,45 @@ describe("BoardCardItem pull request review", () => {
         expect(container.querySelector("[data-review]")).toBeNull();
     });
 });
+
+describe("BoardCardItem reverted delivery", () => {
+    const failure = { name: "CI", url: "https://ci.example", sha: "a", at: "" };
+    const reverted = (state: "open" | "merged") =>
+        runCard("x", {
+            lane: "done",
+            stageKey: null,
+            pullRequest: {
+                number: 12,
+                state: "merged",
+                baseCheckFailure: failure,
+            } as never,
+            deliveryRevert: {
+                deliveryNumber: 12,
+                requestedAt: "2026-12-24T12:00:00.000Z",
+                pullRequest: { state },
+                error: null,
+            } as never,
+        });
+
+    it("replaces the broken base badge once the revert is merged", () => {
+        draw(reverted("merged"));
+
+        expect(
+            screen.getByText(boardsDictionary.board.card.reverted)
+        ).toBeTruthy();
+        expect(
+            screen.queryByText(boardsDictionary.board.card.baseChecksFailed)
+        ).toBeNull();
+    });
+
+    it("keeps the broken base badge while the revert is only open", () => {
+        draw(reverted("open"));
+
+        expect(
+            screen.queryByText(boardsDictionary.board.card.reverted)
+        ).toBeNull();
+        expect(
+            screen.getByText(boardsDictionary.board.card.baseChecksFailed)
+        ).toBeTruthy();
+    });
+});

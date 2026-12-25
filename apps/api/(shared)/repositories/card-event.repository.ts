@@ -3,6 +3,7 @@ import {
     type ArtifactImageType,
     boardActivityExpiresAt,
     type CardEventAuthor,
+    RUN_PENDING_MESSAGES_MAX,
     type RunPerson,
     type StageSuggestion,
 } from "@repo/kanban-contract";
@@ -25,13 +26,28 @@ import {
     type DecisionReviewDocument,
     type SuggestionStateDocument,
 } from "../mappers/card-event.mapper";
-import { toRunPerson } from "../mappers/run.mapper";
+import {
+    RUN_TABLE,
+    type RunRecord,
+    runMapper,
+    toRunPerson,
+} from "../mappers/run.mapper";
 import { BaseRepository } from "./base.repository";
 import { bumpBoardInTransaction } from "./board-revision";
 
 export type AnswerQuestionsResult =
     | { ok: true; event: CardEventDTO; card: CardRecord }
     | { ok: false; code: AnswerRefusal };
+
+export type LiveCommentRefusal =
+    | "CARD_RUN_NOT_ACTIVE"
+    | "LIVE_COMMENT_CLOUD_RUN"
+    | "LIVE_COMMENT_RUNNER_OUTDATED"
+    | "LIVE_COMMENT_LIMIT_REACHED";
+
+export type AppendLiveCommentResult =
+    | { ok: true; event: CardEventDTO }
+    | { ok: false; code: LiveCommentRefusal };
 
 export type AppendAgentEventResult =
     | { ok: true; event: CardEventDTO }
@@ -103,6 +119,35 @@ export type AnswerQuestionsCommand = {
 const byCreation = (left: CardEventDTO, right: CardEventDTO): number =>
     left.createdAt.localeCompare(right.createdAt) ||
     left.id.localeCompare(right.id);
+
+/** `"undelivered"` is a session that could have taken the comment and has already ended. */
+function liveDeliveryOf(
+    run: RunRecord | null,
+    cardId: string
+): { status: "pending" | "undelivered" } | { code: LiveCommentRefusal } {
+    if (run === null || run.cardId !== cardId) {
+        return { code: "CARD_RUN_NOT_ACTIVE" };
+    }
+    if (run.executor === "cloud") {
+        return { code: "LIVE_COMMENT_CLOUD_RUN" };
+    }
+    if (run.active && run.runnerId === null) {
+        return { code: "CARD_RUN_NOT_ACTIVE" };
+    }
+    if (!run.acceptsMessages) {
+        return {
+            code: run.active
+                ? "LIVE_COMMENT_RUNNER_OUTDATED"
+                : "CARD_RUN_NOT_ACTIVE",
+        };
+    }
+    if (!run.active || run.runnerFinishedAt !== null) {
+        return { status: "undelivered" };
+    }
+    return run.pendingMessages.length >= RUN_PENDING_MESSAGES_MAX
+        ? { code: "LIVE_COMMENT_LIMIT_REACHED" }
+        : { status: "pending" };
+}
 
 type StoredReviews = Record<string, Record<string, unknown>>;
 
@@ -252,6 +297,85 @@ class CardEventRepository extends BaseRepository<CardEventDTO> {
         };
         const ref = await this.db.collection(this.table).add(document);
         return this.toDTO(ref.id, document);
+    }
+
+    /**
+     * Writes a comment aimed at the session of `runId`, checking the run in the same
+     * transaction, so a run that closes meanwhile cannot leave the comment waiting forever.
+     */
+    async appendLiveComment(input: {
+        card: CardRecord;
+        author: CardEventAuthor;
+        markdown: string;
+        runId: string;
+        now: Date;
+    }): Promise<AppendLiveCommentResult> {
+        const { card, runId, now } = input;
+        if (!isUsableDocumentId(runId)) {
+            return { ok: false, code: "CARD_RUN_NOT_ACTIVE" };
+        }
+        const runRef = this.db.collection(RUN_TABLE).doc(runId);
+        const ref = this.db.collection(this.table).doc();
+        return await this.db.runTransaction(
+            async (transaction): Promise<AppendLiveCommentResult> => {
+                const snap = await transaction.get(runRef);
+                const data = snap.data();
+                const run =
+                    snap.exists && data
+                        ? runMapper.toDTO({ id: snap.id, ...data })
+                        : null;
+                const delivery = liveDeliveryOf(run, card.id);
+                if ("code" in delivery) {
+                    return { ok: false, code: delivery.code };
+                }
+                const document = {
+                    ...cardEventDocument({
+                        boardId: card.boardId,
+                        cardId: card.id,
+                        stageKey: run?.stageKey ?? card.stageKey,
+                        lane: card.lane,
+                        type: "comment",
+                        author: input.author,
+                        markdown: input.markdown,
+                        delivery: {
+                            runId,
+                            status: delivery.status,
+                            deliveredAt: null,
+                        },
+                    }),
+                    createdAt: now,
+                    updatedAt: now,
+                    deletedAt: null,
+                };
+                transaction.set(ref, document);
+                if (delivery.status === "pending") {
+                    transaction.update(runRef, {
+                        pendingMessages: [
+                            ...(run?.pendingMessages ?? []),
+                            ref.id,
+                        ],
+                        updatedAt: now,
+                    });
+                }
+                return { ok: true, event: this.toDTO(ref.id, document) };
+            }
+        );
+    }
+
+    /** The comments a session has yet to take, oldest first; one read per id. */
+    async listPendingComments(
+        runId: string,
+        ids: string[]
+    ): Promise<Extract<CardEventDTO, { type: "comment" }>[]> {
+        const events = await Promise.all(ids.map((id) => this.findById(id)));
+        return events
+            .filter(
+                (event): event is Extract<CardEventDTO, { type: "comment" }> =>
+                    event?.type === "comment" &&
+                    event.delivery?.runId === runId &&
+                    event.delivery.status === "pending"
+            )
+            .sort(byCreation);
     }
 
     async editComment(

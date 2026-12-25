@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { pullRequestDocument } from "@/(shared)/mappers/card.mapper";
+import {
+    deliveryRevertDocument,
+    pullRequestDocument,
+} from "@/(shared)/mappers/card.mapper";
 import {
     createFakeCardRepository,
     type FakeCardRepository,
@@ -770,6 +773,114 @@ describe("handlePullRequestWebhook", () => {
         expect(
             (await cards.repository.findById(id))?.pullRequest
         ).toMatchObject({ state: "merged", mergeCommitSha: "merge-1" });
+    });
+
+    describe("on the revert pull request of a delivered card", () => {
+        const REVERT_NUMBER = 77;
+        const seedReverting = (state: "open" | "closed" = "open") => {
+            const delivery = {
+                number: 12,
+                url: "https://github.com/agent-board-demo/sample-app/pull/12",
+                title: "Busca",
+                draft: false,
+                state: "merged" as const,
+                headRef: "feat/search-cards",
+                baseRef: "main",
+                headSha: "sha-0",
+                commits: 3,
+                openedAt: AT,
+                openedByBoard: true,
+                dispatchAs: { userId: "p-owner", login: "octo" },
+                closedAt: AT,
+                closedByLogin: "octo",
+                nodeId: null,
+                mergeability: "unknown" as const,
+                behindBy: null,
+                checks: [],
+                reviews: [],
+                commentRunsAt: [],
+                unhandledCommentAt: null,
+            };
+            return cards.seed(BOARD_ID, "search-cards", {
+                lane: "done",
+                stageKey: null,
+                state: "idle",
+                pullRequest: pullRequestDocument(delivery),
+                deliveryRevert: deliveryRevertDocument({
+                    deliveryNumber: 12,
+                    requestedBy: { userId: "p-op", login: "ana" },
+                    requestedAt: AT,
+                    reason: null,
+                    error: null,
+                    pullRequest: {
+                        ...delivery,
+                        number: REVERT_NUMBER,
+                        state,
+                        headSha: "sha-1",
+                        closedAt: null,
+                        closedByLogin: null,
+                    },
+                }),
+            });
+        };
+        const revertEvent = (action: string, extra = {}) => ({
+            ...pullRequestPayload(action, {
+                number: REVERT_NUMBER,
+                ...extra,
+            }),
+            number: REVERT_NUMBER,
+        });
+        const revertOf = async (id: string) =>
+            (await cards.repository.findById(id))?.deliveryRevert?.pullRequest;
+
+        it("records the merge once and never settles the card", async () => {
+            const id = seedReverting();
+            const merge = revertEvent("closed", {
+                merged: true,
+                merged_by: { login: "merger" },
+            });
+
+            await handle("pull_request", merge);
+            await handle("pull_request", merge);
+
+            expect((await revertOf(id))?.state).toBe("merged");
+            expect(appendMock).toHaveBeenCalledTimes(1);
+            expect(appendMock.mock.calls[0][1].markdown).toBe(
+                "PR de revert #77 mergeada por @merger. A entrega da PR #12 foi revertida, a pedido de @ana."
+            );
+            expect(settleMock).not.toHaveBeenCalled();
+            expect((await cards.repository.findById(id))?.lane).toBe("done");
+        });
+
+        it("follows a close and a reopen", async () => {
+            const id = seedReverting();
+
+            await handle("pull_request", revertEvent("closed"));
+            expect((await revertOf(id))?.state).toBe("closed");
+
+            await handle("pull_request", revertEvent("reopened"));
+            expect((await revertOf(id))?.state).toBe("open");
+            expect(settleMock).not.toHaveBeenCalled();
+        });
+
+        it("updates checks found by head without fixing them or calling the comment command", async () => {
+            const id = seedReverting();
+
+            await handle("status", statusPayload());
+            await handle("issue_comment", {
+                ...commentPayload(),
+                issue: { number: REVERT_NUMBER, pull_request: { url: "x" } },
+            });
+            await handle("pull_request_review", {
+                ...reviewPayload("changes_requested", "Ajuste"),
+                pull_request: { number: REVERT_NUMBER },
+            });
+
+            expect((await revertOf(id))?.checks).toHaveLength(1);
+            expect((await revertOf(id))?.reviews).toHaveLength(1);
+            expect(checksMock).not.toHaveBeenCalled();
+            expect(commentMock).not.toHaveBeenCalled();
+        });
     });
 
     describe("a check suite on the base branch", () => {

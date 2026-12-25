@@ -3,8 +3,12 @@
 Esta pasta é a **entrada do ciclo de desenvolvimento** do agent-board, no mesmo formato do next-boilerplate:
 `specs/` guarda o que **ainda falta construir** e o porquê, uma spec por arquivo em `features/`; `docs/features/<slug>/` guarda como cada
 tarefa foi construída. Spec entregue **sai daqui** na própria branch que a implementou: depois do `/test`,
-o `/spec --sync <slug>` move para `docs/features/<slug>/spec.md` e atualiza o `BACKLOG.md`, e o merge leva os dois
-para `main` junto com o código.
+o `/spec --sync <slug>` move para `docs/features/<slug>/spec.md`, e o merge leva a spec arquivada para `main`
+junto com o código.
+
+Quais specs existem é o que dizem as pastas (`features/` e `docs/features/<slug>/spec.md`); o
+[`BACKLOG.md`](BACKLOG.md) só dá a ordem. Quem escreve nele e em `reference/AUDIT.md` é a auditoria completa
+(`/spec --sync` sem slug), e mais ninguém: assim branches paralelas não conflitam nesses arquivos.
 
 > **Este repo é uma ferramenta de uso próprio, não um core de MVPs.** Uma spec entra aqui se acelera o time que
 > usa o board. Não há "evidência de mercado": a seção equivalente é **Referências** (documentação do
@@ -72,7 +76,7 @@ ciclo de vida e quem move cada status seguem o
 ```
 specs/
   README.md            ← este arquivo
-  BACKLOG.md           ← ordem (fonte da ordem)
+  BACKLOG.md           ← ordem, regravado pela auditoria completa
   features/<id>.md     ← uma spec por arquivo
   reference/
     TEMPLATE.md        ← esqueleto de spec nova

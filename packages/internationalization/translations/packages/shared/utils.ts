@@ -84,6 +84,15 @@ export const sharedUtilsTranslations = {
                 "O GitHub App do board não tem permissão para fazer isso neste repositório. Peça a quem administra o App para conceder Contents e Pull requests em Read and write e aceitar o pedido na instalação.",
             GITHUB_PULL_REQUEST_REJECTED:
                 "O GitHub recusou a PR. Confira se a branch do card está no repositório e tem commits que a base não tem.",
+            DELIVERY_NOT_REVERTIBLE:
+                "Só dá para reverter um card concluído pelo merge da PR.",
+            DELIVERY_ALREADY_REVERTED: "Esta entrega já foi revertida.",
+            DELIVERY_REVERT_IN_PROGRESS:
+                "O board já está abrindo a PR de revert deste card. Aguarde e confira de novo.",
+            DELIVERY_REVERT_REJECTED:
+                "O GitHub não conseguiu criar o revert. O motivo mais comum é conflito com mudanças que entraram depois. Reverta pela PR original.",
+            DELIVERY_REVERT_PERMISSION_MISSING:
+                "O GitHub App do board não tem permissão para criar este revert. Confira Contents e Pull requests em Read and write. Se a PR mexeu em .github/workflows/, o App pode precisar também de Workflows.",
             PULL_REQUEST_NOT_OPEN: "A PR do card não está aberta.",
             PULL_REQUEST_HEAD_CHANGED:
                 "A PR recebeu commits novos desde a última leitura. Confira e tente de novo.",
@@ -167,6 +176,12 @@ export const sharedUtilsTranslations = {
             CARD_RUN_ACTIVE:
                 "Este card já está rodando uma etapa. Pare a execução ou espere ela terminar.",
             CARD_RUN_NOT_ACTIVE: "Este card não está rodando nenhuma etapa.",
+            LIVE_COMMENT_CLOUD_RUN:
+                "Esta etapa roda na nuvem e não recebe mensagens. Publique como comentário.",
+            LIVE_COMMENT_RUNNER_OUTDATED:
+                "O runner desta etapa não recebe mensagens. Atualize o runner ou publique como comentário.",
+            LIVE_COMMENT_LIMIT_REACHED:
+                "Já há 5 mensagens esperando o agente. Aguarde ou publique como comentário.",
             CARD_CONTINUE_UNAVAILABLE:
                 "Esta etapa não tem sessão guardada para continuar. Rode de novo.",
             CARD_CONTINUE_LIMIT_REACHED:
@@ -225,6 +240,11 @@ export const sharedUtilsTranslations = {
                 "Duas tarefas ao mesmo tempo precisam de duas vagas de runner online: dois runners, ou um iniciado com --slots 2.",
             CYCLE_NOT_ACTIVE: "Este ciclo já terminou.",
             CYCLE_NOT_STARTED: "Este ciclo ainda está na fila.",
+            CYCLE_ITEM_NOT_FOUND: "Esta tarefa não está neste ciclo.",
+            CYCLE_ITEM_STARTED: "Esta tarefa já começou a rodar.",
+            CYCLE_ITEM_LEFT: "Esta tarefa já saiu da fila deste ciclo.",
+            CYCLE_ORDER_CHANGED:
+                "A ordem da fila mudou. Confira a ordem atual e tente de novo.",
             CYCLE_DECISION_NOT_FOUND: "Decisão não encontrada neste ciclo.",
             CYCLE_DECISION_ALREADY_APPLIED:
                 "A mudança desta decisão já foi aplicada.",
@@ -246,6 +266,13 @@ export const sharedUtilsTranslations = {
             CREDENTIAL_FIRE_URL_INVALID:
                 "Use a Fire URL do gatilho de API da tarefa agendada.",
             CREDENTIAL_NOT_FOUND: "Credencial não encontrada.",
+            CHAT_WEBHOOK_URL_INVALID:
+                "Use a URL de um webhook do Discord, no formato https://discord.com/api/webhooks/<id>/<token>.",
+            CHAT_WEBHOOK_URL_REQUIRED:
+                "Cole a URL do webhook para configurar o canal.",
+            CHAT_WEBHOOK_NOT_FOUND: "Este board não tem webhook do Discord.",
+            CHAT_WEBHOOK_ENCRYPTION_NOT_CONFIGURED:
+                "O webhook do Discord está desligado neste ambiente: falta a chave que cifra a URL.",
             RUNNER_TOKEN_INVALID: "Token do runner inválido.",
             RUNNER_REVOKED: "Este runner foi revogado. Registre de novo.",
             RUNNER_CODE_INVALID:

@@ -25,6 +25,7 @@ import {
     statusEventSchema,
 } from "@/(shared)/validation/github-webhook.schema";
 import { applyToRepoSetup } from "../repo-setup/setup-webhook";
+import { applyDeliveryRevertEvent } from "./delivery-revert-state";
 import { recordBaseCheckSuite } from "./pull-request-base-checks";
 import { fixChecksAutomatically } from "./pull-request-checks";
 import { recordPullRequestClosed } from "./pull-request-closure";
@@ -351,9 +352,13 @@ async function applyToCard(
     event: PullRequestEvent,
     now: Date
 ): Promise<boolean> {
-    const card = await cardRepository.findByPullRequest(board.id, number);
-    if (card === null) {
+    const match = await cardRepository.findByPullRequest(board.id, number);
+    if (match === null) {
         return false;
+    }
+    const { card } = match;
+    if (match.target === "revert") {
+        return await applyDeliveryRevertEvent(card, number, event);
     }
     let wasOpen = false;
     const updated = await cardRepository.updatePullRequest(
@@ -404,11 +409,16 @@ async function openPullRequestNumbersAt(
     headSha: string
 ): Promise<number[]> {
     const cards = await cardRepository.listByBoard(boardId);
-    return cards.flatMap(({ pullRequest }) =>
-        pullRequest?.state === "open" && pullRequest.headSha === headSha
-            ? [pullRequest.number]
-            : []
-    );
+    return cards
+        .flatMap(({ pullRequest, deliveryRevert }) => [
+            pullRequest,
+            deliveryRevert?.pullRequest,
+        ])
+        .flatMap((pullRequest) =>
+            pullRequest?.state === "open" && pullRequest.headSha === headSha
+                ? [pullRequest.number]
+                : []
+        );
 }
 
 /**

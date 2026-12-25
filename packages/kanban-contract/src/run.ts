@@ -210,6 +210,11 @@ export type CardLastRun = {
     summary?: string | null;
     /** Set when the runner kept the worktree after a turn limit; absent elsewhere. */
     continuation?: CardLastRunContinuation | null;
+    /** The error Claude Code reported; absent on runs closed before it was kept. */
+    cliError?: string | null;
+    /** `null` when the run never started; absent on runs closed before it was kept. */
+    executor?: StageExecutorKind | null;
+    triggeredBy?: RunPerson | null;
 };
 
 export const CARD_RUN_PHASES = ["queued", "waiting_runner", "running"] as const;
@@ -230,6 +235,8 @@ export type CardActiveRun = {
     notBefore: string | null;
     /** The wait is the subscription's usage limit, not a retry. */
     waitsForUsageLimit?: boolean;
+    /** The runner that took the run can receive comments while the session runs; absent is `false`. */
+    acceptsMessages?: boolean;
 };
 
 type StageSettings = BoardConfig["stages"][number];
