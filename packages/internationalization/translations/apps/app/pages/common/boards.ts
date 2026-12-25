@@ -1366,6 +1366,19 @@ export const commonBoardsPageTranslations = {
                 noDuration: "Sem dado",
                 empty: "Nenhuma execução no período.",
             },
+            stalled: {
+                title: "Cards sem movimento",
+                description:
+                    "O que está parado agora em Rascunhos e nas etapas. O período acima não muda esta lista.",
+                limit: "Mínimo de dias sem movimento",
+                dayOne: "1 dia",
+                dayOther: "{count} dias",
+                total: "{cards} sem movimento há {limit} ou mais.",
+                empty: "Nenhum card sem movimento há {limit} ou mais.",
+                loading: "Carregando os cards…",
+                since: "há {days}",
+                approval: "Aguardando aprovação",
+            },
             deliveries: {
                 title: "Entregas do período",
                 copy: "Copiar como markdown",
@@ -1915,6 +1928,11 @@ export const commonBoardsPageTranslations = {
                 dispatch_resume: "{login} retomou os disparos do board",
                 cycle_schedule_on: "{login} ligou a agenda de ciclos",
                 cycle_schedule_off: "{login} desligou a agenda de ciclos",
+                chat_webhook_created: "{login} configurou o webhook do Discord",
+                chat_webhook_replaced: "{login} trocou o webhook do Discord",
+                chat_webhook_events:
+                    "{login} mudou os avisos do webhook do Discord",
+                chat_webhook_remove: "{login} removeu o webhook do Discord",
                 unknown:
                     "{login} fez uma mudança que esta versão não sabe mostrar",
             },
@@ -2132,10 +2150,59 @@ export const commonBoardsPageTranslations = {
                 members: "Membros",
                 runners: "Runners",
                 scheduled: "Tarefas agendadas",
+                chat: "Discord",
                 activity: "Atividade",
+            },
+            chatWebhook: {
+                title: "Avisos no Discord",
+                configured: "Há um webhook configurado neste board.",
+                notConfigured: "Nenhum webhook configurado.",
+                disabled:
+                    "O webhook do Discord está desligado neste ambiente: falta a chave que cifra a URL.",
+                url: "URL do webhook",
+                urlPlaceholder: "https://discord.com/api/webhooks/…",
+                urlKeepHint: "Deixe em branco para manter a URL atual.",
+                urlRequired: "Cole a URL do webhook.",
+                urlInvalid:
+                    "Use a URL de um webhook do Discord, sem nada depois do token.",
+                events: "Avisos que vão ao canal",
+                eventsRequired: "Marque ao menos um aviso.",
+                privacy:
+                    "O nome do board e o título dos cards vão para o canal. Quem lê o canal lê os dois.",
+                save: "Salvar",
+                saved: "Webhook do Discord salvo.",
+                test: "Enviar teste",
+                testHint: "O teste usa o webhook salvo.",
+                testAccepted: "O Discord aceitou a mensagem de teste.",
+                testRefused:
+                    "A mensagem de teste não chegou. Veja o erro nesta seção.",
+                remove: "Remover webhook",
+                removed: "Webhook do Discord removido.",
+                removeDialog: {
+                    title: "Remover o webhook do Discord?",
+                    description:
+                        "O canal para de receber os avisos deste board. Para voltar, cole a URL de novo.",
+                    cancel: "Cancelar",
+                    confirm: "Remover",
+                    removing: "Removendo…",
+                },
+                lastError: {
+                    title: "O último envio falhou",
+                    http: "O Discord respondeu HTTP {status} em {date}.",
+                    timeout:
+                        "O Discord não respondeu em 5 segundos, em {date}.",
+                    network:
+                        "A API não conseguiu falar com o Discord em {date}.",
+                    secret_unreadable:
+                        "A URL salva não abre mais com a chave deste ambiente ({date}). Cole a URL de novo.",
+                },
             },
             help: {
                 more: "Mais sobre esta seção",
+                chatWebhook: {
+                    short: "O canal recebe uma mensagem por aviso marcado.",
+                    full: "Crie um webhook nas configurações do canal do Discord, copie a URL e cole aqui. O board manda uma mensagem por aviso, sem mencionar ninguém. A URL fica cifrada e não aparece de novo nesta tela.",
+                },
                 source: {
                     short: "A configuração vem do .kanban/board.yml.",
                     full: "O board lê colunas, comandos, modelos e limites do .kanban/board.yml na branch base. Depois de fazer o commit de uma mudança no arquivo, clique em Recarregar configuração para aplicar.",

@@ -108,6 +108,7 @@ describe("notifyStageResult read budget", () => {
 
         expect(fake.reads).toEqual([
             "card/b1__login",
+            "chatWebhook/b1",
             "boardMember?query",
             "user/u1",
             "user/u2",
@@ -141,6 +142,7 @@ describe("notifyStageResult read budget", () => {
 
         expect(fake.reads).toEqual([
             "card/b1__login",
+            "chatWebhook/b1",
             "boardMember?query",
             "user/u1",
             "user/u2",
@@ -210,6 +212,7 @@ describe("notifyStageResult read budget", () => {
             expect(fake.reads).toEqual([
                 "card/b1__login",
                 "cardEvent/q1",
+                "chatWebhook/b1",
                 "boardMember?query",
                 "user/u1",
                 "user/u2",

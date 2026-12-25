@@ -37,7 +37,7 @@ celular e nos dois temas (regra de ouro 11 do [`CLAUDE.md`](../../CLAUDE.md)).
 | [Membros](https://claude.ai/artifact/HmEgc6dwaEXChE9y3ftSEt#artboard-Members) | [`Members`](../design/screens/Members.dc.html) ([imagem](../design/screenshots/Members.png)) | `board-members` |
 | Atividade (sem tela no desenho; segue a linha do tempo do card) | `apps/app/.../boards/(pages)/[id]/activity` | `board-activity-log` |
 | [Minhas credenciais](https://claude.ai/artifact/HmEgc6dwaEXChE9y3ftSEt#artboard-Credentials) | [`Credentials`](../design/screens/Credentials.dc.html) ([imagem](../design/screenshots/Credentials.png)) | `local-runner`, `execution-credentials`, `cloud-routines-runner` |
-| [Configuração](https://claude.ai/artifact/HmEgc6dwaEXChE9y3ftSEt#artboard-Settings) | [`Settings`](../design/screens/Settings.dc.html) ([imagem](../design/screenshots/Settings.png)) | Etapas: `board-import` e `orchestrator`. Ciclo e agenda: `cycle-runs` e `cycle-schedule`. Specs: `spec-authoring` e `spec-discovery`. Execução: `execution-credentials` e `pr-flow` |
+| [Configuração](https://claude.ai/artifact/HmEgc6dwaEXChE9y3ftSEt#artboard-Settings) | [`Settings`](../design/screens/Settings.dc.html) ([imagem](../design/screenshots/Settings.png)) | Etapas: `board-import` e `orchestrator`. Ciclo e agenda: `cycle-runs` e `cycle-schedule`. Specs: `spec-authoring` e `spec-discovery`. Execução: `execution-credentials` e `pr-flow`. Discord (só `owner`, sem tela no desenho): `chat-webhook-notifications` |
 
 ## 4 · Estados vazios
 
@@ -64,7 +64,7 @@ celular e nos dois temas (regra de ouro 11 do [`CLAUDE.md`](../../CLAUDE.md)).
 | [Spec em escrita](https://claude.ai/artifact/HmEgc6dwaEXChE9y3ftSEt#artboard-SpecDraft) | [`SpecDraft`](../design/screens/SpecDraft.dc.html) ([imagem](../design/screenshots/SpecDraft.png)) | `spec-authoring` |
 | [Descobrir specs](https://claude.ai/artifact/HmEgc6dwaEXChE9y3ftSEt#artboard-Discover) | [`Discover`](../design/screens/Discover.dc.html) ([imagem](../design/screenshots/Discover.png)) | `spec-discovery` |
 | [Propostas de uma descoberta](https://claude.ai/artifact/HmEgc6dwaEXChE9y3ftSEt#artboard-DiscoverResults) | [`DiscoverResults`](../design/screens/DiscoverResults.dc.html) ([imagem](../design/screenshots/DiscoverResults.png)) | `spec-discovery` |
-| Números do fluxo | Sem desenho: usa as peças da lista de ciclos (`boards/(pages)/[id]/metrics`); a seção "Entregas do período" lista os cards concluídos e copia a lista em markdown | `flow-metrics` |
+| Números do fluxo | Sem desenho: usa as peças da lista de ciclos (`boards/(pages)/[id]/metrics`); a seção "Cards sem movimento" mostra, por estado, o que está parado em Rascunhos e nas etapas, e "Entregas do período" lista os cards concluídos e copia a lista em markdown | `flow-metrics`, `board-health-view` |
 
 ## 7 · Ciclo
 
