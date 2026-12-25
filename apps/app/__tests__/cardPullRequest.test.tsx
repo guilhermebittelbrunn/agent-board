@@ -58,6 +58,15 @@ vi.mock(
     })
 );
 
+const { changes } = vi.hoisted(() => ({
+    changes: { value: {} as { data?: unknown; error?: unknown } },
+}));
+
+vi.mock(
+    "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(hooks)/useFindCardBranchChanges",
+    () => ({ useFindCardBranchChanges: () => changes.value })
+);
+
 vi.mock("@/shared/lib/formatDisplayDateTime", () => ({
     useFormatDisplayDateTime: () => (value: string) => `em-${value}`,
     useFormatDisplayTime: () => (value: string) => `as-${value}`,
@@ -193,12 +202,15 @@ beforeEach(() => {
     mutateMock.mockReset();
     pending.value = false;
     cardEvents.value = [];
+    changes.value = {};
     for (const mutation of Object.values(actions)) {
         mutation.mutate.mockReset();
         mutation.isPending = false;
     }
 });
 afterEach(cleanup);
+
+const DIALOG_CAP = /max-h-\[calc\(100dvh-2rem\)\].*overflow-y-auto/;
 
 describe("CardPullRequest", () => {
     it("renders nothing without a pull request nor an error", () => {
@@ -983,6 +995,66 @@ describe("CardPullRequest infrastructure pending", () => {
 
         expect(screen.getByRole("alertdialog").textContent).not.toContain(
             "Pendências abertas"
+        );
+    });
+});
+
+describe("CardPullRequest sensitive changes before the merge", () => {
+    const copy = boardsDictionary.cardDetail.sensitiveChanges;
+    const workflow = {
+        path: ".github/workflows/ci.yml",
+        previousPath: null,
+        status: "modified",
+        url: "https://github.com/o/r/pull/12/files#diff-1",
+        sensitive: true,
+    };
+    const ready = (files: unknown[], truncated = false) => ({
+        data: { status: "ready", base: "main", truncated, files },
+    });
+
+    it.each([
+        ["with files", ready([workflow]), [workflow.path, copy.mergeNote]],
+        ["with a cut list", ready([], true), [copy.incomplete]],
+        ["while reading", {}, [copy.mergeLoading]],
+        [
+            "while reading again over the previous answer",
+            { ...ready([workflow]), isPlaceholderData: true },
+            [copy.mergeLoading],
+        ],
+        ["after an error", { error: new Error("x") }, [copy.mergeError]],
+    ])("informs %s and still merges", (_name, state, texts) => {
+        changes.value = state;
+        const card = prCard({
+            pullRequest: pullRequest({
+                draft: false,
+                checksSummary: "success",
+                checks: [
+                    {
+                        app: "ci",
+                        name: "CI",
+                        conclusion: "success",
+                        headSha: "sha",
+                        at: "2026-11-27T10:00:00.000Z",
+                    },
+                ],
+            }),
+        });
+        draw(card);
+
+        fireEvent.click(screen.getByRole("button", { name: "Fazer merge" }));
+
+        const dialog = screen.getByRole("alertdialog");
+        expect(dialog.className).toMatch(DIALOG_CAP);
+        for (const text of texts) {
+            expect(dialog.textContent).toContain(text);
+        }
+        fireEvent.click(
+            screen
+                .getAllByRole("button", { name: "Fazer merge" })
+                .at(-1) as HTMLElement
+        );
+        expect(actions.mergePullRequestMutation.mutate).toHaveBeenCalledWith(
+            card
         );
     });
 });

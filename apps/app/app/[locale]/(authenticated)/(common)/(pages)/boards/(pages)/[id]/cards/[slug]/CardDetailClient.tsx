@@ -53,6 +53,7 @@ import {
     type CardRunCommand,
     CardRunControls,
 } from "../../../../(components)/CardRunControls";
+import { CardSensitiveChanges } from "../../../../(components)/CardSensitiveChanges";
 import { CardStageResults } from "../../../../(components)/CardStageResults";
 import { CardTurnBadge } from "../../../../(components)/CardTurnBadge";
 import { blockerMessage } from "../../../../(components)/cardBlockerMessage";
@@ -516,6 +517,11 @@ function CardPageBody({
                     card={card}
                 />
             ) : null}
+            <CardSensitiveChanges
+                boardId={board.id}
+                boardsDictionary={boardsDictionary}
+                card={card}
+            />
             <CardDetails
                 board={board}
                 boardsDictionary={boardsDictionary}

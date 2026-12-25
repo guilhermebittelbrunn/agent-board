@@ -5,6 +5,15 @@ import path from "node:path";
 import { createInterface } from "node:readline";
 import type { RunnerExit, RunnerJob } from "@repo/kanban-contract";
 import { createActivityLog } from "./activity.ts";
+import {
+    AgentConfigError,
+    type BaseRefs,
+    forgetStaleExcludes,
+    permissionsAt,
+    resolveBase,
+    restoreAgentConfig,
+    stageUncommittedConfig,
+} from "./agent-config.ts";
 import { ApiError, type RunnerApi } from "./api.ts";
 import { ensurePrivateDir, runnerPaths } from "./config.ts";
 import {
@@ -55,6 +64,7 @@ import {
 } from "./secret-scan.ts";
 import {
     type AgentPermissions,
+    baseConfigPrompt,
     buildAgentArgs,
     buildAgentEnv,
     buildPrompt,
@@ -62,8 +72,6 @@ import {
     mcpConfig,
     protectedBranchHookCommand,
     protectedBranchHookConfig,
-    readAllowList,
-    readDenyList,
     secretScanOf,
     sessionSettings,
     UPLOAD_COMMAND,
@@ -206,6 +214,26 @@ async function git(args: string[], cwd: string): Promise<void> {
     }
 }
 
+async function fetchBase(repoDir: string): Promise<void> {
+    const fetched = await fetchOrigin(repoDir);
+    if (fetched.code !== 0) {
+        throw new StepFailed(
+            `git fetch: ${fetched.stderr.trim().split("\n").at(-1) ?? ""}`
+        );
+    }
+}
+
+/** One runner at a time in the shared clone; whatever goes wrong fails the stage with its reason. */
+async function inClone<T>(repoDir: string, work: () => Promise<T>): Promise<T> {
+    try {
+        return await withRepoLock(`${repoDir}.lock`, work);
+    } catch (error) {
+        throw error instanceof StepFailed
+            ? error
+            : new StepFailed((error as Error).message);
+    }
+}
+
 async function addWorktree(
     job: RunnerJob,
     ctx: JobContext,
@@ -214,12 +242,7 @@ async function addWorktree(
 ): Promise<void> {
     const paths = runnerPaths(ctx.home);
     if (existsSync(path.join(repoDir, ".git"))) {
-        const fetched = await fetchOrigin(repoDir);
-        if (fetched.code !== 0) {
-            throw new StepFailed(
-                `git fetch: ${fetched.stderr.trim().split("\n").at(-1) ?? ""}`
-            );
-        }
+        await fetchBase(repoDir);
     } else {
         await mkdir(path.dirname(repoDir), { recursive: true, mode: 0o700 });
         await git(
@@ -285,7 +308,11 @@ const repoDirOf = (job: RunnerJob, ctx: JobContext): string =>
 const WORKTREE_GONE =
     "O worktree da sessão anterior não existe mais nesta máquina; rode a etapa de novo.";
 
-/** A continuation reuses the folder the previous run kept; it must still be there and on the card's branch. */
+/**
+ * A continuation reuses the folder the previous run kept; it must still be there and on the card's
+ * branch. It fetches too: the permissions come from `origin/<base>`, a ref the previous session
+ * could write in the clone.
+ */
 async function resumeWorktree(
     job: RunnerJob,
     ctx: JobContext,
@@ -302,6 +329,7 @@ async function resumeWorktree(
     if (head.code !== 0 || head.stdout.trim() !== job.branch) {
         throw new StepFailed(WORKTREE_GONE);
     }
+    await inClone(repoDir, () => fetchBase(repoDir));
     return repoDir;
 }
 
@@ -322,15 +350,7 @@ async function prepareWorktree(
     worktreeDir: string
 ): Promise<string> {
     const repoDir = repoDirOf(job, ctx);
-    try {
-        await withRepoLock(`${repoDir}.lock`, () =>
-            addWorktree(job, ctx, worktreeDir, repoDir)
-        );
-    } catch (error) {
-        throw error instanceof StepFailed
-            ? error
-            : new StepFailed((error as Error).message);
-    }
+    await inClone(repoDir, () => addWorktree(job, ctx, worktreeDir, repoDir));
     return repoDir;
 }
 
@@ -407,16 +427,75 @@ function describeRepoDeny(deny: string[]): string {
     return `permissions.deny do repositório: ${count} (${deny.join(", ")})`;
 }
 
+const CONTROL_CHARS = /\p{Cc}/gu;
+const SHORT_SHA_LENGTH = 7;
+
+const asStepFailure = (error: unknown) =>
+    error instanceof AgentConfigError ? new StepFailed(error.message) : error;
+
+/** Swaps the branch's agent config for the base's before the session loads it. */
+async function agentConfigOf(
+    job: RunnerJob,
+    ctx: Pick<JobContext, "log">,
+    worktreeDir: string
+): Promise<{ refs: BaseRefs; restored: boolean }> {
+    const base = job.repository.baseBranch;
+    try {
+        const refs = await resolveBase(worktreeDir, base);
+        await forgetStaleExcludes(worktreeDir, refs.tip);
+        if (job.resume) {
+            await stageUncommittedConfig(worktreeDir);
+        }
+        // A setup branch is written by the board and may be the only place with a `.claude/`.
+        const files =
+            job.kind === "setup"
+                ? null
+                : await restoreAgentConfig(worktreeDir, refs.mergeBase);
+        if (files) {
+            const names = files.join(", ").replace(CONTROL_CHARS, "?");
+            ctx.log(
+                `a branch ${job.branch} mudou a configuração do agente; a sessão usa a versão de ${base} (${refs.mergeBase.slice(0, SHORT_SHA_LENGTH)}): ${names}`
+            );
+        }
+        return { refs, restored: files !== null };
+    } catch (error) {
+        throw asStepFailure(error);
+    }
+}
+
+/**
+ * `allow` comes from the base, so a branch cannot widen what its own next stage may run; `deny`
+ * adds up both sides, so a branch cannot drop a prohibition either.
+ */
 export async function resolvePermissions(
     ctx: Pick<JobContext, "permissions" | "log">,
-    worktreeDir: string
+    job: Pick<RunnerJob, "kind" | "branch" | "repository">,
+    worktreeDir: string,
+    { tip, mergeBase }: BaseRefs
 ): Promise<AgentPermissions> {
-    const deny = await readDenyList(worktreeDir);
+    const [base, branch] = await Promise.all([
+        permissionsAt(worktreeDir, tip),
+        permissionsAt(worktreeDir, "HEAD"),
+    ]);
+    const deny = [...new Set([...base.deny, ...branch.deny])];
     ctx.log(describeRepoDeny(deny));
     if (ctx.permissions.mode === "skip") {
         return { mode: "skip", deny };
     }
-    const allow = await readAllowList(worktreeDir);
+    const fromBranch = job.kind === "setup";
+    const allow = fromBranch ? branch.allow : base.allow;
+    if (!fromBranch) {
+        // A rule the base removed after the branch was cut is not one the branch is adding.
+        const old = await permissionsAt(worktreeDir, mergeBase);
+        const waiting = branch.allow.filter(
+            (rule) => !(base.allow.includes(rule) || old.allow.includes(rule))
+        );
+        if (waiting.length > 0) {
+            ctx.log(
+                `regras de allow que só a branch ${job.branch} tem não valem até o merge em ${job.repository.baseBranch}: ${waiting.join(", ").replace(CONTROL_CHARS, "?")}`
+            );
+        }
+    }
     if (allow.length === 0) {
         ctx.log(
             "aviso: o repositório não tem permissions.allow em .claude/settings.json; fora edição, git commit/push e as ferramentas do board, os comandos vão ser recusados"
@@ -567,6 +646,8 @@ async function runSession(
         }
     }
 
+    const agentConfig = await agentConfigOf(job, ctx, dirs.worktreeDir);
+
     const mcpFile = path.join(dirs.runDir, "mcp.json");
     await writeFile(
         mcpFile,
@@ -594,7 +675,14 @@ async function runSession(
     if (job.kind === "card") {
         await logStageCommand(job, ctx, dirs.worktreeDir);
     }
-    const permissions = await resolvePermissions(ctx, dirs.worktreeDir);
+    const permissions = await resolvePermissions(
+        ctx,
+        job,
+        dirs.worktreeDir,
+        agentConfig.refs
+    ).catch((error) => {
+        throw asStepFailure(error);
+    });
     sessionLog.setDenyRules({
         runner: deniedTools(job, ctx.home),
         repository: permissions.deny ?? [],
@@ -614,6 +702,13 @@ async function runSession(
             ...buildAgentArgs(job, mcpFile, permissions, {
                 settingsPath: settingsFile,
                 runnerHome: ctx.home,
+                ...(agentConfig.restored
+                    ? {
+                          configNote: baseConfigPrompt(
+                              job.repository.baseBranch
+                          ),
+                      }
+                    : {}),
             }),
         ],
         prompt: buildPrompt(job),

@@ -1600,6 +1600,20 @@ export const commonBoardsPageTranslations = {
                     renamed: "Renomeado",
                 },
             },
+            sensitiveChanges: {
+                label: "Aviso de mudança na configuração do agente ou do CI",
+                title: "Esta branch muda o que governa o agente ou o CI",
+                note: "No runner local, as etapas deste card usam a configuração do agente que está em {base}; a versão da branch só vale depois do merge.",
+                incompleteTitle:
+                    "Não deu para conferir todos os arquivos da branch",
+                incomplete:
+                    "A branch mudou mais arquivos do que o board lê. Pode haver outros arquivos desse tipo: confira no GitHub.",
+                mergeNote:
+                    "O merge segue liberado. Confira estes arquivos antes de confirmar.",
+                mergeLoading: "Conferindo as mudanças da branch…",
+                mergeError:
+                    "Não deu para conferir se a branch muda a configuração do agente ou do CI. Veja os arquivos no GitHub antes de confirmar.",
+            },
             pullRequest: {
                 title: "Pull request",
                 openOnGithub: "Abrir PR no GitHub",
@@ -1853,7 +1867,7 @@ export const commonBoardsPageTranslations = {
                     message: "Mensagem de {login}",
                     denials: {
                         title: "Permissões negadas",
-                        intro: "Chamadas que a política de permissões recusou nesta execução. Para liberar uma delas, copie a regra para permissions.allow no .claude/settings.json do repositório.",
+                        intro: "Chamadas que a política de permissões recusou nesta execução. Para liberar uma delas, copie a regra para permissions.allow no .claude/settings.json do repositório. A regra vale quando estiver na branch base.",
                         blockedBy: {
                             runner: "Bloqueio do runner.",
                             repository: "Bloqueio do repositório.",

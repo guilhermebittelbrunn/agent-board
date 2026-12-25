@@ -41,12 +41,14 @@ import { ExternalLinkIcon } from "lucide-react";
 import { useState } from "react";
 import { useFormatDisplayDateTime } from "@/shared/lib/formatDisplayDateTime";
 import { useBoardCardCrud } from "../(hooks)/useBoardCardCrud";
+import { useFindCardBranchChanges } from "../(hooks)/useFindCardBranchChanges";
 import { useListCardEvents } from "../(hooks)/useListCardEvents";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import { CardBaseChecksFailure } from "./CardBaseChecksFailure";
 import { InfraPendingList } from "./InfraPendingList";
 import { type InfraPendingItem, infraPendingOf } from "./infraPendingOf";
 import { RevertDeliveryButton } from "./RevertDeliveryButton";
+import { SensitiveChangesNotice } from "./SensitiveChangesNotice";
 import { stageColumnName } from "./stageColumnName";
 
 type CardPullRequestProps = {
@@ -441,6 +443,37 @@ export function ActionButton({
     );
 }
 
+/** Repeats the card's warning at the last step; it informs and never blocks the merge. */
+function MergeSensitiveChanges({
+    boardId,
+    card,
+    boardsDictionary,
+}: {
+    boardId: string;
+    card: CardDTO;
+    boardsDictionary: BoardsDictionary;
+}) {
+    const { data, error, isPlaceholderData } = useFindCardBranchChanges(
+        boardId,
+        card
+    );
+    const copy = boardsDictionary.cardDetail.sensitiveChanges;
+    if (data && !isPlaceholderData) {
+        return (
+            <SensitiveChangesNotice
+                boardsDictionary={boardsDictionary}
+                data={data}
+                note={copy.mergeNote}
+            />
+        );
+    }
+    return (
+        <output className="text-pretty text-muted-foreground text-sm">
+            {error ? copy.mergeError : copy.mergeLoading}
+        </output>
+    );
+}
+
 function PullRequestActions({
     board,
     card,
@@ -448,6 +481,7 @@ function PullRequestActions({
     copy,
     errorText,
     openInfra,
+    boardsDictionary,
 }: {
     board: BoardViewDTO;
     card: CardDTO;
@@ -455,6 +489,7 @@ function PullRequestActions({
     copy: PullRequestCopy;
     errorText: (code: string) => string;
     openInfra: InfraPendingItem[];
+    boardsDictionary: BoardsDictionary;
 }) {
     const {
         markPullRequestReadyMutation,
@@ -538,7 +573,10 @@ function PullRequestActions({
                 onOpenChange={setConfirmingMerge}
                 open={confirmingMerge}
             >
-                <AlertDialogContent size="sm">
+                <AlertDialogContent
+                    className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
+                    size="sm"
+                >
                     <AlertDialogHeader>
                         <AlertDialogTitle>
                             {fillMessage(copy.mergeConfirm.title, {
@@ -578,6 +616,11 @@ function PullRequestActions({
                                 </p>
                             </div>
                         ) : null}
+                        <MergeSensitiveChanges
+                            boardId={board.id}
+                            boardsDictionary={boardsDictionary}
+                            card={card}
+                        />
                         {openInfra.length > 0 ? (
                             <div className="flex flex-col gap-2 text-sm">
                                 <p className="font-medium">
@@ -589,7 +632,7 @@ function PullRequestActions({
                                 <ul className="flex max-h-60 flex-col gap-1 overflow-y-auto">
                                     {openInfra.map((item) => (
                                         <li
-                                            className="whitespace-pre-wrap break-words"
+                                            className="whitespace-pre-wrap [overflow-wrap:anywhere]"
                                             key={`${item.eventId}-${item.index}`}
                                         >
                                             {item.text}
@@ -696,6 +739,7 @@ function OpenPullRequestState({
     copy,
     errorText,
     openInfra,
+    boardsDictionary,
 }: {
     board: BoardViewDTO;
     card: CardDTO;
@@ -703,6 +747,7 @@ function OpenPullRequestState({
     copy: PullRequestCopy;
     errorText: (code: string) => string;
     openInfra: InfraPendingItem[];
+    boardsDictionary: BoardsDictionary;
 }) {
     return (
         <>
@@ -717,6 +762,7 @@ function OpenPullRequestState({
             {canTriggerStages(board.access.effectiveRole) ? (
                 <PullRequestActions
                     board={board}
+                    boardsDictionary={boardsDictionary}
                     card={card}
                     copy={copy}
                     errorText={errorText}
@@ -839,6 +885,7 @@ export function CardPullRequest({
             {pullRequest?.state === "open" ? (
                 <OpenPullRequestState
                     board={board}
+                    boardsDictionary={boardsDictionary}
                     card={card}
                     copy={copy}
                     errorText={errorText}
