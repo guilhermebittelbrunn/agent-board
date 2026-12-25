@@ -28,6 +28,17 @@ export type HeartbeatAnswer =
       }
     | { revoked: true };
 
+function exitAskedBy(answer: HeartbeatAnswer): RunnerExit | null {
+    if ("revoked" in answer) {
+        return "error";
+    }
+    if (answer.active) {
+        return null;
+    }
+    // The board may see the deadline before this clock does; the folder stays.
+    return answer.endReason === "timeout" ? "deadline" : "stopped";
+}
+
 export type SupervisorResult = {
     exit: RunnerExit;
     turns: number;
@@ -222,14 +233,10 @@ export function superviseAgent(
         input
             .heartbeat(counter.turns)
             .then((answer) => {
-                if ("revoked" in answer) {
-                    stop("error");
-                } else if (!answer.active) {
-                    // The board may see the deadline before this clock does; the folder stays.
-                    stop(
-                        answer.endReason === "timeout" ? "deadline" : "stopped"
-                    );
-                } else if (reason === null) {
+                const exit = exitAskedBy(answer);
+                if (exit !== null) {
+                    stop(exit);
+                } else if (reason === null && "messages" in answer) {
                     for (const line of input.inbox.accept(
                         answer.messages ?? []
                     )) {

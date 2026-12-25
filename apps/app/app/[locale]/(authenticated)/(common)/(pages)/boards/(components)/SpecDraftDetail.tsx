@@ -147,6 +147,49 @@ function DraftSpecPanel({
     );
 }
 
+function DraftDecisionActions({
+    boardsDictionary,
+    canDecide,
+    canRevise,
+    card,
+    isApproving,
+    onApprove,
+    onRevise,
+}: {
+    boardsDictionary: BoardsDictionary;
+    canDecide: boolean;
+    canRevise: boolean;
+    card: CardDTO;
+    isApproving: boolean;
+    onApprove: (card: CardDTO) => void;
+    onRevise: () => void;
+}) {
+    if (!(canDecide || canRevise)) {
+        return null;
+    }
+    return (
+        <div className="@container">
+            <div className="flex @md:flex-row flex-col @md:items-start gap-2">
+                {canDecide ? (
+                    <div className="min-w-0 @md:flex-1">
+                        <ApproveSpecButton
+                            boardsDictionary={boardsDictionary}
+                            card={card}
+                            isPending={isApproving}
+                            onApprove={onApprove}
+                        />
+                    </div>
+                ) : null}
+                {canRevise ? (
+                    <Button onClick={onRevise} type="button" variant="outline">
+                        {boardsDictionary.drafts.detail.revise}
+                    </Button>
+                ) : null}
+            </div>
+        </div>
+    );
+}
+
 /**
  * The page of a card in Drafts: questions and the tabs (draft, request, artifacts) in the
  * main column, the conversation beside them, with approve and discard.
@@ -300,46 +343,23 @@ export function SpecDraftDetail({
                             ) : (
                                 <DraftSpecPanel
                                     actions={
-                                        canDecide || canRevise ? (
-                                            <div className="@container">
-                                                <div className="flex @md:flex-row flex-col @md:items-start gap-2">
-                                                    {canDecide ? (
-                                                        <div className="min-w-0 @md:flex-1">
-                                                            <ApproveSpecButton
-                                                                boardsDictionary={
-                                                                    boardsDictionary
-                                                                }
-                                                                card={card}
-                                                                isPending={
-                                                                    approveSpecMutation.isPending
-                                                                }
-                                                                onApprove={(
-                                                                    target
-                                                                ) =>
-                                                                    approveSpecMutation.mutate(
-                                                                        target
-                                                                    )
-                                                                }
-                                                            />
-                                                        </div>
-                                                    ) : null}
-                                                    {canRevise ? (
-                                                        <Button
-                                                            onClick={() =>
-                                                                onRunCommand(
-                                                                    card,
-                                                                    "revise"
-                                                                )
-                                                            }
-                                                            type="button"
-                                                            variant="outline"
-                                                        >
-                                                            {detailCopy.revise}
-                                                        </Button>
-                                                    ) : null}
-                                                </div>
-                                            </div>
-                                        ) : null
+                                        <DraftDecisionActions
+                                            boardsDictionary={boardsDictionary}
+                                            canDecide={canDecide}
+                                            canRevise={canRevise}
+                                            card={card}
+                                            isApproving={
+                                                approveSpecMutation.isPending
+                                            }
+                                            onApprove={(target) =>
+                                                approveSpecMutation.mutate(
+                                                    target
+                                                )
+                                            }
+                                            onRevise={() =>
+                                                onRunCommand(card, "revise")
+                                            }
+                                        />
                                     }
                                     board={board}
                                     boardsDictionary={boardsDictionary}
