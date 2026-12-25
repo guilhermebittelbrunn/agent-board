@@ -19,6 +19,7 @@ import { GitBranch } from "lucide-react";
 import { type ReactNode, useEffect, useRef } from "react";
 import { EmptyState } from "@/shared/components/ui/EmptyState";
 import { LoadErrorState } from "@/shared/components/ui/LoadErrorState";
+import { useMyAccount } from "@/shared/hooks/useMyAccount";
 import { useFormatDisplayDateTime } from "@/shared/lib/formatDisplayDateTime";
 import { queryKeys } from "@/shared/lib/queryKeys";
 import { useFindCardSpecBySlug } from "../(hooks)/useFindCardSpecBySlug";
@@ -163,6 +164,7 @@ export function SpecDraftDetail({
         board.id
     );
     const { data: events } = useListCardEvents(board.id, card.slug);
+    const { data: account } = useMyAccount();
     const rounds = events.filter(
         (event) =>
             event.type === "question" && event.stageKey === SPEC_STAGE_KEY
@@ -237,6 +239,7 @@ export function SpecDraftDetail({
                         boardsDictionary={boardsDictionary}
                         canTrigger={canTrigger}
                         card={card}
+                        currentUserId={account?.id}
                         onCommand={onRunCommand}
                         showOrphan={false}
                         showState={false}

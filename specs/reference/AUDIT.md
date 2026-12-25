@@ -993,6 +993,67 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
 
 ## Entregues
 
+### `run-steering` — 2026-12-23
+
+- **Como:** pipeline em modo board na branch `feat/run-steering`; arquivada com `git mv` em
+  [`docs/features/run-steering/spec.md`](../../docs/features/run-steering/spec.md). PR ainda não aberta.
+- **Corte conferido no código:** os cinco itens estão implementados. Ação "Enviar ao agente agora" e selo de entrega
+  (`CardActivityPanel.tsx:78-99`, `CommentDeliveryBadge.tsx`); heartbeat devolve as mensagens pendentes
+  (`runner/runs/[runId]/heartbeat/route.ts:15-66`) e o runner as escreve na entrada da sessão
+  (`apps/runner/src/live-messages.ts`, `session.ts:157-159`); o registro da sessão ganhou o evento `message`
+  (`session-log.ts:235-242`); o envio ao vivo exige papel que dispara etapa
+  (`boards/[id]/cards/[slug]/comments/route.ts:48-54`); o não entregue volta no `feedback.comments`
+  (`agent-card-view.ts`, `feedbackOf`).
+- **Placar do `/test`:** 17 de 17 critérios; api 2794, emulador 223, app 2185, runner 487, kanban-contract 965;
+  e2e 25 de 25; envio real medido com `claude` 2.1.356.
+- **🔒:** botão "Continuar" depois do limite de turnos com CLI real; envio por `viewer` e execução na nuvem ao vivo;
+  anúncio por leitor de tela; contraste dos selos em número.
+- **Deriva:** nenhuma no corte.
+### `spec-overlap-warning` — 2026-12-23
+
+- **Como:** pipeline em modo board, dentro de um ciclo, na branch `feat/spec-overlap-warning`; arquivada com `git mv` em
+  [`docs/features/spec-overlap-warning/spec.md`](../../docs/features/spec-overlap-warning/spec.md). PR ainda não aberta.
+- **Corte conferido no código e no `/test`:** `findSimilarSpecs` compara termos do título e do pedido
+  (`packages/kanban-contract/src/similarSpecs.ts`, com teste em `packages/kanban-contract/__tests__/similarSpecs.test.ts`);
+  o diálogo de nova tarefa lista até três cards com link em nova aba e não bloqueia a criação
+  (`SimilarSpecs.tsx` e `NewSpecDialog.tsx` em `apps/app`).
+- **Placar do `/test`:** app 2179, api 2761, kanban-contract 977, i18n 33, `test:emulator` 221; typecheck e `pnpm check`
+  sem erro; e2e 25 de 25 na segunda rodada (a primeira teve uma falha em `boardFlow.spec.ts`, fora do diff). Claro,
+  escuro e 390 px conferidos.
+- **🔒 sem medição:** diálogo escondido para quem não pode disparar etapas, fala do leitor de tela, requisições com
+  execução ativa.
+- **Deriva:** a comparação é contra os cards do board, que já cobrem as specs do índice. Arquivo que o sync pulou não
+  tem card e fica fora da lista.
+### `failure-diagnosis` — 2026-12-23
+
+- **Como:** pipeline em modo board, dentro de um ciclo, na branch `feat/failure-diagnosis`; arquivada com `git mv` em
+  [`docs/features/failure-diagnosis/spec.md`](../../docs/features/failure-diagnosis/spec.md). PR ainda não aberta.
+- **Corte conferido no código e no `/test`:** `describeFailure` mapeia motivo de fim e erro da CLI para causa e ação
+  (`packages/kanban-contract/src/failure.ts`); o runner envia `cliError` no `complete_stage` (`apps/runner/src/run-job.ts`)
+  e a API guarda o campo na execução e no `lastRun` (`apps/api/(shared)/mappers/run.mapper.ts`); o card falho mostra a
+  faixa com a ação em destaque (`boards/(components)/CardFailureNotice.tsx`), e a lista de execuções repete a causa
+  (`cardRunLabels.ts`).
+- **Placar do `/test`:** 16 de 17 critérios; app 2195, api 2766, runner 474, kanban-contract 988, i18n 33,
+  `test:emulator` 221; typecheck e `pnpm check` sem erro. Campo `error` medido com `claude` 2.1.356.
+- **🔒 sem medição:** nenhum critério. Não foram rodados `pnpm e2e`, o `?run=` em `build && start` nem o caminho do
+  runner até o card (coberto por teste unitário).
+- **Deriva:** a spec falava em `subtype`; o erro vem no `error` da mensagem do assistente e ficou em `cliError`. Aberto:
+  execução que morre antes de a sessão abrir (clone, instalação) ainda oferece "Ver registro da sessão"
+  (`boards/(components)/cardFailure.ts`, `mayHaveSessionLog`).
+### `chat-webhook-notifications` — 2026-12-23
+
+- **Como:** pipeline em modo board na branch `feat/chat-webhook-notifications`; arquivada com `git mv` em
+  [`docs/features/chat-webhook-notifications/spec.md`](../../docs/features/chat-webhook-notifications/spec.md). PR ainda não aberta.
+- **Corte conferido no código e no `/test`:** quatro rotas com `configure` e registro na atividade
+  (`apps/api/app/(routes)/boards/[id]/chat-webhook/route.ts`); só hosts do Discord
+  (`packages/kanban-contract/src/chatWebhook.ts`); envio sem seguir redirecionamento, com limite de 5 s e menções
+  desligadas (`apps/api/(shared)/lib/chat-webhook/discord-send.ts`); envio depois da resposta em
+  `apps/api/(shared)/lib/board-notifications.ts`; seção na Configuração com eventos, teste e último erro.
+- **Placar do `/test`:** 17 critérios aprovados, 1 não verificado; api 2828, app 2203, `test:emulator` 222,
+  kanban-contract 986; typecheck e `pnpm check` sem erro.
+- **🔒 sem medição:** efeito num webhook real do Discord.
+- **Deriva:** a spec previa nenhum impacto em `packages/kanban-contract`; o schema da configuração foi para lá, hipótese
+  que ela própria admitia.
 ### `board-health-view` — 2026-12-23
 
 - **Como:** pipeline em modo board, dentro de um ciclo, na branch `feat/board-health-view`; arquivada com `git mv` em

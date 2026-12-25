@@ -6,6 +6,7 @@ import {
     type AgentEventResult,
     type GetAttachmentInput,
     isAgentContractTool,
+    reportedCliError,
     SPEC_STAGE_KEY,
 } from "@repo/kanban-contract";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
@@ -187,6 +188,7 @@ async function completeStage(
         outcome: event.input.outcome,
         endReason: closing.endReason,
         usageResetAt: closing.usageResetAt,
+        cliError: reportedCliError(event.input),
         summary: event.input.summary,
         checksReport: event.input.checksReport,
         stageResult: event.input.result,

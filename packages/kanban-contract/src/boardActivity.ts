@@ -30,8 +30,13 @@ export const BOARD_ACTIVITY_KINDS = [
     "dispatch_pause",
     "dispatch_resume",
     "cycle_schedule",
+    "chat_webhook_save",
+    "chat_webhook_remove",
 ] as const;
 export type BoardActivityKind = (typeof BOARD_ACTIVITY_KINDS)[number];
+
+export const CHAT_WEBHOOK_CHANGES = ["created", "replaced", "events"] as const;
+export type ChatWebhookChange = (typeof CHAT_WEBHOOK_CHANGES)[number];
 
 export type StageSettingChange =
     | {
@@ -88,7 +93,9 @@ export type BoardActivityDetail =
     | { kind: "spec_discard"; slug: string; title: string }
     | { kind: "dispatch_pause"; stoppedRuns: number }
     | { kind: "dispatch_resume" }
-    | { kind: "cycle_schedule"; enabled: boolean };
+    | { kind: "cycle_schedule"; enabled: boolean }
+    | { kind: "chat_webhook_save"; change: ChatWebhookChange }
+    | { kind: "chat_webhook_remove" };
 
 const MAX_TEXT = 500;
 const text = z.string().max(MAX_TEXT);
@@ -226,6 +233,13 @@ export const boardActivityDetailSchema = z.discriminatedUnion("kind", [
     z
         .object({ kind: z.literal("cycle_schedule"), enabled: z.boolean() })
         .strict(),
+    z
+        .object({
+            kind: z.literal("chat_webhook_save"),
+            change: z.enum(CHAT_WEBHOOK_CHANGES),
+        })
+        .strict(),
+    z.object({ kind: z.literal("chat_webhook_remove") }).strict(),
 ]) as unknown as z.ZodType<BoardActivityDetail>;
 
 type StageSettingValues = { wipLimit: number | null; approvalGate: boolean };

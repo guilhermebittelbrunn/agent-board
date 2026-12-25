@@ -1,5 +1,6 @@
 import os from "node:os";
 import type {
+    RunnerLiveMessage,
     RunnerSessionBatch,
     RunSessionEvent,
 } from "@repo/kanban-contract";
@@ -65,6 +66,8 @@ function cutText(value: string, max: number): string {
 export type SessionLog = {
     /** Reads one line of the session's stream-json; lines that carry nothing to show are ignored. */
     observe(line: string, now?: Date): void;
+    /** A board comment the session took. */
+    addMessage(message: RunnerLiveMessage, now?: Date): void;
     /** The oldest events the board has not confirmed, up to one batch. */
     pending(): RunnerSessionBatch | null;
     /** The newest unconfirmed events, up to one batch: what the finish sends. */
@@ -228,6 +231,16 @@ export function createSessionLog(input: {
             } else if (record.type === "result") {
                 observeResult(record, at);
             }
+        },
+        addMessage(message, now = new Date()) {
+            push({
+                seq: nextSeq++,
+                at: now.toISOString(),
+                kind: "message",
+                eventId: message.eventId,
+                author: message.author,
+                text: cutText(clean(message.text), RUN_SESSION_TEXT_MAX),
+            });
         },
         setDenyRules(rules) {
             denyRules = rules;
