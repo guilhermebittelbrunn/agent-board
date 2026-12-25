@@ -2,7 +2,7 @@
 
 import { Table } from "@repo/design-system/components/ui/table";
 import type { BoardConfig, StageConfig } from "@repo/kanban-contract";
-import type { BoardsDictionary } from "./boardConfigIssueMessage";
+import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 
 type BoardStagesTableProps = {
     config: BoardConfig;
@@ -48,11 +48,21 @@ export function BoardStagesTable({
             title: tableCopy.commandAndAgent,
             dataIndex: "command",
             render: (value: string, stage: StageConfig) => (
-                <span
-                    className="break-words font-mono text-[13px] md:whitespace-nowrap"
-                    translate="no"
-                >
-                    {stage.agent ? `${value} · ${stage.agent}` : value}
+                <span className="flex min-w-0 flex-col gap-0.5">
+                    <span
+                        className="break-words font-mono text-[13px] md:whitespace-nowrap"
+                        translate="no"
+                    >
+                        {stage.agent ? `${value} · ${stage.agent}` : value}
+                    </span>
+                    {stage.verify ? (
+                        <span className="max-w-[44ch] break-words text-muted-foreground text-xs">
+                            {fillMessage(tableCopy.verify, {
+                                command: stage.verify.command,
+                                minutes: stage.verify.timeoutMinutes,
+                            })}
+                        </span>
+                    ) : null}
                 </span>
             ),
         },

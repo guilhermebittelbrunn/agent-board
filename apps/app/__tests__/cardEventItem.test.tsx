@@ -88,6 +88,7 @@ const reportEvent = (
     createdAt: AT,
     updatedAt: AT,
     type: "report",
+    verification: null,
     markdown: "### Analyze",
     outcome: "success",
     decisions: [],
@@ -257,5 +258,71 @@ describe("CardEventItem with a picture", () => {
                 boardsDictionary.cardDetail.artifacts.images.expired
             )
         ).toBeTruthy();
+    });
+});
+
+describe("CardEventItem with the runner's verification", () => {
+    const copy = boardsDictionary.cardDetail.verification;
+    const report = (verification: unknown) =>
+        ({ ...reportEvent([]), verification }) as CardEventViewDTO;
+    const measured = {
+        measured: true,
+        command: "pnpm test",
+        status: "passed",
+        exitCode: 0,
+        durationMs: 65_000,
+        failures: 0,
+        output: "",
+    };
+
+    it("shows no block for a stage without one", () => {
+        draw(report(null));
+
+        expect(screen.queryByText(copy.title)).toBeNull();
+    });
+
+    it("shows a pass with the command, and that it failed once before", () => {
+        draw(report({ ...measured, failures: 1 }));
+
+        expect(screen.getByText(copy.passed)).toBeTruthy();
+        expect(screen.getByText("pnpm test")).toBeTruthy();
+        expect(screen.getByText(copy.passedAfterFailure)).toBeTruthy();
+        expect(screen.queryByRole("button", { name: copy.output })).toBeNull();
+    });
+
+    it.each(["failed", "timed_out"] as const)(
+        "keeps the output of %s closed, then shows it as plain text",
+        (status) => {
+            const { container } = draw(
+                report({
+                    ...measured,
+                    status,
+                    exitCode: status === "failed" ? 1 : null,
+                    failures: 2,
+                    output: "<script>x</script> **bold**",
+                })
+            );
+
+            expect(screen.getByText(copy[status])).toBeTruthy();
+            expect(screen.getByText("Falha 2 de 2")).toBeTruthy();
+            fireEvent.click(screen.getByRole("button", { name: copy.output }));
+            expect(container.querySelector("pre")?.textContent).toBe(
+                "<script>x</script> **bold**"
+            );
+            expect(container.querySelector("script")).toBeNull();
+        }
+    );
+
+    it("says why nothing was measured", () => {
+        draw(
+            report({
+                measured: false,
+                command: "pnpm test",
+                reason: "runner_outdated",
+            })
+        );
+
+        expect(screen.getByText(copy.notMeasured)).toBeTruthy();
+        expect(screen.getByText(copy.reasons.runner_outdated)).toBeTruthy();
     });
 });
