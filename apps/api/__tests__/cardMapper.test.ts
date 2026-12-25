@@ -6,6 +6,7 @@ import {
     cardMapper,
     deliveryRevertDocument,
     pullRequestDocument,
+    splitDocument,
     toCardDTO,
 } from "@/(shared)/mappers/card.mapper";
 
@@ -293,6 +294,7 @@ describe("cardMapper", () => {
             requestedAt: AT,
             proposal: null,
             followup: null,
+            split: null,
         });
     });
 
@@ -1008,5 +1010,58 @@ describe("cardMapper discard", () => {
         expect(
             cardMapper.toPersistence({ discard: { reason: "x" } } as never)
         ).toMatchObject({ discard: { reason: "x" } });
+    });
+});
+
+describe("cardMapper split", () => {
+    const stored = {
+        id: "b1__big",
+        split: {
+            runId: "r1",
+            parts: [
+                { slug: "a", title: "A", request: "full", status: "odd" },
+                { slug: "broken" },
+            ],
+            decidedAt: new Date("2026-12-24T12:00:00.000Z"),
+            decidedBy: { userId: "u1", login: "octo" },
+        },
+    };
+
+    it("drops broken parts and hides the request and the user id once decided", () => {
+        const dto = toCardDTO(cardMapper.toDTO(stored));
+
+        expect(dto.split?.parts).toEqual([
+            expect.objectContaining({
+                slug: "a",
+                status: "pending",
+                request: null,
+            }),
+        ]);
+        expect(dto.split?.decidedBy).toEqual({ login: "octo" });
+    });
+
+    it("keeps one copy of a dependency the agent repeated", () => {
+        const [, second] = splitDocument("r1", [
+            {
+                slug: "a",
+                title: "A",
+                summary: "s",
+                request: "r",
+                dependsOn: [],
+            },
+            {
+                slug: "b",
+                title: "B",
+                summary: "s",
+                request: "r",
+                dependsOn: ["a", "a"],
+            },
+        ]).parts;
+
+        expect(second.dependsOn).toEqual(["a"]);
+    });
+
+    it("reads a card without a split as null", () => {
+        expect(cardMapper.toDTO({ id: "b1__old" }).split).toBeNull();
     });
 });

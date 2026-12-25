@@ -15,6 +15,8 @@ import type {
     PullRequestChecksSummary,
     PullRequestPreview,
     PullRequestReviewState,
+    RequestSplitOrigin,
+    SplitPartStatus,
 } from "@repo/kanban-contract";
 import type { BacklogSuspectDTO } from "./backlogAudit";
 import type { BoardDispatchPauseDTO } from "./board";
@@ -65,6 +67,33 @@ export type CardRequestDTO = {
     } | null;
     /** Set when the draft came from a suggestion in another card's stage report. */
     followup: { cardSlug: string; cardTitle: string; eventId: string } | null;
+    /** Set when the draft is one part of a split request. */
+    split?: RequestSplitOrigin | null;
+};
+
+export type CardSplitDTO = {
+    runId: string;
+    /** `request` is `null` once decided: the text lives on the card the part became. */
+    parts: {
+        slug: string;
+        title: string;
+        summary: string;
+        request: string | null;
+        dependsOn: string[];
+        status: SplitPartStatus;
+        draftSlug: string | null;
+    }[];
+    decidedAt: string | null;
+    decidedBy: { login: string } | null;
+};
+
+export type CreateSplitDraftsRequest = { runId: string; slugs: string[] };
+
+/** `notQueued`: drafts created whose writing did not enter the queue. */
+export type SplitDraftsResultDTO = {
+    card: CardDTO;
+    drafts: CardDTO[];
+    notQueued: number;
 };
 
 /** `sha` is the spec version the person approved; empty for approvals saved before it was recorded. */
@@ -134,6 +163,8 @@ export type CardDTO = {
     /** `board` for a card born as a spec draft on the board. */
     origin: CardOrigin;
     request: CardRequestDTO | null;
+    /** The parts the last writing round proposed and what a person decided. */
+    split?: CardSplitDTO | null;
     specApproval: CardSpecApprovalDTO | null;
     /** What keeps the spec out of the Tasks queue, from the last sync; empty when nothing does. */
     blockers: CardBlocker[];

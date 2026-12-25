@@ -1,6 +1,9 @@
 import type { CardEventDTO } from "@repo/sdk/src/types";
 import { describe, expect, it, vi } from "vitest";
 
+vi.mock("@/(shared)/repositories/card.repository", () => ({
+    cardRepository: {},
+}));
 vi.mock("@/(shared)/lib/github/github-client", () => ({
     getGithubClient: () => null,
 }));

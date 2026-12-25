@@ -16,6 +16,7 @@ import {
     type RunPerson,
     type RunTrigger,
     resolvePullRequestClosure,
+    type SplitPart,
     type StageDispatchResult,
     type StageExecutorChoice,
     type StageExecutorRefusal,
@@ -243,6 +244,8 @@ export async function completeRun(input: {
     checksReport?: ChecksReport;
     /** The short result the stage reported; the card keeps the last one of each stage. */
     stageResult?: StageResult;
+    /** Parts of a split request; `null` clears a previous proposal, absent leaves it. */
+    split?: SplitPart[] | null;
     /** The trigger of the run being closed, which decides whether a checks report counts. */
     trigger?: string;
     /** A failure the board must not repeat on its own, whatever its reason. */
@@ -271,6 +274,7 @@ export async function completeRun(input: {
         },
         summary: input.summary ?? null,
         stageResult: input.stageResult ?? null,
+        split: input.split,
         config: board.config,
         plan: (card, run, cycle) =>
             planCompletion({

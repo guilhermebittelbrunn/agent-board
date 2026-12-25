@@ -205,6 +205,14 @@ export const sharedUtilsTranslations = {
             CARD_NOT_DRAFT: "Este card não está mais em Rascunhos.",
             CARD_SPEC_NOT_READY:
                 "A tarefa ainda não está pronta: espere a rodada terminar e responda às perguntas abertas.",
+            CARD_SPLIT_NOT_READY:
+                "Não há divisão pronta neste rascunho. Espere a rodada terminar e tente de novo.",
+            CARD_SPLIT_CHANGED:
+                "A divisão mudou desde que você abriu o card. Confira as partes de novo.",
+            CARD_SPLIT_ALREADY_DECIDED:
+                "Os rascunhos desta divisão já foram criados.",
+            CARD_SPLIT_NOT_REOPENABLE:
+                "Este pedido foi dividido em outras tarefas e não reabre. Abra uma das partes ou crie uma tarefa nova.",
             CARD_SPEC_DRAFT_MISSING:
                 "O rascunho da tarefa não está na branch do card. Rode a escrita de novo.",
             CARD_SPEC_DRAFT_INVALID:
@@ -329,7 +337,13 @@ export const sharedUtilsTranslations = {
             AGENT_SPEC_DRAFT_MISSING:
                 "O rascunho não está na branch do card. Faça commit e push do arquivo antes de encerrar a escrita.",
             AGENT_SPEC_DRAFT_INVALID:
-                "O cabeçalho do rascunho não abre ou não traz o id deste card. Corrija o arquivo, faça commit e push e encerre de novo.",
+                "O cabeçalho do rascunho não abre, não traz o id deste card ou não lista em depends_on as partes de que ele depende. Corrija o arquivo, faça commit e push e encerre de novo.",
+            AGENT_SPLIT_NOT_ALLOWED:
+                "A divisão só vale no fim com sucesso da escrita de um rascunho, fora de ciclo e de proposta aceita sem refinamento.",
+            AGENT_SPLIT_NOT_CONFIRMED:
+                "Ninguém respondeu se o pedido deve ser dividido. Pergunte no card antes de mandar as partes.",
+            AGENT_SPLIT_INVALID:
+                "As partes se repetem ou estão fora de ordem. Cada dependência precisa apontar para uma parte anterior.",
             BACKLOG_AUDIT_ALREADY_ACTIVE:
                 "Já existe uma auditoria do backlog na fila, rodando ou com PR aberta.",
             BACKLOG_AUDIT_KIT_OUTDATED:

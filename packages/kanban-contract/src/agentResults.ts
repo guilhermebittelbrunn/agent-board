@@ -4,6 +4,7 @@ import type { CardPendingAsk, ResolvedAnswer } from "./cardEvent";
 import type { CardState } from "./cardState";
 import type { DiscoveryFocus, DiscoverySource } from "./discovery";
 import type { PullRequestCheck, PullRequestState } from "./pullRequest";
+import type { RequestSplitOrigin } from "./requestSplit";
 import type { RunTrigger } from "./run";
 import type { AttachmentType } from "./specAuthoring";
 
@@ -40,6 +41,8 @@ export type AgentCardRequest = {
     proposal: AgentCardProposal | null;
     /** Set when the draft was born from a suggestion in another card's stage report. */
     followup: { cardSlug: string; cardTitle: string } | null;
+    /** Set when the draft is one part of a split request. */
+    split: RequestSplitOrigin | null;
 };
 
 /** Set when the draft was born from an accepted discovery proposal. */

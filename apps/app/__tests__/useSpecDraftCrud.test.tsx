@@ -12,6 +12,7 @@ const {
     uploadMock,
     approveSpecMock,
     discardDraftMock,
+    createSplitDraftsMock,
     successAlertMock,
     errorAlertMock,
 } = vi.hoisted(() => ({
@@ -19,6 +20,7 @@ const {
     uploadMock: vi.fn(),
     approveSpecMock: vi.fn(),
     discardDraftMock: vi.fn(),
+    createSplitDraftsMock: vi.fn(),
     successAlertMock: vi.fn(),
     errorAlertMock: vi.fn(),
 }));
@@ -32,6 +34,8 @@ vi.mock("@/shared/lib/client", () => ({
         boardCard: {
             approveSpec: (...args: unknown[]) => approveSpecMock(...args),
             discardDraft: (...args: unknown[]) => discardDraftMock(...args),
+            createSplitDrafts: (...args: unknown[]) =>
+                createSplitDraftsMock(...args),
         },
     },
 }));
@@ -76,6 +80,7 @@ beforeEach(() => {
         uploadMock,
         approveSpecMock,
         discardDraftMock,
+        createSplitDraftsMock,
         successAlertMock,
         errorAlertMock,
     ]) {
@@ -155,5 +160,42 @@ describe("useSpecDraftCrud", () => {
 
         expect(queryClient.getQueryData(key)).toBeUndefined();
         expect(cardsInvalidated()).toBe(true);
+    });
+});
+
+describe("createSplitDraftsMutation", () => {
+    it.each([
+        [0, successAlertMock, "2 rascunhos criados"],
+        [1, errorAlertMock, "a escrita não começou em 1"],
+    ])("reports %i drafts not queued", async (notQueued, alert, text) => {
+        createSplitDraftsMock.mockResolvedValue({
+            card: draft({ lane: "discarded" }),
+            drafts: [draft(), draft()],
+            notQueued,
+        });
+        const { result: hook } = renderHook(() => useSpecDraftCrud(BOARD_ID), {
+            wrapper,
+        });
+
+        await act(async () => {
+            await hook.current.createSplitDraftsMutation.mutateAsync({
+                card: draft({
+                    split: {
+                        runId: "r1",
+                        parts: [],
+                        decidedAt: null,
+                        decidedBy: null,
+                    },
+                }),
+                slugs: ["a", "b"],
+            });
+        });
+
+        expect(createSplitDraftsMock).toHaveBeenCalledWith(
+            BOARD_ID,
+            "slack-alerts",
+            { runId: "r1", slugs: ["a", "b"] }
+        );
+        expect(alert).toHaveBeenCalledWith(expect.stringContaining(text));
     });
 });

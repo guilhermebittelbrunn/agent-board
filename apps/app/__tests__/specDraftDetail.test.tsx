@@ -238,6 +238,46 @@ describe("SpecDraftDetail", () => {
     });
 });
 
+const pendingSplit: NonNullable<CardDTO["split"]> = {
+    runId: "run-1",
+    decidedAt: null,
+    decidedBy: null,
+    parts: ["Convite", "Papéis"].map((title, index) => ({
+        slug: `part-${index}`,
+        title,
+        summary: `Resumo ${title}`,
+        request: `Pedido ${title}`,
+        dependsOn: [],
+        status: "pending",
+        draftSlug: null,
+    })),
+};
+
+describe("SpecDraftDetail with a proposed split", () => {
+    it("shows the parts in place of the draft file, with no way to approve", () => {
+        draw("operator", draft({ split: pendingSplit }));
+
+        expect(screen.getByText("Divisão proposta")).toBeTruthy();
+        expect(screen.getByText("Divisão do pedido")).toBeTruthy();
+        expect(screen.queryByText("Aviso no Slack")).toBeNull();
+        expect(screen.queryByRole("button", { name: APPROVE })).toBeNull();
+        expect(screen.getByRole("button", { name: DISCARD })).toBeTruthy();
+        expect(
+            screen.getByRole("button", { name: "Criar 2 rascunhos" })
+        ).toBeTruthy();
+    });
+
+    it("lets a viewer read the parts without choosing or creating", () => {
+        draw("viewer", draft({ split: pendingSplit }));
+
+        expect(screen.getByText("Convite")).toBeTruthy();
+        expect(screen.queryByRole("checkbox")).toBeNull();
+        expect(
+            screen.queryByRole("button", { name: "Criar 2 rascunhos" })
+        ).toBeNull();
+    });
+});
+
 describe("SpecDraftDetail failure", () => {
     it("tells whoever did not trigger the draft that the fix is on someone else's runner", () => {
         draw(

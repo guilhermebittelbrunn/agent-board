@@ -993,6 +993,22 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
 
 ## Entregues
 
+### `request-split-into-specs` — 2026-12-24
+
+- **Como:** pipeline em modo board na branch `feat/request-split-into-specs`; arquivada com `git mv` em
+  [`docs/features/request-split-into-specs/spec.md`](../../docs/features/request-split-into-specs/spec.md). PR ainda não
+  aberta.
+- **Corte conferido no código e no `/test`:** o critério de divisão está em `kit/commands/spec.md:66` (kit 10); o
+  `complete_stage` recebe de 2 a 6 partes (`packages/kanban-contract/src/requestSplit.ts:13`,
+  `apps/api/(shared)/lib/agent-contract/agent-tools.ts:203`); os rascunhos ligados saem de
+  `apps/api/(shared)/lib/split-drafts.ts:180`, pela rota
+  `apps/api/app/(routes)/boards/[id]/cards/[slug]/split/route.ts:24`, que exige `trigger`; o `depends_on` das partes é
+  conferido com `apps/api/(shared)/lib/split-dependencies.ts:9`.
+- **Placar do `/test`:** 19 critérios aprovados e 1 não verificado; api 2793, app 2189, emulador 223,
+  kanban-contract 985, runner 466, i18n 33, sdk 16; e2e 25 de 25.
+- **🔒:** o julgamento do agente sobre quando dividir (pedido pequeno sem pergunta) só se confere com um `claude -p`
+  real.
+- **Deriva:** nenhuma encontrada.
 ### `comment-attachments` — 2026-12-24
 
 - **Como:** pipeline em modo board, dentro de um ciclo, na branch `feat/comment-attachments`; arquivada com `git mv` em

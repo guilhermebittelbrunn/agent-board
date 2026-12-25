@@ -792,6 +792,7 @@ export const commonBoardsPageTranslations = {
                 writing: "Escrevendo",
                 waiting: "Aguardando você",
                 ready: "Tarefa pronta",
+                split: "Divisão proposta",
                 failed: "Falhou",
                 idle: "Parado",
             },
@@ -803,6 +804,39 @@ export const commonBoardsPageTranslations = {
                 answer: "Responder",
                 approve: "Aprovar tarefa",
                 read: "Ler tarefa",
+                seeParts: "Ver partes",
+                partOf: "Parte {part} de {total}",
+                partOfDepending:
+                    "Parte {part} de {total} · depende de {titles}",
+            },
+            split: {
+                title: "Divisão do pedido",
+                description:
+                    "O agente separou o pedido em {count} partes, na ordem de entrega. Marque as que viram rascunho; as outras ficam dispensadas.",
+                readOnlyDescription:
+                    "O agente separou o pedido em {count} partes, na ordem de entrega.",
+                dependsOn: "Depende de: {titles}",
+                showRequest: "Ver pedido completo",
+                warningTitle: "Dependência fora da seleção",
+                warning:
+                    "{part} depende de {dependency}, que não está marcada.",
+                create: "Criar {count} rascunhos",
+                createOne: "Criar 1 rascunho",
+                runs: "A escrita de cada tarefa começa em seguida: {count} execuções.",
+                runsOne: "A escrita da tarefa começa em seguida: 1 execução.",
+                noneSelected:
+                    "Marque pelo menos uma parte. Para não seguir com nenhuma, descarte o rascunho.",
+                created:
+                    "{count} rascunhos criados. A escrita já entrou na fila.",
+                createdOne: "1 rascunho criado. A escrita já entrou na fila.",
+                createdNotQueued:
+                    "Rascunhos criados, mas a escrita não começou em {count}. Abra o rascunho e rode de novo.",
+                resultTitle: "O pedido virou estas tarefas",
+                draftCreated: "Rascunho criado",
+                dismissed: "Dispensada",
+                origin: "Parte {part} de {total} de {title}",
+                originDependsOn: "Depende de:",
+                originMissing: "Ficou fora da divisão: {titles}",
             },
             newSpec: {
                 open: "Nova tarefa",
@@ -1942,6 +1976,7 @@ export const commonBoardsPageTranslations = {
                     stop: "{login} parou a etapa",
                     approve_spec: "{login} aprovou a tarefa",
                     discard_spec: "{login} descartou a tarefa",
+                    spec_split: "{login} dividiu o pedido em tarefas",
                     infra_pending_done:
                         "{login} marcou uma pendência de infraestrutura como feita",
                     infra_pending_reopened:
