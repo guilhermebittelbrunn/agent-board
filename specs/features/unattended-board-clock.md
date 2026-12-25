@@ -1,7 +1,7 @@
 ---
 id: unattended-board-clock
 title: O board segue andando sem ninguém com ele aberto
-status: proposed
+status: in-progress
 value: alto
 effort: M
 audience: time
@@ -9,8 +9,8 @@ phase: 3
 area: [apps/api, packages/kanban-contract]
 depends_on: []
 contends_on: ["apps/api/(shared)/lib/orchestrator/orchestrator.ts", "apps/api/app/(routes)/runner/claim/route.ts", "apps/api/(shared)/repositories/board.repository.ts"]
-feature: null
-updated: 2026-12-24
+feature: unattended-board-clock
+updated: 2026-12-25
 ---
 
 # O board segue andando sem ninguém com ele aberto
@@ -18,8 +18,8 @@ updated: 2026-12-24
 > **Resumo**
 > - **O quê:** a consulta periódica do runner passa a mover o relógio do board, que hoje quase só anda quando alguém abre uma tela.
 > - **Por quê:** uma execução travada à noite segura a fila até alguém abrir o board de manhã.
-> - **Status:** `proposed` · valor alto · esforço M · time
-> - **Próximo passo:** aguardando triagem
+> - **Status:** `in-progress` · valor alto · esforço M · time
+> - **Próximo passo:** `/develop`
 
 ## Problema
 
