@@ -14,6 +14,7 @@ import type {
     StageDecision,
     StageOutcome,
     StageSuggestion,
+    StageVerificationReport,
     SuggestionStatus,
     SuggestionTargetInput,
 } from "@repo/kanban-contract";
@@ -113,6 +114,8 @@ export type CardEventDTO =
           suggestions: StageSuggestion[];
           /** What a person chose for each suggestion, by its index; an absent index is pending. */
           suggestionStates: Record<number, SuggestionStateDTO>;
+          /** What the runner measured, apart from the agent's text; `null` when the stage has no `verify`. */
+          verification: StageVerificationReport | null;
       })
     | (CardEventBase & {
           type: "comment";
