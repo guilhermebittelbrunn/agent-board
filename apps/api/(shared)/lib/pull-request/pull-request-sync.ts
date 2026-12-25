@@ -365,10 +365,10 @@ const needsCheck = (card: CardRecord): boolean =>
         (card.pullRequest === null && card.pullRequestError !== null));
 
 /**
- * The automatic check, run on a board read. Each step that does not apply returns before it
- * reads anything, so a board without a pull request stage, or read again inside the interval,
- * costs nothing. The board holds the interval, so two reads at once check the cards once.
- * Answers the cards it checked, as they are after the check.
+ * The automatic check, run on a board read, a runner poll and the daily cron. Each step that
+ * does not apply returns before it reads anything, so a board without a pull request stage, or
+ * checked again inside the interval, costs nothing. The board holds the interval, so two reads
+ * at once check the cards once. Answers the cards it checked, as they are after the check.
  */
 export async function reconcilePullRequests(
     board: Board,

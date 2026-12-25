@@ -45,5 +45,8 @@ export function moveClocksAfterResponse(userId: string): void {
                 name: error instanceof Error ? error.name : "unknown",
             });
         }
+        // Each lock is stamped after the look began: counted from there, the next look would
+        // come just short of the interval, find nothing due and cost another minute.
+        recentLooks.set(userId, true);
     });
 }
