@@ -102,7 +102,7 @@ export type CardEventDTO =
           type: "report";
           markdown: string;
           outcome: StageOutcome;
-          /** Work that was not on the remote branch when the stage closed; `null` when all of it was. */
+          /** What the runner found missing from the remote branch as the stage closed; `null` when it found nothing or did not check. */
           unpushedWork: UnpushedWork | null;
           /** What the agent decided without asking; empty outside a cycle. */
           decisions: StageDecision[];
