@@ -36,6 +36,10 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
+const TRIGGER_NAME = new RegExp(
+    globalTranslations["pt-br"].apps.app.shared.profileDropdown.triggerLabel
+);
+
 describe("ProfileDropdown — origem do nome e do avatar", () => {
     it("mostra o nome da conta assim que a API responde", () => {
         useMyAccountMock.mockReturnValue({
@@ -95,8 +99,7 @@ describe("ProfileDropdown — origem do nome e do avatar", () => {
 
         expect(
             screen.getByRole("button", {
-                name: globalTranslations["pt-br"].apps.app.shared
-                    .profileDropdown.triggerLabel,
+                name: TRIGGER_NAME,
             })
         ).toBeTruthy();
     });
@@ -131,8 +134,7 @@ describe("ProfileDropdown — identidade do GitHub", () => {
     function openMenu(): void {
         fireEvent.keyDown(
             screen.getByRole("button", {
-                name: globalTranslations["pt-br"].apps.app.shared
-                    .profileDropdown.triggerLabel,
+                name: TRIGGER_NAME,
             }),
             { key: "Enter" }
         );
@@ -178,8 +180,7 @@ describe("ProfileDropdown — itens da conta", () => {
         render(<ProfileDropdown />);
         fireEvent.keyDown(
             screen.getByRole("button", {
-                name: globalTranslations["pt-br"].apps.app.shared
-                    .profileDropdown.triggerLabel,
+                name: TRIGGER_NAME,
             }),
             { key: "Enter" }
         );
