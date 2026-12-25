@@ -5,7 +5,7 @@ task: -
 spec: stage-push-check
 branch: feat/stage-push-check
 epic: -
-updated: 2026-12-25 02:24
+updated: 2026-12-25 02:31
 ---
 
 # Pipeline: a etapa só fecha como concluída com o trabalho na branch do remoto
@@ -14,7 +14,7 @@ updated: 2026-12-25 02:24
 |---------|---------|------------------|-----------------|------------------|
 | analyze | done    | 2026-12-25 02:01 | analyze/plan.md | Hook `PreToolUse` em `complete_stage` recusa `success` com commit ou arquivo fora do remoto; depois de três recusas fecha com aviso, ou `failed` em ciclo; `unpushedWork` viaja no próprio `complete_stage` e aparece no relatório do card |
 | develop | done    | 2026-12-25 02:24 | develop/handoff.md | Conferência no hook de `complete_stage`, campo `unpushedWork` e aviso no relatório; typecheck, testes e `pnpm check` passaram; F6 medido por stdio |
-| review  | pending | -                | -               | -                |
+| review  | done    | 2026-12-25 02:31 | review/review.md | Sem bloqueante; título próprio para a conferência sem resposta, limites da conferência documentados; `updatedInput` por HTTP e push com sandbox ficam para o `/test` |
 | test    | pending | -                | -               | -                |
 | observe | pending | -                | -               | - (opcional)     |
 
