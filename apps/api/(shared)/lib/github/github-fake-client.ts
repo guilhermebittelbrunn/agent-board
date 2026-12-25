@@ -494,24 +494,18 @@ export function createGithubFakeClient(
             return settle(() => {
                 const sample = findSample(repo);
                 const written = writtenFiles(repo, branch);
-                if (written !== null) {
-                    return {
-                        entries: Object.keys(written).map((path) => ({
-                            path,
-                            type: "blob" as const,
-                            mode: "100644",
-                        })),
-                        truncated: false,
-                    };
-                }
-                if (branch !== sample.defaultBranch) {
+                const files =
+                    written ??
+                    (branch === sample.defaultBranch ? sample.files : null);
+                if (files === null) {
                     return null;
                 }
                 return {
-                    entries: Object.keys(sample.files).map((path) => ({
+                    entries: Object.entries(files).map(([path, content]) => ({
                         path,
                         type: "blob" as const,
                         mode: "100644",
+                        sha: blobSha(content),
                     })),
                     truncated: false,
                 };
