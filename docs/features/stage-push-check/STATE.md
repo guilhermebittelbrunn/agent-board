@@ -5,7 +5,7 @@ task: -
 spec: stage-push-check
 branch: feat/stage-push-check
 epic: -
-updated: 2026-12-25 02:01
+updated: 2026-12-25 02:24
 ---
 
 # Pipeline: a etapa só fecha como concluída com o trabalho na branch do remoto
@@ -13,7 +13,7 @@ updated: 2026-12-25 02:01
 | etapa   | status  | quando           | artefato        | resumo (1 linha) |
 |---------|---------|------------------|-----------------|------------------|
 | analyze | done    | 2026-12-25 02:01 | analyze/plan.md | Hook `PreToolUse` em `complete_stage` recusa `success` com commit ou arquivo fora do remoto; depois de três recusas fecha com aviso, ou `failed` em ciclo; `unpushedWork` viaja no próprio `complete_stage` e aparece no relatório do card |
-| develop | pending | -                | -               | -                |
+| develop | done    | 2026-12-25 02:24 | develop/handoff.md | Conferência no hook de `complete_stage`, campo `unpushedWork` e aviso no relatório; typecheck, testes e `pnpm check` passaram; F6 medido por stdio |
 | review  | pending | -                | -               | -                |
 | test    | pending | -                | -               | -                |
 | observe | pending | -                | -               | - (opcional)     |
@@ -22,5 +22,6 @@ updated: 2026-12-25 02:01
 
 - Plano feito em modo board, dentro de um ciclo, sem perguntas: as 12 decisões estão na seção 11 do plano, com a regra
   usada.
-- Falta medir com um `claude -p` real se o `updatedInput` aceita a chave nova numa ferramenta MCP (fluxo F6 da seção 8).
+- F6 medido no develop, por stdio: o `updatedInput` aceita a chave nova numa ferramenta MCP, nos dois modos de permissão.
+  Falta medir por HTTP.
 - A API precisa ir ao ar antes do runner atualizado (seção 4 do plano).
