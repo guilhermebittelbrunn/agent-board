@@ -42,6 +42,8 @@ import {
     verificationReportOf,
 } from "./stage-verification";
 
+type CompleteStageEvent = Extract<AgentEventInput, { tool: "complete_stage" }>;
+
 export type AgentToolOutcome =
     | { ok: true; data: unknown }
     | ({ ok: false; status: number } & AgentRefusal);
@@ -92,9 +94,9 @@ async function recordEvent(
 
 /** The report the board keeps for a refused discard: a failure that opens with the board's note. */
 const asRefusedDiscard = (
-    event: Extract<AgentEventInput, { tool: "complete_stage" }>,
+    event: CompleteStageEvent,
     note: string
-): Extract<AgentEventInput, { tool: "complete_stage" }> => ({
+): CompleteStageEvent => ({
     ...event,
     input: {
         ...event.input,
@@ -104,7 +106,7 @@ const asRefusedDiscard = (
 });
 
 async function refuseDiscard(
-    event: Extract<AgentEventInput, { tool: "complete_stage" }>,
+    event: CompleteStageEvent,
     ctx: AgentContext,
     refusal: NonNullable<ReturnType<typeof agentDiscardRefusal>>
 ): Promise<AgentToolOutcome> {
@@ -247,7 +249,7 @@ function acceptedCompletion(
 }
 
 async function completeStage(
-    event: Extract<AgentEventInput, { tool: "complete_stage" }>,
+    event: CompleteStageEvent,
     ctx: AgentContext
 ): Promise<AgentToolOutcome> {
     const { split } = event.input;
@@ -376,7 +378,7 @@ async function runTool(
                 {
                     tool,
                     input,
-                } as Extract<AgentEventInput, { tool: "complete_stage" }>,
+                } as CompleteStageEvent,
                 ctx
             );
         default:
