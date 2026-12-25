@@ -4,6 +4,7 @@ export * from "./backlogAudit";
 export * from "./board";
 export * from "./card";
 export * from "./cardEvent";
+export * from "./chatWebhook";
 export * from "./credential";
 export * from "./cycle";
 export * from "./discovery";

@@ -298,6 +298,45 @@ describe("readFile", () => {
     });
 });
 
+describe("getTree", () => {
+    const path = `/repos/${REPO.owner}/${REPO.name}/git/trees/main`;
+
+    it("keeps the sha of each entry and says when GitHub cut the tree", async () => {
+        const blob = {
+            path: "specs/a.md",
+            type: "blob",
+            mode: "100644",
+            sha: "abc123",
+        };
+        routes.push(
+            on(path, () =>
+                json({
+                    tree: [blob, { ...blob, type: "commit" }],
+                    truncated: true,
+                })
+            )
+        );
+
+        expect(await client().getTree(REPO, "main")).toEqual({
+            entries: [blob],
+            truncated: true,
+        });
+    });
+
+    it("answers null for a branch that does not exist", async () => {
+        routes.push(
+            on(path, () =>
+                json(
+                    { message: "Not Found" },
+                    { status: HTTP_STATUS.NOT_FOUND }
+                )
+            )
+        );
+
+        expect(await client().getTree(REPO, "main")).toBeNull();
+    });
+});
+
 describe("readFileUpTo", () => {
     const path = `/repos/${REPO.owner}/${REPO.name}/contents/docs/a.md`;
     const CAP = 100;

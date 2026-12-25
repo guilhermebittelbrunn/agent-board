@@ -239,6 +239,21 @@ export function describeBoardActivity(
                 ),
                 changes: [],
             };
+        case "chat_webhook_save":
+            return {
+                headline: fillMessage(
+                    activityCopy.kinds[`chat_webhook_${detail.change}`],
+                    { login }
+                ),
+                changes: [],
+            };
+        case "chat_webhook_remove":
+            return {
+                headline: fillMessage(activityCopy.kinds.chat_webhook_remove, {
+                    login,
+                }),
+                changes: [],
+            };
         case "dispatch_resume":
             return {
                 headline: fillMessage(activityCopy.kinds.dispatch_resume, {

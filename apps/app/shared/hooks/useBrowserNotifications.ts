@@ -1,6 +1,7 @@
 "use client";
 
 import { getDictionary } from "@repo/internationalization/client";
+import { describeNotification } from "@repo/sdk/src/types";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { fetchNotificationsList } from "@/shared/hooks/useListNotifications";
@@ -10,7 +11,6 @@ import {
 } from "@/shared/lib/browserNotifications";
 import {
     BROWSER_NOTIFICATIONS_MAX,
-    describeNotification,
     notificationHref,
 } from "@/shared/lib/notifications";
 

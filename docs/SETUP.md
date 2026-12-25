@@ -66,7 +66,7 @@ Usado por `apps/app` (sign-in no cliente, sessão).
 | Var | App | Para quê |
 |-----|-----|----------|
 | `NEXT_PUBLIC_API_URL` | `app`, `api` | Base URL do `@repo/sdk`. Em dev: `http://localhost:3002`. **Sem isto o front não fala com a API.** |
-| `NEXT_PUBLIC_APP_URL` | `app`, `api` | URL do painel. |
+| `NEXT_PUBLIC_APP_URL` | `app`, `api` | URL do painel. Na `api`, monta o link das mensagens do webhook do Discord; sem ela, saem sem link. |
 | `CORS_ORIGIN` | `api` | **Lista de origens separada por vírgula** (`https://app.example.com`) autorizadas a chamar a API pelo browser. **Obrigatória em produção**: sem ela (ou com valor vazio) o processo da API imprime `[boot] CORS_ORIGIN is required in production…` e sai com código 1 (`apps/api/instrumentation.ts`). Fora de produção, vazia = `http://localhost:3000`. **Não existe coringa.** Requisição sem header `Origin` (servidor→servidor, prefetch RSC) passa sem cabeçalho de CORS, exceto escrita (`POST`/`PUT`/`PATCH`/`DELETE`) que leva o cookie `access-token` sem `Authorization`: essa recebe `403 AUTH_FORBIDDEN_ORIGIN`. Origem fora da lista também recebe `403 AUTH_FORBIDDEN_ORIGIN`. |
 
 > ⚠️ **Deploy só pela branch `production`**: a Vercel só cria deploy a partir dela. O
@@ -127,7 +127,7 @@ Só na `apps/api`. Opcional, e string vazia conta como ausente.
 
 | Var | Para quê |
 |-----|----------|
-| `CREDENTIALS_ENCRYPTION_KEY` | 32 bytes aleatórios em base64 (`openssl rand -base64 32`). Cifra a Fire URL e o token das tarefas agendadas que cada membro cadastra em "Minhas credenciais". |
+| `CREDENTIALS_ENCRYPTION_KEY` | 32 bytes aleatórios em base64 (`openssl rand -base64 32`). Cifra a Fire URL e o token das tarefas agendadas que cada membro cadastra em "Minhas credenciais" e a URL do webhook do Discord de cada board. |
 | `WEB_PUSH_VAPID_PRIVATE_KEY` | Chave privada VAPID (P-256, 32 bytes em base64url) que assina o push para os dispositivos; a pública sai dela. Opcional: sem ela a seção "Celular e aba fechada" da conta fica escondida. Como gerar em [`PRE-PRODUCTION.md`](PRE-PRODUCTION.md). |
 | `WEB_PUSH_SUBJECT` | `sub` do token VAPID, uma URL `https:` ou um `mailto:`. Opcional: cai para `NEXT_PUBLIC_APP_URL`. |
 | `API_PUBLIC_URL` | Origem HTTPS pública da API, como a sessão na nuvem a alcança (`https://api.exemplo.dev`). Vai no texto de disparo como `apiUrl`. |
@@ -510,7 +510,7 @@ A tabela mora em `SAMPLE_COLLABORATOR_ROLES` (`apps/api/(shared)/lib/github/gith
 O `sample-app` também tem um backlog em `specs/BACKLOG.md` (`SAMPLE_BACKLOG_FILES`, no mesmo arquivo). Um
 "Sincronizar backlog" no quadro dele passa por todos os casos da sincronização:
 
-| arquivo linkado no índice | status | o que acontece |
+| arquivo | status | o que acontece |
 |---------------------------|--------|----------------|
 | `specs/features/search-cards.md` | `approved` | Tarefas, posição 1. O corpo tem tabela, código, link relativo, link `javascript:`, uma linha `<script>` e uma imagem, para conferir o detalhe do card |
 | `specs/features/slack-alerts.md` | `proposed` | Fica em "Não prontas" |
@@ -519,7 +519,9 @@ O `sample-app` também tem um backlog em `specs/BACKLOG.md` (`SAMPLE_BACKLOG_FIL
 | `specs/features/broken-frontmatter.md` | sem `status` | Aparece no aviso como frontmatter inválido |
 | `specs/features/dark-theme.md` | `approved` | Tarefas, posição 3 |
 | `README.md` | sem frontmatter | Ignorado: não é spec |
-| `../docs/features/fork-cleanup/spec.md` | `done` | Fica em "Não prontas"; é como uma spec entregue continua achada depois de mudar de pasta |
+| `../docs/features/fork-cleanup/spec.md` | `done` | Vai para Concluído; é como uma spec entregue continua achada depois de mudar de pasta |
+| `specs/features/fork-cleanup.md` | não existe | Link velho da mesma spec: não aparece no aviso |
+| `specs/features/release-notes.md` | `proposed` | Fora do índice; é achada pela pasta e fica em "Não prontas" |
 
 Enquanto nenhum agente escreve nos cards, a linha do tempo de um card é populada por um script à parte:
 
