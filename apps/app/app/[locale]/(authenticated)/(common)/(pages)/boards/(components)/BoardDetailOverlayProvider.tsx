@@ -40,22 +40,30 @@ export function BoardDetailOverlayProvider({
         (DetailOverlayState & { basePath: string }) | null
     >(null);
 
+    // popstate arrives after the click, so a double click would otherwise go back twice.
+    const leavingRef = useRef(false);
+
     const update = useCallback((next: DetailOverlayState | null) => {
         overlayRef.current = next;
+        leavingRef.current = false;
         setOverlay(next);
     }, []);
 
     const open = useCallback(
-        (target: DetailTarget, href: string) => {
+        (target: DetailTarget, href: string, from?: string) => {
+            const basePath =
+                from ??
+                overlayRef.current?.basePath ??
+                window.location.pathname;
             // Next.js only syncs usePathname for entries without its own `__NA` flag, so
             // spreading the current state would leave the router on the previous URL.
-            const state = { boardDetail: { target, href } };
+            const state = { boardDetail: { target, href, basePath } };
             if (overlayRef.current) {
                 window.history.replaceState(state, "", href);
             } else {
                 window.history.pushState(state, "", href);
             }
-            update({ target, href });
+            update({ target, href, basePath });
         },
         [update]
     );
@@ -73,10 +81,29 @@ export function BoardDetailOverlayProvider({
     );
 
     const close = useCallback(() => {
-        if (overlayRef.current) {
+        if (overlayRef.current && !leavingRef.current) {
+            leavingRef.current = true;
             window.history.back();
         }
     }, []);
+
+    const leaveTo = useCallback(
+        (href: string) => {
+            const current = overlayRef.current;
+            if (!current || leavingRef.current) {
+                return;
+            }
+            leavingRef.current = true;
+            // Going back keeps the filters and scroll of the page under the detail; any other
+            // page takes the detail's entry, so Back never reopens what was closed.
+            if (current.basePath === pathOfHref(href)) {
+                window.history.back();
+                return;
+            }
+            router.replace(href);
+        },
+        [router]
+    );
 
     useEffect(() => {
         const onPopState = (event: PopStateEvent) =>
@@ -95,7 +122,7 @@ export function BoardDetailOverlayProvider({
         if (pending && pathnameChanged) {
             pendingRef.current = null;
             if (pending.basePath === pathname) {
-                open(pending.target, pending.href);
+                open(pending.target, pending.href, pending.basePath);
                 return;
             }
         }
@@ -129,6 +156,7 @@ export function BoardDetailOverlayProvider({
             <DetailOverlay
                 boardId={boardId}
                 onClose={close}
+                onLeave={leaveTo}
                 overlay={overlay}
             />
         </DetailOverlayContext.Provider>
