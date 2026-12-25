@@ -5,7 +5,12 @@ export type DetailTarget =
     | { kind: "cycle"; cycleId: string }
     | { kind: "discovery"; discoveryId: string };
 
-export type DetailOverlayState = { target: DetailTarget; href: string };
+export type DetailOverlayState = {
+    target: DetailTarget;
+    href: string;
+    /** Path of the page under the detail; absent on history entries written without it. */
+    basePath?: string;
+};
 
 export type DetailOverlayContextValue = {
     overlay: DetailOverlayState | null;

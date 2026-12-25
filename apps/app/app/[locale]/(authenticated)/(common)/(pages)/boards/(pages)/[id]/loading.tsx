@@ -10,7 +10,7 @@ export default async function Loading() {
     const view = await resolvePreferredBoardView();
 
     return (
-        <PageSkeleton actions description>
+        <PageSkeleton title={false}>
             {view === "list" ? (
                 <div className="flex w-full flex-col gap-3">
                     {SKELETON_SECTIONS.map((section) => (

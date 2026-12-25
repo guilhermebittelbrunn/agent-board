@@ -20,6 +20,10 @@ vi.mock(
     })
 );
 vi.mock(
+    "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/DetailOverlayTrail",
+    () => ({ DetailOverlayTrail: () => <div data-testid="trail" /> })
+);
+vi.mock(
     "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/CardColumnNav",
     () => ({ CardColumnNav: () => <div data-testid="column-nav" /> })
 );
@@ -44,7 +48,14 @@ const overlay = {
 };
 
 const draw = (state: typeof overlay | null = overlay) =>
-    render(<DetailOverlay boardId="b" onClose={vi.fn()} overlay={state} />);
+    render(
+        <DetailOverlay
+            boardId="b"
+            onClose={vi.fn()}
+            onLeave={vi.fn()}
+            overlay={state}
+        />
+    );
 
 beforeAll(() => {
     vi.stubGlobal(
@@ -94,6 +105,7 @@ describe("DetailOverlay", () => {
                 <DetailOverlay
                     boardId="b"
                     onClose={vi.fn()}
+                    onLeave={vi.fn()}
                     overlay={{ ...overlay, href: `${HREF}?run=r1` }}
                 />
             );
@@ -136,6 +148,7 @@ describe("DetailOverlay", () => {
             <DetailOverlay
                 boardId="b"
                 onClose={vi.fn()}
+                onLeave={vi.fn()}
                 overlay={{
                     target: { kind: "cycle", cycleId: "c1" },
                     href: "/pt-br/boards/b/cycles/c1",
@@ -155,6 +168,7 @@ describe("DetailOverlay", () => {
             <DetailOverlay
                 boardId="b"
                 onClose={vi.fn()}
+                onLeave={vi.fn()}
                 overlay={{
                     target: { kind: "cycle", cycleId: "c1" },
                     href: "/pt-br/boards/b/cycles/c1",

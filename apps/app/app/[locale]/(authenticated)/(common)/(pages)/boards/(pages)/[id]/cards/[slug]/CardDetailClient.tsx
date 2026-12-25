@@ -35,6 +35,7 @@ import { queryKeys } from "@/shared/lib/queryKeys";
 import { COMMON_ROUTES } from "../../../../../../paths";
 import { ArtifactPreviewProvider } from "../../../../(components)/ArtifactPreviewProvider";
 import { BacklogApproveButton } from "../../../../(components)/BacklogApproveButton";
+import { boardAncestors } from "../../../../(components)/boardAncestors";
 import { boardColumnTitle } from "../../../../(components)/boardColumnTitle";
 import {
     type BoardsDictionary,
@@ -736,16 +737,7 @@ export function CardDetailClient({ embedded }: CardDetailClientProps = {}) {
     return (
         <>
             <Header
-                breadcrumbs={[
-                    {
-                        label: routes.boards.list.label,
-                        href: routes.boards.list.url,
-                    },
-                    {
-                        label: board?.name ?? routes.boards.detail(id).label,
-                        href: routes.boards.detail(id).url,
-                    },
-                ]}
+                breadcrumbs={boardAncestors(routes.boards, id, board?.name)}
                 page={title}
             />
             <Container

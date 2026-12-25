@@ -389,7 +389,7 @@ export function BoardSettingsClient() {
     return (
         <Container
             header={
-                <div className="flex flex-col gap-4">
+                <div className="flex flex-col gap-2 md:gap-4">
                     <BoardBreadcrumb
                         boardId={id}
                         boardName={board?.name}

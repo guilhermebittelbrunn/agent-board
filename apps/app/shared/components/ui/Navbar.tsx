@@ -32,7 +32,7 @@ export default function Navbar() {
             <BrowserNotificationsBridge />
             <Link
                 aria-label={dictionary.apps.app.pages.navbar.homeLinkLabel}
-                className="-mx-2 flex h-9 min-w-0 items-center rounded-md px-2 transition-colors hover:bg-accent"
+                className="-mx-2 flex h-10 min-w-0 items-center rounded-md px-2 transition-colors hover:bg-accent"
                 href={withLocalePath(locale, "/boards")}
             >
                 <BrandMark />

@@ -30,6 +30,8 @@ const { MobileNavMenu } = await import("@/shared/components/ui/MobileNavMenu");
 
 const menuCopy =
     globalTranslations["pt-br"].apps.app.pages.common.boards.nav.mobileMenu;
+const homeLabel =
+    globalTranslations["pt-br"].apps.app.pages.navbar.homeLinkLabel;
 const navCopy = globalTranslations["pt-br"].apps.app.pages.common.boards.nav;
 
 beforeEach(() => {
@@ -66,6 +68,32 @@ describe("MobileNavMenu", () => {
 
         expect(screen.queryByRole("link", { name: navCopy.cycles })).toBeNull();
         expect(screen.getByTestId("profile")).toBeTruthy();
+    });
+
+    it.each(["b1", null])(
+        "offers the way to the boards list (%s)",
+        (boardId) => {
+            render(<MobileNavMenu boardId={boardId} />);
+            fireEvent.click(
+                screen.getByRole("button", { name: menuCopy.open })
+            );
+
+            const home = screen.getByRole("link", { name: homeLabel });
+            expect(home.getAttribute("href")).toBe("/pt-br/boards");
+            expect(home.getAttribute("aria-current")).toBeNull();
+        }
+    );
+
+    it("marks home as current on the list and closes on it", () => {
+        pathnameState.current = "/pt-br/boards";
+        render(<MobileNavMenu boardId={null} />);
+        fireEvent.click(screen.getByRole("button", { name: menuCopy.open }));
+
+        const home = screen.getByRole("link", { name: homeLabel });
+        expect(home.getAttribute("aria-current")).toBe("page");
+        fireEvent.click(home);
+
+        expect(screen.queryByRole("dialog")).toBeNull();
     });
 
     it("closes the panel when the route changes", () => {
