@@ -138,7 +138,7 @@ describe("feedbackOf", () => {
         ]);
     });
 
-    it.each(["retry", "answer"] as const)(
+    it.each(["retry", "answer", "usage_limit", "continue"] as const)(
         "carries the request over a %s of the run it continues",
         (trigger) => {
             const origin = run("r1", {

@@ -134,22 +134,31 @@ export function commentImageError(
     return null;
 }
 
-export function buildStageFeedbackSchema(dictionary: Dictionary) {
+export function buildStageFeedbackSchema(
+    dictionary: Dictionary,
+    { required = false }: { required?: boolean } = {}
+) {
     const triggerCopy = dictionary.apps.app.pages.common.boards.trigger;
+    const feedback = z
+        .string()
+        .trim()
+        .max(
+            MAX_MARKDOWN,
+            fillMessage(triggerCopy.feedbackTooLong, { max: MAX_MARKDOWN })
+        );
 
     return z.object({
-        feedback: z
-            .string()
-            .trim()
-            .max(
-                MAX_MARKDOWN,
-                fillMessage(triggerCopy.feedbackTooLong, { max: MAX_MARKDOWN })
-            ),
+        feedback: required
+            ? feedback.min(1, triggerCopy.revise.feedbackRequired)
+            : feedback,
     });
 }
 
-export function buildTriggerStageSchema(dictionary: Dictionary) {
-    return buildStageFeedbackSchema(dictionary).extend({
+export function buildTriggerStageSchema(
+    dictionary: Dictionary,
+    options: { required?: boolean } = {}
+) {
+    return buildStageFeedbackSchema(dictionary, options).extend({
         model: modelAliasSchema,
         effort: effortSchema,
     });

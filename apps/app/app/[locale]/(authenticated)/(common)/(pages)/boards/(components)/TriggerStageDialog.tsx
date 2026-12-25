@@ -56,7 +56,7 @@ import { stageColumnName } from "./stageColumnName";
 import { formatEstimate } from "./stageEstimateText";
 import { acceptsStageFeedback } from "./stageFeedback";
 
-export type TriggerKind = "drag" | "rerun" | "approve";
+export type TriggerKind = "drag" | "rerun" | "approve" | "revise";
 
 export type TriggerRequest = {
     card: CardDTO;
@@ -105,6 +105,12 @@ function branchOf(card: CardDTO, config: BoardConfig): string {
         return "";
     }
 }
+
+const wipLimitOf = (
+    board: Pick<BoardViewDTO, "stageSettings">,
+    stage: { key: string } | undefined
+): number | null =>
+    stage ? (board.stageSettings[stage.key]?.wipLimit ?? null) : null;
 
 function isColumnFull(
     request: TriggerRequest,
@@ -222,12 +228,14 @@ function ColumnFullNotice({
 
 function useTriggerStageForm(
     stage: StageConfigEntry | undefined,
-    open: boolean
+    open: boolean,
+    feedbackRequired: boolean
 ) {
     const { dictionary } = getDictionary();
     const schema = useMemo(
-        () => buildTriggerStageSchema(dictionary),
-        [dictionary]
+        () =>
+            buildTriggerStageSchema(dictionary, { required: feedbackRequired }),
+        [dictionary, feedbackRequired]
     );
     const stageModel = stage?.model ?? "sonnet";
     const stageEffort = stage?.effort ?? "medium";
@@ -439,6 +447,7 @@ function dialogTexts(
             confirm: triggerCopy.confirmApprove,
             description: triggerCopy.approveDescription,
         },
+        revise: triggerCopy.revise,
     }[kind];
     return {
         title: fillMessage(copy.title, { column: values.column }),
@@ -489,6 +498,7 @@ function StageRequestFields({
     canAttach,
     fieldProps,
     isPending,
+    kind,
     picker,
     visible,
 }: {
@@ -496,6 +506,7 @@ function StageRequestFields({
     canAttach: boolean;
     fieldProps: ReturnType<typeof useImagePicker>["fieldProps"];
     isPending: boolean;
+    kind: TriggerKind;
     picker: ReturnType<typeof useImagePicker>["picker"];
     visible: boolean;
 }) {
@@ -503,15 +514,20 @@ function StageRequestFields({
     if (!visible) {
         return null;
     }
+    const isRevision = kind === "revise";
+    const fieldCopy = isRevision
+        ? boardsDictionary.trigger.revise
+        : boardsDictionary.trigger;
     return (
         <>
             <HookFormTextarea<TriggerStageFormValues>
                 className="max-h-40 overflow-y-auto"
-                hint={boardsDictionary.trigger.feedbackDescription}
+                hint={fieldCopy.feedbackDescription}
                 id="trigger-stage-feedback"
-                label={boardsDictionary.trigger.feedbackLabel}
+                label={fieldCopy.feedbackLabel}
                 name="feedback"
                 onPaste={picker.onPaste}
+                required={isRevision && picker.count === 0}
             />
             {canAttach ? (
                 <AttachmentPicker
@@ -547,10 +563,6 @@ export function TriggerStageDialog({
     const stage = request
         ? findStageConfig(board.config, request.stageKey)
         : undefined;
-    const { form, stageModel, stageEffort, chosen } = useTriggerStageForm(
-        stage,
-        request !== null
-    );
     const withFeedback =
         request !== null && acceptsStageFeedback(request, board.config);
     const showsPicker =
@@ -562,6 +574,11 @@ export function TriggerStageDialog({
         canAttach
     );
     const { isUploading } = picker;
+    const { form, stageModel, stageEffort, chosen } = useTriggerStageForm(
+        stage,
+        request !== null,
+        request?.kind === "revise" && picker.count === 0
+    );
     const submit = async (values: TriggerStageFormValues) => {
         const attachments =
             canAttach && picker.count > 0 ? await picker.uploadAll() : [];
@@ -583,9 +600,7 @@ export function TriggerStageDialog({
             request?.stageKey ?? null,
             boardsDictionary
         ) ?? "";
-    const wipLimit = stage
-        ? (board.stageSettings[stage.key]?.wipLimit ?? null)
-        : null;
+    const wipLimit = wipLimitOf(board, stage);
     const kind = request?.kind ?? "drag";
     const { title, confirm, description } = dialogTexts(
         kind,
@@ -655,6 +670,7 @@ export function TriggerStageDialog({
                             canAttach={canAttach}
                             fieldProps={fieldProps}
                             isPending={isPending}
+                            kind={kind}
                             picker={picker}
                             visible={withFeedback}
                         />

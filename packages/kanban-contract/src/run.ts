@@ -8,6 +8,7 @@ import {
     type PullRequestReviewState,
     pullRequestActionRefusal,
 } from "./pullRequest";
+import { canApproveSpec } from "./specAuthoring";
 import type { StageResult } from "./stageResult";
 
 export const RUN_STATUSES = [
@@ -308,6 +309,8 @@ export type CardRunActions = {
     rerun: boolean;
     stop: boolean;
     approve: boolean;
+    /** Another writing round on a finished spec draft; it only starts with a request. */
+    revise: boolean;
 };
 
 export type CardRunActionsInput = {
@@ -323,6 +326,7 @@ const NO_ACTIONS: CardRunActions = {
     rerun: false,
     stop: false,
     approve: false,
+    revise: false,
 };
 
 export const CARD_TURNS = ["runner", "waiting_runner", "you", "none"] as const;
@@ -438,14 +442,19 @@ export function cardRunActions(
         return NO_ACTIONS;
     }
     if (card.activeRunId !== null) {
-        return { rerun: false, stop: true, approve: false };
+        return { ...NO_ACTIONS, stop: true };
     }
     const runsStages = card.lane === "stage" || card.lane === "drafts";
     if (!runsStages || card.stageKey === null) {
         return NO_ACTIONS;
     }
     const approve = isAwaitingApproval(card);
-    return { rerun: !approve && canRunAgain(card), stop: false, approve };
+    return {
+        rerun: !approve && canRunAgain(card),
+        stop: false,
+        approve,
+        revise: canApproveSpec(card),
+    };
 }
 
 export const CARD_CONTINUE_REFUSALS = [

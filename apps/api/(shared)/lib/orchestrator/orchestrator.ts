@@ -131,6 +131,8 @@ export async function triggerStage(input: {
                 cycleId: input.cycleId,
                 requestedExecutor: input.requestedExecutor,
                 modelChoice: input.modelChoice,
+                feedback: input.feedback,
+                withPictures: attachments.length > 0,
                 discard: input.discard,
             }),
         input.feedback || attachments.length > 0

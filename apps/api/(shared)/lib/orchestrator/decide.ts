@@ -10,6 +10,7 @@ import {
     type CardState,
     type CycleExecutorPlanEntry,
     type CycleItemResult,
+    canApproveSpec,
     canRetryStage,
     canRunPrComment,
     cardContinueRefusal,
@@ -309,6 +310,37 @@ export function planContinue(
 const isPersonMove = (trigger: RunTrigger | undefined): boolean =>
     trigger === undefined || trigger === "drag";
 
+function draftFeedbackRefusal(
+    card: CardRecord,
+    input: {
+        trigger?: RunTrigger;
+        feedback?: string | null;
+        withPictures?: boolean;
+    }
+): OrchestratorRefusal | null {
+    if (
+        isPersonMove(input.trigger) &&
+        canApproveSpec(card) &&
+        !(input.feedback || input.withPictures)
+    ) {
+        return refuse(
+            "CARD_DRAFT_FEEDBACK_REQUIRED",
+            HTTP_STATUS.UNPROCESSABLE_ENTITY
+        );
+    }
+    return null;
+}
+
+/**
+ * Any start that is not the cycle's own takes the card out of the cycle: a person who acts on
+ * the card takes it back.
+ */
+const cycleIdAfter = (input: {
+    trigger?: RunTrigger;
+    cycleId?: string;
+}): string | null =>
+    input.trigger === "cycle" ? (input.cycleId ?? null) : null;
+
 /**
  * What the trigger transaction writes, decided on the card it read. Questions still open
  * from an earlier run are dropped: the new run supersedes them, the way a new `ask` does,
@@ -325,6 +357,10 @@ export function planTrigger(
         cycleId?: string;
         requestedExecutor?: RequestedExecutor;
         modelChoice?: Partial<RunModelChoice> | null;
+        /** What the person asked to change; a finished spec draft only runs again with it. */
+        feedback?: string | null;
+        /** The request also came as pictures, which count without a text. */
+        withPictures?: boolean;
         /** Set with the `discard` trigger: what the card records while its record stage runs. */
         discard?: CardDiscard;
     }
@@ -349,6 +385,10 @@ export function planTrigger(
     if (!decision.ok) {
         return decision;
     }
+    const feedbackRefusal = draftFeedbackRefusal(card, input);
+    if (feedbackRefusal !== null) {
+        return feedbackRefusal;
+    }
     const prRun = planPullRequestRun(
         card,
         decision.stage,
@@ -358,9 +398,7 @@ export function planTrigger(
     if (isPullRequestTrigger(input.trigger) && prRun === null) {
         return refuse("CARD_NOT_IN_PULL_REQUEST_STAGE", HTTP_STATUS.CONFLICT);
     }
-    // Any start that is not the cycle's own takes the card out of the cycle: a person who
-    // acts on the card takes it back.
-    const cycleId = input.trigger === "cycle" ? (input.cycleId ?? null) : null;
+    const cycleId = cycleIdAfter(input);
     return {
         ok: true,
         run: newRunFor({

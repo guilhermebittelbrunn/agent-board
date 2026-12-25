@@ -3,7 +3,7 @@ import { acceptsStageFeedback } from "@/app/[locale]/(authenticated)/(common)/(p
 import { RUN_CONFIG, runCard } from "./runCardFixtures";
 
 const ask = (
-    kind: "drag" | "rerun" | "approve",
+    kind: "drag" | "rerun" | "approve" | "revise",
     from: Parameters<typeof runCard>[1],
     stageKey: string
 ) =>
@@ -15,6 +15,12 @@ const ask = (
 describe("acceptsStageFeedback", () => {
     it("accepts a rerun", () => {
         expect(ask("rerun", { stageKey: "analyze" }, "analyze")).toBe(true);
+    });
+
+    it("accepts a change asked on a draft", () => {
+        expect(
+            ask("revise", { lane: "drafts", stageKey: "spec" }, "spec")
+        ).toBe(true);
     });
 
     it("accepts a drag to an earlier stage only", () => {

@@ -20,6 +20,7 @@ import { cardRunReason } from "./cardRunReason";
 export type CardRunCommand =
     | "rerun"
     | "approve"
+    | "revise"
     | "stop"
     | "run_now"
     | "continue";

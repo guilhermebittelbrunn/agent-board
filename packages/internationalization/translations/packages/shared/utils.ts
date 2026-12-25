@@ -205,6 +205,8 @@ export const sharedUtilsTranslations = {
             CARD_DRAFT_NOT_APPROVED:
                 "Este card ainda é um rascunho. Aprove a tarefa para ele entrar em Tarefas.",
             CARD_NOT_DRAFT: "Este card não está mais em Rascunhos.",
+            CARD_DRAFT_FEEDBACK_REQUIRED:
+                "Esta tarefa já está pronta. Escreva o que mudar para rodar de novo.",
             CARD_SPEC_NOT_READY:
                 "A tarefa ainda não está pronta: espere a rodada terminar e responda às perguntas abertas.",
             CARD_SPLIT_NOT_READY:

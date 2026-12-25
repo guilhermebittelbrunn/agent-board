@@ -1,6 +1,7 @@
 "use client";
 
 import { Badge } from "@repo/design-system/components/ui/badge";
+import { Button } from "@repo/design-system/components/ui/button";
 import { Card } from "@repo/design-system/components/ui/card";
 import { Skeleton } from "@repo/design-system/components/ui/skeleton";
 import { cn } from "@repo/design-system/lib/utils";
@@ -8,6 +9,7 @@ import { getDictionary } from "@repo/internationalization/client";
 import {
     canPrioritizeCards,
     canTriggerStages,
+    cardRunActions,
     draftStatus,
     SPEC_STAGE_KEY,
 } from "@repo/kanban-contract";
@@ -145,6 +147,49 @@ function DraftSpecPanel({
     );
 }
 
+function DraftDecisionActions({
+    boardsDictionary,
+    canDecide,
+    canRevise,
+    card,
+    isApproving,
+    onApprove,
+    onRevise,
+}: {
+    boardsDictionary: BoardsDictionary;
+    canDecide: boolean;
+    canRevise: boolean;
+    card: CardDTO;
+    isApproving: boolean;
+    onApprove: (card: CardDTO) => void;
+    onRevise: () => void;
+}) {
+    if (!(canDecide || canRevise)) {
+        return null;
+    }
+    return (
+        <div className="@container">
+            <div className="flex @md:flex-row flex-col @md:items-start gap-2">
+                {canDecide ? (
+                    <div className="min-w-0 @md:flex-1">
+                        <ApproveSpecButton
+                            boardsDictionary={boardsDictionary}
+                            card={card}
+                            isPending={isApproving}
+                            onApprove={onApprove}
+                        />
+                    </div>
+                ) : null}
+                {canRevise ? (
+                    <Button onClick={onRevise} type="button" variant="outline">
+                        {boardsDictionary.drafts.detail.revise}
+                    </Button>
+                ) : null}
+            </div>
+        </div>
+    );
+}
+
 /**
  * The page of a card in Drafts: questions and the tabs (draft, request, artifacts) in the
  * main column, the conversation beside them, with approve and discard.
@@ -178,6 +223,10 @@ export function SpecDraftDetail({
     ).length;
     const status = draftStatus(card);
     const badge = draftStatusBadge(status, boardsDictionary);
+    const { revise: canRevise } = cardRunActions(card, {
+        canTrigger,
+        executorAvailable: board.executor !== null,
+    });
 
     return (
         <div className="flex w-full min-w-0 flex-col gap-6">
@@ -294,22 +343,23 @@ export function SpecDraftDetail({
                             ) : (
                                 <DraftSpecPanel
                                     actions={
-                                        canDecide ? (
-                                            <ApproveSpecButton
-                                                boardsDictionary={
-                                                    boardsDictionary
-                                                }
-                                                card={card}
-                                                isPending={
-                                                    approveSpecMutation.isPending
-                                                }
-                                                onApprove={(target) =>
-                                                    approveSpecMutation.mutate(
-                                                        target
-                                                    )
-                                                }
-                                            />
-                                        ) : null
+                                        <DraftDecisionActions
+                                            boardsDictionary={boardsDictionary}
+                                            canDecide={canDecide}
+                                            canRevise={canRevise}
+                                            card={card}
+                                            isApproving={
+                                                approveSpecMutation.isPending
+                                            }
+                                            onApprove={(target) =>
+                                                approveSpecMutation.mutate(
+                                                    target
+                                                )
+                                            }
+                                            onRevise={() =>
+                                                onRunCommand(card, "revise")
+                                            }
+                                        />
                                     }
                                     board={board}
                                     boardsDictionary={boardsDictionary}

@@ -144,6 +144,7 @@ const CONTINUES_PREVIOUS: ReadonlySet<RunTrigger> = new Set([
     "retry",
     "answer",
     "usage_limit",
+    "continue",
 ]);
 
 export const feedbackItemOf = (
@@ -179,8 +180,9 @@ const isComment = (
     event.type === "comment";
 
 /**
- * A retry, an answer or the wait for the usage limit continues the earlier run of the same
- * stage in a new session, so the request that started that run is the one this run still carries.
+ * A run the board creates to carry an earlier one on (retry, answer, the wait for the usage
+ * limit, continue) starts a new session of the same stage, so it still carries the request
+ * that started that run.
  */
 function originOf(current: FeedbackRun, earlier: FeedbackRun[]): FeedbackRun {
     let origin = current;
