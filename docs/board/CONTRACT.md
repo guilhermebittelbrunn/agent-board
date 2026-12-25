@@ -344,8 +344,10 @@ três vezes por execução, com a contagem, os arquivos e o `git push -u origin 
 `needs_input`, `needs_rework`, `failed` e `discarded` passam de primeira, com o campo. Quando o runner fecha a etapa
 pelo agente, ele mede e envia o mesmo campo. Se o git falha ou demora, a etapa fecha com `state: "unchecked"`, também
 em ciclo. A recusa não entra em "Permissões negadas". Descoberta, auditoria, preparação e etapas na nuvem não são
-conferidas. A conferência pega esquecimento, não um agente hostil: sem sandbox, o contador de recusas pode ser
-alterado. Um commit feito com `HEAD` solto e abandonado não é visto, e mudança dentro de um submódulo não conta.
+conferidas. A conferência pega esquecimento, não um agente hostil: ele pode mexer nas referências locais do git, chamar
+a API direto com o token da execução ou, sem sandbox, alterar o contador de recusas. Também não são vistos um commit
+deixado em outra branch local ou com `HEAD` solto, uma mudança guardada com `git stash` e uma mudança dentro de um
+submódulo.
 
 Um runner encerrado no meio de uma etapa (processo morto, máquina desligada) deixa a pasta da execução para trás.
 Quando ele volta, a limpeza mata o que sobrou do agente, apaga o worktree e fecha a etapa no board com
