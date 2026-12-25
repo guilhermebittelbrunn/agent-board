@@ -102,6 +102,7 @@ function BaseChecksFailureContent({
                         }}
                         onOpenChange={setDialogOpen}
                         open={dialogOpen}
+                        originSlug={card.slug}
                     />
                 </>
             ) : null}

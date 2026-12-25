@@ -120,6 +120,26 @@ export const cardCommentInputSchema = z.object({
 });
 export type CardCommentInput = z.infer<typeof cardCommentInputSchema>;
 
+/** `liveRunId` names the run the person is looking at; the comment is offered to that session only. */
+export const cardCommentCreateSchema = cardCommentInputSchema.extend({
+    liveRunId: z.string().trim().min(1).max(MAX_EVENT_ID).optional(),
+});
+export type CardCommentCreateInput = z.infer<typeof cardCommentCreateSchema>;
+
+export const COMMENT_DELIVERY_STATUSES = [
+    "pending",
+    "delivered",
+    "undelivered",
+] as const;
+export type CommentDeliveryStatus = (typeof COMMENT_DELIVERY_STATUSES)[number];
+
+/** Where a comment sent to a running session ended up; a comment only published has none. */
+export type CommentDelivery = {
+    runId: string;
+    status: CommentDeliveryStatus;
+    deliveredAt: string | null;
+};
+
 /** What a person asks of the run they start; empty after trimming means no request. */
 export const stageFeedbackSchema = z.string().trim().max(MAX_MARKDOWN);
 

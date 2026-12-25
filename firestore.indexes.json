@@ -135,6 +135,12 @@
       "indexes": []
     },
     {
+      "collectionGroup": "chatWebhookDelivery",
+      "fieldPath": "expiresAt",
+      "ttl": true,
+      "indexes": []
+    },
+    {
       "collectionGroup": "boardActivity",
       "fieldPath": "expiresAt",
       "ttl": true,

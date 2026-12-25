@@ -87,6 +87,8 @@ export type CardRunDTO = {
     status: RunStatus;
     outcome: StageOutcome | null;
     endReason: RunEndReason | null;
+    /** The error Claude Code reported when the session broke; `null` otherwise. */
+    cliError: string | null;
     runnerName: string | null;
     runnerShortId: string | null;
     queuedAt: string;

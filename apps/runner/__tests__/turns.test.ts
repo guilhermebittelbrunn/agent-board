@@ -42,6 +42,7 @@ describe("turn counting", () => {
             messageId: "m1",
             tools: ["Bash"],
             usageLimit: null,
+            error: null,
         });
         expect(
             readStreamLine(
@@ -56,6 +57,7 @@ describe("turn counting", () => {
             costUsd: 0.5,
             maxTurnsReached: true,
             usageLimit: null,
+            failure: null,
         });
         expect(readStreamLine("{oops")).toBeNull();
     });
@@ -121,5 +123,51 @@ describe("usage limit in the stream", () => {
                 NOW
             )
         ).toMatchObject({ usageLimit: null });
+    });
+});
+
+describe("createTurnCounter and replayed input", () => {
+    it("counts no turn for a replay", () => {
+        const counter = createTurnCounter();
+
+        counter.observe(
+            JSON.stringify({
+                type: "user",
+                isReplay: true,
+                uuid: "u1",
+                message: { role: "user", content: [] },
+            })
+        );
+
+        expect(counter.turns).toBe(0);
+    });
+});
+
+describe("errors of the CLI in the stream", () => {
+    const result = (fields: Record<string, unknown>) =>
+        readStreamLine(JSON.stringify({ type: "result", ...fields }));
+
+    it("reads the error of a message and the failure of a result", () => {
+        expect(
+            readStreamLine(
+                JSON.stringify({
+                    type: "assistant",
+                    error: "server_error",
+                    message: { id: "m1" },
+                })
+            )
+        ).toMatchObject({ error: "server_error" });
+        expect(result({ subtype: "error_during_execution" })).toMatchObject({
+            failure: "error_during_execution",
+        });
+        expect(result({ subtype: "success", is_error: true })).toMatchObject({
+            failure: "unknown",
+        });
+        expect(result({ subtype: "success" })).toMatchObject({
+            failure: null,
+        });
+        expect(
+            result({ subtype: "error_max_turns", is_error: true })
+        ).toMatchObject({ failure: null });
     });
 });
