@@ -95,6 +95,8 @@ export type CardRecord = Omit<
     pullRequestCheckedAt: string | null;
     coverImage?: CardCoverImageRecord | null;
     artifactUploads?: CardArtifactUploads | null;
+    /** Version of the frontmatter reader that filled the card; the sync rereads an older one. */
+    specReadVersion?: number | null;
 };
 
 /**
@@ -132,6 +134,7 @@ const PERSISTED_KEYS = [
     "movedAt",
     "movedByUserId",
     "syncedAt",
+    "specReadVersion",
 ] as const;
 
 const asRecord = (value: unknown): Record<string, unknown> =>
@@ -757,6 +760,10 @@ class CardMapper extends Mapper<CardFirestoreRow, CardRecord> {
             artifactUploads: toArtifactUploads(record.artifactUploads),
             movedAt: instantOrNull(record.movedAt),
             movedByUserId: textOrNull(record.movedByUserId),
+            specReadVersion:
+                typeof record.specReadVersion === "number"
+                    ? record.specReadVersion
+                    : null,
             syncedAt: normalizeFirestoreInstant(record.syncedAt),
             createdAt: normalizeFirestoreInstant(record.createdAt),
             updatedAt: normalizeFirestoreInstant(record.updatedAt),
@@ -815,6 +822,7 @@ export function toCardDTO(
         movedByUserId: _movedBy,
         pullRequestCheckedAt: _checkedAt,
         artifactUploads: _uploads,
+        specReadVersion: _specReadVersion,
         coverImage,
         request,
         pullRequest,

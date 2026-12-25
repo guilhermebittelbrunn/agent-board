@@ -62,6 +62,7 @@ const treeSchema = z.object({
             path: z.string(),
             type: z.string(),
             mode: z.string(),
+            sha: z.string(),
         })
     ),
     truncated: z.boolean(),
@@ -500,6 +501,7 @@ export function createGithubRestClient(
                                   path: entry.path,
                                   type: entry.type,
                                   mode: entry.mode,
+                                  sha: entry.sha,
                               },
                           ]
                         : []
