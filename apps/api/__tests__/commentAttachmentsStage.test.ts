@@ -236,6 +236,7 @@ describe("feedbackOf with pictures", () => {
         type: "comment",
         markdown,
         editedAt: null,
+        delivery: null,
         attachments: [{ ...PICTURE, previewUrl: "https://signed", expiredAt }],
     });
     const origin = run("r1", "2026-12-20T13:00:00.000Z", "rerun");
