@@ -7,11 +7,13 @@ import {
     TabsTrigger,
 } from "@repo/design-system/components/ui/tabs";
 import type { BoardViewDTO, CardDTO } from "@repo/sdk/src/types";
-import type { ReactNode } from "react";
+import { useSearchParams } from "next/navigation";
+import { type ReactNode, useState } from "react";
 import { useListCardEvents } from "../(hooks)/useListCardEvents";
 import type { BoardsDictionary } from "./boardConfigIssueMessage";
 import { CardArtifacts } from "./CardArtifacts";
 import { CardRuns } from "./CardRuns";
+import { clearLinkedRun, linkedRunOf } from "./linkedRun";
 import { RequestPanel } from "./RequestPanel";
 
 type CardContentTabsProps = {
@@ -30,9 +32,25 @@ export function CardContentTabs({
 }: CardContentTabsProps) {
     const tabsCopy = boardsDictionary.cardDetail.tabs;
     const { data: events } = useListCardEvents(board.id, card.slug);
+    const linkedRunId = linkedRunOf(useSearchParams());
+    const [tab, setTab] = useState("task");
+    const [openRunId, setOpenRunId] = useState("");
+    const shownRunId = linkedRunId ?? openRunId;
+    // What the address asked for holds until the person changes something, then it leaves the address.
+    const settle = (nextTab: string, nextRunId: string) => {
+        setTab(nextTab);
+        setOpenRunId(nextRunId);
+        if (linkedRunId !== null) {
+            clearLinkedRun();
+        }
+    };
 
     return (
-        <Tabs className="min-w-0 gap-0" defaultValue="task">
+        <Tabs
+            className="min-w-0 gap-0"
+            onValueChange={(next) => settle(next, shownRunId)}
+            value={linkedRunId === null ? tab : "runs"}
+        >
             <TabsList
                 aria-label={tabsCopy.label}
                 className="w-full justify-start rounded-none border-border border-b px-0"
@@ -84,6 +102,9 @@ export function CardContentTabs({
                     board={board}
                     boardsDictionary={boardsDictionary}
                     card={card}
+                    focusRunId={linkedRunId}
+                    onOpenRun={(runId) => settle("runs", runId)}
+                    openRunId={shownRunId}
                 />
             </TabsContent>
         </Tabs>

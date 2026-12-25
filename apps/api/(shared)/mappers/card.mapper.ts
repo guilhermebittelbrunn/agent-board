@@ -37,6 +37,7 @@ import {
     RUN_STATUSES,
     type RunEndReason,
     type RunStatus,
+    STAGE_EXECUTOR_KINDS,
     STAGE_OUTCOMES,
     STAGE_RESULT_LABEL_MAX,
     STAGE_RESULT_TONES,
@@ -61,6 +62,7 @@ import type {
 import type { AllOptional } from "@repo/shared/utils";
 import { normalizeFirestoreInstant } from "@repo/shared/utils";
 import Mapper from "./Mapper";
+import { toRunPerson } from "./run.mapper";
 
 export const CARD_TABLE = "card";
 
@@ -95,6 +97,8 @@ export type CardRecord = Omit<
     pullRequestCheckedAt: string | null;
     coverImage?: CardCoverImageRecord | null;
     artifactUploads?: CardArtifactUploads | null;
+    /** Version of the frontmatter reader that filled the card; the sync rereads an older one. */
+    specReadVersion?: number | null;
 };
 
 /**
@@ -132,6 +136,7 @@ const PERSISTED_KEYS = [
     "movedAt",
     "movedByUserId",
     "syncedAt",
+    "specReadVersion",
 ] as const;
 
 const asRecord = (value: unknown): Record<string, unknown> =>
@@ -387,6 +392,17 @@ function toLastRun(value: unknown): CardLastRun | null {
         finishedAt: instantOrNull(run.finishedAt),
         summary: textOrNull(run.summary),
         continuation: toLastRunContinuation(run.continuation),
+        cliError: textOrNull(run.cliError),
+        // Absent stays absent: a run that never started has no session log, an old document may have one.
+        executor:
+            run.executor === undefined
+                ? undefined
+                : (STAGE_EXECUTOR_KINDS.find((kind) => kind === run.executor) ??
+                  null),
+        triggeredBy:
+            run.triggeredBy === undefined
+                ? undefined
+                : toRunPerson(run.triggeredBy),
     };
 }
 
@@ -758,6 +774,10 @@ class CardMapper extends Mapper<CardFirestoreRow, CardRecord> {
             artifactUploads: toArtifactUploads(record.artifactUploads),
             movedAt: instantOrNull(record.movedAt),
             movedByUserId: textOrNull(record.movedByUserId),
+            specReadVersion:
+                typeof record.specReadVersion === "number"
+                    ? record.specReadVersion
+                    : null,
             syncedAt: normalizeFirestoreInstant(record.syncedAt),
             createdAt: normalizeFirestoreInstant(record.createdAt),
             updatedAt: normalizeFirestoreInstant(record.updatedAt),
@@ -816,6 +836,7 @@ export function toCardDTO(
         movedByUserId: _movedBy,
         pullRequestCheckedAt: _checkedAt,
         artifactUploads: _uploads,
+        specReadVersion: _specReadVersion,
         coverImage,
         request,
         pullRequest,

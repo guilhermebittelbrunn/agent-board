@@ -7,6 +7,7 @@ import BoardActions from "../actions/board/action";
 import BoardActivityActions from "../actions/boardActivity/action";
 import BoardBacklogAuditActions from "../actions/boardBacklogAudit/action";
 import BoardCardActions from "../actions/boardCard/action";
+import BoardChatWebhookActions from "../actions/boardChatWebhook/action";
 import BoardCredentialActions from "../actions/boardCredential/action";
 import BoardCycleActions from "../actions/boardCycle/action";
 import BoardDiscoveryActions from "../actions/boardDiscovery/action";
@@ -30,6 +31,7 @@ export class Client extends BaseClient {
     boardActivity!: BoardActivityActions;
     boardBacklogAudit!: BoardBacklogAuditActions;
     boardCard!: BoardCardActions;
+    boardChatWebhook!: BoardChatWebhookActions;
     boardCredential!: BoardCredentialActions;
     boardCycle!: BoardCycleActions;
     boardDiscovery!: BoardDiscoveryActions;
@@ -55,6 +57,7 @@ export class Client extends BaseClient {
         this.boardActivity = new BoardActivityActions(this);
         this.boardBacklogAudit = new BoardBacklogAuditActions(this);
         this.boardCard = new BoardCardActions(this);
+        this.boardChatWebhook = new BoardChatWebhookActions(this);
         this.boardCredential = new BoardCredentialActions(this);
         this.boardCycle = new BoardCycleActions(this);
         this.boardDiscovery = new BoardDiscoveryActions(this);

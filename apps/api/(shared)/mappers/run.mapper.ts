@@ -79,6 +79,8 @@ export type RunRecord = {
     outcome: StageOutcome | null;
     endReason: RunEndReason | null;
     stoppedBy: RunPerson | null;
+    /** The error Claude Code reported when the session broke; `null` otherwise. */
+    cliError: string | null;
     queuedAt: string;
     startedAt: string | null;
     deadlineAt: string | null;
@@ -298,6 +300,7 @@ class RunMapper extends Mapper<RunFirestoreRow, RunRecord> {
             outcome: oneOf(STAGE_OUTCOMES, record.outcome, null),
             endReason: oneOf(RUN_END_REASONS, record.endReason, null),
             stoppedBy: toRunPerson(record.stoppedBy),
+            cliError: textOrNull(record.cliError),
             queuedAt: normalizeFirestoreInstant(record.queuedAt),
             startedAt: instantOrNull(record.startedAt),
             deadlineAt: instantOrNull(record.deadlineAt),
@@ -403,6 +406,7 @@ export function toCardRunDTO(run: RunRecord, attempt: number): CardRunDTO {
         status: run.status,
         outcome: run.outcome,
         endReason: run.endReason,
+        cliError: run.cliError,
         runnerName: run.runnerName,
         runnerShortId:
             run.runnerId === null ? null : shortRunnerId(run.runnerId),

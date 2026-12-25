@@ -103,6 +103,7 @@ const run = (overrides: Partial<RunRecord> = {}): RunRecord => ({
     outcome: null,
     endReason: null,
     stoppedBy: null,
+    cliError: null,
     queuedAt: "2026-11-26T09:00:00.000Z",
     startedAt: null,
     deadlineAt: null,
@@ -1001,6 +1002,34 @@ describe("lastRunOf", () => {
 
         expect(kept.summary?.length).toBe(LAST_RUN_SUMMARY_MAX);
         expect(lastRunOf(run(), close, NOW).summary).toBeNull();
+    });
+
+    it("keeps who triggered, who ran and the CLI error, never undefined", () => {
+        const close = {
+            status: "finished" as const,
+            outcome: "failed" as const,
+            endReason: "agent" as const,
+            stoppedBy: null,
+        };
+
+        expect(
+            lastRunOf(
+                run({ executor: "local", triggeredBy: OCTO }),
+                { ...close, cliError: "server_error" },
+                NOW
+            )
+        ).toMatchObject({
+            cliError: "server_error",
+            executor: "local",
+            triggeredBy: OCTO,
+        });
+        expect(
+            lastRunOf({ id: "r1", stageKey: "analyze" }, close, NOW)
+        ).toMatchObject({
+            cliError: null,
+            executor: null,
+            triggeredBy: null,
+        });
     });
 });
 

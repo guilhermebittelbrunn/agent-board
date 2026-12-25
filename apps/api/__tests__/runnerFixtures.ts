@@ -46,6 +46,7 @@ export const runFixture = (overrides: Partial<RunRecord> = {}): RunRecord => ({
     outcome: null,
     endReason: null,
     stoppedBy: null,
+    cliError: null,
     queuedAt: isoBefore(MINUTE_MS),
     startedAt: isoBefore(HALF_MINUTE_MS),
     deadlineAt: isoAfter(STAGE_TIMEOUT_MS),

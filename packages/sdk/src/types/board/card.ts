@@ -111,7 +111,7 @@ export type CardDTO = {
     spec: CardSpecDTO;
     /** The spec has the board's ready status and is still in the backlog. */
     ready: boolean;
-    /** The spec left the backlog index or its file is gone; the card is kept. */
+    /** The spec is no longer in the backlog (spec folders or index); the card is kept. */
     orphan: boolean;
     /** The sync put the card in Done because its spec already had the delivered status. */
     doneBySync: boolean;
@@ -213,9 +213,9 @@ export type BoardBacklogSyncDTO = {
     indexSha: string;
     ref: string;
     syncedAt: string;
-    /** Specs found in the index on the last sync, ready or not. */
+    /** Specs found in the backlog on the last sync, ready or not. */
     specCount: number;
-    /** Files of the index that did not become a card, at most 200. */
+    /** Backlog files that did not become a card, at most 200. */
     skipped: CardSyncSkipDTO[];
     skippedTotal: number;
     /** Specs that look delivered and not archived, at most 50; `[]` on a sync older than this list. */

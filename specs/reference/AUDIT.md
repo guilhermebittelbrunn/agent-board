@@ -1009,6 +1009,65 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
 - **🔒:** botão "Continuar" depois do limite de turnos com CLI real; envio por `viewer` e execução na nuvem ao vivo;
   anúncio por leitor de tela; contraste dos selos em número.
 - **Deriva:** nenhuma no corte.
+### `spec-overlap-warning` — 2026-12-23
+
+- **Como:** pipeline em modo board, dentro de um ciclo, na branch `feat/spec-overlap-warning`; arquivada com `git mv` em
+  [`docs/features/spec-overlap-warning/spec.md`](../../docs/features/spec-overlap-warning/spec.md). PR ainda não aberta.
+- **Corte conferido no código e no `/test`:** `findSimilarSpecs` compara termos do título e do pedido
+  (`packages/kanban-contract/src/similarSpecs.ts`, com teste em `packages/kanban-contract/__tests__/similarSpecs.test.ts`);
+  o diálogo de nova tarefa lista até três cards com link em nova aba e não bloqueia a criação
+  (`SimilarSpecs.tsx` e `NewSpecDialog.tsx` em `apps/app`).
+- **Placar do `/test`:** app 2179, api 2761, kanban-contract 977, i18n 33, `test:emulator` 221; typecheck e `pnpm check`
+  sem erro; e2e 25 de 25 na segunda rodada (a primeira teve uma falha em `boardFlow.spec.ts`, fora do diff). Claro,
+  escuro e 390 px conferidos.
+- **🔒 sem medição:** diálogo escondido para quem não pode disparar etapas, fala do leitor de tela, requisições com
+  execução ativa.
+- **Deriva:** a comparação é contra os cards do board, que já cobrem as specs do índice. Arquivo que o sync pulou não
+  tem card e fica fora da lista.
+### `failure-diagnosis` — 2026-12-23
+
+- **Como:** pipeline em modo board, dentro de um ciclo, na branch `feat/failure-diagnosis`; arquivada com `git mv` em
+  [`docs/features/failure-diagnosis/spec.md`](../../docs/features/failure-diagnosis/spec.md). PR ainda não aberta.
+- **Corte conferido no código e no `/test`:** `describeFailure` mapeia motivo de fim e erro da CLI para causa e ação
+  (`packages/kanban-contract/src/failure.ts`); o runner envia `cliError` no `complete_stage` (`apps/runner/src/run-job.ts`)
+  e a API guarda o campo na execução e no `lastRun` (`apps/api/(shared)/mappers/run.mapper.ts`); o card falho mostra a
+  faixa com a ação em destaque (`boards/(components)/CardFailureNotice.tsx`), e a lista de execuções repete a causa
+  (`cardRunLabels.ts`).
+- **Placar do `/test`:** 16 de 17 critérios; app 2195, api 2766, runner 474, kanban-contract 988, i18n 33,
+  `test:emulator` 221; typecheck e `pnpm check` sem erro. Campo `error` medido com `claude` 2.1.356.
+- **🔒 sem medição:** nenhum critério. Não foram rodados `pnpm e2e`, o `?run=` em `build && start` nem o caminho do
+  runner até o card (coberto por teste unitário).
+- **Deriva:** a spec falava em `subtype`; o erro vem no `error` da mensagem do assistente e ficou em `cliError`. Aberto:
+  execução que morre antes de a sessão abrir (clone, instalação) ainda oferece "Ver registro da sessão"
+  (`boards/(components)/cardFailure.ts`, `mayHaveSessionLog`).
+### `chat-webhook-notifications` — 2026-12-23
+
+- **Como:** pipeline em modo board na branch `feat/chat-webhook-notifications`; arquivada com `git mv` em
+  [`docs/features/chat-webhook-notifications/spec.md`](../../docs/features/chat-webhook-notifications/spec.md). PR ainda não aberta.
+- **Corte conferido no código e no `/test`:** quatro rotas com `configure` e registro na atividade
+  (`apps/api/app/(routes)/boards/[id]/chat-webhook/route.ts`); só hosts do Discord
+  (`packages/kanban-contract/src/chatWebhook.ts`); envio sem seguir redirecionamento, com limite de 5 s e menções
+  desligadas (`apps/api/(shared)/lib/chat-webhook/discord-send.ts`); envio depois da resposta em
+  `apps/api/(shared)/lib/board-notifications.ts`; seção na Configuração com eventos, teste e último erro.
+- **Placar do `/test`:** 17 critérios aprovados, 1 não verificado; api 2828, app 2203, `test:emulator` 222,
+  kanban-contract 986; typecheck e `pnpm check` sem erro.
+- **🔒 sem medição:** efeito num webhook real do Discord.
+- **Deriva:** a spec previa nenhum impacto em `packages/kanban-contract`; o schema da configuração foi para lá, hipótese
+  que ela própria admitia.
+### `board-health-view` — 2026-12-23
+
+- **Como:** pipeline em modo board, dentro de um ciclo, na branch `feat/board-health-view`; arquivada com `git mv` em
+  [`docs/features/board-health-view/spec.md`](../../docs/features/board-health-view/spec.md). PR ainda não aberta.
+- **Corte conferido no código e no `/test`:** `stalledCards` no contrato calcula o último movimento, com limite de 1, 3,
+  7 ou 14 dias e padrão 3 (`packages/kanban-contract/src/stalledCards.ts`); a página Números mostra "Cards sem
+  movimento", agrupados por estado e com link para o card (`apps/app/.../boards/(components)/StalledCards.tsx`,
+  `stalledCardGroups.ts`); só leitura, sem notificação, sem mudança em API ou SDK.
+- **Placar do `/test`:** 12 critérios ✅ e 2 🔒; app 2195, api 2761, kanban-contract 974, runner 466, i18n 33,
+  `test:emulator` 221; typecheck e `pnpm check` sem erro; claro, escuro e celular conferidos. `pnpm e2e` não rodado.
+- **🔒 sem medição:** card saindo da lista com etapa disparada ao vivo e visão do papel de leitura.
+- **Deriva:** nenhuma no corte. Abertos: título espremido com nome de coluna muito longo (`StalledCards.tsx:162`);
+  troca de período perdida quando o limite é clicado durante a navegação (`BoardMetricsClient.tsx:144`); resposta sem
+  disparo e escalada por checks não contam como movimento.
 
 ### `run-permission-denials` — 2026-12-20
 

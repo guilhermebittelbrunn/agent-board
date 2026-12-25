@@ -252,6 +252,13 @@ export const sharedUtilsTranslations = {
             CREDENTIAL_FIRE_URL_INVALID:
                 "Use a Fire URL do gatilho de API da tarefa agendada.",
             CREDENTIAL_NOT_FOUND: "Credencial não encontrada.",
+            CHAT_WEBHOOK_URL_INVALID:
+                "Use a URL de um webhook do Discord, no formato https://discord.com/api/webhooks/<id>/<token>.",
+            CHAT_WEBHOOK_URL_REQUIRED:
+                "Cole a URL do webhook para configurar o canal.",
+            CHAT_WEBHOOK_NOT_FOUND: "Este board não tem webhook do Discord.",
+            CHAT_WEBHOOK_ENCRYPTION_NOT_CONFIGURED:
+                "O webhook do Discord está desligado neste ambiente: falta a chave que cifra a URL.",
             RUNNER_TOKEN_INVALID: "Token do runner inválido.",
             RUNNER_REVOKED: "Este runner foi revogado. Registre de novo.",
             RUNNER_CODE_INVALID:

@@ -3,7 +3,12 @@ import { createWriteStream } from "node:fs";
 import { createInterface } from "node:readline";
 import type { RunnerExit, RunnerLiveMessage } from "@repo/kanban-contract";
 import { type LiveInbox, userInputLine } from "./live-messages.ts";
-import { createTurnCounter, readStreamLine } from "./turns.ts";
+import {
+    createTurnCounter,
+    readStreamLine,
+    type StreamEvent,
+    UNKNOWN_CLI_ERROR,
+} from "./turns.ts";
 import type { UsageLimit } from "./usage-limit.ts";
 
 type ResultEvent = Extract<
@@ -24,6 +29,8 @@ export type SupervisorResult = {
     costUsd: number | null;
     /** What the CLI said when the subscription's allowance ran out; `null` otherwise. */
     usageLimit: UsageLimit | null;
+    /** The error Claude Code reported when the session broke; `null` otherwise. */
+    cliError: string | null;
     /** Why the session log could not be written (`ENOSPC` on a full disk); `null` otherwise. */
     logFailure: string | null;
 };
@@ -100,6 +107,39 @@ function closingOf(input: {
 }
 
 /**
+ * Follows the error Claude Code reported. A normal message clears it, and a session that died
+ * before writing its result keeps the one of its last message.
+ */
+function createCliErrorReader() {
+    let messageError: string | null = null;
+    let resultFailure: string | null | undefined;
+    return {
+        observe(event: StreamEvent | null): void {
+            if (event?.kind === "assistant") {
+                messageError = event.error;
+            }
+            if (event?.kind === "result") {
+                resultFailure =
+                    event.failure === UNKNOWN_CLI_ERROR
+                        ? (messageError ?? UNKNOWN_CLI_ERROR)
+                        : event.failure;
+            }
+        },
+        closing(exit: RunnerExit, exitCode: number | null): string | null {
+            // `error` means the runner stopped the session itself, so the CLI is not the cause.
+            if (exit !== "exited") {
+                return null;
+            }
+            if (resultFailure !== undefined) {
+                return resultFailure;
+            }
+            const crashed = exitCode !== null && exitCode !== 0;
+            return crashed ? messageError : null;
+        },
+    };
+}
+
+/**
  * Runs the agent and stops it for the first reason that comes: too many turns, a stop or
  * revocation seen on the heartbeat, the stage deadline, or Ctrl+C. The child gets its own
  * process group so the tools it started die with it.
@@ -136,6 +176,7 @@ export function superviseAgent(
     let costUsd: number | null = null;
     let sessionLimit: UsageLimit | null = null;
     let logFailure: string | null = null;
+    const cliError = createCliErrorReader();
     let killTimer: NodeJS.Timeout | null = null;
 
     const signalGroup = (name: NodeJS.Signals) => {
@@ -228,6 +269,7 @@ export function superviseAgent(
         if (event?.kind === "assistant" && event.usageLimit !== null) {
             sessionLimit = event.usageLimit;
         }
+        cliError.observe(event);
         const taken = reason === null ? input.inbox.observe(line) : null;
         if (taken !== null) {
             input.onDelivered?.(taken);
@@ -291,6 +333,7 @@ export function superviseAgent(
                 exitCode,
                 costUsd,
                 usageLimit: closing.usageLimit,
+                cliError: cliError.closing(closing.exit, exitCode),
                 logFailure,
             });
         };
