@@ -1,7 +1,7 @@
 ---
 id: interrupted-stage-resume
 title: Etapa interrompida pelo limite de uso ou pelo prazo continua da mesma sessão
-status: in-progress
+status: done
 value: alto
 effort: M
 audience: time
@@ -10,7 +10,7 @@ area: [apps/runner, apps/api, packages/kanban-contract, packages/sdk, apps/app]
 depends_on: []
 contends_on: ["apps/runner/src/run-job.ts", "apps/api/(shared)/lib/orchestrator/decide.ts", "packages/kanban-contract/src/run.ts"]
 feature: interrupted-stage-resume
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # Etapa interrompida pelo limite de uso ou pelo prazo continua da mesma sessão
@@ -18,8 +18,8 @@ updated: 2026-12-24
 > **Resumo**
 > - **O quê:** o board retoma sozinho a sessão interrompida, na mesma pasta e na mesma máquina, em vez de recomeçar a etapa.
 > - **Por quê:** hoje uma etapa cortada perto do fim joga fora tudo o que não subiu e gasta o limite de novo para refazer.
-> - **Status:** `in-progress` · valor alto · esforço M · time
-> - **Próximo passo:** `/develop`
+> - **Status:** `done` · valor alto · esforço M · time
+> - **Próximo passo:** abrir a PR de `feat/interrupted-stage-resume`
 
 ## Problema
 
@@ -40,7 +40,7 @@ No prazo o efeito é pior: se a etapa precisa de mais tempo do que o prazo permi
 ## Referências
 
 - [Claude Code em modo não interativo](https://code.claude.com/docs/en/headless), coletado em 2026-12-24: `--resume <session_id>` continua uma conversa anterior. Um processo encerrado por SIGTERM deixa o turno inacabado.
-- Specs entregues: [`turn-limit-resume`](../../docs/features/turn-limit-resume/spec.md), que previu a extensão para o prazo, e [`usage-limit-pause`](../../docs/features/usage-limit-pause/spec.md).
+- Specs entregues: [`turn-limit-resume`](../turn-limit-resume/spec.md), que previu a extensão para o prazo, e [`usage-limit-pause`](../usage-limit-pause/spec.md).
 
 ## Proposta — corte de MVP
 

@@ -103,12 +103,13 @@ saíram nesta rodada (3, 22, 24 e 25) estão em "Tarefas diretas entregues" no `
 
 ## Entregues
 
-73 specs arquivadas em `docs/features/<slug>/spec.md`. O board lê esta tabela para saber que uma dependência
+74 specs arquivadas em `docs/features/<slug>/spec.md`. O board lê esta tabela para saber que uma dependência
 foi entregue, então toda spec arquivada precisa de uma linha com link. Detalhes da conferência no
 [`AUDIT.md`](reference/AUDIT.md).
 
 | spec | arquivada em | onde |
 |------|--------------|------|
+| `interrupted-stage-resume` | 2026-12-25 | [`docs/features/interrupted-stage-resume/spec.md`](../docs/features/interrupted-stage-resume/spec.md) (branch `feat/interrupted-stage-resume`; PR ainda não aberta) |
 | `run-permission-denials` | 2026-12-20 | [`docs/features/run-permission-denials/spec.md`](../docs/features/run-permission-denials/spec.md) (branch `feat/run-permission-denials`; PR ainda não aberta) |
 | `stage-duration-forecast` | 2026-12-20 | [`docs/features/stage-duration-forecast/spec.md`](../docs/features/stage-duration-forecast/spec.md) (branch `feat/stage-duration-forecast`; PR ainda não aberta) |
 | `followup-suggestions` | 2026-12-19 | [`docs/features/followup-suggestions/spec.md`](../docs/features/followup-suggestions/spec.md) (branch `feat/followup-suggestions`; PR ainda não aberta) |
