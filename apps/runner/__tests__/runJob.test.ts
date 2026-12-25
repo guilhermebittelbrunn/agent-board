@@ -94,6 +94,7 @@ afterEach(async () => {
     completed = false;
     Reflect.deleteProperty(process.env, "STUB_OUTCOME");
     Reflect.deleteProperty(process.env, "STUB_USAGE_LIMIT");
+    Reflect.deleteProperty(process.env, "STUB_CLI_ERROR");
     Reflect.deleteProperty(process.env, "STUB_SESSION");
     Reflect.deleteProperty(process.env, "STUB_DENIALS");
     Reflect.deleteProperty(process.env, "STUB_TURNS");
@@ -377,6 +378,30 @@ describe("runJob when the subscription's usage limit ends the session", () => {
         expect(String(closing?.body.summary)).toContain(
             "A mensagem não disse quando o limite volta."
         );
+    });
+});
+
+describe("runJob when the CLI ends the session on an error", () => {
+    it("sends the error with the stage it closes", async () => {
+        process.env.STUB_CLI_ERROR = "server_error";
+
+        await run();
+
+        const [closing] = toolCalls("complete_stage");
+        expect(closing?.body).toMatchObject({
+            outcome: "failed",
+            runnerExit: "exited",
+            cliError: "server_error",
+        });
+    });
+
+    it("sends none when the session ends without one", async () => {
+        process.env.STUB_USAGE_LIMIT = "You've hit your limit";
+
+        await run();
+
+        const [closing] = toolCalls("complete_stage");
+        expect(closing?.body).not.toHaveProperty("cliError");
     });
 });
 

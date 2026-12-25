@@ -60,6 +60,20 @@ export const COMMON_ROUTES = (
                     `/boards/${encodeURIComponent(id)}/settings?section=runners`
                 ),
             }),
+            scheduledTasks: (id: string) => ({
+                label: dictionary?.apps.app.pages.common.routes.platform.boards
+                    .credentials,
+                url: buildPath(
+                    `/boards/${encodeURIComponent(id)}/settings?section=scheduled`
+                ),
+            }),
+            stageSettings: (id: string) => ({
+                label: dictionary?.apps.app.pages.common.routes.platform.boards
+                    .settings,
+                url: buildPath(
+                    `/boards/${encodeURIComponent(id)}/settings?section=stages`
+                ),
+            }),
             cycles: (id: string) => ({
                 label: dictionary?.apps.app.pages.common.routes.platform.boards
                     .cycles,

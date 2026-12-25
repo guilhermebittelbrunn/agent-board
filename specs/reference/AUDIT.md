@@ -993,6 +993,22 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
 
 ## Entregues
 
+### `failure-diagnosis` — 2026-12-23
+
+- **Como:** pipeline em modo board, dentro de um ciclo, na branch `feat/failure-diagnosis`; arquivada com `git mv` em
+  [`docs/features/failure-diagnosis/spec.md`](../../docs/features/failure-diagnosis/spec.md). PR ainda não aberta.
+- **Corte conferido no código e no `/test`:** `describeFailure` mapeia motivo de fim e erro da CLI para causa e ação
+  (`packages/kanban-contract/src/failure.ts`); o runner envia `cliError` no `complete_stage` (`apps/runner/src/run-job.ts`)
+  e a API guarda o campo na execução e no `lastRun` (`apps/api/(shared)/mappers/run.mapper.ts`); o card falho mostra a
+  faixa com a ação em destaque (`boards/(components)/CardFailureNotice.tsx`), e a lista de execuções repete a causa
+  (`cardRunLabels.ts`).
+- **Placar do `/test`:** 16 de 17 critérios; app 2195, api 2766, runner 474, kanban-contract 988, i18n 33,
+  `test:emulator` 221; typecheck e `pnpm check` sem erro. Campo `error` medido com `claude` 2.1.356.
+- **🔒 sem medição:** nenhum critério. Não foram rodados `pnpm e2e`, o `?run=` em `build && start` nem o caminho do
+  runner até o card (coberto por teste unitário).
+- **Deriva:** a spec falava em `subtype`; o erro vem no `error` da mensagem do assistente e ficou em `cliError`. Aberto:
+  execução que morre antes de a sessão abrir (clone, instalação) ainda oferece "Ver registro da sessão"
+  (`boards/(components)/cardFailure.ts`, `mayHaveSessionLog`).
 ### `chat-webhook-notifications` — 2026-12-23
 
 - **Como:** pipeline em modo board na branch `feat/chat-webhook-notifications`; arquivada com `git mv` em

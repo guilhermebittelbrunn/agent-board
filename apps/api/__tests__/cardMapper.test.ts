@@ -434,6 +434,45 @@ describe("cardMapper", () => {
     });
 });
 
+describe("cardMapper last run failure fields", () => {
+    const lastRun = { id: "r1", stageKey: "develop", status: "finished" };
+    const read = (extra: Record<string, unknown>) =>
+        cardMapper.toDTO({ id: "b__x", lastRun: { ...lastRun, ...extra } })
+            .lastRun;
+
+    it("tells a document that never kept the fields from a run that never started", () => {
+        expect(read({})).toMatchObject({ cliError: null });
+        expect(read({})?.executor).toBeUndefined();
+        expect(read({})?.triggeredBy).toBeUndefined();
+        expect(read({ executor: null, triggeredBy: null })).toMatchObject({
+            executor: null,
+            triggeredBy: null,
+        });
+    });
+
+    it("reads the kept fields and drops values of the wrong shape", () => {
+        const triggeredBy = { userId: "u1", login: "octo" };
+        expect(
+            read({
+                cliError: "server_error",
+                executor: "local",
+                triggeredBy,
+            })
+        ).toMatchObject({
+            cliError: "server_error",
+            executor: "local",
+            triggeredBy,
+        });
+        expect(
+            read({ cliError: 500, executor: "mainframe", triggeredBy: "octo" })
+        ).toMatchObject({
+            cliError: null,
+            executor: null,
+            triggeredBy: null,
+        });
+    });
+});
+
 describe("cardMapper stage results", () => {
     const stored = (label: unknown, tone: unknown, at: unknown) => ({
         label,
