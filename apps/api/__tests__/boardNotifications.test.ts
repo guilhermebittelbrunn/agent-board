@@ -948,6 +948,19 @@ describe("notifyCycleFinished", () => {
         });
     });
 
+    it("não conta a tarefa tirada no total", async () => {
+        await notifyCycleFinished(BOARD, {
+            id: "c1",
+            endReason: "completed",
+            items: [...items, { status: "removed" }] as never,
+        });
+
+        expect(emitOnceMock.mock.calls[0]?.[0].params).toMatchObject({
+            done: 2,
+            total: 3,
+        });
+    });
+
     it("não avisa um ciclo que alguém parou", async () => {
         await notifyCycleFinished(BOARD, {
             id: "c1",

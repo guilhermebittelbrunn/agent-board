@@ -31,6 +31,7 @@ export const CYCLE_ITEM_STATUSES = [
     "failed",
     "skipped",
     "stopped",
+    "removed",
 ] as const;
 export type CycleItemStatus = (typeof CYCLE_ITEM_STATUSES)[number];
 
@@ -67,7 +68,10 @@ export const createCycleInputSchema = z.object({
 export type CreateCycleInput = z.infer<typeof createCycleInputSchema>;
 
 /** How an item left the cycle; `running` and `pending` are the states before that. */
-export type CycleItemResult = Exclude<CycleItemStatus, "pending" | "running">;
+export type CycleItemResult = Exclude<
+    CycleItemStatus,
+    "pending" | "running" | "removed"
+>;
 
 export type CycleItemState = {
     slug: string;
@@ -317,6 +321,122 @@ export const holdsCycleLock = (
 ): boolean =>
     isCycleDriving(cycle.status) ||
     cycle.items.some((item) => item.status === "running");
+
+const slugSchema = z.string().regex(SLUG);
+
+export const CYCLE_MOVE_DIRECTIONS = ["up", "down"] as const;
+export type CycleMoveDirection = (typeof CYCLE_MOVE_DIRECTIONS)[number];
+export const MAX_CYCLE_QUEUE_CHANGES = 20;
+
+export const cycleQueueEditSchema = z.discriminatedUnion("action", [
+    z.object({
+        action: z.literal("move"),
+        slug: slugSchema,
+        direction: z.enum(CYCLE_MOVE_DIRECTIONS),
+        /** The pending item the person saw next to this one; another one there refuses the move. */
+        over: slugSchema,
+    }),
+    z.object({ action: z.literal("remove"), slug: slugSchema }),
+]);
+export type CycleQueueEdit = z.infer<typeof cycleQueueEditSchema>;
+
+/** Positions count from 1, as the cycle screen shows them. */
+export type CycleQueueChange =
+    | { kind: "move"; slug: string; from: number; to: number }
+    | { kind: "remove"; slug: string };
+
+export type CycleQueueRefusal =
+    | "not_found"
+    | "started"
+    | "left"
+    | "order_changed";
+
+export type CycleQueueEditResult<Item extends CycleItemState> =
+    | { ok: false; reason: CycleQueueRefusal }
+    | { ok: true; items: Item[]; change: CycleQueueChange };
+
+export const keptCycleItems = <Item extends Pick<CycleItemState, "status">>(
+    items: readonly Item[]
+): Item[] => items.filter((item) => item.status !== "removed");
+
+/** Slugs an active cycle still holds; no other cycle may take them. */
+export const cycleBusySlugs = (
+    cycles: readonly {
+        status: CycleStatus;
+        items: readonly Pick<CycleItemState, "slug" | "status">[];
+    }[]
+): Set<string> =>
+    new Set(
+        cycles
+            .filter((cycle) => isCycleActive(cycle.status))
+            .flatMap((cycle) => keptCycleItems(cycle.items))
+            .map((item) => item.slug)
+    );
+
+/** The pending items right above and below a pending one, the only ones it can trade places with. */
+export function pendingNeighbors(
+    items: readonly Pick<CycleItemState, "slug" | "status">[],
+    slug: string
+): Record<CycleMoveDirection, string | null> {
+    const pending = items.filter((item) => item.status === "pending");
+    const index = pending.findIndex((item) => item.slug === slug);
+    return index === -1
+        ? { up: null, down: null }
+        : {
+              up: pending[index - 1]?.slug ?? null,
+              down: pending[index + 1]?.slug ?? null,
+          };
+}
+
+/** Moves or takes out a pending item. A removed one goes to the end, so the positions of the others stay contiguous. */
+export function editCycleQueue<Item extends CycleItemState>(
+    items: readonly Item[],
+    edit: CycleQueueEdit,
+    at: string
+): CycleQueueEditResult<Item> {
+    const index = items.findIndex((entry) => entry.slug === edit.slug);
+    const item = items[index];
+    if (item === undefined) {
+        return { ok: false, reason: "not_found" };
+    }
+    if (item.status !== "pending") {
+        return {
+            ok: false,
+            reason: item.status === "running" ? "started" : "left",
+        };
+    }
+    if (edit.action === "remove") {
+        return {
+            ok: true,
+            items: [
+                ...items.filter((other) => other !== item),
+                { ...item, status: "removed" as const, endedAt: at },
+            ],
+            change: { kind: "remove", slug: item.slug },
+        };
+    }
+    const target = items.findIndex((other) => other.slug === edit.over);
+    const neighbor = items[target];
+    if (
+        neighbor === undefined ||
+        pendingNeighbors(items, item.slug)[edit.direction] !== edit.over
+    ) {
+        return { ok: false, reason: "order_changed" };
+    }
+    const moved = [...items];
+    moved[target] = item;
+    moved[index] = neighbor;
+    return {
+        ok: true,
+        items: moved,
+        change: {
+            kind: "move",
+            slug: item.slug,
+            from: index + 1,
+            to: target + 1,
+        },
+    };
+}
 
 export const DECISION_VERDICTS = ["agree", "change"] as const;
 export type DecisionVerdict = (typeof DECISION_VERDICTS)[number];

@@ -4,6 +4,8 @@ import type {
     CycleItemStatus,
     CycleOptions,
     CycleOrigin,
+    CycleQueueChange,
+    CycleQueueEdit,
     CycleStatus,
     DecisionVerdict,
     ReviewCycleDecisionInput,
@@ -24,6 +26,8 @@ export type CycleItemDTO = {
     endedAt: string | null;
     /** Files the spec changes, as read when the cycle was created. */
     contendsOn: string[];
+    /** Who took the item out of the cycle; `null` for every other status. */
+    removedByLogin: string | null;
 };
 
 export type CycleDTO = {
@@ -35,7 +39,7 @@ export type CycleDTO = {
     options: CycleOptionsDTO;
     /** Where each stage runs, fixed when the cycle was created; empty on cycles that predate it. */
     executorPlan: CycleExecutorPlanEntry[];
-    /** In the order they run. */
+    /** In the order they run; the ones taken out come last. */
     items: CycleItemDTO[];
     startedByLogin: string;
     stoppedByLogin: string | null;
@@ -88,6 +92,11 @@ export type CycleActivityDTO = {
     at: string;
 };
 
+export type CycleQueueChangeDTO = CycleQueueChange & {
+    byLogin: string;
+    at: string;
+};
+
 export type CycleDetailDTO = {
     cycle: CycleDTO;
     /** The cards of the items, in the cycle's order; a card deleted since is left out. */
@@ -98,6 +107,8 @@ export type CycleDetailDTO = {
     infraPending: CycleInfraPendingDTO[];
     /** The latest updates and reports, newest first. */
     activity: CycleActivityDTO[];
+    /** The latest changes people made to the queue, oldest first. */
+    queueChanges: CycleQueueChangeDTO[];
 };
 
 export type CreateCycleRequest = {
@@ -106,3 +117,5 @@ export type CreateCycleRequest = {
 };
 
 export type ReviewCycleDecisionRequest = ReviewCycleDecisionInput;
+
+export type EditCycleQueueRequest = CycleQueueEdit;

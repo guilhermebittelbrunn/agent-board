@@ -7,8 +7,11 @@ import {
     type CycleExecutorPlanEntry,
     type CycleItemResult,
     type CycleOrigin,
+    type CycleQueueEdit,
+    type CycleQueueRefusal,
     type CycleState,
     cycleStageKeys,
+    editCycleQueue,
     holdsCycleLock,
     pickCycleStarts,
     planCycleExecutors,
@@ -26,7 +29,10 @@ import type {
     CycleRecord,
 } from "@/(shared)/mappers/cycle.mapper";
 import { cardRepository } from "@/(shared)/repositories/card.repository";
-import { cycleRepository } from "@/(shared)/repositories/cycle.repository";
+import {
+    cycleRepository,
+    type QueueEditDecision,
+} from "@/(shared)/repositories/cycle.repository";
 import { applyDecisionChanges } from "./cycle-decisions";
 import type { OrchestratorRefusal } from "./decide";
 import { executorContextFor } from "./executor-choice";
@@ -143,6 +149,7 @@ const newItem = (card: CardRecord): CycleItemRecord => ({
     startedAt: null,
     endedAt: null,
     contendsOn: card.spec.contendsOn,
+    removedBy: null,
 });
 
 export async function createCycle(input: {
@@ -242,36 +249,39 @@ async function startItem(
     }
 }
 
-/**
- * Records the events on the cycle and triggers the first stage of the items that fit now. A
- * trigger the orchestrator refuses fails that item and the cycle advances again; each item is
- * triggered once, so the loop ends.
- */
+/** Records the events on the cycle and triggers the first stage of the items that fit now. */
 async function advance(
     board: Board,
     cycleId: string,
     events: CycleEvent[],
     now: Date
 ): Promise<void> {
-    let pending = events;
-    while (true) {
-        const current = pending;
-        const advanced = await cycleRepository.applyAdvance(
-            cycleId,
-            (cycle) => advanceAll(cycle, current, now.toISOString()),
-            now
-        );
-        if (advanced === null) {
-            return;
-        }
-        const failures = await startItems(board, advanced, now);
-        if (failures.length > 0) {
-            pending = failures;
-            continue;
-        }
-        await closeAdvance(board, advanced, now);
+    const advanced = await cycleRepository.applyAdvance(
+        cycleId,
+        (cycle) => advanceAll(cycle, events, now.toISOString()),
+        now
+    );
+    if (advanced !== null) {
+        await finishAdvance(board, advanced, now);
+    }
+}
+
+/**
+ * Starts what an advance picked and closes the cycle when it ended. A trigger the orchestrator
+ * refuses fails that item and the cycle advances again; each item is triggered once, so the
+ * recursion ends.
+ */
+async function finishAdvance(
+    board: Board,
+    advanced: { cycle: CycleRecord; start: string[]; ended: boolean },
+    now: Date
+): Promise<void> {
+    const failures = await startItems(board, advanced, now);
+    if (failures.length > 0) {
+        await advance(board, advanced.cycle.id, failures, now);
         return;
     }
+    await closeAdvance(board, advanced, now);
 }
 
 /** Triggers the items an advance started; an item that could not start comes back as a result. */
@@ -346,6 +356,64 @@ export async function onCycleItemSettled(
         [{ slug: item.slug, result: input.result }],
         input.now
     );
+}
+
+const QUEUE_REFUSALS: Record<CycleQueueRefusal, OrchestratorRefusal> = {
+    not_found: refuse("CYCLE_ITEM_NOT_FOUND", HTTP_STATUS.NOT_FOUND),
+    started: refuse("CYCLE_ITEM_STARTED", HTTP_STATUS.CONFLICT),
+    left: refuse("CYCLE_ITEM_LEFT", HTTP_STATUS.CONFLICT),
+    order_changed: refuse("CYCLE_ORDER_CHANGED", HTTP_STATUS.CONFLICT),
+};
+
+function decideQueueEdit(
+    cycle: CycleRecord,
+    edit: CycleQueueEdit,
+    by: RunPerson,
+    at: string
+): QueueEditDecision {
+    const edited = editCycleQueue(cycle.items, edit, at);
+    if (!edited.ok) {
+        return QUEUE_REFUSALS[edited.reason];
+    }
+    const items =
+        edit.action === "remove"
+            ? edited.items.map((item) =>
+                  item.slug === edit.slug ? { ...item, removedBy: by } : item
+              )
+            : edited.items;
+    return {
+        ok: true,
+        change: edited.change,
+        advanced: advanceCycle({ ...cycle, items }, null, at),
+    };
+}
+
+export type EditQueueOutcome =
+    | OrchestratorRefusal
+    | { ok: true; cycle: CycleRecord };
+
+/** Reorders or takes out a pending item; taking out the last one with nothing running ends the cycle. */
+export async function editQueue(input: {
+    board: Board;
+    cycleId: string;
+    edit: CycleQueueEdit;
+    by: RunPerson;
+    now: Date;
+}): Promise<EditQueueOutcome> {
+    const { board, edit, by, now } = input;
+    const edited = await cycleRepository.editQueue({
+        boardId: board.id,
+        cycleId: input.cycleId,
+        by,
+        now,
+        decide: (cycle) => decideQueueEdit(cycle, edit, by, now.toISOString()),
+    });
+    if (!edited.ok) {
+        return edited;
+    }
+    await finishAdvance(board, edited, now);
+    const stored = await cycleRepository.findById(edited.cycle.id);
+    return { ok: true, cycle: stored ?? edited.cycle };
 }
 
 export type PauseCycleOutcome =

@@ -71,7 +71,7 @@ celular e nos dois temas (regra de ouro 11 do [`CLAUDE.md`](../../CLAUDE.md)).
 | Tela | Fonte | Specs |
 |------|-------|-------|
 | [Novo ciclo](https://claude.ai/artifact/HmEgc6dwaEXChE9y3ftSEt#artboard-CycleStart) | [`CycleStart`](../design/screens/CycleStart.dc.html) ([imagem](../design/screenshots/CycleStart.png)) | `cycle-runs` |
-| [Ciclo em andamento](https://claude.ai/artifact/HmEgc6dwaEXChE9y3ftSEt#artboard-CycleRun) | [`CycleRun`](../design/screens/CycleRun.dc.html) ([imagem](../design/screenshots/CycleRun.png)) | `cycle-runs` |
+| [Ciclo em andamento](https://claude.ai/artifact/HmEgc6dwaEXChE9y3ftSEt#artboard-CycleRun) | [`CycleRun`](../design/screens/CycleRun.dc.html) ([imagem](../design/screenshots/CycleRun.png)) | `cycle-runs`; coluna Fila e confirmação de retirada de `cycle-queue-edit` |
 
 ## 8 · Modo escuro
 

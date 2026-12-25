@@ -24,15 +24,16 @@ const { cardRepository } = await import(
 const { runRepository } = await import(
     "@/(shared)/repositories/run.repository"
 );
-const { applyPullRequestEvent } = await import("@repo/kanban-contract");
+const { applyPullRequestEvent, MAX_CYCLE_QUEUE_CHANGES } = await import(
+    "@repo/kanban-contract"
+);
 const { completeRun, settlePullRequest, stopRun, tick, triggerStage } =
     await import("@/(shared)/lib/orchestrator/orchestrator");
 const { FAKE_RUN_DURATION_MS } = await import(
     "@/(shared)/lib/orchestrator/fake-executor"
 );
-const { createCycle, pauseCycle, resumeCycle, stopCycle } = await import(
-    "@/(shared)/lib/orchestrator/cycle"
-);
+const { createCycle, editQueue, pauseCycle, resumeCycle, stopCycle } =
+    await import("@/(shared)/lib/orchestrator/cycle");
 const { cycleRepository } = await import(
     "@/(shared)/repositories/cycle.repository"
 );
@@ -851,6 +852,264 @@ describe("orchestrator against the Firestore emulator", () => {
             ).toMatchObject({ stageKey: "test", state: "idle", cycleId: null });
         }
     });
+    it("edits the queue of a running cycle and ends it when the last pending spec leaves", async () => {
+        const board = await createBoard();
+        for (const slug of ["edit-a", "edit-b", "edit-c", "edit-next"]) {
+            await createCard(board.id, slug);
+        }
+        const start = new Date("2026-11-26T10:00:00.000Z");
+        const options = {
+            until: "testing" as const,
+            concurrency: 1 as const,
+            onFailure: "skip" as const,
+            requestedExecutor: "auto" as const,
+        };
+        const running = await createCycle({
+            board,
+            input: { slugs: ["edit-a", "edit-b", "edit-c"], options },
+            by: OCTO,
+            now: start,
+        });
+        const queued = await createCycle({
+            board,
+            input: { slugs: ["edit-next"], options },
+            by: OCTO,
+            now: start,
+        });
+        if (!(running.ok && queued.ok)) {
+            throw new Error("cycle refused");
+        }
+        const cycleId = running.cycle.id;
+        // A paused card holds its next stage, so the first spec has to leave on this one.
+        await scriptCard(`${board.id}__edit-a`, ["needs_input"]);
+        const pause = await pauseCycle({
+            board,
+            cycleId,
+            by: OCTO,
+            now: start,
+        });
+        expect(pause.ok).toBe(true);
+
+        const moved = await editQueue({
+            board,
+            cycleId,
+            edit: {
+                action: "move",
+                slug: "edit-c",
+                direction: "up",
+                over: "edit-b",
+            },
+            by: OCTO,
+            now: start,
+        });
+        expect(moved).toMatchObject({ ok: true });
+
+        const MAX_READS = 40;
+        let now = start;
+        for (let read = 0; read < MAX_READS; read += 1) {
+            const cycle = await cycleRepository.findById(cycleId);
+            if (cycle?.items[0]?.status !== "running") {
+                break;
+            }
+            now = new Date(now.getTime() + FAKE_RUN_DURATION_MS);
+            await tick(board, now);
+        }
+        for (const slug of ["edit-c", "edit-b"]) {
+            const removed = await editQueue({
+                board,
+                cycleId,
+                edit: { action: "remove", slug },
+                by: OCTO,
+                now,
+            });
+            expect(removed).toMatchObject({ ok: true });
+        }
+
+        const at = now.toISOString();
+        expect(await cycleRepository.findById(cycleId)).toMatchObject({
+            status: "finished",
+            endReason: "completed",
+            finishedAt: at,
+            items: [
+                {
+                    slug: "edit-a",
+                    status: "waiting_input",
+                    removedBy: null,
+                },
+                {
+                    slug: "edit-c",
+                    status: "removed",
+                    removedBy: OCTO,
+                    endedAt: at,
+                },
+                { slug: "edit-b", status: "removed", removedBy: OCTO },
+            ],
+            queueChanges: [
+                { kind: "move", slug: "edit-c", from: 3, to: 2, by: OCTO },
+                { kind: "remove", slug: "edit-c", at },
+                { kind: "remove", slug: "edit-b", at },
+            ],
+        });
+        expect(await cycleRepository.findById(queued.cycle.id)).toMatchObject({
+            status: "running",
+        });
+        const boardDoc = await db().collection("board").doc(board.id).get();
+        expect(boardDoc.data()?.runningCycleId).toBe(queued.cycle.id);
+        expect(boardDoc.data()?.pausedCycleId).toBeNull();
+    });
+
+    const queueOptions = {
+        until: "testing" as const,
+        concurrency: 1 as const,
+        onFailure: "skip" as const,
+        requestedExecutor: "auto" as const,
+    };
+
+    async function startQueueCycle(
+        board: BoardDTO,
+        slugs: string[],
+        now: Date
+    ) {
+        const created = await createCycle({
+            board,
+            input: { slugs, options: queueOptions },
+            by: OCTO,
+            now,
+        });
+        if (!created.ok) {
+            throw new Error("cycle refused");
+        }
+        return created.cycle.id;
+    }
+
+    it("refuses on the stored cycle each queue edit that no longer applies, and keeps the latest changes only", async () => {
+        const board = await createBoard();
+        const other = await createBoard();
+        for (const slug of ["cap-a", "cap-b", "cap-c", "cap-d"]) {
+            await createCard(board.id, slug);
+        }
+        const now = new Date("2026-11-26T10:00:00.000Z");
+        const cycleId = await startQueueCycle(
+            board,
+            ["cap-a", "cap-b", "cap-c"],
+            now
+        );
+        const queuedId = await startQueueCycle(board, ["cap-d"], now);
+        const apply = (
+            edit: Parameters<typeof editQueue>[0]["edit"],
+            id = cycleId,
+            target = board
+        ) => editQueue({ board: target, cycleId: id, edit, by: OCTO, now });
+        const remove = (slug: string) => ({ action: "remove" as const, slug });
+        const before = await cycleRepository.findById(cycleId);
+
+        expect(await apply(remove("cap-a"))).toMatchObject({
+            code: "CYCLE_ITEM_STARTED",
+            status: 409,
+        });
+        expect(await apply(remove("cap-d"))).toMatchObject({
+            code: "CYCLE_ITEM_NOT_FOUND",
+            status: 404,
+        });
+        expect(
+            await apply({
+                action: "move",
+                slug: "cap-c",
+                direction: "up",
+                over: "cap-a",
+            })
+        ).toMatchObject({ code: "CYCLE_ORDER_CHANGED", status: 409 });
+        expect(await apply(remove("cap-d"), queuedId)).toMatchObject({
+            code: "CYCLE_NOT_STARTED",
+            status: 409,
+        });
+        expect(await apply(remove("cap-b"), cycleId, other)).toMatchObject({
+            code: "CYCLE_NOT_FOUND",
+            status: 404,
+        });
+        expect(await apply(remove("cap-b"), "missing")).toMatchObject({
+            code: "CYCLE_NOT_FOUND",
+            status: 404,
+        });
+        expect(await cycleRepository.findById(cycleId)).toEqual(before);
+
+        const EDITS = 23;
+        for (let index = 0; index < EDITS; index += 1) {
+            const [slug, over] =
+                index % 2 === 0 ? ["cap-c", "cap-b"] : ["cap-b", "cap-c"];
+            expect(
+                await apply({ action: "move", slug, direction: "up", over })
+            ).toMatchObject({ ok: true });
+        }
+        const stored = await cycleRepository.findById(cycleId);
+        expect(stored?.queueChanges).toHaveLength(MAX_CYCLE_QUEUE_CHANGES);
+        expect(stored?.queueChanges.at(-1)).toMatchObject({ slug: "cap-c" });
+
+        expect(await apply(remove("cap-b"))).toMatchObject({ ok: true });
+        expect(await apply(remove("cap-b"))).toMatchObject({
+            code: "CYCLE_ITEM_LEFT",
+            status: 409,
+        });
+        await stopCycle({ board, cycleId, by: OCTO, now });
+        expect(await apply(remove("cap-c"))).toMatchObject({
+            code: "CYCLE_NOT_ACTIVE",
+            status: 409,
+        });
+    });
+
+    it("never starts a spec that an edit took out while the cycle advanced", async () => {
+        const ROUNDS = 8;
+        const ROUND_DELAY_MS = 40;
+        for (let round = 0; round < ROUNDS; round += 1) {
+            const board = await createBoard();
+            const ids: Record<string, string> = {};
+            for (const slug of ["race-a", "race-b", "race-c"]) {
+                ids[slug] = await createCard(board.id, `${slug}`);
+            }
+            await scriptCard(ids["race-a"] as string, ["needs_input"]);
+            const start = new Date("2026-11-26T10:00:00.000Z");
+            const cycleId = await startQueueCycle(
+                board,
+                ["race-a", "race-b", "race-c"],
+                start
+            );
+            const due = new Date(start.getTime() + FAKE_RUN_DURATION_MS);
+            // The edit starts later on each round, so it lands before, during and after the advance.
+            const delay = round * ROUND_DELAY_MS;
+
+            const [edited] = await Promise.all([
+                new Promise((resolve) => setTimeout(resolve, delay)).then(() =>
+                    editQueue({
+                        board,
+                        cycleId,
+                        edit: { action: "remove", slug: "race-b" },
+                        by: OCTO,
+                        now: due,
+                    })
+                ),
+                tick(board, due),
+            ]);
+
+            const cycle = await cycleRepository.findById(cycleId);
+            const statusOf = (slug: string) =>
+                cycle?.items.find((item) => item.slug === slug)?.status;
+            const runs = await runsOf(ids["race-b"] as string);
+            if (edited.ok) {
+                expect(statusOf("race-b")).toBe("removed");
+                expect(runs).toHaveLength(0);
+                expect(statusOf("race-c")).toBe("running");
+            } else {
+                expect(edited.code).toBe("CYCLE_ITEM_STARTED");
+                expect(statusOf("race-b")).toBe("running");
+                expect(runs.length).toBeGreaterThan(0);
+                expect(statusOf("race-c")).toBe("pending");
+            }
+            process.stdout.write(
+                `race round ${round}: ${edited.ok ? "removed" : edited.code}\n`
+            );
+        }
+    });
+
     it("stops a cycle mid-stage, detaches its cards and starts the queued cycle", async () => {
         const board = await createBoard();
         const firstId = await createCard(board.id, "stop-first");

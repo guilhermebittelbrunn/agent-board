@@ -1,6 +1,7 @@
 import {
     canAnswerQuestions,
     canReplyFromNotification,
+    keptCycleItems,
     recommendedReplyOf,
     type StageOutcome,
 } from "@repo/kanban-contract";
@@ -506,7 +507,7 @@ export function notifyCycleFinished(
         params: {
             cycleId: cycle.id,
             done: cycle.items.filter((item) => item.status === "done").length,
-            total: cycle.items.length,
+            total: keptCycleItems(cycle.items).length,
             failed: cycle.endReason !== "completed",
         },
     });

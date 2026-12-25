@@ -1,8 +1,9 @@
 import { Badge } from "@repo/design-system/components/ui/badge";
+import { cn } from "@repo/design-system/lib/utils";
 import type { CycleItemStatus, StageConfig } from "@repo/kanban-contract";
 import { CheckIcon, GitPullRequestIcon } from "lucide-react";
 import Link from "next/link";
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactNode, Ref } from "react";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import { CardStateBadge } from "./CardStateBadge";
 import { CycleForecast } from "./CycleForecast";
@@ -16,6 +17,9 @@ type CycleProgressTableProps = {
     boardsDictionary: BoardsDictionary;
     cardUrl?: (slug: string) => string;
     forecast?: CycleForecastRange | null;
+    /** Adds the queue column; the cell stays empty where it returns `null`. */
+    renderActions?: (row: CycleProgressRow) => ReactNode;
+    titleRef?: Ref<HTMLHeadingElement>;
 };
 
 const ITEM_STATUS_VARIANT: Record<
@@ -29,6 +33,7 @@ const ITEM_STATUS_VARIANT: Record<
     failed: "destructive",
     skipped: "neutral",
     stopped: "neutral",
+    removed: "neutral",
 };
 
 function ProgressCell({
@@ -94,6 +99,8 @@ export function CycleProgressTable({
     boardsDictionary,
     cardUrl,
     forecast,
+    renderActions,
+    titleRef,
 }: CycleProgressTableProps) {
     const { onDetailClick } = useOpenDetail();
     const progressCopy = boardsDictionary.cycles.detail.progress;
@@ -102,7 +109,11 @@ export function CycleProgressTable({
     return (
         <section className="flex flex-col gap-3">
             <div className="flex flex-col gap-1">
-                <h2 className="font-semibold text-base tracking-tight">
+                <h2
+                    className="w-fit rounded-xs font-semibold text-base tracking-tight outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    ref={titleRef}
+                    tabIndex={-1}
+                >
                     {progressCopy.title}
                 </h2>
                 {forecast ? (
@@ -122,6 +133,14 @@ export function CycleProgressTable({
                             >
                                 {progressCopy.spec}
                             </th>
+                            {renderActions ? (
+                                <th
+                                    className="w-px whitespace-nowrap px-2 py-2 font-medium"
+                                    scope="col"
+                                >
+                                    {progressCopy.queue.column}
+                                </th>
+                            ) : null}
                             {stages.map((stage) => (
                                 <th
                                     className="whitespace-nowrap px-3 py-2 font-medium"
@@ -143,10 +162,20 @@ export function CycleProgressTable({
                                     className="min-w-48 px-3 py-2.5 text-left font-normal max-md:sticky max-md:left-0 max-md:z-10 max-md:w-40 max-md:min-w-40 max-md:border-r max-md:bg-card"
                                     scope="row"
                                 >
-                                    <span className="block text-pretty font-medium">
-                                        <span className="text-muted-foreground tabular-nums">
-                                            {row.position}.
-                                        </span>{" "}
+                                    <span
+                                        className={cn(
+                                            "block text-pretty font-medium",
+                                            row.position === null &&
+                                                "text-muted-foreground"
+                                        )}
+                                    >
+                                        {row.position === null ? null : (
+                                            <>
+                                                <span className="text-muted-foreground tabular-nums">
+                                                    {row.position}.
+                                                </span>{" "}
+                                            </>
+                                        )}
                                         {cardUrl ? (
                                             <Link
                                                 className="rounded-xs underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
@@ -166,14 +195,16 @@ export function CycleProgressTable({
                                         )}
                                     </span>
                                     <Badge
-                                        className="mt-1"
+                                        className="mt-1 max-md:whitespace-normal max-md:[overflow-wrap:anywhere]"
                                         dot
                                         pulse={row.status === "running"}
                                         variant={
                                             ITEM_STATUS_VARIANT[row.status]
                                         }
                                     >
-                                        {itemStatus[row.status]}
+                                        {fillMessage(itemStatus[row.status], {
+                                            login: row.removedByLogin ?? "",
+                                        })}
                                     </Badge>
                                     {row.waitsFor.length > 0 ? (
                                         <p className="mt-1 text-pretty text-muted-foreground text-xs">
@@ -188,6 +219,11 @@ export function CycleProgressTable({
                                         </p>
                                     ) : null}
                                 </th>
+                                {renderActions ? (
+                                    <td className="px-2 py-2.5">
+                                        {renderActions(row)}
+                                    </td>
+                                ) : null}
                                 {row.cells.map((cell, index) => (
                                     <td
                                         className="px-3 py-2.5"

@@ -67,6 +67,7 @@ const cycle = (
     },
     executorPlan: [],
     items,
+    queueChanges: [],
     startedBy: person,
     stoppedBy: null,
     pausedAt: status === "paused" ? STARTED : null,
@@ -90,6 +91,7 @@ const item = (
     startedAt: status === "pending" ? null : STARTED,
     endedAt: null,
     contendsOn: [],
+    removedBy: null,
 });
 
 const finishedCard = (slug: string): CardRecord =>

@@ -993,6 +993,21 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
 
 ## Entregues
 
+### `cycle-queue-edit` — 2026-12-24
+
+- **Como:** pipeline em modo board, dentro de um ciclo, na branch `feat/cycle-queue-edit`; arquivada com `git mv` em
+  [`docs/features/cycle-queue-edit/spec.md`](../../docs/features/cycle-queue-edit/spec.md). PR ainda não aberta.
+- **Corte conferido no código e no `/test`:** estado `removed` e regras de mover e tirar em
+  `packages/kanban-contract/src/cycle.ts` (`editCycleQueue`, `keptCycleItems`, `cycleBusySlugs`); rota
+  `POST /boards/:id/cycles/:cycleId/queue` com a permissão `trigger`
+  (`apps/api/app/(routes)/boards/[id]/cycles/[cycleId]/queue/route.ts`), gravada na mesma transação do avanço
+  (`apps/api/(shared)/repositories/cycle.repository.ts`); coluna "Fila" e confirmação com aviso de dependentes
+  (`CycleQueue.tsx`, `RemoveCycleItemDialog.tsx`); atividade em `apps/api/(shared)/lib/cycle-detail.ts`; contadores e
+  checagem de ocupado ignoram a tarefa tirada. Os oito itens do corte estão implementados.
+- **Placar do `/test`:** 16 critérios aprovados; `pnpm test` do root verde (api 2775, emulador 224, app 2190,
+  kanban-contract 975, runner 466, i18n 33, sdk 16); e2e com 25 cenários; claro, escuro e 390 px conferidos.
+- **🔒 sem medição:** nenhum critério. Safari, Firefox, toque real e leitor de tela real ficaram sem conferência.
+- **Deriva:** nenhuma no corte.
 ### `push-preferences` — 2026-12-24
 
 - **Como:** pipeline em modo board, dentro de um ciclo, na branch `feat/push-preferences`; arquivada com `git mv` em
