@@ -1,0 +1,96 @@
+import { readFileSync, realpathSync } from "node:fs";
+import { request } from "node:http";
+import { pathToFileURL } from "node:url";
+import { denyOutput } from "./protected-branch-hook.ts";
+import { GATE_TOKEN_HEADER, type GateConfig } from "./stage-gate-server.ts";
+
+const HTTP_OK = 200;
+
+/**
+ * `node:http`, not `fetch`: Node's `fetch` gives up on the response headers after 5 minutes,
+ * and a verification may take longer.
+ */
+function askRunner(
+    config: GateConfig,
+    outcome: unknown
+): Promise<string | null> {
+    return new Promise((resolve, reject) => {
+        const call = request(
+            {
+                host: "127.0.0.1",
+                port: config.port,
+                path: "/close",
+                method: "POST",
+                headers: { [GATE_TOKEN_HEADER]: config.token },
+            },
+            (response) => {
+                let raw = "";
+                response.setEncoding("utf8");
+                response.on("data", (chunk: string) => {
+                    raw += chunk;
+                });
+                response.on("error", reject);
+                response.on("end", () => {
+                    if (response.statusCode !== HTTP_OK) {
+                        reject(
+                            new Error(`gate answered ${response.statusCode}`)
+                        );
+                        return;
+                    }
+                    try {
+                        resolve(
+                            (JSON.parse(raw) as { deny: string | null }).deny
+                        );
+                    } catch (error) {
+                        reject(error);
+                    }
+                });
+            }
+        );
+        call.on("error", reject);
+        call.end(JSON.stringify({ outcome }));
+    });
+}
+
+/** Answers one PreToolUse call of `complete_stage`: an empty string lets it through. */
+export async function handleGateInput(
+    raw: string,
+    config: GateConfig
+): Promise<string> {
+    const input = JSON.parse(raw) as { tool_input?: { outcome?: unknown } };
+    const deny = await askRunner(config, input.tool_input?.outcome);
+    return deny === null ? "" : denyOutput(deny);
+}
+
+function isEntryPoint(): boolean {
+    const entry = process.argv[1];
+    if (entry === undefined) {
+        return false;
+    }
+    try {
+        return import.meta.url === pathToFileURL(realpathSync(entry)).href;
+    } catch {
+        return false;
+    }
+}
+
+/** A failure exits with 1, which the session's `onFailure: "block"` turns into a refusal. */
+async function main(): Promise<void> {
+    try {
+        const config = JSON.parse(
+            readFileSync(process.argv[2] ?? "", "utf8")
+        ) as GateConfig;
+        const output = await handleGateInput(readFileSync(0, "utf8"), config);
+        await new Promise<void>((resolve) => {
+            process.stdout.write(output, () => resolve());
+        });
+    } catch (error) {
+        process.stderr.write(`stage gate: ${(error as Error).message}\n`);
+        process.exit(1);
+    }
+    process.exit(0);
+}
+
+if (isEntryPoint()) {
+    main();
+}

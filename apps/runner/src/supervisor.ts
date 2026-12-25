@@ -45,6 +45,14 @@ const DEFAULT_KILL_GRACE_MS = 10_000;
 
 const liveGroups = new Set<number>();
 
+/** A process group started outside the supervisor that must die with the runner too. */
+export const trackGroup = (pid: number): void => {
+    liveGroups.add(pid);
+};
+export const untrackGroup = (pid: number): void => {
+    liveGroups.delete(pid);
+};
+
 /** For a runner that exits at once (second Ctrl+C): no agent outlives it with the run token. */
 export function killAgentsNow(): void {
     for (const pid of liveGroups) {

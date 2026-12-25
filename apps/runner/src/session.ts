@@ -221,6 +221,29 @@ export function buildAgentEnv(
     };
 }
 
+const AGENT_CREDENTIALS = new Set([
+    "CLAUDE_CODE_OAUTH_TOKEN",
+    "ANTHROPIC_API_KEY",
+    "ANTHROPIC_AUTH_TOKEN",
+]);
+
+/** The stage's `verify` runs outside the session and needs none of the board's or Claude's credentials. */
+export function verifyEnv(base: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+    const env: NodeJS.ProcessEnv = {};
+    for (const [key, value] of Object.entries(base)) {
+        if (
+            key === RUNNER_TOKEN_ENV ||
+            value?.startsWith("kbl_") ||
+            key.startsWith("KANBAN_") ||
+            AGENT_CREDENTIALS.has(key)
+        ) {
+            continue;
+        }
+        env[key] = value;
+    }
+    return env;
+}
+
 /**
  * `git push` with no arguments is allowed, and with `push.default=matching` in the person's
  * git config it would push every branch of the shared clone that also exists on the remote,
@@ -340,7 +363,7 @@ export function secretScanOf(
 }
 
 /** Runs the hook with the runner's own Node, which strips the types of the `.ts` file. */
-export function protectedBranchHookCommand(
+export function nodeHookCommand(
     nodePath: string,
     hookScript: string,
     configPath: string
@@ -362,7 +385,8 @@ export function protectedBranchHookCommand(
  */
 export function sessionSettings(
     hookCommand: string,
-    sandbox: object | null
+    sandbox: object | null,
+    gate: { command: string; timeoutSeconds: number } | null = null
 ): object {
     return {
         ...(sandbox === null ? {} : { sandbox }),
@@ -379,6 +403,22 @@ export function sessionSettings(
                         },
                     ],
                 },
+                ...(gate === null
+                    ? []
+                    : [
+                          {
+                              matcher: "mcp__kanban__complete_stage",
+                              hooks: [
+                                  {
+                                      type: "command",
+                                      command: gate.command,
+                                      timeout: gate.timeoutSeconds,
+                                      // Without it Claude Code lets the call through when the hook times out or crashes.
+                                      onFailure: "block",
+                                  },
+                              ],
+                          },
+                      ]),
             ],
         },
     };

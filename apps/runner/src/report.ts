@@ -120,6 +120,16 @@ export function startNote(
 }
 
 /** The card is read by every board member: paths go there without this machine's user folder. */
+const MS_PER_SECOND = 1000;
+const SECONDS_PER_MINUTE = 60;
+
+export function formatElapsed(ms: number): string {
+    const seconds = Math.round(ms / MS_PER_SECOND);
+    return seconds < SECONDS_PER_MINUTE
+        ? `${seconds} s`
+        : `${Math.floor(seconds / SECONDS_PER_MINUTE)} min ${seconds % SECONDS_PER_MINUTE} s`;
+}
+
 export function redactHome(text: string, home = os.homedir()): string {
     return home === "" ? text : text.replaceAll(home, "~");
 }

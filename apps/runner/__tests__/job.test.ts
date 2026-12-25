@@ -1,3 +1,4 @@
+/** biome-ignore-all lint/style/noMagicNumbers: limits are the fixtures of these cases. */
 import { describe, expect, it } from "vitest";
 import { isSafeJob } from "../src/job.ts";
 import { discoveryJobFixture, jobFixture } from "./fixtures.ts";
@@ -89,5 +90,29 @@ describe("isSafeJob", () => {
                 })
             )
         ).toBe(false);
+    });
+});
+
+describe("isSafeJob with a verification", () => {
+    const verify = { command: "pnpm test", timeoutMinutes: 10 };
+
+    it("accepts none or a well formed one on a card job", () => {
+        expect(isSafeJob(jobFixture({ verify: null }))).toBe(true);
+        expect(isSafeJob(jobFixture({ verify }))).toBe(true);
+    });
+
+    it.each([
+        { ...verify, command: "" },
+        { ...verify, command: "x".repeat(501) },
+        { ...verify, command: 1 },
+        { ...verify, timeoutMinutes: 0 },
+        { ...verify, timeoutMinutes: 61 },
+        { ...verify, timeoutMinutes: 1.5 },
+    ])("refuses %o", (bad) => {
+        expect(isSafeJob(jobFixture({ verify: bad as never }))).toBe(false);
+    });
+
+    it("refuses one outside a card job", () => {
+        expect(isSafeJob(discoveryJobFixture({ verify }))).toBe(false);
     });
 });

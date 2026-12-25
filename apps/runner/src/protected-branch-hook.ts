@@ -84,7 +84,7 @@ async function tellCard(
     }
 }
 
-function denyOutput(reason: string): string {
+export function denyOutput(reason: string): string {
     return JSON.stringify({
         hookSpecificOutput: {
             hookEventName: "PreToolUse",
