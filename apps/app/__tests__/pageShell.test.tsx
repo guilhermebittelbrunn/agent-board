@@ -195,8 +195,8 @@ describe("Página que termina no fim da janela", () => {
         const { container } = render(<Container fill>quadro</Container>);
         const layout = readFileSync(
             join(
-                process.cwd(),
-                "app/[locale]/(authenticated)/(common)/layout.tsx"
+                __dirname,
+                "../app/[locale]/(authenticated)/(common)/layout.tsx"
             ),
             "utf8"
         );
