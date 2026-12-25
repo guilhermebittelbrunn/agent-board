@@ -64,7 +64,7 @@ const eventCopy =
 const URL_FIELD = new RegExp(`^${chatCopy.url}`);
 const URL_WITH_TOKEN = "https://discord.com/api/webhooks/1/fake-token";
 
-const ALL_EVENTS = 12;
+const ALL_EVENTS = 13;
 const DEFAULT_ON = 5;
 
 const EMPTY: BoardChatWebhookDTO = {
