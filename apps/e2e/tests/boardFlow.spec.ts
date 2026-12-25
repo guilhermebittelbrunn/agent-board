@@ -140,6 +140,41 @@ test("the owner imports sample-app and sees the board.yml columns", async () => 
     }
 });
 
+test("the kanban fits the window on a desktop and on a small phone", async () => {
+    const page = ownerPage;
+    const columns = page
+        .getByRole("region", { name: boardsCopy.board.columnsLabel })
+        .getByRole("region");
+    const desktop = page.viewportSize();
+
+    for (const size of [
+        { width: 1280, height: 720 },
+        { width: 360, height: 640 },
+    ]) {
+        await page.setViewportSize(size);
+        await expect(columns.first()).toBeVisible();
+        await expect
+            .poll(() =>
+                page.evaluate(
+                    () =>
+                        document.documentElement.scrollHeight -
+                        window.innerHeight
+                )
+            )
+            .toBe(0);
+        const heights = await columns.evaluateAll((elements) =>
+            elements.map((element) =>
+                Math.round(element.getBoundingClientRect().height)
+            )
+        );
+        expect(new Set(heights).size).toBe(1);
+    }
+
+    if (desktop) {
+        await page.setViewportSize(desktop);
+    }
+});
+
 test("a card walks from Tarefas to Aguardando PR and the timeline reports each stage", async () => {
     const page = ownerPage;
     const { slug, title } = CARDS.happy;
