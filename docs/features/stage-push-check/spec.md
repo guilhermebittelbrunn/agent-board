@@ -1,7 +1,7 @@
 ---
 id: stage-push-check
 title: Etapa só fecha com sucesso se o trabalho subiu para a branch
-status: in-progress
+status: done
 value: alto
 effort: P
 audience: confianca
@@ -18,8 +18,8 @@ updated: 2026-12-25
 > **Resumo**
 > - **O quê:** o runner confere, antes de o agente fechar a etapa com sucesso, se tudo foi commitado e enviado.
 > - **Por quê:** o worktree é apagado no fim da etapa, e o que não subiu se perde com o card marcado como pronto.
-> - **Status:** `in-progress` · valor alto · esforço P · confianca
-> - **Próximo passo:** `/develop`
+> - **Status:** `done` · valor alto · esforço P · confianca
+> - **Próximo passo:** entregue; falta o merge de `feat/stage-push-check`
 
 ## Problema
 
@@ -48,7 +48,7 @@ que ele falha em silêncio.
   `failed`. Esse caso não passa por sucesso.
 - `apps/api/(shared)/lib/runner/runner-finish.ts:55`: a nota de fim que o runner manda ao card já leva a contagem de
   permissões negadas. É montada só com números e enums conferidos, sem texto livre do runner.
-- [`board-mode.md`](../../.claude/rules/board-mode.md), seção 3: a regra que hoje depende só do agente.
+- [`board-mode.md`](../../../.claude/rules/board-mode.md), seção 3: a regra que hoje depende só do agente.
 - **Lacuna:** nada compara o worktree com a branch remota antes de aceitar o sucesso.
 
 ## Referências
@@ -59,18 +59,18 @@ que ele falha em silêncio.
 
 ## Proposta — corte de MVP
 
-- [ ] No runner local, fechar a etapa com `success` é negado enquanto houver commit que não está na branch remota ou
+- [x] No runner local, fechar a etapa com `success` é negado enquanto houver commit que não está na branch remota ou
       arquivo versionado com mudança sem commit.
-- [ ] A negativa diz ao agente o que falta: quantos commits não subiram e quais arquivos estão modificados.
-- [ ] Arquivo novo que não está no `.gitignore` também bloqueia. A mensagem oferece as duas saídas: commitar ou
+- [x] A negativa diz ao agente o que falta: quantos commits não subiram e quais arquivos estão modificados.
+- [x] Arquivo novo que não está no `.gitignore` também bloqueia. A mensagem oferece as duas saídas: commitar ou
       apagar.
-- [ ] Os outros resultados (`needs_input`, `needs_rework`, `failed`) não são bloqueados, mas o relatório do card
+- [x] Os outros resultados (`needs_input`, `needs_rework`, `failed`) não são bloqueados, mas o relatório do card
       ganha uma linha quando havia trabalho não enviado.
-- [ ] Fora de um ciclo, depois de três negativas na mesma execução o fechamento passa, e o card mostra um aviso de
+- [x] Fora de um ciclo, depois de três negativas na mesma execução o fechamento passa, e o card mostra um aviso de
       que parte do trabalho não subiu, com a lista de arquivos.
-- [ ] Dentro de um ciclo, depois de três negativas a etapa termina como `failed`, com a mesma lista no relatório. A
+- [x] Dentro de um ciclo, depois de três negativas a etapa termina como `failed`, com a mesma lista no relatório. A
       próxima etapa não começa sem o trabalho.
-- [ ] Descoberta, auditoria e preparo de repositório ficam de fora: vale só para execução de card.
+- [x] Descoberta, auditoria e preparo de repositório ficam de fora: vale só para execução de card.
 
 ### Fora do corte
 

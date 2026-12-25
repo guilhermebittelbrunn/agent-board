@@ -993,6 +993,21 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
 
 ## Entregues
 
+### `stage-push-check` — 2026-12-25
+
+- **Como:** pipeline em modo board na branch `feat/stage-push-check`; arquivada com `git mv` em
+  [`docs/features/stage-push-check/spec.md`](../../docs/features/stage-push-check/spec.md). PR ainda não aberta.
+- **Corte conferido no código e no `/test`:** o hook de `complete_stage` recusa `success` com commit ou arquivo fora do
+  remoto e diz o que falta; depois de três recusas fecha com aviso, ou como `failed` em ciclo
+  (`apps/runner/src/protected-branch-hook.ts:218`, `apps/runner/src/unpushed-work.ts:88`); só execução de card entra
+  (`apps/runner/src/run-job.ts:470`); o aviso é guardado pela API (`apps/api/(shared)/lib/card-events.ts:135`) e
+  aparece no relatório (`apps/app/.../boards/(components)/UnpushedWorkNotice.tsx`).
+- **Placar do `/test`:** 20 critérios aprovados e nenhum reprovado; runner 492, api 2764, app 2175, kanban-contract
+  967, `test:emulator` 221. `updatedInput` por HTTP e push com sandbox medidos com o CLI real.
+- **🔒 sem medição:** runner novo com API antiga; sandbox em Linux.
+- **Deriva:** o escopo ganhou `apps/app`, `packages/sdk` e `packages/internationalization`, já refletidos no `area` da
+  spec. Fora do corte: o aviso aparece só no relatório, sem selo no quadro nem no painel da PR.
+
 ### `run-permission-denials` — 2026-12-20
 
 - **Como:** pipeline em modo board na branch `feat/run-permission-denials`; arquivada com `git mv` em
