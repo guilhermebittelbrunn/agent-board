@@ -93,6 +93,7 @@ afterEach(async () => {
     calls.length = 0;
     completed = false;
     Reflect.deleteProperty(process.env, "STUB_OUTCOME");
+    Reflect.deleteProperty(process.env, "STUB_GATE");
     Reflect.deleteProperty(process.env, "STUB_USAGE_LIMIT");
     Reflect.deleteProperty(process.env, "STUB_SESSION");
     Reflect.deleteProperty(process.env, "STUB_DENIALS");
@@ -1092,4 +1093,35 @@ describe("runJob with a repository that denies tools", () => {
             )
         ).toBe(true);
     });
+});
+
+describe("runJob with a stage verification", () => {
+    const measurements = () =>
+        calls
+            .filter((call) => call.path === "/runner/runs/run1/heartbeat")
+            .flatMap((call) =>
+                call.body.verification ? [call.body.verification] : []
+            );
+
+    it.each([
+        ["test -f gate-fix.txt", ["failed", "passed"]],
+        ["false", ["failed", "failed"]],
+    ])(
+        "holds complete_stage while %s is measured",
+        async (command, statuses) => {
+            process.env.STUB_GATE = "1";
+
+            const { result } = await run(
+                jobFixture({ verify: { command, timeoutMinutes: 1 } })
+            );
+
+            expect(result.exit).toBe("exited");
+            expect(measurements()).toMatchObject(
+                statuses.map((status) => ({ status }))
+            );
+            expect(toolCalls("complete_stage")[0]?.body.outcome).toBe(
+                "success"
+            );
+        }
+    );
 });

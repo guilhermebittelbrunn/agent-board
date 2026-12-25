@@ -17,7 +17,8 @@
  * token, a GitHub token and an API_KEY assignment (built here, so no secret sits in the repo) in
  * the first text and markup in the second. STUB_DENIALS=1 emits five refused calls (one inside a
  * subagent, one the runner blocks, one with a made-up token, one compound command) and a final
- * `result` that repeats them.
+ * `result` that repeats them. STUB_GATE=1 runs the `complete_stage` hook before closing and,
+ * while refused, writes `gate-fix.txt` in the worktree and tries again.
  */
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -313,7 +314,33 @@ const outcome =
     process.env.STUB_OUTCOME ??
     "success";
 
+/** Runs the `complete_stage` hook the way the CLI does; on a refusal it "fixes" the code and calls again. */
+function passStageGate() {
+    const settings = JSON.parse(
+        readFileSync(flagValue("--settings") ?? "", "utf8")
+    );
+    const gate = settings.hooks.PreToolUse.find(
+        (entry) => entry.matcher === "mcp__kanban__complete_stage"
+    );
+    if (!gate) {
+        fail("--settings não tem o hook de complete_stage");
+    }
+    for (;;) {
+        const answer = execFileSync("sh", ["-c", gate.hooks[0].command], {
+            encoding: "utf8",
+            input: JSON.stringify({ tool_input: { outcome } }),
+        });
+        if (answer === "") {
+            return;
+        }
+        writeFileSync("gate-fix.txt", "fixed\n");
+    }
+}
+
 if (outcome !== "none") {
+    if (process.env.STUB_GATE === "1") {
+        passStageGate();
+    }
     if (outcome === "needs_input") {
         await tool("ask", {
             ...ref,

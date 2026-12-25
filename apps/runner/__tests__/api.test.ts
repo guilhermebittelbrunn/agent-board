@@ -18,10 +18,12 @@ describe("claimRequest", () => {
             version: "abc1234",
             kinds: [...BOARD_RUN_KINDS],
             slots: 1,
+            verifies: true,
         });
         expect(claimRequest(null)).toEqual({
             kinds: [...BOARD_RUN_KINDS],
             slots: 1,
+            verifies: true,
         });
     });
 
@@ -112,11 +114,13 @@ describe("createRunnerApi", () => {
                 version: "abc1234",
                 kinds: ["card", "discovery", "audit", "setup"],
                 slots: 1,
+                verifies: true,
             },
             {
                 version: "abc1234",
                 kinds: ["card", "discovery", "audit", "setup"],
                 slots: 1,
+                verifies: true,
             },
         ]);
     });

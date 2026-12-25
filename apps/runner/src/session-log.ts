@@ -147,6 +147,10 @@ export function createSessionLog(input: {
         if (id === "" || denied.has(id) || use === null || use.name === "") {
             return;
         }
+        // The verification gate refuses this call on purpose; no `allow` rule would change it.
+        if (use.name === "mcp__kanban__complete_stage") {
+            return;
+        }
         denied.add(id);
         const ctx = { worktreeDir: input.worktreeDir, home: userHome };
         const block = blockedBy(use.name, use.input, denyRules, ctx);

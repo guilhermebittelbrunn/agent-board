@@ -26,10 +26,12 @@ import {
     writeAgentPid,
     writeRunFile,
     writeRunnerPid,
+    writeVerifyPid,
 } from "./leftovers.ts";
 import { withRepoLock } from "./repo-lock.ts";
 import {
     failureSummary,
+    formatElapsed,
     jobLabel,
     type RunnerIdentity,
     redactHome,
@@ -58,7 +60,7 @@ import {
     buildAgentEnv,
     deniedTools,
     mcpConfig,
-    protectedBranchHookCommand,
+    nodeHookCommand,
     protectedBranchHookConfig,
     readAllowList,
     readDenyList,
@@ -66,10 +68,12 @@ import {
     sessionSettings,
     UPLOAD_COMMAND,
     uploadScript,
+    verifyEnv,
     withRunBin,
 } from "./session.ts";
 import { createSessionLog, type SessionLog } from "./session-log.ts";
 import { provideStageCommand } from "./stage-command.ts";
+import { GATE_CONFIG_FILE, openStageGate } from "./stage-gate-server.ts";
 import {
     type HeartbeatAnswer,
     type SupervisorResult,
@@ -114,6 +118,9 @@ const PROTECTED_BRANCH_HOOK = path.join(
     import.meta.dirname,
     "protected-branch-hook.ts"
 );
+const STAGE_GATE_HOOK = path.join(import.meta.dirname, "stage-gate-hook.ts");
+/** Room on top of the command for killing it and reporting the result. */
+const GATE_HOOK_MARGIN_SECONDS = 120;
 const PRIVATE_EXECUTABLE_MODE = 0o700;
 const MS_PER_SECOND = 1000;
 const SECONDS_PER_MINUTE = 60;
@@ -348,12 +355,8 @@ type RunDirs = { worktreeDir: string; runDir: string; logsDir: string };
 const tellBoard = (ctx: Pick<JobContext, "log">) => (error: Error) =>
     ctx.log(`o board não recebeu o aviso: ${error.message}`);
 
-function elapsed(startedAt: number): string {
-    const seconds = Math.round((Date.now() - startedAt) / MS_PER_SECOND);
-    return seconds < SECONDS_PER_MINUTE
-        ? `${seconds} s`
-        : `${Math.floor(seconds / SECONDS_PER_MINUTE)} min ${seconds % SECONDS_PER_MINUTE} s`;
-}
+const elapsed = (startedAt: number): string =>
+    formatElapsed(Date.now() - startedAt);
 
 /**
  * Closes on the board the stages of runs a runner died in before it could (a duplicated or
@@ -469,7 +472,10 @@ async function writeSessionSettings(
     {
         sandbox,
         secretScan,
-    }: { sandbox: object | null; secretScan: ScanScope | null }
+    }: {
+        sandbox: object | null;
+        secretScan: ScanScope | null;
+    }
 ): Promise<string> {
     const configFile = path.join(dirs.runDir, "protected-branch.json");
     await writeFile(
@@ -478,14 +484,27 @@ async function writeSessionSettings(
         { mode: PRIVATE_FILE_MODE }
     );
     const settingsFile = path.join(dirs.runDir, "settings.json");
-    const command = protectedBranchHookCommand(
+    const command = nodeHookCommand(
         process.execPath,
         PROTECTED_BRANCH_HOOK,
         configFile
     );
+    const gate =
+        job.verify && sandbox === null
+            ? {
+                  command: nodeHookCommand(
+                      process.execPath,
+                      STAGE_GATE_HOOK,
+                      path.join(dirs.runDir, GATE_CONFIG_FILE)
+                  ),
+                  timeoutSeconds:
+                      job.verify.timeoutMinutes * SECONDS_PER_MINUTE +
+                      GATE_HOOK_MARGIN_SECONDS,
+              }
+            : null;
     await writeFile(
         settingsFile,
-        JSON.stringify(sessionSettings(command, sandbox)),
+        JSON.stringify(sessionSettings(command, sandbox, gate)),
         {
             mode: PRIVATE_FILE_MODE,
         }
@@ -520,6 +539,45 @@ async function secretScanSession(
         note: { state: "unavailable", reason: support.reason },
         gitleaks: null,
     };
+}
+
+/** Opened only for a stage this runner measures; `null` leaves the session as it always was. */
+function openGate({
+    job,
+    ctx,
+    dirs,
+    turns,
+}: {
+    job: RunnerJob;
+    ctx: JobContext;
+    dirs: RunDirs;
+    turns: () => number;
+}) {
+    // With the sandbox on, the command would run outside it over files the session wrote.
+    if (!job.verify || sandboxOf(job).enabled) {
+        return null;
+    }
+    return openStageGate({
+        verify: job.verify,
+        deadlineAt: new Date(job.deadlineAt),
+        worktreeDir: dirs.worktreeDir,
+        runDir: dirs.runDir,
+        env: verifyEnv(process.env),
+        report: async (verification) => {
+            const answer = await ctx.api.reportVerification(
+                job.runId,
+                turns(),
+                verification
+            );
+            if (!answer.active) {
+                throw new Error("a execução já foi encerrada");
+            }
+        },
+        log: ctx.log,
+        onSpawn: (pid) => {
+            writeVerifyPid(dirs.runDir, pid).catch(() => null);
+        },
+    });
 }
 
 /** Install, MCP config and the agent session, in the worktree that is already on the branch. */
@@ -599,8 +657,15 @@ async function runSession(
         `sessão do claude começou · log completo em ${path.join(dirs.logsDir, `${job.runId}.jsonl`)}`
     );
 
+    let lastTurns = 0;
+    const gate = await openGate({
+        job,
+        ctx,
+        dirs,
+        turns: () => lastTurns,
+    });
     let revoked = false;
-    const result = await superviseAgent({
+    const supervised = superviseAgent({
         command: ctx.agent.command,
         args: [
             ...ctx.agent.args,
@@ -614,6 +679,7 @@ async function runSession(
         maxTurns: job.maxTurns,
         deadlineAt: new Date(job.deadlineAt),
         heartbeat: async (current): Promise<HeartbeatAnswer> => {
+            lastTurns = current;
             if (Date.now() - lastProgressAt >= PROGRESS_EVERY_MS) {
                 lastProgressAt = Date.now();
                 ctx.log(
@@ -664,6 +730,8 @@ async function runSession(
         heartbeatIntervalMs: ctx.heartbeatIntervalMs,
         killGraceMs: ctx.killGraceMs,
     });
+    // The command outlives the session when the stage stops in the middle of a verification.
+    const result = await supervised.finally(() => gate?.shutdown());
     if (result.costUsd !== null) {
         ctx.log(
             `custo informado pela sessão: US$ ${result.costUsd.toFixed(COST_DECIMALS)}`
