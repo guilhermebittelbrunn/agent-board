@@ -83,6 +83,10 @@ vi.mock("@/(shared)/repositories/card-event.repository", () => ({
     },
 }));
 
+vi.mock("@/(shared)/lib/orchestrator/release", () => ({
+    processReleaseQueue: vi.fn(() => Promise.resolve()),
+}));
+
 vi.mock("@/(shared)/lib/orchestrator/orchestrator", () => ({
     settlePullRequest: async (_board: unknown, cardId: string) => {
         const store = cardStore.current as FakeCardRepository;
@@ -285,7 +289,12 @@ describe("reconcilePullRequests gates", () => {
 
         await reconcilePullRequests(
             board,
-            { revision: 1, activeRunCount: 0, pullRequestCheckedAt: recent },
+            {
+                revision: 1,
+                activeRunCount: 0,
+                pullRequestCheckedAt: recent,
+                releaseQueue: null,
+            },
             NOW
         );
 
@@ -309,7 +318,12 @@ describe("reconcilePullRequests gates", () => {
 
         await reconcilePullRequests(
             board,
-            { revision: 1, activeRunCount: 0, pullRequestCheckedAt: old },
+            {
+                revision: 1,
+                activeRunCount: 0,
+                pullRequestCheckedAt: old,
+                releaseQueue: null,
+            },
             NOW
         );
 

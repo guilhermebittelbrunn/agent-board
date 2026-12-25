@@ -74,8 +74,10 @@ import { SpecMarkdown } from "../../../../(components)/SpecMarkdown";
 import { SpecStatusBadge } from "../../../../(components)/SpecStatusBadge";
 import { SplitResultList } from "../../../../(components)/SplitResultList";
 import { StageRunDialogs } from "../../../../(components)/StageRunDialogs";
+import { StartOnReleaseControl } from "../../../../(components)/StartOnReleaseControl";
 import { shortSha } from "../../../../(components)/shortSha";
 import { useStageRunDialogs } from "../../../../(components)/useStageRunDialogs";
+import { useBoardCardCrud } from "../../../../(hooks)/useBoardCardCrud";
 import { useFindBoardById } from "../../../../(hooks)/useFindBoardById";
 import { useFindBoardCardBySlug } from "../../../../(hooks)/useFindBoardCardBySlug";
 import { useFindCardSpecBySlug } from "../../../../(hooks)/useFindCardSpecBySlug";
@@ -224,6 +226,7 @@ function CardDetails({
     const detailCopy = boardsDictionary.cardDetail;
     const formatDateTime = useFormatDisplayDateTime();
     const { approveSpecMutation } = useSpecDraftCrud(board.id);
+    const { startOnReleaseMutation } = useBoardCardCrud(board.id);
     const blockers = card.lane === "tasks" ? card.blockers : [];
     const specUrl = githubFileUrl(
         board.repository.owner,
@@ -331,6 +334,21 @@ function CardDetails({
                     </>
                 ) : null}
             </dl>
+            <StartOnReleaseControl
+                boardsDictionary={boardsDictionary}
+                card={card}
+                isSaving={startOnReleaseMutation.isPending}
+                onToggle={
+                    canTriggerStages(board.access.effectiveRole)
+                        ? (target, enabled) =>
+                              startOnReleaseMutation.mutate({
+                                  card: target,
+                                  enabled,
+                              })
+                        : undefined
+                }
+                showHint
+            />
             <BacklogApproveButton
                 backlog={board.config.backlog}
                 boardsDictionary={boardsDictionary}

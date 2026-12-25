@@ -120,7 +120,8 @@ Contract and frontmatter: [README](README.md).
 | 9 | [\`ghost-dependent\`](features/ghost-dependent.md) | A spec that depends on one outside the index |
 | 10 | [\`legacy-sync\`](features/legacy-sync.md) | A deferred spec |
 | 11 | [\`offline-mode\`](features/offline-mode.md) | Offline mode |
-| 12 | [\`fork-cleanup\`](features/fork-cleanup.md) | A link left behind after delivery |
+| 12 | [\`search-history\`](features/search-history.md) | Search history, after search |
+| 13 | [\`fork-cleanup\`](features/fork-cleanup.md) | A link left behind after delivery |
 
 ## Delivered
 
@@ -257,6 +258,18 @@ status: deferred
 Adiada até o board ter uso fora da rede local.
 `;
 
+const SEARCH_HISTORY_SPEC = `---
+id: search-history
+title: Histórico de buscas
+status: approved
+depends_on: [search-cards]
+---
+
+# Histórico de buscas
+
+Guarda as últimas buscas. Espera a busca por texto.
+`;
+
 const RELEASE_NOTES_SPEC = `---
 id: release-notes
 title: Notas de versão
@@ -288,8 +301,8 @@ Entregue.
  * The backlog of `sample-app`: three ready specs (two change the same file), one still
  * proposed, one delivered (also linked by its old path), one the index does not list, a
  * README without frontmatter, a link to a file that does not exist, two specs whose
- * frontmatter does not open, two deferred ones and two that wait on a dependency, so a sync
- * exercises every outcome.
+ * frontmatter does not open, two deferred ones and three that wait on a dependency, so a
+ * sync exercises every outcome.
  */
 export const SAMPLE_BACKLOG_FILES: Readonly<Record<string, string>> = {
     [SAMPLE_BACKLOG_INDEX_PATH]: SAMPLE_BACKLOG_INDEX,
@@ -304,6 +317,7 @@ export const SAMPLE_BACKLOG_FILES: Readonly<Record<string, string>> = {
     "specs/features/ghost-dependent.md": GHOST_DEPENDENT_SPEC,
     "specs/features/legacy-sync.md": LEGACY_SYNC_SPEC,
     "specs/features/offline-mode.md": OFFLINE_MODE_SPEC,
+    "specs/features/search-history.md": SEARCH_HISTORY_SPEC,
     "specs/features/release-notes.md": RELEASE_NOTES_SPEC,
     "docs/features/fork-cleanup/spec.md": FORK_CLEANUP_SPEC,
 };

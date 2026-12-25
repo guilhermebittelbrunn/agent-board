@@ -215,6 +215,44 @@ describe("decideTrigger", () => {
 describe("planTrigger", () => {
     const input = { stageKey: "analyze", config, by: OCTO, now: NOW };
 
+    const mark = { ...OCTO, githubId: "1", at: NOW.toISOString() };
+
+    it.each([
+        ["without a mark", card()],
+        [
+            "marked by someone else",
+            card({ startOnRelease: { ...mark, userId: "p-other" } }),
+        ],
+        [
+            "already in the stage",
+            card({
+                lane: "stage",
+                stageKey: "analyze",
+                startOnRelease: mark,
+            }),
+        ],
+    ])("refuses a dependency start %s", (_label, current) => {
+        expect(
+            planTrigger(current, { ...input, trigger: "dependency" })
+        ).toMatchObject({ ok: false, code: "CARD_NOT_READY" });
+    });
+
+    it.each(["dependency", "drag"] as const)(
+        "consumes the mark on a %s start",
+        (trigger) => {
+            const plan = planTrigger(card({ startOnRelease: mark }), {
+                ...input,
+                trigger,
+            });
+
+            expect(plan).toMatchObject({
+                ok: true,
+                run: { trigger },
+                card: { startOnRelease: null },
+            });
+        }
+    );
+
     it("refuses a missing card and one with a live run", () => {
         expect(planTrigger(null, input)).toEqual({
             ok: false,

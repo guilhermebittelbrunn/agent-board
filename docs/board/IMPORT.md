@@ -66,3 +66,7 @@ Schema: `packages/kanban-contract/src/boardConfig.ts`. Modelo comentado: [`kit/.
 | `flow.order` | `sequential` | `sequential` ou `free`; com `sequential`, a pessoa só leva o card para a etapa seguinte depois que a atual terminou com sucesso |
 | `secretScan.enabled` | `true` | Varredura de segredo do runner local antes de commit e envio, com o Gitleaks da máquina; `false` desliga |
 | `retention.imageDays` | `90` | Dias, a partir da saída do card do fluxo (Concluído ou Descartados), até o board apagar os prints das etapas e as imagens dos comentários; de 0 a 3650; 0 desliga |
+
+Uma dependência passa a contar como entregue quando a spec dela, lida na base, tem o `doneStatus`. Depois do
+merge da PR do card, o board relê o backlog sozinho se houver card em Tarefas que depende dele, por isso a
+mudança de status precisa entrar na própria PR.

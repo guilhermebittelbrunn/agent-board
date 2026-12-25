@@ -1,3 +1,4 @@
+import type { StartOnReleaseInput } from "@repo/kanban-contract";
 import type { Client } from "../../client/index";
 import type { Response } from "../../client/type";
 import type {
@@ -268,6 +269,20 @@ export default class BoardCardActions {
             Response<AnswerQuestionsResultDTO>
         >({
             url: `${cardPath(boardId, slug)}/answers`,
+            method: "POST",
+            data: body,
+        });
+
+        return data.data;
+    }
+
+    async setStartOnRelease(
+        boardId: string,
+        slug: string,
+        body: StartOnReleaseInput
+    ): Promise<CardDTO> {
+        const { data } = await this.client.request<Response<CardDTO>>({
+            url: `${cardPath(boardId, slug)}/start-on-release`,
             method: "POST",
             data: body,
         });

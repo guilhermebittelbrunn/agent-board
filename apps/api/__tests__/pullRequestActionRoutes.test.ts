@@ -46,6 +46,9 @@ const {
     cardStore: { current: null as FakeCardRepository | null },
 }));
 
+vi.mock("@/(shared)/lib/orchestrator/release", () => ({
+    processReleaseQueue: vi.fn(() => Promise.resolve()),
+}));
 // Not `importActual`: the real module reaches Firebase Admin through `server-only`.
 vi.mock("@/(shared)/lib/board-notifications", () => ({
     notifyStageResult: vi.fn(),

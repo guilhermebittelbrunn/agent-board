@@ -137,6 +137,11 @@ export const commonAccountPageTranslations = {
                     description:
                         "A agenda de ciclos não conseguiu começar um ciclo ou foi desligada.",
                 },
+                card_released: {
+                    label: "Tarefa liberada",
+                    description:
+                        "Uma tarefa que esperava dependência ficou livre, com ou sem início automático.",
+                },
                 stage_finished: {
                     label: "Etapa concluída",
                     description: "Uma etapa terminou com sucesso.",

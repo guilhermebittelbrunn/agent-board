@@ -40,6 +40,7 @@ export type MarkInfraPendingInput = {
     done: boolean;
 };
 export type ReopenCardInput = { card: CardDTO; target: CardReopenTarget };
+export type StartOnReleaseToggle = { card: CardDTO; enabled: boolean };
 
 type Snapshot = { previous: CardDTO[] | undefined };
 
@@ -297,6 +298,23 @@ export const useBoardCardCrud = (boardId: string) => {
         },
     });
 
+    const startOnReleaseMutation = useMutation({
+        mutationFn: ({ card, enabled }: StartOnReleaseToggle) =>
+            apiClient.boardCard.setStartOnRelease(boardId, card.slug, {
+                enabled,
+            }),
+        onSuccess: (card) => storeCard(card),
+        onError: async (error, { card }) => {
+            showError(error);
+            await Promise.all([
+                queryClient.invalidateQueries({
+                    queryKey: queryKeys.boards.card(boardId, card.slug),
+                }),
+                queryClient.invalidateQueries({ queryKey: cardsKey }),
+            ]);
+        },
+    });
+
     const markInfraPendingMutation = useMutation({
         mutationFn: ({ slug, ...body }: MarkInfraPendingInput) =>
             apiClient.boardCard.markInfraPending(boardId, slug, body),
@@ -481,5 +499,6 @@ export const useBoardCardCrud = (boardId: string) => {
         runNowMutation,
         continueMutation,
         markInfraPendingMutation,
+        startOnReleaseMutation,
     };
 };

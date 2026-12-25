@@ -1,3 +1,4 @@
+import { globalTranslations } from "@repo/internationalization/translations/global";
 import type { CardDTO, CreateSpecDraftResultDTO } from "@repo/sdk/src/types";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook } from "@testing-library/react";
@@ -47,6 +48,8 @@ vi.mock("@repo/design-system/hooks/useAlert", () => ({
 }));
 
 const BOARD_ID = "b";
+const draftsCopy =
+    globalTranslations["pt-br"].apps.app.pages.common.boards.drafts.detail;
 const apiError = (code: string) =>
     Object.assign(new Error(code), {
         isAxiosError: true,
@@ -127,6 +130,26 @@ describe("useSpecDraftCrud", () => {
             "Rascunho criado, mas a escrita não começou. Abra o card e rode de novo."
         );
     });
+
+    it.each([
+        ["stage", draftsCopy.approvedStarted],
+        ["tasks", draftsCopy.approved],
+    ] as const)(
+        "says where the card went after approval (%s)",
+        async (lane, message) => {
+            approveSpecMock.mockResolvedValue(draft({ lane }));
+            const { result: hook } = renderHook(
+                () => useSpecDraftCrud(BOARD_ID),
+                { wrapper }
+            );
+
+            await act(async () => {
+                await hook.current.approveSpecMutation.mutateAsync(draft());
+            });
+
+            expect(successAlertMock).toHaveBeenCalledWith(message);
+        }
+    );
 
     it("shows the translated error when approval is refused", async () => {
         approveSpecMock.mockRejectedValue(apiError("CARD_SPEC_NOT_READY"));

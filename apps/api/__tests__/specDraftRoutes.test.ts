@@ -31,6 +31,9 @@ const { recordCardActionMock, recordBoardActivityMock } = vi.hoisted(() => ({
     recordBoardActivityMock: vi.fn(),
 }));
 
+vi.mock("@/(shared)/lib/orchestrator/release", () => ({
+    processReleaseQueue: vi.fn(() => Promise.resolve()),
+}));
 vi.mock("@/(shared)/lib/activity-log", () => ({
     recordCardAction: (...args: unknown[]) => recordCardActionMock(...args),
     recordBoardActivity: (...args: unknown[]) =>

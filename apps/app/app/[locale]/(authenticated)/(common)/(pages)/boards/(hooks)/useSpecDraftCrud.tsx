@@ -67,7 +67,12 @@ export const useSpecDraftCrud = (boardId: string) => {
                 queryKeys.boards.card(boardId, approved.slug),
                 approved
             );
-            successAlert(draftsCopy.detail.approved);
+            // A marked card leaves the approval already running its first stage.
+            successAlert(
+                approved.lane === "stage"
+                    ? draftsCopy.detail.approvedStarted
+                    : draftsCopy.detail.approved
+            );
             await refreshCard(approved.slug);
         },
         onError: showError,

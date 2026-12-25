@@ -1013,6 +1013,33 @@ describe("cardMapper discard", () => {
     });
 });
 
+describe("cardMapper startOnRelease", () => {
+    const mark = { userId: "u1", login: "octo", githubId: "7" };
+
+    it("reads a card written before the field as unmarked", () => {
+        const card = cardMapper.toDTO({ id: "b__x", boardId: "b", slug: "x" });
+
+        expect(card.startOnRelease).toBeNull();
+        expect(toCardDTO(card).startOnRelease).toBeNull();
+    });
+
+    it("keeps the GitHub id out of the DTO", () => {
+        const card = cardMapper.toDTO({
+            id: "b__x",
+            boardId: "b",
+            slug: "x",
+            startOnRelease: { ...mark, at: Timestamp.fromDate(new Date(AT)) },
+        });
+
+        expect(card.startOnRelease).toEqual({ ...mark, at: AT });
+        expect(toCardDTO(card).startOnRelease).toEqual({
+            userId: "u1",
+            login: "octo",
+            at: AT,
+        });
+    });
+});
+
 describe("cardMapper split", () => {
     const stored = {
         id: "b1__big",

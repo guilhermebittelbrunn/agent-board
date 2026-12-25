@@ -16,8 +16,10 @@ const {
     commentMock,
     checksMock,
     notifyBaseMock,
+    releaseMock,
     notifyReviewMock,
 } = vi.hoisted(() => ({
+    releaseMock: vi.fn(),
     cardStore: { current: null as FakeCardRepository | null },
     findBoardMock: vi.fn(),
     appendMock: vi.fn(),
@@ -76,6 +78,10 @@ vi.mock("@/(shared)/repositories/card-event.repository", () => ({
     cardEventRepository: {
         appendAgentEvent: (...args: unknown[]) => appendMock(...args),
     },
+}));
+
+vi.mock("@/(shared)/lib/orchestrator/release", () => ({
+    processReleaseQueue: (...args: unknown[]) => releaseMock(...args),
 }));
 
 vi.mock("@/(shared)/lib/orchestrator/orchestrator", () => ({
@@ -525,6 +531,7 @@ describe("handlePullRequestWebhook", () => {
             commentMock,
             checksMock,
             notifyBaseMock,
+            releaseMock,
             notifyReviewMock,
         ]) {
             mock.mockReset();
@@ -555,6 +562,22 @@ describe("handlePullRequestWebhook", () => {
         );
         expect(settleMock).toHaveBeenCalledWith(board, id);
         expect(commentMock).not.toHaveBeenCalled();
+    });
+
+    it("releases the dependents after a merge, not after a plain close", async () => {
+        seedWithPullRequest();
+        await handle("pull_request", pullRequestPayload("closed"));
+        expect(releaseMock).not.toHaveBeenCalled();
+
+        seedWithPullRequest();
+        await handle(
+            "pull_request",
+            pullRequestPayload("closed", {
+                merged: true,
+                merged_by: { login: "merger" },
+            })
+        );
+        expect(releaseMock).toHaveBeenCalledWith(BOARD_ID);
     });
 
     it("writes a close without merge on the timeline", async () => {

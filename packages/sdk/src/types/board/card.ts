@@ -123,6 +123,13 @@ export type CardPullRequestDTO = Omit<
     previews: PullRequestPreview[];
 };
 
+/** Who asked the card to start on its own once its dependencies are delivered. */
+export type CardStartOnReleaseDTO = {
+    userId: string;
+    login: string;
+    at: string;
+};
+
 /** The revert of the card's delivery; who runs what stays in the API. */
 export type CardDeliveryRevertDTO = Omit<
     DeliveryRevert,
@@ -198,6 +205,8 @@ export type CardDTO = {
     cycleId: string | null;
     /** Absent or `null` while the card has no picture, or when its link could not be signed. */
     coverImage?: CardCoverImageDTO | null;
+    /** Absent or `null` while nobody asked the card to start on release. */
+    startOnRelease?: CardStartOnReleaseDTO | null;
     movedAt: string | null;
     syncedAt: string;
     createdAt: string;

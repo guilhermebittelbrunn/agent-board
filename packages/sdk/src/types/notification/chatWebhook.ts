@@ -15,6 +15,7 @@ export const CHAT_WEBHOOK_EVENTS = [
     "discovery_finished",
     "cycle_finished",
     "cycle_schedule_failed",
+    "card_released",
 ] as const satisfies readonly NotificationType[];
 
 export type ChatWebhookEvent = (typeof CHAT_WEBHOOK_EVENTS)[number];

@@ -41,6 +41,7 @@ const LEVELS: Record<NotificationType, NotificationLevel> = {
     discovery_finished: "info",
     cycle_finished: "info",
     cycle_schedule_failed: "warning",
+    card_released: "info",
 };
 
 export type NotificationOrigin =
@@ -65,6 +66,7 @@ const ORIGINS: Record<NotificationType, NotificationOrigin> = {
     discovery_finished: "discovery",
     cycle_finished: "cycle",
     cycle_schedule_failed: "cycle",
+    card_released: "task",
 };
 
 export function notificationOrigin(type: string): NotificationOrigin {

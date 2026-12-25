@@ -32,7 +32,7 @@ import { sendChatNotices } from "./chat-webhook/chat-notices";
 import { emitNotificationQuietly } from "./notifications";
 import { type PushReplyOffer, pushNotifications } from "./push-notifications";
 import { acceptsPush } from "./push-preferences";
-import { schedulePush } from "./web-push/schedule-push";
+import { runAfterResponse } from "./run-after-response";
 
 type NotifiedCard = Pick<CardRecord, "id" | "slug" | "title" | "stageKey">;
 
@@ -160,7 +160,7 @@ export async function emitBoardNotifications(
         params: paramsFor(named, draft),
     }));
     // Scheduled before the members are read: the channel hears even when that read fails.
-    schedulePush(() => sendChatNotices(named.id, notices, now));
+    runAfterResponse(() => sendChatNotices(named.id, notices, now));
     const audience = await resolveAudience(named);
     const preferences = new Map(
         audience.recipients.map((profile) => [
@@ -197,7 +197,7 @@ export async function emitBoardNotifications(
     const results = await Promise.all(
         writes.map((write) => emitNotificationQuietly(write, now))
     );
-    schedulePush(() =>
+    runAfterResponse(() =>
         pushNotifications(
             writes.filter((write, index) => {
                 const accepted = preferences.get(write.userId);

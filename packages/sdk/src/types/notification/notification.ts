@@ -15,6 +15,7 @@ export const NOTIFICATION_TYPES = [
     "discovery_finished",
     "cycle_finished",
     "cycle_schedule_failed",
+    "card_released",
 ] as const;
 
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
@@ -71,6 +72,17 @@ export type NotificationParamsByType = {
         /** The API error code that kept the cycle from starting, on `refused`. */
         code: string | null;
         ownerLogin: string;
+    };
+    card_released: CardParams & {
+        outcome:
+            | "ready"
+            | "approval"
+            | "started"
+            | "role_lost"
+            | "no_executor"
+            | "refused";
+        /** Who asked the card to start on release; `null` when nobody did. */
+        ownerLogin: string | null;
     };
 };
 
@@ -137,6 +149,7 @@ export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
     discovery_finished: true,
     cycle_finished: true,
     cycle_schedule_failed: true,
+    card_released: true,
     browser: false,
     push: {
         stage_failed: true,
@@ -153,6 +166,7 @@ export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
         discovery_finished: false,
         cycle_finished: true,
         cycle_schedule_failed: false,
+        card_released: false,
     },
     quietHours: {
         enabled: false,

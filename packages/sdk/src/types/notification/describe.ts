@@ -12,6 +12,7 @@ type NotificationTypeCopy = {
     failedBody?: string;
     ownerLostBody?: string;
     changesRequestedBody?: string;
+    outcomes?: Record<string, string>;
 };
 
 /** The words of the reader's dictionary; this package does not depend on it. */
@@ -92,6 +93,20 @@ function interpolate(template: string, params: NotificationParams): string {
     );
 }
 
+const outcomeBody = (
+    outcomes: Record<string, string> | undefined,
+    params: NotificationParams
+): string | undefined => {
+    const outcome = notificationTextParam(params, "outcome");
+    const marked =
+        outcome === "approval" &&
+        notificationTextParam(params, "ownerLogin") !== null;
+    const key = marked ? "approvalMarked" : outcome;
+    return key && outcomes && Object.hasOwn(outcomes, key)
+        ? outcomes[key]
+        : undefined;
+};
+
 /** A type this build does not know falls back to generic copy instead of breaking the list. */
 export function describeNotification(
     copy: NotificationCopy,
@@ -107,6 +122,7 @@ export function describeNotification(
         (params.reason === "owner_lost" && typeCopy.ownerLostBody) ||
         (params.reviewState === "changes_requested" &&
             typeCopy.changesRequestedBody) ||
+        outcomeBody(typeCopy.outcomes, params) ||
         typeCopy.body;
     return {
         title: interpolate(typeCopy.title, params),
