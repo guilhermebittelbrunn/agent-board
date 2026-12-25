@@ -1,6 +1,6 @@
 # Plano: o runner roda os gates do repositório antes de aceitar o sucesso da etapa
 
-Spec de origem: [`specs/features/stage-verify-command.md`](../../../../specs/features/stage-verify-command.md).
+Spec de origem: [`docs/features/stage-verify-command/spec.md`](../spec.md).
 Branch: `feat/stage-verify-command`. Plano feito em modo board, dentro de um ciclo, sem perguntas: as decisões estão
 na seção 11, com a regra usada.
 

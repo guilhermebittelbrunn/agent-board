@@ -993,6 +993,22 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
 
 ## Entregues
 
+### `stage-verify-command` — 2026-12-25
+
+- **Como:** pipeline em modo board na branch `feat/stage-verify-command`; arquivada com `git mv` em
+  [`docs/features/stage-verify-command/spec.md`](../../docs/features/stage-verify-command/spec.md). PR ainda não aberta.
+- **Corte conferido no código:** `verify` opcional por etapa (`packages/kanban-contract/src/boardConfig.ts:155`), comando
+  congelado na execução pelo orquestrador (`apps/api/(shared)/lib/orchestrator/decide.ts:177`), rodado pelo runner no
+  `complete_stage` (`apps/runner/src/stage-gate.ts`), com duas falhas virando `needs_rework` ou `failed`
+  (`apps/api/(shared)/lib/agent-contract/stage-verification.ts:19`), resultado no relatório
+  (`CardEventItem.tsx:329`) e comando na tabela de etapas (`BoardStagesTable.tsx:58`). Os sete itens estão no código.
+- **Placar do `/test`:** 14 de 14 critérios; app 2178, api 2782, runner 494, kanban-contract 979, i18n 33,
+  `test:emulator` 221 e e2e 25. Os critérios de 1 a 9 se apoiam na medição da primeira passada com runner e `claude -p`
+  reais; o mascaramento de segredo só tem teste unitário.
+- **🔒 sem medição:** nenhum critério. A duração do gate com duas vagas no mesmo runner não foi medida.
+- **Deriva:** nenhuma no corte. A spec declarava `depends_on: [stage-push-check]`; a entrega não precisou dela, e ela
+  segue sem construção.
+
 ### `run-permission-denials` — 2026-12-20
 
 - **Como:** pipeline em modo board na branch `feat/run-permission-denials`; arquivada com `git mv` em
