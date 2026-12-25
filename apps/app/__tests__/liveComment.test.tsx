@@ -94,10 +94,9 @@ const formProps = { boardId: "b1", boardsDictionary, canAttach: false };
 
 describe("CardCommentForm", () => {
     it("shows only the publish button without a session to send to", () => {
-        render(
-            <CardCommentForm {...formProps} onComment={vi.fn()} />,
-            { wrapper: withQueryClient }
-        );
+        render(<CardCommentForm {...formProps} onComment={vi.fn()} />, {
+            wrapper: withQueryClient,
+        });
 
         expect(screen.queryByRole("button", { name: SEND_LIVE })).toBeNull();
         expect(screen.queryByText(liveCommentCopy.hint)).toBeNull();

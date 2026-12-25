@@ -91,14 +91,17 @@ describe("chatMessage", () => {
     it.each([
         ["approved", "aprovou"],
         ["changes_requested", "pediu mudanças"],
-    ])("says what the review decided on %s, with the login escaped", (reviewState, verb) => {
-        const message = chatMessage(
-            { type: "pr_reviewed", params: { ...PARAMS, reviewState } },
-            APP_URL
-        );
+    ])(
+        "says what the review decided on %s, with the login escaped",
+        (reviewState, verb) => {
+            const message = chatMessage(
+                { type: "pr_reviewed", params: { ...PARAMS, reviewState } },
+                APP_URL
+            );
 
-        expect(message).toContain(`@qa\\_ana ${verb}`);
-    });
+            expect(message).toContain(`@qa\\_ana ${verb}`);
+        }
+    );
 
     it("sends markdown, links and mentions typed by a person as plain text", () => {
         const message = chatMessage(
