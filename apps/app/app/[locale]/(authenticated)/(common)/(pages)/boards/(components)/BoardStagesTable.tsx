@@ -56,7 +56,10 @@ export function BoardStagesTable({
                         {stage.agent ? `${value} · ${stage.agent}` : value}
                     </span>
                     {stage.verify ? (
-                        <span className="max-w-[44ch] break-words text-muted-foreground text-xs">
+                        <span
+                            className="max-w-[44ch] break-words text-muted-foreground text-xs"
+                            translate="no"
+                        >
                             {fillMessage(tableCopy.verify, {
                                 command: stage.verify.command,
                                 minutes: stage.verify.timeoutMinutes,
