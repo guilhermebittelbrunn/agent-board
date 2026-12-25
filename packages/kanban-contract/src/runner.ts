@@ -1,7 +1,8 @@
 import { z } from "zod";
-import type { StageConfig } from "./boardConfig";
+import type { StageConfig, StageVerify } from "./boardConfig";
 import { RUN_KINDS, type RunEndReason, type RunKind } from "./run";
 import { runnerSessionBatchSchema } from "./sessionLog";
+import { stageVerificationSchema } from "./stageVerification";
 
 export const RUNNER_TOKEN_PREFIX = "kbl_";
 const MINUTE_MS = 60_000;
@@ -194,12 +195,15 @@ export const runnerClaimSchema = z
             .optional(),
         health: runnerHealthSchema.optional().catch(undefined),
         slots: z.number().int().min(1).max(RUNNER_MAX_SLOTS).optional(),
+        /** Whether this runner runs the stage's `verify`; an older one does not say. */
+        verifies: z.boolean().optional(),
     })
     .transform((input) => ({
         version: input.version ?? null,
         kinds: [...new Set(input.kinds ?? LEGACY_RUNNER_KINDS)],
         health: input.health ?? null,
         slots: input.slots ?? RUNNER_DEFAULT_SLOTS,
+        verifies: input.verifies ?? false,
     }));
 export type RunnerClaimRequest = z.input<typeof runnerClaimSchema>;
 export type RunnerClaimInput = z.infer<typeof runnerClaimSchema>;
@@ -227,6 +231,7 @@ export const runnerHeartbeatSchema = z.object({
     turns: z.number().int().min(0),
     permissionDenials: deniedCount,
     session: runnerSessionBatchSchema.optional().catch(undefined),
+    verification: stageVerificationSchema.optional(),
 });
 export type RunnerHeartbeatInput = z.infer<typeof runnerHeartbeatSchema>;
 
@@ -276,6 +281,8 @@ export type RunnerJob = {
     secretScan: { enabled: boolean };
     /** Set on a continuation: resume this session in `worktrees/<worktreeId>`. Absent from an older API. */
     resume?: { sessionId: string; worktreeId: string } | null;
+    /** Set only when this runner has to run it before a success. Absent from an older API. */
+    verify?: StageVerify | null;
 };
 
 export type RunnerRegisterResult = {

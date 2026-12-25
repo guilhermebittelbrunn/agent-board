@@ -200,6 +200,7 @@ describe("runnerClaimSchema", () => {
             kinds: ["card"],
             health: null,
             slots: 1,
+            verifies: false,
         });
     });
 
@@ -214,6 +215,7 @@ describe("runnerClaimSchema", () => {
             kinds: ["card", "discovery"],
             health: null,
             slots: 1,
+            verifies: false,
         });
     });
 
@@ -227,6 +229,30 @@ describe("runnerClaimSchema", () => {
             expect(runnerClaimSchema.safeParse({ slots }).success).toBe(false);
         }
     );
+
+    it("keeps what a runner says about running the verification", () => {
+        expect(runnerClaimSchema.parse({ verifies: true }).verifies).toBe(true);
+    });
+
+    it("refuses a heartbeat whose measurement is malformed", () => {
+        const verification = {
+            status: "failed",
+            exitCode: 1,
+            durationMs: 10,
+            failures: 1,
+            output: "x",
+        };
+
+        expect(
+            runnerHeartbeatSchema.safeParse({ turns: 1, verification }).success
+        ).toBe(true);
+        expect(
+            runnerHeartbeatSchema.safeParse({
+                turns: 1,
+                verification: { ...verification, status: "skipped" },
+            }).success
+        ).toBe(false);
+    });
 
     it("refuses a kind the board does not know or an empty list", () => {
         expect(runnerClaimSchema.safeParse({ kinds: ["deploy"] }).success).toBe(
