@@ -167,6 +167,12 @@ export const sharedUtilsTranslations = {
             CARD_RUN_ACTIVE:
                 "Este card já está rodando uma etapa. Pare a execução ou espere ela terminar.",
             CARD_RUN_NOT_ACTIVE: "Este card não está rodando nenhuma etapa.",
+            LIVE_COMMENT_CLOUD_RUN:
+                "Esta etapa roda na nuvem e não recebe mensagens. Publique como comentário.",
+            LIVE_COMMENT_RUNNER_OUTDATED:
+                "O runner desta etapa não recebe mensagens. Atualize o runner ou publique como comentário.",
+            LIVE_COMMENT_LIMIT_REACHED:
+                "Já há 5 mensagens esperando o agente. Aguarde ou publique como comentário.",
             CARD_CONTINUE_UNAVAILABLE:
                 "Esta etapa não tem sessão guardada para continuar. Rode de novo.",
             CARD_CONTINUE_LIMIT_REACHED:
@@ -246,6 +252,13 @@ export const sharedUtilsTranslations = {
             CREDENTIAL_FIRE_URL_INVALID:
                 "Use a Fire URL do gatilho de API da tarefa agendada.",
             CREDENTIAL_NOT_FOUND: "Credencial não encontrada.",
+            CHAT_WEBHOOK_URL_INVALID:
+                "Use a URL de um webhook do Discord, no formato https://discord.com/api/webhooks/<id>/<token>.",
+            CHAT_WEBHOOK_URL_REQUIRED:
+                "Cole a URL do webhook para configurar o canal.",
+            CHAT_WEBHOOK_NOT_FOUND: "Este board não tem webhook do Discord.",
+            CHAT_WEBHOOK_ENCRYPTION_NOT_CONFIGURED:
+                "O webhook do Discord está desligado neste ambiente: falta a chave que cifra a URL.",
             RUNNER_TOKEN_INVALID: "Token do runner inválido.",
             RUNNER_REVOKED: "Este runner foi revogado. Registre de novo.",
             RUNNER_CODE_INVALID:

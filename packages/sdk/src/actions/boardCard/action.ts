@@ -16,6 +16,7 @@ import type {
     CardRunDTO,
     CardSpecContentDTO,
     CardSyncResultDTO,
+    CreateCardCommentRequest,
     DiscardCardRequest,
     DraftSuggestionResultDTO,
     MarkInfraPendingRequest,
@@ -218,7 +219,7 @@ export default class BoardCardActions {
     async comment(
         boardId: string,
         slug: string,
-        body: CardCommentRequest
+        body: CreateCardCommentRequest
     ): Promise<CardEventViewDTO> {
         const { data } = await this.client.request<Response<CardEventViewDTO>>({
             url: `${cardPath(boardId, slug)}/comments`,

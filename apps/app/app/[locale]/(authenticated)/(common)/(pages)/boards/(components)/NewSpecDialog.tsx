@@ -37,6 +37,7 @@ import {
     readDraftText,
     storeDraftText,
 } from "./newSpecDraftStorage";
+import { SimilarSpecs } from "./SimilarSpecs";
 
 type PickedAttachment = {
     key: string;
@@ -55,6 +56,8 @@ type NewSpecDialogProps = {
     /** Opens with this text instead of the stored draft, and leaves the stored draft alone. */
     initialText?: string;
     onCloseAutoFocus?: (event: Event) => void;
+    /** The card this request came from, left out of the similar list because the text cites it. */
+    originSlug?: string;
 };
 
 const DRAFT_SAVE_DELAY_MS = 300;
@@ -77,6 +80,7 @@ export function NewSpecDialog({
     onCreated,
     initialText,
     onCloseAutoFocus,
+    originSlug,
 }: NewSpecDialogProps) {
     const { dictionary, locale } = getDictionary();
     const newSpecCopy = boardsDictionary.drafts.newSpec;
@@ -314,6 +318,13 @@ export function NewSpecDialog({
                                 label={newSpecCopy.textLabel}
                                 name="text"
                                 placeholder={newSpecCopy.textPlaceholder}
+                            />
+                            <SimilarSpecs
+                                board={board}
+                                boardsDictionary={boardsDictionary}
+                                originSlug={originSlug}
+                                paused={isBusy}
+                                text={draftText}
                             />
                             <section className="flex flex-col gap-2">
                                 <h3 className="font-medium text-[13px]">

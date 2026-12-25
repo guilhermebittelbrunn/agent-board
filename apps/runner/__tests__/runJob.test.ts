@@ -16,6 +16,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { createRunnerApi } from "../src/api.ts";
+import { userInputLine } from "../src/live-messages.ts";
 import { type JobContext, resolvePermissions, runJob } from "../src/run-job.ts";
 import { discoveryJobFixture, jobFixture, SECRET } from "./fixtures.ts";
 
@@ -37,6 +38,8 @@ type Call = {
 
 const calls: Call[] = [];
 let completed = false;
+/** How the fake board answers a heartbeat in a case about live messages. */
+let live: { answer: (call: Call) => unknown } | null = null;
 let server: Server;
 let apiUrl = "";
 let root = "";
@@ -54,7 +57,7 @@ function respond(call: Call): unknown {
         return { ignored };
     }
     if (call.path.endsWith("/heartbeat")) {
-        return { active: true };
+        return live === null ? { active: true } : live.answer(call);
     }
     if (call.path.endsWith("/finish")) {
         return { recorded: true };
@@ -92,8 +95,11 @@ afterAll(async () => {
 afterEach(async () => {
     calls.length = 0;
     completed = false;
+    live = null;
+    Reflect.deleteProperty(process.env, "STUB_LIVE");
     Reflect.deleteProperty(process.env, "STUB_OUTCOME");
     Reflect.deleteProperty(process.env, "STUB_USAGE_LIMIT");
+    Reflect.deleteProperty(process.env, "STUB_CLI_ERROR");
     Reflect.deleteProperty(process.env, "STUB_SESSION");
     Reflect.deleteProperty(process.env, "STUB_DENIALS");
     Reflect.deleteProperty(process.env, "STUB_TURNS");
@@ -210,6 +216,70 @@ describe("runJob with the stub agent and a local bare repository", () => {
         expect(String(closing?.body.summary)).toContain(
             "O agente terminou sem chamar complete_stage."
         );
+    });
+});
+
+describe("runJob with a comment sent while the session runs", () => {
+    const MESSAGE = {
+        eventId: "ev1",
+        author: { login: "octo" },
+        at: "2026-12-23T10:05:00.000Z",
+        text: "Rode só os testes do runner.",
+    };
+    const deliveredOf = (suffix: string) =>
+        calls
+            .filter((call) => call.path.endsWith(suffix))
+            .flatMap((call) => (call.body.delivered as string[]) ?? []);
+    const offer = () => ({ active: true, messages: [MESSAGE] });
+
+    it("writes it into the session, records it and confirms it", async () => {
+        process.env.STUB_LIVE = "1";
+        live = { answer: offer };
+
+        const { result } = await run(jobFixture(), undefined, {
+            heartbeatIntervalMs: 200,
+        });
+
+        expect(result.exit).toBe("exited");
+        expect(deliveredOf("/heartbeat")).toContain("ev1");
+        const events = calls
+            .filter((call) => call.path.startsWith("/runner/runs/"))
+            .flatMap(
+                (call) =>
+                    (call.body.session as { events: { kind: string }[] })
+                        ?.events ?? []
+            );
+        expect(events).toContainEqual(
+            expect.objectContaining({
+                kind: "message",
+                eventId: "ev1",
+                text: MESSAGE.text,
+            })
+        );
+    });
+
+    it("sends a confirmation the heartbeat could not take with the finish", async () => {
+        process.env.STUB_LIVE = "1";
+        live = {
+            answer: (call) =>
+                call.body.delivered === undefined ? offer() : undefined,
+        };
+        const api = createRunnerApi(apiUrl, RUNNER_TOKEN);
+
+        await run(jobFixture(), undefined, {
+            heartbeatIntervalMs: 200,
+            api: {
+                ...api,
+                heartbeat: async (runId, beat) => {
+                    if (beat.delivered?.length) {
+                        throw new Error("the board did not answer");
+                    }
+                    return await api.heartbeat(runId, beat);
+                },
+            },
+        });
+
+        expect(deliveredOf("/finish")).toEqual(["ev1"]);
     });
 });
 
@@ -377,6 +447,30 @@ describe("runJob when the subscription's usage limit ends the session", () => {
         expect(String(closing?.body.summary)).toContain(
             "A mensagem não disse quando o limite volta."
         );
+    });
+});
+
+describe("runJob when the CLI ends the session on an error", () => {
+    it("sends the error with the stage it closes", async () => {
+        process.env.STUB_CLI_ERROR = "server_error";
+
+        await run();
+
+        const [closing] = toolCalls("complete_stage");
+        expect(closing?.body).toMatchObject({
+            outcome: "failed",
+            runnerExit: "exited",
+            cliError: "server_error",
+        });
+    });
+
+    it("sends none when the session ends without one", async () => {
+        process.env.STUB_USAGE_LIMIT = "You've hit your limit";
+
+        await run();
+
+        const [closing] = toolCalls("complete_stage");
+        expect(closing?.body).not.toHaveProperty("cliError");
     });
 });
 
@@ -672,7 +766,8 @@ describe("stub agent", () => {
                 [
                     STUB,
                     "-p",
-                    "/analyze search-cards --board c",
+                    "--input-format",
+                    "stream-json",
                     "--mcp-config",
                     mcp,
                 ],
@@ -685,6 +780,9 @@ describe("stub agent", () => {
                         KANBAN_CARD_ID: "c",
                     },
                 }
+            );
+            stub.stdin.write(
+                `${userInputLine("/analyze search-cards --board c")}\n`
             );
             let stderr = "";
             stub.stderr.on("data", (chunk) => {

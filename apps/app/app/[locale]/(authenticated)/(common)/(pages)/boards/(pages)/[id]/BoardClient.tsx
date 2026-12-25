@@ -20,6 +20,7 @@ import Link from "next/link";
 import { useParams, usePathname, useSearchParams } from "next/navigation";
 import { type ReactNode, useCallback, useMemo, useState } from "react";
 import { Container } from "@/shared/components/ui/Container";
+import { useMyAccount } from "@/shared/hooks/useMyAccount";
 import type { BoardViewMode } from "@/shared/lib/boardViewMode";
 import { storeBoardViewMode } from "@/shared/lib/boardViewPreference";
 import { COMMON_ROUTES } from "../../../../paths";
@@ -90,6 +91,7 @@ type BoardScreenProps = {
     columnColors: Record<string, ColumnColor>;
     canPrioritize: boolean;
     canTrigger: boolean;
+    currentUserId: string | undefined;
     canPause: boolean;
     isResuming: boolean;
     onResume: () => void;
@@ -121,6 +123,7 @@ function BoardScreen({
     columnColors,
     canPrioritize,
     canTrigger,
+    currentUserId,
     canPause,
     isResuming,
     onResume,
@@ -163,6 +166,7 @@ function BoardScreen({
                     boardsDictionary={boardsDictionary}
                     canTrigger={canTrigger}
                     card={card}
+                    currentUserId={currentUserId}
                     onCommand={onRunCommand}
                 />
             );
@@ -174,6 +178,7 @@ function BoardScreen({
             canPrioritize,
             canTrigger,
             cardHref,
+            currentUserId,
             onApproveSpec,
             onRunCommand,
         ]
@@ -458,6 +463,7 @@ export function BoardClient({ initialView }: { initialView: BoardViewMode }) {
         error: cardsError,
     } = useListBoardCards(id);
     const { data: cycles } = useListBoardCycles(id);
+    const { data: account } = useMyAccount();
     const searchParams = useSearchParams();
     const pathname = usePathname();
     const { syncMutation, reorderMutation, moveMutation } =
@@ -649,6 +655,7 @@ export function BoardClient({ initialView }: { initialView: BoardViewMode }) {
                         cardHref={cardHref}
                         columnColors={columnColors}
                         credentialsHref={routes.boards.credentials(id).url}
+                        currentUserId={account?.id}
                         cycleLinkOf={cycleLinkOf}
                         filterActive={isCardFilterActive(filter)}
                         filterBar={

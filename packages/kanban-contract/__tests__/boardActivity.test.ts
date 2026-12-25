@@ -128,6 +128,8 @@ const VALID_DETAILS: BoardActivityDetail[] = [
     { kind: "dispatch_pause", stoppedRuns: 3 },
     { kind: "dispatch_resume" },
     { kind: "cycle_schedule", enabled: true },
+    { kind: "chat_webhook_save", change: "created" },
+    { kind: "chat_webhook_remove" },
 ];
 
 describe("dispatch_pause", () => {
@@ -152,6 +154,20 @@ describe("boardActivityDetailSchema", () => {
 
     it.each(VALID_DETAILS)("accepts $kind", (detail) => {
         expect(boardActivityDetailSchema.safeParse(detail).success).toBe(true);
+    });
+
+    it("refuses a chat webhook detail that carries the URL", () => {
+        for (const detail of [
+            { kind: "chat_webhook_save", change: "created" },
+            { kind: "chat_webhook_remove" },
+        ]) {
+            expect(
+                boardActivityDetailSchema.safeParse({
+                    ...detail,
+                    url: "https://discord.com/api/webhooks/1/fake",
+                }).success
+            ).toBe(false);
+        }
     });
 
     it("refuses a field that carries a secret", () => {

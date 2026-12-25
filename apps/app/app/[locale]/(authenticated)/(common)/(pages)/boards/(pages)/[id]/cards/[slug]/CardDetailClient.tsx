@@ -27,6 +27,7 @@ import { Container } from "@/shared/components/ui/Container";
 import { Header } from "@/shared/components/ui/Header";
 import { LoadErrorState } from "@/shared/components/ui/LoadErrorState";
 import { PageHeader } from "@/shared/components/ui/PageHeader";
+import { useMyAccount } from "@/shared/hooks/useMyAccount";
 import { useDetailOpenMode } from "@/shared/lib/detailOpenPreference";
 import { useFormatDisplayDateTime } from "@/shared/lib/formatDisplayDateTime";
 import { queryKeys } from "@/shared/lib/queryKeys";
@@ -190,6 +191,7 @@ function CardRunRow({
 }: CardSectionProps & {
     onRunCommand: (card: CardDTO, command: CardRunCommand) => void;
 }) {
+    const { data: account } = useMyAccount();
     if (card.doneBySync) {
         return null;
     }
@@ -200,6 +202,7 @@ function CardRunRow({
                 boardsDictionary={boardsDictionary}
                 canTrigger={canTriggerStages(board.access.effectiveRole)}
                 card={card}
+                currentUserId={account?.id}
                 inline
                 onCommand={onRunCommand}
                 showOrphan={false}
