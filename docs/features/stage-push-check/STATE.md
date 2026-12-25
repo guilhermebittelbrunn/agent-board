@@ -5,7 +5,7 @@ task: -
 spec: stage-push-check
 branch: feat/stage-push-check
 epic: -
-updated: 2026-12-25 03:11
+updated: 2026-12-25 03:15
 ---
 
 # Pipeline: a etapa só fecha como concluída com o trabalho na branch do remoto
@@ -16,7 +16,7 @@ updated: 2026-12-25 03:11
 | develop | done    | 2026-12-25 02:24 | develop/handoff.md | Conferência no hook de `complete_stage`, campo `unpushedWork` e aviso no relatório; typecheck, testes e `pnpm check` passaram; F6 medido por stdio |
 | review  | done    | 2026-12-25 02:31 | review/review.md | Sem bloqueante; título próprio para a conferência sem resposta, limites da conferência documentados; `updatedInput` por HTTP e push com sandbox ficam para o `/test` |
 | test    | done    | 2026-12-25 03:11 | test/report.md  | Passou: suítes verdes, F1 a F5 ponta a ponta, `updatedInput` por HTTP e push com sandbox medidos com o CLI real; sem verificação em Linux e com API antiga |
-| observe | pending | -                | -               | - (opcional)     |
+| observe | done    | 2026-12-25 03:15 | observacao.md | Observação de negócio para o card: recusa de sucesso sem push, aviso após três recusas e a ação de deploy (API e runner) |
 
 ## Notas
 
