@@ -169,7 +169,8 @@ describe("createStageGate", () => {
         await gate.shutdown();
 
         expect(await closing).toContain("a etapa foi encerrada");
-        expect(isAlive(-(pids[0] ?? 0))).toBe(false);
+        // A killed child stays in its group as a zombie until the system reaps it.
+        await vi.waitFor(() => expect(isAlive(-(pids[0] ?? 0))).toBe(false));
         expect(reports).toEqual([]);
     });
 });
