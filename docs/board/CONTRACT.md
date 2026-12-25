@@ -215,8 +215,8 @@ fala com a API em HTTP; os tipos das respostas estão em `packages/kanban-contra
 | Rota | Autenticação | O que faz |
 |------|--------------|-----------|
 | `POST /runner/register` | o código de registro | `{ code, name }` → `{ runnerId, name, token }`. O código é gerado em "Minhas credenciais", vale 10 minutos e serve uma vez |
-| `POST /runner/claim` | `Bearer kbl_…` | `{ version?, kinds?, health?, slots? }` → `{ job }` com o próximo `run` local de quem registrou o runner, de um tipo que está em `kinds`, ou `{ job: null }`. Atualiza o último contato |
-| `POST /runner/runs/<runId>/heartbeat` | `Bearer kbl_…` | `{ turns, session? }` → `{ active, sessionSeq? }`. `active: false` quer dizer que o `run` foi parado no board e o runner encerra a sessão. `session` é o lote do registro da sessão (ver abaixo); `sessionSeq` é o último evento que o board guardou |
+| `POST /runner/claim` | `Bearer kbl_…` | `{ version?, kinds?, health?, slots? }` → `{ job }` com o próximo `run` local de quem registrou o runner, de um tipo que está em `kinds`, ou `{ job: null }`. Atualiza o último contato. Depois de responder, move o relógio dos boards do dono do runner |
+| `POST /runner/runs/<runId>/heartbeat` | `Bearer kbl_…` | `{ turns, session? }` → `{ active, sessionSeq? }`. `active: false` quer dizer que o `run` foi parado no board e o runner encerra a sessão. `session` é o lote do registro da sessão (ver abaixo); `sessionSeq` é o último evento que o board guardou. Depois de responder, move o relógio como o `claim` |
 | `POST /runner/runs/<runId>/finish` | `Bearer kbl_…` | `{ turns, durationMs, exit, sessionId?, worktreeKept?, session? }`. Libera a vaga do runner e grava na linha do tempo quanto a etapa levou. Grava `sessionId` no `run`. `worktreeKept: true` diz que o runner guardou o worktree depois de um `turn_limit`; só então o `run` ganha `worktreeId` e o `lastRun` do card ganha `continuation`. Repetido, não grava nada |
 
 O token do runner tem o formato `kbl_<runnerId>_<segredo>`, igual ao de execução com outro prefixo, para que um nunca
@@ -238,6 +238,9 @@ Regras que o board aplica:
   etapa vale. O runner que voltar depois disso recebe `active: false` no heartbeat, e o aviso de fim dele não entra na
   linha do tempo do card.
 - "Parar" chega à máquina pelo heartbeat, a cada 30 segundos.
+- Depois de um `claim` ou heartbeat aceito, o board move o relógio de cada board com execução ativa em que o dono do
+  runner é membro, inclusive para execuções disparadas por outra pessoa. O relógio de um board se move no máximo uma
+  vez por minuto, somando runners e telas, e uma falha ali não muda a resposta ao runner.
 
 **Registro da sessão.** O runner resume o `stream-json` do agente e manda o resumo em lotes de até 100 eventos no
 heartbeat, mais a cauda no `finish`. Cada evento é uma chamada de ferramenta (nome, trecho do argumento de até 200
@@ -345,5 +348,5 @@ e a etapa fecha pelo tempo limite.
 - Um `complete_stage` repetido para o mesmo `run` é ignorado (idempotente).
 - Uma execução que não chama `complete_stage` até o tempo limite vira `failed` com o motivo "sem resposta do agente".
   O limite é `limits.stageTimeoutMinutes` do `board.yml` (5 a 240 minutos, padrão 45) e conta a partir do início da
-  execução, não da entrada na fila. Sem um agendador, o board aplica o limite na próxima leitura do quadro ou do card.
+  execução, não da entrada na fila. Sem um agendador, o board aplica o limite quando alguém lê o quadro ou o card, quando um runner de um membro consulta o board ou no cron diário.
 - Perguntas de uma etapa ficam ligadas ao `run`; a resposta vai junto no próximo disparo da mesma etapa.
