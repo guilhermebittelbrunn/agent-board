@@ -5,7 +5,7 @@ task: -
 spec: stage-verify-command
 branch: feat/stage-verify-command
 epic: -
-updated: 2026-12-25 01:17
+updated: 2026-12-25 01:48
 ---
 
 # Pipeline: runner roda os gates do repositório antes de aceitar o sucesso da etapa
@@ -15,7 +15,7 @@ updated: 2026-12-25 01:17
 | analyze | done    | 2026-12-24 23:24 | analyze/plan.md | `verify` opcional por etapa; hook em `complete_stage` segura o `success`, o processo do runner roda o comando e relata pelo heartbeat, a API só aceita com medição e converte a 2ª falha em `needs_rework` ou `failed`; bloco "Verificação do runner" no relatório |
 | develop | done    | 2026-12-25 01:12 | develop/handoff.md | retrabalho: `focus-visible:ring-inset` na caixa "Final da saída"; typecheck, `pnpm check` e 38 testes do relatório passam; efeito visual a verificar no `/test` |
 | review  | done    | 2026-12-25 01:17 | review/review.md | segunda passada: retrabalho do anel de foco confere por leitura; sem bloqueante e sem correção de código; 4 itens de foco para o `/test` |
-| test    | blocked | 2026-12-25 01:07 | test/report.md  | gate confirmado com runner e `claude -p` reais; falha: anel de foco cortado na caixa "Final da saída" (`StageVerification.tsx:121-126`) |
+| test    | done    | 2026-12-25 01:48 | test/report.md  | segunda passada: anel de foco confirmado em claro, escuro e 390 px; `pnpm test` com emulador e e2e 25/25 passam; 14 de 14 critérios |
 | observe | pending | -                | -               | - (opcional) |
 
 ## Notas

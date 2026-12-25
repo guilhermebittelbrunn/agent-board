@@ -1,9 +1,116 @@
 # Relatório de teste: stage-verify-command
 
-Resultado: bloqueado por um defeito de tela. O anel de foco da caixa "Final da saída" fica cortado. O gate em si
-passou nas medições com runner e `claude -p` reais.
+Resultado: aprovado na segunda passada. O anel de foco da caixa "Final da saída" aparece nos quatro lados, e os gates
+e o E2E passaram. A primeira passada, que bloqueou por esse defeito, está registrada no fim.
 
-## Defeito
+## Segunda passada (2026-12-25)
+
+Mudança desde a primeira: uma linha em `StageVerification.tsx` (`focus-visible:ring-inset`, commit `7c927d71`).
+
+### Ambiente
+
+- Pilha própria (`pnpm stack:up`): app 50605, API 50606, Auth 50607, Firestore 50608, Storage 50610.
+  `pnpm stack:down` liberou de 50605 a 50612.
+- Login com a conta do seed do emulador. Completei no documento dela os dados de GitHub que o popup do emulador não
+  gravou pelo `agent-browser`. O board do `sample-app` foi criado pela tela, e os relatórios com verificação (passou e
+  falhou, com 60 linhas de saída) foram gravados direto no emulador.
+- Na tabela de etapas, os comandos `verify` foram postos no documento do board, um deles com 500 caracteres.
+
+### Verificar no `/test`
+
+| # | Item | Veredito | Medição |
+|---|------|----------|---------|
+| 1 | Anel de foco na caixa, claro, escuro e 390 px | confirmado | Foco por Tab: `:focus-visible` verdadeiro e `box-shadow` de 2 px `inset`; prints mostram os quatro lados nas quatro combinações |
+| 2 | Caixa rolada até o meio e o fim | confirmado | `scrollHeight` 984 numa caixa de 288 px; o anel fica parado. Setas rolaram para `scrollTop` 120 ou 200 e `scrollLeft` 40 |
+| 3 | Botão "Final da saída" | confirmado | `:focus-visible` e anel inteiro por fora, inclusive do lado esquerdo, em claro e escuro |
+| 4 | Clique do mouse na caixa | confirmado | A caixa recebe foco, `:focus-visible` falso, sem anel, em claro e escuro |
+
+O item do handoff ("anel nos quatro lados, inclusive rolado") é o mesmo dos itens 1 e 2.
+
+### Telas
+
+- Relatório do card em 1280 e 390 px, claro e escuro: "Passou" com "45 s"; "Falhou" com "Falha 2 de 2", "código de
+  saída 1" e "45 s"; comando em mono; saída recolhida. Largura do documento igual à da janela (1280 e 390).
+- O relatório sem `verification` do mesmo card não mostrou o bloco.
+- Tabela de etapas: "Verificação: pnpm turbo run lint typecheck test (até 10 min)" e o comando de 500 caracteres com
+  "(até 60 min)", quebrado em linhas, com `translate="no"`. Sem rolagem horizontal da página nas duas larguras.
+- Passou após falha, tempo esgotado, não medido e o aviso de recarga não foram repetidos. Ficaram os resultados da
+  primeira passada, porque o código deles não mudou.
+
+Contraste medido nas cores calculadas:
+
+| Elemento | Claro | Escuro |
+|----------|-------|--------|
+| Selo "Passou" | 5,05 | 7,11 |
+| Selo "Falhou" | 5,25 | 5,51 |
+| Texto secundário (falhas, código de saída, duração) | 6,00 | 7,08 |
+| Saída do comando | 16,01 | 14,63 |
+| Anel de foco contra o fundo da caixa | 5,23 | 6,55 |
+
+Prints enviados ao card: 8 (foco na caixa em claro e escuro, 1280 e 390 px; botão em claro e escuro; tabela de etapas
+em claro e escuro).
+
+### Qualidade visual (Impeccable)
+
+`audit` feito sobre as telas e o código. O `detect` nos três componentes tocados não apontou nada. O `critique` pede
+dois subagentes, que esta etapa não tem, então rodou em modo reduzido (contexto único), sem nota por heurística.
+
+| Eixo | Nota | Observação |
+|------|------|------------|
+| Acessibilidade | 3 | Contraste acima de 4,5 e foco visível. Botão com cerca de 30 px de altura (estimado no print), abaixo dos 44 px recomendados e acima dos 24 px do AA |
+| Performance | 4 | Saída recolhida e limitada; nenhuma animação além da seta |
+| Tema | 4 | Só tokens |
+| Responsivo | 3 | Sem estouro da página |
+| Integridade | 4 | Reusa selo, botão e recolhível do design system |
+
+Total 18 de 20. Nenhum achado alto.
+
+- Baixo: altura do botão "Final da saída" (`StageVerification.tsx:109-119`, tamanho `sm` do design system).
+- Médio, anterior a esta mudança: em 1280 px a tabela de etapas rola na horizontal dentro do card e as últimas colunas
+  ficam fora da vista (`BoardStagesTable.tsx`), nos dois temas.
+
+### Testes e gates
+
+Sem `--force`.
+
+| Comando | Resultado |
+|---------|-----------|
+| `pnpm --filter app test` | 242 arquivos, 2178 de 2178 |
+| `pnpm --filter api test` | 207 arquivos, 2782 de 2782 |
+| `pnpm --filter runner test` | 33 arquivos, 494 de 494 |
+| `pnpm --filter @repo/kanban-contract test` | 46 arquivos, 979 de 979 |
+| `pnpm --filter @repo/internationalization test` | 4 arquivos, 33 de 33 |
+| `pnpm --filter api test apiErrorCodes` | 2 de 2 |
+| `typecheck` de app, api e runner | sem erro |
+| `pnpm check` | 1737 arquivos, sem correção |
+| `pnpm stack:run pnpm test` | 14 de 14 tarefas em 349 s, com `test:emulator` 221 de 221 |
+| `pnpm stack:run pnpm e2e` | 25 de 25 em 264 s |
+
+O erro "Timeout starting forks runner", visto na primeira passada, não apareceu.
+
+Nenhum teste novo. O retrabalho é uma classe de CSS, e o jsdom não calcula layout. Nenhum teste da faixa cara foi
+criado. `BoardStagesTable` e `CardEventItem` já têm testes em `apps/app/__tests__`.
+
+### Lacunas
+
+| Lacuna | Situação |
+|--------|----------|
+| Gravação de `verifyGate` e `verification` sem teste de emulador | continua aberta |
+| Duração dos gates dentro de uma verificação com uma vaga | parcial: 349 s nesta passada e 473 s na primeira, contra o limite de 10 min |
+| Duração com duas vagas ao mesmo tempo | continua aberta |
+| `pnpm e2e` | fechada: 25 de 25 |
+| Contraste das telas | fechada |
+
+### Estado de dev
+
+Tudo ficou nos emuladores, já derrubados.
+
+## Primeira passada (registro)
+
+Bloqueada pelo anel de foco cortado. A tabela de critérios abaixo é a daquela data; o status atual está em
+[`criterios-aceite.md`](criterios-aceite.md). O defeito do item 11 foi corrigido e medido acima.
+
+### Defeito
 
 `apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/StageVerification.tsx:121-126`. A
 `section` tem `focus-visible:ring-2`, que desenha por fora do elemento. O pai (`CollapsibleContent`) tem
@@ -14,7 +121,7 @@ Para reproduzir: abrir um card com verificação falha, expandir "Final da saíd
 `box-shadow` calculado tem o anel de 2 px, mas ele não aparece. Correção sugerida, não aplicada:
 `focus-visible:ring-inset` na `section`.
 
-## Como foi testado
+### Como foi testado
 
 - Pilha própria nas portas 61736 (app), 61737 (API), 61738 (Auth), 61739 (Firestore) e 61741 (Storage).
   `pnpm stack:down` liberou de 61736 a 61743.
@@ -24,7 +131,7 @@ Para reproduzir: abrir um card com verificação falha, expandir "Final da saíd
 - Repositório de amostra em `/tmp/qa-svc`, com comandos curtos que só chamam `complete_stage`. O `verify` e o
   `onRework` foram trocados direto no documento do board, no emulador.
 
-## Verificar no `/test`
+### Verificar no `/test`
 
 | # | Item | Veredito | Medição |
 |---|------|----------|---------|
@@ -43,7 +150,7 @@ Para reproduzir: abrir um card com verificação falha, expandir "Final da saíd
 No item 3, o `AGENT_VERIFICATION_PENDING` da API não foi provocado ao vivo porque o hook negou antes. O teste de rota
 cobre esse caminho.
 
-## Critérios de aceite
+### Critérios de aceite
 
 | # | Critério | Status | Meio |
 |---|----------|--------|------|
@@ -62,7 +169,7 @@ cobre esse caminho.
 | 13 | Segredo mascarado | passou | unit; sem execução real |
 | 14 | Gates verdes | passou, com erro de pool sob carga | turbo e emulador |
 
-## Telas
+### Telas
 
 Os cinco estados foram gravados como eventos de relatório no emulador (sete eventos, com os três motivos de "não
 medido"). Passou e falhou também vieram de execuções reais.
@@ -78,7 +185,7 @@ medido"). Passou e falhou também vieram de execuções reais.
 
 Prints enviados ao card: 10 (o penúltimo mostra a tela de recarga antes do aviso; vale o último). O arquivo local fica em `test/e2e/`, fora do git.
 
-## Qualidade visual (Impeccable)
+### Qualidade visual (Impeccable)
 
 Avaliação feita à mão pelos eixos do `audit`; os playbooks da skill não foram carregados por causa do prazo.
 
@@ -91,7 +198,7 @@ Avaliação feita à mão pelos eixos do `audit`; os playbooks da skill não for
 
 Performance não foi avaliada.
 
-## Gates
+### Gates
 
 - `pnpm --filter api test:emulator` via `pnpm stack:run`: 221 de 221.
 - `pnpm turbo run lint typecheck test`, primeira rodada: parou em `lint` por causa de scripts temporários meus em
@@ -105,7 +212,7 @@ Performance não foi avaliada.
 Item 10: a rodada carregada levou 7 min 53 s, abaixo do limite de 10 min e com pouca folga. Com duas vagas rodando os
 gates ao mesmo tempo, a duração não foi medida.
 
-## Testes
+### Testes
 
 Nenhum teste novo. Os testes do diff em `agentToolsRoutes`, `runnerRoutes`, `stageGate` e `stageGateHook` cobrem a
 regra no nível de unidade e rota; foram revisados pelos nomes e, nas rotas da API, pelas asserções. O defeito de foco é
@@ -113,7 +220,7 @@ de layout e um teste em jsdom não o enxerga.
 
 Nenhum teste da faixa cara foi criado.
 
-## Lacunas
+### Lacunas
 
 - Gravação de `verifyGate` e `verification` no Firestore sem teste de emulador: continua aberta. As execuções reais
   gravaram e a API leu os dois campos, mas nada protege isso de regressão.
@@ -121,7 +228,7 @@ Nenhum teste da faixa cara foi criado.
 - `pnpm e2e`: não rodou, por prazo.
 - Contraste das telas: não medido.
 
-## Estado de dev
+### Estado de dev
 
 Tudo ficou nos emuladores, já derrubados. A conta de teste só existiu ali. O hook do runner desta sessão
 recusou um `git commit` no repositório de amostra (branch `main`); não contornei e segui com os comandos que o
