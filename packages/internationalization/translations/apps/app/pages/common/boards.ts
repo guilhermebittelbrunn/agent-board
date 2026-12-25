@@ -1015,7 +1015,6 @@ export const commonBoardsPageTranslations = {
                 summaryOne:
                     "1 tarefa · {concurrency} · {until} · iniciado por {login}",
                 notFound: "Ciclo não encontrado.",
-                back: "Ciclos",
                 counters: {
                     pullRequests: "tarefas com PR aberta",
                     done: "tarefas prontas",
@@ -1213,7 +1212,6 @@ export const commonBoardsPageTranslations = {
             },
             detail: {
                 executor: "Onde roda: {executor}",
-                back: "Descobertas",
                 title: "Descoberta de {when}",
                 sources: "{list}",
                 listSeparator: ", ",
