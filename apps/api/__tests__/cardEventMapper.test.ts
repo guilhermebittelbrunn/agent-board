@@ -47,6 +47,7 @@ describe("cardEventMapper", () => {
             author: { kind: "agent", name: "desenvolvedor" },
             markdown: "### Develop",
             outcome: "success",
+            unpushedWork: null,
             decisions: [],
             infraPending: [],
             infraPendingDone: {},
@@ -182,6 +183,31 @@ describe("cardEventMapper", () => {
                 (event as { suggestionStates: object }).suggestionStates
             )
         ).toEqual(["0", "1"]);
+    });
+
+    it("reads unpushed work back and drops a malformed one", () => {
+        const read = (unpushedWork: unknown) =>
+            cardEventMapper.toDTO({
+                ...row({
+                    ...base,
+                    type: "report",
+                    author: { kind: "agent", name: "desenvolvedor" },
+                    markdown: "### Develop",
+                    outcome: "success",
+                }),
+                unpushedWork: unpushedWork as never,
+            });
+        const pending = {
+            state: "pending",
+            commits: 1,
+            fileCount: 1,
+            files: ["a.ts"],
+        };
+
+        expect(read(pending)).toMatchObject({ unpushedWork: pending });
+        expect(read({ state: "pending" })).toMatchObject({
+            unpushedWork: null,
+        });
     });
 
     it("reads the suggestion an action refers to", () => {

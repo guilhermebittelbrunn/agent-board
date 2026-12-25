@@ -112,6 +112,32 @@ describe("agentEventFromTool", () => {
         expect(result.ok && Object.keys(result.write)).not.toContain("state");
     });
 
+    it("stores unpushed work without control or formatting characters in the names", () => {
+        const input = completeStageInputSchema.parse({
+            cardId: card.id,
+            stage: "develop",
+            outcome: "success",
+            summary: "### Develop",
+            unpushedWork: {
+                state: "pending",
+                commits: 1,
+                fileCount: 2,
+                files: ["a\nb\u202e.ts", "\u0007"],
+            },
+        });
+        const result = agentEventFromTool(
+            { tool: "complete_stage", input },
+            { card, config }
+        );
+
+        expect(result.ok && result.write.unpushedWork).toEqual({
+            state: "pending",
+            commits: 1,
+            fileCount: 2,
+            files: ["ab.ts"],
+        });
+    });
+
     it("stores the artifact summary, and none when it is empty or absent", () => {
         const write = (summary?: string) => {
             const result = agentEventFromTool(
