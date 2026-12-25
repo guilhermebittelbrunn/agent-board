@@ -22,7 +22,7 @@ import { CycleDetailClient } from "../(pages)/[id]/cycles/[cycleId]/CycleDetailC
 import { DiscoveryDetailClient } from "../(pages)/[id]/discoveries/[discoveryId]/DiscoveryDetailClient";
 import { CardColumnNav } from "./CardColumnNav";
 import { DetailModeSwitch } from "./DetailModeSwitch";
-import type { DetailOverlayState } from "./detailOverlayContext";
+import { type DetailOverlayState, pathOfHref } from "./detailOverlayContext";
 
 type DetailOverlayProps = {
     boardId: string;
@@ -137,7 +137,7 @@ export function DetailOverlay({
         <div className="min-h-0 flex-1 overflow-y-auto p-4 md:p-6">
             <OverlayBody
                 boardId={boardId}
-                key={overlay.href}
+                key={pathOfHref(overlay.href)}
                 overlay={overlay}
             />
         </div>

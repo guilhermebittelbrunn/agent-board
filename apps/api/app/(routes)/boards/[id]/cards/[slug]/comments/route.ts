@@ -1,4 +1,5 @@
 import { canTriggerStages, isArtifactImageType } from "@repo/kanban-contract";
+import type { CardEventDTO } from "@repo/sdk/src/types";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import { withArtifactPreviews } from "@/(shared)/lib/card-artifact-image";
 import { personAuthor } from "@/(shared)/lib/card-events";
@@ -18,7 +19,11 @@ type CardRouteParams = { id: string; slug: string };
 const errorResponse = (code: string, status: number) =>
     Response.json({ error: { code } }, { status });
 
-/** The comment is filed under the stage the card is in when it is written. */
+/**
+ * A published comment is filed under the stage the card is in. With `liveRunId` it is also
+ * offered to that run's session. Only someone who can trigger a stage may do that or attach
+ * pictures.
+ */
 export const POST = requireBoardApi<CardRouteParams>(
     "comment",
     async (req, ctx) => {
@@ -30,8 +35,9 @@ export const POST = requireBoardApi<CardRouteParams>(
         if (!parsed.ok) {
             return parsed.response;
         }
-        const { markdown, attachments: links } = parsed.value;
-        if (links.length > 0 && !canTriggerStages(ctx.member.effectiveRole)) {
+        const { markdown, attachments: links, liveRunId } = parsed.value;
+        const needsTrigger = links.length > 0 || liveRunId !== undefined;
+        if (needsTrigger && !canTriggerStages(ctx.member.effectiveRole)) {
             return errorResponse(
                 "BOARD_ROLE_INSUFFICIENT",
                 HTTP_STATUS.FORBIDDEN
@@ -56,21 +62,39 @@ export const POST = requireBoardApi<CardRouteParams>(
             return errorResponse(pictures.code, pictures.status);
         }
         const author = personAuthor(ctx.profile);
-        const event =
-            pictures.value.length === 0
-                ? await cardEventRepository.appendComment(
-                      card,
-                      author,
-                      markdown
-                  )
-                : await cardEventRepository.appendCommentWithAttachments(
-                      card,
-                      author,
-                      {
-                          markdown,
-                          attachments: pictures.value as CardEventAttachment[],
-                      }
-                  );
+        const attachments = pictures.value as CardEventAttachment[];
+        let event: CardEventDTO | null;
+        if (liveRunId !== undefined) {
+            const sent = await cardEventRepository.appendLiveComment({
+                card,
+                author,
+                markdown,
+                attachments,
+                runId: liveRunId,
+                now: new Date(),
+            });
+            if (!sent.ok) {
+                return errorResponse(
+                    sent.code,
+                    sent.code === "CARD_COMMENT_ATTACHMENT_INVALID"
+                        ? HTTP_STATUS.UNPROCESSABLE_ENTITY
+                        : HTTP_STATUS.CONFLICT
+                );
+            }
+            event = sent.event;
+        } else if (attachments.length === 0) {
+            event = await cardEventRepository.appendComment(
+                card,
+                author,
+                markdown
+            );
+        } else {
+            event = await cardEventRepository.appendCommentWithAttachments(
+                card,
+                author,
+                { markdown, attachments }
+            );
+        }
         if (!event) {
             return errorResponse(
                 "CARD_COMMENT_ATTACHMENT_INVALID",

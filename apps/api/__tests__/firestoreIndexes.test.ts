@@ -64,7 +64,7 @@ describe("firestore.indexes.json", () => {
         });
     });
 
-    it.each(["boardActivity", "cardEvent"])(
+    it.each(["boardActivity", "cardEvent", "chatWebhookDelivery"])(
         "expires %s documents through expiresAt",
         (collectionGroup) => {
             expect(fieldOverrides).toContainEqual({

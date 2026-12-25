@@ -9,6 +9,7 @@ export const NOTIFICATION_TYPES = [
     "retry_scheduled",
     "pr_opened",
     "pr_conflict",
+    "pr_reviewed",
     "pr_merged",
     "base_checks_failed",
     "discovery_finished",
@@ -47,6 +48,11 @@ export type NotificationParamsByType = {
     retry_scheduled: CardParams & { attempt: number; maxAttempts: number };
     pr_opened: CardParams & { prNumber: number };
     pr_conflict: CardParams & { prNumber: number };
+    pr_reviewed: CardParams & {
+        prNumber: number;
+        reviewerLogin: string;
+        reviewState: "approved" | "changes_requested";
+    };
     pr_merged: CardParams & { prNumber: number };
     base_checks_failed: CardParams & { prNumber: number; checkName: string };
     discovery_finished: BoardParams & {
@@ -90,9 +96,30 @@ export type MarkNotificationReadResponse = { id: string; readAt: string };
 
 export type MarkAllNotificationsReadResponse = { updated: number };
 
-/** One switch per type, plus `browser` for the native notification of the browser. */
-export type NotificationPreferences = Record<NotificationType, boolean> & {
+type NotificationSwitches = Record<NotificationType, boolean>;
+
+/** `HH:mm` on the person's clock; an end before the start means the next morning. */
+export type NotificationQuietHours = {
+    enabled: boolean;
+    start: string;
+    end: string;
+    /** IANA name. `null` until the person saves one. */
+    timeZone: string | null;
+};
+
+/** One switch per type for the bell, the same again for push, and `browser` for the native notification. */
+export type NotificationPreferences = NotificationSwitches & {
     browser: boolean;
+    push: NotificationSwitches;
+    quietHours: NotificationQuietHours;
+};
+
+/** What is stored and what an update may carry: any subset, down to a single push switch. */
+export type NotificationPreferencesPatch = Partial<
+    NotificationSwitches & { browser: boolean }
+> & {
+    push?: Partial<NotificationSwitches>;
+    quietHours?: NotificationQuietHours & { timeZone: string };
 };
 
 export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
@@ -104,33 +131,76 @@ export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
     retry_scheduled: false,
     pr_opened: true,
     pr_conflict: true,
+    pr_reviewed: true,
     pr_merged: false,
     base_checks_failed: true,
     discovery_finished: true,
     cycle_finished: true,
     cycle_schedule_failed: true,
     browser: false,
+    push: {
+        stage_failed: true,
+        runner_offline: false,
+        stage_finished: false,
+        waiting_input: true,
+        card_moved: false,
+        retry_scheduled: false,
+        pr_opened: false,
+        pr_conflict: true,
+        pr_reviewed: false,
+        pr_merged: false,
+        base_checks_failed: false,
+        discovery_finished: false,
+        cycle_finished: true,
+        cycle_schedule_failed: false,
+    },
+    quietHours: {
+        enabled: false,
+        start: "22:00",
+        end: "07:00",
+        timeZone: null,
+    },
 };
 
-const NOTIFICATION_PREFERENCE_KEYS = [
-    ...NOTIFICATION_TYPES,
-    "browser",
-] as const satisfies readonly (keyof NotificationPreferences)[];
+const recordOf = (raw: unknown): Record<string, unknown> =>
+    raw !== null && typeof raw === "object" && !Array.isArray(raw)
+        ? (raw as Record<string, unknown>)
+        : {};
+
+function resolveSwitches<Switches extends Record<string, boolean>>(
+    defaults: Switches,
+    stored: Record<string, unknown>
+): Switches {
+    return Object.fromEntries(
+        Object.entries(defaults).map(([key, fallback]) => [
+            key,
+            typeof stored[key] === "boolean" ? stored[key] : fallback,
+        ])
+    ) as Switches;
+}
+
+function resolveQuietHours(
+    raw: unknown,
+    fallback: NotificationQuietHours
+): NotificationQuietHours {
+    const { enabled, start, end, timeZone } = recordOf(raw);
+    return typeof enabled === "boolean" &&
+        typeof start === "string" &&
+        typeof end === "string" &&
+        typeof timeZone === "string"
+        ? { enabled, start, end, timeZone }
+        : { ...fallback };
+}
 
 /** A switch never saved, or saved with something other than a boolean, reads as its default. */
 export function resolveNotificationPreferences(
     raw: unknown
 ): NotificationPreferences {
-    const stored =
-        raw !== null && typeof raw === "object" && !Array.isArray(raw)
-            ? (raw as Record<string, unknown>)
-            : {};
-    const resolved = { ...DEFAULT_NOTIFICATION_PREFERENCES };
-    for (const key of NOTIFICATION_PREFERENCE_KEYS) {
-        const value = stored[key];
-        if (typeof value === "boolean") {
-            resolved[key] = value;
-        }
-    }
-    return resolved;
+    const stored = recordOf(raw);
+    const { push, quietHours, ...switches } = DEFAULT_NOTIFICATION_PREFERENCES;
+    return {
+        ...resolveSwitches(switches, stored),
+        push: resolveSwitches(push, recordOf(stored.push)),
+        quietHours: resolveQuietHours(stored.quietHours, quietHours),
+    };
 }

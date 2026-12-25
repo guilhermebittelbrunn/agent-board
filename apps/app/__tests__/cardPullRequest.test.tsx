@@ -726,6 +726,69 @@ describe("CardPullRequest state, sync and actions", () => {
         ).toBeTruthy();
     });
 
+    const reviewsOf = (...list: [string, "approved" | "changes_requested"][]) =>
+        list.map(([login, state]) => ({
+            login,
+            state,
+            at: "2026-11-27T10:00:00.000Z",
+        }));
+
+    it.each([
+        [["ana"], "@ana pediu mudanças nesta PR."],
+        [["ana", "bia"], "@ana e @bia pediram mudanças nesta PR."],
+        [
+            ["ana", "bia", "caio"],
+            "@ana, @bia e @caio pediram mudanças nesta PR.",
+        ],
+    ])("names who asked for changes before merging: %s", (logins, sentence) => {
+        const card = prCard({
+            pullRequest: open({
+                reviews: reviewsOf(
+                    ...logins.map(
+                        (login) =>
+                            [login, "changes_requested"] as [
+                                string,
+                                "changes_requested",
+                            ]
+                    ),
+                    ["dani", "approved"]
+                ),
+            }),
+        });
+        draw(card);
+
+        fireEvent.click(button("Fazer merge") as HTMLElement);
+
+        expect(screen.getByText(sentence)).toBeTruthy();
+        fireEvent.click(
+            screen
+                .getAllByRole("button", { name: "Fazer merge" })
+                .at(-1) as HTMLElement
+        );
+        expect(actions.mergePullRequestMutation.mutate).toHaveBeenCalledWith(
+            card
+        );
+    });
+
+    it("says nothing about changes when nobody asked for them", () => {
+        draw(
+            prCard({
+                pullRequest: open({
+                    reviews: reviewsOf(["dani", "approved"]),
+                }),
+            })
+        );
+
+        fireEvent.click(button("Fazer merge") as HTMLElement);
+
+        expect(
+            screen.queryByText(
+                boardsDictionary.cardDetail.pullRequest.mergeConfirm
+                    .changesRequestedNote
+            )
+        ).toBeNull();
+    });
+
     it("cancelling the confirmation merges nothing", () => {
         draw(prCard({ pullRequest: open() }));
 
@@ -773,7 +836,7 @@ describe("CardPullRequest state, sync and actions", () => {
         ).toBe(false);
     });
 
-    it("shows no state, action or sync for a merged pull request", () => {
+    it("offers only the revert on a merged delivery", () => {
         draw(
             prCard({
                 lane: "done",
@@ -782,7 +845,9 @@ describe("CardPullRequest state, sync and actions", () => {
             })
         );
 
-        expect(screen.queryByRole("button")).toBeNull();
+        expect(
+            screen.getAllByRole("button").map((action) => action.textContent)
+        ).toEqual([boardsDictionary.cardDetail.pullRequest.revert.action]);
     });
 });
 

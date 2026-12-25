@@ -25,6 +25,21 @@ const valueAt = (data: Data, field: string): unknown =>
 const comparable = (value: unknown): unknown =>
     value instanceof Date ? value.getTime() : value;
 
+/** As Firestore's `update`: a dotted key writes one field inside a map. */
+function updated(current: Data, patch: Data): Data {
+    const next = { ...current };
+    for (const [key, value] of Object.entries(patch)) {
+        const [head = key, ...rest] = key.split(".");
+        next[head] =
+            rest.length === 0
+                ? value
+                : updated((next[head] as Data | null) ?? {}, {
+                      [rest.join(".")]: value,
+                  });
+    }
+    return next;
+}
+
 function matches(data: Data, filter: Filter): boolean {
     const left = comparable(valueAt(data, filter.field));
     const right = comparable(filter.value);
@@ -78,7 +93,12 @@ export function createFakeFirestore() {
             write.kind === "update" || write.merge
                 ? (documents.get(write.path) ?? {})
                 : {};
-        documents.set(write.path, { ...keep, ...write.data });
+        documents.set(
+            write.path,
+            write.kind === "update"
+                ? updated(keep, write.data)
+                : { ...keep, ...write.data }
+        );
     };
 
     const snapshotOf = (path: string) => {

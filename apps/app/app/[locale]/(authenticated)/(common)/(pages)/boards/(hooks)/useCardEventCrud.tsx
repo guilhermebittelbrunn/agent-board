@@ -37,8 +37,19 @@ export const useCardEventCrud = (boardId: string, slug: string) => {
     const commentMutation = useMutation({
         mutationFn: (body: CreateCardCommentRequest) =>
             apiClient.boardCard.comment(boardId, slug, body),
-        onSuccess: async () => {
-            successAlert(detailCopy.timeline.commentSent);
+        onSuccess: async (event, { liveRunId }) => {
+            const { commentSent, liveComment } = detailCopy.timeline;
+            if (liveRunId === undefined) {
+                successAlert(commentSent);
+            } else {
+                // The run can end between the click and the write; the comment is then left for the next one.
+                const missed =
+                    event.type === "comment" &&
+                    event.delivery?.status === "undelivered";
+                successAlert(
+                    missed ? liveComment.sentUndelivered : liveComment.sent
+                );
+            }
             await refreshEvents();
         },
         onError: showError,

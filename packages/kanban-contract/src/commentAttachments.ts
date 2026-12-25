@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { MAX_MARKDOWN } from "./agentContract";
+import { cardCommentCreateSchema } from "./cardEvent";
 
 /** Each picture an agent opens takes room in its session, so one comment carries few. */
 export const COMMENT_ATTACHMENTS_MAX = 3;
@@ -16,8 +17,8 @@ export const commentAttachmentsSchema = z
     .array(attachmentLinkSchema)
     .max(COMMENT_ATTACHMENTS_MAX);
 
-export const cardCommentCreateInputSchema = z
-    .object({
+export const cardCommentCreateInputSchema = cardCommentCreateSchema
+    .extend({
         markdown: z.string().trim().max(MAX_MARKDOWN).default(""),
         attachments: commentAttachmentsSchema.default([]),
     })

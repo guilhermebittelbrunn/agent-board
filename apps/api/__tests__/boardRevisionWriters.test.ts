@@ -13,12 +13,14 @@ const CARD_WRITERS = [
     "(shared)/mappers/card.mapper.ts",
     "(shared)/repositories/card.repository.ts",
     "(shared)/repositories/card-event.repository.ts",
+    "(shared)/repositories/comment-delivery.ts",
     "(shared)/repositories/run.repository.ts",
     "(shared)/repositories/runner.repository.ts",
 ];
 const REVISION_WRITERS = [
     "(shared)/repositories/card.repository.ts",
     "(shared)/repositories/card-event.repository.ts",
+    "(shared)/repositories/comment-delivery.ts",
     "(shared)/repositories/run.repository.ts",
     "(shared)/repositories/cycle.repository.ts",
     "(shared)/repositories/runner.repository.ts",

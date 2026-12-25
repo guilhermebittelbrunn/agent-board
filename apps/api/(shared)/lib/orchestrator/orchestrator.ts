@@ -238,6 +238,8 @@ export async function completeRun(input: {
     summary?: string | null;
     /** The reset time the runner read from the CLI, with `endReason: "usage_limited"`. */
     usageResetAt?: string | null;
+    /** The error Claude Code reported to the runner; explains the failure, never decides it. */
+    cliError?: string | null;
     checksReport?: ChecksReport;
     /** The short result the stage reported; the card keeps the last one of each stage. */
     stageResult?: StageResult;
@@ -265,6 +267,7 @@ export async function completeRun(input: {
             ...(usageResetAt === null
                 ? {}
                 : { usageResetAt: new Date(usageResetAt) }),
+            ...(input.cliError ? { cliError: input.cliError } : {}),
         },
         summary: input.summary ?? null,
         stageResult: input.stageResult ?? null,

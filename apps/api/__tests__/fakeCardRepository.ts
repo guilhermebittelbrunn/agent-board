@@ -2,12 +2,14 @@ import {
     type CardDiscard,
     cardDiscardRefusal,
     cardReopenRefusal,
+    deliveryRevertStatus,
     type ReopenPlacement,
 } from "@repo/kanban-contract";
 import {
     type CardRecord,
     cardIdFor,
     cardMapper,
+    deliveryRevertDocument,
     discardDocument,
     pullRequestDocument,
 } from "@/(shared)/mappers/card.mapper";
@@ -267,11 +269,30 @@ export function createFakeCardRepository() {
                 }
                 return Promise.resolve();
             },
-            findByPullRequest: (boardId: string, number: number) =>
+            findByPullRequest: (boardId: string, number: number) => {
+                const cards = listByBoard(boardId);
+                const delivery = cards.find(
+                    (card) => card.pullRequest?.number === number
+                );
+                if (delivery) {
+                    return Promise.resolve({
+                        card: delivery,
+                        target: "delivery" as const,
+                    });
+                }
+                const revert = cards.find(
+                    (card) =>
+                        card.deliveryRevert?.pullRequest?.number === number
+                );
+                return Promise.resolve(
+                    revert ? { card: revert, target: "revert" as const } : null
+                );
+            },
+            listOpenReverts: (boardId: string) =>
                 Promise.resolve(
-                    listByBoard(boardId).find(
-                        (card) => card.pullRequest?.number === number
-                    ) ?? null
+                    listByBoard(boardId).filter(
+                        (card) => deliveryRevertStatus(card) === "open"
+                    )
                 ),
             listByStage: (boardId: string, stageKey: string) =>
                 Promise.resolve(
@@ -332,6 +353,16 @@ export function createFakeCardRepository() {
                         ...(patch.pullRequestError === undefined
                             ? {}
                             : { pullRequestError: patch.pullRequestError }),
+                        ...(patch.deliveryRevert === undefined
+                            ? {}
+                            : {
+                                  deliveryRevert:
+                                      patch.deliveryRevert === null
+                                          ? null
+                                          : deliveryRevertDocument(
+                                                patch.deliveryRevert
+                                            ),
+                              }),
                         ...(patch.pullRequestSyncedAt === undefined
                             ? {}
                             : {

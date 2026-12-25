@@ -84,7 +84,9 @@ export function boardUrlOf(boardId: string): string | null {
     return `${appUrl.replace(TRAILING_SLASH, "")}/boards/${encodeURIComponent(boardId)}`;
 }
 
-function cardUrlOf(card: Pick<CardRecord, "boardId" | "slug">): string | null {
+export function cardUrlOf(
+    card: Pick<CardRecord, "boardId" | "slug">
+): string | null {
     const boardUrl = boardUrlOf(card.boardId);
     return boardUrl === null
         ? null
@@ -136,7 +138,7 @@ export async function openOrAdopt(
     }
 }
 
-function toCardPullRequest(
+export function toCardPullRequest(
     opened: Opened,
     dispatchAs: RunPerson,
     now: Date

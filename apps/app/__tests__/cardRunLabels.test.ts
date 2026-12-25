@@ -53,6 +53,17 @@ describe("runOutcomeLabel", () => {
         }
     });
 
+    it("reads a failed run by its cause, and rework by its outcome", () => {
+        const label = (overrides: Partial<CardRunDTO>) =>
+            runOutcomeLabel(run({ endReason: "agent", ...overrides }), copy);
+
+        expect(label({ outcome: "failed" })).toBe("Etapa terminou em falha");
+        expect(label({ outcome: "failed", cliError: "server_error" })).toBe(
+            "Serviço do Claude indisponível"
+        );
+        expect(label({ outcome: "needs_rework" })).toBe("Pediu retrabalho");
+    });
+
     it("reads live runs by status, closed ones by reason and agent-closed ones by outcome", () => {
         expect(runOutcomeLabel(run({ status: "running" }), copy)).toBe(
             "Rodando"

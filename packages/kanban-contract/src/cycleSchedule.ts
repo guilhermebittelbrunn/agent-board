@@ -46,17 +46,20 @@ function isIanaTimeZone(value: string): boolean {
     }
 }
 
+export const clockTimeSchema = z.string().regex(TIME);
+export const timeZoneSchema = z.string().min(1).max(64).refine(isIanaTimeZone);
+
 export const cycleScheduleInputSchema = z
     .object({
         enabled: z.boolean(),
-        time: z.string().regex(TIME),
+        time: clockTimeSchema,
         days: z
             .array(z.number().int().min(1).max(7))
             .min(1)
             .max(7)
             .refine((days) => new Set(days).size === days.length),
         specCount: z.number().int().min(1).max(MAX_CYCLE_SPECS),
-        timeZone: z.string().min(1).max(64).refine(isIanaTimeZone),
+        timeZone: timeZoneSchema,
         options: cycleScheduleOptionsSchema,
     })
     .strict();

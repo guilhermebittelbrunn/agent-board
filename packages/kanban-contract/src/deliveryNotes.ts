@@ -84,20 +84,22 @@ export function escapeMarkdownInline(text: string): string {
 
 export function formatDeliveryNotesMarkdown(input: {
     heading: string;
+    revertedLabel: string;
     deliveries: readonly Pick<
         FlowMetricsDelivery,
-        "title" | "pullRequest" | "observation"
+        "title" | "pullRequest" | "observation" | "reverted"
     >[];
 }): string {
     const lines = input.deliveries.map(
-        ({ title, pullRequest, observation }) => {
+        ({ title, pullRequest, observation, reverted }) => {
             const pr = pullRequest
                 ? ` ([#${pullRequest.number}](${pullRequest.url}))`
                 : "";
             const note = observation
                 ? `: ${observation.replace(NEWLINES, " ")}`
                 : "";
-            return `- **${escapeMarkdownInline(title)}**${pr}${note}`;
+            const mark = reverted ? ` ${input.revertedLabel}` : "";
+            return `- **${escapeMarkdownInline(title)}**${mark}${pr}${note}`;
         }
     );
     return [`## ${input.heading}`, "", ...lines].join("\n");

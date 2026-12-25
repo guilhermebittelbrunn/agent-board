@@ -7,6 +7,7 @@ import type {
     CardEventAuthor,
     CardLane,
     CardReopenTarget,
+    CommentDelivery,
     MarkInfraPendingInput,
     Question,
     RequestedExecutor,
@@ -130,6 +131,8 @@ export type CardEventDTO =
           markdown: string;
           editedAt: string | null;
           attachments: CommentAttachmentDTO[];
+          /** `null` on a comment that was only published. */
+          delivery: CommentDelivery | null;
       })
     | (CardEventBase & {
           type: "action";
@@ -159,8 +162,10 @@ export type MarkInfraPendingRequest = MarkInfraPendingInput;
 export type SuggestionTargetRequest = SuggestionTargetInput;
 
 export type CardCommentRequest = { markdown: string };
+/** `liveRunId` also offers the comment to the session of that run. */
 export type CreateCardCommentRequest = CardCommentRequest & {
     attachments?: AttachmentLink[];
+    liveRunId?: string;
 };
 
 export type AnswerQuestionsRequest = {

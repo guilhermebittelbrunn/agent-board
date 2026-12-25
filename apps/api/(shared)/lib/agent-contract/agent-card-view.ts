@@ -121,15 +121,25 @@ export function agentRequestOf(card: CardRecord): AgentCardRequest | null {
 
 type FeedbackRun = Pick<
     RunRecord,
-    "id" | "stageKey" | "trigger" | "queuedAt" | "finishedAt"
+    | "id"
+    | "stageKey"
+    | "trigger"
+    | "executor"
+    | "queuedAt"
+    | "claimedAt"
+    | "startedAt"
+    | "finishedAt"
+    | "runnerFinishedAt"
+    | "sessionId"
 >;
 
 const CONTINUES_PREVIOUS: ReadonlySet<RunTrigger> = new Set([
     "retry",
     "answer",
+    "usage_limit",
 ]);
 
-const feedbackItemOf = (
+export const feedbackItemOf = (
     event: Extract<CardEventDTO, { type: "comment" }>
 ): AgentFeedbackItem => ({
     eventId: event.id,
@@ -162,8 +172,8 @@ const isComment = (
     event.type === "comment";
 
 /**
- * A retry or an answer continues the earlier run of the same stage, so the request that
- * started that run is the one this run still carries.
+ * A retry, an answer or the wait for the usage limit continues the earlier run of the same
+ * stage in a new session, so the request that started that run is the one this run still carries.
  */
 function originOf(current: FeedbackRun, earlier: FeedbackRun[]): FeedbackRun {
     let origin = current;
@@ -178,6 +188,13 @@ function originOf(current: FeedbackRun, earlier: FeedbackRun[]): FeedbackRun {
     }
     return origin;
 }
+
+/** A run stopped in the queue, or that failed before its session opened, read no comment. */
+const openedSession = (run: FeedbackRun): boolean =>
+    run.executor === "local"
+        ? run.claimedAt !== null &&
+          (run.sessionId !== null || run.runnerFinishedAt === null)
+        : run.startedAt !== null;
 
 const lastFinishedAt = (runs: FeedbackRun[]): string | null =>
     runs.reduce<string | null>(
@@ -239,13 +256,26 @@ export function feedbackOf(input: {
             )
         ) ?? lastFinishedAt(earlierOfOrigin);
 
+    const previous = earlierOfOrigin.filter(openedSession).at(-1);
+    const previousStart = previous?.claimedAt ?? previous?.startedAt ?? null;
+    // Written while the previous run was going and never taken by its session: that run did
+    // not read it, although it is older than the window.
+    const missedByPrevious = (
+        event: Extract<CardEventDTO, { type: "comment" }>
+    ) =>
+        previousStart !== null &&
+        event.createdAt > previousStart &&
+        event.delivery?.status !== "delivered";
+
     return {
         request: request && carriesContent(request) ? request : null,
         comments: comments
             .filter(
                 (event) =>
                     event.runId === null &&
-                    (since === null || event.createdAt > since) &&
+                    (since === null ||
+                        event.createdAt > since ||
+                        missedByPrevious(event)) &&
                     writtenBySteerer(event, input.steerers)
             )
             .map(feedbackItemOf)

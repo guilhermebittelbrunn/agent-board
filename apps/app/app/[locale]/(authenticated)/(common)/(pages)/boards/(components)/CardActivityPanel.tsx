@@ -12,6 +12,7 @@ import { ActivityPanel } from "./ActivityPanel";
 import type { BoardsDictionary } from "./boardConfigIssueMessage";
 import { CardCommentForm, CardTimeline } from "./CardTimeline";
 import { loadErrorMessage } from "./EmbeddedDetail";
+import { liveCommentOffer } from "./liveCommentOffer";
 
 type CardActivityPanelProps = {
     board: BoardViewDTO;
@@ -73,6 +74,8 @@ export function CardActivityPanel({
             ? `${suggestionVariables?.eventId}-${suggestionVariables?.index}`
             : null;
     const canComment = canCommentOnCards(board.access.effectiveRole);
+    const liveOffer = liveCommentOffer(card, board.access.effectiveRole);
+    const liveRunId = liveOffer === "available" ? card.activeRunId : null;
     const links = {
         owner: board.repository.owner,
         name: board.repository.name,
@@ -93,6 +96,16 @@ export function CardActivityPanel({
                         }
                         key={card.id}
                         onComment={(body) => commentMutation.mutateAsync(body)}
+                        onLiveComment={
+                            liveRunId
+                                ? (body) =>
+                                      commentMutation.mutateAsync({
+                                          ...body,
+                                          liveRunId,
+                                      })
+                                : null
+                        }
+                        runnerOutdated={liveOffer === "outdated"}
                     />
                 ) : null
             }

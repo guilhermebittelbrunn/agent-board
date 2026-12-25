@@ -9,6 +9,9 @@ import {
     type CardEventType,
     type CardLane,
     type CardReopenTarget,
+    COMMENT_DELIVERY_STATUSES,
+    type CommentDelivery,
+    type CommentDeliveryStatus,
     DECISION_VERDICTS,
     type DecisionVerdict,
     isArtifactImageType,
@@ -113,6 +116,12 @@ export type CardEventDocument = {
     /** Copied from the run, so a cycle reads its activity in one query. */
     cycleId: string | null;
     editedAt: Date | null;
+    /** On a comment sent to a running session: where it ended up. */
+    delivery: {
+        runId: string;
+        status: CommentDeliveryStatus;
+        deliveredAt: Date | null;
+    } | null;
     action: CardAction | null;
     /** The executor a person asked for when triggering; `null` in automatic mode and on every other event. */
     requestedExecutor: "local" | "cloud" | null;
@@ -149,6 +158,7 @@ export type CardEventWrite = Pick<
             | "suggestion"
             | "runId"
             | "cycleId"
+            | "delivery"
             | "action"
             | "requestedExecutor"
             | "modelOverride"
@@ -217,6 +227,7 @@ export function cardEventDocument(write: CardEventWrite): CardEventDocument {
         runId: write.runId ?? null,
         cycleId: write.cycleId ?? null,
         editedAt: null,
+        delivery: write.delivery ?? null,
         action: write.action ?? null,
         requestedExecutor: write.requestedExecutor ?? null,
         modelOverride: write.modelOverride ?? null,
@@ -405,6 +416,15 @@ function asSuggestionStates(
     return states;
 }
 
+function toDelivery(value: unknown): CommentDelivery | null {
+    const delivery = asRecord(value);
+    const runId = textOrNull(delivery.runId);
+    const status = delivery.status as CommentDeliveryStatus;
+    return runId === null || !COMMENT_DELIVERY_STATUSES.includes(status)
+        ? null
+        : { runId, status, deliveredAt: instantOrNull(delivery.deliveredAt) };
+}
+
 function toArtifact(value: unknown): CardArtifactDTO {
     const artifact = asRecord(value);
     if (artifact.kind === "image") {
@@ -533,6 +553,7 @@ class CardEventMapper extends Mapper<CardEventFirestoreRow, CardEventDTO> {
                         row.attachments,
                         instantOrNull(row.attachmentsExpiredAt)
                     ),
+                    delivery: toDelivery(row.delivery),
                 };
             case "action":
                 return {
@@ -570,13 +591,15 @@ class CardEventMapper extends Mapper<CardEventFirestoreRow, CardEventDTO> {
 export const cardEventMapper = new CardEventMapper();
 
 /**
- * Only the author of a comment may edit or delete it; agent events and the request that
- * started a run are never editable, so the run's record stays what the agent received.
+ * Only the author of a comment may edit or delete it; agent events, the request that started a
+ * run and a comment a session is waiting for or took are never editable, so the run's record
+ * stays what the agent received.
  */
 export function isOwnComment(event: CardEventDTO, userId: string): boolean {
     return (
         event.type === "comment" &&
         event.runId === null &&
+        (event.delivery === null || event.delivery.status === "undelivered") &&
         event.author.kind === "person" &&
         event.author.userId === userId
     );

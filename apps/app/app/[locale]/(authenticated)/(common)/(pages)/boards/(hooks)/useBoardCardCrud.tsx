@@ -367,15 +367,19 @@ export const useBoardCardCrud = (boardId: string) => {
     });
 
     // Each action writes on the timeline and may move the card, so card, list and events are read again.
-    const pullRequestOptions = (call: (card: CardDTO) => Promise<CardDTO>) => ({
+    const cardOptions = <Variables,>(
+        call: (variables: Variables) => Promise<CardDTO>,
+        cardOf: (variables: Variables) => CardDTO
+    ) => ({
         mutationFn: call,
         onSuccess: (card: CardDTO) => storeCard(card),
         onError: showError,
         onSettled: async (
             _result: CardDTO | undefined,
             _error: unknown,
-            card: CardDTO
+            variables: Variables
         ) => {
+            const card = cardOf(variables);
             await Promise.all([
                 queryClient.invalidateQueries({
                     queryKey: queryKeys.boards.card(boardId, card.slug),
@@ -385,6 +389,8 @@ export const useBoardCardCrud = (boardId: string) => {
             ]);
         },
     });
+    const pullRequestOptions = (call: (card: CardDTO) => Promise<CardDTO>) =>
+        cardOptions(call, (card: CardDTO) => card);
     const expectedHead = (card: CardDTO) => ({
         expectedHeadSha: card.pullRequest?.headSha ?? "",
     });
@@ -431,7 +437,33 @@ export const useBoardCardCrud = (boardId: string) => {
         )
     );
 
+    const revertDeliveryMutation = useMutation(
+        cardOptions(
+            ({ card, reason }: { card: CardDTO; reason: string }) =>
+                apiClient.boardCard.revertDelivery(boardId, card.slug, {
+                    reason,
+                }),
+            ({ card }) => card
+        )
+    );
+    const mergeDeliveryRevertMutation = useMutation(
+        pullRequestOptions((card) =>
+            apiClient.boardCard.mergeDeliveryRevert(boardId, card.slug, {
+                expectedHeadSha:
+                    card.deliveryRevert?.pullRequest?.headSha ?? "",
+            })
+        )
+    );
+    const syncDeliveryRevertMutation = useMutation(
+        pullRequestOptions((card) =>
+            apiClient.boardCard.syncDeliveryRevert(boardId, card.slug)
+        )
+    );
+
     return {
+        revertDeliveryMutation,
+        mergeDeliveryRevertMutation,
+        syncDeliveryRevertMutation,
         syncMutation,
         openPullRequestMutation,
         syncPullRequestMutation,

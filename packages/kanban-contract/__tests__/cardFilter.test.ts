@@ -7,13 +7,12 @@ import {
     isCardFilterActive,
     normalizeCardFilter,
 } from "../src/cardFilter";
-import type { CardPullRequest } from "../src/pullRequest";
 
 type TestCard = CardFilterTarget & { slug: string };
 
 const pullRequest = (
-    overrides: Partial<CardPullRequest> = {}
-): CardPullRequest =>
+    overrides: Partial<NonNullable<TestCard["pullRequest"]>> = {}
+): NonNullable<TestCard["pullRequest"]> =>
     ({
         state: "open",
         draft: false,
@@ -21,8 +20,9 @@ const pullRequest = (
         behindBy: null,
         checks: [],
         headSha: null,
+        reviewsSummary: null,
         ...overrides,
-    }) as CardPullRequest;
+    }) as NonNullable<TestCard["pullRequest"]>;
 
 const card = (slug: string, overrides: Partial<TestCard> = {}): TestCard => ({
     slug,
@@ -85,6 +85,25 @@ const all = [
 ];
 
 describe("filterCards", () => {
+    it("turn you follows requested changes while no run is on the card", () => {
+        const asked = pullRequest({
+            draft: true,
+            reviewsSummary: "changes_requested",
+        });
+        const cards = [
+            card("asked", { pullRequest: asked }),
+            card("fixing", {
+                pullRequest: asked,
+                state: "running",
+                activeRunId: "r3",
+            }),
+        ];
+
+        expect(slugs(filterCards(cards, filter({ turns: ["you"] })))).toEqual([
+            "asked",
+        ]);
+    });
+
     it("keeps every card in order when the filter is empty", () => {
         expect(slugs(filterCards(all, EMPTY_CARD_FILTER))).toEqual(slugs(all));
     });

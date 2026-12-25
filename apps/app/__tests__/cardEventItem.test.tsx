@@ -45,6 +45,7 @@ const commentEvent = (
     markdown: "dividir em duas fatias",
     editedAt: null,
     attachments: [],
+    delivery: null,
 });
 
 const draw = (

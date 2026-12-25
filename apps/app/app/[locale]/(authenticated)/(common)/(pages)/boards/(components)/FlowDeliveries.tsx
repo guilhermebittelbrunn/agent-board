@@ -4,6 +4,7 @@ import {
     Alert,
     AlertDescription,
 } from "@repo/design-system/components/ui/alert";
+import { Badge } from "@repo/design-system/components/ui/badge";
 import { Button } from "@repo/design-system/components/ui/button";
 import useAlert from "@repo/design-system/hooks/useAlert";
 import { getDictionary } from "@repo/internationalization/client";
@@ -22,7 +23,7 @@ type FlowDeliveriesProps = {
     range: { from: string; to: string };
 };
 
-const LINK_CLASS =
+export const LINK_CLASS =
     "rounded-xs outline-none hover:underline hover:underline-offset-2 focus-visible:ring-2 focus-visible:ring-ring";
 
 export function FlowDeliveries({
@@ -43,6 +44,7 @@ export function FlowDeliveries({
     const copyMarkdown = async () => {
         const markdown = formatDeliveryNotesMarkdown({
             heading: fillMessage(copy.markdownHeading, range),
+            revertedLabel: copy.revertedNote,
             deliveries,
         });
         try {
@@ -89,17 +91,24 @@ export function FlowDeliveries({
                             key={delivery.cardId}
                         >
                             <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
-                                <Link
-                                    className={`min-w-0 break-words font-medium text-sm ${LINK_CLASS}`}
-                                    href={
-                                        routes.boards.card(
-                                            boardId,
-                                            delivery.slug
-                                        ).url
-                                    }
-                                >
-                                    {delivery.title}
-                                </Link>
+                                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                                    <Link
+                                        className={`min-w-0 break-words font-medium text-sm ${LINK_CLASS}`}
+                                        href={
+                                            routes.boards.card(
+                                                boardId,
+                                                delivery.slug
+                                            ).url
+                                        }
+                                    >
+                                        {delivery.title}
+                                    </Link>
+                                    {delivery.reverted ? (
+                                        <Badge variant="warning">
+                                            {copy.reverted}
+                                        </Badge>
+                                    ) : null}
+                                </div>
                                 <span className="shrink-0 text-muted-foreground text-xs tabular-nums">
                                     {fillMessage(copy.deliveredAt, {
                                         when: formatDateTime(

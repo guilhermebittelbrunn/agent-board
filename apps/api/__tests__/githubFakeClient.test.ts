@@ -57,6 +57,19 @@ describe("githubFakeClient", () => {
         expect(file?.sha).toBe(blobSha);
     });
 
+    it("lists the tree with the same sha readFile answers", async () => {
+        const tree = await client.getTree(repo("sample-app"), "main");
+        const file = await client.readFile(
+            repo("sample-app"),
+            BOARD_CONFIG_PATH,
+            "main"
+        );
+
+        expect(
+            tree?.entries.find((entry) => entry.path === BOARD_CONFIG_PATH)?.sha
+        ).toBe(file?.sha);
+    });
+
     it("answers null for a repository without the kit, a missing path or another ref", async () => {
         expect(
             await client.readFile(repo("no-kanban"), BOARD_CONFIG_PATH, "main")

@@ -44,8 +44,9 @@ Valem para você tanto quanto para o subagent — a regra é
 
 **A entrada esperada é o nome de uma spec.** Resolva `$ARGUMENTS` nesta ordem — pare na primeira que casar:
 
-1. **Vazio** → leia `specs/BACKLOG.md` e ofereça as specs com status `approved` (e, se não houver, as
-   `proposed`) via `AskUserQuestion`, na ordem recomendada do backlog. Ofereça também "nenhuma — vou
+1. **Vazio** → ofereça as specs de `specs/features/` com status `approved` no arquivo (e, se não houver, as
+   `proposed`) via `AskUserQuestion`, na ordem do `specs/BACKLOG.md`; as que ele não lista vão depois.
+   Ignore linha da fila sem arquivo. Ofereça também "nenhuma — vou
    descrever a tarefa" e "usar as mudanças atuais do working tree". Sem backlog, caia no comportamento
    antigo: `git status -s` e, se houver mudanças, pergunte se deve planejar em cima delas.
 2. **ID/custom ID do ClickUp** (`DEV-1234`) ou **URL** (`https://app.clickup.com/t/<id>`) → modo ClickUp.

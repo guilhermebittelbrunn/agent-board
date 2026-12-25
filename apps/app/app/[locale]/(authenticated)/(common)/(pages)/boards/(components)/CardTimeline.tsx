@@ -17,7 +17,7 @@ import type {
     CardEventViewDTO,
     CreateCardCommentRequest,
 } from "@repo/sdk/src/types";
-import { useMemo } from "react";
+import { useId, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { LoadErrorState } from "@/shared/components/ui/LoadErrorState";
 import { useImagePicker } from "../(hooks)/useImagePicker";
@@ -80,15 +80,22 @@ function groupTitle(
     }
 }
 
+type DeliverComment = (body: CreateCardCommentRequest) => Promise<unknown>;
+
 export function CardCommentForm({
     boardId,
     canAttach,
     onComment,
+    onLiveComment = null,
+    runnerOutdated = false,
     boardsDictionary,
 }: {
     boardId: string;
     canAttach: boolean;
-    onComment: (body: CreateCardCommentRequest) => Promise<unknown>;
+    onComment: DeliverComment;
+    /** Sends the comment to the running session; `null` when no session can take it. */
+    onLiveComment?: DeliverComment | null;
+    runnerOutdated?: boolean;
     boardsDictionary: BoardsDictionary;
 }) {
     const { dictionary, locale } = getDictionary();
@@ -107,15 +114,21 @@ export function CardCommentForm({
         resolver: zodResolver(schema),
         defaultValues: { markdown: "" },
     });
-    const isBusy = form.formState.isSubmitting;
+    const [sendingLive, setSendingLive] = useState(false);
+    const liveHintId = useId();
+    const liveCommentCopy = timelineCopy.liveComment;
+    const { isSubmitting } = form.formState;
 
-    const onSubmit = async (values: CardCommentFormValues) => {
+    const send = async (
+        values: CardCommentFormValues,
+        deliver: DeliverComment
+    ) => {
         const attachments = hasPictures ? await picker.uploadAll() : [];
         if (attachments === null) {
             return;
         }
         try {
-            await onComment({
+            await deliver({
                 markdown: values.markdown,
                 ...(attachments.length > 0 ? { attachments } : {}),
             });
@@ -126,12 +139,21 @@ export function CardCommentForm({
         }
     };
 
+    const sendLive = (deliver: DeliverComment) =>
+        form.handleSubmit(async (values) => {
+            setSendingLive(true);
+            await send(values, deliver);
+            setSendingLive(false);
+        });
+
     return (
         <Form {...form}>
             <form
                 className="relative flex flex-col gap-2"
                 noValidate
-                onSubmit={form.handleSubmit(onSubmit)}
+                onSubmit={form.handleSubmit((values) =>
+                    send(values, onComment)
+                )}
                 {...picker.dropHandlers}
             >
                 {picker.isDragging ? (
@@ -150,19 +172,43 @@ export function CardCommentForm({
                     <AttachmentPicker
                         {...fieldProps}
                         boardsDictionary={boardsDictionary}
-                        disabled={isBusy}
+                        disabled={isSubmitting}
                         locale={locale}
                         picker={picker}
                     />
                 ) : null}
-                <Button
-                    className="w-fit self-end"
-                    loading={isBusy}
-                    type="submit"
-                    variant="outline"
-                >
-                    {timelineCopy.commentSubmit}
-                </Button>
+                {onLiveComment || runnerOutdated ? (
+                    <p
+                        className="text-muted-foreground text-xs"
+                        id={liveHintId}
+                    >
+                        {onLiveComment
+                            ? liveCommentCopy.hint
+                            : liveCommentCopy.runnerOutdated}
+                    </p>
+                ) : null}
+                <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:justify-end sm:gap-2">
+                    {onLiveComment ? (
+                        <Button
+                            aria-describedby={liveHintId}
+                            disabled={isSubmitting}
+                            loading={sendingLive}
+                            onClick={sendLive(onLiveComment)}
+                            type="button"
+                            variant="outline"
+                        >
+                            {liveCommentCopy.submit}
+                        </Button>
+                    ) : null}
+                    <Button
+                        disabled={isSubmitting}
+                        loading={isSubmitting && !sendingLive}
+                        type="submit"
+                        variant="outline"
+                    >
+                        {timelineCopy.commentSubmit}
+                    </Button>
+                </div>
             </form>
         </Form>
     );

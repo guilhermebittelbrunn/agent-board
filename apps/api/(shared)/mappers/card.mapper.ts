@@ -19,6 +19,7 @@ import {
     type CardStageResult,
     type CardState,
     checkLinkOf,
+    type DeliveryRevert,
     headPreviews,
     isArtifactImageType,
     isAttachmentType,
@@ -37,6 +38,7 @@ import {
     RUN_STATUSES,
     type RunEndReason,
     type RunStatus,
+    STAGE_EXECUTOR_KINDS,
     STAGE_OUTCOMES,
     STAGE_RESULT_LABEL_MAX,
     STAGE_RESULT_TONES,
@@ -61,6 +63,7 @@ import type {
 import type { AllOptional } from "@repo/shared/utils";
 import { normalizeFirestoreInstant } from "@repo/shared/utils";
 import Mapper from "./Mapper";
+import { toRunPerson } from "./run.mapper";
 
 export const CARD_TABLE = "card";
 
@@ -86,8 +89,9 @@ export type CardArtifactUploads = { runId: string; count: number };
 /** The stored card as the API sees it; `CardDTO` is what leaves the API. */
 export type CardRecord = Omit<
     CardDTO,
-    "request" | "pullRequest" | "coverImage"
+    "request" | "pullRequest" | "coverImage" | "deliveryRevert"
 > & {
+    deliveryRevert?: DeliveryRevert | null;
     request: CardRequestRecord | null;
     pullRequest: CardPullRequest | null;
     movedByUserId: string | null;
@@ -97,6 +101,8 @@ export type CardRecord = Omit<
     artifactUploads?: CardArtifactUploads | null;
     /** The last comment with pictures, so the retention reaches a card without a cover. */
     attachmentEventId?: string | null;
+    /** Version of the frontmatter reader that filled the card; the sync rereads an older one. */
+    specReadVersion?: number | null;
 };
 
 /**
@@ -130,10 +136,12 @@ const PERSISTED_KEYS = [
     "lastRun",
     "pullRequest",
     "pullRequestError",
+    "deliveryRevert",
     "cycleId",
     "movedAt",
     "movedByUserId",
     "syncedAt",
+    "specReadVersion",
 ] as const;
 
 const asRecord = (value: unknown): Record<string, unknown> =>
@@ -389,6 +397,17 @@ function toLastRun(value: unknown): CardLastRun | null {
         finishedAt: instantOrNull(run.finishedAt),
         summary: textOrNull(run.summary),
         continuation: toLastRunContinuation(run.continuation),
+        cliError: textOrNull(run.cliError),
+        // Absent stays absent: a run that never started has no session log, an old document may have one.
+        executor:
+            run.executor === undefined
+                ? undefined
+                : (STAGE_EXECUTOR_KINDS.find((kind) => kind === run.executor) ??
+                  null),
+        triggeredBy:
+            run.triggeredBy === undefined
+                ? undefined
+                : toRunPerson(run.triggeredBy),
     };
 }
 
@@ -433,6 +452,7 @@ function toActiveRun(
         startedAt: instantOrNull(run.startedAt),
         notBefore: instantOrNull(run.notBefore),
         waitsForUsageLimit: run.waitsForUsageLimit === true,
+        acceptsMessages: run.acceptsMessages === true,
     };
 }
 
@@ -528,7 +548,14 @@ function toReview(value: unknown): PullRequestReview | null {
     if (login === null || !PULL_REQUEST_REVIEW_STATES.includes(state)) {
         return null;
     }
-    return { login, state, at: normalizeFirestoreInstant(review.at) };
+    return {
+        login,
+        state,
+        at: normalizeFirestoreInstant(review.at),
+        ...(typeof review.reviewId === "number"
+            ? { reviewId: review.reviewId }
+            : {}),
+    };
 }
 
 const listOf = <T>(value: unknown, map: (item: unknown) => T | null): T[] =>
@@ -702,6 +729,51 @@ function toPullRequestError(value: unknown): CardPullRequestErrorDTO | null {
         : { code, at: normalizeFirestoreInstant(error.at) };
 }
 
+function toDeliveryRevert(value: unknown): DeliveryRevert | null {
+    const revert = asRecord(value);
+    if (
+        typeof revert.deliveryNumber !== "number" ||
+        !Number.isInteger(revert.deliveryNumber)
+    ) {
+        return null;
+    }
+    const requestedBy = asRecord(revert.requestedBy);
+    const error = asRecord(revert.error);
+    const code = textOrNull(error.code);
+    return {
+        deliveryNumber: revert.deliveryNumber,
+        requestedBy: {
+            userId: String(requestedBy.userId ?? ""),
+            login: String(requestedBy.login ?? ""),
+        },
+        requestedAt: normalizeFirestoreInstant(revert.requestedAt),
+        reason: textOrNull(revert.reason),
+        pullRequest: toPullRequest(revert.pullRequest),
+        error:
+            code === null
+                ? null
+                : { code, at: normalizeFirestoreInstant(error.at) },
+    };
+}
+
+/** The stored shape of `deliveryRevert`, with every instant as a `Date`. */
+export function deliveryRevertDocument(
+    revert: DeliveryRevert
+): Record<string, unknown> {
+    return {
+        ...revert,
+        requestedAt: toDate(revert.requestedAt),
+        pullRequest:
+            revert.pullRequest === null
+                ? null
+                : pullRequestDocument(revert.pullRequest),
+        error:
+            revert.error === null
+                ? null
+                : { code: revert.error.code, at: toDate(revert.error.at) },
+    };
+}
+
 class CardMapper extends Mapper<CardFirestoreRow, CardRecord> {
     toDTO(row: CardFirestoreRow): CardRecord {
         const { id, ...record } = row;
@@ -752,6 +824,7 @@ class CardMapper extends Mapper<CardFirestoreRow, CardRecord> {
             stageResults: toStageResults(record.stageResults),
             pullRequest: toPullRequest(record.pullRequest),
             pullRequestError: toPullRequestError(record.pullRequestError),
+            deliveryRevert: toDeliveryRevert(record.deliveryRevert),
             pullRequestSyncedAt: instantOrNull(record.pullRequestSyncedAt),
             pullRequestCheckedAt: instantOrNull(record.pullRequestCheckedAt),
             cycleId: textOrNull(record.cycleId),
@@ -763,6 +836,10 @@ class CardMapper extends Mapper<CardFirestoreRow, CardRecord> {
                     : null,
             movedAt: instantOrNull(record.movedAt),
             movedByUserId: textOrNull(record.movedByUserId),
+            specReadVersion:
+                typeof record.specReadVersion === "number"
+                    ? record.specReadVersion
+                    : null,
             syncedAt: normalizeFirestoreInstant(record.syncedAt),
             createdAt: normalizeFirestoreInstant(record.createdAt),
             updatedAt: normalizeFirestoreInstant(record.updatedAt),
@@ -812,6 +889,20 @@ function toPullRequestDTO(
     };
 }
 
+function toDeliveryRevertDTO(
+    revert: DeliveryRevert | null
+): CardDTO["deliveryRevert"] {
+    if (revert === null) {
+        return null;
+    }
+    const { requestedBy, pullRequest, ...visible } = revert;
+    return {
+        ...visible,
+        requestedBy: { login: requestedBy.login },
+        pullRequest: toPullRequestDTO(pullRequest),
+    };
+}
+
 /** `coverUrl` is the signed link to the card's cover; without one the card leaves with no cover. */
 export function toCardDTO(
     card: CardRecord,
@@ -822,9 +913,11 @@ export function toCardDTO(
         pullRequestCheckedAt: _checkedAt,
         artifactUploads: _uploads,
         attachmentEventId: _attachmentEventId,
+        specReadVersion: _specReadVersion,
         coverImage,
         request,
         pullRequest,
+        deliveryRevert,
         ...dto
     } = card;
     return {
@@ -838,6 +931,7 @@ export function toCardDTO(
                   }
                 : null,
         pullRequest: toPullRequestDTO(pullRequest),
+        deliveryRevert: toDeliveryRevertDTO(deliveryRevert ?? null),
         request:
             request === null
                 ? null

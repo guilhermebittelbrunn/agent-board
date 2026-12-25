@@ -71,6 +71,31 @@ export const commonAccountPageTranslations = {
             typesTitle: "Avisos dos boards",
             typesDescription:
                 "Vale para todos os boards de que você é membro. O sino mostra só o que estiver ligado aqui.",
+            typesDescriptionPush:
+                'Vale para todos os boards de que você é membro. "No app" é o sino. "No celular ou navegador" chega nos dispositivos inscritos, mesmo com o painel fechado, e só funciona com "No app" ligado.',
+            channels: { app: "No app", push: "No celular ou navegador" },
+            switchLabel: "{type}: {channel}",
+            noDevice: {
+                text: "Nenhum dispositivo da sua conta recebe avisos com o painel fechado. Ative um para escolher o que chega no celular ou navegador.",
+                link: "Ir para a ativação",
+            },
+            quietHours: {
+                title: "Horário de silêncio",
+                description:
+                    "Nesse intervalo nada vai para o celular ou navegador. O aviso continua no sino e não é enviado depois. Vale para todos os seus dispositivos e boards.",
+                enabled: "Silenciar em um horário",
+                start: "Início",
+                end: "Fim",
+                timeZone: "Fuso horário",
+                overnightHint:
+                    "Se o fim for antes do início, o silêncio vai até o dia seguinte.",
+                validation: {
+                    time: "Use um horário de 00:00 a 23:59.",
+                    sameTime: "O fim precisa ser diferente do início.",
+                    timeZone: "Escolha um fuso horário.",
+                },
+            },
+            browserQuietNote: "Não segue o horário de silêncio.",
             types: {
                 stage_failed: {
                     label: "Etapa falhou",
@@ -93,6 +118,11 @@ export const commonAccountPageTranslations = {
                     label: "PR em conflito",
                     description:
                         "A PR de um card passou a ter conflito com a base.",
+                },
+                pr_reviewed: {
+                    label: "Review na PR",
+                    description:
+                        "Alguém aprovou ou pediu mudanças na PR de um card.",
                 },
                 discovery_finished: {
                     label: "Descoberta concluída",
@@ -132,7 +162,7 @@ export const commonAccountPageTranslations = {
             },
             browserTitle: "Aviso do navegador",
             browserDescription:
-                "Além do sino, o navegador mostra um aviso quando chega notificação nova com o painel aberto em alguma aba.",
+                "O navegador mostra um aviso quando chega notificação nova e o painel está aberto em alguma aba.",
             browser: "Avisar pelo navegador",
             permission: {
                 granted: "O navegador permite avisos deste painel.",
@@ -145,7 +175,7 @@ export const commonAccountPageTranslations = {
             push: {
                 title: "Celular e aba fechada",
                 description:
-                    "Perguntas dos agentes, etapas que falharam e PRs em conflito chegam como aviso do sistema, mesmo com o painel fechado. Valem as escolhas de Avisos dos boards.",
+                    'Os avisos marcados em "No celular ou navegador" chegam como aviso do sistema nos dispositivos inscritos, mesmo com o painel fechado.',
                 subscribe: "Receber no celular e com a aba fechada",
                 subscribing: "Ativando…",
                 thisDeviceOn: "Este dispositivo recebe os avisos.",

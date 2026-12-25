@@ -1,10 +1,14 @@
 import { createHash } from "node:crypto";
-import { parseBoardConfig } from "@repo/kanban-contract";
+import {
+    DELIVERY_REVERT_REASON_MAX,
+    parseBoardConfig,
+} from "@repo/kanban-contract";
 import type { CardDTO } from "@repo/sdk/src/types";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import type { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { GithubClient } from "@/(shared)/lib/github/github-client";
+import { GithubApiError } from "@/(shared)/lib/github/github-errors";
 import { createGithubFakeClient } from "@/(shared)/lib/github/github-fake-client";
 import { createGithubPermissionCache } from "@/(shared)/lib/github/github-permission-cache";
 import { SAMPLE_BOARD_CONFIGS } from "@/(shared)/lib/github/github-sample-repositories";
@@ -65,6 +69,8 @@ vi.mock("@/(shared)/repositories/user.repository", () => ({
             findByReferenceIdMock(...args),
     },
 }));
+
+vi.mock("@/env", () => ({ env: {} }));
 
 // Not `importActual`: the real module reads `@/env`, which validates every variable.
 vi.mock("@/(shared)/lib/github/github-client", () => ({
@@ -131,6 +137,16 @@ const { POST: MERGE } = await import(
 );
 const { POST: RESOLVE } = await import(
     "@/app/(routes)/boards/[id]/cards/[slug]/pull-request/resolve-conflicts/route"
+);
+
+const { POST: REVERT } = await import(
+    "@/app/(routes)/boards/[id]/cards/[slug]/pull-request/revert/route"
+);
+const { POST: REVERT_MERGE } = await import(
+    "@/app/(routes)/boards/[id]/cards/[slug]/pull-request/revert/merge/route"
+);
+const { POST: REVERT_SYNC } = await import(
+    "@/app/(routes)/boards/[id]/cards/[slug]/pull-request/revert/sync/route"
 );
 
 const BOARD_ID = "agent-board-demo--sample-app";
@@ -489,5 +505,214 @@ describe("pull request actions through the routes", () => {
 
         expect(response.status).toBe(HTTP_STATUS.SERVICE_UNAVAILABLE);
         expect(await errorCode(response)).toBe("GITHUB_APP_PERMISSION_MISSING");
+    });
+});
+
+describe("delivery revert through the routes", () => {
+    const post = (as: Person, body?: unknown) =>
+        request(as, { method: "POST", body });
+
+    async function seedDelivered(head = `feat/${SLUG}`) {
+        const created = await seedOpenPullRequest(head);
+        const as = () => post("operator", { expectedHeadSha: created.headSha });
+        await READY(as(), cardContext(SLUG));
+        await MERGE(as(), cardContext(SLUG));
+        const card = await cards.repository.findBySlug(BOARD_ID, SLUG);
+        await cards.repository.move(card?.id ?? "", {
+            lane: "done",
+            movedByUserId: null,
+        });
+    }
+
+    it("opens the revert once and merges it without taking the card out of Done", async () => {
+        await seedDelivered();
+
+        const opened = await REVERT(
+            post("operator", { reason: " Quebrou o login. " }),
+            cardContext(SLUG)
+        );
+        expect(opened.status).toBe(HTTP_STATUS.OK);
+        const card = await dataOf<CardDTO>(opened);
+        expect(card.deliveryRevert).toMatchObject({
+            reason: "Quebrou o login.",
+            requestedBy: { login: "qa-writer" },
+            pullRequest: { state: "open", baseRef: "main", draft: false },
+        });
+        expect(card.deliveryRevert?.requestedBy).not.toHaveProperty("userId");
+        expect(card.deliveryRevert?.pullRequest).not.toHaveProperty("nodeId");
+
+        const again = await REVERT(post("operator", {}), cardContext(SLUG));
+        expect((await dataOf<CardDTO>(again)).deliveryRevert).toMatchObject({
+            pullRequest: {
+                number: card.deliveryRevert?.pullRequest?.number,
+            },
+        });
+
+        const merged = await REVERT_MERGE(
+            post("operator", {
+                expectedHeadSha: card.deliveryRevert?.pullRequest?.headSha,
+            }),
+            cardContext(SLUG)
+        );
+        expect(merged.status).toBe(HTTP_STATUS.OK);
+        const after = await dataOf<CardDTO>(merged);
+        expect(after.lane).toBe("done");
+        expect(after.deliveryRevert?.pullRequest?.state).toBe("merged");
+        expect(after.pullRequest?.state).toBe("merged");
+
+        const reverted = await REVERT(post("operator", {}), cardContext(SLUG));
+        expect(await errorCode(reverted)).toBe("DELIVERY_ALREADY_REVERTED");
+    });
+
+    it.each([
+        [
+            "feat/qa-pr-revert-conflict",
+            "DELIVERY_REVERT_REJECTED",
+            HTTP_STATUS.UNPROCESSABLE_ENTITY,
+        ],
+        [
+            "feat/qa-pr-revert-denied",
+            "DELIVERY_REVERT_PERMISSION_MISSING",
+            HTTP_STATUS.SERVICE_UNAVAILABLE,
+        ],
+    ])(
+        "keeps the refusal of %s on the card and lets the person try again",
+        async (head, code, status) => {
+            await seedDelivered(head);
+
+            for (const _attempt of [1, 2]) {
+                const response = await REVERT(
+                    post("operator", {}),
+                    cardContext(SLUG)
+                );
+                expect(response.status).toBe(status);
+                expect(await errorCode(response)).toBe(code);
+            }
+            const card = await cards.repository.findBySlug(BOARD_ID, SLUG);
+            expect(card?.deliveryRevert?.error?.code).toBe(code);
+        }
+    );
+
+    it("refuses a card that was not delivered by a merge", async () => {
+        await seedOpenPullRequest();
+
+        const response = await REVERT(post("operator", {}), cardContext(SLUG));
+
+        expect(response.status).toBe(HTTP_STATUS.CONFLICT);
+        expect(await errorCode(response)).toBe("DELIVERY_NOT_REVERTIBLE");
+    });
+
+    it("refuses a viewer on revert and merge, and lets them sync", async () => {
+        await seedDelivered();
+
+        for (const route of [REVERT, REVERT_MERGE]) {
+            const response = await route(post("reader", {}), cardContext(SLUG));
+            expect(response.status).toBe(HTTP_STATUS.FORBIDDEN);
+            expect(await errorCode(response)).toBe("BOARD_ROLE_INSUFFICIENT");
+        }
+        const sync = await REVERT_SYNC(post("reader"), cardContext(SLUG));
+        expect(sync.status).toBe(HTTP_STATUS.OK);
+    });
+
+    async function seedReverting() {
+        await seedDelivered();
+        const opened = await REVERT(post("operator", {}), cardContext(SLUG));
+        const revert = (await dataOf<CardDTO>(opened)).deliveryRevert;
+        return revert?.pullRequest?.headSha as string;
+    }
+
+    const mergeRevert = (expectedHeadSha: string) =>
+        REVERT_MERGE(post("operator", { expectedHeadSha }), cardContext(SLUG));
+
+    const revertState = async () =>
+        (await cards.repository.findBySlug(BOARD_ID, SLUG))?.deliveryRevert
+            ?.pullRequest?.state;
+
+    it("refuses to merge a head other than the one the person saw", async () => {
+        await seedReverting();
+
+        const response = await mergeRevert("b".repeat(SHA_LENGTH));
+
+        expect(response.status).toBe(HTTP_STATUS.CONFLICT);
+        expect(await errorCode(response)).toBe("PULL_REQUEST_HEAD_CHANGED");
+        expect(await revertState()).toBe("open");
+    });
+
+    it("refuses to merge a revert with a failing check", async () => {
+        const headSha = await seedReverting();
+        vi.spyOn(client, "listCheckSuites").mockResolvedValue([
+            {
+                id: 1,
+                app: "fake-ci",
+                name: "Fake CI",
+                conclusion: "failure",
+                headSha,
+                at: new Date().toISOString(),
+            },
+        ]);
+
+        const response = await mergeRevert(headSha);
+
+        expect(await errorCode(response)).toBe(
+            "PULL_REQUEST_CHECKS_NOT_PASSING"
+        );
+        expect(await revertState()).toBe("open");
+    });
+
+    it("answers not mergeable when GitHub refuses the merge", async () => {
+        const headSha = await seedReverting();
+        vi.spyOn(client, "mergePullRequest").mockRejectedValue(
+            new GithubApiError("unprocessable")
+        );
+
+        const response = await mergeRevert(headSha);
+
+        expect(response.status).toBe(HTTP_STATUS.CONFLICT);
+        expect(await errorCode(response)).toBe("PULL_REQUEST_NOT_MERGEABLE");
+        expect(await revertState()).toBe("open");
+    });
+
+    it("refuses to merge when there is no open revert", async () => {
+        await seedDelivered();
+
+        const response = await mergeRevert("b".repeat(SHA_LENGTH));
+
+        expect(response.status).toBe(HTTP_STATUS.CONFLICT);
+        expect(await errorCode(response)).toBe("PULL_REQUEST_NOT_OPEN");
+    });
+
+    it("answers not found for a slug of another board and for a stranger", async () => {
+        await seedDelivered();
+        cards.seed("another--board", "only-there", { lane: "done" });
+
+        for (const route of [REVERT, REVERT_MERGE, REVERT_SYNC]) {
+            const other = await route(
+                post("operator", { expectedHeadSha: "b".repeat(SHA_LENGTH) }),
+                cardContext("only-there")
+            );
+            expect(other.status).toBe(HTTP_STATUS.NOT_FOUND);
+            expect(await errorCode(other)).toBe("CARD_NOT_FOUND");
+
+            const stranger = await route(
+                post("stranger", {}),
+                cardContext(SLUG)
+            );
+            expect(stranger.status).toBe(HTTP_STATUS.NOT_FOUND);
+            expect(await errorCode(stranger)).toBe("BOARD_NOT_FOUND");
+        }
+    });
+
+    it("refuses a reason above the limit", async () => {
+        await seedDelivered();
+
+        const response = await REVERT(
+            post("operator", {
+                reason: "a".repeat(DELIVERY_REVERT_REASON_MAX + 1),
+            }),
+            cardContext(SLUG)
+        );
+
+        expect(response.status).toBe(HTTP_STATUS.BAD_REQUEST);
+        expect(await errorCode(response)).toBe("VALIDATION_FAILED");
     });
 });
