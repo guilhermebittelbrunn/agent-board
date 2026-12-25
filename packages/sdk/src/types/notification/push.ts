@@ -1,14 +1,3 @@
-import type { NotificationType } from "./notification";
-
-/** The notices that also go out as a push to the person's devices. */
-export const PUSH_NOTIFICATION_TYPES = [
-    "waiting_input",
-    "stage_failed",
-    "pr_conflict",
-] as const satisfies readonly NotificationType[];
-
-export type PushNotificationType = (typeof PUSH_NOTIFICATION_TYPES)[number];
-
 export type PushDeviceType = "desktop" | "mobile" | "tablet";
 
 /** A subscribed device. The endpoint and its keys never leave the API. */

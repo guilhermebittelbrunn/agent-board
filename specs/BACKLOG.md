@@ -5,6 +5,9 @@ a fonte do conteúdo. Contrato e frontmatter: [`README.md`](README.md). Que tela
 [`docs/board/SCREENS.md`](../docs/board/SCREENS.md). Evidência, gates e dependências da última auditoria:
 [`reference/AUDIT.md`](reference/AUDIT.md).
 
+> Última auditoria completa: 2026-12-09. Só ela edita este arquivo. Uma spec entregue depois dessa data ainda pode
+> aparecer na fila, com link quebrado; o estado de agora está no board, depois de "Sincronizar backlog".
+
 ## Ordem recomendada
 
 Estado de `main` depois da PR #73, mergeada em 2026-12-09 (`498c2332`). A auditoria de 2026-12-09 arquivou nove specs
@@ -103,13 +106,11 @@ saíram nesta rodada (3, 22, 24 e 25) estão em "Tarefas diretas entregues" no `
 
 ## Entregues
 
-74 specs arquivadas em `docs/features/<slug>/spec.md`. O board lê esta tabela para saber que uma dependência
-foi entregue, então toda spec arquivada precisa de uma linha com link. Detalhes da conferência no
-[`AUDIT.md`](reference/AUDIT.md).
+73 specs arquivadas em `docs/features/<slug>/spec.md`. A tabela é da última auditoria completa; o board sabe o
+que foi entregue pelo `status` de cada arquivo. Detalhes da conferência no [`AUDIT.md`](reference/AUDIT.md).
 
 | spec | arquivada em | onde |
 |------|--------------|------|
-| `preciso-que-voce-melhore-a` | 2026-12-25 | [`docs/features/preciso-que-voce-melhore-a/spec.md`](../docs/features/preciso-que-voce-melhore-a/spec.md) (branch `feat/preciso-que-voce-melhore-a`; PR ainda não aberta) |
 | `run-permission-denials` | 2026-12-20 | [`docs/features/run-permission-denials/spec.md`](../docs/features/run-permission-denials/spec.md) (branch `feat/run-permission-denials`; PR ainda não aberta) |
 | `stage-duration-forecast` | 2026-12-20 | [`docs/features/stage-duration-forecast/spec.md`](../docs/features/stage-duration-forecast/spec.md) (branch `feat/stage-duration-forecast`; PR ainda não aberta) |
 | `followup-suggestions` | 2026-12-19 | [`docs/features/followup-suggestions/spec.md`](../docs/features/followup-suggestions/spec.md) (branch `feat/followup-suggestions`; PR ainda não aberta) |

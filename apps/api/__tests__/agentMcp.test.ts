@@ -105,6 +105,11 @@ describe("MCP, handshake era (2025-11-25 and earlier)", () => {
             body?.result as { tools: ReturnType<typeof mcpToolList> }
         ).tools;
 
+        expect(
+            tools.find((tool) => tool.name === "complete_stage")?.inputSchema
+        ).toMatchObject({
+            properties: { split: { minItems: 2, maxItems: 6 } },
+        });
         expect(tools.map((tool) => tool.name)).toEqual([
             "get_card",
             "post_update",

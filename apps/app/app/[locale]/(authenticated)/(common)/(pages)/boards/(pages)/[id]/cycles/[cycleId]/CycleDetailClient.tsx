@@ -21,7 +21,7 @@ import { ChangeDecisionDialog } from "../../../../(components)/ChangeDecisionDia
 import { CycleActivity } from "../../../../(components)/CycleActivity";
 import { CycleDecisionTabs } from "../../../../(components)/CycleDecisionTabs";
 import { CycleInfraPending } from "../../../../(components)/CycleInfraPending";
-import { CycleProgressTable } from "../../../../(components)/CycleProgressTable";
+import { CycleQueue } from "../../../../(components)/CycleQueue";
 import { CycleSummary } from "../../../../(components)/CycleSummary";
 import { cycleCounters } from "../../../../(components)/cycleCounters";
 import { cycleForecastOf } from "../../../../(components)/cycleForecastOf";
@@ -118,6 +118,7 @@ function CycleConversation({
                     documentPath: "",
                 }}
                 placement={embedded ? "stacked" : "aside"}
+                queueChanges={detail.queueChanges}
             />
         </div>
     );
@@ -205,9 +206,13 @@ export function CycleDetailClient({ embedded }: CycleDetailClientProps = {}) {
                         description={cyclesCopy.detail.progress.queuedHint}
                     />
                 ) : (
-                    <CycleProgressTable
+                    <CycleQueue
+                        backlog={board.config.backlog}
                         boardsDictionary={boardsDictionary}
+                        canTrigger={canTrigger}
+                        cards={detail.cards}
                         cardUrl={(slug) => routes.boards.card(id, slug).url}
+                        cycle={detail.cycle}
                         forecast={cycleForecastOf({
                             cycle: detail.cycle,
                             cards: detail.cards,

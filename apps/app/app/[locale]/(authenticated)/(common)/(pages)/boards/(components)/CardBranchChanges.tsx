@@ -168,16 +168,16 @@ function ReadyContent({
 
 function BranchChangesContent({
     boardId,
-    slug,
+    card,
     copy,
 }: {
     boardId: string;
-    slug: string;
+    card: CardDTO;
     copy: ChangesCopy;
 }) {
     const { locale } = getDictionary();
     const { data, isLoading, error, refetch, isFetching } =
-        useFindCardBranchChanges(boardId, slug);
+        useFindCardBranchChanges(boardId, card);
 
     if (isLoading) {
         return (
@@ -214,7 +214,7 @@ function BranchChangesContent({
     return <p className={MUTED}>{copy.missing}</p>;
 }
 
-/** Collapsed until opened: the read goes to GitHub, so nothing loads with the page. */
+/** Collapsed until opened, so the whole diff is not on screen by default. */
 export function CardBranchChanges({
     board,
     card,
@@ -239,8 +239,8 @@ export function CardBranchChanges({
                 <CollapsibleContent>
                     <BranchChangesContent
                         boardId={board.id}
+                        card={card}
                         copy={copy}
-                        slug={card.slug}
                     />
                 </CollapsibleContent>
             </Collapsible>

@@ -203,6 +203,38 @@ describe("useCardEventCrud", () => {
         expect(isInvalidated(cardKey)).toBe(false);
     });
 
+    it.each([
+        ["pending", "Mensagem enviada. Ela entra na sessão em instantes."],
+        [
+            "undelivered",
+            "A sessão já terminou. O agente recebe na próxima execução.",
+        ],
+    ] as const)(
+        "says where a live comment went when it is %s",
+        async (status, message) => {
+            commentMock.mockResolvedValue({
+                ...updateAt("c1", 2, "analyze"),
+                type: "comment",
+                delivery: { runId: "run-1", status, deliveredAt: null },
+            });
+            const { result } = renderHook(
+                () => useCardEventCrud(BOARD_ID, SLUG),
+                {
+                    wrapper,
+                }
+            );
+
+            await act(async () => {
+                await result.current.commentMutation.mutateAsync({
+                    markdown: "oi",
+                    liveRunId: "run-1",
+                });
+            });
+
+            expect(successAlertMock).toHaveBeenCalledWith(message);
+        }
+    );
+
     it("stores the new draft, re-reads the timeline and the board and says the writing started", async () => {
         const drafted = card({ slug: "fix-toast", lane: "drafts" });
         draftSuggestionMock.mockResolvedValue({

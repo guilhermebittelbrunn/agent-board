@@ -61,7 +61,9 @@ do documento de perfil, não o uid do Firebase Auth) e o repositório filtra por
 `runner.repository.ts`). O handler repassa `ctx.profile.id` e responde 404 quando o repositório não acha;
 ele nunca compara ids por conta própria. Fotos e avatar ficam em `uploads/<profileId>/`. A inscrição de push
 (`pushSubscription`) segue o mesmo escopo, com uma exceção: a remoção apaga o documento de fato, sem `deletedAt`,
-porque o endpoint guardado não tem valor de histórico.
+porque o endpoint guardado não tem valor de histórico. A preferência de aviso (sino, push por tipo e horário de
+silêncio) fica em `user.preferences.notifications`, vale para todos os boards e é lida junto com os perfis no
+momento do envio.
 
 O board troca esse escopo por outro: boards, cards e execuções pertencem a um **board**, e quem alcança cada
 um é decidido pelo papel efetivo do membro (o menor entre o papel no board e a permissão no repositório do

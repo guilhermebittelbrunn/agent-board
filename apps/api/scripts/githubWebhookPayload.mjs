@@ -11,6 +11,7 @@ export const WEBHOOK_EVENTS = [
     "comment",
     "review-approved",
     "review-changes",
+    "review-dismissed",
     "checks-success",
     "checks-failure",
     "synchronize",
@@ -23,9 +24,13 @@ const SAMPLE_INSTALLATION_ID = 1;
 
 /**
  * `pullRequest` is the card's stored pull request; `login` signs the action and `app` names
- * the check suite, so two suites from different apps can be told apart.
+ * the check suite, so two suites from different apps can be told apart. `reviewId` resends a
+ * review GitHub already sent, and `bot` signs it with a bot account.
  */
-export function buildWebhook(kind, { fullName, pullRequest, login, app }) {
+export function buildWebhook(
+    kind,
+    { fullName, pullRequest, login, app, reviewId = null, bot = false }
+) {
     const repository = { full_name: fullName };
     const installation = { id: SAMPLE_INSTALLATION_ID };
     const pr = {
@@ -48,11 +53,23 @@ export function buildWebhook(kind, { fullName, pullRequest, login, app }) {
             sender: { login },
         },
     });
-    const review = (state, body) => ({
+    const storedReviewId = pullRequest.reviews?.find(
+        (item) => item.login === login
+    )?.reviewId;
+    const review = (state, body, action = "submitted") => ({
         event: "pull_request_review",
         body: {
-            action: "submitted",
-            review: { user: { login }, state, body },
+            action,
+            review: {
+                id:
+                    reviewId ??
+                    (action === "dismissed" ? storedReviewId : undefined) ??
+                    Date.now(),
+                user: { login, type: bot ? "Bot" : "User" },
+                state,
+                body,
+                submitted_at: new Date().toISOString(),
+            },
             pull_request: { number: pr.number },
             repository,
             installation,
@@ -132,6 +149,8 @@ export function buildWebhook(kind, { fullName, pullRequest, login, app }) {
             return review("approved", null);
         case "review-changes":
             return review("changes_requested", "Please change this.");
+        case "review-dismissed":
+            return review("dismissed", null, "dismissed");
         case "checks-success":
             return checks("success");
         case "checks-failure":

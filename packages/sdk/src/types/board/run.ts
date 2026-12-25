@@ -1,4 +1,5 @@
 import type {
+    AttachmentLink,
     BoardColumnColors,
     CardActiveRun,
     CardLastRun,
@@ -6,6 +7,7 @@ import type {
     RequestedExecutor,
     RunEndReason,
     RunModelChoice,
+    RunRestartReason,
     RunSessionEvent,
     RunStatus,
     RunTrigger,
@@ -52,6 +54,7 @@ export type RunDTO = {
 export type TriggerStageRequest = {
     stageKey: string;
     feedback?: string;
+    feedbackAttachments?: AttachmentLink[];
     requestedExecutor?: RequestedExecutor;
     model?: RunModelChoice["model"];
     effort?: RunModelChoice["effort"];
@@ -87,6 +90,8 @@ export type CardRunDTO = {
     status: RunStatus;
     outcome: StageOutcome | null;
     endReason: RunEndReason | null;
+    /** The error Claude Code reported when the session broke; `null` otherwise. */
+    cliError: string | null;
     runnerName: string | null;
     runnerShortId: string | null;
     queuedAt: string;
@@ -97,6 +102,8 @@ export type CardRunDTO = {
     turns: number | null;
     /** Calls the permission policy refused in this run; 0 for cloud runs and runs older than the count. */
     permissionDenials: number;
+    /** Set on a run the board resumed by itself: it continued the session or started over, and why. */
+    resume?: "continued" | RunRestartReason | null;
 };
 
 export type RunSessionDTO = {

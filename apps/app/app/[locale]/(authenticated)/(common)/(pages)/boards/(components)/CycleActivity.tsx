@@ -1,8 +1,13 @@
 "use client";
 
 import type { BoardConfig } from "@repo/kanban-contract";
-import type { CardDTO, CycleActivityDTO, CycleDTO } from "@repo/sdk/src/types";
-import { useMemo } from "react";
+import type {
+    CardDTO,
+    CycleActivityDTO,
+    CycleDTO,
+    CycleQueueChangeDTO,
+} from "@repo/sdk/src/types";
+import type { ReactNode } from "react";
 import { EmptyState } from "@/shared/components/ui/EmptyState";
 import { useFormatDisplayDateTime } from "@/shared/lib/formatDisplayDateTime";
 import { ActivityPanel } from "./ActivityPanel";
@@ -12,6 +17,7 @@ import { stageColumnName } from "./stageColumnName";
 
 type CycleActivityProps = {
     activity: CycleActivityDTO[];
+    queueChanges: CycleQueueChangeDTO[];
     cycle: Pick<CycleDTO, "items">;
     config: Pick<BoardConfig, "stages">;
     boardsDictionary: BoardsDictionary;
@@ -34,8 +40,30 @@ export function activityHeadline(markdown: string): string {
     return line.replace(HEADING_MARKS, "");
 }
 
+function ActivityEntry({
+    where,
+    children,
+}: {
+    where: string;
+    children: ReactNode;
+}) {
+    return (
+        <li className="relative flex flex-col gap-0.5">
+            <span
+                aria-hidden
+                className="-left-[18.5px] absolute top-1.5 size-1.5 rounded-full bg-muted-foreground/60 ring-2 ring-background"
+            />
+            <span className="text-muted-foreground text-xs tabular-nums">
+                {where}
+            </span>
+            <p className="text-pretty break-words text-sm">{children}</p>
+        </li>
+    );
+}
+
 export function CycleActivity({
     activity,
+    queueChanges,
     cycle,
     config,
     boardsDictionary,
@@ -46,12 +74,8 @@ export function CycleActivity({
     const formatDateTime = useFormatDisplayDateTime();
     const activityCopy = boardsDictionary.cycles.detail.activity;
     const titleOf = new Map(cycle.items.map((item) => [item.slug, item.title]));
-    const chronological = useMemo(
-        () =>
-            [...activity].sort((left, right) =>
-                left.at.localeCompare(right.at)
-            ),
-        [activity]
+    const chronological = [...activity, ...queueChanges].sort((left, right) =>
+        left.at.localeCompare(right.at)
     );
     const branchOf = new Map(cards.map((card) => [card.slug, card.branch]));
 
@@ -65,19 +89,37 @@ export function CycleActivity({
                 <EmptyState description={activityCopy.empty} />
             ) : (
                 <ol className="flex flex-col gap-3 border-l pl-4">
-                    {chronological.map((entry) => (
-                        <li
-                            className="relative flex flex-col gap-0.5"
-                            key={entry.eventId}
-                        >
-                            <span
-                                aria-hidden
-                                className="-left-[18.5px] absolute top-1.5 size-1.5 rounded-full bg-muted-foreground/60 ring-2 ring-background"
-                            />
-                            <span className="text-muted-foreground text-xs tabular-nums">
-                                {fillMessage(activityCopy.where, {
-                                    time: formatDateTime(entry.at),
-                                    spec: titleOf.get(entry.slug) ?? entry.slug,
+                    {chronological.map((entry) => {
+                        const spec = titleOf.get(entry.slug) ?? entry.slug;
+                        const time = formatDateTime(entry.at);
+                        if ("kind" in entry) {
+                            return (
+                                <ActivityEntry
+                                    key={`${entry.at}-${entry.slug}-${entry.kind}`}
+                                    where={fillMessage(
+                                        activityCopy.whereQueue,
+                                        { time, spec }
+                                    )}
+                                >
+                                    {entry.kind === "move"
+                                        ? fillMessage(activityCopy.queueMove, {
+                                              login: entry.byLogin,
+                                              from: entry.from,
+                                              to: entry.to,
+                                          })
+                                        : fillMessage(
+                                              activityCopy.queueRemove,
+                                              { login: entry.byLogin }
+                                          )}
+                                </ActivityEntry>
+                            );
+                        }
+                        return (
+                            <ActivityEntry
+                                key={entry.eventId}
+                                where={fillMessage(activityCopy.where, {
+                                    time,
+                                    spec,
                                     stage:
                                         stageColumnName(
                                             config,
@@ -85,8 +127,7 @@ export function CycleActivity({
                                             boardsDictionary
                                         ) ?? entry.stageKey,
                                 })}
-                            </span>
-                            <p className="text-pretty break-words text-sm">
+                            >
                                 <SpecInlineMarkdown
                                     content={activityHeadline(entry.markdown)}
                                     links={{
@@ -96,9 +137,9 @@ export function CycleActivity({
                                             links.ref,
                                     }}
                                 />
-                            </p>
-                        </li>
-                    ))}
+                            </ActivityEntry>
+                        );
+                    })}
                 </ol>
             )}
         </ActivityPanel>

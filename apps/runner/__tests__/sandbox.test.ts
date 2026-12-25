@@ -177,11 +177,13 @@ describe("sandbox settings", () => {
     });
 
     it("goes into the session settings only when given", () => {
-        expect(sessionSettings("hook", sandbox)).toMatchObject({
+        expect(sessionSettings("hook", sandbox, false)).toMatchObject({
             disableAllHooks: false,
             sandbox,
         });
-        expect(sessionSettings("hook", null)).not.toHaveProperty("sandbox");
+        expect(sessionSettings("hook", null, false)).not.toHaveProperty(
+            "sandbox"
+        );
     });
 
     it("writes Read denials with the absolute-path prefix of permission rules", () => {

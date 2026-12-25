@@ -20,6 +20,7 @@ import { PauseIcon, PlusIcon } from "lucide-react";
 import { useParams, usePathname, useSearchParams } from "next/navigation";
 import { type ReactNode, useCallback, useMemo, useState } from "react";
 import { Container } from "@/shared/components/ui/Container";
+import { useMyAccount } from "@/shared/hooks/useMyAccount";
 import type { BoardViewMode } from "@/shared/lib/boardViewMode";
 import { storeBoardViewMode } from "@/shared/lib/boardViewPreference";
 import { COMMON_ROUTES } from "../../../../paths";
@@ -88,6 +89,7 @@ type BoardScreenProps = {
     columnColors: Record<string, ColumnColor>;
     canPrioritize: boolean;
     canTrigger: boolean;
+    currentUserId: string | undefined;
     canPause: boolean;
     isResuming: boolean;
     onResume: () => void;
@@ -101,6 +103,9 @@ type BoardScreenProps = {
     onRunCommand: (card: CardDTO, command: CardRunCommand) => void;
     approvingSlug: string | null;
     onApproveSpec: (card: CardDTO) => void;
+    startingSlug: string | null;
+    /** Absent for who cannot trigger a stage. */
+    onToggleStart?: (card: CardDTO, enabled: boolean) => void;
     /** Absent for who cannot start a spec draft. */
     onNewDraft?: () => void;
     /** Absent for who cannot trigger a stage. */
@@ -119,6 +124,7 @@ function BoardScreen({
     columnColors,
     canPrioritize,
     canTrigger,
+    currentUserId,
     canPause,
     isResuming,
     onResume,
@@ -132,6 +138,8 @@ function BoardScreen({
     onRunCommand,
     approvingSlug,
     onApproveSpec,
+    startingSlug,
+    onToggleStart,
     onNewDraft,
     onDiscard,
     onDiscardAll,
@@ -161,6 +169,7 @@ function BoardScreen({
                     boardsDictionary={boardsDictionary}
                     canTrigger={canTrigger}
                     card={card}
+                    currentUserId={currentUserId}
                     onCommand={onRunCommand}
                 />
             );
@@ -172,6 +181,7 @@ function BoardScreen({
             canPrioritize,
             canTrigger,
             cardHref,
+            currentUserId,
             onApproveSpec,
             onRunCommand,
         ]
@@ -183,6 +193,8 @@ function BoardScreen({
         onApprove: onApproveSpec,
         onDiscard,
         onDiscardAll,
+        startingSlug,
+        onToggleStart,
     };
 
     const isKanban = view === "kanban";
@@ -355,6 +367,21 @@ function useSpecDrafts({
     };
 }
 
+/** Marking and undoing "start when released" from the rows of the cards that are not ready. */
+function useStartOnRelease(boardId: string, canTrigger: boolean) {
+    const { startOnReleaseMutation } = useBoardCardCrud(boardId);
+    const { mutate, isPending, variables } = startOnReleaseMutation;
+    const toggle = useCallback(
+        (card: CardDTO, enabled: boolean) => mutate({ card, enabled }),
+        [mutate]
+    );
+
+    return {
+        toggle: canTrigger ? toggle : undefined,
+        savingSlug: isPending ? (variables?.card.slug ?? null) : null,
+    };
+}
+
 /** The header button, the confirmation behind it and the resume the banner calls. */
 function useDispatchPauseControls({
     boardId,
@@ -457,6 +484,7 @@ export function BoardClient({ initialView }: { initialView: BoardViewMode }) {
         error: cardsError,
     } = useListBoardCards(id);
     const { data: cycles } = useListBoardCycles(id);
+    const { data: account } = useMyAccount();
     const searchParams = useSearchParams();
     const pathname = usePathname();
     const { syncMutation, reorderMutation, moveMutation } =
@@ -558,6 +586,7 @@ export function BoardClient({ initialView }: { initialView: BoardViewMode }) {
         boardsDictionary,
         canTrigger,
     });
+    const startOnRelease = useStartOnRelease(id, canTrigger);
     const specDrafts = useSpecDrafts({
         boardId: id,
         canTrigger,
@@ -649,6 +678,7 @@ export function BoardClient({ initialView }: { initialView: BoardViewMode }) {
                         cardHref={cardHref}
                         columnColors={columnColors}
                         credentialsHref={routes.boards.credentials(id).url}
+                        currentUserId={account?.id}
                         cycleLinkOf={cycleLinkOf}
                         filterActive={isCardFilterActive(filter)}
                         filterBar={
@@ -672,6 +702,8 @@ export function BoardClient({ initialView }: { initialView: BoardViewMode }) {
                         onReorder={reorderCard}
                         onResume={pauseControls.resume}
                         onRunCommand={onCommand}
+                        onToggleStart={startOnRelease.toggle}
+                        startingSlug={startOnRelease.savingSlug}
                         syncButton={syncButton}
                         view={view}
                         visible={filtered.grouped}

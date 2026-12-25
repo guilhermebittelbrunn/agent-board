@@ -23,6 +23,7 @@ const cycle = (
         startedAt: null,
         endedAt: null,
         contendsOn: [],
+        removedByLogin: null,
     })),
 });
 
@@ -57,6 +58,14 @@ describe("pendingCycleBySlug", () => {
                 "a"
             )
         ).toBe("c1");
+    });
+
+    it("drops the mark of an item taken out of the cycle", () => {
+        const pending = pendingCycleBySlug([
+            cycle("c1", "running", { a: "removed" }),
+        ]);
+
+        expect(pending.size).toBe(0);
     });
 
     it("ignores cycles that stopped or finished", () => {

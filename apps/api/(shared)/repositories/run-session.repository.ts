@@ -40,7 +40,7 @@ export type SessionWriteResult = {
 };
 
 export const maskEvent = (event: RunSessionEvent): RunSessionEvent => {
-    if (event.kind === "text") {
+    if (event.kind === "text" || event.kind === "message") {
         return { ...event, text: maskSessionSecrets(event.text) };
     }
     if (event.kind === "tool") {

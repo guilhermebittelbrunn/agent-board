@@ -401,7 +401,7 @@ async function realDir(dir: string): Promise<string | null> {
     }
 }
 
-async function isCardRepository(
+export async function isCardRepository(
     dir: string,
     gitCommonDir: string,
     run: ScanDeps["run"]

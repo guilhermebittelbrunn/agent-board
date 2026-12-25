@@ -35,6 +35,7 @@ const NEW_RUN = {
     cycleId: null,
     requestedExecutor: "auto" as const,
     modelOverride: null,
+    verify: null,
 };
 
 describe("runMapper", () => {
@@ -355,6 +356,17 @@ describe("run sandboxed", () => {
     });
 });
 
+describe("run cliError", () => {
+    it("reads the kept code and null on a document without it", () => {
+        const read = (extra: Record<string, unknown>) =>
+            runMapper.toDTO({ id: "r1", ...extra }).cliError;
+
+        expect(read({ cliError: "server_error" })).toBe("server_error");
+        expect(read({})).toBeNull();
+        expect(read({ cliError: 500 })).toBeNull();
+    });
+});
+
 describe("permissionDenials", () => {
     const read = (permissionDenials?: unknown) =>
         runMapper.toDTO({
@@ -444,5 +456,44 @@ describe("runMapper queueRank", () => {
             rank
         );
         expect(runMapper.toDTO(row).queueRank).toBeNull();
+    });
+});
+
+describe("run verification", () => {
+    it("reads an older document, or an invalid value, as null", () => {
+        const {
+            verify: _verify,
+            verifyGate: _gate,
+            verification: _measured,
+            ...document
+        } = newRunDocument(NEW_RUN, new Date(AT));
+
+        for (const stored of [
+            {},
+            {
+                verify: { command: "" },
+                verifyGate: "maybe",
+                verification: { status: "passed" },
+            },
+        ]) {
+            expect(
+                runMapper.toDTO({ id: "r1", ...document, ...stored })
+            ).toMatchObject({
+                verify: null,
+                verifyGate: null,
+                verification: null,
+            });
+        }
+    });
+});
+
+describe("runMapper and live messages", () => {
+    it("reads a run stored before them as taking none", () => {
+        const stored = runMapper.toDTO({ id: "r1", queuedAt: new Date(0) });
+
+        expect(stored).toMatchObject({
+            acceptsMessages: false,
+            pendingMessages: [],
+        });
     });
 });

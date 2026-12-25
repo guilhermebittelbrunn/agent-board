@@ -44,22 +44,65 @@ const card = (
 });
 
 const operator = { canTrigger: true, executorAvailable: true };
-const none = { rerun: false, stop: false, approve: false };
+const none = { rerun: false, stop: false, approve: false, revise: false };
 
 describe("cardRunActions", () => {
+    const readyDraft = (overrides: Partial<CardRunActionsInput> = {}) =>
+        card({
+            lane: "drafts",
+            stageKey: "spec",
+            lastRun: lastRun({ stageKey: "spec" }),
+            ...overrides,
+        });
+
+    it("offers to ask for a change on a finished draft, and nothing else to run", () => {
+        expect(cardRunActions(readyDraft(), operator)).toEqual({
+            ...none,
+            revise: true,
+        });
+    });
+
+    it.each([
+        ["an active run", { activeRunId: "r1", state: "running" }],
+        [
+            "an open question",
+            { pendingAsk: { eventId: "e1", stageKey: "spec", count: 1 } },
+        ],
+        ["a failed round", { state: "failed" }],
+        [
+            "a stopped round",
+            { lastRun: lastRun({ stageKey: "spec", status: "stopped" }) },
+        ],
+        ["a draft that never ran", { lastRun: null }],
+        ["a card outside Drafts", { lane: "stage" }],
+    ] as const)("does not offer the change with %s", (_name, overrides) => {
+        expect(cardRunActions(readyDraft(overrides), operator).revise).toBe(
+            false
+        );
+    });
+
+    it("does not offer the change without the role or an executor", () => {
+        for (const options of [
+            { canTrigger: false, executorAvailable: true },
+            { canTrigger: true, executorAvailable: false },
+        ]) {
+            expect(cardRunActions(readyDraft(), options).revise).toBe(false);
+        }
+    });
+
     it("only offers to stop a card with an active run", () => {
         expect(
             cardRunActions(
                 card({ activeRunId: "r1", state: "running" }),
                 operator
             )
-        ).toEqual({ rerun: false, stop: true, approve: false });
+        ).toEqual({ rerun: false, stop: true, approve: false, revise: false });
         expect(
             cardRunActions(
                 card({ activeRunId: "r1", state: "queued" }),
                 operator
             )
-        ).toEqual({ rerun: false, stop: true, approve: false });
+        ).toEqual({ rerun: false, stop: true, approve: false, revise: false });
     });
 
     it("offers to run a failed card again", () => {
@@ -71,7 +114,7 @@ describe("cardRunActions", () => {
                 }),
                 operator
             )
-        ).toEqual({ rerun: true, stop: false, approve: false });
+        ).toEqual({ rerun: true, stop: false, approve: false, revise: false });
     });
 
     it("offers to run a stopped card again", () => {
@@ -118,7 +161,7 @@ describe("cardRunActions", () => {
                 }),
                 operator
             )
-        ).toEqual({ rerun: false, stop: false, approve: true });
+        ).toEqual({ rerun: false, stop: false, approve: true, revise: false });
     });
 
     it("offers to run a stage card that never ran", () => {
@@ -410,6 +453,7 @@ describe("cardTurn", () => {
                         mergeability: "clean",
                         behindBy: 0,
                         headSha: "sha",
+                        reviewsSummary: null,
                         checks: [
                             {
                                 app: "ci",
@@ -437,6 +481,7 @@ describe("cardTurn", () => {
                     mergeability: "clean",
                     behindBy: 0,
                     headSha: "sha",
+                    reviewsSummary: null,
                     checks,
                 },
             });
@@ -460,6 +505,63 @@ describe("cardTurn", () => {
                 ]),
                 { requireChecks: false }
             )
+        ).toBe("none");
+    });
+
+    const reviewed = (
+        reviewsSummary: "approved" | "changes_requested" | null,
+        pr: Partial<NonNullable<CardTurnInput["pullRequest"]>> = {}
+    ) =>
+        turnCard({
+            stageKey: "pr",
+            pullRequest: {
+                state: "open",
+                draft: false,
+                mergeability: "clean",
+                behindBy: 0,
+                headSha: "sha",
+                checks: [],
+                reviewsSummary,
+                ...pr,
+            },
+        });
+    const check = (conclusion: string) => ({
+        app: "ci",
+        name: "ci",
+        conclusion,
+        headSha: "sha",
+        at: "2026-11-26T10:00:00.000Z",
+    });
+
+    it.each([
+        ["pending checks", { checks: [check("in_progress")] }],
+        ["failed checks", { checks: [check("failure")] }],
+        ["a draft", { draft: true }],
+        ["a conflict", { mergeability: "conflict" as const }],
+    ])("is your turn on requested changes with %s", (_name, pr) => {
+        expect(cardTurn(reviewed("changes_requested", pr))).toBe("you");
+        expect(cardTurn(reviewed(null, pr))).toBe("none");
+    });
+
+    it("leaves requested changes to the run that is on the card", () => {
+        expect(
+            cardTurn({
+                ...reviewed("changes_requested"),
+                activeRunId: "r1",
+                state: "queued",
+            })
+        ).toBe("waiting_runner");
+    });
+
+    it("ignores requested changes on a closed pull request", () => {
+        expect(
+            cardTurn(reviewed("changes_requested", { state: "closed" }))
+        ).toBe("none");
+    });
+
+    it("does not make a pull request ready to merge because it was approved", () => {
+        expect(
+            cardTurn(reviewed("approved", { checks: [check("failure")] }))
         ).toBe("none");
     });
 

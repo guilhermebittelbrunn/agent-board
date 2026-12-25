@@ -4,13 +4,17 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import os from "node:os";
 import path from "node:path";
+import { MAX_MARKDOWN } from "@repo/kanban-contract";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
     type HookConfig,
     type HookDeps,
     handleHookInput,
+    readRefusals,
+    writeRefusals,
 } from "../src/protected-branch-hook.ts";
 import type { ScanResult, ScanScope, ScanTarget } from "../src/secret-scan.ts";
+import type { UnpushedWork, UnpushedWorkScope } from "../src/unpushed-work.ts";
 
 const TOKEN = "kbr_run1_secret";
 const config: HookConfig = {
@@ -22,6 +26,7 @@ const config: HookConfig = {
     cardId: "agent-board-demo--sample-app__search-cards",
     stageKey: "develop",
     secretScan: null,
+    unpushedWork: null,
 };
 
 const input = (command: string) =>
@@ -49,7 +54,7 @@ function deps(
             fetch: fetchMock as unknown as typeof fetch,
             headOf,
             scan,
-        } as HookDeps,
+        } as unknown as HookDeps,
     };
 }
 
@@ -464,5 +469,201 @@ describe("protected-branch-hook as a process", () => {
                 path.join(root, "missing.json")
             )
         ).toEqual({ stdout: "", code: 0 });
+    });
+});
+
+describe("handleHookInput on complete_stage", () => {
+    const scope: UnpushedWorkScope = {
+        worktreeDir: "/work/repo",
+        gitCommonDir: "/work/clone/.git",
+        branch: "feat/search-cards",
+        baseBranch: "main",
+        inCycle: false,
+        stateFile: "/work/run/unpushed-work.json",
+    };
+    const pending: UnpushedWork = {
+        state: "pending",
+        commits: 2,
+        fileCount: 1,
+        files: ["apps/api/a.ts"],
+    };
+    const asked = {
+        cardId: config.cardId,
+        stage: "develop",
+        outcome: "success",
+        summary: "### Develop",
+        result: { label: "Ok", tone: "positive" },
+    };
+
+    function session(
+        work: UnpushedWork | null,
+        {
+            inCycle = false,
+            head = "feat/search-cards",
+        }: { inCycle?: boolean; head?: string | null } = {}
+    ) {
+        let refusals = 0;
+        const hookDeps = {
+            headOf: () => head,
+            findUnpushedWork: async () => work,
+            readRefusals: () => refusals,
+            writeRefusals: (_file: string, next: number) => {
+                refusals = next;
+                return true;
+            },
+        } as unknown as HookDeps;
+        return async (toolInput: object = asked) => {
+            const output = await handleHookInput(
+                JSON.stringify({
+                    hook_event_name: "PreToolUse",
+                    tool_name: "mcp__kanban__complete_stage",
+                    tool_input: toolInput,
+                }),
+                { ...config, unpushedWork: { ...scope, inCycle } },
+                hookDeps
+            );
+            return output === "" ? null : JSON.parse(output).hookSpecificOutput;
+        };
+    }
+
+    it("refuses success three times with the counts, the files and the push command, then lets it through", async () => {
+        const call = session(pending);
+
+        const first = await call();
+        expect(first.permissionDecision).toBe("deny");
+        expect(first.permissionDecisionReason).toContain(
+            "2 commits fora de `origin/feat/search-cards`."
+        );
+        expect(first.permissionDecisionReason).toContain("- `apps/api/a.ts`");
+        expect(first.permissionDecisionReason).toContain(
+            "`git push -u origin feat/search-cards`"
+        );
+        expect(first.permissionDecisionReason).toContain("(recusa 1 de 3)");
+        expect((await call()).permissionDecision).toBe("deny");
+        expect((await call()).permissionDecision).toBe("deny");
+
+        expect(await call()).toMatchObject({
+            permissionDecision: "allow",
+            updatedInput: { ...asked, unpushedWork: pending },
+        });
+    });
+
+    it("names the branch HEAD is on when it left the card's", async () => {
+        const call = session(pending, { head: "tmp/`x`" });
+
+        expect((await call()).permissionDecisionReason).toContain(
+            "O HEAD está em `tmp/x`, e não na branch do card."
+        );
+    });
+
+    it("closes as failed in a cycle after the refusals, without the verdict and with numbers only", async () => {
+        const call = session(pending, { inCycle: true });
+        await call();
+        await call();
+        await call();
+
+        const { updatedInput } = await call();
+
+        expect(updatedInput.outcome).toBe("failed");
+        expect(updatedInput).not.toHaveProperty("result");
+        expect(updatedInput.summary).toBe(
+            "O runner fechou esta etapa como falha: depois de três avisos, 2 commits e 1 arquivo ainda não estavam na branch do remoto.\n\n### Develop"
+        );
+        expect(updatedInput.unpushedWork).toEqual(pending);
+    });
+
+    it("says that HEAD is detached when it is on no branch", async () => {
+        const call = session(pending, { head: null });
+
+        expect((await call()).permissionDecisionReason).toContain(
+            "O HEAD está solto, fora da branch do card."
+        );
+    });
+
+    it("does not claim three warnings in a cycle that never refused, and keeps the summary within the board's limit", async () => {
+        const output = await handleHookInput(
+            JSON.stringify({
+                tool_name: "mcp__kanban__complete_stage",
+                tool_input: { ...asked, summary: "a".repeat(MAX_MARKDOWN) },
+            }),
+            { ...config, unpushedWork: { ...scope, inCycle: true } },
+            {
+                findUnpushedWork: async () => pending,
+                readRefusals: () => null,
+            } as unknown as HookDeps
+        );
+
+        const { summary } = JSON.parse(output).hookSpecificOutput.updatedInput;
+        expect(
+            summary.startsWith(
+                "O runner fechou esta etapa como falha: 2 commits e 1 arquivo ainda não estavam na branch do remoto.\n\naaa"
+            )
+        ).toBe(true);
+        expect(summary).toHaveLength(MAX_MARKDOWN);
+    });
+
+    it("lets any other outcome through at once, with the warning", async () => {
+        for (const outcome of [
+            "needs_input",
+            "needs_rework",
+            "failed",
+            "discarded",
+        ]) {
+            const call = session(pending, { inCycle: true });
+
+            expect(await call({ ...asked, outcome })).toMatchObject({
+                permissionDecision: "allow",
+                updatedInput: { outcome, unpushedWork: pending },
+            });
+        }
+    });
+
+    it("does not refuse when the check could not answer, in a cycle too", async () => {
+        const call = session({ state: "unchecked" }, { inCycle: true });
+
+        expect(await call()).toMatchObject({
+            permissionDecision: "allow",
+            updatedInput: {
+                outcome: "success",
+                unpushedWork: { state: "unchecked" },
+            },
+        });
+    });
+
+    it("says nothing on a clean stage, and drops a value the agent made up", async () => {
+        const call = session(null);
+
+        expect(await call()).toBeNull();
+        expect(
+            (await call({ ...asked, unpushedWork: pending })).updatedInput
+        ).toEqual(asked);
+    });
+
+    it("lets the stage close when the refusals cannot be counted", async () => {
+        const dir = mkdtempSync(path.join(os.tmpdir(), "refusals-"));
+        const file = path.join(dir, "unpushed-work.json");
+        expect(readRefusals(file)).toBe(0);
+        expect(writeRefusals(file, 2)).toBe(true);
+        expect(readRefusals(file)).toBe(2);
+        writeFileSync(file, "not json");
+        expect(readRefusals(file)).toBeNull();
+        expect(writeRefusals(path.join(dir, "no", "file"), 1)).toBe(false);
+        rmSync(dir, { recursive: true, force: true });
+
+        const output = await handleHookInput(
+            JSON.stringify({
+                tool_name: "mcp__kanban__complete_stage",
+                tool_input: asked,
+            }),
+            { ...config, unpushedWork: scope },
+            {
+                findUnpushedWork: async () => pending,
+                readRefusals: () => null,
+            } as unknown as HookDeps
+        );
+
+        expect(JSON.parse(output).hookSpecificOutput.permissionDecision).toBe(
+            "allow"
+        );
     });
 });

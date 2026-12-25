@@ -2,12 +2,17 @@ import {
     type CardDiscard,
     cardDiscardRefusal,
     cardReopenRefusal,
+    deliveryRevertStatus,
+    hasPendingSplit,
     type ReopenPlacement,
+    splitDiscardReason,
+    splitDraftsRefusal,
 } from "@repo/kanban-contract";
 import {
     type CardRecord,
     cardIdFor,
     cardMapper,
+    deliveryRevertDocument,
     discardDocument,
     pullRequestDocument,
 } from "@/(shared)/mappers/card.mapper";
@@ -24,6 +29,9 @@ import type {
 } from "@/(shared)/repositories/card.repository";
 
 type StoredCard = Record<string, unknown>;
+
+type CardRepository =
+    typeof import("@/(shared)/repositories/card.repository").cardRepository;
 
 /**
  * In-memory stand-in for `cardRepository`, mapped through the real mapper so the routes
@@ -267,11 +275,30 @@ export function createFakeCardRepository() {
                 }
                 return Promise.resolve();
             },
-            findByPullRequest: (boardId: string, number: number) =>
+            findByPullRequest: (boardId: string, number: number) => {
+                const cards = listByBoard(boardId);
+                const delivery = cards.find(
+                    (card) => card.pullRequest?.number === number
+                );
+                if (delivery) {
+                    return Promise.resolve({
+                        card: delivery,
+                        target: "delivery" as const,
+                    });
+                }
+                const revert = cards.find(
+                    (card) =>
+                        card.deliveryRevert?.pullRequest?.number === number
+                );
+                return Promise.resolve(
+                    revert ? { card: revert, target: "revert" as const } : null
+                );
+            },
+            listOpenReverts: (boardId: string) =>
                 Promise.resolve(
-                    listByBoard(boardId).find(
-                        (card) => card.pullRequest?.number === number
-                    ) ?? null
+                    listByBoard(boardId).filter(
+                        (card) => deliveryRevertStatus(card) === "open"
+                    )
                 ),
             listByStage: (boardId: string, stageKey: string) =>
                 Promise.resolve(
@@ -332,6 +359,16 @@ export function createFakeCardRepository() {
                         ...(patch.pullRequestError === undefined
                             ? {}
                             : { pullRequestError: patch.pullRequestError }),
+                        ...(patch.deliveryRevert === undefined
+                            ? {}
+                            : {
+                                  deliveryRevert:
+                                      patch.deliveryRevert === null
+                                          ? null
+                                          : deliveryRevertDocument(
+                                                patch.deliveryRevert
+                                            ),
+                              }),
                         ...(patch.pullRequestSyncedAt === undefined
                             ? {}
                             : {
@@ -349,10 +386,13 @@ export function createFakeCardRepository() {
             isIdTaken: (id: string) => Promise.resolve(documents.has(id)),
             createDraft(id: string, document: StoredCard) {
                 if (documents.has(id)) {
-                    return Promise.resolve(null);
+                    return Promise.resolve({
+                        ok: false,
+                        reason: "taken",
+                    });
                 }
                 documents.set(id, document);
-                return Promise.resolve(read(id));
+                return Promise.resolve({ ok: true, card: read(id) });
             },
             approveDraft(
                 id: string,
@@ -377,7 +417,8 @@ export function createFakeCardRepository() {
                 if (
                     current.activeRunId !== null ||
                     current.pendingAsk !== null ||
-                    current.state !== "idle"
+                    current.state !== "idle" ||
+                    hasPendingSplit(current)
                 ) {
                     return Promise.resolve({
                         ok: false,
@@ -415,6 +456,57 @@ export function createFakeCardRepository() {
                         ? { ok: true, card: approved }
                         : { ok: false, code: "CARD_NOT_FOUND", status: 404 }
                 );
+            },
+            splitDraft(
+                id: string,
+                input: Parameters<CardRepository["splitDraft"]>[1]
+            ): ReturnType<CardRepository["splitDraft"]> {
+                const current = read(id);
+                if (current === null) {
+                    return Promise.resolve({
+                        ok: false,
+                        code: "CARD_NOT_FOUND",
+                    });
+                }
+                const refused = splitDraftsRefusal(current, input.runId);
+                if (refused !== null) {
+                    return Promise.resolve({ ok: false, code: refused });
+                }
+                if (input.drafts.some((draft) => documents.has(draft.id))) {
+                    return Promise.resolve({ ok: false, code: null });
+                }
+                for (const draft of input.drafts) {
+                    documents.set(draft.id, draft.document);
+                }
+                const slugs = new Map(
+                    input.drafts.map((draft) => [draft.partSlug, draft.slug])
+                );
+                documents.set(id, {
+                    ...documents.get(id),
+                    lane: "discarded",
+                    stageKey: null,
+                    discard: {
+                        reason: splitDiscardReason(input.drafts.length),
+                        stageKey: null,
+                        by: { kind: "person", ...input.by },
+                        at: input.now,
+                        pending: false,
+                        recorded: null,
+                    },
+                    split: {
+                        ...current.split,
+                        parts: current.split?.parts.map((part) => ({
+                            ...part,
+                            status: slugs.has(part.slug)
+                                ? "created"
+                                : "dismissed",
+                            draftSlug: slugs.get(part.slug) ?? null,
+                        })),
+                        decidedAt: input.now,
+                        decidedBy: input.by,
+                    },
+                });
+                return Promise.resolve({ ok: true });
             },
             discardDraft(
                 id: string,

@@ -82,8 +82,13 @@ local.
 A coluna Rascunhos roda o comando do bloco `specAuthoring` do `board.yml` (padrão `/spec`). O
 repositório precisa de um `/spec` com a seção "Modo board" deste kit, ou de outro comando que siga o mesmo
 contrato: ler o pedido no `get_card`, os anexos com `get_attachment`, perguntar com `ask` e gravar a spec
-em `specAuthoring.path` na branch do card. Sem `.claude/commands/spec.md`, o `apply.mjs` pula a seção e
+em `specAuthoring.path` na branch do card. Quando a spec já existe na branch, o comando a ajusta a partir de
+`feedback.request`, sem reescrever do zero. Sem `.claude/commands/spec.md`, o `apply.mjs` pula a seção e
 avisa.
+
+Com o kit 10, a escrita pode propor a divisão de um pedido grande: o agente pergunta no card e, com o "sim",
+encerra a etapa com as partes em `complete_stage.split`, sem arquivo de spec. Repositórios num kit anterior
+continuam gravando uma spec por pedido.
 
 ### Descoberta de specs
 
@@ -101,6 +106,9 @@ num runner local, numa branch própria, e abre a PR do que foi arquivado. O coma
 sem ela o board recusa a auditoria com `BACKLOG_AUDIT_KIT_OUTDATED`. Quem importou antes da versão 4 do kit roda
 `node kit/apply.mjs ../caminho/do/repositorio --update` para receber a subseção. Atualize também o
 runner: um runner anterior à auditoria não relata o tipo e a execução termina como `runner_outdated`.
+
+A partir da versão 10, só essa auditoria escreve `specs/BACKLOG.md` e `specs/reference/AUDIT.md`. O fechamento
+de uma spec no `/test` mexe só na spec, e o board a acha pela pasta.
 
 ## Etapa de PR
 
@@ -144,6 +152,27 @@ existir continua levando o card a Concluído quando a última etapa termina, at�
 O App precisa de `Contents: Read and write` (merge e atualização da branch), `Pull requests: Read and write`, `Commit statuses: Read-only`, `Deployments: Read-only` e dos eventos `Pull request`, `Pull request review`,
 `Issue comment`, `Check suite`, `Status` e `Deployment status` ([`docs/board/ACCESS.md`](../docs/board/ACCESS.md)). Sem `Deployments` e o evento, o card só não mostra o link do preview da PR. Sem a permissão de PR, o
 card mostra o erro e um botão para tentar de novo, e o merge e a atualização respondem `GITHUB_APP_PERMISSION_MISSING`.
+
+## Verificação da etapa
+
+Com `verify` numa etapa do `board.yml`, o runner roda o comando no worktree antes de aceitar que ela terminou bem:
+
+```yaml
+    verify:
+      command: npm run lint && npm test
+      timeoutMinutes: 10 # de 1 a 60; o padrão é 10
+```
+
+A primeira falha volta para o agente com o final da saída. Na segunda, a etapa não fecha como sucesso. Depois de
+mudar o arquivo, use "Recarregar configuração" no board e atualize o runner: um runner antigo aceita a etapa sem
+medir, e o relatório diz "Não medido". Com sandbox ligado no board, o comando não roda.
+
+- O comando roda na sua máquina com o seu usuário, e vagas em paralelo rodam vários ao mesmo tempo. Evite comando que
+  abre porta fixa.
+- O final da saída aparece no card. O runner mascara segredos de formato conhecido; não use um comando que imprime
+  variáveis de ambiente ou credenciais.
+- Ele mede os arquivos do worktree, com ou sem commit, e a branch controla o que o comando chama. Não substitui o CI
+  nem a revisão.
 
 ## Repositórios com outro pipeline
 

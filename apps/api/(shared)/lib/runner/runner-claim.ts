@@ -1,6 +1,8 @@
 import {
     compareRunnerQueue,
+    isAutomaticResume,
     RUN_HEARTBEAT_LOST_MS,
+    RUN_RESUME_RUNNER_WAIT_MS,
     RUNNER_CLAIM_GRACE_MS,
     RUNNER_ONLINE_WINDOW_MS,
     runnerHealthBlocksWork,
@@ -35,6 +37,38 @@ const waitsUntil = (run: Pick<RunRecord, "startedAt" | "notBefore">): number =>
         run.startedAt === null ? 0 : Date.parse(run.startedAt),
         run.notBefore === null ? 0 : Date.parse(run.notBefore)
     );
+
+/**
+ * Until when only the runner that kept the session may take the run: `null` for any runner,
+ * `Infinity` for a continuation a person asked for.
+ */
+export function pinnedUntil(
+    run: Pick<RunRecord, "startedAt" | "notBefore" | "continuation">
+): number | null {
+    if (run.continuation === null) {
+        return null;
+    }
+    return isAutomaticResume(run.continuation.reason)
+        ? waitsUntil(run) + RUN_RESUME_RUNNER_WAIT_MS
+        : Number.POSITIVE_INFINITY;
+}
+
+const isOpenTo = (run: RunRecord, runnerId: string, now: Date): boolean => {
+    const pinned = pinnedUntil(run);
+    return (
+        pinned === null ||
+        run.continuation?.runnerId === runnerId ||
+        pinned <= now.getTime()
+    );
+};
+
+/** A resumed run is only unclaimed once any runner could have taken it. */
+const claimGraceFrom = (run: RunRecord): number => {
+    const pinned = pinnedUntil(run);
+    return pinned === null || pinned === Number.POSITIVE_INFINITY
+        ? waitsUntil(run)
+        : pinned;
+};
 
 /** The hold still in force on this runner, if any. */
 export function activeUsageHold(
@@ -86,8 +120,7 @@ export function pickClaimable(
             run.executor === "local" &&
             run.runnerId === null &&
             run.triggeredBy.userId === runner.userId &&
-            (run.continuation === null ||
-                run.continuation.runnerId === runner.id) &&
+            isOpenTo(run, runner.id, now) &&
             runner.kinds.includes(run.kind) &&
             waitsUntil(run) <= now.getTime() &&
             run.deadlineAt !== null
@@ -136,7 +169,7 @@ export function findUnclaimed(
             run.executor === "local" &&
             run.runnerId === null &&
             run.startedAt !== null &&
-            now.getTime() - waitsUntil(run) >= RUNNER_CLAIM_GRACE_MS &&
+            now.getTime() - claimGraceFrom(run) >= RUNNER_CLAIM_GRACE_MS &&
             !waitsForSlot(run)
     );
 }

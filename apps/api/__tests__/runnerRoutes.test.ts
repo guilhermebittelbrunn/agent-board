@@ -25,11 +25,15 @@ const {
     registerWithCodeMock,
     claimNextMock,
     recordTurnsMock,
+    recordVerifyGateMock,
     finishRunMock,
     findBoardMock,
     appendAgentEventMock,
+    listPendingCommentsMock,
     tickMock,
+    moveClocksMock,
 } = vi.hoisted(() => ({
+    recordVerifyGateMock: vi.fn(),
     findWithTokenMock: vi.fn(),
     touchMock: vi.fn(),
     registerWithCodeMock: vi.fn(),
@@ -38,7 +42,13 @@ const {
     finishRunMock: vi.fn(),
     findBoardMock: vi.fn(),
     appendAgentEventMock: vi.fn(),
+    listPendingCommentsMock: vi.fn(),
     tickMock: vi.fn(),
+    moveClocksMock: vi.fn(),
+}));
+
+vi.mock("@/(shared)/lib/orchestrator/board-clock", () => ({
+    moveClocksAfterResponse: (...args: unknown[]) => moveClocksMock(...args),
 }));
 
 vi.mock("@/(shared)/repositories/repo-setup.repository", () => ({
@@ -69,6 +79,7 @@ vi.mock("@/(shared)/repositories/runner.repository", () => ({
         claimNext: (...args: unknown[]) => claimNextMock(...args),
         recordTurns: (...args: unknown[]) => recordTurnsMock(...args),
         finishRun: (...args: unknown[]) => finishRunMock(...args),
+        recordVerifyGate: (...args: unknown[]) => recordVerifyGateMock(...args),
     },
 }));
 
@@ -81,6 +92,8 @@ vi.mock("@/(shared)/repositories/board.repository", () => ({
 vi.mock("@/(shared)/repositories/card-event.repository", () => ({
     cardEventRepository: {
         appendAgentEvent: (...args: unknown[]) => appendAgentEventMock(...args),
+        listPendingComments: (...args: unknown[]) =>
+            listPendingCommentsMock(...args),
     },
 }));
 
@@ -132,10 +145,13 @@ beforeEach(() => {
         registerWithCodeMock,
         claimNextMock,
         recordTurnsMock,
+        recordVerifyGateMock,
         finishRunMock,
         findBoardMock,
         appendAgentEventMock,
+        listPendingCommentsMock,
         tickMock,
+        moveClocksMock,
     ]) {
         mock.mockReset();
     }
@@ -271,7 +287,7 @@ const TOO_MANY_SLOTS = 5;
 
 describe("POST /runner/claim", () => {
     it("answers job: null when there is nothing to run or the runner is busy", async () => {
-        claimNextMock.mockResolvedValue(null);
+        claimNextMock.mockResolvedValue({ run: null, userId: "u1" });
 
         const response = await CLAIM(request());
 
@@ -279,7 +295,7 @@ describe("POST /runner/claim", () => {
     });
 
     it("leaves the token check to the claim transaction, without reading the runner before", async () => {
-        claimNextMock.mockResolvedValue(null);
+        claimNextMock.mockResolvedValue({ run: null, userId: "u1" });
 
         await CLAIM(request());
 
@@ -302,7 +318,7 @@ describe("POST /runner/claim", () => {
     });
 
     it("passes the version and kinds the runner reports; an empty body reads as a card-only runner", async () => {
-        claimNextMock.mockResolvedValue(null);
+        claimNextMock.mockResolvedValue({ run: null, userId: "u1" });
 
         await CLAIM(
             request({ version: "abc1234", kinds: ["card", "discovery"] })
@@ -314,17 +330,21 @@ describe("POST /runner/claim", () => {
             kinds: ["card", "discovery"],
             health: null,
             slots: 1,
+            verifies: false,
+            liveMessages: false,
         });
         expect(claimNextMock.mock.calls[1]?.[3]).toEqual({
             version: null,
             kinds: ["card"],
             health: null,
             slots: 1,
+            verifies: false,
+            liveMessages: false,
         });
     });
 
     it("passes the slots the runner reports and refuses a number outside 1 to 4", async () => {
-        claimNextMock.mockResolvedValue(null);
+        claimNextMock.mockResolvedValue({ run: null, userId: "u1" });
 
         await CLAIM(request({ slots: REPORTED_SLOTS }));
         expect(claimNextMock.mock.calls[0]?.[3]).toMatchObject({
@@ -336,7 +356,7 @@ describe("POST /runner/claim", () => {
     });
 
     it("passes the health report along, and treats a malformed one as absent instead of refusing the poll", async () => {
-        claimNextMock.mockResolvedValue(null);
+        claimNextMock.mockResolvedValue({ run: null, userId: "u1" });
         const health = {
             claude: { installed: true, version: "2.1.321" },
             login: {
@@ -591,6 +611,59 @@ describe("POST /runner/runs/[runId]/heartbeat", () => {
         ).toBeUndefined();
     });
 
+    it("offers the waiting comments of a live run and takes the confirmations", async () => {
+        recordTurnsMock.mockResolvedValue({
+            ok: true,
+            run: runFixture({ pendingMessages: ["ev1"] }),
+        });
+        listPendingCommentsMock.mockResolvedValue([
+            {
+                id: "ev1",
+                type: "comment",
+                author: { kind: "person", userId: "u1", login: "octo" },
+                createdAt: "2026-11-26T09:59:00.000Z",
+                markdown: "Rode só os testes do runner.",
+            },
+        ]);
+
+        const response = await HEARTBEAT(
+            request({ turns: HEARTBEAT_TURNS, delivered: ["ev0"] }),
+            runParams()
+        );
+
+        expect(await response.json()).toEqual({
+            data: {
+                active: true,
+                messages: [
+                    {
+                        eventId: "ev1",
+                        author: { login: "octo" },
+                        at: "2026-11-26T09:59:00.000Z",
+                        text: "Rode só os testes do runner.",
+                    },
+                ],
+            },
+        });
+        expect(listPendingCommentsMock).toHaveBeenCalledWith("run1", ["ev1"]);
+        expect(recordTurnsMock.mock.calls[0][2].delivered).toEqual(["ev0"]);
+    });
+
+    it("offers nothing on a closed run, and reads no comment", async () => {
+        recordTurnsMock.mockResolvedValue({
+            ok: true,
+            run: runFixture({ active: false, pendingMessages: ["ev1"] }),
+        });
+
+        const response = await HEARTBEAT(
+            request({ turns: HEARTBEAT_TURNS, delivered: "not a list" }),
+            runParams()
+        );
+
+        expect(await response.json()).toEqual({ data: { active: false } });
+        expect(listPendingCommentsMock).not.toHaveBeenCalled();
+        expect(recordTurnsMock.mock.calls[0][2].delivered).toBeUndefined();
+    });
+
     it("refuses negative turns", async () => {
         const response = await HEARTBEAT(request({ turns: -1 }), runParams());
 
@@ -626,6 +699,7 @@ describe("POST /runner/runs/[runId]/finish", () => {
             sandboxed: null,
             sessionId: null,
             worktreeKept: false,
+            exit: "exited",
             session,
         });
     });
@@ -929,5 +1003,90 @@ describe("POST /runner/runs/[runId]/finish", () => {
 
         expect(response.status).toBe(HTTP_STATUS.FORBIDDEN);
         expect(appendAgentEventMock).not.toHaveBeenCalled();
+    });
+});
+
+describe("the board clock of a runner call", () => {
+    it("is moved for the owner of the runner, with and without a job", async () => {
+        claimNextMock.mockResolvedValue({ run: null, userId: "u-idle" });
+        await CLAIM(request());
+        claimNextMock.mockResolvedValue({
+            run: runFixture({
+                runnerId: "runnerA",
+                triggeredBy: { userId: "u-busy", login: "octo" },
+            }),
+            token: `kbr_run1_${RUN_SECRET}`,
+        });
+        await CLAIM(request());
+
+        expect(moveClocksMock.mock.calls).toEqual([["u-idle"], ["u-busy"]]);
+    });
+
+    it("is moved by an accepted heartbeat, even of an ended run", async () => {
+        recordTurnsMock.mockResolvedValue({
+            ok: true,
+            run: runFixture({ active: false, status: "stopped" }),
+        });
+
+        await HEARTBEAT(request({ turns: 1 }), runParams());
+
+        expect(moveClocksMock.mock.calls).toEqual([[runnerFixture().userId]]);
+    });
+
+    it("stays put on a refused call", async () => {
+        claimNextMock.mockResolvedValue({ refused: "RUNNER_REVOKED" });
+        recordTurnsMock.mockResolvedValue({
+            ok: false,
+            code: "RUNNER_RUN_MISMATCH",
+        });
+
+        await CLAIM(request({}, null));
+        await CLAIM(request({ kinds: ["deploy"] }));
+        await CLAIM(request());
+        await HEARTBEAT(request({ turns: -1 }), runParams());
+        await HEARTBEAT(request({ turns: 1 }), runParams());
+
+        expect(moveClocksMock).not.toHaveBeenCalled();
+    });
+});
+
+describe("the verification through the runner routes", () => {
+    const verify = { command: "pnpm test", timeoutMinutes: 10 };
+
+    it("records the gate at claim and sends the command to a runner that runs it", async () => {
+        claimNextMock.mockResolvedValue({
+            run: runFixture({ runnerId: "runnerA", verify }),
+            token: `kbr_run1_${RUN_SECRET}`,
+        });
+
+        const response = await CLAIM(request({ verifies: true }));
+        const { data } = (await response.json()) as {
+            data: { job: Record<string, unknown> };
+        };
+
+        expect(recordVerifyGateMock).toHaveBeenCalledWith("run1", "on", NOW);
+        expect(data.job.verify).toEqual(verify);
+    });
+
+    it("passes the measurement along with its output masked", async () => {
+        recordTurnsMock.mockResolvedValue({ ok: true, run: runFixture() });
+
+        await HEARTBEAT(
+            request({
+                turns: HEARTBEAT_TURNS,
+                verification: {
+                    status: "failed",
+                    exitCode: 1,
+                    durationMs: 5,
+                    failures: 1,
+                    output: "API_KEY=abcdefgh1234",
+                },
+            }),
+            runParams()
+        );
+
+        expect(recordTurnsMock.mock.calls[0]?.[2]).toMatchObject({
+            verification: { status: "failed", output: "API_KEY=***" },
+        });
     });
 });

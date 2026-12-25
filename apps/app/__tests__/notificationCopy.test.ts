@@ -1,8 +1,7 @@
 import { getDictionary } from "@repo/internationalization/client";
-import { NOTIFICATION_TYPES } from "@repo/sdk/src/types";
+import { describeNotification, NOTIFICATION_TYPES } from "@repo/sdk/src/types";
 import { describe, expect, it } from "vitest";
 import {
-    describeNotification,
     notificationDetailTarget,
     notificationHref,
     notificationLevel,
@@ -26,6 +25,7 @@ const FULL_PARAMS = {
     attempt: 2,
     maxAttempts: 3,
     prNumber: 42,
+    reviewerLogin: "qa-ana",
     checkName: "GitHub Actions",
     discoveryId: "d1",
     proposals: 5,
@@ -60,6 +60,24 @@ describe("describeNotification", () => {
         }
     );
 
+    it.each([
+        ["ready", null, "não depende de mais nada, no board"],
+        ["approval", null, "espera a aprovação"],
+        ["approval", "octo", "começa quando for aprovada"],
+        ["started", "octo", "entrou na primeira etapa"],
+        ["role_lost", "octo", "@octo não pode mais disparar"],
+        ["no_executor", "octo", "@octo não tem executor"],
+        ["refused", "octo", "não conseguiu começar a primeira etapa"],
+    ])("escolhe o corpo da liberação %s (%s)", (outcome, ownerLogin, text) => {
+        const { body } = describeNotification(notificationsCopy, {
+            type: "card_released",
+            params: { ...FULL_PARAMS, outcome, ownerLogin },
+        });
+
+        expect(body).toContain(text);
+        expect(body).not.toMatch(PLACEHOLDER);
+    });
+
     it("usa o texto de falha quando a descoberta não concluiu", () => {
         const { body } = describeNotification(notificationsCopy, {
             type: "discovery_finished",
@@ -71,6 +89,19 @@ describe("describeNotification", () => {
                 "{boardName}",
                 "agent-board"
             )
+        );
+    });
+
+    it("usa o texto do resultado da review", () => {
+        const bodyOf = (reviewState: string) =>
+            describeNotification(notificationsCopy, {
+                type: "pr_reviewed",
+                params: { ...FULL_PARAMS, reviewState },
+            }).body;
+
+        expect(bodyOf("approved")).toContain("@qa-ana aprovou a PR #42");
+        expect(bodyOf("changes_requested")).toContain(
+            "@qa-ana pediu mudanças na PR #42"
         );
     });
 
@@ -156,6 +187,7 @@ describe("notificationHref", () => {
         ["stage_failed", "/pt-br/boards/b1/cards/login"],
         ["runner_offline", "/pt-br/boards/b1/cards/login"],
         ["pr_conflict", "/pt-br/boards/b1/cards/login"],
+        ["pr_reviewed", "/pt-br/boards/b1/cards/login"],
         ["discovery_finished", "/pt-br/boards/b1/discoveries/d1"],
         ["cycle_finished", "/pt-br/boards/b1/cycles/c1"],
         ["cycle_schedule_failed", "/pt-br/boards/b1/settings"],

@@ -94,6 +94,26 @@ describe("DetailOverlay", () => {
         expect(screen.getByTestId("card-body").textContent).toBe("alpha");
     });
 
+    it.each(["modal", "panel"] as const)(
+        "keeps the body of the %s mounted when only the search of its address changes",
+        (mode) => {
+            storeDetailOpenMode(mode);
+            const { rerender } = draw();
+            const body = screen.getByTestId("card-body");
+
+            rerender(
+                <DetailOverlay
+                    boardId="b"
+                    onClose={vi.fn()}
+                    onLeave={vi.fn()}
+                    overlay={{ ...overlay, href: `${HREF}?run=r1` }}
+                />
+            );
+
+            expect(screen.getByTestId("card-body")).toBe(body);
+        }
+    );
+
     it("opens the modal as a dialog", () => {
         storeDetailOpenMode("modal");
         draw();
