@@ -4,6 +4,12 @@ import { runFixture } from "./runnerFixtures";
 
 const { completeMock } = vi.hoisted(() => ({ completeMock: vi.fn() }));
 
+vi.mock("@/(shared)/lib/repo-setup/setup-adaptation", () => ({
+    completeRepoSetupRun: vi.fn(),
+}));
+vi.mock("@/(shared)/repositories/repo-setup.repository", () => ({
+    repoSetupRepository: {},
+}));
 vi.mock("server-only", () => ({}));
 vi.mock("@/(shared)/lib/orchestrator/orchestrator", () => ({
     completeRun: vi.fn(),

@@ -4,6 +4,7 @@ import { cn } from "@repo/design-system/lib/utils";
 import { getDictionary } from "@repo/internationalization/client";
 import { MoonIcon, SunIcon } from "lucide-react";
 import { useTheme } from "next-themes";
+import { flushSync } from "react-dom";
 import { Button } from "./button";
 
 type ModeToggleProps = {
@@ -19,6 +20,18 @@ export const ModeToggle = ({ triggerProps }: ModeToggleProps) => {
     const modeToggleCopy = dictionary.components.modeToggle;
     const trigger = triggerProps ?? {};
 
+    const toggle = () => {
+        const next = resolvedTheme === "dark" ? "light" : "dark";
+        const reducesMotion = window.matchMedia?.(
+            "(prefers-reduced-motion: reduce)"
+        ).matches;
+        if (!document.startViewTransition || reducesMotion) {
+            setTheme(next);
+            return;
+        }
+        document.startViewTransition(() => flushSync(() => setTheme(next)));
+    };
+
     return (
         <Button
             {...trigger}
@@ -26,9 +39,7 @@ export const ModeToggle = ({ triggerProps }: ModeToggleProps) => {
                 "relative shrink-0 text-muted-foreground hover:text-foreground",
                 trigger.className
             )}
-            onClick={() =>
-                setTheme(resolvedTheme === "dark" ? "light" : "dark")
-            }
+            onClick={toggle}
             size={trigger.size ?? "icon-sm"}
             type="button"
             variant={trigger.variant ?? "ghost"}

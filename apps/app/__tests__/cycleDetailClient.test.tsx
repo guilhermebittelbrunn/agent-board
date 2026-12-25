@@ -1,4 +1,5 @@
-import type { BoardRole } from "@repo/kanban-contract";
+/** biome-ignore-all lint/style/noMagicNumbers: minutes of the estimate fixtures; naming each one would hide what the case proves. */
+import type { BoardRole, StageDurationEstimate } from "@repo/kanban-contract";
 import type { CycleDetailDTO, CycleDTO } from "@repo/sdk/src/types";
 import {
     cleanup,
@@ -19,6 +20,9 @@ const { state, stopMock, pauseMock, resumeMock, reviewMock } = vi.hoisted(
         state: {
             role: "operator" as BoardRole,
             detail: null as CycleDetailDTO | null,
+            estimates: undefined as
+                | { stages: StageDurationEstimate[] }
+                | undefined,
         },
         stopMock: vi.fn(),
         pauseMock: vi.fn(),
@@ -62,6 +66,12 @@ vi.mock(
             isLoading: false,
             error: null,
         }),
+    })
+);
+vi.mock(
+    "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(hooks)/useFindBoardStageEstimates",
+    () => ({
+        useFindBoardStageEstimates: () => ({ data: state.estimates }),
     })
 );
 vi.mock(
@@ -158,12 +168,17 @@ const detailOf = (overrides: Partial<CycleDTO> = {}): CycleDetailDTO => ({
     activity: [],
 });
 
+const FORECAST = /Previsão de término: (entre .+ e .+|por volta de .+)/;
+const FORECAST_HINT = /uma tarefa depois da outra/;
+const MIN = 60_000;
+
 const SHARED_FILES = /mexem nos mesmos arquivos/;
 
 describe("tela do ciclo", () => {
     beforeEach(() => {
         state.role = "operator";
         state.detail = detailOf();
+        state.estimates = undefined;
         stopMock.mockReset();
         pauseMock.mockReset();
         resumeMock.mockReset();
@@ -630,5 +645,53 @@ describe("tela do ciclo", () => {
         expect(
             screen.getByText("Nenhuma pendência de infraestrutura anotada.")
         ).toBeTruthy();
+    });
+
+    describe("previsão de término", () => {
+        const stage = (stageKey: string, median: number | null) => ({
+            stageKey,
+            samples: median === null ? 2 : 10,
+            medianMs: median === null ? null : median * MIN,
+            p80Ms: median === null ? null : median * 2 * MIN,
+        });
+        const everyStage = [
+            stage("analyze", 10),
+            stage("develop", 20),
+            stage("review", 5),
+        ];
+
+        it("mostra a faixa e a dica com o ciclo em andamento e todas as etapas estimadas", () => {
+            state.estimates = { stages: everyStage };
+            render(<CycleDetailClient />);
+
+            expect(screen.getByText(FORECAST)).toBeTruthy();
+            expect(screen.getByText(FORECAST_HINT)).toBeTruthy();
+        });
+
+        it("não mostra quando falta estimativa de uma etapa que ainda resta", () => {
+            state.estimates = {
+                stages: [
+                    stage("analyze", 10),
+                    stage("develop", 20),
+                    stage("review", null),
+                ],
+            };
+            render(<CycleDetailClient />);
+
+            expect(screen.queryByText(FORECAST)).toBeNull();
+        });
+
+        it("não mostra com o ciclo pausado nem enquanto a rota não respondeu", () => {
+            state.estimates = { stages: everyStage };
+            state.detail = detailOf({ status: "paused" });
+            const { unmount } = render(<CycleDetailClient />);
+            expect(screen.queryByText(FORECAST)).toBeNull();
+            unmount();
+
+            state.estimates = undefined;
+            state.detail = detailOf();
+            render(<CycleDetailClient />);
+            expect(screen.queryByText(FORECAST)).toBeNull();
+        });
     });
 });

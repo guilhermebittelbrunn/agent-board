@@ -16,6 +16,7 @@ import {
     toBoardAccess,
 } from "@/(shared)/mappers/board-member.mapper";
 import { boardRepository } from "@/(shared)/repositories/board.repository";
+import { repoSetupRepository } from "@/(shared)/repositories/repo-setup.repository";
 import { parseCreateBoard } from "@/(shared)/validation/board.schema";
 import { requireSessionApi } from "@/app/(guards)/session";
 
@@ -94,6 +95,8 @@ export const POST = requireSessionApi(async (req, ctx) => {
     if (!created) {
         return errorResponse("BOARD_ALREADY_EXISTS", HTTP_STATUS.CONFLICT);
     }
+
+    await repoSetupRepository.deleteForRepository(boardId);
 
     const owner = boardMemberMapper.toDTO({
         id: ownerMember.id,

@@ -6,10 +6,12 @@ import {
     flowMetricsQueryStart,
 } from "@repo/kanban-contract";
 import type { BoardDTO } from "@repo/sdk/src/types";
+import { logEvent } from "@repo/shared/utils/helpers/log";
 import { cardRepository } from "@/(shared)/repositories/card.repository";
 import { cardEventRepository } from "@/(shared)/repositories/card-event.repository";
 import { cycleRepository } from "@/(shared)/repositories/cycle.repository";
 import { runRepository } from "@/(shared)/repositories/run.repository";
+import { loadDeliveryObservations } from "./delivery-observations";
 
 export const FLOW_METRICS_READ_LIMIT = {
     runs: 1000,
@@ -42,11 +44,14 @@ export async function loadFlowMetrics(
         cycleRepository.listByBoard(board.id),
     ]);
 
-    return computeFlowMetrics({
+    const pullRequestStageKey = findPullRequestStage(board.config)?.key ?? null;
+    const doneCardsTruncated =
+        doneCards.length >= FLOW_METRICS_READ_LIMIT.doneCards;
+    const metrics = computeFlowMetrics({
         now,
         ...query,
         stageKeys: board.config.stages.map((stage) => stage.key),
-        pullRequestStageKey: findPullRequestStage(board.config)?.key ?? null,
+        pullRequestStageKey,
         runs,
         personEvents: events.map((event) => ({
             type: event.type,
@@ -58,6 +63,21 @@ export async function loadFlowMetrics(
         truncated:
             runs.length >= FLOW_METRICS_READ_LIMIT.runs ||
             events.length >= FLOW_METRICS_READ_LIMIT.personEvents ||
-            doneCards.length >= FLOW_METRICS_READ_LIMIT.doneCards,
+            doneCardsTruncated,
+        doneCardsTruncated,
     });
+    const observations = await loadDeliveryObservations(
+        metrics.deliveries.map((delivery) => delivery.cardId),
+        pullRequestStageKey
+    ).catch(() => {
+        logEvent("flow-metrics", "observations-failed", { boardId: board.id });
+        return new Map<string, string>();
+    });
+    return {
+        ...metrics,
+        deliveries: metrics.deliveries.map((delivery) => ({
+            ...delivery,
+            observation: observations.get(delivery.cardId) ?? null,
+        })),
+    };
 }

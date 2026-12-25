@@ -5,6 +5,7 @@ import { fixChecksAutomatically } from "@/(shared)/lib/pull-request/pull-request
 import { resolveConflictsAutomatically } from "@/(shared)/lib/pull-request/pull-request-conflict";
 import { reconcilePullRequests } from "@/(shared)/lib/pull-request/pull-request-sync";
 import type { BoardSyncState } from "@/(shared)/mappers/board.mapper";
+import type { RunRecord } from "@/(shared)/mappers/run.mapper";
 import { runDueCycleSchedule } from "./cycle-schedule";
 import { tick } from "./orchestrator";
 
@@ -25,15 +26,16 @@ async function runScheduleSafely(board: BoardDTO, now: Date): Promise<void> {
 /**
  * A board read never fails because a timeout or a fake result could not be applied. An
  * exhausted quota is the exception: the read that follows would fail the same way, after
- * another round of retries.
+ * another round of retries. Answers the live runs the tick read, or `null` when it failed.
  */
 export async function tickSafely(
     board: BoardDTO,
     sync: BoardSyncState | null = null
-): Promise<void> {
+): Promise<RunRecord[] | null> {
     const now = new Date();
+    let liveRuns: RunRecord[] | null = null;
     try {
-        await tick(board, now, sync);
+        liveRuns = await tick(board, now, sync);
     } catch (error) {
         if (isFirestoreQuotaError(error)) {
             throw error;
@@ -65,4 +67,5 @@ export async function tickSafely(
             name: error instanceof Error ? error.name : "unknown",
         });
     }
+    return liveRuns;
 }

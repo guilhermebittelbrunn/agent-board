@@ -19,7 +19,8 @@ Um GitHub App próprio, separado do Claude GitHub App (que as sessões do Claude
 | Issues: read | Comentários gerais da PR |
 | Checks: read | Estado do CI da PR (suítes dos GitHub Apps) |
 | Commit statuses: read | Estado do CI que não é suíte, como o deploy da Vercel (`GET /repos/{o}/{r}/commits/{sha}/status`). Sem ela o GitHub responde 403 e o board segue só com as suítes |
-| Webhooks | `pull_request`, `pull_request_review`, `issue_comment`, `check_suite` e `status` (estado da PR do card) e `installation_repositories` (chega sem assinar). `member` e `pull_request_review_comment` ficam de fora: o primeiro exige Administration, e o segundo repetiria cada comentário que já chega dentro do `pull_request_review` |
+| Deployments: read | Link e estado do deploy de preview da PR (evento `deployment_status`). Sem ela o evento não chega e o card não mostra preview |
+| Webhooks | `pull_request`, `pull_request_review`, `issue_comment`, `check_suite`, `status` e `deployment_status` (estado da PR do card) e `installation_repositories` (chega sem assinar). `member` e `pull_request_review_comment` ficam de fora: o primeiro exige Administration, e o segundo repetiria cada comentário que já chega dentro do `pull_request_review` |
 
 Sem `Pull requests: write` no repositório, o GitHub responde 403 ao criar a PR. O board grava
 `GITHUB_APP_PERMISSION_MISSING` no card, que mostra o erro e o botão "Tentar de novo"
@@ -35,6 +36,8 @@ merge e a atualização respondem `GITHUB_APP_PERMISSION_MISSING` e o resto do b
 As ações da PR (marcar pronta, atualizar com a base, resolver conflitos e fazer merge) exigem o papel
 `operator` ou acima, conferido na API em cada rota; "Sincronizar agora" vale para qualquer membro. O merge sai
 no GitHub como `<app>[bot]`; a linha do tempo do card diz quem clicou.
+
+Preparar um repositório sem pipeline pelo wizard exige `maintain` nele (conferido a cada chamada, e de novo a cada passo do preparo); criar o board continua exigindo `admin`. A escrita usa o token de instalação (Contents e Pull requests: write). A adaptação roda no runner local de quem abriu o preparo, com a assinatura do Claude dessa pessoa; o run não tem board nem card, e o token dele só aceita `complete_stage` e `post_update` do próprio preparo.
 
 A permissão de um membro vem de `GET /repos/{owner}/{repo}/collaborators/{username}/permission` com o token de instalação. O campo `role_name` (`read`, `triage`, `write`, `maintain`, `admin`) é o `GithubRepoRole` do `@repo/kanban-contract`; usuário sem acesso vira `none`.
 

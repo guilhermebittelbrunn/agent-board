@@ -39,13 +39,4 @@ describe("checkToolScope", () => {
             )
         ).toBe("AGENT_STAGE_MISMATCH");
     });
-
-    it("checks the board of create_card", () => {
-        expect(
-            checkToolScope("create_card", { boardId: "b1" }, RUN)
-        ).toBeNull();
-        expect(checkToolScope("create_card", { boardId: "b2" }, RUN)).toBe(
-            "AGENT_CARD_MISMATCH"
-        );
-    });
 });

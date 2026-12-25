@@ -23,7 +23,11 @@ export const POST = requireRunnerApi<RunRouteParams>(async (req, ctx) => {
     const checked = await runnerRepository.recordTurns(
         ctx.runner,
         ctx.params.runId,
-        { turns: parsed.value.turns, session: parsed.value.session },
+        {
+            turns: parsed.value.turns,
+            permissionDenials: parsed.value.permissionDenials,
+            session: parsed.value.session,
+        },
         ctx.now
     );
     if (!checked.ok) {

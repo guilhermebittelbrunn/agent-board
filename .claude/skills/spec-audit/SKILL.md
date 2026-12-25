@@ -1,6 +1,6 @@
 ---
 name: spec-audit
-description: Reconcilia o backlog de specs (specs/features/) com a realidade do código e do pipeline — confere no código se o corte de MVP de cada spec foi entregue, cruza com docs/features/*/STATE.md, corrige os status, detecta deriva, move as specs entregues para docs/features/<slug>/spec.md, regrava a fila em specs/BACKLOG.md e a evidência em specs/reference/AUDIT.md. Use no /spec --sync <slug> para fechar a spec na branch da feature depois do /test, no /spec --sync para a auditoria completa, ou quando desconfiar que o backlog está mentindo.
+description: Reconcilia o backlog de specs (specs/features/) com a realidade do código e do pipeline — confere no código se o corte de MVP de cada spec foi entregue, cruza com docs/features/*/STATE.md, corrige os status, detecta deriva, move as specs entregues para docs/features/<slug>/spec.md, e, só na auditoria completa, regrava a fila em specs/BACKLOG.md e a evidência em specs/reference/AUDIT.md. Use no /spec --sync <slug> para fechar a spec na branch da feature depois do /test, no /spec --sync para a auditoria completa, ou quando desconfiar que o backlog está mentindo.
 ---
 
 # Auditoria do backlog de specs
@@ -15,13 +15,13 @@ implementada, o frontmatter está errado.
 
 | Modo | Quando | Escopo |
 |------|--------|--------|
-| **Fechamento** (`--sync <slug>`) | Na branch da feature, logo depois do `/test` com `test = done` | Só a spec daquela feature: confere o corte, arquiva e atualiza a fila. Procedimento no §9. |
+| **Fechamento** (`--sync <slug>`) | Na branch da feature, logo depois do `/test` com `test = done` | Só a spec daquela feature: confere o corte e arquiva. Não toca em `BACKLOG.md` nem em `AUDIT.md`. Procedimento no §9. |
 | **Auditoria completa** (`--sync`) | No começo do `/cycle`, ou quando desconfiar do backlog | Todo `specs/`: os §1 a §8 abaixo. |
 
 O fechamento existe para a spec sair de `specs/` **na mesma branch que a implementou**. Assim o merge leva
-para `main`, num pacote só, o código, a spec arquivada em `docs/features/<slug>/spec.md` e o `BACKLOG.md` já
-com a próxima tarefa. A branch seguinte nasce de um backlog correto e não precisa reconstruir o que a
-anterior entregou.
+para `main`, num pacote só, o código e a spec arquivada em `docs/features/<slug>/spec.md`. O board acha as
+specs pelas pastas e lê a entrega pelo `status` do arquivo; a fila do `BACKLOG.md` espera a auditoria
+completa. Assim duas branches que fecham specs diferentes não conflitam no índice.
 
 A auditoria completa continua necessária: ela pega deriva, regressão e a feature que pulou o fechamento.
 
@@ -115,8 +115,8 @@ Uma spec `done` **sai de `specs/`** e passa a viver junto da feature que a imple
 
 0. **Já arquivada por outra branch?** Se `specs/features/<id>.md` não existe e
    `docs/features/<slug>/spec.md` existe com o mesmo `id`, a spec já foi arquivada (o fechamento de uma
-   branch ou outra auditoria chegou antes). Não mova nada; só garanta que "Entregues" tem uma linha dela,
-   sem duplicar.
+   branch ou outra auditoria chegou antes). Não mova nada. Na auditoria completa, garanta que "Entregues"
+   tem uma linha dela, sem duplicar.
 1. Descubra o `<slug>` da feature: pelo `feature:` do frontmatter, ou pelo `docs/features/*/STATE.md` que
    traz `spec: <id>`. **Sem slug identificado, não mova** — reporte e peça a decisão.
 2. Confirme que `docs/features/<slug>/` existe. Se não existir, algo está errado (spec entregue sem
@@ -134,9 +134,10 @@ Uma spec `done` **sai de `specs/`** e passa a viver junto da feature que a imple
 
    Se o arquivo ainda não estiver rastreado pelo git, use `mv` simples — mas prefira `git mv` sempre que
    possível, porque a rastreabilidade do arquivo é metade do valor de guardar a spec.
-6. No `BACKLOG.md`, tire a spec da fila e registre-a na seção **Entregues** (uma linha: id, data, link para o
-   novo caminho). O detalhe da conferência (itens do corte, PRs, `/test`, derivas) vai para a seção **Entregues**
-   do `reference/AUDIT.md`. **O id nunca some do índice** — some da fila.
+6. Registre a conferência numa seção `## Entrega` no fim do `spec.md` movido: data e branch, cada item do
+   corte com `arquivo:linha`, placar do `/test`, 🔒, deriva e o que ficou aberto. **Só na auditoria
+   completa**, além disso, tire a spec da fila do `BACKLOG.md` e registre-a em **Entregues** (uma linha: id,
+   data, link para o novo caminho). **O id nunca some do índice**, some da fila.
 7. Se o `docs/features/<slug>/STATE.md` ainda não citar a spec, acrescente `spec: <id>` ao frontmatter.
 8. **Conserte os links que o movimento quebrou.** Toda spec que citava `](<id>.md)` agora aponta para
    nada — as specs restantes se referenciam entre si o tempo todo (`depends_on`, "bloqueada por",
@@ -145,6 +146,9 @@ Uma spec `done` **sai de `specs/`** e passa a viver junto da feature que a imple
    ```bash
    grep -rn "](<id>.md)\|features/<id>.md" specs/ docs/
    ```
+
+   No **fechamento**, pule `specs/BACKLOG.md` e `specs/reference/AUDIT.md`: o link antigo fica até a
+   auditoria completa, e o board não o acusa como quebrado.
 
    O alvo novo é `](../../docs/features/<slug>/spec.md)` a partir de `specs/features/` e de `specs/reference/`, e
    `](../docs/features/<slug>/spec.md)` a partir do `specs/BACKLOG.md`. Reescreva também os links de **saída** da
@@ -218,6 +222,8 @@ Seção **"Lotes paralelos"** do `reference/AUDIT.md`, contendo:
 
 ## 7. Regrave o `BACKLOG.md` e o `reference/AUDIT.md`
 
+**Só a auditoria completa escreve neles.** O fechamento (§9) não toca em nenhum dos dois.
+
 São dois arquivos com leitores diferentes, e a separação é o que mantém o backlog legível.
 
 **`specs/BACKLOG.md` é para o usuário decidir.** Cabe numa tela e não traz evidência de auditoria: nada de âncora
@@ -232,13 +238,20 @@ São dois arquivos com leitores diferentes, e a separação é o que mantém o b
 3. **Tarefas diretas**: as poucas que vêm a seguir, em uma linha cada, com link para o achado no `AUDIT.md`.
 4. **Precisam de decisão**: só as abertas, com a recomendação.
 5. **Entregues**: uma linha por spec arquivada (id, data, link para `docs/features/<slug>/spec.md`). O índice é a
-   única visão que mostra entregue e pendente lado a lado. Liste **todas** as arquivadas: o board usa esse
-   índice para decidir se uma dependência foi entregue, e uma spec entregue que falta aqui aparece como
-   "Depende de `<id>`, que não está no backlog".
+   única visão que mostra entregue e pendente lado a lado. Liste **todas** as arquivadas, inclusive as que
+   saíram por fechamento desde a última auditoria.
 6. Contadores por `status` e a data da última auditoria, numa linha, com link para o `AUDIT.md`.
 
-**`specs/reference/AUDIT.md` é a evidência.** Regrave o cabeçalho "Última rodada" e as seções que a rodada
-tocou: entregas conferidas, tarefas diretas entregues, gates, lotes paralelos (§6), decisões estacionadas,
+No topo do `BACKLOG.md` vai este aviso, com a data da rodada:
+
+```markdown
+> Última auditoria completa: <YYYY-MM-DD>. Só ela edita este arquivo. Uma spec entregue depois dessa data ainda pode
+> aparecer na fila, com link quebrado; o estado de agora está no board, depois de "Sincronizar backlog".
+```
+
+**`specs/reference/AUDIT.md` é a evidência da rodada.** De uma entrega fechada na branch da feature, a
+evidência item a item já está no `## Entrega` da spec arquivada; não copie. Regrave o cabeçalho "Última
+rodada" e as seções que a rodada tocou: entregas conferidas, tarefas diretas entregues, gates, lotes paralelos (§6), decisões estacionadas,
 dependências, a tabela detalhada de Entregues, contradições doc × código, deriva, achados e pendências.
 Preserve o que a rodada não tocou.
 
@@ -274,7 +287,7 @@ nesta rodada tem o Resumo atualizado junto. Spec sem Resumo ganha um.
 ## 9. Fechamento na branch da feature (`--sync <slug>`)
 
 Roda na branch que implementou a feature, depois do `/test`, antes da PR. Faz o §2, o §4.1 e o §5 **só para
-a spec daquela feature** e mexe o mínimo no `BACKLOG.md`.
+a spec daquela feature**. Não edita `specs/BACKLOG.md` nem `specs/reference/AUDIT.md`.
 
 ### Pré-condições (qualquer uma falhando → não feche e diga por quê)
 
@@ -283,7 +296,7 @@ a spec daquela feature** e mexe o mínimo no `BACKLOG.md`.
 - `docs/features/<slug>/STATE.md` existe, traz `spec: <id>` e tem `analyze`, `develop`, `review` e `test`
   em `done`. `test` em `blocked` significa defeito aberto: a spec não está entregue.
 - `specs/features/<id>.md` existe nesta branch. Se ela já estiver em `docs/features/<slug>/spec.md` (§4.1,
-  passo 0), o fechamento já foi feito; confira só se o `BACKLOG.md` bate.
+  passo 0), o fechamento já foi feito.
 
 ### Passos
 
@@ -294,30 +307,21 @@ a spec daquela feature** e mexe o mínimo no `BACKLOG.md`.
    que falta, e o Resumo aponta o próximo `/analyze`.
 3. **Deriva** (§5), só desta spec.
 4. **Arquive** (§4.1): frontmatter `done` + `feature: <slug>`, `git mv`, links de entrada e de saída.
-5. **`BACKLOG.md`, mudança mínima:**
-   - tire a spec da fila e de "Em andamento";
-   - acrescente a linha em **Entregues** (id, data, link novo e a branch; a PR, se já existir);
-   - nas specs cujo `depends_on` esperava só esta, troque o próximo comando por "liberada depois do merge de
-     `<branch>`";
-   - atualize os contadores.
-
-   Não regrave seções que a feature não tocou. Duas branches fechando ao mesmo tempo editam linhas
-   diferentes do mesmo arquivo; quanto menos cada uma reescreve, mais fácil é o merge (mantenha as duas
-   mudanças; a próxima auditoria completa reordena a fila).
-6. **`reference/AUDIT.md`:** acrescente a entrada desta spec na seção **Entregues** (itens do corte com
-   evidência, placar do `/test`, 🔒, derivas). O cabeçalho "Última rodada" é da auditoria completa; não
-   mexa.
-7. **Relatório** curto: o que foi arquivado e para onde, o que a entrega libera na fila, e o commit proposto
-   `docs(specs): archive <id>`, com a lista de arquivos (a spec movida, `BACKLOG.md`, `AUDIT.md`, specs com
-   link corrigido e, se mudou, o `STATE.md`).
+5. **Registre a evidência** na seção `## Entrega` do `spec.md` arquivado (§4.1, passo 6). Nada em
+   `specs/BACKLOG.md` nem em `specs/reference/AUDIT.md`: o que a entrega libera o board calcula pelo
+   `status`, e a auditoria completa reordena a fila.
+6. **Relatório** curto: o que foi arquivado e para onde, e o commit proposto `docs(specs): archive <id>`, com
+   a lista de arquivos (a spec movida, documentos com link corrigido e, se mudou, o `STATE.md`).
 
 Se a PR for fechada sem merge, nada disso chega a `main`: lá a spec continua em `specs/` com o status de
 antes, e o backlog segue coerente.
 
 ## Limites
 
-- **Escreve em `specs/`** (`BACKLOG.md`, `features/`, `reference/AUDIT.md`) e, **só para arquivar a spec entregue**, cria `docs/features/<slug>/spec.md` e
-  acrescenta o campo `spec:` ao `STATE.md` daquela feature. Nada além disso em `docs/features/**`.
+- **A auditoria completa escreve em `specs/`** (`BACKLOG.md`, `features/`, `reference/AUDIT.md`). **O
+  fechamento** mexe só na spec e nos links para ela. Para arquivar, os dois criam
+  `docs/features/<slug>/spec.md` e acrescentam o campo `spec:` ao `STATE.md` daquela feature. Fora isso, em
+  `docs/features/**` só se corrige link para a spec movida.
 - **Nunca toque em `apps/**` ou `packages/**`.**
 - **Nunca aplique `rejected`** por conta própria — proponha.
 - **Nunca apague uma spec.** Entregue é **movida**; `superseded` e `rejected` ficam em `specs/`.

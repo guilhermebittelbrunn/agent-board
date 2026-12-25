@@ -1,4 +1,5 @@
 import {
+    compareRunnerQueue,
     RUN_HEARTBEAT_LOST_MS,
     RUNNER_CLAIM_GRACE_MS,
     RUNNER_ONLINE_WINDOW_MS,
@@ -68,7 +69,7 @@ export function deferForUsageHold(
 }
 
 /**
- * The oldest local run this runner may take: started, unclaimed, still inside its deadline,
+ * The first local run in its owner's queue order that this runner may take: started, unclaimed,
  * past its retry time, of a kind the runner knows, and triggered by the person who registered
  * the runner. A subscription is for its owner's own use, so a runner never runs what someone
  * else triggered.
@@ -89,14 +90,9 @@ export function pickClaimable(
                 run.continuation.runnerId === runner.id) &&
             runner.kinds.includes(run.kind) &&
             waitsUntil(run) <= now.getTime() &&
-            run.deadlineAt !== null &&
-            Date.parse(run.deadlineAt) > now.getTime()
+            run.deadlineAt !== null
     );
-    claimable.sort((left, right) =>
-        (left.startedAt ?? left.queuedAt).localeCompare(
-            right.startedAt ?? right.queuedAt
-        )
-    );
+    claimable.sort(compareRunnerQueue);
     return claimable[0] ?? null;
 }
 

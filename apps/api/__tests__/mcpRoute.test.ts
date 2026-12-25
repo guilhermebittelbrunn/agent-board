@@ -27,6 +27,12 @@ const CARD_ID = `${BOARD_ID}__search-cards`;
 const TOKEN = `kbr_run1_${RUN_SECRET}`;
 const config = parseBoardConfig(SAMPLE_BOARD_CONFIGS.valid).data;
 
+vi.mock("@/(shared)/lib/repo-setup/setup-adaptation", () => ({
+    completeRepoSetupRun: vi.fn(),
+}));
+vi.mock("@/(shared)/repositories/repo-setup.repository", () => ({
+    repoSetupRepository: {},
+}));
 vi.mock("@/(shared)/lib/backlog-audit/backlog-audit-pull-request", () => ({
     openAuditPullRequest: vi.fn(),
 }));

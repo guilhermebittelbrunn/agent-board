@@ -13,9 +13,13 @@ import type {
     RunModelChoice,
     StageDecision,
     StageOutcome,
+    StageSuggestion,
+    SuggestionStatus,
+    SuggestionTargetInput,
 } from "@repo/kanban-contract";
 import type { CardDTO } from "./card";
 import type { CycleDecisionReviewDTO } from "./cycle";
+import type { RunDTO } from "./run";
 
 type CardEventBase = {
     id: string;
@@ -39,12 +43,14 @@ export type CardFileArtifactDTO = {
     summary: string | null;
 };
 
-/** A picture uploaded by the stage; `previewUrl` is a short-lived link, `null` when it could not be signed. */
+/** A picture uploaded by the stage; `previewUrl` is a short-lived link, `null` when it could not be signed or the picture expired. */
 export type CardImageArtifactDTO = {
     kind: "image";
     contentType: ArtifactImageType;
     label: string | null;
     previewUrl: string | null;
+    /** When the board deleted the picture from storage; `null` while it is kept. */
+    expiredAt: string | null;
 };
 
 /** A committed file read at the commit its artifact event recorded. */
@@ -66,6 +72,14 @@ export type CardArtifactContentQuery = { path?: string };
 export type CardArtifactDTO = CardFileArtifactDTO | CardImageArtifactDTO;
 
 export type InfraPendingDoneDTO = { byLogin: string; at: string };
+
+export type SuggestionStateDTO = {
+    status: SuggestionStatus;
+    byLogin: string;
+    at: string;
+    /** The draft the suggestion became; `null` while it is created and on a dismissed one. */
+    draftSlug: string | null;
+};
 
 export type CardEventDTO =
     | (CardEventBase & { type: "update"; markdown: string })
@@ -95,6 +109,10 @@ export type CardEventDTO =
           infraPendingDone: Record<number, InfraPendingDoneDTO>;
           /** A person's review of each decision, by its index. */
           decisionReviews: Record<number, CycleDecisionReviewDTO>;
+          /** Tasks the agent recommended outside the stage's scope. */
+          suggestions: StageSuggestion[];
+          /** What a person chose for each suggestion, by its index; an absent index is pending. */
+          suggestionStates: Record<number, SuggestionStateDTO>;
       })
     | (CardEventBase & {
           type: "comment";
@@ -110,6 +128,8 @@ export type CardEventDTO =
           modelOverride: RunModelChoice | null;
           /** The infrastructure item a mark or reopen refers to; `null` on other actions. */
           infraPendingText: string | null;
+          /** The suggestion a draft or dismiss refers to; `null` on other actions. */
+          suggestion: { title: string; draftSlug: string | null } | null;
       })
     | (CardEventBase & {
           type: "discarded";
@@ -124,11 +144,19 @@ export type CardEventViewDTO = CardEventDTO & { isOwn: boolean };
 
 export type MarkInfraPendingRequest = MarkInfraPendingInput;
 
+export type SuggestionTargetRequest = SuggestionTargetInput;
+
 export type CardCommentRequest = { markdown: string };
 
 export type AnswerQuestionsRequest = {
     questionEventId: string;
     answers: Answer[];
+};
+
+export type DraftSuggestionResultDTO = {
+    event: CardEventViewDTO;
+    card: CardDTO;
+    run: RunDTO | null;
 };
 
 export type AnswerQuestionsResultDTO = {

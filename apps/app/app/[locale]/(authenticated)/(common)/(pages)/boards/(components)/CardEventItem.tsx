@@ -14,9 +14,11 @@ import {
 } from "@repo/kanban-contract";
 import type { CardEventViewDTO } from "@repo/sdk/src/types";
 import { FileText, ImageIcon } from "lucide-react";
+import Link from "next/link";
 import { type ReactNode, useContext, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useFormatDisplayDateTime } from "@/shared/lib/formatDisplayDateTime";
+import { COMMON_ROUTES } from "../../../paths";
 import {
     buildCardCommentSchema,
     type CardCommentFormValues,
@@ -28,12 +30,14 @@ import { githubFileUrl } from "./githubFileUrl";
 import { InfraPendingList } from "./InfraPendingList";
 import { infraPendingOf } from "./infraPendingOf";
 import { type SpecLinkBase, SpecMarkdown } from "./SpecMarkdown";
+import { type SuggestionActions, SuggestionList } from "./SuggestionList";
 import { shortSha } from "./shortSha";
 
 export type CardEventActions = {
     onEditComment: (eventId: string, markdown: string) => Promise<unknown>;
     onDeleteComment: (eventId: string) => void;
     canEditComments: boolean;
+    suggestions: SuggestionActions;
 };
 
 type CardEventItemProps = {
@@ -261,6 +265,7 @@ function ActionEventBody({
     timelineCopy: TimelineCopy;
     boardsDictionary: BoardsDictionary;
 }): ReactNode {
+    const { dictionary, locale } = getDictionary();
     return (
         <>
             {event.modelOverride === null ? null : (
@@ -281,7 +286,71 @@ function ActionEventBody({
                     {event.infraPendingText}
                 </p>
             )}
+            {event.suggestion === null ? null : (
+                <div className="flex max-w-[70ch] flex-col gap-1">
+                    <p className="whitespace-pre-wrap break-words text-muted-foreground text-sm">
+                        {event.suggestion.title}
+                    </p>
+                    {event.suggestion.draftSlug === null ? null : (
+                        <Link
+                            className="w-fit rounded-xs text-signal text-xs underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                            href={
+                                COMMON_ROUTES(dictionary, locale).boards.card(
+                                    event.boardId,
+                                    event.suggestion.draftSlug
+                                ).url
+                            }
+                        >
+                            {boardsDictionary.cardDetail.suggestions.openDraft}
+                        </Link>
+                    )}
+                </div>
+            )}
         </>
+    );
+}
+
+function ReportEventBody({
+    event,
+    links,
+    actions,
+    boardsDictionary,
+}: Pick<CardEventItemProps, "actions" | "links" | "boardsDictionary"> & {
+    event: Extract<CardEventViewDTO, { type: "report" }>;
+}): ReactNode {
+    const detailCopy = boardsDictionary.cardDetail;
+
+    return (
+        <div className="flex flex-col gap-3 rounded-md border border-border bg-card p-4">
+            <Badge dot variant={OUTCOME_VARIANT[event.outcome]}>
+                {detailCopy.timeline.outcomes[event.outcome]}
+            </Badge>
+            <SpecMarkdown content={event.markdown} links={links} />
+            {event.infraPending.length > 0 ? (
+                <div className="flex flex-col gap-2 border-t pt-3">
+                    <h3 className="font-medium text-sm">
+                        {detailCopy.infraPending.title}
+                    </h3>
+                    <InfraPendingList
+                        boardsDictionary={boardsDictionary}
+                        items={infraPendingOf([event])}
+                    />
+                </div>
+            ) : null}
+            {event.suggestions.length > 0 ? (
+                <div className="flex flex-col gap-2 border-t pt-3">
+                    <h3 className="font-medium text-sm">
+                        {detailCopy.suggestions.title}
+                    </h3>
+                    <SuggestionList
+                        boardId={event.boardId}
+                        boardsDictionary={boardsDictionary}
+                        event={event}
+                        {...actions.suggestions}
+                    />
+                </div>
+            ) : null}
+        </div>
     );
 }
 
@@ -289,8 +358,9 @@ function EventBody({
     event,
     links,
     pendingEventId,
+    actions,
     boardsDictionary,
-}: Omit<CardEventItemProps, "actions">): ReactNode {
+}: CardEventItemProps): ReactNode {
     const detailCopy = boardsDictionary.cardDetail;
     const timelineCopy = detailCopy.timeline;
     const preview = useContext(ArtifactPreviewContext);
@@ -322,23 +392,12 @@ function EventBody({
             );
         case "report":
             return (
-                <div className="flex flex-col gap-3 rounded-md border border-border bg-card p-4">
-                    <Badge dot variant={OUTCOME_VARIANT[event.outcome]}>
-                        {timelineCopy.outcomes[event.outcome]}
-                    </Badge>
-                    <SpecMarkdown content={event.markdown} links={links} />
-                    {event.infraPending.length > 0 ? (
-                        <div className="flex flex-col gap-2 border-t pt-3">
-                            <h3 className="font-medium text-sm">
-                                {detailCopy.infraPending.title}
-                            </h3>
-                            <InfraPendingList
-                                boardsDictionary={boardsDictionary}
-                                items={infraPendingOf([event])}
-                            />
-                        </div>
-                    ) : null}
-                </div>
+                <ReportEventBody
+                    actions={actions}
+                    boardsDictionary={boardsDictionary}
+                    event={event}
+                    links={links}
+                />
             );
         case "question":
             return (
@@ -393,6 +452,11 @@ function EventBody({
                             className="size-3.5 shrink-0 text-muted-foreground"
                         />
                         <span className="min-w-0 truncate">{name}</span>
+                        {event.artifact.expiredAt !== null && (
+                            <span className="shrink-0 text-muted-foreground">
+                                {imagesCopy.expired}
+                            </span>
+                        )}
                     </>
                 );
                 const chipClassName =
@@ -548,6 +612,7 @@ export function CardEventItem({
                     />
                 ) : (
                     <EventBody
+                        actions={actions}
                         boardsDictionary={boardsDictionary}
                         event={event}
                         links={links}

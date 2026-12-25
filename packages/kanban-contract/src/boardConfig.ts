@@ -8,7 +8,7 @@ const DEFAULT_MAX_REWORK_LOOPS = 2;
 const MAX_REWORK_LOOPS = 5;
 export const DEFAULT_MAX_STAGE_RETRIES = 2;
 export const MAX_STAGE_RETRIES = 3;
-const DEFAULT_MAX_TURNS_PER_STAGE = 200;
+export const DEFAULT_MAX_TURNS_PER_STAGE = 200;
 export const DEFAULT_STAGE_TIMEOUT_MINUTES = 45;
 export const MIN_STAGE_TIMEOUT_MINUTES = 5;
 export const MAX_STAGE_TIMEOUT_MINUTES = 240;
@@ -65,6 +65,20 @@ export const flowConfigSchema = z
 export const secretScanConfigSchema = z
     .object({
         enabled: z.boolean().default(true),
+    })
+    .prefault({});
+
+export const DEFAULT_IMAGE_RETENTION_DAYS = 90;
+export const MAX_IMAGE_RETENTION_DAYS = 3650;
+
+export const retentionConfigSchema = z
+    .object({
+        imageDays: z
+            .number()
+            .int()
+            .min(0)
+            .max(MAX_IMAGE_RETENTION_DAYS)
+            .default(DEFAULT_IMAGE_RETENTION_DAYS),
     })
     .prefault({});
 
@@ -250,6 +264,7 @@ export const boardConfigSchema = z
         discard: discardConfigSchema,
         flow: flowConfigSchema,
         secretScan: secretScanConfigSchema,
+        retention: retentionConfigSchema,
     })
     .superRefine((config, ctx) => {
         const stageKeys = config.stages.map((stage) => stage.key);
@@ -330,6 +345,13 @@ export function pullRequestRequiresChecks(
     config: Pick<BoardConfig, "stages">
 ): boolean {
     return findPullRequestStage(config)?.pullRequest?.requireChecks ?? true;
+}
+
+/** A stored config the schema no longer accepts may lack the block; the default stands in. */
+export function imageRetentionDays(
+    config: Pick<BoardConfig, "retention">
+): number {
+    return config.retention?.imageDays ?? DEFAULT_IMAGE_RETENTION_DAYS;
 }
 
 /** The stage that records a discard, `undefined` without `discard.via` or when the stage left the board. */

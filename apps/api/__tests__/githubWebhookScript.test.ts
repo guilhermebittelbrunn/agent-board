@@ -8,6 +8,14 @@ import {
     WEBHOOK_EVENTS,
 } from "../scripts/githubWebhookPayload.mjs";
 
+vi.mock("@/(shared)/repositories/repo-setup.repository", () => ({
+    repoSetupRepository: {
+        findById: vi.fn(() => Promise.resolve(null)),
+        deleteForRepository: vi.fn(() => Promise.resolve()),
+        save: vi.fn(() => Promise.resolve()),
+    },
+}));
+
 vi.mock("@/(shared)/lib/board-notifications", () => ({
     notifyStageResult: vi.fn(),
     notifyDiscoveryFinished: vi.fn(),
@@ -64,7 +72,25 @@ describe("github-webhook script payloads", () => {
         expect(parsed).toMatchObject({
             repositoryFullName: input.fullName,
             installationId: 1,
-            numbers: [input.pullRequest.number],
+            numbers: kind.startsWith("preview-")
+                ? []
+                : [input.pullRequest.number],
+        });
+    });
+
+    it("sends a preview for the head of the stored pull request", () => {
+        const { event, body } = buildWebhook("preview-success", input) as {
+            event: string;
+            body: unknown;
+        };
+
+        expect(parsePullRequestWebhook(event, body, NOW)).toMatchObject({
+            headSha: input.pullRequest.headSha,
+            event: {
+                kind: "deployment_status",
+                state: "success",
+                url: "https://github-actions-preview.example.com/",
+            },
         });
     });
 

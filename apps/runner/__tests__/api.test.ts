@@ -1,3 +1,4 @@
+/** biome-ignore-all lint/style/noMagicNumbers: counts and sizes are the fixtures of these cases; naming each one would hide what the case proves. */
 import {
     RUN_KINDS as BOARD_RUN_KINDS,
     RUNNER_MAX_SLOTS,
@@ -109,12 +110,12 @@ describe("createRunnerApi", () => {
         expect(bodies).toEqual([
             {
                 version: "abc1234",
-                kinds: ["card", "discovery", "audit"],
+                kinds: ["card", "discovery", "audit", "setup"],
                 slots: 1,
             },
             {
                 version: "abc1234",
-                kinds: ["card", "discovery", "audit"],
+                kinds: ["card", "discovery", "audit", "setup"],
                 slots: 1,
             },
         ]);
@@ -182,5 +183,33 @@ describe("createRunnerApi heartbeat", () => {
             { turns: 2, session: batch },
         ]);
         expect(answer.sessionSeq).toBe(1);
+    });
+});
+
+describe("createRunnerApi heartbeat denials", () => {
+    it("sends the denial count only above zero", async () => {
+        const bodies: unknown[] = [];
+        const fakeFetch = ((_url: string, init?: RequestInit) => {
+            bodies.push(JSON.parse(String(init?.body)));
+            return Promise.resolve(
+                new Response(JSON.stringify({ data: { active: true } }), {
+                    status: 200,
+                })
+            );
+        }) as typeof fetch;
+        const api = createRunnerApi(
+            "http://localhost:3002",
+            "kbl_token",
+            fakeFetch,
+            { version: null, health: () => null }
+        );
+
+        await api.heartbeat("run1", 1, null, 0);
+        await api.heartbeat("run1", 2, null, 3);
+
+        expect(bodies).toEqual([
+            { turns: 1 },
+            { turns: 2, permissionDenials: 3 },
+        ]);
     });
 });

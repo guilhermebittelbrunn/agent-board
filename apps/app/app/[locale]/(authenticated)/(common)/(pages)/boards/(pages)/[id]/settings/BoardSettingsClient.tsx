@@ -12,6 +12,7 @@ import FormattedError from "@repo/shared/utils/helpers/formattedError";
 import { handleClientError } from "@repo/shared/utils/helpers/handleClientError";
 import {
     CalendarClockIcon,
+    CpuIcon,
     FileCode2Icon,
     HistoryIcon,
     LayersIcon,
@@ -23,6 +24,7 @@ import {
 } from "lucide-react";
 import { useParams } from "next/navigation";
 import type { ComponentProps, ReactNode } from "react";
+import { env } from "@/env";
 import { Container } from "@/shared/components/ui/Container";
 import { PageHeader } from "@/shared/components/ui/PageHeader";
 import { SectionMenuLayout } from "@/shared/components/ui/SectionMenuLayout";
@@ -37,6 +39,7 @@ import { BoardFlowSettingsForm } from "../../../(components)/BoardFlowSettingsFo
 import { BoardKitVersionNotice } from "../../../(components)/BoardKitVersionNotice";
 import { BoardMembersSection } from "../../../(components)/BoardMembersSection";
 import { BoardReloadResult } from "../../../(components)/BoardReloadResult";
+import { BoardRunnersSection } from "../../../(components)/BoardRunnersSection";
 import { BoardSandboxSummary } from "../../../(components)/BoardSandboxSummary";
 import { BoardSearchTrigger } from "../../../(components)/BoardSearchTrigger";
 import { BoardStageSettingsForm } from "../../../(components)/BoardStageSettingsForm";
@@ -45,10 +48,13 @@ import {
     type BoardsDictionary,
     fillMessage,
 } from "../../../(components)/boardConfigIssueMessage";
+import { ScheduledTaskSection } from "../../../(components)/ScheduledTaskSection";
 import { SettingsHelp } from "../../../(components)/SettingsHelp";
 import { shortSha } from "../../../(components)/shortSha";
 import { useBoardCrud } from "../../../(hooks)/useBoardCrud";
 import { useFindBoardById } from "../../../(hooks)/useFindBoardById";
+
+const API_URL = env.NEXT_PUBLIC_API_URL ?? "";
 
 type ReloadConfigButtonProps = {
     isPending: boolean;
@@ -289,6 +295,19 @@ export function BoardSettingsClient() {
                   />
               ),
               members: <BoardMembersSection board={board} />,
+              runners: (
+                  <BoardRunnersSection
+                      board={board}
+                      boardsDictionary={boardsDictionary}
+                  />
+              ),
+              scheduled: (
+                  <ScheduledTaskSection
+                      apiUrl={API_URL}
+                      board={board}
+                      boardsDictionary={boardsDictionary}
+                  />
+              ),
               activity: canReadActivity ? (
                   <BoardActivitySection board={board} />
               ) : null,
@@ -354,6 +373,16 @@ export function BoardSettingsClient() {
                             key: "members",
                             label: settingsCopy.menu.members,
                             icon: <UsersIcon aria-hidden />,
+                        },
+                        {
+                            key: "runners",
+                            label: settingsCopy.menu.runners,
+                            icon: <CpuIcon aria-hidden />,
+                        },
+                        {
+                            key: "scheduled",
+                            label: settingsCopy.menu.scheduled,
+                            icon: <CalendarClockIcon aria-hidden />,
                         },
                         ...(canReadActivity
                             ? [

@@ -1,4 +1,8 @@
-import { MAX_INFRA_PENDING, MAX_STAGE_DECISIONS } from "@repo/kanban-contract";
+import {
+    MAX_INFRA_PENDING,
+    MAX_STAGE_DECISIONS,
+    MAX_STAGE_SUGGESTIONS,
+} from "@repo/kanban-contract";
 import { Timestamp } from "firebase-admin/firestore";
 import { describe, expect, it } from "vitest";
 import { cardIdFor, cardMapper } from "@/(shared)/mappers/card.mapper";
@@ -47,6 +51,8 @@ describe("cardEventMapper", () => {
             infraPending: [],
             infraPendingDone: {},
             decisionReviews: {},
+            suggestions: [],
+            suggestionStates: {},
             runId: null,
             createdAt: AT,
             updatedAt: AT,
@@ -127,6 +133,78 @@ describe("cardEventMapper", () => {
                 (event as { infraPendingDone: object }).infraPendingDone
             )
         ).toEqual(["0"]);
+    });
+
+    it("reads the suggestions and keeps only the valid choices", () => {
+        const chosen = (status: string) => ({
+            status,
+            by: { userId: "u1", login: "octo" },
+            at: stamp,
+            draftSlug: status === "drafted" ? "fix-toast" : null,
+        });
+        const event = cardEventMapper.toDTO({
+            ...row({
+                ...base,
+                type: "report",
+                author: { kind: "agent", name: "revisor-codigo" },
+                markdown: "### Review",
+                outcome: "success",
+                suggestions: [{ title: "Fix toast", body: "Called twice." }],
+            }),
+            suggestions: [
+                { title: "Fix toast", body: "Called twice." },
+                { title: "", body: "no title" },
+                "junk",
+            ],
+            suggestionStates: {
+                "0": chosen("drafted"),
+                "1": chosen("dismissed"),
+                "2": chosen("archived"),
+                "3": { status: "dismissed", at: stamp },
+                [String(MAX_STAGE_SUGGESTIONS)]: chosen("dismissed"),
+            },
+        });
+
+        expect(event).toMatchObject({
+            suggestions: [{ title: "Fix toast", body: "Called twice." }],
+            suggestionStates: {
+                0: {
+                    status: "drafted",
+                    byLogin: "octo",
+                    at: AT,
+                    draftSlug: "fix-toast",
+                },
+                1: { status: "dismissed", draftSlug: null },
+            },
+        });
+        expect(
+            Object.keys(
+                (event as { suggestionStates: object }).suggestionStates
+            )
+        ).toEqual(["0", "1"]);
+    });
+
+    it("reads the suggestion an action refers to", () => {
+        const action = (suggestion?: {
+            title: string;
+            draftSlug: string | null;
+        }) =>
+            cardEventMapper.toDTO(
+                row({
+                    ...base,
+                    type: "action",
+                    author: { kind: "person", userId: "u1", login: "octo" },
+                    action: "suggestion_drafted",
+                    suggestion,
+                })
+            );
+
+        expect(
+            action({ title: "Fix toast", draftSlug: "fix-toast" })
+        ).toMatchObject({
+            suggestion: { title: "Fix toast", draftSlug: "fix-toast" },
+        });
+        expect(action()).toMatchObject({ suggestion: null });
     });
 
     it("reads the item an action refers to", () => {
@@ -385,6 +463,38 @@ describe("cardEventMapper discard events", () => {
         expect(
             artifactOf({ kind: "image", contentType: "image/png", label: null })
         ).not.toHaveProperty("summary");
+    });
+
+    it("reads when a picture expired as an ISO instant, and a missing mark as null", () => {
+        const expiredAt = new Date("2026-12-17T04:00:12.000Z");
+        const artifactOf = (artifact: Record<string, unknown>) => {
+            const event = cardEventMapper.toDTO({
+                ...row({
+                    ...base,
+                    type: "update",
+                    author: { kind: "agent", name: "desenvolvedor" },
+                    markdown: "x",
+                }),
+                type: "artifact",
+                artifact,
+            });
+            return event.type === "artifact" ? event.artifact : null;
+        };
+
+        expect(
+            artifactOf({ kind: "image", contentType: "image/png", expiredAt })
+        ).toMatchObject({ expiredAt: expiredAt.toISOString() });
+        expect(
+            artifactOf({ kind: "image", contentType: "image/png" })
+        ).toMatchObject({ expiredAt: null });
+        expect(
+            artifactOf({
+                kind: "file",
+                path: "a.md",
+                commitSha: "c",
+                expiredAt,
+            })
+        ).not.toHaveProperty("expiredAt");
     });
 
     it("round trips a reopened event and defaults an unknown target to tasks", () => {

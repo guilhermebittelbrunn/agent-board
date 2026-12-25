@@ -6,12 +6,14 @@ import FormattedError from "@repo/shared/utils/helpers/formattedError";
 import { handleClientError } from "@repo/shared/utils/helpers/handleClientError";
 import { CheckIcon } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect } from "react";
 import { Container } from "@/shared/components/ui/Container";
 import { Footer } from "@/shared/components/ui/Footer";
 import { Header } from "@/shared/components/ui/Header";
 import { LoadErrorState } from "@/shared/components/ui/LoadErrorState";
 import { PageHeader } from "@/shared/components/ui/PageHeader";
 import { COMMON_ROUTES } from "../../../../paths";
+import { AdminRequiredNotice } from "../../(components)/AdminRequiredNotice";
 import { BoardColumnsPreview } from "../../(components)/BoardColumnsPreview";
 import { BoardConfigFileCard } from "../../(components)/BoardConfigFileCard";
 import { BoardRulesSummary } from "../../(components)/BoardRulesSummary";
@@ -22,23 +24,48 @@ import {
 import {
     blockedCreateHint,
     repositoryAccessLine,
+    wizardStepCopy,
 } from "../../(components)/newBoardWizardCopy";
+import { RepoSetupStep } from "../../(components)/RepoSetupStep";
+import { RepositoryLinkForm } from "../../(components)/RepositoryLinkForm";
 import { RepositoryPicker } from "../../(components)/RepositoryPicker";
+import {
+    RepositoryStepTabs,
+    type RepositoryTab,
+} from "../../(components)/RepositoryStepTabs";
 import { RepositorySummary } from "../../(components)/RepositorySummary";
 import { useBoardCrud } from "../../(hooks)/useBoardCrud";
 import { useListImportableRepositories } from "../../(hooks)/useListImportableRepositories";
 import { usePreviewBoardImport } from "../../(hooks)/usePreviewBoardImport";
+import { useRepoSetupDetection } from "../../(hooks)/useRepoSetupDetection";
+import { useVerifyRepository } from "../../(hooks)/useVerifyRepository";
+import { parseRepositoryLink } from "../../(validations)/repositoryLinkSchema";
 
-const TOTAL_STEPS = 2;
+const TOTAL_STEPS = 3;
+const CREATE_STEP = 3;
+
+const linkTabUrl = (createUrl: string, fullName: string | null) =>
+    fullName
+        ? `${createUrl}?tab=link&link=${encodeURIComponent(fullName)}`
+        : `${createUrl}?tab=link`;
 
 type WizardStepsProps = {
-    current: 1 | 2;
+    current: 1 | 2 | 3;
+    preparing: boolean;
     boardsDictionary: BoardsDictionary;
 };
 
-function WizardSteps({ current, boardsDictionary }: WizardStepsProps) {
+function WizardSteps({
+    current,
+    preparing,
+    boardsDictionary,
+}: WizardStepsProps) {
     const stepsCopy = boardsDictionary.wizard.steps;
-    const steps = [stepsCopy.repository, stepsCopy.readConfig];
+    const steps = [
+        stepsCopy.repository,
+        preparing ? stepsCopy.prepare : stepsCopy.readConfig,
+        stepsCopy.create,
+    ];
 
     return (
         <nav aria-label={stepsCopy.label} className="flex flex-col gap-3">
@@ -92,6 +119,13 @@ export function NewBoardClient() {
     const router = useRouter();
     const searchParams = useSearchParams();
     const selectedRepository = searchParams.get("repository");
+    const tab: RepositoryTab =
+        searchParams.get("tab") === "link" ? "link" : "app";
+    const linkedRepository = searchParams.get("link");
+    // The GitHub install page returns here with only the repository we sent as `state`.
+    const returnedRepository = parseRepositoryLink(
+        searchParams.get("state") ?? ""
+    );
     const { dictionary, locale } = getDictionary();
     const routes = COMMON_ROUTES(dictionary, locale);
     const boardsDictionary = dictionary.apps.app.pages.common.boards;
@@ -101,7 +135,28 @@ export function NewBoardClient() {
         error ? handleClientError(new FormattedError(error, locale)) : null;
 
     const repositories = useListImportableRepositories(!selectedRepository);
-    const preview = usePreviewBoardImport(selectedRepository);
+    const verification = useVerifyRepository(
+        selectedRepository ? null : linkedRepository
+    );
+    const detection = useRepoSetupDetection(selectedRepository);
+    const access = useVerifyRepository(selectedRepository);
+    const needsSetup = detection.data?.status === "needs_setup";
+    const detectionSettled = !detection.isLoading;
+    const repositoryAccess = access.data?.access;
+    // The preview refuses anyone who is not admin, so a maintain skips it and waits for an admin.
+    const adminRequired =
+        detection.data?.status === "ready" &&
+        repositoryAccess?.canCreateBoard === false;
+    // An unreadable preset (not configured, unreachable) falls back to reading the board.yml.
+    const preview = usePreviewBoardImport(
+        selectedRepository &&
+            detectionSettled &&
+            !needsSetup &&
+            !access.isLoading &&
+            !adminRequired
+            ? selectedRepository
+            : null
+    );
     const { createBoardMutation } = useBoardCrud({
         onCreated: (board) => router.push(routes.boards.detail(board.id).url),
     });
@@ -113,14 +168,30 @@ export function NewBoardClient() {
                 : routes.boards.create.url
         );
 
+    const createUrl = routes.boards.create.url;
+    const linkUrl = (fullName: string | null) =>
+        linkTabUrl(createUrl, fullName);
+
+    useEffect(() => {
+        if (!selectedRepository && returnedRepository) {
+            router.replace(linkTabUrl(createUrl, returnedRepository));
+        }
+    }, [selectedRepository, returnedRepository, createUrl, router]);
+
     const previewData = preview.data;
     const existingBoard =
         previewData && previewData.board !== null ? previewData.board : null;
     const canCreate = previewData?.status === "valid" && existingBoard === null;
-    const currentStep = selectedRepository ? 2 : 1;
-    const stepCopy = selectedRepository
-        ? wizardCopy.readConfig
-        : wizardCopy.repository;
+    let currentStep: 1 | 2 | 3 = selectedRepository ? 2 : 1;
+    if (adminRequired) {
+        currentStep = CREATE_STEP;
+    }
+    const stepCopy = wizardStepCopy(
+        wizardCopy,
+        Boolean(selectedRepository),
+        needsSetup,
+        adminRequired
+    );
 
     const readConfigBody = () => {
         if (preview.isLoading) {
@@ -183,6 +254,42 @@ export function NewBoardClient() {
         );
     };
 
+    const preparedBody = () => {
+        if (adminRequired && selectedRepository) {
+            if (repositoryAccess?.board) {
+                return (
+                    <LoadErrorState
+                        message={wizardCopy.readConfig.alreadyHasBoard}
+                    />
+                );
+            }
+            return (
+                <AdminRequiredNotice
+                    boardsDictionary={boardsDictionary}
+                    link={`${window.location.origin}${routes.boards.createFor(selectedRepository).url}`}
+                />
+            );
+        }
+        return preparedContent();
+    };
+
+    const preparedContent = () =>
+        needsSetup && detection.data ? (
+            <RepoSetupStep
+                boardsDictionary={boardsDictionary}
+                detection={detection.data}
+                onBack={() => chooseRepository(null)}
+                onMerged={() => detection.refetch()}
+            />
+        ) : (
+            <>
+                {detection.error && previewData?.status === "missing" ? (
+                    <LoadErrorState message={wizardCopy.prepare.unavailable} />
+                ) : null}
+                {readConfigBody()}
+            </>
+        );
+
     return (
         <>
             <Header
@@ -201,12 +308,18 @@ export function NewBoardClient() {
                         title={stepCopy.title}
                     />
                 }
-                loading={Boolean(selectedRepository) && preview.isLoading}
+                loading={
+                    Boolean(selectedRepository) &&
+                    (detection.isLoading ||
+                        access.isLoading ||
+                        preview.isLoading)
+                }
             >
                 <div className="grid w-full grid-cols-1 gap-6 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-8">
                     <WizardSteps
                         boardsDictionary={boardsDictionary}
                         current={currentStep}
+                        preparing={needsSetup}
                     />
                     <div className="flex min-w-0 flex-col gap-6">
                         {selectedRepository ? (
@@ -223,18 +336,52 @@ export function NewBoardClient() {
                                     }
                                     onChange={() => chooseRepository(null)}
                                 />
-                                {readConfigBody()}
+                                {preparedBody()}
                             </>
                         ) : (
-                            <RepositoryPicker
+                            <RepositoryStepTabs
+                                appCount={repositories.data.length}
                                 boardsDictionary={boardsDictionary}
-                                boardUrl={(boardId) =>
-                                    routes.boards.detail(boardId).url
+                                link={
+                                    <RepositoryLinkForm
+                                        boardsDictionary={boardsDictionary}
+                                        boardUrl={(boardId) =>
+                                            routes.boards.detail(boardId).url
+                                        }
+                                        isVerifying={verification.isFetching}
+                                        onChoose={chooseRepository}
+                                        onVerify={(fullName) =>
+                                            router.replace(linkUrl(fullName))
+                                        }
+                                        repository={linkedRepository}
+                                        verification={verification.data}
+                                        verifyError={formatError(
+                                            verification.error
+                                        )}
+                                    />
                                 }
-                                isLoading={repositories.isLoading}
-                                loadError={formatError(repositories.error)}
-                                onChoose={chooseRepository}
-                                repositories={repositories.data}
+                                onValueChange={(next) =>
+                                    router.replace(
+                                        next === "link"
+                                            ? linkUrl(null)
+                                            : routes.boards.create.url
+                                    )
+                                }
+                                value={tab}
+                                withApp={
+                                    <RepositoryPicker
+                                        boardsDictionary={boardsDictionary}
+                                        boardUrl={(boardId) =>
+                                            routes.boards.detail(boardId).url
+                                        }
+                                        isLoading={repositories.isLoading}
+                                        loadError={formatError(
+                                            repositories.error
+                                        )}
+                                        onChoose={chooseRepository}
+                                        repositories={repositories.data}
+                                    />
+                                }
                             />
                         )}
                     </div>

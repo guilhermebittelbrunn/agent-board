@@ -7,12 +7,14 @@ import {
     type BoardConfig,
     cardTurn,
     displayCardState,
+    previewSummary,
 } from "@repo/kanban-contract";
 import type { CardDTO } from "@repo/sdk/src/types";
 import Link from "next/link";
 import type { DragEvent, ReactNode } from "react";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import { CardCover } from "./CardCover";
+import { CardLiveActivity } from "./CardLiveActivity";
 import { CardTurnBadge } from "./CardTurnBadge";
 import { CycleBadge } from "./CycleBadge";
 import type { CardCycleLink } from "./cardCycleMark";
@@ -48,6 +50,82 @@ const CHECKS_DOT = {
     success: "bg-success",
     failure: "bg-destructive",
 } as const;
+
+const MAX_CARD_PREVIEWS = 2;
+
+/** Deploy previews of the open pull request: one named "Preview", or the first environments and a count. */
+function PreviewLinks({
+    card,
+    boardsDictionary,
+}: {
+    card: CardDTO;
+    boardsDictionary: BoardsDictionary;
+}) {
+    const previewCopy = boardsDictionary.board.card.pullRequest.preview;
+    const { pullRequest } = card;
+    if (
+        pullRequest?.state !== "open" ||
+        card.lane !== "stage" ||
+        pullRequest.previews.length === 0
+    ) {
+        return null;
+    }
+    const single = pullRequest.previews.length === 1;
+    const shown = pullRequest.previews.slice(0, MAX_CARD_PREVIEWS);
+    const hidden = pullRequest.previews.length - shown.length;
+    return (
+        <>
+            {shown.map((preview) => {
+                const summary = previewSummary(preview.state);
+                const content = (
+                    <>
+                        <span
+                            aria-hidden
+                            className={cn(
+                                "size-1.5 shrink-0 rounded-full",
+                                CHECKS_DOT[summary],
+                                summary === "pending" &&
+                                    "motion-safe:animate-pulse"
+                            )}
+                        />
+                        <span className="max-w-32 truncate">
+                            {single ? previewCopy.label : preview.environment}
+                        </span>
+                        <span className="sr-only">
+                            {previewCopy.state[summary]}
+                        </span>
+                    </>
+                );
+                return preview.url === null ? (
+                    <span
+                        className="flex min-w-0 items-center gap-1.5"
+                        key={preview.environment}
+                        title={preview.environment}
+                    >
+                        {content}
+                    </span>
+                ) : (
+                    <a
+                        className="flex min-w-0 items-center gap-1.5 hover:text-foreground hover:underline"
+                        draggable={false}
+                        href={preview.url}
+                        key={preview.environment}
+                        rel="noopener noreferrer"
+                        target="_blank"
+                        title={fillMessage(previewCopy.open, {
+                            environment: preview.environment,
+                        })}
+                    >
+                        {content}
+                    </a>
+                );
+            })}
+            {hidden > 0 ? (
+                <span>{fillMessage(previewCopy.more, { count: hidden })}</span>
+            ) : null}
+        </>
+    );
+}
 
 /** The pull request in one line: open on the stage with its CI, or closed back in Tasks. */
 function PullRequestLine({
@@ -160,6 +238,7 @@ function CardMeta({
     return (
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-muted-foreground text-xs">
             <PullRequestLine boardsDictionary={boardsDictionary} card={card} />
+            <PreviewLinks boardsDictionary={boardsDictionary} card={card} />
             {branch ? (
                 <span
                     className="min-w-0 max-w-full truncate font-mono text-[11px]"
@@ -240,10 +319,21 @@ export function BoardCardItem({
             onDrop={onDrop}
         >
             {card.coverImage ? (
-                <CardCover
-                    alt={fillMessage(cardCopy.cover, { title: card.title })}
-                    cover={card.coverImage}
-                />
+                <Link
+                    aria-hidden
+                    draggable={false}
+                    href={href}
+                    onClick={onDetailClick(
+                        { kind: "card", slug: card.slug },
+                        href
+                    )}
+                    tabIndex={-1}
+                >
+                    <CardCover
+                        alt={fillMessage(cardCopy.cover, { title: card.title })}
+                        cover={card.coverImage}
+                    />
+                </Link>
             ) : null}
             <div className="flex items-start gap-2">
                 {position === null ? null : (
@@ -282,6 +372,12 @@ export function BoardCardItem({
                 />
             ) : null}
             {position === null ? runControls : null}
+            {position === null ? (
+                <CardLiveActivity
+                    boardsDictionary={boardsDictionary}
+                    card={card}
+                />
+            ) : null}
             {card.lane === "discarded" && card.discard ? (
                 <p
                     className="line-clamp-2 break-words text-muted-foreground text-xs"

@@ -56,7 +56,9 @@ export const COMMON_ROUTES = (
             credentials: (id: string) => ({
                 label: dictionary?.apps.app.pages.common.routes.platform.boards
                     .credentials,
-                url: buildPath(`/boards/${encodeURIComponent(id)}/credentials`),
+                url: buildPath(
+                    `/boards/${encodeURIComponent(id)}/settings?section=runners`
+                ),
             }),
             cycles: (id: string) => ({
                 label: dictionary?.apps.app.pages.common.routes.platform.boards
@@ -92,6 +94,13 @@ export const COMMON_ROUTES = (
                     `/boards/${encodeURIComponent(id)}/cycles/${encodeURIComponent(cycleId)}`
                 ),
             }),
+        },
+        runners: {
+            queue: {
+                label: dictionary?.apps.app.pages.common.routes.platform.runners
+                    .queue,
+                url: buildPath("/runners/queue"),
+            },
         },
         help: {
             label: dictionary?.apps.app.pages.common.help.title,

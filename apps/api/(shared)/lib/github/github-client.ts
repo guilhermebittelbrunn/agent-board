@@ -110,8 +110,71 @@ export type GithubDiffStats = {
     changedFiles: number;
 };
 
+export type GithubRepositoryDetails = {
+    id: number;
+    ownerId: number;
+    defaultBranch: string;
+    private: boolean;
+};
+
+export type GithubTreeEntry = {
+    path: string;
+    type: "blob" | "tree";
+    mode: string;
+    /** The git object id; for a blob, the same `sha` that `readFile` answers. */
+    sha: string;
+};
+
+export type GithubNewTreeEntry = {
+    path: string;
+    mode: string;
+    /** Text goes inline; binary goes through `createBlob` and comes back as `sha`. */
+    content?: string;
+    sha?: string;
+};
+
+export type GithubTree = { entries: GithubTreeEntry[]; truncated: boolean };
+
 export type GithubClient = {
+    /** `null` when the branch does not exist. */
+    getTree(
+        repo: GithubRepositoryRef,
+        branch: string
+    ): Promise<GithubTree | null>;
+    getBranchHead(
+        repo: GithubRepositoryRef,
+        branch: string
+    ): Promise<{ sha: string; treeSha: string }>;
+    createBlob(repo: GithubRepositoryRef, base64: string): Promise<string>;
+    createTree(
+        repo: GithubRepositoryRef,
+        baseTree: string,
+        entries: GithubNewTreeEntry[]
+    ): Promise<string>;
+    createCommit(
+        repo: GithubRepositoryRef,
+        input: { message: string; tree: string; parents: string[] }
+    ): Promise<string>;
+    /** `"exists"` when the branch is already there. */
+    createBranchRef(
+        repo: GithubRepositoryRef,
+        branch: string,
+        sha: string
+    ): Promise<"created" | "exists">;
     listInstallationRepositories(): Promise<GithubRepository[]>;
+    /** Authenticated as the App itself: `null` when the App is not installed or the repository does not exist. */
+    getRepositoryInstallation(
+        owner: string,
+        name: string
+    ): Promise<{ installationId: number } | null>;
+    getRepository(
+        repo: GithubRepositoryRef
+    ): Promise<GithubRepositoryDetails | null>;
+    /** Ids of a public repository and its owner, read as the App; `null` when it is private or missing. */
+    getPublicRepositoryIds(
+        owner: string,
+        name: string
+    ): Promise<{ id: number; ownerId: number } | null>;
     readFile(
         repo: GithubRepositoryRef,
         path: string,

@@ -102,6 +102,8 @@ Só na `apps/api`. As três são opcionais até a ida a produção, e string vaz
 | `GITHUB_APP_PRIVATE_KEY` | Chave privada `.pem` gerada no App, com as quebras de linha escapadas como `\n` (o código faz `replace(/\\n/g, "\n")`, igual à chave do Firebase). |
 | `GITHUB_WEBHOOK_SECRET` | Segredo do webhook configurado no App. Valida o `X-Hub-Signature-256` de `POST /github/webhook`. |
 
+Para o wizard preparar repositórios sem pipeline, a `apps/api` também lê `BOARD_PRESET_REF` (tag do preset no ai-tooling, ex.: `generic/v1.0.0`) e, opcionalmente, `GITHUB_APP_SLUG` (botão "Instalar o App"). A adaptação do pipeline depois da PR de preparo roda no runner local de quem abriu o preparo: sem runner ligado, o wizard oferece "Seguir sem adaptar" depois de 2 minutos. No emulador o cliente de exemplo guarda a escrita em memória e o run de adaptação espera um runner, como qualquer outro.
+
 Sem `GITHUB_APP_ID` ou `GITHUB_APP_PRIVATE_KEY`, a API escolhe o cliente do GitHub assim
 (`apps/api/(shared)/lib/github/github-app-config.ts`):
 
@@ -508,7 +510,7 @@ A tabela mora em `SAMPLE_COLLABORATOR_ROLES` (`apps/api/(shared)/lib/github/gith
 O `sample-app` também tem um backlog em `specs/BACKLOG.md` (`SAMPLE_BACKLOG_FILES`, no mesmo arquivo). Um
 "Sincronizar backlog" no quadro dele passa por todos os casos da sincronização:
 
-| arquivo linkado no índice | status | o que acontece |
+| arquivo | status | o que acontece |
 |---------------------------|--------|----------------|
 | `specs/features/search-cards.md` | `approved` | Tarefas, posição 1. O corpo tem tabela, código, link relativo, link `javascript:`, uma linha `<script>` e uma imagem, para conferir o detalhe do card |
 | `specs/features/slack-alerts.md` | `proposed` | Fica em "Não prontas" |
@@ -517,7 +519,9 @@ O `sample-app` também tem um backlog em `specs/BACKLOG.md` (`SAMPLE_BACKLOG_FIL
 | `specs/features/broken-frontmatter.md` | sem `status` | Aparece no aviso como frontmatter inválido |
 | `specs/features/dark-theme.md` | `approved` | Tarefas, posição 3 |
 | `README.md` | sem frontmatter | Ignorado: não é spec |
-| `../docs/features/fork-cleanup/spec.md` | `done` | Fica em "Não prontas"; é como uma spec entregue continua achada depois de mudar de pasta |
+| `../docs/features/fork-cleanup/spec.md` | `done` | Vai para Concluído; é como uma spec entregue continua achada depois de mudar de pasta |
+| `specs/features/fork-cleanup.md` | não existe | Link velho da mesma spec: não aparece no aviso |
+| `specs/features/release-notes.md` | `proposed` | Fora do índice; é achada pela pasta e fica em "Não prontas" |
 
 Enquanto nenhum agente escreve nos cards, a linha do tempo de um card é populada por um script à parte:
 

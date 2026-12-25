@@ -144,4 +144,33 @@ describe("Table", () => {
 
         expect(screen.getByText("0:Acme:acme")).toBeTruthy();
     });
+
+    it("com stackOnMobile, rotula com o título da coluna cada célula a partir da segunda", () => {
+        const { container } = render(
+            <Table<Row>
+                columns={COLUMNS}
+                dataSource={[{ slug: "acme", name: "Acme" }]}
+                rowKey="slug"
+                stackOnMobile
+            />
+        );
+
+        const cells = container.querySelectorAll("tbody td");
+        expect(cells[0]?.querySelector("span.md\\:hidden")).toBeNull();
+        expect(cells[1]?.querySelector("span.md\\:hidden")?.textContent).toBe(
+            "Slug"
+        );
+    });
+
+    it("sem stackOnMobile, nenhuma célula traz rótulo de coluna", () => {
+        const { container } = render(
+            <Table<Row>
+                columns={COLUMNS}
+                dataSource={[{ slug: "acme", name: "Acme" }]}
+                rowKey="slug"
+            />
+        );
+
+        expect(container.querySelector("tbody span.md\\:hidden")).toBeNull();
+    });
 });

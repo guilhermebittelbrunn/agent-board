@@ -14,6 +14,11 @@ O script tem três modos:
   grava e sai com 1;
 - `--check`: compara, não grava e sai com 1 se algo diverge ou falta.
 
+Sem terminal, o wizard "Criar board" faz o equivalente por uma PR de preparo (`chore/agent-board-setup`) a partir
+do preset do ai-tooling e, se a pessoa quiser, adapta o pipeline à stack com `/adapt-pipeline` no runner local
+(detalhes em [`docs/board/IMPORT.md`](../docs/board/IMPORT.md#pelo-wizard-repositório-sem-pipeline)). O kit deste
+diretório segue sendo o caminho de quem tem o checkout.
+
 Revise o diff no repositório alvo antes de commitar (numa branch de feature, nunca em `main`).
 
 | Arquivo no repositório alvo | Origem | O que faz |
@@ -97,6 +102,9 @@ sem ela o board recusa a auditoria com `BACKLOG_AUDIT_KIT_OUTDATED`. Quem import
 `node kit/apply.mjs ../caminho/do/repositorio --update` para receber a subseção. Atualize também o
 runner: um runner anterior à auditoria não relata o tipo e a execução termina como `runner_outdated`.
 
+A partir da versão 10, só essa auditoria escreve `specs/BACKLOG.md` e `specs/reference/AUDIT.md`. O fechamento
+de uma spec no `/test` mexe só na spec, e o board a acha pela pasta.
+
 ## Etapa de PR
 
 A etapa com `pullRequest` no `board.yml` (no kit, `pr`) é a de PR: ao entrar nela, o board abre a PR da
@@ -136,8 +144,8 @@ Só uma etapa pode ter `pullRequest`, e ela tem de ser a última. Um board impor
 existir continua levando o card a Concluído quando a última etapa termina, até alguém acrescentar
 `pullRequest` ao `board.yml` e recarregar o board na tela Configuração.
 
-O App precisa de `Contents: Read and write` (merge e atualização da branch), `Pull requests: Read and write`, `Commit statuses: Read-only` e dos eventos `Pull request`, `Pull request review`,
-`Issue comment`, `Check suite` e `Status` ([`docs/board/ACCESS.md`](../docs/board/ACCESS.md)). Sem a permissão, o
+O App precisa de `Contents: Read and write` (merge e atualização da branch), `Pull requests: Read and write`, `Commit statuses: Read-only`, `Deployments: Read-only` e dos eventos `Pull request`, `Pull request review`,
+`Issue comment`, `Check suite`, `Status` e `Deployment status` ([`docs/board/ACCESS.md`](../docs/board/ACCESS.md)). Sem `Deployments` e o evento, o card só não mostra o link do preview da PR. Sem a permissão de PR, o
 card mostra o erro e um botão para tentar de novo, e o merge e a atualização respondem `GITHUB_APP_PERMISSION_MISSING`.
 
 ## Repositórios com outro pipeline

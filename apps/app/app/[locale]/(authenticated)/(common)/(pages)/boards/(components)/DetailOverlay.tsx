@@ -1,9 +1,6 @@
 "use client";
 
-import {
-    Button,
-    buttonVariants,
-} from "@repo/design-system/components/ui/button";
+import { Button } from "@repo/design-system/components/ui/button";
 import {
     Dialog,
     DialogContent,
@@ -16,9 +13,8 @@ import {
     SheetDescription,
     SheetTitle,
 } from "@repo/design-system/components/ui/sheet";
-import { cn } from "@repo/design-system/lib/utils";
 import { getDictionary } from "@repo/internationalization/client";
-import { Maximize2Icon, XIcon } from "lucide-react";
+import { XIcon } from "lucide-react";
 import { type ReactNode, useRef } from "react";
 import { useDetailOpenMode } from "@/shared/lib/detailOpenPreference";
 import { CardDetailClient } from "../(pages)/[id]/cards/[slug]/CardDetailClient";
@@ -73,7 +69,7 @@ function OverlayToolbar({
     const { dictionary } = getDictionary();
     const boardsDictionary = dictionary.apps.app.pages.common.boards;
     const modeCopy = boardsDictionary.detailMode;
-    const { href, target } = overlay;
+    const { target } = overlay;
     return (
         <div className="flex items-center justify-between gap-2 border-b px-4 py-2">
             <div className="flex items-center gap-2">
@@ -95,16 +91,6 @@ function OverlayToolbar({
                 ) : null}
             </div>
             <div className="flex items-center gap-1">
-                <a
-                    className={cn(
-                        buttonVariants({ size: "sm", variant: "ghost" }),
-                        "hidden md:inline-flex"
-                    )}
-                    href={href}
-                >
-                    <Maximize2Icon aria-hidden className="size-3.5" />
-                    {modeCopy.openFullPage}
-                </a>
                 <Button
                     aria-label={modeCopy.close}
                     onClick={onClose}

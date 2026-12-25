@@ -95,6 +95,15 @@ let lookups: number;
 
 const client: GithubClient = {
     listInstallationRepositories: () => Promise.resolve([]),
+    getBranchHead: () => Promise.reject(new Error("unused")),
+    createBlob: () => Promise.reject(new Error("unused")),
+    createTree: () => Promise.reject(new Error("unused")),
+    createCommit: () => Promise.reject(new Error("unused")),
+    createBranchRef: () => Promise.reject(new Error("unused")),
+    getTree: () => Promise.resolve(null),
+    getRepositoryInstallation: () => Promise.resolve(null),
+    getRepository: () => Promise.resolve(null),
+    getPublicRepositoryIds: () => Promise.resolve(null),
     readFile: () => Promise.resolve(null),
     readFileUpTo: () => Promise.resolve(null),
     createPullRequest: () => Promise.reject(new Error("unused")),

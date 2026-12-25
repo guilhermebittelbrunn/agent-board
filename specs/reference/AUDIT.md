@@ -34,6 +34,15 @@ Verificadas as 13 specs que estavam em `specs/features/`. Resultado:
 - A seção "Entregues" do `BACKLOG.md` passou de 51 para 60 linhas, e as 15 que diziam "sem PR ainda" ou só a branch
   ganharam o número da PR.
 
+## Fechamento de `board-card-filters` (2026-12-20)
+
+Fechada na branch `feat/board-card-filters` pelo `/test`. Spec arquivada em `docs/features/board-card-filters/spec.md`.
+
+- Corte de MVP: barra de filtros nas duas visões, filtro na query string, contagem por coluna com botão de limpar e `filterCards` em `@repo/kanban-contract`. Os quatro itens estão no código.
+- `/test`: 17 de 17 critérios aprovados; 2138 testes no app, 936 no contrato, 33 em i18n. O `pnpm test` da raiz parou no `test:emulator` porque outro Java ocupava a porta 8080; o `pnpm turbo run test` passou com 13 de 13 tarefas.
+- 🔒: "Sua vez" por membro, sem board com mais de um membro para medir.
+- Deriva: nenhuma.
+
 ## Rodada de 2026-12-09: PRs #39 a #74
 
 PRs que mudaram o backlog desde 2026-12-03:
@@ -984,6 +993,113 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
 
 ## Entregues
 
+### `run-permission-denials` — 2026-12-20
+
+- **Como:** pipeline em modo board na branch `feat/run-permission-denials`; arquivada com `git mv` em
+  [`docs/features/run-permission-denials/spec.md`](../../docs/features/run-permission-denials/spec.md). PR ainda não aberta.
+- **Corte conferido no código e no `/test`:** o runner envia cada negação da sessão principal e dos subagentes como
+  evento `denial` (ferramenta, trecho mascarado, `blockedBy`, regra de `allow` exata), deduplicado por `tool_use_id`
+  (`apps/runner/src/session-log.ts`, `apps/runner/src/permission-denial.ts`); a execução ganhou a contagem
+  `permissionDenials` pelo heartbeat e pelo `finish`; a nota de fim e o `failureSummary` citam a contagem; o card mostra
+  "Permissões negadas" com botão de copiar a regra, e o bloqueio do runner e do repositório aparece sem sugestão.
+- **Placar do `/test`:** runner 466, app 2117, api 2754, kanban-contract 928, i18n 33, `test:emulator` 221 pela
+  `pnpm stack:run`; typecheck sem erro. Formato real do `permission_denied` medido com `claude` 2.1.353; regra copiada
+  liberou o comando; claro, escuro e 390 px conferidos.
+- **🔒 sem medição:** execução viva com a frase "saíram do registro", nota de `finish` fora dos testes de rota, papel
+  `viewer` na tela, sessão com mais de 600 eventos, subagente real.
+- **Deriva:** nenhuma no corte. Aberto fora do corte: recusa por hook vira sugestão de regra que já estava no allow
+  (`apps/runner/src/session-log.ts`).
+### `stage-duration-forecast` — 2026-12-20
+
+- **Como:** pipeline em modo board, dentro de um ciclo, na branch `feat/stage-duration-forecast`; arquivada com `git mv` em
+  [`docs/features/stage-duration-forecast/spec.md`](../../docs/features/stage-duration-forecast/spec.md). PR ainda não aberta.
+- **Corte conferido no código e no `/test`:** mediana e p80 (nearest-rank) das últimas 20 runs com sucesso por etapa, com
+  mínimo de 5 amostras (`packages/kanban-contract/src/stageEstimate.ts`: `STAGE_ESTIMATE_MIN_SAMPLES`,
+  `computeStageEstimates`, `cycleForecast`); rota `GET /boards/:id/stage-estimates`; faixa "costuma levar X–Y min" no diálogo
+  de disparo; previsão de término no Andamento do ciclo, que some quando uma etapa pendente não tem amostras.
+- **Placar do `/test`:** app 2136, api 2751, kanban-contract 944, i18n 33; `pnpm stack:run pnpm test` com `test:emulator`
+  saiu 0; typecheck e `pnpm check` sem erro. Faixa e previsão conferidas na tela em claro, escuro e 390 px.
+- **🔒 sem medição:** 503 `STAGE_ESTIMATES_INDEX_MISSING` na tela e papel `view` com segunda conta (só teste de rota).
+  O índice `run (boardId, finishedAt desc)` segue por publicar em produção (`docs/PRE-PRODUCTION.md`).
+- **Deriva:** a estimativa saiu numa rota própria, e não num campo da resposta do ciclo ou do board como a spec sugeria,
+  para não somar até 200 leituras a cada poll.
+
+### `followup-suggestions` — 2026-12-19
+
+- **Como:** pipeline em modo board na branch `feat/followup-suggestions`; arquivada com `git mv` em
+  [`docs/features/followup-suggestions/spec.md`](../../docs/features/followup-suggestions/spec.md). PR ainda não aberta.
+- **Corte conferido no código e no `/test`:** `complete_stage` aceita até cinco `suggestions` com título e texto
+  (`packages/kanban-contract/src/agentContract.ts`); o relatório mostra "Tarefas sugeridas" com "Criar rascunho" e
+  "Dispensar", e a escolha entra na linha do tempo; as rotas `suggestions/draft` e `suggestions/dismiss` exigem
+  `trigger` (leitor recebe `403 BOARD_ROLE_INSUFFICIENT`) e reservam a sugestão antes de criar o rascunho; o rascunho mostra
+  o card de origem; `create_card` saiu do contrato; o kit passou para a versão 9.
+- **Placar do `/test` (terceira rodada):** app 2085, api 2738, kanban-contract 918, i18n 33, `test:emulator` 218 pela
+  `pnpm stack:run`; typecheck e `pnpm check` sem erro. A âncora do link de origem, que caía no fim da lista na rodada 2,
+  chega ao relatório em dev, em 1280 e 390 px, nos dois temas.
+- **🔒 sem medição:** âncora em build de produção, `get_card` e `complete_stage` com token de execução real, erro de
+  rede numa decisão, um `/review` real terminando com sugestão no card.
+- **Deriva:** nenhuma no corte. Abertas fora do corte: falha do `giveBack` dentro do `catch` de `draftFromSuggestion` e
+  `decidedKeyRef` preso quando a mutação falha.
+
+### `card-live-activity` — 2026-12-19
+
+- **Como:** pipeline em modo board na branch `feat/card-live-activity`; arquivada com `git mv` em
+  [`docs/features/card-live-activity/spec.md`](../../docs/features/card-live-activity/spec.md). PR ainda não aberta.
+- **Corte conferido no código e no `/test`:** o heartbeat grava `lastAction` mascarado na execução, sem leitura extra por
+  card (`run-session.repository.ts`, `card-live-activity.ts`); a lista de cards devolve `meta.liveActivity`; o Quadro e a
+  Lista mostram a linha truncada com o tempo (`CardLiveActivity.tsx`); ação de subagente aparece marcada; a linha some ao
+  fim ou ao parar a execução; nome acessível e layout íntegro a 390 px, em tema claro e escuro.
+- **Placar do `/test`:** 13 critérios aprovados, nenhum defeito alto; api 2727, app 2072, i18n 33, kanban-contract 911;
+  `test:emulator` 218.
+- **🔒 Não verificado:** latência real com runner de duas vagas e mascaramento pela UI (precisam de runner real).
+- **Deriva:** nenhuma.
+
+### `board-repo-setup` — 2026-12-18
+
+- **Como:** pipeline em modo board na branch `feat/board-repo-setup`, card único em quatro fatias; arquivada com `git mv`
+  em [`docs/features/board-repo-setup/spec.md`](../../docs/features/board-repo-setup/spec.md). PR ainda não aberta.
+- **Corte conferido no código e no `/test`:** o wizard aceita `owner/nome` ou link, consulta a instalação com o JWT do App
+  e mostra "Instalar o App"; o passo 2 detecta o que falta, gera o `board.yml` validado com o schema do contrato e abre a
+  PR de preparo em `chore/agent-board-setup` com o preset do ai-tooling e as skills; o andamento mostra a adaptação, a
+  checagem de referências, "Ver a PR" e "Fazer merge"; maintain prepara e admin cria o board.
+- **Placar do `/test` (terceira rodada):** app 2016 (2018 no turbo), api 2695, i18n 33; `test:emulator` 215 pela
+  `pnpm stack:run`; typecheck e `pnpm check` sem erro. O defeito do timer de "Seguir sem adaptar" saiu: o aviso apareceu
+  20 ms depois do prazo, sem recarregar.
+- **🔒 sem medição:** adaptação real contra o GitHub e o `/adapt-pipeline` num repositório real, `truncated`, cota com
+  polling de 3 s, árvores sem token, `get_card` no run de setup, criar o board depois do merge (o fake não aplica o
+  merge), aba em segundo plano.
+- **Deriva:** o indicador diz "Passo 2 de 3" para o admin que cria o board, e o título do andamento é igual em
+  `adapting` e `ready`. O corte previa "Criar board" como passo 3 rotulado. Achados médios, sem bloqueio.
+
+### `fila-de-runners-hoje-eu` — 2026-12-18
+
+- **Como:** pipeline em modo board na branch `feat/fila-de-runners-hoje-eu`; arquivada com `git mv` em
+  [`docs/features/fila-de-runners-hoje-eu/spec.md`](../../docs/features/fila-de-runners-hoje-eu/spec.md). PR ainda não aberta.
+- **Corte conferido no código e no `/test`:** fila em `/runners/queue` com `GET/PUT /runners/queue`, posição
+  gravada na execução e claim ordenado por ela; Runners e Tarefas agendadas na Configuração com redirect de
+  Minhas credenciais; engrenagem e item no menu do usuário só dentro do board; notificação no modo escolhido;
+  capa clicável; sem "Abrir em página inteira"; Mudanças acima de Atividade; troca de tema com View
+  Transition; ícone de notificação por origem e nível.
+- **`/test`:** 25 de 34 critérios ✅, 0 ❌, 9 🔒 (arraste com ponteiro real, leitor de tela, claim com runner
+  de verdade, capa com imagem, notificação de outro board, Ctrl+clique, item de menu dentro do board, estado
+  de erro da fila, navegador sem a API). Suítes: app 1999, api 2629, emulador 215.
+- **Deriva:** a linha da fila mostra o slug do card e a chave da etapa, não o título e o nome da coluna. A
+  implementação desviou da spec ("nome da tarefa"); fica como continuação, sem card ainda.
+
+### `pr-preview-link` — 2026-12-14
+
+- **Como:** pipeline em modo board na branch `feat/pr-preview-link`; arquivada com `git mv` em
+  [`docs/features/pr-preview-link/spec.md`](../../docs/features/pr-preview-link/spec.md). PR ainda não aberta.
+- **Corte, 3 de 3, conferido no código e no `/test`:** o webhook trata `deployment_status` pela cabeça de uma PR
+  aberta e guarda um preview por ambiente, com estado e link (`environment_url`, com `target_url` como reserva); o
+  card em Aguardando PR e o detalhe mostram link e estado, e um push troca o link; sem deployment, nada aparece.
+- **Placar do `/test`:** api 2464 (7 testes novos), app 1870, kanban-contract 796, i18n 33; `test:emulator` 205 pela
+  `pnpm stack:run`; `pnpm check` e typecheck sem erro. Os 12 critérios de aceite passam.
+- **🔒 sem medição:** payload real de `deployment_status` de um provedor, `inactive` real com duas PRs no mesmo
+  ambiente, clique abrindo a nova aba, papéis `viewer`, `operator` e `maintainer` na tela, foco por teclado no link do
+  card.
+- **Deriva:** `inactive` não apaga o preview, porque o GitHub o envia quando outra PR publica no mesmo ambiente.
+  Fica de infra: assinar `Deployment status` e dar `Deployments: Read-only` ao GitHub App.
 ### `turn-limit-resume` — 2026-12-16
 
 - **Como:** pipeline em modo board na branch `feat/turn-limit-resume`; arquivada com `git mv` em
@@ -998,6 +1114,23 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
   prazo de 72 h com relógio real.
 - **Deriva:** nenhuma no corte. Achados baixos: contraste do botão desabilitado em tema claro e falta de
   `aria-describedby`.
+### `run-data-retention` — 2026-12-16
+
+- **Como:** pipeline em modo board, dentro de um ciclo, na branch `feat/run-data-retention`; arquivada com `git mv`
+  em [`docs/features/run-data-retention/spec.md`](../../docs/features/run-data-retention/spec.md). PR ainda não
+  aberta.
+- **Corte, 4 de 4, conferido no `/test`:** o cron diário `GET /cron/artifact-retention` apaga os prints de cards
+  em Concluído e Descartados além do prazo, marca `artifact.expiredAt` e tira a capa; galeria e linha do tempo
+  mostram "Print expirado"; `retention.imageDays` no `board.yml` (padrão 90, `0` desliga); card ainda no fluxo
+  não perde nada.
+- **Placar do `/test`:** app 1866, api 2466, kanban-contract 798, i18n 33; `test:emulator` 209 com
+  `artifactRetention.emulator.test.ts` 4/4; `pnpm check` e typecheck sem erro. `pnpm test` na raiz parou em
+  `api#test:emulator` por um emulador de Firestore alheio na porta 8080, sem defeito de código.
+- **🔒 sem medição:** disparo do cron pela Vercel e exclusão em bucket real; miniatura de print vivo e capa na
+  Lista (o CSP do app só libera imagem do Storage na porta 9199); prazo `0` só em teste unitário.
+- **Deriva:** nenhuma no corte. Achado médio aberto: o nome acessível da miniatura expirada é "Ampliar", sem o
+  estado.
+
 ### `melhora-na-visualizacao-dos-cards` — 2026-12-16
 
 - **Como:** pipeline em modo board na branch `feat/melhora-na-visualizacao-dos-cards`; arquivada com `git mv` em
@@ -1055,6 +1188,19 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
   TTL de `pushReplyToken.expiresAt` publicada.
 - **Deriva:** a spec previa nenhuma mudança no SDK; a entrega acrescentou `pushReply.accept`, porque o service worker chama
   um route handler na própria origem.
+
+### `delivery-notes` — 2026-12-16
+
+- **Como:** pipeline em modo board na branch `feat/delivery-notes`; arquivada com `git mv` em
+  [`docs/features/delivery-notes/spec.md`](../../docs/features/delivery-notes/spec.md). PR ainda não aberta.
+- **Corte, 4 de 4, conferido no `/test`:** `deliveries` na resposta das métricas, com título, slug, PR, data do
+  merge e observação (`packages/kanban-contract/src/flowMetrics.ts:196`); seção "Entregas do período" abaixo dos
+  números, em ordem de merge (`FlowDeliveries.tsx`); "Copiar como markdown" com o período no cabeçalho
+  (`deliveryNotes.ts`, `formatDeliveryNotesMarkdown`); card da sincronização do backlog aparece sem link de PR.
+- **Placar do `/test`:** kanban-contract 809, api 2447, app 1872, i18n 33; `pnpm test` na raiz 14/14; typecheck sem erro.
+- **🔒 sem medição:** leitura do clipboard do sistema (o browser nega `readText`; o texto passado a `writeText` foi
+  capturado); aviso de lista cortada com mais de 50 entregas só no unitário; foco por teclado nos links.
+- **Deriva:** a PR sai como link `([#n](url))` em vez de `(#n)`, decisão registrada no plano.
 
 ### `infra-pending-checklist` — 2026-12-11
 

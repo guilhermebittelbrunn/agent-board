@@ -33,6 +33,9 @@ const {
 }));
 
 // Not `importActual`: the real module reaches Firebase Admin, which needs credentials.
+vi.mock("@/(shared)/repositories/repo-setup.repository", () => ({
+    repoSetupRepository: {},
+}));
 vi.mock("@/(shared)/lib/storage", () => ({
     isStorageConfigured: () => storageOnMock(),
     putObject: (...args: unknown[]) => putObjectMock(...args),

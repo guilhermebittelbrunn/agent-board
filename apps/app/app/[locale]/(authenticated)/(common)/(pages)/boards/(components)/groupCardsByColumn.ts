@@ -25,7 +25,14 @@ export type BoardScreenColumn =
     | NotReadyColumn
     | DiscardedColumn;
 
-export type GroupedColumn = { column: BoardScreenColumn; cards: CardDTO[] };
+export type GroupedColumn = {
+    column: BoardScreenColumn;
+    cards: CardDTO[];
+    /** Cards of the column before a filter cut them; absent without a filter. */
+    total?: number;
+    /** Index of each card id in the column before a filter, so Tasks keeps its real queue position. */
+    sourceIndexes?: ReadonlyMap<string, number>;
+};
 
 export type GroupedBoard = {
     columns: GroupedColumn[];

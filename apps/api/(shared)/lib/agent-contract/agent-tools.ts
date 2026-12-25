@@ -30,6 +30,7 @@ import type { AgentRefusal } from "./agent-error";
 import { checkToolScope } from "./agent-scope";
 import { callAuditTool } from "./audit-tools";
 import { callDiscoveryTool, isDiscoveryTool } from "./discovery-tools";
+import { callSetupTool } from "./setup-tools";
 
 export type AgentToolOutcome =
     | { ok: true; data: unknown }
@@ -305,6 +306,9 @@ export async function callAgentTool(
     if (!parsed.success) {
         return refuse("VALIDATION_FAILED", HTTP_STATUS.BAD_REQUEST);
     }
+    if (ctx.kind === "setup") {
+        return await callSetupTool(tool, parsed.data, ctx);
+    }
     if (ctx.kind === "discovery" || ctx.kind === "audit") {
         return await callOutsideCardTool(tool, parsed.data, ctx);
     }
@@ -313,7 +317,7 @@ export async function callAgentTool(
     }
     const scope = checkToolScope(
         tool,
-        parsed.data as { cardId?: string; stage?: string; boardId?: string },
+        parsed.data as { cardId?: string; stage?: string },
         ctx.run
     );
     if (scope !== null) {

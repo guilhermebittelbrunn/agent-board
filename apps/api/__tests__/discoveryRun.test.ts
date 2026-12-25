@@ -204,6 +204,7 @@ describe("tick with a discovery run", () => {
             discoveryRun({
                 deadlineAt: isoBefore(ONE_SECOND_MS),
                 executor: "local",
+                runnerId: "runnerA",
             }),
         ];
 

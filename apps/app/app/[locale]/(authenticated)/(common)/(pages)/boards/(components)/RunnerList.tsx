@@ -57,6 +57,9 @@ function runLine(
     if (run.kind === "audit") {
         return runnersCopy.busyAudit;
     }
+    if (run.kind === "setup") {
+        return runnersCopy.busySetup;
+    }
     return fillMessage(runnersCopy.busy, {
         slug: run.slug,
         stage: stageLabel(run, board, boardsDictionary),

@@ -4,6 +4,7 @@ import {
     boardActivityExpiresAt,
     type CardEventAuthor,
     type RunPerson,
+    type StageSuggestion,
 } from "@repo/kanban-contract";
 import type { CardEventDTO } from "@repo/sdk/src/types";
 import { normalizeFirestoreInstant } from "@repo/shared/utils";
@@ -22,6 +23,7 @@ import {
     cardEventDocument,
     cardEventMapper,
     type DecisionReviewDocument,
+    type SuggestionStateDocument,
 } from "../mappers/card-event.mapper";
 import { toRunPerson } from "../mappers/run.mapper";
 import { BaseRepository } from "./base.repository";
@@ -59,6 +61,29 @@ export type ReviewDecisionResult =
 export type SetInfraPendingDoneResult =
     | { ok: true; changed: boolean; event: CardEventDTO; text: string }
     | { ok: false; code: "CARD_INFRA_PENDING_NOT_FOUND" };
+
+export type SuggestionRefusal =
+    | "CARD_SUGGESTION_NOT_FOUND"
+    | "CARD_SUGGESTION_ALREADY_DECIDED";
+
+/** What to store for a suggestion given what is stored now: a new state, `null` to clear it, or nothing. */
+export type SuggestionPlan = (
+    current: SuggestionStateDocument | null,
+    suggestion: StageSuggestion
+) =>
+    | { ok: true; next: SuggestionStateDocument | null }
+    | { ok: true; unchanged: true }
+    | { ok: false; code: SuggestionRefusal };
+
+export type UpdateSuggestionStateResult =
+    | {
+          ok: true;
+          changed: boolean;
+          event: CardEventDTO;
+          suggestion: StageSuggestion;
+          state: SuggestionStateDocument | null;
+      }
+    | { ok: false; code: SuggestionRefusal };
 
 export type DecisionRef = { eventId: string; index: number };
 
@@ -102,6 +127,18 @@ function rewriteReviews<Result>(
     return { reviews, results };
 }
 
+const EXPIRE_BATCH_SIZE = 400;
+
+/** The suggestion at `index` of a report of this card; `undefined` for anything else. */
+function suggestionOf(
+    event: CardEventDTO | null,
+    target: { cardId: string; index: number }
+): StageSuggestion | undefined {
+    return event?.type === "report" && event.cardId === target.cardId
+        ? event.suggestions[target.index]
+        : undefined;
+}
+
 class CardEventRepository extends BaseRepository<CardEventDTO> {
     constructor() {
         super(db, CARD_EVENT_TABLE, cardEventMapper);
@@ -129,6 +166,23 @@ class CardEventRepository extends BaseRepository<CardEventDTO> {
                 )
             )
             .sort(byCreation);
+    }
+
+    /** Equality filters only, so no composite index is needed; a stage holds a handful of updates. */
+    async listStageUpdates(
+        cardId: string,
+        stageKey: string
+    ): Promise<CardEventDTO[]> {
+        const snapshot = await this.db
+            .collection(this.table)
+            .where("cardId", "==", cardId)
+            .where("type", "==", "update")
+            .where("stageKey", "==", stageKey)
+            .where("deletedAt", "==", null)
+            .get();
+        return snapshot.docs.map((docSnap) =>
+            this.toDTO(docSnap.id, docSnap.data() as Record<string, unknown>)
+        );
     }
 
     /** Person actions and answers since `since`, newest first, up to `limit`; needs the composite index on `boardId`, `type` and `createdAt`. */
@@ -355,6 +409,20 @@ class CardEventRepository extends BaseRepository<CardEventDTO> {
             : { ok: false, code: refusal };
     }
 
+    /** Marks pictures whose objects were deleted; writing a mark twice leaves the screen as it was. */
+    async markImagesExpired(ids: string[], at: Date): Promise<void> {
+        for (let start = 0; start < ids.length; start += EXPIRE_BATCH_SIZE) {
+            const batch = this.db.batch();
+            for (const id of ids.slice(start, start + EXPIRE_BATCH_SIZE)) {
+                batch.update(this.db.collection(this.table).doc(id), {
+                    "artifact.expiredAt": at,
+                    updatedAt: at,
+                });
+            }
+            await batch.commit();
+        }
+    }
+
     /**
      * Answers the card's pending questions, once: the check against the pending ask and
      * the writes run in one transaction, so two people answering at once cannot both win.
@@ -579,6 +647,88 @@ class CardEventRepository extends BaseRepository<CardEventDTO> {
                         updatedAt: input.at,
                     }),
                     text,
+                };
+            }
+        );
+    }
+
+    /**
+     * Reads one suggestion of a card's report and stores what `plan` decides, in one
+     * transaction, so two people choosing at once cannot both win. The whole map is
+     * rewritten because the field starts out `null`.
+     */
+    async updateSuggestionState(input: {
+        boardId: string;
+        cardId: string;
+        eventId: string;
+        index: number;
+        at: Date;
+        plan: SuggestionPlan;
+    }): Promise<UpdateSuggestionStateResult> {
+        const notFound = {
+            ok: false,
+            code: "CARD_SUGGESTION_NOT_FOUND",
+        } as const;
+        if (!isUsableDocumentId(input.eventId)) {
+            return notFound;
+        }
+        const ref = this.db.collection(this.table).doc(input.eventId);
+        return await this.db.runTransaction(
+            async (transaction): Promise<UpdateSuggestionStateResult> => {
+                const snap = await transaction.get(ref);
+                const data = snap.data();
+                const event =
+                    snap.exists && data?.deletedAt == null
+                        ? this.toDTO(snap.id, data ?? {})
+                        : null;
+                const suggestion = suggestionOf(event, input);
+                if (data === undefined || event === null || !suggestion) {
+                    return notFound;
+                }
+                const key = String(input.index);
+                const stored = (data.suggestionStates ?? {}) as Record<
+                    string,
+                    SuggestionStateDocument
+                >;
+                const current = stored[key] ?? null;
+                const planned = input.plan(current, suggestion);
+                if (!planned.ok) {
+                    return planned;
+                }
+                if ("unchanged" in planned) {
+                    return {
+                        ok: true,
+                        changed: false,
+                        event,
+                        suggestion,
+                        state: current,
+                    };
+                }
+                const { [key]: _removed, ...rest } = stored;
+                const next =
+                    planned.next === null
+                        ? rest
+                        : { ...stored, [key]: planned.next };
+                transaction.update(ref, {
+                    suggestionStates: next,
+                    updatedAt: input.at,
+                });
+                transaction.update(this.cardRef(input.cardId), {
+                    updatedAt: input.at,
+                });
+                bumpBoardInTransaction(transaction, this.db, input.boardId, {
+                    now: input.at,
+                });
+                return {
+                    ok: true,
+                    changed: true,
+                    event: this.toDTO(snap.id, {
+                        ...data,
+                        suggestionStates: next,
+                        updatedAt: input.at,
+                    }),
+                    suggestion,
+                    state: planned.next,
                 };
             }
         );

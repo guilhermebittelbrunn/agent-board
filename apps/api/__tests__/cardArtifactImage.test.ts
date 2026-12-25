@@ -90,6 +90,7 @@ describe("artifact events", () => {
             contentType: "image/webp",
             label: "Lista",
             previewUrl: SIGNED,
+            expiredAt: null,
         });
         expect(file).toBe(events[1]);
         expect(signReadUrlMock).toHaveBeenCalledTimes(1);
@@ -111,6 +112,27 @@ describe("artifact events", () => {
             label: null,
             previewUrl: null,
         });
+    });
+});
+
+describe("expired pictures", () => {
+    it("leaves an expired picture without a link and signs nothing", async () => {
+        const expired = cardEventMapper.toDTO(
+            eventRow({
+                kind: "image",
+                contentType: "image/png",
+                expiredAt: new Date("2026-12-17T04:00:00.000Z"),
+            })
+        );
+
+        const [event] = await withArtifactPreviews([expired]);
+
+        expect(event).toBe(expired);
+        expect(event?.type === "artifact" && event.artifact).toMatchObject({
+            previewUrl: null,
+            expiredAt: "2026-12-17T04:00:00.000Z",
+        });
+        expect(signReadUrlMock).not.toHaveBeenCalled();
     });
 });
 

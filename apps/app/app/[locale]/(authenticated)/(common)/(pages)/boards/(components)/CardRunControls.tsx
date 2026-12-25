@@ -159,7 +159,7 @@ export function CardRunControls({
             <div
                 className={cn(
                     "flex flex-wrap gap-1.5",
-                    inline && "justify-end"
+                    inline && "max-md:w-full max-md:*:flex-1 md:justify-end"
                 )}
                 data-run-controls={card.id}
             >
@@ -184,7 +184,7 @@ export function CardRunControls({
         <p
             className={cn(
                 "text-pretty text-muted-foreground text-xs leading-snug",
-                inline && "max-w-xs text-right"
+                inline && "md:max-w-xs md:text-right"
             )}
         >
             {reason}
@@ -193,8 +193,8 @@ export function CardRunControls({
 
     if (inline) {
         return (
-            <div className="flex flex-col items-end gap-2">
-                <div className="flex flex-wrap items-center justify-end gap-1.5">
+            <div className="flex flex-col items-stretch gap-2 md:items-end">
+                <div className="flex flex-wrap items-center gap-1.5 md:justify-end">
                     {badges}
                     {buttonRow}
                 </div>

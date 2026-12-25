@@ -11,6 +11,10 @@
     {
       "path": "/cron/cycle-schedules",
       "schedule": "0 1 * * *"
+    },
+    {
+      "path": "/cron/artifact-retention",
+      "schedule": "0 4 * * *"
     }
   ]
 }

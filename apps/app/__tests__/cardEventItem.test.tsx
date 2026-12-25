@@ -1,6 +1,6 @@
 import { globalTranslations } from "@repo/internationalization/translations/global";
 import type { CardEventViewDTO } from "@repo/sdk/src/types";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock(
@@ -10,6 +10,9 @@ vi.mock(
     })
 );
 
+import type { SuggestionActions } from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/SuggestionList";
+
+const { expiredImageAt } = await import("./cardEventFixtures");
 const { CardEventItem } = await import(
     "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/CardEventItem"
 );
@@ -20,6 +23,9 @@ const boardsDictionary =
 const AT = "2026-11-26T10:00:00.000Z";
 const EDIT_MENU = /ações do comentário/i;
 const DONE_BY = /Feita por octo em/;
+const DRAFTED_BY = /Rascunho criado por octo em/;
+const DISMISSED_BY = /Dispensada por maria em/;
+const DECIDE_BUTTON = /Criar rascunho|Dispensar/;
 
 const commentEvent = (
     runId: string | null,
@@ -40,7 +46,10 @@ const commentEvent = (
     editedAt: null,
 });
 
-const draw = (event: CardEventViewDTO) =>
+const draw = (
+    event: CardEventViewDTO,
+    suggestions: Partial<SuggestionActions> = {}
+) =>
     render(
         <ul>
             <CardEventItem
@@ -48,6 +57,13 @@ const draw = (event: CardEventViewDTO) =>
                     onEditComment: vi.fn(),
                     onDeleteComment: vi.fn(),
                     canEditComments: true,
+                    suggestions: {
+                        canDecide: false,
+                        pendingKey: null,
+                        onDraft: vi.fn(),
+                        onDismiss: vi.fn(),
+                        ...suggestions,
+                    },
                 }}
                 boardsDictionary={boardsDictionary}
                 event={event}
@@ -78,6 +94,8 @@ const reportEvent = (
     infraPending,
     infraPendingDone,
     decisionReviews: {},
+    suggestions: [],
+    suggestionStates: {},
 });
 
 afterEach(cleanup);
@@ -105,6 +123,108 @@ describe("CardEventItem infrastructure pending", () => {
     });
 });
 
+const withSuggestions = (
+    suggestionStates: Record<
+        number,
+        {
+            status: "drafted" | "dismissed";
+            byLogin: string;
+            at: string;
+            draftSlug: string | null;
+        }
+    > = {}
+): CardEventViewDTO =>
+    ({
+        ...reportEvent([]),
+        suggestions: [
+            { title: "Corrigir o *toast*", body: "Chamado duas vezes." },
+            { title: "Cobrir o guard", body: "Sem teste." },
+        ],
+        suggestionStates,
+    }) as CardEventViewDTO;
+
+describe("CardEventItem suggestions", () => {
+    it("shows no section for a report without suggestions", () => {
+        draw(reportEvent([]));
+
+        expect(screen.queryByText("Tarefas sugeridas")).toBeNull();
+    });
+
+    it("lists title and body as plain text and offers both buttons to who can decide", () => {
+        const onDraft = vi.fn();
+        const onDismiss = vi.fn();
+        draw(withSuggestions(), { canDecide: true, onDraft, onDismiss });
+
+        expect(screen.getByText("Tarefas sugeridas")).toBeTruthy();
+        expect(screen.getByText("Corrigir o *toast*")).toBeTruthy();
+        expect(screen.getByText("Chamado duas vezes.")).toBeTruthy();
+        fireEvent.click(
+            screen.getAllByRole("button", {
+                name: "Criar rascunho",
+            })[1] as HTMLElement
+        );
+        fireEvent.click(
+            screen.getAllByRole("button", {
+                name: "Dispensar",
+            })[0] as HTMLElement
+        );
+
+        expect(onDraft).toHaveBeenCalledWith("r1", 1);
+        expect(onDismiss).toHaveBeenCalledWith("r1", 0);
+    });
+
+    it("shows no button to who cannot decide", () => {
+        draw(withSuggestions());
+
+        expect(screen.getByText("Cobrir o guard")).toBeTruthy();
+        expect(
+            screen.queryByRole("button", { name: "Criar rascunho" })
+        ).toBeNull();
+        expect(screen.queryByRole("button", { name: "Dispensar" })).toBeNull();
+    });
+
+    it("shows who decided, links the draft and drops the buttons of a decided one", () => {
+        draw(
+            withSuggestions({
+                0: {
+                    status: "drafted",
+                    byLogin: "octo",
+                    at: AT,
+                    draftSlug: "corrigir-o-toast",
+                },
+                1: {
+                    status: "dismissed",
+                    byLogin: "maria",
+                    at: AT,
+                    draftSlug: null,
+                },
+            }),
+            { canDecide: true }
+        );
+
+        expect(screen.getByText(DRAFTED_BY)).toBeTruthy();
+        expect(screen.getByText(DISMISSED_BY)).toBeTruthy();
+        expect(
+            screen
+                .getByRole("link", { name: "Abrir rascunho" })
+                .getAttribute("href")
+        ).toContain("/boards/b/cards/corrigir-o-toast");
+        expect(
+            screen.queryByRole("button", { name: "Criar rascunho" })
+        ).toBeNull();
+    });
+
+    it("disables the buttons while one suggestion is being sent", () => {
+        draw(withSuggestions(), { canDecide: true, pendingKey: "r1-0" });
+
+        for (const button of screen.getAllByRole("button", {
+            name: DECIDE_BUTTON,
+        })) {
+            expect((button as HTMLButtonElement).disabled).toBe(true);
+        }
+    });
+});
+
 describe("CardEventItem", () => {
     it("titles a comment tied to a run as a request of that run", () => {
         draw(commentEvent("run-1", false));
@@ -124,5 +244,18 @@ describe("CardEventItem", () => {
         draw(commentEvent("run-1", false));
 
         expect(screen.queryByLabelText(EDIT_MENU)).toBeNull();
+    });
+});
+
+describe("CardEventItem with a picture", () => {
+    it("shows an expired picture as a chip with no link", () => {
+        const { container } = draw(expiredImageAt("i1", 0, "Lista"));
+
+        expect(container.querySelector("a")).toBeNull();
+        expect(
+            screen.getByText(
+                boardsDictionary.cardDetail.artifacts.images.expired
+            )
+        ).toBeTruthy();
     });
 });
