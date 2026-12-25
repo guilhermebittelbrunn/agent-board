@@ -8,7 +8,6 @@ import {
     BreadcrumbPage,
     BreadcrumbSeparator,
 } from "@repo/design-system/components/ui/breadcrumb";
-import { cn } from "@repo/design-system/lib/utils";
 import Link from "next/link";
 import { Fragment, type MouseEvent } from "react";
 
@@ -24,21 +23,20 @@ type PageTrailProps = {
 const DEPTH_OF_A_HALF_WIDTH_STEP = 3;
 
 /**
- * How each step gives up width so the trail stays on one line: the top level never does, the
- * second keeps a share of the line and the current page takes the cut first.
+ * How each step gives up width so the trail stays on one line: the current page takes the cut
+ * first, the second is capped at a share of the line and the top level never shrinks.
  */
 function stepWidthClass(index: number, total: number): string {
     if (index === 0) {
         return "shrink-0";
     }
     if (index === total - 1) {
-        return "min-w-6 shrink-[9999]";
+        return "min-w-6 shrink-[99999]";
     }
     if (index === 1) {
-        return cn(
-            "shrink-0",
-            total > DEPTH_OF_A_HALF_WIDTH_STEP ? "max-w-1/3" : "max-w-1/2"
-        );
+        return total > DEPTH_OF_A_HALF_WIDTH_STEP
+            ? "min-w-10 max-w-1/3"
+            : "min-w-10 max-w-1/2";
     }
     return "min-w-10";
 }
