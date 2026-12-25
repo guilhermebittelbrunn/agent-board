@@ -654,6 +654,7 @@ export const commonBoardsPageTranslations = {
                 orphan: "Tarefa removida",
                 doneBySync: "Entregue no repositório",
                 baseChecksFailed: "CI da base falhou",
+                reverted: "Revertida",
                 cycleBadge: "Ciclo",
                 cycleBadgePending: "Ciclo · na fila",
                 cycleBadgePaused: "Ciclo pausado",
@@ -675,17 +676,31 @@ export const commonBoardsPageTranslations = {
                     runnerLost:
                         "O runner parou de responder no meio da etapa. Confira se a máquina está ligada e rode de novo.",
                     noCredential:
-                        "Você não tem credencial que sirva a {column}. Veja Minhas credenciais.",
+                        "Você não tem credencial que sirva a {column}.",
                     runnerOutdated:
                         "O runner desta máquina está desatualizado. Rode `pnpm --filter runner install-bin`.",
                     cloudUnauthorized:
-                        "A tarefa agendada de {column} recusou o disparo. Troque o token em Minhas credenciais.",
+                        "A tarefa agendada de {column} recusou o disparo. Troque o token dela.",
                     cloudRateLimited:
                         "A tarefa agendada de {column} passou do limite de disparos por hora. Rode de novo mais tarde.",
                     usageLimited:
                         "O limite de uso do Claude não voltou depois da espera. Rode de novo quando ele voltar.",
                     sandboxUnavailable:
-                        "Esta máquina não roda o sandbox que o board pede. Veja o motivo na linha do tempo e rode de novo.",
+                        "Esta máquina não roda o sandbox que o board pede. O motivo está na linha do tempo do card.",
+                    claudeUnavailable:
+                        "O serviço do Claude falhou durante a etapa. Costuma ser passageiro: rode de novo.",
+                    outputLimit:
+                        "A resposta do Claude passou do tamanho máximo. Veja no registro onde a sessão parou antes de rodar de novo.",
+                    claudeLogin:
+                        "O Claude Code do runner está sem login válido. A etapa falha de novo até você entrar com claude auth login.",
+                    claudeError:
+                        "O Claude Code encerrou a sessão com o erro {code}. Veja o registro antes de rodar de novo.",
+                    claudeErrorUnnamed:
+                        "O Claude Code encerrou a sessão com um erro que ele não identificou. Veja o registro antes de rodar de novo.",
+                    unknown:
+                        "O board não registrou por que esta execução falhou.",
+                    ownedByOther:
+                        "Quem disparou foi {login}. O ajuste é no runner ou na credencial dessa pessoa.",
                     awaitingApproval: "Plano pronto · aguarda sua aprovação",
                     continueOn:
                         "Continuar retoma a sessão no runner {runner}, de {login}.",
@@ -712,6 +727,16 @@ export const commonBoardsPageTranslations = {
                             failure: "preview falhou",
                         },
                     },
+                },
+                failureActions: {
+                    openLog: "Ver registro da sessão",
+                    openLogAria: "Ver registro da sessão: {title}",
+                    openRunners: "Ver meus runners",
+                    openRunnersAria: "Ver meus runners: {title}",
+                    openScheduledTasks: "Ver tarefas agendadas",
+                    openScheduledTasksAria: "Ver tarefas agendadas: {title}",
+                    openSettings: "Ver configuração do board",
+                    openSettingsAria: "Ver configuração do board: {title}",
                 },
                 runActions: {
                     rerun: "Rodar de novo",
@@ -774,6 +799,13 @@ export const commonBoardsPageTranslations = {
                     "Ex.: quero ser avisado quando um card parar esperando resposta.",
                 textRequired: "Descreva o que você quer construir.",
                 textTooLong: "O pedido passa de {max} caracteres.",
+                similar: {
+                    title: "Tarefas parecidas",
+                    hint: "Veja se alguma já cobre o que você quer. Se não, crie assim mesmo.",
+                    open: "Abrir {title} em nova aba",
+                    countOne: "1 tarefa parecida neste board.",
+                    count: "{count} tarefas parecidas neste board.",
+                },
                 attachments: "Anexos",
                 attach: "Anexar print, PDF ou texto",
                 attachHint: "Até {count} arquivos de {size} MB cada.",
@@ -1366,6 +1398,19 @@ export const commonBoardsPageTranslations = {
                 noDuration: "Sem dado",
                 empty: "Nenhuma execução no período.",
             },
+            stalled: {
+                title: "Cards sem movimento",
+                description:
+                    "O que está parado agora em Rascunhos e nas etapas. O período acima não muda esta lista.",
+                limit: "Mínimo de dias sem movimento",
+                dayOne: "1 dia",
+                dayOther: "{count} dias",
+                total: "{cards} sem movimento há {limit} ou mais.",
+                empty: "Nenhum card sem movimento há {limit} ou mais.",
+                loading: "Carregando os cards…",
+                since: "há {days}",
+                approval: "Aguardando aprovação",
+            },
             deliveries: {
                 title: "Entregas do período",
                 copy: "Copiar como markdown",
@@ -1381,6 +1426,8 @@ export const commonBoardsPageTranslations = {
                 doneBySync: "Concluído pela sincronização do backlog",
                 noObservation: "Sem observação de negócio.",
                 markdownHeading: "Entregas de {from} a {to}",
+                reverted: "Revertida",
+                revertedNote: "(revertida)",
             },
             failures: {
                 title: "Falhas por motivo",
@@ -1441,7 +1488,7 @@ export const commonBoardsPageTranslations = {
                 usageLimitOffline:
                     "O limite de uso do Claude acabou. {column} roda de novo em {when}, mas nenhum runner seu está online. Inicie um no terminal:",
                 answer: "Sua vez: o agente fez perguntas. Responda abaixo para a etapa continuar.",
-                failed: "Sua vez: {column} falhou. Veja o motivo e rode de novo quando estiver pronto.",
+                failed: "Sua vez: {column} falhou. A causa e o próximo passo estão no topo do card.",
                 rerun: "Sua vez: a etapa parou esperando você. Rode de novo para continuar.",
                 checks: "Sua vez: os checks da PR continuam falhando depois das correções automáticas. Veja na linha do tempo quais falharam, corrija e dê push; o push zera a contagem.",
                 approve:
@@ -1548,6 +1595,43 @@ export const commonBoardsPageTranslations = {
                     },
                 },
                 pendingComment: "Comentário novo esperando o {command}",
+                revert: {
+                    action: "Reverter entrega",
+                    title: "PR de revert",
+                    requested: "Pedido por @{login} em {when}",
+                    reason: "Motivo: {reason}",
+                    requesting: "Abrindo a PR de revert…",
+                    stalled:
+                        "A abertura da PR de revert não terminou. Tente de novo.",
+                    errorTitle: "Não foi possível abrir a PR de revert",
+                    originalLink: "Abrir a PR #{number} no GitHub",
+                    reverted: "A entrega da PR #{number} foi revertida.",
+                    closed: "A PR de revert foi fechada sem merge. A entrega continua valendo.",
+                    mergeNote:
+                        "O board nunca mergeia sozinho. Depois do merge do revert, o card continua em Concluído, marcado como Revertida.",
+                    mergeDescription:
+                        "O GitHub faz o {method} de {head} em {base} e desfaz a entrega da PR #{number}. O card continua em Concluído.",
+                    dialog: {
+                        title: "Reverter a PR #{number}?",
+                        description:
+                            "O board abre no GitHub uma PR que desfaz a PR #{number} em {base}. O merge dela continua manual.",
+                        dependentsTitle:
+                            "Cards que declaram depender deste ({count})",
+                        dependentsNote:
+                            "Eles podem quebrar depois do merge do revert.",
+                        dependentsEmpty: "Nenhum card declara depender deste.",
+                        dependentsLoading:
+                            "Procurando cards que dependem deste…",
+                        dependentsError:
+                            "Não foi possível conferir quais cards dependem deste.",
+                        reasonLabel: "Motivo (opcional)",
+                        reasonPlaceholder:
+                            "Ex.: o login parou de funcionar em produção.",
+                        reasonTooLong: "O motivo passa de {max} caracteres.",
+                        confirm: "Abrir PR de revert",
+                        cancel: "Cancelar",
+                    },
+                },
                 errorTitle: "Não foi possível abrir a PR",
                 retry: "Tentar de novo",
                 retrying: "Abrindo…",
@@ -1678,11 +1762,18 @@ export const commonBoardsPageTranslations = {
                     runner_lost: "Runner parou de responder",
                     usage_limited: "Limite de uso do Claude",
                     sandbox_unavailable: "Sandbox indisponível",
+                    stage_failed: "Etapa terminou em falha",
+                    claude_unavailable: "Serviço do Claude indisponível",
+                    output_limit: "Resposta passou do limite",
+                    claude_login: "Login do Claude recusado",
+                    claude_error: "Erro do Claude Code",
+                    unknown: "Motivo não registrado",
                 },
                 session: {
                     title: "Registro da sessão",
                     subagent: "subagente",
                     deniedEvent: "Permissão negada",
+                    message: "Mensagem de {login}",
                     denials: {
                         title: "Permissões negadas",
                         intro: "Chamadas que a política de permissões recusou nesta execução. Para liberar uma delas, copie a regra para permissions.allow no .claude/settings.json do repositório.",
@@ -1750,6 +1841,20 @@ export const commonBoardsPageTranslations = {
                 commentSent: "Comentário publicado.",
                 commentEdited: "Comentário atualizado.",
                 commentDeleted: "Comentário apagado.",
+                liveComment: {
+                    submit: "Enviar ao agente agora",
+                    hint: "O agente recebe quando terminar a ferramenta em curso.",
+                    runnerOutdated:
+                        "Atualize o runner para enviar mensagens à sessão.",
+                    sent: "Mensagem enviada. Ela entra na sessão em instantes.",
+                    sentUndelivered:
+                        "A sessão já terminou. O agente recebe na próxima execução.",
+                    status: {
+                        pending: "Aguardando o agente",
+                        delivered: "Entregue ao agente às {time}",
+                        undelivered: "Não entregue: vai na próxima execução",
+                    },
+                },
                 commented: "{login} comentou",
                 requested: "{login} pediu nesta execução",
                 answered: "{login} respondeu",
@@ -1909,6 +2014,11 @@ export const commonBoardsPageTranslations = {
                 dispatch_resume: "{login} retomou os disparos do board",
                 cycle_schedule_on: "{login} ligou a agenda de ciclos",
                 cycle_schedule_off: "{login} desligou a agenda de ciclos",
+                chat_webhook_created: "{login} configurou o webhook do Discord",
+                chat_webhook_replaced: "{login} trocou o webhook do Discord",
+                chat_webhook_events:
+                    "{login} mudou os avisos do webhook do Discord",
+                chat_webhook_remove: "{login} removeu o webhook do Discord",
                 unknown:
                     "{login} fez uma mudança que esta versão não sabe mostrar",
             },
@@ -2126,10 +2236,59 @@ export const commonBoardsPageTranslations = {
                 members: "Membros",
                 runners: "Runners",
                 scheduled: "Tarefas agendadas",
+                chat: "Discord",
                 activity: "Atividade",
+            },
+            chatWebhook: {
+                title: "Avisos no Discord",
+                configured: "Há um webhook configurado neste board.",
+                notConfigured: "Nenhum webhook configurado.",
+                disabled:
+                    "O webhook do Discord está desligado neste ambiente: falta a chave que cifra a URL.",
+                url: "URL do webhook",
+                urlPlaceholder: "https://discord.com/api/webhooks/…",
+                urlKeepHint: "Deixe em branco para manter a URL atual.",
+                urlRequired: "Cole a URL do webhook.",
+                urlInvalid:
+                    "Use a URL de um webhook do Discord, sem nada depois do token.",
+                events: "Avisos que vão ao canal",
+                eventsRequired: "Marque ao menos um aviso.",
+                privacy:
+                    "O nome do board e o título dos cards vão para o canal. Quem lê o canal lê os dois.",
+                save: "Salvar",
+                saved: "Webhook do Discord salvo.",
+                test: "Enviar teste",
+                testHint: "O teste usa o webhook salvo.",
+                testAccepted: "O Discord aceitou a mensagem de teste.",
+                testRefused:
+                    "A mensagem de teste não chegou. Veja o erro nesta seção.",
+                remove: "Remover webhook",
+                removed: "Webhook do Discord removido.",
+                removeDialog: {
+                    title: "Remover o webhook do Discord?",
+                    description:
+                        "O canal para de receber os avisos deste board. Para voltar, cole a URL de novo.",
+                    cancel: "Cancelar",
+                    confirm: "Remover",
+                    removing: "Removendo…",
+                },
+                lastError: {
+                    title: "O último envio falhou",
+                    http: "O Discord respondeu HTTP {status} em {date}.",
+                    timeout:
+                        "O Discord não respondeu em 5 segundos, em {date}.",
+                    network:
+                        "A API não conseguiu falar com o Discord em {date}.",
+                    secret_unreadable:
+                        "A URL salva não abre mais com a chave deste ambiente ({date}). Cole a URL de novo.",
+                },
             },
             help: {
                 more: "Mais sobre esta seção",
+                chatWebhook: {
+                    short: "O canal recebe uma mensagem por aviso marcado.",
+                    full: "Crie um webhook nas configurações do canal do Discord, copie a URL e cole aqui. O board manda uma mensagem por aviso, sem mencionar ninguém. A URL fica cifrada e não aparece de novo nesta tela.",
+                },
                 source: {
                     short: "A configuração vem do .kanban/board.yml.",
                     full: "O board lê colunas, comandos, modelos e limites do .kanban/board.yml na branch base. Depois de fazer o commit de uma mudança no arquivo, clique em Recarregar configuração para aplicar.",

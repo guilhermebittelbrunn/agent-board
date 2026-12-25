@@ -131,7 +131,7 @@ export type AcceptProposalInput = z.infer<typeof acceptProposalSchema>;
 export const discoverySettingsSchema = z.object({ webSearch: z.boolean() });
 export type DiscoverySettingsInput = z.infer<typeof discoverySettingsSchema>;
 
-function normalizeTitle(title: string): string {
+export function normalizeTitle(title: string): string {
     return title
         .normalize("NFD")
         .replace(COMBINING_MARKS, "")

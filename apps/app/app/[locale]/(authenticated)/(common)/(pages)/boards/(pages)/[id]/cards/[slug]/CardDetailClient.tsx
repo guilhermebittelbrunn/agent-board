@@ -27,6 +27,7 @@ import { Container } from "@/shared/components/ui/Container";
 import { Header } from "@/shared/components/ui/Header";
 import { LoadErrorState } from "@/shared/components/ui/LoadErrorState";
 import { PageHeader } from "@/shared/components/ui/PageHeader";
+import { useMyAccount } from "@/shared/hooks/useMyAccount";
 import { useDetailOpenMode } from "@/shared/lib/detailOpenPreference";
 import { useFormatDisplayDateTime } from "@/shared/lib/formatDisplayDateTime";
 import { queryKeys } from "@/shared/lib/queryKeys";
@@ -42,6 +43,7 @@ import { CardActivityPanel } from "../../../../(components)/CardActivityPanel";
 import { CardBranchChanges } from "../../../../(components)/CardBranchChanges";
 import { CardColumnNav } from "../../../../(components)/CardColumnNav";
 import { CardContentTabs } from "../../../../(components)/CardContentTabs";
+import { CardDeliveryRevert } from "../../../../(components)/CardDeliveryRevert";
 import { CardDiscardBanner } from "../../../../(components)/CardDiscardBanner";
 import { CardNextStep } from "../../../../(components)/CardNextStep";
 import { CardPendingQuestions } from "../../../../(components)/CardPendingQuestions";
@@ -190,6 +192,7 @@ function CardRunRow({
 }: CardSectionProps & {
     onRunCommand: (card: CardDTO, command: CardRunCommand) => void;
 }) {
+    const { data: account } = useMyAccount();
     if (card.doneBySync) {
         return null;
     }
@@ -200,6 +203,7 @@ function CardRunRow({
                 boardsDictionary={boardsDictionary}
                 canTrigger={canTriggerStages(board.access.effectiveRole)}
                 card={card}
+                currentUserId={account?.id}
                 inline
                 onCommand={onRunCommand}
                 showOrphan={false}
@@ -495,6 +499,11 @@ function CardPageBody({
                 }
             />
             <CardPullRequest
+                board={board}
+                boardsDictionary={boardsDictionary}
+                card={card}
+            />
+            <CardDeliveryRevert
                 board={board}
                 boardsDictionary={boardsDictionary}
                 card={card}

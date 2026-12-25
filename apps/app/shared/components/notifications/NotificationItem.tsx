@@ -11,7 +11,10 @@ import {
 } from "@repo/design-system/components/ui/item";
 import { useIsMobile } from "@repo/design-system/hooks/useMediaQuery";
 import { cn } from "@repo/design-system/lib/utils";
-import type { NotificationDTO } from "@repo/sdk/src/types";
+import {
+    describeNotification,
+    type NotificationDTO,
+} from "@repo/sdk/src/types";
 import {
     BellIcon,
     CheckIcon,
@@ -28,7 +31,6 @@ import { isModifiedClick } from "@/app/[locale]/(authenticated)/(common)/(pages)
 import { useDetailOpenMode } from "@/shared/lib/detailOpenPreference";
 import { useFormatDisplayDateTime } from "@/shared/lib/formatDisplayDateTime";
 import {
-    describeNotification,
     type NotificationLevel,
     type NotificationOrigin,
     type NotificationsCopy,

@@ -12,6 +12,7 @@ import {
     PROPOSAL_VALUES,
     proposalSlugSchema,
 } from "./discovery";
+import { cliErrorSchema } from "./failure";
 import { RUNNER_EXITS } from "./runner";
 import { stageResultSchema } from "./stageResult";
 
@@ -135,6 +136,8 @@ export const completeStageInputSchema = z.object({
     runnerExit: z.enum(RUNNER_EXITS).optional(),
     /** Sent with `runnerExit: "usage_limited"` when the CLI said when the allowance comes back. */
     usageResetAt: z.iso.datetime({ offset: true }).optional(),
+    /** Sent by the runner when Claude Code reported why the session broke. */
+    cliError: cliErrorSchema.optional().catch(undefined),
 });
 
 export const getAttachmentInputSchema = z.object({

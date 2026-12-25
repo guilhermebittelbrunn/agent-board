@@ -298,6 +298,45 @@ describe("readFile", () => {
     });
 });
 
+describe("getTree", () => {
+    const path = `/repos/${REPO.owner}/${REPO.name}/git/trees/main`;
+
+    it("keeps the sha of each entry and says when GitHub cut the tree", async () => {
+        const blob = {
+            path: "specs/a.md",
+            type: "blob",
+            mode: "100644",
+            sha: "abc123",
+        };
+        routes.push(
+            on(path, () =>
+                json({
+                    tree: [blob, { ...blob, type: "commit" }],
+                    truncated: true,
+                })
+            )
+        );
+
+        expect(await client().getTree(REPO, "main")).toEqual({
+            entries: [blob],
+            truncated: true,
+        });
+    });
+
+    it("answers null for a branch that does not exist", async () => {
+        routes.push(
+            on(path, () =>
+                json(
+                    { message: "Not Found" },
+                    { status: HTTP_STATUS.NOT_FOUND }
+                )
+            )
+        );
+
+        expect(await client().getTree(REPO, "main")).toBeNull();
+    });
+});
+
 describe("readFileUpTo", () => {
     const path = `/repos/${REPO.owner}/${REPO.name}/contents/docs/a.md`;
     const CAP = 100;
@@ -957,6 +996,60 @@ describe("pull request reads and actions", () => {
         await expect(
             client().markReadyForReview(REPO, "PR_node")
         ).rejects.toMatchObject({ kind: "unprocessable" });
+    });
+
+    it("opens the revert pull request through GraphQL", async () => {
+        routes.push(
+            on("/graphql", () =>
+                json({
+                    data: {
+                        revertPullRequest: {
+                            revertPullRequest: {
+                                id: "PR_revert",
+                                number: 15,
+                                url: "https://github.com/acme/app/pull/15",
+                                title: 'Revert "Busca"',
+                                isDraft: false,
+                                headRefName: "revert-12-feat/search",
+                                headRefOid: SHA,
+                                baseRefName: "main",
+                                commits: { totalCount: 1 },
+                            },
+                        },
+                    },
+                })
+            )
+        );
+
+        const opened = await client().revertPullRequest(REPO, {
+            nodeId: "PR_node",
+            body: "Reverte.",
+        });
+
+        const sent = JSON.parse(String(lastCall()[1].body));
+        expect(sent.variables).toEqual({ id: "PR_node", body: "Reverte." });
+        expect(sent.query).toContain("revertPullRequest(input:");
+        expect(opened).toMatchObject({
+            number: 15,
+            nodeId: "PR_revert",
+            headRef: "revert-12-feat/search",
+            headSha: SHA,
+            baseRef: "main",
+            draft: false,
+            state: "open",
+        });
+    });
+
+    it.each([
+        [{ type: "FORBIDDEN" }, "permission_denied"],
+        [{ type: "RATE_LIMITED" }, "rate_limited"],
+        [{}, "unprocessable"],
+    ])("maps the GraphQL error %j of a revert", async (error, kind) => {
+        routes.push(on("/graphql", () => json({ errors: [error] })));
+
+        await expect(
+            client().revertPullRequest(REPO, { nodeId: "PR_node", body: "" })
+        ).rejects.toMatchObject({ kind });
     });
 
     it("updates the branch with the expected head", async () => {

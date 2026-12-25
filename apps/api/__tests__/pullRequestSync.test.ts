@@ -7,7 +7,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { GithubPullRequest } from "@/(shared)/lib/github/github-client";
 import { GithubApiError } from "@/(shared)/lib/github/github-errors";
 import { SAMPLE_BOARD_CONFIGS } from "@/(shared)/lib/github/github-sample-repositories";
-import { pullRequestDocument } from "@/(shared)/mappers/card.mapper";
+import {
+    deliveryRevertDocument,
+    pullRequestDocument,
+} from "@/(shared)/mappers/card.mapper";
 import {
     createFakeCardRepository,
     type FakeCardRepository,
@@ -100,6 +103,9 @@ vi.mock("@/(shared)/lib/orchestrator/orchestrator", () => ({
 const { reconcilePullRequests, syncCardPullRequest } = await import(
     "@/(shared)/lib/pull-request/pull-request-sync"
 );
+const { syncDeliveryRevert } = await import(
+    "@/(shared)/lib/pull-request/delivery-revert-state"
+);
 const { notifyPullRequest } = await import(
     "@/(shared)/lib/board-notifications"
 );
@@ -128,6 +134,7 @@ const NOW = new Date("2026-11-30T10:00:00.000Z");
 const AT = NOW.toISOString();
 const OCTO = { userId: "p-owner", login: "octo" };
 const SHA_LENGTH = 40;
+const REVERT_NUMBER = 15;
 const SHA = "a".repeat(SHA_LENGTH);
 const WITHIN_INTERVAL_MS = 30_000;
 const PAST_INTERVAL_MS = 61_000;
@@ -638,5 +645,88 @@ describe("failures of the automatic check", () => {
         await expect(reconcilePullRequests(board, null, NOW)).rejects.toThrow(
             "quota"
         );
+    });
+});
+
+describe("reconcilePullRequests on an open revert", () => {
+    it("reads it and leaves it out of the cards the caller acts on", async () => {
+        const id = seed(
+            "delivered",
+            stored({ state: "merged", closedAt: AT }),
+            {
+                lane: "done",
+                stageKey: null,
+                deliveryRevert: deliveryRevertDocument({
+                    deliveryNumber: 12,
+                    requestedBy: OCTO,
+                    requestedAt: AT,
+                    reason: null,
+                    error: null,
+                    pullRequest: stored({
+                        number: REVERT_NUMBER,
+                        mergeability: "unknown",
+                    }),
+                }),
+            }
+        );
+        github.getPullRequest.mockResolvedValue(
+            remote({ number: REVERT_NUMBER })
+        );
+
+        const checked = await reconcilePullRequests(board, null, NOW);
+
+        expect(checked).toEqual([]);
+        expect(github.getPullRequest.mock.calls[0][1]).toBe(REVERT_NUMBER);
+        const card = await read(id);
+        expect(card.deliveryRevert?.pullRequest?.mergeability).toBe("clean");
+        expect(card.pullRequestCheckedAt).toBe(AT);
+    });
+});
+
+describe("syncDeliveryRevert with a late answer", () => {
+    const revert = (extra: Partial<CardPullRequest>) =>
+        deliveryRevertDocument({
+            deliveryNumber: 12,
+            requestedBy: OCTO,
+            requestedAt: AT,
+            reason: null,
+            error: null,
+            pullRequest: stored({ number: REVERT_NUMBER, ...extra }),
+        });
+
+    it("does not reopen a revert merged while GitHub was being read", async () => {
+        const id = seed(
+            "delivered",
+            stored({ state: "merged", closedAt: AT }),
+            { lane: "done", stageKey: null, deliveryRevert: revert({}) }
+        );
+        const before = await read(id);
+        github.getPullRequest.mockImplementation(async () => {
+            await cards.repository.updatePullRequest(id, () => ({
+                deliveryRevert: {
+                    ...(before.deliveryRevert as NonNullable<
+                        typeof before.deliveryRevert
+                    >),
+                    pullRequest: stored({
+                        number: REVERT_NUMBER,
+                        state: "merged",
+                        closedAt: AT,
+                    }),
+                },
+            }));
+            return remote({ number: REVERT_NUMBER });
+        });
+
+        await syncDeliveryRevert({
+            board,
+            card: before,
+            force: true,
+            respectFloor: false,
+        });
+
+        expect((await read(id)).deliveryRevert?.pullRequest?.state).toBe(
+            "merged"
+        );
+        expect(appendMock).not.toHaveBeenCalled();
     });
 });
