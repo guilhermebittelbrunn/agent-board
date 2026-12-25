@@ -175,6 +175,26 @@ function AuditAction({
     );
 }
 
+/** The notice only exists with a suspect spec or an audit still going. */
+export function isBacklogAuditNoticeShown(
+    suspectTotal: number,
+    audit: BacklogAuditDTO | null
+): boolean {
+    return (
+        suspectTotal > 0 || (audit !== null && isBacklogAuditLive(audit.status))
+    );
+}
+
+export function backlogAuditTitle(
+    suspectTotal: number,
+    boardsDictionary: BoardsDictionary
+): string {
+    const auditCopy = boardsDictionary.board.backlogAudit;
+    return suspectTotal === 1
+        ? auditCopy.titleOne
+        : fillMessage(auditCopy.title, { count: suspectTotal });
+}
+
 /**
  * Specs the board saw ship through a merged pull request while the repository still lists them as
  * not delivered, and the audit that archives them. Hidden when there is nothing to say.
@@ -194,16 +214,13 @@ export function BacklogAuditNotice({
     const suspects = board.backlogSync?.suspects ?? [];
     const suspectTotal = board.backlogSync?.suspectTotal ?? 0;
     const isLive = audit !== null && isBacklogAuditLive(audit.status);
-    if (suspectTotal === 0 && !isLive) {
+    if (!isBacklogAuditNoticeShown(suspectTotal, audit)) {
         return null;
     }
 
     const canStart = canTrigger && !isLive;
     const hiddenSuspects = suspectTotal - suspects.length;
-    const title =
-        suspectTotal === 1
-            ? auditCopy.titleOne
-            : fillMessage(auditCopy.title, { count: suspectTotal });
+    const title = backlogAuditTitle(suspectTotal, boardsDictionary);
 
     return (
         <>

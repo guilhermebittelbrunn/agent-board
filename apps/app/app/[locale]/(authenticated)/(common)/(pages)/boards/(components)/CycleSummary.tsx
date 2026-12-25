@@ -2,7 +2,7 @@
 
 import { Button } from "@repo/design-system/components/ui/button";
 import { cn } from "@repo/design-system/lib/utils";
-import type { BoardConfig } from "@repo/kanban-contract";
+import { type BoardConfig, keptCycleItems } from "@repo/kanban-contract";
 import type { CycleDTO } from "@repo/sdk/src/types";
 import { CircleStopIcon, PauseIcon, PlayIcon } from "lucide-react";
 import type { ReactNode } from "react";
@@ -32,7 +32,7 @@ type CycleSummaryProps = {
 
 function summaryLine(cycle: CycleDTO, boardsDictionary: BoardsDictionary) {
     const cyclesCopy = boardsDictionary.cycles;
-    const count = cycle.items.length;
+    const count = keptCycleItems(cycle.items).length;
     return fillMessage(
         count === 1 ? cyclesCopy.detail.summaryOne : cyclesCopy.detail.summary,
         {
@@ -107,7 +107,7 @@ function CycleCounterGrid({
     const detailCopy = boardsDictionary.cycles.detail;
     const untilPullRequest = cycle.options.until === "pull_request";
     const reached = untilPullRequest ? counters.pullRequests : counters.done;
-    const total = cycle.items.length;
+    const total = keptCycleItems(cycle.items).length;
     const reachedLabel = untilPullRequest
         ? detailCopy.counters.pullRequests
         : detailCopy.counters.done;

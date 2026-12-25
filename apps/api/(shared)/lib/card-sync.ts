@@ -7,6 +7,7 @@ import {
     isCardReady,
     isSpecDelivered,
     isValidSlug,
+    keepsRevertedInDone,
     resolveBranchName,
 } from "@repo/kanban-contract";
 import type { CardSyncSkipDTO } from "@repo/sdk/src/types";
@@ -192,6 +193,7 @@ function writeOrphans({
             patch: {
                 orphan: true,
                 ready: false,
+                startOnRelease: null,
                 syncedAt: now,
                 updatedAt: now,
             },
@@ -379,6 +381,7 @@ function planSpecCard({
                   lane: card?.lane ?? null,
                   doneBySync: card?.doneBySync ?? false,
                   delivered,
+                  keepDone: card ? keepsRevertedInDone(card) : false,
               })
             : null;
 
@@ -408,6 +411,7 @@ function planSpecCard({
                         doneBySync: placement.doneBySync,
                         stageKey: null,
                         state: "idle",
+                        startOnRelease: null,
                         movedAt: now,
                         movedByUserId: null,
                         ...(backToTasks ? { order: nextOrder } : {}),

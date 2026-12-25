@@ -8,6 +8,7 @@ import type {
     RunnerHeartbeatResult,
     RunnerRegisterResult,
     RunnerSessionBatch,
+    StageVerification,
 } from "@repo/kanban-contract";
 import { RUN_KINDS } from "./job.ts";
 
@@ -75,6 +76,12 @@ export type RunnerApi = {
         runId: string,
         beat: HeartbeatReport
     ): Promise<RunnerHeartbeatResult>;
+    /** Goes through the heartbeat route: only the runner's token can say what it measured. */
+    reportVerification(
+        runId: string,
+        turns: number,
+        verification: StageVerification
+    ): Promise<RunnerHeartbeatResult>;
     finish(
         runId: string,
         input: RunnerFinishInput
@@ -117,6 +124,7 @@ export function claimRequest(
         kinds: [...RUN_KINDS] as RunKind[],
         ...(health === null ? {} : { health }),
         slots,
+        verifies: true,
         liveMessages: true,
     };
 }
@@ -163,6 +171,13 @@ export function createRunnerApi(
                     ...(session ? { session } : {}),
                     ...(delivered.length > 0 ? { delivered } : {}),
                 }
+            ),
+        reportVerification: (runId, turns, verification) =>
+            call(
+                fetchImpl,
+                `${base}/runner/runs/${encodeURIComponent(runId)}/heartbeat`,
+                token,
+                { turns, verification }
             ),
         finish: (runId, input) =>
             call(

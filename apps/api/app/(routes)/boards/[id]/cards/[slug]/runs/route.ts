@@ -1,5 +1,6 @@
 import {
     cardActionFromTrigger,
+    isArtifactImageType,
     runAttempts,
     stageRunnersOf,
 } from "@repo/kanban-contract";
@@ -10,6 +11,8 @@ import { chooseExecutorFor } from "@/(shared)/lib/orchestrator/executor-choice";
 import { executorRefusal } from "@/(shared)/lib/orchestrator/executor-refusal";
 import { triggerStage } from "@/(shared)/lib/orchestrator/orchestrator";
 import { parseRequestJson } from "@/(shared)/lib/parse-request-json";
+import { resolveUploadedAttachments } from "@/(shared)/lib/uploaded-attachments";
+import type { CardEventAttachment } from "@/(shared)/mappers/card-event.mapper";
 import { toCardRunDTO, toRunDTO } from "@/(shared)/mappers/run.mapper";
 import { cardRepository } from "@/(shared)/repositories/card.repository";
 import { runRepository } from "@/(shared)/repositories/run.repository";
@@ -51,12 +54,25 @@ export const POST = requireBoardApi<CardRouteParams>(
             return errorResponse(refusal.code, refusal.status);
         }
 
+        const pictures = await resolveUploadedAttachments(
+            parsed.value.feedbackAttachments ?? [],
+            ctx.profile.id,
+            {
+                accepts: isArtifactImageType,
+                invalidCode: "CARD_COMMENT_ATTACHMENT_INVALID",
+            }
+        );
+        if (!pictures.ok) {
+            return errorResponse(pictures.code, pictures.status);
+        }
+
         const result = await triggerStage({
             board: ctx.board,
             slug: ctx.params.slug,
             stageKey: parsed.value.stageKey,
             by: { userId: ctx.profile.id, login: ctx.member.login },
             feedback: parsed.value.feedback || null,
+            feedbackAttachments: pictures.value as CardEventAttachment[],
             requestedExecutor,
             modelChoice: {
                 model: parsed.value.model,

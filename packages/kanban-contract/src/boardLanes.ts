@@ -81,6 +81,7 @@ export function backlogPlacement(input: {
     lane: CardLane | null;
     doneBySync: boolean;
     delivered: boolean;
+    keepDone?: boolean;
 }): BacklogPlacement | null {
     const { lane, doneBySync, delivered } = input;
     if (lane === null) {
@@ -91,7 +92,7 @@ export function backlogPlacement(input: {
     if (lane === "tasks" && delivered) {
         return { lane: "done", doneBySync: true };
     }
-    if (lane === "done" && doneBySync && !delivered) {
+    if (lane === "done" && doneBySync && !delivered && !input.keepDone) {
         return { lane: "tasks", doneBySync: false };
     }
     return null;

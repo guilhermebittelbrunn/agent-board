@@ -151,3 +151,20 @@ describe("canApproveSpec", () => {
         ).toBe(false);
     });
 });
+
+describe("a draft with a pending split", () => {
+    const split = { decidedAt: null };
+
+    it("shows the split instead of a spec ready to approve", () => {
+        expect(draftStatus(draft({ split }))).toBe("split");
+        expect(canApproveSpec(draft({ split }))).toBe(false);
+    });
+
+    it("lets a run, a question and a failure come first", () => {
+        expect(draftStatus(draft({ split, activeRunId: "r2" }))).toBe(
+            "writing"
+        );
+        expect(draftStatus(draft({ split, pendingAsk }))).toBe("waiting");
+        expect(draftStatus(draft({ split, state: "failed" }))).toBe("failed");
+    });
+});

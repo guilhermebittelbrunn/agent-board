@@ -8,6 +8,8 @@ import { useRouter } from "next/navigation";
 import { LoadErrorState } from "@/shared/components/ui/LoadErrorState";
 import {
     PAGE_BODY_CLASS,
+    PAGE_FILL_CLASS,
+    PAGE_FILL_HEADER_CLASS,
     PAGE_HEADER_SPACING_CLASS,
     PAGE_NARROW_CLASS,
     type PageWidth,
@@ -24,6 +26,8 @@ type ContainerProps = {
     contentOnly?: boolean;
     header?: React.ReactNode;
     width?: PageWidth;
+    /** Ends the page at the bottom of the window; the body scrolls inside its own areas. */
+    fill?: boolean;
 };
 
 type StickyParts = {
@@ -61,12 +65,18 @@ function defaultLayout(
         body: React.ReactNode;
         footer?: React.ReactNode;
         showGoBack?: boolean;
+        fill?: boolean;
     } & StickyParts
 ) {
-    const { body, footer, showGoBack, stickyBar, backButton } = props;
+    const { body, footer, showGoBack, fill, stickyBar, backButton } = props;
     return (
         <>
-            <div className="flex min-h-[50vh] w-full flex-1 flex-col md:min-h-min">
+            <div
+                className={cn(
+                    "flex w-full flex-1 flex-col",
+                    fill ? "min-h-0" : "min-h-[50vh] md:min-h-min"
+                )}
+            >
                 {body}
             </div>
             {(footer || showGoBack) &&
@@ -90,6 +100,7 @@ export const Container = ({
     contentOnly = false,
     header,
     width = "full",
+    fill = false,
 }: ContainerProps) => {
     const router = useRouter();
     const { dictionary } = getDictionary();
@@ -142,14 +153,25 @@ export const Container = ({
             body: children,
             footer,
             showGoBack,
+            fill,
             ...parts,
         });
     };
 
     return (
-        <div className={cn(PAGE_BODY_CLASS, className)}>
+        <div
+            className={cn(PAGE_BODY_CLASS, fill && PAGE_FILL_CLASS, className)}
+            data-fill-viewport={fill ? "" : undefined}
+        >
             {header ? (
-                <div className={PAGE_HEADER_SPACING_CLASS}>{header}</div>
+                <div
+                    className={cn(
+                        PAGE_HEADER_SPACING_CLASS,
+                        fill && PAGE_FILL_HEADER_CLASS
+                    )}
+                >
+                    {header}
+                </div>
             ) : null}
             {width === "narrow" ? (
                 <div className={PAGE_NARROW_CLASS}>{renderBody()}</div>

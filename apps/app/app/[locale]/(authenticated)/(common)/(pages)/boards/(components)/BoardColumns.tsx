@@ -42,7 +42,6 @@ import {
 } from "./groupCardsByColumn";
 import { blockedColumnsOf, moveRefusalOf } from "./moveRefusal";
 import { type NotReadyActions, NotReadyCards } from "./NotReadyCards";
-import { useFillViewport } from "./useFillViewport";
 import { useMovedCardMenuFocus } from "./useMovedCardMenuFocus";
 import { useScreenColumns } from "./useScreenColumns";
 
@@ -257,7 +256,6 @@ export function BoardColumns({
         }))
     );
     const { containerRef, setFocusTarget } = useMovedCardMenuFocus(columns);
-    useFillViewport(containerRef);
     const screenColumns = useScreenColumns(columns);
     const firstStageId = screenColumns.find(
         (column) => column.lane === "stage"
@@ -367,7 +365,7 @@ export function BoardColumns({
 
     return (
         <div
-            className="md:-mb-4 relative flex h-[calc(100dvh-var(--board-top,18rem)-1rem)] snap-x snap-mandatory items-stretch gap-3 overflow-x-auto overscroll-x-contain pb-3 max-md:min-h-96 md:snap-none"
+            className="relative flex min-w-0 flex-1 snap-x snap-mandatory items-stretch gap-3 overflow-x-auto overflow-y-hidden overscroll-contain pb-3 md:snap-none"
             ref={containerRef}
         >
             {columns.map(({ cards, total, sourceIndexes }, columnIndex) => {

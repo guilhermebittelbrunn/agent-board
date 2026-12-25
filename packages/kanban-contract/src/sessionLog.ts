@@ -52,7 +52,8 @@ export const runSessionEventSchema = z.discriminatedUnion("kind", [
         kind: z.literal("message"),
         eventId: z.string().min(1).max(EVENT_ID_MAX),
         author: z.object({ login: z.string().max(RUN_SESSION_LOGIN_MAX) }),
-        text: z.string().min(1).max(RUN_SESSION_TEXT_MAX),
+        /** Empty when the comment had only pictures. */
+        text: z.string().max(RUN_SESSION_TEXT_MAX),
     }),
     z
         .object({
@@ -126,7 +127,7 @@ const SECRET_PATTERNS: readonly RegExp[] = [
 ];
 const BEARER = /\b(Bearer\s+)[A-Za-z0-9._~+/=-]{20,}/gi;
 const ASSIGNED_SECRET =
-    /(\b[\w-]*(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key)[\w-]*\s*[=:]\s*["']?)[^\s"'&,;]{8,}/gi;
+    /((?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key)[\w-]*\s*[=:]\s*["']?)[^\s"'&,;]{8,}/gi;
 
 /**
  * Replaces credentials with `***`. Run it on the whole text before cutting it: a cut can leave

@@ -1,6 +1,7 @@
 "use client";
 
 import { Badge } from "@repo/design-system/components/ui/badge";
+import { Button } from "@repo/design-system/components/ui/button";
 import { Card } from "@repo/design-system/components/ui/card";
 import { Skeleton } from "@repo/design-system/components/ui/skeleton";
 import { cn } from "@repo/design-system/lib/utils";
@@ -8,6 +9,7 @@ import { getDictionary } from "@repo/internationalization/client";
 import {
     canPrioritizeCards,
     canTriggerStages,
+    cardRunActions,
     draftStatus,
     SPEC_STAGE_KEY,
 } from "@repo/kanban-contract";
@@ -32,6 +34,8 @@ import { draftStatusBadge } from "./draftCardStatus";
 import { FollowupOrigin } from "./FollowupOrigin";
 import { ApproveSpecButton, DiscardDraftButton } from "./SpecDraftActions";
 import { SpecMarkdown } from "./SpecMarkdown";
+import { SplitOrigin } from "./SplitOrigin";
+import { SplitPartsPanel } from "./SplitPartsPanel";
 import { TurnActorIcon } from "./TurnActorIcon";
 import { draftTurnActor } from "./turnActor";
 
@@ -47,6 +51,8 @@ type SpecDraftDetailProps = {
     embedded?: boolean;
     onRunCommand: (card: CardDTO, command: CardRunCommand) => void;
     onDiscarded: () => void;
+    /** The person asked for the drafts of a split; this layout is gone once they exist. */
+    onSplit?: () => void;
 };
 
 /** The agent pushes a new draft at the end of each round, which is when the card changes. */
@@ -141,6 +147,49 @@ function DraftSpecPanel({
     );
 }
 
+function DraftDecisionActions({
+    boardsDictionary,
+    canDecide,
+    canRevise,
+    card,
+    isApproving,
+    onApprove,
+    onRevise,
+}: {
+    boardsDictionary: BoardsDictionary;
+    canDecide: boolean;
+    canRevise: boolean;
+    card: CardDTO;
+    isApproving: boolean;
+    onApprove: (card: CardDTO) => void;
+    onRevise: () => void;
+}) {
+    if (!(canDecide || canRevise)) {
+        return null;
+    }
+    return (
+        <div className="@container">
+            <div className="flex @md:flex-row flex-col @md:items-start gap-2">
+                {canDecide ? (
+                    <div className="min-w-0 @md:flex-1">
+                        <ApproveSpecButton
+                            boardsDictionary={boardsDictionary}
+                            card={card}
+                            isPending={isApproving}
+                            onApprove={onApprove}
+                        />
+                    </div>
+                ) : null}
+                {canRevise ? (
+                    <Button onClick={onRevise} type="button" variant="outline">
+                        {boardsDictionary.drafts.detail.revise}
+                    </Button>
+                ) : null}
+            </div>
+        </div>
+    );
+}
+
 /**
  * The page of a card in Drafts: questions and the tabs (draft, request, artifacts) in the
  * main column, the conversation beside them, with approve and discard.
@@ -154,15 +203,18 @@ export function SpecDraftDetail({
     embedded = false,
     onRunCommand,
     onDiscarded,
+    onSplit,
 }: SpecDraftDetailProps) {
     const formatDateTime = useFormatDisplayDateTime();
     const detailCopy = boardsDictionary.drafts.detail;
     const role = board.access.effectiveRole;
     const canTrigger = canTriggerStages(role);
     const canDecide = canPrioritizeCards(role);
-    const { approveSpecMutation, discardDraftMutation } = useSpecDraftCrud(
-        board.id
-    );
+    const {
+        approveSpecMutation,
+        discardDraftMutation,
+        createSplitDraftsMutation,
+    } = useSpecDraftCrud(board.id);
     const { data: events } = useListCardEvents(board.id, card.slug);
     const { data: account } = useMyAccount();
     const rounds = events.filter(
@@ -171,6 +223,10 @@ export function SpecDraftDetail({
     ).length;
     const status = draftStatus(card);
     const badge = draftStatusBadge(status, boardsDictionary);
+    const { revise: canRevise } = cardRunActions(card, {
+        canTrigger,
+        executorAvailable: board.executor !== null,
+    });
 
     return (
         <div className="flex w-full min-w-0 flex-col gap-6">
@@ -220,6 +276,13 @@ export function SpecDraftDetail({
                                 followup={card.request.followup}
                             />
                         ) : null}
+                        {card.request?.split ? (
+                            <SplitOrigin
+                                boardId={board.id}
+                                boardsDictionary={boardsDictionary}
+                                split={card.request.split}
+                            />
+                        ) : null}
                     </div>
                     {canDecide ? (
                         <DiscardDraftButton
@@ -260,13 +323,32 @@ export function SpecDraftDetail({
                         boardsDictionary={boardsDictionary}
                         card={card}
                         task={
-                            <DraftSpecPanel
-                                actions={
-                                    canDecide ? (
-                                        <ApproveSpecButton
+                            status === "split" && card.split ? (
+                                <SplitPartsPanel
+                                    boardsDictionary={boardsDictionary}
+                                    canCreate={canTrigger}
+                                    isCreating={
+                                        createSplitDraftsMutation.isPending
+                                    }
+                                    key={card.split.runId}
+                                    onCreate={(slugs) => {
+                                        onSplit?.();
+                                        createSplitDraftsMutation.mutate({
+                                            card,
+                                            slugs,
+                                        });
+                                    }}
+                                    split={card.split}
+                                />
+                            ) : (
+                                <DraftSpecPanel
+                                    actions={
+                                        <DraftDecisionActions
                                             boardsDictionary={boardsDictionary}
+                                            canDecide={canDecide}
+                                            canRevise={canRevise}
                                             card={card}
-                                            isPending={
+                                            isApproving={
                                                 approveSpecMutation.isPending
                                             }
                                             onApprove={(target) =>
@@ -274,13 +356,16 @@ export function SpecDraftDetail({
                                                     target
                                                 )
                                             }
+                                            onRevise={() =>
+                                                onRunCommand(card, "revise")
+                                            }
                                         />
-                                    ) : null
-                                }
-                                board={board}
-                                boardsDictionary={boardsDictionary}
-                                card={card}
-                            />
+                                    }
+                                    board={board}
+                                    boardsDictionary={boardsDictionary}
+                                    card={card}
+                                />
+                            )
                         }
                     />
                 </div>

@@ -22,6 +22,7 @@ const FREE_TEXT_PARAMS = [
     "toStageTitle",
     "checkName",
     "ownerLogin",
+    "reviewerLogin",
 ] as const;
 const WHITESPACE_RUN = /\s+/g;
 const MARKDOWN_CHARACTERS = /[\\*_~`|<>#[\]]/g;

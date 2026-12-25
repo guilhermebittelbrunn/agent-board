@@ -10,7 +10,6 @@ import { executorChoiceLabel } from "./executorChoiceOptions";
 
 type DiscoveryDetailHeaderProps = {
     discovery: DiscoveryDetailDTO;
-    backUrl: string;
     boardsDictionary: BoardsDictionary;
 };
 
@@ -28,7 +27,6 @@ function introOf(
 
 export function DiscoveryDetailHeader({
     discovery,
-    backUrl,
     boardsDictionary,
 }: DiscoveryDetailHeaderProps) {
     const formatDateTime = useFormatDisplayDateTime();
@@ -37,12 +35,6 @@ export function DiscoveryDetailHeader({
 
     return (
         <div className="flex flex-col gap-3">
-            <a
-                className="w-fit rounded-xs text-muted-foreground text-sm outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-                href={backUrl}
-            >
-                {copy.detail.back}
-            </a>
             <h1 className="font-semibold text-xl tracking-tight sm:text-2xl">
                 {fillMessage(copy.detail.title, {
                     when: formatDateTime(discovery.createdAt),

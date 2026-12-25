@@ -51,11 +51,19 @@ function seedRun(extra: Record<string, unknown> = {}) {
     });
 }
 
-const send = (runId = "r1") =>
+const PICTURE = {
+    id: "f1",
+    name: "tela.png",
+    contentType: "image/png",
+    size: 10,
+} as const;
+
+const send = (runId = "r1", attachments: (typeof PICTURE)[] = []) =>
     cardEventRepository.appendLiveComment({
         card: CARD,
         author: AUTHOR,
         markdown: "Rode só os testes do runner.",
+        attachments,
         runId,
         now: NOW,
     });
@@ -161,6 +169,46 @@ describe("cardEventRepository.appendLiveComment", () => {
             ok: true,
             event: { delivery: { status: "undelivered" } },
         });
+        expect(pendingOf()).toEqual([]);
+    });
+});
+
+describe("a comment with pictures sent to the session", () => {
+    const seedUpload = (ownerId: string) =>
+        fake.seed("pendingUpload/f1", {
+            ownerId,
+            boardId: "b1",
+            removing: false,
+        });
+
+    it("links the pictures along with the delivery", async () => {
+        seedRun();
+        seedUpload("u1");
+
+        const sent = await send("r1", [PICTURE]);
+
+        expect(sent).toMatchObject({
+            ok: true,
+            event: {
+                attachments: [PICTURE],
+                delivery: { runId: "r1", status: "pending" },
+            },
+        });
+        expect(fake.documents.has("pendingUpload/f1")).toBe(false);
+        expect(fake.documents.get(`card/${CARD.id}`)?.attachmentEventId).toBe(
+            sent.ok && sent.event.id
+        );
+    });
+
+    it("refuses a picture of someone else and writes nothing", async () => {
+        seedRun();
+        seedUpload("u2");
+
+        await expect(send("r1", [PICTURE])).resolves.toEqual({
+            ok: false,
+            code: "CARD_COMMENT_ATTACHMENT_INVALID",
+        });
+        expect(fake.writes).toEqual([]);
         expect(pendingOf()).toEqual([]);
     });
 });

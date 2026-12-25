@@ -4,6 +4,11 @@ export const PAGE_TOPBAR_CLASS = `flex h-12 shrink-0 items-center gap-2 ${PAGE_G
 
 export const PAGE_BODY_CLASS = `flex max-w-full flex-1 flex-col gap-0 pb-8 ${PAGE_GUTTER_CLASS}`;
 
+/** A page that ends at the bottom of the window and scrolls inside its own areas. */
+export const PAGE_FILL_CLASS = "min-h-0 pb-4";
+
+export const PAGE_FILL_HEADER_CLASS = "shrink-0 max-md:pb-3";
+
 export const PAGE_NARROW_CLASS = "flex w-full max-w-4xl flex-1 flex-col";
 
 export const PAGE_HEADER_SPACING_CLASS = "pt-1 pb-6";

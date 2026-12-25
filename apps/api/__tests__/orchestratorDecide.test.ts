@@ -3,6 +3,7 @@ import {
     LAST_RUN_SUMMARY_MAX,
     parseBoardConfig,
     type RunEndReason,
+    type StageConfig,
 } from "@repo/kanban-contract";
 import { describe, expect, it } from "vitest";
 import { SAMPLE_BOARD_CONFIGS } from "@/(shared)/lib/github/github-sample-repositories";
@@ -11,6 +12,7 @@ import {
     decideTrigger,
     findExpired,
     lastRunOf,
+    newRunFor,
     nextRequestedExecutor,
     pickPromotions,
     planCompletion,
@@ -97,6 +99,9 @@ const run = (overrides: Partial<RunRecord> = {}): RunRecord => ({
     cycleId: null,
     requestedExecutor: "auto",
     modelOverride: null,
+    verify: null,
+    verifyGate: null,
+    verification: null,
     executor: null,
     status: "queued",
     active: true,
@@ -123,6 +128,9 @@ const run = (overrides: Partial<RunRecord> = {}): RunRecord => ({
     sessionId: null,
     worktreeId: null,
     continuation: null,
+    timeoutResumes: 0,
+    previousRunId: null,
+    resumeFailure: null,
     notBefore: null,
     queueRank: null,
     createdAt: "2026-11-26T09:00:00.000Z",
@@ -214,6 +222,44 @@ describe("decideTrigger", () => {
 
 describe("planTrigger", () => {
     const input = { stageKey: "analyze", config, by: OCTO, now: NOW };
+
+    const mark = { ...OCTO, githubId: "1", at: NOW.toISOString() };
+
+    it.each([
+        ["without a mark", card()],
+        [
+            "marked by someone else",
+            card({ startOnRelease: { ...mark, userId: "p-other" } }),
+        ],
+        [
+            "already in the stage",
+            card({
+                lane: "stage",
+                stageKey: "analyze",
+                startOnRelease: mark,
+            }),
+        ],
+    ])("refuses a dependency start %s", (_label, current) => {
+        expect(
+            planTrigger(current, { ...input, trigger: "dependency" })
+        ).toMatchObject({ ok: false, code: "CARD_NOT_READY" });
+    });
+
+    it.each(["dependency", "drag"] as const)(
+        "consumes the mark on a %s start",
+        (trigger) => {
+            const plan = planTrigger(card({ startOnRelease: mark }), {
+                ...input,
+                trigger,
+            });
+
+            expect(plan).toMatchObject({
+                ok: true,
+                run: { trigger },
+                card: { startOnRelease: null },
+            });
+        }
+    );
 
     it("refuses a missing card and one with a live run", () => {
         expect(planTrigger(null, input)).toEqual({
@@ -731,6 +777,81 @@ describe("the spec stage of a draft", () => {
         });
     });
 
+    const specRun: NonNullable<CardRecord["lastRun"]> = {
+        id: "r1",
+        stageKey: "spec",
+        status: "finished",
+        outcome: "success",
+        endReason: "agent",
+        stoppedByLogin: null,
+        finishedAt: NOW.toISOString(),
+    };
+    const finishedDraft = (overrides: Partial<CardRecord> = {}) =>
+        draft({ lastRun: specRun, ...overrides });
+
+    const startSpec = (
+        target: CardRecord,
+        input: Partial<Parameters<typeof planTrigger>[1]> = {}
+    ) =>
+        planTrigger(target, {
+            stageKey: "spec",
+            config,
+            by: OCTO,
+            now: NOW,
+            ...input,
+        });
+
+    it("runs a finished draft again only with a request", () => {
+        for (const feedback of [undefined, null, ""]) {
+            expect(startSpec(finishedDraft(), { feedback })).toEqual({
+                ok: false,
+                code: "CARD_DRAFT_FEEDBACK_REQUIRED",
+                status: 422,
+            });
+        }
+        expect(
+            startSpec(finishedDraft(), { feedback: "drop item 3" })
+        ).toMatchObject({ ok: true, run: { trigger: "rerun" } });
+        expect(
+            startSpec(finishedDraft(), { feedback: null, withPictures: true })
+        ).toMatchObject({ ok: true, run: { trigger: "rerun" } });
+    });
+
+    it("runs an unfinished draft again without a request", () => {
+        for (const overrides of [
+            { state: "failed" },
+            { state: "waiting_input" },
+            { lastRun: { ...specRun, status: "stopped" } },
+        ] as const) {
+            expect(startSpec(finishedDraft(overrides))).toMatchObject({
+                ok: true,
+            });
+        }
+    });
+
+    it("asks no request from the board's own starts, nor for a common stage", () => {
+        expect(startSpec(draft(), { trigger: "drag" })).toMatchObject({
+            ok: true,
+        });
+        expect(startSpec(finishedDraft(), { trigger: "answer" })).toMatchObject(
+            { ok: true }
+        );
+        expect(
+            planTrigger(card({ lane: "stage", stageKey: "analyze" }), {
+                stageKey: "analyze",
+                config,
+                by: OCTO,
+                now: NOW,
+            })
+        ).toMatchObject({ ok: true });
+    });
+
+    it("answers the active run before asking for a request", () => {
+        expect(startSpec(finishedDraft({ activeRunId: "r1" }))).toMatchObject({
+            code: "CARD_RUN_ACTIVE",
+        });
+    });
+
     it("never moves the draft on its own after a round", () => {
         const completeWith = (
             outcome: "success" | "needs_input" | "needs_rework" | "failed"
@@ -908,6 +1029,7 @@ describe("model choice of the runs", () => {
                 model: stage?.model,
                 effort: stage?.effort,
                 modelOverride: null,
+                verify: null,
             },
         });
     });
@@ -2292,5 +2414,45 @@ describe("planContinue", () => {
         });
 
         expect(completion.next).toBeNull();
+    });
+});
+
+describe("the verify command a run copies", () => {
+    const verify = { command: "pnpm test", timeoutMinutes: 10 };
+    const stage = { ...config.stages[1], verify } as StageConfig;
+    const start = (
+        extra: Partial<Parameters<typeof newRunFor>[0]> = {}
+    ): unknown =>
+        newRunFor({
+            card: card(),
+            stage,
+            config,
+            branch: "feat/search-cards",
+            trigger: "drag",
+            by: OCTO,
+            cycleId: null,
+            requestedExecutor: "auto",
+            ...extra,
+        }).verify;
+
+    it.each(["drag", "retry", "usage_limit", "cycle", "continue"] as const)(
+        "copies it for the stage command started by %s",
+        (trigger) => {
+            expect(start({ trigger })).toEqual(verify);
+        }
+    );
+
+    it("leaves it out of a pull request command and of the discard record", () => {
+        expect(
+            start({ command: "/mediate", trigger: "pr_comment" })
+        ).toBeNull();
+        expect(start({ command: "/mediate", trigger: "retry" })).toBeNull();
+        expect(start({ trigger: "discard" })).toBeNull();
+        expect(
+            start({
+                trigger: "usage_limit",
+                card: card({ discard: { pending: true } as never }),
+            })
+        ).toBeNull();
     });
 });

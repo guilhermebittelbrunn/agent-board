@@ -156,6 +156,7 @@ describe("formatDeliveryNotesMarkdown", () => {
     it("writes the heading and one line per delivery, with and without PR and note", () => {
         const markdown = formatDeliveryNotesMarkdown({
             heading: "Entregas de 10 a 16",
+            revertedLabel: "(revertida)",
             deliveries: [
                 {
                     title: "Com tudo",
@@ -165,8 +166,14 @@ describe("formatDeliveryNotesMarkdown", () => {
                         merged: true,
                     },
                     observation: "Passa a listar.",
+                    reverted: false,
                 },
-                { title: "Sem PR", pullRequest: null, observation: null },
+                {
+                    title: "Sem PR",
+                    pullRequest: null,
+                    observation: null,
+                    reverted: false,
+                },
                 {
                     title: "Corrige *negrito* e [link]",
                     pullRequest: {
@@ -175,6 +182,7 @@ describe("formatDeliveryNotesMarkdown", () => {
                         merged: true,
                     },
                     observation: null,
+                    reverted: true,
                 },
             ],
         });
@@ -184,7 +192,7 @@ describe("formatDeliveryNotesMarkdown", () => {
                 "",
                 "- **Com tudo** ([#84](https://github.com/o/r/pull/84)): Passa a listar.",
                 "- **Sem PR**",
-                "- **Corrige \\*negrito\\* e \\[link\\]** ([#86](https://github.com/o/r/pull/86))",
+                "- **Corrige \\*negrito\\* e \\[link\\]** (revertida) ([#86](https://github.com/o/r/pull/86))",
             ].join("\n")
         );
     });

@@ -34,6 +34,7 @@ const item = (slug: string, status: CycleDTO["items"][number]["status"]) => ({
     startedAt: null,
     endedAt: null,
     contendsOn: [],
+    removedByLogin: null,
 });
 
 const cycle = (items: CycleDTO["items"], concurrency: 1 | 2 = 1) => ({
@@ -152,6 +153,35 @@ describe("cycleProgress", () => {
                 true
             );
         }
+    });
+});
+
+describe("cycleProgress queue", () => {
+    it("has no position for a removed item and names who took it out", () => {
+        const rows = cycleProgress(
+            cycle([
+                item("a", "running"),
+                item("b", "pending"),
+                item("c", "pending"),
+                { ...item("d", "removed"), removedByLogin: "maria" },
+            ]),
+            [],
+            STAGES
+        );
+
+        expect(rows.map((row) => row.position === null)).toEqual([
+            false,
+            false,
+            false,
+            true,
+        ]);
+        expect(rows[3]?.removedByLogin).toBe("maria");
+        expect(rows.map((row) => row.neighbors)).toEqual([
+            { up: null, down: null },
+            { up: null, down: "c" },
+            { up: "b", down: null },
+            { up: null, down: null },
+        ]);
     });
 });
 

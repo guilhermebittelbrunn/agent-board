@@ -58,6 +58,15 @@ vi.mock(
     })
 );
 
+const { changes } = vi.hoisted(() => ({
+    changes: { value: {} as { data?: unknown; error?: unknown } },
+}));
+
+vi.mock(
+    "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(hooks)/useFindCardBranchChanges",
+    () => ({ useFindCardBranchChanges: () => changes.value })
+);
+
 vi.mock("@/shared/lib/formatDisplayDateTime", () => ({
     useFormatDisplayDateTime: () => (value: string) => `em-${value}`,
     useFormatDisplayTime: () => (value: string) => `as-${value}`,
@@ -193,12 +202,15 @@ beforeEach(() => {
     mutateMock.mockReset();
     pending.value = false;
     cardEvents.value = [];
+    changes.value = {};
     for (const mutation of Object.values(actions)) {
         mutation.mutate.mockReset();
         mutation.isPending = false;
     }
 });
 afterEach(cleanup);
+
+const DIALOG_CAP = /max-h-\[calc\(100dvh-2rem\)\].*overflow-y-auto/;
 
 describe("CardPullRequest", () => {
     it("renders nothing without a pull request nor an error", () => {
@@ -726,6 +738,69 @@ describe("CardPullRequest state, sync and actions", () => {
         ).toBeTruthy();
     });
 
+    const reviewsOf = (...list: [string, "approved" | "changes_requested"][]) =>
+        list.map(([login, state]) => ({
+            login,
+            state,
+            at: "2026-11-27T10:00:00.000Z",
+        }));
+
+    it.each([
+        [["ana"], "@ana pediu mudanças nesta PR."],
+        [["ana", "bia"], "@ana e @bia pediram mudanças nesta PR."],
+        [
+            ["ana", "bia", "caio"],
+            "@ana, @bia e @caio pediram mudanças nesta PR.",
+        ],
+    ])("names who asked for changes before merging: %s", (logins, sentence) => {
+        const card = prCard({
+            pullRequest: open({
+                reviews: reviewsOf(
+                    ...logins.map(
+                        (login) =>
+                            [login, "changes_requested"] as [
+                                string,
+                                "changes_requested",
+                            ]
+                    ),
+                    ["dani", "approved"]
+                ),
+            }),
+        });
+        draw(card);
+
+        fireEvent.click(button("Fazer merge") as HTMLElement);
+
+        expect(screen.getByText(sentence)).toBeTruthy();
+        fireEvent.click(
+            screen
+                .getAllByRole("button", { name: "Fazer merge" })
+                .at(-1) as HTMLElement
+        );
+        expect(actions.mergePullRequestMutation.mutate).toHaveBeenCalledWith(
+            card
+        );
+    });
+
+    it("says nothing about changes when nobody asked for them", () => {
+        draw(
+            prCard({
+                pullRequest: open({
+                    reviews: reviewsOf(["dani", "approved"]),
+                }),
+            })
+        );
+
+        fireEvent.click(button("Fazer merge") as HTMLElement);
+
+        expect(
+            screen.queryByText(
+                boardsDictionary.cardDetail.pullRequest.mergeConfirm
+                    .changesRequestedNote
+            )
+        ).toBeNull();
+    });
+
     it("cancelling the confirmation merges nothing", () => {
         draw(prCard({ pullRequest: open() }));
 
@@ -773,7 +848,7 @@ describe("CardPullRequest state, sync and actions", () => {
         ).toBe(false);
     });
 
-    it("shows no state, action or sync for a merged pull request", () => {
+    it("offers only the revert on a merged delivery", () => {
         draw(
             prCard({
                 lane: "done",
@@ -782,7 +857,9 @@ describe("CardPullRequest state, sync and actions", () => {
             })
         );
 
-        expect(screen.queryByRole("button")).toBeNull();
+        expect(
+            screen.getAllByRole("button").map((action) => action.textContent)
+        ).toEqual([boardsDictionary.cardDetail.pullRequest.revert.action]);
     });
 });
 
@@ -918,6 +995,66 @@ describe("CardPullRequest infrastructure pending", () => {
 
         expect(screen.getByRole("alertdialog").textContent).not.toContain(
             "Pendências abertas"
+        );
+    });
+});
+
+describe("CardPullRequest sensitive changes before the merge", () => {
+    const copy = boardsDictionary.cardDetail.sensitiveChanges;
+    const workflow = {
+        path: ".github/workflows/ci.yml",
+        previousPath: null,
+        status: "modified",
+        url: "https://github.com/o/r/pull/12/files#diff-1",
+        sensitive: true,
+    };
+    const ready = (files: unknown[], truncated = false) => ({
+        data: { status: "ready", base: "main", truncated, files },
+    });
+
+    it.each([
+        ["with files", ready([workflow]), [workflow.path, copy.mergeNote]],
+        ["with a cut list", ready([], true), [copy.incomplete]],
+        ["while reading", {}, [copy.mergeLoading]],
+        [
+            "while reading again over the previous answer",
+            { ...ready([workflow]), isPlaceholderData: true },
+            [copy.mergeLoading],
+        ],
+        ["after an error", { error: new Error("x") }, [copy.mergeError]],
+    ])("informs %s and still merges", (_name, state, texts) => {
+        changes.value = state;
+        const card = prCard({
+            pullRequest: pullRequest({
+                draft: false,
+                checksSummary: "success",
+                checks: [
+                    {
+                        app: "ci",
+                        name: "CI",
+                        conclusion: "success",
+                        headSha: "sha",
+                        at: "2026-11-27T10:00:00.000Z",
+                    },
+                ],
+            }),
+        });
+        draw(card);
+
+        fireEvent.click(screen.getByRole("button", { name: "Fazer merge" }));
+
+        const dialog = screen.getByRole("alertdialog");
+        expect(dialog.className).toMatch(DIALOG_CAP);
+        for (const text of texts) {
+            expect(dialog.textContent).toContain(text);
+        }
+        fireEvent.click(
+            screen
+                .getAllByRole("button", { name: "Fazer merge" })
+                .at(-1) as HTMLElement
+        );
+        expect(actions.mergePullRequestMutation.mutate).toHaveBeenCalledWith(
+            card
         );
     });
 });

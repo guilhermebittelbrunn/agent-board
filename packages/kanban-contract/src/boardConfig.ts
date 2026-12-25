@@ -122,6 +122,22 @@ export const stagePullRequestSchema = z.object({
     requireChecks: z.boolean().default(true),
 });
 
+export const MAX_VERIFY_COMMAND_LENGTH = 500;
+export const MAX_VERIFY_TIMEOUT_MINUTES = 60;
+const DEFAULT_VERIFY_TIMEOUT_MINUTES = 10;
+
+/** The runner runs it before a success of the stage counts; exit code 0 accepts it. */
+export const stageVerifySchema = z.object({
+    command: z.string().trim().min(1).max(MAX_VERIFY_COMMAND_LENGTH),
+    timeoutMinutes: z
+        .number()
+        .int()
+        .min(1)
+        .max(MAX_VERIFY_TIMEOUT_MINUTES)
+        .default(DEFAULT_VERIFY_TIMEOUT_MINUTES),
+});
+export type StageVerify = z.infer<typeof stageVerifySchema>;
+
 export const stageConfigSchema = z.object({
     key: z.string().regex(STAGE_KEY),
     column: z.string().min(1),
@@ -136,6 +152,7 @@ export const stageConfigSchema = z.object({
     onConflict: z.string().regex(SLASH_COMMAND).optional(),
     onChecksFailed: z.string().regex(SLASH_COMMAND).optional(),
     pullRequest: stagePullRequestSchema.optional(),
+    verify: stageVerifySchema.optional(),
 });
 
 type StageInput = z.infer<typeof stageConfigSchema>;

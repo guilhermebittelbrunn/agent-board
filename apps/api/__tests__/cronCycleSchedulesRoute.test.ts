@@ -5,10 +5,20 @@ import type { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { firestoreQuotaError } from "./firestoreFixtures";
 
-const { envState, listMock, runMock } = vi.hoisted(() => ({
+const {
+    envState,
+    listMock,
+    runMock,
+    liveBoardIdsMock,
+    listByIdsMock,
+    tickMock,
+} = vi.hoisted(() => ({
     envState: { CRON_SECRET: undefined as string | undefined },
     listMock: vi.fn(),
     runMock: vi.fn(),
+    liveBoardIdsMock: vi.fn(),
+    listByIdsMock: vi.fn(),
+    tickMock: vi.fn(),
 }));
 
 const SECRET = "s".repeat(32);
@@ -17,7 +27,16 @@ vi.mock("@/env", () => ({ env: envState }));
 vi.mock("@/(shared)/repositories/board.repository", () => ({
     boardRepository: {
         listWithCycleScheduleOn: (...args: unknown[]) => listMock(...args),
+        listByIds: (...args: unknown[]) => listByIdsMock(...args),
     },
+}));
+vi.mock("@/(shared)/repositories/run.repository", () => ({
+    runRepository: {
+        listBoardIdsWithActiveRuns: () => liveBoardIdsMock(),
+    },
+}));
+vi.mock("@/(shared)/lib/orchestrator/tick-safely", () => ({
+    tickSafely: (...args: unknown[]) => tickMock(...args),
 }));
 vi.mock("@/(shared)/lib/orchestrator/cycle-schedule", () => ({
     runDueCycleSchedule: (...args: unknown[]) => runMock(...args),
@@ -37,6 +56,11 @@ beforeEach(() => {
     listMock.mockResolvedValue([{ id: "b1" }, { id: "b2" }]);
     runMock.mockReset();
     runMock.mockResolvedValue(null);
+    liveBoardIdsMock.mockReset();
+    liveBoardIdsMock.mockResolvedValue([]);
+    listByIdsMock.mockReset();
+    listByIdsMock.mockResolvedValue([]);
+    tickMock.mockReset();
 });
 
 describe("GET /cron/cycle-schedules", () => {
@@ -74,7 +98,7 @@ describe("GET /cron/cycle-schedules", () => {
 
         expect(response.status).toBe(HTTP_STATUS.OK);
         expect(await response.json()).toEqual({
-            data: { boards: 2, fired: 1 },
+            data: { boards: 2, fired: 1, moved: 0 },
         });
     });
 
@@ -85,7 +109,7 @@ describe("GET /cron/cycle-schedules", () => {
         const response = await route.GET(get(`Bearer ${SECRET}`));
 
         expect(await response.json()).toEqual({
-            data: { boards: 2, fired: 1 },
+            data: { boards: 2, fired: 1, moved: 0 },
         });
     });
 
@@ -99,5 +123,41 @@ describe("GET /cron/cycle-schedules", () => {
             error: { code: FIRESTORE_QUOTA_EXCEEDED },
         });
         expect(runMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("moves the board of every live run, after the schedules and with unread counters", async () => {
+        liveBoardIdsMock.mockResolvedValue(["b3", "b4"]);
+        listByIdsMock.mockResolvedValue([{ id: "b3" }, { id: "b4" }]);
+        runMock.mockRejectedValueOnce(new Error("boom"));
+
+        const response = await route.GET(get(`Bearer ${SECRET}`));
+
+        expect(await response.json()).toEqual({
+            data: { boards: 2, fired: 0, moved: 2 },
+        });
+        expect(listByIdsMock).toHaveBeenCalledWith(["b3", "b4"]);
+        expect(tickMock.mock.calls).toEqual(
+            ["b3", "b4"].map((id) => [
+                { id },
+                {
+                    revision: null,
+                    activeRunCount: null,
+                    pullRequestCheckedAt: null,
+                    clockMovedAt: null,
+                    releaseQueue: null,
+                },
+            ])
+        );
+        expect(runMock.mock.invocationCallOrder[1]).toBeLessThan(
+            tickMock.mock.invocationCallOrder[0] as number
+        );
+    });
+
+    it("answers the quota response when the sweep runs out", async () => {
+        liveBoardIdsMock.mockRejectedValue(firestoreQuotaError());
+
+        const response = await route.GET(get(`Bearer ${SECRET}`));
+
+        expect(response.status).toBe(HTTP_STATUS.SERVICE_UNAVAILABLE);
     });
 });
