@@ -153,7 +153,7 @@ describe("read budget of a runner poll", () => {
         expect(fake.writes).toEqual([]);
     });
 
-    it("adds the pull request lock and one card query on a board with that stage and no card on it", async () => {
+    it("adds the pull request lock and two card queries on a board with that stage and no card on it", async () => {
         github.client = {};
         seedRunner("u-pr");
         seedBusyBoard("u-pr");
@@ -168,6 +168,7 @@ describe("read budget of a runner poll", () => {
             "board/b1",
             "run?query",
             "board/b1",
+            "card?query",
             "card?query",
         ]);
         expect(fake.writes.map((write) => Object.keys(write.data))).toEqual([

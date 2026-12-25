@@ -25,6 +25,9 @@ vi.mock("@/(shared)/lib/orchestrator/orchestrator", () => ({
     tick: (...args: unknown[]) => tickMock(...args),
     liveRunsOf: () => Promise.resolve([]),
 }));
+vi.mock("@/(shared)/lib/orchestrator/release", () => ({
+    processReleaseQueue: vi.fn(),
+}));
 vi.mock("@/(shared)/lib/orchestrator/cycle-schedule", () => ({
     runDueCycleSchedule: () => Promise.resolve(null),
 }));
