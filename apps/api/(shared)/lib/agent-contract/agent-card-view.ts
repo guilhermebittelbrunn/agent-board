@@ -14,6 +14,7 @@ import { specBody } from "@repo/kanban-contract/spec-frontmatter";
 import type { BoardDTO, CardEventDTO } from "@repo/sdk/src/types";
 import { logEvent } from "@repo/shared/utils/helpers/log";
 import { getGithubClient } from "@/(shared)/lib/github/github-client";
+import { liveSplitDependencies } from "@/(shared)/lib/split-dependencies";
 import type { BoardMemberRecord } from "@/(shared)/mappers/board-member.mapper";
 import type { CardRecord } from "@/(shared)/mappers/card.mapper";
 import type { RunRecord } from "@/(shared)/mappers/run.mapper";
@@ -92,12 +93,16 @@ export function artifactsOf(events: CardEventDTO[]): AgentArtifactRef[] {
 }
 
 /** The request as the agent sees it: who asked, never where the files sit in the bucket. */
-export function agentRequestOf(card: CardRecord): AgentCardRequest | null {
+export function agentRequestOf(
+    card: CardRecord,
+    splitDependencies: { slug: string; title: string }[] = []
+): AgentCardRequest | null {
     if (card.request === null) {
         return null;
     }
     const { text, attachments, requestedBy, requestedAt, proposal, followup } =
         card.request;
+    const split = card.request.split ?? null;
     return {
         text,
         attachments: attachments.map(({ id, name, contentType, size }) => ({
@@ -116,6 +121,8 @@ export function agentRequestOf(card: CardRecord): AgentCardRequest | null {
                       cardSlug: followup.cardSlug,
                       cardTitle: followup.cardTitle,
                   },
+        split:
+            split === null ? null : { ...split, dependsOn: splitDependencies },
     };
 }
 
@@ -137,9 +144,10 @@ const CONTINUES_PREVIOUS: ReadonlySet<RunTrigger> = new Set([
     "retry",
     "answer",
     "usage_limit",
+    "continue",
 ]);
 
-const feedbackItemOf = (
+export const feedbackItemOf = (
     event: Extract<CardEventDTO, { type: "comment" }>
 ): AgentFeedbackItem => ({
     eventId: event.id,
@@ -152,7 +160,19 @@ const feedbackItemOf = (
     },
     at: event.createdAt,
     text: event.markdown,
+    attachments: event.attachments
+        .filter((attachment) => attachment.expiredAt === null)
+        .map(({ id, name, contentType, size }) => ({
+            id,
+            name,
+            contentType,
+            size,
+        })),
 });
+
+/** A comment whose only content was pictures that expired has nothing left to tell. */
+const carriesContent = (item: AgentFeedbackItem) =>
+    item.text !== "" || item.attachments.length > 0;
 
 const isComment = (
     event: CardEventDTO
@@ -160,8 +180,9 @@ const isComment = (
     event.type === "comment";
 
 /**
- * A retry, an answer or the wait for the usage limit continues the earlier run of the same
- * stage in a new session, so the request that started that run is the one this run still carries.
+ * A run the board creates to carry an earlier one on (retry, answer, the wait for the usage
+ * limit, continue) starts a new session of the same stage, so it still carries the request
+ * that started that run.
  */
 function originOf(current: FeedbackRun, earlier: FeedbackRun[]): FeedbackRun {
     let origin = current;
@@ -231,7 +252,8 @@ export function feedbackOf(input: {
     );
     const origin = originOf(input.run, earlier);
     const comments = input.events.filter(isComment);
-    const request = comments.find((event) => event.runId === origin.id);
+    const requested = comments.find((event) => event.runId === origin.id);
+    const request = requested && feedbackItemOf(requested);
 
     const earlierOfOrigin = input.runs.filter((other) =>
         queuedBefore(origin, other)
@@ -255,7 +277,7 @@ export function feedbackOf(input: {
         event.delivery?.status !== "delivered";
 
     return {
-        request: request ? feedbackItemOf(request) : null,
+        request: request && carriesContent(request) ? request : null,
         comments: comments
             .filter(
                 (event) =>
@@ -265,7 +287,8 @@ export function feedbackOf(input: {
                         missedByPrevious(event)) &&
                     writtenBySteerer(event, input.steerers)
             )
-            .map(feedbackItemOf),
+            .map(feedbackItemOf)
+            .filter(carriesContent),
         since,
     };
 }
@@ -277,11 +300,12 @@ export async function buildAgentCardView(input: {
 }): Promise<AgentCardView> {
     const { run, board, card } = input;
     const specRef = card.spec.ref ?? board.config.baseBranch;
-    const [spec, events, runs, members] = await Promise.all([
+    const [spec, events, runs, members, splitDependencies] = await Promise.all([
         readSpec(board, card, specRef, run.id),
         cardEventRepository.listByCard(card.id),
         runRepository.listByCard(card.id),
         boardMemberRepository.listByBoard(board.id),
+        liveSplitDependencies(card),
     ]);
     return {
         card: {
@@ -335,7 +359,7 @@ export async function buildAgentCardView(input: {
             ref: specRef,
             ...spec,
         },
-        request: agentRequestOf(card),
+        request: agentRequestOf(card, splitDependencies),
         pendingAsk: card.pendingAsk,
         answers: answeredQuestionsOf(events),
         artifacts: artifactsOf(events),

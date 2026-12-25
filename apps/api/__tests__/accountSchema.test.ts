@@ -97,3 +97,33 @@ describe("notification preferences", () => {
         ).toBe(false);
     });
 });
+
+describe("push switches and quiet hours", () => {
+    const QUIET = {
+        enabled: true,
+        start: "22:00",
+        end: "07:00",
+        timeZone: "America/Sao_Paulo",
+    };
+    const parses = (notifications: unknown) =>
+        parseUpdateAccount({ preferences: { notifications } }).ok;
+
+    it("aceita push parcial e o silêncio completo", () => {
+        expect(parses({ push: { pr_opened: true } })).toBe(true);
+        expect(parses({ quietHours: QUIET })).toBe(true);
+    });
+
+    it.each([
+        ["tipo desconhecido", { push: { welcome: true } }],
+        ["push não booleano", { push: { pr_opened: "yes" } }],
+        ["campo faltando", { quietHours: { ...QUIET, timeZone: undefined } }],
+        ["chave extra", { quietHours: { ...QUIET, days: [1] } }],
+        ["24:00", { quietHours: { ...QUIET, start: "24:00" } }],
+        ["7:00", { quietHours: { ...QUIET, end: "7:00" } }],
+        ["fuso vazio", { quietHours: { ...QUIET, timeZone: "" } }],
+        ["fuso inexistente", { quietHours: { ...QUIET, timeZone: "Mars/A" } }],
+        ["início igual ao fim", { quietHours: { ...QUIET, end: "22:00" } }],
+    ])("recusa %s", (_name, notifications) => {
+        expect(parses(notifications)).toBe(false);
+    });
+});

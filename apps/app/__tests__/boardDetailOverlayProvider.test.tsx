@@ -16,8 +16,19 @@ vi.mock("next/navigation", () => ({
 vi.mock(
     "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/DetailOverlay",
     () => ({
-        DetailOverlay: ({ overlay }: { overlay: { href: string } | null }) =>
-            overlay ? <div data-testid="overlay">{overlay.href}</div> : null,
+        DetailOverlay: ({
+            overlay,
+            onLeave,
+        }: {
+            overlay: { href: string; basePath?: string } | null;
+            onLeave: (href: string) => void;
+        }) => {
+            leave = onLeave;
+            basePath = overlay?.basePath;
+            return overlay ? (
+                <div data-testid="overlay">{overlay.href}</div>
+            ) : null;
+        },
     })
 );
 
@@ -25,6 +36,8 @@ const BOARD_PATH = "/pt-br/boards/b";
 const FIRST = "/pt-br/boards/b/cards/alpha";
 const SECOND = "/pt-br/boards/b/cards/beta";
 
+let leave: (href: string) => void;
+let basePath: string | undefined;
 let context: NonNullable<React.ContextType<typeof DetailOverlayContext>>;
 
 function Capture() {
@@ -165,6 +178,66 @@ describe("BoardDetailOverlayProvider", () => {
         expect(screen.getByTestId("overlay").textContent).toBe(SECOND);
     });
 
+    describe("leaving through the trail", () => {
+        const CYCLES = "/pt-br/boards/b/cycles";
+
+        it("goes back once when the target is the page under the detail", () => {
+            const back = vi
+                .spyOn(window.history, "back")
+                .mockReturnValue(undefined);
+            draw();
+            openCard("alpha", FIRST);
+
+            act(() => {
+                leave(`${BOARD_PATH}?label=x`);
+                leave(BOARD_PATH);
+            });
+
+            expect(back).toHaveBeenCalledTimes(1);
+            expect(replaceMock).not.toHaveBeenCalled();
+            back.mockRestore();
+        });
+
+        it("replaces the detail entry for any other page", () => {
+            const back = vi.spyOn(window.history, "back");
+            draw();
+            openCard("alpha", FIRST);
+
+            act(() => leave(CYCLES));
+
+            expect(replaceMock).toHaveBeenCalledWith(CYCLES);
+            expect(back).not.toHaveBeenCalled();
+            back.mockRestore();
+        });
+
+        it("keeps the page under the first detail through a second one", () => {
+            draw();
+            openCard("alpha", FIRST);
+            openCard("beta", SECOND);
+
+            expect(basePath).toBe(BOARD_PATH);
+        });
+
+        it("restores the page under the detail from the history entry", () => {
+            draw();
+            act(() => {
+                window.dispatchEvent(
+                    new PopStateEvent("popstate", {
+                        state: {
+                            boardDetail: {
+                                target: { kind: "card", slug: "alpha" },
+                                href: FIRST,
+                                basePath: CYCLES,
+                            },
+                        },
+                    })
+                );
+            });
+
+            expect(basePath).toBe(CYCLES);
+        });
+    });
+
     describe("openOverPage", () => {
         const reopen = () =>
             act(() =>
@@ -193,6 +266,7 @@ describe("BoardDetailOverlayProvider", () => {
             );
 
             expect(pushState.mock.calls[0]?.[2]).toBe(FIRST);
+            expect(basePath).toBe(BOARD_PATH);
             expect(screen.getByTestId("overlay").textContent).toBe(FIRST);
             pushState.mockRestore();
         });

@@ -8,6 +8,13 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
+const { afterTasks } = vi.hoisted(() => ({
+    afterTasks: [] as (() => Promise<void>)[],
+}));
+vi.mock("next/server", () => ({
+    after: (task: () => Promise<void>) => afterTasks.push(task),
+}));
+
 vi.mock("@/(shared)/lib/github/github-client", () => ({
     getGithubClient: () => null,
 }));
@@ -35,6 +42,10 @@ const { hashRunSecret, mintRunToken } = await import(
 const { POST: HEARTBEAT } = await import(
     "@/app/(routes)/runner/runs/[runId]/heartbeat/route"
 );
+const { boardRepository } = await import(
+    "@/(shared)/repositories/board.repository"
+);
+const { POST: CLAIM } = await import("@/app/(routes)/runner/claim/route");
 const { POST: FINISH } = await import(
     "@/app/(routes)/runner/runs/[runId]/finish/route"
 );
@@ -43,6 +54,7 @@ const RUN_ID_LENGTH = 8;
 const SECRET_BYTES = 32;
 const ONE_SECOND_MS = 1000;
 const TEN_MINUTES_MS = 600_000;
+const TWO_MINUTES_MS = 120_000;
 const TOKEN_LAST_CHARS = 4;
 const LAST_LIVE_TURNS = 3;
 const HEARTBEAT_GAP_MS = 5;
@@ -140,6 +152,40 @@ async function createRunner(userId: string) {
     return { runnerId: ref.id, token: `kbl_${ref.id}_${secret}` };
 }
 
+/** Makes the person an active member, as the owner of an imported board is. */
+async function addMember(boardId: string, userId: string) {
+    const at = new Date();
+    await db().collection("boardMember").doc(`${boardId}__${userId}`).set({
+        boardId,
+        userId,
+        login: userId,
+        status: "active",
+        role: "owner",
+        githubRole: "admin",
+        createdAt: at,
+        updatedAt: at,
+        deletedAt: null,
+    });
+}
+
+/** Polls as that runner and runs what the route left for after the response. */
+async function pollAndMoveClocks(token: string) {
+    const response = await CLAIM(
+        new Request("http://localhost:3002/runner/claim", {
+            method: "POST",
+            headers: {
+                authorization: `Bearer ${token}`,
+                "content-type": "application/json",
+            },
+            body: "{}",
+        }) as unknown as NextRequest
+    );
+    for (const task of afterTasks.splice(0)) {
+        await task();
+    }
+    return response;
+}
+
 /** A local run claimed by a runner of the person who triggered it. */
 async function claimedRun(userId: string, maxStageRetries: number) {
     const runner = await createRunner(userId);
@@ -201,7 +247,7 @@ const eventsOf = async (boardId: string) =>
 
 afterAll(async () => {
     for (const boardId of usedBoards) {
-        for (const collection of ["card", "run", "cardEvent"]) {
+        for (const collection of ["card", "run", "cardEvent", "boardMember"]) {
             const snapshot = await db()
                 .collection(collection)
                 .where("boardId", "==", boardId)
@@ -312,7 +358,9 @@ describe("a runner that stops sending heartbeats, against the Firestore emulator
             },
         });
         expect(late.status).toBe(HTTP_STATUS.OK);
-        expect(await late.json()).toEqual({ data: { active: false } });
+        expect(await late.json()).toEqual({
+            data: { active: false, endReason: "runner_lost" },
+        });
         const afterLate = await storedRun(run.id);
         expect((afterLate?.lastHeartbeatAt as Timestamp).toMillis()).toBe(
             beatAt
@@ -383,5 +431,124 @@ describe("a runner that stops sending heartbeats, against the Firestore emulator
                 )
             )
         ).toBe(true);
+    });
+});
+
+describe("the board clock moved by a runner poll, against the Firestore emulator", () => {
+    it("lets only one of two simultaneous claims of the clock win", async () => {
+        const board = await createBoard(0);
+        const now = new Date();
+
+        const won = await Promise.all([
+            boardRepository.claimClock(board.id, now, TEN_MINUTES_MS),
+            boardRepository.claimClock(board.id, now, TEN_MINUTES_MS),
+        ]);
+
+        expect(won.filter(Boolean)).toHaveLength(1);
+    });
+
+    it("ends the run of a silent runner and queues the retry when the person's other runner polls", async () => {
+        const userId = `u-poll-${RUN_ID}`;
+        const { board, runner, run } = await claimedRun(userId, 2);
+        await addMember(board.id, userId);
+        await callRunnerRoute({
+            handler: HEARTBEAT,
+            path: "heartbeat",
+            token: runner.token,
+            runId: run.id,
+            body: { turns: 1 },
+        });
+        afterTasks.length = 0;
+        await db()
+            .collection("run")
+            .doc(run.id)
+            .update({
+                lastHeartbeatAt: new Date(
+                    Date.now() - RUN_HEARTBEAT_LOST_MS - ONE_SECOND_MS
+                ),
+            });
+        await db()
+            .collection("board")
+            .doc(board.id)
+            .update({ clockMovedAt: new Date(Date.now() - TEN_MINUTES_MS) });
+        const other = await createRunner(userId);
+
+        // The person was already looked at by the heartbeat in this minute.
+        vi.useFakeTimers({
+            now: Date.now() + TWO_MINUTES_MS,
+            toFake: ["Date"],
+        });
+        try {
+            const response = await pollAndMoveClocks(other.token);
+            expect(response.status).toBe(HTTP_STATUS.OK);
+        } finally {
+            vi.useRealTimers();
+        }
+
+        expect((await runRepository.findById(run.id))?.endReason).toBe(
+            "runner_lost"
+        );
+        const live = await db()
+            .collection("run")
+            .where("boardId", "==", board.id)
+            .where("active", "==", true)
+            .get();
+        expect(live.docs.map((docSnap) => docSnap.data().trigger)).toEqual([
+            "retry",
+        ]);
+    });
+
+    it("closes an overdue run and releases the one its column limit held back", async () => {
+        const userId = `u-limit-${RUN_ID}`;
+        const { board, runner, run } = await claimedRun(userId, 0);
+        await addMember(board.id, userId);
+        await db()
+            .collection("board")
+            .doc(board.id)
+            .update({
+                stageSettings: {
+                    analyze: { wipLimit: 1, approvalGate: false },
+                },
+            });
+        const first = db().collection("card").doc(`${board.id}__runner-lost`);
+        await db()
+            .collection("card")
+            .doc(`${board.id}__waiting`)
+            .set({
+                ...(await first.get()).data(),
+                slug: "waiting",
+                title: "waiting",
+                lane: "tasks",
+                stageKey: null,
+                state: "idle",
+                activeRunId: null,
+            });
+        const limited = await boardRepository.findById(board.id);
+        const waiting = await triggerStage({
+            board: limited as BoardDTO,
+            slug: "waiting",
+            stageKey: "analyze",
+            by: { userId, login: userId },
+        });
+        if (!waiting.ok) {
+            throw new Error(`trigger refused: ${waiting.code}`);
+        }
+        expect(waiting.run.status).toBe("queued");
+        await db()
+            .collection("run")
+            .doc(run.id)
+            .update({ deadlineAt: new Date(Date.now() - ONE_SECOND_MS) });
+        const other = await createRunner(userId);
+
+        const response = await pollAndMoveClocks(other.token);
+
+        expect(response.status).toBe(HTTP_STATUS.OK);
+        expect(runner.runnerId).not.toBe(other.runnerId);
+        expect((await runRepository.findById(run.id))?.endReason).toBe(
+            "timeout"
+        );
+        expect((await runRepository.findById(waiting.run.id))?.status).toBe(
+            "running"
+        );
     });
 });

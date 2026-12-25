@@ -22,7 +22,11 @@
  * the first text and markup in the second. STUB_DENIALS=1 emits five refused calls (one inside a
  * subagent, one the runner blocks, one with a made-up token, one compound command) and a final
  * `result` that repeats them. STUB_LIVE=1 waits for one more input line, a card comment, before
- * closing the stage.
+ * closing the stage. STUB_DIRTY_FILE=<name> leaves an uncommitted file; a `--resume` keeps the
+ * session id, or with STUB_RESUME_MISSING=1 fails the way the CLI does for an unknown one.
+ * STUB_UNPUSHED=once commits without pushing and pushes after the first refusal of
+ * `complete_stage`; STUB_UNPUSHED=always never pushes and insists. STUB_GATE=1 answers a refusal of `complete_stage`
+ * with a commit of `gate-fix.txt`, pushed, and tries again.
  */
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -119,7 +123,49 @@ async function tool(name, input) {
 
 const git = (...args) => execFileSync("git", args, { encoding: "utf8" }).trim();
 
-const sessionId = randomUUID();
+const COMPLETE_STAGE_TOOL = "mcp__kanban__complete_stage";
+const UNPUSHED_ATTEMPTS = 6;
+
+/** What the CLI does with a `PreToolUse` hook: a deny keeps the call from the board, `updatedInput` replaces its input. */
+function hookedInput(input) {
+    const settingsFile = flagValue("--settings");
+    const settings = settingsFile
+        ? JSON.parse(readFileSync(settingsFile, "utf8"))
+        : {};
+    const hooks = (settings.hooks?.PreToolUse ?? [])
+        .filter((entry) => entry.matcher === COMPLETE_STAGE_TOOL)
+        .flatMap((entry) => entry.hooks);
+    let asked = input;
+    for (const hook of hooks) {
+        const output = execFileSync("/bin/sh", ["-c", hook.command], {
+            encoding: "utf8",
+            input: JSON.stringify({
+                hook_event_name: "PreToolUse",
+                tool_name: COMPLETE_STAGE_TOOL,
+                cwd: process.cwd(),
+                tool_input: asked,
+            }),
+        });
+        const answer =
+            output === "" ? null : JSON.parse(output).hookSpecificOutput;
+        if (answer?.permissionDecision === "deny") {
+            return null;
+        }
+        asked = answer?.updatedInput ?? asked;
+    }
+    return asked;
+}
+
+const resumed = flagValue("--resume");
+if (resumed && process.env.STUB_RESUME_MISSING === "1") {
+    emit({
+        type: "result",
+        subtype: "error_during_execution",
+        num_turns: 0,
+    });
+    fail(`No conversation found with session ID: ${resumed}`);
+}
+const sessionId = resumed ?? randomUUID();
 emit({ type: "system", subtype: "init", session_id: sessionId });
 
 const DEFAULT_TURNS = 3;
@@ -295,6 +341,10 @@ if (process.env.STUB_DENIALS === "1") {
     emitDenials();
 }
 
+if (process.env.STUB_DIRTY_FILE) {
+    writeFileSync(process.env.STUB_DIRTY_FILE, "uncommitted\n");
+}
+
 if (process.env.STUB_USAGE_LIMIT) {
     emit({
         type: "result",
@@ -350,20 +400,45 @@ writeFileSync(
     file,
     `# ${command} ${slug}\n\nEscrito pelo agente de teste do runner.\n`
 );
-git("add", file);
-git(
-    "-c",
-    "user.name=runner-stub",
-    "-c",
-    "user.email=runner-stub@localhost",
-    "-c",
-    "commit.gpgsign=false",
-    "commit",
-    "--allow-empty",
-    "-m",
-    `docs(features): ${slug} ${stage} smoke`
-);
-git("push", "-u", "origin", view.run.branch);
+function commit(added, message) {
+    git("add", added);
+    git(
+        "-c",
+        "user.name=runner-stub",
+        "-c",
+        "user.email=runner-stub@localhost",
+        "-c",
+        "commit.gpgsign=false",
+        "commit",
+        "--allow-empty",
+        "-m",
+        message
+    );
+}
+commit(file, `docs(features): ${slug} ${stage} smoke`);
+const push = () => git("push", "-u", "origin", view.run.branch);
+const unpushed = process.env.STUB_UNPUSHED;
+if (!unpushed) {
+    push();
+}
+
+async function completeStage(input) {
+    for (let attempt = 1; attempt <= UNPUSHED_ATTEMPTS; attempt += 1) {
+        const asked = hookedInput(input);
+        if (asked !== null) {
+            await tool("complete_stage", asked);
+            return;
+        }
+        if (unpushed === "once") {
+            push();
+        }
+        if (process.env.STUB_GATE === "1") {
+            writeFileSync("gate-fix.txt", "fixed\n");
+            commit("gate-fix.txt", "fix: what the gate asked for");
+            push();
+        }
+    }
+}
 
 const outcome =
     process.env[`STUB_OUTCOME_${stage.toUpperCase().replaceAll("-", "_")}`] ??
@@ -393,7 +468,7 @@ if (outcome !== "none") {
             ],
         });
     }
-    await tool("complete_stage", {
+    await completeStage({
         ...ref,
         outcome,
         summary: [

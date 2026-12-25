@@ -7,6 +7,7 @@ import {
     type BoardConfig,
     cardTurn,
     displayCardState,
+    isDeliveryReverted,
     previewSummary,
 } from "@repo/kanban-contract";
 import type { CardDTO } from "@repo/sdk/src/types";
@@ -18,6 +19,7 @@ import { CardLiveActivity } from "./CardLiveActivity";
 import { CardTurnBadge } from "./CardTurnBadge";
 import { CycleBadge } from "./CycleBadge";
 import type { CardCycleLink } from "./cardCycleMark";
+import { PullRequestReviewBadge } from "./PullRequestReviewBadge";
 import { StageResultBadge } from "./StageResultBadge";
 import { latestStageResult } from "./stageResults";
 import { useOpenDetail } from "./useOpenDetail";
@@ -182,12 +184,15 @@ function CardStatusBadges({
     requireChecks: boolean;
 }) {
     const cardCopy = boardsDictionary.board.card;
-    const baseChecksFailed = Boolean(card.pullRequest?.baseCheckFailure);
+    const reverted = isDeliveryReverted(card);
+    const baseChecksFailed =
+        !reverted && Boolean(card.pullRequest?.baseCheckFailure);
     if (
         card.lane === "done" &&
         !card.orphan &&
         !card.doneBySync &&
-        !baseChecksFailed
+        !baseChecksFailed &&
+        !reverted
     ) {
         return null;
     }
@@ -203,6 +208,9 @@ function CardStatusBadges({
                     requireChecks={requireChecks}
                 />
             )}
+            {reverted ? (
+                <Badge variant="warning">{cardCopy.reverted}</Badge>
+            ) : null}
             {baseChecksFailed ? (
                 <Badge variant="destructive">{cardCopy.baseChecksFailed}</Badge>
             ) : null}
@@ -238,6 +246,10 @@ function CardMeta({
     return (
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-muted-foreground text-xs">
             <PullRequestLine boardsDictionary={boardsDictionary} card={card} />
+            <PullRequestReviewBadge
+                boardsDictionary={boardsDictionary}
+                card={card}
+            />
             <PreviewLinks boardsDictionary={boardsDictionary} card={card} />
             {branch ? (
                 <span

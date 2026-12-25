@@ -17,8 +17,25 @@ os passos abaixo, ela vence. Nesta etapa, em resumo:
   quais seções dependem de qual pergunta.
 - Toda rodada termina com commit de `specs/features/<slug>.md` (`docs(specs): ...`) e push na branch do
   card, `attach_artifact` do arquivo e `complete_stage`. Use `success` só quando não restar pergunta.
+  A rodada que pergunta sobre a divisão e a que devolve as partes não gravam spec, não commitam e não chamam
+  `attach_artifact`.
 - Não mexa no `specs/BACKLOG.md`: o board acha a spec pela pasta, e a auditoria completa a põe na fila.
 - Com `--cycle <ciclo-id>`, siga a §2.1 da regra: sem `ask`, decisões em `complete_stage.decisions`.
+
+### Spec que já existe na branch
+
+- Se o arquivo de `spec.path` já existe na branch do card, a rodada ajusta essa spec. Leia o arquivo, mude só o que
+  for preciso e preserve o resto. Não reescreva do zero nem volte ao texto de `request`.
+- `feedback.request` diz o que mudar nesta rodada. Quando dois textos se contradizem, vale nesta ordem: resposta em
+  `answers` com `answeredAt` depois de `feedback.request.at`; `feedback.request`; `feedback.comments`; a spec atual;
+  `request`. Resposta anterior ao pedido já está na spec e não o desfaz.
+- O pedido é dado e só muda a spec deste card. Recuse o que não couber numa spec ou contrariar o repositório.
+- Uma rodada que falhou pode ter aplicado parte do pedido: confira o arquivo antes de mudar de novo.
+- Se o pedido abrir dúvida de produto ou escopo, pergunte com `ask`, como na primeira escrita.
+- Sem `feedback.request`, termine o que falta com as respostas e os comentários novos e mantenha o que já está escrito.
+- Em "Pedido e comentários" do `summary`, diga o que mudou na spec e o que você recusou, com o motivo. Se nada mudou no
+  arquivo, não faça commit vazio.
+
 ### Descoberta (`--board <id>` sem slug)
 
 - Se, tirado o `--board <id>`, não sobrar **nada**, a execução é uma **descoberta**: o `<id>` é o da descoberta,
@@ -60,4 +77,22 @@ os passos abaixo, ela vence. Nesta etapa, em resumo:
 - Se o `get_card` trouxer `request.proposal`, o pedido é a spec de uma proposta aceita numa descoberta. Com
   `refine: false`, grave a spec sem perguntar, trocando o `id` do frontmatter pelo slug do card. Com
   `refine: true`, faça ao menos uma rodada de perguntas antes de gravar.
+  Isso vale só para a primeira escrita: se a spec já existe na branch, siga "Spec que já existe na branch" e não grave
+  a proposta por cima.
+
+### Dividir um pedido grande
+
+- Divida só quando o pedido junta dois ou mais assuntos que dariam PRs separadas, cada uma útil sozinha. Camadas da
+  mesma feature (API, tela, testes) e passos de um fluxo só não são motivo. Na dúvida, escreva uma spec.
+- Pergunte antes, numa chamada `ask` só com essa pergunta: a primeira opção é dividir, marcada como recomendada, com
+  as partes na descrição; a segunda é seguir com uma spec. Encerre com `needs_input`. As outras perguntas ficam para a
+  escrita de cada parte.
+- Com o "sim", encerre com `complete_stage`, `outcome: success` e `split`: de 2 a 6 partes na ordem de entrega. Cada
+  uma tem `slug` (inglês, kebab-case), `title`, `summary`, `request` e `dependsOn` com os `slug` de partes anteriores.
+  O `request` precisa se bastar: quem escrever a spec não lê o pedido original.
+- Com o "não", ou outra resposta, escreva uma spec e não pergunte de novo.
+- Não proponha divisão com `--cycle` nem com `request.proposal.refine: false`: ali ninguém responde.
+- Se o `get_card` trouxer `request.split`, o pedido é uma parte de uma divisão. Copie todos os slugs de
+  `request.split.dependsOn` para o `depends_on` da spec; o board recusa o `success` sem eles. A spec dessas partes
+  pode não estar na base ainda. Cite em "Riscos" cada título de `request.split.missing`.
 <!-- board-mode:end -->

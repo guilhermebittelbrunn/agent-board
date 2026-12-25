@@ -35,6 +35,7 @@ const boardsDictionary =
     globalTranslations["pt-br"].apps.app.pages.common.boards;
 const APPROVE = "Aprovar tarefa e mandar para Tarefas";
 const DISCARD = "Descartar rascunho";
+const REVISE = "Pedir mudança";
 const ORIGIN_HREF = /\/boards\/b\/cards\/busca#card-event-ev1$/;
 const ORIGIN_TEXT = /Sugerida no card/;
 
@@ -101,7 +102,11 @@ const draft = (overrides: Partial<CardDTO> = {}): CardDTO =>
         ...overrides,
     });
 
-const draw = (role: BoardRole, card = draft()) => {
+const draw = (
+    role: BoardRole,
+    card = draft(),
+    { onRunCommand = vi.fn(), executor = runBoard().executor } = {}
+) => {
     const queryClient = new QueryClient({
         defaultOptions: { queries: { retry: false } },
     });
@@ -109,11 +114,11 @@ const draw = (role: BoardRole, card = draft()) => {
         <QueryClientProvider client={queryClient}>
             <SpecDraftDetail
                 activity={<p>atividade</p>}
-                board={board(role)}
+                board={{ ...board(role), executor }}
                 boardsDictionary={boardsDictionary}
                 card={card}
                 onDiscarded={vi.fn()}
-                onRunCommand={vi.fn()}
+                onRunCommand={onRunCommand}
                 questions={null}
             />
         </QueryClientProvider>
@@ -202,6 +207,42 @@ describe("SpecDraftDetail", () => {
         expect(screen.getByRole("tab", { name: "Pedido" })).toBeTruthy();
     });
 
+    it("asks for a change on a finished draft through the shared run command", () => {
+        const onRunCommand = vi.fn();
+        const card = draft();
+        draw("operator", card, { onRunCommand });
+
+        fireEvent.click(screen.getByRole("button", { name: REVISE }));
+
+        expect(onRunCommand).toHaveBeenCalledWith(card, "revise");
+    });
+
+    it.each<[string, BoardRole, Partial<CardDTO>]>([
+        ["a viewer", "viewer", {}],
+        [
+            "a running round",
+            "operator",
+            { activeRunId: "r2", state: "running" },
+        ],
+        [
+            "an open question",
+            "operator",
+            { pendingAsk: { eventId: "e1", stageKey: "spec", count: 1 } },
+        ],
+        ["a failed round", "operator", { state: "failed" }],
+    ])("offers no change to %s", (_name, role, overrides) => {
+        draw(role, draft(overrides));
+
+        expect(screen.queryByRole("button", { name: REVISE })).toBeNull();
+    });
+
+    it("offers no change on a board without an executor", () => {
+        draw("operator", draft(), { executor: null });
+
+        expect(screen.queryByRole("button", { name: REVISE })).toBeNull();
+        expect(screen.getByRole("button", { name: APPROVE })).toBeTruthy();
+    });
+
     it("says the draft is not on the branch yet when the file is missing", () => {
         specMock.mockReturnValue({
             data: {
@@ -235,6 +276,46 @@ describe("SpecDraftDetail", () => {
         expect(
             screen.getByText("em Rascunhos · 2ª rodada de perguntas")
         ).toBeTruthy();
+    });
+});
+
+const pendingSplit: NonNullable<CardDTO["split"]> = {
+    runId: "run-1",
+    decidedAt: null,
+    decidedBy: null,
+    parts: ["Convite", "Papéis"].map((title, index) => ({
+        slug: `part-${index}`,
+        title,
+        summary: `Resumo ${title}`,
+        request: `Pedido ${title}`,
+        dependsOn: [],
+        status: "pending",
+        draftSlug: null,
+    })),
+};
+
+describe("SpecDraftDetail with a proposed split", () => {
+    it("shows the parts in place of the draft file, with no way to approve", () => {
+        draw("operator", draft({ split: pendingSplit }));
+
+        expect(screen.getByText("Divisão proposta")).toBeTruthy();
+        expect(screen.getByText("Divisão do pedido")).toBeTruthy();
+        expect(screen.queryByText("Aviso no Slack")).toBeNull();
+        expect(screen.queryByRole("button", { name: APPROVE })).toBeNull();
+        expect(screen.getByRole("button", { name: DISCARD })).toBeTruthy();
+        expect(
+            screen.getByRole("button", { name: "Criar 2 rascunhos" })
+        ).toBeTruthy();
+    });
+
+    it("lets a viewer read the parts without choosing or creating", () => {
+        draw("viewer", draft({ split: pendingSplit }));
+
+        expect(screen.getByText("Convite")).toBeTruthy();
+        expect(screen.queryByRole("checkbox")).toBeNull();
+        expect(
+            screen.queryByRole("button", { name: "Criar 2 rascunhos" })
+        ).toBeNull();
     });
 });
 

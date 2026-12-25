@@ -16,12 +16,14 @@ const {
     runNowMock,
     openPullRequestMock,
     markInfraPendingMock,
+    startOnReleaseMock,
     pullRequestMocks,
     successAlertMock,
     errorAlertMock,
 } = vi.hoisted(() => ({
     openPullRequestMock: vi.fn(),
     markInfraPendingMock: vi.fn(),
+    startOnReleaseMock: vi.fn(),
     pullRequestMocks: {
         syncPullRequest: vi.fn(),
         markPullRequestReady: vi.fn(),
@@ -50,6 +52,8 @@ vi.mock("@/shared/lib/client", () => ({
             stop: (...args: unknown[]) => stopMock(...args),
             discard: (...args: unknown[]) => discardMock(...args),
             runNow: (...args: unknown[]) => runNowMock(...args),
+            setStartOnRelease: (...args: unknown[]) =>
+                startOnReleaseMock(...args),
             markInfraPending: (...args: unknown[]) =>
                 markInfraPendingMock(...args),
             openPullRequest: (...args: unknown[]) =>
@@ -175,6 +179,7 @@ beforeEach(() => {
         runNowMock,
         openPullRequestMock,
         markInfraPendingMock,
+        startOnReleaseMock,
         ...Object.values(pullRequestMocks),
         successAlertMock,
         errorAlertMock,
@@ -873,5 +878,54 @@ describe("useBoardCardCrud", () => {
                 expect.stringContaining("commits novos")
             );
         });
+    });
+});
+
+describe("useBoardCardCrud startOnReleaseMutation", () => {
+    it("sends the choice and keeps the card the API answers", async () => {
+        const marked = card("a", {
+            startOnRelease: {
+                userId: "u1",
+                login: "octo",
+                at: "2026-12-24T12:00:00.000Z",
+            },
+        });
+        startOnReleaseMock.mockResolvedValue(marked);
+        const { result } = renderHook(() => useBoardCardCrud(BOARD_ID), {
+            wrapper,
+        });
+
+        await act(() =>
+            result.current.startOnReleaseMutation.mutateAsync({
+                card: card("a"),
+                enabled: true,
+            })
+        );
+
+        expect(startOnReleaseMock).toHaveBeenCalledWith(BOARD_ID, "a", {
+            enabled: true,
+        });
+        expect(
+            queryClient.getQueryData(queryKeys.boards.card(BOARD_ID, "a"))
+        ).toEqual(marked);
+    });
+
+    it("shows the refusal and reads the card and the board again", async () => {
+        startOnReleaseMock.mockRejectedValue(new Error("refused"));
+        const { result } = renderHook(() => useBoardCardCrud(BOARD_ID), {
+            wrapper,
+        });
+
+        await act(async () => {
+            await expect(
+                result.current.startOnReleaseMutation.mutateAsync({
+                    card: card("a"),
+                    enabled: true,
+                })
+            ).rejects.toThrow("refused");
+        });
+
+        expect(errorAlertMock).toHaveBeenCalled();
+        expect(queryClient.getQueryState(cardsKey)?.isInvalidated).toBe(true);
     });
 });

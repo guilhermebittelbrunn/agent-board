@@ -10,6 +10,7 @@ import { type CardRecord, cardMapper } from "@/(shared)/mappers/card.mapper";
 
 const BOARD_ID = "agent-board-demo--sample-app";
 const NOW = new Date("2026-11-26T12:00:00.000Z");
+const DELIVERY_NUMBER = 12;
 const config = parseBoardConfig(SAMPLE_BOARD_CONFIGS.valid).data as BoardConfig;
 
 const spec = (
@@ -803,6 +804,33 @@ describe("planBacklogSync with a delivered spec", () => {
                 )
             ).toBe(false);
         }
+    });
+
+    it("keeps a reverted card in Done when its spec returns to the backlog", () => {
+        const at = "2026-11-25T10:00:00.000Z";
+        const pullRequest = (number: number) => ({
+            number,
+            state: "merged",
+            openedAt: at,
+        });
+        const reverted = card("a", {
+            lane: "done",
+            doneBySync: true,
+            pullRequest: pullRequest(DELIVERY_NUMBER),
+            deliveryRevert: {
+                deliveryNumber: DELIVERY_NUMBER,
+                requestedAt: at,
+                pullRequest: pullRequest(DELIVERY_NUMBER + 1),
+            },
+        });
+
+        const result = plan([reverted], [spec("a")]);
+
+        expect(
+            result.writes.some(
+                (write) => write.kind !== "create" && "lane" in write.patch
+            )
+        ).toBe(false);
     });
 
     it("keeps an orphan in Done", () => {

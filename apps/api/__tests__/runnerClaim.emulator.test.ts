@@ -236,7 +236,7 @@ describe("runner claim against the Firestore emulator", () => {
                 mintRunToken,
                 new Date()
             )
-        ).toBeNull();
+        ).toMatchObject({ run: null });
     });
 
     it("leaves exactly two of three queued runs with a runner of two slots claiming at once", async () => {
@@ -251,6 +251,7 @@ describe("runner claim against the Firestore emulator", () => {
             version: null,
             kinds: ["card" as const],
             health: null,
+            verifies: false,
             slots: 2,
             liveMessages: false,
         };
@@ -298,6 +299,7 @@ describe("runner claim against the Firestore emulator", () => {
             version: null,
             kinds: ["card" as const],
             health: null,
+            verifies: false,
             slots: 1,
             liveMessages: false,
         };
@@ -309,7 +311,7 @@ describe("runner claim against the Firestore emulator", () => {
             report
         );
 
-        expect(whileBusy).toBeNull();
+        expect(whileBusy).toMatchObject({ run: null });
         const migrated = (
             await db().collection("runner").doc(runner.runnerId).get()
         ).data();
@@ -365,7 +367,7 @@ describe("runner claim against the Firestore emulator", () => {
                 mintRunToken,
                 new Date()
             )
-        ).toBeNull();
+        ).toMatchObject({ run: null });
     });
 
     it("ends with no_runner a run whose person has no runner online, outside the fake executor", async () => {

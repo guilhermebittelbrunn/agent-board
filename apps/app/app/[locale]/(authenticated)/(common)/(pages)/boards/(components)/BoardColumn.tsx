@@ -201,7 +201,7 @@ export function BoardColumn({
             ) : (
                 <BodyTag
                     className={cn(
-                        "flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto p-0.5 transition-opacity duration-150 ease-(--ease-out)",
+                        "relative flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto overflow-x-hidden overscroll-y-contain p-0.5 transition-opacity duration-150 ease-(--ease-out)",
                         blockedBy !== null && "opacity-40"
                     )}
                 >

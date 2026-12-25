@@ -40,6 +40,8 @@ const PARAMS: Record<string, NotificationParamValue> = {
     failed: false,
     reason: "owner_lost",
     ownerLogin: "octo",
+    reviewerLogin: "qa_ana",
+    reviewState: "approved",
 };
 
 const linkOf = (message: string) => message.split("\n")[2];
@@ -85,6 +87,21 @@ describe("chatMessage", () => {
 
         expect(message).toContain("parou com falha");
     });
+
+    it.each([
+        ["approved", "aprovou"],
+        ["changes_requested", "pediu mudanças"],
+    ])(
+        "says what the review decided on %s, with the login escaped",
+        (reviewState, verb) => {
+            const message = chatMessage(
+                { type: "pr_reviewed", params: { ...PARAMS, reviewState } },
+                APP_URL
+            );
+
+            expect(message).toContain(`@qa\\_ana ${verb}`);
+        }
+    );
 
     it("sends markdown, links and mentions typed by a person as plain text", () => {
         const message = chatMessage(

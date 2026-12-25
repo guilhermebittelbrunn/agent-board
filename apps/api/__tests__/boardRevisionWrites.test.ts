@@ -412,4 +412,48 @@ describe("pull request check writes", () => {
             new Date(now.getTime() + PAST_INTERVAL_MS)
         );
     });
+
+    it("claims the board clock once an interval, never moving the revision or updatedAt", async () => {
+        const now = new Date("2026-11-30T10:00:00.000Z");
+        const claimAt = (ms: number) =>
+            boardRepository.claimClock(
+                BOARD_ID,
+                new Date(now.getTime() + ms),
+                BOARD_INTERVAL_MS
+            );
+
+        expect(await claimAt(0)).toBe(true);
+        expect(await claimAt(WITHIN_INTERVAL_MS)).toBe(false);
+        expect(await claimAt(PAST_INTERVAL_MS)).toBe(true);
+
+        expect(boardWrites().map((write) => write.data)).toEqual([
+            { clockMovedAt: now },
+            { clockMovedAt: new Date(now.getTime() + PAST_INTERVAL_MS) },
+        ]);
+
+        fake.seed(BOARD_PATH, { name: "board", deletedAt: AT });
+        expect(await claimAt(PAST_INTERVAL_MS + BOARD_INTERVAL_MS)).toBe(false);
+    });
+
+    it("lists only live boards counted with a live run", async () => {
+        fake.seed("board/busy", { name: "busy", activeRunCount: 2 });
+        fake.seed("board/idle", { name: "idle", activeRunCount: 0 });
+        fake.seed("board/uncounted", {
+            name: "uncounted",
+            activeRunCount: null,
+        });
+        fake.seed("board/gone", {
+            name: "gone",
+            activeRunCount: 1,
+            deletedAt: AT,
+        });
+
+        const listed = await boardRepository.listWithActiveRuns();
+
+        expect(listed.map(({ board }) => board.id)).toEqual(["busy"]);
+        expect(listed[0]?.sync).toMatchObject({
+            activeRunCount: 2,
+            clockMovedAt: null,
+        });
+    });
 });

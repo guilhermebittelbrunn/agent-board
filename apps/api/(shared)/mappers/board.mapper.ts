@@ -65,7 +65,56 @@ export type BoardSyncState = {
     activeRunCount: number | null;
     /** Last pull request check of the board; `null` before the first one. */
     pullRequestCheckedAt: Date | null;
+    /** Last time the board's clock moved; `null` before the first one. */
+    clockMovedAt: Date | null;
+    /** Deliveries whose dependents still have to be released; `null` when there are none. */
+    releaseQueue: ReleaseQueue | null;
 };
+
+/** For a caller that did not read the counters: the runs are queried and the count is written back. */
+export const UNREAD_BOARD_SYNC: BoardSyncState = {
+    revision: null,
+    activeRunCount: null,
+    pullRequestCheckedAt: null,
+    clockMovedAt: null,
+    releaseQueue: null,
+};
+
+export type ReleaseQueue = {
+    slugs: string[];
+    attempts: number;
+    leaseUntil: Date | null;
+    nextAttemptAt: Date | null;
+};
+
+export const RELEASE_MAX_ATTEMPTS = 4;
+
+const instantOrNull = (value: unknown): Date | null =>
+    value == null ? null : new Date(normalizeFirestoreInstant(value));
+
+export function toReleaseQueue(value: unknown): ReleaseQueue | null {
+    const queue = asRecord(value);
+    const slugs = Array.isArray(queue.slugs)
+        ? queue.slugs.filter(
+              (slug): slug is string => typeof slug === "string" && slug !== ""
+          )
+        : [];
+    if (slugs.length === 0) {
+        return null;
+    }
+    return {
+        slugs,
+        attempts: asCounter(queue.attempts) ?? 0,
+        leaseUntil: instantOrNull(queue.leaseUntil),
+        nextAttemptAt: instantOrNull(queue.nextAttemptAt),
+    };
+}
+
+/** Nobody holds the queue and its wait is over. */
+export const isReleaseDue = (queue: ReleaseQueue | null, now: Date): boolean =>
+    queue != null &&
+    (queue.leaseUntil === null || queue.leaseUntil <= now) &&
+    (queue.nextAttemptAt === null || queue.nextAttemptAt <= now);
 
 const asCounter = (value: unknown): number | null =>
     typeof value === "number" && Number.isInteger(value) && value >= 0
@@ -77,10 +126,9 @@ export const toBoardSyncState = (
 ): BoardSyncState => ({
     revision: asCounter(row.revision),
     activeRunCount: asCounter(row.activeRunCount),
-    pullRequestCheckedAt:
-        row.pullRequestCheckedAt == null
-            ? null
-            : new Date(normalizeFirestoreInstant(row.pullRequestCheckedAt)),
+    pullRequestCheckedAt: instantOrNull(row.pullRequestCheckedAt),
+    clockMovedAt: instantOrNull(row.clockMovedAt),
+    releaseQueue: toReleaseQueue(row.releaseQueue),
 });
 
 const PERSISTED_KEYS = [

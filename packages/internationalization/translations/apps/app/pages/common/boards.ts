@@ -324,7 +324,8 @@ export const commonBoardsPageTranslations = {
             mobileMenu: {
                 open: "Abrir menu",
                 title: "Menu",
-                description: "Seções do board e itens da sua conta.",
+                description:
+                    "Lista de boards, seções do board e itens da sua conta.",
                 sections: "Seções do board",
                 you: "Sua conta",
             },
@@ -432,6 +433,11 @@ export const commonBoardsPageTranslations = {
             noExecutor:
                 "Nenhum runner seu está online, então as etapas não podem ser disparadas.",
             noExecutorLink: "Registre ou inicie um runner",
+            notices: {
+                title: "Avisos do board",
+                open: "Ver aviso",
+                openMany: "Ver os {count} avisos",
+            },
             dispatchPause: {
                 pause: "Pausar disparos",
                 resume: "Retomar",
@@ -560,6 +566,15 @@ export const commonBoardsPageTranslations = {
                 discardReason: "Status {status} fora do fluxo do board",
                 discardAllReason: "Status fora do fluxo do board",
             },
+            startOnRelease: {
+                mark: "Começar quando liberar",
+                markAria: "Começar quando liberar: {title}",
+                undo: "Desfazer",
+                undoAria: "Desfazer o início automático: {title}",
+                waiting: "Começa quando liberar · @{login}",
+                waitingApproval: "Começa ao ser aprovada · @{login}",
+                hint: "Usa a sua credencial.",
+            },
             blockers: {
                 frontmatterInvalid: "Frontmatter inválido na linha {line}",
                 frontmatterInvalidNoLine: "Frontmatter inválido",
@@ -654,6 +669,7 @@ export const commonBoardsPageTranslations = {
                 orphan: "Tarefa removida",
                 doneBySync: "Entregue no repositório",
                 baseChecksFailed: "CI da base falhou",
+                reverted: "Revertida",
                 cycleBadge: "Ciclo",
                 cycleBadgePending: "Ciclo · na fila",
                 cycleBadgePaused: "Ciclo pausado",
@@ -716,6 +732,11 @@ export const commonBoardsPageTranslations = {
                         success: "checks passando",
                         failure: "checks falhando",
                     },
+                    review: {
+                        prefix: "Review da PR:",
+                        approved: "Aprovada",
+                        changes_requested: "Mudanças pedidas",
+                    },
                     preview: {
                         label: "Preview",
                         more: "+{count}",
@@ -771,11 +792,22 @@ export const commonBoardsPageTranslations = {
                 },
             },
         },
+        imageAttachments: {
+            attach: "Anexar imagem",
+            hint: "Até {count} imagens PNG, JPEG ou WebP de {size} MB cada. Também dá para colar ou arrastar.",
+            tooMany: "No máximo {count} imagens.",
+            typeNotAllowed: "{name} não é PNG, JPEG nem WebP.",
+            dropHint: "Solte para anexar",
+            expired: "Imagem expirada",
+            unavailable: "O link da imagem expirou. Recarregue a página.",
+            attachedBy: "Anexada por {login}",
+        },
         drafts: {
             status: {
                 writing: "Escrevendo",
                 waiting: "Aguardando você",
                 ready: "Tarefa pronta",
+                split: "Divisão proposta",
                 failed: "Falhou",
                 idle: "Parado",
             },
@@ -787,6 +819,39 @@ export const commonBoardsPageTranslations = {
                 answer: "Responder",
                 approve: "Aprovar tarefa",
                 read: "Ler tarefa",
+                seeParts: "Ver partes",
+                partOf: "Parte {part} de {total}",
+                partOfDepending:
+                    "Parte {part} de {total} · depende de {titles}",
+            },
+            split: {
+                title: "Divisão do pedido",
+                description:
+                    "O agente separou o pedido em {count} partes, na ordem de entrega. Marque as que viram rascunho; as outras ficam dispensadas.",
+                readOnlyDescription:
+                    "O agente separou o pedido em {count} partes, na ordem de entrega.",
+                dependsOn: "Depende de: {titles}",
+                showRequest: "Ver pedido completo",
+                warningTitle: "Dependência fora da seleção",
+                warning:
+                    "{part} depende de {dependency}, que não está marcada.",
+                create: "Criar {count} rascunhos",
+                createOne: "Criar 1 rascunho",
+                runs: "A escrita de cada tarefa começa em seguida: {count} execuções.",
+                runsOne: "A escrita da tarefa começa em seguida: 1 execução.",
+                noneSelected:
+                    "Marque pelo menos uma parte. Para não seguir com nenhuma, descarte o rascunho.",
+                created:
+                    "{count} rascunhos criados. A escrita já entrou na fila.",
+                createdOne: "1 rascunho criado. A escrita já entrou na fila.",
+                createdNotQueued:
+                    "Rascunhos criados, mas a escrita não começou em {count}. Abra o rascunho e rode de novo.",
+                resultTitle: "O pedido virou estas tarefas",
+                draftCreated: "Rascunho criado",
+                dismissed: "Dispensada",
+                origin: "Parte {part} de {total} de {title}",
+                originDependsOn: "Depende de:",
+                originMissing: "Ficou fora da divisão: {titles}",
             },
             newSpec: {
                 open: "Nova tarefa",
@@ -841,6 +906,7 @@ export const commonBoardsPageTranslations = {
                 draftMissing:
                     "O agente ainda não gravou o rascunho na branch {branch}.",
                 approve: "Aprovar tarefa e mandar para Tarefas",
+                revise: "Pedir mudança",
                 approveHint: "Libera quando não houver perguntas abertas",
                 approveWritingHint: "Libera quando a rodada atual terminar",
                 approveFailedHint:
@@ -848,6 +914,8 @@ export const commonBoardsPageTranslations = {
                 approveIdleHint:
                     "A escrita ainda não terminou uma rodada. Rode de novo para começar.",
                 approved: "Tarefa aprovada. O card está em Tarefas.",
+                approvedStarted:
+                    "Tarefa aprovada. O card entrou na primeira etapa.",
                 approvedBy: "Aprovada por {login} em {date}",
                 discard: "Descartar rascunho",
                 discardTitle: "Descartar este rascunho?",
@@ -910,6 +978,16 @@ export const commonBoardsPageTranslations = {
             feedbackDescription:
                 "O agente recebe este texto como contexto da execução, junto dos comentários feitos desde a última vez que esta etapa rodou.",
             feedbackTooLong: "O pedido passa de {max} caracteres.",
+            revise: {
+                title: "Pedir mudança nesta tarefa",
+                description:
+                    "O agente faz mais uma rodada em “{title}” e escreve no card o que mudou. A tarefa volta a ser aprovável quando a rodada terminar sem perguntas.",
+                confirm: "Pedir mudança",
+                feedbackLabel: "O que mudar",
+                feedbackDescription:
+                    "O agente parte da tarefa que já está na branch. Os comentários feitos desde a última rodada vão junto.",
+                feedbackRequired: "Escreva o que mudar.",
+            },
             confirm: "Disparar {column}",
             confirmRerun: "Rodar de novo",
             confirmApprove: "Aprovar e seguir",
@@ -959,6 +1037,7 @@ export const commonBoardsPageTranslations = {
                 failed: "Falhou",
                 skipped: "Pulada",
                 stopped: "Parada",
+                removed: "Tirada por {login}",
             },
             until: {
                 testing: "até Testando",
@@ -1040,7 +1119,6 @@ export const commonBoardsPageTranslations = {
                 summaryOne:
                     "1 tarefa · {concurrency} · {until} · iniciado por {login}",
                 notFound: "Ciclo não encontrado.",
-                back: "Ciclos",
                 counters: {
                     pullRequests: "tarefas com PR aberta",
                     done: "tarefas prontas",
@@ -1088,6 +1166,26 @@ export const commonBoardsPageTranslations = {
                         hint: "Soma o tempo típico das etapas que faltam, uma tarefa depois da outra. Com dois runners termina antes, e uma volta de retrabalho atrasa.",
                     },
                     contention: "Espera por {list}: mexem nos mesmos arquivos.",
+                    queue: {
+                        column: "Fila",
+                        up: "Subir",
+                        down: "Descer",
+                        remove: "Tirar do ciclo",
+                        upAria: "Subir {title}",
+                        downAria: "Descer {title}",
+                        removeAria: "Tirar {title} do ciclo",
+                        moved: "{title} agora está na posição {position}.",
+                        removed: "{title} saiu do ciclo.",
+                    },
+                },
+                removeItem: {
+                    title: "Tirar {title} do ciclo?",
+                    description:
+                        "O card fica onde está e pode entrar em outro ciclo. As outras tarefas seguem na mesma ordem.",
+                    dependentOne: "{list} depende dela e continua no ciclo.",
+                    dependentMany: "{list} dependem dela e continuam no ciclo.",
+                    cancel: "Manter no ciclo",
+                    confirm: "Tirar do ciclo",
                 },
                 decisions: {
                     title: "Decisões tomadas sem você",
@@ -1152,6 +1250,9 @@ export const commonBoardsPageTranslations = {
                     title: "Atividade",
                     empty: "Nenhuma atividade ainda.",
                     where: "{time} · {spec} · {stage}",
+                    whereQueue: "{time} · {spec}",
+                    queueMove: "{login} mudou da {from}ª para a {to}ª posição.",
+                    queueRemove: "{login} tirou do ciclo.",
                 },
             },
         },
@@ -1238,7 +1339,6 @@ export const commonBoardsPageTranslations = {
             },
             detail: {
                 executor: "Onde roda: {executor}",
-                back: "Descobertas",
                 title: "Descoberta de {when}",
                 sources: "{list}",
                 listSeparator: ", ",
@@ -1401,6 +1501,8 @@ export const commonBoardsPageTranslations = {
                 doneBySync: "Concluído pela sincronização do backlog",
                 noObservation: "Sem observação de negócio.",
                 markdownHeading: "Entregas de {from} a {to}",
+                reverted: "Revertida",
+                revertedNote: "(revertida)",
             },
             failures: {
                 title: "Falhas por motivo",
@@ -1417,6 +1519,19 @@ export const commonBoardsPageTranslations = {
                 previous: "Card anterior nesta coluna",
                 next: "Próximo card nesta coluna",
             },
+            unpushedWork: {
+                title: "Parte do trabalho não subiu para a branch",
+                commitOne:
+                    "1 commit não estava no remoto quando a etapa fechou.",
+                commitMany:
+                    "{count} commits não estavam no remoto quando a etapa fechou.",
+                files: "Arquivos sem commit:",
+                moreOne: "e mais 1 arquivo",
+                moreMany: "e mais {count} arquivos",
+                uncheckedTitle: "Envio do trabalho não conferido",
+                unchecked:
+                    "O runner não conseguiu conferir se o trabalho subiu para a branch. Confira a branch antes de seguir.",
+            },
             infraPending: {
                 title: "Pendências de infraestrutura",
                 markDone: "Marcar como feita",
@@ -1424,6 +1539,27 @@ export const commonBoardsPageTranslations = {
                 doneBy: "Feita por {login} em {when}",
                 markedToast: "Pendência marcada como feita.",
                 reopenedToast: "Pendência reaberta.",
+            },
+            verification: {
+                title: "Verificação do runner",
+                passed: "Passou",
+                failed: "Falhou",
+                timed_out: "Passou do tempo",
+                notMeasured: "Não medido",
+                failures: "Falha {count} de {max}",
+                passedAfterFailure: "Falhou uma vez antes de passar.",
+                exitCode: "código de saída {code}",
+                output: "Final da saída",
+                outputLabel: "Final da saída do comando de verificação",
+                noOutput: "O comando não escreveu nada.",
+                reasons: {
+                    no_runner:
+                        "A etapa não rodou em um runner local, então ninguém executou o comando.",
+                    sandbox:
+                        "O board usa sandbox, e o comando rodaria fora dele.",
+                    runner_outdated:
+                        "Este runner é anterior à verificação. Atualize o runner para medir.",
+                },
             },
             suggestions: {
                 title: "Tarefas sugeridas",
@@ -1460,7 +1596,14 @@ export const commonBoardsPageTranslations = {
                     "O limite de uso do Claude acabou. {column} roda de novo sozinha em {when}, e isso não conta como tentativa. Se o limite já voltou, use Rodar agora.",
                 usageLimitOffline:
                     "O limite de uso do Claude acabou. {column} roda de novo em {when}, mas nenhum runner seu está online. Inicie um no terminal:",
+                usageLimitContinues:
+                    "O limite de uso do Claude acabou. {column} continua de onde parou em {when}, no runner {runner}, e isso não conta como tentativa. Se ele não estiver disponível 15 minutos depois, a etapa recomeça em outro runner seu.",
+                retryContinues:
+                    "{column} passou do prazo e continua de onde parou {when}, no runner {runner}. Se ele não estiver disponível 15 minutos depois, a etapa recomeça em outro runner seu.",
+                waitingRunnerContinues:
+                    "Agora é com o runner {runner}, que guardou a sessão: {column} continua de onde parou. Se ele não estiver disponível em 15 minutos, a etapa recomeça em outro runner seu.",
                 answer: "Sua vez: o agente fez perguntas. Responda abaixo para a etapa continuar.",
+                review: "Sua vez: há mudanças pedidas na PR. Leia a review no GitHub, corrija e dê push. Se já corrigiu, peça uma nova review a quem pediu.",
                 failed: "Sua vez: {column} falhou. A causa e o próximo passo estão no topo do card.",
                 rerun: "Sua vez: a etapa parou esperando você. Rode de novo para continuar.",
                 checks: "Sua vez: os checks da PR continuam falhando depois das correções automáticas. Veja na linha do tempo quais falharam, corrija e dê push; o push zera a contagem.",
@@ -1500,6 +1643,20 @@ export const commonBoardsPageTranslations = {
                     removed: "Removido",
                     renamed: "Renomeado",
                 },
+            },
+            sensitiveChanges: {
+                label: "Aviso de mudança na configuração do agente ou do CI",
+                title: "Esta branch muda o que governa o agente ou o CI",
+                note: "No runner local, as etapas deste card usam a configuração do agente que está em {base}; a versão da branch só vale depois do merge.",
+                incompleteTitle:
+                    "Não deu para conferir todos os arquivos da branch",
+                incomplete:
+                    "A branch mudou mais arquivos do que o board lê. Pode haver outros arquivos desse tipo: confira no GitHub.",
+                mergeNote:
+                    "O merge segue liberado. Confira estes arquivos antes de confirmar.",
+                mergeLoading: "Conferindo as mudanças da branch…",
+                mergeError:
+                    "Não deu para conferir se a branch muda a configuração do agente ou do CI. Veja os arquivos no GitHub antes de confirmar.",
             },
             pullRequest: {
                 title: "Pull request",
@@ -1568,6 +1725,43 @@ export const commonBoardsPageTranslations = {
                     },
                 },
                 pendingComment: "Comentário novo esperando o {command}",
+                revert: {
+                    action: "Reverter entrega",
+                    title: "PR de revert",
+                    requested: "Pedido por @{login} em {when}",
+                    reason: "Motivo: {reason}",
+                    requesting: "Abrindo a PR de revert…",
+                    stalled:
+                        "A abertura da PR de revert não terminou. Tente de novo.",
+                    errorTitle: "Não foi possível abrir a PR de revert",
+                    originalLink: "Abrir a PR #{number} no GitHub",
+                    reverted: "A entrega da PR #{number} foi revertida.",
+                    closed: "A PR de revert foi fechada sem merge. A entrega continua valendo.",
+                    mergeNote:
+                        "O board nunca mergeia sozinho. Depois do merge do revert, o card continua em Concluído, marcado como Revertida.",
+                    mergeDescription:
+                        "O GitHub faz o {method} de {head} em {base} e desfaz a entrega da PR #{number}. O card continua em Concluído.",
+                    dialog: {
+                        title: "Reverter a PR #{number}?",
+                        description:
+                            "O board abre no GitHub uma PR que desfaz a PR #{number} em {base}. O merge dela continua manual.",
+                        dependentsTitle:
+                            "Cards que declaram depender deste ({count})",
+                        dependentsNote:
+                            "Eles podem quebrar depois do merge do revert.",
+                        dependentsEmpty: "Nenhum card declara depender deste.",
+                        dependentsLoading:
+                            "Procurando cards que dependem deste…",
+                        dependentsError:
+                            "Não foi possível conferir quais cards dependem deste.",
+                        reasonLabel: "Motivo (opcional)",
+                        reasonPlaceholder:
+                            "Ex.: o login parou de funcionar em produção.",
+                        reasonTooLong: "O motivo passa de {max} caracteres.",
+                        confirm: "Abrir PR de revert",
+                        cancel: "Cancelar",
+                    },
+                },
                 errorTitle: "Não foi possível abrir a PR",
                 retry: "Tentar de novo",
                 retrying: "Abrindo…",
@@ -1606,6 +1800,11 @@ export const commonBoardsPageTranslations = {
                     openInfraPending: "Pendências abertas ({count})",
                     openInfraPendingNote:
                         "O merge segue liberado. Confira se cada uma já foi feita no ambiente de destino.",
+                    changesRequestedOne: "{logins} pediu mudanças nesta PR.",
+                    changesRequestedOther:
+                        "{logins} pediram mudanças nesta PR.",
+                    changesRequestedNote:
+                        "O merge segue liberado, a menos que o GitHub recuse.",
                     confirm: "Fazer merge",
                     cancel: "Cancelar",
                     method: {
@@ -1653,6 +1852,15 @@ export const commonBoardsPageTranslations = {
                 runs: "Execuções",
             },
             runs: {
+                resume: {
+                    continued: "Continuou a sessão anterior",
+                    worktree_gone:
+                        "Recomeçou do zero: a pasta não existia mais",
+                    session_unavailable:
+                        "Recomeçou do zero: a sessão não abriu",
+                    runner_unavailable:
+                        "Recomeçou do zero: o runner original não estava disponível",
+                },
                 modelOverride:
                     "{model} · esforço {effort} (trocado no disparo)",
                 empty: "Nenhuma execução neste card ainda.",
@@ -1712,7 +1920,7 @@ export const commonBoardsPageTranslations = {
                     message: "Mensagem de {login}",
                     denials: {
                         title: "Permissões negadas",
-                        intro: "Chamadas que a política de permissões recusou nesta execução. Para liberar uma delas, copie a regra para permissions.allow no .claude/settings.json do repositório.",
+                        intro: "Chamadas que a política de permissões recusou nesta execução. Para liberar uma delas, copie a regra para permissions.allow no .claude/settings.json do repositório. A regra vale quando estiver na branch base.",
                         blockedBy: {
                             runner: "Bloqueio do runner.",
                             repository: "Bloqueio do repositório.",
@@ -1771,6 +1979,10 @@ export const commonBoardsPageTranslations = {
                 commentLabel: "Comentar no card",
                 commentPlaceholder:
                     "Visível para todos os membros. Agentes leem como contexto, não como instrução.",
+                commentOrImageRequired:
+                    "Escreva o comentário ou anexe uma imagem.",
+                deleteBodyWithImages:
+                    "O comentário e as imagens dele somem da linha do tempo para todos.",
                 commentRequired: "Escreva o comentário.",
                 commentTooLong: "O comentário passa de {max} caracteres.",
                 commentSubmit: "Publicar comentário",
@@ -1853,6 +2065,7 @@ export const commonBoardsPageTranslations = {
                     stop: "{login} parou a etapa",
                     approve_spec: "{login} aprovou a tarefa",
                     discard_spec: "{login} descartou a tarefa",
+                    spec_split: "{login} dividiu o pedido em tarefas",
                     infra_pending_done:
                         "{login} marcou uma pendência de infraestrutura como feita",
                     infra_pending_reopened:
@@ -2127,6 +2340,7 @@ export const commonBoardsPageTranslations = {
                 reworkTo: "Retrabalho volta para",
                 approval: "Aprovação",
                 empty: "Nenhuma etapa no board.yml.",
+                verify: "Verificação: {command} (até {minutes} min)",
             },
             stageSettings: {
                 title: "Limites, aprovação e cores",
@@ -2379,6 +2593,7 @@ export const commonBoardsPageTranslations = {
                     onConflict: "conflito de PR",
                     onChecksFailed: "CI vermelho da PR",
                     pullRequest: "abertura da PR",
+                    verify: "verificação",
                 },
             },
         },

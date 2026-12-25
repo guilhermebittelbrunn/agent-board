@@ -119,6 +119,7 @@ const client: GithubClient = {
     listCommitStatuses: () => Promise.resolve([]),
     listCheckRuns: () => Promise.resolve([]),
     markReadyForReview: () => Promise.resolve(),
+    revertPullRequest: () => Promise.reject(new Error("not used")),
     updatePullRequestBranch: () => Promise.resolve(),
     mergePullRequest: () => Promise.resolve({ sha: null }),
     getCollaboratorRole: (_repo, username) => {

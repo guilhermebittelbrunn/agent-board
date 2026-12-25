@@ -34,6 +34,12 @@ stages:
     agent: desenvolvedor
     model: sonnet
     effort: medium
+    # O runner roda este comando no worktree antes de aceitar o sucesso da etapa, fora da sessão do agente.
+    # Na segunda falha, a etapa não fecha como sucesso. Vale em qualquer etapa. Tire o comentário e troque o
+    # comando pelos gates do seu repositório.
+    # verify:
+    #   command: npm run lint && npm test
+    #   timeoutMinutes: 10 # de 1 a 60
   - key: review
     column: Revisando
     command: /review

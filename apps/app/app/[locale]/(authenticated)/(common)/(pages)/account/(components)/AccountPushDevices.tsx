@@ -17,6 +17,8 @@ import { useListPushSubscriptions } from "../(hooks)/useListPushSubscriptions";
 import { usePushSubscriptionCrud } from "../(hooks)/usePushSubscriptionCrud";
 import { PushDeviceList } from "./PushDeviceList";
 
+export const PUSH_DEVICES_ANCHOR = "push-devices";
+
 export function AccountPushDevices() {
     const { dictionary, locale } = getDictionary();
     const pushCopy =
@@ -117,29 +119,31 @@ export function AccountPushDevices() {
     const action = renderAction();
 
     return (
-        <SettingsSection
-            description={pushCopy.description}
-            headingLevel={3}
-            title={pushCopy.title}
-        >
-            <div className="flex flex-col gap-4">
-                {typeof action === "string" ? (
-                    <p
-                        className="text-muted-foreground text-sm"
-                        data-testid="push-support-message"
-                    >
-                        {action}
-                    </p>
-                ) : (
-                    <div>{action}</div>
-                )}
-                <div className="flex flex-col gap-2">
-                    <h4 className="font-medium text-sm">
-                        {pushCopy.devicesTitle}
-                    </h4>
-                    {renderDevices()}
+        <div className="scroll-mt-20" id={PUSH_DEVICES_ANCHOR}>
+            <SettingsSection
+                description={pushCopy.description}
+                headingLevel={3}
+                title={pushCopy.title}
+            >
+                <div className="flex flex-col gap-4">
+                    {typeof action === "string" ? (
+                        <p
+                            className="text-muted-foreground text-sm"
+                            data-testid="push-support-message"
+                        >
+                            {action}
+                        </p>
+                    ) : (
+                        <div>{action}</div>
+                    )}
+                    <div className="flex flex-col gap-2">
+                        <h4 className="font-medium text-sm">
+                            {pushCopy.devicesTitle}
+                        </h4>
+                        {renderDevices()}
+                    </div>
                 </div>
-            </div>
-        </SettingsSection>
+            </SettingsSection>
+        </div>
     );
 }

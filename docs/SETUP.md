@@ -128,10 +128,10 @@ Só na `apps/api`. Opcional, e string vazia conta como ausente.
 | Var | Para quê |
 |-----|----------|
 | `CREDENTIALS_ENCRYPTION_KEY` | 32 bytes aleatórios em base64 (`openssl rand -base64 32`). Cifra a Fire URL e o token das tarefas agendadas que cada membro cadastra em "Minhas credenciais" e a URL do webhook do Discord de cada board. |
-| `WEB_PUSH_VAPID_PRIVATE_KEY` | Chave privada VAPID (P-256, 32 bytes em base64url) que assina o push para os dispositivos; a pública sai dela. Opcional: sem ela a seção "Celular e aba fechada" da conta fica escondida. Como gerar em [`PRE-PRODUCTION.md`](PRE-PRODUCTION.md). |
+| `WEB_PUSH_VAPID_PRIVATE_KEY` | Chave privada VAPID (P-256, 32 bytes em base64url) que assina o push para os dispositivos; a pública sai dela. Opcional: sem ela a conta esconde a seção "Celular e aba fechada", a coluna "No celular ou navegador" e o horário de silêncio. Como gerar em [`PRE-PRODUCTION.md`](PRE-PRODUCTION.md). |
 | `WEB_PUSH_SUBJECT` | `sub` do token VAPID, uma URL `https:` ou um `mailto:`. Opcional: cai para `NEXT_PUBLIC_APP_URL`. |
 | `API_PUBLIC_URL` | Origem HTTPS pública da API, como a sessão na nuvem a alcança (`https://api.exemplo.dev`). Vai no texto de disparo como `apiUrl`. |
-| `CRON_SECRET` | Segredo da rota `GET /cron/cycle-schedules`, o relógio que começa os ciclos agendados quando ninguém está com o board aberto. Pelo menos 32 caracteres (`openssl rand -hex 32`). Opcional: sem ele a rota responde `503 CRON_NOT_CONFIGURED` e a agenda só dispara enquanto alguém lê o board. A Vercel manda `Authorization: Bearer <valor>` sozinha quando a variável existe no projeto. Ver [`PRE-PRODUCTION.md`](PRE-PRODUCTION.md). |
+| `CRON_SECRET` | Segredo da rota `GET /cron/cycle-schedules`, o relógio diário que começa os ciclos agendados quando ninguém está com o board aberto e move os boards com execução ativa. Pelo menos 32 caracteres (`openssl rand -hex 32`). Opcional: sem ele a rota responde `503 CRON_NOT_CONFIGURED` e a agenda só dispara enquanto alguém lê o board. A Vercel manda `Authorization: Bearer <valor>` sozinha quando a variável existe no projeto. Ver [`PRE-PRODUCTION.md`](PRE-PRODUCTION.md). |
 
 Com `FIRESTORE_EMULATOR_HOST` preenchido e a variável vazia, a API usa uma chave fixa de desenvolvimento, que só
 serve para o projeto `demo-*`. Só o host do emulador de Auth não basta: os documentos cifrados moram no Firestore.
@@ -520,6 +520,10 @@ O `sample-app` também tem um backlog em `specs/BACKLOG.md` (`SAMPLE_BACKLOG_FIL
 | `specs/features/dark-theme.md` | `approved` | Tarefas, posição 3 |
 | `README.md` | sem frontmatter | Ignorado: não é spec |
 | `../docs/features/fork-cleanup/spec.md` | `done` | Vai para Concluído; é como uma spec entregue continua achada depois de mudar de pasta |
+| `specs/features/search-history.md` | `approved` | Fica em "Não prontas" até `search-cards` ser entregue; serve para marcar "Começar quando liberar" |
+
+No cliente falso, mergear a PR de `feat/<slug>` na branch padrão faz `specs/features/<slug>.md` ser lido na base
+com `status: done`, o que libera quem depende dele.
 | `specs/features/fork-cleanup.md` | não existe | Link velho da mesma spec: não aparece no aviso |
 | `specs/features/release-notes.md` | `proposed` | Fora do índice; é achada pela pasta e fica em "Não prontas" |
 
@@ -547,7 +551,8 @@ pnpm --filter api fake-executor expire agent-board-demo--sample-app search-cards
 
 `script` define o resultado das próximas execuções do card, na ordem (`success`, `needs_input`, `needs_rework`,
 `failed` ou `silent`, que não responde e deixa o prazo vencer). Acabado o roteiro, as execuções voltam a terminar
-com sucesso. `expire` põe no passado o prazo da execução viva do card; o quadro marca "Falhou" na próxima leitura.
+com sucesso. `expire` põe no passado o prazo da execução viva do card; o quadro marca "Falhou" na próxima leitura, ou
+em até cerca de um minuto se quem executa é um runner local.
 A trava é a mesma do `pnpm seed`. Fora do emulador não há executor, e o quadro avisa que as etapas não podem ser
 disparadas.
 
@@ -583,9 +588,11 @@ pnpm --filter api github-webhook agent-board-demo--sample-app search-cards revie
 pnpm --filter api github-webhook agent-board-demo--sample-app search-cards merged
 ```
 
-Eventos: `merged`, `closed`, `reopened`, `comment`, `review-approved`, `review-changes`, `checks-success`,
-`checks-failure` e `synchronize`. O script lê o número da PR no card, imprime só o status e o corpo da
-resposta, e tem a mesma trava do `pnpm seed`.
+Eventos: `merged`, `closed`, `reopened`, `comment`, `review-approved`, `review-changes`, `review-dismissed`,
+`checks-success`, `checks-failure`, `synchronize`, `preview-pending`, `preview-success` e `preview-failure`. O
+script lê o número da PR no card, imprime só o status e o corpo da resposta, e tem a mesma trava do
+`pnpm seed`. `review-dismissed` dispensa a review guardada no card para o `--login`, `--review-id <n>` repete
+uma review numa entrega nova e `--bot` assina a review com uma conta de bot.
 
 #### Runner local com o agente de teste
 
@@ -604,7 +611,7 @@ pnpm --filter runner cli start --home "$TMP/home" --repo-base "file://$TMP/repos
 Com o runner ligado, arrastar um card para uma etapa faz o diálogo dizer "Roda no seu runner local.". O agente de
 teste lê o card, posta um evento, commita um arquivo em `docs/features/<slug>/runner-smoke/` e faz push para o
 repositório bare, e fecha a etapa. As variáveis `STUB_OUTCOME` (ou `STUB_OUTCOME_<ETAPA>`: `success`, `needs_input`,
-`needs_rework`, `failed`, `none`), `STUB_TURNS`, `STUB_HANG=1` e `STUB_SESSION=1` (cada turno ganha texto, `Bash` com descrição e chamada de subagente, com um token do runner, um do GitHub e uma linha `API_KEY=` montados em tempo de execução para provar a máscara) mudam o comportamento dele. `STUB_LIVE=1` faz o agente esperar um comentário enviado pelo card (botão "Enviar ao agente agora") antes de fechar a etapa. Para o limite de turnos,
+`needs_rework`, `failed`, `none`), `STUB_TURNS`, `STUB_UNPUSHED` (`once` commita sem push e envia depois da primeira recusa do `complete_stage`; `always` nunca envia), `STUB_HANG=1` e `STUB_SESSION=1` (cada turno ganha texto, `Bash` com descrição e chamada de subagente, com um token do runner, um do GitHub e uma linha `API_KEY=` montados em tempo de execução para provar a máscara) mudam o comportamento dele. `STUB_LIVE=1` faz o agente esperar um comentário enviado pelo card (botão "Enviar ao agente agora") antes de fechar a etapa. Para o limite de turnos,
 use `STUB_TURNS` acima do `maxTurnsPerStage` junto com `STUB_HANG=1`, senão o agente termina antes de o runner
 encerrá-lo.
 
@@ -679,6 +686,9 @@ grava uma marca em `kept/<id>.json` com o repositório e a hora. O board oferece
 continuação roda nessa mesma pasta. Passado o prazo, o runner remove a pasta e a marca no começo do próximo trabalho e ao
 iniciar. "Rodar de novo" na mesma máquina também libera o worktree guardado. O worktree pode ocupar espaço de
 disco (dependências instaladas) até lá.
+
+O mesmo vale quando a etapa é cortada pelo limite de uso ou pelo prazo: a pasta fica e a execução seguinte continua
+dela. Com pouco disco o runner para de pegar trabalho, mas continua apagando as pastas com mais de 72 h.
 
 Cada linha do terminal leva o id curto do runner, o mesmo que o board mostra ao lado do nome em "Minhas
 credenciais", e as linhas de uma etapa levam também o card e o id curto da run (`[spec-a · Xk2abc]`), para ler

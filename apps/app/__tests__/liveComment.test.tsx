@@ -13,6 +13,7 @@ import { CardCommentForm } from "@/app/[locale]/(authenticated)/(common)/(pages)
 import { CommentDeliveryBadge } from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/CommentDeliveryBadge";
 import { liveCommentOffer } from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/liveCommentOffer";
 import { RunSessionLog } from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/RunSessionLog";
+import { withQueryClient } from "./withQueryClient";
 
 const { sessionMock } = vi.hoisted(() => ({ sessionMock: vi.fn() }));
 
@@ -89,11 +90,13 @@ const click = (name: string) =>
         await Promise.resolve();
     });
 
+const formProps = { boardId: "b1", boardsDictionary, canAttach: false };
+
 describe("CardCommentForm", () => {
     it("shows only the publish button without a session to send to", () => {
-        render(
-            <CardCommentForm onComment={vi.fn()} timelineCopy={timelineCopy} />
-        );
+        render(<CardCommentForm {...formProps} onComment={vi.fn()} />, {
+            wrapper: withQueryClient,
+        });
 
         expect(screen.queryByRole("button", { name: SEND_LIVE })).toBeNull();
         expect(screen.queryByText(liveCommentCopy.hint)).toBeNull();
@@ -103,10 +106,11 @@ describe("CardCommentForm", () => {
     it("shows the outdated runner hint", () => {
         render(
             <CardCommentForm
+                {...formProps}
                 onComment={vi.fn()}
                 runnerOutdated
-                timelineCopy={timelineCopy}
-            />
+            />,
+            { wrapper: withQueryClient }
         );
 
         expect(screen.getByText(liveCommentCopy.runnerOutdated)).toBeTruthy();
@@ -118,16 +122,19 @@ describe("CardCommentForm", () => {
         const onLiveComment = vi.fn().mockResolvedValue(undefined);
         render(
             <CardCommentForm
+                {...formProps}
                 onComment={onComment}
                 onLiveComment={onLiveComment}
-                timelineCopy={timelineCopy}
-            />
+            />,
+            { wrapper: withQueryClient }
         );
 
         type("troque a ordem");
         await click(SEND_LIVE);
         await waitFor(() =>
-            expect(onLiveComment).toHaveBeenCalledWith("troque a ordem")
+            expect(onLiveComment).toHaveBeenCalledWith({
+                markdown: "troque a ordem",
+            })
         );
         expect(onComment).not.toHaveBeenCalled();
         await waitFor(() =>
@@ -137,7 +144,7 @@ describe("CardCommentForm", () => {
         type("para depois");
         await click(PUBLISH);
         await waitFor(() =>
-            expect(onComment).toHaveBeenCalledWith("para depois")
+            expect(onComment).toHaveBeenCalledWith({ markdown: "para depois" })
         );
         expect(onLiveComment).toHaveBeenCalledTimes(1);
     });
@@ -146,10 +153,11 @@ describe("CardCommentForm", () => {
         const onLiveComment = vi.fn().mockRejectedValue(new Error("refused"));
         render(
             <CardCommentForm
+                {...formProps}
                 onComment={vi.fn()}
                 onLiveComment={onLiveComment}
-                timelineCopy={timelineCopy}
-            />
+            />,
+            { wrapper: withQueryClient }
         );
 
         type("troque a ordem");
@@ -166,10 +174,11 @@ describe("CardCommentForm", () => {
         const onLiveComment = vi.fn();
         render(
             <CardCommentForm
+                {...formProps}
                 onComment={vi.fn()}
                 onLiveComment={onLiveComment}
-                timelineCopy={timelineCopy}
-            />
+            />,
+            { wrapper: withQueryClient }
         );
 
         await click(SEND_LIVE);

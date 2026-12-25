@@ -1,7 +1,11 @@
 import { spawn } from "node:child_process";
 import { createWriteStream } from "node:fs";
 import { createInterface } from "node:readline";
-import type { RunnerExit, RunnerLiveMessage } from "@repo/kanban-contract";
+import type {
+    RunEndReason,
+    RunnerExit,
+    RunnerLiveMessage,
+} from "@repo/kanban-contract";
 import { type LiveInbox, userInputLine } from "./live-messages.ts";
 import {
     createTurnCounter,
@@ -17,8 +21,23 @@ type ResultEvent = Extract<
 >;
 
 export type HeartbeatAnswer =
-    | { active: boolean; messages?: RunnerLiveMessage[] }
+    | {
+          active: boolean;
+          endReason?: RunEndReason;
+          messages?: RunnerLiveMessage[];
+      }
     | { revoked: true };
+
+function exitAskedBy(answer: HeartbeatAnswer): RunnerExit | null {
+    if ("revoked" in answer) {
+        return "error";
+    }
+    if (answer.active) {
+        return null;
+    }
+    // The board may see the deadline before this clock does; the folder stays.
+    return answer.endReason === "timeout" ? "deadline" : "stopped";
+}
 
 export type SupervisorResult = {
     exit: RunnerExit;
@@ -65,6 +84,14 @@ export const DEFAULT_HEARTBEAT_MS = 30_000;
 const DEFAULT_KILL_GRACE_MS = 10_000;
 
 const liveGroups = new Set<number>();
+
+/** A process group started outside the supervisor that must die with the runner too. */
+export const trackGroup = (pid: number): void => {
+    liveGroups.add(pid);
+};
+export const untrackGroup = (pid: number): void => {
+    liveGroups.delete(pid);
+};
 
 /** For a runner that exits at once (second Ctrl+C): no agent outlives it with the run token. */
 export function killAgentsNow(): void {
@@ -214,11 +241,10 @@ export function superviseAgent(
         input
             .heartbeat(counter.turns)
             .then((answer) => {
-                if ("revoked" in answer) {
-                    stop("error");
-                } else if (!answer.active) {
-                    stop("stopped");
-                } else if (reason === null) {
+                const exit = exitAskedBy(answer);
+                if (exit !== null) {
+                    stop(exit);
+                } else if (reason === null && "messages" in answer) {
                     for (const line of input.inbox.accept(
                         answer.messages ?? []
                     )) {

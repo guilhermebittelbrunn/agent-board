@@ -1,6 +1,7 @@
 import {
     canAnswerQuestions,
     canReplyFromNotification,
+    keptCycleItems,
     recommendedReplyOf,
     type StageOutcome,
 } from "@repo/kanban-contract";
@@ -30,13 +31,16 @@ import { userRepository } from "@/(shared)/repositories/user.repository";
 import { sendChatNotices } from "./chat-webhook/chat-notices";
 import { emitNotificationQuietly } from "./notifications";
 import { type PushReplyOffer, pushNotifications } from "./push-notifications";
-import { schedulePush } from "./web-push/schedule-push";
+import { acceptsPush } from "./push-preferences";
+import { runAfterResponse } from "./run-after-response";
 
 type NotifiedCard = Pick<CardRecord, "id" | "slug" | "title" | "stageKey">;
 
 /** The board as the caller already holds it; without `name` the board is read once. */
 export type NotifiedBoard = Pick<BoardDTO, "id" | "config"> &
     Partial<Pick<BoardDTO, "name">>;
+
+type GithubUser = { login: string; githubId: string | null };
 
 export type BoardNotificationDraft = {
     type: NotificationType;
@@ -46,6 +50,8 @@ export type BoardNotificationDraft = {
     params?: Record<string, NotificationParamValue>;
     /** Only these members, when present; the board's audience and each one's preferences still apply. */
     recipientIds?: readonly string[];
+    /** Left out of the audience: the GitHub account the notice is about. */
+    exceptGithubUser?: GithubUser;
     /** Goes out with the push only; the stored notification never carries it. */
     reply?: PushReplyOffer;
 };
@@ -53,6 +59,8 @@ export type BoardNotificationDraft = {
 type Audience = {
     board: Pick<BoardDTO, "id" | "name" | "config">;
     recipients: UserDTO[];
+    /** The memberships behind `recipients`. */
+    members: BoardMemberRecord[];
     /** Who may answer a question, by user id, as of the last role check. */
     answerers: ReadonlySet<string>;
 };
@@ -87,8 +95,14 @@ async function resolveAudience(named: Audience["board"]): Promise<Audience> {
             )
             .map((member) => member.userId as string)
     );
-    return { board: named, recipients, answerers };
+    return { board: named, recipients, members: reached, answerers };
 }
+
+/** The GitHub login can change, so it only decides when one side has no account id. */
+const isGithubUser = (member: BoardMemberRecord, user: GithubUser): boolean =>
+    member.githubId !== null && user.githubId !== null
+        ? member.githubId === user.githubId
+        : member.loginLower === user.login.toLowerCase();
 
 function stageTitleOf(
     board: Pick<BoardDTO, "config">,
@@ -146,7 +160,7 @@ export async function emitBoardNotifications(
         params: paramsFor(named, draft),
     }));
     // Scheduled before the members are read: the channel hears even when that read fails.
-    schedulePush(() => sendChatNotices(named.id, notices, now));
+    runAfterResponse(() => sendChatNotices(named.id, notices, now));
     const audience = await resolveAudience(named);
     const preferences = new Map(
         audience.recipients.map((profile) => [
@@ -156,10 +170,18 @@ export async function emitBoardNotifications(
     );
     const writes = drafts.flatMap((draft) => {
         const params = paramsFor(audience.board, draft);
+        const { exceptGithubUser } = draft;
+        const excluded = new Set(
+            exceptGithubUser &&
+                audience.members
+                    .filter((member) => isGithubUser(member, exceptGithubUser))
+                    .map((member) => member.userId)
+        );
         return audience.recipients
             .filter(
                 (profile) =>
                     (draft.recipientIds?.includes(profile.id) ?? true) &&
+                    !excluded.has(profile.id) &&
                     preferences.get(profile.id)?.[draft.type]
             )
             .map((profile) => ({
@@ -175,9 +197,16 @@ export async function emitBoardNotifications(
     const results = await Promise.all(
         writes.map((write) => emitNotificationQuietly(write, now))
     );
-    schedulePush(() =>
+    runAfterResponse(() =>
         pushNotifications(
-            writes.filter((_, index) => results[index] === "created"),
+            writes.filter((write, index) => {
+                const accepted = preferences.get(write.userId);
+                return (
+                    results[index] === "created" &&
+                    accepted !== undefined &&
+                    acceptsPush(accepted, write.type, now)
+                );
+            }),
             now
         )
     );
@@ -429,6 +458,30 @@ export function notifyPullRequest(
     });
 }
 
+/** Everyone but the reviewer hears an approval or a change request. */
+export function notifyPullRequestReviewed(
+    board: NotifiedBoard,
+    card: NotifiedCard,
+    review: {
+        dedupeKey: string;
+        number: number;
+        state: "approved" | "changes_requested";
+        reviewer: GithubUser;
+    }
+): Promise<void> {
+    return notifyBoardQuietly(board, {
+        type: "pr_reviewed",
+        dedupeKey: review.dedupeKey,
+        card,
+        exceptGithubUser: review.reviewer,
+        params: {
+            prNumber: review.number,
+            reviewerLogin: review.reviewer.login,
+            reviewState: review.state,
+        },
+    });
+}
+
 /** Whoever triggered the last stage hears it; a card that never ran falls back to who opened the pull request. */
 export function notifyBaseChecksFailed(
     board: NotifiedBoard,
@@ -498,7 +551,7 @@ export function notifyCycleFinished(
         params: {
             cycleId: cycle.id,
             done: cycle.items.filter((item) => item.status === "done").length,
-            total: cycle.items.length,
+            total: keptCycleItems(cycle.items).length,
             failed: cycle.endReason !== "completed",
         },
     });

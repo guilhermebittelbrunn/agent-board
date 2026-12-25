@@ -1,6 +1,9 @@
 import type { CardEventDTO } from "@repo/sdk/src/types";
 import { describe, expect, it, vi } from "vitest";
 
+vi.mock("@/(shared)/repositories/card.repository", () => ({
+    cardRepository: {},
+}));
 vi.mock("@/(shared)/lib/github/github-client", () => ({
     getGithubClient: () => null,
 }));
@@ -64,6 +67,7 @@ const comment = (
     type: "comment",
     markdown: `text ${id}`,
     editedAt: null,
+    attachments: [],
     delivery: null,
 });
 
@@ -134,7 +138,7 @@ describe("feedbackOf", () => {
         ]);
     });
 
-    it.each(["retry", "answer"] as const)(
+    it.each(["retry", "answer", "usage_limit", "continue"] as const)(
         "carries the request over a %s of the run it continues",
         (trigger) => {
             const origin = run("r1", {

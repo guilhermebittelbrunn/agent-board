@@ -47,16 +47,33 @@ describe("cardEventMapper", () => {
             author: { kind: "agent", name: "desenvolvedor" },
             markdown: "### Develop",
             outcome: "success",
+            unpushedWork: null,
             decisions: [],
             infraPending: [],
             infraPendingDone: {},
             decisionReviews: {},
             suggestions: [],
             suggestionStates: {},
+            verification: null,
             runId: null,
             createdAt: AT,
             updatedAt: AT,
         });
+    });
+
+    it("reads the measured verification, and null for one it cannot trust", () => {
+        const verification = {
+            measured: false,
+            command: "pnpm test",
+            reason: "sandbox",
+        };
+        const read = (stored: unknown) =>
+            cardEventMapper.toDTO(
+                row({ ...base, type: "report", verification: stored } as never)
+            );
+
+        expect(read(verification)).toMatchObject({ verification });
+        expect(read({ measured: true })).toMatchObject({ verification: null });
     });
 
     it("reads infra pending and keeps only valid decision reviews", () => {
@@ -182,6 +199,31 @@ describe("cardEventMapper", () => {
                 (event as { suggestionStates: object }).suggestionStates
             )
         ).toEqual(["0", "1"]);
+    });
+
+    it("reads unpushed work back and drops a malformed one", () => {
+        const read = (unpushedWork: unknown) =>
+            cardEventMapper.toDTO({
+                ...row({
+                    ...base,
+                    type: "report",
+                    author: { kind: "agent", name: "desenvolvedor" },
+                    markdown: "### Develop",
+                    outcome: "success",
+                }),
+                unpushedWork: unpushedWork as never,
+            });
+        const pending = {
+            state: "pending",
+            commits: 1,
+            fileCount: 1,
+            files: ["a.ts"],
+        };
+
+        expect(read(pending)).toMatchObject({ unpushedWork: pending });
+        expect(read({ state: "pending" })).toMatchObject({
+            unpushedWork: null,
+        });
     });
 
     it("reads the suggestion an action refers to", () => {

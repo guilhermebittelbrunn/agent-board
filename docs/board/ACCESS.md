@@ -14,8 +14,8 @@ Um GitHub App próprio, separado do Claude GitHub App (que as sessões do Claude
 | Permissão do App | Para quê |
 |------------------|----------|
 | Metadata: read | Consultar a permissão de cada membro no repositório |
-| Contents: read & write | Ler `.kanban/board.yml`, `specs/` e `docs/features/`; atualizar a branch da PR com a base (`PUT /repos/{o}/{r}/pulls/{n}/update-branch`) e fazer o merge (`PUT /repos/{o}/{r}/pulls/{n}/merge`) |
-| Pull requests: read & write | Abrir a PR do card na coluna Aguardando PR (`POST /repos/{o}/{r}/pulls`), ler a PR por número ou por branch, tirar o rascunho (mutation GraphQL `markPullRequestReadyForReview`) e conferir se está atrás da base |
+| Contents: read & write | Ler `.kanban/board.yml`, `specs/` e `docs/features/`; atualizar a branch da PR com a base (`PUT /repos/{o}/{r}/pulls/{n}/update-branch`) e fazer o merge (`PUT /repos/{o}/{r}/pulls/{n}/merge`), inclusive o da PR de revert; criar a PR de revert (mutation GraphQL `revertPullRequest`) |
+| Pull requests: read & write | Abrir a PR do card na coluna Aguardando PR (`POST /repos/{o}/{r}/pulls`), ler a PR por número ou por branch, tirar o rascunho (mutation GraphQL `markPullRequestReadyForReview`) e conferir se está atrás da base; abrir o revert de uma entrega (`revertPullRequest`) |
 | Issues: read | Comentários gerais da PR |
 | Checks: read | Estado do CI da PR (suítes dos GitHub Apps) |
 | Commit statuses: read | Estado do CI que não é suíte, como o deploy da Vercel (`GET /repos/{o}/{r}/commits/{sha}/status`). Sem ela o GitHub responde 403 e o board segue só com as suítes |
@@ -37,6 +37,11 @@ As ações da PR (marcar pronta, atualizar com a base, resolver conflitos e faze
 `operator` ou acima, conferido na API em cada rota; "Sincronizar agora" vale para qualquer membro. O merge sai
 no GitHub como `<app>[bot]`; a linha do tempo do card diz quem clicou.
 
+"Reverter entrega" e o merge da PR de revert exigem o mesmo papel; sincronizar o revert vale para qualquer
+membro. O App não pede a permissão Workflows. Ainda não foi conferido com um repositório real se Contents e
+Pull requests em escrita bastam para `revertPullRequest`, nem o que acontece com uma PR que mexeu em
+`.github/workflows/`; uma recusa do GitHub aparece no card com o motivo e o link da PR original.
+
 Preparar um repositório sem pipeline pelo wizard exige `maintain` nele (conferido a cada chamada, e de novo a cada passo do preparo); criar o board continua exigindo `admin`. A escrita usa o token de instalação (Contents e Pull requests: write). A adaptação roda no runner local de quem abriu o preparo, com a assinatura do Claude dessa pessoa; o run não tem board nem card, e o token dele só aceita `complete_stage` e `post_update` do próprio preparo.
 
 A permissão de um membro vem de `GET /repos/{owner}/{repo}/collaborators/{username}/permission` com o token de instalação. O campo `role_name` (`read`, `triage`, `write`, `maintain`, `admin`) é o `GithubRepoRole` do `@repo/kanban-contract`; usuário sem acesso vira `none`.
@@ -47,8 +52,8 @@ A permissão de um membro vem de `GET /repos/{owner}/{repo}/collaborators/{usern
 |-------|------------------|-----------------|
 | `owner` | Tudo, mais configurar colunas, a API key e o webhook do Discord do board, e excluir o board | `admin` |
 | `maintainer` | Convidar e remover membros, editar colunas e a agenda de ciclos, ver a Atividade do board | `maintain` |
-| `operator` | Escrever, descobrir e aprovar specs, priorizar e arrastar cards (dispara a etapa), rodar ciclos, responder perguntas, enviar comentário à sessão que roda, pausar e retomar os disparos do board | `write` |
-| `viewer` | Ver board, cards, ciclos e relatórios; comentar | `read` |
+| `operator` | Escrever, descobrir e aprovar specs, priorizar e arrastar cards (dispara a etapa), rodar ciclos, marcar um card para começar quando as dependências forem entregues, responder perguntas, enviar comentário à sessão que roda, pausar e retomar os disparos do board; anexar imagem em comentário e no pedido de refazer a etapa | `write` |
+| `viewer` | Ver board, cards, ciclos e relatórios; comentar só com texto | `read` |
 
 **Papel efetivo = o maior papel que não passa do papel no board nem da permissão no GitHub** (`resolveEffectiveRole`). Exemplos: `operator` com `read` no GitHub vira `viewer`; `owner` com `write` vira `operator`; quem perdeu o repositório perde o board.
 

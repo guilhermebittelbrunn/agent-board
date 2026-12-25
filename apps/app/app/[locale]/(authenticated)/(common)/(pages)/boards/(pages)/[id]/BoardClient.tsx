@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@repo/design-system/components/ui/button";
+import { cn } from "@repo/design-system/lib/utils";
 import { getDictionary } from "@repo/internationalization/client";
 import {
     type CardFilter,
@@ -15,8 +16,7 @@ import {
 import type { BoardViewDTO, CardDTO } from "@repo/sdk/src/types";
 import FormattedError from "@repo/shared/utils/helpers/formattedError";
 import { handleClientError } from "@repo/shared/utils/helpers/handleClientError";
-import { PauseIcon, PlusIcon, TriangleAlertIcon } from "lucide-react";
-import Link from "next/link";
+import { PauseIcon, PlusIcon } from "lucide-react";
 import { useParams, usePathname, useSearchParams } from "next/navigation";
 import { type ReactNode, useCallback, useMemo, useState } from "react";
 import { Container } from "@/shared/components/ui/Container";
@@ -24,17 +24,15 @@ import { useMyAccount } from "@/shared/hooks/useMyAccount";
 import type { BoardViewMode } from "@/shared/lib/boardViewMode";
 import { storeBoardViewMode } from "@/shared/lib/boardViewPreference";
 import { COMMON_ROUTES } from "../../../../paths";
-import { BacklogAuditNotice } from "../../(components)/BacklogAuditNotice";
 import { BoardAnnouncer } from "../../(components)/BoardAnnouncer";
 import { BoardBacklogEmpty } from "../../(components)/BoardBacklogEmpty";
 import { BoardBreadcrumb } from "../../(components)/BoardBreadcrumb";
 import { BoardCardFilters } from "../../(components)/BoardCardFilters";
 import { BoardColumns } from "../../(components)/BoardColumns";
-import { BoardDispatchPauseBanner } from "../../(components)/BoardDispatchPauseBanner";
 import { BoardListView } from "../../(components)/BoardListView";
+import { BoardNotices } from "../../(components)/BoardNotices";
 import { BoardSearchTrigger } from "../../(components)/BoardSearchTrigger";
 import { BoardSyncButton } from "../../(components)/BoardSyncButton";
-import { BoardSyncSkipped } from "../../(components)/BoardSyncSkipped";
 import { BoardViewToggle } from "../../(components)/BoardViewToggle";
 import {
     boardCardFilterHref,
@@ -105,6 +103,9 @@ type BoardScreenProps = {
     onRunCommand: (card: CardDTO, command: CardRunCommand) => void;
     approvingSlug: string | null;
     onApproveSpec: (card: CardDTO) => void;
+    startingSlug: string | null;
+    /** Absent for who cannot trigger a stage. */
+    onToggleStart?: (card: CardDTO, enabled: boolean) => void;
     /** Absent for who cannot start a spec draft. */
     onNewDraft?: () => void;
     /** Absent for who cannot trigger a stage. */
@@ -137,6 +138,8 @@ function BoardScreen({
     onRunCommand,
     approvingSlug,
     onApproveSpec,
+    startingSlug,
+    onToggleStart,
     onNewDraft,
     onDiscard,
     onDiscardAll,
@@ -190,63 +193,58 @@ function BoardScreen({
         onApprove: onApproveSpec,
         onDiscard,
         onDiscardAll,
+        startingSlug,
+        onToggleStart,
     };
 
+    const isKanban = view === "kanban";
+
     return (
-        <div className="flex w-full min-w-0 flex-col gap-6">
+        <div
+            className={cn(
+                "flex w-full min-w-0 flex-col gap-6",
+                isKanban && "min-h-0 flex-1 max-md:gap-3"
+            )}
+        >
             <BoardAnnouncer />
-            {board.dispatchPause ? (
-                <BoardDispatchPauseBanner
-                    boardsDictionary={boardsDictionary}
-                    canResume={canPause}
-                    isResuming={isResuming}
-                    onResume={onResume}
-                    pause={board.dispatchPause}
-                />
-            ) : null}
-            {canTrigger && board.executor === null ? (
-                <p className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-sm">
-                    <TriangleAlertIcon
-                        aria-hidden
-                        className="size-4 shrink-0 text-warning"
-                    />
-                    <span className="min-w-0 text-pretty">
-                        {boardsDictionary.board.noExecutor}
-                    </span>
-                    <Link
-                        className="rounded-xs font-medium text-signal underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
-                        href={credentialsHref}
-                    >
-                        {boardsDictionary.board.noExecutorLink}
-                    </Link>
-                </p>
-            ) : null}
-            {board.backlogSync && board.backlogSync.skippedTotal > 0 ? (
-                <BoardSyncSkipped
-                    backlogSync={board.backlogSync}
-                    boardsDictionary={boardsDictionary}
-                />
-            ) : null}
-            {canPrioritize ? (
-                <BacklogAuditNotice
+            <div
+                className={
+                    isKanban
+                        ? "relative flex min-h-10 flex-col gap-3 overflow-y-auto overscroll-contain empty:hidden"
+                        : "contents"
+                }
+            >
+                <BoardNotices
                     board={board}
                     boardsDictionary={boardsDictionary}
+                    canPause={canPause}
+                    canPrioritize={canPrioritize}
                     canTrigger={canTrigger}
                     cardHref={cardHref}
+                    compact={isKanban}
                     credentialsHref={credentialsHref}
+                    isResuming={isResuming}
+                    onResume={onResume}
                 />
-            ) : null}
-            {hasCardOnBoard ? null : (
-                <BoardBacklogEmpty
-                    board={board}
-                    boardsDictionary={boardsDictionary}
-                    cardHref={cardHref}
-                    notReady={grouped.notReady}
-                    syncAction={syncButton}
-                />
-            )}
+                {hasCardOnBoard ? null : (
+                    <BoardBacklogEmpty
+                        board={board}
+                        boardsDictionary={boardsDictionary}
+                        cardHref={cardHref}
+                        notReady={grouped.notReady}
+                        syncAction={syncButton}
+                    />
+                )}
+            </div>
             {hasCardOnBoard ? filterBar : null}
-            <section aria-label={boardsDictionary.board.columnsLabel}>
+            <section
+                aria-label={boardsDictionary.board.columnsLabel}
+                className={
+                    isKanban
+                        ? "flex min-h-0 min-w-0 flex-[1_0_12rem] md:flex-[1_0_18rem]"
+                        : undefined
+                }
+            >
                 {view === "list" ? (
                     <BoardListView
                         boardsDictionary={boardsDictionary}
@@ -303,7 +301,7 @@ function BoardPageHeader({
     boardsDictionary,
 }: BoardPageHeaderProps) {
     return (
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-2 md:gap-3">
             <h1 className="sr-only">
                 {board?.name ?? boardsDictionary.nav.board}
             </h1>
@@ -366,6 +364,21 @@ function useSpecDrafts({
             ? (approveSpecMutation.variables?.slug ?? null)
             : null,
         approve,
+    };
+}
+
+/** Marking and undoing "start when released" from the rows of the cards that are not ready. */
+function useStartOnRelease(boardId: string, canTrigger: boolean) {
+    const { startOnReleaseMutation } = useBoardCardCrud(boardId);
+    const { mutate, isPending, variables } = startOnReleaseMutation;
+    const toggle = useCallback(
+        (card: CardDTO, enabled: boolean) => mutate({ card, enabled }),
+        [mutate]
+    );
+
+    return {
+        toggle: canTrigger ? toggle : undefined,
+        savingSlug: isPending ? (variables?.card.slug ?? null) : null,
     };
 }
 
@@ -448,6 +461,14 @@ function headerActions({
         </div>
     );
 }
+
+/** Only the drawn kanban ends at the bottom of the window; other states scroll as a page. */
+const fillsWindow = (
+    view: BoardViewMode,
+    board: BoardViewDTO | undefined,
+    isLoading: boolean,
+    error: unknown
+) => view === "kanban" && board !== undefined && !(isLoading || error);
 
 export function BoardClient({ initialView }: { initialView: BoardViewMode }) {
     const params = useParams<{ id: string }>();
@@ -565,6 +586,7 @@ export function BoardClient({ initialView }: { initialView: BoardViewMode }) {
         boardsDictionary,
         canTrigger,
     });
+    const startOnRelease = useStartOnRelease(id, canTrigger);
     const specDrafts = useSpecDrafts({
         boardId: id,
         canTrigger,
@@ -618,6 +640,7 @@ export function BoardClient({ initialView }: { initialView: BoardViewMode }) {
     return (
         <>
             <Container
+                fill={fillsWindow(view, board, isLoading, error)}
                 header={
                     <BoardPageHeader
                         actions={headerActions({
@@ -679,6 +702,8 @@ export function BoardClient({ initialView }: { initialView: BoardViewMode }) {
                         onReorder={reorderCard}
                         onResume={pauseControls.resume}
                         onRunCommand={onCommand}
+                        onToggleStart={startOnRelease.toggle}
+                        startingSlug={startOnRelease.savingSlug}
                         syncButton={syncButton}
                         view={view}
                         visible={filtered.grouped}

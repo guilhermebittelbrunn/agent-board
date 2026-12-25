@@ -2,6 +2,7 @@ import {
     type BoardFlowSettingsInput,
     boardFlowSettingsSchema,
     columnColorsSchema,
+    commentAttachmentsSchema,
     effortSchema,
     modelAliasSchema,
     type RunnerClaimInput,
@@ -24,6 +25,7 @@ const MAX_STAGES = 50;
 const triggerStageSchema = z.object({
     stageKey: z.string().regex(STAGE_KEY),
     feedback: stageFeedbackSchema.optional(),
+    feedbackAttachments: commentAttachmentsSchema.optional(),
     requestedExecutor: requestedExecutorSchema.default("auto"),
     model: modelAliasSchema.optional(),
     effort: effortSchema.optional(),

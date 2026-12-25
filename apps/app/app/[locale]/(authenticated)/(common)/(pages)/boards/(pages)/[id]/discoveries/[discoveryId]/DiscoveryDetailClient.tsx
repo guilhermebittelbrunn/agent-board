@@ -74,7 +74,6 @@ export function DiscoveryDetailClient({
         discovery && board ? (
             <div className="flex w-full min-w-0 flex-col gap-6">
                 <DiscoveryDetailHeader
-                    backUrl={routes.boards.discoveries(id).url}
                     boardsDictionary={boardsDictionary}
                     discovery={discovery}
                 />

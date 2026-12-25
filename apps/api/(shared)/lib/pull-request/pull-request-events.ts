@@ -1,3 +1,4 @@
+import { escapeMarkdownInline } from "@repo/kanban-contract";
 import type { CardRecord } from "@/(shared)/mappers/card.mapper";
 import { cardEventRepository } from "@/(shared)/repositories/card-event.repository";
 
@@ -29,6 +30,10 @@ export const pullRequestEventText = {
         `@${login} atualizou a PR #${number} com ${base}.`,
     mergedByBoard: (number: number, login: string, method: string) =>
         `PR #${number} mergeada por @${login} pelo board (${method}).`,
+    approved: (number: number, login: string) =>
+        `@${login} aprovou a PR #${number}.`,
+    changesRequested: (number: number, login: string) =>
+        `@${login} pediu mudanças na PR #${number}.`,
     conflictRun: (number: number, login: string, command: string) =>
         `Resolução de conflitos da PR #${number} disparada por @${login} (${command}).`,
     conflictAuto: (number: number, command: string, base: string) =>
@@ -64,21 +69,45 @@ export const pullRequestEventText = {
         url: string
     ) =>
         `O CI de ${base} falhou depois do merge da PR #${number}: [${check}](${url}).`,
+    revertOpened: (input: {
+        delivery: number;
+        revert: number;
+        login: string;
+        base: string;
+        reason: string | null;
+    }) =>
+        `@${input.login} pediu o revert da PR #${input.delivery}. PR #${input.revert} aberta contra ${input.base}.${input.reason ? ` Motivo: ${escapeMarkdownInline(input.reason)}` : ""}`,
+    revertFailed: (delivery: number, login: string, code: string) =>
+        `@${login} pediu o revert da PR #${delivery}, mas o GitHub não abriu a PR (\`${code}\`).`,
+    revertMerged: (input: {
+        delivery: number;
+        revert: number;
+        login: string;
+        requestedBy: string;
+    }) =>
+        `PR de revert #${input.revert} mergeada por @${input.login}. A entrega da PR #${input.delivery} foi revertida, a pedido de @${input.requestedBy}.`,
+    revertClosed: (delivery: number, revert: number, login: string) =>
+        `PR de revert #${revert} fechada sem merge por @${login}. A entrega da PR #${delivery} continua valendo.`,
     commentLimit: (limit: number, command: string) =>
         `Limite de ${limit} ${command} por hora atingido; o comentário novo fica esperando.`,
 };
 
 export async function appendBoardUpdate(
     card: Pick<CardRecord, "id" | "boardId" | "lane" | "stageKey">,
-    markdown: string
+    markdown: string,
+    eventId?: string
 ): Promise<void> {
-    await cardEventRepository.appendAgentEvent(card, {
-        boardId: card.boardId,
-        cardId: card.id,
-        stageKey: card.stageKey,
-        lane: card.lane,
-        author: BOARD_AUTHOR,
-        type: "update",
-        markdown,
-    });
+    await cardEventRepository.appendAgentEvent(
+        card,
+        {
+            boardId: card.boardId,
+            cardId: card.id,
+            stageKey: card.stageKey,
+            lane: card.lane,
+            author: BOARD_AUTHOR,
+            type: "update",
+            markdown,
+        },
+        ...(eventId === undefined ? [] : [{ eventId }])
+    );
 }
