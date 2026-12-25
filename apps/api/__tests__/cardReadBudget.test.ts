@@ -29,6 +29,7 @@ const {
     logEventMock,
     claimBoardMock,
     listByStageMock,
+    listOpenRevertsMock,
     markCheckedMock,
     updatePullRequestMock,
     githubRef,
@@ -36,6 +37,7 @@ const {
 } = vi.hoisted(() => ({
     claimBoardMock: vi.fn(),
     listByStageMock: vi.fn(),
+    listOpenRevertsMock: vi.fn(),
     markCheckedMock: vi.fn(),
     updatePullRequestMock: vi.fn(),
     githubRef: { current: null as unknown },
@@ -114,6 +116,7 @@ vi.mock("@/(shared)/repositories/card.repository", () => ({
         findBySlug: (...args: unknown[]) => findBySlugMock(...args),
         findById: () => Promise.resolve(null),
         listByStage: (...args: unknown[]) => listByStageMock(...args),
+        listOpenReverts: (...args: unknown[]) => listOpenRevertsMock(...args),
         markPullRequestChecked: (...args: unknown[]) =>
             markCheckedMock(...args),
         updatePullRequest: (...args: unknown[]) =>
@@ -262,6 +265,7 @@ beforeEach(() => {
         logEventMock,
         claimBoardMock,
         listByStageMock,
+        listOpenRevertsMock,
         markCheckedMock,
         updatePullRequestMock,
     ]) {
@@ -270,6 +274,7 @@ beforeEach(() => {
     githubRef.current = createGithubFakeClient(createGithubPermissionCache());
     claimBoardMock.mockResolvedValue(true);
     listByStageMock.mockResolvedValue([]);
+    listOpenRevertsMock.mockResolvedValue([]);
     findByReferenceIdMock.mockResolvedValue(OWNER_PROFILE);
     listByBoardMock.mockResolvedValue([card("a"), card("b")]);
     listChangedSinceMock.mockResolvedValue({

@@ -16,8 +16,8 @@ import {
     getGithubClient,
 } from "@/(shared)/lib/github/github-client";
 import {
+    actionErrorCode,
     GithubApiError,
-    githubErrorCode,
 } from "@/(shared)/lib/github/github-errors";
 import { chooseExecutorFor } from "@/(shared)/lib/orchestrator/executor-choice";
 import { triggerStage } from "@/(shared)/lib/orchestrator/orchestrator";
@@ -176,26 +176,6 @@ const ACTIONS: Record<
     update_branch: updateBranch,
     merge,
 };
-
-/** The GitHub refusals that depend on the action, before the generic mapping of the error kind. */
-function actionErrorCode(
-    action: PullRequestAction,
-    error: GithubApiError
-): { code: string; status: number } {
-    if (action === "update_branch" && error.kind === "unprocessable") {
-        return {
-            code: "PULL_REQUEST_UPDATE_REJECTED",
-            status: HTTP_STATUS.CONFLICT,
-        };
-    }
-    if (action === "merge" && error.kind === "unprocessable") {
-        return {
-            code: "PULL_REQUEST_NOT_MERGEABLE",
-            status: HTTP_STATUS.CONFLICT,
-        };
-    }
-    return githubErrorCode(error);
-}
 
 async function resolveConflicts(
     board: Board,

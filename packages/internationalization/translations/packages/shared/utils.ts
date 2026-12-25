@@ -84,6 +84,15 @@ export const sharedUtilsTranslations = {
                 "O GitHub App do board não tem permissão para fazer isso neste repositório. Peça a quem administra o App para conceder Contents e Pull requests em Read and write e aceitar o pedido na instalação.",
             GITHUB_PULL_REQUEST_REJECTED:
                 "O GitHub recusou a PR. Confira se a branch do card está no repositório e tem commits que a base não tem.",
+            DELIVERY_NOT_REVERTIBLE:
+                "Só dá para reverter um card concluído pelo merge da PR.",
+            DELIVERY_ALREADY_REVERTED: "Esta entrega já foi revertida.",
+            DELIVERY_REVERT_IN_PROGRESS:
+                "O board já está abrindo a PR de revert deste card. Aguarde e confira de novo.",
+            DELIVERY_REVERT_REJECTED:
+                "O GitHub não conseguiu criar o revert. O motivo mais comum é conflito com mudanças que entraram depois. Reverta pela PR original.",
+            DELIVERY_REVERT_PERMISSION_MISSING:
+                "O GitHub App do board não tem permissão para criar este revert. Confira Contents e Pull requests em Read and write. Se a PR mexeu em .github/workflows/, o App pode precisar também de Workflows.",
             PULL_REQUEST_NOT_OPEN: "A PR do card não está aberta.",
             PULL_REQUEST_HEAD_CHANGED:
                 "A PR recebeu commits novos desde a última leitura. Confira e tente de novo.",

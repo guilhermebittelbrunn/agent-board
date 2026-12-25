@@ -745,6 +745,20 @@ canal com o link do board.
 
 ---
 
+### Permissões do revert de entrega (spec `delivery-revert`, 2026-12-24)
+
+- [ ] Num repositório de teste com o App instalado, "Reverter entrega" abre a PR só com Contents e Pull requests em escrita
+- [ ] Anotado o que o GitHub responde num revert com conflito e num revert de PR que mexeu em `.github/workflows/`
+- [ ] Conferido que a branch criada se chama `revert-<número>-<branch>` e que o CI do repositório roda na PR
+
+**Por quê:** a mutation `revertPullRequest` só foi exercitada contra o GitHub falso. O board usa o nome da branch
+para recuperar uma PR criada e não gravada no card.
+
+**O que acontece sem isso:** se o contrato ou a permissão forem outros, o card mostra o erro com o link da PR
+original e a pessoa reverte pelo GitHub.
+
+---
+
 ## Ordem na primeira ida a produção
 
 Projeto Firebase → service account → build passa → `CORS_ORIGIN` → deploy da API → publicar rules e
