@@ -231,6 +231,21 @@ async function refuseSplit(
         : refuse("AGENT_SPLIT_NOT_CONFIRMED", HTTP_STATUS.CONFLICT);
 }
 
+/** The event as the board takes it, or `null` while the runner still has to measure the stage. */
+function acceptedCompletion(
+    event: CompleteStageEvent,
+    ctx: AgentContext
+): CompleteStageEvent | null {
+    if (event.input.outcome !== "success") {
+        return event;
+    }
+    const verdict = verificationVerdict(ctx.run);
+    if (verdict === "pending") {
+        return null;
+    }
+    return verdict === "exhausted" ? asFailedVerification(event, ctx) : event;
+}
+
 async function completeStage(
     event: Extract<AgentEventInput, { tool: "complete_stage" }>,
     ctx: AgentContext
@@ -249,15 +264,9 @@ async function completeStage(
             return refusal;
         }
     }
-    let accepted = event;
-    if (event.input.outcome === "success") {
-        const verdict = verificationVerdict(ctx.run);
-        if (verdict === "pending") {
-            return refuse("AGENT_VERIFICATION_PENDING", HTTP_STATUS.CONFLICT);
-        }
-        if (verdict === "exhausted") {
-            accepted = asFailedVerification(event, ctx);
-        }
+    const accepted = acceptedCompletion(event, ctx);
+    if (accepted === null) {
+        return refuse("AGENT_VERIFICATION_PENDING", HTTP_STATUS.CONFLICT);
     }
     if (event.input.outcome === "discarded") {
         const refusal = agentDiscardRefusal({
