@@ -83,6 +83,7 @@ describe("personEventGroup", () => {
             approve_stage: "approval",
             approve_spec: "approval",
             discard_spec: "approval",
+            spec_split: "approval",
             infra_pending_done: null,
             infra_pending_reopened: null,
             suggestion_drafted: null,
@@ -335,6 +336,26 @@ describe("computeFlowMetrics", () => {
             ],
         });
         expect(result.done).toBe(1);
+    });
+
+    it("counts a reverted delivery and marks it", () => {
+        const movedAt = "2026-12-05T09:00:00.000Z";
+        const result = compute({
+            doneCards: [
+                doneCard({
+                    movedAt,
+                    pullRequest: mergedPr(movedAt),
+                    deliveryRevert: {
+                        deliveryNumber: 7,
+                        requestedAt: movedAt,
+                        pullRequest: { state: "merged" },
+                        error: null,
+                    },
+                }),
+            ],
+        });
+        expect(result.done).toBe(1);
+        expect(result.deliveries[0]?.reverted).toBe(true);
     });
 
     it("lists the board stages in order, then unknown keys alphabetically", () => {

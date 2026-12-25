@@ -23,8 +23,8 @@ type BacklogStatuses = Pick<
 >;
 
 /**
- * `statusOf`: `undefined` when the index does not list the slug, `null` when it lists a file
- * whose frontmatter does not open.
+ * `statusOf`: `undefined` when the repository has no spec with the slug, `null` when the
+ * spec's frontmatter does not open.
  */
 export function backlogBlockers(input: {
     slug: string;

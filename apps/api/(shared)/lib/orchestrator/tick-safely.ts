@@ -4,10 +4,15 @@ import { isFirestoreQuotaError } from "@/(shared)/infra/firestore-errors";
 import { fixChecksAutomatically } from "@/(shared)/lib/pull-request/pull-request-checks";
 import { resolveConflictsAutomatically } from "@/(shared)/lib/pull-request/pull-request-conflict";
 import { reconcilePullRequests } from "@/(shared)/lib/pull-request/pull-request-sync";
-import type { BoardSyncState } from "@/(shared)/mappers/board.mapper";
+import { runAfterResponse } from "@/(shared)/lib/run-after-response";
+import {
+    type BoardSyncState,
+    isReleaseDue,
+} from "@/(shared)/mappers/board.mapper";
 import type { RunRecord } from "@/(shared)/mappers/run.mapper";
 import { runDueCycleSchedule } from "./cycle-schedule";
 import { tick } from "./orchestrator";
+import { processReleaseQueue } from "./release";
 
 async function runScheduleSafely(board: BoardDTO, now: Date): Promise<void> {
     try {
@@ -66,6 +71,9 @@ export async function tickSafely(
             boardId: board.id,
             name: error instanceof Error ? error.name : "unknown",
         });
+    }
+    if (sync !== null && isReleaseDue(sync.releaseQueue, now)) {
+        runAfterResponse(() => processReleaseQueue(board.id));
     }
     return liveRuns;
 }

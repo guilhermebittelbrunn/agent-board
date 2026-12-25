@@ -1,4 +1,8 @@
-import type { BoardConfig, ColumnColor } from "@repo/kanban-contract";
+import {
+    type BoardConfig,
+    type ColumnColor,
+    keptCycleItems,
+} from "@repo/kanban-contract";
 import type { CardDTO, CycleDTO, DiscoveryDTO } from "@repo/sdk/src/types";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import { cardColumnId, columnColorOf } from "./columnColor";
@@ -134,17 +138,18 @@ export function cycleSearchItems(
     const cyclesCopy = context.boardsDictionary.cycles;
     const separator = context.boardsDictionary.discoveries.history.separator;
     return cycles.map((cycle) => {
-        const titles = cycle.items.map((item) => item.title).join(", ");
-        const slugs = cycle.items.map((item) => item.slug).join(" ");
+        const items = keptCycleItems(cycle.items);
+        const titles = items.map((item) => item.title).join(", ");
+        const slugs = items.map((item) => item.slug).join(" ");
         return {
             kind: "cycle",
             value: `cycle:${cycle.id}`,
             title: titles,
             subtitle:
-                cycle.items.length === 1
+                items.length === 1
                     ? cyclesCopy.list.specsCountOne
                     : fillMessage(cyclesCopy.list.specsCount, {
-                          count: cycle.items.length,
+                          count: items.length,
                       }),
             subtitleColor: null,
             meta: [

@@ -108,7 +108,10 @@ describe("CardBranchChanges", () => {
 
         open();
 
-        expect(hookMock).toHaveBeenCalledWith("b1", "x");
+        expect(hookMock).toHaveBeenCalledWith(
+            "b1",
+            expect.objectContaining({ slug: "x" })
+        );
     });
 
     it("does not render for a card in tasks or without a branch", () => {

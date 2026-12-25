@@ -159,11 +159,15 @@ export const FAKE_PULL_REQUEST_NO_CHECKS_BRANCH = "feat/qa-pr-no-checks";
 export const FAKE_PULL_REQUEST_HEAD_MOVED_BRANCH = "feat/qa-pr-head-moved";
 export const FAKE_PULL_REQUEST_MERGED_BRANCH = "feat/qa-pr-merged";
 export const FAKE_PULL_REQUEST_CLOSED_BRANCH = "feat/qa-pr-closed";
+/** Branches whose pull request merges normally and then cannot be reverted. */
+export const FAKE_REVERT_CONFLICT_BRANCH = "feat/qa-pr-revert-conflict";
+export const FAKE_REVERT_DENIED_BRANCH = "feat/qa-pr-revert-denied";
 /** Branches that give the changed-files section a state to exercise. */
 export const FAKE_CHANGES_EMPTY_BRANCH = "feat/qa-changes-empty";
 export const FAKE_CHANGES_MISSING_BRANCH = "feat/qa-changes-missing";
 export const FAKE_CHANGES_MANY_BRANCH = "feat/qa-changes-many";
 export const FAKE_CHANGES_ERROR_BRANCH = "feat/qa-changes-error";
+export const FAKE_CHANGES_SENSITIVE_BRANCH = "feat/qa-changes-sensitive";
 const FAKE_MANY_FILES = 300;
 const FAKE_MANY_FILES_TOTAL = 412;
 const FAKE_MANY_FILES_ADDITIONS = 5120;
@@ -178,6 +182,8 @@ const RESERVED_BRANCHES = [
     FAKE_PULL_REQUEST_HEAD_MOVED_BRANCH,
     FAKE_PULL_REQUEST_MERGED_BRANCH,
     FAKE_PULL_REQUEST_CLOSED_BRANCH,
+    FAKE_REVERT_CONFLICT_BRANCH,
+    FAKE_REVERT_DENIED_BRANCH,
 ];
 const FAKE_MERGER_LOGIN = "octo-merger";
 const FAKE_BOT_LOGIN = "agent-board[bot]";
@@ -221,6 +227,30 @@ const FAKE_CHANGED_FILES: GithubChangedFile[] = [
     },
 ];
 
+const FAKE_SENSITIVE_FILES: GithubChangedFile[] = [
+    {
+        filename: ".github/workflows/ci.yml",
+        previousFilename: null,
+        status: "modified",
+        additions: 4,
+        deletions: 1,
+    },
+    {
+        filename: "scripts/check.sh",
+        previousFilename: ".claude/hooks/check.sh",
+        status: "renamed",
+        additions: 1,
+        deletions: 1,
+    },
+    {
+        filename: "apps/app/page.tsx",
+        previousFilename: null,
+        status: "modified",
+        additions: 12,
+        deletions: 6,
+    },
+];
+
 const fakeManyFiles = (): GithubChangedFile[] =>
     Array.from({ length: FAKE_MANY_FILES }, (_, index) => ({
         filename: `packages/generated/file-${index + 1}.ts`,
@@ -233,6 +263,9 @@ const fakeManyFiles = (): GithubChangedFile[] =>
 function fakeChangedFiles(head: string): GithubChangedFile[] {
     if (head === FAKE_CHANGES_EMPTY_BRANCH) {
         return [];
+    }
+    if (head === FAKE_CHANGES_SENSITIVE_BRANCH) {
+        return FAKE_SENSITIVE_FILES;
     }
     return head === FAKE_CHANGES_MANY_BRANCH
         ? fakeManyFiles()
@@ -330,6 +363,13 @@ const alreadyExists = (head: string): boolean =>
     head === FAKE_PULL_REQUEST_MERGED_BRANCH ||
     head === FAKE_PULL_REQUEST_CLOSED_BRANCH;
 
+const FEATURE_BRANCH_PREFIX = "feat/";
+const STATUS_LINE = /^status: .*$/m;
+
+/** Merging a feature branch delivers its spec, as a branch that archives it would. */
+const deliveredSpec = (content: string): string =>
+    content.replace(STATUS_LINE, "status: done");
+
 /**
  * Stands in for the GitHub App while the API runs against the emulator. The logins in
  * `SAMPLE_COLLABORATOR_ROLES` get their listed permission; everyone else is an admin, so
@@ -345,6 +385,7 @@ export function createGithubFakeClient(
     const trees = new Map<string, Record<string, string>>();
     const commitTrees = new Map<string, string>();
     const branchCommits = new Map<string, string>();
+    const deliveredSpecs = new Set<string>();
     const branchKey = (repo: GithubRepositoryRef, branch: string) =>
         `${repo.owner}/${repo.name}#${branch}`.toLowerCase();
 
@@ -494,24 +535,18 @@ export function createGithubFakeClient(
             return settle(() => {
                 const sample = findSample(repo);
                 const written = writtenFiles(repo, branch);
-                if (written !== null) {
-                    return {
-                        entries: Object.keys(written).map((path) => ({
-                            path,
-                            type: "blob" as const,
-                            mode: "100644",
-                        })),
-                        truncated: false,
-                    };
-                }
-                if (branch !== sample.defaultBranch) {
+                const files =
+                    written ??
+                    (branch === sample.defaultBranch ? sample.files : null);
+                if (files === null) {
                     return null;
                 }
                 return {
-                    entries: Object.keys(sample.files).map((path) => ({
+                    entries: Object.entries(files).map(([path, content]) => ({
                         path,
                         type: "blob" as const,
                         mode: "100644",
+                        sha: blobSha(content),
                     })),
                     truncated: false,
                 };
@@ -564,7 +599,12 @@ export function createGithubFakeClient(
                 if (content === undefined || content === null) {
                     return null;
                 }
-                return { content, sha: blobSha(content) };
+                const read =
+                    ref === sample.defaultBranch &&
+                    deliveredSpecs.has(branchKey(repo, path))
+                        ? deliveredSpec(content)
+                        : content;
+                return { content: read, sha: blobSha(read) };
             });
         },
 
@@ -632,6 +672,13 @@ export function createGithubFakeClient(
                 ) {
                     return null;
                 }
+                // Only `revertPullRequest` creates a revert branch.
+                if (
+                    head.startsWith("revert-") &&
+                    !pullRequests.has(stateKey(repo, numberFor(head)))
+                ) {
+                    return null;
+                }
                 const entry = remember(repo, sample, { head });
                 return entry.state === "open"
                     ? toGithubPullRequest(repo, entry)
@@ -675,9 +722,14 @@ export function createGithubFakeClient(
             });
         },
 
-        compareChanges(repo, _base, head, etag) {
+        compareChanges(repo, _base, ref, etag) {
             return settle(() => {
                 findSample(repo);
+                // With a pull request the comparison is by its head sha, not by the branch name.
+                const head =
+                    [...pullRequests.values()].find(
+                        (candidate) => candidate.headSha === ref
+                    )?.head ?? ref;
                 if (head === FAKE_CHANGES_MISSING_BRANCH) {
                     return { kind: "missing" as const };
                 }
@@ -789,6 +841,49 @@ export function createGithubFakeClient(
             });
         },
 
+        revertPullRequest(repo, input) {
+            return settle(() => {
+                const sample = findSample(repo);
+                const original = writable(
+                    repo,
+                    Number.parseInt(input.nodeId.replace("fake-node-", ""), 10)
+                );
+                if (original.head === FAKE_REVERT_DENIED_BRANCH) {
+                    throw new GithubApiError(
+                        "permission_denied",
+                        HTTP_STATUS.FORBIDDEN
+                    );
+                }
+                if (
+                    original.head === FAKE_REVERT_CONFLICT_BRANCH ||
+                    original.state !== "merged"
+                ) {
+                    throw new GithubApiError(
+                        "unprocessable",
+                        HTTP_STATUS.UNPROCESSABLE_ENTITY
+                    );
+                }
+                const name = `revert-${original.number}-${original.head}`;
+                let head = name;
+                for (
+                    let attempt = 2;
+                    pullRequests.get(stateKey(repo, numberFor(head)))?.state ===
+                    "closed";
+                    attempt += 1
+                ) {
+                    head = `${name}-${attempt}`;
+                }
+                return toGithubPullRequest(
+                    repo,
+                    remember(repo, sample, {
+                        head,
+                        base: original.base,
+                        title: `Revert "${original.title}"`,
+                    })
+                );
+            });
+        },
+
         updatePullRequestBranch(repo, number, expectedHeadSha) {
             return settle(() => {
                 const entry = writable(repo, number);
@@ -825,6 +920,15 @@ export function createGithubFakeClient(
                 entry.closedAt = new Date().toISOString();
                 entry.closedByLogin = FAKE_BOT_LOGIN;
                 entry.mergeCommitSha = sha1(`merge:${entry.head}`);
+                if (
+                    entry.base === findSample(repo).defaultBranch &&
+                    entry.head.startsWith(FEATURE_BRANCH_PREFIX)
+                ) {
+                    const slug = entry.head.slice(FEATURE_BRANCH_PREFIX.length);
+                    deliveredSpecs.add(
+                        branchKey(repo, `specs/features/${slug}.md`)
+                    );
+                }
                 return { sha: entry.mergeCommitSha };
             });
         },

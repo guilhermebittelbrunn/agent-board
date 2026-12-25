@@ -183,3 +183,48 @@ describe("DraftCardControls", () => {
         ).toBeTruthy();
     });
 });
+
+describe("DraftCardControls with a split", () => {
+    afterEach(cleanup);
+
+    it("offers to see the parts instead of approving", () => {
+        draw(
+            draft({
+                lastRun: SUCCESSFUL_ROUND,
+                split: {
+                    runId: "run-1",
+                    parts: [],
+                    decidedAt: null,
+                    decidedBy: null,
+                },
+            })
+        );
+
+        expect(screen.getByRole("link", { name: "Ver partes" })).toBeTruthy();
+        expect(
+            screen.queryByRole("button", { name: "Aprovar tarefa" })
+        ).toBeNull();
+    });
+
+    it("says where a part comes in the order", () => {
+        draw(
+            draft({
+                request: {
+                    ...REQUEST,
+                    split: {
+                        cardSlug: "big",
+                        cardTitle: "Big",
+                        part: 2,
+                        total: 2,
+                        dependsOn: [{ slug: "a", title: "Convite" }],
+                        missing: [],
+                    },
+                },
+            })
+        );
+
+        expect(
+            screen.getByText("Parte 2 de 2 · depende de Convite")
+        ).toBeTruthy();
+    });
+});

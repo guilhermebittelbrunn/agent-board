@@ -50,8 +50,11 @@ export const POST = requireRunnerApi<RunRouteParams>(async (req, ctx) => {
             sandboxed: parsed.value.sandboxed ?? null,
             sessionId: parsed.value.sessionId ?? null,
             worktreeKept: parsed.value.worktreeKept === true,
+            exit: parsed.value.exit,
+            resumeFailed: parsed.value.resumeFailed,
             permissionDenials: parsed.value.permissionDenials,
             session: parsed.value.session,
+            delivered: parsed.value.delivered,
         },
         ctx.now
     );
@@ -77,7 +80,7 @@ export const POST = requireRunnerApi<RunRouteParams>(async (req, ctx) => {
                     type: "update",
                     author: { kind: "agent", name: run.agent ?? run.command },
                     markdown: finishMarkdown(
-                        run,
+                        { ...run, resume: finished.resume },
                         ctx.runner,
                         parsed.value,
                         boardWantsSandbox

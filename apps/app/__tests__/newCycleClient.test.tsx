@@ -134,6 +134,7 @@ const liveCycle = (status: CycleDTO["status"], slugs: string[]): CycleDTO => ({
         startedAt: null,
         endedAt: null,
         contendsOn: [],
+        removedByLogin: null,
     })),
     startedByLogin: "qa-owner",
     stoppedByLogin: null,
@@ -190,6 +191,22 @@ describe("tela Novo ciclo", () => {
         ]);
         expect(specButton("queued-elsewhere")).toBeNull();
         expect(specButton("draft")).toBeNull();
+    });
+
+    it("oferece a tarefa tirada de um ciclo em andamento", () => {
+        const running = liveCycle("running", ["alpha", "beta"]);
+        state.cycles = [
+            {
+                ...running,
+                items: running.items.map((item) =>
+                    item.slug === "beta" ? { ...item, status: "removed" } : item
+                ),
+            },
+        ];
+        render(<NewCycleClient />);
+
+        expect(specButton("beta")).toBeTruthy();
+        expect(specButton("alpha")).toBeNull();
     });
 
     it("envia as specs na ordem em que foram escolhidas, com as opções padrão", async () => {

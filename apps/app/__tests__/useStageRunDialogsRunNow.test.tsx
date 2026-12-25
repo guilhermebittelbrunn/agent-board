@@ -115,5 +115,8 @@ describe("useStageRunDialogs run_now", () => {
             stageKey: card.stageKey,
             kind: "rerun",
         });
+
+        result.current.onCommand(card, "revise");
+        expect(useStageRunDialogStore.getState().trigger?.kind).toBe("revise");
     });
 });

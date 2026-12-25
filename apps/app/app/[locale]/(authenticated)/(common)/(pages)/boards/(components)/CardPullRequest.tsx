@@ -41,11 +41,14 @@ import { ExternalLinkIcon } from "lucide-react";
 import { useState } from "react";
 import { useFormatDisplayDateTime } from "@/shared/lib/formatDisplayDateTime";
 import { useBoardCardCrud } from "../(hooks)/useBoardCardCrud";
+import { useFindCardBranchChanges } from "../(hooks)/useFindCardBranchChanges";
 import { useListCardEvents } from "../(hooks)/useListCardEvents";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import { CardBaseChecksFailure } from "./CardBaseChecksFailure";
 import { InfraPendingList } from "./InfraPendingList";
 import { type InfraPendingItem, infraPendingOf } from "./infraPendingOf";
+import { RevertDeliveryButton } from "./RevertDeliveryButton";
+import { SensitiveChangesNotice } from "./SensitiveChangesNotice";
 import { stageColumnName } from "./stageColumnName";
 
 type CardPullRequestProps = {
@@ -84,7 +87,7 @@ const REVIEW_TONE = {
     commented: "text-muted-foreground",
 } as const;
 
-const MERGEABILITY_TONE: Record<PullRequestMergeability, string> = {
+export const MERGEABILITY_TONE: Record<PullRequestMergeability, string> = {
     clean: "text-success",
     behind: "text-warning",
     conflict: "text-destructive",
@@ -211,7 +214,7 @@ function PullRequestPreviews({
     );
 }
 
-function PullRequestDetails({
+export function PullRequestDetails({
     pullRequest,
     copy,
     pendingCommand,
@@ -380,7 +383,7 @@ function PullRequestDetails({
     );
 }
 
-function mergeabilityText(
+export function mergeabilityText(
     pullRequest: CardPullRequestDTO,
     copy: PullRequestCopy
 ): string {
@@ -402,7 +405,7 @@ type PullRequestMutation = {
     mutate: (card: CardDTO) => void;
 };
 
-function ActionButton({
+export function ActionButton({
     label,
     pendingLabel,
     mutation,
@@ -440,6 +443,37 @@ function ActionButton({
     );
 }
 
+/** Repeats the card's warning at the last step; it informs and never blocks the merge. */
+function MergeSensitiveChanges({
+    boardId,
+    card,
+    boardsDictionary,
+}: {
+    boardId: string;
+    card: CardDTO;
+    boardsDictionary: BoardsDictionary;
+}) {
+    const { data, error, isPlaceholderData } = useFindCardBranchChanges(
+        boardId,
+        card
+    );
+    const copy = boardsDictionary.cardDetail.sensitiveChanges;
+    if (data && !isPlaceholderData) {
+        return (
+            <SensitiveChangesNotice
+                boardsDictionary={boardsDictionary}
+                data={data}
+                note={copy.mergeNote}
+            />
+        );
+    }
+    return (
+        <output className="text-pretty text-muted-foreground text-sm">
+            {error ? copy.mergeError : copy.mergeLoading}
+        </output>
+    );
+}
+
 function PullRequestActions({
     board,
     card,
@@ -447,6 +481,7 @@ function PullRequestActions({
     copy,
     errorText,
     openInfra,
+    boardsDictionary,
 }: {
     board: BoardViewDTO;
     card: CardDTO;
@@ -454,6 +489,7 @@ function PullRequestActions({
     copy: PullRequestCopy;
     errorText: (code: string) => string;
     openInfra: InfraPendingItem[];
+    boardsDictionary: BoardsDictionary;
 }) {
     const {
         markPullRequestReadyMutation,
@@ -461,6 +497,10 @@ function PullRequestActions({
         mergePullRequestMutation,
         resolvePullRequestConflictsMutation,
     } = useBoardCardCrud(board.id);
+    const { locale } = getDictionary();
+    const askers = pullRequest.reviews
+        .filter((review) => review.state === "changes_requested")
+        .map((review) => `@${review.login}`);
     const [confirmingMerge, setConfirmingMerge] = useState(false);
     const stage = findPullRequestStage(board.config);
     const conflictCommand = stage?.onConflict;
@@ -533,7 +573,10 @@ function PullRequestActions({
                 onOpenChange={setConfirmingMerge}
                 open={confirmingMerge}
             >
-                <AlertDialogContent size="sm">
+                <AlertDialogContent
+                    className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
+                    size="sm"
+                >
                     <AlertDialogHeader>
                         <AlertDialogTitle>
                             {fillMessage(copy.mergeConfirm.title, {
@@ -552,6 +595,32 @@ function PullRequestActions({
                                 }
                             )}
                         </AlertDialogDescription>
+                        {askers.length > 0 ? (
+                            <div className="flex flex-col gap-1 text-sm">
+                                <p className="break-words font-medium text-warning">
+                                    {fillMessage(
+                                        askers.length === 1
+                                            ? copy.mergeConfirm
+                                                  .changesRequestedOne
+                                            : copy.mergeConfirm
+                                                  .changesRequestedOther,
+                                        {
+                                            logins: new Intl.ListFormat(
+                                                locale
+                                            ).format(askers),
+                                        }
+                                    )}
+                                </p>
+                                <p className="text-muted-foreground text-xs">
+                                    {copy.mergeConfirm.changesRequestedNote}
+                                </p>
+                            </div>
+                        ) : null}
+                        <MergeSensitiveChanges
+                            boardId={board.id}
+                            boardsDictionary={boardsDictionary}
+                            card={card}
+                        />
                         {openInfra.length > 0 ? (
                             <div className="flex flex-col gap-2 text-sm">
                                 <p className="font-medium">
@@ -563,7 +632,7 @@ function PullRequestActions({
                                 <ul className="flex max-h-60 flex-col gap-1 overflow-y-auto">
                                     {openInfra.map((item) => (
                                         <li
-                                            className="whitespace-pre-wrap break-words"
+                                            className="whitespace-pre-wrap [overflow-wrap:anywhere]"
                                             key={`${item.eventId}-${item.index}`}
                                         >
                                             {item.text}
@@ -594,7 +663,7 @@ function PullRequestActions({
     );
 }
 
-function PullRequestSync({
+export function PullRequestSync({
     card,
     copy,
     mutation,
@@ -670,6 +739,7 @@ function OpenPullRequestState({
     copy,
     errorText,
     openInfra,
+    boardsDictionary,
 }: {
     board: BoardViewDTO;
     card: CardDTO;
@@ -677,6 +747,7 @@ function OpenPullRequestState({
     copy: PullRequestCopy;
     errorText: (code: string) => string;
     openInfra: InfraPendingItem[];
+    boardsDictionary: BoardsDictionary;
 }) {
     return (
         <>
@@ -691,6 +762,7 @@ function OpenPullRequestState({
             {canTriggerStages(board.access.effectiveRole) ? (
                 <PullRequestActions
                     board={board}
+                    boardsDictionary={boardsDictionary}
                     card={card}
                     copy={copy}
                     errorText={errorText}
@@ -702,6 +774,14 @@ function OpenPullRequestState({
                 {isDiscarding(card) ? copy.mergeNoteDiscard : copy.mergeNote}
             </p>
         </>
+    );
+}
+
+/** With the base broken, the action sits beside the fix instead. */
+function RevertAtPanelEnd(props: CardPullRequestProps) {
+    const { pullRequest } = props.card;
+    return pullRequest === null || pullRequest.baseCheckFailure ? null : (
+        <RevertDeliveryButton {...props} />
     );
 }
 
@@ -805,6 +885,7 @@ export function CardPullRequest({
             {pullRequest?.state === "open" ? (
                 <OpenPullRequestState
                     board={board}
+                    boardsDictionary={boardsDictionary}
                     card={card}
                     copy={copy}
                     errorText={errorText}
@@ -819,6 +900,11 @@ export function CardPullRequest({
                     mutation={syncPullRequestMutation}
                 />
             ) : null}
+            <RevertAtPanelEnd
+                board={board}
+                boardsDictionary={boardsDictionary}
+                card={card}
+            />
         </Card>
     );
 }

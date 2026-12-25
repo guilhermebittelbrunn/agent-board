@@ -141,7 +141,9 @@ export function agentEventFromTool(
     }
 }
 
-export function personAuthor(profile: UserDTO): CardEventAuthor {
+export function personAuthor(
+    profile: UserDTO
+): Extract<CardEventAuthor, { kind: "person" }> {
     return {
         kind: "person",
         userId: profile.id,

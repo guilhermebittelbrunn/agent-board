@@ -1,14 +1,17 @@
 import type { CardEventDTO } from "@repo/sdk/src/types";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import type { NextRequest } from "next/server";
+import { withArtifactPreviews } from "@/(shared)/lib/card-artifact-image";
+import { commentAttachmentPaths } from "@/(shared)/lib/object-path";
 import { parseRequestJson } from "@/(shared)/lib/parse-request-json";
+import { removeUploads } from "@/(shared)/lib/upload-cleanup";
 import {
     isOwnComment,
     toCardEventView,
 } from "@/(shared)/mappers/card-event.mapper";
 import { cardRepository } from "@/(shared)/repositories/card.repository";
 import { cardEventRepository } from "@/(shared)/repositories/card-event.repository";
-import { parseCardComment } from "@/(shared)/validation/card-event.schema";
+import { parseCardCommentEdit } from "@/(shared)/validation/card-event.schema";
 import { type BoardAuthContext, requireBoardApi } from "@/app/(guards)/board";
 
 type EventRouteParams = { id: string; slug: string; eventId: string };
@@ -64,13 +67,19 @@ export const PATCH = requireBoardApi<EventRouteParams>(
         if (!body.ok) {
             return body.response;
         }
-        const parsed = parseCardComment(body.value);
+        const parsed = parseCardCommentEdit(body.value);
         if (!parsed.ok) {
             return parsed.response;
         }
         const found = await findOwnComment(ctx);
         if (!found.ok) {
             return found.response;
+        }
+        const hasPictures =
+            found.event.type === "comment" &&
+            found.event.attachments.length > 0;
+        if (parsed.value.markdown === "" && !hasPictures) {
+            return errorResponse("VALIDATION_FAILED", HTTP_STATUS.BAD_REQUEST);
         }
         const edited = await cardEventRepository.editComment(
             found.event.id,
@@ -79,8 +88,9 @@ export const PATCH = requireBoardApi<EventRouteParams>(
         if (!edited) {
             return errorResponse("CARD_EVENT_NOT_FOUND", HTTP_STATUS.NOT_FOUND);
         }
+        const [presented] = await withArtifactPreviews([edited]);
         return Response.json({
-            data: toCardEventView(edited, ctx.profile.id),
+            data: toCardEventView(presented, ctx.profile.id),
         });
     }
 );
@@ -92,7 +102,16 @@ export const DELETE = requireBoardApi<EventRouteParams>(
         if (!found.ok) {
             return found.response;
         }
-        await cardEventRepository.removeComment(found.event.id);
+        const paths = commentAttachmentPaths(found.event);
+        if (paths.length === 0) {
+            await cardEventRepository.removeComment(found.event.id);
+        } else {
+            await cardEventRepository.removeCommentWithAttachments(
+                found.event,
+                paths
+            );
+            await removeUploads(paths);
+        }
         return new Response(null, { status: 204 });
     }
 );

@@ -65,7 +65,45 @@ export type BoardSyncState = {
     activeRunCount: number | null;
     /** Last pull request check of the board; `null` before the first one. */
     pullRequestCheckedAt: Date | null;
+    /** Deliveries whose dependents still have to be released; `null` when there are none. */
+    releaseQueue: ReleaseQueue | null;
 };
+
+export type ReleaseQueue = {
+    slugs: string[];
+    attempts: number;
+    leaseUntil: Date | null;
+    nextAttemptAt: Date | null;
+};
+
+export const RELEASE_MAX_ATTEMPTS = 4;
+
+const dateOrNull = (value: unknown): Date | null =>
+    value == null ? null : new Date(normalizeFirestoreInstant(value));
+
+export function toReleaseQueue(value: unknown): ReleaseQueue | null {
+    const queue = asRecord(value);
+    const slugs = Array.isArray(queue.slugs)
+        ? queue.slugs.filter(
+              (slug): slug is string => typeof slug === "string" && slug !== ""
+          )
+        : [];
+    if (slugs.length === 0) {
+        return null;
+    }
+    return {
+        slugs,
+        attempts: asCounter(queue.attempts) ?? 0,
+        leaseUntil: dateOrNull(queue.leaseUntil),
+        nextAttemptAt: dateOrNull(queue.nextAttemptAt),
+    };
+}
+
+/** Nobody holds the queue and its wait is over. */
+export const isReleaseDue = (queue: ReleaseQueue | null, now: Date): boolean =>
+    queue != null &&
+    (queue.leaseUntil === null || queue.leaseUntil <= now) &&
+    (queue.nextAttemptAt === null || queue.nextAttemptAt <= now);
 
 const asCounter = (value: unknown): number | null =>
     typeof value === "number" && Number.isInteger(value) && value >= 0
@@ -81,6 +119,7 @@ export const toBoardSyncState = (
         row.pullRequestCheckedAt == null
             ? null
             : new Date(normalizeFirestoreInstant(row.pullRequestCheckedAt)),
+    releaseQueue: toReleaseQueue(row.releaseQueue),
 });
 
 const PERSISTED_KEYS = [

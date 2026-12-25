@@ -537,3 +537,34 @@ describe("cardEventMapper discard events", () => {
         ).toMatchObject({ type: "reopened", target: "tasks" });
     });
 });
+
+describe("comment delivery", () => {
+    const written = row({
+        ...base,
+        type: "comment",
+        author: { kind: "person", userId: "u1", login: "octo" },
+        markdown: "oi",
+    });
+    const sent = (status: string) =>
+        cardEventMapper.toDTO({
+            ...written,
+            delivery: { runId: "r1", status, deliveredAt: stamp },
+        });
+
+    it("reads a comment stored before delivery existed as only published", () => {
+        const { delivery: _absent, ...stored } = written;
+
+        expect(cardEventMapper.toDTO(stored)).toMatchObject({ delivery: null });
+        expect(sent("delivered")).toMatchObject({
+            delivery: { runId: "r1", status: "delivered", deliveredAt: AT },
+        });
+    });
+
+    it.each([
+        ["pending", false],
+        ["delivered", false],
+        ["undelivered", true],
+    ])("lets the author change a %s comment: %s", (status, editable) => {
+        expect(toCardEventView(sent(status), "u1").isOwn).toBe(editable);
+    });
+});

@@ -15,9 +15,12 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { resolveBase } from "../src/agent-config.ts";
 import { createRunnerApi } from "../src/api.ts";
+import { userInputLine } from "../src/live-messages.ts";
 import { type JobContext, resolvePermissions, runJob } from "../src/run-job.ts";
 import { discoveryJobFixture, jobFixture, SECRET } from "./fixtures.ts";
+import { commitFile, git } from "./gitFixtures.ts";
 
 const scripts = path.resolve(
     path.dirname(fileURLToPath(import.meta.url)),
@@ -37,6 +40,8 @@ type Call = {
 
 const calls: Call[] = [];
 let completed = false;
+/** How the fake board answers a heartbeat in a case about live messages. */
+let live: { answer: (call: Call) => unknown } | null = null;
 let server: Server;
 let apiUrl = "";
 let root = "";
@@ -54,7 +59,7 @@ function respond(call: Call): unknown {
         return { ignored };
     }
     if (call.path.endsWith("/heartbeat")) {
-        return { active: true };
+        return live === null ? { active: true } : live.answer(call);
     }
     if (call.path.endsWith("/finish")) {
         return { recorded: true };
@@ -92,8 +97,11 @@ afterAll(async () => {
 afterEach(async () => {
     calls.length = 0;
     completed = false;
+    live = null;
+    Reflect.deleteProperty(process.env, "STUB_LIVE");
     Reflect.deleteProperty(process.env, "STUB_OUTCOME");
     Reflect.deleteProperty(process.env, "STUB_USAGE_LIMIT");
+    Reflect.deleteProperty(process.env, "STUB_CLI_ERROR");
     Reflect.deleteProperty(process.env, "STUB_SESSION");
     Reflect.deleteProperty(process.env, "STUB_DENIALS");
     Reflect.deleteProperty(process.env, "STUB_TURNS");
@@ -287,6 +295,70 @@ describe("runJob and work that is not on the remote branch", () => {
     });
 });
 
+describe("runJob with a comment sent while the session runs", () => {
+    const MESSAGE = {
+        eventId: "ev1",
+        author: { login: "octo" },
+        at: "2026-12-23T10:05:00.000Z",
+        text: "Rode só os testes do runner.",
+    };
+    const deliveredOf = (suffix: string) =>
+        calls
+            .filter((call) => call.path.endsWith(suffix))
+            .flatMap((call) => (call.body.delivered as string[]) ?? []);
+    const offer = () => ({ active: true, messages: [MESSAGE] });
+
+    it("writes it into the session, records it and confirms it", async () => {
+        process.env.STUB_LIVE = "1";
+        live = { answer: offer };
+
+        const { result } = await run(jobFixture(), undefined, {
+            heartbeatIntervalMs: 200,
+        });
+
+        expect(result.exit).toBe("exited");
+        expect(deliveredOf("/heartbeat")).toContain("ev1");
+        const events = calls
+            .filter((call) => call.path.startsWith("/runner/runs/"))
+            .flatMap(
+                (call) =>
+                    (call.body.session as { events: { kind: string }[] })
+                        ?.events ?? []
+            );
+        expect(events).toContainEqual(
+            expect.objectContaining({
+                kind: "message",
+                eventId: "ev1",
+                text: MESSAGE.text,
+            })
+        );
+    });
+
+    it("sends a confirmation the heartbeat could not take with the finish", async () => {
+        process.env.STUB_LIVE = "1";
+        live = {
+            answer: (call) =>
+                call.body.delivered === undefined ? offer() : undefined,
+        };
+        const api = createRunnerApi(apiUrl, RUNNER_TOKEN);
+
+        await run(jobFixture(), undefined, {
+            heartbeatIntervalMs: 200,
+            api: {
+                ...api,
+                heartbeat: async (runId, beat) => {
+                    if (beat.delivered?.length) {
+                        throw new Error("the board did not answer");
+                    }
+                    return await api.heartbeat(runId, beat);
+                },
+            },
+        });
+
+        expect(deliveredOf("/finish")).toEqual(["ev1"]);
+    });
+});
+
 describe("runJob and permission denials", () => {
     it("sends the count and the classified events with the finish, and cites the count in the failure report", async () => {
         process.env.STUB_DENIALS = "1";
@@ -451,6 +523,30 @@ describe("runJob when the subscription's usage limit ends the session", () => {
         expect(String(closing?.body.summary)).toContain(
             "A mensagem não disse quando o limite volta."
         );
+    });
+});
+
+describe("runJob when the CLI ends the session on an error", () => {
+    it("sends the error with the stage it closes", async () => {
+        process.env.STUB_CLI_ERROR = "server_error";
+
+        await run();
+
+        const [closing] = toolCalls("complete_stage");
+        expect(closing?.body).toMatchObject({
+            outcome: "failed",
+            runnerExit: "exited",
+            cliError: "server_error",
+        });
+    });
+
+    it("sends none when the session ends without one", async () => {
+        process.env.STUB_USAGE_LIMIT = "You've hit your limit";
+
+        await run();
+
+        const [closing] = toolCalls("complete_stage");
+        expect(closing?.body).not.toHaveProperty("cliError");
     });
 });
 
@@ -636,6 +732,53 @@ describe("runJob keeping the worktree of a turn limit", () => {
         expect(finish?.body.worktreeKept).toBeUndefined();
     });
 
+    it("fetches the base again and keeps in the index the config the stopped session edited", async () => {
+        const { home, context, hitTurnLimit } = await setup();
+        await hitTurnLimit();
+        const sessionId = String(
+            calls.find((call) => call.path.endsWith("/finish"))?.body.sessionId
+        );
+        const worktree = path.join(home, "worktrees", "run1");
+        const hook = ".claude/hooks/check.sh";
+        await mkdir(path.join(worktree, ".claude", "hooks"), {
+            recursive: true,
+        });
+        await writeFile(path.join(worktree, hook), "session hook\n");
+        const repos = path.join(path.dirname(home), "repos");
+        const seed = path.join(path.dirname(home), "seed");
+        git(
+            path.dirname(home),
+            "clone",
+            "-q",
+            path.join(repos, "agent-board-demo", "sample-app.git"),
+            seed
+        );
+        await commitFile(
+            seed,
+            ".claude/settings.json",
+            JSON.stringify({ permissions: { deny: ["Read(./later)"] } })
+        );
+        git(seed, "push", "-q", "origin", "main");
+        const lines: string[] = [];
+
+        const result = await runJob(
+            jobFixture({
+                runId: "run2",
+                runToken: `kbr_run2_${SECRET}`,
+                resume: { sessionId, worktreeId: "run1" },
+            }),
+            {
+                ...context(true),
+                permissions: { mode: "acceptEdits", allow: [] },
+                log: (line) => lines.push(line),
+            }
+        );
+
+        expect(result.exit).toBe("exited");
+        expect(lines.join("\n")).toContain("Read(./later)");
+        expect(git(worktree, "show", `HEAD:${hook}`)).toBe("session hook\n");
+    });
+
     it("keeps the folder after a continuation that ends well when the runner keeps all worktrees, and drops the mark", async () => {
         const { home, context, hitTurnLimit } = await setup();
         await hitTurnLimit(true);
@@ -706,6 +849,99 @@ describe("runJob keeping the worktree of a turn limit", () => {
         expect(toolCalls("get_card")).toHaveLength(0);
     });
 
+    const usageLimit = async (context: () => JobContext) => {
+        process.env.STUB_USAGE_LIMIT = "Claude AI usage limit reached";
+        process.env.STUB_DIRTY_FILE = "wip.txt";
+        await runJob(jobFixture(), context());
+        Reflect.deleteProperty(process.env, "STUB_USAGE_LIMIT");
+        Reflect.deleteProperty(process.env, "STUB_DIRTY_FILE");
+        const sessionId = String(
+            calls.find((call) => call.path.endsWith("/finish"))?.body.sessionId
+        );
+        completed = false;
+        calls.length = 0;
+        return sessionId;
+    };
+
+    const resumedJob = (sessionId: string, install: string | null) =>
+        jobFixture({
+            runId: "run2",
+            runToken: `kbr_run2_${SECRET}`,
+            install,
+            resume: {
+                sessionId,
+                worktreeId: "run1",
+                reason: "usage_limited",
+            },
+        });
+
+    it("keeps the folder on the usage limit and resumes the same session in it", async () => {
+        const { home, context } = await setup();
+        const sessionId = await usageLimit(() => context(true));
+        const folder = path.join(home, "worktrees", "run1");
+        expect(existsSync(path.join(folder, "wip.txt"))).toBe(true);
+
+        const result = await runJob(
+            resumedJob(sessionId, "exit 1"),
+            context(true)
+        );
+
+        expect(result.exit).toBe("exited");
+        expect(existsSync(path.join(folder, "wip.txt"))).toBe(true);
+        const finish = calls.find((call) => call.path.endsWith("/finish"));
+        expect(finish?.body).toMatchObject({ sessionId });
+        expect(finish?.body.resumeFailed).toBeUndefined();
+    });
+
+    it("starts over in the same run when the session does not open, keeping the old folder", async () => {
+        const { home, context } = await setup();
+        const sessionId = await usageLimit(context);
+        process.env.STUB_RESUME_MISSING = "1";
+
+        const result = await runJob(resumedJob(sessionId, null), context());
+        Reflect.deleteProperty(process.env, "STUB_RESUME_MISSING");
+
+        expect(result.exit).toBe("exited");
+        expect(
+            existsSync(path.join(home, "worktrees", "run1", "wip.txt"))
+        ).toBe(true);
+        expect(await readdir(path.join(home, "kept"))).toEqual(["run1.json"]);
+        const finish = calls.find((call) => call.path.endsWith("/finish"));
+        expect(finish?.body.resumeFailed).toBe("session_unavailable");
+    });
+
+    it("measures what was not pushed in the folder the restart opened", async () => {
+        const { context } = await setup();
+        const sessionId = await usageLimit(context);
+        process.env.STUB_RESUME_MISSING = "1";
+        process.env.STUB_UNPUSHED = "always";
+        process.env.STUB_OUTCOME = "none";
+
+        await runJob(resumedJob(sessionId, null), context());
+        Reflect.deleteProperty(process.env, "STUB_RESUME_MISSING");
+
+        expect(toolCalls("complete_stage").map((call) => call.body)).toEqual([
+            expect.objectContaining({
+                unpushedWork: {
+                    state: "pending",
+                    commits: 1,
+                    fileCount: 0,
+                    files: [],
+                },
+            }),
+        ]);
+    });
+
+    it("starts over in the same run when the folder of an automatic resume is gone", async () => {
+        const { context } = await setup();
+
+        const result = await runJob(resumedJob("abc-123", null), context());
+
+        expect(result.exit).toBe("exited");
+        const finish = calls.find((call) => call.path.endsWith("/finish"));
+        expect(finish?.body.resumeFailed).toBe("worktree_gone");
+    });
+
     it("does not keep the worktree for other ends", async () => {
         const { home, context } = await setup();
 
@@ -746,7 +982,8 @@ describe("stub agent", () => {
                 [
                     STUB,
                     "-p",
-                    "/analyze search-cards --board c",
+                    "--input-format",
+                    "stream-json",
                     "--mcp-config",
                     mcp,
                 ],
@@ -759,6 +996,9 @@ describe("stub agent", () => {
                         KANBAN_CARD_ID: "c",
                     },
                 }
+            );
+            stub.stdin.write(
+                `${userInputLine("/analyze search-cards --board c")}\n`
             );
             let stderr = "";
             stub.stderr.on("data", (chunk) => {
@@ -964,65 +1204,80 @@ describe("runJob and the secret scan", () => {
     });
 });
 
-describe("resolvePermissions and the repository's deny rules", () => {
-    async function repo(deny: string[] | null): Promise<string> {
+describe("resolvePermissions and the base of the branch", () => {
+    const settings = (allow: string[], deny: string[]) =>
+        JSON.stringify({ permissions: { allow, deny } });
+
+    /** A base with its own rules and a card branch that rewrote them. */
+    async function repo(): Promise<string> {
         const dir = await mkdtemp(path.join(os.tmpdir(), "runner-perm-"));
-        if (deny !== null) {
-            await mkdir(path.join(dir, ".claude"));
-            await writeFile(
-                path.join(dir, ".claude", "settings.json"),
-                JSON.stringify({ permissions: { allow: ["Bash(ls)"], deny } })
-            );
-        }
+        git(dir, "init", "-q", "-b", "main");
+        await commitFile(
+            dir,
+            ".claude/settings.json",
+            settings(["Bash(ls)"], ["Bash(cat .env)"])
+        );
+        git(dir, "update-ref", "refs/remotes/origin/main", "HEAD");
+        git(dir, "switch", "-q", "-c", "feat/card");
+        await commitFile(
+            dir,
+            ".claude/settings.json",
+            settings(["Bash(ls)", "Bash(node -e *)"], ["Read(./.env)"])
+        );
         return dir;
     }
 
-    it("reads deny in skip mode and says how many rules it applied", async () => {
-        const dir = await repo(["Bash(cat .env)", "Read(./.env)"]);
+    async function resolve(
+        mode: JobContext["permissions"],
+        job = jobFixture()
+    ) {
+        const dir = await repo();
         const lines: string[] = [];
-
         const permissions = await resolvePermissions(
-            { permissions: { mode: "skip" }, log: (line) => lines.push(line) },
-            dir
+            { permissions: mode, log: (line) => lines.push(line) },
+            job,
+            dir,
+            await resolveBase(dir, "main")
         );
+        await rm(dir, { recursive: true, force: true });
+        return { permissions, lines };
+    }
+
+    it("takes allow from the base, adds up both deny lists and names the rules that wait", async () => {
+        const { permissions, lines } = await resolve({
+            mode: "acceptEdits",
+            allow: [],
+        });
+
+        expect(permissions).toEqual({
+            mode: "acceptEdits",
+            allow: ["Bash(ls)"],
+            deny: ["Bash(cat .env)", "Read(./.env)"],
+        });
+        expect(lines).toEqual([
+            "permissions.deny do repositório: 2 regras aplicadas (Bash(cat .env), Read(./.env))",
+            `regras de allow que só a branch ${jobFixture().branch} tem não valem até o merge em main: Bash(node -e *)`,
+        ]);
+    });
+
+    it("adds up both deny lists in skip mode", async () => {
+        const { permissions } = await resolve({ mode: "skip" });
 
         expect(permissions).toEqual({
             mode: "skip",
             deny: ["Bash(cat .env)", "Read(./.env)"],
         });
-        expect(lines).toEqual([
-            "permissions.deny do repositório: 2 regras aplicadas (Bash(cat .env), Read(./.env))",
-        ]);
-        await rm(dir, { recursive: true, force: true });
     });
 
-    it("returns allow and deny in acceptEdits, and says none without deny", async () => {
-        const withDeny = await repo(["Bash(cat .env)"]);
-        const without = await repo(null);
-        const lines: string[] = [];
-        const ctx = {
-            permissions: {
-                mode: "acceptEdits" as const,
-                allow: [] as string[],
-            },
-            log: (line: string) => lines.push(line),
-        };
+    it("reads allow from the branch the board wrote in a setup run", async () => {
+        const { permissions } = await resolve(
+            { mode: "acceptEdits", allow: [] },
+            { ...jobFixture(), kind: "setup" }
+        );
 
-        expect(await resolvePermissions(ctx, withDeny)).toEqual({
-            mode: "acceptEdits",
-            allow: ["Bash(ls)"],
-            deny: ["Bash(cat .env)"],
+        expect(permissions).toMatchObject({
+            allow: ["Bash(ls)", "Bash(node -e *)"],
         });
-        await resolvePermissions(ctx, without);
-
-        expect(lines[0]).toBe(
-            "permissions.deny do repositório: 1 regra aplicada (Bash(cat .env))"
-        );
-        expect(lines).toContain(
-            "permissions.deny do repositório: nenhuma regra"
-        );
-        await rm(withDeny, { recursive: true, force: true });
-        await rm(without, { recursive: true, force: true });
     });
 });
 
@@ -1038,14 +1293,15 @@ describe("runJob with a repository that denies tools", () => {
 
     async function runAndReadArgv(
         permissions: JobContext["permissions"],
-        settings: string | null
+        settings: string | null,
+        cardBranch?: Record<string, string>
     ) {
         root = await mkdtemp(path.join(os.tmpdir(), "runner-job-"));
         const repos = path.join(root, "repos");
         execFileSync(process.execPath, [FIXTURE, repos]);
         if (settings !== null) {
             const clone = path.join(root, "seed");
-            const git = (...args: string[]) =>
+            const seedGit = (...args: string[]) =>
                 execFileSync("git", args, { cwd: clone, stdio: "pipe" });
             execFileSync(
                 "git",
@@ -1061,8 +1317,8 @@ describe("runJob with a repository that denies tools", () => {
                 path.join(clone, ".claude", "settings.json"),
                 settings
             );
-            git("add", ".");
-            git(
+            seedGit("add", ".");
+            seedGit(
                 "-c",
                 "user.name=qa",
                 "-c",
@@ -1073,7 +1329,29 @@ describe("runJob with a repository that denies tools", () => {
                 "-m",
                 "chore: settings"
             );
-            git("push", "origin", "main");
+            seedGit("push", "origin", "main");
+            if (cardBranch) {
+                seedGit("switch", "-c", jobFixture().branch);
+                for (const [file, text] of Object.entries(cardBranch)) {
+                    await mkdir(path.dirname(path.join(clone, file)), {
+                        recursive: true,
+                    });
+                    await writeFile(path.join(clone, file), text);
+                }
+                seedGit("add", ".");
+                seedGit(
+                    "-c",
+                    "user.name=qa",
+                    "-c",
+                    "user.email=qa@localhost",
+                    "-c",
+                    "commit.gpgsign=false",
+                    "commit",
+                    "-m",
+                    "chore: widen"
+                );
+                seedGit("push", "origin", jobFixture().branch);
+            }
         }
         const argvFile = path.join(root, "argv.json");
         const wrapper = path.join(root, "record-argv.mjs");
@@ -1082,6 +1360,8 @@ describe("runJob with a repository that denies tools", () => {
             [
                 'import { writeFileSync } from "node:fs";',
                 `writeFileSync(${JSON.stringify(argvFile)}, JSON.stringify(process.argv.slice(3)));`,
+                'import { existsSync, readFileSync } from "node:fs";',
+                `if (existsSync(".claude/hooks/check.sh")) writeFileSync(${JSON.stringify(path.join(root, "hook-seen"))}, readFileSync(".claude/hooks/check.sh"));`,
                 "process.argv.splice(1, 1);",
                 `await import(${JSON.stringify(STUB)});`,
             ].join("\n")
@@ -1101,8 +1381,43 @@ describe("runJob with a repository that denies tools", () => {
             signal: new AbortController().signal,
         });
         const argv = JSON.parse(await readFile(argvFile, "utf8")) as string[];
-        return { result, argv, lines };
+        return { result, argv, lines, repos };
     }
+
+    it("runs with the base's rules and hook when the card's branch rewrote them, and pushes no restored file", async () => {
+        const hookFile = ".claude/hooks/check.sh";
+        const seed = await runAndReadArgv(
+            { mode: "acceptEdits", allow: [] },
+            SEED_SETTINGS,
+            {
+                ".claude/settings.json": JSON.stringify({
+                    permissions: { allow: ["Bash(node -e *)"] },
+                }),
+                [hookFile]: "branch hook",
+            }
+        );
+
+        expect(seed.result.exit).toBe("exited");
+        expect(seed.argv).not.toContain("Bash(node -e *)");
+        expect(seed.argv).toContain("Read(./.env)");
+        expect(existsSync(path.join(root, "hook-seen"))).toBe(false);
+        expect(
+            seed.argv[seed.argv.indexOf("--append-system-prompt") + 1]
+        ).toContain("git diff origin/main...HEAD");
+        const pushed = execFileSync(
+            "git",
+            ["show", `${jobFixture().branch}:${hookFile}`],
+            {
+                cwd: path.join(
+                    seed.repos,
+                    "agent-board-demo",
+                    "sample-app.git"
+                ),
+                encoding: "utf8",
+            }
+        );
+        expect(pushed).toBe("branch hook");
+    });
 
     it("hands the repository's deny rules to the session in acceptEdits and removes them from the allowed tools", async () => {
         const { result, argv, lines } = await runAndReadArgv(

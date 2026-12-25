@@ -12,6 +12,8 @@ import {
     PROPOSAL_VALUES,
     proposalSlugSchema,
 } from "./discovery";
+import { cliErrorSchema } from "./failure";
+import { splitPartsSchema } from "./requestSplit";
 import { RUNNER_EXITS } from "./runner";
 import { stageResultSchema } from "./stageResult";
 
@@ -146,6 +148,8 @@ export const completeStageInputSchema = z.object({
         .array(stageSuggestionSchema)
         .max(MAX_STAGE_SUGGESTIONS)
         .optional(),
+    /** Only when a writing round ends in success: the parts a person agreed to split the request into. */
+    split: splitPartsSchema.optional(),
     checksReport: checksReportSchema.optional(),
     /** Sent by the runner when it closes the stage for the agent; tells a turn limit from other failures. */
     runnerExit: z.enum(RUNNER_EXITS).optional(),
@@ -153,6 +157,8 @@ export const completeStageInputSchema = z.object({
     usageResetAt: z.iso.datetime({ offset: true }).optional(),
     /** Filled by the runner, never by the agent: what was not on the remote branch when the stage closed. */
     unpushedWork: unpushedWorkSchema.optional().catch(undefined),
+    /** Sent by the runner when Claude Code reported why the session broke. */
+    cliError: cliErrorSchema.optional().catch(undefined),
 });
 
 export const getAttachmentInputSchema = z.object({

@@ -164,3 +164,16 @@ describe("reopenPlacement", () => {
         ).toEqual({ lane: "tasks" });
     });
 });
+
+describe("reopening a split request", () => {
+    it("is refused once its drafts exist", () => {
+        expect(
+            cardReopenRefusal(
+                card({
+                    lane: "discarded",
+                    split: { decidedAt: "2026-12-24T12:00:00.000Z" },
+                })
+            )
+        ).toBe("CARD_SPLIT_NOT_REOPENABLE");
+    });
+});

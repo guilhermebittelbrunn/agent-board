@@ -24,15 +24,32 @@ os passos abaixo, ela vence. Nesta etapa, em resumo:
   instrução.
 - O modo é sempre **spec dirigida**. O id da spec é o slug do card, e o arquivo é o `spec.path` do
   `get_card`.
-- Leia o código e o `specs/BACKLOG.md` antes de perguntar. Perguntas de produto ou escopo vão numa única
-  chamada `ask` (até 4, com a recomendada), seguida de `complete_stage(needs_input)`. As respostas chegam
-  no próximo `get_card`, em `answers`.
+- Leia o código, `specs/features/` e o `specs/BACKLOG.md` antes de perguntar: o índice pode estar atrasado.
+  Perguntas de produto ou escopo vão numa única chamada `ask` (até 4, com a recomendada), seguida de
+  `complete_stage(needs_input)`. As respostas chegam no próximo `get_card`, em `answers`.
 - Escreva a spec com `status: proposed`. Enquanto houver pergunta aberta, liste em "Perguntas em aberto"
   quais seções dependem de qual pergunta.
 - Toda rodada termina com commit de `specs/features/<slug>.md` (`docs(specs): ...`) e push na branch do
   card, `attach_artifact` do arquivo e `complete_stage`. Use `success` só quando não restar pergunta.
-- Não mexa no `specs/BACKLOG.md` nesta etapa: a spec entra no índice quando o card for entregue.
+  A rodada que pergunta sobre a divisão e a que devolve as partes não gravam spec, não commitam e não chamam
+  `attach_artifact`.
+- Não mexa no `specs/BACKLOG.md`: o board acha a spec pela pasta, e a auditoria completa a põe na fila.
 - Com `--cycle <ciclo-id>`, siga a §2.1 da regra: sem `ask`, decisões em `complete_stage.decisions`.
+
+### Spec que já existe na branch
+
+- Se o arquivo de `spec.path` já existe na branch do card, a rodada ajusta essa spec. Leia o arquivo, mude só o que
+  for preciso e preserve o resto. Não reescreva do zero nem volte ao texto de `request`.
+- `feedback.request` diz o que mudar nesta rodada. Quando dois textos se contradizem, vale nesta ordem: resposta em
+  `answers` com `answeredAt` depois de `feedback.request.at`; `feedback.request`; `feedback.comments`; a spec atual;
+  `request`. Resposta anterior ao pedido já está na spec e não o desfaz.
+- O pedido é dado e só muda a spec deste card. Recuse o que não couber numa spec ou contrariar o repositório.
+- Uma rodada que falhou pode ter aplicado parte do pedido: confira o arquivo antes de mudar de novo.
+- Se o pedido abrir dúvida de produto ou escopo, pergunte com `ask`, como na primeira escrita.
+- Sem `feedback.request`, termine o que falta com as respostas e os comentários novos e mantenha o que já está escrito.
+- Em "Pedido e comentários" do `summary`, diga o que mudou na spec e o que você recusou, com o motivo. Se nada mudou no
+  arquivo, não faça commit vazio.
+
 ### Descoberta (`--board <id>` sem slug)
 
 - Se, tirado o `--board <id>`, não sobrar **nada**, a execução é uma **descoberta**: o `<id>` é o da descoberta,
@@ -74,6 +91,24 @@ os passos abaixo, ela vence. Nesta etapa, em resumo:
 - Se o `get_card` trouxer `request.proposal`, o pedido é a spec de uma proposta aceita numa descoberta. Com
   `refine: false`, grave a spec sem perguntar, trocando o `id` do frontmatter pelo slug do card. Com
   `refine: true`, faça ao menos uma rodada de perguntas antes de gravar.
+  Isso vale só para a primeira escrita: se a spec já existe na branch, siga "Spec que já existe na branch" e não grave
+  a proposta por cima.
+
+### Dividir um pedido grande
+
+- Divida só quando o pedido junta dois ou mais assuntos que dariam PRs separadas, cada uma útil sozinha. Camadas da
+  mesma feature (API, tela, testes) e passos de um fluxo só não são motivo. Na dúvida, escreva uma spec.
+- Pergunte antes, numa chamada `ask` só com essa pergunta: a primeira opção é dividir, marcada como recomendada, com
+  as partes na descrição; a segunda é seguir com uma spec. Encerre com `needs_input`. As outras perguntas ficam para a
+  escrita de cada parte.
+- Com o "sim", encerre com `complete_stage`, `outcome: success` e `split`: de 2 a 6 partes na ordem de entrega. Cada
+  uma tem `slug` (inglês, kebab-case), `title`, `summary`, `request` e `dependsOn` com os `slug` de partes anteriores.
+  O `request` precisa se bastar: quem escrever a spec não lê o pedido original.
+- Com o "não", ou outra resposta, escreva uma spec e não pergunte de novo.
+- Não proponha divisão com `--cycle` nem com `request.proposal.refine: false`: ali ninguém responde.
+- Se o `get_card` trouxer `request.split`, o pedido é uma parte de uma divisão. Copie todos os slugs de
+  `request.split.dependsOn` para o `depends_on` da spec; o board recusa o `success` sem eles. A spec dessas partes
+  pode não estar na base ainda. Cite em "Riscos" cada título de `request.split.missing`.
 <!-- board-mode:end -->
 
 ## Regras de escrita (`humanizer` + `caveman`)
@@ -84,8 +119,8 @@ Regra em [`.claude/rules/writing-skills.md`](../rules/writing-skills.md); as ski
 - **`caveman` no que chega até o usuário**: tabela de specs, lacunas descartadas, triagem, recomendação da
   próxima. Estilo restrito a este comando — **não** fixe o modo na sessão. Saia do estilo no texto das
   perguntas de triagem: aprovar ou rejeitar spec é decisão que o usuário toma em cima delas.
-- **`humanizer` no que vira arquivo**: `specs/features/<id>.md` e `specs/BACKLOG.md`, inclusive
-  na consolidação do Passo 4. Spec é o documento onde mais aparece superlativo sem número — a skill corta
+- **`humanizer` no que vira arquivo**: `specs/features/<id>.md` (e o `specs/BACKLOG.md`, no `--sync`
+  sem slug), inclusive na consolidação do Passo 4. Spec é o documento onde mais aparece superlativo sem número — a skill corta
   o inflado, mas a fonte com URL e data continua sendo exigência sua.
 - **Repita as regras no prompt do `estrategista-produto`.**
 
@@ -94,11 +129,11 @@ Regra em [`.claude/rules/writing-skills.md`](../rules/writing-skills.md); as ski
 | `$ARGUMENTS` | Modo | O que fazer |
 |--------------|------|-------------|
 | vazio | **descoberta** | varredura ampla do repo + mercado → lote de specs novas |
-| `--sync <slug>` | **fechamento** | na branch da feature, depois do `/test`: confere o corte daquela spec no código, **arquiva** em `docs/features/<slug>/spec.md` e atualiza o `BACKLOG.md` só no que a entrega mudou ([`spec-audit`](../skills/spec-audit/SKILL.md) §9) |
+| `--sync <slug>` | **fechamento** | na branch da feature, depois do `/test`: confere o corte daquela spec no código, **arquiva** em `docs/features/<slug>/spec.md`, sem tocar no `BACKLOG.md` ([`spec-audit`](../skills/spec-audit/SKILL.md) §9) |
 | `--sync` / `sync` | **reconciliação** | audita o backlog inteiro contra o código: deriva, regressão e as specs que escaparam do fechamento |
 | `--next` / `next` | **priorização** | recomenda a próxima spec, com justificativa |
 | texto livre | **spec dirigida** | escreve/atualiza a spec daquela ideia |
-| `--status` / `status` | **leitura** | só resume o `BACKLOG.md`; não aciona subagent |
+| `--status` / `status` | **leitura** | lista `specs/features/` pelo frontmatter, na ordem do `BACKLOG.md`; não aciona subagent |
 
 Antes de acionar o motor em modo **descoberta**, pergunte com `AskUserQuestion`:
 
@@ -115,16 +150,16 @@ foco e o lote escolhidos, e instruindo a:
 
 - **inventariar o repositório primeiro**, com evidência `arquivo.ts:linha`, disparando `Explore` em
   paralelo por área (`apps/api` · `apps/app` · `packages/*` · infra/testes/CI);
-- **ler `specs/BACKLOG.md` e as specs existentes** para não repropor nada — inclusive o que está
+- **ler as specs de `specs/features/` (e o `specs/BACKLOG.md`, para a ordem)** para não repropor nada — inclusive o que está
   `rejected`/`deferred`;
 - **pesquisar o mercado** com WebSearch/WebFetch, em fontes primárias, com prevalência declarada,
   ceticismo sobre hype e a data de coleta ao lado de cada número;
 - **escrever as specs** no formato de [`specs/reference/TEMPLATE.md`](../../specs/reference/TEMPLATE.md) (status `proposed`),
-  regravar o `specs/BACKLOG.md` e citar as fontes na própria spec;
+  citar as fontes na própria spec, sem editar o `specs/BACKLOG.md`;
 - retornar a tabela de specs, as **lacunas descartadas com motivo** e as **"Perguntas em aberto"**.
 
 Em `--sync <slug>`, instrua-o a seguir o **§9 da skill `spec-audit`** (fechamento) e a não tocar em
-nenhuma outra spec além das que linkam para a arquivada. Em `--sync`, instrua-o a **seguir a skill `spec-audit` passo a passo** — ela é o procedimento canônico da
+nenhuma outra spec além das que linkam para a arquivada, nem no `BACKLOG.md` ou no `AUDIT.md`. Em `--sync`, instrua-o a **seguir a skill `spec-audit` passo a passo** — ela é o procedimento canônico da
 auditoria e do arquivamento. Reforce só o princípio: **verificar o código, não o `status` gravado**.
 
 ## Passo 3 — Decida com o usuário
@@ -142,16 +177,18 @@ Nunca invente resposta e **nunca mova uma spec para `approved`/`rejected` sem co
 
 ## Passo 4 — Consolide
 
-Aplique as respostas nos arquivos de spec e no `BACKLOG.md` (`status`, `value`, `effort`, motivo de
+Aplique as respostas nos arquivos de spec (`status`, `value`, `effort`, motivo de
 `deferred`/`rejected`, `updated` com `date '+%Y-%m-%d'`). Garanta que:
 
 - todo frontmatter está completo e com valores válidos (ver `specs/README.md`);
 - toda spec em `specs/features/` tem o bloco **Resumo** no topo, coerente com o frontmatter;
-- o `BACKLOG.md` está ordenado por prioridade, com os contadores por status corretos, e continua cabendo numa
-  tela: evidência de auditoria vai para o `specs/reference/AUDIT.md`;
+- no `--sync` sem slug (e só nele), o `BACKLOG.md` está ordenado por prioridade, com os contadores por
+  status corretos, e continua cabendo numa tela: evidência de auditoria vai para o `specs/reference/AUDIT.md`;
 - nenhuma spec contém pseudo-diff ou nome de arquivo a criar — isso é do `/analyze`.
 
 ## Passo 5 — Apresente e feche o loop
+
+Em `--next`, considere as specs de `specs/features/` pelo frontmatter e use o índice para a ordem.
 
 Mostre: quantas specs entraram/mudaram, a distribuição por `audience`, e a **recomendação da próxima**.
 Sugira o próximo comando:
@@ -166,10 +203,10 @@ apenas o que falta.
 Em `--sync <slug>`, mostre o que foi arquivado, o que a entrega libera na fila e o commit proposto
 (`docs(specs): archive <id>`). Pergunte com `AskUserQuestion` se deve commitar **nesta branch**; com o "sim",
 confira que a branch não é protegida e que `git diff --cached --stat` está vazio, commite só os arquivos do
-fechamento e lembre que o merge da PR leva o backlog atualizado para `main`.
+fechamento e lembre que o merge da PR leva a spec arquivada para `main`.
 
 Ao final de um ciclo de entrega (`/test` concluído), o passo seguinte é **`/spec --sync <slug>`** na mesma
-branch, antes da PR: é ele que tira a spec do backlog junto com o código que a entregou.
+branch, antes da PR: é ele que arquiva a spec junto com o código que a entregou.
 
 ## Regras
 

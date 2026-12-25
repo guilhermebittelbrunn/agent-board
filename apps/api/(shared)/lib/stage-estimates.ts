@@ -20,6 +20,8 @@ export async function loadStageEstimates(
     return computeStageEstimates({
         now,
         stageKeys: board.config.stages.map((stage) => stage.key),
-        runs: runs.filter((run) => run.deletedAt === null),
+        runs: runs
+            .filter((run) => run.deletedAt === null)
+            .map((run) => ({ ...run, resumed: Boolean(run.continuation) })),
     });
 }

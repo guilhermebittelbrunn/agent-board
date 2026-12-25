@@ -3,8 +3,21 @@ import { existsSync } from "node:fs";
 import { chmod, mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { createInterface } from "node:readline";
-import type { RunnerExit, RunnerJob } from "@repo/kanban-contract";
+import type {
+    RunnerExit,
+    RunnerJob,
+    RunnerResumeFailure,
+} from "@repo/kanban-contract";
 import { createActivityLog } from "./activity.ts";
+import {
+    AgentConfigError,
+    type BaseRefs,
+    forgetStaleExcludes,
+    permissionsAt,
+    resolveBase,
+    restoreAgentConfig,
+    stageUncommittedConfig,
+} from "./agent-config.ts";
 import { ApiError, type RunnerApi } from "./api.ts";
 import { ensurePrivateDir, runnerPaths } from "./config.ts";
 import {
@@ -27,6 +40,7 @@ import {
     writeRunFile,
     writeRunnerPid,
 } from "./leftovers.ts";
+import { createLiveInbox, type LiveInbox } from "./live-messages.ts";
 import { withRepoLock } from "./repo-lock.ts";
 import {
     failureSummary,
@@ -37,6 +51,13 @@ import {
     type SecretScanState,
     startNote,
 } from "./report.ts";
+import {
+    isAutomaticResume,
+    keepsSession,
+    restartNote,
+    sessionNeverOpened,
+    setAsideWorktree,
+} from "./resume.ts";
 import {
     findOnPath,
     type JobSandbox,
@@ -54,14 +75,14 @@ import {
 } from "./secret-scan.ts";
 import {
     type AgentPermissions,
+    baseConfigPrompt,
     buildAgentArgs,
     buildAgentEnv,
+    buildPrompt,
     deniedTools,
     mcpConfig,
     protectedBranchHookCommand,
     protectedBranchHookConfig,
-    readAllowList,
-    readDenyList,
     secretScanOf,
     sessionSettings,
     UPLOAD_COMMAND,
@@ -126,6 +147,8 @@ const PROGRESS_EVERY_MS = 60_000;
 const LINE_BREAK = /\r?\n/;
 
 class StepFailed extends Error {}
+
+class WorktreeGone extends StepFailed {}
 
 /** The board sent a job this runner does not know how to run safely; only an update fixes it. */
 class JobRejected extends Error {}
@@ -209,6 +232,26 @@ async function git(args: string[], cwd: string): Promise<void> {
     }
 }
 
+async function fetchBase(repoDir: string): Promise<void> {
+    const fetched = await fetchOrigin(repoDir);
+    if (fetched.code !== 0) {
+        throw new StepFailed(
+            `git fetch: ${fetched.stderr.trim().split("\n").at(-1) ?? ""}`
+        );
+    }
+}
+
+/** One runner at a time in the shared clone; whatever goes wrong fails the stage with its reason. */
+async function inClone<T>(repoDir: string, work: () => Promise<T>): Promise<T> {
+    try {
+        return await withRepoLock(`${repoDir}.lock`, work);
+    } catch (error) {
+        throw error instanceof StepFailed
+            ? error
+            : new StepFailed((error as Error).message);
+    }
+}
+
 async function addWorktree(
     job: RunnerJob,
     ctx: JobContext,
@@ -217,12 +260,7 @@ async function addWorktree(
 ): Promise<void> {
     const paths = runnerPaths(ctx.home);
     if (existsSync(path.join(repoDir, ".git"))) {
-        const fetched = await fetchOrigin(repoDir);
-        if (fetched.code !== 0) {
-            throw new StepFailed(
-                `git fetch: ${fetched.stderr.trim().split("\n").at(-1) ?? ""}`
-            );
-        }
+        await fetchBase(repoDir);
     } else {
         await mkdir(path.dirname(repoDir), { recursive: true, mode: 0o700 });
         await git(
@@ -288,7 +326,11 @@ const repoDirOf = (job: RunnerJob, ctx: JobContext): string =>
 const WORKTREE_GONE =
     "O worktree da sessão anterior não existe mais nesta máquina; rode a etapa de novo.";
 
-/** A continuation reuses the folder the previous run kept; it must still be there and on the card's branch. */
+/**
+ * A continuation reuses the folder the previous run kept; it must still be there and on the card's
+ * branch. It fetches too: the permissions come from `origin/<base>`, a ref the previous session
+ * could write in the clone.
+ */
 async function resumeWorktree(
     job: RunnerJob,
     ctx: JobContext,
@@ -296,15 +338,16 @@ async function resumeWorktree(
 ): Promise<string> {
     const repoDir = repoDirOf(job, ctx);
     if (!(existsSync(worktreeDir) && existsSync(path.join(repoDir, ".git")))) {
-        throw new StepFailed(WORKTREE_GONE);
+        throw new WorktreeGone(WORKTREE_GONE);
     }
     const head = await runGit({
         args: ["rev-parse", "--abbrev-ref", "HEAD"],
         cwd: worktreeDir,
     });
     if (head.code !== 0 || head.stdout.trim() !== job.branch) {
-        throw new StepFailed(WORKTREE_GONE);
+        throw new WorktreeGone(WORKTREE_GONE);
     }
+    await inClone(repoDir, () => fetchBase(repoDir));
     return repoDir;
 }
 
@@ -325,15 +368,7 @@ async function prepareWorktree(
     worktreeDir: string
 ): Promise<string> {
     const repoDir = repoDirOf(job, ctx);
-    try {
-        await withRepoLock(`${repoDir}.lock`, () =>
-            addWorktree(job, ctx, worktreeDir, repoDir)
-        );
-    } catch (error) {
-        throw error instanceof StepFailed
-            ? error
-            : new StepFailed((error as Error).message);
-    }
+    await inClone(repoDir, () => addWorktree(job, ctx, worktreeDir, repoDir));
     return repoDir;
 }
 
@@ -343,7 +378,9 @@ type SessionOutcome = {
     sessionId: string | null;
     detail: string | null;
     revoked: boolean;
+    neverOpened?: boolean;
     usageResetAt: string | null;
+    cliError: string | null;
     /** `null` when the session never opened. */
     sandboxed: boolean | null;
 };
@@ -409,16 +446,75 @@ function describeRepoDeny(deny: string[]): string {
     return `permissions.deny do repositório: ${count} (${deny.join(", ")})`;
 }
 
+const CONTROL_CHARS = /\p{Cc}/gu;
+const SHORT_SHA_LENGTH = 7;
+
+const asStepFailure = (error: unknown) =>
+    error instanceof AgentConfigError ? new StepFailed(error.message) : error;
+
+/** Swaps the branch's agent config for the base's before the session loads it. */
+async function agentConfigOf(
+    job: RunnerJob,
+    ctx: Pick<JobContext, "log">,
+    worktreeDir: string
+): Promise<{ refs: BaseRefs; restored: boolean }> {
+    const base = job.repository.baseBranch;
+    try {
+        const refs = await resolveBase(worktreeDir, base);
+        await forgetStaleExcludes(worktreeDir, refs.tip);
+        if (job.resume) {
+            await stageUncommittedConfig(worktreeDir);
+        }
+        // A setup branch is written by the board and may be the only place with a `.claude/`.
+        const files =
+            job.kind === "setup"
+                ? null
+                : await restoreAgentConfig(worktreeDir, refs.mergeBase);
+        if (files) {
+            const names = files.join(", ").replace(CONTROL_CHARS, "?");
+            ctx.log(
+                `a branch ${job.branch} mudou a configuração do agente; a sessão usa a versão de ${base} (${refs.mergeBase.slice(0, SHORT_SHA_LENGTH)}): ${names}`
+            );
+        }
+        return { refs, restored: files !== null };
+    } catch (error) {
+        throw asStepFailure(error);
+    }
+}
+
+/**
+ * `allow` comes from the base, so a branch cannot widen what its own next stage may run; `deny`
+ * adds up both sides, so a branch cannot drop a prohibition either.
+ */
 export async function resolvePermissions(
     ctx: Pick<JobContext, "permissions" | "log">,
-    worktreeDir: string
+    job: Pick<RunnerJob, "kind" | "branch" | "repository">,
+    worktreeDir: string,
+    { tip, mergeBase }: BaseRefs
 ): Promise<AgentPermissions> {
-    const deny = await readDenyList(worktreeDir);
+    const [base, branch] = await Promise.all([
+        permissionsAt(worktreeDir, tip),
+        permissionsAt(worktreeDir, "HEAD"),
+    ]);
+    const deny = [...new Set([...base.deny, ...branch.deny])];
     ctx.log(describeRepoDeny(deny));
     if (ctx.permissions.mode === "skip") {
         return { mode: "skip", deny };
     }
-    const allow = await readAllowList(worktreeDir);
+    const fromBranch = job.kind === "setup";
+    const allow = fromBranch ? branch.allow : base.allow;
+    if (!fromBranch) {
+        // A rule the base removed after the branch was cut is not one the branch is adding.
+        const old = await permissionsAt(worktreeDir, mergeBase);
+        const waiting = branch.allow.filter(
+            (rule) => !(base.allow.includes(rule) || old.allow.includes(rule))
+        );
+        if (waiting.length > 0) {
+            ctx.log(
+                `regras de allow que só a branch ${job.branch} tem não valem até o merge em ${job.repository.baseBranch}: ${waiting.join(", ").replace(CONTROL_CHARS, "?")}`
+            );
+        }
+    }
     if (allow.length === 0) {
         ctx.log(
             "aviso: o repositório não tem permissions.allow em .claude/settings.json; fora edição, git commit/push e as ferramentas do board, os comandos vão ser recusados"
@@ -571,7 +667,11 @@ async function runSession(
     job: RunnerJob,
     ctx: JobContext,
     dirs: RunDirs,
-    { repoDir, sessionLog }: { repoDir: string; sessionLog: SessionLog }
+    {
+        repoDir,
+        sessionLog,
+        inbox,
+    }: { repoDir: string; sessionLog: SessionLog; inbox: LiveInbox }
 ): Promise<SessionOutcome> {
     const sandbox = sandboxOf(job);
     const secretScan = await secretScanSession(job, ctx);
@@ -604,6 +704,8 @@ async function runSession(
         }
     }
 
+    const agentConfig = await agentConfigOf(job, ctx, dirs.worktreeDir);
+
     const mcpFile = path.join(dirs.runDir, "mcp.json");
     await writeFile(
         mcpFile,
@@ -632,7 +734,14 @@ async function runSession(
     if (job.kind === "card") {
         await logStageCommand(job, ctx, dirs.worktreeDir);
     }
-    const permissions = await resolvePermissions(ctx, dirs.worktreeDir);
+    const permissions = await resolvePermissions(
+        ctx,
+        job,
+        dirs.worktreeDir,
+        agentConfig.refs
+    ).catch((error) => {
+        throw asStepFailure(error);
+    });
     sessionLog.setDenyRules({
         runner: deniedTools(job, ctx.home),
         repository: permissions.deny ?? [],
@@ -652,8 +761,21 @@ async function runSession(
             ...buildAgentArgs(job, mcpFile, permissions, {
                 settingsPath: settingsFile,
                 runnerHome: ctx.home,
+                ...(agentConfig.restored
+                    ? {
+                          configNote: baseConfigPrompt(
+                              job.repository.baseBranch
+                          ),
+                      }
+                    : {}),
             }),
         ],
+        prompt: buildPrompt(job),
+        inbox,
+        onDelivered: (message) => {
+            sessionLog.addMessage(message);
+            ctx.log(`comentário de ${message.author.login} entrou na sessão`);
+        },
         cwd: dirs.worktreeDir,
         env,
         maxTurns: job.maxTurns,
@@ -667,12 +789,14 @@ async function runSession(
             }
             try {
                 const batch = sessionLog.pending();
-                const answer = await ctx.api.heartbeat(
-                    job.runId,
-                    current,
-                    batch,
-                    sessionLog.denialCount()
-                );
+                const delivered = inbox.delivered();
+                const answer = await ctx.api.heartbeat(job.runId, {
+                    turns: current,
+                    session: batch,
+                    permissionDenials: sessionLog.denialCount(),
+                    delivered,
+                });
+                inbox.ack(delivered);
                 if (batch) {
                     sessionLog.ack(answer.sessionSeq, batch);
                 }
@@ -711,7 +835,7 @@ async function runSession(
     });
     if (result.costUsd !== null) {
         ctx.log(
-            `custo informado pela sessão: US$ ${result.costUsd.toFixed(COST_DECIMALS)}`
+            `custo informado pela sessão${costScope(job)}: US$ ${result.costUsd.toFixed(COST_DECIMALS)}`
         );
     }
     if (result.logFailure !== null) {
@@ -731,9 +855,15 @@ async function runSession(
         detail: stageDetail(result, failedExit, usageResetAt),
         revoked,
         usageResetAt,
+        cliError: result.cliError,
         sandboxed: sandbox.enabled,
+        neverOpened: sessionNeverOpened(result),
     };
 }
+
+/** A resumed session reports the cost of the whole conversation, earlier runs included. */
+const costScope = (job: RunnerJob): string =>
+    job.resume ? " (soma da conversa retomada)" : "";
 
 function diskFullHint(logFailure: string): string {
     return logFailure === "ENOSPC" ? "; o disco desta máquina está cheio" : "";
@@ -765,6 +895,14 @@ function usageLimitDetail(
         : `O limite volta em ${new Date(usageResetAt).toLocaleString("pt-BR")}.`;
 }
 
+/** What the CLI said about its own end, sent only when it said it. */
+function reportedByCli({ usageResetAt, cliError }: SessionOutcome) {
+    return {
+        ...(usageResetAt === null ? {} : { usageResetAt }),
+        ...(cliError === null ? {} : { cliError }),
+    };
+}
+
 function outcomeOfFailure(
     error: unknown,
     ctx: JobContext,
@@ -775,6 +913,7 @@ function outcomeOfFailure(
         sessionId: null,
         revoked: false,
         usageResetAt: null,
+        cliError: null,
         sandboxed: null,
     };
     if (error instanceof SandboxUnavailable) {
@@ -792,19 +931,6 @@ function outcomeOfFailure(
     }
     ctx.log(`erro: ${(error as Error).message}`);
     return { ...base, exit: "error", detail: "Erro inesperado no runner." };
-}
-
-/** The folder of a card stage that hit the turn limit with a session to resume; every other end removes it. */
-function keptRepoDirOf(
-    job: RunnerJob,
-    outcome: SessionOutcome,
-    repoDir: string | null
-): string | null {
-    return outcome.exit === "turn_limit" &&
-        job.kind === "card" &&
-        outcome.sessionId !== null
-        ? repoDir
-        : null;
 }
 
 const openWorktree = (job: RunnerJob, ctx: JobContext, worktreeDir: string) =>
@@ -846,6 +972,154 @@ async function settleWorktree(input: {
     }
 }
 
+/** What the run is working with; a restart replaces the folder, the log and the job. */
+type RunState = {
+    dirs: RunDirs;
+    sessionLog: SessionLog;
+    inbox: LiveInbox;
+    repoDir: string | null;
+    /** The job without its `resume` once the run started over. */
+    current: RunnerJob;
+    resumeFailed: RunnerResumeFailure | null;
+};
+
+type RunSetup = {
+    paths: ReturnType<typeof runnerPaths>;
+    runFile: Parameters<typeof writeRunFile>[1];
+};
+
+async function startOver(
+    job: RunnerJob,
+    ctx: JobContext,
+    state: RunState,
+    { paths, runFile, why }: RunSetup & { why: RunnerResumeFailure }
+): Promise<string> {
+    assertNotInterrupted(ctx);
+    state.resumeFailed = why;
+    await setAsideWorktree({
+        keptDir: paths.kept,
+        worktreeId: job.resume?.worktreeId ?? job.runId,
+        worktreeDir: state.dirs.worktreeDir,
+        repoDir: repoDirOf(job, ctx),
+        log: ctx.log,
+    });
+    state.current = { ...job, resume: null };
+    const worktreeDir = path.join(paths.worktrees, job.runId);
+    state.dirs = { ...state.dirs, worktreeDir };
+    state.sessionLog = createSessionLog({ worktreeDir });
+    state.inbox = createLiveInbox();
+    await writeRunFile(state.dirs.runDir, runFile);
+    await ctx.api
+        .tool(job.runToken, "post_update", {
+            cardId: job.cardId,
+            stage: job.stageKey,
+            markdown: restartNote(why),
+        })
+        .catch(tellBoard(ctx));
+    return openWorktree(state.current, ctx, worktreeDir);
+}
+
+/** Opens the worktree and runs the session; an automatic resume that cannot go on starts over once. */
+async function runInWorktree(
+    job: RunnerJob,
+    ctx: JobContext,
+    state: RunState,
+    setup: RunSetup
+): Promise<SessionOutcome> {
+    let repoDir: string;
+    try {
+        repoDir = await openWorktree(job, ctx, state.dirs.worktreeDir);
+    } catch (error) {
+        if (!(isAutomaticResume(job) && error instanceof WorktreeGone)) {
+            throw error;
+        }
+        repoDir = await startOver(job, ctx, state, {
+            ...setup,
+            why: "worktree_gone",
+        });
+    }
+    state.repoDir = repoDir;
+    assertNotInterrupted(ctx);
+    const open = () =>
+        runSession(state.current, ctx, state.dirs, {
+            repoDir,
+            sessionLog: state.sessionLog,
+            inbox: state.inbox,
+        });
+    const outcome = await open();
+    const retryFresh =
+        isAutomaticResume(job) &&
+        state.resumeFailed === null &&
+        outcome.neverOpened;
+    if (!retryFresh) {
+        return outcome;
+    }
+    repoDir = await startOver(job, ctx, state, {
+        ...setup,
+        why: "session_unavailable",
+    });
+    state.repoDir = repoDir;
+    return open();
+}
+
+/** A resumed session cut before its first line still has the id it was opened with. */
+function sessionIdToReport(
+    current: RunnerJob,
+    outcome: SessionOutcome
+): string | null {
+    const resumed = current.resume?.sessionId ?? null;
+    return (
+        outcome.sessionId ??
+        (keepsSession(current, outcome.exit, resumed) ? resumed : null)
+    );
+}
+
+const keptRepoDirOf = (
+    job: RunnerJob,
+    exit: RunnerExit,
+    sessionId: string | null,
+    repoDir: string | null
+): string | null => (keepsSession(job, exit, sessionId) ? repoDir : null);
+
+const sessionFields = (
+    sessionId: string | null,
+    resumeFailed: RunnerResumeFailure | null
+) => ({
+    ...(sessionId === null ? {} : { sessionId }),
+    ...(resumeFailed === null ? {} : { resumeFailed }),
+});
+
+function finishReport(
+    outcome: SessionOutcome,
+    {
+        state,
+        sessionId,
+        durationMs,
+        worktreeKept,
+    }: {
+        state: RunState;
+        sessionId: string | null;
+        durationMs: number;
+        worktreeKept: boolean;
+    }
+): Parameters<JobContext["api"]["finish"]>[1] {
+    const { sessionLog, inbox, resumeFailed } = state;
+    const denials = sessionLog.denialCount();
+    const tail = sessionLog.tail();
+    const delivered = inbox.delivered();
+    return {
+        turns: outcome.turns,
+        durationMs,
+        exit: outcome.exit,
+        ...sessionFields(sessionId, resumeFailed),
+        ...(outcome.sandboxed === null ? {} : { sandboxed: outcome.sandboxed }),
+        ...(denials === 0 ? {} : { permissionDenials: denials }),
+        ...(tail === null ? {} : { session: tail }),
+        ...(delivered.length === 0 ? {} : { delivered }),
+        ...(worktreeKept ? { worktreeKept: true } : {}),
+    };
+}
+
 /**
  * Runs one claimed stage from start to end. Whatever happens, the board hears back: the
  * runner closes the stage as failed when the agent could not, reports the time, and
@@ -864,9 +1138,24 @@ export async function runJob(
         logsDir: paths.logs,
     };
     const startedAt = Date.now();
-    const sessionLog = createSessionLog({ worktreeDir: dirs.worktreeDir });
-    let repoDir: string | null = null;
     let outcome: SessionOutcome;
+    const runFile = {
+        cardId: job.cardId,
+        stageKey: job.stageKey,
+        command: job.command,
+        slug: job.slug,
+        kind: job.kind,
+        runToken: job.runToken,
+        runner: ctx.runner,
+    };
+    const state: RunState = {
+        dirs,
+        sessionLog: createSessionLog({ worktreeDir: dirs.worktreeDir }),
+        inbox: createLiveInbox(),
+        repoDir: null,
+        current: job,
+        resumeFailed: null,
+    };
 
     try {
         if (!isSafeJob(job)) {
@@ -884,23 +1173,17 @@ export async function runJob(
         await ensurePrivateDir(dirs.runDir);
         await writeRunnerPid(dirs.runDir);
         await writeRunFile(dirs.runDir, {
-            cardId: job.cardId,
-            stageKey: job.stageKey,
-            command: job.command,
-            slug: job.slug,
-            kind: job.kind,
-            runToken: job.runToken,
-            runner: ctx.runner,
+            ...runFile,
             ...(job.resume ? { worktreeId } : {}),
         });
         await ensurePrivateDir(paths.logs);
-        repoDir = await openWorktree(job, ctx, dirs.worktreeDir);
-        assertNotInterrupted(ctx);
-        outcome = await runSession(job, ctx, dirs, { repoDir, sessionLog });
+        outcome = await runInWorktree(job, ctx, state, { paths, runFile });
     } catch (error) {
         outcome = outcomeOfFailure(error, ctx, ctx.signal.aborted);
     }
 
+    const { sessionLog, repoDir, current } = state;
+    const { worktreeDir } = state.dirs;
     if (runnerClosesStage(outcome.exit)) {
         await ctx.api
             .tool(job.runToken, "complete_stage", {
@@ -908,10 +1191,8 @@ export async function runJob(
                 stage: job.stageKey,
                 outcome: "failed",
                 runnerExit: outcome.exit,
-                ...(outcome.usageResetAt === null
-                    ? {}
-                    : { usageResetAt: outcome.usageResetAt }),
-                ...(await unpushedWorkAtClose(job, dirs, repoDir)),
+                ...reportedByCli(outcome),
+                ...(await unpushedWorkAtClose(current, state.dirs, repoDir)),
                 summary: failureSummary(job, ctx.runner, outcome.exit, {
                     detail:
                         outcome.detail === null
@@ -923,25 +1204,18 @@ export async function runJob(
             .catch(tellBoard(ctx));
     }
     const durationMs = Date.now() - startedAt;
-    const tail = sessionLog.tail();
-    const keptRepoDir = keptRepoDirOf(job, outcome, repoDir);
+    const sessionId = sessionIdToReport(current, outcome);
+    const keptRepoDir = keptRepoDirOf(job, outcome.exit, sessionId, repoDir);
     await ctx.api
-        .finish(job.runId, {
-            turns: outcome.turns,
-            durationMs,
-            exit: outcome.exit,
-            ...(outcome.sessionId === null
-                ? {}
-                : { sessionId: outcome.sessionId }),
-            ...(outcome.sandboxed === null
-                ? {}
-                : { sandboxed: outcome.sandboxed }),
-            ...(sessionLog.denialCount() === 0
-                ? {}
-                : { permissionDenials: sessionLog.denialCount() }),
-            ...(tail === null ? {} : { session: tail }),
-            ...(keptRepoDir === null ? {} : { worktreeKept: true }),
-        })
+        .finish(
+            job.runId,
+            finishReport(outcome, {
+                state,
+                sessionId,
+                durationMs,
+                worktreeKept: keptRepoDir !== null,
+            })
+        )
         .catch(tellBoard(ctx));
 
     await rm(dirs.runDir, { recursive: true, force: true });
@@ -950,8 +1224,8 @@ export async function runJob(
         repoDir,
         keepAll: ctx.keepWorktrees,
         keptDir: paths.kept,
-        worktreeId,
-        worktreeDir: dirs.worktreeDir,
+        worktreeId: path.basename(worktreeDir),
+        worktreeDir,
     });
     ctx.log(
         `${jobLabel(job)}: ${outcome.exit} · ${outcome.turns} turnos · ${Math.round(durationMs / MS_PER_SECOND)} s`

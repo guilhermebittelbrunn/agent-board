@@ -31,8 +31,15 @@ export const runBoard = (
     overrides: Partial<BoardViewDTO> = {}
 ): Pick<
     BoardViewDTO,
-    "config" | "executor" | "stageSettings" | "columnColors"
+    | "id"
+    | "config"
+    | "executor"
+    | "stageSettings"
+    | "columnColors"
+    | "storageAvailable"
 > => ({
+    id: "b",
+    storageAvailable: true,
     config: RUN_CONFIG,
     executor: "fake",
     stageSettings: {},

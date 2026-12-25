@@ -63,6 +63,7 @@ export function toRunnerJob(
                 : {
                       sessionId: run.continuation.sessionId,
                       worktreeId: run.continuation.worktreeId,
+                      reason: run.continuation.reason,
                   },
     };
 }

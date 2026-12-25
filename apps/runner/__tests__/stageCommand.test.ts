@@ -1,36 +1,15 @@
-import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { provideStageCommand } from "../src/stage-command.ts";
+import { commitFile, git } from "./gitFixtures.ts";
 
 const COMMAND_FILE = ".claude/commands/resolve-conflicts.md";
 const COMMAND_TEXT = "# Resolve conflicts\n";
 
 let root = "";
-
-function git(cwd: string, ...args: string[]): string {
-    return execFileSync("git", args, {
-        cwd,
-        encoding: "utf8",
-        env: {
-            ...process.env,
-            GIT_AUTHOR_NAME: "t",
-            GIT_AUTHOR_EMAIL: "t@example.com",
-            GIT_COMMITTER_NAME: "t",
-            GIT_COMMITTER_EMAIL: "t@example.com",
-        },
-    });
-}
-
-async function commitFile(cwd: string, file: string, text: string) {
-    await mkdir(path.dirname(path.join(cwd, file)), { recursive: true });
-    await writeFile(path.join(cwd, file), text);
-    git(cwd, "add", file);
-    git(cwd, "commit", "-q", "-m", `add ${file}`);
-}
 
 /** A clone whose card branch was cut before the base gained the command. */
 async function cloneWithOldCardBranch() {

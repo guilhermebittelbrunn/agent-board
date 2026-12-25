@@ -33,6 +33,7 @@ export const TextareaInput = forwardRef<
       ) : null}
       <Textarea
         aria-invalid={Boolean(error)}
+        aria-required={required}
         className={cn(error ? "border-destructive" : "", className)}
         id={id}
         ref={ref}

@@ -5,13 +5,15 @@ import {
     isStorageConfigured,
     putObject,
 } from "@/(shared)/lib/storage";
+import { UNLINKED_UPLOAD_TTL_MS } from "@/(shared)/mappers/pending-upload.mapper";
+import { pendingUploadRepository } from "@/(shared)/repositories/pending-upload.repository";
 import { parseUploadedAttachment } from "@/(shared)/validation/attachment.schema";
 import { requireBoardApi } from "@/app/(guards)/board";
 
 const errorResponse = (code: string, status: number) =>
     Response.json({ error: { code } }, { status });
 
-/** Stores one file for a spec draft under the uploader's prefix; the draft links it later. */
+/** Stores one file under the uploader's prefix; a draft, a comment or a stage request links it later. */
 export const POST = requireBoardApi("trigger", async (req, ctx) => {
     if (!isStorageConfigured()) {
         return errorResponse(
@@ -28,6 +30,13 @@ export const POST = requireBoardApi("trigger", async (req, ctx) => {
     const { body, contentType, extension, name, size } = parsed.value;
     const path = buildObjectPath(ctx.profile.id, extension);
     try {
+        // Registered before the object exists, so no stored file is ever unknown to the cleanup.
+        await pendingUploadRepository.register({
+            path,
+            ownerId: ctx.profile.id,
+            boardId: ctx.board.id,
+            removeAfter: new Date(Date.now() + UNLINKED_UPLOAD_TTL_MS),
+        });
         await putObject(path, body, contentType);
     } catch {
         return errorResponse("UPLOAD_FAILED", HTTP_STATUS.SERVICE_UNAVAILABLE);

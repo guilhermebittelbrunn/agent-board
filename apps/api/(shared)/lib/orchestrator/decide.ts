@@ -10,6 +10,7 @@ import {
     type CardState,
     type CycleExecutorPlanEntry,
     type CycleItemResult,
+    canApproveSpec,
     canRetryStage,
     canRunPrComment,
     cardContinueRefusal,
@@ -53,7 +54,11 @@ import {
     pullRequestDocument,
 } from "@/(shared)/mappers/card.mapper";
 import type { CycleRecord } from "@/(shared)/mappers/cycle.mapper";
-import type { NewRun, RunRecord } from "@/(shared)/mappers/run.mapper";
+import type {
+    NewRun,
+    RunContinuation,
+    RunRecord,
+} from "@/(shared)/mappers/run.mapper";
 
 export type OrchestratorRefusal = { ok: false; code: string; status: number };
 
@@ -151,6 +156,9 @@ export function newRunFor(input: {
     requestedExecutor: RequestedExecutor;
     modelChoice?: Partial<RunModelChoice> | null;
     command?: string;
+    continuation?: RunContinuation | null;
+    timeoutResumes?: number;
+    previousRunId?: string | null;
 }): NewRun {
     const { card, stage } = input;
     const chosen = resolveRunModel(stage, input.modelChoice);
@@ -173,6 +181,9 @@ export function newRunFor(input: {
         triggeredBy: input.by,
         cycleId: input.cycleId,
         requestedExecutor: input.requestedExecutor,
+        continuation: input.continuation ?? null,
+        timeoutResumes: input.timeoutResumes ?? 0,
+        previousRunId: input.previousRunId ?? null,
     };
 }
 
@@ -206,6 +217,18 @@ function discardTriggerRefusal(
         (card.discard?.pending === true && card.stageKey !== input.stageKey)
         ? refuse("CARD_ALREADY_DISCARDED", HTTP_STATUS.CONFLICT)
         : null;
+}
+
+/** A card someone already dragged into the stage would otherwise run it a second time. */
+function dependencyTriggerRefusal(
+    card: CardRecord,
+    input: { trigger?: RunTrigger; by: RunPerson }
+): OrchestratorRefusal | null {
+    const stale =
+        input.trigger === "dependency" &&
+        (card.lane !== "tasks" ||
+            card.startOnRelease?.userId !== input.by.userId);
+    return stale ? refuse("CARD_NOT_READY", HTTP_STATUS.CONFLICT) : null;
 }
 
 const CONTINUE_REFUSAL_CODE: Record<CardContinueRefusal, string> = {
@@ -275,9 +298,11 @@ export function planContinue(
             continuation: {
                 fromRunId: previous.id,
                 runnerId: previous.runnerId,
+                runnerName: previous.runnerName,
                 sessionId: previous.sessionId,
                 worktreeId: previous.worktreeId,
                 number: (card.lastRun.continuation?.continuations ?? 0) + 1,
+                reason: "turn_limit",
             },
         },
         card: {
@@ -297,6 +322,27 @@ export function planContinue(
 const isPersonMove = (trigger: RunTrigger | undefined): boolean =>
     trigger === undefined || trigger === "drag";
 
+function draftFeedbackRefusal(
+    card: CardRecord,
+    input: {
+        trigger?: RunTrigger;
+        feedback?: string | null;
+        withPictures?: boolean;
+    }
+): OrchestratorRefusal | null {
+    if (
+        isPersonMove(input.trigger) &&
+        canApproveSpec(card) &&
+        !(input.feedback || input.withPictures)
+    ) {
+        return refuse(
+            "CARD_DRAFT_FEEDBACK_REQUIRED",
+            HTTP_STATUS.UNPROCESSABLE_ENTITY
+        );
+    }
+    return null;
+}
+
 /**
  * What the trigger transaction writes, decided on the card it read. Questions still open
  * from an earlier run are dropped: the new run supersedes them, the way a new `ask` does,
@@ -313,6 +359,10 @@ export function planTrigger(
         cycleId?: string;
         requestedExecutor?: RequestedExecutor;
         modelChoice?: Partial<RunModelChoice> | null;
+        /** What the person asked to change; a finished spec draft only runs again with it. */
+        feedback?: string | null;
+        /** The request also came as pictures, which count without a text. */
+        withPictures?: boolean;
         /** Set with the `discard` trigger: what the card records while its record stage runs. */
         discard?: CardDiscard;
     }
@@ -321,9 +371,11 @@ export function planTrigger(
         return refuse("CARD_NOT_FOUND", HTTP_STATUS.NOT_FOUND);
     }
     const discarding = input.trigger === "discard";
-    const discardRefusal = discardTriggerRefusal(card, input);
-    if (discardRefusal !== null) {
-        return discardRefusal;
+    const refusedUpFront =
+        discardTriggerRefusal(card, input) ??
+        dependencyTriggerRefusal(card, input);
+    if (refusedUpFront !== null) {
+        return refusedUpFront;
     }
     if (card.activeRunId !== null) {
         return refuse("CARD_RUN_ACTIVE", HTTP_STATUS.CONFLICT);
@@ -334,6 +386,10 @@ export function planTrigger(
     });
     if (!decision.ok) {
         return decision;
+    }
+    const feedbackRefusal = draftFeedbackRefusal(card, input);
+    if (feedbackRefusal !== null) {
+        return feedbackRefusal;
     }
     const prRun = planPullRequestRun(
         card,
@@ -373,6 +429,7 @@ export function planTrigger(
             movedByUserId: input.by.userId,
             updatedAt: input.now,
             retries: 0,
+            startOnRelease: null,
             ...(decision.resetReworkLoops ? { reworkLoops: 0 } : {}),
             ...(prRun?.pullRequest === undefined
                 ? {}
@@ -1019,10 +1076,13 @@ export type RunClose = {
     stoppedBy: RunPerson | null;
     /** The reset time the CLI reported with a usage limit; kept on the run document. */
     usageResetAt?: Date | null;
+    /** The error Claude Code reported; kept on the run document. */
+    cliError?: string | null;
 };
 
 export function lastRunOf(
-    run: Pick<RunRecord, "id" | "stageKey">,
+    run: Pick<RunRecord, "id" | "stageKey"> &
+        Partial<Pick<RunRecord, "executor" | "triggeredBy">>,
     close: RunClose,
     finishedAt: Date,
     summary: string | null = null
@@ -1036,6 +1096,9 @@ export function lastRunOf(
         stoppedByLogin: close.stoppedBy?.login ?? null,
         finishedAt,
         summary: summary === null ? null : truncateRunSummary(summary),
+        cliError: close.cliError ?? null,
+        executor: run.executor ?? null,
+        triggeredBy: run.triggeredBy ?? null,
     };
 }
 
