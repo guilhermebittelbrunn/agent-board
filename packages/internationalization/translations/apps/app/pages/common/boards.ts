@@ -1342,6 +1342,19 @@ export const commonBoardsPageTranslations = {
                 noDuration: "Sem dado",
                 empty: "Nenhuma execução no período.",
             },
+            stalled: {
+                title: "Cards sem movimento",
+                description:
+                    "O que está parado agora em Rascunhos e nas etapas. O período acima não muda esta lista.",
+                limit: "Mínimo de dias sem movimento",
+                dayOne: "1 dia",
+                dayOther: "{count} dias",
+                total: "{cards} sem movimento há {limit} ou mais.",
+                empty: "Nenhum card sem movimento há {limit} ou mais.",
+                loading: "Carregando os cards…",
+                since: "há {days}",
+                approval: "Aguardando aprovação",
+            },
             deliveries: {
                 title: "Entregas do período",
                 copy: "Copiar como markdown",

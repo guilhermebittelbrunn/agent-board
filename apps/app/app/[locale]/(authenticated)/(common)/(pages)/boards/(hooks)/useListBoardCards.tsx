@@ -72,15 +72,24 @@ export async function fetchBoardCards(
 
 export function useListBoardCards(boardId: string | undefined) {
     const queryClient = useQueryClient();
-    const { data, isLoading, error, refetch, isFetching } = useAuthorizedQuery({
-        queryKey: queryKeys.boards.cards(boardId ?? ""),
-        queryFn: () => fetchBoardCards(boardId, queryClient),
-        enabled: Boolean(boardId),
-        refetchInterval: (query) => activeRunRefetchInterval(query.state.data),
-        refetchIntervalInBackground: false,
-        refetchOnWindowFocus: (query) =>
-            activeRunRefetchOnFocus(query.state.data),
-    });
+    const { data, isLoading, isPending, error, refetch, isFetching } =
+        useAuthorizedQuery({
+            queryKey: queryKeys.boards.cards(boardId ?? ""),
+            queryFn: () => fetchBoardCards(boardId, queryClient),
+            enabled: Boolean(boardId),
+            refetchInterval: (query) =>
+                activeRunRefetchInterval(query.state.data),
+            refetchIntervalInBackground: false,
+            refetchOnWindowFocus: (query) =>
+                activeRunRefetchOnFocus(query.state.data),
+        });
 
-    return { data: data ?? [], isLoading, error, refetch, isFetching };
+    return {
+        data: data ?? [],
+        isLoading,
+        isPending,
+        error,
+        refetch,
+        isFetching,
+    };
 }
