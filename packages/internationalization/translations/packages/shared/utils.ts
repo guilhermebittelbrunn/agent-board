@@ -167,6 +167,12 @@ export const sharedUtilsTranslations = {
             CARD_RUN_ACTIVE:
                 "Este card já está rodando uma etapa. Pare a execução ou espere ela terminar.",
             CARD_RUN_NOT_ACTIVE: "Este card não está rodando nenhuma etapa.",
+            LIVE_COMMENT_CLOUD_RUN:
+                "Esta etapa roda na nuvem e não recebe mensagens. Publique como comentário.",
+            LIVE_COMMENT_RUNNER_OUTDATED:
+                "O runner desta etapa não recebe mensagens. Atualize o runner ou publique como comentário.",
+            LIVE_COMMENT_LIMIT_REACHED:
+                "Já há 5 mensagens esperando o agente. Aguarde ou publique como comentário.",
             CARD_CONTINUE_UNAVAILABLE:
                 "Esta etapa não tem sessão guardada para continuar. Rode de novo.",
             CARD_CONTINUE_LIMIT_REACHED:

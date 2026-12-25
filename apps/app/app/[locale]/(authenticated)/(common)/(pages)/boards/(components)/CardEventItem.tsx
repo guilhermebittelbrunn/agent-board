@@ -26,6 +26,7 @@ import {
 import { ArtifactPreviewContext } from "./artifactPreviewContext";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import { ReadOnlyQuestion } from "./CardQuestions";
+import { CommentDeliveryBadge } from "./CommentDeliveryBadge";
 import { githubFileUrl } from "./githubFileUrl";
 import { InfraPendingList } from "./InfraPendingList";
 import { infraPendingOf } from "./infraPendingOf";
@@ -386,8 +387,16 @@ function EventBody({
             return <SpecMarkdown content={event.markdown} links={links} />;
         case "comment":
             return (
-                <div className="max-w-[calc(70ch+1.5rem)] rounded-md border border-border bg-card px-3 py-2">
-                    <SpecMarkdown content={event.markdown} links={links} />
+                <div className="flex flex-col gap-1.5">
+                    <div className="max-w-[calc(70ch+1.5rem)] rounded-md border border-border bg-card px-3 py-2">
+                        <SpecMarkdown content={event.markdown} links={links} />
+                    </div>
+                    {event.delivery ? (
+                        <CommentDeliveryBadge
+                            delivery={event.delivery}
+                            liveCommentCopy={timelineCopy.liveComment}
+                        />
+                    ) : null}
                 </div>
             );
         case "report":

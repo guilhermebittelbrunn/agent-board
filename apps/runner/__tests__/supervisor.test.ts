@@ -2,6 +2,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
+import { createLiveInbox } from "../src/live-messages.ts";
 import { type SupervisorInput, superviseAgent } from "../src/supervisor.ts";
 
 const script = (turns: number, hang: boolean) => `
@@ -19,6 +20,7 @@ const LINES_WITH_INIT_AND_RESULT = 5;
 const MAX_TURNS = 5;
 const TURNS_PAST_LIMIT = 9;
 const SHORT_MS = 150;
+const ANSWER_DELAY_MS = 150;
 
 const dirs: string[] = [];
 
@@ -45,6 +47,8 @@ async function supervise(
     const result = await superviseAgent({
         command: process.execPath,
         args: ["-e", script(turns, hang)],
+        prompt: "/analyze",
+        inbox: createLiveInbox(),
         cwd: dir,
         env: { PATH: process.env.PATH },
         maxTurns: MAX_TURNS,
@@ -75,6 +79,8 @@ async function superviseLimit(withResult: boolean) {
     return await superviseAgent({
         command: process.execPath,
         args: ["-e", limitScript(withResult)],
+        prompt: "/analyze",
+        inbox: createLiveInbox(),
         cwd: dir,
         env: { PATH: process.env.PATH },
         maxTurns: MAX_TURNS,
@@ -176,6 +182,8 @@ describe("superviseAgent on an error of the CLI", () => {
                 "-e",
                 `process.stdout.write(JSON.stringify({ type: "result", subtype: "error_during_execution", is_error: true }) + "\\n"); setInterval(() => {}, 1000);`,
             ],
+            prompt: "/analyze",
+            inbox: createLiveInbox(),
             cwd: os.tmpdir(),
             env: { PATH: process.env.PATH },
             maxTurns: MAX_TURNS,
@@ -249,6 +257,8 @@ describe("superviseAgent", () => {
         const result = await superviseAgent({
             command: process.execPath,
             args: ["-e", script(1, true)],
+            prompt: "/analyze",
+            inbox: createLiveInbox(),
             cwd: dir,
             env: { PATH: process.env.PATH },
             maxTurns: MAX_TURNS,
@@ -268,5 +278,163 @@ describe("superviseAgent", () => {
         const { result } = await supervise(TURNS, false);
 
         expect(result.logFailure).toBeNull();
+    });
+});
+
+/**
+ * Stands in for the CLI's input: each line is echoed as a replay. `onLine` decides what follows
+ * the prompt and each message.
+ */
+const inputScript = (body: string) => `
+const emit = (r) => process.stdout.write(JSON.stringify(r) + "\\n");
+let seen = 0;
+let buffer = "";
+emit({ type: "system", subtype: "init", session_id: "sess-1" });
+process.stdin.on("data", (chunk) => {
+    buffer += chunk;
+    const lines = buffer.split("\\n");
+    buffer = lines.pop();
+    for (const line of lines) {
+        const record = JSON.parse(line);
+        seen += 1;
+        ${body}
+    }
+});
+`;
+
+const RESULT = 'emit({ type: "result", subtype: "success" });';
+const LIMIT = 'emit({ type: "result", subtype: "error_max_turns" });';
+const REPLAY = "emit({ ...record, isReplay: true });";
+const MESSAGE = {
+    eventId: "e1",
+    author: { login: "octo" },
+    at: "2026-12-23T10:05:00.000Z",
+    text: "Rode só o runner.",
+};
+
+async function superviseInput(
+    body: string,
+    overrides: Partial<SupervisorInput> = {}
+) {
+    const { result } = await supervise(0, false, {
+        args: ["-e", inputScript(body)],
+        heartbeat: () => Promise.resolve({ active: true, messages: [MESSAGE] }),
+        ...overrides,
+    });
+    return result;
+}
+
+describe("superviseAgent with an open input", () => {
+    it("writes the prompt first and closes the input at the result", async () => {
+        const result = await superviseInput(`${REPLAY} ${RESULT}`, {
+            heartbeat: () => Promise.resolve({ active: true }),
+        });
+
+        expect(result).toMatchObject({ exit: "exited", exitCode: 0 });
+    });
+
+    it("writes the offered message once and beats again when it is replayed", async () => {
+        const inbox = createLiveInbox();
+        const taken: string[] = [];
+        let beatsAfterTaken = 0;
+
+        const result = await superviseInput(
+            `if (seen === 2) { ${REPLAY} setTimeout(() => { ${RESULT} }, 200); }`,
+            {
+                inbox,
+                onDelivered: (message) => taken.push(message.eventId),
+                heartbeat: () => {
+                    beatsAfterTaken += taken.length;
+                    return Promise.resolve({
+                        active: true,
+                        messages: [MESSAGE],
+                    });
+                },
+            }
+        );
+
+        expect(result.exit).toBe("exited");
+        expect(taken).toEqual(["e1"]);
+        expect(beatsAfterTaken).toBeGreaterThan(0);
+    });
+
+    it("kills a session that hits the limit with a message still queued", async () => {
+        const result = await superviseInput(
+            `if (seen === 2) { ${LIMIT} setInterval(() => {}, 1000); }`
+        );
+
+        expect(result.exit).toBe("turn_limit");
+        expect(result.exitCode).not.toBe(0);
+    });
+
+    it("lets a session at the limit with nothing queued exit on its own", async () => {
+        const result = await superviseInput(LIMIT, {
+            heartbeat: () => Promise.resolve({ active: true }),
+        });
+
+        expect(result).toMatchObject({ exit: "turn_limit", exitCode: 0 });
+    });
+
+    it("keeps the turn limit across the segments after a result", async () => {
+        const turns = (from: number, to: number) =>
+            `for (let i = ${from}; i <= ${to}; i++) emit({ type: "assistant", parent_tool_use_id: null, message: { id: "m" + i, content: [] } });`;
+
+        const result = await superviseInput(
+            `${turns(1, MAX_TURNS)} ${RESULT} ${turns(MAX_TURNS + 1, TURNS_PAST_LIMIT)} setInterval(() => {}, 1000);`,
+            { heartbeat: () => Promise.resolve({ active: true }) }
+        );
+
+        expect(result.exit).toBe("turn_limit");
+    });
+
+    it("writes nothing when a beat answers with a message after the result", async () => {
+        const inbox = createLiveInbox();
+
+        const result = await superviseInput(
+            `if (seen > 1) process.exit(7); ${RESULT} setTimeout(() => process.exit(0), 400);`,
+            {
+                inbox,
+                heartbeat: () =>
+                    new Promise((resolve) =>
+                        setTimeout(
+                            () =>
+                                resolve({
+                                    active: true,
+                                    messages: [MESSAGE],
+                                }),
+                            ANSWER_DELAY_MS
+                        )
+                    ),
+            }
+        );
+
+        expect(result).toMatchObject({ exit: "exited", exitCode: 0 });
+        expect(inbox.hasQueued()).toBe(false);
+        expect(inbox.delivered()).toEqual([]);
+    });
+
+    it("kills a session that hits the usage limit with a message still queued", async () => {
+        const usageResult =
+            'emit({ type: "result", subtype: "success", is_error: true, result: "Claude AI usage limit reached|" + (Math.floor(Date.now() / 1000) + 7200) });';
+
+        const result = await superviseInput(
+            `if (seen === 2) { ${usageResult} setInterval(() => {}, 1000); }`
+        );
+
+        expect(result.exit).toBe("usage_limited");
+        expect(result.exitCode).not.toBe(0);
+    });
+
+    it("survives a session that closes its input while the runner writes", async () => {
+        const MORE_THAN_A_PIPE_HOLDS = 1_000_000;
+        const { result } = await supervise(0, false, {
+            args: [
+                "-e",
+                'require("fs").closeSync(0); setTimeout(() => process.exit(0), 100);',
+            ],
+            prompt: "x".repeat(MORE_THAN_A_PIPE_HOLDS),
+        });
+
+        expect(result.exit).toBe("exited");
     });
 });

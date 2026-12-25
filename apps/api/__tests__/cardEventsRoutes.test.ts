@@ -324,6 +324,79 @@ beforeEach(() => {
     });
 });
 
+describe("POST /boards/[id]/cards/[slug]/comments to a running session", () => {
+    const sendLive = (as: Person) =>
+        COMMENT(
+            request(as, {
+                method: "POST",
+                body: { markdown: "Rode só o runner.", liveRunId: "r1" },
+            }),
+            ctxOf()
+        );
+
+    it("refuses a viewer, who still publishes a comment", async () => {
+        members.seedInvite(BOARD_ID, "qa-reader", "viewer", {
+            status: "active",
+            githubId: PEOPLE.reader.githubId,
+            userId: PEOPLE.reader.id,
+        });
+        const append = vi.fn();
+        events.repository.appendLiveComment = append;
+
+        const refused = await sendLive("reader");
+        const published = await comment("Só registro.", "reader");
+
+        expect(refused.status).toBe(HTTP_STATUS.FORBIDDEN);
+        expect(await errorCode(refused)).toBe("BOARD_ROLE_INSUFFICIENT");
+        expect(append).not.toHaveBeenCalled();
+        expect(published.status).toBe(HTTP_STATUS.CREATED);
+    });
+
+    it("answers the repository's refusal as a conflict", async () => {
+        events.repository.appendLiveComment = vi.fn().mockResolvedValue({
+            ok: false,
+            code: "LIVE_COMMENT_CLOUD_RUN",
+        });
+
+        const response = await sendLive("operator");
+
+        expect(response.status).toBe(HTTP_STATUS.CONFLICT);
+        expect(await errorCode(response)).toBe("LIVE_COMMENT_CLOUD_RUN");
+    });
+
+    it("sends the comment to the run it names", async () => {
+        const append = vi.spyOn(events.repository, "appendLiveComment");
+
+        const response = await sendLive("operator");
+        const data = await dataOf<CardEventViewDTO>(response);
+
+        expect(response.status).toBe(HTTP_STATUS.CREATED);
+        expect(data).toMatchObject({
+            type: "comment",
+            delivery: { runId: "r1", status: "pending" },
+            isOwn: false,
+        });
+        expect(append).toHaveBeenCalledWith(
+            expect.objectContaining({ runId: "r1" })
+        );
+    });
+
+    it("ignores liveRunId on an edit", async () => {
+        const created = await dataOf<CardEventViewDTO>(await comment("Texto."));
+
+        const response = await EDIT(
+            request("owner", {
+                method: "PATCH",
+                body: { markdown: "Outro texto.", liveRunId: "r1" },
+            }),
+            eventCtx(created.id)
+        );
+        const data = await dataOf<CardEventViewDTO>(response);
+
+        expect(data).toMatchObject({ type: "comment", delivery: null });
+    });
+});
+
 describe("GET /boards/[id]/cards/[slug]/events", () => {
     it("lists the card's events oldest first, to every member", async () => {
         for (const person of ["owner", "operator", "reader"] as const) {
