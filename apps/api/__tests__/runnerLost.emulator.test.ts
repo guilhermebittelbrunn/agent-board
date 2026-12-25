@@ -312,7 +312,9 @@ describe("a runner that stops sending heartbeats, against the Firestore emulator
             },
         });
         expect(late.status).toBe(HTTP_STATUS.OK);
-        expect(await late.json()).toEqual({ data: { active: false } });
+        expect(await late.json()).toEqual({
+            data: { active: false, endReason: "runner_lost" },
+        });
         const afterLate = await storedRun(run.id);
         expect((afterLate?.lastHeartbeatAt as Timestamp).toMillis()).toBe(
             beatAt

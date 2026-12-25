@@ -22,7 +22,8 @@
  * the first text and markup in the second. STUB_DENIALS=1 emits five refused calls (one inside a
  * subagent, one the runner blocks, one with a made-up token, one compound command) and a final
  * `result` that repeats them. STUB_LIVE=1 waits for one more input line, a card comment, before
- * closing the stage.
+ * closing the stage. STUB_DIRTY_FILE=<name> leaves an uncommitted file; a `--resume` keeps the
+ * session id, or with STUB_RESUME_MISSING=1 fails the way the CLI does for an unknown one.
  */
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -119,7 +120,16 @@ async function tool(name, input) {
 
 const git = (...args) => execFileSync("git", args, { encoding: "utf8" }).trim();
 
-const sessionId = randomUUID();
+const resumed = flagValue("--resume");
+if (resumed && process.env.STUB_RESUME_MISSING === "1") {
+    emit({
+        type: "result",
+        subtype: "error_during_execution",
+        num_turns: 0,
+    });
+    fail(`No conversation found with session ID: ${resumed}`);
+}
+const sessionId = resumed ?? randomUUID();
 emit({ type: "system", subtype: "init", session_id: sessionId });
 
 const DEFAULT_TURNS = 3;
@@ -293,6 +303,10 @@ function emitDenials() {
 
 if (process.env.STUB_DENIALS === "1") {
     emitDenials();
+}
+
+if (process.env.STUB_DIRTY_FILE) {
+    writeFileSync(process.env.STUB_DIRTY_FILE, "uncommitted\n");
 }
 
 if (process.env.STUB_USAGE_LIMIT) {

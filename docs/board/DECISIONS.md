@@ -154,6 +154,12 @@ preview. Os dois têm mitigação barata se entrarem desde o MVP.
 - GitHub App do board instalado na organização inteira ou repositório a repositório?
 - Projeto Firebase novo para o agent-board (recomendado) ou reaproveitar um existente?
 
+## Retomada automática de etapa interrompida
+
+A execução seguinte a um corte por limite de uso ou por prazo espera o runner que guardou a sessão por 15 minutos,
+valor fixo no contrato. O prazo dá direito a uma retomada por etapa, para uma etapa em círculo não consumir mais do
+que as tentativas de hoje. O limite de uso fica fora desse teto e do botão "Continuar".
+
 ## Fontes
 
 Coletadas em 2026-11-25.

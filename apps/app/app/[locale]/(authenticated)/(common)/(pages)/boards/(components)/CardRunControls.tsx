@@ -169,14 +169,16 @@ export function CardRunControls({
     const reason = failure
         ? null
         : cardRunReason(card, board.config, boardsDictionary);
+    const now = new Date();
     const waitsForUsageLimit =
         card.activeRun?.waitsForUsageLimit === true &&
-        card.activeRun.notBefore !== null;
+        card.activeRun.notBefore !== null &&
+        Date.parse(card.activeRun.notBefore) > now.getTime();
     const buttons = runButtons(
         actions,
         actionsCopy,
         waitsForUsageLimit,
-        cardContinueRefusal(card, new Date())
+        cardContinueRefusal(card, now)
     );
 
     const badges = (

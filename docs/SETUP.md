@@ -686,6 +686,9 @@ continuação roda nessa mesma pasta. Passado o prazo, o runner remove a pasta e
 iniciar. "Rodar de novo" na mesma máquina também libera o worktree guardado. O worktree pode ocupar espaço de
 disco (dependências instaladas) até lá.
 
+O mesmo vale quando a etapa é cortada pelo limite de uso ou pelo prazo: a pasta fica e a execução seguinte continua
+dela. Com pouco disco o runner para de pegar trabalho, mas continua apagando as pastas com mais de 72 h.
+
 Cada linha do terminal leva o id curto do runner, o mesmo que o board mostra ao lado do nome em "Minhas
 credenciais", e as linhas de uma etapa levam também o card e o id curto da run (`[spec-a · Xk2abc]`), para ler
 várias etapas ao mesmo tempo. A etapa em andamento aparece ferramenta a ferramenta: os subagentes vêm recuados, as negações de

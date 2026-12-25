@@ -432,6 +432,21 @@ describe("nextStepOf", () => {
         expect(step.needsRunner).toBe(false);
     });
 
+    it("names the runner that kept the session, unless none is online", () => {
+        const card = live({
+            phase: "waiting_runner",
+            runnerName: null,
+            continuesOn: "mac-studio",
+        });
+
+        expect(
+            stepFor(card, { online: 1, busy: 0, tone: "free" }).message
+        ).toContain("Agora é com o runner mac-studio, que guardou a sessão");
+        expect(
+            stepFor(card, { online: 0, busy: 0, tone: "offline" }).message
+        ).toContain("nenhum runner seu está online");
+    });
+
     it("asks to start a runner when none of the person's is online", () => {
         const step = stepFor(
             live({ phase: "waiting_runner", runnerName: null }),

@@ -561,6 +561,9 @@ function toActiveRun(
         startedAt: instantOrNull(run.startedAt),
         notBefore: instantOrNull(run.notBefore),
         waitsForUsageLimit: run.waitsForUsageLimit === true,
+        ...(textOrNull(run.continuesOn) === null
+            ? {}
+            : { continuesOn: textOrNull(run.continuesOn) }),
         acceptsMessages: run.acceptsMessages === true,
     };
 }

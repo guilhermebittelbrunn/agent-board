@@ -9,6 +9,7 @@ import {
     findCheckLink,
     findDiscardStage,
     findPullRequestStage,
+    isAutomaticResume,
     isUnfixableChecksRun,
     type RequestedExecutor,
     type RunEndReason,
@@ -222,6 +223,7 @@ async function appendWaitNote(input: {
                   max: effectiveLimits(board).maxStageRetries + 1,
                   endReason: input.endReason,
                   waitMs,
+                  resume: result.resume,
               })
             : usageLimitWaitText({ known: input.usageKnown, waitMs })
     );
@@ -966,7 +968,8 @@ async function endRunsWithoutRunner(
     const busy = await ownersWaitingForSlot(late, now);
     const orphaned = [
         ...findUnclaimed(late, now, (run) =>
-            run.continuation === null
+            run.continuation === null ||
+            isAutomaticResume(run.continuation.reason)
                 ? busy.has(`${run.triggeredBy.userId}:${run.kind}`)
                 : busy.has(`runner:${run.continuation.runnerId}`)
         ).map((run) => ({

@@ -44,6 +44,7 @@ export * from "./run";
 export * from "./runModel";
 export * from "./runner";
 export * from "./runnerQueue";
+export * from "./runResume";
 export * from "./scheduledTask";
 export * from "./sensitivePaths";
 export * from "./sessionLog";

@@ -1,5 +1,5 @@
 import path from "node:path";
-import type { RunnerJob } from "@repo/kanban-contract";
+import type { RunnerJob, RunResumeReason } from "@repo/kanban-contract";
 import type { HookConfig } from "./protected-branch-hook.ts";
 import { readDenyRules } from "./sandbox.ts";
 
@@ -29,13 +29,26 @@ export type AgentPermissions =
 export const CONTINUE_PROMPT =
     "Você parou no limite de turnos desta etapa. Antes de retomar, chame get_card e leve em conta os comentários de feedback.comments. Depois continue de onde parou, sem refazer a exploração: termine o que falta, faça commit e push na branch do card e encerre com complete_stage.";
 
+const RESUME_TASK =
+    "Chame get_card, confira git status e git log na branch do card e continue de onde parou, sem refazer a exploração: termine o que falta, faça commit e push e encerre com complete_stage.";
+
+function resumePrompt(reason: RunResumeReason | undefined): string {
+    if (reason === "usage_limited") {
+        return `A sessão parou porque o limite de uso acabou, e ele já voltou. ${RESUME_TASK}`;
+    }
+    if (reason === "timeout") {
+        return `A sessão foi interrompida pelo prazo da etapa, talvez no meio de um comando. O prazo foi renovado. ${RESUME_TASK}`;
+    }
+    return CONTINUE_PROMPT;
+}
+
 /**
  * Only the expected fields: the spec and the answers reach the agent through `get_card`.
  * `--cycle` tells the agent nobody answers before the cycle ends, so it decides on its own.
  */
 export function buildPrompt(job: RunnerJob): string {
     if (job.resume) {
-        return CONTINUE_PROMPT;
+        return resumePrompt(job.resume.reason);
     }
     const prompt = {
         discovery: `${job.command} --board ${job.cardId}`,

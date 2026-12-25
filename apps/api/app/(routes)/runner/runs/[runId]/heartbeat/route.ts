@@ -67,6 +67,9 @@ export const POST = requireRunnerApi<RunRouteParams>(async (req, ctx) => {
     const messages = await liveMessagesOf(checked.run);
     const data: RunnerHeartbeatResult = {
         active: checked.run.active,
+        ...(checked.run.active || checked.run.endReason === null
+            ? {}
+            : { endReason: checked.run.endReason }),
         ...(messages.length > 0 ? { messages } : {}),
         ...(typeof checked.sessionSeq === "number"
             ? { sessionSeq: checked.sessionSeq }

@@ -237,6 +237,8 @@ export type CardActiveRun = {
     notBefore: string | null;
     /** The wait is the subscription's usage limit, not a retry. */
     waitsForUsageLimit?: boolean;
+    /** The runner that kept the session this run continues. */
+    continuesOn?: string | null;
     /** The runner that took the run can receive comments while the session runs; absent is `false`. */
     acceptsMessages?: boolean;
 };

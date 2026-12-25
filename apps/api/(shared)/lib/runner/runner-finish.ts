@@ -1,13 +1,21 @@
 import {
+    RUN_CONTINUE_WINDOW_MS,
+    RUN_RESUME_RUNNER_WAIT_MS,
     type RunnerExit,
     type RunnerFinishInput,
     shortRunnerId,
 } from "@repo/kanban-contract";
 import type { RunRecord } from "@/(shared)/mappers/run.mapper";
 import type { RunnerRecord } from "@/(shared)/mappers/runner.mapper";
+import type { KeptResume } from "@/(shared)/repositories/runner.repository";
 
 const MS_PER_SECOND = 1000;
 const SECONDS_PER_MINUTE = 60;
+const WAIT_MINUTES =
+    RUN_RESUME_RUNNER_WAIT_MS / (SECONDS_PER_MINUTE * MS_PER_SECOND);
+const KEPT_HOURS =
+    RUN_CONTINUE_WINDOW_MS /
+    (SECONDS_PER_MINUTE * SECONDS_PER_MINUTE * MS_PER_SECOND);
 
 const EXIT_NOTE: Record<RunnerExit, string | null> = {
     exited: null,
@@ -48,12 +56,20 @@ export function formatDuration(durationMs: number): string {
     return `${Math.round(seconds / SECONDS_PER_MINUTE)} min`;
 }
 
+const KEPT_NOTE: Record<KeptResume, string> = {
+    linked: `A pasta e a sessão ficaram nesta máquina: a próxima execução continua daqui. Se este runner não estiver disponível ${WAIT_MINUTES} min depois da hora marcada, a etapa recomeça do zero em outro.`,
+    window_expired: `A pasta fica guardada por ${KEPT_HOURS} h, e a próxima execução só começa depois disso: ela recomeça do zero.`,
+    timeout_ceiling:
+        "A etapa já continuou uma vez por prazo, então a próxima execução recomeça do zero.",
+    kept: `A pasta fica nesta máquina por até ${KEPT_HOURS} h.`,
+};
+
 /**
  * The timeline note the API writes when a runner finishes. Built only from numbers and
  * enums the schema checked, so nothing the runner sends is shown as free text.
  */
 export function finishMarkdown(
-    run: Pick<RunRecord, "command">,
+    run: Pick<RunRecord, "command"> & { resume?: KeptResume | null },
     runner: Pick<RunnerRecord, "id" | "name">,
     input: RunnerFinishInput,
     boardWantsSandbox = false
@@ -85,7 +101,9 @@ export function finishMarkdown(
     if (input.worktreeKept === true) {
         lines.push(
             "",
-            "O worktree ficou nesta máquina para a etapa continuar."
+            run.resume
+                ? KEPT_NOTE[run.resume]
+                : "O worktree ficou nesta máquina para a etapa continuar."
         );
     }
     return lines.join("\n");

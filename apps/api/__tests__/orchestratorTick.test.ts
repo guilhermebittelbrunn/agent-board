@@ -261,6 +261,8 @@ describe("tick with local and fake runs", () => {
                     sessionId: "sess-1",
                     worktreeId: "prev",
                     number: 1,
+                    runnerName: "laptop",
+                    reason: "turn_limit",
                 },
             });
 

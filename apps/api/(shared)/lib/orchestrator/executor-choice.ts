@@ -1,6 +1,7 @@
 import { isEmulated } from "@repo/auth/emulator";
 import {
     type BoardConfig,
+    isAutomaticResume,
     type RequestedExecutor,
     type RunnerKind,
     SPEC_STAGE_KEY,
@@ -185,10 +186,11 @@ export async function resolveExecutorFor(
  * login does not count, and the run ends as without a runner.
  */
 export async function executorsForRuns(
-    runs: Pick<
+    runs: (Pick<
         RunRecord,
         "id" | "kind" | "stageKey" | "triggeredBy" | "requestedExecutor"
-    >[],
+    > &
+        Partial<Pick<RunRecord, "continuation">>)[],
     config: Pick<BoardConfig, "stages" | "specAuthoring">,
     now: Date,
     boardId: string
@@ -226,6 +228,13 @@ export async function executorsForRuns(
     );
     return new Map(
         runs.map((run) => {
+            // The session waits on its runner even while it is offline; the claim releases it later.
+            if (
+                run.continuation &&
+                isAutomaticResume(run.continuation.reason)
+            ) {
+                return [run.id, { ok: true, executor: "local" }];
+            }
             const runners = onlineByUser.get(run.triggeredBy.userId) ?? [];
             const capable = runners.some((runner) =>
                 runner.kinds.includes(run.kind)
