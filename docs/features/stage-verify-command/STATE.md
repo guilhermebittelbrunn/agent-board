@@ -5,7 +5,7 @@ task: -
 spec: stage-verify-command
 branch: feat/stage-verify-command
 epic: -
-updated: 2026-12-24 23:57
+updated: 2026-12-25 00:39
 ---
 
 # Pipeline: runner roda os gates do repositório antes de aceitar o sucesso da etapa
@@ -14,7 +14,7 @@ updated: 2026-12-24 23:57
 |---------|---------|------------------|-----------------|------------------|
 | analyze | done    | 2026-12-24 23:24 | analyze/plan.md | `verify` opcional por etapa; hook em `complete_stage` segura o `success`, o processo do runner roda o comando e relata pelo heartbeat, a API só aceita com medição e converte a 2ª falha em `needs_rework` ou `failed`; bloco "Verificação do runner" no relatório |
 | develop | done    | 2026-12-24 23:57 | develop/handoff.md | gate implementado em contrato, API, runner, app, i18n e docs; `turbo run lint typecheck test` 27/27; runner real e telas ficam para o `/test` |
-| review  | pending | -                | -               | - |
+| review  | done    | 2026-12-25 00:39 | review/review.md | sem bloqueante; cinco correções (máscara de segredo lenta, relógio da verificação, buffer, tradução do comando, comentário); 11 itens para o `/test` |
 | test    | pending | -                | -               | - |
 | observe | pending | -                | -               | - (opcional) |
 
