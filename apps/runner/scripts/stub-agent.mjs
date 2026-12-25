@@ -24,6 +24,8 @@
  * `result` that repeats them. STUB_LIVE=1 waits for one more input line, a card comment, before
  * closing the stage. STUB_DIRTY_FILE=<name> leaves an uncommitted file; a `--resume` keeps the
  * session id, or with STUB_RESUME_MISSING=1 fails the way the CLI does for an unknown one.
+ * STUB_UNPUSHED=once commits without pushing and pushes after the first refusal of
+ * `complete_stage`; STUB_UNPUSHED=always never pushes and insists.
  */
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -119,6 +121,39 @@ async function tool(name, input) {
 }
 
 const git = (...args) => execFileSync("git", args, { encoding: "utf8" }).trim();
+
+const COMPLETE_STAGE_TOOL = "mcp__kanban__complete_stage";
+const UNPUSHED_ATTEMPTS = 6;
+
+/** What the CLI does with a `PreToolUse` hook: a deny keeps the call from the board, `updatedInput` replaces its input. */
+function hookedInput(input) {
+    const settingsFile = flagValue("--settings");
+    const settings = settingsFile
+        ? JSON.parse(readFileSync(settingsFile, "utf8"))
+        : {};
+    const hooks = (settings.hooks?.PreToolUse ?? [])
+        .filter((entry) => entry.matcher === COMPLETE_STAGE_TOOL)
+        .flatMap((entry) => entry.hooks);
+    let asked = input;
+    for (const hook of hooks) {
+        const output = execFileSync("/bin/sh", ["-c", hook.command], {
+            encoding: "utf8",
+            input: JSON.stringify({
+                hook_event_name: "PreToolUse",
+                tool_name: COMPLETE_STAGE_TOOL,
+                cwd: process.cwd(),
+                tool_input: asked,
+            }),
+        });
+        const answer =
+            output === "" ? null : JSON.parse(output).hookSpecificOutput;
+        if (answer?.permissionDecision === "deny") {
+            return null;
+        }
+        asked = answer?.updatedInput ?? asked;
+    }
+    return asked;
+}
 
 const resumed = flagValue("--resume");
 if (resumed && process.env.STUB_RESUME_MISSING === "1") {
@@ -377,7 +412,24 @@ git(
     "-m",
     `docs(features): ${slug} ${stage} smoke`
 );
-git("push", "-u", "origin", view.run.branch);
+const push = () => git("push", "-u", "origin", view.run.branch);
+const unpushed = process.env.STUB_UNPUSHED;
+if (!unpushed) {
+    push();
+}
+
+async function completeStage(input) {
+    for (let attempt = 1; attempt <= UNPUSHED_ATTEMPTS; attempt += 1) {
+        const asked = hookedInput(input);
+        if (asked !== null) {
+            await tool("complete_stage", asked);
+            return;
+        }
+        if (unpushed === "once") {
+            push();
+        }
+    }
+}
 
 const outcome =
     process.env[`STUB_OUTCOME_${stage.toUpperCase().replaceAll("-", "_")}`] ??
@@ -407,7 +459,7 @@ if (outcome !== "none") {
             ],
         });
     }
-    await tool("complete_stage", {
+    await completeStage({
         ...ref,
         outcome,
         summary: [

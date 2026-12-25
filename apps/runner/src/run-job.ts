@@ -96,6 +96,11 @@ import {
     type SupervisorResult,
     superviseAgent,
 } from "./supervisor.ts";
+import {
+    findUnpushedWork,
+    type UnpushedWork,
+    type UnpushedWorkScope,
+} from "./unpushed-work.ts";
 
 export type AgentCommand = { command: string; args: string[] };
 
@@ -557,6 +562,36 @@ async function writeUploadScript(
     return binDir;
 }
 
+/** Only a card's run has a branch whose work the next stage reads from the remote. */
+function unpushedWorkScope(
+    job: RunnerJob,
+    dirs: RunDirs,
+    repoDir: string
+): UnpushedWorkScope | null {
+    return job.kind === "card"
+        ? {
+              worktreeDir: dirs.worktreeDir,
+              gitCommonDir: path.join(repoDir, ".git"),
+              branch: job.branch,
+              baseBranch: job.repository.baseBranch,
+              inCycle: Boolean(job.cycleId),
+              stateFile: path.join(dirs.runDir, "unpushed-work.json"),
+          }
+        : null;
+}
+
+/** Measured before the runner closes the stage, while the worktree still stands. */
+async function unpushedWorkAtClose(
+    job: RunnerJob,
+    dirs: RunDirs,
+    repoDir: string | null
+): Promise<{ unpushedWork?: UnpushedWork }> {
+    const scope =
+        repoDir === null ? null : unpushedWorkScope(job, dirs, repoDir);
+    const work = scope && (await findUnpushedWork(scope, runQuietly));
+    return work ? { unpushedWork: work } : {};
+}
+
 /** The protected branch hook's config and the `--settings` file that runs it, both beside `mcp.json`. */
 async function writeSessionSettings(
     job: RunnerJob,
@@ -565,12 +600,19 @@ async function writeSessionSettings(
     {
         sandbox,
         secretScan,
-    }: { sandbox: object | null; secretScan: ScanScope | null }
+        unpushedWork,
+    }: {
+        sandbox: object | null;
+        secretScan: ScanScope | null;
+        unpushedWork: UnpushedWorkScope | null;
+    }
 ): Promise<string> {
     const configFile = path.join(dirs.runDir, "protected-branch.json");
     await writeFile(
         configFile,
-        JSON.stringify(protectedBranchHookConfig(job, ctx.apiUrl, secretScan)),
+        JSON.stringify(
+            protectedBranchHookConfig(job, ctx.apiUrl, secretScan, unpushedWork)
+        ),
         { mode: PRIVATE_FILE_MODE }
     );
     const settingsFile = path.join(dirs.runDir, "settings.json");
@@ -581,7 +623,9 @@ async function writeSessionSettings(
     );
     await writeFile(
         settingsFile,
-        JSON.stringify(sessionSettings(command, sandbox)),
+        JSON.stringify(
+            sessionSettings(command, sandbox, unpushedWork !== null)
+        ),
         {
             mode: PRIVATE_FILE_MODE,
         }
@@ -685,6 +729,7 @@ async function runSession(
             secretScan.gitleaks === null
                 ? null
                 : { gitleaks: secretScan.gitleaks, gitCommonDir },
+        unpushedWork: unpushedWorkScope(job, dirs, repoDir),
     });
     if (job.kind === "card") {
         await logStageCommand(job, ctx, dirs.worktreeDir);
@@ -1147,6 +1192,7 @@ export async function runJob(
                 outcome: "failed",
                 runnerExit: outcome.exit,
                 ...reportedByCli(outcome),
+                ...(await unpushedWorkAtClose(current, state.dirs, repoDir)),
                 summary: failureSummary(job, ctx.runner, outcome.exit, {
                     detail:
                         outcome.detail === null

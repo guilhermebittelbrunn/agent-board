@@ -20,6 +20,7 @@ import {
     RUN_SESSION_TOOL_DETAIL_MAX,
     RUN_SESSION_TOOL_NAME_MAX,
 } from "./secret-mask.ts";
+import { COMPLETE_STAGE_TOOL } from "./unpushed-work.ts";
 
 type Json = Record<string, unknown>;
 
@@ -152,6 +153,10 @@ export function createSessionLog(input: {
     const pushDenial = (id: string, fallback: ToolUse | null, at: string) => {
         const use = toolUses.get(id) ?? fallback;
         if (id === "" || denied.has(id) || use === null || use.name === "") {
+            return;
+        }
+        // Always allowed, so its only refusal is the hook asking for a push: no rule would help.
+        if (use.name === COMPLETE_STAGE_TOOL) {
             return;
         }
         denied.add(id);

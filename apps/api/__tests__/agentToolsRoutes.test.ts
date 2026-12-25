@@ -847,6 +847,26 @@ describe("agent tools", () => {
         });
     });
 
+    it("closes the stage even with a malformed unpushedWork, storing none", async () => {
+        findWithTokenMock.mockResolvedValue({
+            run: runRecord(),
+            token: storedToken(),
+        });
+
+        await dataOf(
+            await call("complete_stage", {
+                ...ref,
+                outcome: "success",
+                summary: "### Develop",
+                unpushedWork: { state: "lost" },
+            })
+        );
+
+        expect(agentEvents()).toMatchObject([
+            { type: "report", unpushedWork: null },
+        ]);
+    });
+
     it("ignores complete_stage once the run is closed, without a second report", async () => {
         findWithTokenMock.mockResolvedValue({
             run: runRecord({ active: false, status: "finished" }),

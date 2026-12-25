@@ -30,6 +30,8 @@ import {
     type SuggestionStatus,
     stageDecisionSchema,
     stageSuggestionSchema,
+    type UnpushedWork,
+    unpushedWorkSchema,
 } from "@repo/kanban-contract";
 import type {
     CardArtifactDTO,
@@ -104,6 +106,7 @@ export type CardEventDocument = {
     answeredByEventId: string | null;
     artifact: CardArtifactDocument | null;
     outcome: StageOutcome | null;
+    unpushedWork: UnpushedWork | null;
     decisions: StageDecision[] | null;
     infraPending: string[] | null;
     infraPendingDone: Record<string, InfraPendingDoneDocument> | null;
@@ -152,6 +155,7 @@ export type CardEventWrite = Pick<
             | "questionEventId"
             | "artifact"
             | "outcome"
+            | "unpushedWork"
             | "decisions"
             | "infraPending"
             | "suggestions"
@@ -175,6 +179,20 @@ const discardFieldsOf = (
     reason: write.reason ?? null,
     via: write.via ?? null,
     target: write.target ?? null,
+});
+
+const reportFieldsOf = (
+    write: Pick<
+        CardEventWrite,
+        "outcome" | "unpushedWork" | "decisions" | "infraPending"
+    >
+) => ({
+    outcome: write.outcome ?? null,
+    unpushedWork: write.unpushedWork ?? null,
+    decisions: write.decisions ?? null,
+    infraPending: write.infraPending ?? null,
+    infraPendingDone: null,
+    decisionReviews: null,
 });
 
 const suggestionFieldsOf = (
@@ -218,11 +236,7 @@ export function cardEventDocument(write: CardEventWrite): CardEventDocument {
         questionEventId: write.questionEventId ?? null,
         answeredByEventId: null,
         artifact: write.artifact ?? null,
-        outcome: write.outcome ?? null,
-        decisions: write.decisions ?? null,
-        infraPending: write.infraPending ?? null,
-        infraPendingDone: null,
-        decisionReviews: null,
+        ...reportFieldsOf(write),
         ...suggestionFieldsOf(write),
         runId: write.runId ?? null,
         cycleId: write.cycleId ?? null,
@@ -314,6 +328,11 @@ const asSuggestions = (value: unknown): StageSuggestion[] =>
             return parsed.success ? [parsed.data] : [];
         })
         .slice(0, MAX_STAGE_SUGGESTIONS);
+
+const asUnpushedWork = (value: unknown): UnpushedWork | null => {
+    const parsed = unpushedWorkSchema.safeParse(value);
+    return parsed.success ? parsed.data : null;
+};
 
 function asActionSuggestion(
     value: unknown
@@ -533,6 +552,7 @@ class CardEventMapper extends Mapper<CardEventFirestoreRow, CardEventDTO> {
                     type: "report",
                     markdown: text(row.markdown),
                     outcome: asOutcome(row.outcome),
+                    unpushedWork: asUnpushedWork(row.unpushedWork),
                     decisions: asDecisions(row.decisions),
                     infraPending: asInfraPending(row.infraPending),
                     infraPendingDone: asInfraPendingDone(row.infraPendingDone),

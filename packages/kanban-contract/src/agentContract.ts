@@ -118,6 +118,22 @@ export const checksReportSchema = z.object({
     unfixable: z.array(unfixableCheckSchema).max(MAX_UNFIXABLE_CHECKS),
 });
 
+export const MAX_UNPUSHED_FILES = 20;
+export const MAX_UNPUSHED_FILE_LENGTH = 200;
+
+export const unpushedWorkSchema = z.discriminatedUnion("state", [
+    z.object({
+        state: z.literal("pending"),
+        commits: z.number().int().min(0),
+        fileCount: z.number().int().min(0),
+        files: z
+            .array(z.string().min(1).max(MAX_UNPUSHED_FILE_LENGTH))
+            .max(MAX_UNPUSHED_FILES),
+    }),
+    z.object({ state: z.literal("unchecked") }),
+]);
+export type UnpushedWork = z.infer<typeof unpushedWorkSchema>;
+
 export const completeStageInputSchema = z.object({
     ...stageRef,
     outcome: z.enum(STAGE_OUTCOMES),
@@ -139,6 +155,8 @@ export const completeStageInputSchema = z.object({
     runnerExit: z.enum(RUNNER_EXITS).optional(),
     /** Sent with `runnerExit: "usage_limited"` when the CLI said when the allowance comes back. */
     usageResetAt: z.iso.datetime({ offset: true }).optional(),
+    /** Filled by the runner, never by the agent: what was not on the remote branch when the stage closed. */
+    unpushedWork: unpushedWorkSchema.optional().catch(undefined),
     /** Sent by the runner when Claude Code reported why the session broke. */
     cliError: cliErrorSchema.optional().catch(undefined),
 });

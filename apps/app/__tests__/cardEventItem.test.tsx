@@ -92,6 +92,7 @@ const reportEvent = (
     type: "report",
     markdown: "### Analyze",
     outcome: "success",
+    unpushedWork: null,
     decisions: [],
     infraPending,
     infraPendingDone,
@@ -259,6 +260,49 @@ describe("CardEventItem with a picture", () => {
                 boardsDictionary.cardDetail.artifacts.images.expired
             )
         ).toBeTruthy();
+    });
+});
+
+describe("CardEventItem unpushed work", () => {
+    const TITLE = "Parte do trabalho não subiu para a branch";
+    const withWork = (unpushedWork: unknown) =>
+        ({ ...reportEvent([]), unpushedWork }) as CardEventViewDTO;
+
+    it("shows the commit count, the names as literal text and how many were left out", () => {
+        draw(
+            withWork({
+                state: "pending",
+                commits: 2,
+                fileCount: 3,
+                files: ["a/**b**.ts", "<img src=x>.ts"],
+            })
+        );
+
+        expect(screen.getByText(TITLE)).toBeTruthy();
+        expect(
+            screen.getByText(
+                "2 commits não estavam no remoto quando a etapa fechou."
+            )
+        ).toBeTruthy();
+        expect(screen.getByText("a/**b**.ts")).toBeTruthy();
+        expect(screen.getByText("<img src=x>.ts")).toBeTruthy();
+        expect(screen.getByText("e mais 1 arquivo")).toBeTruthy();
+    });
+
+    it("says the check could not answer, with no list", () => {
+        draw(withWork({ state: "unchecked" }));
+
+        expect(
+            screen.getByText("Envio do trabalho não conferido")
+        ).toBeTruthy();
+        expect(screen.queryByText(TITLE)).toBeNull();
+        expect(screen.queryByText("Arquivos sem commit:")).toBeNull();
+    });
+
+    it("shows nothing on a report without unpushed work", () => {
+        draw(withWork(null));
+
+        expect(screen.queryByText(TITLE)).toBeNull();
     });
 });
 

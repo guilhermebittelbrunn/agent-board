@@ -10,6 +10,8 @@ import {
     RUN_SESSION_TEXT_MAX as BOARD_TEXT_MAX,
     RUN_SESSION_TOOL_DETAIL_MAX as BOARD_TOOL_DETAIL_MAX,
     RUN_SESSION_TOOL_NAME_MAX as BOARD_TOOL_NAME_MAX,
+    MAX_UNPUSHED_FILE_LENGTH as BOARD_UNPUSHED_FILE_LENGTH,
+    MAX_UNPUSHED_FILES as BOARD_UNPUSHED_FILES,
     USAGE_LIMIT_MAX_WAIT_MS as BOARD_USAGE_LIMIT_MAX_WAIT_MS,
     MAX_RUNNER_VERSION_LENGTH,
     MAX_SANDBOX_DOMAINS,
@@ -52,9 +54,18 @@ import {
     RUN_SESSION_TOOL_NAME_MAX,
 } from "../src/secret-mask.ts";
 import { DEFAULT_HEARTBEAT_MS } from "../src/supervisor.ts";
+import {
+    MAX_UNPUSHED_FILE_LENGTH,
+    MAX_UNPUSHED_FILES,
+} from "../src/unpushed-work.ts";
 import { USAGE_LIMIT_MAX_WAIT_MS } from "../src/usage-limit.ts";
 
 describe("copies of the board contract", () => {
+    it("cuts unpushed file names where the board does", () => {
+        expect(MAX_UNPUSHED_FILES).toBe(BOARD_UNPUSHED_FILES);
+        expect(MAX_UNPUSHED_FILE_LENGTH).toBe(BOARD_UNPUSHED_FILE_LENGTH);
+    });
+
     it("restores the same agent config paths the board flags", () => {
         expect([...AGENT_CONFIG_PATHS]).toEqual([...BOARD_AGENT_CONFIG_PATHS]);
         for (const file of [

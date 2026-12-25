@@ -736,9 +736,9 @@ describe("audit session", () => {
     it("accepts an empty slug and sends the hook the audit kind", () => {
         expect(isSafeJob(job)).toBe(true);
         expect(isSafeJob(auditJobFixture({ slug: "x" }))).toBe(false);
-        expect(protectedBranchHookConfig(job, "http://x", null).kind).toBe(
-            "audit"
-        );
+        expect(
+            protectedBranchHookConfig(job, "http://x", null, null).kind
+        ).toBe("audit");
     });
 });
 
@@ -849,8 +849,20 @@ describe("protected branch hook", () => {
         ]);
     });
 
+    it("runs the same hook before complete_stage only on a run that checks the push", () => {
+        const matchers = (checks: boolean) =>
+            (
+                sessionSettings("hook", null, checks) as {
+                    hooks: { PreToolUse: { matcher: string }[] };
+                }
+            ).hooks.PreToolUse.map((entry) => entry.matcher);
+
+        expect(matchers(false)).toEqual(["Bash"]);
+        expect(matchers(true)).toEqual(["Bash", "mcp__kanban__complete_stage"]);
+    });
+
     it("runs the hook before every Bash call and turns hooks back on", () => {
-        expect(sessionSettings("node hook.ts cfg.json", null)).toEqual({
+        expect(sessionSettings("node hook.ts cfg.json", null, false)).toEqual({
             disableAllHooks: false,
             hooks: {
                 PreToolUse: [
@@ -900,7 +912,7 @@ describe("protected branch hook", () => {
 
     it("tells the hook the card, its branch and the run token", () => {
         expect(
-            protectedBranchHookConfig(job, "http://localhost:3002", null)
+            protectedBranchHookConfig(job, "http://localhost:3002", null, null)
         ).toEqual({
             protectedBranches: [
                 "main",
@@ -915,25 +927,35 @@ describe("protected branch hook", () => {
             cardId: job.cardId,
             stageKey: "analyze",
             secretScan: null,
+            unpushedWork: null,
         });
         expect(
-            protectedBranchHookConfig(discoveryJobFixture(), "http://x", null)
-                .kind
+            protectedBranchHookConfig(
+                discoveryJobFixture(),
+                "http://x",
+                null,
+                null
+            ).kind
         ).toBe("discovery");
     });
 
     it("hands the hook the Gitleaks to run, or nothing when there is none", () => {
         expect(
-            protectedBranchHookConfig(job, "http://x", {
-                gitleaks: "/usr/bin/gitleaks",
-                gitCommonDir: "/work/repo/.git",
-            }).secretScan
+            protectedBranchHookConfig(
+                job,
+                "http://x",
+                {
+                    gitleaks: "/usr/bin/gitleaks",
+                    gitCommonDir: "/work/repo/.git",
+                },
+                null
+            ).secretScan
         ).toEqual({
             gitleaks: "/usr/bin/gitleaks",
             gitCommonDir: "/work/repo/.git",
         });
         expect(
-            protectedBranchHookConfig(job, "http://x", null).secretScan
+            protectedBranchHookConfig(job, "http://x", null, null).secretScan
         ).toBeNull();
     });
 

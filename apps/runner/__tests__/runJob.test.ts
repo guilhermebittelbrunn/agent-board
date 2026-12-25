@@ -107,6 +107,7 @@ afterEach(async () => {
     Reflect.deleteProperty(process.env, "STUB_TURNS");
     Reflect.deleteProperty(process.env, "STUB_HANG");
     Reflect.deleteProperty(process.env, "STUB_SETTINGS_COPY");
+    Reflect.deleteProperty(process.env, "STUB_UNPUSHED");
     Reflect.deleteProperty(process.env, "AGENT_BOARD_RUNNER_TOKEN");
     if (root !== "") {
         await rm(root, { recursive: true, force: true });
@@ -218,6 +219,79 @@ describe("runJob with the stub agent and a local bare repository", () => {
         expect(String(closing?.body.summary)).toContain(
             "O agente terminou sem chamar complete_stage."
         );
+    });
+});
+
+describe("runJob and work that is not on the remote branch", () => {
+    const closing = () => toolCalls("complete_stage").map((call) => call.body);
+    const work = { state: "pending", commits: 1, fileCount: 0, files: [] };
+    // The first call is the agent's; the runner always sends its own after it, which the board ignores.
+
+    it("closes a clean stage at the first call, with no warning", async () => {
+        await run();
+
+        expect(closing()).toHaveLength(2);
+        for (const body of closing()) {
+            expect(body).not.toHaveProperty("unpushedWork");
+        }
+    });
+
+    it("refuses success until the agent pushes, then closes with no warning", async () => {
+        process.env.STUB_UNPUSHED = "once";
+
+        const { repos } = await run();
+
+        expect(closing()).toHaveLength(2);
+        expect(closing()[0]).toMatchObject({ outcome: "success" });
+        expect(closing()[0]).not.toHaveProperty("unpushedWork");
+        const log = execFileSync(
+            "git",
+            ["log", "--format=%s", "feat/search-cards"],
+            {
+                cwd: path.join(repos, "agent-board-demo", "sample-app.git"),
+                encoding: "utf8",
+            }
+        );
+        expect(log).toContain("docs(features): search-cards analyze smoke");
+    });
+
+    it("lets the fourth attempt close with the warning", async () => {
+        process.env.STUB_UNPUSHED = "always";
+
+        await run();
+
+        expect(closing()).toHaveLength(2);
+        expect(closing()[0]).toMatchObject({
+            outcome: "success",
+            unpushedWork: work,
+        });
+    });
+
+    it("closes as failed in a cycle", async () => {
+        process.env.STUB_UNPUSHED = "always";
+
+        await run(jobFixture({ cycleId: "cycle1" }));
+
+        expect(closing()).toHaveLength(2);
+        expect(closing()[0]).toMatchObject({
+            outcome: "failed",
+            unpushedWork: work,
+        });
+    });
+
+    it("warns too when the runner closes the stage for the agent", async () => {
+        process.env.STUB_UNPUSHED = "always";
+        process.env.STUB_OUTCOME = "none";
+
+        await run();
+
+        expect(closing()).toEqual([
+            expect.objectContaining({
+                outcome: "failed",
+                runnerExit: "exited",
+                unpushedWork: work,
+            }),
+        ]);
     });
 });
 
@@ -834,6 +908,28 @@ describe("runJob keeping the worktree of a turn limit", () => {
         expect(await readdir(path.join(home, "kept"))).toEqual(["run1.json"]);
         const finish = calls.find((call) => call.path.endsWith("/finish"));
         expect(finish?.body.resumeFailed).toBe("session_unavailable");
+    });
+
+    it("measures what was not pushed in the folder the restart opened", async () => {
+        const { context } = await setup();
+        const sessionId = await usageLimit(context);
+        process.env.STUB_RESUME_MISSING = "1";
+        process.env.STUB_UNPUSHED = "always";
+        process.env.STUB_OUTCOME = "none";
+
+        await runJob(resumedJob(sessionId, null), context());
+        Reflect.deleteProperty(process.env, "STUB_RESUME_MISSING");
+
+        expect(toolCalls("complete_stage").map((call) => call.body)).toEqual([
+            expect.objectContaining({
+                unpushedWork: {
+                    state: "pending",
+                    commits: 1,
+                    fileCount: 0,
+                    files: [],
+                },
+            }),
+        ]);
     });
 
     it("starts over in the same run when the folder of an automatic resume is gone", async () => {

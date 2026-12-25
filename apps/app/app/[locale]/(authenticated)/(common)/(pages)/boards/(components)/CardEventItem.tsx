@@ -34,6 +34,7 @@ import { infraPendingOf } from "./infraPendingOf";
 import { type SpecLinkBase, SpecMarkdown } from "./SpecMarkdown";
 import { type SuggestionActions, SuggestionList } from "./SuggestionList";
 import { shortSha } from "./shortSha";
+import { UnpushedWorkNotice } from "./UnpushedWorkNotice";
 
 export type CardEventActions = {
     onEditComment: (eventId: string, markdown: string) => Promise<unknown>;
@@ -328,6 +329,12 @@ function ReportEventBody({
             <Badge dot variant={OUTCOME_VARIANT[event.outcome]}>
                 {detailCopy.timeline.outcomes[event.outcome]}
             </Badge>
+            {event.unpushedWork ? (
+                <UnpushedWorkNotice
+                    boardsDictionary={boardsDictionary}
+                    work={event.unpushedWork}
+                />
+            ) : null}
             <SpecMarkdown content={event.markdown} links={links} />
             {event.infraPending.length > 0 ? (
                 <div className="flex flex-col gap-2 border-t pt-3">
