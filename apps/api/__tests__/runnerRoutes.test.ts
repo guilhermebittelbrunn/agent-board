@@ -51,6 +51,9 @@ vi.mock("@/(shared)/lib/orchestrator/board-clock", () => ({
     moveClocksAfterResponse: (...args: unknown[]) => moveClocksMock(...args),
 }));
 
+vi.mock("@/(shared)/lib/github/github-client", () => ({
+    getGithubClient: () => null,
+}));
 vi.mock("@/(shared)/repositories/board-member.repository", () => ({
     boardMemberRepository: {},
 }));
@@ -626,6 +629,7 @@ describe("POST /runner/runs/[runId]/heartbeat", () => {
                 author: { kind: "person", userId: "u1", login: "octo" },
                 createdAt: "2026-11-26T09:59:00.000Z",
                 markdown: "Rode só os testes do runner.",
+                attachments: [],
             },
         ]);
 
