@@ -37,6 +37,9 @@ export type RunEndReason = (typeof RUN_END_REASONS)[number];
 /** A claimed run with no heartbeat for this long lost its runner; six heartbeats fit in it. */
 export const RUN_HEARTBEAT_LOST_MS = 180_000;
 
+/** The board's clock moves at most this often, adding up every runner poll and every open screen. */
+export const BOARD_CLOCK_INTERVAL_MS = 60_000;
+
 export const RUN_KINDS = ["card", "discovery", "audit", "setup"] as const;
 export type RunKind = (typeof RUN_KINDS)[number];
 
