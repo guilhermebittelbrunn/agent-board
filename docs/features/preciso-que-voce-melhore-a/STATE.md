@@ -5,7 +5,7 @@ task: -
 spec: preciso-que-voce-melhore-a
 branch: feat/preciso-que-voce-melhore-a
 epic: -
-updated: 2026-12-25 04:37
+updated: 2026-12-25 04:57
 ---
 
 # Pipeline: Breadcrumb em todas as páginas, kanban preso à tela e volta aos boards
@@ -13,12 +13,12 @@ updated: 2026-12-25 04:37
 | etapa   | status  | quando           | artefato        | resumo (1 linha) |
 |---------|---------|------------------|-----------------|------------------|
 | analyze | done    | 2026-12-25 04:37 | analyze/plan.md | Só front: `PageTrail` única em toda página, no modal e no painel; altura do kanban por cadeia flex no lugar de `useFillViewport`, um eixo de rolagem por área; avisos numa linha no celular; item de início no menu |
-| develop | pending | -                | -               | -                |
+| develop | done    | 2026-12-25 04:57 | develop/handoff.md | Trilha em toda página e no detalhe, kanban preso à janela, avisos numa linha no celular e início no menu; 2191 testes do app passam e o smoke e2e de altura passou |
 | review  | pending | -                | -               | -                |
 | test    | pending | -                | -               | -                |
 | observe | pending | -                | -               | - (opcional)     |
 
-Próximo passo: `/develop preciso-que-voce-melhore-a`.
+Próximo passo: `/review preciso-que-voce-melhore-a`.
 
 ## Notas
 
