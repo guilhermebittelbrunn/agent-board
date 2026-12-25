@@ -54,10 +54,7 @@ export default function ProfileDropdown() {
 
     return (
         <DropdownMenu>
-            <DropdownMenuTrigger
-                aria-label={profileDropdown.triggerLabel}
-                className="pointer-coarse:after:-inset-1 relative flex h-9 max-w-56 items-center gap-2 rounded-md px-1 transition-colors after:absolute after:content-[''] hover:bg-accent data-[state=open]:bg-accent md:pr-2"
-            >
+            <DropdownMenuTrigger className="pointer-coarse:after:-inset-1 relative flex h-9 max-w-56 items-center gap-2 rounded-md px-1 transition-colors after:absolute after:content-[''] hover:bg-accent data-[state=open]:bg-accent md:pr-2">
                 <Avatar className="size-7">
                     <AvatarImage alt="" src={avatarSrc} />
                     <AvatarFallback className="text-xs uppercase">
@@ -71,6 +68,7 @@ export default function ProfileDropdown() {
                     aria-hidden
                     className="hidden size-3.5 shrink-0 text-muted-foreground md:block"
                 />
+                <span className="sr-only">{profileDropdown.triggerLabel}</span>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-60">
                 <DropdownMenuGroup className="flex flex-col gap-0.5 px-2 py-1.5">

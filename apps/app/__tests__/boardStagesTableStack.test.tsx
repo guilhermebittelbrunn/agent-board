@@ -63,4 +63,32 @@ describe("BoardStagesTable", () => {
             "max-md:hidden"
         );
     });
+
+    it("mostra a verificação só na etapa que tem uma", () => {
+        const [first, second] = config.stages;
+        const { container } = render(
+            <BoardStagesTable
+                boardsDictionary={boardsDictionary}
+                config={{
+                    ...config,
+                    stages: [
+                        first,
+                        {
+                            ...second,
+                            verify: {
+                                command: "pnpm test",
+                                timeoutMinutes: 10,
+                            },
+                        },
+                    ],
+                }}
+            />
+        );
+
+        const rows = container.querySelectorAll("tbody tr");
+        expect(rows[0].textContent).not.toContain("Verificação:");
+        expect(rows[1].textContent).toContain(
+            "Verificação: pnpm test (até 10 min)"
+        );
+    });
 });

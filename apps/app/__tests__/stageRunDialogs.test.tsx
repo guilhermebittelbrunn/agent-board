@@ -9,6 +9,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { runBoard, runCard } from "./runCardFixtures";
+import { withQueryClient } from "./withQueryClient";
 
 const { triggerMutate } = vi.hoisted(() => ({ triggerMutate: vi.fn() }));
 
@@ -66,7 +67,8 @@ const openRerun = async () => {
             boardId="b1"
             boardsDictionary={boardsDictionary}
             cards={[card]}
-        />
+        />,
+        { wrapper: withQueryClient }
     );
     fireEvent.change(screen.getByLabelText(FIELD), {
         target: { value: "split it" },
@@ -117,7 +119,8 @@ describe("StageRunDialogs trigger", () => {
                 boardId="b1"
                 boardsDictionary={boardsDictionary}
                 cards={[card]}
-            />
+            />,
+            { wrapper: withQueryClient }
         );
 
         fireEvent.click(
@@ -161,7 +164,8 @@ describe("StageRunDialogs trigger", () => {
                 boardId="b1"
                 boardsDictionary={boardsDictionary}
                 cards={[card]}
-            />
+            />,
+            { wrapper: withQueryClient }
         );
         fireEvent.change(screen.getByLabelText(FIELD), {
             target: { value: "back to analysis" },

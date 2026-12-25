@@ -246,6 +246,30 @@ describe("createSessionLog denials", () => {
             (event) => event.kind === "denial"
         );
 
+    it("records no denial for complete_stage, whose only refusal asks for a push", () => {
+        const sessionLog = log();
+        sessionLog.observe(
+            assistant([
+                {
+                    type: "tool_use",
+                    id: "t1",
+                    name: "mcp__kanban__complete_stage",
+                    input: {},
+                },
+            ]),
+            NOW
+        );
+        sessionLog.observe(
+            JSON.stringify({
+                type: "result",
+                permission_denials: [{ tool_use_id: "t1" }],
+            }),
+            NOW
+        );
+
+        expect(sessionLog.denialCount()).toBe(0);
+    });
+
     it("records the denial with the command, not the description", () => {
         const sessionLog = log("/home/me");
         sessionLog.observe(
@@ -334,6 +358,29 @@ describe("createSessionLog denials", () => {
     });
 });
 
+describe("createSessionLog with a refusal of the verification gate", () => {
+    it("does not count it as a denied permission", () => {
+        const session = log();
+        const name = "mcp__kanban__complete_stage";
+        session.observe(
+            JSON.stringify({
+                type: "assistant",
+                message: {
+                    content: [{ type: "tool_use", id: "t1", name, input: {} }],
+                },
+            })
+        );
+        session.observe(
+            JSON.stringify({
+                type: "result",
+                permission_denials: [{ tool_use_id: "t1", tool_name: name }],
+            })
+        );
+
+        expect(session.denialCount()).toBe(0);
+    });
+});
+
 describe("createSessionLog and board comments", () => {
     it("records the comment the session took, masked and cut", () => {
         const session = log();
@@ -358,6 +405,33 @@ describe("createSessionLog and board comments", () => {
         const recorded = event?.kind === "message" ? event.text : "";
         expect(recorded.startsWith("*** a")).toBe(true);
         expect(recorded).toHaveLength(500);
+    });
+
+    it("records a comment that had only pictures by their names", () => {
+        const session = log();
+
+        session.addMessage(
+            {
+                eventId: "ev1",
+                author: { login: "octo" },
+                at: NOW.toISOString(),
+                text: "",
+                attachments: [
+                    {
+                        id: "f1",
+                        name: "tela.png",
+                        contentType: "image/png",
+                        size: 10,
+                    },
+                ],
+            },
+            NOW
+        );
+
+        expect(session.pending()?.events[0]).toMatchObject({
+            kind: "message",
+            text: "tela.png",
+        });
     });
 
     it("leaves the replay of the prompt out", () => {

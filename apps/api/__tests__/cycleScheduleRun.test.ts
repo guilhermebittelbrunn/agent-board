@@ -237,6 +237,22 @@ describe("runDueCycleSchedule", () => {
         );
     });
 
+    it("takes a spec removed from an active cycle, not one of a queued cycle", async () => {
+        listCyclesMock.mockResolvedValue([
+            cycle({
+                items: [
+                    { slug: "a", status: "removed" },
+                    { slug: "b", status: "running" },
+                ],
+            }),
+            cycle({ status: "queued", items: [{ slug: "c" }] }),
+        ]);
+
+        await runDueCycleSchedule(board(), NOW);
+
+        expect(createCycleMock.mock.calls[0]?.[0].input.slugs).toEqual(["a"]);
+    });
+
     it("records queued when the board already runs a manual cycle", async () => {
         listCyclesMock.mockResolvedValue([cycle({ origin: "manual" })]);
         createCycleMock.mockResolvedValue({

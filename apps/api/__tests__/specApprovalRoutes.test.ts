@@ -22,6 +22,10 @@ const { recordCardActionMock, recordBoardActivityMock } = vi.hoisted(() => ({
     recordBoardActivityMock: vi.fn(),
 }));
 
+const { releaseMock } = vi.hoisted(() => ({ releaseMock: vi.fn() }));
+vi.mock("@/(shared)/lib/orchestrator/release", () => ({
+    processReleaseQueue: (...args: unknown[]) => releaseMock(...args),
+}));
 vi.mock("@/(shared)/lib/activity-log", () => ({
     recordCardAction: (...args: unknown[]) => recordCardActionMock(...args),
     recordBoardActivity: (...args: unknown[]) =>
@@ -187,6 +191,7 @@ beforeEach(() => {
         getGithubClientMock,
         findBoardMock,
         recordCardActionMock,
+        releaseMock,
     ]) {
         mock.mockReset();
     }
@@ -265,6 +270,31 @@ describe("POST /boards/[id]/cards/[slug]/spec/approve for a backlog card", () =>
             expect.objectContaining({ slug: "slack-alerts", lane: "tasks" }),
             "approve_spec"
         );
+    });
+
+    it("releases a marked card before answering with it", async () => {
+        const id = cards.seed(BOARD_ID, "slack-alerts", {
+            ...PROPOSED,
+            startOnRelease: {
+                userId: PEOPLE.operator.id,
+                login: "qa-writer",
+                githubId: "3",
+                at: new Date(),
+            },
+        });
+        releaseMock.mockImplementation(() => {
+            cards.documents.set(id, {
+                ...cards.documents.get(id),
+                lane: "stage",
+                stageKey: "analyze",
+            });
+            return Promise.resolve();
+        });
+
+        const data = await dataOf<CardDTO>(await approve());
+
+        expect(releaseMock).toHaveBeenCalledWith(BOARD_ID);
+        expect(data).toMatchObject({ lane: "stage", stageKey: "analyze" });
     });
 
     it("answers 409 with one code per reason", async () => {
@@ -382,6 +412,37 @@ describe("POST /boards/[id]/cards/[slug]/spec/approve for a backlog card", () =>
         expect(
             cards.documents.get(cardIdFor("another-board", "slack-alerts"))
         ).not.toHaveProperty("specApproval.userId");
+    });
+
+    it("refuses a draft whose split was not decided, even with a finished round", async () => {
+        cards.seed(BOARD_ID, "slack-alerts", {
+            ...PROPOSED,
+            lane: "drafts",
+            stageKey: "spec",
+            lastRun: {
+                id: "r1",
+                stageKey: "spec",
+                status: "finished",
+                outcome: "success",
+            },
+            split: {
+                runId: "r1",
+                parts: [
+                    { slug: "a", title: "A", summary: "s", request: "r" },
+                    { slug: "b", title: "B", summary: "s", request: "r" },
+                ],
+                decidedAt: null,
+                decidedBy: null,
+            },
+        });
+
+        const response = await approve();
+
+        expect(response.status).toBe(HTTP_STATUS.CONFLICT);
+        expect(await errorCode(response)).toBe("CARD_SPEC_NOT_READY");
+        expect(
+            cards.documents.get(cardIdFor(BOARD_ID, "slack-alerts"))?.lane
+        ).toBe("drafts");
     });
 
     it("lets the owner approve", async () => {

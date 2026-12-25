@@ -1,4 +1,8 @@
-import type { RunEndReason } from "@repo/kanban-contract";
+import {
+    RUN_RESUME_RUNNER_WAIT_MS,
+    type RunEndReason,
+} from "@repo/kanban-contract";
+import type { AutomaticResume } from "./automatic-resume";
 
 const PREVIOUS_FAILURE: Partial<Record<RunEndReason, string>> = {
     agent: "a execução anterior terminou em falha",
@@ -30,13 +34,38 @@ function waitText(waitMs: number): string {
     return rest === 0 ? `em ${hours} h` : `em ${hours} h ${rest} min`;
 }
 
+const RESUME_WAIT_MINUTES =
+    RUN_RESUME_RUNNER_WAIT_MS / (SECONDS_PER_MINUTE * MS_PER_SECOND);
+
+function retryPlanText(
+    waitMs: number,
+    resume: AutomaticResume | null | undefined
+): string {
+    const when = waitText(waitMs);
+    if (resume?.ok) {
+        const runner = resume.continuation.runnerName;
+        return `A etapa continua da mesma sessão${runner === null ? "" : ` no runner ${runner}`} ${when}. Se ele não estiver disponível em ${RESUME_WAIT_MINUTES} min, recomeça do zero em outro runner.`;
+    }
+    if (resume?.reason === "timeout_ceiling") {
+        return `A etapa já continuou uma vez por prazo, então recomeça do zero ${when}.`;
+    }
+    return `O board dispara a etapa de novo ${when}.`;
+}
+
 export const stageRetryText = (input: {
     attempt: number;
     max: number;
     endReason: RunEndReason;
     waitMs: number;
+    resume?: AutomaticResume | null;
 }): string =>
-    `Tentativa ${input.attempt} de ${input.max}: ${PREVIOUS_FAILURE[input.endReason] ?? "a execução anterior falhou"}. O board dispara a etapa de novo ${waitText(input.waitMs)}.`;
+    `Tentativa ${input.attempt} de ${input.max}: ${PREVIOUS_FAILURE[input.endReason] ?? "a execução anterior falhou"}. ${retryPlanText(input.waitMs, input.resume)}`;
+
+export const abandonedResumeText = (
+    claimingRunner: string | null,
+    keptOn: string | null
+): string =>
+    `A etapa recomeçou do zero no runner ${claimingRunner ?? "novo"}: o runner ${keptOn ?? "original"}, que guardou a sessão, não estava disponível ${RESUME_WAIT_MINUTES} min depois da hora marcada.`;
 
 export const usageLimitWaitText = (input: {
     known: boolean;

@@ -1,4 +1,4 @@
-import type { StageConfig } from "./boardConfig";
+import type { StageConfig, StageVerify } from "./boardConfig";
 
 export const STAGE_FIELDS = [
     "column",
@@ -13,6 +13,7 @@ export const STAGE_FIELDS = [
     "onConflict",
     "onChecksFailed",
     "pullRequest",
+    "verify",
 ] as const;
 
 export type StageField = (typeof STAGE_FIELDS)[number];
@@ -41,8 +42,17 @@ function sameValue(left: unknown, right: unknown): boolean {
             (left.requireChecks ?? true) === (right.requireChecks ?? true)
         );
     }
+    if (isVerifySettings(left) && isVerifySettings(right)) {
+        return (
+            left.command === right.command &&
+            left.timeoutMinutes === right.timeoutMinutes
+        );
+    }
     return left === right;
 }
+
+const isVerifySettings = (value: unknown): value is StageVerify =>
+    value !== null && typeof value === "object" && "timeoutMinutes" in value;
 
 const isPullRequestSettings = (
     value: unknown

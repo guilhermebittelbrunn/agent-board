@@ -58,6 +58,7 @@ async function seedRunningCard(slug: string) {
                     cycleId: null,
                     requestedExecutor: "auto",
                     modelOverride: null,
+                    verify: null,
                 },
                 AT
             ),
@@ -89,6 +90,7 @@ async function send(seeded: Awaited<ReturnType<typeof seedRunningCard>>) {
         card: seeded.card,
         author: { kind: "person", ...PERSON },
         markdown: "oi",
+        attachments: [],
         runId: seeded.runId,
         now: AT,
     });

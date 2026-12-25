@@ -145,7 +145,7 @@ describe("RunnersStatus", () => {
         render(<RunnersStatus />);
 
         expect(trigger().getAttribute("aria-label")).toBe(
-            "Runners: 2 online, 1 em uso"
+            "Runners: 2 online · 1 em uso"
         );
         expect(trigger().getAttribute("data-runners-tone")).toBe("free");
         expect(screen.getByText("2 online · 1 em uso")).toBeTruthy();
@@ -300,7 +300,7 @@ describe("RunnersStatus", () => {
         render(<RunnersStatus />);
 
         expect(trigger().getAttribute("aria-label")).toBe(
-            "Runners: nenhum online"
+            "Runners: nenhum runner online"
         );
         fireEvent.click(trigger());
 

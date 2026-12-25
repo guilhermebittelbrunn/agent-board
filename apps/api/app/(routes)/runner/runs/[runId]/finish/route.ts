@@ -18,8 +18,8 @@ async function asksForSandbox(boardId: string): Promise<boolean> {
 }
 
 /**
- * The board only closes a run past its deadline when someone reads it. A cycle runs while
- * nobody looks, so the runner reporting the deadline is what moves it on.
+ * A cycle goes on as soon as the runner reports the deadline, without waiting for the next
+ * move of the board's clock.
  */
 async function closeExpiredCycleRun(boardId: string): Promise<void> {
     const board = await boardRepository.findById(boardId);
@@ -50,6 +50,8 @@ export const POST = requireRunnerApi<RunRouteParams>(async (req, ctx) => {
             sandboxed: parsed.value.sandboxed ?? null,
             sessionId: parsed.value.sessionId ?? null,
             worktreeKept: parsed.value.worktreeKept === true,
+            exit: parsed.value.exit,
+            resumeFailed: parsed.value.resumeFailed,
             permissionDenials: parsed.value.permissionDenials,
             session: parsed.value.session,
             delivered: parsed.value.delivered,
@@ -78,7 +80,7 @@ export const POST = requireRunnerApi<RunRouteParams>(async (req, ctx) => {
                     type: "update",
                     author: { kind: "agent", name: run.agent ?? run.command },
                     markdown: finishMarkdown(
-                        run,
+                        { ...run, resume: finished.resume },
                         ctx.runner,
                         parsed.value,
                         boardWantsSandbox

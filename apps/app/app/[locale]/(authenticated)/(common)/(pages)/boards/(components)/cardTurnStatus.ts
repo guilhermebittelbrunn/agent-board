@@ -2,6 +2,7 @@ import {
     type CardState,
     cardTurn,
     displayCardState,
+    hasRequestedChanges,
     isAwaitingApproval,
 } from "@repo/kanban-contract";
 import type { CardDTO } from "@repo/sdk/src/types";
@@ -12,7 +13,8 @@ export type YourTurnReason =
     | "rerun"
     | "approve"
     | "merge"
-    | "checks";
+    | "checks"
+    | "review";
 
 /** Whose move it is on the card, with what the screen needs to say it. */
 export type CardTurnStatus =
@@ -44,15 +46,18 @@ function yourTurnReason(card: CardDTO): YourTurnReason {
         return "approve";
     }
     const { pullRequest } = card;
-    if (
+    const escalated =
         card.state === "waiting_input" &&
         pullRequest !== null &&
         pullRequest.headSha !== null &&
-        pullRequest.checksEscalatedSha === pullRequest.headSha
-    ) {
-        return "checks";
+        pullRequest.checksEscalatedSha === pullRequest.headSha;
+    if (card.state === "waiting_input" && !escalated) {
+        return "rerun";
     }
-    return card.state === "waiting_input" ? "rerun" : "merge";
+    if (hasRequestedChanges(card)) {
+        return "review";
+    }
+    return escalated ? "checks" : "merge";
 }
 
 function waitingRunnerStatus(

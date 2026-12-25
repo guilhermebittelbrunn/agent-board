@@ -11,10 +11,13 @@ import {
     SheetTitle,
     SheetTrigger,
 } from "@repo/design-system/components/ui/sheet";
+import { cn } from "@repo/design-system/lib/utils";
 import { getDictionary } from "@repo/internationalization/client";
-import { MenuIcon, XIcon } from "lucide-react";
+import { HouseIcon, MenuIcon, XIcon } from "lucide-react";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
+import { COMMON_ROUTES } from "@/app/[locale]/(authenticated)/(common)/paths";
 import NotificationsBell from "@/shared/components/notifications/NotificationsBell";
 import RunnersStatus from "@/shared/components/runners/RunnersStatus";
 import { useUnreadNotificationsCount } from "@/shared/hooks/useUnreadNotificationsCount";
@@ -23,11 +26,13 @@ import { BoardSettingsLink } from "./BoardSettingsLink";
 import ProfileDropdown from "./ProfileDropdown";
 
 export function MobileNavMenu({ boardId }: { boardId: string | null }) {
-    const { dictionary } = getDictionary();
+    const { dictionary, locale } = getDictionary();
     const menuCopy = dictionary.apps.app.pages.common.boards.nav.mobileMenu;
     const [open, setOpen] = useState(false);
     const { count } = useUnreadNotificationsCount();
     const pathname = usePathname();
+    const boardsListUrl = COMMON_ROUTES(dictionary, locale).boards.list.url;
+    const isOnBoardsList = pathname === boardsListUrl;
 
     const [openedAt, setOpenedAt] = useState(pathname);
     if (openedAt !== pathname) {
@@ -55,7 +60,7 @@ export function MobileNavMenu({ boardId }: { boardId: string | null }) {
                 </Button>
             </SheetTrigger>
             <SheetContent
-                className="w-18 gap-0 p-0"
+                className="w-18 gap-0 overflow-y-auto overscroll-contain p-0"
                 showCloseButton={false}
                 side="right"
             >
@@ -73,6 +78,20 @@ export function MobileNavMenu({ boardId }: { boardId: string | null }) {
                             <XIcon aria-hidden />
                         </Button>
                     </SheetClose>
+                    <Link
+                        aria-current={isOnBoardsList ? "page" : undefined}
+                        aria-label={
+                            dictionary.apps.app.pages.navbar.homeLinkLabel
+                        }
+                        className={cn(
+                            "flex size-10 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
+                            isOnBoardsList && "bg-accent text-foreground"
+                        )}
+                        href={boardsListUrl}
+                        onClick={() => setOpen(false)}
+                    >
+                        <HouseIcon aria-hidden className="size-5" />
+                    </Link>
                     {boardId ? (
                         <section
                             aria-label={menuCopy.sections}

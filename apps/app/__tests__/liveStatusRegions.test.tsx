@@ -28,7 +28,6 @@ describe("live status regions", () => {
     it("follows the discovery from researching to waiting for a decision", () => {
         const { container, rerender } = render(
             <DiscoveryDetailHeader
-                backUrl="/boards/b/discoveries"
                 boardsDictionary={boardsDictionary}
                 discovery={discovery({})}
             />
@@ -39,7 +38,6 @@ describe("live status regions", () => {
 
         rerender(
             <DiscoveryDetailHeader
-                backUrl="/boards/b/discoveries"
                 boardsDictionary={boardsDictionary}
                 discovery={discovery({
                     status: "done",

@@ -32,6 +32,10 @@ stages:
     agent: desenvolvedor
     model: sonnet
     effort: medium
+    # O runner roda este comando antes de aceitar o sucesso da etapa. Na segunda falha, a etapa não fecha como sucesso.
+    verify:
+      command: pnpm turbo run lint typecheck test
+      timeoutMinutes: 10
   - key: review
     column: Revisando
     command: /review
@@ -39,6 +43,10 @@ stages:
     model: opus
     effort: high
     onRework: develop
+    # O runner roda este comando antes de aceitar o sucesso da etapa. Na segunda falha, a etapa não fecha como sucesso.
+    verify:
+      command: pnpm turbo run lint typecheck test
+      timeoutMinutes: 10
   - key: test
     column: Testando
     command: /test

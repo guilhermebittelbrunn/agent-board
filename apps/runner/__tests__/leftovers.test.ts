@@ -92,6 +92,26 @@ describe("sweepLeftoverRuns", () => {
         expect(existsSync(path.join(paths.worktrees, "run1"))).toBe(false);
     });
 
+    it("kills the verification command a dead runner left running", async () => {
+        const { paths, addRun } = await layout();
+        const command = spawn(
+            process.execPath,
+            ["-e", "setInterval(() => {}, 1000)"],
+            { detached: true, stdio: "ignore" }
+        );
+        children.push(command);
+        const exited = new Promise((resolve) => command.on("exit", resolve));
+        await addRun("run10", {
+            "runner.pid": String(await exitedPid()),
+            "verify.pid": String(command.pid),
+        });
+
+        await sweepLeftoverRuns(paths);
+
+        await exited;
+        expect(isAlive(command.pid ?? 0)).toBe(false);
+    });
+
     it("leaves the run of another live runner sharing the home", async () => {
         const { paths, addRun } = await layout();
         await addRun("run2", {

@@ -2,6 +2,7 @@ import type {
     Answer,
     ArtifactImageType,
     ArtifactPreviewKind,
+    AttachmentLink,
     CardAction,
     CardEventAuthor,
     CardLane,
@@ -15,12 +16,24 @@ import type {
     StageDecision,
     StageOutcome,
     StageSuggestion,
+    StageVerificationReport,
     SuggestionStatus,
     SuggestionTargetInput,
+    UnpushedWork,
 } from "@repo/kanban-contract";
 import type { CardDTO } from "./card";
 import type { CycleDecisionReviewDTO } from "./cycle";
 import type { RunDTO } from "./run";
+
+export type CommentAttachmentDTO = {
+    id: string;
+    name: string;
+    contentType: ArtifactImageType;
+    size: number;
+    /** Signed on the way out; `null` when expired or when the bucket could not sign. */
+    previewUrl: string | null;
+    expiredAt: string | null;
+};
 
 type CardEventBase = {
     id: string;
@@ -102,6 +115,8 @@ export type CardEventDTO =
           type: "report";
           markdown: string;
           outcome: StageOutcome;
+          /** What the runner found missing from the remote branch as the stage closed; `null` when it found nothing or did not check. */
+          unpushedWork: UnpushedWork | null;
           /** What the agent decided without asking; empty outside a cycle. */
           decisions: StageDecision[];
           /** Infrastructure work the agent noted outside the code. */
@@ -114,11 +129,14 @@ export type CardEventDTO =
           suggestions: StageSuggestion[];
           /** What a person chose for each suggestion, by its index; an absent index is pending. */
           suggestionStates: Record<number, SuggestionStateDTO>;
+          /** What the runner measured, apart from the agent's text; `null` when the stage has no `verify`. */
+          verification: StageVerificationReport | null;
       })
     | (CardEventBase & {
           type: "comment";
           markdown: string;
           editedAt: string | null;
+          attachments: CommentAttachmentDTO[];
           /** `null` on a comment that was only published. */
           delivery: CommentDelivery | null;
       })
@@ -150,9 +168,9 @@ export type MarkInfraPendingRequest = MarkInfraPendingInput;
 export type SuggestionTargetRequest = SuggestionTargetInput;
 
 export type CardCommentRequest = { markdown: string };
-
 /** `liveRunId` also offers the comment to the session of that run. */
 export type CreateCardCommentRequest = CardCommentRequest & {
+    attachments?: AttachmentLink[];
     liveRunId?: string;
 };
 

@@ -83,7 +83,8 @@ export function createFakeCardEventRepository(cards: FakeCardRepository) {
         repository: {
             appendAgentEvent(
                 _card: Pick<CardRecord, "id">,
-                write: CardEventWrite
+                write: CardEventWrite,
+                { eventId }: { eventId?: string } = {}
             ): Promise<AppendAgentEventResult> {
                 const opensAsk =
                     write.type === "question" && write.stageKey !== null;
@@ -100,7 +101,8 @@ export function createFakeCardEventRepository(cards: FakeCardRepository) {
                         code: "AGENT_RUN_CLOSED",
                     });
                 }
-                const event = read(seed(write));
+                const stored = eventId !== undefined && documents.has(eventId);
+                const event = read(stored ? eventId : seed(write, eventId));
                 if (event === null) {
                     throw new Error("seeded event was not stored");
                 }
@@ -247,6 +249,31 @@ export function createFakeCardEventRepository(cards: FakeCardRepository) {
                     markdown,
                 });
                 return Promise.resolve(read(id));
+            },
+            appendCommentWithAttachments(
+                card: CardRecord,
+                author: CardEventAuthor,
+                input: { markdown: string; attachments: never[] }
+            ) {
+                const id = insert({
+                    boardId: card.boardId,
+                    cardId: card.id,
+                    stageKey: card.stageKey,
+                    lane: card.lane,
+                    type: "comment",
+                    author,
+                    markdown: input.markdown,
+                    attachments: input.attachments,
+                });
+                return Promise.resolve(read(id));
+            },
+            findAttachment: () => Promise.resolve(null),
+            removeCommentWithAttachments(event: { id: string }) {
+                documents.set(event.id, {
+                    ...documents.get(event.id),
+                    deletedAt: nextInstant(),
+                });
+                return Promise.resolve();
             },
             appendLiveComment(input: {
                 card: CardRecord;

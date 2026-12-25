@@ -1,8 +1,10 @@
 import { z } from "zod";
 import type { AgentFeedbackItem } from "./agentResults";
-import type { StageConfig } from "./boardConfig";
+import type { StageConfig, StageVerify } from "./boardConfig";
 import { RUN_KINDS, type RunEndReason, type RunKind } from "./run";
+import { RUNNER_RESUME_FAILURES, type RunResumeReason } from "./runResume";
 import { runnerSessionBatchSchema } from "./sessionLog";
+import { stageVerificationSchema } from "./stageVerification";
 
 export const RUNNER_TOKEN_PREFIX = "kbl_";
 const MINUTE_MS = 60_000;
@@ -200,6 +202,8 @@ export const runnerClaimSchema = z
             .optional(),
         health: runnerHealthSchema.optional().catch(undefined),
         slots: z.number().int().min(1).max(RUNNER_MAX_SLOTS).optional(),
+        /** Whether this runner runs the stage's `verify`; an older one does not say. */
+        verifies: z.boolean().optional(),
         /** The runner can write a card comment into the running session. */
         liveMessages: z.boolean().optional(),
     })
@@ -208,6 +212,7 @@ export const runnerClaimSchema = z
         kinds: [...new Set(input.kinds ?? LEGACY_RUNNER_KINDS)],
         health: input.health ?? null,
         slots: input.slots ?? RUNNER_DEFAULT_SLOTS,
+        verifies: input.verifies ?? false,
         liveMessages: input.liveMessages ?? false,
     }));
 export type RunnerClaimRequest = z.input<typeof runnerClaimSchema>;
@@ -242,6 +247,7 @@ export const runnerHeartbeatSchema = z.object({
     turns: z.number().int().min(0),
     permissionDenials: deniedCount,
     session: runnerSessionBatchSchema.optional().catch(undefined),
+    verification: stageVerificationSchema.optional(),
     delivered: deliveredIds,
 });
 export type RunnerHeartbeatInput = z.infer<typeof runnerHeartbeatSchema>;
@@ -253,8 +259,10 @@ export const runnerFinishSchema = z.object({
     sessionId: z.string().regex(SESSION_ID).optional(),
     /** Absent when the session never opened, or the runner predates the sandbox. */
     sandboxed: z.boolean().optional(),
-    /** The runner kept the worktree after a turn limit so the stage can continue. */
+    /** The runner kept the worktree of a session cut before its end, so the stage can continue. */
     worktreeKept: z.boolean().optional(),
+    /** The session could not be resumed, so the run started over. */
+    resumeFailed: z.enum(RUNNER_RESUME_FAILURES).optional(),
     permissionDenials: deniedCount,
     session: runnerSessionBatchSchema.optional().catch(undefined),
     delivered: deliveredIds,
@@ -292,7 +300,13 @@ export type RunnerJob = {
     /** The board's `secretScan`: the runner scans commits and pushes for secrets with Gitleaks. */
     secretScan: { enabled: boolean };
     /** Set on a continuation: resume this session in `worktrees/<worktreeId>`. Absent from an older API. */
-    resume?: { sessionId: string; worktreeId: string } | null;
+    resume?: {
+        sessionId: string;
+        worktreeId: string;
+        reason?: RunResumeReason;
+    } | null;
+    /** Set only when this runner has to run it before a success. Absent from an older API. */
+    verify?: StageVerify | null;
 };
 
 export type RunnerRegisterResult = {
@@ -305,11 +319,15 @@ export type RunnerClaimResult = { job: RunnerJob | null };
 export type RunnerLiveMessage = Pick<
     AgentFeedbackItem,
     "eventId" | "author" | "at" | "text"
->;
+> & {
+    /** Pictures the session opens with `get_attachment`; absent when there is none. */
+    attachments?: AgentFeedbackItem["attachments"];
+};
 /** `sessionSeq`: the last session event the board kept; an API without it ignored the batch. */
 export type RunnerHeartbeatResult = {
     active: boolean;
     sessionSeq?: number;
+    endReason?: RunEndReason;
     messages?: RunnerLiveMessage[];
 };
 export type RunnerFinishResult = { recorded: boolean };

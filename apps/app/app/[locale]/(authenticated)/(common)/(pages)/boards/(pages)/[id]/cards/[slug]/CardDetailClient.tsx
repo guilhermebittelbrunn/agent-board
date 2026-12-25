@@ -13,6 +13,7 @@ import { getDictionary } from "@repo/internationalization/client";
 import {
     canPrioritizeCards,
     canTriggerStages,
+    isSplitDecided,
     pullRequestRequiresChecks,
     resolveColumnColors,
 } from "@repo/kanban-contract";
@@ -22,7 +23,7 @@ import { handleClientError } from "@repo/shared/utils/helpers/handleClientError"
 import { useQueryClient } from "@tanstack/react-query";
 import { GitBranch } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
-import { type ReactNode, useContext } from "react";
+import { type ReactNode, useContext, useState } from "react";
 import { Container } from "@/shared/components/ui/Container";
 import { Header } from "@/shared/components/ui/Header";
 import { LoadErrorState } from "@/shared/components/ui/LoadErrorState";
@@ -34,6 +35,7 @@ import { queryKeys } from "@/shared/lib/queryKeys";
 import { COMMON_ROUTES } from "../../../../../../paths";
 import { ArtifactPreviewProvider } from "../../../../(components)/ArtifactPreviewProvider";
 import { BacklogApproveButton } from "../../../../(components)/BacklogApproveButton";
+import { boardAncestors } from "../../../../(components)/boardAncestors";
 import { boardColumnTitle } from "../../../../(components)/boardColumnTitle";
 import {
     type BoardsDictionary,
@@ -43,6 +45,7 @@ import { CardActivityPanel } from "../../../../(components)/CardActivityPanel";
 import { CardBranchChanges } from "../../../../(components)/CardBranchChanges";
 import { CardColumnNav } from "../../../../(components)/CardColumnNav";
 import { CardContentTabs } from "../../../../(components)/CardContentTabs";
+import { CardDeliveryRevert } from "../../../../(components)/CardDeliveryRevert";
 import { CardDiscardBanner } from "../../../../(components)/CardDiscardBanner";
 import { CardNextStep } from "../../../../(components)/CardNextStep";
 import { CardPendingQuestions } from "../../../../(components)/CardPendingQuestions";
@@ -51,6 +54,7 @@ import {
     type CardRunCommand,
     CardRunControls,
 } from "../../../../(components)/CardRunControls";
+import { CardSensitiveChanges } from "../../../../(components)/CardSensitiveChanges";
 import { CardStageResults } from "../../../../(components)/CardStageResults";
 import { CardTurnBadge } from "../../../../(components)/CardTurnBadge";
 import { blockerMessage } from "../../../../(components)/cardBlockerMessage";
@@ -70,9 +74,12 @@ import { groupCardsByColumn } from "../../../../(components)/groupCardsByColumn"
 import { SpecDraftDetail } from "../../../../(components)/SpecDraftDetail";
 import { SpecMarkdown } from "../../../../(components)/SpecMarkdown";
 import { SpecStatusBadge } from "../../../../(components)/SpecStatusBadge";
+import { SplitResultList } from "../../../../(components)/SplitResultList";
 import { StageRunDialogs } from "../../../../(components)/StageRunDialogs";
+import { StartOnReleaseControl } from "../../../../(components)/StartOnReleaseControl";
 import { shortSha } from "../../../../(components)/shortSha";
 import { useStageRunDialogs } from "../../../../(components)/useStageRunDialogs";
+import { useBoardCardCrud } from "../../../../(hooks)/useBoardCardCrud";
 import { useFindBoardById } from "../../../../(hooks)/useFindBoardById";
 import { useFindBoardCardBySlug } from "../../../../(hooks)/useFindBoardCardBySlug";
 import { useFindCardSpecBySlug } from "../../../../(hooks)/useFindCardSpecBySlug";
@@ -221,6 +228,7 @@ function CardDetails({
     const detailCopy = boardsDictionary.cardDetail;
     const formatDateTime = useFormatDisplayDateTime();
     const { approveSpecMutation } = useSpecDraftCrud(board.id);
+    const { startOnReleaseMutation } = useBoardCardCrud(board.id);
     const blockers = card.lane === "tasks" ? card.blockers : [];
     const specUrl = githubFileUrl(
         board.repository.owner,
@@ -253,24 +261,30 @@ function CardDetails({
                 >
                     {card.branch ?? boardsDictionary.wizard.rules.none}
                 </dd>
-                <dt className="text-muted-foreground">{detailCopy.spec}</dt>
-                <dd className="flex min-w-0 flex-col items-start gap-1">
-                    <a
-                        className={`break-all font-mono text-xs leading-5 ${LINK_CLASS}`}
-                        href={specUrl}
-                        rel="noreferrer noopener"
-                        target="_blank"
-                        translate="no"
-                    >
-                        {card.spec.path}
-                    </a>
-                    {card.orphan ? null : (
-                        <SpecStatusBadge
-                            boardsDictionary={boardsDictionary}
-                            status={card.spec.status}
-                        />
-                    )}
-                </dd>
+                {isSplitDecided(card) ? null : (
+                    <>
+                        <dt className="text-muted-foreground">
+                            {detailCopy.spec}
+                        </dt>
+                        <dd className="flex min-w-0 flex-col items-start gap-1">
+                            <a
+                                className={`break-all font-mono text-xs leading-5 ${LINK_CLASS}`}
+                                href={specUrl}
+                                rel="noreferrer noopener"
+                                target="_blank"
+                                translate="no"
+                            >
+                                {card.spec.path}
+                            </a>
+                            {card.orphan ? null : (
+                                <SpecStatusBadge
+                                    boardsDictionary={boardsDictionary}
+                                    status={card.spec.status}
+                                />
+                            )}
+                        </dd>
+                    </>
+                )}
                 {blockers.length > 0 ? (
                     <>
                         <dt className="text-muted-foreground">
@@ -322,6 +336,21 @@ function CardDetails({
                     </>
                 ) : null}
             </dl>
+            <StartOnReleaseControl
+                boardsDictionary={boardsDictionary}
+                card={card}
+                isSaving={startOnReleaseMutation.isPending}
+                onToggle={
+                    canTriggerStages(board.access.effectiveRole)
+                        ? (target, enabled) =>
+                              startOnReleaseMutation.mutate({
+                                  card: target,
+                                  enabled,
+                              })
+                        : undefined
+                }
+                showHint
+            />
             <BacklogApproveButton
                 backlog={board.config.backlog}
                 boardsDictionary={boardsDictionary}
@@ -417,6 +446,7 @@ function CardPageBody({
 }) {
     const { dictionary, locale } = getDictionary();
     const mode = useDetailOpenMode();
+    const [splitRequested, setSplitRequested] = useState(false);
     const sideBySide = embedded && mode === "modal";
     let activityPlacement: "aside" | "stacked" | "side" = "aside";
     if (sideBySide) {
@@ -461,6 +491,7 @@ function CardPageBody({
                 embedded={embedded}
                 onDiscarded={onDiscarded}
                 onRunCommand={onRunCommand}
+                onSplit={() => setSplitRequested(true)}
                 questions={questions}
             />
         );
@@ -487,6 +518,11 @@ function CardPageBody({
                     card={card}
                 />
             ) : null}
+            <CardSensitiveChanges
+                boardId={board.id}
+                boardsDictionary={boardsDictionary}
+                card={card}
+            />
             <CardDetails
                 board={board}
                 boardsDictionary={boardsDictionary}
@@ -502,6 +538,11 @@ function CardPageBody({
                 boardsDictionary={boardsDictionary}
                 card={card}
             />
+            <CardDeliveryRevert
+                board={board}
+                boardsDictionary={boardsDictionary}
+                card={card}
+            />
             {card.doneBySync ? (
                 <p className="max-w-[70ch] text-muted-foreground text-sm">
                     {boardsDictionary.cardDetail.doneBySync}
@@ -513,11 +554,20 @@ function CardPageBody({
                 boardsDictionary={boardsDictionary}
                 card={card}
                 task={
-                    <SpecSection
-                        board={board}
-                        boardsDictionary={boardsDictionary}
-                        card={card}
-                    />
+                    card.split && isSplitDecided(card) ? (
+                        <SplitResultList
+                            boardId={board.id}
+                            boardsDictionary={boardsDictionary}
+                            focusTitle={splitRequested}
+                            split={card.split}
+                        />
+                    ) : (
+                        <SpecSection
+                            board={board}
+                            boardsDictionary={boardsDictionary}
+                            card={card}
+                        />
+                    )
                 }
             />
         </div>
@@ -687,16 +737,7 @@ export function CardDetailClient({ embedded }: CardDetailClientProps = {}) {
     return (
         <>
             <Header
-                breadcrumbs={[
-                    {
-                        label: routes.boards.list.label,
-                        href: routes.boards.list.url,
-                    },
-                    {
-                        label: board?.name ?? routes.boards.detail(id).label,
-                        href: routes.boards.detail(id).url,
-                    },
-                ]}
+                breadcrumbs={boardAncestors(routes.boards, id, board?.name)}
                 page={title}
             />
             <Container

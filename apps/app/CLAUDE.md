@@ -43,6 +43,8 @@ Regras de escopo para a aplicação do usuário (landing pública, telas do boar
 ## Páginas
 
 - Toda tela interna tem `Header` (barra de 48 px com o breadcrumb) e, logo abaixo, o cabeçalho da página passado ao `Container` pela prop **`header`**: `<Container header={<PageHeader title=… description=… actions=… />}>`. O `PageHeader` (`shared/components/ui/PageHeader.tsx`) renderiza o único `h1` da tela, a descrição opcional e as ações à direita. O `Container` mantém esse cabeçalho visível durante `loading` e `loadError`.
+- O `Header` e o `BoardBreadcrumb` desenham a trilha com o `PageTrail` (`shared/components/ui/PageTrail.tsx`), em qualquer largura.
+- Tela que termina no fim da janela passa `fill` ao `Container` (hoje só o kanban).
 - A ação primária da tela (ex.: `AddButton`) vai em `actions` do `PageHeader`, não no `sideElement` do `Header`.
 - Formulários e configurações usam `width="narrow"` no `Container` externo (largura máxima em `shared/components/ui/pageLayout.ts`); listas e dashboards ficam com a largura cheia. `Container` aninhado com `className="p-0"` não recebe `header` nem `width`.
 - Pilhas dentro da página usam `gap-6`.

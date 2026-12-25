@@ -19,6 +19,7 @@ import {
     type CardStageResult,
     type CardState,
     checkLinkOf,
+    type DeliveryRevert,
     headPreviews,
     isArtifactImageType,
     isAttachmentType,
@@ -33,10 +34,14 @@ import {
     type PullRequestReview,
     type PullRequestReviewState,
     type PullRequestState,
+    type RequestSplit,
+    type RequestSplitOrigin,
     RUN_END_REASONS,
     RUN_STATUSES,
     type RunEndReason,
     type RunStatus,
+    SPLIT_PART_STATUSES,
+    type SplitPart,
     STAGE_EXECUTOR_KINDS,
     STAGE_OUTCOMES,
     STAGE_RESULT_LABEL_MAX,
@@ -58,6 +63,7 @@ import type {
     CardPullRequestErrorDTO,
     CardRequestDTO,
     CardSpecApprovalDTO,
+    CardStartOnReleaseDTO,
 } from "@repo/sdk/src/types";
 import type { AllOptional } from "@repo/shared/utils";
 import { normalizeFirestoreInstant } from "@repo/shared/utils";
@@ -85,18 +91,33 @@ export type CardCoverImageRecord = {
 /** Pictures the run uploaded so far, kept on the card so the per-stage limit costs no extra read. */
 export type CardArtifactUploads = { runId: string; count: number };
 
+/** `githubId` re-checks the role when nobody is signed in; it stays in the API. */
+export type CardStartOnReleaseRecord = CardStartOnReleaseDTO & {
+    githubId: string;
+};
+
 /** The stored card as the API sees it; `CardDTO` is what leaves the API. */
 export type CardRecord = Omit<
     CardDTO,
-    "request" | "pullRequest" | "coverImage"
+    | "request"
+    | "pullRequest"
+    | "coverImage"
+    | "split"
+    | "deliveryRevert"
+    | "startOnRelease"
 > & {
+    startOnRelease?: CardStartOnReleaseRecord | null;
+    deliveryRevert?: DeliveryRevert | null;
     request: CardRequestRecord | null;
+    split?: RequestSplit | null;
     pullRequest: CardPullRequest | null;
     movedByUserId: string | null;
     /** Last attempt to read the pull request on GitHub; it stays in the API. */
     pullRequestCheckedAt: string | null;
     coverImage?: CardCoverImageRecord | null;
     artifactUploads?: CardArtifactUploads | null;
+    /** The last comment with pictures, so the retention reaches a card without a cover. */
+    attachmentEventId?: string | null;
     /** Version of the frontmatter reader that filled the card; the sync rereads an older one. */
     specReadVersion?: number | null;
 };
@@ -132,7 +153,9 @@ const PERSISTED_KEYS = [
     "lastRun",
     "pullRequest",
     "pullRequestError",
+    "deliveryRevert",
     "cycleId",
+    "startOnRelease",
     "movedAt",
     "movedByUserId",
     "syncedAt",
@@ -288,6 +311,81 @@ function toRequestFollowup(value: unknown): CardRequestDTO["followup"] {
     };
 }
 
+function toRequestSplit(value: unknown): RequestSplitOrigin | null {
+    const split = asRecord(value);
+    const cardSlug = textOrNull(split.cardSlug);
+    if (cardSlug === null) {
+        return null;
+    }
+    return {
+        cardSlug,
+        cardTitle: String(split.cardTitle ?? ""),
+        part: asCount(split.part),
+        total: asCount(split.total),
+        dependsOn: listOf(split.dependsOn, (item) => {
+            const dependency = asRecord(item);
+            const slug = textOrNull(dependency.slug);
+            return slug === null
+                ? null
+                : { slug, title: String(dependency.title ?? "") };
+        }),
+        missing: stringList(split.missing),
+    };
+}
+
+function toSplitPart(value: unknown): RequestSplit["parts"][number] | null {
+    const part = asRecord(value);
+    const slug = textOrNull(part.slug);
+    const title = textOrNull(part.title);
+    if (slug === null || title === null) {
+        return null;
+    }
+    return {
+        slug,
+        title,
+        summary: String(part.summary ?? ""),
+        request: String(part.request ?? ""),
+        dependsOn: stringList(part.dependsOn),
+        status:
+            SPLIT_PART_STATUSES.find((status) => status === part.status) ??
+            "pending",
+        draftSlug: textOrNull(part.draftSlug),
+    };
+}
+
+function toSplit(value: unknown): RequestSplit | null {
+    const split = asRecord(value);
+    const runId = textOrNull(split.runId);
+    const parts = listOf(split.parts, toSplitPart);
+    if (runId === null || parts.length === 0) {
+        return null;
+    }
+    const decidedBy = asRecord(split.decidedBy);
+    const userId = textOrNull(decidedBy.userId);
+    return {
+        runId,
+        parts,
+        decidedAt: instantOrNull(split.decidedAt),
+        decidedBy:
+            userId === null
+                ? null
+                : { userId, login: String(decidedBy.login ?? "") },
+    };
+}
+
+/** The stored shape of a proposal nobody has decided on yet. */
+export const splitDocument = (runId: string, parts: SplitPart[]) => ({
+    runId,
+    parts: parts.map((part) => ({
+        ...part,
+        dependsOn: [...new Set(part.dependsOn)],
+        status: "pending",
+        draftSlug: null,
+    })),
+    decidedAt: null,
+    decidedBy: null,
+});
+
 function toRequest(value: unknown): CardRequestRecord | null {
     if (value == null) {
         return null;
@@ -312,6 +410,7 @@ function toRequest(value: unknown): CardRequestRecord | null {
         requestedAt: normalizeFirestoreInstant(request.requestedAt),
         proposal: toRequestProposal(request.proposal),
         followup: toRequestFollowup(request.followup),
+        split: toRequestSplit(request.split),
     };
 }
 
@@ -325,6 +424,21 @@ function toSpecApproval(value: unknown): CardSpecApprovalDTO | null {
         login: String(approval.login ?? ""),
         at: normalizeFirestoreInstant(approval.at),
         sha: String(approval.sha ?? ""),
+    };
+}
+
+function toStartOnRelease(value: unknown): CardStartOnReleaseRecord | null {
+    const mark = asRecord(value);
+    const userId = textOrNull(mark.userId);
+    const login = textOrNull(mark.login);
+    if (userId === null || login === null || mark.at == null) {
+        return null;
+    }
+    return {
+        userId,
+        login,
+        githubId: String(mark.githubId ?? ""),
+        at: normalizeFirestoreInstant(mark.at),
     };
 }
 
@@ -447,6 +561,9 @@ function toActiveRun(
         startedAt: instantOrNull(run.startedAt),
         notBefore: instantOrNull(run.notBefore),
         waitsForUsageLimit: run.waitsForUsageLimit === true,
+        ...(textOrNull(run.continuesOn) === null
+            ? {}
+            : { continuesOn: textOrNull(run.continuesOn) }),
         acceptsMessages: run.acceptsMessages === true,
     };
 }
@@ -543,7 +660,14 @@ function toReview(value: unknown): PullRequestReview | null {
     if (login === null || !PULL_REQUEST_REVIEW_STATES.includes(state)) {
         return null;
     }
-    return { login, state, at: normalizeFirestoreInstant(review.at) };
+    return {
+        login,
+        state,
+        at: normalizeFirestoreInstant(review.at),
+        ...(typeof review.reviewId === "number"
+            ? { reviewId: review.reviewId }
+            : {}),
+    };
 }
 
 const listOf = <T>(value: unknown, map: (item: unknown) => T | null): T[] =>
@@ -717,6 +841,51 @@ function toPullRequestError(value: unknown): CardPullRequestErrorDTO | null {
         : { code, at: normalizeFirestoreInstant(error.at) };
 }
 
+function toDeliveryRevert(value: unknown): DeliveryRevert | null {
+    const revert = asRecord(value);
+    if (
+        typeof revert.deliveryNumber !== "number" ||
+        !Number.isInteger(revert.deliveryNumber)
+    ) {
+        return null;
+    }
+    const requestedBy = asRecord(revert.requestedBy);
+    const error = asRecord(revert.error);
+    const code = textOrNull(error.code);
+    return {
+        deliveryNumber: revert.deliveryNumber,
+        requestedBy: {
+            userId: String(requestedBy.userId ?? ""),
+            login: String(requestedBy.login ?? ""),
+        },
+        requestedAt: normalizeFirestoreInstant(revert.requestedAt),
+        reason: textOrNull(revert.reason),
+        pullRequest: toPullRequest(revert.pullRequest),
+        error:
+            code === null
+                ? null
+                : { code, at: normalizeFirestoreInstant(error.at) },
+    };
+}
+
+/** The stored shape of `deliveryRevert`, with every instant as a `Date`. */
+export function deliveryRevertDocument(
+    revert: DeliveryRevert
+): Record<string, unknown> {
+    return {
+        ...revert,
+        requestedAt: toDate(revert.requestedAt),
+        pullRequest:
+            revert.pullRequest === null
+                ? null
+                : pullRequestDocument(revert.pullRequest),
+        error:
+            revert.error === null
+                ? null
+                : { code: revert.error.code, at: toDate(revert.error.at) },
+    };
+}
+
 class CardMapper extends Mapper<CardFirestoreRow, CardRecord> {
     toDTO(row: CardFirestoreRow): CardRecord {
         const { id, ...record } = row;
@@ -749,6 +918,7 @@ class CardMapper extends Mapper<CardFirestoreRow, CardRecord> {
             discard: toDiscard(record.discard),
             origin: asOrigin(record.origin),
             request: toRequest(record.request),
+            split: toSplit(record.split),
             specApproval: toSpecApproval(record.specApproval),
             blockers: listOf(record.blockers, toBlocker),
             stageKey: keepsStageKey ? stageKey : null,
@@ -767,11 +937,17 @@ class CardMapper extends Mapper<CardFirestoreRow, CardRecord> {
             stageResults: toStageResults(record.stageResults),
             pullRequest: toPullRequest(record.pullRequest),
             pullRequestError: toPullRequestError(record.pullRequestError),
+            deliveryRevert: toDeliveryRevert(record.deliveryRevert),
             pullRequestSyncedAt: instantOrNull(record.pullRequestSyncedAt),
             pullRequestCheckedAt: instantOrNull(record.pullRequestCheckedAt),
             cycleId: textOrNull(record.cycleId),
             coverImage: toCoverImage(record.coverImage),
+            startOnRelease: toStartOnRelease(record.startOnRelease),
             artifactUploads: toArtifactUploads(record.artifactUploads),
+            attachmentEventId:
+                typeof record.attachmentEventId === "string"
+                    ? record.attachmentEventId
+                    : null,
             movedAt: instantOrNull(record.movedAt),
             movedByUserId: textOrNull(record.movedByUserId),
             specReadVersion:
@@ -827,6 +1003,36 @@ function toPullRequestDTO(
     };
 }
 
+function toSplitDTO(split: RequestSplit | null): CardDTO["split"] {
+    if (split === null) {
+        return null;
+    }
+    const decided = split.decidedAt !== null;
+    return {
+        ...split,
+        parts: split.parts.map((part) => ({
+            ...part,
+            request: decided ? null : part.request,
+        })),
+        decidedBy:
+            split.decidedBy === null ? null : { login: split.decidedBy.login },
+    };
+}
+
+function toDeliveryRevertDTO(
+    revert: DeliveryRevert | null
+): CardDTO["deliveryRevert"] {
+    if (revert === null) {
+        return null;
+    }
+    const { requestedBy, pullRequest, ...visible } = revert;
+    return {
+        ...visible,
+        requestedBy: { login: requestedBy.login },
+        pullRequest: toPullRequestDTO(pullRequest),
+    };
+}
+
 /** `coverUrl` is the signed link to the card's cover; without one the card leaves with no cover. */
 export function toCardDTO(
     card: CardRecord,
@@ -836,14 +1042,25 @@ export function toCardDTO(
         movedByUserId: _movedBy,
         pullRequestCheckedAt: _checkedAt,
         artifactUploads: _uploads,
+        attachmentEventId: _attachmentEventId,
         specReadVersion: _specReadVersion,
         coverImage,
         request,
         pullRequest,
+        startOnRelease,
+        split,
+        deliveryRevert,
         ...dto
     } = card;
     return {
         ...dto,
+        startOnRelease: startOnRelease
+            ? {
+                  userId: startOnRelease.userId,
+                  login: startOnRelease.login,
+                  at: startOnRelease.at,
+              }
+            : null,
         coverImage:
             coverImage && coverUrl
                 ? {
@@ -853,6 +1070,8 @@ export function toCardDTO(
                   }
                 : null,
         pullRequest: toPullRequestDTO(pullRequest),
+        split: toSplitDTO(split ?? null),
+        deliveryRevert: toDeliveryRevertDTO(deliveryRevert ?? null),
         request:
             request === null
                 ? null

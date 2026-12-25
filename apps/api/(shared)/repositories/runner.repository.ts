@@ -5,12 +5,16 @@ import {
     RUNNER_DEFAULT_SLOTS,
     RUNNER_SEEN_WRITE_INTERVAL_MS,
     type RunnerClaimInput,
+    type RunnerExit,
     type RunnerHealth,
+    type RunnerResumeFailure,
     type RunnerSessionBatch,
     type RunSessionEvent,
     rerankRunnerQueue,
     runnerHealthBlocksWork,
     runnerQueueKey,
+    type StageVerification,
+    type StageVerifyGate,
 } from "@repo/kanban-contract";
 import type {
     DocumentReference,
@@ -25,6 +29,10 @@ import {
     pickClaimable,
 } from "@/(shared)/lib/runner/runner-claim";
 import db from "../infra/database";
+import {
+    automaticResume,
+    continuesOnOf,
+} from "../lib/orchestrator/automatic-resume";
 import { activeRunDocument, CARD_TABLE } from "../mappers/card.mapper";
 import { RUN_TABLE, type RunRecord, runMapper } from "../mappers/run.mapper";
 import {
@@ -62,9 +70,14 @@ export type RegisterResult =
 export type ClaimRefusal = "RUNNER_TOKEN_INVALID" | "RUNNER_REVOKED";
 
 export type ClaimResult =
-    | { run: RunRecord; token: string }
-    | { refused: ClaimRefusal }
-    | null;
+    | {
+          run: RunRecord;
+          token: string;
+          /** Set when this runner took a run whose session another one kept. */
+          abandonedRunner?: string | null;
+      }
+    | { run: null; userId: string }
+    | { refused: ClaimRefusal };
 
 /** The runner a token names, and how to check its secret against the stored hash. */
 export type ClaimCredential = {
@@ -80,6 +93,7 @@ export type RunnerHeartbeatWrite = {
     turns: number;
     permissionDenials?: number;
     session?: RunnerSessionBatch;
+    verification?: StageVerification;
     delivered?: string[];
 };
 
@@ -88,13 +102,27 @@ export type RunnerFinishWrite = {
     sandboxed: boolean | null;
     sessionId: string | null;
     worktreeKept: boolean;
+    exit?: RunnerExit;
+    resumeFailed?: RunnerResumeFailure;
     permissionDenials?: number;
     session?: RunnerSessionBatch;
     delivered?: string[];
 };
 
+export type KeptResume =
+    | "linked"
+    | "window_expired"
+    | "timeout_ceiling"
+    | "kept";
+
 export type RunnerFinishResult =
-    | { ok: true; run: RunRecord; recorded: boolean }
+    | {
+          ok: true;
+          run: RunRecord;
+          recorded: boolean;
+          /** What the kept folder is worth to the run that follows this one. */
+          resume?: KeptResume | null;
+      }
     | { ok: false; code: "RUNNER_RUN_MISMATCH" };
 
 function liveRow(snapshot: DocumentSnapshot): Record<string, unknown> | null {
@@ -129,6 +157,7 @@ const LEGACY_REPORT: RunnerClaimInput = {
     kinds: [...LEGACY_RUNNER_KINDS],
     health: null,
     slots: RUNNER_DEFAULT_SLOTS,
+    verifies: false,
     liveMessages: false,
 };
 
@@ -204,13 +233,45 @@ const writeHeartbeatSession = (
 const lastActionUpdate = (written: SessionWriteResult | null) =>
     written?.lastAction ? { lastAction: written.lastAction } : {};
 
+/** A queued retry or usage wait of `runId` that no runner took and nothing tied yet. */
+const awaitsSessionOf = (next: RunRecord, runId: string): boolean =>
+    next.active &&
+    next.runnerId === null &&
+    (next.executor === null || next.executor === "local") &&
+    next.previousRunId === runId &&
+    next.continuation === null &&
+    (next.trigger === "retry" || next.trigger === "usage_limit");
+
+/** Another runner cannot reach the session, so the run starts over on it. */
+function releasedSession(run: RunRecord, runnerId: string) {
+    const abandoned =
+        run.continuation !== null && run.continuation.runnerId !== runnerId
+            ? run.continuation
+            : null;
+    const released =
+        abandoned === null
+            ? {}
+            : {
+                  continuation: null,
+                  resumeFailure: "runner_unavailable" as const,
+              };
+    return {
+        released,
+        report:
+            abandoned === null ? {} : { abandonedRunner: abandoned.runnerName },
+    };
+}
+
 /** A run that already closed only drops the ids its session confirmed late. */
 function writeHeartbeatRun(
     transaction: Transaction,
     ref: DocumentReference,
     input: {
         run: RunRecord;
-        report: { turns: number; permissionDenials?: number };
+        report: Pick<
+            RunnerHeartbeatWrite,
+            "turns" | "permissionDenials" | "verification"
+        >;
         waiting: { pendingMessages: string[] } | null;
         written: ReturnType<typeof writeHeartbeatSession>;
         now: Date;
@@ -459,7 +520,7 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
                         now,
                         extra: reported,
                     });
-                    return null;
+                    return { run: null, userId: stored.userId };
                 }
                 const candidates = await transaction.get(
                     this.waitingRunsQuery(stored.userId)
@@ -475,7 +536,7 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
                         now,
                         extra: reported,
                     });
-                    return null;
+                    return { run: null, userId: stored.userId };
                 }
                 const run = pickClaimable(
                     claimable,
@@ -488,9 +549,13 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
                         now,
                         extra: reported,
                     });
-                    return null;
+                    return { run: null, userId: stored.userId };
                 }
                 const cardRef = await this.cardOfRun(transaction, run);
+                const { released, report: resumeReport } = releasedSession(
+                    run,
+                    stored.id
+                );
                 const { token, tokenHash } = mint(run.id);
                 const deadlineAt = claimDeadline(
                     { ...run, deadlineAt: run.deadlineAt },
@@ -503,6 +568,7 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
                     tokenHash,
                     tokenExpiresAt: deadlineAt,
                     deadlineAt,
+                    ...released,
                     acceptsMessages: report.liveMessages,
                     updatedAt: now,
                 });
@@ -523,14 +589,25 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
                 return {
                     run: {
                         ...run,
+                        ...released,
                         runnerId: stored.id,
+                        runnerName: stored.name,
                         claimedAt: now.toISOString(),
                         deadlineAt: deadlineAt.toISOString(),
                     },
                     token,
+                    ...resumeReport,
                 };
             }
         );
+    }
+
+    async recordVerifyGate(
+        runId: string,
+        verifyGate: StageVerifyGate,
+        now: Date
+    ): Promise<void> {
+        await this.runRef(runId).update({ verifyGate, updatedAt: now });
     }
 
     /**
@@ -643,6 +720,7 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
                     startedAt: run.startedAt,
                     notBefore: shift.notBefore.toISOString(),
                     waitsForUsageLimit: true,
+                    ...continuesOnOf(run.continuation),
                 }),
                 updatedAt: now,
             });
@@ -684,10 +762,11 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
     }
 
     /**
-     * A card-run that hit the turn limit with its worktree kept can continue: the card learns
-     * so, unless another run already took its place. Returns the worktree to record on the run.
+     * Records what a kept worktree is for. A turn limit offers the card a continuation; the usage
+     * limit and the deadline link the run already queued, when nobody took it yet. It reads before
+     * it writes, as the transaction requires.
      */
-    private async keepWorktreeForContinuation(
+    private async keepWorktree(
         transaction: Transaction,
         input: {
             run: RunRecord;
@@ -695,33 +774,106 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
             write: RunnerFinishWrite;
             now: Date;
         }
-    ): Promise<string | null> {
+    ): Promise<{ worktreeId: string | null; resume: KeptResume | null }> {
         const { run, write, now } = input;
-        const keeps =
-            write.worktreeKept &&
-            write.sessionId !== null &&
-            run.kind === "card" &&
-            run.endReason === "turn_limit";
-        if (!(keeps && isUsableDocumentId(run.cardId))) {
-            return null;
+        const { sessionId } = write;
+        const cut =
+            run.endReason === "turn_limit" ||
+            run.endReason === "usage_limited" ||
+            run.endReason === "timeout" ||
+            (run.endReason === null && write.exit === "deadline");
+        if (
+            !(write.worktreeKept && cut) ||
+            sessionId === null ||
+            run.kind !== "card" ||
+            !isUsableDocumentId(run.cardId)
+        ) {
+            return {
+                worktreeId: null,
+                resume: write.worktreeKept ? "kept" : null,
+            };
         }
+        // A run that started over works in a folder of its own.
+        const worktreeId =
+            write.resumeFailed === undefined
+                ? (run.continuation?.worktreeId ?? run.id)
+                : run.id;
         const cardRef = this.db.collection(CARD_TABLE).doc(run.cardId);
-        const lastRun = liveRow(await transaction.get(cardRef))?.lastRun as
-            | { id?: unknown }
-            | undefined;
-        if (lastRun?.id === run.id) {
-            transaction.update(cardRef, {
-                "lastRun.continuation": {
-                    runnerName: run.runnerName ?? input.runnerName,
-                    ownerLogin: run.triggeredBy.login,
-                    keptAt: now.toISOString(),
-                    continuations: run.continuation?.number ?? 0,
-                },
-                updatedAt: now,
-            });
-            bumpBoardInTransaction(transaction, this.db, run.boardId, { now });
+        const card = liveRow(await transaction.get(cardRef));
+        if (run.endReason === "turn_limit") {
+            const lastRun = card?.lastRun as { id?: unknown } | undefined;
+            if (lastRun?.id === run.id) {
+                transaction.update(cardRef, {
+                    "lastRun.continuation": {
+                        runnerName: run.runnerName ?? input.runnerName,
+                        ownerLogin: run.triggeredBy.login,
+                        keptAt: now.toISOString(),
+                        continuations: run.continuation?.number ?? 0,
+                    },
+                    updatedAt: now,
+                });
+                bumpBoardInTransaction(transaction, this.db, run.boardId, {
+                    now,
+                });
+            }
+            return { worktreeId, resume: null };
         }
-        return run.continuation?.worktreeId ?? run.id;
+        const resume = await this.linkNextRun(transaction, {
+            run: {
+                ...run,
+                runnerName: run.runnerName ?? input.runnerName,
+                sessionId,
+                worktreeId,
+            },
+            cardRef,
+            nextId: card?.activeRunId,
+            now,
+        });
+        return { worktreeId, resume };
+    }
+
+    /** Ties the run queued behind `run` to its session, while no runner took it. */
+    private async linkNextRun(
+        transaction: Transaction,
+        input: {
+            run: RunRecord;
+            cardRef: DocumentReference;
+            nextId: unknown;
+            now: Date;
+        }
+    ): Promise<KeptResume> {
+        const { run, cardRef, nextId, now } = input;
+        const { endReason } = run;
+        if (
+            endReason === null ||
+            typeof nextId !== "string" ||
+            !isUsableDocumentId(nextId)
+        ) {
+            return "kept";
+        }
+        const next = this.toRun(await transaction.get(this.runRef(nextId)));
+        if (next === null || !awaitsSessionOf(next, run.id)) {
+            return "kept";
+        }
+        const linked = automaticResume(run, {
+            endReason,
+            startsAt: next.notBefore === null ? now : new Date(next.notBefore),
+            keptAt: now,
+        });
+        if (!linked.ok) {
+            return linked.reason ?? "kept";
+        }
+        transaction.update(this.runRef(next.id), {
+            continuation: linked.continuation,
+            timeoutResumes: linked.timeoutResumes,
+            updatedAt: now,
+        });
+        transaction.update(cardRef, {
+            "activeRun.continuesOn": linked.continuation.runnerName,
+            updatedAt: now,
+        });
+        bumpBoardInTransaction(transaction, this.db, run.boardId, { now });
+        return "linked";
     }
 
     /** The card the run belongs to, while that run is still its active one; read before any write. */
@@ -785,9 +937,10 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
         write: RunnerHeartbeatWrite,
         now: Date
     ): Promise<RunnerHeartbeatCheck> {
-        const { turns, session, permissionDenials } = write;
+        const { turns, session, permissionDenials, verification } = write;
         const denials =
             permissionDenials === undefined ? {} : { permissionDenials };
+        const measured = verification === undefined ? {} : { verification };
         if (!isUsableDocumentId(runId)) {
             return { ok: false, code: "RUNNER_RUN_MISMATCH" };
         }
@@ -825,7 +978,7 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
                 });
                 writeHeartbeatRun(transaction, ref, {
                     run,
-                    report: { turns, ...denials },
+                    report: { turns, ...denials, ...measured },
                     waiting:
                         confirmed.ids.length > 0 ? { pendingMessages } : null,
                     written,
@@ -844,6 +997,7 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
                               pendingMessages,
                               turns,
                               ...denials,
+                              ...measured,
                               lastHeartbeatAt: now.toISOString(),
                           }
                         : { ...run, turns, ...denials },
@@ -886,10 +1040,11 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
                     run,
                     write.delivered
                 );
-                const worktreeId = await this.keepWorktreeForContinuation(
+                const { worktreeId, resume } = await this.keepWorktree(
                     transaction,
                     { run, runnerName: runner.name, write, now }
                 );
+                const resumeFailure = write.resumeFailed ?? run.resumeFailure;
                 const denials =
                     write.permissionDenials === undefined
                         ? {}
@@ -900,6 +1055,7 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
                     sandboxed: write.sandboxed,
                     sessionId: write.sessionId,
                     worktreeId,
+                    resumeFailure,
                     runnerFinishedAt: now,
                     ...(confirmed.ids.length > 0
                         ? {
@@ -940,8 +1096,10 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
                         sandboxed: write.sandboxed,
                         sessionId: write.sessionId,
                         runnerFinishedAt: now.toISOString(),
+                        resumeFailure,
                     },
                     recorded: true,
+                    resume,
                 };
             }
         );

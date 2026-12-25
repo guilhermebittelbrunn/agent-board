@@ -119,6 +119,7 @@ describe("isFlowMetricsEmpty", () => {
             deliveredAt: "2026-12-05T10:00:00.000Z",
             pullRequest: null,
             doneBySync: true,
+            reverted: false,
             observation: null,
         };
         expect(isFlowMetricsEmpty({ ...base, deliveries: [delivery] })).toBe(

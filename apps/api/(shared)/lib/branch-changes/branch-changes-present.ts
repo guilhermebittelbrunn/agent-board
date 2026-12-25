@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { isSensitiveChange } from "@repo/kanban-contract";
 import type { CardBranchChangesDTO } from "@repo/sdk/src/types";
 import type { CardRecord } from "@/(shared)/mappers/card.mapper";
 import type { CardBranchChangesRecord } from "@/(shared)/mappers/card-branch-changes.mapper";
@@ -40,6 +41,7 @@ export function presentBranchChanges(
         files: record.files.map((file) => ({
             ...file,
             url: `${url}#diff-${createHash("sha256").update(file.path).digest("hex")}`,
+            sensitive: isSensitiveChange(file),
         })),
     };
 }

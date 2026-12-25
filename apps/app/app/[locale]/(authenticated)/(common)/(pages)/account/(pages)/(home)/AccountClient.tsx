@@ -2,6 +2,7 @@
 
 import { getDictionary } from "@repo/internationalization/client";
 import { Suspense } from "react";
+import { COMMON_ROUTES } from "@/app/[locale]/(authenticated)/(common)/paths";
 import { Container } from "@/shared/components/ui/Container";
 import { Header } from "@/shared/components/ui/Header";
 import { PageHeader } from "@/shared/components/ui/PageHeader";
@@ -9,13 +10,17 @@ import { useMyAccount } from "@/shared/hooks/useMyAccount";
 import { AccountTabs } from "../../(components)/AccountTabs";
 
 export function AccountClient() {
-    const { dictionary } = getDictionary();
+    const { dictionary, locale } = getDictionary();
+    const { list } = COMMON_ROUTES(dictionary, locale).boards;
     const accountCopy = dictionary.apps.app.pages.common.account;
     const { data: account, isLoading, isError } = useMyAccount();
 
     return (
         <>
-            <Header page={accountCopy.title} />
+            <Header
+                breadcrumbs={[{ label: list.label, href: list.url }]}
+                page={accountCopy.title}
+            />
             <Container
                 contentOnly
                 header={

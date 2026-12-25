@@ -502,6 +502,39 @@ describe("completeStageInputSchema result", () => {
     });
 });
 
+describe("completeStageInputSchema unpushedWork", () => {
+    const base = {
+        cardId: "b1__a",
+        stage: "develop",
+        outcome: "success",
+        summary: "ok",
+    };
+    const parse = (unpushedWork?: unknown) =>
+        completeStageInputSchema.parse({ ...base, unpushedWork });
+
+    it("accepts both states and keeps the field optional", () => {
+        const pending = {
+            state: "pending",
+            commits: 2,
+            fileCount: 1,
+            files: ["a.ts"],
+        };
+
+        expect(parse(pending).unpushedWork).toEqual(pending);
+        expect(parse({ state: "unchecked" }).unpushedWork).toEqual({
+            state: "unchecked",
+        });
+        expect(parse().unpushedWork).toBeUndefined();
+    });
+
+    it("drops a malformed value without refusing the stage", () => {
+        const parsed = parse({ state: "pending", commits: -1 });
+
+        expect(parsed.unpushedWork).toBeUndefined();
+        expect(parsed.outcome).toBe("success");
+    });
+});
+
 describe("completeStageInputSchema cliError", () => {
     const LONG_CODE_LENGTH = 65;
     const base = {

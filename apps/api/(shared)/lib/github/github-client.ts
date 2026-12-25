@@ -241,6 +241,11 @@ export type GithubClient = {
         repo: GithubRepositoryRef,
         nodeId: string
     ): Promise<void>;
+    /** Opens, ready for review, the pull request that undoes the merged one of `nodeId`. */
+    revertPullRequest(
+        repo: GithubRepositoryRef,
+        input: { nodeId: string; body: string }
+    ): Promise<GithubPullRequest>;
     updatePullRequestBranch(
         repo: GithubRepositoryRef,
         number: number,

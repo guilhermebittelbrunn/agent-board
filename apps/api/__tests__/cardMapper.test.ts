@@ -4,7 +4,9 @@ import { describe, expect, it } from "vitest";
 import {
     cardIdFor,
     cardMapper,
+    deliveryRevertDocument,
     pullRequestDocument,
+    splitDocument,
     toCardDTO,
 } from "@/(shared)/mappers/card.mapper";
 
@@ -292,6 +294,7 @@ describe("cardMapper", () => {
             requestedAt: AT,
             proposal: null,
             followup: null,
+            split: null,
         });
     });
 
@@ -604,6 +607,33 @@ describe("cardMapper pull request", () => {
         });
     });
 
+    it("keeps the review id both ways and reads a review stored without one", () => {
+        const review = { login: "qa", state: "approved" };
+        const readReviews = (reviews: unknown[]) => {
+            const { pullRequest } = cardMapper.toDTO({
+                id: "b__x",
+                boardId: "b",
+                slug: "x",
+                pullRequest: { ...stored, reviews },
+            });
+            if (!pullRequest) {
+                throw new Error("pull request expected");
+            }
+            return pullRequest;
+        };
+        const at = Timestamp.fromDate(new Date(AT));
+
+        const saved = readReviews([{ ...review, at, reviewId: 9 }]);
+
+        expect(saved.reviews).toEqual([{ ...review, at: AT, reviewId: 9 }]);
+        expect(pullRequestDocument(saved)).toMatchObject({
+            reviews: [{ reviewId: 9 }],
+        });
+        expect(readReviews([{ ...review, at }]).reviews[0]).not.toHaveProperty(
+            "reviewId"
+        );
+    });
+
     it("keeps an https check link, keeps null and drops anything else", () => {
         const at = Timestamp.fromDate(new Date(AT));
         const check = (url: unknown) => ({
@@ -892,6 +922,28 @@ describe("cardMapper pull request", () => {
         expect(JSON.stringify(dto)).not.toContain("PR_secret_node");
     });
 
+    it("round trips the revert and keeps the requester id and node id in the API", () => {
+        const absent = cardMapper.toDTO({ id: "b__x" });
+        const written = deliveryRevertDocument({
+            deliveryNumber: 12,
+            requestedBy: { userId: "p-secret", login: "ana" },
+            requestedAt: AT,
+            reason: null,
+            error: { code: "DELIVERY_REVERT_REJECTED", at: AT },
+            pullRequest: null,
+        });
+        const card = cardMapper.toDTO({ id: "b__x", deliveryRevert: written });
+
+        expect(absent.deliveryRevert).toBeNull();
+        expect(written.requestedAt).toBeInstanceOf(Date);
+        expect(card.deliveryRevert?.requestedAt).toBe(AT);
+        expect(card.deliveryRevert?.error?.at).toBe(AT);
+        expect(toCardDTO(card).deliveryRevert?.requestedBy).toEqual({
+            login: "ana",
+        });
+        expect(JSON.stringify(toCardDTO(card))).not.toContain("p-secret");
+    });
+
     it("falls back to unknown for a mergeability the contract does not know", () => {
         const card = cardMapper.toDTO({
             id: "b__x",
@@ -958,5 +1010,85 @@ describe("cardMapper discard", () => {
         expect(
             cardMapper.toPersistence({ discard: { reason: "x" } } as never)
         ).toMatchObject({ discard: { reason: "x" } });
+    });
+});
+
+describe("cardMapper startOnRelease", () => {
+    const mark = { userId: "u1", login: "octo", githubId: "7" };
+
+    it("reads a card written before the field as unmarked", () => {
+        const card = cardMapper.toDTO({ id: "b__x", boardId: "b", slug: "x" });
+
+        expect(card.startOnRelease).toBeNull();
+        expect(toCardDTO(card).startOnRelease).toBeNull();
+    });
+
+    it("keeps the GitHub id out of the DTO", () => {
+        const card = cardMapper.toDTO({
+            id: "b__x",
+            boardId: "b",
+            slug: "x",
+            startOnRelease: { ...mark, at: Timestamp.fromDate(new Date(AT)) },
+        });
+
+        expect(card.startOnRelease).toEqual({ ...mark, at: AT });
+        expect(toCardDTO(card).startOnRelease).toEqual({
+            userId: "u1",
+            login: "octo",
+            at: AT,
+        });
+    });
+});
+
+describe("cardMapper split", () => {
+    const stored = {
+        id: "b1__big",
+        split: {
+            runId: "r1",
+            parts: [
+                { slug: "a", title: "A", request: "full", status: "odd" },
+                { slug: "broken" },
+            ],
+            decidedAt: new Date("2026-12-24T12:00:00.000Z"),
+            decidedBy: { userId: "u1", login: "octo" },
+        },
+    };
+
+    it("drops broken parts and hides the request and the user id once decided", () => {
+        const dto = toCardDTO(cardMapper.toDTO(stored));
+
+        expect(dto.split?.parts).toEqual([
+            expect.objectContaining({
+                slug: "a",
+                status: "pending",
+                request: null,
+            }),
+        ]);
+        expect(dto.split?.decidedBy).toEqual({ login: "octo" });
+    });
+
+    it("keeps one copy of a dependency the agent repeated", () => {
+        const [, second] = splitDocument("r1", [
+            {
+                slug: "a",
+                title: "A",
+                summary: "s",
+                request: "r",
+                dependsOn: [],
+            },
+            {
+                slug: "b",
+                title: "B",
+                summary: "s",
+                request: "r",
+                dependsOn: ["a", "a"],
+            },
+        ]).parts;
+
+        expect(second.dependsOn).toEqual(["a"]);
+    });
+
+    it("reads a card without a split as null", () => {
+        expect(cardMapper.toDTO({ id: "b1__old" }).split).toBeNull();
     });
 });

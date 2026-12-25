@@ -35,11 +35,13 @@ const LEVELS: Record<NotificationType, NotificationLevel> = {
     retry_scheduled: "warning",
     pr_opened: "info",
     pr_conflict: "warning",
+    pr_reviewed: "info",
     pr_merged: "info",
     base_checks_failed: "error",
     discovery_finished: "info",
     cycle_finished: "info",
     cycle_schedule_failed: "warning",
+    card_released: "info",
 };
 
 export type NotificationOrigin =
@@ -58,11 +60,13 @@ const ORIGINS: Record<NotificationType, NotificationOrigin> = {
     retry_scheduled: "task",
     pr_opened: "task",
     pr_conflict: "task",
+    pr_reviewed: "task",
     pr_merged: "task",
     base_checks_failed: "task",
     discovery_finished: "discovery",
     cycle_finished: "cycle",
     cycle_schedule_failed: "cycle",
+    card_released: "task",
 };
 
 export function notificationOrigin(type: string): NotificationOrigin {
