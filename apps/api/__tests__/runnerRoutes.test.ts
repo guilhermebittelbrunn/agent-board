@@ -49,6 +49,9 @@ vi.mock("@/(shared)/lib/github/github-client", () => ({
 vi.mock("@/(shared)/repositories/board-member.repository", () => ({
     boardMemberRepository: {},
 }));
+vi.mock("@/(shared)/repositories/card.repository", () => ({
+    cardRepository: {},
+}));
 vi.mock("@/(shared)/repositories/repo-setup.repository", () => ({
     repoSetupRepository: {},
 }));
