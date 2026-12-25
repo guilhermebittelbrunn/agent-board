@@ -1,6 +1,6 @@
 # Handoff: o board segue andando sem ninguém com ele aberto
 
-Plano seguido: `analyze/plan.md`, seções 10 e 11. Nada foi commitado.
+Plano seguido: `analyze/plan.md`, seções 10 e 11. Os commits estão na branch do card.
 
 ## Blueprint → arquivos
 
