@@ -53,10 +53,26 @@ describe("cardEventMapper", () => {
             decisionReviews: {},
             suggestions: [],
             suggestionStates: {},
+            verification: null,
             runId: null,
             createdAt: AT,
             updatedAt: AT,
         });
+    });
+
+    it("reads the measured verification, and null for one it cannot trust", () => {
+        const verification = {
+            measured: false,
+            command: "pnpm test",
+            reason: "sandbox",
+        };
+        const read = (stored: unknown) =>
+            cardEventMapper.toDTO(
+                row({ ...base, type: "report", verification: stored } as never)
+            );
+
+        expect(read(verification)).toMatchObject({ verification });
+        expect(read({ measured: true })).toMatchObject({ verification: null });
     });
 
     it("reads infra pending and keeps only valid decision reviews", () => {

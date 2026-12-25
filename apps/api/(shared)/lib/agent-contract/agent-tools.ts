@@ -7,6 +7,7 @@ import {
     type GetAttachmentInput,
     isAgentContractTool,
     SPEC_STAGE_KEY,
+    verificationVerdict,
 } from "@repo/kanban-contract";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import { logEvent } from "@repo/shared/utils/helpers/log";
@@ -31,6 +32,10 @@ import { checkToolScope } from "./agent-scope";
 import { callAuditTool } from "./audit-tools";
 import { callDiscoveryTool, isDiscoveryTool } from "./discovery-tools";
 import { callSetupTool } from "./setup-tools";
+import {
+    asFailedVerification,
+    verificationReportOf,
+} from "./stage-verification";
 
 export type AgentToolOutcome =
     | { ok: true; data: unknown }
@@ -60,6 +65,14 @@ async function recordEvent(
     }
     const stored = await cardEventRepository.appendAgentEvent(ctx.card, {
         ...written.write,
+        ...(event.tool === "complete_stage"
+            ? {
+                  verification: verificationReportOf(
+                      ctx.run,
+                      event.input.outcome
+                  ),
+              }
+            : {}),
         runId: ctx.run.id,
         cycleId: ctx.run.cycleId,
     });
@@ -161,6 +174,16 @@ async function completeStage(
             return refusal;
         }
     }
+    let accepted = event;
+    if (event.input.outcome === "success") {
+        const verdict = verificationVerdict(ctx.run);
+        if (verdict === "pending") {
+            return refuse("AGENT_VERIFICATION_PENDING", HTTP_STATUS.CONFLICT);
+        }
+        if (verdict === "exhausted") {
+            accepted = asFailedVerification(event, ctx);
+        }
+    }
     if (event.input.outcome === "discarded") {
         const refusal = agentDiscardRefusal({
             board: ctx.board,
@@ -171,7 +194,7 @@ async function completeStage(
             return await refuseDiscard(event, ctx, refusal);
         }
     }
-    const report = await recordEvent(event, ctx);
+    const report = await recordEvent(accepted, ctx);
     if (!report.ok) {
         return report;
     }
@@ -184,12 +207,12 @@ async function completeStage(
     const result = await completeRun({
         board: ctx.board,
         runId: ctx.run.id,
-        outcome: event.input.outcome,
+        outcome: accepted.input.outcome,
         endReason: closing.endReason,
         usageResetAt: closing.usageResetAt,
-        summary: event.input.summary,
+        summary: accepted.input.summary,
         checksReport: event.input.checksReport,
-        stageResult: event.input.result,
+        stageResult: accepted.input.result,
         trigger: ctx.run.trigger,
         now: ctx.now,
     });

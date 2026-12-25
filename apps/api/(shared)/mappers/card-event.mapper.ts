@@ -23,10 +23,12 @@ import {
     type StageDecision,
     type StageOutcome,
     type StageSuggestion,
+    type StageVerificationReport,
     SUGGESTION_STATUSES,
     type SuggestionStatus,
     stageDecisionSchema,
     stageSuggestionSchema,
+    stageVerificationReportSchema,
 } from "@repo/kanban-contract";
 import type {
     CardArtifactDTO,
@@ -97,6 +99,8 @@ export type CardEventDocument = {
     suggestionStates: Record<string, SuggestionStateDocument> | null;
     /** On a suggestion action: which suggestion it was and the draft it became. */
     suggestion: { title: string; draftSlug: string | null } | null;
+    /** On a report of a stage with `verify`: what the runner measured, or why it did not. */
+    verification: StageVerificationReport | null;
     runId: string | null;
     /** Copied from the run, so a cycle reads its activity in one query. */
     cycleId: string | null;
@@ -134,6 +138,7 @@ export type CardEventWrite = Pick<
             | "infraPending"
             | "suggestions"
             | "suggestion"
+            | "verification"
             | "runId"
             | "cycleId"
             | "action"
@@ -182,6 +187,7 @@ export function cardEventDocument(write: CardEventWrite): CardEventDocument {
         infraPendingDone: null,
         decisionReviews: null,
         ...suggestionFieldsOf(write),
+        verification: write.verification ?? null,
         runId: write.runId ?? null,
         cycleId: write.cycleId ?? null,
         editedAt: null,
@@ -261,6 +267,11 @@ function asActionSuggestion(
 
 const instantOrNull = (value: unknown): string | null =>
     value == null ? null : normalizeFirestoreInstant(value);
+
+const asVerification = (value: unknown): StageVerificationReport | null => {
+    const parsed = stageVerificationReportSchema.safeParse(value);
+    return parsed.success ? parsed.data : null;
+};
 
 function toDecisionReview(value: unknown): CycleDecisionReviewDTO | null {
     const review = asRecord(value);
@@ -464,6 +475,7 @@ class CardEventMapper extends Mapper<CardEventFirestoreRow, CardEventDTO> {
                     decisionReviews: asDecisionReviews(row.decisionReviews),
                     suggestions: asSuggestions(row.suggestions),
                     suggestionStates: asSuggestionStates(row.suggestionStates),
+                    verification: asVerification(row.verification),
                 };
             case "comment":
                 return {
