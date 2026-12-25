@@ -1,6 +1,7 @@
 import type { CardBlocker } from "./backlogApproval";
 import type { BoardConfig } from "./boardConfig";
 import type { CardLane } from "./boardLanes";
+import { keepsRevertedInDone, type RevertibleCard } from "./deliveryRevert";
 import type { PullRequestState } from "./pullRequest";
 
 export const BACKLOG_AUDIT_STATUSES = [
@@ -43,6 +44,7 @@ type SuspectCard = {
     orphan: boolean;
     blockers: readonly CardBlocker[];
     pullRequest: { number: number; state: PullRequestState } | null;
+    deliveryRevert?: RevertibleCard["deliveryRevert"];
 };
 
 /**
@@ -63,6 +65,7 @@ export function backlogSuspects(input: {
             !card ||
             card.lane !== "done" ||
             card.pullRequest?.state !== "merged" ||
+            keepsRevertedInDone(card) ||
             spec.status === input.backlog.doneStatus
         ) {
             continue;

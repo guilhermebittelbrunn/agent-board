@@ -14,6 +14,8 @@ const boardsDictionary =
     globalTranslations["pt-br"].apps.app.pages.common.boards;
 const ORIGIN_HREF = /\/boards\/b\/cards\/busca#card-event-ev1$/;
 const ORIGIN_TEXT = /Sugerida no card/;
+const ORIGINAL_HREF = /\/boards\/b\/cards\/grande$/;
+const DEPENDENCY_HREF = /\/boards\/b\/cards\/convite$/;
 const precedes = (first: Node, second: Node) =>
     first.compareDocumentPosition(second) === Node.DOCUMENT_POSITION_FOLLOWING;
 const links = { owner: "o", name: "r", ref: "main", documentPath: "" };
@@ -67,5 +69,41 @@ describe("RequestPanel origin", () => {
         draw(null);
 
         expect(screen.queryByText(ORIGIN_TEXT)).toBeNull();
+    });
+});
+
+describe("RequestPanel of a part of a split request", () => {
+    it("links the original, the parts it depends on and names the ones left out", () => {
+        const base = card(null);
+        render(
+            <RequestPanel
+                boardsDictionary={boardsDictionary}
+                card={{
+                    ...base,
+                    request: {
+                        ...(base.request as NonNullable<CardDTO["request"]>),
+                        split: {
+                            cardSlug: "grande",
+                            cardTitle: "Pedido grande",
+                            part: 2,
+                            total: 2,
+                            dependsOn: [{ slug: "convite", title: "Convite" }],
+                            missing: ["Auditoria", "Relatório"],
+                        },
+                    },
+                }}
+                links={links}
+            />
+        );
+
+        const original = screen.getByRole("link", {
+            name: "Parte 2 de 2 de Pedido grande",
+        });
+        expect(original.getAttribute("href")).toMatch(ORIGINAL_HREF);
+        const dependency = screen.getByRole("link", { name: "Convite" });
+        expect(dependency.getAttribute("href")).toMatch(DEPENDENCY_HREF);
+        expect(
+            screen.getByText("Ficou fora da divisão: Auditoria, Relatório")
+        ).toBeTruthy();
     });
 });

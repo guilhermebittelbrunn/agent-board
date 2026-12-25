@@ -44,6 +44,8 @@ const commentEvent = (
     type: "comment",
     markdown: "dividir em duas fatias",
     editedAt: null,
+    attachments: [],
+    delivery: null,
 });
 
 const draw = (
@@ -257,5 +259,49 @@ describe("CardEventItem with a picture", () => {
                 boardsDictionary.cardDetail.artifacts.images.expired
             )
         ).toBeTruthy();
+    });
+});
+
+describe("CardEventItem comment pictures", () => {
+    const withPictures = (expiredAt: string | null): CardEventViewDTO => ({
+        ...commentEvent(null, true),
+        type: "comment",
+        markdown: "",
+        editedAt: null,
+        attachments: [
+            {
+                id: "f1",
+                name: "tela.png",
+                contentType: "image/png",
+                size: 10,
+                previewUrl: expiredAt ? null : "https://signed/tela.png",
+                expiredAt,
+            },
+        ],
+    });
+
+    it("opens the thumbnail in the preview", () => {
+        draw(withPictures(null));
+
+        fireEvent.click(
+            screen.getByRole("button", { name: "Ampliar tela.png" })
+        );
+
+        expect(screen.getByRole("dialog").textContent).toContain(
+            "Anexada por octo"
+        );
+    });
+
+    it("says an expired picture is gone and keeps its button off", () => {
+        draw(withPictures(AT));
+
+        expect(
+            screen.getByText(boardsDictionary.imageAttachments.expired)
+        ).toBeDefined();
+        expect(
+            screen
+                .getByRole("button", { name: "Ampliar tela.png" })
+                .hasAttribute("disabled")
+        ).toBe(true);
     });
 });

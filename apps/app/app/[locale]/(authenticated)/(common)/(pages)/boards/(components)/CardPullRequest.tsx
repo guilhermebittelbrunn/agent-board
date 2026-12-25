@@ -47,6 +47,7 @@ import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import { CardBaseChecksFailure } from "./CardBaseChecksFailure";
 import { InfraPendingList } from "./InfraPendingList";
 import { type InfraPendingItem, infraPendingOf } from "./infraPendingOf";
+import { RevertDeliveryButton } from "./RevertDeliveryButton";
 import { SensitiveChangesNotice } from "./SensitiveChangesNotice";
 import { stageColumnName } from "./stageColumnName";
 
@@ -86,7 +87,7 @@ const REVIEW_TONE = {
     commented: "text-muted-foreground",
 } as const;
 
-const MERGEABILITY_TONE: Record<PullRequestMergeability, string> = {
+export const MERGEABILITY_TONE: Record<PullRequestMergeability, string> = {
     clean: "text-success",
     behind: "text-warning",
     conflict: "text-destructive",
@@ -213,7 +214,7 @@ function PullRequestPreviews({
     );
 }
 
-function PullRequestDetails({
+export function PullRequestDetails({
     pullRequest,
     copy,
     pendingCommand,
@@ -382,7 +383,7 @@ function PullRequestDetails({
     );
 }
 
-function mergeabilityText(
+export function mergeabilityText(
     pullRequest: CardPullRequestDTO,
     copy: PullRequestCopy
 ): string {
@@ -404,7 +405,7 @@ type PullRequestMutation = {
     mutate: (card: CardDTO) => void;
 };
 
-function ActionButton({
+export function ActionButton({
     label,
     pendingLabel,
     mutation,
@@ -496,6 +497,10 @@ function PullRequestActions({
         mergePullRequestMutation,
         resolvePullRequestConflictsMutation,
     } = useBoardCardCrud(board.id);
+    const { locale } = getDictionary();
+    const askers = pullRequest.reviews
+        .filter((review) => review.state === "changes_requested")
+        .map((review) => `@${review.login}`);
     const [confirmingMerge, setConfirmingMerge] = useState(false);
     const stage = findPullRequestStage(board.config);
     const conflictCommand = stage?.onConflict;
@@ -590,6 +595,27 @@ function PullRequestActions({
                                 }
                             )}
                         </AlertDialogDescription>
+                        {askers.length > 0 ? (
+                            <div className="flex flex-col gap-1 text-sm">
+                                <p className="break-words font-medium text-warning">
+                                    {fillMessage(
+                                        askers.length === 1
+                                            ? copy.mergeConfirm
+                                                  .changesRequestedOne
+                                            : copy.mergeConfirm
+                                                  .changesRequestedOther,
+                                        {
+                                            logins: new Intl.ListFormat(
+                                                locale
+                                            ).format(askers),
+                                        }
+                                    )}
+                                </p>
+                                <p className="text-muted-foreground text-xs">
+                                    {copy.mergeConfirm.changesRequestedNote}
+                                </p>
+                            </div>
+                        ) : null}
                         <MergeSensitiveChanges
                             boardId={board.id}
                             boardsDictionary={boardsDictionary}
@@ -637,7 +663,7 @@ function PullRequestActions({
     );
 }
 
-function PullRequestSync({
+export function PullRequestSync({
     card,
     copy,
     mutation,
@@ -748,6 +774,14 @@ function OpenPullRequestState({
                 {isDiscarding(card) ? copy.mergeNoteDiscard : copy.mergeNote}
             </p>
         </>
+    );
+}
+
+/** With the base broken, the action sits beside the fix instead. */
+function RevertAtPanelEnd(props: CardPullRequestProps) {
+    const { pullRequest } = props.card;
+    return pullRequest === null || pullRequest.baseCheckFailure ? null : (
+        <RevertDeliveryButton {...props} />
     );
 }
 
@@ -866,6 +900,11 @@ export function CardPullRequest({
                     mutation={syncPullRequestMutation}
                 />
             ) : null}
+            <RevertAtPanelEnd
+                board={board}
+                boardsDictionary={boardsDictionary}
+                card={card}
+            />
         </Card>
     );
 }

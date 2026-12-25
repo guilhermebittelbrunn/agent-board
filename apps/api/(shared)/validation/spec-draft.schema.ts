@@ -1,23 +1,16 @@
 import {
     ATTACHMENTS_PER_DRAFT,
+    attachmentLinkSchema,
     DRAFT_REQUEST_MAX,
 } from "@repo/kanban-contract";
 import type { CreateSpecDraftRequest } from "@repo/sdk/src/types";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import { z } from "zod";
 
-const MAX_PATH = 200;
-const MAX_NAME = 200;
-
 const createSpecDraftSchema = z.object({
     text: z.string().trim().min(1).max(DRAFT_REQUEST_MAX),
     attachments: z
-        .array(
-            z.object({
-                path: z.string().min(1).max(MAX_PATH),
-                name: z.string().trim().min(1).max(MAX_NAME),
-            })
-        )
+        .array(attachmentLinkSchema)
         .max(ATTACHMENTS_PER_DRAFT)
         .default([]),
 });

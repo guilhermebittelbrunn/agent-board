@@ -134,6 +134,7 @@ export function StageRunDialogs({
                 card: request.card,
                 stageKey: request.stageKey,
                 feedback: request.feedback,
+                feedbackAttachments: request.feedbackAttachments,
                 requestedExecutor: chosen,
                 model: request.model,
                 effort: request.effort,

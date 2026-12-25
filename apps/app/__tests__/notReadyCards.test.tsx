@@ -99,6 +99,7 @@ const renderList = (
         onApprove?: (card: CardDTO) => void;
         onDiscard?: (card: CardDTO, reason: string) => void;
         onDiscardAll?: (cards: CardDTO[], reason: string) => void;
+        onToggleStart?: (card: CardDTO, enabled: boolean) => void;
     } = {}
 ) => {
     render(
@@ -112,6 +113,7 @@ const renderList = (
             onApprove={overrides.onApprove ?? vi.fn()}
             onDiscard={overrides.onDiscard}
             onDiscardAll={overrides.onDiscardAll}
+            onToggleStart={overrides.onToggleStart}
         />
     );
 };
@@ -177,6 +179,19 @@ describe("NotReadyCards", () => {
         fireEvent.click(trigger);
 
         expect(screen.getByText("Fork enxuto")).toBeTruthy();
+    });
+
+    it("offers to start a task held by a dependency, and only that one", () => {
+        const onToggleStart = vi.fn();
+        renderList([open, waiting, deferred], { onToggleStart });
+
+        const button = screen.getByRole("button", {
+            name: "Começar quando liberar: Avisos de ciclo",
+        });
+        expect(screen.getAllByText("Começar quando liberar")).toHaveLength(1);
+        fireEvent.click(button);
+
+        expect(onToggleStart).toHaveBeenCalledWith(waiting, true);
     });
 
     describe("discarding out-of-flow tasks", () => {

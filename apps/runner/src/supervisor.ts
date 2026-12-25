@@ -1,11 +1,24 @@
 import { spawn } from "node:child_process";
 import { createWriteStream } from "node:fs";
 import { createInterface } from "node:readline";
-import type { RunnerExit } from "@repo/kanban-contract";
-import { createTurnCounter, readStreamLine } from "./turns.ts";
+import type { RunnerExit, RunnerLiveMessage } from "@repo/kanban-contract";
+import { type LiveInbox, userInputLine } from "./live-messages.ts";
+import {
+    createTurnCounter,
+    readStreamLine,
+    type StreamEvent,
+    UNKNOWN_CLI_ERROR,
+} from "./turns.ts";
 import type { UsageLimit } from "./usage-limit.ts";
 
-export type HeartbeatAnswer = { active: boolean } | { revoked: true };
+type ResultEvent = Extract<
+    ReturnType<typeof readStreamLine>,
+    { kind: "result" }
+>;
+
+export type HeartbeatAnswer =
+    | { active: boolean; messages?: RunnerLiveMessage[] }
+    | { revoked: true };
 
 export type SupervisorResult = {
     exit: RunnerExit;
@@ -16,6 +29,8 @@ export type SupervisorResult = {
     costUsd: number | null;
     /** What the CLI said when the subscription's allowance ran out; `null` otherwise. */
     usageLimit: UsageLimit | null;
+    /** The error Claude Code reported when the session broke; `null` otherwise. */
+    cliError: string | null;
     /** Why the session log could not be written (`ENOSPC` on a full disk); `null` otherwise. */
     logFailure: string | null;
 };
@@ -23,6 +38,12 @@ export type SupervisorResult = {
 export type SupervisorInput = {
     command: string;
     args: string[];
+    /** The first line of the session's input. */
+    prompt: string;
+    /** Board comments written into the session while it runs. */
+    inbox: LiveInbox;
+    /** The session took one of them; an extra heartbeat follows at once. */
+    onDelivered?: (message: RunnerLiveMessage) => void;
     cwd: string;
     env: NodeJS.ProcessEnv;
     maxTurns: number;
@@ -86,6 +107,39 @@ function closingOf(input: {
 }
 
 /**
+ * Follows the error Claude Code reported. A normal message clears it, and a session that died
+ * before writing its result keeps the one of its last message.
+ */
+function createCliErrorReader() {
+    let messageError: string | null = null;
+    let resultFailure: string | null | undefined;
+    return {
+        observe(event: StreamEvent | null): void {
+            if (event?.kind === "assistant") {
+                messageError = event.error;
+            }
+            if (event?.kind === "result") {
+                resultFailure =
+                    event.failure === UNKNOWN_CLI_ERROR
+                        ? (messageError ?? UNKNOWN_CLI_ERROR)
+                        : event.failure;
+            }
+        },
+        closing(exit: RunnerExit, exitCode: number | null): string | null {
+            // `error` means the runner stopped the session itself, so the CLI is not the cause.
+            if (exit !== "exited") {
+                return null;
+            }
+            if (resultFailure !== undefined) {
+                return resultFailure;
+            }
+            const crashed = exitCode !== null && exitCode !== 0;
+            return crashed ? messageError : null;
+        },
+    };
+}
+
+/**
  * Runs the agent and stops it for the first reason that comes: too many turns, a stop or
  * revocation seen on the heartbeat, the stage deadline, or Ctrl+C. The child gets its own
  * process group so the tools it started die with it.
@@ -99,7 +153,7 @@ export function superviseAgent(
     const child = spawn(input.command, input.args, {
         cwd: input.cwd,
         env: input.env,
-        stdio: ["ignore", "pipe", "pipe"],
+        stdio: ["pipe", "pipe", "pipe"],
         detached: true,
     });
     const pid = child.pid;
@@ -108,10 +162,21 @@ export function superviseAgent(
         input.onSpawn?.(pid);
     }
 
+    // A session that dies with input still being written answers EPIPE; unheard, it would end the
+    // runner and every other stage it is running.
+    child.stdin.on("error", () => null);
+    const write = (line: string) => {
+        if (child.stdin.writable) {
+            child.stdin.write(`${line}\n`);
+        }
+    };
+    write(userInputLine(input.prompt));
+
     let reason: RunnerExit | null = null;
     let costUsd: number | null = null;
     let sessionLimit: UsageLimit | null = null;
     let logFailure: string | null = null;
+    const cliError = createCliErrorReader();
     let killTimer: NodeJS.Timeout | null = null;
 
     const signalGroup = (name: NodeJS.Signals) => {
@@ -145,6 +210,54 @@ export function superviseAgent(
         stop("error");
     });
 
+    const beat = () => {
+        input
+            .heartbeat(counter.turns)
+            .then((answer) => {
+                if ("revoked" in answer) {
+                    stop("error");
+                } else if (!answer.active) {
+                    stop("stopped");
+                } else if (reason === null) {
+                    for (const line of input.inbox.accept(
+                        answer.messages ?? []
+                    )) {
+                        write(line);
+                    }
+                }
+            })
+            .catch(() => null);
+    };
+
+    /**
+     * The first result ends the input, and the CLI exits once it answered what it has. After a
+     * limit, a message still queued would open another segment with a limit of its own, so the
+     * session is killed instead.
+     */
+    const endInput = (limit: RunnerExit | null) => {
+        if (limit !== null) {
+            if (input.inbox.hasQueued()) {
+                stop(limit);
+            } else {
+                reason ??= limit;
+            }
+        }
+        input.inbox.close();
+        child.stdin.end();
+    };
+
+    const onResult = (event: ResultEvent) => {
+        costUsd = event.costUsd;
+        let limit: RunnerExit | null = event.maxTurnsReached
+            ? "turn_limit"
+            : null;
+        if (event.usageLimit !== null) {
+            sessionLimit = event.usageLimit;
+            limit ??= "usage_limited";
+        }
+        endInput(limit);
+    };
+
     const lines = createInterface({ input: child.stdout });
     lines.on("line", (line) => {
         log.write(`${line}\n`);
@@ -156,15 +269,14 @@ export function superviseAgent(
         if (event?.kind === "assistant" && event.usageLimit !== null) {
             sessionLimit = event.usageLimit;
         }
+        cliError.observe(event);
+        const taken = reason === null ? input.inbox.observe(line) : null;
+        if (taken !== null) {
+            input.onDelivered?.(taken);
+            beat();
+        }
         if (event?.kind === "result") {
-            costUsd = event.costUsd;
-            if (event.maxTurnsReached) {
-                reason ??= "turn_limit";
-            }
-            if (event.usageLimit !== null) {
-                sessionLimit = event.usageLimit;
-                reason ??= "usage_limited";
-            }
+            onResult(event);
         }
         if (counter.turns > input.maxTurns) {
             stop("turn_limit");
@@ -175,18 +287,10 @@ export function superviseAgent(
         input.onStderr?.(chunk.toString("utf8"));
     });
 
-    const heartbeatTimer = setInterval(() => {
-        input
-            .heartbeat(counter.turns)
-            .then((answer) => {
-                if ("revoked" in answer) {
-                    stop("error");
-                } else if (!answer.active) {
-                    stop("stopped");
-                }
-            })
-            .catch(() => null);
-    }, input.heartbeatIntervalMs ?? DEFAULT_HEARTBEAT_MS);
+    const heartbeatTimer = setInterval(
+        beat,
+        input.heartbeatIntervalMs ?? DEFAULT_HEARTBEAT_MS
+    );
 
     const untilDeadline = Math.max(0, input.deadlineAt.getTime() - Date.now());
     const deadlineTimer = setTimeout(() => stop("deadline"), untilDeadline);
@@ -229,6 +333,7 @@ export function superviseAgent(
                 exitCode,
                 costUsd,
                 usageLimit: closing.usageLimit,
+                cliError: cliError.closing(closing.exit, exitCode),
                 logFailure,
             });
         };

@@ -23,7 +23,7 @@ pseudo-diff são do `planejador-tarefa` (`/analyze`). Sua fronteira está em
 
 Regra completa em [`.claude/rules/writing-skills.md`](../rules/writing-skills.md). O que vale para você:
 
-- **`humanizer` antes de salvar** cada `specs/features/<id>.md` e o `specs/BACKLOG.md`. Spec é onde mais aparece o vício que a skill caça: superlativo sem número
+- **`humanizer` antes de salvar** cada `specs/features/<id>.md` (e o `specs/BACKLOG.md`, na auditoria completa). Spec é onde mais aparece o vício que a skill caça: superlativo sem número
   ("solução robusta", "padrão de mercado consolidado") e afirmação sem fonte com cara de fato. A skill
   corta o inflado; a **prevalência com URL e data** é sua e continua obrigatória.
 - **`caveman` no retorno ao orquestrador** — tabela de specs, lacunas descartadas, perguntas em aberto.
@@ -59,7 +59,7 @@ Produzir um lote de specs novas a partir de lacunas reais.
    `packages/*`, infra/testes/CI) e consolide um inventário de capacidades reais — rotas,
    guards, repositórios, hooks, componentes, packages, env declarada em `keys.ts`, `firestore.rules`,
    testes existentes, workflows de CI.
-2. **Leia o backlog atual** (`specs/BACKLOG.md` + specs existentes) para **não repropor** o que já está
+2. **Leia o backlog atual** (specs de `specs/features/`, com o `specs/BACKLOG.md` para a ordem) para **não repropor** o que já está
    catalogado, inclusive o que está `rejected`/`deferred` — reabrir algo rejeitado exige motivo novo.
 3. **Pesquise o mercado** com `WebSearch`/`WebFetch` (regras em "Como pesquisar"). Cubra as
    três audiências (`produto`, `dx`, `confianca`) — um backlog só de features de tela é um backlog torto.
@@ -71,7 +71,7 @@ Produzir um lote de specs novas a partir de lacunas reais.
    spec, coerente com a direção da [`design-overhaul`](../../docs/features/design-overhaul/spec.md). O
    resto da skill (nome do negócio, marca registrada, domínio, logo, paleta) não se aplica a este repo, e
    ela não exige os arquivos `founder/*.md`: o brief é a própria spec.
-6. **Atualize o `specs/BACKLOG.md`** (a fila em uma página, sem evidência de auditoria).
+6. **Não edite o `specs/BACKLOG.md`.** O board acha a spec pela pasta, e a auditoria completa a põe na fila.
 
 Calibre o lote: **6 a 12 specs** numa descoberta ampla. Mais que isso vira ruído que ninguém lê.
 
@@ -85,15 +85,15 @@ Uma ideia específica chegou. Mesmo rigor, escopo estreito:
 3. Pesquise o mercado do tema específico.
 4. Se a ideia **não move nenhuma fase do roadmap**, diga isso e proponha a spec como `deferred`, com o
    gate que a tornaria relevante.
-5. Escreva/atualize a spec + o `BACKLOG.md`.
+5. Escreva/atualize a spec. Não edite o `BACKLOG.md`.
 
 ### 3. Reconciliação (`/spec --sync`) e fechamento (`/spec --sync <slug>`)
 
 Fechar o loop: o backlog tem de refletir o código.
 
 Com um `<slug>`, o modo é **fechamento**: roda na branch da feature, depois do `/test`, e trata só a spec
-daquela feature (§9 da skill). Confira o corte no código da branch, arquive, e mexa no `BACKLOG.md` só no
-que a entrega mudou. Os passos abaixo são da auditoria completa.
+daquela feature (§9 da skill). Confira o corte no código da branch e arquive, sem tocar no `BACKLOG.md` nem
+no `AUDIT.md`. Os passos abaixo são da auditoria completa.
 
 1. Para **cada** spec com status `proposed`/`approved`/`in-progress`, verifique no código se as
    capacidades do corte de MVP existem hoje. Use `Grep`/`Glob`/`Read` — não confie no `status` gravado.
@@ -138,10 +138,10 @@ Recomende **uma** spec, com justificativa em 5 linhas: valor × esforço, depend
 - `specs/features/<id>.md` — uma por spec, no formato do `TEMPLATE.md`, frontmatter completo e válido e o
   bloco **Resumo** (o quê, por quê, status, próximo passo) logo abaixo do título. Mudou o status, atualize o
   Resumo junto.
-- `specs/BACKLOG.md` — a fila em uma página, para o usuário decidir. Sem âncora `arquivo:linha`, gate, deriva
+- `specs/BACKLOG.md` — a fila em uma página, para o usuário decidir (só no `--sync` sem slug). Sem âncora `arquivo:linha`, gate, deriva
   nem achado: isso vai para o `specs/reference/AUDIT.md`. Formato no §7 da skill
   [`spec-audit`](../skills/spec-audit/SKILL.md).
-- `specs/reference/AUDIT.md` — registro de auditoria (só no `--sync`, ou quando a rodada medir algo).
+- `specs/reference/AUDIT.md` — registro de auditoria (só no `--sync` sem slug).
 
 Regras de forma: `id`/slug **em inglês** (kebab-case), conteúdo **em português**, datas absolutas
 (`date '+%Y-%m-%d'`), tabelas em Markdown. Não crie subpasta por spec — é um arquivo por spec.

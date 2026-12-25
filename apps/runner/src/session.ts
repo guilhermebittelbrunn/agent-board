@@ -27,7 +27,7 @@ export type AgentPermissions =
 
 /** What a continuation tells the session it resumes; the rest of the stage is already in the conversation. */
 export const CONTINUE_PROMPT =
-    "Você parou no limite de turnos desta etapa. Continue de onde parou, sem refazer a exploração: termine o que falta, faça commit e push na branch do card e encerre com complete_stage.";
+    "Você parou no limite de turnos desta etapa. Antes de retomar, chame get_card e leve em conta os comentários de feedback.comments. Depois continue de onde parou, sem refazer a exploração: termine o que falta, faça commit e push na branch do card e encerre com complete_stage.";
 
 /**
  * Only the expected fields: the spec and the answers reach the agent through `get_card`.
@@ -158,9 +158,12 @@ export function buildAgentArgs(
     permissions: AgentPermissions,
     { settingsPath, runnerHome, configNote }: SessionFiles
 ): string[] {
+    // The prompt goes through the input, which stays open for card comments.
     const args = [
         "-p",
-        buildPrompt(job),
+        "--input-format",
+        "stream-json",
+        "--replay-user-messages",
         ...(job.resume ? ["--resume", job.resume.sessionId] : []),
         "--model",
         job.model,

@@ -44,10 +44,7 @@ export function DraftCardControls({
                 </Badge>
             </div>
             <p className="text-muted-foreground text-xs leading-snug">
-                {draftOriginLine(
-                    card.request?.attachments.length ?? 0,
-                    boardsDictionary
-                )}
+                {draftOriginLine(card.request, boardsDictionary)}
             </p>
             {status === "waiting" ? (
                 <Link
@@ -58,6 +55,17 @@ export function DraftCardControls({
                     href={href}
                 >
                     {cardCopy.answer}
+                </Link>
+            ) : null}
+            {status === "split" ? (
+                <Link
+                    className={buttonVariants({
+                        className: "w-fit",
+                        size: "sm",
+                    })}
+                    href={href}
+                >
+                    {cardCopy.seeParts}
                 </Link>
             ) : null}
             {status === "ready" ? (
