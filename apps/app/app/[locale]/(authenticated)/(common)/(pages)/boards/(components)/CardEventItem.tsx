@@ -357,6 +357,35 @@ function ReportEventBody({
     );
 }
 
+function CommentEventBody({
+    event,
+    links,
+    boardsDictionary,
+}: Pick<CardEventItemProps, "links" | "boardsDictionary"> & {
+    event: Extract<CardEventViewDTO, { type: "comment" }>;
+}) {
+    if (event.markdown === "" && !event.delivery) {
+        return null;
+    }
+    return (
+        <div className="flex flex-col gap-1.5">
+            {event.markdown === "" ? null : (
+                <div className="max-w-[calc(70ch+1.5rem)] rounded-md border border-border bg-card px-3 py-2">
+                    <SpecMarkdown content={event.markdown} links={links} />
+                </div>
+            )}
+            {event.delivery ? (
+                <CommentDeliveryBadge
+                    delivery={event.delivery}
+                    liveCommentCopy={
+                        boardsDictionary.cardDetail.timeline.liveComment
+                    }
+                />
+            ) : null}
+        </div>
+    );
+}
+
 function EventBody({
     event,
     links,
@@ -388,23 +417,12 @@ function EventBody({
         case "update":
             return <SpecMarkdown content={event.markdown} links={links} />;
         case "comment":
-            return event.markdown === "" && !event.delivery ? null : (
-                <div className="flex flex-col gap-1.5">
-                    {event.markdown === "" ? null : (
-                        <div className="max-w-[calc(70ch+1.5rem)] rounded-md border border-border bg-card px-3 py-2">
-                            <SpecMarkdown
-                                content={event.markdown}
-                                links={links}
-                            />
-                        </div>
-                    )}
-                    {event.delivery ? (
-                        <CommentDeliveryBadge
-                            delivery={event.delivery}
-                            liveCommentCopy={timelineCopy.liveComment}
-                        />
-                    ) : null}
-                </div>
+            return (
+                <CommentEventBody
+                    boardsDictionary={boardsDictionary}
+                    event={event}
+                    links={links}
+                />
             );
         case "report":
             return (

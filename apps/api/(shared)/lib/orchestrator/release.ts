@@ -314,50 +314,64 @@ const isPermanent = (status: number): boolean =>
     status === HTTP_STATUS.CONFLICT ||
     status === HTTP_STATUS.UNPROCESSABLE_ENTITY;
 
+type ReleaseClaim = NonNullable<
+    Awaited<ReturnType<typeof boardRepository.claimReleaseQueue>>
+>;
+
+/** The cards after the deliveries reached the backlog, and whether that has to be read again. */
+async function readReleased({ board, slugs, attempt }: ReleaseClaim): Promise<{
+    cards: CardRecord[];
+    released: CardRecord[];
+    indexSha: string | null;
+    retry: boolean;
+}> {
+    const cards = await cardRepository.listByBoard(board.id);
+    const unread = { cards, released: [], indexSha: null, retry: false };
+    const delivered = deliveredSlugs(cards, slugs, board.config.baseBranch);
+    const client = getGithubClient();
+    // A delivery may have been reverted since the last sync, so a mark that is due is confirmed too.
+    const needsSync =
+        hasDependents(cards, delivered) || cards.some(isStartOnReleaseDue);
+    if (!(client && needsSync)) {
+        return unread;
+    }
+    const synced = await syncBacklog(client, board);
+    if (synced.ok) {
+        return {
+            cards: synced.cards,
+            released: releasedCards(synced.before, synced.cards),
+            indexSha: synced.indexSha,
+            retry: hasBlockedBy(synced.cards, delivered),
+        };
+    }
+    if (isPermanent(synced.response.status)) {
+        return unread;
+    }
+    return {
+        ...unread,
+        cards:
+            attempt < RELEASE_MAX_ATTEMPTS
+                ? cards.filter((card) => !isStartOnReleaseDue(card))
+                : cards,
+        retry: true,
+    };
+}
+
 async function runReleaseQueue(boardId: string): Promise<void> {
     const claim = await boardRepository.claimReleaseQueue(boardId, new Date());
     if (claim === null) {
         return;
     }
     const { board } = claim;
-    let cards = await cardRepository.listByBoard(boardId);
-    const delivered = deliveredSlugs(
-        cards,
-        claim.slugs,
-        board.config.baseBranch
-    );
-    let released: CardRecord[] = [];
-    let indexSha: string | null = null;
-    let retry = false;
-    const client = getGithubClient();
-    // A delivery may have been reverted since the last sync, so a mark that is due is confirmed too.
-    if (
-        client &&
-        (hasDependents(cards, delivered) || cards.some(isStartOnReleaseDue))
-    ) {
-        const synced = await syncBacklog(client, board);
-        if (synced.ok) {
-            released = releasedCards(synced.before, synced.cards);
-            cards = synced.cards;
-            indexSha = synced.indexSha;
-            retry = hasBlockedBy(cards, delivered);
-        } else {
-            retry = !isPermanent(synced.response.status);
-            if (retry && claim.attempt < RELEASE_MAX_ATTEMPTS) {
-                cards = cards.filter((card) => !isStartOnReleaseDue(card));
-            }
-        }
-    }
+    const { retry: unread, ...released } = await readReleased(claim);
     const now = new Date();
     const result = await releaseCards({
         board,
-        cards,
-        released,
-        indexSha,
+        ...released,
         lastAttempt: claim.attempt >= RELEASE_MAX_ATTEMPTS,
         now,
     });
-    retry ||= result.postponed.length > 0;
+    const retry = unread || result.postponed.length > 0;
 
     let again: boolean;
     if (retry && claim.attempt < RELEASE_MAX_ATTEMPTS) {
