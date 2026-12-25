@@ -32,7 +32,13 @@ import {
 } from "./fixtures.ts";
 
 const UPLOAD_GH_OR_WEB = /upload|gh |Web/;
-const RESUME_ARGS = 4;
+const INPUT_ARGS = [
+    "-p",
+    "--input-format",
+    "stream-json",
+    "--replay-user-messages",
+];
+const RESUME_ARGS = INPUT_ARGS.length + 2;
 const SKIP_FLAG = "--dangerously-skip-permissions";
 const SETTINGS = "/r/settings.json";
 const HOME = "/home/me/.agent-board-runner";
@@ -85,11 +91,11 @@ describe("agent session", () => {
             FILES
         );
         expect(args.slice(0, RESUME_ARGS)).toEqual([
-            "-p",
-            CONTINUE_PROMPT,
+            ...INPUT_ARGS,
             "--resume",
             "9f1c2d3e-aaaa",
         ]);
+        expect(args).not.toContain(CONTINUE_PROMPT);
         expect(args).toEqual(expect.arrayContaining(["--max-turns", "200"]));
     });
 
@@ -102,7 +108,7 @@ describe("agent session", () => {
                 FILES
             );
             expect(args).not.toContain("--resume");
-            expect(args[1]).toBe(buildPrompt(job));
+            expect(args).not.toContain(buildPrompt(job));
         }
     });
 
@@ -122,7 +128,7 @@ describe("agent session", () => {
             },
             FILES
         );
-        expect(args.slice(0, 2)).toEqual(["-p", buildPrompt(job)]);
+        expect(args.slice(0, INPUT_ARGS.length)).toEqual(INPUT_ARGS);
         expect(args).toEqual(
             expect.arrayContaining([
                 "--model",

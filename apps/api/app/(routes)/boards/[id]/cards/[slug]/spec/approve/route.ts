@@ -11,6 +11,7 @@ import {
     githubAppNotConfiguredResponse,
     githubErrorResponse,
 } from "@/(shared)/lib/github/github-errors";
+import { processReleaseQueue } from "@/(shared)/lib/orchestrator/release";
 import {
     checkDraftApprovable,
     planSpecApproval,
@@ -56,8 +57,14 @@ async function approveBacklogCard(card: CardRecord, ctx: BoardAuthContext) {
     if (!approved.ok) {
         return errorResponse(approved.code, approved.status);
     }
+    const marked = approved.card.startOnRelease != null;
     await recordCardAction(ctx, approved.card, "approve_spec");
-    return Response.json({ data: await presentCard(approved.card) });
+    if (!marked) {
+        return Response.json({ data: await presentCard(approved.card) });
+    }
+    await processReleaseQueue(ctx.board.id);
+    const latest = await cardRepository.findById(card.id);
+    return Response.json({ data: await presentCard(latest ?? approved.card) });
 }
 
 /**

@@ -3,6 +3,7 @@ import type { BoardConfig } from "./boardConfig";
 import type { CardLane } from "./boardLanes";
 import { DISCARD_REASON_MAX } from "./discovery";
 import type { CardPullRequest } from "./pullRequest";
+import { isSplitDecided } from "./specAuthoring";
 
 export type CardDiscardBy =
     | { kind: "agent"; runId: string; stageKey: string }
@@ -50,6 +51,7 @@ type DiscardableCard = {
     activeRunId: string | null;
     pullRequest: Pick<CardPullRequest, "state"> | null;
     discard: Pick<CardDiscard, "pending"> | null;
+    split?: { decidedAt: string | null } | null;
 };
 
 export function isDiscarding(card: Pick<DiscardableCard, "discard">): boolean {
@@ -88,6 +90,7 @@ export function cardDiscardRefusal(
 
 export type CardReopenRefusal =
     | "CARD_NOT_DISCARDED"
+    | "CARD_SPLIT_NOT_REOPENABLE"
     | "CARD_RUN_ACTIVE"
     | "CARD_HAS_OPEN_PULL_REQUEST";
 
@@ -96,6 +99,9 @@ export function cardReopenRefusal(
 ): CardReopenRefusal | null {
     if (!isDiscardedOrDiscarding(card)) {
         return "CARD_NOT_DISCARDED";
+    }
+    if (isSplitDecided(card)) {
+        return "CARD_SPLIT_NOT_REOPENABLE";
     }
     if (card.activeRunId !== null) {
         return "CARD_RUN_ACTIVE";

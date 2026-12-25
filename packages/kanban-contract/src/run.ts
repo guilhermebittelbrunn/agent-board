@@ -5,6 +5,7 @@ import type { CardPendingAsk } from "./cardEvent";
 import type { CardState, StageOutcome } from "./cardState";
 import {
     type PullRequestActionTarget,
+    type PullRequestReviewState,
     pullRequestActionRefusal,
 } from "./pullRequest";
 import { canApproveSpec } from "./specAuthoring";
@@ -58,6 +59,7 @@ export const RUN_TRIGGERS = [
     "discard",
     "continue",
     "repo_setup",
+    "dependency",
 ] as const;
 export type RunTrigger = (typeof RUN_TRIGGERS)[number];
 
@@ -210,6 +212,11 @@ export type CardLastRun = {
     summary?: string | null;
     /** Set when the runner kept the worktree after a turn limit; absent elsewhere. */
     continuation?: CardLastRunContinuation | null;
+    /** The error Claude Code reported; absent on runs closed before it was kept. */
+    cliError?: string | null;
+    /** `null` when the run never started; absent on runs closed before it was kept. */
+    executor?: StageExecutorKind | null;
+    triggeredBy?: RunPerson | null;
 };
 
 export const CARD_RUN_PHASES = ["queued", "waiting_runner", "running"] as const;
@@ -230,6 +237,8 @@ export type CardActiveRun = {
     notBefore: string | null;
     /** The wait is the subscription's usage limit, not a retry. */
     waitsForUsageLimit?: boolean;
+    /** The runner that took the run can receive comments while the session runs; absent is `false`. */
+    acceptsMessages?: boolean;
 };
 
 type StageSettings = BoardConfig["stages"][number];
@@ -325,7 +334,11 @@ export type CardTurn = (typeof CARD_TURNS)[number];
 
 export type CardTurnInput = CardRunActionsInput & {
     activeRun?: CardActiveRun | null;
-    pullRequest: PullRequestActionTarget | null;
+    pullRequest:
+        | (PullRequestActionTarget & {
+              reviewsSummary: PullRequestReviewState | null;
+          })
+        | null;
 };
 
 export type CardTurnOptions = {
@@ -346,9 +359,20 @@ function readyToMerge(card: CardTurnInput, options: CardTurnOptions): boolean {
     );
 }
 
+/** Someone asked for changes on the open pull request and no run is on the card. */
+export function hasRequestedChanges(card: CardTurnInput): boolean {
+    return (
+        card.lane === "stage" &&
+        card.activeRunId === null &&
+        card.pullRequest?.state === "open" &&
+        card.pullRequest.reviewsSummary === "changes_requested"
+    );
+}
+
 /**
- * Whose move it is on the card. `you`: a question, a failure, an approval or a merge waits for
- * a person. `waiting_runner`: the run is queued or started but no runner took it yet.
+ * Whose move it is on the card. `you`: a question, a failure, an approval, a change request or a
+ * merge waits for a person. `waiting_runner`: the run is queued or started but no runner took it
+ * yet.
  */
 export function cardTurn(
     card: CardTurnInput,
@@ -372,6 +396,7 @@ export function cardTurn(
         card.state === "failed" ||
         card.state === "waiting_input" ||
         isAwaitingApproval(card) ||
+        hasRequestedChanges(card) ||
         readyToMerge(card, options)
     ) {
         return "you";

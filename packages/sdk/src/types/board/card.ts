@@ -11,9 +11,12 @@ import type {
     CardReopenTarget,
     CardStageResult,
     CardState,
+    DeliveryRevert,
     PullRequestChecksSummary,
     PullRequestPreview,
     PullRequestReviewState,
+    RequestSplitOrigin,
+    SplitPartStatus,
 } from "@repo/kanban-contract";
 import type { BacklogSuspectDTO } from "./backlogAudit";
 import type { BoardDispatchPauseDTO } from "./board";
@@ -64,6 +67,33 @@ export type CardRequestDTO = {
     } | null;
     /** Set when the draft came from a suggestion in another card's stage report. */
     followup: { cardSlug: string; cardTitle: string; eventId: string } | null;
+    /** Set when the draft is one part of a split request. */
+    split?: RequestSplitOrigin | null;
+};
+
+export type CardSplitDTO = {
+    runId: string;
+    /** `request` is `null` once decided: the text lives on the card the part became. */
+    parts: {
+        slug: string;
+        title: string;
+        summary: string;
+        request: string | null;
+        dependsOn: string[];
+        status: SplitPartStatus;
+        draftSlug: string | null;
+    }[];
+    decidedAt: string | null;
+    decidedBy: { login: string } | null;
+};
+
+export type CreateSplitDraftsRequest = { runId: string; slugs: string[] };
+
+/** `notQueued`: drafts created whose writing did not enter the queue. */
+export type SplitDraftsResultDTO = {
+    card: CardDTO;
+    drafts: CardDTO[];
+    notQueued: number;
 };
 
 /** `sha` is the spec version the person approved; empty for approvals saved before it was recorded. */
@@ -93,6 +123,25 @@ export type CardPullRequestDTO = Omit<
     previews: PullRequestPreview[];
 };
 
+/** Who asked the card to start on its own once its dependencies are delivered. */
+export type CardStartOnReleaseDTO = {
+    userId: string;
+    login: string;
+    at: string;
+};
+
+/** The revert of the card's delivery; who runs what stays in the API. */
+export type CardDeliveryRevertDTO = Omit<
+    DeliveryRevert,
+    "requestedBy" | "pullRequest"
+> & {
+    requestedBy: { login: string };
+    pullRequest: CardPullRequestDTO | null;
+};
+
+/** `reason` goes to the body of the revert pull request. */
+export type RevertDeliveryRequest = { reason?: string };
+
 /** The first picture a stage uploaded to the card (cards covered before that rule keep the newest); `url` is a short-lived link. */
 export type CardCoverImageDTO = {
     eventId: string;
@@ -111,7 +160,7 @@ export type CardDTO = {
     spec: CardSpecDTO;
     /** The spec has the board's ready status and is still in the backlog. */
     ready: boolean;
-    /** The spec left the backlog index or its file is gone; the card is kept. */
+    /** The spec is no longer in the backlog (spec folders or index); the card is kept. */
     orphan: boolean;
     /** The sync put the card in Done because its spec already had the delivered status. */
     doneBySync: boolean;
@@ -121,6 +170,8 @@ export type CardDTO = {
     /** `board` for a card born as a spec draft on the board. */
     origin: CardOrigin;
     request: CardRequestDTO | null;
+    /** The parts the last writing round proposed and what a person decided. */
+    split?: CardSplitDTO | null;
     specApproval: CardSpecApprovalDTO | null;
     /** What keeps the spec out of the Tasks queue, from the last sync; empty when nothing does. */
     blockers: CardBlocker[];
@@ -146,12 +197,16 @@ export type CardDTO = {
     stageResults?: CardStageResultDTO[];
     pullRequest: CardPullRequestDTO | null;
     pullRequestError: CardPullRequestErrorDTO | null;
+    /** Absent or `null` while nobody asked to revert the delivery. */
+    deliveryRevert?: CardDeliveryRevertDTO | null;
     /** Last time the pull request was checked on GitHub and the card showed it; `null` before the first. */
     pullRequestSyncedAt: string | null;
     /** The cycle the card runs in; `null` outside a cycle. */
     cycleId: string | null;
     /** Absent or `null` while the card has no picture, or when its link could not be signed. */
     coverImage?: CardCoverImageDTO | null;
+    /** Absent or `null` while nobody asked the card to start on release. */
+    startOnRelease?: CardStartOnReleaseDTO | null;
     movedAt: string | null;
     syncedAt: string;
     createdAt: string;
@@ -213,9 +268,9 @@ export type BoardBacklogSyncDTO = {
     indexSha: string;
     ref: string;
     syncedAt: string;
-    /** Specs found in the index on the last sync, ready or not. */
+    /** Specs found in the backlog on the last sync, ready or not. */
     specCount: number;
-    /** Files of the index that did not become a card, at most 200. */
+    /** Backlog files that did not become a card, at most 200. */
     skipped: CardSyncSkipDTO[];
     skippedTotal: number;
     /** Specs that look delivered and not archived, at most 50; `[]` on a sync older than this list. */

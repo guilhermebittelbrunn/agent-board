@@ -1,9 +1,14 @@
 import { globalTranslations } from "@repo/internationalization/translations/global";
 import type { BoardViewDTO, CardDTO } from "@repo/sdk/src/types";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CardContentTabs } from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/CardContentTabs";
 
+const { search } = vi.hoisted(() => ({ search: { value: "" } }));
+
+vi.mock("next/navigation", () => ({
+    useSearchParams: () => new URLSearchParams(search.value),
+}));
 vi.mock(
     "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(hooks)/useListCardEvents",
     () => ({ useListCardEvents: () => ({ data: [] }) })
@@ -14,7 +19,11 @@ vi.mock(
 );
 vi.mock(
     "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/CardRuns",
-    () => ({ CardRuns: () => <div>runs-body</div> })
+    () => ({
+        CardRuns: ({ openRunId }: { openRunId: string }) => (
+            <div>runs-body:{openRunId}</div>
+        ),
+    })
 );
 vi.mock(
     "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/RequestPanel",
@@ -41,7 +50,11 @@ const draw = (request: CardDTO["request"]) =>
         />
     );
 
-afterEach(cleanup);
+afterEach(() => {
+    cleanup();
+    search.value = "";
+    window.history.replaceState(null, "", "/");
+});
 
 describe("CardContentTabs", () => {
     it("shows Task and Artifacts for a card without a request", () => {
@@ -65,5 +78,20 @@ describe("CardContentTabs", () => {
             tabs.artifacts,
             tabs.runs,
         ]);
+    });
+});
+
+describe("CardContentTabs linked to a run", () => {
+    it("opens the Runs tab on that run, and drops it from the address on a tab change", () => {
+        search.value = "run=r7";
+        window.history.replaceState(null, "", "/cards/alpha?run=r7&path=a");
+        draw(null);
+
+        expect(screen.getByText("runs-body:r7")).not.toBeNull();
+        fireEvent.mouseDown(screen.getByRole("tab", { name: tabs.spec }), {
+            button: 0,
+        });
+
+        expect(window.location.search).toBe("?path=a");
     });
 });

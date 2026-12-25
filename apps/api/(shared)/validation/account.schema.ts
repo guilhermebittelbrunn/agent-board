@@ -1,4 +1,5 @@
-import { NOTIFICATION_TYPES } from "@repo/sdk/src/types";
+import { clockTimeSchema, timeZoneSchema } from "@repo/kanban-contract";
+import { NOTIFICATION_TYPES, type NotificationType } from "@repo/sdk/src/types";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import { z } from "zod";
 
@@ -9,13 +10,27 @@ const AVATAR_REFERENCE_MAX = 2048;
 export const themeSchema = z.enum(["light", "dark", "system"]);
 export const localeSchema = z.enum(["pt-br"]);
 
+const typeSwitches = Object.fromEntries(
+    NOTIFICATION_TYPES.map((type) => [type, z.boolean()])
+) as Record<NotificationType, z.ZodBoolean>;
+
+const quietHoursSchema = z
+    .object({
+        enabled: z.boolean(),
+        start: clockTimeSchema,
+        end: clockTimeSchema,
+        timeZone: timeZoneSchema,
+    })
+    .strict()
+    .refine(({ start, end }) => start !== end);
+
 export const notificationPreferencesSchema = z
     .object({
-        ...Object.fromEntries(
-            NOTIFICATION_TYPES.map((type) => [type, z.boolean()])
-        ),
+        ...typeSwitches,
         browser: z.boolean(),
-    } as Record<(typeof NOTIFICATION_TYPES)[number] | "browser", z.ZodBoolean>)
+        push: z.object(typeSwitches).strict().partial(),
+        quietHours: quietHoursSchema,
+    })
     .strict()
     .partial();
 

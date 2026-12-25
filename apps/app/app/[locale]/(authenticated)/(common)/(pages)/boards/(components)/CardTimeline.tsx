@@ -13,14 +13,19 @@ import { Form } from "@repo/design-system/components/ui/form";
 import { Skeleton } from "@repo/design-system/components/ui/skeleton";
 import { getDictionary } from "@repo/internationalization/client";
 import { type BoardConfig, SPEC_STAGE_KEY } from "@repo/kanban-contract";
-import type { CardEventViewDTO } from "@repo/sdk/src/types";
-import { useMemo } from "react";
+import type {
+    CardEventViewDTO,
+    CreateCardCommentRequest,
+} from "@repo/sdk/src/types";
+import { useId, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { LoadErrorState } from "@/shared/components/ui/LoadErrorState";
+import { useImagePicker } from "../(hooks)/useImagePicker";
 import {
     buildCardCommentSchema,
     type CardCommentFormValues,
 } from "../(validations)/cardEventSchemas";
+import { AttachmentPicker, DropOverlay } from "./AttachmentPicker";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import { type CardEventActions, CardEventItem } from "./CardEventItem";
 import { type CardEventGroupLabel, groupCardEvents } from "./groupCardEvents";
@@ -75,52 +80,135 @@ function groupTitle(
     }
 }
 
+type DeliverComment = (body: CreateCardCommentRequest) => Promise<unknown>;
+
 export function CardCommentForm({
+    boardId,
+    canAttach,
     onComment,
-    timelineCopy,
+    onLiveComment = null,
+    runnerOutdated = false,
+    boardsDictionary,
 }: {
-    onComment: (markdown: string) => Promise<unknown>;
-    timelineCopy: TimelineCopy;
+    boardId: string;
+    canAttach: boolean;
+    onComment: DeliverComment;
+    /** Sends the comment to the running session; `null` when no session can take it. */
+    onLiveComment?: DeliverComment | null;
+    runnerOutdated?: boolean;
+    boardsDictionary: BoardsDictionary;
 }) {
-    const { dictionary } = getDictionary();
+    const { dictionary, locale } = getDictionary();
+    const timelineCopy = boardsDictionary.cardDetail.timeline;
+    const { picker, fieldProps, dropHint } = useImagePicker(boardId, canAttach);
+    const hasPictures = picker.count > 0;
     const schema = useMemo(
-        () => buildCardCommentSchema(dictionary),
-        [dictionary]
+        () =>
+            buildCardCommentSchema(dictionary, {
+                allowEmpty: hasPictures,
+                canAttach,
+            }),
+        [dictionary, hasPictures, canAttach]
     );
     const form = useForm<CardCommentFormValues>({
         resolver: zodResolver(schema),
         defaultValues: { markdown: "" },
     });
+    const [sendingLive, setSendingLive] = useState(false);
+    const liveHintId = useId();
+    const liveCommentCopy = timelineCopy.liveComment;
+    const { isSubmitting } = form.formState;
 
-    const onSubmit = async (values: CardCommentFormValues) => {
+    const send = async (
+        values: CardCommentFormValues,
+        deliver: DeliverComment
+    ) => {
+        const attachments = hasPictures ? await picker.uploadAll() : [];
+        if (attachments === null) {
+            return;
+        }
         try {
-            await onComment(values.markdown);
+            await deliver({
+                markdown: values.markdown,
+                ...(attachments.length > 0 ? { attachments } : {}),
+            });
             form.reset({ markdown: "" });
+            picker.reset();
         } catch {
-            // The mutation already showed the error; the text stays for a retry.
+            // The mutation already showed the error; the text and the files stay for a retry.
         }
     };
+
+    const sendLive = (deliver: DeliverComment) =>
+        form.handleSubmit(async (values) => {
+            setSendingLive(true);
+            await send(values, deliver);
+            setSendingLive(false);
+        });
 
     return (
         <Form {...form}>
             <form
-                className="flex flex-col gap-2"
+                className="relative flex flex-col gap-2"
                 noValidate
-                onSubmit={form.handleSubmit(onSubmit)}
+                onSubmit={form.handleSubmit((values) =>
+                    send(values, onComment)
+                )}
+                {...picker.dropHandlers}
             >
+                {picker.isDragging ? (
+                    <DropOverlay
+                        label={dropHint}
+                        testId="comment-drop-overlay"
+                    />
+                ) : null}
                 <HookFormTextarea<CardCommentFormValues>
                     label={timelineCopy.commentLabel}
                     name="markdown"
+                    onPaste={picker.onPaste}
                     placeholder={timelineCopy.commentPlaceholder}
                 />
-                <Button
-                    className="w-fit self-end"
-                    loading={form.formState.isSubmitting}
-                    type="submit"
-                    variant="outline"
-                >
-                    {timelineCopy.commentSubmit}
-                </Button>
+                {canAttach ? (
+                    <AttachmentPicker
+                        {...fieldProps}
+                        boardsDictionary={boardsDictionary}
+                        disabled={isSubmitting}
+                        locale={locale}
+                        picker={picker}
+                    />
+                ) : null}
+                {onLiveComment || runnerOutdated ? (
+                    <p
+                        className="text-muted-foreground text-xs"
+                        id={liveHintId}
+                    >
+                        {onLiveComment
+                            ? liveCommentCopy.hint
+                            : liveCommentCopy.runnerOutdated}
+                    </p>
+                ) : null}
+                <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:justify-end sm:gap-2">
+                    {onLiveComment ? (
+                        <Button
+                            aria-describedby={liveHintId}
+                            disabled={isSubmitting}
+                            loading={sendingLive}
+                            onClick={sendLive(onLiveComment)}
+                            type="button"
+                            variant="outline"
+                        >
+                            {liveCommentCopy.submit}
+                        </Button>
+                    ) : null}
+                    <Button
+                        disabled={isSubmitting}
+                        loading={isSubmitting && !sendingLive}
+                        type="submit"
+                        variant="outline"
+                    >
+                        {timelineCopy.commentSubmit}
+                    </Button>
+                </div>
             </form>
         </Form>
     );

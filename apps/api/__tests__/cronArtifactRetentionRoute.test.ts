@@ -5,7 +5,8 @@ import type { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { firestoreQuotaError } from "./firestoreFixtures";
 
-const { envState, sweepMock, storageOnMock } = vi.hoisted(() => ({
+const { envState, sweepMock, uploadsMock, storageOnMock } = vi.hoisted(() => ({
+    uploadsMock: vi.fn(),
     envState: { CRON_SECRET: undefined as string | undefined },
     sweepMock: vi.fn(),
     storageOnMock: vi.fn(),
@@ -19,6 +20,9 @@ vi.mock("@/(shared)/lib/storage", () => ({
 }));
 vi.mock("@/(shared)/lib/artifact-retention", () => ({
     expireArtifactImages: (...args: unknown[]) => sweepMock(...args),
+}));
+vi.mock("@/(shared)/lib/upload-cleanup", () => ({
+    sweepPendingUploads: (...args: unknown[]) => uploadsMock(...args),
 }));
 vi.mock("@repo/shared/utils/helpers/log", () => ({ logEvent: vi.fn() }));
 
@@ -35,6 +39,7 @@ beforeEach(() => {
     sweepMock
         .mockReset()
         .mockResolvedValue({ boards: 3, cards: 4, images: 17, failed: 0 });
+    uploadsMock.mockReset().mockResolvedValue({ removed: 2, failed: 0 });
 });
 
 describe("GET /cron/artifact-retention", () => {
@@ -82,7 +87,13 @@ describe("GET /cron/artifact-retention", () => {
 
         expect(response.status).toBe(HTTP_STATUS.OK);
         expect(await response.json()).toEqual({
-            data: { boards: 3, cards: 4, images: 17, failed: 0 },
+            data: {
+                boards: 3,
+                cards: 4,
+                images: 17,
+                failed: 0,
+                uploads: { removed: 2, failed: 0 },
+            },
         });
     });
 

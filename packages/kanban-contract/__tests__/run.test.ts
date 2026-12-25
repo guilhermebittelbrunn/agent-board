@@ -453,6 +453,7 @@ describe("cardTurn", () => {
                         mergeability: "clean",
                         behindBy: 0,
                         headSha: "sha",
+                        reviewsSummary: null,
                         checks: [
                             {
                                 app: "ci",
@@ -480,6 +481,7 @@ describe("cardTurn", () => {
                     mergeability: "clean",
                     behindBy: 0,
                     headSha: "sha",
+                    reviewsSummary: null,
                     checks,
                 },
             });
@@ -503,6 +505,63 @@ describe("cardTurn", () => {
                 ]),
                 { requireChecks: false }
             )
+        ).toBe("none");
+    });
+
+    const reviewed = (
+        reviewsSummary: "approved" | "changes_requested" | null,
+        pr: Partial<NonNullable<CardTurnInput["pullRequest"]>> = {}
+    ) =>
+        turnCard({
+            stageKey: "pr",
+            pullRequest: {
+                state: "open",
+                draft: false,
+                mergeability: "clean",
+                behindBy: 0,
+                headSha: "sha",
+                checks: [],
+                reviewsSummary,
+                ...pr,
+            },
+        });
+    const check = (conclusion: string) => ({
+        app: "ci",
+        name: "ci",
+        conclusion,
+        headSha: "sha",
+        at: "2026-11-26T10:00:00.000Z",
+    });
+
+    it.each([
+        ["pending checks", { checks: [check("in_progress")] }],
+        ["failed checks", { checks: [check("failure")] }],
+        ["a draft", { draft: true }],
+        ["a conflict", { mergeability: "conflict" as const }],
+    ])("is your turn on requested changes with %s", (_name, pr) => {
+        expect(cardTurn(reviewed("changes_requested", pr))).toBe("you");
+        expect(cardTurn(reviewed(null, pr))).toBe("none");
+    });
+
+    it("leaves requested changes to the run that is on the card", () => {
+        expect(
+            cardTurn({
+                ...reviewed("changes_requested"),
+                activeRunId: "r1",
+                state: "queued",
+            })
+        ).toBe("waiting_runner");
+    });
+
+    it("ignores requested changes on a closed pull request", () => {
+        expect(
+            cardTurn(reviewed("changes_requested", { state: "closed" }))
+        ).toBe("none");
+    });
+
+    it("does not make a pull request ready to merge because it was approved", () => {
+        expect(
+            cardTurn(reviewed("approved", { checks: [check("failure")] }))
         ).toBe("none");
     });
 

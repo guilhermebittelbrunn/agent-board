@@ -16,6 +16,7 @@ import {
     type RunPerson,
     type RunTrigger,
     resolvePullRequestClosure,
+    type SplitPart,
     type StageDispatchResult,
     type StageExecutorChoice,
     type StageExecutorRefusal,
@@ -44,6 +45,7 @@ import { ensurePullRequest } from "@/(shared)/lib/pull-request/pull-request-open
 import { findLost, findUnclaimed } from "@/(shared)/lib/runner/runner-claim";
 import type { BoardSyncState } from "@/(shared)/mappers/board.mapper";
 import { type CardRecord, cardIdFor } from "@/(shared)/mappers/card.mapper";
+import type { CardEventAttachment } from "@/(shared)/mappers/card-event.mapper";
 import type { RunRecord } from "@/(shared)/mappers/run.mapper";
 import { cardRepository } from "@/(shared)/repositories/card.repository";
 import { cardEventRepository } from "@/(shared)/repositories/card-event.repository";
@@ -107,6 +109,8 @@ export async function triggerStage(input: {
     trigger?: RunTrigger;
     cycleId?: string;
     feedback?: string | null;
+    /** Already checked against the bucket; the queueing transaction links them. */
+    feedbackAttachments?: CardEventAttachment[];
     requestedExecutor?: RequestedExecutor;
     modelChoice?: Partial<RunModelChoice> | null;
     /** With the `discard` trigger: what the card records while its record stage runs. */
@@ -114,6 +118,7 @@ export async function triggerStage(input: {
     now?: Date;
 }): Promise<TriggerResult> {
     const now = input.now ?? new Date();
+    const attachments = input.feedbackAttachments ?? [];
     const queued = await runRepository.enqueueOnCard(
         cardIdFor(input.board.id, input.slug),
         (card) =>
@@ -127,11 +132,13 @@ export async function triggerStage(input: {
                 requestedExecutor: input.requestedExecutor,
                 modelChoice: input.modelChoice,
                 feedback: input.feedback,
+                withPictures: attachments.length > 0,
                 discard: input.discard,
             }),
-        input.feedback
+        input.feedback || attachments.length > 0
             ? {
-                  markdown: input.feedback,
+                  markdown: input.feedback ?? "",
+                  attachments,
                   author: { kind: "person", ...input.by },
               }
             : null
@@ -234,9 +241,13 @@ export async function completeRun(input: {
     summary?: string | null;
     /** The reset time the runner read from the CLI, with `endReason: "usage_limited"`. */
     usageResetAt?: string | null;
+    /** The error Claude Code reported to the runner; explains the failure, never decides it. */
+    cliError?: string | null;
     checksReport?: ChecksReport;
     /** The short result the stage reported; the card keeps the last one of each stage. */
     stageResult?: StageResult;
+    /** Parts of a split request; `null` clears a previous proposal, absent leaves it. */
+    split?: SplitPart[] | null;
     /** The trigger of the run being closed, which decides whether a checks report counts. */
     trigger?: string;
     /** A failure the board must not repeat on its own, whatever its reason. */
@@ -261,9 +272,11 @@ export async function completeRun(input: {
             ...(usageResetAt === null
                 ? {}
                 : { usageResetAt: new Date(usageResetAt) }),
+            ...(input.cliError ? { cliError: input.cliError } : {}),
         },
         summary: input.summary ?? null,
         stageResult: input.stageResult ?? null,
+        split: input.split,
         config: board.config,
         plan: (card, run, cycle) =>
             planCompletion({

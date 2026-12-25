@@ -4,6 +4,8 @@ import { describe, expect, it } from "vitest";
 import { SAMPLE_BOARD_CONFIGS } from "@/(shared)/lib/github/github-sample-repositories";
 import {
     boardMapper,
+    isReleaseDue,
+    toBoardSyncState,
     toColumnColors,
     toCycleSchedule,
     toDiscoverySettings,
@@ -446,5 +448,38 @@ describe("toCycleSchedule", () => {
             cycleId: null,
             at: now.toISOString(),
         });
+    });
+});
+
+describe("toBoardSyncState releaseQueue", () => {
+    it.each([
+        ["missing", undefined],
+        ["not an object", "x"],
+        ["with no slug", { slugs: [] }],
+        ["with slugs of another type", { slugs: [1, ""] }],
+    ])("reads %s as no queue", (_label, releaseQueue) => {
+        expect(toBoardSyncState({ releaseQueue }).releaseQueue).toBeNull();
+    });
+
+    it("reads the queue and tells when it is due", () => {
+        const queue = toBoardSyncState({
+            releaseQueue: {
+                slugs: ["a"],
+                attempts: 1,
+                leaseUntil: null,
+                nextAttemptAt: Timestamp.fromDate(new Date(CREATED)),
+            },
+        }).releaseQueue;
+
+        expect(queue).toEqual({
+            slugs: ["a"],
+            attempts: 1,
+            leaseUntil: null,
+            nextAttemptAt: new Date(CREATED),
+        });
+        expect(isReleaseDue(queue, new Date(CREATED))).toBe(true);
+        expect(isReleaseDue(queue, new Date(Date.parse(CREATED) - 1))).toBe(
+            false
+        );
     });
 });

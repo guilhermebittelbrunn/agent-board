@@ -231,6 +231,8 @@ A chave restrita responde **403**; **400** quer dizer que ela aceita chamada de 
 - [ ] A política de TTL em `runSession.expiresAt` ativa no console, pelo mesmo deploy. Sem ela, os registros
       de sessão passam dos 30 dias e só o armazenamento cresce. O emulador não aplica TTL, então a exclusão só
       se confere em produção
+- [ ] A política de TTL em `chatWebhookDelivery.expiresAt` ativa no console, pelo mesmo deploy. Sem ela, os
+      registros de envio ao Discord passam dos 90 dias; a proteção contra mensagem repetida continua valendo
 - [ ] Os índices de `entity` e os dois de `user` (`deletedAt` + `type`, `deletedAt` + `lastAccessAt`)
       apagados no console, ou com `--force` no deploy
 
@@ -389,14 +391,15 @@ normal. A rota só varre agendas ligadas e responde contagens, nunca dados de bo
    marca nada.
 
 **Por quê:** os prints das etapas ficam no bucket para sempre. A rotina apaga os de cards que saíram do fluxo há
-mais que `retention.imageDays` (padrão 90 dias).
+mais que `retention.imageDays` (padrão 90 dias), prints e imagens de comentário. A mesma rotina apaga o arquivo
+enviado e não ligado a nada em 24 horas; como ela é diária, isso acontece entre 24 e 48 horas depois do upload.
 
 **Aviso da primeira rodada:** não há backfill. Na primeira rodada em produção, todo card que saiu do fluxo há
 mais de 90 dias perde os prints, no máximo 50 cards por dia. Quem quiser manter mais tempo põe
 `retention.imageDays` no `board.yml` antes do deploy.
 
 **Como verificar:** `curl -H "Authorization: Bearer $CRON_SECRET" https://<api>/cron/artifact-retention`
-responde `{"data":{"boards":N,"cards":M,"images":K,"failed":0}}`; sem o header, `401`.
+responde `{"data":{"boards":N,"cards":M,"images":K,"failed":0,"uploads":{"removed":R,"failed":0}}}`; sem o header, `401`.
 
 ### Token do agente no connector MCP da nuvem (spec `agent-contract`, 2026-11-26)
 
@@ -554,9 +557,10 @@ que ele aceita o que a API manda.
 
 **O que acontece sem ela:** a API sobe e o build passa. O boot imprime
 `[push] WEB_PUSH_VAPID_PRIVATE_KEY is not set: push to devices is switched off.` (ou a versão de erro, quando o valor
-não é uma chave P-256 de 32 bytes em base64url). A aba Notificações da conta fica como antes, sem a seção de
-dispositivos, e `POST /push-subscriptions` responde `503 WEB_PUSH_NOT_CONFIGURED`. O sino e o aviso do navegador com a
-aba aberta seguem iguais. No emulador do Firestore vale uma chave de desenvolvimento pública.
+não é uma chave P-256 de 32 bytes em base64url). A aba Notificações da conta fica sem a coluna de push, sem o
+horário de silêncio e sem a seção de dispositivos, e `POST /push-subscriptions` responde `503 WEB_PUSH_NOT_CONFIGURED`.
+O sino e o aviso do navegador com a aba aberta seguem iguais. No emulador do Firestore vale uma chave de
+desenvolvimento pública.
 
 **Trocar a chave:** toda inscrição feita com a chave antiga deixa de valer e é apagada no envio seguinte. Cada pessoa
 ativa de novo em cada dispositivo.
@@ -722,6 +726,38 @@ Firestore exige índice composto para isso. O emulador não exige, então nenhum
 `[flow-metrics] index-missing` no log da API. Cada abertura sem cache lê cerca de 600 documentos no volume de
 referência (40 features por mês) e até 2.550 no teto; se `truncated` aparecer com frequência ou a aba de uso
 passar de 40 mil leituras num dia, reavaliar um agregado gravado.
+
+### Webhook do Discord do board (spec `chat-webhook-notifications`, 2026-12-23)
+
+**O que fazer:** no ambiente da API de produção, conferir `CREDENTIALS_ENCRYPTION_KEY` (a mesma das credenciais da
+nuvem) e `NEXT_PUBLIC_APP_URL`. Publicar o TTL com `npx -y firebase-tools@latest deploy --only firestore:indexes`.
+Depois, cadastrar um webhook de um canal de teste e conferir no Discord real: a mensagem chega com negrito e link;
+um card com `@everyone` no título não notifica ninguém; um webhook apagado mostra o código HTTP na tela.
+
+**Por quê:** a URL fica cifrada com a chave das credenciais e o link da mensagem sai do endereço do app. O formato da
+URL, o limite de 2000 caracteres, `allowed_mentions` e `?wait=true` não foram conferidos contra o Discord: os testes
+usam um `fetch` falso.
+
+**O que acontece sem isso:** sem a chave, a seção Discord aparece desligada e nada é enviado. Trocar a chave obriga a
+colar a URL de novo. Sem `NEXT_PUBLIC_APP_URL`, a mensagem sai sem link. Sem o TTL, os registros de envio ficam no
+banco.
+
+**Como verificar:** em Configuração, Discord, "Enviar teste" mostra que o Discord aceitou e a mensagem aparece no
+canal com o link do board.
+
+---
+
+### Permissões do revert de entrega (spec `delivery-revert`, 2026-12-24)
+
+- [ ] Num repositório de teste com o App instalado, "Reverter entrega" abre a PR só com Contents e Pull requests em escrita
+- [ ] Anotado o que o GitHub responde num revert com conflito e num revert de PR que mexeu em `.github/workflows/`
+- [ ] Conferido que a branch criada se chama `revert-<número>-<branch>` e que o CI do repositório roda na PR
+
+**Por quê:** a mutation `revertPullRequest` só foi exercitada contra o GitHub falso. O board usa o nome da branch
+para recuperar uma PR criada e não gravada no card.
+
+**O que acontece sem isso:** se o contrato ou a permissão forem outros, o card mostra o erro com o link da PR
+original e a pessoa reverte pelo GitHub.
 
 ---
 

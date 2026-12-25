@@ -88,8 +88,9 @@ board (board, card, etapa, runner, papel efetivo) está na seção [Board](#boar
 - **Arquivar uma spec** — tirá-la de `specs/` e guardá-la junto da feature que a implementou, quando o
   `/spec --sync` confirma a entrega **no código**. É o que mantém `specs/` significando "o que falta".
   Regra e exceções: [`specs/README.md`](../specs/README.md).
-- **Backlog** — `specs/BACKLOG.md`, a fila priorizada das specs em uma página. É a **fonte da ordem**; o
-  arquivo da spec, em `specs/features/<id>.md`, é a fonte do conteúdo. A evidência de cada auditoria (achados,
+- **Backlog** — `specs/BACKLOG.md`, a fila priorizada das specs em uma página. É a **fonte da ordem**, e só a
+  auditoria completa o escreve. Quais specs existem é o que dizem as pastas; o arquivo de cada uma é a fonte
+  do conteúdo. A evidência de cada auditoria (achados,
   gates, deriva, lotes paralelos) fica em `specs/reference/AUDIT.md`.
 - **Prevalência** — quantas referências de um painel declarado entregam um recurso por padrão ("7 de 11").
   É o dado que sustenta "isso é padrão de mercado"; impressão não é.

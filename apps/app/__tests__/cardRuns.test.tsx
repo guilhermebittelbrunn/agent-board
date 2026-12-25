@@ -19,7 +19,7 @@ import {
     renderHook,
     screen,
 } from "@testing-library/react";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CardRuns } from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/CardRuns";
 import { RunSessionLog } from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/RunSessionLog";
@@ -84,6 +84,7 @@ const run = (overrides: Partial<CardRunDTO> = {}): CardRunDTO => ({
     status: "finished",
     outcome: "success",
     endReason: "agent",
+    cliError: null,
     runnerName: "macbook",
     runnerShortId: "aB12cD",
     queuedAt: "2026-12-03T10:00:00.000Z",
@@ -396,15 +397,39 @@ describe("RunSessionLog permission denials", () => {
     });
 });
 
+function OpenableRuns({ focusRunId }: { focusRunId?: string }) {
+    const [openRunId, setOpenRunId] = useState(focusRunId ?? "");
+    return (
+        <CardRuns
+            board={board}
+            boardsDictionary={boardsDictionary}
+            card={card}
+            focusRunId={focusRunId}
+            onOpenRun={setOpenRunId}
+            openRunId={openRunId}
+        />
+    );
+}
+
 describe("CardRuns", () => {
-    const renderRuns = () =>
-        renderWithClient(
-            <CardRuns
-                board={board}
-                boardsDictionary={boardsDictionary}
-                card={card}
-            />
-        );
+    const renderRuns = (focusRunId?: string) =>
+        renderWithClient(<OpenableRuns focusRunId={focusRunId} />);
+
+    it("expands and focuses the run a link asked for, and ignores an unknown one", async () => {
+        listRunsMock.mockResolvedValue([run(), run({ id: "run2" })]);
+        findSessionMock.mockResolvedValue({ recorded: false, events: [] });
+        renderRuns("run2");
+
+        const rows = await screen.findAllByRole("button");
+        expect(document.activeElement).toBe(rows[1]);
+        expect(rows[1].getAttribute("aria-expanded")).toBe("true");
+
+        cleanup();
+        renderRuns("gone");
+        for (const row of await screen.findAllByRole("button")) {
+            expect(row.getAttribute("aria-expanded")).toBe("false");
+        }
+    });
 
     it("shows the empty state for a card that never ran", async () => {
         listRunsMock.mockResolvedValue([]);

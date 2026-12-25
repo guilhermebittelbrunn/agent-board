@@ -19,9 +19,16 @@ import {
     TriggerStageDialog,
 } from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/TriggerStageDialog";
 import { runBoard, runCard } from "./runCardFixtures";
+import { withQueryClient } from "./withQueryClient";
 
 const AUTO_OPTION = /^Automático/;
 const LOCAL_OPTION = /^Runner local/;
+const { uploadMock } = vi.hoisted(() => ({ uploadMock: vi.fn() }));
+
+vi.mock("@/shared/lib/client", () => ({
+    apiClient: { boardDraft: { uploadAttachment: uploadMock } },
+}));
+
 const CLOUD_OPTION = /^Nuvem/;
 
 const STAGE_DEFAULT_NOTE = /padrão da etapa:/;
@@ -64,7 +71,8 @@ const draw = ({
             onRequestedExecutorChange={onRequestedExecutorChange}
             request={request}
             requestedExecutor={requestedExecutor}
-        />
+        />,
+        { wrapper: withQueryClient }
     );
     return { onConfirm, onCancel, onRequestedExecutorChange, request };
 };
@@ -272,6 +280,49 @@ describe("TriggerStageDialog", () => {
                 {
                     ...request,
                     feedback: undefined,
+                },
+                "auto"
+            )
+        );
+    });
+
+    it("uploads a picture before confirming and holds the dialog meanwhile", async () => {
+        const upload = { finish: (value: unknown) => String(value) as unknown };
+        uploadMock.mockReturnValue(
+            new Promise((resolve) => {
+                upload.finish = resolve;
+            })
+        );
+        const request = {
+            card: runCard("search"),
+            stageKey: "analyze",
+            kind: "rerun",
+        } as TriggerRequest;
+        const { onConfirm, onCancel } = draw({ request });
+
+        fireEvent.change(
+            document.querySelector('input[type="file"]') as HTMLInputElement,
+            {
+                target: {
+                    files: [new File(["x"], "a.png", { type: "image/png" })],
+                },
+            }
+        );
+        fireEvent.click(screen.getByRole("button", { name: "Rodar de novo" }));
+        await waitFor(() => expect(uploadMock).toHaveBeenCalled());
+
+        fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+        expect(onCancel).not.toHaveBeenCalled();
+        upload.finish({ path: "uploads/p/a.png", name: "a.png" });
+
+        await waitFor(() =>
+            expect(onConfirm).toHaveBeenCalledWith(
+                {
+                    ...request,
+                    feedback: undefined,
+                    feedbackAttachments: [
+                        { path: "uploads/p/a.png", name: "a.png" },
+                    ],
                 },
                 "auto"
             )

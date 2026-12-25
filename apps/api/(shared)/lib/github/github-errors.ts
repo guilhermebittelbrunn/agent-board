@@ -1,3 +1,4 @@
+import type { PullRequestAction } from "@repo/kanban-contract";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 
 export type GithubApiErrorKind =
@@ -69,6 +70,26 @@ export function githubErrorCode(error: GithubApiError): {
     status: number;
 } {
     return RESPONSES[error.kind];
+}
+
+/** The GitHub refusals that depend on the action, before the generic mapping of the error kind. */
+export function actionErrorCode(
+    action: PullRequestAction,
+    error: GithubApiError
+): { code: string; status: number } {
+    if (action === "update_branch" && error.kind === "unprocessable") {
+        return {
+            code: "PULL_REQUEST_UPDATE_REJECTED",
+            status: HTTP_STATUS.CONFLICT,
+        };
+    }
+    if (action === "merge" && error.kind === "unprocessable") {
+        return {
+            code: "PULL_REQUEST_NOT_MERGEABLE",
+            status: HTTP_STATUS.CONFLICT,
+        };
+    }
+    return githubErrorCode(error);
 }
 
 export function githubErrorResponse(error: unknown): Response | null {

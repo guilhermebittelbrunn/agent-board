@@ -36,9 +36,14 @@ export const pullRequestEventSchema = z.object({
 export const pullRequestReviewEventSchema = z.object({
     action: z.string(),
     review: z.object({
-        user: loginSchema,
+        id: z.number().int(),
+        user: loginSchema.extend({
+            id: z.number().int().nullish(),
+            type: z.string().nullish(),
+        }),
         state: z.string(),
         body: z.string().nullish(),
+        submitted_at: z.iso.datetime({ offset: true }).nullish().catch(null),
     }),
     pull_request: z.object({ number: z.number().int().positive() }),
     repository: repositoryRefSchema,
