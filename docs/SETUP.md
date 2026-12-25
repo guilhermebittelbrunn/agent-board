@@ -510,7 +510,7 @@ A tabela mora em `SAMPLE_COLLABORATOR_ROLES` (`apps/api/(shared)/lib/github/gith
 O `sample-app` também tem um backlog em `specs/BACKLOG.md` (`SAMPLE_BACKLOG_FILES`, no mesmo arquivo). Um
 "Sincronizar backlog" no quadro dele passa por todos os casos da sincronização:
 
-| arquivo linkado no índice | status | o que acontece |
+| arquivo | status | o que acontece |
 |---------------------------|--------|----------------|
 | `specs/features/search-cards.md` | `approved` | Tarefas, posição 1. O corpo tem tabela, código, link relativo, link `javascript:`, uma linha `<script>` e uma imagem, para conferir o detalhe do card |
 | `specs/features/slack-alerts.md` | `proposed` | Fica em "Não prontas" |
@@ -519,7 +519,9 @@ O `sample-app` também tem um backlog em `specs/BACKLOG.md` (`SAMPLE_BACKLOG_FIL
 | `specs/features/broken-frontmatter.md` | sem `status` | Aparece no aviso como frontmatter inválido |
 | `specs/features/dark-theme.md` | `approved` | Tarefas, posição 3 |
 | `README.md` | sem frontmatter | Ignorado: não é spec |
-| `../docs/features/fork-cleanup/spec.md` | `done` | Fica em "Não prontas"; é como uma spec entregue continua achada depois de mudar de pasta |
+| `../docs/features/fork-cleanup/spec.md` | `done` | Vai para Concluído; é como uma spec entregue continua achada depois de mudar de pasta |
+| `specs/features/fork-cleanup.md` | não existe | Link velho da mesma spec: não aparece no aviso |
+| `specs/features/release-notes.md` | `proposed` | Fora do índice; é achada pela pasta e fica em "Não prontas" |
 
 Enquanto nenhum agente escreve nos cards, a linha do tempo de um card é populada por um script à parte:
 

@@ -102,6 +102,22 @@ describe("cardMapper", () => {
         });
     });
 
+    it("reads the spec reader version, keeping it out of the DTO", () => {
+        const old = cardMapper.toDTO({ id: "b__x", boardId: "b" });
+        const card = cardMapper.toDTO({
+            id: "b__x",
+            boardId: "b",
+            specReadVersion: 1,
+        });
+
+        expect(old.specReadVersion).toBeNull();
+        expect(card.specReadVersion).toBe(1);
+        expect(toCardDTO(card)).not.toHaveProperty("specReadVersion");
+        expect(cardMapper.toPersistence({ specReadVersion: 1 })).toEqual({
+            specReadVersion: 1,
+        });
+    });
+
     it("reads doneBySync and persists it", () => {
         expect(
             cardMapper.toDTO({ id: "b__x", boardId: "b", doneBySync: true })
