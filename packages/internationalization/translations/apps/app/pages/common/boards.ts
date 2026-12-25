@@ -1373,6 +1373,18 @@ export const commonBoardsPageTranslations = {
                 previous: "Card anterior nesta coluna",
                 next: "Próximo card nesta coluna",
             },
+            unpushedWork: {
+                title: "Parte do trabalho não subiu para a branch",
+                commitOne:
+                    "1 commit não estava no remoto quando a etapa fechou.",
+                commitMany:
+                    "{count} commits não estavam no remoto quando a etapa fechou.",
+                files: "Arquivos sem commit:",
+                moreOne: "e mais 1 arquivo",
+                moreMany: "e mais {count} arquivos",
+                unchecked:
+                    "O runner não conseguiu conferir se o trabalho subiu para a branch. Confira a branch antes de seguir.",
+            },
             infraPending: {
                 title: "Pendências de infraestrutura",
                 markDone: "Marcar como feita",
