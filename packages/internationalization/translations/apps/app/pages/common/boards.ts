@@ -1382,6 +1382,7 @@ export const commonBoardsPageTranslations = {
                 files: "Arquivos sem commit:",
                 moreOne: "e mais 1 arquivo",
                 moreMany: "e mais {count} arquivos",
+                uncheckedTitle: "Envio do trabalho não conferido",
                 unchecked:
                     "O runner não conseguiu conferir se o trabalho subiu para a branch. Confira a branch antes de seguir.",
             },
