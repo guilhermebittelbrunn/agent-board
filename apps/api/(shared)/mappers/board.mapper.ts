@@ -65,6 +65,16 @@ export type BoardSyncState = {
     activeRunCount: number | null;
     /** Last pull request check of the board; `null` before the first one. */
     pullRequestCheckedAt: Date | null;
+    /** Last time the board's clock moved; `null` before the first one. */
+    clockMovedAt: Date | null;
+};
+
+/** For a caller that did not read the counters: the runs are queried and the count is written back. */
+export const UNREAD_BOARD_SYNC: BoardSyncState = {
+    revision: null,
+    activeRunCount: null,
+    pullRequestCheckedAt: null,
+    clockMovedAt: null,
 };
 
 const asCounter = (value: unknown): number | null =>
@@ -72,15 +82,16 @@ const asCounter = (value: unknown): number | null =>
         ? value
         : null;
 
+const instantOrNull = (value: unknown): Date | null =>
+    value == null ? null : new Date(normalizeFirestoreInstant(value));
+
 export const toBoardSyncState = (
     row: Record<string, unknown>
 ): BoardSyncState => ({
     revision: asCounter(row.revision),
     activeRunCount: asCounter(row.activeRunCount),
-    pullRequestCheckedAt:
-        row.pullRequestCheckedAt == null
-            ? null
-            : new Date(normalizeFirestoreInstant(row.pullRequestCheckedAt)),
+    pullRequestCheckedAt: instantOrNull(row.pullRequestCheckedAt),
+    clockMovedAt: instantOrNull(row.clockMovedAt),
 });
 
 const PERSISTED_KEYS = [

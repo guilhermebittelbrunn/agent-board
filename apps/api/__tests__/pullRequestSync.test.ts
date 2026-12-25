@@ -278,7 +278,12 @@ describe("reconcilePullRequests gates", () => {
 
         await reconcilePullRequests(
             board,
-            { revision: 1, activeRunCount: 0, pullRequestCheckedAt: recent },
+            {
+                revision: 1,
+                activeRunCount: 0,
+                pullRequestCheckedAt: recent,
+                clockMovedAt: null,
+            },
             NOW
         );
 
@@ -302,7 +307,12 @@ describe("reconcilePullRequests gates", () => {
 
         await reconcilePullRequests(
             board,
-            { revision: 1, activeRunCount: 0, pullRequestCheckedAt: old },
+            {
+                revision: 1,
+                activeRunCount: 0,
+                pullRequestCheckedAt: old,
+                clockMovedAt: null,
+            },
             NOW
         );
 
@@ -321,6 +331,7 @@ describe("reconcilePullRequests selection and writes", () => {
                     pullRequestCheckedAt: new Date(
                         NOW.getTime() - (OLDEST_AGE_STEPS - index) * AGE_STEP_MS
                     ),
+                    clockMovedAt: null,
                 }
             );
         }

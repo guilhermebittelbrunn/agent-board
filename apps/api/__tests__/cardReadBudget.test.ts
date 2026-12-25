@@ -28,6 +28,7 @@ const {
     reconcileMock,
     logEventMock,
     claimBoardMock,
+    claimClockMock,
     listByStageMock,
     markCheckedMock,
     updatePullRequestMock,
@@ -35,6 +36,7 @@ const {
     memberStore,
 } = vi.hoisted(() => ({
     claimBoardMock: vi.fn(),
+    claimClockMock: vi.fn(),
     listByStageMock: vi.fn(),
     markCheckedMock: vi.fn(),
     updatePullRequestMock: vi.fn(),
@@ -91,6 +93,7 @@ vi.mock("@/(shared)/repositories/board.repository", () => ({
     boardRepository: {
         findWithSync: (...args: unknown[]) => findWithSyncMock(...args),
         claimPullRequestCheck: (...args: unknown[]) => claimBoardMock(...args),
+        claimClock: (...args: unknown[]) => claimClockMock(...args),
     },
 }));
 vi.mock("@/(shared)/repositories/board-member.repository", () => ({
@@ -204,12 +207,13 @@ function boardWith(
         revision: number | null;
         activeRunCount: number | null;
         pullRequestCheckedAt?: Date | null;
+        clockMovedAt?: Date | null;
     },
     board: object = BOARD
 ) {
     findWithSyncMock.mockResolvedValue({
         board,
-        sync: { pullRequestCheckedAt: null, ...sync },
+        sync: { pullRequestCheckedAt: null, clockMovedAt: null, ...sync },
     });
 }
 
@@ -261,6 +265,7 @@ beforeEach(() => {
         reconcileMock,
         logEventMock,
         claimBoardMock,
+        claimClockMock,
         listByStageMock,
         markCheckedMock,
         updatePullRequestMock,
@@ -269,6 +274,7 @@ beforeEach(() => {
     }
     githubRef.current = createGithubFakeClient(createGithubPermissionCache());
     claimBoardMock.mockResolvedValue(true);
+    claimClockMock.mockResolvedValue(true);
     listByStageMock.mockResolvedValue([]);
     findByReferenceIdMock.mockResolvedValue(OWNER_PROFILE);
     listByBoardMock.mockResolvedValue([card("a"), card("b")]);
@@ -406,6 +412,39 @@ describe("GET /boards/[id]/cards read budget", () => {
         expect(listActiveMock).toHaveBeenCalledTimes(1);
         expect(reconcileMock).not.toHaveBeenCalled();
         expect(cardReads()).toBe(0);
+    });
+
+    it("answers liveActivity inside the minute without closing an overdue run", async () => {
+        boardWith({
+            revision: 41,
+            activeRunCount: 1,
+            clockMovedAt: new Date(),
+        });
+        const lastAction = {
+            name: "Bash",
+            detail: "pnpm test",
+            subagent: false,
+            at: "2026-11-29T20:09:00.000Z",
+        };
+        listActiveMock.mockResolvedValue([
+            runFixture({
+                id: "overdue",
+                cardId: "c1",
+                runnerId: "runnerA",
+                deadlineAt: new Date(Date.now() - HOUR_MS).toISOString(),
+                lastAction,
+            }),
+        ]);
+
+        const body = (await (
+            await list(`?revision=41&since=${SINCE}`)
+        ).json()) as ListBody;
+
+        expect(body.meta.liveActivity).toEqual([
+            { ...lastAction, cardId: "c1", runId: "overdue" },
+        ]);
+        expect(listActiveMock).toHaveBeenCalledTimes(1);
+        expect(claimClockMock).not.toHaveBeenCalled();
     });
 
     it("reads only the cards changed since a minute before the cursor", async () => {

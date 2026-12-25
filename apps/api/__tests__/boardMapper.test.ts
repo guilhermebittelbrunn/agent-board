@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { SAMPLE_BOARD_CONFIGS } from "@/(shared)/lib/github/github-sample-repositories";
 import {
     boardMapper,
+    toBoardSyncState,
     toColumnColors,
     toCycleSchedule,
     toDiscoverySettings,
@@ -329,6 +330,21 @@ describe("boardMapper discovery settings", () => {
         expect(toDiscoverySettings({ webSearch: false })).toEqual({
             webSearch: false,
         });
+    });
+});
+
+describe("toBoardSyncState clockMovedAt", () => {
+    it("is null on a board whose clock never moved", () => {
+        expect(toBoardSyncState({}).clockMovedAt).toBeNull();
+    });
+
+    it("turns the stored Timestamp into a Date", () => {
+        const at = new Date(CREATED);
+
+        expect(
+            toBoardSyncState({ clockMovedAt: Timestamp.fromDate(at) })
+                .clockMovedAt
+        ).toEqual(at);
     });
 });
 
