@@ -104,7 +104,12 @@ export function RunnerQueueClient() {
 
     return (
         <>
-            <Header page={queueCopy.title} />
+            <Header
+                breadcrumbs={[
+                    { label: routes.list.label, href: routes.list.url },
+                ]}
+                page={queueCopy.title}
+            />
             <Container
                 header={
                     <PageHeader

@@ -15,6 +15,7 @@ import { Container } from "@/shared/components/ui/Container";
 import { EmptyState } from "@/shared/components/ui/EmptyState";
 import { Header } from "@/shared/components/ui/Header";
 import { COMMON_ROUTES } from "../../../../../../paths";
+import { boardAncestors } from "../../../../(components)/boardAncestors";
 import type { BoardsDictionary } from "../../../../(components)/boardConfigIssueMessage";
 import { ChangeDecisionDialog } from "../../../../(components)/ChangeDecisionDialog";
 import { CycleActivity } from "../../../../(components)/CycleActivity";
@@ -261,16 +262,12 @@ export function CycleDetailClient({ embedded }: CycleDetailClientProps = {}) {
     return (
         <>
             <Header
-                breadcrumbs={[
-                    {
-                        label: routes.boards.list.label,
-                        href: routes.boards.list.url,
-                    },
-                    {
-                        label: board?.name ?? cyclesCopy.detail.back,
-                        href: routes.boards.cycles(id).url,
-                    },
-                ]}
+                breadcrumbs={boardAncestors(
+                    routes.boards,
+                    id,
+                    board?.name,
+                    "cycles"
+                )}
                 page={routes.boards.cycle(id, cycleId).label}
             />
             <Container

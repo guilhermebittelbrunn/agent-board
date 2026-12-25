@@ -7,17 +7,22 @@ import {
     AccordionTrigger,
 } from "@repo/design-system/components/ui/accordion";
 import { getDictionary } from "@repo/internationalization/client";
+import { COMMON_ROUTES } from "@/app/[locale]/(authenticated)/(common)/paths";
 import { Container } from "@/shared/components/ui/Container";
 import { Header } from "@/shared/components/ui/Header";
 import { PageHeader } from "@/shared/components/ui/PageHeader";
 
 export function HelpClient() {
-    const { dictionary } = getDictionary();
+    const { dictionary, locale } = getDictionary();
+    const { list } = COMMON_ROUTES(dictionary, locale).boards;
     const helpCopy = dictionary.apps.app.pages.common.help;
 
     return (
         <>
-            <Header page={helpCopy.title} />
+            <Header
+                breadcrumbs={[{ label: list.label, href: list.url }]}
+                page={helpCopy.title}
+            />
             <Container
                 header={
                     <PageHeader

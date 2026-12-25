@@ -34,6 +34,7 @@ import { PageHeader } from "@/shared/components/ui/PageHeader";
 import { useListRunners } from "@/shared/hooks/useListRunners";
 import { onlineSlots } from "@/shared/lib/runnerAvailability";
 import { COMMON_ROUTES } from "../../../../../../paths";
+import { boardAncestors } from "../../../../(components)/boardAncestors";
 import {
     type BoardsDictionary,
     fillMessage,
@@ -264,16 +265,12 @@ export function NewCycleClient() {
     return (
         <>
             <Header
-                breadcrumbs={[
-                    {
-                        label: routes.boards.list.label,
-                        href: routes.boards.list.url,
-                    },
-                    {
-                        label: board?.name ?? routes.boards.cycles(id).label,
-                        href: routes.boards.cycles(id).url,
-                    },
-                ]}
+                breadcrumbs={boardAncestors(
+                    routes.boards,
+                    id,
+                    board?.name,
+                    "cycles"
+                )}
                 page={newCopy.title}
             />
             <Container
