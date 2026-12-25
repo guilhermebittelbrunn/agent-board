@@ -90,3 +90,20 @@ Não rodei `test:emulator`, não subi servidor e não abri o browser.
 
 Sem variável de ambiente, índice ou regra nova. PRs abertas que mexem em `run-job.ts`, `agent-tools.ts` e na
 assinatura do heartbeat podem conflitar (#114, #116, #125, #126, #130, na data do plano).
+
+## Retrabalho: anel de foco da caixa "Final da saída"
+
+O `CollapsibleContent` recorta o que passa da sua borda (`overflow-hidden`) e tem o mesmo tamanho da `section`, então
+o anel de 2 px desenhado por fora sumia. A `section` em `A/StageVerification.tsx` ganhou `focus-visible:ring-inset`,
+que desenha o anel por dentro. O componente do design system ficou como estava, e não achei no app nem no design
+system outro padrão para este caso.
+
+| Comando | Resultado |
+|---------|-----------|
+| `pnpm --filter app typecheck` | sem erro |
+| `pnpm check` | 1737 arquivos, sem correção |
+| `pnpm --filter app exec vitest run cardEventItem` | 2 arquivos, 38 de 38 |
+
+A verificar no `/test`: o anel aparece nos quatro lados quando a caixa recebe foco com Tab, em claro, escuro e 390 px,
+inclusive com a saída rolada. Os testes rodam em jsdom, que não calcula layout.
+
