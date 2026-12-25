@@ -1,6 +1,8 @@
 import {
+    type BoardConfig,
     DEFAULT_PROTECTED_BRANCHES,
     type RunnerJob,
+    type StageVerifyGate,
     sandboxAllowedDomains,
     sandboxConfigSchema,
     secretScanConfigSchema,
@@ -12,6 +14,25 @@ import type { RunRecord } from "@/(shared)/mappers/run.mapper";
 
 const sandbox = sandboxConfigSchema.parse(undefined);
 const secretScan = secretScanConfigSchema.parse(undefined);
+
+/**
+ * Decided once, when a runner takes the run, so the job and the closing of the stage agree even
+ * if the board changes meanwhile. With the sandbox on the command would run outside it, over
+ * files the session wrote, so it does not run.
+ */
+export function verifyGateOf(
+    run: Pick<RunRecord, "verify">,
+    config: Pick<BoardConfig, "sandbox">,
+    verifies: boolean
+): StageVerifyGate | null {
+    if (run.verify === null) {
+        return null;
+    }
+    if (!verifies) {
+        return "runner_outdated";
+    }
+    return config.sandbox.enabled ? "sandbox" : "on";
+}
 
 export function toRunnerJob(
     run: RunRecord,
@@ -65,6 +86,7 @@ export function toRunnerJob(
                       worktreeId: run.continuation.worktreeId,
                       reason: run.continuation.reason,
                   },
+        verify: run.verifyGate === "on" ? run.verify : null,
     };
 }
 
@@ -107,5 +129,6 @@ export function toSetupRunnerJob(
         },
         secretScan: { enabled: secretScan.enabled },
         resume: null,
+        verify: null,
     };
 }

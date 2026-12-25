@@ -4,6 +4,7 @@ import { SAMPLE_BOARD_CONFIGS } from "@/(shared)/lib/github/github-sample-reposi
 import {
     toRunnerJob,
     toSetupRunnerJob,
+    verifyGateOf,
 } from "@/(shared)/lib/runner/runner-job";
 import { runFixture } from "./runnerFixtures";
 
@@ -183,5 +184,35 @@ describe("toSetupRunnerJob", () => {
             "develop",
         ]);
         expect(job.secretScan).toEqual({ enabled: true });
+    });
+});
+
+describe("the verification of a job", () => {
+    const verify = { command: "pnpm test", timeoutMinutes: 10 };
+    const board = { repository, config: parsed.data } as never;
+
+    it("decides the gate from the runner and the sandbox", () => {
+        const off = { sandbox: { enabled: false } } as never;
+        const on = { sandbox: { enabled: true } } as never;
+
+        expect(verifyGateOf({ verify: null }, off, true)).toBeNull();
+        expect(verifyGateOf({ verify }, off, false)).toBe("runner_outdated");
+        expect(verifyGateOf({ verify }, on, true)).toBe("sandbox");
+        expect(verifyGateOf({ verify }, off, true)).toBe("on");
+    });
+
+    it.each([
+        ["on", verify],
+        ["sandbox", null],
+        ["runner_outdated", null],
+        [null, null],
+    ] as const)("sends the command only with the gate %s", (gate, sent) => {
+        const job = toRunnerJob(
+            runFixture({ verify, verifyGate: gate }),
+            board,
+            "kbr_run1_secret"
+        );
+
+        expect(job.verify).toEqual(sent);
     });
 });

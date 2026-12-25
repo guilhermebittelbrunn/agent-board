@@ -58,6 +58,7 @@ async function seedRunningCard(slug: string) {
                     cycleId: null,
                     requestedExecutor: "auto",
                     modelOverride: null,
+                    verify: null,
                 },
                 AT
             ),

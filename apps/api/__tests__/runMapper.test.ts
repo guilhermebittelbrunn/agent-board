@@ -35,6 +35,7 @@ const NEW_RUN = {
     cycleId: null,
     requestedExecutor: "auto" as const,
     modelOverride: null,
+    verify: null,
 };
 
 describe("runMapper", () => {
@@ -455,6 +456,34 @@ describe("runMapper queueRank", () => {
             rank
         );
         expect(runMapper.toDTO(row).queueRank).toBeNull();
+    });
+});
+
+describe("run verification", () => {
+    it("reads an older document, or an invalid value, as null", () => {
+        const {
+            verify: _verify,
+            verifyGate: _gate,
+            verification: _measured,
+            ...document
+        } = newRunDocument(NEW_RUN, new Date(AT));
+
+        for (const stored of [
+            {},
+            {
+                verify: { command: "" },
+                verifyGate: "maybe",
+                verification: { status: "passed" },
+            },
+        ]) {
+            expect(
+                runMapper.toDTO({ id: "r1", ...document, ...stored })
+            ).toMatchObject({
+                verify: null,
+                verifyGate: null,
+                verification: null,
+            });
+        }
     });
 });
 

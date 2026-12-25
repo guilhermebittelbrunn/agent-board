@@ -25,7 +25,8 @@
  * closing the stage. STUB_DIRTY_FILE=<name> leaves an uncommitted file; a `--resume` keeps the
  * session id, or with STUB_RESUME_MISSING=1 fails the way the CLI does for an unknown one.
  * STUB_UNPUSHED=once commits without pushing and pushes after the first refusal of
- * `complete_stage`; STUB_UNPUSHED=always never pushes and insists.
+ * `complete_stage`; STUB_UNPUSHED=always never pushes and insists. STUB_GATE=1 answers a refusal of `complete_stage`
+ * with a commit of `gate-fix.txt`, pushed, and tries again.
  */
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -399,19 +400,22 @@ writeFileSync(
     file,
     `# ${command} ${slug}\n\nEscrito pelo agente de teste do runner.\n`
 );
-git("add", file);
-git(
-    "-c",
-    "user.name=runner-stub",
-    "-c",
-    "user.email=runner-stub@localhost",
-    "-c",
-    "commit.gpgsign=false",
-    "commit",
-    "--allow-empty",
-    "-m",
-    `docs(features): ${slug} ${stage} smoke`
-);
+function commit(added, message) {
+    git("add", added);
+    git(
+        "-c",
+        "user.name=runner-stub",
+        "-c",
+        "user.email=runner-stub@localhost",
+        "-c",
+        "commit.gpgsign=false",
+        "commit",
+        "--allow-empty",
+        "-m",
+        message
+    );
+}
+commit(file, `docs(features): ${slug} ${stage} smoke`);
 const push = () => git("push", "-u", "origin", view.run.branch);
 const unpushed = process.env.STUB_UNPUSHED;
 if (!unpushed) {
@@ -426,6 +430,11 @@ async function completeStage(input) {
             return;
         }
         if (unpushed === "once") {
+            push();
+        }
+        if (process.env.STUB_GATE === "1") {
+            writeFileSync("gate-fix.txt", "fixed\n");
+            commit("gate-fix.txt", "fix: what the gate asked for");
             push();
         }
     }

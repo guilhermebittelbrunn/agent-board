@@ -79,6 +79,7 @@ const CURRENT_REPORT = {
     kinds: ["card" as const, "discovery" as const],
     health: null,
     slots: 1,
+    verifies: false,
     liveMessages: false,
 };
 
@@ -179,7 +180,11 @@ describe("runnerRepository.claimNext", () => {
             CURRENT_REPORT
         );
         expect(runnerWrites()).toHaveLength(1);
-        const { liveMessages: _perRun, ...reported } = CURRENT_REPORT;
+        const {
+            liveMessages: _perRun,
+            verifies: _verifies,
+            ...reported
+        } = CURRENT_REPORT;
         expect(runnerWrites()[0]?.data).toMatchObject(reported);
 
         await runnerRepository.claimNext(

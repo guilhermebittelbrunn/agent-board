@@ -32,6 +32,7 @@ import { githubFileUrl } from "./githubFileUrl";
 import { InfraPendingList } from "./InfraPendingList";
 import { infraPendingOf } from "./infraPendingOf";
 import { type SpecLinkBase, SpecMarkdown } from "./SpecMarkdown";
+import { StageVerification } from "./StageVerification";
 import { type SuggestionActions, SuggestionList } from "./SuggestionList";
 import { shortSha } from "./shortSha";
 import { UnpushedWorkNotice } from "./UnpushedWorkNotice";
@@ -329,6 +330,12 @@ function ReportEventBody({
             <Badge dot variant={OUTCOME_VARIANT[event.outcome]}>
                 {detailCopy.timeline.outcomes[event.outcome]}
             </Badge>
+            {event.verification === null ? null : (
+                <StageVerification
+                    boardsDictionary={boardsDictionary}
+                    verification={event.verification}
+                />
+            )}
             {event.unpushedWork ? (
                 <UnpushedWorkNotice
                     boardsDictionary={boardsDictionary}

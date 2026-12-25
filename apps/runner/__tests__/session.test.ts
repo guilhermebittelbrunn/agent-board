@@ -11,9 +11,9 @@ import {
     deniedTools,
     FOREGROUND_SUBAGENTS_PROMPT,
     mcpConfig,
+    nodeHookCommand,
     parsePermissions,
     protectedBranchesOf,
-    protectedBranchHookCommand,
     protectedBranchHookConfig,
     secretScanOf,
     sessionSettings,
@@ -881,9 +881,35 @@ describe("protected branch hook", () => {
         });
     });
 
+    it("adds the verification hook only when the stage has one, blocking on failure", () => {
+        const settings = sessionSettings("node hook.ts cfg.json", null, true, {
+            command: "node gate.ts gate.json",
+            timeoutSeconds: 720,
+        });
+
+        expect(settings).toMatchObject({
+            hooks: {
+                PreToolUse: [
+                    { matcher: "Bash" },
+                    {
+                        matcher: "mcp__kanban__complete_stage",
+                        hooks: [
+                            {
+                                type: "command",
+                                command: "node gate.ts gate.json",
+                                timeout: 720,
+                                onFailure: "block",
+                            },
+                        ],
+                    },
+                ],
+            },
+        });
+    });
+
     it("quotes every path of the hook command", () => {
         expect(
-            protectedBranchHookCommand(
+            nodeHookCommand(
                 "/opt/my node/bin/node",
                 "/home/a b/src/protected-branch-hook.ts",
                 "/home/a b/runs/run1/protected-branch.json"

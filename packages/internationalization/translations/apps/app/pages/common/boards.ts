@@ -1536,6 +1536,27 @@ export const commonBoardsPageTranslations = {
                 markedToast: "Pendência marcada como feita.",
                 reopenedToast: "Pendência reaberta.",
             },
+            verification: {
+                title: "Verificação do runner",
+                passed: "Passou",
+                failed: "Falhou",
+                timed_out: "Passou do tempo",
+                notMeasured: "Não medido",
+                failures: "Falha {count} de {max}",
+                passedAfterFailure: "Falhou uma vez antes de passar.",
+                exitCode: "código de saída {code}",
+                output: "Final da saída",
+                outputLabel: "Final da saída do comando de verificação",
+                noOutput: "O comando não escreveu nada.",
+                reasons: {
+                    no_runner:
+                        "A etapa não rodou em um runner local, então ninguém executou o comando.",
+                    sandbox:
+                        "O board usa sandbox, e o comando rodaria fora dele.",
+                    runner_outdated:
+                        "Este runner é anterior à verificação. Atualize o runner para medir.",
+                },
+            },
             suggestions: {
                 title: "Tarefas sugeridas",
                 draft: "Criar rascunho",
@@ -2315,6 +2336,7 @@ export const commonBoardsPageTranslations = {
                 reworkTo: "Retrabalho volta para",
                 approval: "Aprovação",
                 empty: "Nenhuma etapa no board.yml.",
+                verify: "Verificação: {command} (até {minutes} min)",
             },
             stageSettings: {
                 title: "Limites, aprovação e cores",
@@ -2567,6 +2589,7 @@ export const commonBoardsPageTranslations = {
                     onConflict: "conflito de PR",
                     onChecksFailed: "CI vermelho da PR",
                     pullRequest: "abertura da PR",
+                    verify: "verificação",
                 },
             },
         },

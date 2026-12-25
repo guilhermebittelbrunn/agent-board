@@ -25,12 +25,14 @@ const {
     registerWithCodeMock,
     claimNextMock,
     recordTurnsMock,
+    recordVerifyGateMock,
     finishRunMock,
     findBoardMock,
     appendAgentEventMock,
     listPendingCommentsMock,
     tickMock,
 } = vi.hoisted(() => ({
+    recordVerifyGateMock: vi.fn(),
     findWithTokenMock: vi.fn(),
     touchMock: vi.fn(),
     registerWithCodeMock: vi.fn(),
@@ -80,6 +82,7 @@ vi.mock("@/(shared)/repositories/runner.repository", () => ({
         claimNext: (...args: unknown[]) => claimNextMock(...args),
         recordTurns: (...args: unknown[]) => recordTurnsMock(...args),
         finishRun: (...args: unknown[]) => finishRunMock(...args),
+        recordVerifyGate: (...args: unknown[]) => recordVerifyGateMock(...args),
     },
 }));
 
@@ -145,6 +148,7 @@ beforeEach(() => {
         registerWithCodeMock,
         claimNextMock,
         recordTurnsMock,
+        recordVerifyGateMock,
         finishRunMock,
         findBoardMock,
         appendAgentEventMock,
@@ -328,6 +332,7 @@ describe("POST /runner/claim", () => {
             kinds: ["card", "discovery"],
             health: null,
             slots: 1,
+            verifies: false,
             liveMessages: false,
         });
         expect(claimNextMock.mock.calls[1]?.[3]).toEqual({
@@ -335,6 +340,7 @@ describe("POST /runner/claim", () => {
             kinds: ["card"],
             health: null,
             slots: 1,
+            verifies: false,
             liveMessages: false,
         });
     });
@@ -1000,5 +1006,46 @@ describe("POST /runner/runs/[runId]/finish", () => {
 
         expect(response.status).toBe(HTTP_STATUS.FORBIDDEN);
         expect(appendAgentEventMock).not.toHaveBeenCalled();
+    });
+});
+
+describe("the verification through the runner routes", () => {
+    const verify = { command: "pnpm test", timeoutMinutes: 10 };
+
+    it("records the gate at claim and sends the command to a runner that runs it", async () => {
+        claimNextMock.mockResolvedValue({
+            run: runFixture({ runnerId: "runnerA", verify }),
+            token: `kbr_run1_${RUN_SECRET}`,
+        });
+
+        const response = await CLAIM(request({ verifies: true }));
+        const { data } = (await response.json()) as {
+            data: { job: Record<string, unknown> };
+        };
+
+        expect(recordVerifyGateMock).toHaveBeenCalledWith("run1", "on", NOW);
+        expect(data.job.verify).toEqual(verify);
+    });
+
+    it("passes the measurement along with its output masked", async () => {
+        recordTurnsMock.mockResolvedValue({ ok: true, run: runFixture() });
+
+        await HEARTBEAT(
+            request({
+                turns: HEARTBEAT_TURNS,
+                verification: {
+                    status: "failed",
+                    exitCode: 1,
+                    durationMs: 5,
+                    failures: 1,
+                    output: "API_KEY=abcdefgh1234",
+                },
+            }),
+            runParams()
+        );
+
+        expect(recordTurnsMock.mock.calls[0]?.[2]).toMatchObject({
+            verification: { status: "failed", output: "API_KEY=***" },
+        });
     });
 });

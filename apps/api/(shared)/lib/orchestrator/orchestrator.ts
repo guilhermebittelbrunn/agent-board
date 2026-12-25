@@ -28,6 +28,7 @@ import {
 import type { BoardDTO } from "@repo/sdk/src/types";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import { logEvent } from "@repo/shared/utils/helpers/log";
+import { verificationReportOf } from "@/(shared)/lib/agent-contract/stage-verification";
 import { openAuditPullRequest } from "@/(shared)/lib/backlog-audit/backlog-audit-pull-request";
 import {
     notifyDiscoveryFinished,
@@ -865,6 +866,14 @@ async function recordReport(
         if (event.ok) {
             await cardEventRepository.appendAgentEvent(card, {
                 ...event.write,
+                ...(event.write.type === "report"
+                    ? {
+                          verification: verificationReportOf(
+                              run,
+                              report.outcome
+                          ),
+                      }
+                    : {}),
                 runId: run.id,
                 cycleId: run.cycleId,
             });

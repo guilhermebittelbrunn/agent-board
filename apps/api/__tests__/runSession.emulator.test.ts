@@ -50,6 +50,7 @@ async function seedRun(): Promise<string> {
                     cycleId: null,
                     requestedExecutor: "auto",
                     modelOverride: null,
+                    verify: null,
                 },
                 AT
             ),

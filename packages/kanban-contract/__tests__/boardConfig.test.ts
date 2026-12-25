@@ -557,3 +557,31 @@ describe("flow", () => {
         );
     });
 });
+
+describe("stage verify", () => {
+    const withVerify = (verify: unknown) =>
+        parseBoardConfig({
+            ...minimalConfig,
+            stages: [{ ...minimalConfig.stages[0], verify }],
+        });
+
+    it("is optional and waits 10 minutes by default", () => {
+        const absent = withVerify(undefined);
+        const present = withVerify({ command: " pnpm test " });
+
+        expect(absent.success && absent.data.stages[0]?.verify).toBeUndefined();
+        expect(present.success && present.data.stages[0]?.verify).toEqual({
+            command: "pnpm test",
+            timeoutMinutes: 10,
+        });
+    });
+
+    it.each([
+        { command: "  " },
+        { command: "x".repeat(501) },
+        { command: "pnpm test", timeoutMinutes: 0 },
+        { command: "pnpm test", timeoutMinutes: 61 },
+    ])("refuses %o", (verify) => {
+        expect(withVerify(verify).success).toBe(false);
+    });
+});

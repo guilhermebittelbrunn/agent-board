@@ -52,6 +52,7 @@ async function seed(input: {
                     cycleId: null,
                     requestedExecutor: "auto",
                     modelOverride: null,
+                    verify: null,
                 },
                 AT
             ),
@@ -173,6 +174,7 @@ async function seedCut(input: {
             cycleId: null,
             requestedExecutor: "auto",
             modelOverride: null,
+            verify: null,
         },
         AT
     );

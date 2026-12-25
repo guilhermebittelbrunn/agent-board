@@ -36,6 +36,7 @@ const RUN: Omit<NewRun, "discoveryId" | "auditId" | "kind" | "branch"> = {
     cycleId: null,
     requestedExecutor: "local",
     modelOverride: null,
+    verify: null,
 };
 
 const enqueue = () =>

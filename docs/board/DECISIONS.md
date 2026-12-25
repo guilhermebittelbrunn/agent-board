@@ -146,6 +146,7 @@ preview. Os dois têm mitigação barata se entrarem desde o MVP.
 | Executores no MVP | Runner local (Agent SDK) primeiro; nuvem (tarefas agendadas com gatilho de API) na fase 2 |
 | Modelo e esforço de cada execução | Quem dispara pode trocar modelo e esforço só daquela execução (`modelOverride` na run); o padrão continua no `board.yml`. Ciclos e disparos automáticos usam o padrão da etapa |
 | Executor de cada execução | Quem dispara escolhe Automático, Runner local ou Nuvem (`requestedExecutor`); o board não tem executor padrão. Automático segue a ordem de credencial de `ACCESS.md`; escolha explícita não faz fallback |
+| Gates da etapa | O runner mede o comando `verify` fora da sessão e a API só aceita `success` com essa medição; o hook do Claude Code só dá a resposta na mesma sessão |
 
 ## Em aberto
 

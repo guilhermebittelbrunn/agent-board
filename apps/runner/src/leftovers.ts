@@ -16,6 +16,7 @@ import type { RunnerIdentity } from "./report.ts";
 const PRIVATE_FILE_MODE = 0o600;
 const RUNNER_PID_FILE = "runner.pid";
 const AGENT_PID_FILE = "agent.pid";
+const VERIFY_PID_FILE = "verify.pid";
 const RUN_FILE = "run.json";
 /** A run folder this young without a pid file may belong to a runner still writing it. */
 const MISSING_PID_GRACE_MS = 60_000;
@@ -47,6 +48,12 @@ export function writeRunnerPid(runDir: string): Promise<void> {
 
 export function writeAgentPid(runDir: string, pid: number): Promise<void> {
     return writeFile(path.join(runDir, AGENT_PID_FILE), String(pid), {
+        mode: PRIVATE_FILE_MODE,
+    });
+}
+
+export function writeVerifyPid(runDir: string, pid: number): Promise<void> {
+    return writeFile(path.join(runDir, VERIFY_PID_FILE), String(pid), {
         mode: PRIVATE_FILE_MODE,
     });
 }
@@ -147,12 +154,14 @@ export async function sweepLeftoverRuns(
         if (await ownedByLiveRunner(runDir, liveRuns)) {
             continue;
         }
-        const agentPid = await readPid(path.join(runDir, AGENT_PID_FILE));
-        if (agentPid !== null && isAlive(agentPid)) {
-            try {
-                process.kill(-agentPid, "SIGKILL");
-            } catch {
-                // The group is already gone.
+        for (const file of [AGENT_PID_FILE, VERIFY_PID_FILE]) {
+            const pid = await readPid(path.join(runDir, file));
+            if (pid !== null && isAlive(pid)) {
+                try {
+                    process.kill(-pid, "SIGKILL");
+                } catch {
+                    // The group is already gone.
+                }
             }
         }
         const run = await readRunFile(runDir);

@@ -248,6 +248,29 @@ export function buildAgentEnv(
     };
 }
 
+const AGENT_CREDENTIALS = new Set([
+    "CLAUDE_CODE_OAUTH_TOKEN",
+    "ANTHROPIC_API_KEY",
+    "ANTHROPIC_AUTH_TOKEN",
+]);
+
+/** The stage's `verify` runs outside the session and needs none of the board's or Claude's credentials. */
+export function verifyEnv(base: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+    const env: NodeJS.ProcessEnv = {};
+    for (const [key, value] of Object.entries(base)) {
+        if (
+            key === RUNNER_TOKEN_ENV ||
+            value?.startsWith("kbl_") ||
+            key.startsWith("KANBAN_") ||
+            AGENT_CREDENTIALS.has(key)
+        ) {
+            continue;
+        }
+        env[key] = value;
+    }
+    return env;
+}
+
 /**
  * `git push` with no arguments is allowed, and with `push.default=matching` in the person's
  * git config it would push every branch of the shared clone that also exists on the remote,
@@ -369,17 +392,17 @@ export function secretScanOf(
 }
 
 /** Runs the hook with the runner's own Node, which strips the types of the `.ts` file. */
-export function protectedBranchHookCommand(
+export function nodeHookCommand(
     nodePath: string,
     hookScript: string,
-    configPath: string
+    ...configPaths: string[]
 ): string {
     return [
         shellQuote(nodePath),
         "--experimental-strip-types",
         "--disable-warning=ExperimentalWarning",
         shellQuote(hookScript),
-        shellQuote(configPath),
+        ...configPaths.map(shellQuote),
     ].join(" ");
 }
 
@@ -388,11 +411,13 @@ export function protectedBranchHookCommand(
  * `--dangerously-skip-permissions`. A repository's `disableAllHooks: true` would also switch
  * this one off, so the session's settings turn hooks back on. `--settings` also ranks above the
  * repository's settings, so its `sandbox` block cannot be turned off from the repository.
+ * Hooks of the same matcher run in parallel, so the `gate` also does the push check itself.
  */
 export function sessionSettings(
     hookCommand: string,
     sandbox: object | null,
-    checksUnpushedWork: boolean
+    checksUnpushedWork: boolean,
+    gate: { command: string; timeoutSeconds: number } | null = null
 ): object {
     const runsHook = (matcher: string) => ({
         matcher,
@@ -410,7 +435,25 @@ export function sessionSettings(
         hooks: {
             PreToolUse: [
                 runsHook("Bash"),
-                ...(checksUnpushedWork ? [runsHook(COMPLETE_STAGE_TOOL)] : []),
+                ...(gate === null && checksUnpushedWork
+                    ? [runsHook(COMPLETE_STAGE_TOOL)]
+                    : []),
+                ...(gate === null
+                    ? []
+                    : [
+                          {
+                              matcher: COMPLETE_STAGE_TOOL,
+                              hooks: [
+                                  {
+                                      type: "command",
+                                      command: gate.command,
+                                      timeout: gate.timeoutSeconds,
+                                      // Without it Claude Code lets the call through when the hook times out or crashes.
+                                      onFailure: "block",
+                                  },
+                              ],
+                          },
+                      ]),
             ],
         },
     };

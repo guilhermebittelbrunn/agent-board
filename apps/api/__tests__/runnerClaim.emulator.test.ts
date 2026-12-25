@@ -251,6 +251,7 @@ describe("runner claim against the Firestore emulator", () => {
             version: null,
             kinds: ["card" as const],
             health: null,
+            verifies: false,
             slots: 2,
             liveMessages: false,
         };
@@ -298,6 +299,7 @@ describe("runner claim against the Firestore emulator", () => {
             version: null,
             kinds: ["card" as const],
             health: null,
+            verifies: false,
             slots: 1,
             liveMessages: false,
         };

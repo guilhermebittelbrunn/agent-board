@@ -179,6 +179,9 @@ const runRecord = (overrides: Record<string, unknown> = {}) => ({
     deadlineAt: "2099-01-01T00:00:00.000Z",
     cycleId: null,
     triggeredBy: { userId: "u1", login: "octo" },
+    verify: null,
+    verifyGate: null,
+    verification: null,
     ...overrides,
 });
 
@@ -2024,5 +2027,113 @@ describe("agent token of a discovery run", () => {
             status: 501,
             code: "AGENT_TOOL_NOT_AVAILABLE",
         });
+    });
+});
+
+describe("complete_stage of a stage with a verification", () => {
+    const verify = { command: "pnpm test", timeoutMinutes: 10 };
+    const failed = {
+        status: "failed",
+        exitCode: 1,
+        durationMs: 5,
+        failures: 2,
+        output: "boom",
+    };
+    const success = {
+        ...ref,
+        outcome: "success",
+        summary: "Feito.",
+        result: { label: "Aprovada", tone: "positive" },
+    };
+    const gatedRun = (overrides: Record<string, unknown> = {}) =>
+        findWithTokenMock.mockResolvedValue({
+            run: runRecord({
+                verify,
+                verifyGate: "on",
+                verification: null,
+                ...overrides,
+            }),
+            token: storedToken(),
+        });
+
+    it("refuses a success the runner has not measured, writing nothing", async () => {
+        gatedRun();
+
+        expect(await errorOf(await call("complete_stage", success))).toEqual({
+            status: 409,
+            code: "AGENT_VERIFICATION_PENDING",
+        });
+        expect(agentEvents()).toHaveLength(0);
+        expect(completeRunMock).not.toHaveBeenCalled();
+    });
+
+    it("accepts a measured pass and reports it beside the agent's text", async () => {
+        gatedRun({
+            verification: { ...failed, status: "passed", failures: 0 },
+        });
+
+        await dataOf(await call("complete_stage", success));
+
+        expect(completeRunMock.mock.calls[0][0].outcome).toBe("success");
+        expect(agentEvents()).toMatchObject([
+            {
+                markdown: "Feito.",
+                verification: {
+                    measured: true,
+                    status: "passed",
+                    command: "pnpm test",
+                },
+            },
+        ]);
+    });
+
+    it("closes a stage without rework as failed, without the badge the agent sent", async () => {
+        gatedRun({ verification: failed });
+
+        await dataOf(await call("complete_stage", success));
+
+        const [closed] = completeRunMock.mock.calls[0];
+        expect(closed.outcome).toBe("failed");
+        expect(closed.stageResult).toBeUndefined();
+        expect(closed.summary).toContain("falhou duas vezes");
+        expect(closed.summary.endsWith("Feito.")).toBe(true);
+    });
+
+    it("sends a stage with rework back", async () => {
+        gatedRun({ stageKey: "review", verification: failed });
+        cards.seed(BOARD_ID, SLUG, {
+            lane: "stage",
+            stageKey: "review",
+            state: "running",
+            activeRunId: RUN_ID,
+        });
+
+        await dataOf(
+            await call("complete_stage", { ...success, stage: "review" })
+        );
+
+        expect(completeRunMock.mock.calls[0][0].outcome).toBe("needs_rework");
+    });
+
+    it("lets any other outcome through without a measurement", async () => {
+        gatedRun();
+
+        await dataOf(
+            await call("complete_stage", { ...success, outcome: "failed" })
+        );
+
+        expect(agentEvents()).toMatchObject([
+            { outcome: "failed", verification: null },
+        ]);
+    });
+
+    it("says why a success was not measured", async () => {
+        gatedRun({ verifyGate: "sandbox" });
+
+        await dataOf(await call("complete_stage", success));
+
+        expect(agentEvents()).toMatchObject([
+            { verification: { measured: false, reason: "sandbox" } },
+        ]);
     });
 });

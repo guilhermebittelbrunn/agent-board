@@ -146,7 +146,8 @@ export function decideTrigger(
  * `board.yml` names no agent for it, so the run has none either.
  */
 export function newRunFor(input: {
-    card: Pick<CardRecord, "id" | "boardId" | "slug">;
+    card: Pick<CardRecord, "id" | "boardId" | "slug"> &
+        Partial<Pick<CardRecord, "discard">>;
     stage: StageConfig;
     config: BoardConfig;
     branch: string;
@@ -181,11 +182,22 @@ export function newRunFor(input: {
         triggeredBy: input.by,
         cycleId: input.cycleId,
         requestedExecutor: input.requestedExecutor,
+        verify: gatesOnVerify(input) ? (stage.verify ?? null) : null,
         continuation: input.continuation ?? null,
         timeoutResumes: input.timeoutResumes ?? 0,
         previousRunId: input.previousRunId ?? null,
     };
 }
+
+/** Only the stage's own command is measured: a pull request command and the discard record are not. */
+const gatesOnVerify = (input: {
+    command?: string;
+    trigger: RunTrigger;
+    card: Partial<Pick<CardRecord, "discard">>;
+}): boolean =>
+    input.command === undefined &&
+    input.trigger !== "discard" &&
+    input.card.discard?.pending !== true;
 
 /** The executor the run that follows a result asks for: the cycle's plan inside a cycle, the inheritance rule outside it. */
 export function nextRequestedExecutor(input: {

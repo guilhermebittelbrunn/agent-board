@@ -1,9 +1,10 @@
 import { z } from "zod";
 import type { AgentFeedbackItem } from "./agentResults";
-import type { StageConfig } from "./boardConfig";
+import type { StageConfig, StageVerify } from "./boardConfig";
 import { RUN_KINDS, type RunEndReason, type RunKind } from "./run";
 import { RUNNER_RESUME_FAILURES, type RunResumeReason } from "./runResume";
 import { runnerSessionBatchSchema } from "./sessionLog";
+import { stageVerificationSchema } from "./stageVerification";
 
 export const RUNNER_TOKEN_PREFIX = "kbl_";
 const MINUTE_MS = 60_000;
@@ -201,6 +202,8 @@ export const runnerClaimSchema = z
             .optional(),
         health: runnerHealthSchema.optional().catch(undefined),
         slots: z.number().int().min(1).max(RUNNER_MAX_SLOTS).optional(),
+        /** Whether this runner runs the stage's `verify`; an older one does not say. */
+        verifies: z.boolean().optional(),
         /** The runner can write a card comment into the running session. */
         liveMessages: z.boolean().optional(),
     })
@@ -209,6 +212,7 @@ export const runnerClaimSchema = z
         kinds: [...new Set(input.kinds ?? LEGACY_RUNNER_KINDS)],
         health: input.health ?? null,
         slots: input.slots ?? RUNNER_DEFAULT_SLOTS,
+        verifies: input.verifies ?? false,
         liveMessages: input.liveMessages ?? false,
     }));
 export type RunnerClaimRequest = z.input<typeof runnerClaimSchema>;
@@ -243,6 +247,7 @@ export const runnerHeartbeatSchema = z.object({
     turns: z.number().int().min(0),
     permissionDenials: deniedCount,
     session: runnerSessionBatchSchema.optional().catch(undefined),
+    verification: stageVerificationSchema.optional(),
     delivered: deliveredIds,
 });
 export type RunnerHeartbeatInput = z.infer<typeof runnerHeartbeatSchema>;
@@ -300,6 +305,8 @@ export type RunnerJob = {
         worktreeId: string;
         reason?: RunResumeReason;
     } | null;
+    /** Set only when this runner has to run it before a success. Absent from an older API. */
+    verify?: StageVerify | null;
 };
 
 export type RunnerRegisterResult = {

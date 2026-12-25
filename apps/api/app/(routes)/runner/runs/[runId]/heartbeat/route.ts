@@ -1,6 +1,7 @@
-import type {
-    RunnerHeartbeatResult,
-    RunnerLiveMessage,
+import {
+    maskSessionSecrets,
+    type RunnerHeartbeatResult,
+    type RunnerLiveMessage,
 } from "@repo/kanban-contract";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import { feedbackItemOf } from "@/(shared)/lib/agent-contract/agent-card-view";
@@ -54,6 +55,10 @@ export const POST = requireRunnerApi<RunRouteParams>(async (req, ctx) => {
             turns: parsed.value.turns,
             permissionDenials: parsed.value.permissionDenials,
             session: parsed.value.session,
+            verification: parsed.value.verification && {
+                ...parsed.value.verification,
+                output: maskSessionSecrets(parsed.value.verification.output),
+            },
             delivered: parsed.value.delivered,
         },
         ctx.now

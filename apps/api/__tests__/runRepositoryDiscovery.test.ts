@@ -48,6 +48,7 @@ const RUN: Omit<NewRun, "discoveryId" | "auditId" | "kind" | "branch"> = {
     cycleId: null,
     requestedExecutor: "auto",
     modelOverride: null,
+    verify: null,
 };
 
 const increment = (write: FakeWrite | undefined, field: string): number => {

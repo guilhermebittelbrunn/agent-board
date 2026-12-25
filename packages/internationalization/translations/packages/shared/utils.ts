@@ -328,6 +328,8 @@ export const sharedUtilsTranslations = {
                 "Só dá para enviar print em PNG, JPEG ou WebP.",
             AGENT_ARTIFACT_LIMIT_REACHED:
                 "Esta etapa já enviou 12 prints, o máximo por execução.",
+            AGENT_VERIFICATION_PENDING:
+                "O runner ainda não mediu a verificação desta etapa. Chame complete_stage de novo pela ferramenta do board.",
             AGENT_TOOL_NOT_AVAILABLE:
                 "Esta ferramenta ainda não está disponível.",
             AGENT_DISCOVERY_MISMATCH:

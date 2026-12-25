@@ -13,6 +13,8 @@ import {
     MAX_UNPUSHED_FILE_LENGTH as BOARD_UNPUSHED_FILE_LENGTH,
     MAX_UNPUSHED_FILES as BOARD_UNPUSHED_FILES,
     USAGE_LIMIT_MAX_WAIT_MS as BOARD_USAGE_LIMIT_MAX_WAIT_MS,
+    MAX_VERIFY_COMMAND_LENGTH as BOARD_VERIFY_COMMAND_LENGTH,
+    MAX_VERIFY_TIMEOUT_MINUTES as BOARD_VERIFY_TIMEOUT_MINUTES,
     MAX_RUNNER_VERSION_LENGTH,
     MAX_SANDBOX_DOMAINS,
     maskSessionSecrets,
@@ -26,6 +28,8 @@ import {
     type RunnerHealth,
     runnerHealthBlocksWork,
     SANDBOX_BASE_DOMAINS,
+    STAGE_VERIFICATION_MAX_FAILURES,
+    STAGE_VERIFICATION_OUTPUT_MAX,
 } from "@repo/kanban-contract";
 import { describe, expect, it } from "vitest";
 import { AGENT_CONFIG_PATHS, isAgentConfigPath } from "../src/agent-config.ts";
@@ -35,7 +39,11 @@ import {
     HEALTH_INTERVAL_MS,
     MAX_REPORTED_TEXT,
 } from "../src/health.ts";
-import { RUN_KINDS } from "../src/job.ts";
+import {
+    MAX_VERIFY_COMMAND_LENGTH,
+    MAX_VERIFY_TIMEOUT_MINUTES,
+    RUN_KINDS,
+} from "../src/job.ts";
 import {
     IDLE_AFTER_MS,
     IDLE_POLL_MS,
@@ -53,12 +61,18 @@ import {
     RUN_SESSION_TOOL_DETAIL_MAX,
     RUN_SESSION_TOOL_NAME_MAX,
 } from "../src/secret-mask.ts";
+import {
+    VERIFICATION_MAX_FAILURES,
+    VERIFICATION_OUTPUT_MAX,
+} from "../src/stage-gate.ts";
 import { DEFAULT_HEARTBEAT_MS } from "../src/supervisor.ts";
 import {
     MAX_UNPUSHED_FILE_LENGTH,
     MAX_UNPUSHED_FILES,
 } from "../src/unpushed-work.ts";
 import { USAGE_LIMIT_MAX_WAIT_MS } from "../src/usage-limit.ts";
+
+const KEYWORD_RUN = 1300;
 
 describe("copies of the board contract", () => {
     it("cuts unpushed file names where the board does", () => {
@@ -109,6 +123,13 @@ describe("copies of the board contract", () => {
 
     it("trusts a reset time only as far ahead as the board waits", () => {
         expect(USAGE_LIMIT_MAX_WAIT_MS).toBe(BOARD_USAGE_LIMIT_MAX_WAIT_MS);
+    });
+
+    it("keeps the limits of the stage verification", () => {
+        expect(MAX_VERIFY_COMMAND_LENGTH).toBe(BOARD_VERIFY_COMMAND_LENGTH);
+        expect(MAX_VERIFY_TIMEOUT_MINUTES).toBe(BOARD_VERIFY_TIMEOUT_MINUTES);
+        expect(VERIFICATION_OUTPUT_MAX).toBe(STAGE_VERIFICATION_OUTPUT_MAX);
+        expect(VERIFICATION_MAX_FAILURES).toBe(STAGE_VERIFICATION_MAX_FAILURES);
     });
 
     it("accepts the run kinds the board dispatches", () => {
@@ -201,6 +222,8 @@ describe("copies of the session log contract", () => {
             `Authorization: Bearer ${long}`,
             "API_KEY=abcdefgh1234 e url?token=abcdefgh1234&x=1",
             "password: hunter2hunter2",
+            `MY-APP_api-key_v2 = ${long}`,
+            "token-".repeat(KEYWORD_RUN),
             `-----BEGIN PRIVATE KEY-----\n${long}`,
             "texto comum sem segredo, token: curto",
         ];

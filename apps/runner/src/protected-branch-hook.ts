@@ -114,7 +114,7 @@ async function tellCard(
     }
 }
 
-function denyOutput(reason: string): string {
+export function denyOutput(reason: string): string {
     return JSON.stringify({
         hookSpecificOutput: {
             hookEventName: "PreToolUse",
@@ -347,13 +347,16 @@ function isEntryPoint(): boolean {
     }
 }
 
-async function main(): Promise<void> {
+/** An unreadable config lets the call run, as any other failure of this hook. */
+export async function answerFromConfig(
+    raw: string,
+    configFile: string
+): Promise<string> {
     try {
-        const raw = readFileSync(0, "utf8");
         const config = JSON.parse(
-            readFileSync(process.argv[2] ?? "", "utf8")
+            readFileSync(configFile, "utf8")
         ) as HookConfig;
-        const output = await handleHookInput(raw, config, {
+        return await handleHookInput(raw, config, {
             headOf: headOfGit,
             fetch,
             findUnpushedWork: (scope) => findUnpushedWork(scope, runQuietly),
@@ -365,13 +368,24 @@ async function main(): Promise<void> {
                     now: Date.now,
                 }),
         });
+    } catch {
+        return "";
+    }
+}
+
+async function main(): Promise<void> {
+    try {
+        const output = await answerFromConfig(
+            readFileSync(0, "utf8"),
+            process.argv[2] ?? ""
+        );
         if (output !== "") {
             await new Promise<void>((resolve) => {
                 process.stdout.write(output, () => resolve());
             });
         }
     } catch {
-        // An unreadable config or stdin lets the command run, as any other hook failure.
+        // An unreadable stdin lets the command run too.
     }
     process.exit(0);
 }

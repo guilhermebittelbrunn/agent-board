@@ -155,7 +155,8 @@ export function createSessionLog(input: {
         if (id === "" || denied.has(id) || use === null || use.name === "") {
             return;
         }
-        // Always allowed, so its only refusal is the hook asking for a push: no rule would help.
+        // Always allowed, so its only refusals are the hook asking for a push or for a passing
+        // verification: no rule would help.
         if (use.name === COMPLETE_STAGE_TOOL) {
             return;
         }

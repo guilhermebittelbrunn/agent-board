@@ -11,6 +11,7 @@ import {
     SPEC_STAGE_KEY,
     type SplitPart,
     splitProblem,
+    verificationVerdict,
 } from "@repo/kanban-contract";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import { logEvent } from "@repo/shared/utils/helpers/log";
@@ -36,6 +37,12 @@ import { checkToolScope } from "./agent-scope";
 import { callAuditTool } from "./audit-tools";
 import { callDiscoveryTool, isDiscoveryTool } from "./discovery-tools";
 import { callSetupTool } from "./setup-tools";
+import {
+    asFailedVerification,
+    verificationReportOf,
+} from "./stage-verification";
+
+type CompleteStageEvent = Extract<AgentEventInput, { tool: "complete_stage" }>;
 
 export type AgentToolOutcome =
     | { ok: true; data: unknown }
@@ -65,6 +72,14 @@ async function recordEvent(
     }
     const stored = await cardEventRepository.appendAgentEvent(ctx.card, {
         ...written.write,
+        ...(event.tool === "complete_stage"
+            ? {
+                  verification: verificationReportOf(
+                      ctx.run,
+                      event.input.outcome
+                  ),
+              }
+            : {}),
         runId: ctx.run.id,
         cycleId: ctx.run.cycleId,
     });
@@ -79,9 +94,9 @@ async function recordEvent(
 
 /** The report the board keeps for a refused discard: a failure that opens with the board's note. */
 const asRefusedDiscard = (
-    event: Extract<AgentEventInput, { tool: "complete_stage" }>,
+    event: CompleteStageEvent,
     note: string
-): Extract<AgentEventInput, { tool: "complete_stage" }> => ({
+): CompleteStageEvent => ({
     ...event,
     input: {
         ...event.input,
@@ -91,7 +106,7 @@ const asRefusedDiscard = (
 });
 
 async function refuseDiscard(
-    event: Extract<AgentEventInput, { tool: "complete_stage" }>,
+    event: CompleteStageEvent,
     ctx: AgentContext,
     refusal: NonNullable<ReturnType<typeof agentDiscardRefusal>>
 ): Promise<AgentToolOutcome> {
@@ -218,8 +233,23 @@ async function refuseSplit(
         : refuse("AGENT_SPLIT_NOT_CONFIRMED", HTTP_STATUS.CONFLICT);
 }
 
+/** The event as the board takes it, or `null` while the runner still has to measure the stage. */
+function acceptedCompletion(
+    event: CompleteStageEvent,
+    ctx: AgentContext
+): CompleteStageEvent | null {
+    if (event.input.outcome !== "success") {
+        return event;
+    }
+    const verdict = verificationVerdict(ctx.run);
+    if (verdict === "pending") {
+        return null;
+    }
+    return verdict === "exhausted" ? asFailedVerification(event, ctx) : event;
+}
+
 async function completeStage(
-    event: Extract<AgentEventInput, { tool: "complete_stage" }>,
+    event: CompleteStageEvent,
     ctx: AgentContext
 ): Promise<AgentToolOutcome> {
     const { split } = event.input;
@@ -236,6 +266,10 @@ async function completeStage(
             return refusal;
         }
     }
+    const accepted = acceptedCompletion(event, ctx);
+    if (accepted === null) {
+        return refuse("AGENT_VERIFICATION_PENDING", HTTP_STATUS.CONFLICT);
+    }
     if (event.input.outcome === "discarded") {
         const refusal = agentDiscardRefusal({
             board: ctx.board,
@@ -246,7 +280,7 @@ async function completeStage(
             return await refuseDiscard(event, ctx, refusal);
         }
     }
-    const report = await recordEvent(event, ctx);
+    const report = await recordEvent(accepted, ctx);
     if (!report.ok) {
         return report;
     }
@@ -259,14 +293,17 @@ async function completeStage(
     const result = await completeRun({
         board: ctx.board,
         runId: ctx.run.id,
-        outcome: event.input.outcome,
+        outcome: accepted.input.outcome,
         endReason: closing.endReason,
         usageResetAt: closing.usageResetAt,
         cliError: reportedCliError(event.input),
-        summary: event.input.summary,
+        summary: accepted.input.summary,
         checksReport: event.input.checksReport,
-        stageResult: event.input.result,
-        split: endsWriting ? (split ?? null) : undefined,
+        stageResult: accepted.input.result,
+        split:
+            endsWriting && accepted.input.outcome === "success"
+                ? (split ?? null)
+                : undefined,
         trigger: ctx.run.trigger,
         now: ctx.now,
     });
@@ -341,7 +378,7 @@ async function runTool(
                 {
                     tool,
                     input,
-                } as Extract<AgentEventInput, { tool: "complete_stage" }>,
+                } as CompleteStageEvent,
                 ctx
             );
         default:

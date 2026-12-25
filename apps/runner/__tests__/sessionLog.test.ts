@@ -358,6 +358,29 @@ describe("createSessionLog denials", () => {
     });
 });
 
+describe("createSessionLog with a refusal of the verification gate", () => {
+    it("does not count it as a denied permission", () => {
+        const session = log();
+        const name = "mcp__kanban__complete_stage";
+        session.observe(
+            JSON.stringify({
+                type: "assistant",
+                message: {
+                    content: [{ type: "tool_use", id: "t1", name, input: {} }],
+                },
+            })
+        );
+        session.observe(
+            JSON.stringify({
+                type: "result",
+                permission_denials: [{ tool_use_id: "t1", tool_name: name }],
+            })
+        );
+
+        expect(session.denialCount()).toBe(0);
+    });
+});
+
 describe("createSessionLog and board comments", () => {
     it("records the comment the session took, masked and cut", () => {
         const session = log();
