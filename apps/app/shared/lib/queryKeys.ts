@@ -31,6 +31,8 @@ export const queryKeys = {
             [...queryKeys.boards.all, "members", id] as const,
         activity: (id: string) =>
             [...queryKeys.boards.all, "activity", id] as const,
+        chatWebhook: (id: string) =>
+            [...queryKeys.boards.all, "chat-webhook", id] as const,
         credentials: (id: string) =>
             [...queryKeys.boards.all, "credentials", id] as const,
         executorOptions: (id: string) =>
