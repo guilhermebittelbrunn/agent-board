@@ -773,7 +773,7 @@ describe("CardPullRequest state, sync and actions", () => {
         ).toBe(false);
     });
 
-    it("shows no state, action or sync for a merged pull request", () => {
+    it("offers only the revert on a merged delivery", () => {
         draw(
             prCard({
                 lane: "done",
@@ -782,7 +782,9 @@ describe("CardPullRequest state, sync and actions", () => {
             })
         );
 
-        expect(screen.queryByRole("button")).toBeNull();
+        expect(
+            screen.getAllByRole("button").map((action) => action.textContent)
+        ).toEqual([boardsDictionary.cardDetail.pullRequest.revert.action]);
     });
 });
 

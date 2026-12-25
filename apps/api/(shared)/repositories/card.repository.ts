@@ -6,6 +6,8 @@ import {
     type CardState,
     cardDiscardRefusal,
     cardReopenRefusal,
+    type DeliveryRevert,
+    deliveryRevertStatus,
     type ReopenPlacement,
 } from "@repo/kanban-contract";
 import type { BoardWaitingDTO } from "@repo/sdk/src/types";
@@ -20,6 +22,7 @@ import {
     type CardRecord,
     cardIdFor,
     cardMapper,
+    deliveryRevertDocument,
     discardDocument,
     pullRequestDocument,
 } from "../mappers/card.mapper";
@@ -49,10 +52,16 @@ export type CardMovePatch = {
 export type CardPullRequestPatch = {
     pullRequest?: CardPullRequest | null;
     pullRequestError?: { code: string; at: Date } | null;
+    deliveryRevert?: DeliveryRevert | null;
     /** The check that the screen shows as "checked at"; moves the board revision with the rest. */
     pullRequestSyncedAt?: Date;
     /** Only the board's own hand-offs on the pull request stage: escalating or releasing the card. */
     state?: Extract<CardState, "waiting_input" | "idle">;
+};
+
+export type CardPullRequestMatch = {
+    card: CardRecord;
+    target: "delivery" | "revert";
 };
 
 export type CardMoveResult =
@@ -130,6 +139,14 @@ function pullRequestPatchFields(
         ...(patch.pullRequestError === undefined
             ? {}
             : { pullRequestError: patch.pullRequestError }),
+        ...(patch.deliveryRevert === undefined
+            ? {}
+            : {
+                  deliveryRevert:
+                      patch.deliveryRevert === null
+                          ? null
+                          : deliveryRevertDocument(patch.deliveryRevert),
+              }),
         ...(patch.pullRequestSyncedAt === undefined
             ? {}
             : { pullRequestSyncedAt: patch.pullRequestSyncedAt }),
@@ -341,14 +358,43 @@ class CardRepository extends BaseRepository<CardRecord> {
         return card?.boardId === boardId ? card : null;
     }
 
+    /** The delivery pull request wins over a revert one with the same number. */
     async findByPullRequest(
         boardId: string,
         number: number
-    ): Promise<CardRecord | null> {
+    ): Promise<CardPullRequestMatch | null> {
         const cards = await this.listByBoard(boardId);
-        return (
-            cards.find((card) => card.pullRequest?.number === number) ?? null
+        const delivery = cards.find(
+            (card) => card.pullRequest?.number === number
         );
+        if (delivery) {
+            return { card: delivery, target: "delivery" };
+        }
+        const revert = cards.find(
+            (card) => card.deliveryRevert?.pullRequest?.number === number
+        );
+        return revert ? { card: revert, target: "revert" } : null;
+    }
+
+    /** Two equalities, served without a composite index. */
+    async listOpenReverts(boardId: string): Promise<CardRecord[]> {
+        const snapshot = await this.db
+            .collection(this.table)
+            .where("boardId", "==", boardId)
+            .where("deliveryRevert.pullRequest.state", "==", "open")
+            .get();
+        return snapshot.docs
+            .map((docSnap) =>
+                this.toDTO(
+                    docSnap.id,
+                    docSnap.data() as Record<string, unknown>
+                )
+            )
+            .filter(
+                (card) =>
+                    card.deletedAt === null &&
+                    deliveryRevertStatus(card) === "open"
+            );
     }
 
     /**

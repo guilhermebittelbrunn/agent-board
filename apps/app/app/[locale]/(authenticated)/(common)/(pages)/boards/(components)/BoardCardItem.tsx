@@ -7,6 +7,7 @@ import {
     type BoardConfig,
     cardTurn,
     displayCardState,
+    isDeliveryReverted,
     previewSummary,
 } from "@repo/kanban-contract";
 import type { CardDTO } from "@repo/sdk/src/types";
@@ -182,12 +183,15 @@ function CardStatusBadges({
     requireChecks: boolean;
 }) {
     const cardCopy = boardsDictionary.board.card;
-    const baseChecksFailed = Boolean(card.pullRequest?.baseCheckFailure);
+    const reverted = isDeliveryReverted(card);
+    const baseChecksFailed =
+        !reverted && Boolean(card.pullRequest?.baseCheckFailure);
     if (
         card.lane === "done" &&
         !card.orphan &&
         !card.doneBySync &&
-        !baseChecksFailed
+        !baseChecksFailed &&
+        !reverted
     ) {
         return null;
     }
@@ -203,6 +207,9 @@ function CardStatusBadges({
                     requireChecks={requireChecks}
                 />
             )}
+            {reverted ? (
+                <Badge variant="warning">{cardCopy.reverted}</Badge>
+            ) : null}
             {baseChecksFailed ? (
                 <Badge variant="destructive">{cardCopy.baseChecksFailed}</Badge>
             ) : null}

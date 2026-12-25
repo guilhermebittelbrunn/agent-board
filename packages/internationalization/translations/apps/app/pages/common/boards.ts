@@ -654,6 +654,7 @@ export const commonBoardsPageTranslations = {
                 orphan: "Tarefa removida",
                 doneBySync: "Entregue no repositório",
                 baseChecksFailed: "CI da base falhou",
+                reverted: "Revertida",
                 cycleBadge: "Ciclo",
                 cycleBadgePending: "Ciclo · na fila",
                 cycleBadgePaused: "Ciclo pausado",
@@ -1401,6 +1402,8 @@ export const commonBoardsPageTranslations = {
                 doneBySync: "Concluído pela sincronização do backlog",
                 noObservation: "Sem observação de negócio.",
                 markdownHeading: "Entregas de {from} a {to}",
+                reverted: "Revertida",
+                revertedNote: "(revertida)",
             },
             failures: {
                 title: "Falhas por motivo",
@@ -1568,6 +1571,43 @@ export const commonBoardsPageTranslations = {
                     },
                 },
                 pendingComment: "Comentário novo esperando o {command}",
+                revert: {
+                    action: "Reverter entrega",
+                    title: "PR de revert",
+                    requested: "Pedido por @{login} em {when}",
+                    reason: "Motivo: {reason}",
+                    requesting: "Abrindo a PR de revert…",
+                    stalled:
+                        "A abertura da PR de revert não terminou. Tente de novo.",
+                    errorTitle: "Não foi possível abrir a PR de revert",
+                    originalLink: "Abrir a PR #{number} no GitHub",
+                    reverted: "A entrega da PR #{number} foi revertida.",
+                    closed: "A PR de revert foi fechada sem merge. A entrega continua valendo.",
+                    mergeNote:
+                        "O board nunca mergeia sozinho. Depois do merge do revert, o card continua em Concluído, marcado como Revertida.",
+                    mergeDescription:
+                        "O GitHub faz o {method} de {head} em {base} e desfaz a entrega da PR #{number}. O card continua em Concluído.",
+                    dialog: {
+                        title: "Reverter a PR #{number}?",
+                        description:
+                            "O board abre no GitHub uma PR que desfaz a PR #{number} em {base}. O merge dela continua manual.",
+                        dependentsTitle:
+                            "Cards que declaram depender deste ({count})",
+                        dependentsNote:
+                            "Eles podem quebrar depois do merge do revert.",
+                        dependentsEmpty: "Nenhum card declara depender deste.",
+                        dependentsLoading:
+                            "Procurando cards que dependem deste…",
+                        dependentsError:
+                            "Não foi possível conferir quais cards dependem deste.",
+                        reasonLabel: "Motivo (opcional)",
+                        reasonPlaceholder:
+                            "Ex.: o login parou de funcionar em produção.",
+                        reasonTooLong: "O motivo passa de {max} caracteres.",
+                        confirm: "Abrir PR de revert",
+                        cancel: "Cancelar",
+                    },
+                },
                 errorTitle: "Não foi possível abrir a PR",
                 retry: "Tentar de novo",
                 retrying: "Abrindo…",

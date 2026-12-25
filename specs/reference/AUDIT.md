@@ -993,6 +993,20 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
 
 ## Entregues
 
+### `delivery-revert` — 2026-12-24
+
+- **Como:** pipeline em modo board, dentro de um ciclo, na branch `feat/delivery-revert`; arquivada com `git mv` em
+  [`docs/features/delivery-revert/spec.md`](../../docs/features/delivery-revert/spec.md). PR ainda não aberta.
+- **Corte conferido no código e no `/test`:** regra de quando a ação é oferecida, pedido repetido, motivo de até 300
+  caracteres e dependentes declarados (`packages/kanban-contract/src/deliveryRevert.ts`); mutation `revertPullRequest`
+  (`apps/api/(shared)/lib/github/github-rest-client.ts`); rotas `pull-request/revert`, `/merge` e `/sync`; painel da PR
+  de revert, confirmação e selo "Revertida" no app; entrega revertida continua contada e marcada nos Números do fluxo
+  (`packages/kanban-contract/src/flowMetrics.ts`); sync do backlog não move o card revertido.
+- **Placar do `/test`:** api 2792, app 2190, kanban-contract 991, `test:emulator` 222, i18n 33, e2e 25/25; typecheck e
+  `pnpm check` sem erro. 17 critérios aprovados.
+- **🔒 sem medição:** permissões do App, erro de conflito e PR com `.github/workflows/` no GitHub real; segundo revert
+  com a branch antiga. Pendência em `docs/PRE-PRODUCTION.md`.
+- **Deriva:** nenhuma no corte. Aberto: o foco cai no `body` ao fechar o diálogo de confirmação.
 ### `run-steering` — 2026-12-23
 
 - **Como:** pipeline em modo board na branch `feat/run-steering`; arquivada com `git mv` em

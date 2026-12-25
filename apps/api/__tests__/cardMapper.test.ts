@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
     cardIdFor,
     cardMapper,
+    deliveryRevertDocument,
     pullRequestDocument,
     toCardDTO,
 } from "@/(shared)/mappers/card.mapper";
@@ -890,6 +891,28 @@ describe("cardMapper pull request", () => {
         expect(dto.pullRequestSyncedAt).toBe(AT);
         expect(dto).not.toHaveProperty("pullRequestCheckedAt");
         expect(JSON.stringify(dto)).not.toContain("PR_secret_node");
+    });
+
+    it("round trips the revert and keeps the requester id and node id in the API", () => {
+        const absent = cardMapper.toDTO({ id: "b__x" });
+        const written = deliveryRevertDocument({
+            deliveryNumber: 12,
+            requestedBy: { userId: "p-secret", login: "ana" },
+            requestedAt: AT,
+            reason: null,
+            error: { code: "DELIVERY_REVERT_REJECTED", at: AT },
+            pullRequest: null,
+        });
+        const card = cardMapper.toDTO({ id: "b__x", deliveryRevert: written });
+
+        expect(absent.deliveryRevert).toBeNull();
+        expect(written.requestedAt).toBeInstanceOf(Date);
+        expect(card.deliveryRevert?.requestedAt).toBe(AT);
+        expect(card.deliveryRevert?.error?.at).toBe(AT);
+        expect(toCardDTO(card).deliveryRevert?.requestedBy).toEqual({
+            login: "ana",
+        });
+        expect(JSON.stringify(toCardDTO(card))).not.toContain("p-secret");
     });
 
     it("falls back to unknown for a mergeability the contract does not know", () => {
