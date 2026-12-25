@@ -65,7 +65,7 @@ type PushAnswer = {
 export async function handleGateInput(
     raw: string,
     config: GateConfig,
-    checkPush: (raw: string) => Promise<string> = () => Promise.resolve("")
+    checkPush: (call: string) => Promise<string> = () => Promise.resolve("")
 ): Promise<string> {
     const input = JSON.parse(raw) as { tool_input?: { outcome?: unknown } };
     const pushOutput = await checkPush(raw);
@@ -103,7 +103,7 @@ async function main(): Promise<void> {
             config,
             hookConfigFile === undefined
                 ? undefined
-                : (raw) => answerFromConfig(raw, hookConfigFile)
+                : (call) => answerFromConfig(call, hookConfigFile)
         );
         await new Promise<void>((resolve) => {
             process.stdout.write(output, () => resolve());
