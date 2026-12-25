@@ -51,6 +51,9 @@ vi.mock("@/(shared)/lib/orchestrator/board-clock", () => ({
     moveClocksAfterResponse: (...args: unknown[]) => moveClocksMock(...args),
 }));
 
+vi.mock("@/(shared)/repositories/board-member.repository", () => ({
+    boardMemberRepository: {},
+}));
 vi.mock("@/(shared)/repositories/repo-setup.repository", () => ({
     repoSetupRepository: {},
 }));
