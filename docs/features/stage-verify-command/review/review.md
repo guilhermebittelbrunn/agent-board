@@ -85,3 +85,103 @@ Não rodaram: `test:emulator`, aplicação, browser e E2E.
 - `cab6f3e8` docs(board): state that the verify command runs outside session permissions
 
 Enviados para `origin/feat/stage-verify-command` junto com este arquivo.
+
+# Segunda passada: retrabalho do anel de foco
+
+Resultado: aprovada para o `/test`, sem achado bloqueante e sem correção de código nesta passada.
+
+Diff do retrabalho: `cef74913..HEAD`. O código mudou em uma linha, no commit `7c927d71`. O diff completo contra
+`origin/main` foi relido no código de produção do runner, da API, do contrato e do app. Dos testes, só os títulos foram
+conferidos, sem ler as asserções.
+
+Branch: `feat/stage-verify-command`, definida pelo board e reutilizada. O nome passa no regex de `git-commits.md`.
+
+## O retrabalho resolve o defeito
+
+- Causa confirmada em `packages/design-system/components/ui/collapsible.tsx:30`: o `CollapsibleContent` tem
+  `overflow-hidden`, sem padding, e a `section` ocupa a largura toda. O anel por fora caía na área recortada.
+- `focus-visible:ring-inset` (`StageVerification.tsx:123`) desenha o mesmo anel de 2 px por dentro da borda. Com a
+  saída rolada, o anel fica parado na caixa, e o texto pode passar por cima dele.
+- O botão "Final da saída" é o único outro elemento focável do bloco. Ele fica fora do `CollapsibleContent`, e nenhum
+  recorte aparece entre ele e `CardTimeline.tsx`. O anel dele segue por fora.
+
+O resultado na tela só o `/test` confirma.
+
+## Achados
+
+| Sev. | Onde | Problema | Ação |
+|------|------|----------|------|
+| 🟡 | `.kanban/board.yml:36-38` e `47-49` | O gate deste repositório pode falhar por carga da máquina. O `/test` viu `sdk`, `design-system` e `runner` saírem com "Timeout starting forks runner", com os testes passando, numa rodada de 473 s. Dentro do gate isso conta como falha, e duas seguidas fecham a etapa sem sucesso. | Mantido, ver "Decisões". Vira sugestão de tarefa. |
+| 🟢 | `apps/runner/src/run-job.ts:577`, `leftovers.ts:157-166` | `verify.pid` fica na pasta da execução depois que o comando termina. Se o runner morrer mais tarde e o sistema tiver dado o mesmo número a outro processo líder de grupo, a varredura mata esse processo. `agent.pid` já tem o mesmo risco. | Não corrigido. Vira sugestão de tarefa, para os dois arquivos. |
+
+## Raio de impacto
+
+O retrabalho só afeta a caixa de saída do relatório. O `CollapsibleContent` não mudou, então os outros consumidores
+dele ficam como estavam.
+
+## Segurança (`security-audit`, modo guidance, só leitura)
+
+- Só o heartbeat grava a medição. Ele exige o token do runner e recusa uma execução de outro runner. O agente recebe
+  apenas o token da execução.
+- A API decide pelo `verifyGate` gravado no claim. Sem medição, `success` volta com `AGENT_VERIFICATION_PENDING`,
+  mesmo que o hook não rode.
+- O servidor do gate escuta em `127.0.0.1` e exige um token por execução, guardado em arquivo com modo `0600`. Token
+  errado, runner fora do ar ou resposta inválida fazem o hook sair com 1, e a sessão nega a chamada.
+- O comando vem da configuração do board. O runner valida o tamanho e o prazo antes de usar.
+- A saída volta ao agente entre marcas e com o aviso de que é dado.
+
+Nenhum achado novo. Continuam valendo os limites aceitos na primeira passada.
+
+## Interface (`web-design-guidelines`, só leitura)
+
+Sem achado em `StageVerification.tsx`: ícone com `aria-hidden`, região com nome, comando e saída com
+`translate="no"`, foco visível, transição desligada com movimento reduzido e texto longo com quebra. O
+`review-animations` não se aplica ao retrabalho, que não mexe em animação.
+
+## Correções da primeira passada
+
+As cinco continuam no código: máscara sem o prefixo livre nos dois pacotes, buffer de 65.536, relógio parado no fim do
+comando, comentário do `redactHome` e `translate="no"` na tabela de etapas.
+
+## Decisões
+
+- `timeoutMinutes` fica em 10 (`least_impact`). A rodada mais lenta medida levou 473 s, e o plano manda aumentar só se
+  o gate passar de 10 minutos. Alternativa descartada: subir para 20 agora, sem medida com duas vagas.
+- `verify.pid` não foi alterado (`repo_pattern`). O runner já trata `agent.pid` assim, e a correção cobre os dois.
+
+## Lacunas de teste
+
+- Gravação de `verifyGate` e `verification` no Firestore sem teste de emulador: continua aberta. As execuções reais do
+  `/test` provaram a gravação, mas nada impede uma regressão.
+- Anel de foco: fora do alcance do Vitest, porque o jsdom não calcula layout. Fica para a passada de browser.
+
+## Verificar no `/test` (segunda passada)
+
+1. Anel de foco da caixa "Final da saída". Abra um card com verificação falha, expanda a caixa e chegue a ela com Tab.
+   O anel de 2 px tem de aparecer nos quatro lados, em tema claro e em tema escuro. Repita em 390 px.
+2. A mesma caixa com saída longa: role até o meio e até o fim, com o foco nela. O anel continua visível e parado, e as
+   setas do teclado rolam o texto.
+3. Botão "Final da saída": chegue a ele com Tab e confira o anel inteiro, com atenção ao lado esquerdo, onde o botão
+   tem margem negativa. Claro e escuro.
+4. Clique na caixa com o mouse: registre se o anel aparece. O esperado é não aparecer.
+
+Do relatório anterior, não precisam repetir: itens 1 a 7 (runner e `claude -p` reais), 8 (cinco estados nas telas,
+exceto o foco), 9 (comando de 500 caracteres e aviso de recarga) e 11 (`test:emulator`, 221 de 221). O retrabalho não
+toca em nada disso.
+
+O item 10 continua parcial: falta medir os gates com duas vagas ao mesmo tempo. Não bloqueia. O `pnpm e2e` e o contraste
+das telas também seguem sem medição.
+
+## Gates da segunda passada
+
+- `pnpm check`: 1737 arquivos, sem correção pendente.
+- `pnpm turbo run lint typecheck`: 14 de 14 tarefas, sem cache, em 1 min.
+- `pnpm --filter api test apiErrorCodes`: 2 de 2.
+
+## Commits da segunda passada
+
+A revisão não mudou código. O retrabalho já estava em `7c927d71` fix(app): draw the verification output focus ring
+inside the box.
+
+Este arquivo e o `STATE.md` vão num commit próprio, `docs(features): stage-verify-command second review`, enviado para
+`origin/feat/stage-verify-command`.
