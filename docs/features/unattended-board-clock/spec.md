@@ -1,7 +1,7 @@
 ---
 id: unattended-board-clock
 title: O board segue andando sem ninguém com ele aberto
-status: in-progress
+status: done
 value: alto
 effort: M
 audience: time
@@ -18,8 +18,8 @@ updated: 2026-12-25
 > **Resumo**
 > - **O quê:** a consulta periódica do runner passa a mover o relógio do board, que hoje quase só anda quando alguém abre uma tela.
 > - **Por quê:** uma execução travada à noite segura a fila até alguém abrir o board de manhã.
-> - **Status:** `in-progress` · valor alto · esforço M · time
-> - **Próximo passo:** `/develop`
+> - **Status:** `done` · valor alto · esforço M · time
+> - **Próximo passo:** nenhum; entregue na branch `feat/unattended-board-clock`
 
 ## Problema
 
@@ -42,8 +42,8 @@ Se o runner cai no meio de uma etapa às 23h, a execução continua "rodando" at
 ## Referências
 
 - [Vercel, uso e preço de cron](https://vercel.com/docs/cron-jobs/usage-and-pricing), coletado em 2026-12-24: no Hobby, um cron roda no máximo uma vez por dia; no Pro, uma vez por minuto.
-- [Roadmap, gate G4](../../docs/board/ROADMAP.md).
-- [`firestore-read-budget`](../../docs/features/firestore-read-budget/spec.md): cota gratuita de 50 mil leituras por dia e o teto de 2 leituras por consulta de runner ocioso.
+- [Roadmap, gate G4](../../board/ROADMAP.md).
+- [`firestore-read-budget`](../firestore-read-budget/spec.md): cota gratuita de 50 mil leituras por dia e o teto de 2 leituras por consulta de runner ocioso.
 
 ## Proposta — corte de MVP
 
