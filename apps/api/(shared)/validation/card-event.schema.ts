@@ -1,7 +1,9 @@
 import {
     type AnswerQuestionsInput,
     answerQuestionsInputSchema,
+    type CardCommentCreateInput,
     type CardCommentInput,
+    cardCommentCreateSchema,
     cardCommentInputSchema,
     type MarkInfraPendingInput,
     markInfraPendingInputSchema,
@@ -22,6 +24,15 @@ const validationFailed = (): { ok: false; response: Response } => ({
 
 export function parseCardComment(body: unknown): Parsed<CardCommentInput> {
     const parsed = cardCommentInputSchema.safeParse(body);
+    return parsed.success
+        ? { ok: true, value: parsed.data }
+        : validationFailed();
+}
+
+export function parseNewCardComment(
+    body: unknown
+): Parsed<CardCommentCreateInput> {
+    const parsed = cardCommentCreateSchema.safeParse(body);
     return parsed.success
         ? { ok: true, value: parsed.data }
         : validationFailed();

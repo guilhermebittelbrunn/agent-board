@@ -1,6 +1,10 @@
 import { type BoardConfig, parseBoardConfig } from "@repo/kanban-contract";
 import { describe, expect, it } from "vitest";
-import { type BacklogSpec, planBacklogSync } from "@/(shared)/lib/card-sync";
+import {
+    type BacklogSpec,
+    SPEC_READ_VERSION,
+} from "@/(shared)/lib/backlog-read";
+import { planBacklogSync } from "@/(shared)/lib/card-sync";
 import { SAMPLE_BOARD_CONFIGS } from "@/(shared)/lib/github/github-sample-repositories";
 import { type CardRecord, cardMapper } from "@/(shared)/mappers/card.mapper";
 
@@ -21,6 +25,7 @@ const spec = (
     dependsOn: [],
     contendsOn: [],
     frontmatterError: null,
+    readVersion: SPEC_READ_VERSION,
     ...overrides,
 });
 
@@ -64,6 +69,7 @@ const card = (
         createdAt: "2026-11-25T10:00:00.000Z",
         updatedAt: "2026-11-25T10:00:00.000Z",
         deletedAt: null,
+        specReadVersion: SPEC_READ_VERSION,
         ...overrides,
     });
 
@@ -236,6 +242,31 @@ describe("planBacklogSync", () => {
                 }),
             }),
         ]);
+    });
+
+    it("stamps the reader version on a card that lacks it, sha unchanged", () => {
+        const result = plan(
+            [card("a", { specReadVersion: null })],
+            [spec("a")]
+        );
+
+        expect(result.writes).toEqual([
+            expect.objectContaining({
+                kind: "update",
+                patch: expect.objectContaining({
+                    specReadVersion: SPEC_READ_VERSION,
+                }),
+            }),
+        ]);
+    });
+
+    it("does not raise the version of a spec that came from the card", () => {
+        const result = plan(
+            [card("a", { specReadVersion: null })],
+            [spec("a", { readVersion: null })]
+        );
+
+        expect(result.writes).toEqual([]);
     });
 
     it("updates the status and readiness without touching the order", () => {

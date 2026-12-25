@@ -14,7 +14,7 @@ import { Skeleton } from "@repo/design-system/components/ui/skeleton";
 import { getDictionary } from "@repo/internationalization/client";
 import { type BoardConfig, SPEC_STAGE_KEY } from "@repo/kanban-contract";
 import type { CardEventViewDTO } from "@repo/sdk/src/types";
-import { useMemo } from "react";
+import { useId, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { LoadErrorState } from "@/shared/components/ui/LoadErrorState";
 import {
@@ -77,9 +77,14 @@ function groupTitle(
 
 export function CardCommentForm({
     onComment,
+    onLiveComment = null,
+    runnerOutdated = false,
     timelineCopy,
 }: {
     onComment: (markdown: string) => Promise<unknown>;
+    /** Sends the text to the running session; `null` when no session can take it. */
+    onLiveComment?: ((markdown: string) => Promise<unknown>) | null;
+    runnerOutdated?: boolean;
     timelineCopy: TimelineCopy;
 }) {
     const { dictionary } = getDictionary();
@@ -91,36 +96,76 @@ export function CardCommentForm({
         resolver: zodResolver(schema),
         defaultValues: { markdown: "" },
     });
+    const [sendingLive, setSendingLive] = useState(false);
+    const liveHintId = useId();
+    const liveCommentCopy = timelineCopy.liveComment;
+    const { isSubmitting } = form.formState;
 
-    const onSubmit = async (values: CardCommentFormValues) => {
+    const send = async (
+        values: CardCommentFormValues,
+        deliver: (markdown: string) => Promise<unknown>
+    ) => {
         try {
-            await onComment(values.markdown);
+            await deliver(values.markdown);
             form.reset({ markdown: "" });
         } catch {
             // The mutation already showed the error; the text stays for a retry.
         }
     };
 
+    const sendLive = (deliver: (markdown: string) => Promise<unknown>) =>
+        form.handleSubmit(async (values) => {
+            setSendingLive(true);
+            await send(values, deliver);
+            setSendingLive(false);
+        });
+
     return (
         <Form {...form}>
             <form
                 className="flex flex-col gap-2"
                 noValidate
-                onSubmit={form.handleSubmit(onSubmit)}
+                onSubmit={form.handleSubmit((values) =>
+                    send(values, onComment)
+                )}
             >
                 <HookFormTextarea<CardCommentFormValues>
                     label={timelineCopy.commentLabel}
                     name="markdown"
                     placeholder={timelineCopy.commentPlaceholder}
                 />
-                <Button
-                    className="w-fit self-end"
-                    loading={form.formState.isSubmitting}
-                    type="submit"
-                    variant="outline"
-                >
-                    {timelineCopy.commentSubmit}
-                </Button>
+                {onLiveComment || runnerOutdated ? (
+                    <p
+                        className="text-muted-foreground text-xs"
+                        id={liveHintId}
+                    >
+                        {onLiveComment
+                            ? liveCommentCopy.hint
+                            : liveCommentCopy.runnerOutdated}
+                    </p>
+                ) : null}
+                <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:justify-end sm:gap-2">
+                    {onLiveComment ? (
+                        <Button
+                            aria-describedby={liveHintId}
+                            disabled={isSubmitting}
+                            loading={sendingLive}
+                            onClick={sendLive(onLiveComment)}
+                            type="button"
+                            variant="outline"
+                        >
+                            {liveCommentCopy.submit}
+                        </Button>
+                    ) : null}
+                    <Button
+                        disabled={isSubmitting}
+                        loading={isSubmitting && !sendingLive}
+                        type="submit"
+                        variant="outline"
+                    >
+                        {timelineCopy.commentSubmit}
+                    </Button>
+                </div>
             </form>
         </Form>
     );

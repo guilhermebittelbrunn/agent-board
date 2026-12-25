@@ -96,6 +96,7 @@ describe("CardBaseChecksFailure", () => {
         fireEvent.click(screen.getByRole("button", { name: copy.openFix }));
 
         expect(screen.getByTestId("new-spec-dialog")).toBeTruthy();
+        expect(dialogProps.current?.originSlug).toBe("login");
         const text = dialogProps.current?.initialText as string;
         expect(text.startsWith("Corrigir o CI de main")).toBe(true);
         expect(text).toContain("Login pelo GitHub (login, PR #12)");

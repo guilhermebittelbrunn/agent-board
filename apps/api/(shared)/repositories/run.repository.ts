@@ -86,6 +86,7 @@ import {
 } from "../mappers/run.mapper";
 import { BaseRepository } from "./base.repository";
 import { bumpBoardInTransaction } from "./board-revision";
+import { markPendingUndelivered } from "./comment-delivery";
 
 export type EnqueueResult =
     | OrchestratorRefusal
@@ -946,6 +947,10 @@ class RunRepository extends BaseRepository<RunRecord> {
                     lastAction: null,
                     updatedAt: now,
                 });
+                markPendingUndelivered(transaction, this.db, {
+                    pendingMessages: run.pendingMessages,
+                    now,
+                });
                 if (card === null || card.activeRunId !== run.id) {
                     bumpBoardInTransaction(transaction, this.db, run.boardId, {
                         now,
@@ -1118,6 +1123,16 @@ class RunRepository extends BaseRepository<RunRecord> {
                     stoppedBy: by,
                 };
                 const closesLiveRun = runSnap.data()?.active === true;
+                if (closesLiveRun) {
+                    const { pendingMessages } = this.toDTO(
+                        runSnap.id,
+                        runSnap.data() ?? {}
+                    );
+                    markPendingUndelivered(transaction, this.db, {
+                        pendingMessages,
+                        now,
+                    });
+                }
                 if (runSnap.exists) {
                     transaction.update(runRef, {
                         ...close,

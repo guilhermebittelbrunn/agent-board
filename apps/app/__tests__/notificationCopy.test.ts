@@ -1,8 +1,7 @@
 import { getDictionary } from "@repo/internationalization/client";
-import { NOTIFICATION_TYPES } from "@repo/sdk/src/types";
+import { describeNotification, NOTIFICATION_TYPES } from "@repo/sdk/src/types";
 import { describe, expect, it } from "vitest";
 import {
-    describeNotification,
     notificationDetailTarget,
     notificationHref,
     notificationLevel,

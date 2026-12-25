@@ -11,6 +11,9 @@ export const RUN_SESSION_TOOL_DETAIL_MAX = 200;
 export const RUN_SESSION_TOOL_NAME_MAX = 100;
 export const RUN_SESSION_DENIAL_RULE_MAX = 500;
 export const RUN_SESSION_DENIAL_RULES_MAX = 5;
+/** GitHub logins end at 39 characters. */
+export const RUN_SESSION_LOGIN_MAX = 100;
+const EVENT_ID_MAX = 128;
 export const RUN_SESSION_DENIAL_BLOCKS = ["runner", "repository"] as const;
 export type RunSessionDenialBlock = (typeof RUN_SESSION_DENIAL_BLOCKS)[number];
 export const SECRET_MASK = "***";
@@ -42,6 +45,13 @@ export const runSessionEventSchema = z.discriminatedUnion("kind", [
     z.object({
         ...eventBase,
         kind: z.literal("text"),
+        text: z.string().min(1).max(RUN_SESSION_TEXT_MAX),
+    }),
+    z.object({
+        ...eventBase,
+        kind: z.literal("message"),
+        eventId: z.string().min(1).max(EVENT_ID_MAX),
+        author: z.object({ login: z.string().max(RUN_SESSION_LOGIN_MAX) }),
         text: z.string().min(1).max(RUN_SESSION_TEXT_MAX),
     }),
     z

@@ -644,6 +644,26 @@ describe("agent tools", () => {
         );
     });
 
+    it("keeps the CLI error only of a broken session the runner closed", async () => {
+        const report = async (extra: Record<string, unknown>) => {
+            await call("complete_stage", {
+                ...ref,
+                outcome: "failed",
+                summary: "### Falha",
+                cliError: "server_error",
+                ...extra,
+            });
+            return completeRunMock.mock.lastCall?.[0].cliError;
+        };
+
+        expect(await report({ runnerExit: "error" })).toBe("server_error");
+        expect(await report({ runnerExit: "turn_limit" })).toBeNull();
+        expect(await report({})).toBeNull();
+        expect(
+            await report({ runnerExit: "error", outcome: "success" })
+        ).toBeNull();
+    });
+
     it("holds the person's runners and closes the run as usage limited, with the reset time", async () => {
         const resetAt = new Date(Date.now() + TWO_HOURS_MS).toISOString();
         await call("complete_stage", {

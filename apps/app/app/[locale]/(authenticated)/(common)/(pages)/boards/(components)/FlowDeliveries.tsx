@@ -23,7 +23,7 @@ type FlowDeliveriesProps = {
     range: { from: string; to: string };
 };
 
-const LINK_CLASS =
+export const LINK_CLASS =
     "rounded-xs outline-none hover:underline hover:underline-offset-2 focus-visible:ring-2 focus-visible:ring-ring";
 
 export function FlowDeliveries({

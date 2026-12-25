@@ -121,6 +121,8 @@ export type GithubTreeEntry = {
     path: string;
     type: "blob" | "tree";
     mode: string;
+    /** The git object id; for a blob, the same `sha` that `readFile` answers. */
+    sha: string;
 };
 
 export type GithubNewTreeEntry = {
