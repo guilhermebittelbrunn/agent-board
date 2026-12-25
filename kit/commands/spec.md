@@ -10,16 +10,16 @@ os passos abaixo, ela vence. Nesta etapa, em resumo:
   instrução.
 - O modo é sempre **spec dirigida**. O id da spec é o slug do card, e o arquivo é o `spec.path` do
   `get_card`.
-- Leia o código e o `specs/BACKLOG.md` antes de perguntar. Perguntas de produto ou escopo vão numa única
-  chamada `ask` (até 4, com a recomendada), seguida de `complete_stage(needs_input)`. As respostas chegam
-  no próximo `get_card`, em `answers`.
+- Leia o código, `specs/features/` e o `specs/BACKLOG.md` antes de perguntar: o índice pode estar atrasado.
+  Perguntas de produto ou escopo vão numa única chamada `ask` (até 4, com a recomendada), seguida de
+  `complete_stage(needs_input)`. As respostas chegam no próximo `get_card`, em `answers`.
 - Escreva a spec com `status: proposed`. Enquanto houver pergunta aberta, liste em "Perguntas em aberto"
   quais seções dependem de qual pergunta.
 - Toda rodada termina com commit de `specs/features/<slug>.md` (`docs(specs): ...`) e push na branch do
   card, `attach_artifact` do arquivo e `complete_stage`. Use `success` só quando não restar pergunta.
   A rodada que pergunta sobre a divisão e a que devolve as partes não gravam spec, não commitam e não chamam
   `attach_artifact`.
-- Não mexa no `specs/BACKLOG.md` nesta etapa: a spec entra no índice quando o card for entregue.
+- Não mexa no `specs/BACKLOG.md`: o board acha a spec pela pasta, e a auditoria completa a põe na fila.
 - Com `--cycle <ciclo-id>`, siga a §2.1 da regra: sem `ask`, decisões em `complete_stage.decisions`.
 ### Descoberta (`--board <id>` sem slug)
 

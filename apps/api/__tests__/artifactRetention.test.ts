@@ -8,6 +8,8 @@ const mocks = vi.hoisted(() => ({
     clearCover: vi.fn(),
     listByCard: vi.fn(),
     markImagesExpired: vi.fn(),
+    markAttachmentsExpired: vi.fn(),
+    clearAttachmentMarker: vi.fn(),
     deleteObjects: vi.fn(),
 }));
 
@@ -18,12 +20,14 @@ vi.mock("@/(shared)/repositories/card.repository", () => ({
     cardRepository: {
         listLeftFlowBefore: mocks.listLeftFlowBefore,
         clearCover: mocks.clearCover,
+        clearAttachmentMarker: mocks.clearAttachmentMarker,
     },
 }));
 vi.mock("@/(shared)/repositories/card-event.repository", () => ({
     cardEventRepository: {
         listByCard: mocks.listByCard,
         markImagesExpired: mocks.markImagesExpired,
+        markAttachmentsExpired: mocks.markAttachmentsExpired,
     },
 }));
 vi.mock("@/(shared)/lib/storage", () => ({
@@ -253,5 +257,38 @@ describe("expireArtifactImages", () => {
         mocks.markImagesExpired.mockRejectedValue(firestoreQuotaError());
 
         await expect(expireArtifactImages(NOW)).rejects.toThrow();
+    });
+});
+
+describe("expireArtifactImages with comment pictures", () => {
+    const commentEvent = {
+        id: "m1",
+        type: "comment",
+        author: { kind: "person", userId: "u1", login: "octo" },
+        attachments: [{ id: "f1", contentType: "image/png", expiredAt: null }],
+    };
+
+    it("reaches a card without a cover through its marker and clears it last", async () => {
+        mocks.listLeftFlowBefore.mockImplementation((_b, lane) =>
+            Promise.resolve(
+                lane === "done"
+                    ? [
+                          card("c1", {
+                              coverImage: null,
+                              attachmentEventId: "m1",
+                          }),
+                      ]
+                    : []
+            )
+        );
+        mocks.listByCard.mockResolvedValue([commentEvent]);
+
+        const result = await expireArtifactImages(NOW);
+
+        expect(result).toMatchObject({ cards: 1, images: 1 });
+        expect(mocks.deleteObjects).toHaveBeenCalledWith(["uploads/u1/f1.png"]);
+        expect(mocks.markAttachmentsExpired).toHaveBeenCalledWith(["m1"], NOW);
+        expect(mocks.clearAttachmentMarker).toHaveBeenCalledWith("c1", "m1");
+        expect(mocks.clearCover).not.toHaveBeenCalled();
     });
 });

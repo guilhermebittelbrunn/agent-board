@@ -2,6 +2,8 @@ import useAlert from "@repo/design-system/hooks/useAlert";
 import { getDictionary } from "@repo/internationalization/client";
 import type {
     CreateCycleRequest,
+    CycleDetailDTO,
+    EditCycleQueueRequest,
     ReviewCycleDecisionRequest,
 } from "@repo/sdk/src/types";
 import FormattedError from "@repo/shared/utils/helpers/formattedError";
@@ -96,8 +98,42 @@ export const useBoardCycleCrud = (boardId: string) => {
         onError: showError,
     });
 
+    const editCycleQueueMutation = useMutation({
+        mutationFn: ({
+            cycleId,
+            edit,
+        }: {
+            cycleId: string;
+            edit: EditCycleQueueRequest;
+        }) => apiClient.boardCycle.editQueue(boardId, cycleId, edit),
+        // A read already in flight would bring the old order back over the answer.
+        onMutate: ({ cycleId }) =>
+            queryClient.cancelQueries({
+                queryKey: queryKeys.boards.cycle(boardId, cycleId),
+            }),
+        onSuccess: (cycle, { edit }) => {
+            queryClient.setQueryData<CycleDetailDTO>(
+                queryKeys.boards.cycle(boardId, cycle.id),
+                (detail) => (detail ? { ...detail, cycle } : detail)
+            );
+            // Not awaited, so the buttons answer again without waiting for the reads.
+            if (edit.action === "remove") {
+                refreshBoard();
+                return;
+            }
+            queryClient.invalidateQueries({
+                queryKey: queryKeys.boards.cycles(boardId),
+            });
+        },
+        onError: (error) => {
+            showError(error);
+            refreshBoard();
+        },
+    });
+
     return {
         createCycleMutation,
+        editCycleQueueMutation,
         stopCycleMutation,
         pauseCycleMutation,
         resumeCycleMutation,

@@ -25,11 +25,34 @@ const valueAt = (data: Data, field: string): unknown =>
 const comparable = (value: unknown): unknown =>
     value instanceof Date ? value.getTime() : value;
 
+/** As Firestore's `update`: a dotted key writes one field inside a map. */
+function updated(current: Data, patch: Data): Data {
+    const next = { ...current };
+    for (const [key, value] of Object.entries(patch)) {
+        const [head = key, ...rest] = key.split(".");
+        next[head] =
+            rest.length === 0
+                ? value
+                : updated((next[head] as Data | null) ?? {}, {
+                      [rest.join(".")]: value,
+                  });
+    }
+    return next;
+}
+
 function matches(data: Data, filter: Filter): boolean {
     const left = comparable(valueAt(data, filter.field));
     const right = comparable(filter.value);
     if (filter.op === "==") {
         return (left ?? null) === (right ?? null);
+    }
+    if (filter.op === "<=") {
+        return typeof left === "number" && typeof right === "number"
+            ? left <= right
+            : false;
+    }
+    if (filter.op === "array-contains") {
+        return Array.isArray(left) && left.includes(right);
     }
     if (filter.op === ">") {
         return typeof left === "number" && typeof right === "number"
@@ -47,7 +70,7 @@ function matches(data: Data, filter: Filter): boolean {
 
 /**
  * Just enough of the Admin Firestore surface for a repository under test: documents by path,
- * equality, `in` and `>` filters, transactions and batches applied on commit. Every read and every
+ * equality, `in`, `>`, `<=` and `array-contains` filters, transactions and batches applied on commit. Every read and every
  * write is recorded, so a test can count what a call costs.
  */
 export function createFakeFirestore() {
@@ -70,7 +93,12 @@ export function createFakeFirestore() {
             write.kind === "update" || write.merge
                 ? (documents.get(write.path) ?? {})
                 : {};
-        documents.set(write.path, { ...keep, ...write.data });
+        documents.set(
+            write.path,
+            write.kind === "update"
+                ? updated(keep, write.data)
+                : { ...keep, ...write.data }
+        );
     };
 
     const snapshotOf = (path: string) => {
@@ -156,6 +184,8 @@ export function createFakeFirestore() {
             where: (field: string, op: string, value: unknown) =>
                 query(collection, [...filters, { field, op, value }], max),
             limit: (count: number) => query(collection, filters, count),
+            /** Documents come back in insertion order: seed them already sorted. */
+            orderBy: () => query(collection, filters, max),
             select: () => query(collection, filters, max),
             get: () => {
                 reads.push(`${collection}?query`);

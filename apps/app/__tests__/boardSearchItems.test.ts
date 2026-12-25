@@ -183,6 +183,20 @@ describe("search items", () => {
     });
 });
 
+describe("cycleSearchItems with a removed item", () => {
+    it("leaves it out of the title, the count and the search", () => {
+        const [first, second] = cycle().items;
+        const [item] = cycleSearchItems(
+            [cycle({ items: [first, { ...second, status: "removed" }] })],
+            context
+        );
+
+        expect(item.title).toBe("Primeira spec");
+        expect(item.subtitle).toBe("1 tarefa");
+        expect(filterSearchItems([item], "segunda")).toHaveLength(0);
+    });
+});
+
 describe("filterSearchItems", () => {
     const items = cardSearchItems(
         [

@@ -1,5 +1,6 @@
 import type { CardAction, CardEventType } from "./cardEvent";
 import type { StageOutcome } from "./cardState";
+import { isDeliveryReverted, type RevertibleCard } from "./deliveryRevert";
 import type { CardPullRequest } from "./pullRequest";
 import {
     type RunEndReason,
@@ -150,6 +151,7 @@ export type FlowMetricsDoneCard = {
         CardPullRequest,
         "number" | "url" | "state" | "closedAt"
     > | null;
+    deliveryRevert?: RevertibleCard["deliveryRevert"];
 };
 
 export type FlowMetricsDelivery = {
@@ -160,6 +162,8 @@ export type FlowMetricsDelivery = {
     deliveredAt: string;
     pullRequest: { number: number; url: string; merged: boolean } | null;
     doneBySync: boolean;
+    /** A revert of the pull request was merged; the delivery still counts. */
+    reverted: boolean;
     /** Filled by the API from the stage that opens the pull request; `null` without one. */
     observation: string | null;
 };
@@ -393,6 +397,7 @@ function flowDeliveries(
                       }
                     : null,
                 doneBySync: card.doneBySync,
+                reverted: isDeliveryReverted(card),
                 observation: null,
             },
         ];

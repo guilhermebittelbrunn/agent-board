@@ -27,6 +27,7 @@ import {
     writeRunFile,
     writeRunnerPid,
 } from "./leftovers.ts";
+import { createLiveInbox, type LiveInbox } from "./live-messages.ts";
 import { withRepoLock } from "./repo-lock.ts";
 import {
     failureSummary,
@@ -56,6 +57,7 @@ import {
     type AgentPermissions,
     buildAgentArgs,
     buildAgentEnv,
+    buildPrompt,
     deniedTools,
     mcpConfig,
     protectedBranchHookCommand,
@@ -339,6 +341,7 @@ type SessionOutcome = {
     detail: string | null;
     revoked: boolean;
     usageResetAt: string | null;
+    cliError: string | null;
     /** `null` when the session never opened. */
     sandboxed: boolean | null;
 };
@@ -527,7 +530,11 @@ async function runSession(
     job: RunnerJob,
     ctx: JobContext,
     dirs: RunDirs,
-    { repoDir, sessionLog }: { repoDir: string; sessionLog: SessionLog }
+    {
+        repoDir,
+        sessionLog,
+        inbox,
+    }: { repoDir: string; sessionLog: SessionLog; inbox: LiveInbox }
 ): Promise<SessionOutcome> {
     const sandbox = sandboxOf(job);
     const secretScan = await secretScanSession(job, ctx);
@@ -609,6 +616,12 @@ async function runSession(
                 runnerHome: ctx.home,
             }),
         ],
+        prompt: buildPrompt(job),
+        inbox,
+        onDelivered: (message) => {
+            sessionLog.addMessage(message);
+            ctx.log(`comentário de ${message.author.login} entrou na sessão`);
+        },
         cwd: dirs.worktreeDir,
         env,
         maxTurns: job.maxTurns,
@@ -622,12 +635,14 @@ async function runSession(
             }
             try {
                 const batch = sessionLog.pending();
-                const answer = await ctx.api.heartbeat(
-                    job.runId,
-                    current,
-                    batch,
-                    sessionLog.denialCount()
-                );
+                const delivered = inbox.delivered();
+                const answer = await ctx.api.heartbeat(job.runId, {
+                    turns: current,
+                    session: batch,
+                    permissionDenials: sessionLog.denialCount(),
+                    delivered,
+                });
+                inbox.ack(delivered);
                 if (batch) {
                     sessionLog.ack(answer.sessionSeq, batch);
                 }
@@ -686,6 +701,7 @@ async function runSession(
         detail: stageDetail(result, failedExit, usageResetAt),
         revoked,
         usageResetAt,
+        cliError: result.cliError,
         sandboxed: sandbox.enabled,
     };
 }
@@ -720,6 +736,14 @@ function usageLimitDetail(
         : `O limite volta em ${new Date(usageResetAt).toLocaleString("pt-BR")}.`;
 }
 
+/** What the CLI said about its own end, sent only when it said it. */
+function reportedByCli({ usageResetAt, cliError }: SessionOutcome) {
+    return {
+        ...(usageResetAt === null ? {} : { usageResetAt }),
+        ...(cliError === null ? {} : { cliError }),
+    };
+}
+
 function outcomeOfFailure(
     error: unknown,
     ctx: JobContext,
@@ -730,6 +754,7 @@ function outcomeOfFailure(
         sessionId: null,
         revoked: false,
         usageResetAt: null,
+        cliError: null,
         sandboxed: null,
     };
     if (error instanceof SandboxUnavailable) {
@@ -801,6 +826,36 @@ async function settleWorktree(input: {
     }
 }
 
+function finishReport(
+    outcome: SessionOutcome,
+    {
+        durationMs,
+        sessionLog,
+        inbox,
+        worktreeKept,
+    }: {
+        durationMs: number;
+        sessionLog: SessionLog;
+        inbox: LiveInbox;
+        worktreeKept: boolean;
+    }
+): Parameters<JobContext["api"]["finish"]>[1] {
+    const denials = sessionLog.denialCount();
+    const tail = sessionLog.tail();
+    const delivered = inbox.delivered();
+    return {
+        turns: outcome.turns,
+        durationMs,
+        exit: outcome.exit,
+        ...(outcome.sessionId === null ? {} : { sessionId: outcome.sessionId }),
+        ...(outcome.sandboxed === null ? {} : { sandboxed: outcome.sandboxed }),
+        ...(denials === 0 ? {} : { permissionDenials: denials }),
+        ...(tail === null ? {} : { session: tail }),
+        ...(delivered.length === 0 ? {} : { delivered }),
+        ...(worktreeKept ? { worktreeKept: true } : {}),
+    };
+}
+
 /**
  * Runs one claimed stage from start to end. Whatever happens, the board hears back: the
  * runner closes the stage as failed when the agent could not, reports the time, and
@@ -820,6 +875,7 @@ export async function runJob(
     };
     const startedAt = Date.now();
     const sessionLog = createSessionLog({ worktreeDir: dirs.worktreeDir });
+    const inbox = createLiveInbox();
     let repoDir: string | null = null;
     let outcome: SessionOutcome;
 
@@ -851,7 +907,11 @@ export async function runJob(
         await ensurePrivateDir(paths.logs);
         repoDir = await openWorktree(job, ctx, dirs.worktreeDir);
         assertNotInterrupted(ctx);
-        outcome = await runSession(job, ctx, dirs, { repoDir, sessionLog });
+        outcome = await runSession(job, ctx, dirs, {
+            repoDir,
+            sessionLog,
+            inbox,
+        });
     } catch (error) {
         outcome = outcomeOfFailure(error, ctx, ctx.signal.aborted);
     }
@@ -863,9 +923,7 @@ export async function runJob(
                 stage: job.stageKey,
                 outcome: "failed",
                 runnerExit: outcome.exit,
-                ...(outcome.usageResetAt === null
-                    ? {}
-                    : { usageResetAt: outcome.usageResetAt }),
+                ...reportedByCli(outcome),
                 summary: failureSummary(job, ctx.runner, outcome.exit, {
                     detail:
                         outcome.detail === null
@@ -877,25 +935,17 @@ export async function runJob(
             .catch(tellBoard(ctx));
     }
     const durationMs = Date.now() - startedAt;
-    const tail = sessionLog.tail();
     const keptRepoDir = keptRepoDirOf(job, outcome, repoDir);
     await ctx.api
-        .finish(job.runId, {
-            turns: outcome.turns,
-            durationMs,
-            exit: outcome.exit,
-            ...(outcome.sessionId === null
-                ? {}
-                : { sessionId: outcome.sessionId }),
-            ...(outcome.sandboxed === null
-                ? {}
-                : { sandboxed: outcome.sandboxed }),
-            ...(sessionLog.denialCount() === 0
-                ? {}
-                : { permissionDenials: sessionLog.denialCount() }),
-            ...(tail === null ? {} : { session: tail }),
-            ...(keptRepoDir === null ? {} : { worktreeKept: true }),
-        })
+        .finish(
+            job.runId,
+            finishReport(outcome, {
+                durationMs,
+                sessionLog,
+                inbox,
+                worktreeKept: keptRepoDir !== null,
+            })
+        )
         .catch(tellBoard(ctx));
 
     await rm(dirs.runDir, { recursive: true, force: true });

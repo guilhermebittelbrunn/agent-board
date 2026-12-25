@@ -6,6 +6,8 @@ import {
     type CardState,
     cardDiscardRefusal,
     cardReopenRefusal,
+    type DeliveryRevert,
+    deliveryRevertStatus,
     hasPendingSplit,
     type ReopenPlacement,
     type RunPerson,
@@ -25,11 +27,13 @@ import {
     type CardRecord,
     cardIdFor,
     cardMapper,
+    deliveryRevertDocument,
     discardDocument,
     pullRequestDocument,
 } from "../mappers/card.mapper";
 import { BaseRepository } from "./base.repository";
 import { bumpBoardInBatch, bumpBoardInTransaction } from "./board-revision";
+import { readClaim, type UploadClaim } from "./pending-upload.repository";
 
 /** One write of a backlog sync: a new card, or the fields that changed on an existing one. */
 export type CardSyncWrite =
@@ -54,10 +58,16 @@ export type CardMovePatch = {
 export type CardPullRequestPatch = {
     pullRequest?: CardPullRequest | null;
     pullRequestError?: { code: string; at: Date } | null;
+    deliveryRevert?: DeliveryRevert | null;
     /** The check that the screen shows as "checked at"; moves the board revision with the rest. */
     pullRequestSyncedAt?: Date;
     /** Only the board's own hand-offs on the pull request stage: escalating or releasing the card. */
     state?: Extract<CardState, "waiting_input" | "idle">;
+};
+
+export type CardPullRequestMatch = {
+    card: CardRecord;
+    target: "delivery" | "revert";
 };
 
 export type CardMoveResult =
@@ -148,6 +158,14 @@ function pullRequestPatchFields(
         ...(patch.pullRequestError === undefined
             ? {}
             : { pullRequestError: patch.pullRequestError }),
+        ...(patch.deliveryRevert === undefined
+            ? {}
+            : {
+                  deliveryRevert:
+                      patch.deliveryRevert === null
+                          ? null
+                          : deliveryRevertDocument(patch.deliveryRevert),
+              }),
         ...(patch.pullRequestSyncedAt === undefined
             ? {}
             : { pullRequestSyncedAt: patch.pullRequestSyncedAt }),
@@ -156,6 +174,10 @@ function pullRequestPatchFields(
 }
 
 export type BoardWaitingCounts = Omit<BoardWaitingDTO, "boardId">;
+
+export type CreateDraftResult =
+    | { ok: true; card: CardRecord }
+    | { ok: false; reason: "taken" | "attachments" };
 
 class CardRepository extends BaseRepository<CardRecord> {
     constructor() {
@@ -359,14 +381,43 @@ class CardRepository extends BaseRepository<CardRecord> {
         return card?.boardId === boardId ? card : null;
     }
 
+    /** The delivery pull request wins over a revert one with the same number. */
     async findByPullRequest(
         boardId: string,
         number: number
-    ): Promise<CardRecord | null> {
+    ): Promise<CardPullRequestMatch | null> {
         const cards = await this.listByBoard(boardId);
-        return (
-            cards.find((card) => card.pullRequest?.number === number) ?? null
+        const delivery = cards.find(
+            (card) => card.pullRequest?.number === number
         );
+        if (delivery) {
+            return { card: delivery, target: "delivery" };
+        }
+        const revert = cards.find(
+            (card) => card.deliveryRevert?.pullRequest?.number === number
+        );
+        return revert ? { card: revert, target: "revert" } : null;
+    }
+
+    /** Two equalities, served without a composite index. */
+    async listOpenReverts(boardId: string): Promise<CardRecord[]> {
+        const snapshot = await this.db
+            .collection(this.table)
+            .where("boardId", "==", boardId)
+            .where("deliveryRevert.pullRequest.state", "==", "open")
+            .get();
+        return snapshot.docs
+            .map((docSnap) =>
+                this.toDTO(
+                    docSnap.id,
+                    docSnap.data() as Record<string, unknown>
+                )
+            )
+            .filter(
+                (card) =>
+                    card.deletedAt === null &&
+                    deliveryRevertStatus(card) === "open"
+            );
     }
 
     /**
@@ -664,24 +715,69 @@ class CardRepository extends BaseRepository<CardRecord> {
         return snapshot.exists;
     }
 
-    /** `null` when another request created the same id first. */
+    /**
+     * `taken` when another request created the same id first. The card and the end of its
+     * files' pending state are written together, so the cleanup never takes a linked file.
+     */
     async createDraft(
         id: string,
-        document: Record<string, unknown>
-    ): Promise<CardRecord | null> {
+        document: Record<string, unknown>,
+        claim: UploadClaim
+    ): Promise<CreateDraftResult> {
         const ref = this.db.collection(this.table).doc(id);
-        const created = await this.db.runTransaction(async (transaction) => {
+        const refusal = await this.db.runTransaction(async (transaction) => {
             const snapshot = await transaction.get(ref);
             if (snapshot.exists) {
-                return false;
+                return "taken" as const;
+            }
+            const claimed = await readClaim(transaction, this.db, claim);
+            if (claimed === null) {
+                return "attachments" as const;
             }
             transaction.create(ref, document);
+            for (const upload of claimed) {
+                transaction.delete(upload);
+            }
             bumpBoardInTransaction(transaction, this.db, boardIdOf(document), {
                 now: new Date(),
             });
-            return true;
+            return null;
         });
-        return created ? this.findById(id) : null;
+        if (refusal !== null) {
+            return { ok: false, reason: refusal };
+        }
+        const card = await this.findById(id);
+        return card ? { ok: true, card } : { ok: false, reason: "taken" };
+    }
+
+    /** Drops the marker only while it still points at `eventId`; a newer comment keeps it. */
+    async clearAttachmentMarker(id: string, eventId: string): Promise<void> {
+        const ref = this.db.collection(this.table).doc(id);
+        await this.db.runTransaction(async (transaction) => {
+            const data = (await transaction.get(ref)).data();
+            if (data?.attachmentEventId === eventId) {
+                transaction.update(ref, { attachmentEventId: null });
+            }
+        });
+    }
+
+    /** Whether a card of the board, deleted ones included, asked by this person cites the file. */
+    async citesRequestAttachment(
+        boardId: string,
+        requesterId: string,
+        attachmentId: string
+    ): Promise<boolean> {
+        const snapshot = await this.db
+            .collection(this.table)
+            .where("boardId", "==", boardId)
+            .where("request.requestedBy.userId", "==", requesterId)
+            .get();
+        return snapshot.docs.some((docSnap) =>
+            this.toDTO(
+                docSnap.id,
+                docSnap.data() as Record<string, unknown>
+            ).request?.attachments.some((item) => item.id === attachmentId)
+        );
     }
 
     /**

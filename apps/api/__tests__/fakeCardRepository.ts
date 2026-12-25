@@ -2,6 +2,7 @@ import {
     type CardDiscard,
     cardDiscardRefusal,
     cardReopenRefusal,
+    deliveryRevertStatus,
     hasPendingSplit,
     type ReopenPlacement,
     splitDiscardReason,
@@ -11,6 +12,7 @@ import {
     type CardRecord,
     cardIdFor,
     cardMapper,
+    deliveryRevertDocument,
     discardDocument,
     pullRequestDocument,
 } from "@/(shared)/mappers/card.mapper";
@@ -273,11 +275,30 @@ export function createFakeCardRepository() {
                 }
                 return Promise.resolve();
             },
-            findByPullRequest: (boardId: string, number: number) =>
+            findByPullRequest: (boardId: string, number: number) => {
+                const cards = listByBoard(boardId);
+                const delivery = cards.find(
+                    (card) => card.pullRequest?.number === number
+                );
+                if (delivery) {
+                    return Promise.resolve({
+                        card: delivery,
+                        target: "delivery" as const,
+                    });
+                }
+                const revert = cards.find(
+                    (card) =>
+                        card.deliveryRevert?.pullRequest?.number === number
+                );
+                return Promise.resolve(
+                    revert ? { card: revert, target: "revert" as const } : null
+                );
+            },
+            listOpenReverts: (boardId: string) =>
                 Promise.resolve(
-                    listByBoard(boardId).find(
-                        (card) => card.pullRequest?.number === number
-                    ) ?? null
+                    listByBoard(boardId).filter(
+                        (card) => deliveryRevertStatus(card) === "open"
+                    )
                 ),
             listByStage: (boardId: string, stageKey: string) =>
                 Promise.resolve(
@@ -338,6 +359,16 @@ export function createFakeCardRepository() {
                         ...(patch.pullRequestError === undefined
                             ? {}
                             : { pullRequestError: patch.pullRequestError }),
+                        ...(patch.deliveryRevert === undefined
+                            ? {}
+                            : {
+                                  deliveryRevert:
+                                      patch.deliveryRevert === null
+                                          ? null
+                                          : deliveryRevertDocument(
+                                                patch.deliveryRevert
+                                            ),
+                              }),
                         ...(patch.pullRequestSyncedAt === undefined
                             ? {}
                             : {
@@ -355,10 +386,13 @@ export function createFakeCardRepository() {
             isIdTaken: (id: string) => Promise.resolve(documents.has(id)),
             createDraft(id: string, document: StoredCard) {
                 if (documents.has(id)) {
-                    return Promise.resolve(null);
+                    return Promise.resolve({
+                        ok: false,
+                        reason: "taken",
+                    });
                 }
                 documents.set(id, document);
-                return Promise.resolve(read(id));
+                return Promise.resolve({ ok: true, card: read(id) });
             },
             approveDraft(
                 id: string,

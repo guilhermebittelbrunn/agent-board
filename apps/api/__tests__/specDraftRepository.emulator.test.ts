@@ -70,6 +70,8 @@ async function seedDraft(overrides: Record<string, unknown> = {}) {
     return id;
 }
 
+const NO_UPLOADS = { ownerId: "nobody", boardId: BOARD_ID, ids: [] };
+
 const approvalPatch = { lane: "tasks", ready: true, updatedAt: AT };
 
 afterAll(async () => {
@@ -86,13 +88,14 @@ describe("card repository spec drafts (emulator)", () => {
         const id = `${BOARD_ID}__${slug}`;
 
         const results = await Promise.all([
-            cardRepository.createDraft(id, draftDocument(slug)),
-            cardRepository.createDraft(id, draftDocument(slug)),
+            cardRepository.createDraft(id, draftDocument(slug), NO_UPLOADS),
+            cardRepository.createDraft(id, draftDocument(slug), NO_UPLOADS),
         ]);
 
-        expect(results.filter((card) => card !== null)).toHaveLength(1);
-        expect(results.filter((card) => card === null)).toHaveLength(1);
-        expect(results.find((card) => card !== null)?.lane).toBe("drafts");
+        expect(results.filter((result) => result.ok)).toHaveLength(1);
+        expect(results.filter((result) => !result.ok)).toHaveLength(1);
+        const created = results.find((result) => result.ok);
+        expect(created?.ok && created.card.lane).toBe("drafts");
     });
 
     it("keeps the id of a discarded draft taken", async () => {
@@ -101,8 +104,12 @@ describe("card repository spec drafts (emulator)", () => {
         expect(await cardRepository.discardDraft(id, AT)).toBeNull();
         expect(await cardRepository.isIdTaken(id)).toBe(true);
         expect(
-            await cardRepository.createDraft(id, draftDocument("again"))
-        ).toBeNull();
+            await cardRepository.createDraft(
+                id,
+                draftDocument("again"),
+                NO_UPLOADS
+            )
+        ).toEqual({ ok: false, reason: "taken" });
     });
 
     it("approves a ready draft and moves it to tasks", async () => {

@@ -16,6 +16,7 @@ import type {
     CardRunDTO,
     CardSpecContentDTO,
     CardSyncResultDTO,
+    CreateCardCommentRequest,
     CreateSplitDraftsRequest,
     DiscardCardRequest,
     DraftSuggestionResultDTO,
@@ -24,6 +25,7 @@ import type {
     PullRequestActionRequest,
     ReopenCardRequest,
     ReorderCardsRequest,
+    RevertDeliveryRequest,
     RunSessionDTO,
     SplitDraftsResultDTO,
     SuggestionTargetRequest,
@@ -220,7 +222,7 @@ export default class BoardCardActions {
     async comment(
         boardId: string,
         slug: string,
-        body: CardCommentRequest
+        body: CreateCardCommentRequest
     ): Promise<CardEventViewDTO> {
         const { data } = await this.client.request<Response<CardEventViewDTO>>({
             url: `${cardPath(boardId, slug)}/comments`,
@@ -436,11 +438,32 @@ export default class BoardCardActions {
         return this.pullRequestPost(boardId, slug, "resolve-conflicts", body);
     }
 
+    /** Opens the revert pull request of a merged delivery, or answers with the open one. */
+    revertDelivery(
+        boardId: string,
+        slug: string,
+        body: RevertDeliveryRequest
+    ): Promise<CardDTO> {
+        return this.pullRequestPost(boardId, slug, "revert", body);
+    }
+
+    mergeDeliveryRevert(
+        boardId: string,
+        slug: string,
+        body: PullRequestActionRequest
+    ): Promise<CardDTO> {
+        return this.pullRequestPost(boardId, slug, "revert/merge", body);
+    }
+
+    syncDeliveryRevert(boardId: string, slug: string): Promise<CardDTO> {
+        return this.pullRequestPost(boardId, slug, "revert/sync");
+    }
+
     private async pullRequestPost(
         boardId: string,
         slug: string,
         action: string,
-        body?: PullRequestActionRequest
+        body?: PullRequestActionRequest | RevertDeliveryRequest
     ): Promise<CardDTO> {
         const { data } = await this.client.request<Response<CardDTO>>({
             url: `${cardPath(boardId, slug)}/pull-request/${action}`,

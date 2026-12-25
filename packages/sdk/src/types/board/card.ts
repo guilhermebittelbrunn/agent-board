@@ -11,6 +11,7 @@ import type {
     CardReopenTarget,
     CardStageResult,
     CardState,
+    DeliveryRevert,
     PullRequestChecksSummary,
     PullRequestPreview,
     PullRequestReviewState,
@@ -122,6 +123,18 @@ export type CardPullRequestDTO = Omit<
     previews: PullRequestPreview[];
 };
 
+/** The revert of the card's delivery; who runs what stays in the API. */
+export type CardDeliveryRevertDTO = Omit<
+    DeliveryRevert,
+    "requestedBy" | "pullRequest"
+> & {
+    requestedBy: { login: string };
+    pullRequest: CardPullRequestDTO | null;
+};
+
+/** `reason` goes to the body of the revert pull request. */
+export type RevertDeliveryRequest = { reason?: string };
+
 /** The first picture a stage uploaded to the card (cards covered before that rule keep the newest); `url` is a short-lived link. */
 export type CardCoverImageDTO = {
     eventId: string;
@@ -140,7 +153,7 @@ export type CardDTO = {
     spec: CardSpecDTO;
     /** The spec has the board's ready status and is still in the backlog. */
     ready: boolean;
-    /** The spec left the backlog index or its file is gone; the card is kept. */
+    /** The spec is no longer in the backlog (spec folders or index); the card is kept. */
     orphan: boolean;
     /** The sync put the card in Done because its spec already had the delivered status. */
     doneBySync: boolean;
@@ -177,6 +190,8 @@ export type CardDTO = {
     stageResults?: CardStageResultDTO[];
     pullRequest: CardPullRequestDTO | null;
     pullRequestError: CardPullRequestErrorDTO | null;
+    /** Absent or `null` while nobody asked to revert the delivery. */
+    deliveryRevert?: CardDeliveryRevertDTO | null;
     /** Last time the pull request was checked on GitHub and the card showed it; `null` before the first. */
     pullRequestSyncedAt: string | null;
     /** The cycle the card runs in; `null` outside a cycle. */
@@ -244,9 +259,9 @@ export type BoardBacklogSyncDTO = {
     indexSha: string;
     ref: string;
     syncedAt: string;
-    /** Specs found in the index on the last sync, ready or not. */
+    /** Specs found in the backlog on the last sync, ready or not. */
     specCount: number;
-    /** Files of the index that did not become a card, at most 200. */
+    /** Backlog files that did not become a card, at most 200. */
     skipped: CardSyncSkipDTO[];
     skippedTotal: number;
     /** Specs that look delivered and not archived, at most 50; `[]` on a sync older than this list. */

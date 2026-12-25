@@ -1,9 +1,6 @@
 import { globalTranslations } from "@repo/internationalization/translations/global";
 import { resolveLocale } from "@repo/internationalization/utils";
-import {
-    PUSH_NOTIFICATION_TYPES,
-    type PushNotificationType,
-} from "@repo/sdk/src/types";
+import { describeNotification, notificationPath } from "@repo/sdk/src/types";
 import { logEvent } from "@repo/shared/utils/helpers/log";
 import { pushReplyTokenRepository } from "../repositories/push-reply-token.repository";
 import { pushSubscriptionRepository } from "../repositories/push-subscription.repository";
@@ -55,19 +52,6 @@ const processVariables = (): WebPushVariables => ({
     NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
 });
 
-const isPushType = (
-    type: EmitNotificationInput["type"]
-): type is PushNotificationType =>
-    (PUSH_NOTIFICATION_TYPES as readonly string[]).includes(type);
-
-const textParam = (
-    params: EmitNotificationInput["params"],
-    key: string
-): string | null => {
-    const value = params[key];
-    return typeof value === "string" && value !== "" ? value : null;
-};
-
 function interpolate(
     template: string,
     params: EmitNotificationInput["params"]
@@ -79,29 +63,19 @@ function interpolate(
     );
 }
 
-function pushMessageFor(
-    input: EmitNotificationInput & { type: PushNotificationType },
-    now: Date
-): PushMessage {
+function pushMessageFor(input: EmitNotificationInput, now: Date): PushMessage {
     const locale = resolveLocale(null);
-    const copy = globalTranslations[locale].apps.app.shared.notifications;
-    const params = {
-        ...input.params,
-        stageTitle: textParam(input.params, "stageTitle") ?? copy.unknownStage,
-    };
-    const boardId = textParam(params, "boardId");
-    const cardSlug = textParam(params, "cardSlug");
-    const board = boardId ? `/boards/${encodeURIComponent(boardId)}` : "";
-    const path = cardSlug
-        ? `${board}/cards/${encodeURIComponent(cardSlug)}`
-        : board;
+    const { title, body } = describeNotification(
+        globalTranslations[locale].apps.app.shared.notifications,
+        input
+    );
     return {
         id:
             notificationDocumentId(input) ??
             `${input.type}_${input.userId}_${now.getTime()}`,
-        title: interpolate(copy.types[input.type].title, params),
-        body: interpolate(copy.types[input.type].body, params),
-        url: `/${locale}${path}`,
+        title,
+        body,
+        url: `/${locale}${notificationPath(input) ?? ""}`,
     };
 }
 
@@ -173,19 +147,12 @@ export async function pushNotifications(
 ): Promise<void> {
     try {
         const keys = webPushKeys(processVariables());
-        const pushable = written.filter(
-            (
-                input
-            ): input is PushInput & {
-                type: PushNotificationType;
-            } => isPushType(input.type)
-        );
-        if (keys === null || pushable.length === 0) {
+        if (keys === null || written.length === 0) {
             return;
         }
 
         const subscriptions = await pushSubscriptionRepository.listByUsers([
-            ...new Set(pushable.map((input) => input.userId)),
+            ...new Set(written.map((input) => input.userId)),
         ]);
         const stale = subscriptions.filter(
             (subscription) => subscription.vapidPublicKey !== keys.publicKey
@@ -194,7 +161,7 @@ export async function pushNotifications(
             (subscription) => subscription.vapidPublicKey === keys.publicKey
         );
         const messages = await Promise.all(
-            pushable.map(async (input) => {
+            written.map(async (input) => {
                 const devices = live.filter(
                     (subscription) => subscription.userId === input.userId
                 );

@@ -87,6 +87,28 @@ describe("backlogSuspects", () => {
         ).toEqual({ suspects: [], total: 0 });
     });
 
+    it.each(["open", "merged"] as const)(
+        "skips a card whose revert pull request is %s",
+        (state) => {
+            const reverted = {
+                ...card("a"),
+                deliveryRevert: {
+                    deliveryNumber: 7,
+                    requestedAt: "2026-12-24T10:00:00.000Z",
+                    pullRequest: { state },
+                    error: null,
+                },
+            };
+            expect(
+                backlogSuspects({
+                    cards: [reverted],
+                    specs: [{ id: "a", status: "in-progress" }],
+                    backlog,
+                }).total
+            ).toBe(0);
+        }
+    );
+
     it("skips a card whose spec is not in the index", () => {
         expect(
             backlogSuspects({ cards: [card("a")], specs: [], backlog }).total

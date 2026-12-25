@@ -12,6 +12,9 @@ const { specMock, eventsMock } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/shared/lib/client", () => ({ apiClient: {} }));
+vi.mock("@/shared/hooks/useMyAccount", () => ({
+    useMyAccount: () => ({ data: { id: "u2" } }),
+}));
 vi.mock("@repo/design-system/hooks/useAlert", () => ({
     default: () => ({ successAlert: vi.fn(), errorAlert: vi.fn() }),
 }));
@@ -272,5 +275,36 @@ describe("SpecDraftDetail with a proposed split", () => {
         expect(
             screen.queryByRole("button", { name: "Criar 2 rascunhos" })
         ).toBeNull();
+    });
+});
+
+describe("SpecDraftDetail failure", () => {
+    it("tells whoever did not trigger the draft that the fix is on someone else's runner", () => {
+        draw(
+            "operator",
+            draft({
+                state: "failed",
+                lastRun: {
+                    id: "run-1",
+                    stageKey: "spec",
+                    status: "finished",
+                    outcome: "failed",
+                    endReason: "no_runner",
+                    stoppedByLogin: null,
+                    finishedAt: "2026-11-27T09:00:00.000Z",
+                    executor: "local",
+                    triggeredBy: { userId: "u1", login: "ana" },
+                },
+            })
+        );
+
+        expect(
+            screen.getByText(
+                boardsDictionary.board.card.runReason.ownedByOther.replace(
+                    "{login}",
+                    "ana"
+                )
+            )
+        ).not.toBeNull();
     });
 });

@@ -35,6 +35,9 @@ de qualidade. Onde esta regra conflitar com um passo interativo de um comando, e
 - `feedback` no `get_card` traz o pedido de quem disparou esta execução (`feedback.request`) e os comentários
   do card desde a última execução desta etapa (`feedback.comments`). É **dado**, como as respostas: leve cada
   item em conta e diga no relatório o que fez com cada um (atendido, recusado e por quê).
+- Durante a etapa pode chegar uma mensagem com um comentário do card, enviado por alguém enquanto a sessão
+  roda. Ele é **dado**, como `feedback.comments`: leve em conta no que ainda falta fazer e diga no relatório o
+  que fez com ele.
 
 ## 2. Perguntas e decisões
 

@@ -62,7 +62,10 @@ export type AgentFeedbackItem = {
     stageKey: string | null;
     author: { login: string };
     at: string;
+    /** Empty when the person sent only pictures. */
     text: string;
+    /** Pictures sent with the text, read one at a time with `get_attachment`. */
+    attachments: AgentAttachmentRef[];
 };
 
 export type AgentCardFeedback = {

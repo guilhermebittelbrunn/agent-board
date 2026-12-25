@@ -222,10 +222,11 @@ com o repro e o que já foi tentado.
 Com `test = done` no `STATE.md` e `spec: <id>` preenchido, acione o **`estrategista-produto`** no modo
 **fechamento** (`/spec --sync <slug>`), instruindo-o a seguir o §9 da skill
 [`spec-audit`](../skills/spec-audit/SKILL.md). Ele confere o corte no código desta branch, arquiva a spec em
-`docs/features/<slug>/spec.md` e atualiza o `BACKLOG.md` só no que a entrega mudou.
+`docs/features/<slug>/spec.md`, sem tocar no `BACKLOG.md` nem no `AUDIT.md`.
 
-É isso que faz o merge levar o backlog já correto para `main`: a próxima rodada começa sabendo o que esta
-entregou, sem ter de reconstruir pelo código. Se a feature foi uma fatia de um corte maior, o fechamento
+É isso que faz o merge levar a spec arquivada para `main`: a próxima rodada começa sabendo o que esta
+entregou, sem ter de reconstruir pelo código. A auditoria do Passo 1 continua escrevendo os dois arquivos;
+com outra PR aberta, proponha o commit dela numa branch própria. Se a feature foi uma fatia de um corte maior, o fechamento
 mantém a spec em `specs/` como `in-progress`, com a nota do que falta; isso também é resultado válido.
 
 `test` em `blocked` (o loop do Passo 5 não convergiu) → **não feche**; registre no relatório.
@@ -282,7 +283,7 @@ relatório é o usuário saber **onde olhar com desconfiança**.
 ## Passo 8 — Fechar
 
 Sugira o próximo passo concreto: aprovar os commits (o fechamento da spec incluído), depois `git push`, PR, e **`/cycle` de novo** depois do
-merge — a spec entregue sai do backlog e a cadeia de dependências se move.
+merge — a spec entregue já está arquivada e a cadeia de dependências se move.
 
 ## Se a sessão cair no meio
 

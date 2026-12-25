@@ -3,12 +3,14 @@ import {
     type ArtifactImageType,
     boardActivityExpiresAt,
     type CardEventAuthor,
+    RUN_PENDING_MESSAGES_MAX,
     type RunPerson,
     type StageSuggestion,
 } from "@repo/kanban-contract";
 import type { CardEventDTO } from "@repo/sdk/src/types";
 import { normalizeFirestoreInstant } from "@repo/shared/utils";
 import { type AnswerRefusal, planAnswer } from "@/(shared)/lib/card-events";
+import { commentAttachmentPath, objectIdOf } from "@/(shared)/lib/object-path";
 import { isUsableDocumentId } from "@/(shared)/lib/pagination";
 import db from "../infra/database";
 import {
@@ -19,19 +21,40 @@ import {
 } from "../mappers/card.mapper";
 import {
     CARD_EVENT_TABLE,
+    type CardEventAttachment,
     type CardEventWrite,
     cardEventDocument,
     cardEventMapper,
     type DecisionReviewDocument,
     type SuggestionStateDocument,
 } from "../mappers/card-event.mapper";
-import { toRunPerson } from "../mappers/run.mapper";
+import { PENDING_UPLOAD_TABLE } from "../mappers/pending-upload.mapper";
+import {
+    RUN_TABLE,
+    type RunRecord,
+    runMapper,
+    toRunPerson,
+} from "../mappers/run.mapper";
 import { BaseRepository } from "./base.repository";
 import { bumpBoardInTransaction } from "./board-revision";
+import { readClaim } from "./pending-upload.repository";
 
 export type AnswerQuestionsResult =
     | { ok: true; event: CardEventDTO; card: CardRecord }
     | { ok: false; code: AnswerRefusal };
+
+export type LiveCommentRefusal =
+    | "CARD_RUN_NOT_ACTIVE"
+    | "LIVE_COMMENT_CLOUD_RUN"
+    | "LIVE_COMMENT_RUNNER_OUTDATED"
+    | "LIVE_COMMENT_LIMIT_REACHED";
+
+export type AppendLiveCommentResult =
+    | { ok: true; event: CardEventDTO }
+    | {
+          ok: false;
+          code: LiveCommentRefusal | "CARD_COMMENT_ATTACHMENT_INVALID";
+      };
 
 export type AppendAgentEventResult =
     | { ok: true; event: CardEventDTO }
@@ -103,6 +126,35 @@ export type AnswerQuestionsCommand = {
 const byCreation = (left: CardEventDTO, right: CardEventDTO): number =>
     left.createdAt.localeCompare(right.createdAt) ||
     left.id.localeCompare(right.id);
+
+/** `"undelivered"` is a session that could have taken the comment and has already ended. */
+function liveDeliveryOf(
+    run: RunRecord | null,
+    cardId: string
+): { status: "pending" | "undelivered" } | { code: LiveCommentRefusal } {
+    if (run === null || run.cardId !== cardId) {
+        return { code: "CARD_RUN_NOT_ACTIVE" };
+    }
+    if (run.executor === "cloud") {
+        return { code: "LIVE_COMMENT_CLOUD_RUN" };
+    }
+    if (run.active && run.runnerId === null) {
+        return { code: "CARD_RUN_NOT_ACTIVE" };
+    }
+    if (!run.acceptsMessages) {
+        return {
+            code: run.active
+                ? "LIVE_COMMENT_RUNNER_OUTDATED"
+                : "CARD_RUN_NOT_ACTIVE",
+        };
+    }
+    if (!run.active || run.runnerFinishedAt !== null) {
+        return { status: "undelivered" };
+    }
+    return run.pendingMessages.length >= RUN_PENDING_MESSAGES_MAX
+        ? { code: "LIVE_COMMENT_LIMIT_REACHED" }
+        : { status: "pending" };
+}
 
 type StoredReviews = Record<string, Record<string, unknown>>;
 
@@ -254,6 +306,235 @@ class CardEventRepository extends BaseRepository<CardEventDTO> {
         return this.toDTO(ref.id, document);
     }
 
+    /**
+     * The comment, the card's retention marker and the end of the files' pending state are
+     * written together. `null` when any file can no longer be linked.
+     */
+    async appendCommentWithAttachments(
+        card: CardRecord,
+        author: Extract<CardEventAuthor, { kind: "person" }>,
+        input: { markdown: string; attachments: CardEventAttachment[] }
+    ): Promise<CardEventDTO | null> {
+        const at = new Date();
+        const document = {
+            ...cardEventDocument({
+                boardId: card.boardId,
+                cardId: card.id,
+                stageKey: card.stageKey,
+                lane: card.lane,
+                type: "comment",
+                author,
+                markdown: input.markdown,
+                attachments: input.attachments,
+            }),
+            createdAt: at,
+            updatedAt: at,
+            deletedAt: null,
+        };
+        const ref = this.db.collection(this.table).doc();
+        const linked = await this.db.runTransaction(async (transaction) => {
+            const claimed = await readClaim(transaction, this.db, {
+                ownerId: author.userId,
+                boardId: card.boardId,
+                ids: input.attachments.map((attachment) => attachment.id),
+            });
+            if (claimed === null) {
+                return false;
+            }
+            transaction.create(ref, document);
+            transaction.update(this.cardRef(card.id), {
+                attachmentEventId: ref.id,
+            });
+            for (const upload of claimed) {
+                transaction.delete(upload);
+            }
+            return true;
+        });
+        return linked ? this.toDTO(ref.id, document) : null;
+    }
+
+    /** A picture of a live comment of this card, with the object it is stored as. */
+    async findAttachment(
+        cardId: string,
+        attachmentId: string
+    ): Promise<(CardEventAttachment & { path: string }) | null> {
+        const event = await this.findByAttachment(attachmentId);
+        if (event?.cardId !== cardId || event.author.kind !== "person") {
+            return null;
+        }
+        const found = event.attachments.find(
+            (attachment) =>
+                attachment.id === attachmentId && attachment.expiredAt === null
+        );
+        if (!found) {
+            return null;
+        }
+        const { id, name, contentType, size } = found;
+        const path = commentAttachmentPath({
+            authorId: event.author.userId,
+            id,
+            contentType,
+        });
+        return { id, name, contentType, size, path };
+    }
+
+    /** The live comment that cites the file, if any. */
+    async findByAttachment(
+        attachmentId: string
+    ): Promise<Extract<CardEventDTO, { type: "comment" }> | null> {
+        const snapshot = await this.db
+            .collection(this.table)
+            .where("attachmentIds", "array-contains", attachmentId)
+            .limit(1)
+            .get();
+        const [docSnap] = snapshot.docs;
+        const data = docSnap?.data();
+        if (!(docSnap && data) || data.deletedAt != null) {
+            return null;
+        }
+        const event = this.toDTO(docSnap.id, data as Record<string, unknown>);
+        return event.type === "comment" ? event : null;
+    }
+
+    /**
+     * Deletes the comment and registers its files for removal in one transaction, so a
+     * bucket that fails right after still leaves them for the daily cleanup.
+     */
+    async removeCommentWithAttachments(
+        event: CardEventDTO,
+        paths: string[]
+    ): Promise<void> {
+        const at = new Date();
+        const author =
+            event.author.kind === "person" ? event.author.userId : "";
+        await this.db.runTransaction((transaction) => {
+            transaction.update(this.db.collection(this.table).doc(event.id), {
+                deletedAt: at,
+                updatedAt: at,
+            });
+            for (const path of paths) {
+                transaction.set(
+                    this.db
+                        .collection(PENDING_UPLOAD_TABLE)
+                        .doc(objectIdOf(path)),
+                    {
+                        path,
+                        ownerId: author,
+                        boardId: event.boardId,
+                        removeAfter: at,
+                        removing: true,
+                        createdAt: at,
+                    }
+                );
+            }
+            return Promise.resolve();
+        });
+    }
+
+    async markAttachmentsExpired(ids: string[], at: Date): Promise<void> {
+        await this.markInBatches(ids, "attachmentsExpiredAt", at);
+    }
+
+    /**
+     * Writes a comment aimed at the session of `runId`, checking the run in the same
+     * transaction, so a run that closes meanwhile cannot leave the comment waiting forever.
+     */
+    async appendLiveComment(input: {
+        card: CardRecord;
+        author: Extract<CardEventAuthor, { kind: "person" }>;
+        markdown: string;
+        attachments: CardEventAttachment[];
+        runId: string;
+        now: Date;
+    }): Promise<AppendLiveCommentResult> {
+        const { card, runId, now } = input;
+        if (!isUsableDocumentId(runId)) {
+            return { ok: false, code: "CARD_RUN_NOT_ACTIVE" };
+        }
+        const runRef = this.db.collection(RUN_TABLE).doc(runId);
+        const ref = this.db.collection(this.table).doc();
+        return await this.db.runTransaction(
+            async (transaction): Promise<AppendLiveCommentResult> => {
+                const snap = await transaction.get(runRef);
+                const data = snap.data();
+                const run =
+                    snap.exists && data
+                        ? runMapper.toDTO({ id: snap.id, ...data })
+                        : null;
+                const delivery = liveDeliveryOf(run, card.id);
+                if ("code" in delivery) {
+                    return { ok: false, code: delivery.code };
+                }
+                const claimed = await readClaim(transaction, this.db, {
+                    ownerId: input.author.userId,
+                    boardId: card.boardId,
+                    ids: input.attachments.map((attachment) => attachment.id),
+                });
+                if (claimed === null) {
+                    return {
+                        ok: false,
+                        code: "CARD_COMMENT_ATTACHMENT_INVALID",
+                    };
+                }
+                const document = {
+                    ...cardEventDocument({
+                        boardId: card.boardId,
+                        cardId: card.id,
+                        stageKey: run?.stageKey ?? card.stageKey,
+                        lane: card.lane,
+                        type: "comment",
+                        author: input.author,
+                        markdown: input.markdown,
+                        attachments: input.attachments,
+                        delivery: {
+                            runId,
+                            status: delivery.status,
+                            deliveredAt: null,
+                        },
+                    }),
+                    createdAt: now,
+                    updatedAt: now,
+                    deletedAt: null,
+                };
+                transaction.set(ref, document);
+                if (claimed.length > 0) {
+                    transaction.update(this.cardRef(card.id), {
+                        attachmentEventId: ref.id,
+                    });
+                }
+                for (const upload of claimed) {
+                    transaction.delete(upload);
+                }
+                if (delivery.status === "pending") {
+                    transaction.update(runRef, {
+                        pendingMessages: [
+                            ...(run?.pendingMessages ?? []),
+                            ref.id,
+                        ],
+                        updatedAt: now,
+                    });
+                }
+                return { ok: true, event: this.toDTO(ref.id, document) };
+            }
+        );
+    }
+
+    /** The comments a session has yet to take, oldest first; one read per id. */
+    async listPendingComments(
+        runId: string,
+        ids: string[]
+    ): Promise<Extract<CardEventDTO, { type: "comment" }>[]> {
+        const events = await Promise.all(ids.map((id) => this.findById(id)));
+        return events
+            .filter(
+                (event): event is Extract<CardEventDTO, { type: "comment" }> =>
+                    event?.type === "comment" &&
+                    event.delivery?.runId === runId &&
+                    event.delivery.status === "pending"
+            )
+            .sort(byCreation);
+    }
+
     async editComment(
         id: string,
         markdown: string
@@ -276,12 +557,15 @@ class CardEventRepository extends BaseRepository<CardEventDTO> {
      * unanswered. A question from a run the card no longer runs is refused, so a late ask
      * cannot leave its pending ask on the card's next run. Every event moves the card's
      * `updatedAt` and the board revision, which is how an open screen learns of it.
+     * With `eventId`, a second write of the same event changes nothing.
      */
     async appendAgentEvent(
         card: Pick<CardRecord, "id">,
-        write: CardEventWrite
+        write: CardEventWrite,
+        { eventId }: { eventId?: string } = {}
     ): Promise<AppendAgentEventResult> {
-        const ref = this.db.collection(this.table).doc();
+        const events = this.db.collection(this.table);
+        const ref = eventId === undefined ? events.doc() : events.doc(eventId);
         const cardRef = this.cardRef(card.id);
         const at = new Date();
         const document = {
@@ -297,6 +581,9 @@ class CardEventRepository extends BaseRepository<CardEventDTO> {
                 if (current.data()?.activeRunId !== write.runId) {
                     return false;
                 }
+            }
+            if (eventId !== undefined && (await transaction.get(ref)).exists) {
+                return true;
             }
             transaction.set(ref, document);
             transaction.update(cardRef, {
@@ -411,11 +698,19 @@ class CardEventRepository extends BaseRepository<CardEventDTO> {
 
     /** Marks pictures whose objects were deleted; writing a mark twice leaves the screen as it was. */
     async markImagesExpired(ids: string[], at: Date): Promise<void> {
+        await this.markInBatches(ids, "artifact.expiredAt", at);
+    }
+
+    private async markInBatches(
+        ids: string[],
+        field: string,
+        at: Date
+    ): Promise<void> {
         for (let start = 0; start < ids.length; start += EXPIRE_BATCH_SIZE) {
             const batch = this.db.batch();
             for (const id of ids.slice(start, start + EXPIRE_BATCH_SIZE)) {
                 batch.update(this.db.collection(this.table).doc(id), {
-                    "artifact.expiredAt": at,
+                    [field]: at,
                     updatedAt: at,
                 });
             }

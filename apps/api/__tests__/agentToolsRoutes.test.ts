@@ -644,6 +644,26 @@ describe("agent tools", () => {
         );
     });
 
+    it("keeps the CLI error only of a broken session the runner closed", async () => {
+        const report = async (extra: Record<string, unknown>) => {
+            await call("complete_stage", {
+                ...ref,
+                outcome: "failed",
+                summary: "### Falha",
+                cliError: "server_error",
+                ...extra,
+            });
+            return completeRunMock.mock.lastCall?.[0].cliError;
+        };
+
+        expect(await report({ runnerExit: "error" })).toBe("server_error");
+        expect(await report({ runnerExit: "turn_limit" })).toBeNull();
+        expect(await report({})).toBeNull();
+        expect(
+            await report({ runnerExit: "error", outcome: "success" })
+        ).toBeNull();
+    });
+
     it("holds the person's runners and closes the run as usage limited, with the reset time", async () => {
         const resetAt = new Date(Date.now() + TWO_HOURS_MS).toISOString();
         await call("complete_stage", {
@@ -1750,6 +1770,28 @@ describe("get_attachment", () => {
             status: 503,
             code: "STORAGE_NOT_CONFIGURED",
         });
+    });
+
+    it("looks a comment picture up on the card of the run, never on one the agent names", async () => {
+        const find = vi.spyOn(events.repository, "findAttachment");
+        find.mockResolvedValueOnce({
+            id: OTHER_ID,
+            name: "comment.png",
+            contentType: "image/png",
+            size: 3,
+            path: `uploads/u1/${OTHER_ID}.png`,
+        } as never);
+
+        const data = await dataOf<Record<string, unknown>>(
+            await call("get_attachment", {
+                ...specRef,
+                attachmentId: OTHER_ID,
+            })
+        );
+
+        expect(find).toHaveBeenCalledWith(CARD_ID, OTHER_ID);
+        expect(data).toMatchObject({ name: "comment.png", base64: "AQID" });
+        expect(data).not.toHaveProperty("path");
     });
 
     it("shows the request on get_card without the bucket path", async () => {

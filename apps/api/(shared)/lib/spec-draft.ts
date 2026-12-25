@@ -1,5 +1,4 @@
 import {
-    ATTACHMENT_MAX_BYTES,
     type BoardConfig,
     canApproveSpec,
     isAttachmentType,
@@ -19,26 +18,16 @@ import {
     cardIdFor,
 } from "@/(shared)/mappers/card.mapper";
 import { cardRepository } from "@/(shared)/repositories/card.repository";
-import { cleanAttachmentName } from "./attachment-name";
 import { RESERVED_CARD_SLUGS } from "./card-sync";
 import type { GithubClient, GithubFile } from "./github/github-client";
 import { checkSpecDraft } from "./spec-draft-check";
-import {
-    isAttachmentObjectPath,
-    isOwnedBy,
-    isStorageConfigured,
-    objectIdOf,
-    readObjectMetadata,
-} from "./storage";
+import { resolveUploadedAttachments } from "./uploaded-attachments";
 
 const SLUG_WORDS = 5;
 const SLUG_MAX = 48;
 const FALLBACK_SLUG = "spec";
 const LAST_SUFFIX = 9;
 const TITLE_MAX = 140;
-
-const extensionOf = (path: string): string =>
-    path.slice(path.lastIndexOf(".") + 1);
 
 export type DraftRefusal = { ok: false; code: string; status: number };
 
@@ -131,69 +120,14 @@ export async function isDraftSlugFree(input: {
     return existing === null;
 }
 
-/**
- * Checks each attachment the client named: the path has the upload shape, belongs to the
- * person asking and exists in the bucket. Type and size come from the stored object.
- */
-export async function resolveDraftAttachments(
+export const resolveDraftAttachments = (
     items: { path: string; name: string }[],
     ownerId: string
-): Promise<{ ok: true; value: CardAttachmentRecord[] } | DraftRefusal> {
-    if (items.length === 0) {
-        return { ok: true, value: [] };
-    }
-    if (!isStorageConfigured()) {
-        return refuse(
-            "STORAGE_NOT_CONFIGURED",
-            HTTP_STATUS.SERVICE_UNAVAILABLE
-        );
-    }
-    const paths = new Set(items.map((item) => item.path));
-    const invalid = refuse(
-        "SPEC_DRAFT_ATTACHMENT_INVALID",
-        HTTP_STATUS.UNPROCESSABLE_ENTITY
-    );
-    if (
-        paths.size !== items.length ||
-        items.some(
-            (item) =>
-                !(
-                    isAttachmentObjectPath(item.path) &&
-                    isOwnedBy(item.path, ownerId)
-                )
-        )
-    ) {
-        return invalid;
-    }
-
-    let metadata: Awaited<ReturnType<typeof readObjectMetadata>>[];
-    try {
-        metadata = await Promise.all(
-            items.map((item) => readObjectMetadata(item.path))
-        );
-    } catch {
-        return refuse("UPLOAD_FAILED", HTTP_STATUS.SERVICE_UNAVAILABLE);
-    }
-
-    const attachments: CardAttachmentRecord[] = [];
-    for (const [index, item] of items.entries()) {
-        const stored = metadata[index];
-        if (
-            !(stored && isAttachmentType(stored.contentType)) ||
-            stored.size > ATTACHMENT_MAX_BYTES
-        ) {
-            return invalid;
-        }
-        attachments.push({
-            id: objectIdOf(item.path),
-            name: cleanAttachmentName(item.name, extensionOf(item.path)),
-            contentType: stored.contentType,
-            size: stored.size,
-            path: item.path,
-        });
-    }
-    return { ok: true, value: attachments };
-}
+) =>
+    resolveUploadedAttachments(items, ownerId, {
+        accepts: isAttachmentType,
+        invalidCode: "SPEC_DRAFT_ATTACHMENT_INVALID",
+    });
 
 export function newDraftDocument(input: {
     boardId: string;
@@ -280,7 +214,7 @@ export async function createSpecDraft(input: {
             continue;
         }
         const branch = resolveBranchName(board.config, slug);
-        const card = await cardRepository.createDraft(
+        const created = await cardRepository.createDraft(
             cardIdFor(board.id, slug),
             newDraftDocument({
                 boardId: board.id,
@@ -294,10 +228,21 @@ export async function createSpecDraft(input: {
                 attachments: input.attachments,
                 by: input.by,
                 now,
-            })
+            }),
+            {
+                ownerId: input.by.userId,
+                boardId: board.id,
+                ids: input.attachments.map((attachment) => attachment.id),
+            }
         );
-        if (card !== null) {
-            return { ok: true, card };
+        if (created.ok) {
+            return created;
+        }
+        if (created.reason === "attachments") {
+            return refuse(
+                "SPEC_DRAFT_ATTACHMENT_INVALID",
+                HTTP_STATUS.UNPROCESSABLE_ENTITY
+            );
         }
     }
     return refuse("SPEC_DRAFT_SLUG_UNAVAILABLE", HTTP_STATUS.CONFLICT);

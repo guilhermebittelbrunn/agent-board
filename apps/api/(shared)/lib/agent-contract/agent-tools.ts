@@ -7,6 +7,7 @@ import {
     type CompleteStageInput,
     type GetAttachmentInput,
     isAgentContractTool,
+    reportedCliError,
     SPEC_STAGE_KEY,
     type SplitPart,
     splitProblem,
@@ -261,6 +262,7 @@ async function completeStage(
         outcome: event.input.outcome,
         endReason: closing.endReason,
         usageResetAt: closing.usageResetAt,
+        cliError: reportedCliError(event.input),
         summary: event.input.summary,
         checksReport: event.input.checksReport,
         stageResult: event.input.result,
@@ -279,10 +281,15 @@ async function readAttachment(
     input: GetAttachmentInput,
     ctx: AgentContext
 ): Promise<AgentToolOutcome> {
-    const attachment = ctx.card.request?.attachments.find(
-        (candidate) => candidate.id === input.attachmentId
-    );
-    if (attachment === undefined) {
+    const attachment =
+        ctx.card.request?.attachments.find(
+            (candidate) => candidate.id === input.attachmentId
+        ) ??
+        (await cardEventRepository.findAttachment(
+            ctx.card.id,
+            input.attachmentId
+        ));
+    if (!attachment) {
         return refuse("AGENT_ATTACHMENT_NOT_FOUND", HTTP_STATUS.NOT_FOUND);
     }
     if (!isStorageConfigured()) {
