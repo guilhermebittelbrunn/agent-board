@@ -324,7 +324,8 @@ export const commonBoardsPageTranslations = {
             mobileMenu: {
                 open: "Abrir menu",
                 title: "Menu",
-                description: "Seções do board e itens da sua conta.",
+                description:
+                    "Lista de boards, seções do board e itens da sua conta.",
                 sections: "Seções do board",
                 you: "Sua conta",
             },
@@ -432,6 +433,11 @@ export const commonBoardsPageTranslations = {
             noExecutor:
                 "Nenhum runner seu está online, então as etapas não podem ser disparadas.",
             noExecutorLink: "Registre ou inicie um runner",
+            notices: {
+                title: "Avisos do board",
+                open: "Ver aviso",
+                openMany: "Ver os {count} avisos",
+            },
             dispatchPause: {
                 pause: "Pausar disparos",
                 resume: "Retomar",
