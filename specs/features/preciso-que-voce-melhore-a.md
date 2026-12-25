@@ -1,7 +1,7 @@
 ---
 id: preciso-que-voce-melhore-a
 title: Breadcrumb em todas as páginas, kanban preso à tela e volta aos boards pelo menu do celular
-status: proposed
+status: in-progress
 value: alto
 effort: M
 audience: time
@@ -9,8 +9,8 @@ phase: 2
 area: [apps/app, packages/internationalization]
 depends_on: []
 contends_on: ["apps/app/shared/components/ui/Header.tsx", "apps/app/shared/components/ui/MobileNavMenu.tsx", "apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/BoardColumns.tsx"]
-feature: null
-updated: 2026-12-24
+feature: preciso-que-voce-melhore-a
+updated: 2026-12-25
 ---
 
 # Breadcrumb em todas as páginas, kanban preso à tela e volta aos boards pelo menu do celular
@@ -18,8 +18,8 @@ updated: 2026-12-24
 > **Resumo**
 > - **O quê:** toda página do app mostra em que board e em que nível a pessoa está, com links para subir, também no celular e no detalhe aberto em modal ou painel. O kanban cabe na tela: a página não rola, as colunas têm a mesma altura e só se movem na horizontal. O menu lateral do celular ganha um item que leva à lista de boards.
 > - **Por quê:** no celular, o breadcrumb some em seis páginas do board, e subir um nível depende do voltar do navegador. O kanban fica um pouco mais alto que a tela, e o arraste do dedo mistura rolagem vertical e horizontal.
-> - **Status:** `proposed` · valor alto · esforço M · time
-> - **Próximo passo:** `/analyze preciso-que-voce-melhore-a`. As quatro perguntas foram respondidas em 2026-12-24.
+> - **Status:** `in-progress` · valor alto · esforço M · time
+> - **Próximo passo:** `/develop preciso-que-voce-melhore-a`. O plano está em [`analyze/plan.md`](../../docs/features/preciso-que-voce-melhore-a/analyze/plan.md).
 
 ## Problema
 
